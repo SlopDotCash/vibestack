@@ -145,8 +145,7 @@ function compiled(harness: Harness): Promise<Record<string, Input> | undefined> 
  */
 export async function simulate(harness: Harness, invariant: string, traces: number, samples: number, step = "step", split = false, steps = STEPS, seed = 1, sampleLimit = samples): Promise<{ broken: boolean; traces: Step[][]; again: string }> {
   const { memory, model, files, main = `${model.name}.run.qnt`, reproduceIn = "gen" } = harness;
-  const suffix = steps !== STEPS || sampleLimit !== samples ? `.${steps}${sampleLimit !== samples ? ".pre" : ""}` : "";
-  const dir = `${SIMULATIONS}/${model.name}.${invariant}.${step}${suffix}`;
+  const dir = `${SIMULATIONS}/${model.name}.${invariant}.${step}`;
   const witness = main === witnessFile(model.name);
   const refusal = main === refusalFile(model.name);
   const parts = await compiled(harness);
@@ -185,11 +184,10 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
 export async function search(harness: Harness, invariant: string, step = "step", depths = DEPTHS, samples = WITNESS_SAMPLES, seed = 1): ReturnType<typeof simulate> {
   const searches = depths.map((steps) => ({ steps, budget: Math.ceil(samples * STEPS / steps) }));
   if (searches.length > 1) {
-    const preflights = searches.filter(({ budget }) => budget > WITNESS_PREFLIGHT_SAMPLES);
-    if (preflights.length) {
-      const done = await allDone(preflights.map(({ steps, budget }) => simulate(harness, invariant, 1, budget, step, false, steps, seed, WITNESS_PREFLIGHT_SAMPLES)));
-      const hit = done.find((run) => run.broken);
-      if (hit) return hit;
+    for (const { steps, budget } of searches) {
+      if (budget <= WITNESS_PREFLIGHT_SAMPLES) continue;
+      const run = await simulate(harness, invariant, 1, budget, step, false, steps, seed, WITNESS_PREFLIGHT_SAMPLES);
+      if (run.broken) return run;
     }
   }
   let run!: Awaited<ReturnType<typeof simulate>>;
