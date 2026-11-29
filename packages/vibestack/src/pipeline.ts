@@ -608,7 +608,7 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
     if (!canSimulate(model)) continue;
     if (observe && !simulations.length) simulatedAll = observe("simulation");
     const simulated = simulation(memory, spec, specs, model, domain, seed).then((simulation) => {
-      if (simulation.said.some((result) => !result.ok)) proofWork.abort();
+      if (simulation.said.some((result) => !result.ok && result.stage === "sometimes")) proofWork.abort();
       return simulation;
     }, (error) => {
       proofWork.abort();
