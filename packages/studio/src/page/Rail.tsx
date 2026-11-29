@@ -1,5 +1,5 @@
 // The 224px left navigation rail: specs with an inline Outline TOC, hierarchical Layouts and Primitives, and ⌘K jump.
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Input, Skeleton, cn, focusRing } from "@repo/ui";
 import type { Component, ComponentIndex } from "../../../vibestack/src/stories/emit.ts";
 import {
@@ -127,7 +127,7 @@ function ComponentTree({ index }: { index: ComponentIndex }) {
   const [open, setOpen] = useState(true);
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState("");
-  const { layouts, primitives } = splitComponents(index);
+  const { layouts, primitives } = useMemo(() => splitComponents(index), [index]);
   const inComponents = S.view === "components" || S.view === "split";
   const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (c: Component) => !words.length || words.every((w) => `${c.name} ${c.package} ${c.model?.spec ?? ""}`.toLowerCase().includes(w));

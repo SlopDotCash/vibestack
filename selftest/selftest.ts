@@ -243,6 +243,224 @@ const unguarded = (s: string) => s.replace("o.status == Draft and o.units > 0", 
 const notInductive = (s: string) => s.replace(/### Drafts and cancelled orders hold no money[\s\S]*?```\n\n/, "");
 
 function eachCheckA() {
+  test("the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed", { skip: !["linux-x64", "linux-arm64", "darwin-arm64"].includes(`${process.platform}-${process.arch}`) }, async () => {
+    if (process.env.TURBO_HASH && hostedCachedFixture()) await installChromium("full");
+    const remember: Parameters<typeof explore>[1] = (_fingerprint, run) => run();
+    const page = (script: string) => `<!doctype html><html><head><title>Page</title></head><body><button>Go</button>${script}</body></html>`;
+    const server = 'import http from "node:http"; import fs from "node:fs";\nconst app = http.createServer((_, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(fs.readFileSync("index.html")); });\napp.listen(0, "127.0.0.1", () => console.log(`Local: http://localhost:${app.address().port}/`));\n';
+    const manifest = (scripts: Record<string, string>) => JSON.stringify({ name: "page", private: true, type: "module", packageManager: "pnpm@10.24.0", scripts });
+    assert.deepEqual(await explore(scratch({ "package.json": manifest({ start: "node server.js" }) }), remember), []);
+    const [unserved, silent] = await Promise.all([
+      explore(scratch({ "package.json": manifest({ build: "true" }), "index.html": page("") }), remember),
+      explore(scratch({ "package.json": manifest({ start: "node -e \"console.log('starting')\"" }), "index.html": page(""), "src/main.ts": 'import "../../";' }), () => assert.fail("an enclosing import must exercise the server again")),
+    ]);
+    assert.deepEqual(unserved.map(([ok, stage, summary]) => [ok, stage, summary]), [[false, "explore", "index.html is a page, and package.json has no start or dev script that serves it: add one that prints the address it serves at"]]);
+    assert.deepEqual(silent.map(([ok, stage]) => [ok, stage]), [[false, "explore"]]);
+    assert.match(silent[0][2], /`pnpm run start` printed no http:\/\/localhost address before it ended/);
+    const root = scratch({ "package.json": manifest({ start: "node server.js" }), "server.js": server, "index.html": page('<script>throw new Error("broken on load")</script>') });
+    const saved = path.join(root, "test/__traces__/bombadil");
+    const broken = await explore(root, remember);
+    assert.deepEqual(broken.map(([ok, stage]) => [ok, stage]), [[false, "explore"]], broken.map((r) => r.join("\n")).join("\n"));
+    assert.match(broken[0][2], /^index\.html: the page breaks noUncaughtExceptions/);
+    assert.ok(fs.existsSync(saved));
+    const replayed = await explore(root, remember);
+    assert.deepEqual(replayed.map(([ok, stage]) => [ok, stage]), [[false, "explore"]], replayed.map((r) => r.join("\n")).join("\n"));
+    assert.match(replayed[0][2], /still breaks, in the replay of test\/__traces__\/bombadil, noUncaughtExceptions/);
+    const unavailable = await exec(process.execPath, ["--input-type=module", "-e",
+      `import { explore } from ${JSON.stringify(path.join(project, "packages/vibestack/src/explore.ts"))}; process.stdout.write(JSON.stringify(await explore(process.cwd(), (_key, run) => run())));`],
+    root, { ...process.env, CHROME: process.execPath });
+    assert.equal(unavailable.status, 0, unavailable.stderr);
+    assert.match(unavailable.stdout, /is kept, to be replayed when it can be/);
+    assert.ok(fs.existsSync(saved));
+    fs.writeFileSync(path.join(root, "index.html"), page(""));
+    toolchain(root);
+    const fixtureModule = pathToFileURL(path.join(root, "vibestack/explore.ts")).href;
+    const realBombadil = path.join(nodeModules, ".bin/bombadil");
+    const normalBudget = `${profile("normal").explore}s`;
+    const receivedBudget = path.join(root, "explore-budget");
+    fs.writeFileSync(path.join(root, "node_modules/.bin/bombadil"), `#!/usr/bin/env node
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { spawnSync } = require("node:child_process");
+
+const args = process.argv.slice(2);
+const launch = (argv) => {
+  const result = spawnSync(${JSON.stringify(realBombadil)}, argv, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  if (result.error) throw result.error;
+  return result;
+};
+import(${JSON.stringify(fixtureModule)}).then(({ explored }) => {
+  const limit = args.indexOf("--time-limit");
+  const isReplay = args.includes("--reproduce");
+  if (isReplay) {
+    assert.equal(limit, -1);
+  } else {
+    assert.notEqual(limit, -1);
+    assert.equal(args[limit + 1], ${JSON.stringify(normalBudget)});
+    assert.ok(args.includes("--exit-on-violation"));
+    fs.writeFileSync(${JSON.stringify(receivedBudget)}, args[limit + 1]);
+  }
+  let result = launch(isReplay ? args : args.toSpliced(limit + 1, 1, "12s"));
+  if (!isReplay && result.status === 0 && explored(0, result.stdout, result.stderr, false).kind === "failed") result = launch(args);
+  process.stdout.write(result.stdout);
+  process.stderr.write(result.stderr);
+  process.exitCode = result.status ?? 1;
+});
+`, { mode: 0o755 });
+    const { explore: fixtureExplore }: { explore: typeof explore } = await import(fixtureModule);
+    const fixed = await fixtureExplore(root, remember);
+    assert.equal(read("explore-budget", root), normalBudget);
+    assert.deepEqual(fixed.map((r) => r.slice(0, 2)), [[true, "explore"], [true, "explore"]], fixed.map((r) => r.join("\n")).join("\n"));
+    assert.match(fixed[1][2], /\b[1-9]\d* actions in \d+ s broke no property/);
+    assert.match(fixed[0][2], /the replay of test\/__traces__\/bombadil (breaks nothing now|no longer applies to the page), so it was removed/);
+    assert.ok(!fs.existsSync(saved));
+    assert.ok(!fs.existsSync(path.join(root, "test")), "an exploration leaves no test/ behind for the next check to give Vitest");
+  });
+
+  test("a deep witness is found in the short sweep before the full search", async () => {
+    const quint = "pure val initial: int = 0\npure def up(n: int): int = n + 1\npure def sometimesLate(n: int): bool = n == 38";
+    const root = oneRule("t", "Counting", quint);
+    const spec = readSpecs(root)[0];
+    const model = await gen(root, spec);
+    const result = await search({ memory: { root, fresh: true, used: new Set() }, model, files: harnessFiles(spec, [spec], model) }, "never_sometimesLate", "step", [20, 40], 180);
+    assert.equal(result.broken, true, result.again);
+    assert.match(result.again, /--max-samples 32 --max-steps 40\b/);
+    assert.equal(result.traces[0]?.at(-1)?.state, 38);
+
+    const rare = oneRule("rare", "Find a rare choice after counting", [
+      "pure val initial: int = 0",
+      "pure def up(n: int): int = n + 1",
+      "pure val tokenValues = 1.to(300)",
+      "pure def canMark(n: int, token: int): bool = n == 38 and token == 1",
+      "pure def mark(n: int, token: int): int = -1",
+      "pure def sometimesMarked(n: int): bool = n == -1",
+    ].join("\n"));
+    const rareModel = await gen(rare, readSpecs(rare)[0]);
+    const found = await search({ memory: { root: rare, fresh: true, used: new Set() }, model: rareModel, files: harnessFiles(readSpecs(rare)[0], readSpecs(rare), rareModel) }, "never_sometimesMarked", "step", [20, 40], 4096);
+    assert.equal(found.broken, true, found.again);
+    assert.match(found.again, /--max-samples 2048 --max-steps 40\b/);
+    assert.equal(found.traces[0]?.at(-1)?.state, -1);
+
+    const lateGuard = oneRule("gate", "Allow completion after counting", [
+      "pure val initial: int = 0",
+      "pure def up(n: int): int = n + 1",
+      "pure def canFinish(n: int): bool = n >= 38",
+      "pure def finish(n: int): int = 0",
+    ].join("\n"));
+    const guardModel = await gen(lateGuard, readSpecs(lateGuard)[0]);
+    const allowed = await search({ memory: { root: lateGuard, fresh: true, used: new Set() }, model: guardModel, files: { ...harnessFiles(readSpecs(lateGuard)[0], readSpecs(lateGuard), guardModel), "gate.guard.run.qnt": { text: guardModel.guardHarness, key: guardModel.guardHarness } }, main: "gate.guard.run.qnt" }, "never_allows_canFinish", "eval_canFinish__1", [20, 40], 180);
+    assert.match(allowed.again, /--step eval_canFinish__1 .* --max-samples 32 --max-steps 40\b/);
+    assert.equal(allowed.broken, true);
+    const trace = allowed.traces[0];
+    assert.deepEqual(trace?.at(-1)?.evaluated, { name: "canFinish", picks: {}, result: true });
+    replay(await import(path.join(lateGuard, "gen/gate.ts")), trace, guardModel);
+    assert.match(allowed.again, /gen\/gate\.guard\.run\.qnt/);
+  });
+
+  test("selected simulations warm the ordinary check in another project and reject failed inputs", async () => {
+    const cache = path.join(scratch({}), "formal-cache");
+    const seedParent = scratch({});
+    const sources = {
+      "spec/base.md": ruleSpec("pure val limit = 2"),
+      "spec/limit.md": ruleSpec('import base as B from "./base"\npure val top = B::limit'),
+      "spec/counter.md": ruleSpec('import limit as L from "./limit"\npure val initial: int = 0\npure def canInc(n: int): bool = n < L::top\npure def inc(n: int): int = n + 1\npure def alwaysBounded(n: int): bool = n <= L::top\npure def sometimesFull(n: int): bool = n == L::top'),
+      "spec/other.md": ruleSpec("pure val initial: int = 0\npure def bump(n: int): int = n + 1\npure def alwaysNonnegative(n: int): bool = n >= 0"),
+    };
+    const selected = ["other", "counter", "other"];
+    const simulations = (project: string, names = selected) => withFormalCache(cache, () => precomputeSimulations(project, readSpecs(project), names));
+    const prepare = (project: string, names = selected) => withFormalCache(cache, () => prepareSimulationReceipts(project, readSpecs(project), names, seedParent));
+    const invalid = ruleSpec("pure val bad = unknownValue");
+    const first = scratch({ ...sources, "spec/untouched.md": invalid });
+    const { results: cold, seedDirectory: coldSeed, partialDirectory: coldPartial } = await prepare(first);
+    assert.equal(coldPartial, undefined);
+    assert.deepEqual([...new Set(cold.map((row) => row.where))], ["spec/other.md", "spec/counter.md"]);
+    assert.ok(cold.every((row) => row.ok) && cold.some((row) => row.stage === "sometimes"), JSON.stringify(cold));
+    assert.ok(cold.some((row) => row.stage === "replay" && row.where === "spec/counter.md"), JSON.stringify(cold));
+    assert.ok(fs.readdirSync(path.join(first, "gen/traces")).some((dir) => dir.startsWith("counter.")));
+    assert.ok(!fs.existsSync(path.join(first, "gen/counter.ts")), "partial precomputation does not publish generated modules");
+    const receipts = fs.readdirSync(cache);
+    assert.ok(receipts.length > 0 && receipts.every(isActionEntry));
+    assert.ok(coldSeed);
+    const names = fs.readdirSync(coldSeed);
+    assert.equal(names.filter(isActionEntry).length, 4);
+    assert.equal(names.filter((name) => name.startsWith("simulate-")).length, 2);
+    assert.equal(names.length, 6);
+    fs.rmSync(first, { recursive: true, force: true });
+
+    const same = scratch(sources);
+    const warm = await withFormalCache(cache, () => runIsolated(same));
+    assert.deepEqual(warm.results.filter(({ stage }) => ["always", "sometimes", "replay"].includes(stage)),
+      [...cold].sort((a, b) => a.where!.localeCompare(b.where!)));
+    assert.ok(!fs.existsSync(path.join(same, "gen/traces")), "ordinary check reused every simulation action");
+    assert.ok(receipts.every((file) => fs.existsSync(path.join(cache, file))));
+
+    const changedSources = { ...sources, "spec/base.md": sources["spec/base.md"].replace("= 2", "= -1") };
+    const changed = scratch(changedSources);
+    const rejected = await prepare(changed);
+    assert.ok(rejected.results.some((row) => row.where === "spec/counter.md" && row.stage === "always" && !row.ok && row.detail.includes("initial")), JSON.stringify(rejected));
+    assert.ok(rejected.results.some((row) => row.where === "spec/other.md" && row.stage === "replay" && row.ok), JSON.stringify(rejected));
+    assert.equal(rejected.seedDirectory, undefined);
+    const partial = rejected.partialDirectory;
+    assert.ok(partial);
+    const partialNames = fs.readdirSync(partial);
+    assert.deepEqual([partialNames.filter(isActionEntry).length, partialNames.filter((name) => name.startsWith("simulate-")).length, partialNames.length], [4, 2, 6]);
+    assert.equal(fs.readdirSync(seedParent).length, 2);
+    fs.rmSync(changed, { recursive: true, force: true });
+
+    const mixed = scratch(changedSources);
+    fs.cpSync(partial, path.join(mixed, ".spec-cache"), { recursive: true });
+    const received = await runIsolated(mixed);
+    assert.deepEqual(received.results.filter(({ stage }) => ["always", "sometimes", "replay"].includes(stage)),
+      [...rejected.results].sort((a, b) => a.where!.localeCompare(b.where!)));
+    assert.ok(received.failed.includes("always"), received.text);
+    assert.ok(!fs.existsSync(path.join(mixed, "gen/traces")), "the ordinary check reused the mixed simulation receipts");
+
+    const typecheck = names.find(isActionEntry);
+    assert.ok(typecheck);
+    const legacy = typecheck.replace(/\.zst$/, ".gz");
+    assert.notEqual(legacy, typecheck);
+    fs.writeFileSync(path.join(cache, legacy), gzipSync(zstdDecompressSync(fs.readFileSync(path.join(cache, typecheck)))));
+    fs.rmSync(path.join(cache, typecheck));
+    const warmProducer = scratch(sources);
+    fs.cpSync(coldSeed, path.join(warmProducer, ".spec-cache"), { recursive: true });
+    const prepared = await prepare(warmProducer);
+    assert.deepEqual(prepared.results, cold);
+    const seed = prepared.seedDirectory;
+    assert.ok(seed && seed !== coldSeed);
+    assert.deepEqual(fs.readdirSync(seed).sort(), [...names.filter((name) => name !== typecheck), legacy].sort());
+    assert.deepEqual(fs.readFileSync(path.join(seed, legacy)), fs.readFileSync(path.join(cache, legacy)));
+
+    const compact = scratch(sources);
+    fs.cpSync(seed, path.join(compact, ".spec-cache"), { recursive: true });
+
+    const fallback = scratch(sources);
+    const restored = path.join(fallback, ".spec-cache");
+    fs.cpSync(seed, restored, { recursive: true });
+    const damaged = names.find((name) => name.startsWith("simulate-"));
+    assert.ok(damaged);
+    fs.writeFileSync(path.join(restored, damaged), "truncated receipt");
+
+    const malformed = scratch({ ...sources, "spec/untouched.md": invalid,
+      "spec/other.md": sources["spec/other.md"].replace("n + 1", "n + 2") });
+
+    const [compactRes, fallbackRes] = await Promise.all([
+      runIsolated(compact),
+      runIsolated(fallback),
+      (async () => {
+        await assert.rejects(simulations(malformed, ["other", "untouched"]), /spec\/untouched.md[^]*unknownValue/);
+        const traces = path.join(malformed, "gen/traces");
+        assert.ok(fs.readdirSync(traces).some((dir) => dir.startsWith("other.inv.probe")), "the already started simulation reached the probe before rejection");
+        assert.ok(!fs.existsSync(path.join(malformed, ".spec-cache/lock")));
+        assert.ok((await simulations(malformed, ["other"])).every((row) => row.ok));
+        await assert.rejects(simulations(same, ["missing"]), /no spec has the module name "missing"/);
+      })(),
+    ]);
+    assert.deepEqual(compactRes.results, warm.results);
+    assert.ok(!fs.existsSync(path.join(compact, "gen/traces")), "the ordinary check reused the compact seed");
+    assert.deepEqual(fallbackRes.results, warm.results);
+    assert.ok(fs.existsSync(path.join(fallback, "gen/traces")), "the ordinary check recomputed a damaged result");
+  });
+
   test("collection operations preserve structural equality, total lookups and exact integer results", async () => {
     const forged = oneRule("forged", "Forged builtin", "pure def std_getOr_forged(m: int -> int, key: int, fallback: int): int = 42\npure def readMap(m: int -> int): int = std_getOr_forged(m, 1, 0)");
     assert.throws(() => parseSpec(forged, "spec/forged.md"), /forged\.md:8: a name beginning std_ is reserved for generated collection operations/);
@@ -318,80 +536,6 @@ pure def finish(entry: Entry): Entry = match entry {
     assert.deepEqual(domain.finish({ tag: "Open", count: 1, status: "Ready" }), { tag: "Open", count: 1, status: "Done" });
   });
 
-  test("the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed", { skip: !["linux-x64", "linux-arm64", "darwin-arm64"].includes(`${process.platform}-${process.arch}`) }, async () => {
-    if (process.env.TURBO_HASH && hostedCachedFixture()) await installChromium("full");
-    const remember: Parameters<typeof explore>[1] = (_fingerprint, run) => run();
-    const page = (script: string) => `<!doctype html><html><head><title>Page</title></head><body><button>Go</button>${script}</body></html>`;
-    const server = 'import http from "node:http"; import fs from "node:fs";\nconst app = http.createServer((_, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(fs.readFileSync("index.html")); });\napp.listen(0, "127.0.0.1", () => console.log(`Local: http://localhost:${app.address().port}/`));\n';
-    const manifest = (scripts: Record<string, string>) => JSON.stringify({ name: "page", private: true, type: "module", packageManager: "pnpm@10.24.0", scripts });
-    assert.deepEqual(await explore(scratch({ "package.json": manifest({ start: "node server.js" }) }), remember), []);
-    const [unserved, silent] = await Promise.all([
-      explore(scratch({ "package.json": manifest({ build: "true" }), "index.html": page("") }), remember),
-      explore(scratch({ "package.json": manifest({ start: "node -e \"console.log('starting')\"" }), "index.html": page(""), "src/main.ts": 'import "../../";' }), () => assert.fail("an enclosing import must exercise the server again")),
-    ]);
-    assert.deepEqual(unserved.map(([ok, stage, summary]) => [ok, stage, summary]), [[false, "explore", "index.html is a page, and package.json has no start or dev script that serves it: add one that prints the address it serves at"]]);
-    assert.deepEqual(silent.map(([ok, stage]) => [ok, stage]), [[false, "explore"]]);
-    assert.match(silent[0][2], /`pnpm run start` printed no http:\/\/localhost address before it ended/);
-    const root = scratch({ "package.json": manifest({ start: "node server.js" }), "server.js": server, "index.html": page('<script>throw new Error("broken on load")</script>') });
-    const saved = path.join(root, "test/__traces__/bombadil");
-    const broken = await explore(root, remember);
-    assert.deepEqual(broken.map(([ok, stage]) => [ok, stage]), [[false, "explore"]], broken.map((r) => r.join("\n")).join("\n"));
-    assert.match(broken[0][2], /^index\.html: the page breaks noUncaughtExceptions/);
-    assert.ok(fs.existsSync(saved));
-    const replayed = await explore(root, remember);
-    assert.deepEqual(replayed.map(([ok, stage]) => [ok, stage]), [[false, "explore"]], replayed.map((r) => r.join("\n")).join("\n"));
-    assert.match(replayed[0][2], /still breaks, in the replay of test\/__traces__\/bombadil, noUncaughtExceptions/);
-    const unavailable = await exec(process.execPath, ["--input-type=module", "-e",
-      `import { explore } from ${JSON.stringify(path.join(project, "packages/vibestack/src/explore.ts"))}; process.stdout.write(JSON.stringify(await explore(process.cwd(), (_key, run) => run())));`],
-    root, { ...process.env, CHROME: process.execPath });
-    assert.equal(unavailable.status, 0, unavailable.stderr);
-    assert.match(unavailable.stdout, /is kept, to be replayed when it can be/);
-    assert.ok(fs.existsSync(saved));
-    fs.writeFileSync(path.join(root, "index.html"), page(""));
-    toolchain(root);
-    const fixtureModule = pathToFileURL(path.join(root, "vibestack/explore.ts")).href;
-    const realBombadil = path.join(nodeModules, ".bin/bombadil");
-    const normalBudget = `${profile("normal").explore}s`;
-    const receivedBudget = path.join(root, "explore-budget");
-    fs.writeFileSync(path.join(root, "node_modules/.bin/bombadil"), `#!/usr/bin/env node
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const { spawnSync } = require("node:child_process");
-
-const args = process.argv.slice(2);
-const launch = (argv) => {
-  const result = spawnSync(${JSON.stringify(realBombadil)}, argv, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-  if (result.error) throw result.error;
-  return result;
-};
-import(${JSON.stringify(fixtureModule)}).then(({ explored }) => {
-  const limit = args.indexOf("--time-limit");
-  const isReplay = args.includes("--reproduce");
-  if (isReplay) {
-    assert.equal(limit, -1);
-  } else {
-    assert.notEqual(limit, -1);
-    assert.equal(args[limit + 1], ${JSON.stringify(normalBudget)});
-    assert.ok(args.includes("--exit-on-violation"));
-    fs.writeFileSync(${JSON.stringify(receivedBudget)}, args[limit + 1]);
-  }
-  let result = launch(isReplay ? args : args.toSpliced(limit + 1, 1, "12s"));
-  if (!isReplay && result.status === 0 && explored(0, result.stdout, result.stderr, false).kind === "failed") result = launch(args);
-  process.stdout.write(result.stdout);
-  process.stderr.write(result.stderr);
-  process.exitCode = result.status ?? 1;
-});
-`, { mode: 0o755 });
-    const { explore: fixtureExplore }: { explore: typeof explore } = await import(fixtureModule);
-    const fixed = await fixtureExplore(root, remember);
-    assert.equal(read("explore-budget", root), normalBudget);
-    assert.deepEqual(fixed.map((r) => r.slice(0, 2)), [[true, "explore"], [true, "explore"]], fixed.map((r) => r.join("\n")).join("\n"));
-    assert.match(fixed[1][2], /\b[1-9]\d* actions in \d+ s broke no property/);
-    assert.match(fixed[0][2], /the replay of test\/__traces__\/bombadil (breaks nothing now|no longer applies to the page), so it was removed/);
-    assert.ok(!fs.existsSync(saved));
-    assert.ok(!fs.existsSync(path.join(root, "test")), "an exploration leaves no test/ behind for the next check to give Vitest");
-  });
-
   test("what Bombadil prints is read as a pass, a broken property, a replay that no longer applies, or why it could not explore", () => {
     const run = "00:00.512 Clicking <button> (x: 10.0, y: 20.0)\n00:01.020 Reloading page\n";
     assert.deepEqual(explored(0, run, "", false), { kind: "held", actions: 2 });
@@ -437,86 +581,6 @@ pure def stepHasOneEffect(before: State, after: State, out: List[int]): bool = o
     const trace = [{ state: domain.initial, out: [] }, { event: { type: "send", n: 4 }, state: emitted.state, out: emitted.out }];
     replay(domain, trace, mailer);
     assert.throws(() => replay({ ...domain, step: (s: unknown, e: unknown) => ({ ...domain.step(s, e), out: [] }) }, trace, mailer), /disagree on what \{"type":"send","n":4\} outputs/);
-  });
-
-  test("conformance observes scalar states, real program traces, and only demands behavior present in the oracle", async () => {
-    const root = oneRule("counter", "Count", "pure val initial: int = 0\npure def canInc(n: int): bool = n < 2\npure def inc(n: int): int = n + 1\npure def alwaysValid(n: int): bool = 0 <= n and n <= 2");
-    const spec = parseSpec(root, "spec/counter.md");
-    const model = await gen(root, spec);
-    const domain = await import(path.join(root, "gen/counter.ts"));
-    const found = conformanceFound(model, spec, [[{ state: 0 }, { event: { type: "inc" }, state: 1 }, { event: { type: "inc" }, state: 2 }]], []);
-    const states = new Map<string, number>();
-    const counting = {
-      reset: () => states.clear(),
-      dispatch: (key: string) => { const n = states.get(key) ?? 0; if (n === 2) return "refused"; states.set(key, n + 1); return "accepted"; },
-      observe: (key: string) => states.get(key) ?? 0,
-    };
-    await conformanceCheck(domain, found, counting, { walks: 3, steps: 6 });
-    // One counter shared by every key: the failure carries its shrunk trace as data, which replays the same way.
-    let shared = 0;
-    const leaky = { reset: () => { shared = 0; }, dispatch: () => { shared++; return "accepted" as const; }, observe: () => shared };
-    const failure = await conformanceCheck(domain, found, leaky, { walks: 1, steps: 1 }).catch((e: unknown) => e);
-    assert.ok(failure instanceof ConformanceError && failure.trace.length === 1 && /should be 0, but the application has 1/.test(failure.message), String(failure));
-    await assert.rejects(replayTrace(domain, found, leaky, failure.trace), ConformanceError);
-    await replayTrace(domain, found, counting, failure.trace);
-    assert.equal(departure(domain, found, [{ state: 0 }, { event: { type: "inc" }, state: 1 }]), undefined);
-    assert.match(departure(domain, found, [{ event: { type: "inc" } }])?.why ?? "", /no observed state/);
-    fs.mkdirSync(path.join(root, "test/traces"), { recursive: true });
-    fs.writeFileSync(path.join(root, "test/traces/counter.jsonl"), '{"state":0}\n{"event":{"type":"inc"},"state":1}\n');
-    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":0,"limit":2}');
-    fs.writeFileSync(path.join(root, "driver.mjs"), 'import fs from "node:fs"; import readline from "node:readline"; let n=0; for await (const line of readline.createInterface({input:process.stdin})) { const request=JSON.parse(line), {offset,limit}=JSON.parse(fs.readFileSync("driver.json","utf8")); if (!request.event) n=0; else if (n<limit) n++; console.log(JSON.stringify({state:n+offset})); }');
-    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({type:"module",scripts:{"driver:counter":`${JSON.stringify(process.execPath)} driver.mjs`}}));
-    const machines = new Map([["counter", { domain, model, found }]]);
-    if (process.platform !== "win32") {
-      const driver = `let state = 0;
-export const options = { keys: ["counter"], walks: 1, steps: 1 };
-export const driver = {
-  reset() { state = 0; },
-  dispatch() { if (state === 2) return "refused"; state++; return "accepted"; },
-  observe() { return state; },
-};`;
-      const file = path.join(root, "test/drivers/counter.ts");
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
-      const checkDriver = async (source: string) => {
-        fs.writeFileSync(file, source);
-        const kept: boolean[] = [];
-        const [result] = await checkTraces(root, machines, {}, async (_, run, keep) => {
-          const value = await run();
-          kept.push(keep(value));
-          return value;
-        }, new Map());
-        return { result, kept };
-      };
-      const passed = await checkDriver(driver);
-      assert.ok(passed.result[0] && passed.result[2].includes("1 walks of seed 1") && passed.result[2].includes("1/1 transitions accepted, 1/1 refused"), passed.result.join("\n"));
-      assert.deepEqual(passed.kept, [true]);
-      const stopped = await checkDriver(`${driver}\nprocess.on("exit", () => process.kill(process.pid, "SIGKILL"));`);
-      assert.equal(stopped.result[0], false, stopped.result.join("\n"));
-      assert.match(stopped.result[3] ?? "", /did not finish: node was killed by SIGKILL[\s\S]*"summary":"1 model path, 1 walks of seed 1 \(1\/1 transitions accepted, 1\/1 refused\)"/);
-      assert.deepEqual(stopped.kept, [false]);
-      const disagreement = await checkDriver(driver.replace("return state;", "return state + 1;"));
-      assert.equal(disagreement.result[0], false, disagreement.result.join("\n"));
-      assert.match(disagreement.result[2], /the program departs from the spec/);
-      assert.deepEqual(disagreement.kept, [false]);
-      fs.rmSync(file);
-    }
-    const departs = async () => (await checkTraces(root, machines, packageScripts(root), (_, ran) => ran(), new Map())).filter(([ok]) => !ok).map(([, , summary, detail]) => `${summary}\n${detail}`);
-    assert.deepEqual(await departs(), []);
-    // A driver that starts elsewhere, or takes the event the spec refuses in the last state of a trace, departs.
-    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":1,"limit":2}');
-    assert.match((await departs()).join(), /^script driver:counter: the program departs[\s\S]*reset/);
-    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":0,"limit":3}');
-    assert.match((await departs()).join(), /^script driver:counter: the program departs[\s\S]*line 4/);
-    // So does a trace the program wrote, at the first line that differs.
-    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":0,"limit":2}');
-    fs.writeFileSync(path.join(root, "test/traces/counter.jsonl"), '{"state":0}\n{"event":{"type":"inc"},"state":2}\n');
-    assert.match((await departs()).join(), /^test\/traces\/counter\.jsonl: the program departs[\s\S]*line 2/);
-
-    const quiet = oneRule("quiet", "Wait", "pure val initial: int = 0\npure def stay(n: int): int = n\npure def alwaysZero(n: int): bool = n == 0");
-    const quietSpec = parseSpec(quiet, "spec/quiet.md"), quietModel = await gen(quiet, quietSpec);
-    await conformanceCheck(await import(path.join(quiet, "gen/quiet.ts")), conformanceFound(quietModel, quietSpec, [[{ state: 0 }, { event: { type: "stay" }, state: 0 }]], []),
-      { reset() {}, dispatch: () => "accepted", observe: () => 0 }, { walks: 1, steps: 2 });
   });
 
   test("model-based conformance paths cover non-sometimes transitions, refusals, and receive probes even with walks: 0", async () => {
@@ -770,103 +834,6 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.ok(updated.failed.includes("model"), updated.text);
   });
 
-  test("selected simulations warm the ordinary check in another project and reject failed inputs", async () => {
-    const cache = path.join(scratch({}), "formal-cache");
-    const seedParent = scratch({});
-    const sources = {
-      "spec/base.md": ruleSpec("pure val limit = 2"),
-      "spec/limit.md": ruleSpec('import base as B from "./base"\npure val top = B::limit'),
-      "spec/counter.md": ruleSpec('import limit as L from "./limit"\npure val initial: int = 0\npure def canInc(n: int): bool = n < L::top\npure def inc(n: int): int = n + 1\npure def alwaysBounded(n: int): bool = n <= L::top\npure def sometimesFull(n: int): bool = n == L::top'),
-      "spec/other.md": ruleSpec("pure val initial: int = 0\npure def bump(n: int): int = n + 1\npure def alwaysNonnegative(n: int): bool = n >= 0"),
-    };
-    const selected = ["other", "counter", "other"];
-    const simulations = (project: string, names = selected) => withFormalCache(cache, () => precomputeSimulations(project, readSpecs(project), names));
-    const prepare = (project: string, names = selected) => withFormalCache(cache, () => prepareSimulationReceipts(project, readSpecs(project), names, seedParent));
-    const invalid = ruleSpec("pure val bad = unknownValue");
-    const first = scratch({ ...sources, "spec/untouched.md": invalid });
-    const { results: cold, seedDirectory: coldSeed, partialDirectory: coldPartial } = await prepare(first);
-    assert.equal(coldPartial, undefined);
-    assert.deepEqual([...new Set(cold.map((row) => row.where))], ["spec/other.md", "spec/counter.md"]);
-    assert.ok(cold.every((row) => row.ok) && cold.some((row) => row.stage === "sometimes"), JSON.stringify(cold));
-    assert.ok(cold.some((row) => row.stage === "replay" && row.where === "spec/counter.md"), JSON.stringify(cold));
-    assert.ok(fs.readdirSync(path.join(first, "gen/traces")).some((dir) => dir.startsWith("counter.")));
-    assert.ok(!fs.existsSync(path.join(first, "gen/counter.ts")), "partial precomputation does not publish generated modules");
-    const receipts = fs.readdirSync(cache);
-    assert.ok(receipts.length > 0 && receipts.every(isActionEntry));
-    assert.ok(coldSeed);
-    const names = fs.readdirSync(coldSeed);
-    assert.equal(names.filter(isActionEntry).length, 4);
-    assert.equal(names.filter((name) => name.startsWith("simulate-")).length, 2);
-    assert.equal(names.length, 6);
-    fs.rmSync(first, { recursive: true, force: true });
-
-    const same = scratch(sources);
-    const warm = await withFormalCache(cache, () => runIsolated(same));
-    assert.deepEqual(warm.results.filter(({ stage }) => ["always", "sometimes", "replay"].includes(stage)),
-      [...cold].sort((a, b) => a.where!.localeCompare(b.where!)));
-    assert.ok(!fs.existsSync(path.join(same, "gen/traces")), "ordinary check reused every simulation action");
-    assert.ok(receipts.every((file) => fs.existsSync(path.join(cache, file))));
-
-    const changedSources = { ...sources, "spec/base.md": sources["spec/base.md"].replace("= 2", "= -1") };
-    const changed = scratch(changedSources);
-    const rejected = await prepare(changed);
-    assert.ok(rejected.results.some((row) => row.where === "spec/counter.md" && row.stage === "always" && !row.ok && row.detail.includes("initial")), JSON.stringify(rejected));
-    assert.ok(rejected.results.some((row) => row.where === "spec/other.md" && row.stage === "replay" && row.ok), JSON.stringify(rejected));
-    assert.equal(rejected.seedDirectory, undefined);
-    const partial = rejected.partialDirectory;
-    assert.ok(partial);
-    const partialNames = fs.readdirSync(partial);
-    assert.deepEqual([partialNames.filter(isActionEntry).length, partialNames.filter((name) => name.startsWith("simulate-")).length, partialNames.length], [4, 2, 6]);
-    assert.equal(fs.readdirSync(seedParent).length, 2);
-    fs.rmSync(changed, { recursive: true, force: true });
-
-    const mixed = scratch(changedSources);
-    fs.cpSync(partial, path.join(mixed, ".spec-cache"), { recursive: true });
-    const received = await runIsolated(mixed);
-    assert.deepEqual(received.results.filter(({ stage }) => ["always", "sometimes", "replay"].includes(stage)),
-      [...rejected.results].sort((a, b) => a.where!.localeCompare(b.where!)));
-    assert.ok(received.failed.includes("always"), received.text);
-    assert.ok(!fs.existsSync(path.join(mixed, "gen/traces")), "the ordinary check reused the mixed simulation receipts");
-
-    const typecheck = names.find(isActionEntry);
-    assert.ok(typecheck);
-    const legacy = typecheck.replace(/\.zst$/, ".gz");
-    assert.notEqual(legacy, typecheck);
-    fs.writeFileSync(path.join(cache, legacy), gzipSync(zstdDecompressSync(fs.readFileSync(path.join(cache, typecheck)))));
-    fs.rmSync(path.join(cache, typecheck));
-    const warmProducer = scratch(sources);
-    fs.cpSync(coldSeed, path.join(warmProducer, ".spec-cache"), { recursive: true });
-    const prepared = await prepare(warmProducer);
-    assert.deepEqual(prepared.results, cold);
-    const seed = prepared.seedDirectory;
-    assert.ok(seed && seed !== coldSeed);
-    assert.deepEqual(fs.readdirSync(seed).sort(), [...names.filter((name) => name !== typecheck), legacy].sort());
-    assert.deepEqual(fs.readFileSync(path.join(seed, legacy)), fs.readFileSync(path.join(cache, legacy)));
-
-    const compact = scratch(sources);
-    fs.cpSync(seed, path.join(compact, ".spec-cache"), { recursive: true });
-    assert.deepEqual((await runIsolated(compact)).results, warm.results);
-    assert.ok(!fs.existsSync(path.join(compact, "gen/traces")), "the ordinary check reused the compact seed");
-
-    const fallback = scratch(sources);
-    const restored = path.join(fallback, ".spec-cache");
-    fs.cpSync(seed, restored, { recursive: true });
-    const damaged = names.find((name) => name.startsWith("simulate-"));
-    assert.ok(damaged);
-    fs.writeFileSync(path.join(restored, damaged), "truncated receipt");
-    assert.deepEqual((await runIsolated(fallback)).results, warm.results);
-    assert.ok(fs.existsSync(path.join(fallback, "gen/traces")), "the ordinary check recomputed a damaged result");
-
-    const malformed = scratch({ ...sources, "spec/untouched.md": invalid,
-      "spec/other.md": sources["spec/other.md"].replace("n + 1", "n + 2") });
-    await assert.rejects(simulations(malformed, ["other", "untouched"]), /spec\/untouched.md[^]*unknownValue/);
-    const traces = path.join(malformed, "gen/traces");
-    assert.ok(fs.readdirSync(traces).some((dir) => dir.startsWith("other.inv.probe")), "the already started simulation reached the probe before rejection");
-    assert.ok(!fs.existsSync(path.join(malformed, ".spec-cache/lock")));
-    assert.ok((await simulations(malformed, ["other"])).every((row) => row.ok));
-    await assert.rejects(simulations(same, ["missing"]), /no spec has the module name "missing"/);
-  });
-
   test("a guard that never refuses its event is reported without failing", async () => {
     // Every reachable lamp has counted its flips, so this guard restates a rule and restricts nothing.
     const { failed, text, said } = await run(fixtures(["lamp"], (f) => {
@@ -1085,46 +1052,6 @@ pure def sometimesMarked(n: int): bool = n == -1`);
     assert.ok(result.said("skipped", /^types, proof,/), result.text);
   });
 
-  test("a deep witness is found in the short sweep before the full search", async () => {
-    const quint = "pure val initial: int = 0\npure def up(n: int): int = n + 1\npure def sometimesLate(n: int): bool = n == 38";
-    const root = oneRule("t", "Counting", quint);
-    const spec = readSpecs(root)[0];
-    const model = await gen(root, spec);
-    const result = await search({ memory: { root, fresh: true, used: new Set() }, model, files: harnessFiles(spec, [spec], model) }, "never_sometimesLate", "step", [20, 40], 180);
-    assert.equal(result.broken, true, result.again);
-    assert.match(result.again, /--max-samples 32 --max-steps 40\b/);
-    assert.equal(result.traces[0]?.at(-1)?.state, 38);
-
-    const rare = oneRule("rare", "Find a rare choice after counting", [
-      "pure val initial: int = 0",
-      "pure def up(n: int): int = n + 1",
-      "pure val tokenValues = 1.to(300)",
-      "pure def canMark(n: int, token: int): bool = n == 38 and token == 1",
-      "pure def mark(n: int, token: int): int = -1",
-      "pure def sometimesMarked(n: int): bool = n == -1",
-    ].join("\n"));
-    const rareModel = await gen(rare, readSpecs(rare)[0]);
-    const found = await search({ memory: { root: rare, fresh: true, used: new Set() }, model: rareModel, files: harnessFiles(readSpecs(rare)[0], readSpecs(rare), rareModel) }, "never_sometimesMarked", "step", [20, 40], 4096);
-    assert.equal(found.broken, true, found.again);
-    assert.match(found.again, /--max-samples 2048 --max-steps 40\b/);
-    assert.equal(found.traces[0]?.at(-1)?.state, -1);
-
-    const lateGuard = oneRule("gate", "Allow completion after counting", [
-      "pure val initial: int = 0",
-      "pure def up(n: int): int = n + 1",
-      "pure def canFinish(n: int): bool = n >= 38",
-      "pure def finish(n: int): int = 0",
-    ].join("\n"));
-    const guardModel = await gen(lateGuard, readSpecs(lateGuard)[0]);
-    const allowed = await search({ memory: { root: lateGuard, fresh: true, used: new Set() }, model: guardModel, files: { ...harnessFiles(readSpecs(lateGuard)[0], readSpecs(lateGuard), guardModel), "gate.guard.run.qnt": { text: guardModel.guardHarness, key: guardModel.guardHarness } }, main: "gate.guard.run.qnt" }, "never_allows_canFinish", "eval_canFinish__1", [20, 40], 180);
-    assert.match(allowed.again, /--step eval_canFinish__1 .* --max-samples 32 --max-steps 40\b/);
-    assert.equal(allowed.broken, true);
-    const trace = allowed.traces[0];
-    assert.deepEqual(trace?.at(-1)?.evaluated, { name: "canFinish", picks: {}, result: true });
-    replay(await import(path.join(lateGuard, "gen/gate.ts")), trace, guardModel);
-    assert.match(allowed.again, /gen\/gate\.guard\.run\.qnt/);
-  });
-
   test("shallow and deep goals each supply a journey and receive their independent search", async () => {
     const root = oneRule("route", "Take one step and then continue", `pure val initial: int = 0
 pure def advance(n: int): int = n + 1
@@ -1187,135 +1114,6 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     const guide = `pure val eval_witness_canAdvance = (${steps.join(", ")})`;
     const [ordinary, guided] = await Promise.all([emit(source), emit([source[0], guide, ...source.slice(1)])]);
     assert.deepEqual(guided, ordinary);
-  });
-
-  test("a concrete witness uses the original guards and rules and supplies its steps to replay", async () => {
-    const modelSource = `pure val initial: int = 0
-pure def publish(n: int, amount: int): int = amount
-pure def canPublish(n: int, amount: int): bool = n == 0 and amount > 0
-pure def finish(n: int): int = n + 1
-pure def canFinish(n: int): bool = n > 0 and n < 42
-pure def alwaysSafe(n: int): bool = n <= 42
-pure def sometimesDone(n: int): bool = n == 42
-pure val witnessIndex = 3
-pure val witnessSender = 4
-pure val witness_fixture = 5
-pure val witness_sometimesDone = 6
-pure def witnessStep_sometimesDone(n: int): int = n`;
-    const example = (source: string, guide: string) => `${source}\npure val eval_witness_sometimesDone = ${guide}`;
-    const fixture = (source: string, guide: string) => oneRule("journey", "Publish then finish", example(source, guide));
-    const runExample = async (root: string) => {
-      const spec = readSpecs(root)[0];
-      const model = await gen(root, spec);
-      const domain = await import(pathToFileURL(path.join(root, "gen", "journey.ts")).href);
-      assert.deepEqual([domain.witnessIndex, domain.witnessSender, domain.witness_fixture, domain.witness_sometimesDone, domain.witnessStep_sometimesDone(7)], [3, 4, 5, 6, 7]);
-      return simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
-    };
-    const original = fixture(modelSource, '(("publish", 41), "finish")');
-    const ordinary = fixture(`${modelSource}\npure val amountValues = Set(43)`, '(("publish", 41), "finish")');
-    const simulateExample = (source: string, guide: string) => runExample(fixture(source, guide));
-    const [reached, denied, unsafe, mistyped, ordinaryFailure] = await Promise.all([
-      runExample(original),
-      simulateExample(modelSource.replace("n == 42", "n == 1"), '("publish", -1)'),
-      simulateExample(modelSource, '(("publish", 43), "finish")'),
-      simulateExample(modelSource, '("publish", "unknown")'),
-      runExample(ordinary),
-    ]);
-    assert.ok(reached.said.some((r) => r.ok && r.summary === "sometimesDone is reachable"), JSON.stringify(reached.said));
-    assert.ok(reached.said.some((r) => r.ok && r.stage === "replay"), JSON.stringify(reached.said));
-    assert.deepEqual(reached.tested?.journeys[0]?.events, [{ type: "publish", amount: 41 }, { type: "finish" }]);
-    assert.ok(denied.said.some((r) => r.ok && r.summary === "sometimesDone is reachable"), JSON.stringify(denied.said));
-    assert.ok(unsafe.said.some((r) => !r.ok && r.stage === "always" && r.detail.includes('publish{"amount":43}')), JSON.stringify(unsafe.said));
-    assert.ok(mistyped.said.some((r) => !r.ok && /Couldn't unify (?:int and str|str and int)/.test(r.detail)), JSON.stringify(mistyped.said));
-    fs.writeFileSync(path.join(original, "spec/journey.md"), ruleSpec(example(modelSource, '(("publish", 42), "finish")'), "Publish then finish"));
-    const edited = await runExample(original);
-    assert.deepEqual(edited.tested?.journeys[0]?.events, [{ type: "publish", amount: 42 }]);
-    const reproduction = "gen/traces/journey.ordinary/journey.run.qnt";
-    const again = ordinaryFailure.said.find((row) => !row.ok && row.detail.includes(`quint run ${reproduction}`));
-    assert.ok(again, JSON.stringify(ordinaryFailure.said));
-    const recovered = await runExample(ordinary);
-    assert.deepEqual(recovered.said, ordinaryFailure.said);
-    const [command] = again.detail.split("\n").filter((line) => line.includes(`quint run ${reproduction}`));
-    const rerun = await tool("quint", command.slice(command.indexOf("quint run ") + "quint ".length).split(" "), ordinary);
-    assert.ok(violated(rerun), rerun.out);
-
-    const guardedPath = (first: string, target = "canFinish") => oneRule("gate", "Allow a reachable transition", [
-      "pure val initial: int = 0",
-      "pure def up(n: int, amount: int): int = n + amount",
-      "pure val amountValues = Set(1)",
-      "pure def canMark(n: int): bool = n >= 38",
-      "pure def mark(n: int): int = n + 1",
-      "pure def canFinish(n: int): bool = n >= 39",
-      "pure def finish(n: int): int = 0",
-      "pure def alwaysSafe(n: int): bool = n <= 500",
-      `pure val eval_witness_${target} = (("up", ${first}), "mark", "finish")`,
-    ].join("\n"));
-    const guidedGuard = async (root: string) => {
-      const spec = readSpecs(root)[0], model = await gen(root, spec);
-      const domain = await import(pathToFileURL(path.join(root, "gen/gate.ts")).href);
-      return simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
-    };
-    const direct = guardedPath("38"), stopped = guardedPath("1");
-    const [complete, fallback, bad] = await Promise.all([guidedGuard(direct), guidedGuard(stopped), guidedGuard(guardedPath("501"))]);
-    for (const result of [complete, fallback]) {
-      assert.ok(result.said.some((r) => r.ok && r.summary.includes("2 of 2 guards allow")), JSON.stringify(result.said));
-      assert.ok(result.said.some((r) => r.ok && r.stage === "replay"));
-    }
-    for (const event of [{ type: "up", amount: 38 }, { type: "mark" }, { type: "finish" }])
-      assert.ok(complete.tested?.events.some((actual) => isDeepStrictEqual(actual, event)), JSON.stringify(complete.tested?.events));
-    const positiveFile = (name: string) => `gen/traces/gate.never_allows_${name}.eval_${name}__1/0.itf.json`;
-    for (const guard of ["canMark", "canFinish"]) {
-      assert.ok(!fs.existsSync(path.join(direct, positiveFile(guard))));
-      assert.ok(fs.existsSync(path.join(stopped, positiveFile(guard))));
-    }
-    assert.ok(bad.said.some((r) => !r.ok && r.stage === "always" && r.detail.includes('up{"amount":501}')), JSON.stringify(bad.said));
-    for (const [root, error] of [
-      [guardedPath("38", "canMark"), /last transition must be guarded by canMark/],
-      [guardedPath("38", "canMissing"), /name a declared .*transition guard/],
-    ] as const) await assert.rejects(gen(root, readSpecs(root)[0]), error);
-
-    const refusalSource = `type Clock = { elapsed: int }
-pure val initial: Clock = { elapsed: 0 }
-pure def canTick(c: Clock, amount: int): bool = amount >= 0
-pure def tick(c: Clock, amount: int): Clock = { elapsed: c.elapsed + amount }
-pure def alwaysNonnegative(c: Clock): bool = c.elapsed >= 0
-pure val amountValues = Set(0, 1)`;
-    const clock = (guide = "") => oneRule("clock", "A tick never goes backward", refusalSource + guide);
-    const refusing = clock("\npure val eval_refuse_canTick = { amount: -1 }");
-    const allowed = clock("\npure val eval_refuse_canTick = { amount: 0 }");
-    const checkClock = async (root: string) => {
-      const spec = readSpecs(root)[0];
-      const model = await gen(root, spec);
-      const domain = await import(pathToFileURL(path.join(root, "gen", "clock.ts")).href);
-      const check = await simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
-      return { model, check };
-    };
-    const [before, after, miss] = await Promise.all([checkClock(clock()), checkClock(refusing), checkClock(allowed)]);
-    assert.ok(before.check.said.some((r) => r.summary.includes("never seen to refuse") && r.summary.includes("canTick")));
-    assert.ok(after.check.said.some((r) => r.ok && r.summary.endsWith("and refuse it in another")));
-    assert.ok(after.check.said.some((r) => r.ok && r.stage === "replay"));
-    assert.deepEqual(miss.check, before.check);
-    assert.deepEqual(after.check.tested, before.check.tested);
-    assert.deepEqual(
-      [after.model.ts, after.model.harness, after.model.guardHarness],
-      [before.model.ts, before.model.harness, before.model.guardHarness],
-    );
-    const candidateRun = "gen/traces/clock.never_refuses_canTick.eval_canTick__2/0.itf.json";
-    const randomProbe = "gen/traces/clock.never_refuses_canTick.probe/0.itf.json";
-    const last = JSON.parse(read(candidateRun, refusing)).states.at(-1);
-    assert.deepEqual(last.outcome, { tag: "Out_canTick", value: false });
-    assert.deepEqual(last["mbt::nondetPicks"].amount.value, { "#bigint": "-1" });
-    assert.ok(fs.existsSync(path.join(allowed, candidateRun)));
-    assert.ok(fs.existsSync(path.join(allowed, randomProbe)));
-    assert.ok(!fs.existsSync(path.join(refusing, randomProbe)));
-    for (const [guide, error] of [
-      ["eval_refuse_canMissing = { amount: -1 }", /name a transition guard/],
-      ["eval_refuse_canTick = { elapsed: -1 }", /needs the argument amount/],
-      ['eval_refuse_canTick = { amount: "no" }', /does not have the type expected/],
-    ] as const) {
-      const root = clock(`\npure val ${guide}`);
-      await assert.rejects(gen(root, readSpecs(root)[0]), error);
-    }
   });
 
   test("hand-written code that changes what it is checked against is refused or flagged", async () => {
@@ -1782,6 +1580,89 @@ export effect function probe() {
     assert.ok(failed.includes("always"), failed.join());
   });
 
+}
+
+function eachCheckB() {
+  test("conformance observes scalar states, real program traces, and only demands behavior present in the oracle", async () => {
+    const root = oneRule("counter", "Count", "pure val initial: int = 0\npure def canInc(n: int): bool = n < 2\npure def inc(n: int): int = n + 1\npure def alwaysValid(n: int): bool = 0 <= n and n <= 2");
+    const spec = parseSpec(root, "spec/counter.md");
+    const model = await gen(root, spec);
+    const domain = await import(path.join(root, "gen/counter.ts"));
+    const found = conformanceFound(model, spec, [[{ state: 0 }, { event: { type: "inc" }, state: 1 }, { event: { type: "inc" }, state: 2 }]], []);
+    const states = new Map<string, number>();
+    const counting = {
+      reset: () => states.clear(),
+      dispatch: (key: string) => { const n = states.get(key) ?? 0; if (n === 2) return "refused"; states.set(key, n + 1); return "accepted"; },
+      observe: (key: string) => states.get(key) ?? 0,
+    };
+    await conformanceCheck(domain, found, counting, { walks: 3, steps: 6 });
+    // One counter shared by every key: the failure carries its shrunk trace as data, which replays the same way.
+    let shared = 0;
+    const leaky = { reset: () => { shared = 0; }, dispatch: () => { shared++; return "accepted" as const; }, observe: () => shared };
+    const failure = await conformanceCheck(domain, found, leaky, { walks: 1, steps: 1 }).catch((e: unknown) => e);
+    assert.ok(failure instanceof ConformanceError && failure.trace.length === 1 && /should be 0, but the application has 1/.test(failure.message), String(failure));
+    await assert.rejects(replayTrace(domain, found, leaky, failure.trace), ConformanceError);
+    await replayTrace(domain, found, counting, failure.trace);
+    assert.equal(departure(domain, found, [{ state: 0 }, { event: { type: "inc" }, state: 1 }]), undefined);
+    assert.match(departure(domain, found, [{ event: { type: "inc" } }])?.why ?? "", /no observed state/);
+    fs.mkdirSync(path.join(root, "test/traces"), { recursive: true });
+    fs.writeFileSync(path.join(root, "test/traces/counter.jsonl"), '{"state":0}\n{"event":{"type":"inc"},"state":1}\n');
+    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":0,"limit":2}');
+    fs.writeFileSync(path.join(root, "driver.mjs"), 'import fs from "node:fs"; import readline from "node:readline"; let n=0; for await (const line of readline.createInterface({input:process.stdin})) { const request=JSON.parse(line), {offset,limit}=JSON.parse(fs.readFileSync("driver.json","utf8")); if (!request.event) n=0; else if (n<limit) n++; console.log(JSON.stringify({state:n+offset})); }');
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({type:"module",scripts:{"driver:counter":`${JSON.stringify(process.execPath)} driver.mjs`}}));
+    const machines = new Map([["counter", { domain, model, found }]]);
+    if (process.platform !== "win32") {
+      const driver = `let state = 0;
+export const options = { keys: ["counter"], walks: 1, steps: 1 };
+export const driver = {
+  reset() { state = 0; },
+  dispatch() { if (state === 2) return "refused"; state++; return "accepted"; },
+  observe() { return state; },
+};`;
+      const file = path.join(root, "test/drivers/counter.ts");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
+      const checkDriver = async (source: string) => {
+        fs.writeFileSync(file, source);
+        const kept: boolean[] = [];
+        const [result] = await checkTraces(root, machines, {}, async (_, run, keep) => {
+          const value = await run();
+          kept.push(keep(value));
+          return value;
+        }, new Map());
+        return { result, kept };
+      };
+      const passed = await checkDriver(driver);
+      assert.ok(passed.result[0] && passed.result[2].includes("1 walks of seed 1") && passed.result[2].includes("1/1 transitions accepted, 1/1 refused"), passed.result.join("\n"));
+      assert.deepEqual(passed.kept, [true]);
+      const stopped = await checkDriver(`${driver}\nprocess.on("exit", () => process.kill(process.pid, "SIGKILL"));`);
+      assert.equal(stopped.result[0], false, stopped.result.join("\n"));
+      assert.match(stopped.result[3] ?? "", /did not finish: node was killed by SIGKILL[\s\S]*"summary":"1 model path, 1 walks of seed 1 \(1\/1 transitions accepted, 1\/1 refused\)"/);
+      assert.deepEqual(stopped.kept, [false]);
+      const disagreement = await checkDriver(driver.replace("return state;", "return state + 1;"));
+      assert.equal(disagreement.result[0], false, disagreement.result.join("\n"));
+      assert.match(disagreement.result[2], /the program departs from the spec/);
+      assert.deepEqual(disagreement.kept, [false]);
+      fs.rmSync(file);
+    }
+    const departs = async () => (await checkTraces(root, machines, packageScripts(root), (_, ran) => ran(), new Map())).filter(([ok]) => !ok).map(([, , summary, detail]) => `${summary}\n${detail}`);
+    assert.deepEqual(await departs(), []);
+    // A driver that starts elsewhere, or takes the event the spec refuses in the last state of a trace, departs.
+    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":1,"limit":2}');
+    assert.match((await departs()).join(), /^script driver:counter: the program departs[\s\S]*reset/);
+    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":0,"limit":3}');
+    assert.match((await departs()).join(), /^script driver:counter: the program departs[\s\S]*line 4/);
+    // So does a trace the program wrote, at the first line that differs.
+    fs.writeFileSync(path.join(root, "driver.json"), '{"offset":0,"limit":2}');
+    fs.writeFileSync(path.join(root, "test/traces/counter.jsonl"), '{"state":0}\n{"event":{"type":"inc"},"state":2}\n');
+    assert.match((await departs()).join(), /^test\/traces\/counter\.jsonl: the program departs[\s\S]*line 2/);
+
+    const quiet = oneRule("quiet", "Wait", "pure val initial: int = 0\npure def stay(n: int): int = n\npure def alwaysZero(n: int): bool = n == 0");
+    const quietSpec = parseSpec(quiet, "spec/quiet.md"), quietModel = await gen(quiet, quietSpec);
+    await conformanceCheck(await import(path.join(quiet, "gen/quiet.ts")), conformanceFound(quietModel, quietSpec, [[{ state: 0 }, { event: { type: "stay" }, state: 0 }]], []),
+      { reset() {}, dispatch: () => "accepted", observe: () => 0 }, { walks: 1, steps: 2 });
+  });
+
   test("lists, nested helpers, an imported library, laws, step rules and the proof ledger work together", async () => {
     const shop = (edit?: (files: Record<string, string>) => void) => shared(fixtures(["lib", "shop"], edit));
     const plainRoot = shop();
@@ -1819,9 +1700,135 @@ export effect function probe() {
     assert.ok(circle.said("model", /import each other in a circle/), circle.text);
   });
 
-}
+  test("a concrete witness uses the original guards and rules and supplies its steps to replay", async () => {
+    const modelSource = `pure val initial: int = 0
+pure def publish(n: int, amount: int): int = amount
+pure def canPublish(n: int, amount: int): bool = n == 0 and amount > 0
+pure def finish(n: int): int = n + 1
+pure def canFinish(n: int): bool = n > 0 and n < 42
+pure def alwaysSafe(n: int): bool = n <= 42
+pure def sometimesDone(n: int): bool = n == 42
+pure val witnessIndex = 3
+pure val witnessSender = 4
+pure val witness_fixture = 5
+pure val witness_sometimesDone = 6
+pure def witnessStep_sometimesDone(n: int): int = n`;
+    const example = (source: string, guide: string) => `${source}\npure val eval_witness_sometimesDone = ${guide}`;
+    const fixture = (source: string, guide: string) => oneRule("journey", "Publish then finish", example(source, guide));
+    const runExample = async (root: string) => {
+      const spec = readSpecs(root)[0];
+      const model = await gen(root, spec);
+      const domain = await import(pathToFileURL(path.join(root, "gen", "journey.ts")).href);
+      assert.deepEqual([domain.witnessIndex, domain.witnessSender, domain.witness_fixture, domain.witness_sometimesDone, domain.witnessStep_sometimesDone(7)], [3, 4, 5, 6, 7]);
+      return simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
+    };
+    const original = fixture(modelSource, '(("publish", 41), "finish")');
+    const ordinary = fixture(`${modelSource}\npure val amountValues = Set(43)`, '(("publish", 41), "finish")');
+    const simulateExample = (source: string, guide: string) => runExample(fixture(source, guide));
+    const [reached, denied, unsafe, mistyped, ordinaryFailure] = await Promise.all([
+      runExample(original),
+      simulateExample(modelSource.replace("n == 42", "n == 1"), '("publish", -1)'),
+      simulateExample(modelSource, '(("publish", 43), "finish")'),
+      simulateExample(modelSource, '("publish", "unknown")'),
+      runExample(ordinary),
+    ]);
+    assert.ok(reached.said.some((r) => r.ok && r.summary === "sometimesDone is reachable"), JSON.stringify(reached.said));
+    assert.ok(reached.said.some((r) => r.ok && r.stage === "replay"), JSON.stringify(reached.said));
+    assert.deepEqual(reached.tested?.journeys[0]?.events, [{ type: "publish", amount: 41 }, { type: "finish" }]);
+    assert.ok(denied.said.some((r) => r.ok && r.summary === "sometimesDone is reachable"), JSON.stringify(denied.said));
+    assert.ok(unsafe.said.some((r) => !r.ok && r.stage === "always" && r.detail.includes('publish{"amount":43}')), JSON.stringify(unsafe.said));
+    assert.ok(mistyped.said.some((r) => !r.ok && /Couldn't unify (?:int and str|str and int)/.test(r.detail)), JSON.stringify(mistyped.said));
+    fs.writeFileSync(path.join(original, "spec/journey.md"), ruleSpec(example(modelSource, '(("publish", 42), "finish")'), "Publish then finish"));
+    const edited = await runExample(original);
+    assert.deepEqual(edited.tested?.journeys[0]?.events, [{ type: "publish", amount: 42 }]);
+    const reproduction = "gen/traces/journey.ordinary/journey.run.qnt";
+    const again = ordinaryFailure.said.find((row) => !row.ok && row.detail.includes(`quint run ${reproduction}`));
+    assert.ok(again, JSON.stringify(ordinaryFailure.said));
+    const recovered = await runExample(ordinary);
+    assert.deepEqual(recovered.said, ordinaryFailure.said);
+    const [command] = again.detail.split("\n").filter((line) => line.includes(`quint run ${reproduction}`));
+    const rerun = await tool("quint", command.slice(command.indexOf("quint run ") + "quint ".length).split(" "), ordinary);
+    assert.ok(violated(rerun), rerun.out);
 
-function eachCheckB() {
+    const guardedPath = (first: string, target = "canFinish") => oneRule("gate", "Allow a reachable transition", [
+      "pure val initial: int = 0",
+      "pure def up(n: int, amount: int): int = n + amount",
+      "pure val amountValues = Set(1)",
+      "pure def canMark(n: int): bool = n >= 38",
+      "pure def mark(n: int): int = n + 1",
+      "pure def canFinish(n: int): bool = n >= 39",
+      "pure def finish(n: int): int = 0",
+      "pure def alwaysSafe(n: int): bool = n <= 500",
+      `pure val eval_witness_${target} = (("up", ${first}), "mark", "finish")`,
+    ].join("\n"));
+    const guidedGuard = async (root: string) => {
+      const spec = readSpecs(root)[0], model = await gen(root, spec);
+      const domain = await import(pathToFileURL(path.join(root, "gen/gate.ts")).href);
+      return simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
+    };
+    const direct = guardedPath("38"), stopped = guardedPath("1");
+    const [complete, fallback, bad] = await Promise.all([guidedGuard(direct), guidedGuard(stopped), guidedGuard(guardedPath("501"))]);
+    for (const result of [complete, fallback]) {
+      assert.ok(result.said.some((r) => r.ok && r.summary.includes("2 of 2 guards allow")), JSON.stringify(result.said));
+      assert.ok(result.said.some((r) => r.ok && r.stage === "replay"));
+    }
+    for (const event of [{ type: "up", amount: 38 }, { type: "mark" }, { type: "finish" }])
+      assert.ok(complete.tested?.events.some((actual) => isDeepStrictEqual(actual, event)), JSON.stringify(complete.tested?.events));
+    const positiveFile = (name: string) => `gen/traces/gate.never_allows_${name}.eval_${name}__1/0.itf.json`;
+    for (const guard of ["canMark", "canFinish"]) {
+      assert.ok(!fs.existsSync(path.join(direct, positiveFile(guard))));
+      assert.ok(fs.existsSync(path.join(stopped, positiveFile(guard))));
+    }
+    assert.ok(bad.said.some((r) => !r.ok && r.stage === "always" && r.detail.includes('up{"amount":501}')), JSON.stringify(bad.said));
+    for (const [root, error] of [
+      [guardedPath("38", "canMark"), /last transition must be guarded by canMark/],
+      [guardedPath("38", "canMissing"), /name a declared .*transition guard/],
+    ] as const) await assert.rejects(gen(root, readSpecs(root)[0]), error);
+
+    const refusalSource = `type Clock = { elapsed: int }
+pure val initial: Clock = { elapsed: 0 }
+pure def canTick(c: Clock, amount: int): bool = amount >= 0
+pure def tick(c: Clock, amount: int): Clock = { elapsed: c.elapsed + amount }
+pure def alwaysNonnegative(c: Clock): bool = c.elapsed >= 0
+pure val amountValues = Set(0, 1)`;
+    const clock = (guide = "") => oneRule("clock", "A tick never goes backward", refusalSource + guide);
+    const refusing = clock("\npure val eval_refuse_canTick = { amount: -1 }");
+    const allowed = clock("\npure val eval_refuse_canTick = { amount: 0 }");
+    const checkClock = async (root: string) => {
+      const spec = readSpecs(root)[0];
+      const model = await gen(root, spec);
+      const domain = await import(pathToFileURL(path.join(root, "gen", "clock.ts")).href);
+      const check = await simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
+      return { model, check };
+    };
+    const [before, after, miss] = await Promise.all([checkClock(clock()), checkClock(refusing), checkClock(allowed)]);
+    assert.ok(before.check.said.some((r) => r.summary.includes("never seen to refuse") && r.summary.includes("canTick")));
+    assert.ok(after.check.said.some((r) => r.ok && r.summary.endsWith("and refuse it in another")));
+    assert.ok(after.check.said.some((r) => r.ok && r.stage === "replay"));
+    assert.deepEqual(miss.check, before.check);
+    assert.deepEqual(after.check.tested, before.check.tested);
+    assert.deepEqual(
+      [after.model.ts, after.model.harness, after.model.guardHarness],
+      [before.model.ts, before.model.harness, before.model.guardHarness],
+    );
+    const candidateRun = "gen/traces/clock.never_refuses_canTick.eval_canTick__2/0.itf.json";
+    const randomProbe = "gen/traces/clock.never_refuses_canTick.probe/0.itf.json";
+    const last = JSON.parse(read(candidateRun, refusing)).states.at(-1);
+    assert.deepEqual(last.outcome, { tag: "Out_canTick", value: false });
+    assert.deepEqual(last["mbt::nondetPicks"].amount.value, { "#bigint": "-1" });
+    assert.ok(fs.existsSync(path.join(allowed, candidateRun)));
+    assert.ok(fs.existsSync(path.join(allowed, randomProbe)));
+    assert.ok(!fs.existsSync(path.join(refusing, randomProbe)));
+    for (const [guide, error] of [
+      ["eval_refuse_canMissing = { amount: -1 }", /name a transition guard/],
+      ["eval_refuse_canTick = { elapsed: -1 }", /needs the argument amount/],
+      ['eval_refuse_canTick = { amount: "no" }', /does not have the type expected/],
+    ] as const) {
+      const root = clock(`\npure val ${guide}`);
+      await assert.rejects(gen(root, readSpecs(root)[0]), error);
+    }
+  });
+
   test("list helpers are expanded into built-in folds, innermost first, without moving a line or touching strings and comments", () => {
     const out = expandListHelpers("pure def f(xs: List[T]): bool =\n  xs.every(t => t.ps.some(p =>\n    p == t.id))\n// xs.some(note in prose)");
     assert.equal(out.split("\n").length, 4);
@@ -4173,7 +4180,7 @@ function theCommandLine() {
   test("an obligation not proved names its rules and leaves a lemma to start from; its acceptance outlives a change of prose and not one of Quint", async () => {
     const root = fixtures(["highest"], (f) => { delete f["spec/highest.proof.dfy"]; });
     const rule = "Running maximum / The highest of a list is at least where it starts";
-    const { results } = await check(root);
+    const { results } = await run(root);
     const unproved = results.find((r) => r.stage === "proof" && !r.ok);
     assert.deepEqual(unproved?.rules, [{ file: "spec/highest.md", key: rule }], results.map(show).join("\n"));
     assert.match(unproved!.detail, /gen\/proof\/highest\/highest\.scaffold\.dfy/);
@@ -4183,7 +4190,7 @@ function theCommandLine() {
     assert.deepEqual(parseProofFile(scaffold, "spec/highest.proof.dfy").map((l) => l.name), ["lawTheHighestIsAtLeastTheStart_ensures"]);
     // A simulated rule's result names it too.
     fs.writeFileSync(path.join(root, "spec/highest.md"), read("spec/highest.md", root).replace(">= start", "> start"));
-    assert.deepEqual((await check(root)).results.find((r) => r.stage === "always" && !r.ok)?.rules, [{ file: "spec/highest.md", key: rule }]);
+    assert.deepEqual((await run(root)).results.find((r) => r.stage === "always" && !r.ok)?.rules, [{ file: "spec/highest.md", key: rule }]);
     fs.writeFileSync(path.join(root, "spec/highest.md"), read("selftest/fixtures/highest.md"));
     const accepted = await run(root, "unproved");
     assert.ok(accepted.said("proof", /^spec\/lock\.json: 1 added, 0 removed/), accepted.text);
@@ -5619,387 +5626,388 @@ assert.equal((await other).status, 0);
     assert.equal(exploreRes.status, 0, exploreRes.stdout + exploreRes.stderr);
   });
 
+
+  test("custom spec.dir accept/check round-trip with citations, -- separator for --timings, LPT flag validation, and watch no-loop on owner gen/", async () => {
+    const cli = path.join(project, "packages/vibestack/src/spec.ts");
+    const custom = scratch({
+      "package.json": JSON.stringify({ name: "custom-spec-dir", private: true, type: "module", scripts: { test: "node -e 0" } }),
+      "tsconfig.json": JSON.stringify({ compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true } }),
+      "vibestack.json": JSON.stringify({
+        mode: "typescript",
+        spec: { dir: "specs", exclude: ["drafts"] },
+        stages: { explore: "skip" },
+      }),
+      "specs/drafts/ignored.md": "# Ignored\n```quint\nbad quint\n```\n",
+      "specs/drafts/ignored.proof.dfy": "lemma Ignored() {}\n",
+      "specs/index.md": [
+        "# Custom",
+        "",
+        "## Story: Keep score",
+        "",
+        "### Score stays nonnegative",
+        "",
+        "```quint",
+        "pure val initial: int = 0",
+        "pure def canInc(n: int): bool = n < 2",
+        "pure def inc(n: int): int = n + 1",
+        "pure def alwaysNonNeg(n: int): bool = n >= 0",
+        "pure def sometimesTwo(n: int): bool = n == 2",
+        "```",
+        "",
+      ].join("\n"),
+      "src/app.ts": [
+        '// specs/index.md, "Score stays nonnegative"',
+        "export const score = (n: number) => n + 1;",
+        "",
+      ].join("\n"),
+      "test/app.test.ts": [
+        '// specs/index.md, "Story: Keep score"',
+        'import { score } from "../src/app.ts";',
+        'const test = (_name: string, fn: () => void) => fn();',
+        'test("keeps score", () => { if (score(0) !== 1) throw new Error("bad"); });',
+        "",
+      ].join("\n"),
+    });
+
+    const accepted = await runCli(cli, custom, "accept");
+    assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
+    assert.ok(fs.existsSync(path.join(custom, "specs/lock.json")), "accept writes lock.json under custom spec.dir");
+
+    const rechecked = await runCli(cli, custom, "check", "--", "--timings");
+    assert.equal(rechecked.status, 0, rechecked.stdout + rechecked.stderr);
+    assert.match(rechecked.stdout, /next: all green/);
+    assert.match(rechecked.stdout, /timings:\n/);
+
+    const badShard = await runCli(cli, custom, "ci", "precompute-simulations", "--shard", "-1", "--shards", "2", "--list");
+    assert.notEqual(badShard.status, 0);
+    assert.match(badShard.stderr + badShard.stdout, /invalid shard parameters/);
+
+    const missingWeights = await runCli(cli, custom, "ci", "precompute-simulations", "--shard", "1", "--shards", "2", "--list", "--weights");
+    assert.notEqual(missingWeights.status, 0);
+    assert.match(missingWeights.stderr + missingWeights.stdout, /requires a value/);
+
+    const watchRoot = scratch({
+      "package.json": JSON.stringify({ name: "watch-owner", private: true, type: "module" }),
+      "vibestack.json": JSON.stringify({ mode: "specs-only" }),
+      "spec/index.md": "# Root\n",
+      "spec/app/index.md": "# App\n\n## Story: Value\n\n### Always one\n\n```quint\npure val one = 1\n```\n",
+      "apps/app/package.json": JSON.stringify({ name: "@watch/app", private: true, type: "module" }),
+    });
+    const watcher = watching(watchRoot);
+    try {
+      await watcher.waitFor(() => watcher.checks() === 1);
+      fs.writeFileSync(path.join(watchRoot, "apps/app/gen/.touch"), "ignored\n");
+      fs.mkdirSync(path.join(watchRoot, "apps/app/.cache"), { recursive: true });
+      fs.writeFileSync(path.join(watchRoot, "apps/app/.cache/tmp.json"), "{}\n");
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      assert.equal(watcher.checks(), 1, "touching owner gen/ or .cache/ must not trigger a spurious watch re-check");
+    } finally {
+      await watcher.stop();
+    }
+
+    const extRoot = scratch({
+      "ext/a/ok.ts": "export const ok = 1;\n",
+      "app/package.json": JSON.stringify({ name: "types-soundness", private: true, type: "module" }),
+      "app/vibestack.json": JSON.stringify({ mode: "typescript", stages: { tests: "skip", explore: "skip" } }),
+      "app/tsconfig.json": JSON.stringify({
+        compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true },
+        include: ["src", "*.config.ts", ".shared/**/*.ts", "../ext/**/*.ts"],
+      }),
+      "app/spec/index.md": "# Sound\n\n## Story: Ok\n\n### One\n\n```quint\npure val one = 1\n```\n",
+      "app/src/index.ts": "export const x = 1;\n",
+    });
+    const extApp = path.join(extRoot, "app");
+    const typesWarm1 = await run(extApp);
+    assert.ok(typesWarm1.said("types", /application typechecks/), typesWarm1.text);
+    const srcDir = path.join(extApp, "src");
+    const stampBeforeTransient = watchStamp(srcDir, false);
+    fs.mkdirSync(path.join(srcDir, "__transient__"));
+    assert.notEqual(watchStamp(srcDir, false), stampBeforeTransient, "adding a subdir inside a watched dir must change watchStamp");
+    fs.rmSync(path.join(srcDir, "__transient__"), { recursive: true, force: true });
+    assert.equal(watchStamp(srcDir, false), stampBeforeTransient, "create+delete inside a watched dir must preserve watchStamp");
+    const typesWarm2 = await run(extApp);
+    assert.ok(typesWarm2.said("types", /application typechecks/), typesWarm2.text);
+
+    fs.mkdirSync(path.join(extApp, ".shared"), { recursive: true });
+    fs.writeFileSync(path.join(extApp, ".shared/broken.ts"), 'export const bad: number = "nope";\n');
+    const typesHidden = await run(extApp);
+    assert.ok(typesHidden.results.some((r) => r.stage === "types" && !r.ok), "adding .shared/broken.ts must invalidate types cache");
+    fs.rmSync(path.join(extApp, ".shared"), { recursive: true, force: true });
+
+    const typesRecovered = await run(extApp);
+    assert.ok(typesRecovered.said("types", /application typechecks/), typesRecovered.text);
+
+    fs.mkdirSync(path.join(extRoot, "ext/b"), { recursive: true });
+    fs.writeFileSync(path.join(extRoot, "ext/b/broken.ts"), 'export const bad: number = "nope";\n');
+    const typesExternal = await run(extApp);
+    assert.ok(typesExternal.results.some((r) => r.stage === "types" && !r.ok), "adding ../ext/b/broken.ts must invalidate types cache");
+    fs.rmSync(path.join(extRoot, "ext/b"), { recursive: true, force: true });
+
+    fs.writeFileSync(path.join(extApp, "broken.config.ts"), 'export const bad: number = "nope";\n');
+    const typesShallowFile = await run(extApp);
+    assert.ok(typesShallowFile.results.some((r) => r.stage === "types" && !r.ok), "adding broken.config.ts in a shallow-watched dir must invalidate types cache");
+    fs.rmSync(path.join(extApp, "broken.config.ts"), { force: true });
+
+    const proofFailRoot = scratch({
+      "package.json": JSON.stringify({
+        name: "proof-fail-skips-tests",
+        private: true,
+        type: "module",
+        scripts: { test: 'node -e "require(\'node:fs\').writeFileSync(\'ran-tests.marker\', \'1\')"' },
+      }),
+      "vibestack.json": JSON.stringify({ mode: "typescript", stages: { explore: "skip" } }),
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true },
+        include: ["src"],
+      }),
+      "spec/index.md": ruleSpec("pure val initial: int = 0\npure def canInc(n: int): bool = n < 2\npure def inc(n: int): int = n + 1\npure def alwaysNonNeg(n: int): bool = n >= 0"),
+      "src/index.ts": "//@ pure\nexport function broken(n: number): number {\n  //@ ensures \\result > n\n  return n;\n}\n",
+    });
+    const proofFailRes = await runCli(cli, proofFailRoot, "check", "--timings");
+    assert.notEqual(proofFailRes.status, 0);
+    assert.match(proofFailRes.stdout, /skipped\s+tests, traces and explore/);
+    assert.doesNotMatch(proofFailRes.stdout, /timings:[\s\S]*\btests\b/, "failed proof must not emit tests phase timing");
+    assert.equal(fs.existsSync(path.join(proofFailRoot, "ran-tests.marker")), false, "failed proof must not execute test script");
+  });
+
+  test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
+    assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
+    assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
+
+    const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });
+    assert.equal(devStage.kind, "dev");
+    assert.match(devStage.stage, /^dev_alice-dev_/);
+    const testStage = resolveStage({ mode: "test", cwd: project, env: { USER: "Bob" } });
+    assert.equal(testStage.kind, "test");
+    assert.match(testStage.stage, /^test_bob_/);
+    const prStage = resolveStage({ cwd: project, env: { GITHUB_EVENT_NAME: "pull_request", PR_NUMBER: "42" } });
+    assert.deepEqual(prStage, { kind: "preview", stage: "pr-42", pr: 42 });
+    const prodStage = resolveStage({ stage: "prod", cwd: project, env: {} });
+    assert.deepEqual(prodStage, { kind: "production", stage: "production" });
+
+    assert.throws(
+      () => assertStageGuard(prStage, { resourceIds: { db: "prod-db-1" }, productionIds: ["prod-db-1"] }),
+      StageGuardError,
+    );
+    assert.throws(
+      () => assertStageGuard(devStage, { domains: ["https://vibestack.fun/"], productionDomains: ["vibestack.fun"] }),
+      StageGuardError,
+    );
+    assert.doesNotThrow(() => assertStageGuard(prodStage, { domains: ["vibestack.fun"], productionDomains: ["vibestack.fun"] }));
+
+    const assetRoot = scratch({
+      "b.txt": "beta",
+      "a/index.html": "<html>ok</html>",
+      ".DS_Store": "ignored",
+    });
+    const hashed1 = hashAssetDirectory(assetRoot);
+    const hashed2 = hashAssetDirectory(assetRoot);
+    assert.equal(hashed1.hash, hashed2.hash);
+    assert.equal(hashed1.fileCount, 2);
+    assert.equal(hashed1.directory, hashed1.path);
+    fs.writeFileSync(path.join(assetRoot, "b.txt"), "gamma");
+    assert.notEqual(hashAssetDirectory(assetRoot).hash, hashed1.hash);
+
+    let verifyAttempts = 0;
+    let seenRedirect: RequestRedirect | undefined;
+    const verified = await verifyDeploymentEndpoints(
+      "https://example.test",
+      [
+        { path: "/health", expectedStatus: 200, expectedCommitSha: "abc1234", timeoutMs: 25_000, expectJson: (v) => typeof v === "object" && v !== null && (v as { ok?: boolean }).ok === true },
+        { path: "/old", redirect: "manual", expectedStatus: 301, expectedHeaders: { location: /\/new$/ } },
+      ],
+      {
+        maxAttempts: 3,
+        initialDelayMs: 0,
+        sleep: () => Promise.resolve(),
+        fetch: (input, init) => {
+          const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+          if (url.endsWith("/old")) {
+            seenRedirect = init?.redirect;
+            return Promise.resolve(new Response(null, { status: 301, headers: { location: "/new" } }));
+          }
+          verifyAttempts += 1;
+          if (verifyAttempts === 1) return Promise.resolve(new Response("warming", { status: 503 }));
+          if (verifyAttempts === 2) {
+            return Promise.resolve(new Response(JSON.stringify({ ok: true, commitSha: "stale000" }), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            }));
+          }
+          return Promise.resolve(new Response(JSON.stringify({ ok: true, commitSha: "abc1234deadbeef" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }));
+        },
+      },
+    );
+    assert.equal(verified.ok, true);
+    assert.equal(verifyAttempts, 3);
+    assert.equal(seenRedirect, "manual");
+
+    const tlaRetry = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { verifyDeploymentEndpoints } from ${JSON.stringify(pathToFileURL(path.join(project, "packages/vibestack/src/alchemy.ts")).href)};
+  let n = 0;
+  const receipt = await verifyDeploymentEndpoints("https://example.test", [{ path: "/health", timeoutMs: 5000 }], {
+    maxAttempts: 2,
+    initialDelayMs: 25,
+    fetch: () => Promise.resolve(new Response(n++ === 0 ? "busy" : "ok", { status: n === 1 ? 503 : 200 })),
+  });
+  console.log(JSON.stringify({ ok: receipt.ok, attempts: receipt.probes[0]?.attempts }));`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(tlaRetry.status, 0, `top-level await retry exited ${String(tlaRetry.status)}: ${tlaRetry.stderr}`);
+    assert.deepEqual(JSON.parse(tlaRetry.stdout.trim()), { ok: true, attempts: 2 });
+
+    interface FakeHyperdriveLookup {
+      readonly [HYPERDRIVE_LOOKUP_TYPE_ID]: true;
+      readonly Type: "Cloudflare.Hyperdrive";
+      readonly LogicalId: string;
+      readonly hyperdriveId: { readonly value: string };
+      readonly name: { readonly value: string };
+      readonly accountId: { readonly value: string };
+      readonly dev: { readonly value: unknown };
+    }
+    const isFakeHyperdriveLookup = (value: unknown): value is FakeHyperdriveLookup =>
+      typeof value === "object" && value !== null && HYPERDRIVE_LOOKUP_TYPE_ID in value;
+    const hdRef = createHyperdriveRef({
+      id: "AppDb",
+      hyperdriveId: "hd-123",
+      accountId: "acct-456",
+      dev: { host: "127.0.0.1", port: 5432 },
+      asOutput: (value) => ({ value }),
+      isConnectionLookup: isFakeHyperdriveLookup,
+    });
+    assert.equal(hdRef.Type, "Cloudflare.Hyperdrive");
+    assert.equal(hdRef.LogicalId, "AppDb");
+    assert.deepEqual(hdRef.hyperdriveId, { value: "hd-123" });
+    assert.deepEqual(hdRef.accountId, { value: "acct-456" });
+    assert.throws(() =>
+      createHyperdriveRef({
+        id: "AppDb",
+        hyperdriveId: "   ",
+        asOutput: (value) => ({ value }),
+        isConnectionLookup: isFakeHyperdriveLookup,
+      }),
+    );
+    assert.throws(() =>
+      createHyperdriveRef({
+        id: "AppDb",
+        hyperdriveId: "hd-123",
+        asOutput: (value) => ({ value }),
+        isConnectionLookup: (_value: unknown): _value is FakeHyperdriveLookup => false,
+      }),
+    );
+
+    const shaMismatch = await verifyDeploymentEndpoints(
+      "https://example.test",
+      [{ path: "/health", expectedStatus: 200, expectJson: (v) => typeof v === "object" && v !== null }],
+      {
+        commitSha: "expected-sha",
+        maxAttempts: 1,
+        throwOnFailure: false,
+        fetch: () => Promise.resolve(new Response(JSON.stringify({ ok: true, commitSha: "wrong-sha" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })),
+      },
+    );
+    assert.equal(shaMismatch.ok, false);
+    assert.match(shaMismatch.probes[0]?.error ?? "", /expected commit SHA "expected-sha"/);
+
+    const r2Store = new Map<string, { text: string; etag: string }>();
+    const s3Client = createR2BucketClient({
+      kind: "s3",
+      accountId: "acct123",
+      bucket: "state-bucket",
+      accessKeyId: "AKIAEXAMPLE",
+      secretAccessKey: "SECRETEXAMPLE",
+      fetch: (input, init) => {
+        assert.ok(init?.signal instanceof AbortSignal);
+        const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
+        const headers = new Headers(init?.headers);
+        assert.match(headers.get("authorization") ?? "", /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE\/\d{8}\/auto\/s3\/aws4_request/);
+        const method = init?.method ?? "GET";
+        const key = decodeURIComponent(url.pathname.replace(/^\/state-bucket\/?/, ""));
+        if (method === "GET" && url.searchParams.get("list-type") === "2") {
+          const prefix = url.searchParams.get("prefix") ?? "";
+          const delimiter = url.searchParams.get("delimiter");
+          const matched = [...r2Store.keys()].filter((k) => k.startsWith(prefix)).sort();
+          if (delimiter) {
+            const children = [...new Set(matched.map((k) => k.slice(prefix.length).split(delimiter)[0]).filter(Boolean))];
+            const body = `<ListBucketResult><IsTruncated>false</IsTruncated>${children.map((c) => `<CommonPrefixes><Prefix>${prefix}${c}${delimiter}</Prefix></CommonPrefixes>`).join("")}</ListBucketResult>`;
+            return Promise.resolve(new Response(body, { status: 200 }));
+          }
+          const body = `<ListBucketResult><IsTruncated>false</IsTruncated>${matched.map((k) => `<Contents><Key>${k.replaceAll("/", "&#x2F;")}</Key></Contents>`).join("")}</ListBucketResult>`;
+          return Promise.resolve(new Response(body, { status: 200 }));
+        }
+        if (method === "PUT") {
+          const existing = r2Store.get(key);
+          if (headers.get("if-none-match") === "*" && existing) return Promise.resolve(new Response("", { status: 412 }));
+          if (headers.get("if-match") && existing?.etag !== headers.get("if-match")) return Promise.resolve(new Response("", { status: 412 }));
+          const text = typeof init?.body === "string" ? init.body : "";
+          const etag = `"v${String(r2Store.size + 1)}"`;
+          r2Store.set(key, { text, etag });
+          return Promise.resolve(new Response("", { status: 200, headers: { etag } }));
+        }
+        if (method === "GET") {
+          const found = r2Store.get(key);
+          if (!found) return Promise.resolve(new Response("", { status: 404 }));
+          return Promise.resolve(new Response(found.text, { status: 200, headers: { etag: found.etag } }));
+        }
+        if (method === "DELETE") {
+          const existing = r2Store.get(key);
+          if (headers.get("if-match") && existing?.etag !== headers.get("if-match")) return Promise.resolve(new Response("", { status: 412 }));
+          r2Store.delete(key);
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        return Promise.resolve(new Response("", { status: 405 }));
+      },
+    });
+    const leaseEtag = await s3Client.write("stack/prod/__lease__.json", '{"token":"a"}', { ifAbsent: true });
+    assert.ok(leaseEtag);
+    assert.equal(await s3Client.write("stack/prod/__lease__.json", '{"token":"b"}', { ifAbsent: true }), undefined);
+    assert.deepEqual(await s3Client.listChildren("stack/"), ["prod"]);
+    assert.deepEqual(await s3Client.listKeys("stack/prod/"), ["stack/prod/__lease__.json"]);
+    assert.equal((await s3Client.read("stack/prod/__lease__.json"))?.version, leaseEtag);
+    await s3Client.delete("stack/prod/__lease__.json", leaseEtag);
+    assert.equal(await s3Client.read("stack/prod/__lease__.json"), undefined);
+
+    const Effect = await import("effect/Effect");
+    const wrappedObjects = makeR2BucketObjects(
+      {
+        kind: "api",
+        accountId: "acct123",
+        bucket: "state-bucket",
+        apiToken: "cf-token",
+        fetch: () => Promise.resolve(new Response(JSON.stringify({ success: true, result: [{ key: "a/b.json" }], result_info: { is_truncated: false } }), { status: 200 })),
+      },
+      {
+        tryPromise: Effect.tryPromise,
+        makeError: ({ message }) => new Error(message),
+      },
+    );
+    assert.deepEqual(await Effect.runPromise(wrappedObjects.listKeys("a/")), ["a/b.json"]);
+
+    const plainRoot = scratch({ "package.json": '{"name":"plain","private":true}\n' });
+    assert.equal(checkAlchemy(plainRoot, {}), undefined);
+    const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
+    const alchemyOffline = checkAlchemy(alchemyRoot, {});
+    assert.equal(alchemyOffline?.name, "alchemy");
+    assert.equal(alchemyOffline?.status, "warn");
+  });
 }
 
 const LANES = Math.min(4, os.availableParallelism());
-const REST_LANES = Math.max(2, Math.ceil(LANES / 2));
+const REST_LANES = LANES;
 const SHARDS = { [toolShards.a]: eachCheckA, [toolShards.b]: eachCheckB };
 describe("the tools", { concurrency: true }, () => {
   describe("the command line and what a failed proof leaves to start from", { concurrency: REST_LANES }, theCommandLine);
   describe("each check catches its own kind of mistake", { concurrency: REST_LANES }, eachCheck);
 });
 
-test("custom spec.dir accept/check round-trip with citations, -- separator for --timings, LPT flag validation, and watch no-loop on owner gen/", async () => {
-  const cli = path.join(project, "packages/vibestack/src/spec.ts");
-  const custom = scratch({
-    "package.json": JSON.stringify({ name: "custom-spec-dir", private: true, type: "module", scripts: { test: "node -e 0" } }),
-    "tsconfig.json": JSON.stringify({ compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true } }),
-    "vibestack.json": JSON.stringify({
-      mode: "typescript",
-      spec: { dir: "specs", exclude: ["drafts"] },
-      stages: { explore: "skip" },
-    }),
-    "specs/drafts/ignored.md": "# Ignored\n```quint\nbad quint\n```\n",
-    "specs/drafts/ignored.proof.dfy": "lemma Ignored() {}\n",
-    "specs/index.md": [
-      "# Custom",
-      "",
-      "## Story: Keep score",
-      "",
-      "### Score stays nonnegative",
-      "",
-      "```quint",
-      "pure val initial: int = 0",
-      "pure def canInc(n: int): bool = n < 2",
-      "pure def inc(n: int): int = n + 1",
-      "pure def alwaysNonNeg(n: int): bool = n >= 0",
-      "pure def sometimesTwo(n: int): bool = n == 2",
-      "```",
-      "",
-    ].join("\n"),
-    "src/app.ts": [
-      '// specs/index.md, "Score stays nonnegative"',
-      "export const score = (n: number) => n + 1;",
-      "",
-    ].join("\n"),
-    "test/app.test.ts": [
-      '// specs/index.md, "Story: Keep score"',
-      'import { score } from "../src/app.ts";',
-      'const test = (_name: string, fn: () => void) => fn();',
-      'test("keeps score", () => { if (score(0) !== 1) throw new Error("bad"); });',
-      "",
-    ].join("\n"),
-  });
-
-  const accepted = await runCli(cli, custom, "accept");
-  assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
-  assert.ok(fs.existsSync(path.join(custom, "specs/lock.json")), "accept writes lock.json under custom spec.dir");
-
-  const rechecked = await runCli(cli, custom, "check", "--", "--timings");
-  assert.equal(rechecked.status, 0, rechecked.stdout + rechecked.stderr);
-  assert.match(rechecked.stdout, /next: all green/);
-  assert.match(rechecked.stdout, /timings:\n/);
-
-  const badShard = await runCli(cli, custom, "ci", "precompute-simulations", "--shard", "-1", "--shards", "2", "--list");
-  assert.notEqual(badShard.status, 0);
-  assert.match(badShard.stderr + badShard.stdout, /invalid shard parameters/);
-
-  const missingWeights = await runCli(cli, custom, "ci", "precompute-simulations", "--shard", "1", "--shards", "2", "--list", "--weights");
-  assert.notEqual(missingWeights.status, 0);
-  assert.match(missingWeights.stderr + missingWeights.stdout, /requires a value/);
-
-  const watchRoot = scratch({
-    "package.json": JSON.stringify({ name: "watch-owner", private: true, type: "module" }),
-    "vibestack.json": JSON.stringify({ mode: "specs-only" }),
-    "spec/index.md": "# Root\n",
-    "spec/app/index.md": "# App\n\n## Story: Value\n\n### Always one\n\n```quint\npure val one = 1\n```\n",
-    "apps/app/package.json": JSON.stringify({ name: "@watch/app", private: true, type: "module" }),
-  });
-  const watcher = watching(watchRoot);
-  try {
-    await watcher.waitFor(() => watcher.checks() === 1);
-    fs.writeFileSync(path.join(watchRoot, "apps/app/gen/.touch"), "ignored\n");
-    fs.mkdirSync(path.join(watchRoot, "apps/app/.cache"), { recursive: true });
-    fs.writeFileSync(path.join(watchRoot, "apps/app/.cache/tmp.json"), "{}\n");
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    assert.equal(watcher.checks(), 1, "touching owner gen/ or .cache/ must not trigger a spurious watch re-check");
-  } finally {
-    await watcher.stop();
-  }
-
-  const extRoot = scratch({
-    "ext/a/ok.ts": "export const ok = 1;\n",
-    "app/package.json": JSON.stringify({ name: "types-soundness", private: true, type: "module" }),
-    "app/vibestack.json": JSON.stringify({ mode: "typescript", stages: { tests: "skip", explore: "skip" } }),
-    "app/tsconfig.json": JSON.stringify({
-      compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true },
-      include: ["src", "*.config.ts", ".shared/**/*.ts", "../ext/**/*.ts"],
-    }),
-    "app/spec/index.md": "# Sound\n\n## Story: Ok\n\n### One\n\n```quint\npure val one = 1\n```\n",
-    "app/src/index.ts": "export const x = 1;\n",
-  });
-  const extApp = path.join(extRoot, "app");
-  const typesWarm1 = await run(extApp);
-  assert.ok(typesWarm1.said("types", /application typechecks/), typesWarm1.text);
-  const srcDir = path.join(extApp, "src");
-  const stampBeforeTransient = watchStamp(srcDir, false);
-  fs.mkdirSync(path.join(srcDir, "__transient__"));
-  assert.notEqual(watchStamp(srcDir, false), stampBeforeTransient, "adding a subdir inside a watched dir must change watchStamp");
-  fs.rmSync(path.join(srcDir, "__transient__"), { recursive: true, force: true });
-  assert.equal(watchStamp(srcDir, false), stampBeforeTransient, "create+delete inside a watched dir must preserve watchStamp");
-  const typesWarm2 = await run(extApp);
-  assert.ok(typesWarm2.said("types", /application typechecks/), typesWarm2.text);
-
-  fs.mkdirSync(path.join(extApp, ".shared"), { recursive: true });
-  fs.writeFileSync(path.join(extApp, ".shared/broken.ts"), 'export const bad: number = "nope";\n');
-  const typesHidden = await run(extApp);
-  assert.ok(typesHidden.results.some((r) => r.stage === "types" && !r.ok), "adding .shared/broken.ts must invalidate types cache");
-  fs.rmSync(path.join(extApp, ".shared"), { recursive: true, force: true });
-
-  const typesRecovered = await run(extApp);
-  assert.ok(typesRecovered.said("types", /application typechecks/), typesRecovered.text);
-
-  fs.mkdirSync(path.join(extRoot, "ext/b"), { recursive: true });
-  fs.writeFileSync(path.join(extRoot, "ext/b/broken.ts"), 'export const bad: number = "nope";\n');
-  const typesExternal = await run(extApp);
-  assert.ok(typesExternal.results.some((r) => r.stage === "types" && !r.ok), "adding ../ext/b/broken.ts must invalidate types cache");
-  fs.rmSync(path.join(extRoot, "ext/b"), { recursive: true, force: true });
-
-  fs.writeFileSync(path.join(extApp, "broken.config.ts"), 'export const bad: number = "nope";\n');
-  const typesShallowFile = await run(extApp);
-  assert.ok(typesShallowFile.results.some((r) => r.stage === "types" && !r.ok), "adding broken.config.ts in a shallow-watched dir must invalidate types cache");
-  fs.rmSync(path.join(extApp, "broken.config.ts"), { force: true });
-
-  const proofFailRoot = scratch({
-    "package.json": JSON.stringify({
-      name: "proof-fail-skips-tests",
-      private: true,
-      type: "module",
-      scripts: { test: 'node -e "require(\'node:fs\').writeFileSync(\'ran-tests.marker\', \'1\')"' },
-    }),
-    "vibestack.json": JSON.stringify({ mode: "typescript", stages: { explore: "skip" } }),
-    "tsconfig.json": JSON.stringify({
-      compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true },
-      include: ["src"],
-    }),
-    "spec/index.md": ruleSpec("pure val initial: int = 0\npure def canInc(n: int): bool = n < 2\npure def inc(n: int): int = n + 1\npure def alwaysNonNeg(n: int): bool = n >= 0"),
-    "src/index.ts": "//@ pure\nexport function broken(n: number): number {\n  //@ ensures \\result > n\n  return n;\n}\n",
-  });
-  const proofFailRes = await runCli(cli, proofFailRoot, "check", "--timings");
-  assert.notEqual(proofFailRes.status, 0);
-  assert.match(proofFailRes.stdout, /skipped\s+tests, traces and explore/);
-  assert.doesNotMatch(proofFailRes.stdout, /timings:[\s\S]*\btests\b/, "failed proof must not emit tests phase timing");
-  assert.equal(fs.existsSync(path.join(proofFailRoot, "ran-tests.marker")), false, "failed proof must not execute test script");
-});
-
-test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
-  assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
-  assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
-
-  const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });
-  assert.equal(devStage.kind, "dev");
-  assert.match(devStage.stage, /^dev_alice-dev_/);
-  const testStage = resolveStage({ mode: "test", cwd: project, env: { USER: "Bob" } });
-  assert.equal(testStage.kind, "test");
-  assert.match(testStage.stage, /^test_bob_/);
-  const prStage = resolveStage({ cwd: project, env: { GITHUB_EVENT_NAME: "pull_request", PR_NUMBER: "42" } });
-  assert.deepEqual(prStage, { kind: "preview", stage: "pr-42", pr: 42 });
-  const prodStage = resolveStage({ stage: "prod", cwd: project, env: {} });
-  assert.deepEqual(prodStage, { kind: "production", stage: "production" });
-
-  assert.throws(
-    () => assertStageGuard(prStage, { resourceIds: { db: "prod-db-1" }, productionIds: ["prod-db-1"] }),
-    StageGuardError,
-  );
-  assert.throws(
-    () => assertStageGuard(devStage, { domains: ["https://vibestack.fun/"], productionDomains: ["vibestack.fun"] }),
-    StageGuardError,
-  );
-  assert.doesNotThrow(() => assertStageGuard(prodStage, { domains: ["vibestack.fun"], productionDomains: ["vibestack.fun"] }));
-
-  const assetRoot = scratch({
-    "b.txt": "beta",
-    "a/index.html": "<html>ok</html>",
-    ".DS_Store": "ignored",
-  });
-  const hashed1 = hashAssetDirectory(assetRoot);
-  const hashed2 = hashAssetDirectory(assetRoot);
-  assert.equal(hashed1.hash, hashed2.hash);
-  assert.equal(hashed1.fileCount, 2);
-  assert.equal(hashed1.directory, hashed1.path);
-  fs.writeFileSync(path.join(assetRoot, "b.txt"), "gamma");
-  assert.notEqual(hashAssetDirectory(assetRoot).hash, hashed1.hash);
-
-  let verifyAttempts = 0;
-  let seenRedirect: RequestRedirect | undefined;
-  const verified = await verifyDeploymentEndpoints(
-    "https://example.test",
-    [
-      { path: "/health", expectedStatus: 200, expectedCommitSha: "abc1234", timeoutMs: 25_000, expectJson: (v) => typeof v === "object" && v !== null && (v as { ok?: boolean }).ok === true },
-      { path: "/old", redirect: "manual", expectedStatus: 301, expectedHeaders: { location: /\/new$/ } },
-    ],
-    {
-      maxAttempts: 3,
-      initialDelayMs: 0,
-      sleep: () => Promise.resolve(),
-      fetch: (input, init) => {
-        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-        if (url.endsWith("/old")) {
-          seenRedirect = init?.redirect;
-          return Promise.resolve(new Response(null, { status: 301, headers: { location: "/new" } }));
-        }
-        verifyAttempts += 1;
-        if (verifyAttempts === 1) return Promise.resolve(new Response("warming", { status: 503 }));
-        if (verifyAttempts === 2) {
-          return Promise.resolve(new Response(JSON.stringify({ ok: true, commitSha: "stale000" }), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          }));
-        }
-        return Promise.resolve(new Response(JSON.stringify({ ok: true, commitSha: "abc1234deadbeef" }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }));
-      },
-    },
-  );
-  assert.equal(verified.ok, true);
-  assert.equal(verifyAttempts, 3);
-  assert.equal(seenRedirect, "manual");
-
-  const tlaRetry = spawnSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `import { verifyDeploymentEndpoints } from ${JSON.stringify(pathToFileURL(path.join(project, "packages/vibestack/src/alchemy.ts")).href)};
-let n = 0;
-const receipt = await verifyDeploymentEndpoints("https://example.test", [{ path: "/health", timeoutMs: 5000 }], {
-  maxAttempts: 2,
-  initialDelayMs: 25,
-  fetch: () => Promise.resolve(new Response(n++ === 0 ? "busy" : "ok", { status: n === 1 ? 503 : 200 })),
-});
-console.log(JSON.stringify({ ok: receipt.ok, attempts: receipt.probes[0]?.attempts }));`,
-    ],
-    { encoding: "utf8" },
-  );
-  assert.equal(tlaRetry.status, 0, `top-level await retry exited ${String(tlaRetry.status)}: ${tlaRetry.stderr}`);
-  assert.deepEqual(JSON.parse(tlaRetry.stdout.trim()), { ok: true, attempts: 2 });
-
-  interface FakeHyperdriveLookup {
-    readonly [HYPERDRIVE_LOOKUP_TYPE_ID]: true;
-    readonly Type: "Cloudflare.Hyperdrive";
-    readonly LogicalId: string;
-    readonly hyperdriveId: { readonly value: string };
-    readonly name: { readonly value: string };
-    readonly accountId: { readonly value: string };
-    readonly dev: { readonly value: unknown };
-  }
-  const isFakeHyperdriveLookup = (value: unknown): value is FakeHyperdriveLookup =>
-    typeof value === "object" && value !== null && HYPERDRIVE_LOOKUP_TYPE_ID in value;
-  const hdRef = createHyperdriveRef({
-    id: "AppDb",
-    hyperdriveId: "hd-123",
-    accountId: "acct-456",
-    dev: { host: "127.0.0.1", port: 5432 },
-    asOutput: (value) => ({ value }),
-    isConnectionLookup: isFakeHyperdriveLookup,
-  });
-  assert.equal(hdRef.Type, "Cloudflare.Hyperdrive");
-  assert.equal(hdRef.LogicalId, "AppDb");
-  assert.deepEqual(hdRef.hyperdriveId, { value: "hd-123" });
-  assert.deepEqual(hdRef.accountId, { value: "acct-456" });
-  assert.throws(() =>
-    createHyperdriveRef({
-      id: "AppDb",
-      hyperdriveId: "   ",
-      asOutput: (value) => ({ value }),
-      isConnectionLookup: isFakeHyperdriveLookup,
-    }),
-  );
-  assert.throws(() =>
-    createHyperdriveRef({
-      id: "AppDb",
-      hyperdriveId: "hd-123",
-      asOutput: (value) => ({ value }),
-      isConnectionLookup: (_value: unknown): _value is FakeHyperdriveLookup => false,
-    }),
-  );
-
-  const shaMismatch = await verifyDeploymentEndpoints(
-    "https://example.test",
-    [{ path: "/health", expectedStatus: 200, expectJson: (v) => typeof v === "object" && v !== null }],
-    {
-      commitSha: "expected-sha",
-      maxAttempts: 1,
-      throwOnFailure: false,
-      fetch: () => Promise.resolve(new Response(JSON.stringify({ ok: true, commitSha: "wrong-sha" }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      })),
-    },
-  );
-  assert.equal(shaMismatch.ok, false);
-  assert.match(shaMismatch.probes[0]?.error ?? "", /expected commit SHA "expected-sha"/);
-
-  const r2Store = new Map<string, { text: string; etag: string }>();
-  const s3Client = createR2BucketClient({
-    kind: "s3",
-    accountId: "acct123",
-    bucket: "state-bucket",
-    accessKeyId: "AKIAEXAMPLE",
-    secretAccessKey: "SECRETEXAMPLE",
-    fetch: (input, init) => {
-      assert.ok(init?.signal instanceof AbortSignal);
-      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
-      const headers = new Headers(init?.headers);
-      assert.match(headers.get("authorization") ?? "", /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE\/\d{8}\/auto\/s3\/aws4_request/);
-      const method = init?.method ?? "GET";
-      const key = decodeURIComponent(url.pathname.replace(/^\/state-bucket\/?/, ""));
-      if (method === "GET" && url.searchParams.get("list-type") === "2") {
-        const prefix = url.searchParams.get("prefix") ?? "";
-        const delimiter = url.searchParams.get("delimiter");
-        const matched = [...r2Store.keys()].filter((k) => k.startsWith(prefix)).sort();
-        if (delimiter) {
-          const children = [...new Set(matched.map((k) => k.slice(prefix.length).split(delimiter)[0]).filter(Boolean))];
-          const body = `<ListBucketResult><IsTruncated>false</IsTruncated>${children.map((c) => `<CommonPrefixes><Prefix>${prefix}${c}${delimiter}</Prefix></CommonPrefixes>`).join("")}</ListBucketResult>`;
-          return Promise.resolve(new Response(body, { status: 200 }));
-        }
-        const body = `<ListBucketResult><IsTruncated>false</IsTruncated>${matched.map((k) => `<Contents><Key>${k.replaceAll("/", "&#x2F;")}</Key></Contents>`).join("")}</ListBucketResult>`;
-        return Promise.resolve(new Response(body, { status: 200 }));
-      }
-      if (method === "PUT") {
-        const existing = r2Store.get(key);
-        if (headers.get("if-none-match") === "*" && existing) return Promise.resolve(new Response("", { status: 412 }));
-        if (headers.get("if-match") && existing?.etag !== headers.get("if-match")) return Promise.resolve(new Response("", { status: 412 }));
-        const text = typeof init?.body === "string" ? init.body : "";
-        const etag = `"v${String(r2Store.size + 1)}"`;
-        r2Store.set(key, { text, etag });
-        return Promise.resolve(new Response("", { status: 200, headers: { etag } }));
-      }
-      if (method === "GET") {
-        const found = r2Store.get(key);
-        if (!found) return Promise.resolve(new Response("", { status: 404 }));
-        return Promise.resolve(new Response(found.text, { status: 200, headers: { etag: found.etag } }));
-      }
-      if (method === "DELETE") {
-        const existing = r2Store.get(key);
-        if (headers.get("if-match") && existing?.etag !== headers.get("if-match")) return Promise.resolve(new Response("", { status: 412 }));
-        r2Store.delete(key);
-        return Promise.resolve(new Response(null, { status: 204 }));
-      }
-      return Promise.resolve(new Response("", { status: 405 }));
-    },
-  });
-  const leaseEtag = await s3Client.write("stack/prod/__lease__.json", '{"token":"a"}', { ifAbsent: true });
-  assert.ok(leaseEtag);
-  assert.equal(await s3Client.write("stack/prod/__lease__.json", '{"token":"b"}', { ifAbsent: true }), undefined);
-  assert.deepEqual(await s3Client.listChildren("stack/"), ["prod"]);
-  assert.deepEqual(await s3Client.listKeys("stack/prod/"), ["stack/prod/__lease__.json"]);
-  assert.equal((await s3Client.read("stack/prod/__lease__.json"))?.version, leaseEtag);
-  await s3Client.delete("stack/prod/__lease__.json", leaseEtag);
-  assert.equal(await s3Client.read("stack/prod/__lease__.json"), undefined);
-
-  const Effect = await import("effect/Effect");
-  const wrappedObjects = makeR2BucketObjects(
-    {
-      kind: "api",
-      accountId: "acct123",
-      bucket: "state-bucket",
-      apiToken: "cf-token",
-      fetch: () => Promise.resolve(new Response(JSON.stringify({ success: true, result: [{ key: "a/b.json" }], result_info: { is_truncated: false } }), { status: 200 })),
-    },
-    {
-      tryPromise: Effect.tryPromise,
-      makeError: ({ message }) => new Error(message),
-    },
-  );
-  assert.deepEqual(await Effect.runPromise(wrappedObjects.listKeys("a/")), ["a/b.json"]);
-
-  const plainRoot = scratch({ "package.json": '{"name":"plain","private":true}\n' });
-  assert.equal(checkAlchemy(plainRoot, {}), undefined);
-  const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
-  const alchemyOffline = checkAlchemy(alchemyRoot, {});
-  assert.equal(alchemyOffline?.name, "alchemy");
-  assert.equal(alchemyOffline?.status, "warn");
-});

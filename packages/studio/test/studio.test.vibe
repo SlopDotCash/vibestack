@@ -1,12 +1,12 @@
 // Journeys through the studio's real server, filesystem and checks. The session's and the outline's rules are proved
 // by `pnpm check`; these cover what the proofs cannot see: HTTP, the files written, the jobs run, and the page's
 // modules as the browser loads them.
-import { assert, describe, it } from "@effect/vitest"
+import { afterAll, assert, describe, it } from "@effect/vitest"
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
-import { chromium } from "playwright"
+import { chromium, type Browser } from "playwright"
 import { ChildProcess } from "effect/process"
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner"
 import { acceptReviews, readSpecs, type Result } from "../../vibestack/src/pipeline.ts"
@@ -61,10 +61,19 @@ effect function studioOn(root: string) {
   return { ...page, url, settled }
 }
 
-/** A browser's page, closed with the scope, and a step on it. */
+let sharedBrowser: Promise<Browser> | undefined
+afterAll(async () => {
+  if (!sharedBrowser) return
+  const b = await sharedBrowser.catch(() => undefined)
+  sharedBrowser = undefined
+  await b?.close()
+})
+
+/** A browser's page in an isolated context, closed with the scope, and a step on it. */
 effect function browse(url: string) {
-  const browser = try acquireRelease(tryPromise(() => chromium.launch()), (b) => promise(() => b.close()))
-  const page = try tryPromise(() => browser.newPage())
+  const browser = try tryPromise(() => (sharedBrowser ??= chromium.launch()))
+  const context = try acquireRelease(tryPromise(() => browser.newContext()), (c) => promise(() => c.close()))
+  const page = try tryPromise(() => context.newPage())
   try tryPromise(() => page.goto(url))
   return { page, on: <A>(f: () => Promise<A>) => tryPromise(f) }
 }
@@ -304,12 +313,9 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     })) }
     const root = try scratch({ "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`), "generated/stories/catalog.json": JSON.stringify(catalog), "design.md": "# Preview\n" })
     const { url } = try studioOn(root)
-    const browser = try acquireRelease(tryPromise(() => chromium.launch()), (b) => promise(() => b.close()))
-    const page = try tryPromise(() => browser.newPage())
-    const on = <A>(f: () => Promise<A>) => tryPromise(f)
-    try on(() => page.goto(url))
+    const { page, on } = try browse(url)
     try on(() => page.getByRole("button", { name: /^Components/ }).click())
-    const value = page.getByRole("spinbutton", { name: "amount", exact: true })
+    const value = try Effect.try(() => page.getByRole("spinbutton", { name: "amount", exact: true }))
     try on(() => value.waitFor())
     const values = [try on(() => value.inputValue())]
     // spec/components.md, "Choosing a story stays within its component and clears prop overrides"

@@ -490,7 +490,8 @@
     "vibestack-studio#gen": {
       "env": ["!VITE_*"],
       "inputs": [
-        "$TURBO_DEFAULT$",
+        "spec/**",
+        "package.json",
         "$TURBO_ROOT$/packages/vibestack/src/*.ts",
         "$TURBO_ROOT$/packages/vibestack/src/gen/**",
         "$TURBO_ROOT$/packages/vibestack/src/proof/**",
