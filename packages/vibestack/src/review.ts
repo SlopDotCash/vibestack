@@ -3,7 +3,7 @@ import path from "node:path";
 import type * as TS from "typescript";
 import { loadConfig } from "./config.ts";
 import { readSpecs, isStd, bareQuint as bare, heading, type Import, type Spec, type Story, type Rule } from "./parse.ts";
-import { short, readSrc, indent, writeWhole, citations, tsApi } from "./util.ts";
+import { short, readSrc, indent, writeWhole, citations, tsApi, type Citation } from "./util.ts";
 import { DECLASSIFY } from "./gen/secrecy.ts";
 
 /**
@@ -180,11 +180,11 @@ const readLock = (root: string, file: string, locks: Map<string, Lock>): Lock =>
 /** The ledger key an item to reconcile is recorded under. */
 export const pendingKey = (p: Pending) => p.rule?.key ?? (p.story ? storyKey(p.story) : p.where.includes("  ") ? p.where.slice(p.where.indexOf("  ") + 2) : "@document");
 
-export function citationLookup(root: string) {
+export function citationLookup(root: string, precomputed?: readonly Citation[]) {
   let byRule: Map<string, string[]> | undefined;
   return (file: string, title: string) => {
     if (!byRule) {
-      const rows = citations(root);
+      const rows = precomputed ?? citations(root);
       byRule = new Map();
       for (const { spec, heading, at } of rows) {
         const key = `${spec}\0${heading}`;

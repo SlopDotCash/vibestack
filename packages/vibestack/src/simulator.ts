@@ -3,7 +3,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-export const SIMULATOR = import.meta.filename;
 export const TABLE = "table.json";
 export const compiledAs = (name: string) => `${name}.expr.json`;
 

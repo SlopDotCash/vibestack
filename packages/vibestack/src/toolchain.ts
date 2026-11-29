@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { executableDigest, InstallationChanged, lasting } from "./installed.ts";
@@ -90,11 +91,19 @@ function treeFiles(directory: string, layout?: Map<string, string>): string[] {
   }).sort();
 }
 
-const treeDigest = (directory: string, files = treeFiles(directory), stamps?: ReadonlyMap<string, string>) =>
-  sha(...files.map((file) => {
+function treeDigest(directory: string, files = treeFiles(directory), stamps?: ReadonlyMap<string, string>, onCompute?: () => void) {
+  const combined = sha(...files.map((file) => {
     const full = path.join(directory, file);
-    return `${file}\0${executableDigest(full, stamps?.get(full))}`;
+    return `${file}\0${stamps?.get(full) ?? fileStamp(full)}`;
   }));
+  const { value, keep } = lasting(`tree-digest ${directory}`, [directory], combined);
+  if (value !== undefined) return value;
+  onCompute?.();
+  return keep(sha(...files.map((file) => {
+    const full = path.join(directory, file);
+    return `${file}\0${createHash("sha256").update(fs.readFileSync(full)).digest("hex")}`;
+  })));
+}
 
 function dafnyInstallation() {
   const launcher = findDafny();
@@ -167,10 +176,11 @@ export function readDafnyInstallation(): DafnyInstall | { at: string; files?: un
   }
 }
 
-export async function readDafnyVersion(inst: DafnyInstall | undefined): Promise<{ version?: string; problem?: string }> {
+export async function readDafnyVersion(inst: DafnyInstall | undefined, onCompute?: () => void): Promise<{ version?: string; problem?: string }> {
   try {
     const installed = inst && lasting(`dafny --version ${inst.files[0]}`, [inst.files[0]], sha(...inst.files.map((f) => inst.stamps.get(f)!)));
     if (installed?.value) return dafnySaid(installed.value);
+    onCompute?.();
     const r = await exec(inst?.launchers[0] ?? findDafny() ?? "dafny", ["--version"], process.cwd());
     const version = r.status === 0 ? r.stdout.match(/\d+\.\d+\.\d+/)?.[0] : undefined;
     if (version && !r.stopped) installed?.keep(version);
@@ -180,13 +190,13 @@ export async function readDafnyVersion(inst: DafnyInstall | undefined): Promise<
   }
 }
 
-export async function readDafnyIdentity(inst: DafnyInstall | undefined) {
+export async function readDafnyIdentity(inst: DafnyInstall | undefined, onCompute?: () => void) {
   const { launchers, assemblies, runtime } = inst ?? dafnyInstallation();
   return {
-    version: (await readDafnyVersion(inst)).version,
+    version: (await readDafnyVersion(inst, onCompute)).version,
     launchers: launchers.map((file) => executableDigest(file, inst?.stamps.get(file))),
-    assemblies: treeDigest(assemblies, inst?.trees.get(assemblies), inst?.stamps),
-    runtime: runtime.map((dir) => [path.basename(dir), treeDigest(dir, inst?.trees.get(dir), inst?.stamps)]),
+    assemblies: treeDigest(assemblies, inst?.trees.get(assemblies), inst?.stamps, onCompute),
+    runtime: runtime.map((dir) => [path.basename(dir), treeDigest(dir, inst?.trees.get(dir), inst?.stamps, onCompute)]),
   };
 }
 
@@ -240,16 +250,21 @@ export async function findVibelangBinary(): Promise<string | null> {
 export async function toolchainFingerprint() {
   let installed: DafnyInstall | { at: string; files?: undefined } | undefined;
   let solverAt: string | undefined;
-  const z3 = await resolveSolver((at) => { solverAt = at; }).catch((error: unknown) => {
-    if (error instanceof SolverUnavailable) return null;
-    throw error;
-  });
-  const compiler = await findVibelangBinary();
+  const [z3, compiler] = await Promise.all([
+    resolveSolver((at) => { solverAt = at; }).catch((error: unknown) => {
+      if (error instanceof SolverUnavailable) return null;
+      throw error;
+    }),
+    findVibelangBinary(),
+  ]);
   fs.accessSync(process.execPath, fs.constants.X_OK);
   if (compiler) fs.accessSync(compiler, fs.constants.X_OK);
   if (z3) fs.accessSync(z3.path, fs.constants.X_OK);
-  const dafny = findDafny() ? await readDafnyIdentity((installed = readDafnyInstallation()).files ? installed : undefined) : null;
-  if ((installed && (installed.files ? !installed.unchanged() : readDafnyInstallation().at !== installed.at))
+  let computedDafny = false;
+  const dafny = findDafny()
+    ? await readDafnyIdentity((installed = readDafnyInstallation()).files ? installed : undefined, () => { computedDafny = true; })
+    : null;
+  if ((installed && (computedDafny || !installed.files) && (installed.files ? !installed.unchanged() : readDafnyInstallation().at !== installed.at))
     || (solverAt !== undefined && solverStamp(solverCandidates()) !== solverAt)) {
     throw new InstallationChanged();
   }

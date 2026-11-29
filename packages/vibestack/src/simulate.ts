@@ -145,25 +145,30 @@ function compiled(harness: Harness): Promise<Record<string, Input> | undefined> 
  */
 export async function simulate(harness: Harness, invariant: string, traces: number, samples: number, step = "step", split = false, steps = STEPS, seed = 1, sampleLimit = samples): Promise<{ broken: boolean; traces: Step[][]; again: string }> {
   const { memory, model, files, main = `${model.name}.run.qnt`, reproduceIn = "gen" } = harness;
-  const dir = `${SIMULATIONS}/${model.name}.${invariant}.${step}`;
+  const suffix = steps !== STEPS || sampleLimit !== samples ? `.${steps}${sampleLimit !== samples ? ".pre" : ""}` : "";
+  const dir = `${SIMULATIONS}/${model.name}.${invariant}.${step}${suffix}`;
   const witness = main === witnessFile(model.name);
   const refusal = main === refusalFile(model.name);
   const parts = await compiled(harness);
   const needed = [TABLE, ...["init", step, invariant].map(compiledAs)];
   const direct = parts && needed.every((f) => Object.hasOwn(parts, f)) ? Object.fromEntries(needed.map((f) => [f, parts[f]])) : undefined;
   const shards = !split ? 1 : Math.max(1, Math.min(MAX_SHARDS, Math.floor(samples / SHARD_SAMPLES)));
+  const found = shards > 1 && traces === 1 ? new AbortController() : undefined;
+  const shardMemory: Memory = found ? { ...memory, actionSignal: memory.actionSignal ? AbortSignal.any([memory.actionSignal, found.signal]) : found.signal } : memory;
   const runs = Array.from({ length: shards }, async (_, k) => {
     const derivedSeed = seedFor(seed, files[main].text, invariant, step, String(samples), String(steps), ...(shards === 1 ? [] : [`${k} of ${shards}`]));
     const args = ["--main", `${model.name}_run`, "--step", step, "--invariant", invariant,
       "--max-samples", String(Math.ceil(sampleLimit / shards)), "--max-steps", String(steps), "--mbt", "--seed", derivedSeed, "--n-threads", "1"];
     const run = ["run", main, ...args, "--n-traces", String(Math.ceil(traces / shards)), "--out-itf", "{seq}.itf.json"];
     const where = shards === 1 ? dir : `${dir}/${k}`;
-    const evaluated = direct && await simulating(memory.root, () => act(memory, "simulator", run, where, direct));
-    const r = evaluated && (completed(evaluated) || evaluated.stopped) ? evaluated : await simulating(memory.root, () => act(memory, "quint", run, where, files));
+    const evaluated = direct && await simulating(shardMemory.root, () => act(shardMemory, "simulator", run, where, direct));
+    const r = evaluated && (completed(evaluated) || evaluated.stopped) ? evaluated : await simulating(shardMemory.root, () => act(shardMemory, "quint", run, where, files));
+    const again = `seed ${derivedSeed}; to simulate again: pnpm exec quint run ${reproduceIn}/${main} ${args.join(" ")}`;
+    if (r.stopped && found?.signal.aborted && !memory.actionSignal?.aborted) return { broken: false, traces: [] as Step[][], again };
     const broken = violated(r);
+    if (broken) found?.abort();
     // In the order Quint wrote them, so that the same simulation always gives the traces in the same order.
     const written = Object.keys(r.files).filter((f) => f.endsWith(".itf.json")).sort((x, y) => parseInt(x, 10) - parseInt(y, 10) || x.localeCompare(y));
-    const again = `seed ${derivedSeed}; to simulate again: pnpm exec quint run ${reproduceIn}/${main} ${args.join(" ")}`;
     // Anything other than "held" or "violated", each with a trace, is Quint failing to run.
     if ((!r.ok && !broken) || !written.length) throw new Error(`quint run did not complete (${again}):\n${r.out.trim()}`);
     return { broken, traces: written.map((f) => readTrace(r.files[f], model, witness, refusal)).filter((t) => t.length), again };
@@ -180,14 +185,15 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
 export async function search(harness: Harness, invariant: string, step = "step", depths = DEPTHS, samples = WITNESS_SAMPLES, seed = 1): ReturnType<typeof simulate> {
   const searches = depths.map((steps) => ({ steps, budget: Math.ceil(samples * STEPS / steps) }));
   if (searches.length > 1) {
-    for (const { steps, budget } of searches) {
-      if (budget <= WITNESS_PREFLIGHT_SAMPLES) continue;
-      const run = await simulate(harness, invariant, 1, budget, step, false, steps, seed, WITNESS_PREFLIGHT_SAMPLES);
-      if (run.broken) return run;
+    const preflights = searches.filter(({ budget }) => budget > WITNESS_PREFLIGHT_SAMPLES);
+    if (preflights.length) {
+      const done = await allDone(preflights.map(({ steps, budget }) => simulate(harness, invariant, 1, budget, step, false, steps, seed, WITNESS_PREFLIGHT_SAMPLES)));
+      const hit = done.find((run) => run.broken);
+      if (hit) return hit;
     }
   }
   let run!: Awaited<ReturnType<typeof simulate>>;
-  for (const { steps, budget } of searches) if ((run = await simulate(harness, invariant, 1, budget, step, false, steps, seed)).broken) break;
+  for (const { steps, budget } of searches) if ((run = await simulate(harness, invariant, 1, budget, step, true, steps, seed)).broken) break;
   return run;
 }
 const SEARCHED = `${WITNESS_SAMPLES} traces of ${STEPS} events and longer ones up to ${DEPTHS.at(-1)}`;
@@ -199,6 +205,7 @@ const SEARCHED = `${WITNESS_SAMPLES} traces of ${STEPS} events and longer ones u
 export function replay(domain: any, trace: Step[], model?: Model) {
   const differ = (what: string) => new Error(`TypeScript and Quint disagree ${what}`);
   const canon = (type: any, value: unknown) => (model ? model.canon(type, value) : value);
+  const evalsByName = model ? new Map(model.evals.map((v) => [v.name, v])) : undefined;
   standIn(domain, trace);
   let s = domain.initial;
   let before = s;
@@ -212,8 +219,8 @@ export function replay(domain: any, trace: Step[], model?: Model) {
       // Where transitions output, `step` returns the state and the output (gen/classify.ts, `Roles.output`).
       [before, s, emitted] = model?.output ? [s, next.state, next.out] : [s, next, []];
       if (model?.output && !isDeepStrictEqual(canon(model.output.out, emitted), out)) throw differ(`on what ${JSON.stringify(event)} outputs in ${JSON.stringify(before)}: TypeScript gives ${JSON.stringify(emitted)}, Quint gives ${JSON.stringify(out)}`);
-    } else if (evaluated && model) {
-      const v = model.evals.find((v) => v.name === evaluated.name)!;
+    } else if (evaluated && evalsByName) {
+      const v = evalsByName.get(evaluated.name)!;
       const args = v.params.map((p) => (p.from === "state" ? s : p.from === "prev" ? before : p.from === "emitted" ? emitted : evaluated.picks[p.name]));
       const got = canon(v.result, domain[v.name](...args));
       if (!isDeepStrictEqual(got, evaluated.result)) throw differ(`on ${v.name}(${args.map((a) => JSON.stringify(a)).join(", ")}): TypeScript gives ${JSON.stringify(got)}, Quint gives ${JSON.stringify(evaluated.result)}`);
@@ -266,19 +273,40 @@ function lasso(domain: any, model: Model, trace: Step[]): { broken?: { rule: str
     if (!memo.has(at)) memo.set(at, domain[rule](trace[i].state, trace[j].state));
     return memo.get(at)!;
   };
+  const allowedSets = trace.map((s) => new Set(s.fair ?? []));
+  const fairEntries = [...model.fair];
   const fair = (loop: number, end: number) => {
-    const allowed = trace.slice(loop, Math.max(end, loop + 1)).map((s) => s.fair ?? []);
-    const taken = trace.slice(loop + 1, end + 1).map((s) => s.event?.type);
-    return [...model.fair].every(([e, how]) => taken.includes(e) || !(how === "weak" ? allowed.every((a) => a.includes(e)) : allowed.some((a) => a.includes(e))));
+    if (!fairEntries.length) return true;
+    const taken = new Set<string>();
+    for (let i = loop + 1; i <= end; i++) {
+      const t = trace[i].event?.type;
+      if (t) taken.add(t);
+    }
+    const stop = Math.max(end, loop + 1);
+    for (const [e, how] of fairEntries) {
+      if (taken.has(e)) continue;
+      if (how === "weak") {
+        let allAllowed = true;
+        for (let i = loop; i < stop; i++) if (!allowedSets[i].has(e)) { allAllowed = false; break; }
+        if (allAllowed) return false;
+      } else {
+        for (let i = loop; i < stop; i++) if (allowedSets[i].has(e)) return false;
+      }
+    }
+    return true;
   };
   for (const [rule, within] of model.within)
     for (let from = 0; from < trace.length; from++)
       for (let end = from, taken = 0; end < trace.length && !relates(rule, from, end); end++)
         if (end > from && trace[end].event && ++taken === within) return { broken: { rule, from, loop: end, end, within }, loops: 0 };
   let loops = 0;
-  for (let end = 0; end < trace.length; end++)
-    for (let loop = 0; loop <= end; loop++) {
-      if (loop < end && keys[loop] !== keys[end]) continue;
+  const seenStates = new Map<string, number[]>();
+  for (let end = 0; end < trace.length; end++) {
+    const prior = seenStates.get(keys[end]);
+    const candidates = prior ? [...prior, end] : [end];
+    if (prior) prior.push(end);
+    else seenStates.set(keys[end], [end]);
+    for (const loop of candidates) {
       if (loop < end) loops++;
       if (!fair(loop, end)) continue;
       for (const rule of model.leadsTo)
@@ -288,6 +316,7 @@ function lasso(domain: any, model: Model, trace: Step[]): { broken?: { rule: str
           if (!answered) return { broken: { rule, from, loop, end }, loops };
         }
     }
+  }
   return { loops };
 }
 

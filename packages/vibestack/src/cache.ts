@@ -41,6 +41,7 @@ type Check = {
   pending: Map<string, Buffer>;
   pendingDafny: Map<string, Buffer>;
   verify: Set<Pick<Program, "unchanged">>;
+  isolatedVerified: Set<Program>;
   solverAt?: string;
   dafnyBytes: number;
   touched: Set<string>;
@@ -124,7 +125,7 @@ function installation(): DafnyInstall | { at: string; files?: undefined } {
 }
 /** Run a check, which reads Dafny's installation once: its final certification checks that installation even after a wholly warm run. */
 export const steady = <T>(run: () => Promise<T>) => {
-  const check: Check = { programs: new Map(), evaluators: new Map(), cacheDirs: new Map(), pending: new Map(), pendingDafny: new Map(), verify: new Set(), touched: new Set(), bytes: 0, dafnyBytes: 0, lastPublished: -Infinity };
+  const check: Check = { programs: new Map(), evaluators: new Map(), cacheDirs: new Map(), pending: new Map(), pendingDafny: new Map(), verify: new Set(), isolatedVerified: new Set(), touched: new Set(), bytes: 0, dafnyBytes: 0, lastPublished: -Infinity };
   return checking.run(check, async () => {
     try {
       const result = await run();
@@ -186,7 +187,7 @@ function shimNode(exe: string, text: string, observe: (file: string) => boolean)
   const executable = (file: string) => {
     if (!observe(file)) return false;
     if (windows) return true;
-    try { fs.accessSync(file, fs.constants.X_OK); return true; } catch { return false; }
+    try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); } catch { return false; }
   };
   const adjacent = path.join(path.dirname(exe), windows ? "node.exe" : "node");
   let chosen = executable(adjacent) ? adjacent : undefined;
@@ -642,6 +643,15 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
   return program;
 }
 
+export function verifyIsolatedProgram(program: Program): boolean {
+  if (!program.verifyIsolated) return true;
+  const check = checking.getStore();
+  if (check?.isolatedVerified.has(program)) return true;
+  if (!program.verifyIsolated()) return false;
+  check?.isolatedVerified.add(program);
+  return true;
+}
+
 export function recoverIsolatedProgram(root: string, tool: keyof typeof TOOL_PACKAGES, current: Program): Program | undefined {
   const meta = programMeta.get(current);
   if (!meta || findBin(tool, root) !== current.exe || !meta.unchangedSource()) {
@@ -650,7 +660,9 @@ export function recoverIsolatedProgram(root: string, tool: keyof typeof TOOL_PAC
   }
   fs.rmSync(meta.index, { force: true });
   latest.delete(meta.latestKey);
-  checking.getStore()?.programs.delete(`${tool}\0${path.resolve(root)}`);
+  const scope = checking.getStore();
+  scope?.programs.delete(`${tool}\0${path.resolve(root)}`);
+  scope?.isolatedVerified.delete(current);
   return installedProgram(root, tool);
 }
 
@@ -753,16 +765,21 @@ function loadTools() {
   }
   return { tools, unsure };
 }
-const { tools, unsure } = loadTools();
-const isUnsure = () => unsure;
+let loadedTools: ReturnType<typeof loadTools> | undefined;
+const getTools = () => loadedTools ??= loadTools();
+const isUnsure = () => getTools().unsure;
 /** The code of these scripts, by their names and tokens. */
-const code = (files: string[]) => sha(...files.sort().map((f) => `${f}\0${tools.get(f)?.code}`)).slice(0, 12);
+const code = (files: string[]) => {
+  const { tools } = getTools();
+  return sha(...files.sort().map((f) => `${f}\0${tools.get(f)?.code}`)).slice(0, 12);
+};
 /** Every tool's script, where it is: a page that runs one of them may run any (explore.ts, `pageInputs`). */
-export const toolScripts = () => [...tools.keys()].map((f) => path.join(import.meta.dirname, f));
+export const toolScripts = () => [...getTools().tools.keys()].map((f) => path.join(import.meta.dirname, f));
 /** The code of every tool, which such a page reads. */
-export const toolsCode = () => code([...tools.keys()]);
+export const toolsCode = () => code([...getTools().tools.keys()]);
 /** The scripts that run when these do. */
 const closure = (...roots: string[]) => {
+  const { tools } = getTools();
   const reached = new Set(roots.map((f) => f + ext));
   for (const f of reached) for (const to of tools.get(f)?.imports ?? []) reached.add(to);
   return [...reached];
@@ -790,6 +807,7 @@ async function toolchainId(root: string, stage: Stage): Promise<string | undefin
   const everything = stage === "tests" || stage === "traces" || stage === "explore";
   const proofVerifier = stage === "prove" ? await verifierIdentity() : "";
   const versions = (stage === "action" || stage === "prove" || stage === "simulate" ? []
+    : stage === "types" ? ["typescript", "vibelang"]
     : ["@informalsystems/quint", "typescript", "vibelang", ...everything ? ["lemmascript"] : []]).map(packageVersion);
   for (const tool of ["quint", "lsc"] as const) {
     if (!everything && !(tool === "quint" ? stage === "simulate" : stage === "prove")) continue;
@@ -805,11 +823,17 @@ async function toolchainId(root: string, stage: Stage): Promise<string | undefin
     if (stage === "action") return `${stage} ${code([`action${ext}`, `run${ext}`])}`;
     const node = `node@${process.versions.node}:${process.platform}:${process.arch}`;
     if (stage === "prove") return [stage, node, code(closure("prove")), ...versions, verifier].join(" ");
-    if (stage === "simulate") return [stage, ...versions, node, code(closure("simulate", "units"))].join(" ");
+    if (stage === "simulate") return [stage, ...versions, node, code(closure("simulate", "gen"))].join(" ");
+    if (stage === "types") {
+      const [typescript, vibelang] = versions;
+      const compiler = await findVibelangBinary();
+      const vibelangId = compiler ? `${vibelang}:${executableDigest(compiler)}` : "no vibelang";
+      return [stage, node, code(closure("run", "util")), typescript, vibelangId].join(" ");
+    }
     const [quint, typescript, vibelang, ...rest] = versions;
     const compiler = await findVibelangBinary();
     const vibelangId = compiler ? `${vibelang}:${executableDigest(compiler)}` : "no vibelang";
-    return [stage, quint, node, code(stage === "explore" ? closure("explore") : [...tools.keys()]), typescript, vibelangId, ...rest, verifier].filter(Boolean).join(" ");
+    return [stage, quint, node, code(stage === "explore" ? closure("explore") : [...getTools().tools.keys()]), typescript, vibelangId, ...rest, verifier].filter(Boolean).join(" ");
   })()));
   // A failed probe is not remembered: the next check probes again.
   id.catch(() => toolchains.delete(known));
@@ -933,14 +957,15 @@ export function store(memory: Memory, raw: Entry, value: unknown, source?: { pro
   }
   const action = source === "dafny" ? undefined : source;
   if (action) {
-    if (!check && !action.program.unchanged()) return;
-    if (action.program.verifyIsolated && !action.program.verifyIsolated()) {
-      if (check) {
+    if (!check) {
+      if (!action.program.unchanged()) return;
+      if (!verifyIsolatedProgram(action.program)) return;
+    } else if (!check.isolatedVerified.has(action.program)) {
+      if (!verifyIsolatedProgram(action.program)) {
         check.changed = true;
         resetPending(check);
         throw new InstallationChanged();
       }
-      return;
     }
   }
   const compact = projected && memory.actionProjection?.encode(value);

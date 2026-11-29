@@ -359,7 +359,7 @@ export async function exec(exe: string, args: string[], cwd: string, env?: NodeJ
         child.stdout.destroy();
         child.stderr.destroy();
       };
-      if (cancellation && !WINDOWS) unabort = addAbortListener(cancellation, () => {
+      if (cancellation) unabort = addAbortListener(cancellation, () => {
         let table = abortedTables.get(cancellation);
         if (!table) abortedTables.set(cancellation, table = processes());
         stop("was canceled after simulation failed", table);
