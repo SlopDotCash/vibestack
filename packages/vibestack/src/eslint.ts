@@ -146,6 +146,7 @@ function toPosix(filePath: string): string {
   return filePath.split(sep).join("/")
 }
 
+const canonicalDirCache = new Map<string, string>()
 function canonicalPath(targetPath: string): string {
   const abs = resolve(targetPath)
   if (existsSync(abs)) return realpathSync(abs)
@@ -157,7 +158,12 @@ function canonicalPath(targetPath: string): string {
     tail.unshift(current.slice(parent.length === 1 ? 1 : parent.length + 1))
     current = parent
   }
-  return join(realpathSync(current), ...tail)
+  let resolved = canonicalDirCache.get(current)
+  if (resolved === undefined) {
+    resolved = realpathSync(current)
+    canonicalDirCache.set(current, resolved)
+  }
+  return join(resolved, ...tail)
 }
 
 function relativePosixPath(canonicalRoot: string, cwd: string, filename: string): RelPath | undefined {
@@ -861,7 +867,7 @@ function createExportsRule(canonicalRoot: string, ratchet: ReadonlyMap<RelPath, 
         Program() {
           const manifest = context.sourceCode.parserServices?.manifest
           if (!manifest) return
-          const rel = relativePosixPath(canonicalRoot, context.cwd, context.filename)
+          const rel = ratchet.size > 0 ? relativePosixPath(canonicalRoot, context.cwd, context.filename) : undefined
           const allowed = rel ? ratchet.get(rel) : undefined
           for (const problem of checkManifestExports(manifest, allowed)) {
             context.report({ loc: problem.loc, message: problem.message })
@@ -876,7 +882,7 @@ function createNoSubpathImportsRule(index: WorkspaceIndex, ratchet: ReadonlyMap<
   return {
     meta: { type: "problem" as const, schema: [] },
     create(context: LintContext) {
-      const rel = relativePosixPath(index.root, context.cwd, context.filename)
+      const rel = ratchet.size > 0 ? relativePosixPath(index.root, context.cwd, context.filename) : undefined
       const allowed = rel ? ratchet.get(rel) : undefined
       const usedAllowed = new Set<SubpathSpecifier>()
 
@@ -1234,9 +1240,13 @@ function createCodePlugin(root: string) {
     && !withinFunction(context.sourceCode.getNodeByRangeIndex(comment.range[0]))
   const leftSchema = { type: "object", additionalProperties: { type: "integer", minimum: 1 } }
   const reportIfExcess = (context: any, node: AstNode, found: any[], kind: "commented" | "scheduled") => {
-    const rel = relativePosixPath(canonicalRoot, context.cwd, context.filename)
     const limits = context.options[0]?.left as Record<string, number> | undefined
-    const allowed = rel && limits && Object.hasOwn(limits, rel) ? limits[rel] : 0
+    if (!limits || Object.keys(limits).length === 0) {
+      for (const problem of found) context.report(problem)
+      return
+    }
+    const rel = relativePosixPath(canonicalRoot, context.cwd, context.filename)
+    const allowed = rel && Object.hasOwn(limits, rel) ? limits[rel] : 0
     if (found.length > allowed) {
       for (const problem of found) context.report(problem)
     } else if (rel && allowed > 0 && found.length < allowed) {
@@ -1261,18 +1271,37 @@ function createCodePlugin(root: string) {
       }
     },
   }
-  const usesIdentifier = (names: RegExp) =>
-    `:matches(Identifier[name=${names}]:not(ImportSpecifier[imported.name=${names}] > Identifier.local):not(ObjectExpression > Property[computed=false][shorthand=false] > Identifier.key), MemberExpression[computed=true] > Literal.property[value=${names}])`
-  const schedulingSelectors: Record<string, string> = {
-    [usesIdentifier(/^use(?:Layout|Insertion)?Effect$/)]: `No effect hooks: shared state lives in the spec-backed Machine (${WRITING_REF}).`,
-    [usesIdentifier(/^(?:setTimeout|setInterval|setImmediate|queueMicrotask|requestAnimationFrame|requestIdleCallback)$/)]: `No timers: wait with Effect in VibeLang, or let the Machine say when (${WRITING_REF}).`,
-  }
+  const effectHookMsg = `No effect hooks: shared state lives in the spec-backed Machine (${WRITING_REF}).`
+  const timerMsg = `No timers: wait with Effect in VibeLang, or let the Machine say when (${WRITING_REF}).`
+  const bannedScheduling = new Map<string, string>([
+    ["useEffect", effectHookMsg],
+    ["useLayoutEffect", effectHookMsg],
+    ["useInsertionEffect", effectHookMsg],
+    ["setTimeout", timerMsg],
+    ["setInterval", timerMsg],
+    ["setImmediate", timerMsg],
+    ["queueMicrotask", timerMsg],
+    ["requestAnimationFrame", timerMsg],
+    ["requestIdleCallback", timerMsg],
+  ])
   const effectsRule = {
     meta: { type: "problem" as const, schema: [{ type: "object", properties: { left: leftSchema }, additionalProperties: false }] },
     create(context: any) {
       const found: any[] = []
       return {
-        ...Object.fromEntries(Object.entries(schedulingSelectors).map(([selector, message]) => [selector, (node: unknown) => found.push({ node, message })])),
+        Identifier(node: any) {
+          const message = bannedScheduling.get(node.name)
+          if (!message) return
+          const parent = node.parent
+          if (parent?.type === "ImportSpecifier" && parent.local === node && parent.imported?.name === node.name) return
+          if (parent?.type === "Property" && parent.key === node && !parent.computed && !parent.shorthand && parent.parent?.type === "ObjectExpression") return
+          found.push({ node, message })
+        },
+        MemberExpression(node: any) {
+          if (!node.computed || node.property?.type !== "Literal" || typeof node.property.value !== "string") return
+          const message = bannedScheduling.get(node.property.value)
+          if (message) found.push({ node: node.property, message })
+        },
         "Program:exit": (node: AstNode) => reportIfExcess(context, node, found, "scheduled"),
       }
     },

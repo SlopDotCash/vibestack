@@ -30,9 +30,14 @@ const noLiteralColors = {
   },
   create(context: DesignContext) {
     const report = (node: DesignNode, value: unknown) => {
-      const within = attribute(node), holder = node.parent?.type === "TemplateLiteral" ? node.parent.parent : node.parent
+      if (typeof value !== "string") return
+      const trimmed = value.trim()
+      if (!trimmed) return
+      const within = attribute(node)
+      if (names.test(within ?? "")) return
+      const holder = node.parent?.type === "TemplateLiteral" ? node.parent.parent : node.parent
       const style = within === "style" || holder?.type === "Property" && colored.test(holder.key?.name ?? "")
-      if (typeof value === "string" && !names.test(within ?? "") && (style ? inStyle : anywhere).test(value.trim())) context.report({ node, messageId: "literal", data: { value } })
+      if ((style ? inStyle : anywhere).test(trimmed)) context.report({ node, messageId: "literal", data: { value } })
     }
     return {
       Program() {

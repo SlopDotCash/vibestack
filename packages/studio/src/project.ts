@@ -261,7 +261,7 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
       if (read.length === resolved.length) tree.parsed = { texts, fileCount: entries.length, specs: read };
     }
     const locks = new Map<string, Lock>();
-    const citedAt = citationLookup(root);
+    const citedAt = citationLookup(root, allCitations);
     return { specs, graphs, review: [...read.flatMap((s) => pending(root, s, read, locks, citedAt).map((p) => reviewItem(p, s.file))), ...[...pendingSpecs(root, read), ...safePendingContracts(root)].map((p) => reviewItem(p))] };
   } catch (e) { return { specs, graphs, review: [], problem: (e as Error).message }; }
 }, [Error]);

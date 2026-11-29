@@ -115,12 +115,20 @@ function lockProject(root: string, cache = cacheDirectory(root)): () => void {
 async function* generating(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>): AsyncGenerator<{ spec: Spec; model: Model; error?: undefined } | { spec: Spec; model?: undefined; error: Error }> {
   const models = new Map<string, Model>();
   const typed = typecheckAll(memory, specs, output, staged);
-  try {
-    for (const spec of specs) {
+  const built = new Map<string, Promise<{ spec: Spec; model: Model; error?: undefined } | { spec: Spec; model?: undefined; error: Error }>>();
+  for (const spec of specs) {
+    const depPromises = spec.imports.map((i) => built.get(i)).filter((p): p is NonNullable<typeof p> => p !== undefined);
+    const task = (async () => {
+      if (depPromises.length) await Promise.all(depPromises);
       const missing = spec.imports.find((i) => !models.has(i));
-      yield missing ? { spec, error: new Error(`it imports ${missing}, which is not a valid model`) }
-        : await typed.get(spec.name)!.then((ir) => ({ spec, model: generated(output, spec, ir, models, staged) })).catch((error: Error) => ({ spec, error }));
-    }
+      if (missing) return { spec, error: new Error(`it imports ${missing}, which is not a valid model`) };
+      return typed.get(spec.name)!.then((ir) => ({ spec, model: generated(output, spec, ir, models, staged) })).catch((error: Error) => ({ spec, error }));
+    })();
+    void task.catch(() => {});
+    built.set(spec.name, task);
+  }
+  try {
+    for (const spec of specs) yield await built.get(spec.name)!;
   } finally {
     // A caller that stops early must not restore gen/ while a typecheck still writes into it.
     await Promise.allSettled(typed.values());
@@ -316,42 +324,54 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
       proofTexts.set(u.unit, proofText);
       let recalled!: (hit: boolean) => void;
       remembering.set(u.unit, new Promise((settle) => { recalled = settle; }));
-      const proving = (axioms: Offered[], discarded?: () => boolean) => remembered<Proof | typeof abandonedProof>(proofMemory, entry(root, "prove", [JSON.stringify({ ...u, text: undefined }), proofText ?? "", proofText === undefined ? "" : libraryFor(lib, proofText) ?? "", JSON.stringify(axioms)]),
+      const proving = (axioms: Offered[], discarded?: () => boolean, signal: AbortSignal = stopped) => remembered<Proof | typeof abandonedProof>({ ...proofMemory, actionSignal: signal }, entry(root, "prove", [JSON.stringify({ ...u, text: undefined }), proofText ?? "", proofText === undefined ? "" : libraryFor(lib, proofText) ?? "", JSON.stringify(axioms)]),
         (memory) => {
           recalled(false);
-          if (stopped.aborted) return abandonedProof;
-          return prove(memory, u, { proof: proofText === undefined ? undefined : { file: u.proofFile, text: proofText }, lib, axioms }, () => stopped.aborted || !!discarded?.());
-        }, (p) => !stopped.aborted && p !== abandonedProof && !p.errors.length);
+          if (signal.aborted) return abandonedProof;
+          return prove(memory, u, { proof: proofText === undefined ? undefined : { file: u.proofFile, text: proofText }, lib, axioms }, () => signal.aborted || !!discarded?.());
+        }, (p) => !signal.aborted && p !== abandonedProof && !p.errors.length);
       running.set(u.unit, (async () => {
         const imports = proofText === undefined ? [] : u.imports.lemmas;
         const offered = imports.map(({ fn }) => ({ fn }));
         const settled = (await Promise.all(imports.map(({ from }) => remembering.get(from) ?? Promise.resolve(false)))).every(Boolean);
         let discarded = false;
-        const first = settled ? undefined : proving(offered, () => discarded);
-        // A clause of an imported lemma is offered only if its own unit proved it, in this run; none of them is if
-        // one of the lemma's failures is not one of its clauses. A lemma its unit does not generate has none.
-        const resolving = Promise.all(imports.map(async ({ fn, def, from }) => {
-          const p = await running.get(from)?.catch(() => undefined);
-          if (!p || p.errors.length) {
-            discarded = true;
-            return undefined;
-          }
-          const clauses = ensuresOf(p.dfy, `${def}_ensures`).map((c) => `${def}: ${c}`);
-          const failed = p.unproved.filter((x) => x.startsWith(`${def}: `));
-          const known = failed.every((x) => clauses.includes(x));
-          const clausesProved = clauses.map((c) => known && !failed.includes(c));
-          discarded ||= clausesProved.includes(false);
-          return { fn, proved: clausesProved };
-        }));
-        await Promise.allSettled(first ? [first, resolving] : [resolving]);
-        if (stopped.aborted) return;
-        const resolved = await resolving;
-        const proof = discarded ? await proving(resolved.filter((r): r is Required<Offered> => !!r?.proved.length))
-          : await (first ?? proving(offered));
-        if (stopped.aborted) return;
-        if (proof === abandonedProof) throw new Error(`the selected proof of ${u.unit} was abandoned`);
-        proved.set(u.unit, proof);
-        return proof;
+        const speculative = settled ? undefined : new AbortController();
+        const onStop = speculative ? () => speculative.abort() : undefined;
+        if (onStop) stopped.addEventListener("abort", onStop, { once: true });
+        if (speculative && stopped.aborted) speculative.abort();
+        const discardSpeculative = () => {
+          discarded = true;
+          speculative?.abort();
+        };
+        try {
+          const first = settled ? undefined : proving(offered, () => discarded, speculative!.signal);
+          // A clause of an imported lemma is offered only if its own unit proved it, in this run; none of them is if
+          // one of the lemma's failures is not one of its clauses. A lemma its unit does not generate has none.
+          const resolving = Promise.all(imports.map(async ({ fn, def, from }) => {
+            const p = await running.get(from)?.catch(() => undefined);
+            if (!p || p.errors.length) {
+              discardSpeculative();
+              return undefined;
+            }
+            const clauses = ensuresOf(p.dfy, `${def}_ensures`).map((c) => `${def}: ${c}`);
+            const failed = p.unproved.filter((x) => x.startsWith(`${def}: `));
+            const known = failed.every((x) => clauses.includes(x));
+            const clausesProved = clauses.map((c) => known && !failed.includes(c));
+            if (clausesProved.includes(false)) discardSpeculative();
+            return { fn, proved: clausesProved };
+          }));
+          await Promise.allSettled(first ? [first, resolving] : [resolving]);
+          if (stopped.aborted) return;
+          const resolved = await resolving;
+          const proof = discarded ? await proving(resolved.filter((r): r is Required<Offered> => !!r?.proved.length))
+            : await (first ?? proving(offered));
+          if (stopped.aborted) return;
+          if (proof === abandonedProof) throw new Error(`the selected proof of ${u.unit} was abandoned`);
+          proved.set(u.unit, proof);
+          return proof;
+        } finally {
+          if (onStop) stopped.removeEventListener("abort", onStop);
+        }
       })().finally(() => recalled(true)));
     }
     // Every unit finishes, whatever another one does, before anything is reported.

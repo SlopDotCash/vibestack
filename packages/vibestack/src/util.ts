@@ -42,14 +42,18 @@ const sidecarSource = /^(.*?)(?:\.vibex?\.[^./]+\.d\.ts|\.d\.vibex?\.tsx?|\.d\.t
 const FILE_DIGEST_CACHE_LIMIT = 16_384;
 const fileDigestCache = new Map<string, { stamp: string; sha: string; genImport?: boolean }>();
 
-function statEntry(file: string): { stamp: string; sha: string; genImport?: boolean } | undefined {
+function statEntry(file: string, checkGen?: (text: string) => boolean): { stamp: string; sha: string; genImport?: boolean } | undefined {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   if (!stat) return undefined;
   const at = formatStamp(stat);
   const cached = fileDigestCache.get(file);
   if (cached && cached.stamp === at) return cached;
   const bytes = fs.readFileSync(file);
-  const entry = { stamp: at, sha: createHash("sha256").update(bytes).digest("hex") };
+  const entry: { stamp: string; sha: string; genImport?: boolean } = {
+    stamp: at,
+    sha: createHash("sha256").update(bytes).digest("hex"),
+    ...(checkGen ? { genImport: checkGen(bytes.toString("utf8")) } : {}),
+  };
   if (!fileDigestCache.has(file) && fileDigestCache.size >= FILE_DIGEST_CACHE_LIMIT) {
     fileDigestCache.clear();
   }
@@ -423,14 +427,12 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
   const served = (file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((dir) => file.startsWith(`${dir}/`));
   const update = (from: string, file: string, checkGenImport: boolean): boolean => {
     const full = path.join(from, file);
-    const entry = statEntry(full);
+    const hasGenImport = (text: string) => [...text.matchAll(SPECIFIER)].some(([, to]) => path.posix.join(path.posix.dirname(file), to).startsWith("gen/"));
+    const entry = statEntry(full, checkGenImport ? hasGenImport : undefined);
     if (!entry) throw new Error(`ENOENT: no such file or directory, open '${full}'`);
     hash.update(`${file}\0${entry.sha}\0`);
     if (!checkGenImport) return false;
-    if (entry.genImport === undefined) {
-      const text = fs.readFileSync(full, "utf8");
-      entry.genImport = [...text.matchAll(SPECIFIER)].some(([, to]) => path.posix.join(path.posix.dirname(file), to).startsWith("gen/"));
-    }
+    if (entry.genImport === undefined) entry.genImport = hasGenImport(fs.readFileSync(full, "utf8"));
     return entry.genImport;
   };
   for (const { directory: from, name } of workspacePackages(root)) {

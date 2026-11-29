@@ -594,7 +594,6 @@ async function verifyAgain(memory: Memory, dir: string, spliced: Spliced, file: 
   }
   const name = file.replace(/\.dfy$/, `.${tag}.dfy`);
   const text = `${derived.join("\n")}\n`;
-  fs.writeFileSync(path.join(dir, name), text);
   const csv = name.replace(/\.dfy$/, ".csv");
   const { out, files } = await act(memory, "dafny", [...verifyArgs(text, solverPath), "--isolate-assertions", "--log-format", `csv;LogFileName=${csv}`, "--filter-symbol", prefix, name],
     path.join(dir, tag), { [name]: { text, key: text } });
@@ -780,23 +779,26 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
   fs.mkdirSync(dir, { recursive: true });
   // A configuration of our own, so that one further up cannot redirect the proof or relax it, and a TypeScript
   // project of our own, so that the project's tsconfig.json cannot add files, globals or options to it.
-  const sources = (text: string): Record<string, Input> => Object.fromEntries(Object.entries({
-    [u.unit]: text,
-    "lemmascript.json": JSON.stringify({ "unread-annotations": "error", "run-log": false }),
-    "tsconfig.json": JSON.stringify({
-      compilerOptions: { target: "es2023", lib: ["es2023"], module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true, types: [] },
-      files: [u.unit],
-    }),
-  }).map(([f, t]) => [f, { text: t, key: t }]));
+  const sources = (text: string, key = text): Record<string, Input> => ({
+    [u.unit]: { text, key },
+    "lemmascript.json": { text: JSON.stringify({ "unread-annotations": "error", "run-log": false }), key: JSON.stringify({ "unread-annotations": "error", "run-log": false }) },
+    "tsconfig.json": (() => {
+      const cfg = JSON.stringify({
+        compilerOptions: { target: "es2023", lib: ["es2023"], module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true, types: [] },
+        files: [u.unit],
+      });
+      return { text: cfg, key: cfg };
+    })(),
+  });
   let total = 0;
   const result = (errors: string[], log: string, dfy = ""): Proof => ({ total, unproved: [], exhausted: [], resting: {}, errors, log, dfy, scaffold: "" });
   // What imported units proved, and the library, are only of use to a proof file. The imported modules are generated
   // again beside the unit, with their obligations, for the lemmas that state them.
-  const lsc = async (at: string, text: string) => {
-    const { ok, out, files } = await act(memory, "lsc", ["gen", "--backend=dafny", u.unit], path.join(dir, at), sources(text));
+  const lsc = async (at: string, text: string, key = text) => {
+    const { ok, out, files } = await act(memory, "lsc", ["gen", "--backend=dafny", u.unit], path.join(dir, at), sources(text, key));
     return { out, gen: ok ? files[`${file}.gen`] : undefined };
   };
-  const [generated, imported] = await allDone([lsc("gen", u.text), offered.proof && offered.axioms.length ? lsc("imported", u.imports.text) : undefined]);
+  const [generated, imported] = await allDone([lsc("gen", u.text, u.meaning), offered.proof && offered.axioms.length ? lsc("imported", u.imports.text) : undefined]);
   for (const g of [generated, imported]) if (g && !g.gen) return result([lastLines(g.out) || "lsc generated nothing"], g.out);
   const gen = generated.gen!;
   const prelude = await helperNames(memory);

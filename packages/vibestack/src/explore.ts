@@ -44,15 +44,40 @@ const isFile = (file: string) => { try { return fs.statSync(file).isFile(); } ca
 const isDirectory = (dir: string) => { try { return fs.statSync(dir).isDirectory(); } catch { return false; } };
 
 /** The workspace package `name` as seen from `from`: its directory, or nothing for a package installed from a registry or not installed. */
-function workspacePackage(from: string, name: string): string | undefined {
-  for (let dir = path.dirname(from); ; dir = path.dirname(dir)) {
-    const at = path.join(dir, "node_modules", name);
-    if (fs.existsSync(path.join(at, "package.json"))) {
-      const real = fs.realpathSync(at);
-      return real.split(path.sep).includes("node_modules") ? undefined : real;
+function makeWorkspaceLookup() {
+  const dirEntries = new Map<string, Set<string> | null>();
+  const scopeEntries = new Map<string, Set<string> | null>();
+  const readDirSet = (dir: string, cache: Map<string, Set<string> | null>) => {
+    let entries = cache.get(dir);
+    if (entries !== undefined) return entries;
+    try { entries = new Set(fs.readdirSync(dir)); } catch { entries = null; }
+    cache.set(dir, entries);
+    return entries;
+  };
+  const hasEntry = (dir: string, name: string): boolean => {
+    const nm = path.join(dir, "node_modules");
+    const top = readDirSet(nm, dirEntries);
+    if (!top) return false;
+    if (!name.startsWith("@")) return top.has(name);
+    const slash = name.indexOf("/");
+    if (slash < 0) return false;
+    const scope = name.slice(0, slash);
+    if (!top.has(scope)) return false;
+    const scoped = readDirSet(path.join(nm, scope), scopeEntries);
+    return scoped !== null && scoped.has(name.slice(slash + 1));
+  };
+  return (from: string, name: string): string | undefined => {
+    for (let dir = path.dirname(from); ; dir = path.dirname(dir)) {
+      if (hasEntry(dir, name)) {
+        const at = path.join(dir, "node_modules", name);
+        if (fs.existsSync(path.join(at, "package.json"))) {
+          const real = fs.realpathSync(at);
+          return real.split(path.sep).includes("node_modules") ? undefined : real;
+        }
+      }
+      if (dir === path.dirname(dir)) return undefined;
     }
-    if (dir === path.dirname(dir)) return undefined;
-  }
+  };
 }
 
 /** The files a workspace package offers: what it exports, its entry points and its executables, or all it ships where it declares none. */
@@ -100,6 +125,7 @@ function isVitePublicBase(from: string, literal: RegExpMatchArray): boolean {
  */
 export function pageInputs(root: string, mode: TestProfile = "normal"): string | undefined {
   const base = fs.realpathSync(root);
+  const workspacePackage = makeWorkspaceLookup();
   /** Each file the page reads, and whether it runs, so that what it names is read too, or is only scanned as text. */
   const reads = new Map<string, boolean>();
   const queue: string[] = [];

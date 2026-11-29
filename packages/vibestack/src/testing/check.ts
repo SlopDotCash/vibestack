@@ -163,10 +163,14 @@ function readTests(text: string, file?: string): { generated: boolean; tests: { 
     blocks.push({ from: i, to });
   });
   const ranges = [...statements, ...blocks];
+  const innerCache = new Map<object, number>();
   /** Where the code of a statement or test that comes before the first test inside it ends. */
   const inner = (r: { from: number; to: number }) => {
-    let end = r.to + 1;
+    let end = innerCache.get(r);
+    if (end !== undefined) return end;
+    end = r.to + 1;
     for (const b of blocks) if (b !== r && b.from >= r.from && b.to <= r.to && b.from < end) end = b.from;
+    innerCache.set(r, end);
     return end;
   };
   const textOf = (from: number, to: number) => text.slice(tokens[from].pos, to < tokens.length ? tokens[to].pos : text.length);
@@ -183,6 +187,33 @@ function readTests(text: string, file?: string): { generated: boolean; tests: { 
     }
     return false;
   };
+  const collectSpan = (from: number, to: number, named: Set<string>, onHelper: (helper: { from: number; to: number }) => void) => {
+    if (outsideNamed(from, to)) named.add("import()");
+    for (let i = from; i < to; i++) {
+      if (!word(i)) continue;
+      const name = tokens[i].text;
+      named.add(name);
+      const helper = helpers.get(name);
+      if (helper) onHelper(helper);
+    }
+  };
+  const helperSummary = new Map<object, Set<string>>();
+  const summarizeHelper = (h: { from: number; to: number }): Set<string> => {
+    const cached = helperSummary.get(h);
+    if (cached) return cached;
+    const named = new Set<string>();
+    const seen = new Set<object>([h]);
+    const walk = (from: number, to: number) => collectSpan(from, to, named, (child) => {
+      if (seen.has(child)) return;
+      seen.add(child);
+      const sub = helperSummary.get(child);
+      if (sub) for (const item of sub) named.add(item);
+      else walk(child.from, child.to + 1);
+    });
+    walk(h.from, h.to + 1);
+    helperSummary.set(h, named);
+    return named;
+  };
   const imported = [...bound.values()];
   return {
     generated: imported.includes("gen") && !imported.includes("outside") && !outsideNamed(0, tokens.length),
@@ -191,17 +222,11 @@ function readTests(text: string, file?: string): { generated: boolean; tests: { 
       // The names the test reaches, through the helpers of the file it calls.
       const named = new Set<string>();
       const seen = new Set<object>();
-      const visit = (from: number, to: number) => {
-        if (outsideNamed(from, to)) named.add("import()");
-        for (let i = from; i < to; i++) {
-          const helper = word(i) && helpers.get(tokens[i].text);
-          if (word(i)) named.add(tokens[i].text);
-          if (helper && !seen.has(helper)) {
-            seen.add(helper);
-            visit(helper.from, helper.to + 1);
-          }
-        }
-      };
+      const visit = (from: number, to: number) => collectSpan(from, to, named, (helper) => {
+        if (seen.has(helper)) return;
+        seen.add(helper);
+        for (const item of summarizeHelper(helper)) named.add(item);
+      });
       visit(b.from, b.to + 1);
       for (const r of around) visit(r.from, inner(r));
       const kinds = [...named].map((n) => n === "import()" ? "outside" : bound.get(n));

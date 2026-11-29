@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { entry, executableDigest, installedProgram, inSteadyCheck, recall, recoverIsolatedProgram, stableInstallation, store, steady, dafnyLauncher, verifierIdentity, type Memory } from "./cache.ts";
+import { entry, executableDigest, installedProgram, inSteadyCheck, recall, recoverIsolatedProgram, stableInstallation, store, steady, dafnyLauncher, verifierIdentity, verifyIsolatedProgram, type Memory } from "./cache.ts";
 import { InstallationChanged } from "./installed.ts";
 import { NEEDS_DAFNY, exec, stamp } from "./run.ts";
-import { SIMULATOR, TABLE } from "./simulator.ts";
+
+const SIMULATOR = path.join(import.meta.dirname, `simulator${path.extname(import.meta.filename)}`);
+const TABLE = "table.json";
 
 /** A file a tool reads: its text, and what of the text decides the run, which is what the run is remembered under. */
 export interface Input { text: string; key: string }
@@ -80,10 +82,10 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
   let at = await entry(memory.root, "action", [id, ...keyTail], evaluates);
   const known = recall<Ran>(memory, at);
   if (known) return known;
-  if (installed?.verifyIsolated && !installed.verifyIsolated()) {
+  if (installed && !verifyIsolatedProgram(installed)) {
     installed = recoverIsolatedProgram(memory.root, launcher!, installed);
     if (!installed) throw new Error(`${launcher} is not installed; run pnpm install`);
-    if (installed.verifyIsolated && !installed.verifyIsolated()) {
+    if (!verifyIsolatedProgram(installed)) {
       stableInstallation(false);
       throw new InstallationChanged();
     }
