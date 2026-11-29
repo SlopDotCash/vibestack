@@ -431,6 +431,32 @@ runs:
       with:
         path: ~/.quint/rust-evaluator-${{ steps.quint-evaluator.outputs.version }}
         key: ${{ steps.quint-cache.outputs.cache-primary-key }}
+    - id: playwright-version
+      if: steps.resolve-options.outputs.install-chromium != 'none' && !(steps.resolve-options.outputs.install-chromium == 'selftest-a' && inputs.cache-verification == 'true')
+      shell: bash
+      run: |
+        ver=$(node --input-type=module <<'JS'
+        import fs from "node:fs";
+        import { createRequire } from "node:module";
+        import path from "node:path";
+        for (const file of [path.resolve("packages/vibestack/package.json"), path.resolve("node_modules/vibestack/package.json"), path.resolve("package.json")]) {
+          if (!fs.existsSync(file)) continue;
+          for (const mod of ["playwright/package.json", "playwright-core/package.json"]) {
+            try {
+              const pkg = createRequire(file)(mod);
+              if (pkg?.version) { process.stdout.write(pkg.version); process.exit(0); }
+            } catch {}
+          }
+        }
+        JS
+        ) || true
+        echo "version=${ver:-unknown}" >> "$GITHUB_OUTPUT"
+    - id: playwright-cache
+      if: steps.resolve-options.outputs.install-chromium != 'none' && !(steps.resolve-options.outputs.install-chromium == 'selftest-a' && inputs.cache-verification == 'true') && steps.playwright-version.outputs.version != 'unknown'
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-${{ steps.resolve-options.outputs.install-chromium }}
     - name: Install Chromium
       if: steps.resolve-options.outputs.install-chromium != 'none'
       env:
