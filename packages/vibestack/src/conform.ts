@@ -225,10 +225,15 @@ function resolveVibeRegister(root: string): string | undefined {
 async function driven(root: string, name: string, machine: Machine, mode: TestProfile, wrote: Map<string, string>): Promise<{ problem?: string; summary?: string }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-driver-")), found = path.join(dir, "found.json"), saved = `${COUNTEREXAMPLES}/${name}`;
   const before = new Set(filesUnder(root, saved));
-  fs.writeFileSync(found, JSON.stringify(machine.found));
-  const vibeRegister = resolveVibeRegister(root);
-  const nodeArgs = [...(vibeRegister ? ["--import", pathToFileURL(vibeRegister).href] : []), import.meta.filename, name, found, mode];
-  const r = await exec(process.execPath, nodeArgs, root).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let r: Awaited<ReturnType<typeof exec>>;
+  try {
+    fs.writeFileSync(found, JSON.stringify(machine.found));
+    const vibeRegister = resolveVibeRegister(root);
+    const nodeArgs = [...(vibeRegister ? ["--import", pathToFileURL(vibeRegister).href] : []), import.meta.filename, name, found, mode];
+    r = await exec(process.execPath, nodeArgs, root);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
   for (const file of filesUnder(root, saved).filter((file) => !before.has(file))) wrote.set(path.join(root, file), fs.readFileSync(path.join(root, file), "utf8"));
   let verdict: { problem?: string; summary?: string } | undefined;
   if (!r.stopped) {
@@ -300,13 +305,14 @@ export async function conformance(root: string, machines: Map<string, Machine>, 
   }
   const drivers = filesUnder(root, DRIVERS).filter((f) => /^test\/drivers\/\w+\.ts$/.test(f));
   const inputs = drivers.length ? testInputs(root, mode) : undefined;
-  for (const file of drivers) {
+  const driverOutcomes = await Promise.all(drivers.map(async (file) => {
     const name = path.basename(file, ".ts"), machine = machines.get(name);
-    if (!machine) { add(file, undefined, "no state-machine spec has this name", ""); continue; }
+    if (!machine) return { file, machine: undefined, problem: "no state-machine spec has this name", summary: "" };
     const run = () => driven(root, name, machine, mode, wrote);
     const { problem, summary } = await (inputs === undefined ? run() : remember(JSON.stringify([name, inputs, sha(JSON.stringify(machine.found))]), run, (r) => !r.problem));
-    add(file, machine, problem, summary!);
-  }
+    return { file, machine, problem, summary: summary ?? "" };
+  }));
+  for (const { file, machine, problem, summary } of driverOutcomes) add(file, machine, problem, summary);
   const dir = path.join(root, TRACES);
   for (const file of fs.existsSync(dir) ? fs.readdirSync(dir).filter((file) => file.endsWith(".jsonl")).sort() : []) {
     const machine = machines.get(file.split(".")[0]);
