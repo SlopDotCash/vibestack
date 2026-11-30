@@ -49,7 +49,7 @@ export async function previewPublicDir(root: string, vite: unknown): Promise<str
   const workspace = fs.realpathSync(root);
   const fallback = projectDirectory(workspace, path.join(workspace, "public")) ?? false;
   const owner = previewConfig(workspace);
-  if (!owner || (fallback && owner.directory !== workspace) || !canLoadConfig(vite)) return fallback;
+  if (!owner || !canLoadConfig(vite)) return fallback;
   const loaded = await vite.loadConfigFromFile(
     { command: "serve", mode: "development", isSsrBuild: false, isPreview: false },
     owner.file,

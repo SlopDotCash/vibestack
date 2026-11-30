@@ -96,9 +96,9 @@ pnpm dev
 the component source, using the exported component name. Its preview uses
 the metadata's default args and decorator in the preview frame, so
 components can use their normal context providers. Studio resolves public
-assets through the workspace Vite config, the workspace's `public/`
-directory, or a single app's Vite config, in that order. Live API flows
-run through the app's own server.
+assets through the workspace Vite config or a single app's Vite config.
+Without a loadable config it uses the workspace's `public/` directory.
+Live API flows run through the app's own server.
 
 ## Add to an existing project
 

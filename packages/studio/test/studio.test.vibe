@@ -419,6 +419,7 @@ export const meta = {
 }`,
       "apps/viewer/vite.config.ts": 'export default { root: "src/web", publicDir: "pictures" };',
       "apps/viewer/src/web/pictures/images/door.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>',
+      "public/workspace.txt": "An unrelated workspace asset",
       "outside-preview.txt": "Outside the public directory",
     })
     try fs.symlink(`${root}/outside-preview.txt`, `${root}/apps/viewer/src/web/pictures/outside.txt`)
