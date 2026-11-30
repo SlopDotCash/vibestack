@@ -109,7 +109,7 @@ export function sources(root: string, globs: string[]): string[] {
 export const compare = (a: string, b: string) => Number(a > b) - Number(a < b);
 
 /** Where `<name>.meta.ts(x)` or `<name>.stories.ts(x)` would stand beside a component. */
-const sibling = (abs: string, name: string, kind: "meta" | "stories") => ["tsx", "ts"].map((ext) => join(dirname(abs), `${name}.${kind}.${ext}`));
+export const sibling = (abs: string, name: string, kind: "meta" | "stories") => ["tsx", "ts"].map((ext) => join(dirname(abs), `${name}.${kind}.${ext}`));
 
 /** The files beside a component that change its stories, present or not: metadata, hand-written stories, its model. */
 export function beside(abs: string, names: string[]): string[] {

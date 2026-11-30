@@ -304,28 +304,86 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
   it.live("component controls follow the selected story and clear overrides when another preview is chosen", effect () => { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
     const catalog: ComponentIndex = { version: 1, components: ["First", "Second"].map((name, at) => ({
-      id: name, name, package: "fixture", title: name, description: "", source: { file: `src/${name}.tsx`, line: 1 },
-      props: [{ name: "amount", kind: "number", required: true }], diagnostics: [], design: ["design.md#preview"],
+      id: name, name, package: "fixture", title: name, description: "", source: { file: "src/sections.tsx", line: 1 },
+      props: [{ name: "amount", kind: "number", required: true }, { name: "onConfirm", kind: "function", required: true }],
+      diagnostics: [], design: ["design.md#preview"],
       stories: [
         { id: `${name}-default`, name: "Default", kind: "default", args: { amount: at ? 5 : 1 } },
         { id: `${name}-more`, name: "More", kind: "example", args: { amount: at ? 6 : 2 } },
       ],
     })) }
-    const root = try scratch({ "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`), "generated/stories/catalog.json": JSON.stringify(catalog), "design.md": "# Preview\n" })
+    const root = try scratch({
+      "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`),
+      "generated/stories/catalog.json": JSON.stringify(catalog),
+      "design.md": "# Preview\n",
+      "src/sections.tsx": `
+import { createContext, useContext, useState } from "react";
+export const PreviewContext = createContext<string | null>(null);
+
+export interface Props {
+  amount: number;
+  onConfirm: (amount: number) => string;
+}
+
+function Section({ amount, onConfirm }: Props) {
+  const name = useContext(PreviewContext);
+  const [message, setMessage] = useState("");
+  if (!name) throw new Error("The preview has no provider");
+  return <>
+    <p>Amount {amount}</p>
+    <button onClick={() => setMessage(onConfirm(amount))}>Confirm {name}</button>
+    {message && <p>{message}</p>}
+  </>;
+}
+
+export function First(props: Props) { return <Section {...props} />; }
+export function Second(props: Props) { return <Section {...props} />; }
+`,
+      ...Object.fromEntries(["First", "Second"].map((name) => [`src/${name}.meta.tsx`, `
+import type { ReactNode } from "react";
+import { PreviewContext } from "./sections";
+export const meta = {
+  args: { onConfirm: (amount: number) => "${name} confirmed " + amount },
+  decorator: (Story: () => ReactNode) => <PreviewContext value="${name}">${name === "First" ? "<Story />" : "{Story()}"}</PreviewContext>,
+};
+`])),
+    })
     const { url } = try studioOn(root)
     const { page, on } = try browse(url)
     try on(() => page.getByRole("button", { name: /^Components/ }).click())
     const value = try Effect.try(() => page.getByRole("spinbutton", { name: "amount", exact: true }))
     try on(() => value.waitFor())
     const values = [try on(() => value.inputValue())]
+    const preview = () => page.frameLocator("iframe")
+    try on(() => preview().getByText("Amount 1", { exact: true }).waitFor())
     // spec/components.md, "Choosing a story stays within its component and clears prop overrides"
     try on(() => page.getByRole("button", { name: "More", exact: true }).click())
     values.push(try on(() => value.inputValue()))
     try on(() => value.fill("9"))
     values.push(try on(() => value.inputValue()))
+    try on(() => preview().getByText("Amount 9", { exact: true }).waitFor())
+    try on(() => preview().getByRole("button", { name: "Confirm First", exact: true }).click())
+    try on(() => preview().getByText("First confirmed 9", { exact: true }).waitFor())
+    try on(() => value.fill("10"))
+    values.push(try on(() => value.inputValue()))
+    try on(() => preview().getByText("Amount 10", { exact: true }).waitFor())
+    try on(() => preview().getByText("First confirmed 9", { exact: true }).waitFor())
     // spec/components.md, "Choosing a component selects its first story and clears prop overrides"
+    const secondMetadata = "**/@studio-preview/meta?*name=Second"
+    let releaseMetadata!: () => void
+    const heldMetadata = try Effect.try(() => new Promise<void>((resolve) => { releaseMetadata = resolve }))
+    try on(() => page.route(secondMetadata, async (route) => {
+      await heldMetadata
+      await route.continue()
+    }))
+    const metadataRequested = try Effect.try(() => page.waitForRequest(secondMetadata))
     try on(() => page.getByRole("button", { name: "Second", exact: true }).click())
     values.push(try on(() => value.inputValue()))
+    try on(() => metadataRequested)
+    const prematureAmount = try on(() => preview().getByText("Amount 5", { exact: true }).count())
+    try Effect.try(() => releaseMetadata())
+    try on(() => preview().getByRole("button", { name: "Confirm Second", exact: true }).click())
+    try on(() => preview().getByText("Second confirmed 5", { exact: true }).waitFor())
     try on(() => page.getByRole("button", { name: "More", exact: true }).click())
     values.push(try on(() => value.inputValue()))
     try on(() => value.fill("8"))
@@ -335,9 +393,11 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     values.push(try on(() => value.inputValue()))
     try on(() => page.getByRole("button", { name: "First", exact: true }).click())
     values.push(try on(() => value.inputValue()))
+    try on(() => preview().getByRole("button", { name: "Confirm First", exact: true }).waitFor())
     const design = try on(() => page.getByRole("link", { name: "design.md#preview", exact: true }).getAttribute("href"))
     try check(() => {
-      assert.deepStrictEqual(values, ["1", "2", "9", "5", "6", "8", "1"])
+      assert.deepStrictEqual(values, ["1", "2", "9", "10", "5", "6", "8", "1"])
+      assert.equal(prematureAmount, 0)
       assert.equal(design, `vscode://file${root}/design.md`)
     })
   }) } })
@@ -354,14 +414,21 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     }] }
     const root = try scratch({
       "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`), "generated/stories/catalog.json": JSON.stringify(catalog),
-      "src/DoorView.tsx": 'export function DoorView({ door }: { door: { alarm: boolean } }) { return <output>{door.alarm ? "alarm on" : "alarm off"}</output>; }\n',
+      "src/DoorView.tsx": `export function DoorView({ door }: { door: { alarm: boolean } }) {
+  return <><output>{door.alarm ? "alarm on" : "alarm off"}</output><img src="/images/door.svg" alt="Door illustration" /></>;
+}`,
+      "apps/viewer/vite.config.ts": 'export default { root: "src/web", publicDir: "pictures" };',
+      "apps/viewer/src/web/pictures/images/door.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>',
+      "outside-preview.txt": "Outside the public directory",
     })
+    try fs.symlink(`${root}/outside-preview.txt`, `${root}/apps/viewer/src/web/pictures/outside.txt`)
     const generated = try spawner.exitCode(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "gen"], { cwd: root, stdout: "ignore", stderr: "ignore" }))
     // The simulation loads the project's generated module, which only Studio's own program can: `spec studio`, as a person starts it.
     const child = try spawner.spawn(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "studio", "--port", "0"], { cwd: root }))
     const line = try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(child.stdout)), (l) => l.startsWith("studio: ")))
     const studioUrl = Option.getOrThrow(line).match(/studio: (http:\/\/localhost:\d+)/)![1].replace("localhost", "127.0.0.1")
     const { page, on } = try browse(studioUrl)
+    const image = try Effect.try(() => page.waitForResponse((response) => response.url().endsWith("/images/door.svg")))
     try on(() => page.getByRole("tab", { name: "Split", exact: true }).click())
     const shown = () => page.frameLocator("iframe").getByRole("status")
     const before = try on(() => shown().innerText())
@@ -372,7 +439,12 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const previewApi = try client(previewInfo.url.replace(/\/$/, ""))
     const traversal = (try previewApi.get("/@studio-preview/meta?file=../../package.json")).body as { metaFile: string | null }
     const crossOrigin = (try previewApi.get("/@studio-preview/meta?file=src/DoorView.tsx", { origin: "https://evil.example" })).status
-    try check(() => assert.deepStrictEqual({ generated, before, traversal: traversal.metaFile, crossOrigin }, { generated: 0, before: "alarm off", traversal: null, crossOrigin: 403 }))
+    const asset = try on(async () => (await image).status())
+    const escapedAsset = (try previewApi.get("/outside.txt")).status
+    try check(() => assert.deepStrictEqual(
+      { generated, before, traversal: traversal.metaFile, crossOrigin, asset, escapedAsset },
+      { generated: 0, before: "alarm off", traversal: null, crossOrigin: 403, asset: 200, escapedAsset: 403 },
+    ))
   }) } }, 120_000)
 
   // spec/index.md, "Story: Edit, then publish"

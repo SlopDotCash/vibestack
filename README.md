@@ -92,6 +92,14 @@ pnpm dev
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and sign off directly in the browser.
 
+**Layout** loads `<Component>.meta.ts` or `<Component>.meta.tsx` beside
+the component source, using the exported component name. Its preview uses
+the metadata's default args and decorator in the preview frame, so
+components can use their normal context providers. Studio resolves public
+assets through the workspace Vite config, the workspace's `public/`
+directory, or a single app's Vite config, in that order. Live API flows
+run through the app's own server.
+
 ## Add to an existing project
 
 `vibestack init` is non-destructive and auto-detects `vibelang` vs. plain `typescript` mode (pass `--mode vibelang|typescript|specs-only` or `--exclude <dirs>` to customize):

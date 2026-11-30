@@ -5,8 +5,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { themeCss, tokensCss } from "../../vibestack/src/design/generate.ts";
 import { parseTokens } from "../../vibestack/src/design/tokens.ts";
+import { sibling } from "../../vibestack/src/stories/analyze.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
 import { short } from "../../vibestack/src/util.ts";
+import { previewAssetEscapes, previewPublicDir } from "./preview-assets.ts";
 
 export interface PreviewInfo {
   url: string | null;
@@ -64,27 +66,21 @@ function isAllowedOrigin(origin: string | undefined, allowedOrigins: Set<string>
   return allowedOrigins.size > 0 ? allowedOrigins.has(origin) : LOCAL_ORIGIN_RE.test(origin);
 }
 
-function siblingMetaFile(root: string, relFile: string): string | null {
+function componentMetaFile(root: string, relFile: string, name: string | null): string | null {
   if (!relFile || relFile.includes("\0") || relFile.includes("\\")) return null;
-  let realRoot: string;
+  if (name !== null && !/^[A-Z][$\p{ID_Continue}\u200c\u200d]*$/u.test(name)) return null;
   try {
-    realRoot = fs.realpathSync(root);
+    const realRoot = fs.realpathSync(root);
+    const source = fs.realpathSync(path.resolve(realRoot, relFile.replace(/^\/+/, "")));
+    if (!source.startsWith(realRoot + path.sep)) return null;
+    const exportName = name ?? path.basename(source).replace(/\.[jt]sx?$/, "");
+    for (const file of sibling(source, exportName, "meta")) {
+      if (!fs.existsSync(file)) continue;
+      const realFile = fs.realpathSync(file);
+      if (realFile.startsWith(realRoot + path.sep)) return path.relative(realRoot, realFile).split(path.sep).join("/");
+    }
   } catch {
     return null;
-  }
-  const clean = relFile.replace(/^\/+/, "");
-  const stem = clean.replace(/\.[jt]sx?$/, "");
-  for (const ext of [".meta.tsx", ".meta.ts"]) {
-    const resolved = path.resolve(realRoot, `${stem}${ext}`);
-    if (!resolved.startsWith(realRoot + path.sep)) continue;
-    if (!fs.existsSync(resolved)) continue;
-    try {
-      const realCandidate = fs.realpathSync(resolved);
-      if (!realCandidate.startsWith(realRoot + path.sep)) continue;
-      return path.relative(realRoot, realCandidate).split(path.sep).join("/");
-    } catch {
-      continue;
-    }
   }
   return null;
 }
@@ -280,7 +276,7 @@ function previewHtml(root: string, reqUrl: string): string {
 function previewEntryCode(allowedOrigins: Set<string>): string {
   const originsLiteral = JSON.stringify([...allowedOrigins]);
   return `
-import React, { Component, useEffect, useRef, useState } from "react";
+import React, { Component, createContext, use, useEffect, useRef, useState } from "react";
 import * as ReactDomClient from "react-dom/client";
 import "${VIRTUAL_THEME}";
 
@@ -289,7 +285,7 @@ const ALLOWED_ORIGINS = new Set(${originsLiteral});
 const LOCAL_ORIGIN_RE = /^http:\\/\\/(?:localhost|127\\.0\\.0\\.1):\\d+$/i;
 const isAllowedOrigin = (origin) => typeof origin === "string" && (ALLOWED_ORIGINS.size > 0 ? ALLOWED_ORIGINS.has(origin) : LOCAL_ORIGIN_RE.test(origin));
 
-const SKIP_NAMES = new Set(["PreviewApp", "PreviewBoundary", "Fragment", "Suspense", "StrictMode", "Provider", "Consumer"]);
+const SKIP_NAMES = new Set(["PreviewApp", "PreviewBoundary", "PreviewStory", "DecoratedPreview", "PreviewContent", "Fragment", "Suspense", "StrictMode", "Provider", "Consumer"]);
 
 function fiberComponentName(el, known) {
   let cur = el;
@@ -353,6 +349,33 @@ function bindArgs(raw, propNames, postToParent) {
   return out;
 }
 
+function importProjectModule(file) {
+  const url = new URL(window.location.origin);
+  url.pathname = "/" + file;
+  return import(/* @vite-ignore */ url.href);
+}
+
+const PreviewElement = createContext(null);
+
+function PreviewContent() {
+  return use(PreviewElement);
+}
+
+function DecoratedPreview({ decorator }) {
+  return decorator(PreviewContent);
+}
+
+function PreviewStory({ Comp, meta, spec, postToParent }) {
+  const bound = bindArgs({ ...meta?.args, ...spec.args }, spec.props, postToParent);
+  const content = React.createElement(Comp, bound);
+  if (typeof meta?.decorator !== "function") return content;
+  return React.createElement(
+    PreviewElement,
+    { value: content },
+    React.createElement(DecoratedPreview, { decorator: meta.decorator }),
+  );
+}
+
 function PreviewApp() {
   const params = new URLSearchParams(window.location.search);
   const initialOrigin = params.get("origin");
@@ -374,7 +397,7 @@ function PreviewApp() {
     inspect: params.get("inspect") === "1",
     theme: params.get("theme") || "system",
   }));
-  const [loaded, setLoaded] = useState({ key: "", Comp: null, metaArgs: {}, error: null });
+  const [loaded, setLoaded] = useState({ key: "", Comp: null, meta: null, error: null });
   const [hoverBox, setHoverBox] = useState(null);
 
   useEffect(() => {
@@ -410,19 +433,20 @@ function PreviewApp() {
     const key = spec.file + "#" + spec.name;
     const clean = spec.file.replace(/^\\/+/, "");
     Promise.all([
-      import(/* @vite-ignore */ "/" + clean),
-      fetch("/@studio-preview/meta?file=" + encodeURIComponent(clean))
-        .then((r) => (r.ok ? r.json() : { metaFile: null }))
-        .then((info) => (info && info.metaFile ? import(/* @vite-ignore */ "/" + info.metaFile).catch(() => null) : null))
-        .catch(() => null),
+      importProjectModule(clean),
+      fetch("/@studio-preview/meta?" + new URLSearchParams({ file: clean, name: spec.name }))
+        .then((r) => {
+          if (!r.ok) throw new Error("Could not load preview metadata (HTTP " + r.status + ")");
+          return r.json();
+        })
+        .then((info) => info.metaFile ? importProjectModule(info.metaFile) : null),
     ]).then(([mod, metaMod]) => {
       if (cancelled) return;
       const Comp = mod[spec.name] || mod.default || null;
-      const metaArgs = metaMod && metaMod.meta && metaMod.meta.args && typeof metaMod.meta.args === "object" ? metaMod.meta.args : {};
-      setLoaded({ key, Comp, metaArgs, error: Comp ? null : "Export " + spec.name + " not found in " + spec.file });
+      setLoaded({ key, Comp, meta: metaMod?.meta ?? null, error: Comp ? null : "Export " + spec.name + " not found in " + spec.file });
     }).catch((err) => {
       if (cancelled) return;
-      setLoaded({ key, Comp: null, metaArgs: {}, error: err instanceof Error ? err.message : String(err) });
+      setLoaded({ key, Comp: null, meta: null, error: err instanceof Error ? err.message : String(err) });
     });
     return () => { cancelled = true; };
   }, [spec.file, spec.name]);
@@ -453,15 +477,18 @@ function PreviewApp() {
     };
   }, [spec.inspect, spec.children, spec.name]);
 
-  const Comp = loaded.Comp;
-  const bound = { ...loaded.metaArgs, ...bindArgs(spec.args, spec.props, postToParent) };
+  const active = loaded.key === spec.file + "#" + spec.name ? loaded : null;
   return React.createElement(
     "div",
     { className: "relative min-h-screen p-6" },
-    loaded.error
-      ? React.createElement("div", { className: "rounded-md border border-destructive bg-card p-4 text-sm text-destructive" }, loaded.error)
-      : Comp
-        ? React.createElement(PreviewBoundary, { resetKey: loaded.key + JSON.stringify(spec.args) }, React.createElement(Comp, bound))
+    active?.error
+      ? React.createElement("div", { className: "rounded-md border border-destructive bg-card p-4 text-sm text-destructive" }, active.error)
+      : active?.Comp
+        ? React.createElement(
+            PreviewBoundary,
+            { key: active.key, resetKey: JSON.stringify(spec.args) },
+            React.createElement(PreviewStory, { Comp: active.Comp, meta: active.meta, spec, postToParent }),
+          )
         : React.createElement("div", { className: "text-sm text-muted-foreground" }, "Waiting for component…"),
     hoverBox
       ? React.createElement(
@@ -480,7 +507,7 @@ mountRoot(document.getElementById("root")).render(React.createElement(PreviewApp
 `;
 }
 
-function previewPlugin(root: string, dirs: string[], useTailwind: boolean, allowedOrigins: Set<string>): PreviewPlugin {
+function previewPlugin(root: string, dirs: string[], useTailwind: boolean, allowedOrigins: Set<string>, publicDir: string | false): PreviewPlugin {
   const themeFile = path.join(root, "__studio_preview_theme.css");
   const entryId = `\0${VIRTUAL_ENTRY}`;
   return {
@@ -521,10 +548,11 @@ function previewPlugin(root: string, dirs: string[], useTailwind: boolean, allow
         }
         const pathname = (req.url ?? "/").split("?")[0];
         if (pathname === "/@studio-preview/meta") {
-          const file = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("file") ?? "";
+          const query = new URL(req.url ?? "/", "http://127.0.0.1").searchParams;
+          const file = query.get("file") ?? "";
           res.statusCode = 200;
           res.setHeader("content-type", "application/json; charset=utf-8");
-          res.end(JSON.stringify({ metaFile: file ? siblingMetaFile(root, file) : null }));
+          res.end(JSON.stringify({ metaFile: componentMetaFile(root, file, query.get("name")) }));
           return;
         }
         if (pathname === "/" || pathname === "/index.html") {
@@ -533,6 +561,12 @@ function previewPlugin(root: string, dirs: string[], useTailwind: boolean, allow
             res.setHeader("content-type", "text/html; charset=utf-8");
             res.end(html);
           }, next);
+          return;
+        }
+        if (previewAssetEscapes(publicDir, req.url ?? "/")) {
+          res.statusCode = 403;
+          res.setHeader("content-type", "text/plain; charset=utf-8");
+          res.end("public assets must stay inside the preview directory");
           return;
         }
         next();
@@ -591,16 +625,17 @@ async function startEmbeddedPreview(root: string, entry: PreviewEntry): Promise<
   }
   const tailwindPlugin = extractPluginFactory(tailwindMod);
   const vibelangPlugin = extractPluginFactory(vibelangMod);
-  const plugins: unknown[] = [previewPlugin(root, dirs, Boolean(tailwindPlugin), entry.allowedOrigins)];
-  if (vibelangPlugin) plugins.push(vibelangPlugin());
-  plugins.push(reactPlugin());
-  if (tailwindPlugin) plugins.push(tailwindPlugin());
-
   const alias = reactAliases(root, dirs);
   const allow = [...new Set(dirs.filter((dir) => fs.existsSync(dir)))];
   try {
+    const publicDir = await previewPublicDir(root, viteMod);
+    const plugins: unknown[] = [previewPlugin(root, dirs, Boolean(tailwindPlugin), entry.allowedOrigins, publicDir)];
+    if (vibelangPlugin) plugins.push(vibelangPlugin());
+    plugins.push(reactPlugin());
+    if (tailwindPlugin) plugins.push(tailwindPlugin());
     const server = await createViteServer({
       root,
+      publicDir,
       configFile: false,
       cacheDir: path.join(os.tmpdir(), "vibestack-studio-preview", short(root)),
       logLevel: "silent",
