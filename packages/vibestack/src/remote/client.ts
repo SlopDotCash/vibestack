@@ -11,7 +11,8 @@ import {
   type MachineConfig, type Worktree,
 } from "./machine.ts";
 import { requirementsFor, type RemoteProject, type Requirements } from "./project.ts";
-import { destination, gitSshCommand, providerFor, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./provider.ts";
+import { providerFor } from "./provider.ts";
+import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, git, snapshot, type Snapshot } from "./tree.ts";
 import { decodeFromBox, encode, lineReader, type FromBox, type RunRecord, type RunRequest, type ToBox } from "./wire.ts";
 

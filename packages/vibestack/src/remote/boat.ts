@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cacheDir, ensureDir, loadMachine, readState, saveMachine, withLocalLock, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
-import { sshControl, sshRun, type Box, type Provider, type SshTarget } from "./provider.ts";
+import { sshControl, sshRun, type Box, type Provider, type SshTarget } from "./ssh.ts";
 
 /** RAM per type (https://docs.boat.dev/pricing.md); all are x86_64 Ubuntu 24.04. */
 export const BOAT_TYPES: readonly { type: BoatType; memoryGb: number; cpus: number }[] = [

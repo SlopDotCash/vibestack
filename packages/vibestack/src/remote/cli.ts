@@ -12,7 +12,8 @@ import {
   type BoatType, type Worktree,
 } from "./machine.ts";
 import { parseRemoteProject, requirementsFor, route, SHIMMED, type Tool } from "./project.ts";
-import { destination, providerFor, shellQuote, sshOptions, sshRun } from "./provider.ts";
+import { providerFor } from "./provider.ts";
+import { destination, shellQuote, sshOptions, sshRun } from "./ssh.ts";
 import type { RunRecord } from "./wire.ts";
 
 const HERE = import.meta.dirname;
