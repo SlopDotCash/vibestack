@@ -135,11 +135,9 @@ async function ensureRepo(run: RunRequest, bare: string) {
   await git(bare, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
   if (!run.origin || !/^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._/-]+$/.test(run.origin)) return;
   send({ t: "phase", phase: "seeding", detail: `fetching history from ${run.origin}` });
-  const askpass = path.join(ROOT, "askpass.sh");
-  fs.writeFileSync(askpass, "#!/bin/sh\ncase \"$1\" in Username*) echo x-access-token ;; *) echo \"$VS_GIT_TOKEN\" ;; esac\n", { mode: 0o700 });
   try {
     await git(bare, ["fetch", "-q", "--no-tags", run.origin, "+refs/heads/*:refs/remotes/origin/*"], {
-      env: { GIT_TERMINAL_PROMPT: "0", ...(run.originToken ? { GIT_ASKPASS: askpass, VS_GIT_TOKEN: run.originToken } : {}) },
+      env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) },
     });
   } catch (error) {
     say(`[remote] could not fetch ${run.origin} (${(error as Error).message.split("\n")[0]}); the first sync uploads history instead\n`);
@@ -186,8 +184,21 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
   if (run.head && hasCommit(bare, run.head) && fs.readFileSync(headFile, { encoding: "utf8", flag: "a+" }).trim() !== run.head) {
     await git(wt, ["update-ref", "--no-deref", "HEAD", run.head]);
     await git(wt, ["reset", "-q", run.head]);
+    if (fs.existsSync(path.join(wt, ".gitmodules"))) {
+      send({ t: "phase", phase: "worktree", detail: "updating submodules" });
+      await git(wt, ["submodule", "update", "--init", "--recursive", "--depth", "1"], { env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) } })
+        .catch((error: unknown) => say(`[remote] submodules: ${(error as Error).message.split("\n")[0]}\n`));
+    }
     fs.writeFileSync(headFile, run.head);
   }
+}
+
+/** Lets git fetch with the run's GitHub token (first runs only); the token stays in this process's environment. */
+function askpassEnv(run: RunRequest): Record<string, string> {
+  if (!run.originToken) return {};
+  const askpass = path.join(ROOT, "askpass.sh");
+  fs.writeFileSync(askpass, "#!/bin/sh\ncase \"$1\" in Username*) echo x-access-token ;; *) echo \"$VS_GIT_TOKEN\" ;; esac\n", { mode: 0o700 });
+  return { GIT_ASKPASS: askpass, VS_GIT_TOKEN: run.originToken };
 }
 
 // ------------------------------------------------------------- setup
