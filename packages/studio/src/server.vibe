@@ -387,8 +387,8 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
   }
 
   // Changes to the specs reach every page, whoever made them, once they stop for a moment; when no job but a check runs
-  // they are checked, a running check starting again, so gen/ follows them within seconds (spec/index.md, "A change to
-  // the specs on disk is checked when no job runs and nothing is unpublished").
+  // they are checked, a running check starting again, so gen/ follows them (spec/index.md, "A change to the specs on
+  // disk is checked when no job runs and nothing is unpublished").
   if (try files.exists(path.join(root, "spec"))) try Effect.forkIn(effect {
     return Stream.runForEach(Stream.debounce(Stream.retry(files.watch(path.join(root, "spec"), { recursive: true }), Schedule.spaced("1 second")), "300 millis"), () => lock.withPermits(1)(effect {
       const stamp = specStamp(root)

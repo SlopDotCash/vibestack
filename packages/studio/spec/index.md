@@ -171,9 +171,9 @@ pure def check(s: Session): Session = { ...s, job: Checking, verdict: Unknown }
 So an edit made outside the studio is checked without asking. The server
 waits until the changes stop for a moment, so a burst of saves is checked
 once. A check already running starts again on the changed specs, and a check
-writes gen/ first, so an app running beside the studio shows the change
-within seconds. While another job runs, or edits wait in the page, the
-verdict is only forgotten.
+writes gen/ before anything else, so an app running beside the studio picks
+up the change without a rebuild. While another job runs, or while none runs
+and edits wait in the page, the verdict is only forgotten.
 
 ```quint
 pure def touch(s: Session): Session =
