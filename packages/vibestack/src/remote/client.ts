@@ -121,6 +121,7 @@ async function freePort(preferred: number): Promise<number> {
   throw new Error(`no free local port for box port ${preferred}`);
 }
 
+/** Forwards box ports to this machine. The box side is `localhost`, so sshd reaches a server bound to ::1 or 127.0.0.1. */
 class Forwards {
   private readonly open = new Map<number, number>();
   /** Replaced when the run moves to a re-acquired box. */
@@ -130,7 +131,7 @@ class Forwards {
     if (this.open.has(remote)) return;
     const local = await freePort(remote).catch(() => null);
     if (local === null) return note(`no free local port for box port ${remote}`);
-    const spec = `localhost:${local}:127.0.0.1:${remote}`;
+    const spec = `localhost:${local}:localhost:${remote}`;
     if (!(await sshControl(this.box.ssh, "forward", ["-L", spec]))) return note(`could not forward port ${remote}`);
     this.open.set(remote, local);
     note(`http://localhost:${local}${local === remote ? "" : ` (box port ${remote})`}`);
@@ -139,13 +140,13 @@ class Forwards {
     const local = this.open.get(remote);
     if (local === undefined) return;
     this.open.delete(remote);
-    await sshControl(this.box.ssh, "cancel", ["-L", `localhost:${local}:127.0.0.1:${remote}`]);
+    await sshControl(this.box.ssh, "cancel", ["-L", `localhost:${local}:localhost:${remote}`]);
   }
   /** A new ssh master after a reconnect: forward the same local ports again. */
   async reopen(box: Box) {
     this.box = box;
     for (const [remote, local] of [...this.open]) {
-      const spec = `localhost:${local}:127.0.0.1:${remote}`;
+      const spec = `localhost:${local}:localhost:${remote}`;
       if (await sshControl(box.ssh, "forward", ["-L", spec])) continue;
       this.open.delete(remote);
       await this.add(remote);
