@@ -278,7 +278,7 @@ The project commits what it needs, never where it runs:
     "commands": { "check": { "memoryGb": 24 }, "dev": { "watch": true }, "deploy": { "local": true } },
     "include": ["**/.env", "**/.dev.vars"],
     "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
-    "provision": ["node packages/vibestack/src/spec.ts doctor --install-dafny"]
+    "provision": ["pnpm exec vibestack doctor --install-dafny"]
   }
 }
 ```
