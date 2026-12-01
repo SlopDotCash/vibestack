@@ -321,14 +321,15 @@ file a test reads from elsewhere comes through a declared dependency, as the
 root's `@repo/design-system` does. A typecheck is keyed by the scripts and
 JSON alone, and then by the content of every file the compile read. Neither
 covers the simulations' traces in `gen/traces/`, which no test reads and a
-check rewrites, nor the prose `vibestack init` and the tools keep at a package's
+check rewrites, the review ledger `spec/lock.json`, which a check records, nor the prose `vibestack init` and the tools keep at a package's
 top (`README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SPEC.md`). Turbo's
 `//#test` inputs cover the same files but the root's Markdown, so a restored
 receipt matches unless another root document changed, and then `check` runs the
 root's tests itself. Generated code names each rule by its heading, not its line, so
 prose that only moves a rule changes none of these keys. Filtered, exclusive, interrupted
-and failed runs record no complete result. Acceptance and nightly checks
-bypass these receipts and the inner verification cache. A package that declares a `link:`
+and failed runs record no complete result, nor does a run during which what it reads changed,
+as a test that writes the code does; `check` remembers a test or driver run under the same rule. An acceptance reads these receipts
+and the inner verification cache as a check does; the nightly check bypasses them. A package that declares a `link:`
 dependency, or reaches one through a workspace dependency, runs its inner tests, typecheck and
 drivers afresh. The linked checkout can supply compiled files and resources outside the
 consumer's lockfile. Its project's Turbo tasks can cache those commands when they declare

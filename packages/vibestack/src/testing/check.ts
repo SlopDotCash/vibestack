@@ -13,7 +13,8 @@ export const VITEST_CONFIG = `import { project } from "vibestack/testing/vitest"
 
 /**
  * The tests stage of one of `codeDirs`: the rules its tests are held to, then its own `test` script, run in its
- * directory. A pass is remembered until something the tests read changes; in a `check` that Turborepo runs, which
+ * directory. A pass is remembered until something the tests read changes, and not at all when it changed while they ran,
+ * as a test that writes the code does; in a `check` that Turborepo runs, which
  * waits for the package's `test`, the script has just run and is not run again.
  */
 export async function tests(checking: string, dir: string, specs: Spec[], remember: Remember, mode: TestProfile = "normal", fresh = false, autoVitest = true): Promise<Reported<"tests">[]> {
@@ -59,7 +60,7 @@ export async function tests(checking: string, dir: string, specs: Spec[], rememb
         : [...lines.slice(first, first + 200), ...lines.length > first + 200 ? [`… ${lines.length - first - 200} more lines`] : []].join("\n");
       return [ok, "tests", ok ? "pass" : "fail", indent((shown + (t.stopped ? `\n${t.stopped}` : "")).trim()), `${manager.name} run test`];
     };
-    said.push(await (fingerprint === undefined ? runTests() : remember(fingerprint, runTests, ([ok]) => ok)));
+    said.push(await (fingerprint === undefined ? runTests() : remember(fingerprint, runTests, ([ok]) => ok && testInputs(root, mode) === fingerprint)));
   } catch (e) {
     if (e instanceof InstallationChanged) throw e;
     said.push([false, "tests", (e as Error).message]);

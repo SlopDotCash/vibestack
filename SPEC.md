@@ -462,7 +462,8 @@ Configuration](README.md#configuration)). Off, the default, every `check`
 records what moved once nothing else fails, and lists it, in full, under
 `review` as passing rows: the diff of `spec/lock.json` and of the specs is the
 record. On, each item fails `review` until a person reads it and runs `pnpm
-accept`, which checks again afresh before it records anything; without it,
+accept`, which checks again before it records anything, running only what
+changed since the last check; without it,
 `pnpm accept` only says that the check records the review.
 
 | What | Recorded in, under | Fingerprint of |
@@ -666,7 +667,7 @@ under `src/`.
   traces and the agent and reader prose at its top: a test reads the generated
   modules, so a prose edit, or a check recording it, runs no test again. A driver's passing run is kept under those files and the
   events the simulator found; a failure, and a `driver:` program, run every
-  time.
+  time. A test or driver run during which those files changed is not kept.
   The specs are simulated at once.
 - **The spec covers the rules, not the plumbing.** Chat, HTTP and storage stay
   hand-written around the generated core, as `examples/dashboard/src/notify.vibe`

@@ -390,8 +390,8 @@ How `pnpm check` runs them, in its `tests` stage:
   The exit code decides; a failure shows the runner's list of failures, at
   most 200 lines of it. A pass is remembered until something the tests read
   changes, and a complete passing Vitest run records a receipt that lets `check`
-  reuse the same result. Filtered or failed runs supply no receipt; acceptance
-  and nightly checks always run afresh.
+  reuse the same result, in `accept` too. Filtered or failed runs supply no
+  receipt; the nightly check always runs afresh.
 - **One configuration.** The `test` script is `vitest run`, on
   `project({ root: import.meta.dirname })` from `vibestack/testing/vitest`, as
   `vibestack init` writes it; a package with `test/` and no `test` script gets
