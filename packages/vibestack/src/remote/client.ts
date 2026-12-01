@@ -176,13 +176,16 @@ type Attempt =
 const gitEnv = (box: Box) => ({ GIT_SSH_COMMAND: gitSshCommand(box.ssh), GIT_TERMINAL_PROMPT: "0" });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Git errors no retry can cure: the box no longer holds what was asked for. */
+const PERMANENT = /couldn't find remote ref|not our ref|no such remote ref/i;
+
 /** Retries a transfer through an outage, every 3 s, until `deadline()`; always at least twice. */
 async function retrying<T>(task: () => Promise<T>, deadline: () => number): Promise<T> {
   for (let tries = 1; ; tries++) {
     try {
       return await task();
     } catch (error) {
-      if (tries >= 2 && Date.now() > deadline()) throw error;
+      if (PERMANENT.test((error as Error).message) || (tries >= 2 && Date.now() > deadline())) throw error;
       await sleep(3000);
     }
   }
@@ -227,6 +230,7 @@ async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Extrac
     const names = Object.keys(applied);
     for (const name of names.slice(0, Math.max(0, names.length - 20_000))) delete applied[name];
     writeState("applied", worktree.key, applied);
+    writeState("delivered", worktree.key, frame.result);
     const changed = steps.filter((step) => step.kind === "write" || step.kind === "delete");
     if (changed.length) note(`${changed.length} file${changed.length === 1 ? "" : "s"} updated from the box${changed.length <= 5 ? `: ${changed.map((s) => s.path).join(", ")}` : ""}`);
     if (keptContent.size) {
@@ -278,7 +282,7 @@ async function attempt({ inv, box: firstBox, needs, snap, early, token, keepAliv
   const request: RunRequest = {
     agent, repoKey: worktree.repoKey, key: worktree.key, worktree: worktree.path,
     cwd: path.relative(worktree.path, inv.cwd).split(path.sep).join("/"),
-    origin, originToken: token, state: snap.commit, head: snap.head, argv: inv.argv, script: inv.script,
+    origin, originToken: token, state: snap.commit, head: snap.head, delivered: readState<string>("delivered", worktree.key) ?? null, argv: inv.argv, script: inv.script,
     env: runEnv(inv.env, needs), needs,
   };
   const forwards = new Forwards(box, needs.watch || Boolean(process.env.VIBESTACK_REMOTE_DEBUG));
@@ -498,7 +502,7 @@ async function attempt({ inv, box: firstBox, needs, snap, early, token, keepAliv
   if (outcome) return outcome;
   const { record, fatal, applyError, setUp } = ending;
   if (record) {
-    appendRun(record, box, worktree);
+    appendRun(applyError ? { ...record, exitCode: record.exitCode || 1 } : record, box, worktree);
     explain(record);
     if (applyError) {
       note(`the command finished but its files could not be brought back: ${applyError}`);
