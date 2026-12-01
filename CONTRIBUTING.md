@@ -197,7 +197,11 @@ simulation; Node, LemmaScript, Dafny and Z3 for a proof, whose key holds the
 whole unit) and the code of only the tools that stage runs: `simulate.ts`,
 `units.ts` and what they import, or `prove.ts` and what it imports, each read
 as its tokens and line breaks, so that rewording a comment in a tool runs
-nothing again. A
+nothing again. A typecheck reads each module the spec imports only as its
+signature (`signatureOf` in `packages/vibestack/src/units.ts`): its declarations
+without their bodies and the types and effects Quint inferred for them, so it
+starts once the typechecks of what it imports end, and a body edit that keeps
+the signature typechecks no spec that imports it. A
 simulation cites each rule at the line it is on now, so prose that only moves
 the rules simulates nothing again. The programs and their versions are read
 for each key, so a process that outlives a reinstall, as `watch` does, runs and
