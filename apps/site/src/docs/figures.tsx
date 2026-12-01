@@ -205,5 +205,3 @@ export const FIGURES: Readonly<Partial<Record<`${DocFile}#${string}`, ComponentT
   "README.md#what-pnpm-check-runs": CheckStagesFigure,
   "README.md#studio": StatesFigure,
 };
-
-export const figureFor = (file: DocFile, slug: string): ComponentType | undefined => FIGURES[`${file}#${slug}`];

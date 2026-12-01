@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { cn, focusRing } from "@repo/ui";
 import { SiteHeader } from "../SiteHeader.tsx";
 import { StackFooter } from "../StackFooter.tsx";
-import { figureFor } from "./figures.tsx";
+import { FIGURES } from "./figures.tsx";
 import type { Block } from "./markdown.ts";
 import { Inlines, MarkdownBlock } from "./Markdown.tsx";
 import { DOC_GROUPS, findPage, neighbours, type DocPage } from "./pages.ts";
@@ -12,7 +12,7 @@ type Part =
   | { readonly kind: "figure"; readonly key: string; readonly Figure: ComponentType };
 
 function partsOf(page: DocPage): Part[] {
-  const PageFigure = figureFor(page.file, page.slug);
+  const PageFigure = FIGURES[`${page.file}#${page.slug}`];
   const parts: Part[] = PageFigure ? [{ kind: "figure", key: page.slug, Figure: PageFigure }] : [];
   let figuredDepth: number | null = PageFigure ? 2 : null;
   for (const block of page.blocks) {
@@ -20,7 +20,7 @@ function partsOf(page: DocPage): Part[] {
     parts.push({ kind: "block", block });
     if (block.kind !== "heading") continue;
     if (figuredDepth !== null && block.depth <= figuredDepth) figuredDepth = null;
-    const Figure = figureFor(page.file, block.slug);
+    const Figure = FIGURES[`${page.file}#${block.slug}`];
     if (Figure) {
       parts.push({ kind: "figure", key: block.slug, Figure });
       figuredDepth = block.depth;
