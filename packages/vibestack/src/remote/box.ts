@@ -886,8 +886,12 @@ async function relay(runId: string, fresh: boolean) {
   if (!socket && fresh) {
     fs.mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
     const log = fs.openSync(logOf(runId), "a");
-    spawn(process.execPath, [import.meta.filename, "own", runId], { detached: true, cwd: HOME, stdio: ["ignore", "ignore", log] }).unref();
-    for (let tries = 0; tries < 100 && !socket; tries++) {
+    const owner = spawn(process.execPath, [import.meta.filename, "own", runId], { detached: true, cwd: HOME, stdio: ["ignore", "ignore", log] });
+    owner.unref();
+    let exited = false;
+    owner.on("exit", () => { exited = true; });
+    // A loaded box can take many seconds to start node; only an owner that died is a failure.
+    for (let tries = 0; tries < 600 && !socket && !exited; tries++) {
       await sleep(100);
       socket = await connectTo(socketOf(runId));
     }
