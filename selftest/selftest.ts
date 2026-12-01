@@ -4725,7 +4725,7 @@ await win.close();
     }
   });
 
-  test("spec watch writes gen/ before it checks, and a change to the spec stops a check still running and writes gen/ again", async () => {
+  test("spec watch writes gen/ before it checks, a change to the spec stops a check still running and writes gen/ again, and a spec that is not valid keeps the last good gen/", async () => {
     const blocking = "node -e \"require('node:fs').writeFileSync('testing', ''); setTimeout(() => {}, 60000)\"";
     const root = fixtures(["door"], (f) => Object.assign(f, {
       "package.json": JSON.stringify({ name: "watch-first", private: true, type: "module", scripts: { test: blocking } }),
@@ -4735,12 +4735,16 @@ await win.close();
     const watch = watching(root);
     try {
       await watch.waitFor(() => fs.existsSync(testing));
-      assert.match(watch.said.output, /^\n--- .+ ---\ngen\/: \d+ files written \([\d.]+s\)\n/);
+      assert.match(watch.said.output, /^\n--- .+ ---\ngen\/: \d+ files changed \([\d.]+s\)\n/);
       fs.rmSync(testing);
       fs.writeFileSync(path.join(root, "spec/door.md"), read("selftest/fixtures/door.md").replace("opened: 0, alarm: false }", "opened: 0, alarm: true }"));
       await watch.waitFor(() => fs.existsSync(testing) && /alarm: true/.test(fs.readFileSync(generated, "utf8")));
-      assert.match(watch.said.output, /the spec changed: the check stops, and starts again after gen\/\n[\s\S]*\ngen\/: \d+ files written/);
+      assert.match(watch.said.output, /the spec changed: the check stops, and starts again after gen\/\n[\s\S]*\ngen\/: \d+ files changed/);
       assert.equal(watch.checks(), 0, "the check that read the old spec never reported");
+      fs.writeFileSync(path.join(root, "spec/door.md"), read("selftest/fixtures/door.md").replace("opened: 0, alarm: false }", "opened: 0, alarm: onn }"));
+      await watch.waitFor(() => /✗ model +spec\/door\.md is not a valid model/.test(watch.said.output));
+      assert.match(watch.said.output, /gen\/ is unchanged: /);
+      assert.match(fs.readFileSync(generated, "utf8"), /alarm: true/, "the check after it keeps the last good module too");
     } finally {
       await watch.stop();
     }

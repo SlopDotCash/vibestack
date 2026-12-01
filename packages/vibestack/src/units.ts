@@ -170,10 +170,10 @@ function namespace(dir: string, name: unknown): string {
  * Each owner's gen/, from the root's: the modules of its specs and of every spec they import, under the root's module
  * names, with the types their drivers are written to, so that a package imports only from its own gen/. The Effect
  * adapter and the React hook are written for the owner (`writeFaces`): that is the package the service runs in.
- * A module not generated, because its spec is not valid, is not there. This ends a generation and returns the files
- * whose text it changed: what it did not write, in the root's gen/ or an owner's, is removed, so that nothing stale
- * survives a rename; but for gen/traces, where this check's simulations write what they run (simulate.ts), still running
- * as this does, and which the next check begins by removing.
+ * A spec that is not valid keeps the modules its last generation wrote (`keepLast`). This ends a generation and returns
+ * the files it changed: what it did not write or keep, in the root's gen/ or an owner's, is removed, so that nothing
+ * stale survives a rename; but for gen/traces, where this check's simulations write what they run (simulate.ts), still
+ * running as this does, and which the next check begins by removing.
  */
 export function mirrorGen(root: string, specs: Spec[], scope?: { scratch: string; ownerDir: string }): string[] {
   const output = scope?.scratch ?? root;
@@ -183,7 +183,11 @@ export function mirrorGen(root: string, specs: Spec[], scope?: { scratch: string
   written.add(path.join(output, SIMULATIONS));
   const sweep = (dir: string) => {
     if (!fs.existsSync(dir)) return;
-    for (const f of fs.readdirSync(dir)) if (!written.has(path.join(dir, f))) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+    for (const f of fs.readdirSync(dir)) {
+      if (written.has(path.join(dir, f))) continue;
+      fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+      wrote.push(path.join(dir, f));
+    }
     if (!fs.readdirSync(dir).length) fs.rmSync(dir, { recursive: true });
   };
   const from = path.join(output, "gen");
@@ -216,6 +220,17 @@ export function mirrorGen(root: string, specs: Spec[], scope?: { scratch: string
   }
   generations.delete(output);
   return wrote;
+}
+
+/**
+ * The modules a spec's last generation wrote to gen/, kept by the generation running now, which could not generate them
+ * again: the spec is not valid. An application running from gen/ keeps its last good module while the spec is edited,
+ * and no stage reads it, since a check stops at the model.
+ */
+export function keepLast(output: string, name: string) {
+  const dir = path.join(output, "gen");
+  const written = generations.get(output);
+  if (written && fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.startsWith(`${name}.`)) written.add(path.join(dir, f));
 }
 
 /**
