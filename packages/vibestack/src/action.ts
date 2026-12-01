@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { entry, executableDigest, installedProgram, inSteadyCheck, recall, recoverIsolatedProgram, stableInstallation, store, steady, dafnyLauncher, verifierIdentity, verifyIsolatedProgram, type Memory } from "./cache.ts";
 import { InstallationChanged } from "./installed.ts";
-import { NEEDS_DAFNY, exec, stamp } from "./run.ts";
+import { NEEDS_DAFNY, exec, relativeTo, stamp } from "./run.ts";
 
 const SIMULATOR = path.join(import.meta.dirname, `simulator${path.extname(import.meta.filename)}`);
 const TABLE = "table.json";
@@ -107,7 +107,8 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
     const priority = tool === "quint" || tool === "simulator" ? 0 : 2;
     const r = await exec(selected ? process.execPath : exe, selected ? [...isolated ? ["--no-global-search-paths"] : [], selected, ...args] : args, where, env, undefined, memory.actionSignal, priority).catch((e: Error) => { throw new Error(`${tool} could not be run (${exe}): ${e.message}; ${tool === "dafny" ? NEEDS_DAFNY : "run pnpm install"}`); });
     const written = fs.readdirSync(where, { withFileTypes: true }).filter((f) => f.isFile() && !Object.hasOwn(files, f.name)).map((f) => f.name).sort();
-    const ran: Ran = { ok: r.status === 0 && !r.stopped, status: r.status, out: `${r.stdout}${r.stderr}${r.stopped ? `\n${r.stopped}\n` : ""}`, stderr: r.stderr, stopped: r.stopped,
+    const said = (text: string) => relativeTo(memory.root, text);
+    const ran: Ran = { ok: r.status === 0 && !r.stopped, status: r.status, out: said(`${r.stdout}${r.stderr}${r.stopped ? `\n${r.stopped}\n` : ""}`), stderr: said(r.stderr), stopped: r.stopped,
       files: Object.fromEntries(written.map((f) => [f, fs.readFileSync(path.join(where, f), "utf8")])) };
     if (!ran.stopped && answered(args, ran)) {
       if (installed) {

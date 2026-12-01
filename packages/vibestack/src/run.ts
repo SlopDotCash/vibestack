@@ -45,6 +45,20 @@ export function findDafny(): string | undefined {
   return fallback !== managed && executable(fallback) ? fallback : undefined;
 }
 
+export const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const checkoutPaths = new Map<string, RegExp>();
+/**
+ * What a tool printed, with each absolute path into `root`, as given or as resolved, written relative to it: the same
+ * text in every checkout, so that a result remembered in one is the result another computes (cache.ts, `openCache`).
+ */
+export function relativeTo(root: string, text: string): string {
+  let pattern = checkoutPaths.get(root);
+  if (!pattern) {
+    const spellings = [...new Set([path.resolve(root), fs.realpathSync(root)])].sort((a, b) => b.length - a.length);
+    checkoutPaths.set(root, pattern = new RegExp(`(?<![\\w.@+\\\\/-])(?:${spellings.map(escapeRegex).join("|")})(?:[\\\\/]|(?![\\w.@+-]))`, "g"));
+  }
+  return text.replace(pattern, (at) => /[\\/]$/.test(at) ? "" : ".");
+}
 /** Write a file whole or not at all: to a file of its own beside it, then renamed into place. */
 export function writeWhole(file: string, text: string | Uint8Array) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
