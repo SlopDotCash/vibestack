@@ -5,6 +5,13 @@ on:
     branches: [main]
     paths:
       - "apps/site/**"
+      - "README.md"
+      - "SPEC.md"
+      - "AGENTS.md"
+      - ".github/assets/**"
+      - "examples/order/spec/**"
+      - "examples/order/src/app.vibe"
+      - "examples/order/test/app.test.vibe"
       - "packages/vibestack/src/alchemy.ts"
       - "template/packages/design-system/**"
       - "template/packages/ui/**"
@@ -15,6 +22,13 @@ on:
     branches: [main]
     paths:
       - "apps/site/**"
+      - "README.md"
+      - "SPEC.md"
+      - "AGENTS.md"
+      - ".github/assets/**"
+      - "examples/order/spec/**"
+      - "examples/order/src/app.vibe"
+      - "examples/order/test/app.test.vibe"
       - "packages/vibestack/src/alchemy.ts"
       - "template/packages/design-system/**"
       - "template/packages/ui/**"
