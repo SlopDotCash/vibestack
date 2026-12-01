@@ -429,14 +429,17 @@ async function setup(session: Session, run: RunRequest, wt: string, stateDir: st
   }
   if (provision.length) {
     const marker = path.join(ROOT, "provisioned", `${run.repoKey}-${createHash("sha256").update(provision.join("\n")).digest("hex").slice(0, 16)}`);
+    // Once per boot: a boat sandbox resumed from its snapshot can lack what a
+    // provision installed (Dafny under ~/.cache), and the commands are idempotent.
     return withLock(path.join(ROOT, "provisioned"), async () => {
-      if (fs.existsSync(marker)) return 0;
+      const done = `boot ${bootId()}`;
+      if (fs.readFileSync(marker, { encoding: "utf8", flag: "a+" }).trim() === done) return 0;
       for (const command of provision) {
         send({ t: "phase", phase: "provision", detail: command });
         const status = await runShell(session, command, wt, env, limit);
         if (status !== 0) return status;
       }
-      fs.writeFileSync(marker, new Date().toISOString());
+      fs.writeFileSync(marker, done);
       return 0;
     });
   }
@@ -632,6 +635,17 @@ function cannotStart(program: string, cwd: string, searchPath: string): NodeJS.E
   return candidates.some(runnable) ? null : missing(`${program}: command not found`);
 }
 
+/**
+ * The box's own Chrome for Bombadil (CHROME), when the box ships one: on boat
+ * sandboxes Bombadil's navigations time out in Playwright's Chromium and pass
+ * in the system Chrome. Playwright's browser tests keep their own Chromium.
+ */
+function systemChrome(): NodeJS.ProcessEnv {
+  if (process.env.CHROME) return {};
+  const chrome = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => fs.existsSync(file));
+  return chrome ? { CHROME: chrome } : {};
+}
+
 // ------------------------------------------------------------- serve
 
 async function serve(session: Session) {
@@ -679,7 +693,7 @@ async function serve(session: Session) {
   if (session.cancelled) return stop();
 
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
-  const env: NodeJS.ProcessEnv = { ...process.env, ...turboCache(wt), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
+  const env: NodeJS.ProcessEnv = { ...process.env, ...turboCache(wt), ...systemChrome(), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
   const setupCode = await setup(session, run, wt, stateDir, env, limit);
   if (session.cancelled) return stop();
   if (setupCode !== 0) {
