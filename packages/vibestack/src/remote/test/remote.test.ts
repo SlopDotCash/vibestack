@@ -181,6 +181,9 @@ describe("project", () => {
     expect(route("pnpm", ["exec", "vibestack", "worktrees", "add", "fix", "--purpose", "x"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["exec", "vibestack", "clean", "--apply"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["exec", "vibestack", "check"], needs)).toMatchObject({ where: "remote" });
+    expect(route("pnpm", ["cli", "device", "--port", "5174"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["--filter", "cli", "run", "cli", "device"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["cli", "status"], needs)).toEqual({ where: "remote", argv: ["pnpm", "cli", "status"], script: "cli" });
   });
 });
 
@@ -230,7 +233,7 @@ describe("run links", () => {
     const state = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
     const request: RunRequest = {
       agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
-      state, head: null, argv: ["sh", "-c", script], script: null, env: {},
+      state, head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
       needs: requirementsFor([{ setup, include: [] }], null),
     };
     return { home, request, worktree: path.join(home, "wt") };
@@ -317,6 +320,28 @@ describe("run links", () => {
     expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "failed", exitCode: 127 });
     first.send({ t: "bye" }, 2);
     await first.closed;
+  }, 300_000);
+
+  it("brings outputs back once, and a run's outputs survive the pruning of older runs", async () => {
+    const { home, request } = boxFor("true");
+    const bare = path.join(home, ".vibestack", "repos", "r.git");
+    const finish = async (runId: string, script: string, delivered: string | null) => {
+      const run = await startRun(home, runId, { ...request, delivered, argv: ["sh", "-c", script] });
+      await until(() => run.find("exit"), "the exit frame");
+      run.send({ t: "bye" }, 2);
+      await run.closed;
+      const result = run.find("result")?.frame;
+      return result?.t === "result" ? result : null;
+    };
+    const made = await finish("outs-1", "mkdir -p gen && echo x > gen/x.txt", null);
+    expect(made).not.toBeNull();
+    expect(await finish("outs-2", "true", made!.result)).toBeNull();
+    for (let i = 0; i < 25; i++) execFileSync("git", ["update-ref", `refs/vs/k/out/0-${String(i).padStart(2, "0")}`, request.state], { cwd: bare });
+    const next = await finish("outs-3", "echo y > gen/y.txt", made!.result);
+    expect(next && execFileSync("git", ["diff", "--name-only", next.base, next.result], { cwd: bare, encoding: "utf8" }).trim()).toBe("gen/y.txt");
+    const outs = execFileSync("git", ["for-each-ref", "--format=%(refname)", "refs/vs/k/out/"], { cwd: bare, encoding: "utf8" }).trim().split("\n");
+    expect(outs).toHaveLength(20);
+    expect(outs).toContain(next!.ref);
   }, 300_000);
 
   it("runs none of the user's commands for a client that never acknowledged the run", async () => {

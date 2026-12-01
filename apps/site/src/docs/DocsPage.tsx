@@ -5,7 +5,7 @@ import { StackFooter } from "../StackFooter.tsx";
 import { FIGURES } from "./figures.tsx";
 import type { Block } from "./markdown.ts";
 import { Inlines, MarkdownBlock } from "./Markdown.tsx";
-import { DOC_GROUPS, findPage, neighbours, type DocPage } from "./pages.ts";
+import { DOC_GROUPS, DOC_PAGES, findPage, neighbours, type DocPage } from "./pages.ts";
 
 type Part =
   | { readonly kind: "block"; readonly block: Block }
@@ -16,7 +16,10 @@ function partsOf(page: DocPage): Part[] {
   const parts: Part[] = PageFigure ? [{ kind: "figure", key: page.slug, Figure: PageFigure }] : [];
   let figuredDepth: number | null = PageFigure ? 2 : null;
   for (const block of page.blocks) {
-    if (block.kind === "code" && block.lang === "mermaid" && figuredDepth !== null) continue;
+    if (block.kind === "code" && block.lang === "mermaid") {
+      if (figuredDepth === null) throw new Error(`${page.path} has a Mermaid diagram under no heading of FIGURES, which the site would show as its source`);
+      continue;
+    }
     parts.push({ kind: "block", block });
     if (block.kind !== "heading") continue;
     if (figuredDepth !== null && block.depth <= figuredDepth) figuredDepth = null;
@@ -28,6 +31,8 @@ function partsOf(page: DocPage): Part[] {
   }
   return parts;
 }
+
+const PARTS: ReadonlyMap<DocPage, readonly Part[]> = new Map(DOC_PAGES.map((page) => [page, partsOf(page)]));
 
 function DocsNav({ current }: { readonly current: DocPage | undefined }) {
   return (
@@ -103,7 +108,7 @@ function Article({ page }: { readonly page: DocPage }) {
         <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           <Inlines inlines={page.title} />
         </h1>
-        {partsOf(page).map((part, index) =>
+        {(PARTS.get(page) ?? partsOf(page)).map((part, index) =>
           part.kind === "figure" ? (
             <div key={`figure-${part.key}`} className="my-2">
               <part.Figure />

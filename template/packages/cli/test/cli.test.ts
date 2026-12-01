@@ -314,9 +314,9 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app with its hot-reload socket, reuses that server, and refuses a port another app's server holds", async () => {
+  test("device serves the app with its hot-reload socket, reuses that server, and refuses a port another project's server of the same app name holds", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
-    const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/other" })); });
+    const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
     await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
     try {
       const refused = spawnSync(process.execPath, deviceArgs(String((other.address() as AddressInfo).port)), { cwd: templateRoot, encoding: "utf8", timeout: 300_000 });

@@ -31,4 +31,9 @@ describe("a newcomer reads the docs on vibestack.fun", () => {
     );
     expect(placed).toEqual(Object.keys(FIGURES));
   });
+
+  it("every diagram shows as a figure, never as its Mermaid source", () => {
+    const raw = [...rendered].flatMap(([path, html]) => (/<code>flowchart\b/.test(html) ? [path] : []));
+    expect(raw).toEqual([]);
+  });
 });
