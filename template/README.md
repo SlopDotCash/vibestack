@@ -1,6 +1,6 @@
 # my-vibestack-app
 
-Built with [Vibestack](https://github.com/lalalune/vibestack): stories, rules and Quint state machines in `spec/`, verified TypeScript and Effect adapters out, and a React interface on `@repo/ui` and `@repo/design-system`.
+Built with [Vibestack](https://github.com/lalalune/vibestack) ([docs](https://vibestack.fun/docs)): stories, rules and Quint state machines in `spec/`, verified TypeScript and Effect adapters out, and a React interface on `@repo/ui` and `@repo/design-system`.
 
 ## Getting started
 
@@ -17,7 +17,7 @@ pnpm dev
 
 | Command | Does |
 | --- | --- |
-| `pnpm dev` | Runs the app and launches Vibestack Studio |
+| `pnpm dev` | Runs the app and Vibestack Studio, and opens Studio in the browser |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy` |
 | `pnpm test:deploy` | Verifies the built app inside offline local `workerd` |

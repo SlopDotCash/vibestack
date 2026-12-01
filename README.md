@@ -40,7 +40,7 @@ For desktop app deeplinks (`codex://`, `claude://`, `grokbot://`, `cursor://`) o
 ```bash
 # New project (or scaffold an example: order | dashboard | fullstack | assistant)
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
-cd my-app && pnpm exec vibestack doctor --install-dafny && pnpm dev
+cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install-dafny, and offers to start this itself
 
 # Launch Vibestack Studio on any project with spec/
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
@@ -86,9 +86,11 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 # open Vibestack Studio on any directory with spec/
 npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
 
-# in a scaffolded app: Studio + app dev servers
+# in a scaffolded app: Studio + app dev servers, Studio opened in the browser
 pnpm dev
 ```
+
+Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and writes it to `.studio/serving.json`, where an agent finds it. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and sign off directly in the browser.
 

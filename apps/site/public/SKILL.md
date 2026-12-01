@@ -24,18 +24,19 @@ Website: https://vibestack.fun
 2. Scaffold a new project (or start from an example: `order`, `dashboard`, `fullstack`, `assistant`):
 
 ```bash
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name>
+pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name> --no-dev
 # Or scaffold from a standalone example:
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name> --example order
+pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name> --example order --no-dev
 ```
+
+`--no-dev` skips the question a person in a terminal is asked, whether to start `pnpm dev` now; step 9 asks it instead.
 
 > Packages are installed from [GitHub Releases](https://github.com/lalalune/vibestack/releases) `.tgz` tarballs — do not run `pnpm add -D vibestack` or `pnpm create vibestack` against npm (the unscoped `vibestack` npm name belongs to an unrelated package).
 
-3. Enter the project directory and verify/install Dafny 4.11 if missing (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor`):
+3. Enter the project directory (`create-vibestack` already ran `pnpm install`, `vibestack init --yes`, and `vibestack doctor --install-dafny`, which downloads Dafny 4.11 if it is missing):
 
 ```bash
 cd <project-name>
-pnpm exec vibestack doctor --install-dafny
 ```
 
 4. Read `AGENTS.md` and `SPEC.md` in full, and follow the skills in `.agents/skills/` (`sync`, `shell`, `prove`, `design`, `alchemy`).
@@ -51,7 +52,7 @@ pnpm check
 ```
 
 8. Never edit `gen/`, `.spec-cache/`, `.studio/`, or `spec/lock.json`, and never weaken or delete a rule to pass checks.
-9. Show the user how to run the app (`pnpm dev`), summarize what needs review, and wait for their explicit confirmation before running `pnpm accept`.
+9. Show the user the app: `pnpm dev` serves Vibestack Studio and the app. It is running when `.studio/serving.json` names a `url` that answers (`curl -sf <url>`). If it is not, ask the user whether to start it; on yes, run `pnpm dev` as a background task (Claude Code's `run_in_background`, or your client's equivalent) and give the user the two addresses it prints: `studio: http://…` and the app's `Local: http://…`. Then summarize what needs review, and wait for their explicit confirmation before running `pnpm accept`.
 
 ---
 
@@ -103,7 +104,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
 ```
 
-Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongside your application's dev server, and `pnpm studio` opens Vibestack Studio alone.
+Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
 
 ---
 

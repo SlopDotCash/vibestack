@@ -27,6 +27,12 @@ The spec format, naming rules and everything the tools accept are in
 - **Just do it.** Use any available MCP tool within its permissions. Reversible
   work and authorized external actions (team chat, ticket updates, kicking off
   evals) proceed without asking for confirmation.
+- **Showing the user a change** → `pnpm dev` serves Studio and the app. It
+  is running when `.studio/serving.json` in the project Studio shows names a
+  `url` that answers (`curl -sf <url>`). If it is not, ask the user whether to
+  start it; on yes, run `pnpm dev` as a background task (Claude Code's
+  `run_in_background`, or your client's equivalent) and give the user the two
+  addresses it prints: `studio: http://…` and the app's `Local: http://…`.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add
