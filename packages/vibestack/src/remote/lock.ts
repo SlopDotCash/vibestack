@@ -38,7 +38,9 @@ export async function withLock<T>(lock: string, body: () => T | Promise<T>, stal
     } catch {
       fs.rmSync(scratch, { recursive: true, force: true });
     }
-    if (!isStale(lock, staleMs)) {
+    const stale = isStale(lock, staleMs);
+    if (stale === null) continue;
+    if (!stale) {
       await sleep(100);
       continue;
     }
