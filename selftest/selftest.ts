@@ -5020,24 +5020,43 @@ await win.close();
     }
   });
 
-  test("a typecheck in the simulator's workers writes the IR `quint typecheck` writes, byte for byte, for each spec of the examples, one after another", async () => {
+  test("the simulator's workers write the IR `quint typecheck` writes, and the traces and verdict `quint run` writes, byte for byte, for each spec of the examples, one after another", async () => {
     const quint = path.join(nodeModules, ".bin", process.platform === "win32" ? "quint.cmd" : "quint");
-    const memory = { root: scratch({}), fresh: true, used: new Set<string>() };
     const examples = fs.readdirSync(path.join(project, "examples")).filter((e) => fs.existsSync(path.join(project, "examples", e, "spec")));
-    let typechecked = 0;
+    const apart = (files: Record<string, { text: string }>) => scratch(Object.fromEntries(Object.entries(files).map(([f, { text }]) => [f, text])));
+    const traces = (dir: string, prefix = "") => Object.fromEntries(fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith(".itf.json"))
+      .map((f) => [f.slice(prefix.length), read(f, dir).replace(/"description":"[^"]*","timestamp":\d+/, "")]));
+    const compared = { typechecked: 0, simulated: 0 };
     for (const example of examples) {
-      const specs = readSpecs(path.join(project, "examples", example));
+      const root = scratch({});
+      fs.cpSync(path.join(project, "examples", example, "spec"), path.join(root, "spec"), { recursive: true });
+      const memory = { root, fresh: true, used: new Set<string>() };
+      const specs = readSpecs(root);
+      const typed = typecheckAll(memory, specs);
+      const models = new Map();
       for (const spec of specs) {
         const files = modules(spec, specs);
         const args = ["typecheck", "--out", "ir.json", `${spec.name}.qnt`];
-        const dir = scratch(Object.fromEntries(Object.entries(files).map(([f, { text }]) => [f, text])));
+        const dir = apart(files);
         const cli = await exec(quint, args, dir);
         const worker = await act(memory, "simulator", args, { tempPrefix: "vibestack-typecheck-" }, files);
         assert.deepEqual([worker.status, worker.files["ir.json"] === read("ir.json", dir)], [cli.status, true], `${example}: ${spec.name}`);
-        typechecked++;
+        compared.typechecked++;
+        const model = generated(root, spec, await typed.get(spec.name)!, models);
+        if (!model.harness.includes("val inv")) continue;
+        const harness = { memory, model, files: harnessFiles(spec, specs, model) };
+        const run = await simulate(harness, "inv", 5, 50);
+        const main = `${model.name}.run.qnt`;
+        const reference = apart(harness.files);
+        const said = await exec(quint, ["run", main, ...run.again.split(` gen/${main} `)[1].split(" "), "--n-traces", "5", "--out-itf", "cli-{seq}.itf.json"], reference);
+        assert.equal(said.status, run.broken ? 1 : 0, `${example}: ${spec.name}: ${said.stderr}`);
+        const written = traces(path.join(root, `gen/traces/${model.name}.inv.step`));
+        assert.ok(Object.keys(written).length > 0, `${example}: ${spec.name}`);
+        assert.deepEqual(written, traces(reference, "cli-"), `${example}: ${spec.name}: ${run.again}`);
+        compared.simulated++;
       }
     }
-    assert.ok(typechecked >= examples.length, String(typechecked));
+    assert.ok(compared.typechecked >= examples.length && compared.simulated >= examples.length, JSON.stringify(compared));
   });
 
   test("the simulator's workers end with the process that started them, one in the middle of a job too, and one that dies in a job is replaced: that job is not remembered and the next runs", { skip: process.platform === "win32" }, async () => {

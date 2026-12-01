@@ -214,7 +214,8 @@ still running and the group of each process a tool started outside its own, as
 a browser is: no verifier, simulation or browser outlives it. A worker of the
 simulator also ends when the process that started it is killed, once the job it
 is in ends; one that ends in a job leaves that job unremembered and is replaced
-for the next. A tool stopped
+for the next. Once the jobs stop coming, as between the checks of `watch`, the
+two workers used last wait for the next and any other ends after ten seconds. A tool stopped
 for its time or its output is ended the same way. An unreached simulation goal
 or an event its guard never allows cancels the queued proofs started alongside
 the simulations. On systems with process groups, it also stops their running
