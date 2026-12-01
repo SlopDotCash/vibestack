@@ -115,6 +115,19 @@ effect function handleReadOnlyPost(root: string, route: string, body: any) {
   return undefined
 }
 
+/** Handle a request other than a POST that needs no session: the Components view's catalog (./page/Components.tsx), absent when the project has none, and the preview; any other is refused. */
+effect function handleReadOnlyGet(root: string, method: string, route: string, allowedOrigins: readonly string[]) {
+  if (method === "GET" && route === "/api/components") {
+    const index = componentsOf(root)
+    if (!index) throw new Refused({ status: 404, message: "no component catalog: run the story generator" })
+    return json(200, index)
+  }
+  if (method === "GET" && route === "/api/preview") {
+    return json(200, try tryPromise({ try: () => studioPreview(root, allowedOrigins), catch: (e) => new Refused({ status: 500, message: messageOf(e) }) }))
+  }
+  throw new Refused({ status: 405, message: "method not allowed" })
+}
+
 const LOG_LIMIT = 400
 function appendLog(job: Job, line: string) {
   job.log.push(line)
@@ -417,16 +430,7 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
     handle: effect (method: string, route: string, request: HttpServerRequest.HttpServerRequest, allowedOrigins: readonly string[]) => {
       if (route === "/api/events") return HttpServerResponse.stream(events, { contentType: "text/event-stream", headers: { "cache-control": "no-store", connection: "keep-alive" } })
       if (method === "GET" && route === "/api/project") return json(200, try snapshot())
-      // The Components view (./page/Components.tsx): absent when the project has no catalog.
-      if (method === "GET" && route === "/api/components") {
-        const index = componentsOf(root)
-        if (!index) throw new Refused({ status: 404, message: "no component catalog: run the story generator" })
-        return json(200, index)
-      }
-      if (method === "GET" && route === "/api/preview") {
-        return json(200, try tryPromise({ try: () => studioPreview(root, allowedOrigins), catch: (e) => new Refused({ status: 500, message: messageOf(e) }) }))
-      }
-      if (method !== "POST") throw new Refused({ status: 405, message: "method not allowed" })
+      if (method !== "POST") return try handleReadOnlyGet(root, method, route, allowedOrigins)
       const body = try parseJsonBody(request)
       const direct = try handleReadOnlyPost(root, route, body)
       if (direct) return direct
