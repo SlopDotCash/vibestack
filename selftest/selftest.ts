@@ -2569,7 +2569,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
   });
 
   test("gzip cache entries still work, truncated entries are recomputed and generated modules run in a CommonJS project", async () => {
-    const root = fixtures(["door"], (f) => { f["package.json"] = '{"type":"commonjs"}'; });
+    const root = fixtures(["door"], (f) => Object.assign(f, SIGN_OFF, { "package.json": '{"type":"commonjs"}' }));
     const before = await runIsolated(root);
     assert.deepEqual(before.failed, ["review"], before.text);
     const cache = path.join(root, ".spec-cache");
@@ -2610,7 +2610,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
   });
 
   test("proof caching follows library changes and the prover's own code, verifies nothing again for a change to the tools that leaves the Dafny alone, and compiler failure waits for proof completion", async () => {
-    const root = toolchain(fixtures(["highest"], (f) => { f["package.json"] = '{"type":"module"}'; }), "quint", "lsc");
+    const root = toolchain(fixtures(["highest"], (f) => Object.assign(f, SIGN_OFF, { "package.json": '{"type":"module"}' })), "quint", "lsc");
     const script = path.join(root, "vibestack/spec.ts");
     const first = await runCli(script, root, "check", "--json");
     const checked = answer(first.stdout);
@@ -3914,6 +3914,7 @@ function eachCheck() {
     const parent = scratch({});
     const root = path.join(parent, "a project");
     fs.mkdirSync(root);
+    fs.writeFileSync(path.join(root, "vibestack.json"), SIGN_OFF["vibestack.json"]);
     const blank = scratch({ "spec/index.md": "" });
     assert.equal((await cli(blank, "new")).status, 0);
     assert.match(fs.readFileSync(path.join(blank, "spec/index.md"), "utf8"), /## Story:/);
@@ -5736,6 +5737,7 @@ assert.equal((await other).status, 0);
         mode: "typescript",
         spec: { dir: "specs", exclude: ["drafts"] },
         stages: { explore: "skip" },
+        signOff: true,
       }),
       "specs/drafts/ignored.md": "# Ignored\n```quint\nbad quint\n```\n",
       "specs/drafts/ignored.proof.dfy": "lemma Ignored() {}\n",
