@@ -43,8 +43,8 @@ interface Unacked { readonly n: number; readonly line: string; readonly bytes: n
 
 /** Unacknowledged frames kept for a reattaching client; only output is ever dropped. */
 const RING_BYTES = 64 * 1024 * 1024;
-/** A link holding this much unwritten output is stalled: drop it, the client replays from the ring. */
-const STALL_BYTES = 16 * 1024 * 1024;
+/** A link that takes no output for this long is stalled: drop it, the client reconnects and replays. */
+const STALL_MS = 60_000;
 
 /**
  * One run, whichever ssh link currently carries it. Everything the client can
@@ -81,6 +81,11 @@ class Session {
   private ring: Unacked[] = [];
   private ringBytes = 0;
   private link: net.Socket | null = null;
+  /** The last ring frame handed to the current link. */
+  private cursor = 0;
+  /** The current link's buffer is full; writing resumes on 'drain'. */
+  private draining = false;
+  private lastProgress = performance.now();
   private lastHeard = performance.now();
   private served = false;
   private byeSeen = false;
@@ -94,6 +99,7 @@ class Session {
     // Checked after pending I/O: a tick delayed by a blocked loop must not
     // count the client's queued, unread lines as silence.
     this.lease = setInterval(() => setImmediate(() => {
+      if (this.link && this.draining && performance.now() - this.lastProgress > STALL_MS) this.link.destroy();
       if (performance.now() - this.lastHeard <= this.leaseMs || this.abandoned) return;
       this.abandoned = true;
       if (!this.served) this.say(`[remote] no word from the client for ${Math.round(this.leaseMs / 1000)}s; stopping the run\n`);
@@ -115,7 +121,7 @@ class Session {
       });
       this.ring = kept;
     }
-    this.toLink(line);
+    this.pump();
   }
 
   say(text: string) { this.send({ t: "err", data: Buffer.from(text).toString("base64") }); }
@@ -123,7 +129,7 @@ class Session {
   /** Takes a new connection from a relay; it carries the run once it says hello. */
   attach(socket: net.Socket) {
     socket.on("error", () => undefined);
-    socket.on("close", () => { if (this.link === socket) this.link = null; });
+    socket.on("close", () => { if (this.link === socket) { this.link = null; this.draining = false; } });
     socket.on("data", lineReader((line) => {
       if (socket.destroyed) return;
       let message: ReturnType<typeof decodeToBox>;
@@ -140,10 +146,12 @@ class Session {
       if (message.t === "hello") {
         if (this.link && this.link !== socket) this.link.destroy();
         this.link = socket;
-        this.lastHeard = performance.now();
+        this.cursor = message.seen;
+        this.draining = false;
+        this.lastHeard = this.lastProgress = performance.now();
         this.acknowledged(message.seen);
         socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
-        for (const entry of this.ring) socket.write(entry.line);
+        this.pump();
         return;
       }
       if (this.link !== socket) { socket.destroy(); return; }
@@ -169,8 +177,10 @@ class Session {
     this.cancelled = true;
     this.markCancelled();
     this.startWaiter?.(null);
-    for (const pgid of this.children) killGroup(pgid, "SIGTERM");
-    setTimeout(() => { for (const pgid of this.children) killGroup(pgid, "SIGKILL"); }, 5000).unref();
+    // The groups outlive their leaders, which leave `children` on exit.
+    const groups = [...this.children];
+    for (const pgid of groups) killGroup(pgid, "SIGTERM");
+    setTimeout(() => { for (const pgid of groups) killGroup(pgid, "SIGKILL"); }, 5000).unref();
   }
 
   signal(name: NodeJS.Signals) {
@@ -194,6 +204,8 @@ class Session {
   /** Spawns in its own process group, tracked so cancel reaches it. */
   spawnTracked(command: string, args: readonly string[], options: { cwd: string; env: NodeJS.ProcessEnv; stdin: boolean }): ChildProcess {
     const child = spawn(command, args, { cwd: options.cwd, env: options.env, detached: true, stdio: [options.stdin ? "pipe" : "ignore", "pipe", "pipe"] });
+    // A command that cannot start (missing program or directory) is the caller's to report, never a crash.
+    child.on("error", () => undefined);
     const pgid = child.pid;
     if (pgid) {
       this.children.add(pgid);
@@ -227,10 +239,31 @@ class Session {
     while (this.ring.length && this.ring[0]!.n <= n) this.ringBytes -= this.ring.shift()!.bytes;
   }
 
-  private toLink(line: string) {
-    if (!this.link) return;
-    this.link.write(line);
-    if (this.link.writableLength > STALL_BYTES) this.link.destroy();
+  /** Hands the link the ring frames after its cursor, as fast as it takes them. */
+  private pump() {
+    const link = this.link;
+    if (!link || this.draining) return;
+    let i = 0;
+    for (let hi = this.ring.length; i < hi;) {
+      const mid = (i + hi) >> 1;
+      if (this.ring[mid]!.n <= this.cursor) i = mid + 1;
+      else hi = mid;
+    }
+    for (; i < this.ring.length; i++) {
+      const entry = this.ring[i]!;
+      this.cursor = entry.n;
+      if (!link.write(entry.line)) {
+        this.draining = true;
+        link.once("drain", () => {
+          if (this.link !== link) return;
+          this.draining = false;
+          this.lastProgress = performance.now();
+          this.pump();
+        });
+        return;
+      }
+    }
+    this.lastProgress = performance.now();
   }
 
   private toChild(data: Buffer) {
@@ -346,6 +379,7 @@ function runShell(session: Session, command: string, cwd: string, env: NodeJS.Pr
     const forward = (chunk: Buffer) => send({ t: "err", data: chunk.toString("base64") });
     child.stdout!.on("data", forward);
     child.stderr!.on("data", forward);
+    child.on("error", () => resolve(127));
     child.on("close", (code) => resolve(code ?? 1));
   });
 }
@@ -594,7 +628,16 @@ async function serve(session: Session) {
     : [...run.argv];
   const startedRun = Date.now();
   const child = session.spawnTracked(argv[0]!, argv.slice(1), { cwd: path.join(wt, run.cwd), env, stdin: true });
-  const pgid = child.pid!;
+  const spawnError = await new Promise<NodeJS.ErrnoException | null>((resolve) => { child.once("spawn", () => resolve(null)); child.once("error", resolve); });
+  if (spawnError || !child.pid) {
+    fs.rmSync(reservationFile, { force: true });
+    say(`[remote] cannot run ${run.argv[0]} in ${run.cwd || "."}: ${spawnError?.message ?? "no process"}\n`);
+    const failed = record("failed", spawnError?.code === "ENOENT" ? 127 : 126, { waitedMs, setupMs });
+    fs.appendFileSync(path.join(ROOT, "runs.jsonl"), JSON.stringify({ ...failed, scoped }) + "\n");
+    send({ t: "exit", record: failed });
+    return;
+  }
+  const pgid = child.pid;
   fs.writeFileSync(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, boot: bootId(), bytes: reserve, worktree: run.worktree, argv: run.argv, started: startedRun } satisfies Reservation));
   for (const name of session.pendingSignals.splice(0)) killGroup(pgid, name);
   child.stdout!.on("data", (chunk: Buffer) => send({ t: "out", data: chunk.toString("base64") }));
@@ -638,6 +681,9 @@ async function serve(session: Session) {
   });
   clearInterval(monitor);
   if (timeout) clearTimeout(timeout);
+  // Whatever of the group ignored SIGTERM goes now, before its memory is released.
+  for (let tries = 0; tries < 30 && [...processes().values()].some((p) => p.pgrp === pgid); tries++) await sleep(100);
+  if ([...processes().values()].some((p) => p.pgrp === pgid)) killGroup(pgid, "SIGKILL");
   fs.rmSync(reservationFile, { force: true });
   await syncing;
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
@@ -711,6 +757,11 @@ async function own(runId: string) {
   const session = new Session(runId, LEASE_MS);
   active = session;
   const server = net.createServer({ allowHalfOpen: true }, (socket) => session.attach(socket));
+  process.on("uncaughtException", (error) => {
+    session.cancel();
+    send({ t: "fatal", message: error.message });
+    session.finished();
+  });
   if (!await listen(server, socketOf(runId))) process.exit(0);
   try {
     await serve(session);
@@ -753,7 +804,9 @@ async function relay(runId: string, fresh: boolean) {
   socket.on("error", () => process.exit(0));
   socket.on("close", () => process.exit(0));
   process.stdout.on("error", () => process.exit(0));
-  process.stdin.pipe(socket);
+  // The client never closes its end: end of input means its ssh is gone. Detach.
+  process.stdin.on("end", () => { socket.destroy(); process.exit(0); });
+  process.stdin.pipe(socket, { end: false });
   socket.pipe(process.stdout);
 }
 

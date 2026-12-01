@@ -213,6 +213,8 @@ describe("run links", () => {
     }
   }
 
+  const isAck = (line: Numbered<FromBox> | Link) => !("frame" in line) && line.t === "ack";
+
   /** A box home whose bare repository already holds the worktree's commit, and a request to run `script` there. */
   function boxFor(script: string, setup: string[] = []) {
     const dir = repo({ "a.txt": "a\n" });
@@ -240,7 +242,7 @@ describe("run links", () => {
     const send = (frame: ToBox | Link, n?: number) => { if (child.stdin.writable) child.stdin.write(encode(frame, n)); };
     const frames = () => lines.filter((line): line is Numbered<FromBox> => "frame" in line);
     // Like the client: acknowledge what arrived, often enough to keep the lease.
-    const ping = setInterval(() => { if (acknowledge && lines.some((line) => line.t === "ack")) send({ t: "ack", n: frames().at(-1)?.n ?? 0 }); }, 200);
+    const ping = setInterval(() => { if (acknowledge && lines.some(isAck)) send({ t: "ack", n: frames().at(-1)?.n ?? 0 }); }, 200);
     const closed = new Promise<void>((resolve) => child.on("close", () => { clearInterval(ping); resolve(); }));
     const find = <T extends FromBox["t"]>(t: T) => frames().find((line) => line.frame.t === t);
     return { child, lines, send, frames, find, closed };
@@ -259,7 +261,7 @@ describe("run links", () => {
     const first = link(home, "drop-1", true);
     first.send({ t: "hello", seen: 0 });
     first.send({ t: "start", run: request }, 1);
-    await until(() => first.lines.find((line) => line.t === "ack"), "the box's ack");
+    await until(() => first.lines.find(isAck), "the box's ack");
     first.send({ t: "ack", n: 0 });
     await until(() => (text(first.frames()).includes("2\n") ? true : undefined), "output 2");
     first.child.kill("SIGKILL");
@@ -287,7 +289,7 @@ describe("run links", () => {
     const first = link(home, "silent-1", true);
     first.send({ t: "hello", seen: 0 });
     first.send({ t: "start", run: request }, 1);
-    await until(() => first.lines.find((line) => line.t === "ack"), "the box's ack");
+    await until(() => first.lines.find(isAck), "the box's ack");
     first.send({ t: "ack", n: 0 });
     await until(() => (text(first.frames()).includes("started") ? true : undefined), "the command to start");
     first.child.kill("SIGKILL");
@@ -299,6 +301,17 @@ describe("run links", () => {
     again.send({ t: "hello", seen: 0 });
     await again.closed;
     expect(again.lines).toEqual([{ t: "gone" }]);
+  }, 300_000);
+
+  it("reports a command that cannot start as a failed run, and the box stays up", async () => {
+    const { home, request } = boxFor("true");
+    const first = link(home, "nostart-1", true);
+    first.send({ t: "hello", seen: 0 });
+    first.send({ t: "start", run: { ...request, argv: ["no-such-program-vsr"] } }, 1);
+    const exit = await until(() => first.find("exit"), "the exit frame");
+    expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "failed", exitCode: 127 });
+    first.send({ t: "bye" }, 2);
+    await first.closed;
   }, 300_000);
 
   it("runs none of the user's commands for a client that never acknowledged the run", async () => {
