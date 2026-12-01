@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { findWorktree, normalizeOrigin } from "../machine.ts";
 import { parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
-import { decodeFromBox, decodeToBox, encode } from "../wire.ts";
+import { decodeFromBox, decodeToBox, encode, lineReader, type FromBox, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
@@ -182,14 +182,136 @@ describe("project", () => {
 });
 
 describe("wire", () => {
-  it("round-trips frames and rejects malformed ones", () => {
+  it("round-trips numbered frames and link lines, and rejects malformed ones", () => {
     const sha = "a".repeat(40);
-    expect(decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" }))).toEqual({ t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" });
-    expect(() => decodeToBox(JSON.stringify({ t: "pushed", state: sha, ref: "refs/heads/main" }))).toThrow();
-    expect(decodeFromBox(encode({ t: "port", port: 5173, open: true }))).toEqual({ t: "port", port: 5173, open: true });
-    expect(() => decodeToBox(JSON.stringify({ t: "pushed", state: "nope" }))).toThrow();
-    expect(() => decodeFromBox(JSON.stringify({ t: "phase", phase: "bogus", detail: "" }))).toThrow();
+    expect(decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" }, 3))).toEqual({ n: 3, frame: { t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" } });
+    expect(decodeFromBox(encode({ t: "port", port: 5173, open: true }, 1))).toEqual({ n: 1, frame: { t: "port", port: 5173, open: true } });
+    expect(decodeToBox(encode({ t: "bye" }, 9))).toEqual({ n: 9, frame: { t: "bye" } });
+    expect(decodeToBox(encode({ t: "hello", seen: 4 }))).toEqual({ t: "hello", seen: 4 });
+    expect(decodeFromBox(encode({ t: "ack", n: 2, run: "r1" }))).toEqual({ t: "ack", n: 2, run: "r1" });
+    expect(decodeFromBox(encode({ t: "gone" }))).toEqual({ t: "gone" });
+    expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/heads/main" }, 1))).toThrow();
+    expect(() => decodeToBox(encode({ t: "stdin-end" }))).toThrow();
+    expect(() => decodeToBox(encode({ t: "stdin-end" }, 0))).toThrow();
+    expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: -1 }))).toThrow();
+    expect(() => decodeFromBox(encode({ t: "phase", phase: "bogus" as "setup", detail: "" }, 1))).toThrow();
   });
+});
+
+// A real box agent on this machine: `box.ts run` relays, a detached `box.ts own` runs.
+describe("run links", () => {
+  const BOX = path.join(import.meta.dirname, "..", "box.ts");
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function until<T>(read: () => T | undefined, what: string, ms = 120_000): Promise<T> {
+    const deadline = Date.now() + ms;
+    for (;;) {
+      const value = read();
+      if (value !== undefined) return value;
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+      await sleep(25);
+    }
+  }
+
+  /** A box home whose bare repository already holds the worktree's commit, and a request to run `script` there. */
+  function boxFor(script: string, setup: string[] = []) {
+    const dir = repo({ "a.txt": "a\n" });
+    // Unix socket paths are short on macOS: keep the box home under /tmp.
+    const home = fs.mkdtempSync("/tmp/vsb-");
+    dirs.push(home);
+    const bare = path.join(home, ".vibestack", "repos", "r.git");
+    execFileSync("git", ["init", "-q", "--bare", bare]);
+    execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir });
+    const state = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+    const request: RunRequest = {
+      agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
+      state, head: null, argv: ["sh", "-c", script], script: null, env: {},
+      needs: requirementsFor([{ setup, include: [] }], null),
+    };
+    return { home, request, worktree: path.join(home, "wt") };
+  }
+
+  function link(home: string, runId: string, fresh: boolean, acknowledge = true) {
+    const child = spawn(process.execPath, [BOX, "run", runId, ...(fresh ? ["new"] : [])], {
+      env: { ...process.env, HOME: home, VS_LEASE_MS: "5000" }, stdio: ["pipe", "pipe", "pipe"],
+    });
+    const lines: (Numbered<FromBox> | Link)[] = [];
+    child.stdout.on("data", lineReader((line) => lines.push(decodeFromBox(line))));
+    const send = (frame: ToBox | Link, n?: number) => { if (child.stdin.writable) child.stdin.write(encode(frame, n)); };
+    const frames = () => lines.filter((line): line is Numbered<FromBox> => "frame" in line);
+    // Like the client: acknowledge what arrived, often enough to keep the lease.
+    const ping = setInterval(() => { if (acknowledge && lines.some((line) => line.t === "ack")) send({ t: "ack", n: frames().at(-1)?.n ?? 0 }); }, 200);
+    const closed = new Promise<void>((resolve) => child.on("close", () => { clearInterval(ping); resolve(); }));
+    const find = <T extends FromBox["t"]>(t: T) => frames().find((line) => line.frame.t === t);
+    return { child, lines, send, frames, find, closed };
+  }
+
+  const text = (frames: readonly Numbered<FromBox>[]) =>
+    frames.map(({ frame }) => (frame.t === "out" ? Buffer.from(frame.data, "base64").toString() : "")).join("");
+  const records = (home: string): RunRecord[] => {
+    const file = path.join(home, ".vibestack", "runs.jsonl");
+    return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as RunRecord) : [];
+  };
+  const runsLeft = (home: string) => fs.readdirSync(path.join(home, ".vibestack", "runs"));
+
+  it("keeps a run going through a dropped link and replays exactly what the client missed", async () => {
+    const { home, request, worktree } = boxFor("for i in 1 2 3 4 5 6; do echo $i; sleep 0.3; done; echo done > out.txt");
+    const first = link(home, "drop-1", true);
+    first.send({ t: "hello", seen: 0 });
+    first.send({ t: "start", run: request }, 1);
+    await until(() => first.lines.find((line) => line.t === "ack"), "the box's ack");
+    first.send({ t: "ack", n: 0 });
+    await until(() => (text(first.frames()).includes("2\n") ? true : undefined), "output 2");
+    first.child.kill("SIGKILL");
+    await first.closed;
+    const seen = first.frames().at(-1)!.n;
+
+    const second = link(home, "drop-1", false);
+    second.send({ t: "hello", seen });
+    second.send({ t: "ack", n: seen });
+    const exit = await until(() => second.find("exit"), "the exit frame");
+    const replayed = second.frames().map((line) => line.n);
+    expect(replayed[0]).toBe(seen + 1);
+    expect(replayed).toEqual(replayed.map((_, i) => seen + 1 + i));
+    expect(text([...first.frames(), ...second.frames()])).toBe("1\n2\n3\n4\n5\n6\n");
+    expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ runId: "drop-1", outcome: "exited", exitCode: 0 });
+    expect(second.find("result")).toBeDefined();
+    expect(fs.readFileSync(path.join(worktree, "out.txt"), "utf8")).toBe("done\n");
+    second.send({ t: "bye" }, 2);
+    await second.closed;
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
+  }, 300_000);
+
+  it("stops the run of a client that goes silent, after the lease", async () => {
+    const { home, request, worktree } = boxFor("echo started; sleep 20; touch late");
+    const first = link(home, "silent-1", true);
+    first.send({ t: "hello", seen: 0 });
+    first.send({ t: "start", run: request }, 1);
+    await until(() => first.lines.find((line) => line.t === "ack"), "the box's ack");
+    first.send({ t: "ack", n: 0 });
+    await until(() => (text(first.frames()).includes("started") ? true : undefined), "the command to start");
+    first.child.kill("SIGKILL");
+    const record = await until(() => records(home).find((r) => r.runId === "silent-1"), "the cancelled record");
+    expect(record.outcome).toBe("cancelled");
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
+    expect(fs.existsSync(path.join(worktree, "late"))).toBe(false);
+    const again = link(home, "silent-1", false);
+    again.send({ t: "hello", seen: 0 });
+    await again.closed;
+    expect(again.lines).toEqual([{ t: "gone" }]);
+  }, 300_000);
+
+  it("runs none of the user's commands for a client that never acknowledged the run", async () => {
+    const { home, request, worktree } = boxFor("touch ran", ["touch setup-ran"]);
+    const first = link(home, "gate-1", true, false);
+    first.send({ t: "hello", seen: 0 });
+    first.send({ t: "start", run: request }, 1);
+    await until(() => first.find("synced"), "synced");
+    first.child.kill("SIGKILL");
+    await until(() => (fs.existsSync(path.join(home, ".vibestack", "runs")) && runsLeft(home).length === 0 ? true : undefined), "the owner to give up");
+    expect(fs.existsSync(path.join(worktree, "setup-ran"))).toBe(false);
+    expect(fs.existsSync(path.join(worktree, "ran"))).toBe(false);
+  }, 300_000);
 });
 
 describe("providers", () => {

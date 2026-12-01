@@ -1,5 +1,7 @@
-// The box agent. The client runs `node ~/.vibestack/agent/<digest>/box.ts`
-// over ssh and talks wire.ts frames on stdin/stdout. Runs on Linux boxes only.
+// The box agent. Each ssh link runs `node ~/.vibestack/agent/<digest>/box.ts
+// run <runId> [new]`, a relay between its stdio and the run's socket. The run
+// itself belongs to a detached owner (`box.ts own <runId>`) that outlives any
+// link, so a dropped connection only detaches. Runs on Linux boxes.
 //
 // Layout on the box:
 //   ~/.vibestack/repos/<repoKey>.git     bare repository; every worktree of the repo shares its objects
@@ -7,14 +9,16 @@
 //   ~/.vibestack/state/<key>/            private snapshot index, setup digest, owned path, lock
 //   ~/.vibestack/reservations/<run>.json memory admission
 //   ~/.vibestack/runs.jsonl              one RunRecord per run
+//   ~/.vibestack/runs/<run>.sock         the run owner's socket while the run lasts (.log: its stderr)
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { withLock as lockAt } from "./lock.ts";
 import { applyDelta, expandInclude, git, snapshot } from "./tree.ts";
-import { decodeToBox, encode, lineReader, type FromBox, type Outcome, type RunRecord, type RunRequest, type Sha } from "./wire.ts";
+import { decodeToBox, encode, LEASE_MS, lineReader, type FromBox, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox } from "./wire.ts";
 
 const HOME = os.homedir();
 const ROOT = path.join(HOME, ".vibestack");
@@ -24,51 +28,138 @@ const WATCH_RESERVATION = 2 * 1024 ** 3;
 const PATH = [path.join(ROOT, "node", "bin"), path.join(HOME, ".local", "bin"), process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin"].join(":");
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
 
-const send = (frame: FromBox): void => { process.stdout.write(encode(frame)); };
-const say = (text: string): void => send({ t: "err", data: Buffer.from(text).toString("base64") });
+/** The run this process owns; frames go through it to whichever link is attached. */
+let active: Session | null = null;
+const send = (frame: FromBox): void => { active?.send(frame); };
+const say = (text: string): void => { active?.say(text); };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const killGroup = (pgid: number, signal: NodeJS.Signals) => { try { process.kill(-pgid, signal); } catch { /* gone */ } };
 
 // ------------------------------------------------------------- session
 
+/** A frame sent to the client and not yet acknowledged by it. */
+interface Unacked { readonly n: number; readonly line: string; readonly bytes: number; readonly droppable: boolean }
+
+/** Unacknowledged frames kept for a reattaching client; only output is ever dropped. */
+const RING_BYTES = 64 * 1024 * 1024;
+/** A link holding this much unwritten output is stalled: drop it, the client replays from the ring. */
+const STALL_BYTES = 16 * 1024 * 1024;
+
 /**
- * Everything the client can say, handled from the first byte: a signal or a
- * disconnect that arrives during seeding, setup or admission is never lost,
- * and the run never starts after its client is gone.
+ * One run, whichever ssh link currently carries it. Everything the client can
+ * say is handled from the first byte: a signal or a cancel that arrives during
+ * seeding, setup or admission is never lost, and nothing that runs the user's
+ * commands starts before the client has acknowledged this run.
  */
 class Session {
-  ended = false;
+  readonly runId: string;
   cancelled = false;
+  /** The client went quiet for the whole lease. */
+  abandoned = false;
   pendingSignals: NodeJS.Signals[] = [];
   stdin: Buffer[] = [];
   stdinEnded = false;
   child: ChildProcess | null = null;
   readonly children = new Set<number>();
   onPushed: (state: Sha, ref: string) => void = () => undefined;
+  /** Resolves when the run is cancelled, for racing against waits. */
+  readonly whenCancelled: Promise<void>;
+  /** Resolves on the client's first acknowledgement. */
+  readonly confirmed: Promise<void>;
+  /** Resolves when the run is over and the client is done with it, or gone. */
+  readonly released: Promise<void>;
+  private readonly leaseMs: number;
+  private readonly lease: NodeJS.Timeout;
   private startWaiter: ((run: RunRequest | null) => void) | null = null;
   private start: RunRequest | null = null;
   private markCancelled: () => void = () => undefined;
-  /** Resolves when the run is cancelled, for racing against waits. */
-  readonly whenCancelled = new Promise<void>((resolve) => { this.markCancelled = resolve; });
+  private markConfirmed: () => void = () => undefined;
+  private markReleased: () => void = () => undefined;
+  private sent = 0;
+  private heard = 0;
+  private ring: Unacked[] = [];
+  private ringBytes = 0;
+  private link: net.Socket | null = null;
+  private lastHeard = performance.now();
+  private served = false;
+  private byeSeen = false;
 
-  constructor() {
-    process.stdin.on("data", lineReader((line) => {
-      const frame = decodeToBox(line);
-      switch (frame.t) {
-        case "start": this.start = frame.run; this.startWaiter?.(frame.run); break;
-        case "pushed": this.onPushed(frame.state, frame.ref); break;
-        case "signal": this.signal(frame.name); break;
-        case "stdin": this.write(Buffer.from(frame.data, "base64")); break;
-        case "stdin-end": this.endStdin(); break;
+  constructor(runId: string, leaseMs: number) {
+    this.runId = runId;
+    this.leaseMs = leaseMs;
+    this.whenCancelled = new Promise((resolve) => { this.markCancelled = resolve; });
+    this.confirmed = new Promise((resolve) => { this.markConfirmed = resolve; });
+    this.released = new Promise((resolve) => { this.markReleased = resolve; });
+    // Checked after pending I/O: a tick delayed by a blocked loop must not
+    // count the client's queued, unread lines as silence.
+    this.lease = setInterval(() => setImmediate(() => {
+      if (performance.now() - this.lastHeard <= this.leaseMs || this.abandoned) return;
+      this.abandoned = true;
+      if (!this.served) this.say(`[remote] no word from the client for ${Math.round(this.leaseMs / 1000)}s; stopping the run\n`);
+      this.cancel();
+      this.maybeRelease();
+    }), Math.min(5000, Math.max(50, leaseMs / 4)));
+  }
+
+  send(frame: FromBox) {
+    const line = encode(frame, ++this.sent);
+    const bytes = Buffer.byteLength(line);
+    this.ring.push({ n: this.sent, line, bytes, droppable: frame.t === "out" || frame.t === "err" });
+    this.ringBytes += bytes;
+    if (this.ringBytes > RING_BYTES) {
+      const kept = this.ring.filter((entry) => {
+        if (!entry.droppable || this.ringBytes <= RING_BYTES * 0.75) return true;
+        this.ringBytes -= entry.bytes;
+        return false;
+      });
+      this.ring = kept;
+    }
+    this.toLink(line);
+  }
+
+  say(text: string) { this.send({ t: "err", data: Buffer.from(text).toString("base64") }); }
+
+  /** Takes a new connection from a relay; it carries the run once it says hello. */
+  attach(socket: net.Socket) {
+    socket.on("error", () => undefined);
+    socket.on("close", () => { if (this.link === socket) this.link = null; });
+    socket.on("data", lineReader((line) => {
+      if (socket.destroyed) return;
+      let message: ReturnType<typeof decodeToBox>;
+      try { message = decodeToBox(line); } catch { socket.destroy(); return; }
+      if ("frame" in message) {
+        if (this.link !== socket) { socket.destroy(); return; }
+        this.lastHeard = performance.now();
+        if (message.n <= this.heard) return;
+        if (message.n > this.heard + 1) { socket.destroy(); return; }
+        this.heard = message.n;
+        this.apply(message.frame);
+        return;
       }
+      if (message.t === "hello") {
+        if (this.link && this.link !== socket) this.link.destroy();
+        this.link = socket;
+        this.lastHeard = performance.now();
+        this.acknowledged(message.seen);
+        socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
+        for (const entry of this.ring) socket.write(entry.line);
+        return;
+      }
+      if (this.link !== socket) { socket.destroy(); return; }
+      this.lastHeard = performance.now();
+      if (message.t === "ack") {
+        this.acknowledged(message.n);
+        this.markConfirmed();
+        socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
+        return;
+      }
+      socket.destroy();
     }));
-    process.stdin.on("end", () => { this.ended = true; this.startWaiter?.(null); this.cancel(); });
-    process.stdout.on("error", () => { this.ended = true; this.cancel(); });
   }
 
   firstRun(): Promise<RunRequest | null> {
-    if (this.start || this.ended) return Promise.resolve(this.start);
+    if (this.start || this.cancelled) return Promise.resolve(this.start);
     return new Promise((resolve) => { this.startWaiter = resolve; });
   }
 
@@ -77,6 +168,7 @@ class Session {
     if (this.cancelled) return;
     this.cancelled = true;
     this.markCancelled();
+    this.startWaiter?.(null);
     for (const pgid of this.children) killGroup(pgid, "SIGTERM");
     setTimeout(() => { for (const pgid of this.children) killGroup(pgid, "SIGKILL"); }, 5000).unref();
   }
@@ -86,14 +178,17 @@ class Session {
     for (const pgid of this.children) killGroup(pgid, name);
   }
 
-  private write(data: Buffer) {
-    if (this.child?.stdin && !this.child.stdin.destroyed) this.child.stdin.write(data);
-    else this.stdin.push(data);
+  /** The run is over on this side; release once the client is done or gone. */
+  finished() {
+    this.served = true;
+    this.maybeRelease();
   }
 
-  private endStdin() {
-    this.stdinEnded = true;
-    if (this.child?.stdin && !this.child.stdin.destroyed) this.child.stdin.end();
+  /** Flushes the last frames to the current link, then closes it. */
+  close(): Promise<void> {
+    clearInterval(this.lease);
+    const link = this.link;
+    return link ? new Promise((resolve) => { link.end(resolve); setTimeout(resolve, 5000).unref(); }) : Promise.resolve();
   }
 
   /** Spawns in its own process group, tracked so cancel reaches it. */
@@ -111,6 +206,41 @@ class Session {
       if (this.stdinEnded) child.stdin!.end();
     }
     return child;
+  }
+
+  private apply(frame: ToBox) {
+    switch (frame.t) {
+      case "start": this.start = frame.run; this.startWaiter?.(frame.run); break;
+      case "pushed": this.onPushed(frame.state, frame.ref); break;
+      case "signal": this.signal(frame.name); break;
+      case "stdin": this.toChild(Buffer.from(frame.data, "base64")); break;
+      case "stdin-end": this.endStdin(); break;
+      case "bye": this.byeSeen = true; this.cancel(); this.maybeRelease(); break;
+    }
+  }
+
+  private maybeRelease() {
+    if (this.served && (this.byeSeen || this.abandoned)) this.markReleased();
+  }
+
+  private acknowledged(n: number) {
+    while (this.ring.length && this.ring[0]!.n <= n) this.ringBytes -= this.ring.shift()!.bytes;
+  }
+
+  private toLink(line: string) {
+    if (!this.link) return;
+    this.link.write(line);
+    if (this.link.writableLength > STALL_BYTES) this.link.destroy();
+  }
+
+  private toChild(data: Buffer) {
+    if (this.child?.stdin && !this.child.stdin.destroyed) this.child.stdin.write(data);
+    else this.stdin.push(data);
+  }
+
+  private endStdin() {
+    this.stdinEnded = true;
+    if (this.child?.stdin && !this.child.stdin.destroyed) this.child.stdin.end();
   }
 }
 
@@ -271,7 +401,9 @@ export function capacity(): number {
   return Math.min(os.totalmem(), readNumber("/sys/fs/cgroup/memory.max") ?? Infinity);
 }
 
-interface Reservation { pid: number; group?: number; bytes: number; worktree: string; argv: readonly string[]; started: number }
+interface Reservation { pid: number; group?: number; boot?: string; bytes: number; worktree: string; argv: readonly string[]; started: number }
+
+const bootId = () => { try { return fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim(); } catch { return ""; } };
 const reservations = () => path.join(ROOT, "reservations");
 
 function liveReservations(): Reservation[] {
@@ -281,6 +413,8 @@ function liveReservations(): Reservation[] {
     try {
       const reservation = JSON.parse(fs.readFileSync(file, "utf8")) as Reservation;
       if (alive(reservation.pid)) return [reservation];
+      // Its owner died with the command still running: stop the command too, unless a reboot reused the ids.
+      if (reservation.group && reservation.boot && reservation.boot === bootId()) killGroup(reservation.group, "SIGKILL");
       fs.rmSync(file, { force: true });
     } catch { /* being written */ }
     return [];
@@ -325,7 +459,9 @@ const PAGE = 4096;
 /** pid -> [process group, rss bytes] for every process. */
 function processes(): Map<number, { pgrp: number; rss: number }> {
   const out = new Map<number, { pgrp: number; rss: number }>();
-  for (const name of fs.readdirSync("/proc")) {
+  let names: string[];
+  try { names = fs.readdirSync("/proc"); } catch { return out; }
+  for (const name of names) {
     if (!/^\d+$/.test(name)) continue;
     try {
       const stat = fs.readFileSync(`/proc/${name}/stat`, "utf8");
@@ -375,7 +511,9 @@ function readAccounting(prefix: string): { peak: number; oomKills: number } {
   return { peak, oomKills };
 }
 
+/** User scopes outlive a dropped ssh session only when the user's systemd manager lingers. */
 const canScope = () =>
+  fs.existsSync(`/var/lib/systemd/linger/${os.userInfo().username}`) &&
   spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
 
 /** Keeps the newest `keep` refs under a prefix. */
@@ -390,7 +528,7 @@ async function serve(session: Session) {
   const run = await session.firstRun();
   if (!run) return;
   if (!NAME.test(run.repoKey) || !NAME.test(run.key)) throw new Error("invalid repository key");
-  const runId = `${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
+  const { runId } = session;
   const bare = path.join(ROOT, "repos", `${run.repoKey}.git`);
   const stateDir = path.join(ROOT, "state", run.key);
   fs.mkdirSync(stateDir, { recursive: true });
@@ -426,6 +564,9 @@ async function serve(session: Session) {
   let current = run.state;
   await withLock(stateDir, () => materialize(run, bare, wt, current));
   send({ t: "synced", state: current });
+  // Setup and the command run the user's code: only for a client that has heard this run.
+  await Promise.race([session.confirmed, session.whenCancelled]);
+  if (session.cancelled) return stop();
 
   const env: NodeJS.ProcessEnv = { ...process.env, ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
   const setupCode = await setup(session, run, wt, stateDir, env);
@@ -438,7 +579,7 @@ async function serve(session: Session) {
   const setupMs = Date.now() - began;
 
   const reserve = run.needs.watch ? Math.min(limit, WATCH_RESERVATION) : limit;
-  const waitedMs = await admit(session, runId, { pid: process.pid, bytes: reserve, worktree: run.worktree, argv: run.argv, started: Date.now() });
+  const waitedMs = await admit(session, runId, { pid: process.pid, boot: bootId(), bytes: reserve, worktree: run.worktree, argv: run.argv, started: Date.now() });
   const reservationFile = path.join(reservations(), `${runId}.json`);
   if (session.cancelled) { fs.rmSync(reservationFile, { force: true }); return stop(); }
 
@@ -454,7 +595,7 @@ async function serve(session: Session) {
   const startedRun = Date.now();
   const child = session.spawnTracked(argv[0]!, argv.slice(1), { cwd: path.join(wt, run.cwd), env, stdin: true });
   const pgid = child.pid!;
-  fs.writeFileSync(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, bytes: reserve, worktree: run.worktree, argv: run.argv, started: startedRun } satisfies Reservation));
+  fs.writeFileSync(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, boot: bootId(), bytes: reserve, worktree: run.worktree, argv: run.argv, started: startedRun } satisfies Reservation));
   for (const name of session.pendingSignals.splice(0)) killGroup(pgid, name);
   child.stdout!.on("data", (chunk: Buffer) => send({ t: "out", data: chunk.toString("base64") }));
   child.stderr!.on("data", (chunk: Buffer) => send({ t: "err", data: chunk.toString("base64") }));
@@ -538,12 +679,90 @@ function status() {
   }) + "\n");
 }
 
-if (process.argv[2] === "status") status();
-else {
-  const session = new Session();
-  serve(session).then(() => process.exit(0), (error: unknown) => {
+const runsDir = () => path.join(ROOT, "runs");
+const socketOf = (runId: string) => path.join(runsDir(), `${runId}.sock`);
+const logOf = (runId: string) => path.join(runsDir(), `${runId}.log`);
+
+const connectTo = (file: string) => new Promise<net.Socket | null>((resolve) => {
+  const socket = net.connect(file);
+  socket.once("connect", () => { socket.removeAllListeners("error"); resolve(socket); });
+  socket.once("error", () => resolve(null));
+});
+
+/** Listens on the run's socket; false when a live owner already holds it. */
+async function listen(server: net.Server, file: string): Promise<boolean> {
+  for (let tries = 0; tries < 2; tries++) {
+    const error = await new Promise<NodeJS.ErrnoException | null>((resolve) => {
+      server.once("error", resolve);
+      server.listen(file, () => { server.off("error", resolve); resolve(null); });
+    });
+    if (!error) return true;
+    if (error.code !== "EADDRINUSE") throw error;
+    const probe = await connectTo(file);
+    if (probe) { probe.destroy(); return false; }
+    fs.rmSync(file, { force: true });
+  }
+  return false;
+}
+
+/** `box.ts own <runId>`: owns one run from start to release, detached from every ssh link. */
+async function own(runId: string) {
+  fs.mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
+  const session = new Session(runId, LEASE_MS);
+  active = session;
+  const server = net.createServer({ allowHalfOpen: true }, (socket) => session.attach(socket));
+  if (!await listen(server, socketOf(runId))) process.exit(0);
+  try {
+    await serve(session);
+  } catch (error) {
     session.cancel();
     send({ t: "fatal", message: (error as Error).message });
-    process.exit(1);
-  });
+  }
+  session.finished();
+  await session.released;
+  server.close();
+  await session.close();
+  fs.rmSync(socketOf(runId), { force: true });
+  fs.rmSync(logOf(runId), { force: true });
+  process.exit(0);
+}
+
+/**
+ * `box.ts run <runId> [new]`: what each ssh link runs. Relays bytes between
+ * its stdio and the run owner, starting the owner when `new` and none exists.
+ */
+async function relay(runId: string, fresh: boolean) {
+  let socket = await connectTo(socketOf(runId));
+  if (!socket && fresh) {
+    fs.mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
+    const log = fs.openSync(logOf(runId), "a");
+    spawn(process.execPath, [import.meta.filename, "own", runId], { detached: true, cwd: HOME, stdio: ["ignore", "ignore", log] }).unref();
+    for (let tries = 0; tries < 100 && !socket; tries++) {
+      await sleep(100);
+      socket = await connectTo(socketOf(runId));
+    }
+    if (!socket) {
+      process.stderr.write(`the run owner did not start; see ${logOf(runId)}\n`);
+      process.exit(198);
+    }
+  }
+  if (!socket) {
+    process.stdout.write(encode({ t: "gone" }));
+    process.exit(0);
+  }
+  socket.on("error", () => process.exit(0));
+  socket.on("close", () => process.exit(0));
+  process.stdout.on("error", () => process.exit(0));
+  process.stdin.pipe(socket);
+  socket.pipe(process.stdout);
+}
+
+if (import.meta.main) {
+  const [command, runId, flag] = process.argv.slice(2);
+  if (command === "status") status();
+  else if ((command === "run" || command === "own") && runId && NAME.test(runId)) void (command === "own" ? own(runId) : relay(runId, flag === "new"));
+  else {
+    process.stderr.write("usage: box.ts status | run <runId> [new] | own <runId>\n");
+    process.exit(2);
+  }
 }

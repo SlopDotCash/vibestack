@@ -47,7 +47,7 @@ export function sshOptions(target: SshTarget): string[] {
     "-o", `ControlPath=${path.join(controlDir(), "%C")}`,
     "-o", "ControlPersist=600",
     "-o", "ServerAliveInterval=15",
-    "-o", "ServerAliveCountMax=4",
+    "-o", "ServerAliveCountMax=8",
     "-o", "ConnectTimeout=15",
     "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=accept-new",

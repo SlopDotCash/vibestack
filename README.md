@@ -182,9 +182,11 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   and the box's copy is saved under `.git/vibestack-remote/kept/`. Dev servers also get
   your edits live.
 - **Git stays local.** Commit and push as usual; the box never pushes.
-- **Like a local process.** Piped stdin reaches the command, Ctrl-C and SIGTERM stop it,
-  and when the agent that ran it goes away the box stops it too. A command whose
-  connection drops after it started is never rerun; it exits 75.
+- **Like a local process.** Piped stdin reaches the command, and Ctrl-C and SIGTERM stop it.
+  The command runs detached from the SSH connection: when the connection drops it keeps
+  running, and the client reconnects and receives the output it missed, exactly once.
+  When the agent that ran it goes away, the box stops it within 4 minutes. A command
+  that started and could not be reached again is never rerun; it exits 75.
 - **Ports.** Ports a command listens on are forwarded to `localhost` while it runs.
 - **Secrets.** Ignored files matching `include` (default `.env`, `.env.*`, `.dev.vars`)
   travel with the worktree (and so into a boat template saved from it, which stays

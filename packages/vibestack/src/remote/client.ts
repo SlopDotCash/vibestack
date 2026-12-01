@@ -1,6 +1,7 @@
 // The laptop side of one remote run. Resolves to the command's exit code, or
 // EXIT_UNAVAILABLE after `[remote]` lines saying why no box could run it.
-import { execFile, spawn } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -14,7 +15,7 @@ import { requirementsFor, type RemoteProject, type Requirements } from "./projec
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, git, snapshot, type Snapshot } from "./tree.ts";
-import { decodeFromBox, encode, lineReader, type FromBox, type RunRecord, type RunRequest, type ToBox } from "./wire.ts";
+import { decodeFromBox, encode, LEASE_MS, lineReader, PING_MS, type FromBox, type RunRecord, type RunRequest, type ToBox } from "./wire.ts";
 
 export interface Invocation {
   readonly argv: readonly string[];
@@ -122,7 +123,8 @@ async function freePort(preferred: number): Promise<number> {
 
 class Forwards {
   private readonly open = new Map<number, number>();
-  private readonly box: Box;
+  /** Replaced when the run moves to a re-acquired box. */
+  box: Box;
   constructor(box: Box) { this.box = box; }
   async add(remote: number) {
     if (this.open.has(remote)) return;
@@ -139,12 +141,25 @@ class Forwards {
     this.open.delete(remote);
     await sshControl(this.box.ssh, "cancel", ["-L", `localhost:${local}:127.0.0.1:${remote}`]);
   }
+  /** A new ssh master after a reconnect: forward the same local ports again. */
+  async reopen(box: Box) {
+    this.box = box;
+    for (const [remote, local] of [...this.open]) {
+      const spec = `localhost:${local}:127.0.0.1:${remote}`;
+      if (await sshControl(box.ssh, "forward", ["-L", spec])) continue;
+      this.open.delete(remote);
+      await this.add(remote);
+    }
+  }
   async closeAll() { await Promise.all([...this.open.keys()].map((port) => this.remove(port))); }
 }
 
 // ------------------------------------------------------------- run
 
-/** How one ssh session ended. `lost` means the command may have started: never rerun it. */
+/**
+ * How a run ended. `unreachable`: no link ever reached the run, so the box
+ * ran nothing for it. `lost`: the run may have started; never rerun it.
+ */
 type Attempt =
   | { kind: "done"; code: number }
   | { kind: "no-agent" }
@@ -152,6 +167,20 @@ type Attempt =
   | { kind: "lost"; detail: string };
 
 const gitEnv = (box: Box) => ({ GIT_SSH_COMMAND: gitSshCommand(box.ssh), GIT_TERMINAL_PROMPT: "0" });
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Retries a transfer through a short outage: every 3 s for up to 2 min. */
+async function retrying<T>(task: () => Promise<T>): Promise<T> {
+  const deadline = Date.now() + 120_000;
+  for (;;) {
+    try {
+      return await task();
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+      await sleep(3000);
+    }
+  }
+}
 
 /** Pushes a state under a ref of its own, so concurrent runs never contend for a ref lock. */
 async function push(box: Box, worktree: Worktree, sha: string): Promise<string> {
@@ -199,19 +228,25 @@ interface Session {
   readonly needs: Requirements;
   readonly snap: Snapshot;
   readonly token: string | null;
-  readonly keepAlive: () => Promise<void>;
+  readonly keepAlive: (box: Box) => Promise<void>;
+  readonly recover: (box: Box) => Promise<Box>;
 }
 
-async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Promise<Attempt> {
+/** How one ssh link ended. */
+interface LinkEnd { readonly code: number; readonly stderr: string; readonly gone: boolean; readonly sawLine: boolean }
+
+/**
+ * One run, over as many ssh links as it takes. Frames to the box are numbered
+ * and kept until it acknowledges them; a new link says which box frame it saw
+ * last, so nothing is lost or repeated. The run lives in its own owner on the
+ * box, which outlives a dropped link and stops the run only on `bye` or when
+ * this side has been silent for LEASE_MS.
+ */
+async function attempt({ inv, box: firstBox, needs, snap, token, keepAlive, recover }: Session): Promise<Attempt> {
   const { worktree } = inv;
   const agent = agentDigest(agentFiles());
-  const remoteCommand = `d=.vibestack/agent/${agent}; test -f $d/${AGENT_ENTRY} && test -x .vibestack/node/bin/node && exec .vibestack/node/bin/node $d/${AGENT_ENTRY} || exit 199`;
-  const ssh = spawn("ssh", [...sshOptions(box.ssh), destination(box.ssh), remoteCommand], { stdio: ["pipe", "pipe", "pipe"] });
-  ssh.stdin.on("error", () => undefined);
-  const toBox = (frame: ToBox) => {
-    if (frame.t !== "stdin") debug(`→ ${frame.t}`);
-    if (!ssh.stdin.destroyed && ssh.stdin.writable) ssh.stdin.write(encode(frame));
-  };
+  const runId = `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;
+  let box = firstBox;
   const origin = inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null;
   const request: RunRequest = {
     agent, repoKey: worktree.repoKey, key: worktree.key, worktree: worktree.path,
@@ -220,15 +255,33 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
     env: runEnv(inv.env, needs), needs,
   };
   const forwards = new Forwards(box);
-  /** Written by frame handlers; read after the session closes. */
-  const ending: { record: RunRecord | null; fatal: string | null; applyError: string | null; synced: boolean; sawFrame: boolean } =
-    { record: null, fatal: null, applyError: null, synced: false, sawFrame: false };
+  /** Written by frame handlers; read after the run ends. */
+  const ending: { record: RunRecord | null; fatal: string | null; applyError: string | null } = { record: null, fatal: null, applyError: null };
   let lastState = snap.commit;
   let work = Promise.resolve();
   const queue = (task: () => Promise<void>) => { work = work.then(task).catch((error: unknown) => note(String((error as Error).message))); };
 
+  let outbox: { n: number; line: string }[] = [];
+  let sentN = 0;
+  /** The last box frame handled. */
+  let seen = 0;
+  /** The box has acknowledged this run at least once. */
+  let welcomed = false;
+  let link: ChildProcess | null = null;
+  let lastBoxLine = Date.now();
+  const writeLink = (line: string) => {
+    if (link && !link.stdin!.destroyed && link.stdin!.writable) link.stdin!.write(line);
+  };
+  const toBox = (frame: ToBox) => {
+    if (frame.t !== "stdin") debug(`→ ${frame.t}`);
+    const line = encode(frame, ++sentN);
+    outbox.push({ n: sentN, line });
+    writeLink(line);
+  };
+  let byeSent = false;
+  const bye = () => { if (!byeSent) { byeSent = true; toBox({ t: "bye" }); } };
+
   const onFrame = (frame: FromBox) => {
-    ending.sawFrame = true;
     if (frame.t !== "out" && frame.t !== "err") debug(`← ${frame.t}`);
     switch (frame.t) {
       case "out": process.stdout.write(Buffer.from(frame.data, "base64")); break;
@@ -236,31 +289,71 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
       case "phase": note(frame.phase === "setup" || frame.phase === "provision" ? `${frame.phase}: ${frame.detail}` : frame.detail); break;
       case "need": queue(async () => {
         try {
-          toBox({ t: "pushed", state: frame.state, ref: await push(box, worktree, frame.state) });
+          toBox({ t: "pushed", state: frame.state, ref: await retrying(() => push(box, worktree, frame.state)) });
         } catch (error) {
           ending.fatal = `could not send the worktree to the box: ${(error as Error).message}`;
-          ssh.stdin.end();
+          bye();
         }
       }); break;
       case "port": queue(() => (frame.open ? forwards.add(frame.port) : forwards.remove(frame.port))); break;
-      case "synced": ending.synced = true; break;
-      case "result": {
-        const runId = `${Date.now().toString(36)}-${frame.result.slice(0, 8)}`;
-        queue(() => fetchAndApply(box, worktree, frame, runId).catch((error: unknown) => {
-          ending.applyError = (error as Error).message;
-        }));
-        break;
-      }
-      case "exit": ending.record = frame.record; break;
-      case "fatal": ending.fatal = frame.message; break;
+      case "synced": break;
+      case "result": queue(() => retrying(() => fetchAndApply(box, worktree, frame, runId)).catch((error: unknown) => {
+        ending.applyError = (error as Error).message;
+      })); break;
+      case "exit": ending.record = frame.record; bye(); break;
+      case "fatal": ending.fatal = frame.message; bye(); break;
     }
   };
-  let stderr = "";
-  ssh.stdout.on("data", lineReader((line) => {
-    try { onFrame(decodeFromBox(line)); } catch { process.stderr.write(line + "\n"); }
-  }));
-  ssh.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
-  toBox({ t: "start", run: request });
+
+  // Per outage: when it began, how many reconnects, whether the box was re-acquired.
+  let outage: number | null = null;
+  let reconnects = 0;
+  let recovered = false;
+
+  const connect = () => new Promise<LinkEnd>((resolve) => {
+    const remote = `d=.vibestack/agent/${agent}; test -f $d/${AGENT_ENTRY} && test -x .vibestack/node/bin/node && exec .vibestack/node/bin/node $d/${AGENT_ENTRY} run ${runId}${welcomed ? "" : " new"} || exit 199`;
+    const ssh = spawn("ssh", [...sshOptions(box.ssh), destination(box.ssh), remote], { stdio: ["pipe", "pipe", "pipe"] });
+    ssh.stdin.on("error", () => undefined);
+    link = ssh;
+    let stderr = "", gone = false, sawLine = false, linked = false;
+    let ping: NodeJS.Timeout | null = null;
+    writeLink(encode({ t: "hello", seen }));
+    for (const entry of outbox) writeLink(entry.line);
+    ssh.stdout.on("data", lineReader((line) => {
+      sawLine = true;
+      lastBoxLine = Date.now();
+      let message: ReturnType<typeof decodeFromBox>;
+      try { message = decodeFromBox(line); } catch { process.stderr.write(line + "\n"); return; }
+      if ("frame" in message) {
+        if (message.n <= seen) return;
+        if (message.n > seen + 1) note("some output was dropped on the box while disconnected");
+        seen = message.n;
+        onFrame(message.frame);
+        return;
+      }
+      if (message.t === "gone") { gone = true; return; }
+      if (message.t === "ack") {
+        if (message.run !== runId) { gone = true; ssh.kill(); return; }
+        outbox = outbox.filter((entry) => entry.n > message.n);
+        if (!linked) {
+          linked = true;
+          writeLink(encode({ t: "ack", n: seen }));
+          ping = setInterval(() => writeLink(encode({ t: "ack", n: seen })), PING_MS);
+          if (welcomed) { note("reconnected; the command kept running on the box"); queue(() => forwards.reopen(box)); }
+          welcomed = true;
+          outage = null;
+          reconnects = 0;
+          recovered = false;
+        }
+      }
+    }));
+    ssh.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+    ssh.on("close", (code) => {
+      if (ping) clearInterval(ping);
+      if (link === ssh) link = null;
+      resolve({ code: code ?? 255, stderr, gone, sawLine });
+    });
+  });
 
   // stdin: piped input reaches the command; a terminal's stays here.
   const forwardStdin = !process.stdin.isTTY;
@@ -271,14 +364,16 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
     process.stdin.once("end", onStdinEnd);
   }
 
-  // Signals: forward the first, give the box 5 s to stop the run, then close.
+  // Signals: forward the first and give the box 5 s to stop the run; a second ends it now.
   let signalled = 0;
+  let signalledAt: number | null = null;
   const onSignal = (name: "SIGINT" | "SIGTERM") => {
     signalled++;
+    signalledAt ??= Date.now();
     if (signalled === 1) {
       toBox({ t: "signal", name });
-      setTimeout(() => ssh.stdin.end(), 5000).unref();
-    } else ssh.stdin.end();
+      setTimeout(bye, 5000).unref();
+    } else bye();
   };
   const sigint = () => onSignal("SIGINT"), sigterm = () => onSignal("SIGTERM");
   process.on("SIGINT", sigint);
@@ -286,7 +381,7 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
   process.on("SIGHUP", sigterm);
 
   // Providers that stop idle boxes are told the box is busy while the run lasts.
-  const heartbeat = setInterval(() => { void keepAlive().catch(() => undefined); }, 60_000);
+  const heartbeat = setInterval(() => { void keepAlive(box).catch(() => undefined); }, 60_000);
 
   // Live sync for dev servers: local edits reach the box while it runs. Polling
   // is the floor (fseventsd drops events on a loaded Mac); fs.watch only speeds it up.
@@ -296,7 +391,7 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
     let busy = false;
     let interval = 2000;
     const tick = () => {
-      if (busy) return;
+      if (busy || !link) return;
       busy = true;
       queue(async () => {
         const started = performance.now();
@@ -321,7 +416,32 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
     } catch { /* polling alone */ }
   }
 
-  const code = await new Promise<number>((resolve) => ssh.on("close", (c) => resolve(c ?? 255)));
+  toBox({ t: "start", run: request });
+  let outcome: Attempt | null = null;
+  while (!outcome) {
+    const end = await connect();
+    if (ending.record || ending.fatal) break;
+    const detail = end.stderr.trim().split("\n").at(-1) || `ssh exited ${end.code}`;
+    if (end.gone) outcome = { kind: "lost", detail: "the box no longer has this run (it restarted, or stopped the run after a long disconnect)" };
+    else if (!welcomed && end.code === 199 && !end.sawLine) outcome = { kind: "no-agent" };
+    else if (signalledAt !== null && Date.now() - signalledAt > 5000) outcome = { kind: "done", code: 130 };
+    else {
+      outage ??= Date.now();
+      // The box keeps a run for LEASE_MS after the last line it heard; stop trying well before.
+      const budgetEnd = welcomed ? lastBoxLine + LEASE_MS - 45_000 : outage + 20_000;
+      if (Date.now() > budgetEnd) outcome = welcomed ? { kind: "lost", detail } : { kind: "unreachable", detail };
+      else {
+        if (reconnects === 0) note(welcomed ? `connection to the box dropped (${detail}); reconnecting` : `could not reach the box (${detail}); retrying`);
+        await sleep(Math.min(10_000, 1000 * 2 ** reconnects++));
+        if (!end.sawLine && !recovered) {
+          recovered = true;
+          box = await recover(box).catch(() => box);
+          forwards.box = box;
+        }
+      }
+    }
+  }
+
   watcher?.close();
   if (poller) clearTimeout(poller);
   clearInterval(heartbeat);
@@ -335,6 +455,7 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
   }
   await work;
   await forwards.closeAll();
+  if (outcome) return outcome;
   const { record, fatal, applyError } = ending;
   if (record) {
     appendRun(record, box, worktree);
@@ -345,11 +466,8 @@ async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Pr
     }
     return { kind: "done", code: record.exitCode };
   }
-  if (fatal) { note(`box error: ${fatal}`); return { kind: "done", code: 1 }; }
-  if (signalled) return { kind: "done", code: 130 };
-  if (code === 199 && !ending.sawFrame) return { kind: "no-agent" };
-  const detail = stderr.trim().split("\n").at(-1) || `ssh exited ${code}`;
-  return ending.synced ? { kind: "lost", detail } : { kind: "unreachable", detail };
+  note(`box error: ${fatal}`);
+  return { kind: "done", code: 1 };
 }
 
 function appendRun(record: RunRecord, box: Box, worktree: Worktree) {
@@ -400,27 +518,22 @@ export async function runRemote(inv: Invocation): Promise<number> {
   // The token is only for the box's first fetch of this repository's history.
   const seededKey = digest(`${box.name} ${box.ssh.host} ${inv.worktree.repoKey}`);
   const token = readState("seeded", seededKey) ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
-  for (let tries = 0; tries < 3; tries++) {
-    const current = box;
-    const result = await attempt({ inv, box: current, needs, snap, token, keepAlive: () => provider.keepAlive(current, want) });
+  for (let tries = 0; tries < 2; tries++) {
+    const result = await attempt({
+      inv, box, needs, snap, token,
+      keepAlive: (current) => provider.keepAlive(current, want),
+      recover: async (failed) => (box = await provider.recover(want, failed)),
+    });
     if (result.kind === "done") {
       writeState("seeded", seededKey, { at: new Date().toISOString() });
       return result.code;
     }
     if (result.kind === "lost") {
-      note(`lost the box after the command started (${result.detail}); it was stopped there and is not rerun`);
+      note(`lost the box after the command started (${result.detail}); the box stops it within ${Math.round(LEASE_MS / 60_000)} min and it is not rerun`);
       return EXIT_UNAVAILABLE;
     }
-    if (result.kind === "no-agent") {
-      await installAgent(box, machine, true).catch((error: unknown) => note((error as Error).message));
-      continue;
-    }
-    if (tries === 0) {
-      note(`could not reach the box (${result.detail}); reconnecting`);
-      box = await provider.recover(want, box).catch(() => box);
-      continue;
-    }
-    return unavailable(inv, result.detail);
+    if (result.kind === "unreachable") return unavailable(inv, result.detail);
+    await installAgent(box, machine, true).catch((error: unknown) => note((error as Error).message));
   }
   return unavailable(inv, "the box agent did not start");
 }
