@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcessByStdio } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type ChildProcessByStdio } from "node:child_process";
 import { once } from "node:events";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -105,10 +105,11 @@ describe("project CLI", () => {
           {
             name: "device",
             summary: "Serve the app on the local network with hot reload, and print a QR code for a phone",
-            usage: "pnpm cli device [--app <path>] [--port <number>] [--json]",
+            usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--json]",
             flags: {
               app: { kind: "string", short: "a", description: "App package to serve (defaults to apps/app)" },
-              port: { kind: "string", short: "p", description: "Port to serve on (defaults to the app's Vite port, or the next free one)" },
+              port: { kind: "string", short: "p", description: "Port to serve on, and no other (defaults to the app's Vite port, or the next free one)" },
+              host: { kind: "string", description: "IPv4 address to serve on (defaults to every network address, Wi-Fi and Ethernet listed first)" },
             },
           },
         ],
@@ -313,13 +314,24 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app on the network with its hot-reload socket, and a second run reuses that server", async () => {
+  test("device serves the app with its hot-reload socket, reuses that server, and refuses a port another server holds", async () => {
+    const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
+    const other = http.createServer((_req, res) => { res.end(); });
+    await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
+    try {
+      const refused = spawnSync(process.execPath, deviceArgs(String((other.address() as AddressInfo).port)), { cwd: templateRoot, encoding: "utf8", timeout: 300_000 });
+      expect(refused.status).toBe(1);
+      expect(parseJson(refused.stdout)).toMatchObject({ ok: false, command: "device" });
+    } finally {
+      await new Promise<void>((resolve) => { other.close(() => { resolve(); }); });
+    }
+
     const port = String(await freePort());
-    const args = [mainPath, "device", "--json", "--port", port];
+    const args = deviceArgs(port);
     const first = spawn(process.execPath, args, { cwd: templateRoot, stdio: ["ignore", "pipe", "inherit"] });
     try {
       const started = await firstReport(first) as { readonly data: { readonly urls: readonly [string, ...string[]] } };
-      expect(started).toMatchObject({ ok: true, command: "device", data: { app: "apps/app", reused: false, port: Number(port) } });
+      expect(started).toMatchObject({ ok: true, command: "device", data: { app: "apps/app", reused: false, port: Number(port), urls: [`http://127.0.0.1:${port}/`] } });
       const [url] = started.data.urls;
       expect((await fetch(url)).status).toBe(200);
       const client = await (await fetch(new URL("@vite/client", url))).text();
@@ -329,7 +341,7 @@ describe("project CLI", () => {
       socket.close();
       expect(parseJson(message.data)).toEqual({ type: "connected" });
 
-      const again = parseJson(execFileSync(process.execPath, args, { cwd: templateRoot, encoding: "utf8" }));
+      const again = parseJson(execFileSync(process.execPath, args, { cwd: templateRoot, encoding: "utf8", timeout: 300_000 }));
       expect(again).toEqual({ ...started, data: { ...started.data, reused: true } });
     } finally {
       first.kill();

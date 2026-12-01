@@ -143,7 +143,7 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
 | `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11, Quint, Chromium, and installs Dafny 4.11 if missing |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
 | `pnpm dev` | Starts Vibestack Studio and every workspace package's `dev` script together, on `localhost` |
-| `pnpm cli device [--app <path>] [--port <number>]` | In a scaffolded app: serves the app on the local network with hot reload, prints its address and a QR code for a phone on the same Wi-Fi and, when `adb` is installed, the `adb reverse` command for Android over USB; it reuses a server it already started |
+| `pnpm cli device [--app <path>] [--port <number>] [--host <address>]` | In a scaffolded app: serves the app on the local network with hot reload, prints its address and a QR code for a phone on the same Wi-Fi and, when `adb` is installed, the `adb reverse` command for Android over USB; it reuses a server it already started. While it runs, anyone on that network can read the project's files through it |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |

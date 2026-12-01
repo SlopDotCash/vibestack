@@ -135,8 +135,11 @@ must hold in every state the page reaches goes in `test/bombadil.ts`
 scaffolded project's `pnpm cli device` builds what the app uses, serves it
 with Vite on the local network, and prints its address and a QR code; the
 phone, on the same Wi-Fi, reloads each component as it is saved, as the
-browser does. Anyone on that network can reach the server while it runs. A
-module that exports a component exports nothing else, or Fast Refresh
+browser does. A project without that command (an example, or one scaffolded
+before it) gets the same from `pnpm exec vite --host` in the app's
+directory, after `pnpm build` of what it uses. While either runs, anyone on
+that network can open the server and read the project's files through it.
+A module that exports a component exports nothing else, or Fast Refresh
 reloads the whole page: the lint's `react-refresh/only-export-components`
 says so.
 
@@ -146,7 +149,7 @@ says so.
 |---|---|---|
 | check | `pnpm check` | `types` checks `src/`, `test/` and `gen/` with `vibelang --noEmit -p .` |
 | build | `pnpm build` (`vibelang`) | checks, and writes JavaScript to `dist/`, as `dist/src/…` and `dist/gen/…` |
-| develop | `node --watch --import vibelang/register src/main.vibe` | runs `src/main.vibe` from source, no build, and restarts it when a module it imports changes |
+| develop | `node --watch --import vibelang/register src/main.vibe` | runs `src/main.vibe` from source, no build, and restarts it when a module it imports changes; a path it resolves against its own file then starts from `src/`, not `dist/src/` |
 | run | `pnpm build && node dist/src/main.js` | runs the built `src/main.vibe` |
 | explore | `pnpm check` | the `explore` stage serves the page and checks `test/bombadil.ts` with Bombadil in Chromium |
 | test | `pnpm test` (`vitest run`) | `test/**/*.test.vibe`, written with `@effect/vitest`, and the property tests of `src/**/*.schema.*` and `*.contract.*`; compiled as they load, no build first ([AGENTS.md, "Tests"](../../../AGENTS.md#tests)) |
