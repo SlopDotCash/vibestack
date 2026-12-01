@@ -17,7 +17,7 @@ import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExp
 import { formatUpgradeResult, initProject, linkAgents, upgradeProject, type InitOptions } from "./upgrade.ts";
 import { readSpecs, badSpecName, specFiles, specName, isStd, located, type Spec } from "./parse.ts";
 import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, pendingSpecs, moved, showPending, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
-import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, withStableInstallation, type Memory } from "./cache.ts";
+import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, openCache, withStableInstallation, type Memory } from "./cache.ts";
 import { generated, mirrorGen, publishGen, typecheckAll, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
 import { simulation, type Simulation } from "./simulate.ts";
 import { runTasks } from "./tasks.ts";
@@ -78,8 +78,7 @@ export function nextStep(results: Result[]): string {
 
 /** Take the project's lock for one check, accept or gen at a time; returns what releases it. A lock left by a process that has ended is taken over. */
 function lockProject(root: string, cache = cacheDirectory(root)): () => void {
-  const file = path.join(cache, "lock");
-  fs.mkdirSync(cache, { recursive: true });
+  const file = path.join(openCache(root, cache), "lock");
   const alive = (pid: number) => {
     if (!Number.isSafeInteger(pid) || pid <= 0) return false;
     try {

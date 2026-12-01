@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isUtf8 } from "node:buffer";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -1021,6 +1022,42 @@ export async function remembered<T>(memory: Memory, at: Entry | Promise<Entry>, 
 
 const ENTRY = new RegExp(`^(${STAGES.join("|")})-(?:.*-)?[a-f0-9]{24}\\.json\\.(?:${formats.map(([extension]) => extension).join("|")})$`);
 export const isActionEntry = (name: string) => name.startsWith("action-") && ENTRY.test(name);
+
+/**
+ * The cache directory of a project, made if it is not there. A new one starts with the entries the repository's main
+ * worktree keeps for the same project, cloned where the disk can (APFS, Btrfs, XFS) and copied elsewhere: an entry is
+ * named by everything that decides it, and holds no path of the checkout that computed it (action.ts, `act`), so one
+ * computed there is the entry this checkout would compute. Only entries are taken, never a lock or a run's modules.
+ */
+export function openCache(root: string, cache = cacheDirectory(root)): string {
+  if (fs.mkdirSync(cache, { recursive: true }) === undefined) return cache;
+  const source = mainWorktreeCache(root, cache);
+  if (!source) return cache;
+  const seed = path.join(cache, `seed-${process.pid}`);
+  try {
+    if (process.platform === "darwin") execFileSync("cp", ["-c", "-p", "-R", source, seed], { stdio: "ignore" });
+    else fs.cpSync(source, seed, { recursive: true, mode: fs.constants.COPYFILE_FICLONE, preserveTimestamps: true });
+    for (const name of fs.readdirSync(seed)) if (ENTRY.test(name)) fs.renameSync(path.join(seed, name), path.join(cache, name));
+  } catch { /* a cache that starts empty */ } finally {
+    fs.rmSync(seed, { recursive: true, force: true });
+  }
+  return cache;
+}
+
+/** Where the main worktree of the repository that holds `cache` keeps the same cache, if it is another checkout's and is there. */
+function mainWorktreeCache(root: string, cache: string): string | undefined {
+  const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    const [main, kind] = git("worktree", "list", "--porcelain").split("\n");
+    if (!main.startsWith("worktree ") || kind === "bare") return undefined;
+    const here = fs.realpathSync(cache);
+    const source = path.join(main.slice("worktree ".length), path.relative(git("rev-parse", "--show-toplevel").trim(), here));
+    return source !== here && fs.statSync(source, { throwIfNoEntry: false })?.isDirectory() ? source : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Keep recent branches and profiles for a month, within 256 MiB; never evict this check's entries. */
 export function collectGarbage(memory: Memory) {
   pruneCache(localCache(memory.root), memory.used);
