@@ -79,7 +79,7 @@ function PipelineFigure() {
               >
                 {ORDER}/{excerpt.file}
               </a>
-              <CodeBlock text={excerpt.text} label={excerpt.file} />
+              <CodeBlock text={excerpt.text} />
             </div>
           ),
         }),

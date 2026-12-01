@@ -59,10 +59,9 @@ export function Inlines({ inlines }: { readonly inlines: readonly Inline[] }) {
 const alignClass = (align: Align) =>
   align === "center" ? "text-center" : align === "right" ? "text-right" : "text-left";
 
-export function CodeBlock({ text, label }: { readonly text: string; readonly label?: string }) {
+export function CodeBlock({ text }: { readonly text: string }) {
   return (
     <pre
-      aria-label={label}
       className="overflow-x-auto rounded-lg border border-border bg-muted px-4 py-3 font-mono text-[0.8125rem] leading-6 text-foreground"
     >
       <code>{text}</code>
@@ -95,7 +94,7 @@ export function MarkdownBlock({ block }: { readonly block: Block }) {
         </p>
       );
     case "code":
-      return <CodeBlock text={block.text} label={block.lang || undefined} />;
+      return <CodeBlock text={block.text} />;
     case "quote":
       return (
         <blockquote className="flex flex-col gap-4 border-l-2 border-primary pl-4 text-muted-foreground">
