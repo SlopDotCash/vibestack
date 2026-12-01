@@ -4,7 +4,7 @@ import { StateCanvas } from "../StateCanvas.tsx";
 import { formatCents, initialCursor, ORDER_SPEC, projectStudio, resetCursor, stepCursor } from "../studioData.ts";
 import { lex, plainText, slugOf, type MarkedToken } from "./markdown.ts";
 import { CodeBlock, Inlines } from "./Markdown.tsx";
-import { docPage, type DocFile } from "./pages.ts";
+import { DOC_PAGES, docPage, type DocFile } from "./pages.ts";
 import { repositoryFileUrl, repositoryText } from "./repository.ts";
 import { Steps, type Step } from "./Steps.tsx";
 
@@ -170,6 +170,68 @@ function CheckStagesFigure() {
   );
 }
 
+function mermaidUnder(file: DocFile, slug: string): string {
+  const blocks = DOC_PAGES.filter((page) => page.file === file).flatMap((page) => page.blocks);
+  const at = blocks.findIndex((block) => block.kind === "heading" && block.slug === slug);
+  const found = blocks.slice(at + 1).find((block) => block.kind === "heading" || (block.kind === "code" && block.lang === "mermaid"));
+  return at !== -1 && found?.kind === "code" ? found.text : missing(`the Mermaid diagram under ${file}#${slug}`);
+}
+
+interface Chain {
+  readonly nodes: readonly (readonly string[])[];
+  readonly links: readonly string[];
+}
+
+const CHAIN_LINK = /^(\w+)(?:\["([^"]*)"\])?\s+--\s+"([^"]*)"\s+-->\s+(\w+)(?:\["([^"]*)"\])?$/;
+
+function chainOf(source: string): Chain {
+  const [kind, ...lines] = source.trim().split("\n").map((line) => line.trim());
+  if (kind !== "flowchart LR") missing(`a left-to-right flowchart, not "${kind}"`);
+  const order: string[] = [];
+  const labels = new Map<string, string>();
+  const links = lines.map((line) => {
+    const [, from = "", fromLabel, link = "", to = "", toLabel] = CHAIN_LINK.exec(line) ?? missing(`one link of a chain, not "${line}"`);
+    if (order.length === 0) order.push(from);
+    if (from !== order.at(-1)) missing(`a chain whose links follow on, not "${line}"`);
+    order.push(to);
+    if (fromLabel !== undefined) labels.set(from, fromLabel);
+    if (toLabel !== undefined) labels.set(to, toLabel);
+    return link;
+  });
+  return { nodes: order.map((id) => (labels.get(id) ?? id).split("<br/>")), links };
+}
+
+const RELIES = chainOf(mermaidUnder("SPEC.md", "review"));
+
+function ReliesFigure() {
+  return (
+    <figure aria-label="Which rules a rule relies on" className="rounded-xl border border-border bg-card p-4 shadow-sm">
+      <ol className="flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap">
+        {RELIES.nodes.map(([name, ...more], index) => (
+          <li key={name} className="flex flex-col items-center gap-2 sm:flex-row">
+            {index > 0 && (
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                {RELIES.links[index - 1]}
+                <span aria-hidden className="rotate-90 sm:rotate-0">
+                  →
+                </span>
+              </span>
+            )}
+            <span className="flex flex-col items-center rounded-lg border border-border bg-background px-3 py-2 text-center">
+              <span className="text-sm font-medium text-foreground">{name}</span>
+              {more.map((line) => (
+                <span key={line} className="font-mono text-xs text-muted-foreground">
+                  {line}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
 function StatesFigure() {
   const [cursor, setCursor] = useState(() => initialCursor(ORDER_SPEC));
   const view = projectStudio(ORDER_SPEC, cursor);
@@ -204,4 +266,5 @@ export const FIGURES: Readonly<Partial<Record<`${DocFile}#${string}`, ComponentT
   "README.md#from-a-story-to-a-running-app": PipelineFigure,
   "README.md#what-pnpm-check-runs": CheckStagesFigure,
   "README.md#studio": StatesFigure,
+  "SPEC.md#review": ReliesFigure,
 };
