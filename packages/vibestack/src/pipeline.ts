@@ -12,7 +12,7 @@ import type { Model } from "./gen.ts";
 import { conformance, type Machine } from "./conform.ts";
 import { explore } from "./explore.ts";
 import { abandonedProof, ensuresOf, LIB_FILE, libraryFor, proofPaths, prove, type Offered, type Proof } from "./prove.ts";
-import { run, startAttached, tryLock } from "./run.ts";
+import { formatStamp, run, startAttached, tryLock } from "./run.ts";
 import { cacheDirectory, loadConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport } from "./doctor.ts";
 import { cleanCommand, worktreesCommand } from "./worktrees.ts";
@@ -941,7 +941,9 @@ function checkApart(root: string, started: (child: ChildProcess) => void): Promi
  * which stays warm, and changes only the files whose text changed, so an application's dev server reloads those modules
  * alone; a spec that is not valid changes nothing, and the application keeps its last good modules. The check runs after
  * it in a process of its own: a change to the spec stops it and starts again from generation; any other change waits for
- * it, and one it made itself starts nothing. What is unchanged comes from the cache, as in any check.
+ * it, and one it made itself starts nothing. What is unchanged comes from the cache, as in any check. A change is what a
+ * scan of the watched files finds different from the scan before: a watcher's report only makes the next scan come
+ * sooner, so a report the system drops, as a busy machine's does, delays a run by one scan and never loses it.
  */
 async function watch(root: string) {
   let running = false;
@@ -951,9 +953,9 @@ async function watch(root: string) {
   let ledger = ledgerFile(root);
   let checkPid: number | undefined;
   /**
-   * What changed since the last run began, by path, or undefined where a watcher could not say; and the text the last run
-   * knew of a file: each spec file's as the run began, and each file its check wrote itself. A file whose text is the one
-   * known is not a change, however late or often a watcher reports it.
+   * What changed since the last run began, by path, or undefined for a package that appeared, went or became one; and the
+   * text the last run knew of a file: each spec file's as the run began, each file its generation wrote and each file its
+   * check wrote itself. A file whose text is the one known is not a change, however often its stamp moves.
    */
   const pending = new Set<string | undefined>([undefined]);
   let known = new Map<string, string | undefined>();
@@ -963,15 +965,13 @@ async function watch(root: string) {
   const changedText = (file: string) => !ownTemporary(file) && (!known.has(file) || known.get(file) !== text(file));
   const specFiles = () => { try { return fs.readdirSync(specRoot, { recursive: true, encoding: "utf8" }).map((file) => path.join(specRoot, file)); } catch { return []; } };
   const inSpec = (file: string) => !path.relative(specRoot, file).startsWith("..") && file !== ledger && !file.startsWith(`${ledger}.`);
-  /**
-   * Whether the spec changed, by a change a watcher named: only that stops a check. The review ledger a check records is
-   * not the spec. One no watcher could name is generated for, in case.
-   */
+  /** Whether the spec changed: only that stops a check. The review ledger a check records is not the spec. A package that appeared or went is generated for, in case. */
   const respecified = () => [...pending].some((file) => file !== undefined && inSpec(file) && changedText(file));
+  const matters = () => [...pending].some((file) => file === undefined || changedText(file));
   const seconds = (since: number) => ((Date.now() - since) / 1000).toFixed(1);
   const once = async () => {
     running = true;
-    while ([...pending].some((file) => file === undefined || changedText(file))) {
+    while (matters()) {
       const started = Date.now();
       console.log(`\n--- ${new Date().toLocaleTimeString()} ---`);
       try {
@@ -981,16 +981,19 @@ async function watch(root: string) {
         running = false;
         return;
       }
+      reconcile();
       const regenerating = pending.has(undefined) || respecified();
       pending.clear();
       known = new Map(specFiles().map((file) => [file, text(file)]));
       if (regenerating) {
         try {
           const files = await regenerate(root);
+          for (const file of files) known.set(file, text(file));
           console.log(`gen/: ${files.length ? `${files.length} files changed` : "unchanged"} (${seconds(started)}s)`);
         } catch (e) {
           console.log(`gen/ is unchanged: ${(e as Error).message.split("\n")[0]}`);
         }
+        reconcile();
         if (respecified()) continue;
         pending.clear();
       }
@@ -1004,23 +1007,24 @@ async function watch(root: string) {
         for (const [file, written] of round.wrote) known.set(file, written);
         console.log(`\nnext: ${round.next}`);
       }
+      reconcile();
       console.log(`(${seconds(started)}s; watching what the check reads, here and in the packages the spec names; Ctrl-C to stop)`);
     }
     pending.clear();
     running = false;
   };
-  const changed = (file?: string) => {
-    if (file && path.relative(root, file).split(path.sep).some((part) => UNREAD.test(part))) return;
-    pending.add(file);
+  const settle = () => {
+    reconcile();
+    if (!running) void once();
+    else if (checking && respecified()) {
+      console.log("\nthe spec changed: the check stops, and starts again after gen/");
+      checking.kill("SIGTERM");
+      checking = undefined;
+    }
+  };
+  const soon = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (!running) void once();
-      else if (checking && respecified()) {
-        console.log("\nthe spec changed: the check stops, and starts again after gen/");
-        checking.kill("SIGTERM");
-        checking = undefined;
-      }
-    }, 200);
+    timer = setTimeout(settle, 200);
   };
   // Watch each package's directories when they exist, the workspace packages they depend on whole, and the package itself for its files and for creation, replacement and atomic saves.
   type WatchMode = "container" | "directory" | "tree";
@@ -1031,7 +1035,9 @@ async function watch(root: string) {
   const containerWatches = new Map<string, WatchMode>(containers.map((dir) => [dir, "container"]));
   let directWatches = new Map<string, WatchMode>([[".", "directory"], ...containerWatches]);
   let dependencyWatches = new Map<string, WatchMode>();
+  let scanned = new Map<string, WatchMode>();
   const attach = (dirs: ReadonlyMap<string, WatchMode>) => {
+    scanned = new Map(dirs);
     for (const dir of new Set([...dirs.keys(), ...watched.keys()])) {
       const mode = dirs.get(dir);
       const ino = mode === undefined ? undefined : inode(dir);
@@ -1040,16 +1046,59 @@ async function watch(root: string) {
       if (had) { had.watcher.close(); watched.delete(dir); }
       if (ino === undefined || mode === undefined) continue;
       try {
-        const watcher = fs.watch(path.join(root, dir), { recursive: mode === "tree" }, (_, file) => {
-          if (mode === "container") {
-            if (file && (UNREAD.test(file) || file === "gen")) return;
-            if (!file || inode(path.join(dir, file)) !== watched.get(path.join(dir, file))?.ino) changed();
-          } else if (mode === "tree" || (!file || (!UNREAD.test(file) && file !== "gen"))) changed(file ? path.join(root, dir, file) : undefined);
-        });
+        const watcher = fs.watch(path.join(root, dir), { recursive: mode === "tree" }, soon);
         watcher.on("error", () => { watcher.close(); if (watched.get(dir)?.watcher === watcher) watched.delete(dir); });
         watched.set(dir, { watcher, ino, mode });
       } catch { /* the directory was removed while attaching; its next parent event retries */ }
     }
+  };
+  /**
+   * What the watched directories hold, by path: a file's stamp, a directory's inode where only its creation or replacement
+   * counts, and in a container each directory's inode with the stamp of its package.json, a package appearing, going or
+   * becoming one.
+   */
+  type Scan = { files: Map<string, string>; packages: Map<string, string> };
+  let seen: Scan = { files: new Map(), packages: new Map() };
+  const stamp = (file: string) => { try { return formatStamp(fs.lstatSync(file, { bigint: true })); } catch { return ""; } };
+  const scan = (): Scan => {
+    const now: Scan = { files: new Map(), packages: new Map() };
+    const walk = (dir: string, whole: boolean) => {
+      for (const entry of read(dir)) {
+        if (UNREAD.test(entry.name) || (!whole && entry.name === "gen")) continue;
+        const at = path.join(root, dir, entry.name);
+        if (!entry.isDirectory()) now.files.set(at, stamp(at));
+        else if (whole) walk(path.join(dir, entry.name), true);
+        else now.files.set(at, `d:${inode(path.join(dir, entry.name))}`);
+      }
+    };
+    for (const [dir, mode] of scanned) {
+      if (mode !== "container") walk(dir, mode === "tree");
+      else for (const entry of read(dir)) if (entry.isDirectory() && !UNREAD.test(entry.name) && entry.name !== "gen") {
+        const at = path.join(root, dir, entry.name);
+        now.packages.set(at, `${inode(path.join(dir, entry.name))}:${stamp(path.join(at, "package.json"))}`);
+      }
+    }
+    return now;
+  };
+  /** Take what changed since the last scan as pending; whether anything did. */
+  const reconcile = () => {
+    const now = scan();
+    let moved = false;
+    for (const [before, after, file] of [[seen.files, now.files, (at: string) => at], [seen.packages, now.packages, () => undefined]] as const) {
+      for (const at of new Set([...before.keys(), ...after.keys()])) {
+        if (before.get(at) === after.get(at)) continue;
+        pending.add(file(at));
+        moved = true;
+      }
+    }
+    seen = now;
+    return moved;
+  };
+  const poll = () => {
+    const began = process.cpuUsage();
+    if (reconcile()) soon();
+    const spent = process.cpuUsage(began);
+    setTimeout(poll, Math.max(1000, (spent.user + spent.system) / 20));
   };
   const realRoot = (() => { try { return fs.realpathSync(root); } catch { return path.resolve(root); } })();
   const refreshWatches = () => {
@@ -1080,6 +1129,7 @@ async function watch(root: string) {
       attach(new Map([...dependencyWatches, ...directWatches]));
     }
   };
+  poll();
   await once();
 }
 

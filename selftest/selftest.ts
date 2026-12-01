@@ -222,20 +222,36 @@ function linkReactModules(root: string) {
   for (const dir of [path.join(project, "packages/studio/node_modules"), nodeModules])
     for (const entry of fs.readdirSync(dir)) if (!fs.existsSync(path.join(modules, entry))) fs.symlinkSync(path.join(dir, entry), path.join(modules, entry));
 }
-/** `spec watch` of a project: what it has printed, a wait for what it prints next while it runs, and a stop. */
-function watching(root: string, cwd = root) {
-  const watcher = spawn(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "watch", root], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+/**
+ * `spec watch` of a project: what it has printed; a wait for what it prints next while it runs, which fails once it has
+ * printed nothing for five minutes, however long a busy machine makes its checks; and a stop, which kills it if it has not
+ * ended half a minute after it was asked to. With `deaf`, no file system watcher it starts ever reports a change, as when a busy
+ * machine drops every report.
+ */
+function watching(root: string, cwd = root, deaf = false) {
+  const silenced = "data:text/javascript,import fs from 'node:fs'; import { EventEmitter } from 'node:events'; fs.watch = () => Object.assign(new EventEmitter(), { close() {}, ref() { return this; }, unref() { return this; } });";
+  const watcher = spawn(process.execPath, [...deaf ? ["--import", silenced] : [], path.join(project, "packages/vibestack/src/spec.ts"), "watch", root], { cwd, stdio: ["ignore", "pipe", "pipe"] });
   const said = { output: "" };
-  for (const stream of [watcher.stdout, watcher.stderr]) stream.on("data", (chunk) => { said.output += chunk; });
+  let heard = Date.now();
+  for (const stream of [watcher.stdout, watcher.stderr]) stream.on("data", (chunk) => { said.output += chunk; heard = Date.now(); });
   return {
     said,
     checks: () => said.output.match(/watching what the check reads/g)?.length ?? 0,
-    waitFor: (ready: () => boolean) => until(() => { assert.equal(watcher.exitCode, null, said.output); return ready(); }, () => said.output),
+    waitFor: async (ready: () => boolean) => {
+      const asked = Date.now();
+      while (!ready()) {
+        assert.equal(watcher.exitCode, null, said.output);
+        assert.ok(Date.now() - Math.max(asked, heard) < 300_000, `spec watch printed nothing for five minutes:\n${said.output}`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    },
     stop: async () => {
       if (watcher.exitCode !== null || watcher.signalCode !== null) return;
-      const closed = new Promise((resolve) => watcher.once("close", resolve));
+      const exited = once(watcher, "exit");
       watcher.kill("SIGTERM");
-      await closed;
+      const killing = setTimeout(() => watcher.kill("SIGKILL"), 30_000);
+      await exited;
+      clearTimeout(killing);
     },
   };
 }
@@ -4845,18 +4861,17 @@ await win.close();
     assert.ok(results.some(([ok, , summary]) => !ok && /1 tests touch only generated code/.test(summary)), JSON.stringify(results));
   });
 
-  test("spec watch tolerates a transiently malformed package.json and recovers once valid", async () => {
+  test("spec watch tolerates a transiently malformed package.json and recovers once valid, finding each change by its scans when no watcher reports one", async () => {
     const root = fixtures(["door"], (f) => Object.assign(f, {
       "package.json": JSON.stringify({ name: "watch-resilient", private: true, type: "module", scripts: { test: "true" } }),
     }));
     const manifestPath = path.join(root, "package.json");
     const original = fs.readFileSync(manifestPath, "utf8");
-    const watch = watching(root);
+    const watch = watching(root, root, true);
     try {
       await watch.waitFor(() => watch.checks() === 1);
       fs.writeFileSync(manifestPath, "{");
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      await watch.waitFor(() => true);
+      await watch.waitFor(() => watch.said.output.includes(`${manifestPath}: `));
       fs.writeFileSync(manifestPath, original);
       fs.appendFileSync(path.join(root, "spec/door.md"), "\nWatch recovery note.\n");
       await watch.waitFor(() => watch.checks() >= 2);

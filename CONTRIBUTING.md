@@ -242,7 +242,11 @@ and the directories no stage reads (`node_modules`, build output, saved
 explorations, hidden directories), since a missed change would leave a stale
 pass on screen; it does not check again for a file the last check wrote
 itself, such as a driver to fill in or a saved counterexample, while the file
-still holds what it wrote. `spec.ts` turns on Node's compile cache before it
+still holds what it wrote. A change is what a scan of the watched files'
+stamps finds since the scan before. A file system watcher's report only
+brings the next scan forward; a scan also runs a second after the last, or
+fifty times its processor time after it when that is longer, so a report a
+busy machine drops delays a run and never loses it. `spec.ts` turns on Node's compile cache before it
 loads the pipeline, and hands its directory to every process a check starts,
 so each `spec` process, Studio's checks, Turborepo's tasks and the tests and
 drivers they run included, compiles only the code that changed.
