@@ -45,10 +45,15 @@ run on a remote box. Use them exactly as usual:
 - There may be no local `node_modules`: run tools through pnpm (`pnpm exec vitest`), and
   prefix any other heavy command with `vsr` (`vsr node packages/vibestack/src/spec.ts check`).
 - A dev server prints `[remote] http://localhost:PORT`; open that URL.
-- Exit code 75 means no box was available: report it; `VIBESTACK_REMOTE=off` runs one
-  command locally.
+- `[remote] ... reserved by N run(s)` and `reconnecting` mean the command is queued for
+  memory or still running: wait, do not interrupt or rerun it.
+- Exit code 75 means the runner could not start or reach the command: wait a minute and
+  retry once, then report it. Never use `VIBESTACK_REMOTE=off` for builds, tests or
+  proofs; this machine cannot take them.
+- `[remote] setup failed` means fix `remote.setup` in `vibestack.json`.
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
-  `vibestack.json`; `vibestack-remote stats` suggests values.
+  `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
+  is too small, the boat plan or the command's limit must change: report it.
 
 ## Loading skills
 

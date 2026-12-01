@@ -58,6 +58,14 @@ cmd_bootstrap() {
     note "installing pnpm"
     "$HOME/.vibestack/node/bin/npm" install -g --silent pnpm@10 >&2
   fi
+  # Nor corepack, which `corepack pnpm@<version>` needs on plain SSH boxes. Its
+  # package also ships a pnpm bin, so it gets its own prefix and only
+  # `corepack` is linked, leaving pnpm 10 in place.
+  if ! [ -x "$LOCAL_BIN/corepack" ]; then
+    "$HOME/.vibestack/node/bin/npm" install -g --silent --prefix "$HOME/.vibestack/corepack" corepack@0.34 >&2 \
+      && ln -sf "$HOME/.vibestack/corepack/bin/corepack" "$LOCAL_BIN/corepack" \
+      || note "could not install corepack"
+  fi
   # Services and `systemd-run --user` need a user manager that outlives SSH sessions.
   if command -v loginctl >/dev/null && [ -d /run/systemd/system ]; then
     sudo -n loginctl enable-linger "$USER" >/dev/null 2>&1 || true
