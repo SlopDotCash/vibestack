@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { renderUnicodeCompact } from "uqr";
 import { defineCommand } from "../runner.ts";
 import { findBin, readJsonRecord } from "../workspace.ts";
 
@@ -43,9 +42,9 @@ async function servesRoot(baseUrl: string, root: string): Promise<boolean> {
   return response?.ok === true;
 }
 
-function formatDevice(server: DeviceServer): readonly string[] {
+function formatDevice(server: DeviceServer, qr: string): readonly string[] {
   return [
-    renderUnicodeCompact(server.urls[0]),
+    qr,
     "",
     ...server.urls,
     "Open it on a phone on this Wi-Fi. Anyone on this network can reach this dev server.",
@@ -123,6 +122,7 @@ export const deviceCommand = defineCommand({
       urls: [url(firstHost), ...otherHosts.map(url)],
       ...(onPath("adb") ? { usb: { command: `adb reverse tcp:${String(servedPort)} tcp:${String(servedPort)}`, url: url("localhost") } } : {}),
     };
-    return { ok: true, data, lines: formatDevice(data) };
+    const { renderUnicodeCompact } = await import("uqr");
+    return { ok: true, data, lines: formatDevice(data, renderUnicodeCompact(data.urls[0])) };
   },
 });
