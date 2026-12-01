@@ -47,7 +47,7 @@
     },
     "//#gen": {
       "env": ["!VITE_*"],
-      "inputs": ["spec/**", "apps/*/package.json", "apps/*/spec/**", "packages/*/package.json", "packages/*/spec/**", "package.json"],
+      "inputs": ["spec/**", "!spec/lock.json", "apps/*/package.json", "apps/*/spec/**", "!apps/*/spec/lock.json", "packages/*/package.json", "packages/*/spec/**", "!packages/*/spec/lock.json", "package.json"],
       "outputs": ["gen/**", "apps/*/gen/**", "packages/*/gen/**"]
     },
     "//#typecheck": {
