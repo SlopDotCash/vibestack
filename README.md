@@ -18,6 +18,13 @@ What you want is what you get.
 
 </div>
 
+Vibestack is a way to build an app with a coding agent in which what the app
+does is written down and proved, not hoped for. You describe the app in
+stories; your agent turns them into rules, a formal model and the code;
+`pnpm check` proves the code keeps every rule; you read the rules and sign
+them off. [How it works](#how-it-works) walks through it with a real example,
+and [Quickstart](#quickstart) starts a project.
+
 [![Vibestack Studio](.github/assets/studio.png)](https://vibestack.fun)
 
 ## How it works
@@ -44,7 +51,8 @@ flowchart LR
 ```
 
 1. **Story.** In `spec/index.md` you write what a user wants: "As a shopper, I
-   want to pay off my order in one or more payments."
+   want to submit my order and pay it off in one or more payments, so that I do
+   not need the whole amount at once."
 2. **Rules.** Each story gets rules, one checkable sentence each: "A payment
    never exceeds the balance."
 3. **Model.** Under each rule, a few lines of [Quint](https://quint-lang.org)

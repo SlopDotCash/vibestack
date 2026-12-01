@@ -95,17 +95,11 @@ function PageLink({ page, rel }: { readonly page: DocPage; readonly rel: "prev" 
   );
 }
 
-function revealLinkedHeading(article: HTMLElement | null) {
-  const id = decodeURIComponent(window.location.hash.slice(1));
-  if (article && id) article.ownerDocument.getElementById(id)?.scrollIntoView();
-}
-
 function Article({ page }: { readonly page: DocPage }) {
   const { previous, next } = neighbours(page);
   return (
     <>
-      <title>{`${page.label} · Vibestack docs`}</title>
-      <article ref={revealLinkedHeading} className="flex max-w-3xl flex-col gap-5">
+      <article className="flex max-w-3xl flex-col gap-5">
         <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           <Inlines inlines={page.title} />
         </h1>

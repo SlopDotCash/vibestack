@@ -112,12 +112,21 @@ function pageOf(draft: Draft, anchors: ReadonlyMap<string, string>): DocPage {
   };
 }
 
+function checked(drafts: readonly Draft[]): readonly Draft[] {
+  const unknown = SOURCES.flatMap((source) =>
+    source.omit.filter((slug) => !drafts.some((draft) => draft.source === source && draft.slug === slug)).map((slug) => `${source.file}#${slug}`),
+  );
+  if (unknown.length > 0) throw new Error(`The docs leave out sections that do not exist: ${unknown.join(", ")}`);
+  const kept = drafts.filter((draft) => !draft.source.omit.includes(draft.slug));
+  const taken = kept.filter((draft, index) => kept.findIndex((other) => other.path === draft.path) !== index);
+  if (taken.length > 0) throw new Error(`Two docs pages share a path: ${taken.map((draft) => `${draft.source.file} → ${draft.path}`).join(", ")}`);
+  return kept;
+}
+
 const drafts = SOURCES.flatMap(draftsOf);
 const anchors = anchorsOf(drafts);
 
-export const DOC_PAGES: readonly DocPage[] = drafts
-  .filter((draft) => !draft.source.omit.includes(draft.slug))
-  .map((draft) => pageOf(draft, anchors));
+export const DOC_PAGES: readonly DocPage[] = checked(drafts).map((draft) => pageOf(draft, anchors));
 
 export const DOC_GROUPS: readonly DocGroup[] = SOURCES.map((source) => ({
   label: source.group,
@@ -126,7 +135,7 @@ export const DOC_GROUPS: readonly DocGroup[] = SOURCES.map((source) => ({
 
 export function findPage(pathname: string): DocPage | undefined {
   const path = pathname.replace(/\/+$/, "");
-  return DOC_PAGES.find((page) => page.path === path);
+  return DOC_PAGES.find((page) => encodeURI(page.path) === path);
 }
 
 export function neighbours(page: DocPage): { readonly previous: DocPage | undefined; readonly next: DocPage | undefined } {

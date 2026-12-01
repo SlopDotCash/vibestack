@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Button, cn, focusRing } from "@repo/ui";
 import { GITHUB_URL, type ThemeChoice } from "./studioData.ts";
 
@@ -45,40 +44,51 @@ function StarMark() {
   );
 }
 
-function ThemeMark({ dark }: { readonly dark: boolean }) {
+function ThemeMarks() {
   return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden
-      className="size-4 fill-none stroke-current"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {dark ? (
+    <>
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden
+        className="hidden size-4 fill-none stroke-current dark:block"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1" />
-      ) : (
+      </svg>
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden
+        className="size-4 fill-none stroke-current dark:hidden"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M12.8 9.8A5.2 5.2 0 0 1 6.2 3.2a5.2 5.2 0 1 0 6.6 6.6Z" />
-      )}
-    </svg>
+      </svg>
+    </>
   );
 }
 
+const THEME_KEY = "vibestack-theme";
+
+function toggleTheme() {
+  const root = document.documentElement;
+  const dark =
+    root.classList.contains("dark") ||
+    (!root.classList.contains("light") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const next: ThemeChoice = dark ? "light" : "dark";
+  root.classList.toggle("dark", next === "dark");
+  root.classList.toggle("light", next === "light");
+  try {
+    window.localStorage.setItem(THEME_KEY, next);
+  } catch {
+    return;
+  }
+}
+
 export function SiteHeader({ inDocs = false }: { readonly inDocs?: boolean }) {
-  const [theme, setTheme] = useState<ThemeChoice>(() =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light",
-  );
-  const isDark = theme === "dark";
-
-  const toggleTheme = () => {
-    const next: ThemeChoice = isDark ? "light" : "dark";
-    document.documentElement.classList.toggle("dark", next === "dark");
-    document.documentElement.classList.toggle("light", next === "light");
-    setTheme(next);
-  };
-
   return (
     <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-6">
       <a href="/" aria-label="Vibestack home" className={cn(focusRing, "flex items-center gap-2.5 rounded-md")}>
@@ -91,10 +101,10 @@ export function SiteHeader({ inDocs = false }: { readonly inDocs?: boolean }) {
           size="icon"
           variant="ghost"
           className="size-9"
-          aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+          aria-label="Switch between light and dark theme"
           onClick={toggleTheme}
         >
-          <ThemeMark dark={isDark} />
+          <ThemeMarks />
         </Button>
         <Button size="sm" variant={inDocs ? "secondary" : "ghost"} asChild>
           <a href="/docs" aria-current={inDocs ? "page" : undefined}>

@@ -1,10 +1,12 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { DocsPage } from "../src/docs/DocsPage.tsx";
 import { FIGURES } from "../src/docs/figures.tsx";
 import { DOC_PAGES } from "../src/docs/pages.ts";
+import { prerenderDocs } from "../src/docs/prerender.tsx";
 
-const rendered = new Map(DOC_PAGES.map((page) => [page.path, renderToStaticMarkup(<DocsPage pathname={page.path} />)]));
+const template = readFileSync(path.resolve(import.meta.dirname, "../index.html"), "utf8");
+const rendered = new Map(prerenderDocs(template).map((page) => [page.path, page.html]));
 const ids = (html: string) => new Set([...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id));
 
 describe("a newcomer reads the docs on vibestack.fun", () => {

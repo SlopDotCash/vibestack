@@ -26,7 +26,7 @@ export function Steps({ label, steps }: { readonly label: string; readonly steps
       <ol className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b border-border px-3 py-3">
         {steps.map((step, index) => (
           <li key={step.id} className="flex items-center gap-1">
-            {index > 0 && <span aria-hidden className={cn("h-px w-3", index <= at ? "bg-primary" : "bg-border")} />}
+            {index > 0 && <span aria-hidden className={cn("hidden h-px w-3 sm:block", index <= at ? "bg-primary" : "bg-border")} />}
             <button
               type="button"
               aria-current={index === at ? "step" : undefined}

@@ -47,18 +47,61 @@ const [, ruleQuint] = afterHeading(RULE, (token) => token.type === "code");
 interface Excerpt {
   readonly id: string;
   readonly label: string;
+  readonly caption: string;
   readonly file: string;
   readonly text: string;
 }
 
 const PIPELINE: readonly Excerpt[] = [
-  { id: "story", label: "Story", file: "spec/index.md", text: markdownOf([storyHeading, storyQuote]) },
-  { id: "rule", label: "Rule", file: "spec/index.md", text: markdownOf([ruleHeading, ruleProse]) },
-  { id: "model", label: "Quint", file: "spec/index.md", text: ruleQuint.type === "code" ? ruleQuint.text : missing("Quint block") },
-  { id: "gen", label: "gen/", file: "src/app.vibe", text: lines(orderShell, "src/app.vibe", `from "../gen/index.effect.vibe"`, `from "../gen/index.effect.vibe"`) },
-  { id: "app", label: "App", file: "src/app.vibe", text: lines(orderShell, "src/app.vibe", "effect dispatch(", "return [order") },
-  { id: "check", label: "Check", file: "test/app.test.vibe", text: lines(orderJourney, "test/app.test.vibe", "it.effect(", `amount: 6 })`) },
-  { id: "accept", label: "Sign-off", file: "spec/lock.json", text: lines(orderLock, "spec/lock.json", `"${STORY} / ${RULE}"`, "]") },
+  {
+    id: "story",
+    label: "Story",
+    caption: "A story says what a person wants from the app, in their own words. This is the order example's checkout.",
+    file: "spec/index.md",
+    text: markdownOf([storyHeading, storyQuote]),
+  },
+  {
+    id: "rule",
+    label: "Rule",
+    caption: "Under the story, each rule is one sentence you can check by reading it.",
+    file: "spec/index.md",
+    text: markdownOf([ruleHeading, ruleProse]),
+  },
+  {
+    id: "model",
+    label: "Quint",
+    caption: "Under the rule, Quint says the same thing exactly: when a payment is allowed, and what it changes.",
+    file: "spec/index.md",
+    text: ruleQuint.type === "code" ? ruleQuint.text : missing("Quint block"),
+  },
+  {
+    id: "gen",
+    label: "gen/",
+    caption: "pnpm gen writes gen/ from the Quint: a TypeScript state machine, an Effect service and React hooks. Nobody edits it or commits it; the app imports it.",
+    file: "src/app.vibe",
+    text: lines(orderShell, "src/app.vibe", `from "../gen/index.effect.vibe"`, `from "../gen/index.effect.vibe"`),
+  },
+  {
+    id: "app",
+    label: "App",
+    caption: "The app's own code keeps the orders and sends every event through the generated machine, so it can only do what the rules allow.",
+    file: "src/app.vibe",
+    text: lines(orderShell, "src/app.vibe", "effect dispatch(", "return [order"),
+  },
+  {
+    id: "check",
+    label: "Check",
+    caption: "pnpm check simulates the model, proves the generated code and runs the journeys. This journey walks the story through the real app.",
+    file: "test/app.test.vibe",
+    text: lines(orderJourney, "test/app.test.vibe", "it.effect(", `amount: 6 })`),
+  },
+  {
+    id: "accept",
+    label: "Sign-off",
+    caption: "pnpm accept records a hash of each rule's prose and Quint as you signed it. If either changes, the rule comes back for review.",
+    file: "spec/lock.json",
+    text: lines(orderLock, "spec/lock.json", `"${STORY} / ${RULE}"`, "]"),
+  },
 ];
 
 function PipelineFigure() {
@@ -70,7 +113,8 @@ function PipelineFigure() {
           id: excerpt.id,
           label: excerpt.label,
           content: (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3">
+              <p className="text-sm leading-6 text-foreground">{excerpt.caption}</p>
               <a
                 href={repositoryFileUrl(`${ORDER}/${excerpt.file}`)}
                 target="_blank"
@@ -131,7 +175,10 @@ function StatesFigure() {
   const view = projectStudio(ORDER_SPEC, cursor);
   const { snapshot } = cursor;
   return (
-    <figure aria-label="The order example's state machine" className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+    <figure className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      <figcaption className="border-b border-border px-4 py-3 text-sm leading-6 text-foreground">
+        Studio's state view of a simplified checkout, the one on the home page. Click a transition to take it.
+      </figcaption>
       <div className="aspect-[800/314] w-full">
         <StateCanvas
           spec={ORDER_SPEC}
