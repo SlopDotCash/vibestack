@@ -445,6 +445,7 @@
       "inputs": [
         "**/*.css",
         "!.claude/**",
+        "!.worktrees/**",
         "!packages/create-vibestack/template/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**",
         "!**/.DS_Store",

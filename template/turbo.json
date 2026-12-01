@@ -70,7 +70,7 @@
       "outputs": []
     },
     "//#lint:css": {
-      "inputs": ["**/*.css", "!.claude/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", "!{apps,packages}/**/gen/**", "stylelint.config.js", "package.json", "pnpm-workspace.yaml"],
+      "inputs": ["**/*.css", "!.claude/**", "!.worktrees/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", "!{apps,packages}/**/gen/**", "stylelint.config.js", "package.json", "pnpm-workspace.yaml"],
       "outputs": []
     },
     "dev": {

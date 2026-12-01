@@ -57,6 +57,48 @@ export function writeWhole(file: string, text: string | Uint8Array) {
   }
 }
 
+/**
+ * Take `file` as a lock held by this process, taking over one whose holder has ended; returns what releases it, or the
+ * holder's process id when a running process holds it.
+ */
+export function tryLock(file: string): (() => void) | number {
+  const alive = (pid: number) => {
+    if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === "EPERM";
+    }
+  };
+  const holderOf = (lock: string) => { try { return parseInt(fs.readFileSync(lock, "utf8"), 10); } catch { return NaN; /* removed in the meantime */ } };
+  for (let attempt = 0; ; attempt++) {
+    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    try {
+      fs.writeFileSync(tmp, `${process.pid}\n`);
+      fs.linkSync(tmp, file);
+      return () => fs.rmSync(file, { force: true });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+    const holder = holderOf(file);
+    if (alive(holder) || attempt) return holder;
+    // A rename moves the stale lock away for one process only. One that moved the lock of a process that had just
+    // taken over instead puts it back.
+    const stale = `${file}.${process.pid}.stale`;
+    try { fs.renameSync(file, stale); } catch { continue; }
+    const moved = holderOf(stale);
+    if (alive(moved)) {
+      try { fs.linkSync(stale, file); } catch { /* taken again in the meantime */ }
+      fs.rmSync(stale, { force: true });
+      return moved;
+    }
+    fs.rmSync(stale, { force: true });
+  }
+}
+
 /** Format stat fields that change whenever a file or link is written again. */
 export const formatStamp = (s: fs.BigIntStats) => `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
 
