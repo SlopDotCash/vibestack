@@ -480,6 +480,11 @@
       "outputs": []
     },
     "dev": {
+      "dependsOn": [
+        "gen",
+        "//#gen",
+        "^build"
+      ],
       "cache": false,
       "persistent": true
     },

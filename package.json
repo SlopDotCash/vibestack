@@ -7,7 +7,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "turbo run dev //#studio",
+    "dev": "turbo run dev //#studio --continue=always",
     "studio": "node packages/vibestack/src/spec.ts studio template",
     "cli": "node template/packages/cli/src/main.ts",
     "check": "node packages/vibestack/src/spec.ts check template",
