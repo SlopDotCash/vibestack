@@ -429,14 +429,17 @@ async function setup(session: Session, run: RunRequest, wt: string, stateDir: st
   }
   if (provision.length) {
     const marker = path.join(ROOT, "provisioned", `${run.repoKey}-${createHash("sha256").update(provision.join("\n")).digest("hex").slice(0, 16)}`);
+    // Once per boot: a boat sandbox resumed from its snapshot can lack what a
+    // provision installed (Dafny under ~/.cache), and the commands are idempotent.
     return withLock(path.join(ROOT, "provisioned"), async () => {
-      if (fs.existsSync(marker)) return 0;
+      const done = `boot ${bootId()}`;
+      if (fs.readFileSync(marker, { encoding: "utf8", flag: "a+" }).trim() === done) return 0;
       for (const command of provision) {
         send({ t: "phase", phase: "provision", detail: command });
         const status = await runShell(session, command, wt, env, limit);
         if (status !== 0) return status;
       }
-      fs.writeFileSync(marker, new Date().toISOString());
+      fs.writeFileSync(marker, done);
       return 0;
     });
   }
