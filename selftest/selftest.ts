@@ -151,6 +151,8 @@ function stockQuint(root: string, onLoad: string) {
 const citing = (spec: string, heading: string) => `// ${spec}, ${JSON.stringify(heading)}\n`;
 /** A spec made of a single rule. */
 const ruleSpec = (quint: string, heading = "A rule", title = "T", story = "Story") => `# ${title}\n\n## ${story}\n\n### ${heading}\n\n${F}quint\n${quint}\n${F}\n`;
+/** A spec of one definition, which a check takes through every stage without simulating or proving anything: for what `spec watch` does around a check. */
+const watchedSpec = (value: string) => ruleSpec(`pure val watchedValue = ${value}`, "Value", "Watched");
 /** A scratch project with one spec made of a single rule. */
 const oneRule = (name: string, heading: string, quint: string) => scratch({ [`spec/${name}.md`]: ruleSpec(quint, heading) });
 /** A scratch project with a spec `use` that imports a spec `lib`. */
@@ -226,7 +228,8 @@ function linkReactModules(root: string) {
     for (const entry of fs.readdirSync(dir)) if (!fs.existsSync(path.join(modules, entry))) fs.symlinkSync(path.join(dir, entry), path.join(modules, entry));
 }
 /**
- * `spec watch` of a project: what it has printed; a wait for what it prints next while it runs, which fails once it has
+ * `spec watch` of a project: what it has printed; how many checks it finished, and how many runs it began, each of which
+ * prints its header at once; a wait for what it prints next while it runs, which fails once it has
  * printed nothing for five minutes, however long a busy machine makes its checks; and a stop, which kills it if it has not
  * ended half a minute after it was asked to. With `deaf`, no file system watcher it starts ever reports a change, as when a busy
  * machine drops every report.
@@ -240,6 +243,7 @@ function watching(root: string, cwd = root, deaf = false) {
   return {
     said,
     checks: () => said.output.match(/watching what the check reads/g)?.length ?? 0,
+    runs: () => said.output.match(/^--- .+ ---$/gm)?.length ?? 0,
     waitFor: async (ready: () => boolean) => {
       const asked = Date.now();
       while (!ready()) {
@@ -2619,7 +2623,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     try {
       await watch.waitFor(() => watch.checks() === 1);
       await new Promise((resolve) => setTimeout(resolve, 3000));
-      assert.equal(watch.checks(), 1, "the driver the check wrote is no change to check again");
+      assert.equal(watch.runs(), 1, "the driver the check wrote is no change to check again");
       fs.appendFileSync(path.join(unwatched, "test/drivers/index.ts"), "// begun\n");
       await watch.waitFor(() => watch.checks() === 2);
     } finally {
@@ -4189,7 +4193,7 @@ function eachCheck() {
     const { said, checks, waitFor, stop } = watching(watchedRoot, parent);
     try {
       await waitFor(() => checks() >= 1);
-      fs.writeFileSync(path.join(watchedRoot, "spec/index.md"), ruleSpec("pure val watchedValue = 1", "Value", "Watched"));
+      fs.writeFileSync(path.join(watchedRoot, "spec/index.md"), watchedSpec("1"));
       const generated = path.join(watchedRoot, "gen/index.ts");
       await waitFor(() => fs.existsSync(generated) && fs.readFileSync(generated, "utf8").includes("export const watchedValue"));
       await waitFor(() => checks() >= 2);
@@ -4939,9 +4943,10 @@ await win.close();
   });
 
   test("spec watch tolerates a transiently malformed package.json and recovers once valid, finding each change by its scans when no watcher reports one", async () => {
-    const root = fixtures(["door"], (f) => Object.assign(f, {
+    const root = scratch({
+      "spec/index.md": watchedSpec("1"),
       "package.json": JSON.stringify({ name: "watch-resilient", private: true, type: "module", scripts: { test: "true" } }),
-    }));
+    });
     const manifestPath = path.join(root, "package.json");
     const original = fs.readFileSync(manifestPath, "utf8");
     const watch = watching(root, root, true);
@@ -4950,7 +4955,7 @@ await win.close();
       fs.writeFileSync(manifestPath, "{");
       await watch.waitFor(() => watch.said.output.includes(`${manifestPath}: `));
       fs.writeFileSync(manifestPath, original);
-      fs.appendFileSync(path.join(root, "spec/door.md"), "\nWatch recovery note.\n");
+      fs.appendFileSync(path.join(root, "spec/index.md"), "\nWatch recovery note.\n");
       await watch.waitFor(() => watch.checks() >= 2);
     } finally {
       await watch.stop();
@@ -4959,24 +4964,25 @@ await win.close();
 
   test("spec watch writes gen/ before it checks, a change to the spec stops a check still running and writes gen/ again, and a spec that is not valid keeps the last good gen/", async () => {
     const blocking = "node -e \"require('node:fs').writeFileSync('testing', ''); setTimeout(() => {}, 60000)\"";
-    const root = fixtures(["door"], (f) => Object.assign(f, {
+    const root = scratch({
+      "spec/index.md": watchedSpec("1"),
       "package.json": JSON.stringify({ name: "watch-first", private: true, type: "module", scripts: { test: blocking } }),
-    }));
+    });
     const testing = path.join(root, "testing");
-    const generated = path.join(root, "gen/door.ts");
+    const generated = path.join(root, "gen/index.ts");
     const watch = watching(root);
     try {
       await watch.waitFor(() => fs.existsSync(testing));
       assert.match(watch.said.output, /^\n--- .+ ---\ngen\/: \d+ files changed \([\d.]+s\)\n/);
       fs.rmSync(testing);
-      fs.writeFileSync(path.join(root, "spec/door.md"), read("selftest/fixtures/door.md").replace("opened: 0, alarm: false }", "opened: 0, alarm: true }"));
-      await watch.waitFor(() => fs.existsSync(testing) && /alarm: true/.test(fs.readFileSync(generated, "utf8")));
+      fs.writeFileSync(path.join(root, "spec/index.md"), watchedSpec("2"));
+      await watch.waitFor(() => fs.existsSync(testing) && /watchedValue\b.*\b2\b/.test(fs.readFileSync(generated, "utf8")));
       assert.match(watch.said.output, /the spec changed: the check stops, and starts again after gen\/\n[\s\S]*\ngen\/: \d+ files changed/);
       assert.equal(watch.checks(), 0, "the check that read the old spec never reported");
-      fs.writeFileSync(path.join(root, "spec/door.md"), read("selftest/fixtures/door.md").replace("opened: 0, alarm: false }", "opened: 0, alarm: onn }"));
-      await watch.waitFor(() => /✗ model +spec\/door\.md is not a valid model/.test(watch.said.output));
+      fs.writeFileSync(path.join(root, "spec/index.md"), watchedSpec("onn"));
+      await watch.waitFor(() => /✗ model +spec\/index\.md is not a valid model/.test(watch.said.output));
       assert.match(watch.said.output, /gen\/ is unchanged: /);
-      assert.match(fs.readFileSync(generated, "utf8"), /alarm: true/, "the check after it keeps the last good module too");
+      assert.match(fs.readFileSync(generated, "utf8"), /watchedValue\b.*\b2\b/, "the check after it keeps the last good module too");
     } finally {
       await watch.stop();
     }
@@ -6250,8 +6256,8 @@ assert.equal((await other).status, 0);
       fs.writeFileSync(path.join(watchRoot, "apps/app/gen/.touch"), "ignored\n");
       fs.mkdirSync(path.join(watchRoot, "apps/app/.cache"), { recursive: true });
       fs.writeFileSync(path.join(watchRoot, "apps/app/.cache/tmp.json"), "{}\n");
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      assert.equal(watcher.checks(), 1, "touching owner gen/ or .cache/ must not trigger a spurious watch re-check");
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      assert.equal(watcher.runs(), 1, "touching owner gen/ or .cache/ must not trigger a spurious watch re-check");
     } finally {
       await watcher.stop();
     }

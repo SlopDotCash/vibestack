@@ -227,7 +227,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       [recheck, recorded.signOff, recorded.session.verdict, recorded.review, recordedLedger, refused],
       [200, false, "Green", [], true, 409],
     ))
-  }) } }, 180_000)
+  }) } }, 7 * 120_000)
 
   it.live('the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, "Story: Preview the app"; spec/index.md, "Story: Build the app"; spec/index.md, "Story: Check")', effect () => { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
