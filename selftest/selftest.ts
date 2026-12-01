@@ -860,9 +860,14 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const before = ledger(root);
     const recorded = await run(root);
     assert.deepEqual(recorded.failed, [], recorded.text);
-    assert.match(recorded.said("review", /^spec\/index\.md: recorded as reconciled: /)?.detail ?? "", /prose changed[\s\S]*Each unit has one price/, recorded.text);
-    assert.notEqual(ledger(root), before);
+    assert.match(recorded.said("review", /^spec\/index\.md: recorded as reconciled: /)?.detail ?? "", /recorded: prose changed\n[\s\S]*Each unit has one price/, recorded.text);
+    const after = ledger(root);
+    assert.notEqual(after, before);
     assert.equal(recorded.next, "all green");
+    const again = await run(root);
+    assert.deepEqual([again.failed, again.said("review", /^spec\/index\.md: prose and model reconciled/)?.ok, ledger(root)], [[], true, after], again.text);
+    const misconfigured = await run(scratch({ "vibestack.json": JSON.stringify({ signOff: "yes" }), "spec/index.md": "" }));
+    assert.deepEqual([misconfigured.failed, misconfigured.said("model", /signOff must be true or false$/)?.ok], [["model"], false], misconfigured.text);
     const accept = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "accept");
     assert.deepEqual([accept.status, /^sign-off is off for this project/.test(accept.stdout)], [0, true], accept.stdout + accept.stderr);
     const unformalized = withoutSignOff(copyOfProject("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n"));
@@ -3703,12 +3708,20 @@ function eachCheck() {
       f["package.json"] = JSON.stringify({ scripts: { test: "node --test test/change.test.ts" } });
       f["test/change.test.ts"] = `${citing("spec/door.md", "Story: Use the door")}import fs from "node:fs";\nimport { test } from "node:test";\ntest("an editor changes source", () => fs.writeFileSync("src/count.ts", ${JSON.stringify(changed)}));\n`;
     });
+    const ledger = () => (fs.existsSync(path.join(root, "spec/lock.json")) ? fs.readFileSync(path.join(root, "spec/lock.json"), "utf8") : "");
+    const refused = async (accept: false | "reviews" | "unproved", what: string) => {
+      fs.writeFileSync(path.join(root, "src/count.ts"), ONE);
+      const before = ledger();
+      const result = await run(root, accept);
+      assert.deepEqual([result.said("review", /^sources changed while the check ran; nothing was recorded/)?.ok, ledger(), /^a file the check read changed while it ran/.test(result.next)],
+        [false, before, !result.results.some((r) => !r.ok && r.stage !== "review")], `${what}\n${result.text}`);
+    };
+    await refused(false, "a check that records the review itself, without sign-off");
     for (const spec of readSpecs(root)) acceptReviews(root, spec);
     acceptContracts(root);
-    const ledger = fs.readFileSync(path.join(root, "spec/lock.json"), "utf8");
-    const result = await run(root, "reviews");
-    assert.equal(result.said("review", /^sources changed while the check ran; nothing was recorded/)?.ok, false, result.text);
-    assert.equal(fs.readFileSync(path.join(root, "spec/lock.json"), "utf8"), ledger);
+    await refused("reviews", "a sign-off");
+    fs.writeFileSync(path.join(root, "vibestack.json"), SIGN_OFF["vibestack.json"]);
+    await refused("unproved", "a record of the obligations simulated only, where the project signs off");
   });
 
   test("moving an unchanged contract to another function requires review", () => {

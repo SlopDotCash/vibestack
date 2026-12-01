@@ -23,8 +23,10 @@ Read AGENTS.md in full first, once per session.
    search the tests for its citation and extend the journey that has it,
    AGENTS.md "Tests").
 3. Run `pnpm check` again. Repeat until the only `✗` lines are `proof`
-   obligations you could not prove (see below) and, with `"signOff": true`,
-   `review` items other than **story has no rules** and **not formalized**.
+   obligations you could not prove (see below), the `review` items they keep
+   from being recorded (**nothing was recorded: fix the stages above first**),
+   and, with `"signOff": true`, `review` items other than **story has no
+   rules** and **not formalized**.
 4. Stop and report (see "When you stop").
 
 Give up and report after five rounds on the same failure.

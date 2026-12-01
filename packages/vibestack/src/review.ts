@@ -163,7 +163,10 @@ const ASKS = {
   "contract changed": "confirm its //@ annotations still say what the code must guarantee",
   "contract removed": "confirm the file is no longer meant to be proved",
 };
-export const showPending = (p: Pending) => `${p.where}\n      ${p.status}${p.note ?? ""}: ${ASKS[p.status]}${p.cited?.length ? `\n      cited by ${p.cited.join(", ")}: read them again against it` : ""}`;
+const showCited = (p: Pending) => (p.cited?.length ? `\n      cited by ${p.cited.join(", ")}: read them again against it` : "");
+export const showPending = (p: Pending) => `${p.where}\n      ${p.status}${p.note ?? ""}: ${ASKS[p.status]}${showCited(p)}`;
+/** An item the check has recorded: what moved, with no request left but to read again what cites it. */
+export const showRecorded = (p: Pending) => `${p.where}\n      recorded: ${p.status}${p.note ?? ""}${showCited(p)}`;
 
 export type Lock = Record<string, string[]>;
 const loadedLocks = new WeakSet<Map<string, Lock>>();
@@ -202,7 +205,7 @@ export function citationLookup(root: string, precomputed?: readonly Citation[]) 
 }
 
 /**
- * Stories and rules to reconcile since `accept`. A rule's model is its own Quint and that of every rule it relies
+ * Stories and rules to reconcile since the review was last recorded. A rule's model is its own Quint and that of every rule it relies
  * on (see `dependencies`), so a change to a helper, a type or an imported definition flags every rule that uses it.
  */
 export function pending(root: string, spec: ReviewSpec, specs: readonly ReviewSpec[] = readSpecs(root), locks = new Map<string, Lock>(), citedAt = citationLookup(root)): Pending[] {
@@ -271,7 +274,7 @@ export function pendingSpecs(root: string, specs: readonly ReviewSpec[], lock = 
 }
 
 /**
- * Atomically record the exact spec and source snapshot checked by accept. Every spec, std/ libraries included, is what
+ * Atomically record the exact spec and source snapshot that `accept`, or a check that needs no sign-off, checked. Every spec, std/ libraries included, is what
  * a rule's dependencies are fingerprinted against, as `pending` does; only the project's own specs are recorded.
  */
 export function acceptAllReviews(root: string, specs: Spec[], src = readSrc(root), lock = readReviewLock(root)) {
@@ -324,7 +327,7 @@ export const contracts = (root: string, src = readSrc(root)) => new Map(src.filt
 const contractLedger = (now: ReturnType<typeof contracts>) =>
   Object.fromEntries([...now].map(([file, lines]) => [file, short(lines.join("\n"))]));
 
-/** The `//@` contracts in src/ that are new, changed or gone since `accept`. A file that loses every `//@` is gone. */
+/** The `//@` contracts in src/ that are new, changed or gone since the review was last recorded. A file that loses every `//@` is gone. */
 export function pendingContracts(root: string, src = readSrc(root), { contracts: lock } = readReviewLock(root)): Pending[] {
   const now = contracts(root, src);
   const ledger = contractLedger(now);

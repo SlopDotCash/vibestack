@@ -16,7 +16,7 @@ import { doctor, formatDoctorReport } from "./doctor.ts";
 import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExploreCommand, startPhaseTimings } from "./commands.ts";
 import { formatUpgradeResult, initProject, linkAgents, upgradeProject, type InitOptions } from "./upgrade.ts";
 import { readSpecs, badSpecName, specFiles, specName, isStd, located, type Spec } from "./parse.ts";
-import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, pendingSpecs, moved, showPending, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
+import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, pendingSpecs, moved, showPending, showRecorded, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
 import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, withStableInstallation, type Memory } from "./cache.ts";
 import { generated, mirrorGen, publishGen, typecheckAll, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
 import { simulation, type Simulation } from "./simulate.ts";
@@ -47,11 +47,14 @@ const agrees = (row: Result, shown: Result) => isDeepStrictEqual(row, shown)
     && isDeepStrictEqual({ ...row, summary: "" }, { ...shown, summary: "" }));
 export const show = ({ ok, stage, summary, detail }: Result) => `${stage === "skipped" ? "-" : ok ? "✓" : "✗"} ${stage.padEnd(9)} ${summary}${detail ? "\n" + detail.trimEnd() : ""}`;
 
+/** How a review result that recorded nothing, because a file the check read changed during the run, begins. */
+const SOURCES_CHANGED = "sources changed while the check ran";
+
 /** Whether a check's review can be recorded: every stage but review passed, every story has rules and every rule has Quint. */
 export const acceptable = (results: Result[]) => results.every((r) => r.ok || r.stage === "review") && !results.some((r) => !r.ok && /story has no rules|not formalized/.test(r.detail));
 
 /** The one most useful thing to do after a check, given what it found and whether the project signs off with `accept`. */
-export function nextStep(results: Result[], signOff: boolean): string {
+export function nextStep(results: Result[], { signOff }: { signOff: boolean }): string {
   const first = results.find((r) => !r.ok && r.stage !== "review");
   const about = first?.where ? ` (${first.where})` : "";
   if (first) {
@@ -73,7 +76,8 @@ export function nextStep(results: Result[], signOff: boolean): string {
   }
   if (results.every((r) => r.ok)) return "all green";
   if (!acceptable(results)) return "write the rules and Quint the review items ask for, then run `pnpm check` again";
-  return signOff ? "read each review item above; when prose and Quint agree, the user runs `pnpm accept`" : "the sources changed while the check ran: run `pnpm check` again, which records the review";
+  if (results.some((r) => !r.ok && r.stage === "review" && r.summary.startsWith(SOURCES_CHANGED))) return "a file the check read changed while it ran: run `pnpm check` again once nothing is editing";
+  return signOff ? "read each review item above; when prose and Quint agree, the user runs `pnpm accept`" : "read each review item above, then run `pnpm check` again, which records it";
 }
 
 /** Take the project's lock for one check, accept or gen at a time; returns what releases it. A lock left by a process that has ended is taken over. */
@@ -264,7 +268,7 @@ export async function check(root: string, accept: false | "reviews" | "unproved"
     const result: Result = { ok: false, stage: "model", summary: error instanceof Error ? error.message : String(error), detail: "" };
     const results = [result];
     log?.(result);
-    return { ok: false, results, next: nextStep(results, true), wrote };
+    return { ok: false, results, next: nextStep(results, { signOff: true }), wrote };
   }
   const release = lockProject(root, cache);
   const phases = observePhases(root);
@@ -293,7 +297,7 @@ export async function check(root: string, accept: false | "reviews" | "unproved"
       fs.rmSync(loaded, { recursive: true, force: true });
       await checkLocked(root, accept, loaded, report, mode, wrote, confirmReported, phases?.start);
       confirmReported();
-      return { ok: results.every((r) => r.ok), results, next: nextStep(results, signOff), wrote };
+      return { ok: results.every((r) => r.ok), results, next: nextStep(results, { signOff }), wrote };
     } finally {
       phases?.finish();
       fs.rmSync(loaded, { recursive: true, force: true });
@@ -568,6 +572,8 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
   const memory: Memory = { root, fresh: !!accept || mode === "nightly", used: new Set() };
   /** Whether this run records the review once everything else passes: `accept`'s sign-off, or any check where the project needs none. */
   const records = accept === "reviews" || !config.signOff;
+  /** Whether this run reads the sources again before it writes the ledger, to refuse a record of files that changed under it. */
+  const guards = records || !!accept;
   let specs: Spec[];
   let srcFiles: SrcFile[];
   const proofInputs = () => proofFiles(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]);
@@ -577,7 +583,7 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
   let scripts: Map<string, Record<string, string>>;
   try {
     srcFiles = readSrc(root);
-    if (records) proofsRead = proofInputs();
+    if (guards) proofsRead = proofInputs();
     specs = readSpecs(root);
     lock = readReviewLock(root);
     scripts = new Map(codeDirs(root).map((dir) => [dir, packageScripts(path.join(root, dir))]));
@@ -746,13 +752,14 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
     report({ ok, stage: "review", summary, detail, ...(where ? { where } : {}), ...(rules.length ? { rules } : {}) });
   /** What a check records without a sign-off stays in its output, to be read in the diff; `accept` shows it before. */
   const recorded = (detail: string) => (accept ? "" : detail);
-  if (records) {
+  const moves = todos.some(({ todo }) => todo.length) || contractsToDo.length > 0 || removedSpecs.length > 0 || JSON.stringify(ledger ?? lock.unproved) !== JSON.stringify(lock.unproved);
+  if (guards && (accept || moves)) {
     try {
       if (JSON.stringify(readSpecs(root)) !== JSON.stringify(specs) || JSON.stringify(readSrc(root)) !== JSON.stringify(srcFiles)
         || JSON.stringify(proofInputs()) !== JSON.stringify(proofsRead))
-        review(false, "sources changed while the check ran; nothing was recorded", "      Run `pnpm check` again on the files now on disk.");
+        review(false, `${SOURCES_CHANGED}; nothing was recorded`, "      Run `pnpm check` again on the files now on disk.");
     } catch (e) {
-      review(false, "sources changed while the check ran; nothing was recorded", indent((e as Error).message));
+      review(false, `${SOURCES_CHANGED}; nothing was recorded`, indent((e as Error).message));
     }
   }
   const formal = todos.every(({ todo }) => !todo.some((t) => t.status === "story has no rules" || t.status === "not formalized"));
@@ -781,24 +788,24 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
       if (obsolete.length) review(false, `${ledgerPath}: ${obsolete.length} obsolete simulated-only proof exception${obsolete.length === 1 ? "" : "s"} in ${unit}, ${why}`, indent(obsolete.join("\n")), ledgerPath);
     }
   }
-  const items = (todo: Pending[], heading: string) => {
+  const items = (todo: Pending[], heading: string, show = showPending) => {
     const shown = moved(todo);
-    return todo.map((t) => "    " + showPending(t)).join("\n") + (shown.length ? `\n\n    ${heading}:\n${shown.join("\n")}` : "");
+    return todo.map((t) => "    " + show(t)).join("\n") + (shown.length ? `\n\n    ${heading}:\n${shown.join("\n")}` : "");
   };
   for (const { spec, todo } of todos) {
-    if (record && todo.length) review(true, `${spec.file}: recorded as reconciled: ${todo.map(pendingKey).join("; ")}`, recorded(items(todo, "What moved, in full")), spec.file);
+    if (record && todo.length) review(true, `${spec.file}: recorded as reconciled: ${todo.map(pendingKey).join("; ")}`, recorded(items(todo, "What moved, in full", showRecorded)), spec.file);
     else review(!todo.length, todo.length ? `${spec.file}: ${todo.length} item(s) to reconcile, ${why}` : `${spec.file}: prose and model reconciled for all ${spec.rules.length} rules and ${spec.stories.length} stories`,
       items(todo, "What moved, in full"), spec.file, todo.flatMap((t) => (t.rule ? [{ file: spec.file, key: t.rule.key }] : [])));
   }
-  const removedList = removedSpecs.map((p) => "    " + showPending(p)).join("\n");
-  if (removedSpecs.length) review(record, record ? "removed specs recorded as reconciled" : `${removedSpecs.length} removed spec(s) to reconcile, ${why}`, record ? recorded(removedList) : removedList);
+  const removedList = (show: (p: Pending) => string) => removedSpecs.map((p) => "    " + show(p)).join("\n");
+  if (removedSpecs.length) review(record, record ? "removed specs recorded as reconciled" : `${removedSpecs.length} removed spec(s) to reconcile, ${why}`, record ? recorded(removedList(showRecorded)) : removedList(showPending));
   // Contracts are reviewed package by package; one whose package is gone is still listed, under where it was.
   const proved = srcFiles.filter((u) => u.ts).map((u) => u.file);
   for (const dir of new Set([...dirs, ...contractsToDo.map((t) => codeDirOf(t.where))])) {
     const src = `${dir}src/`;
     const todo = contractsToDo.filter((t) => codeDirOf(t.where) === dir);
     const all = proved.filter((file) => codeDirOf(file) === dir).length;
-    if (record && todo.length) review(true, `${src}: recorded as reconciled: ${todo.map((t) => t.where).join("; ")}`, recorded(items(todo, "The contracts, in full")), src);
+    if (record && todo.length) review(true, `${src}: recorded as reconciled: ${todo.map((t) => t.where).join("; ")}`, recorded(items(todo, "The contracts, in full", showRecorded)), src);
     else if (todo.length) review(false, `${src}: ${todo.length} contract(s) to reconcile, ${why}`, items(todo, "The contracts, in full"), src);
     else if (all) review(true, `${src}: the //@ contracts of all ${all} proved files reconciled`, "", src);
   }
@@ -917,10 +924,13 @@ async function watch(root: string) {
   const pending = new Set<string | undefined>([undefined]);
   let wrote = new Map<string, string>();
   const text = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
+  /** Whether the run wrote `file` itself: the file as it left it, or the temporary a whole write (`writeWhole`) renamed into it. */
+  const ownWrite = (file: string) => (wrote.has(file) && wrote.get(file) === text(file))
+    || (/\.tmp$/.test(file) && !fs.existsSync(file) && [...wrote.keys()].some((written) => file.startsWith(`${written}.${process.pid}.`)));
   const once = async () => {
     if (running) return;
     running = true;
-    while ([...pending].some((file) => file === undefined || !wrote.has(file) || wrote.get(file) !== text(file))) {
+    while ([...pending].some((file) => file === undefined || !ownWrite(file))) {
       pending.clear();
       const started = Date.now();
       console.log(`\n--- ${new Date().toLocaleTimeString()} ---`);
@@ -1161,7 +1171,7 @@ export async function main(argv = process.argv.slice(2)) {
         release();
       }
     } else if (command === "accept" && takes([]) && !loadConfig(root).signOff) {
-      console.log("sign-off is off for this project: `pnpm check` records the review once every other stage passes, so there is nothing to accept. Set \"signOff\": true in vibestack.json to sign off each review with `pnpm accept`.");
+      console.log("sign-off is off for this project: `pnpm check` records the review once every other stage passes, so there is nothing to accept. Set \"signOff\": true in the project's configuration (vibestack.json, or \"vibestack\" in package.json) to sign off each review with `pnpm accept`.");
     } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"]))) {
       const json = args.includes("--json");
       const timings = command === "check" && args.includes("--timings");

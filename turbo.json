@@ -186,6 +186,7 @@
       "env": ["!VITE_*"],
       "inputs": [
         "template/spec/**",
+        "!template/spec/lock.json",
         "template/apps/*/package.json",
         "template/apps/*/spec/**",
         "template/packages/*/package.json",
@@ -491,6 +492,7 @@
       "env": ["!VITE_*"],
       "inputs": [
         "spec/**",
+        "!spec/lock.json",
         "package.json",
         "$TURBO_ROOT$/packages/vibestack/src/*.ts",
         "$TURBO_ROOT$/packages/vibestack/src/gen/**",
