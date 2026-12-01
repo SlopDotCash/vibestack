@@ -56,15 +56,14 @@ function accepts(host: string, port: number): Promise<boolean> {
   });
 }
 
-async function servesRoot(baseUrl: string, root: string): Promise<boolean> {
-  const page = new URL(`@fs/${root.replace(/^\//, "").split("/").map(encodeURIComponent).join("/")}/index.html`, baseUrl);
-  const response = await fetch(page, { signal: AbortSignal.timeout(PROBE_MS) }).catch(() => undefined);
-  await response?.body?.cancel();
-  return response?.ok === true;
+async function servesApp(baseUrl: string, name: string): Promise<boolean> {
+  const response = await fetch(new URL("package.json", baseUrl), { signal: AbortSignal.timeout(PROBE_MS) }).catch(() => undefined);
+  const manifest: unknown = await response?.json().catch(() => undefined);
+  return typeof manifest === "object" && manifest !== null && "name" in manifest && manifest.name === name;
 }
 
-async function portState(baseUrl: (port: number) => string, host: string, port: number, root: string): Promise<PortState> {
-  if (await accepts(host, port)) return (await servesRoot(baseUrl(port), root)) ? "ours" : "taken";
+async function portState(baseUrl: (port: number) => string, host: string, port: number, name: string): Promise<PortState> {
+  if (await accepts(host, port)) return (await servesApp(baseUrl(port), name)) ? "ours" : "taken";
   return (await accepts("localhost", port)) ? "taken" : "free";
 }
 
@@ -143,10 +142,10 @@ export const deviceCommand = defineCommand({
       logLevel: ctx.json ? "warn" : "info",
       server: { host: flags.host ?? true, strictPort: true },
     });
-    const { base, root } = server.config;
+    const { base } = server.config;
     const protocol = server.config.server.https ? "https" : "http";
     const url = (host: string, at: number) => `${protocol}://${host}:${String(at)}${base}`;
-    const chosen = await choosePort(port ?? server.config.server.port, port === undefined ? PORTS_TRIED : 1, (at) => portState((p) => url(firstHost, p), firstHost, at, root));
+    const chosen = await choosePort(port ?? server.config.server.port, port === undefined ? PORTS_TRIED : 1, (at) => portState((p) => url(firstHost, p), firstHost, at, name));
     if (chosen === undefined) {
       await server.close();
       const tried = port === undefined ? `ports ${String(server.config.server.port)} to ${String(server.config.server.port + PORTS_TRIED - 1)} are` : `port ${String(port)} is`;
@@ -166,7 +165,7 @@ export const deviceCommand = defineCommand({
       port: chosen.port,
       urls: [url(firstHost, chosen.port), ...otherHosts.map((host) => url(host, chosen.port))],
       ...(firstHost.startsWith("127.") ? {} : { warning: EXPOSURE }),
-      ...(onPath("adb") ? { usb: { command: `adb reverse tcp:${String(chosen.port)} tcp:${String(chosen.port)}`, url: url("localhost", chosen.port) } } : {}),
+      ...(onPath("adb") && await accepts("127.0.0.1", chosen.port) ? { usb: { command: `adb reverse tcp:${String(chosen.port)} tcp:${String(chosen.port)}`, url: url("localhost", chosen.port) } } : {}),
     };
     const { renderUnicodeCompact } = await import("uqr");
     return { ok: true, data, lines: formatDevice(data, renderUnicodeCompact(data.urls[0])) };
