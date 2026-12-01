@@ -344,8 +344,12 @@ once, its build and tests wait on it, and its build refuses a file it reads from
 the site and its workspace dependencies that the list leaves out.
 
 The spec cache retains recent branch and profile results for 30 days within
-256 MiB, evicting the oldest unused results first. A check's own entries are
-preserved. Each entry's first line says how it was keyed: its stage, its subject
+the larger of 256 MiB and three times what a check uses, evicting the oldest
+unused results first. A check's own entries are preserved. A checkout's first
+check starts from the entries the repository's main worktree keeps, cloned
+where the disk can and copied elsewhere: an entry is named by everything that
+decides it, and a tool's output is kept relative to the checkout, so an entry
+made in another checkout is the one this checkout would make. Each entry's first line says how it was keyed: its stage, its subject
 (a unit, a package, a tool run on named inputs), when it was written, and each part
 of its key by name, a long part by its digest. `vibestack cache why [--json]` pairs
 each entry with the nearest earlier one for the same subject and names the parts

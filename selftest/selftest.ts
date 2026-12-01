@@ -853,6 +853,35 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.ok(updated.failed.includes("model"), updated.text);
   });
 
+  test("a new worktree starts with the main worktree's cache, replays its formal stages and says the same, and computes again what a changed input decides", async () => {
+    const main = shared(fixtures(["door"]));
+    const git = (cwd: string, ...args: string[]) => assert.equal(spawnSync("git", ["-c", "user.name=selftest", "-c", "user.email=selftest@example.com", "-c", "commit.gpgsign=false", ...args], { cwd }).status, 0, args.join(" "));
+    fs.writeFileSync(path.join(main, ".gitignore"), ".spec-cache/\ngen/\n");
+    git(main, "init", "-q");
+    git(main, "add", ".");
+    git(main, "commit", "-qm", "door");
+    const initial = await runIsolated(main);
+    assert.deepEqual(initial.failed, ["review"], initial.text);
+    fs.writeFileSync(path.join(main, ".spec-cache/lock"), `${process.pid}\n`);
+    const worktree = (name: string) => {
+      const at = path.join(scratch({}), name);
+      git(main, "worktree", "add", "-q", "--detach", at);
+      return at;
+    };
+    const same = worktree("same");
+    const repeated = await runIsolated(same);
+    assert.deepEqual(repeated.results, initial.results, repeated.text);
+    assert.ok(!fs.existsSync(path.join(same, "gen/traces")) && !["gen", "check", "verify", "audit"].some((ran) => fs.existsSync(path.join(same, "gen/proof/door", ran))), repeated.text);
+    const spellings = [main, main.replace(/^\/private(?=\/)/, "")];
+    const naming = fs.readdirSync(path.join(same, ".spec-cache")).filter((name) => name.endsWith(".zst"))
+      .filter((name) => spellings.some((spelling) => zstdDecompressSync(fs.readFileSync(path.join(same, ".spec-cache", name))).toString("utf8").includes(spelling)));
+    assert.deepEqual(naming, [], "a remembered result names no checkout's path");
+    const changed = worktree("changed");
+    fs.writeFileSync(path.join(changed, "spec/door.md"), read("spec/door.md", changed).replace("pure def canMove", "pure def !canMove"));
+    const updated = await runIsolated(changed);
+    assert.ok(updated.failed.includes("model"), updated.text);
+  });
+
   test("a guard that never refuses its event is reported without failing", async () => {
     // Every reachable lamp has counted its flips, so this guard restates a rule and restricts nothing.
     const { failed, text, said } = await run(fixtures(["lamp"], (f) => {
@@ -3904,6 +3933,17 @@ function eachCheck() {
     assert.ok(!fs.existsSync(recent), "the oldest unused entry is evicted to fit the byte budget");
     assert.ok(fs.existsSync(newer), "a newer alternative remains after the budget is satisfied");
     for (const name of current) assert.ok(fs.existsSync(path.join(path.dirname(lock), name)), "this check's entries are never evicted");
+    const grow = (file: string, bytes: number) => {
+      const handle = fs.openSync(file, "a");
+      fs.ftruncateSync(handle, bytes);
+      fs.closeSync(handle);
+    };
+    grow(path.join(path.dirname(lock), [...current].find((name) => name.endsWith(".zst"))!), 160 * 2 ** 20);
+    const otherBranch = path.join(root, `.spec-cache/prove-${"4".repeat(24)}.json.zst`);
+    grow(otherBranch, 256 * 2 ** 20);
+    fs.utimesSync(otherBranch, earlier, earlier);
+    collectGarbage({ root, fresh: false, used: current });
+    assert.ok(fs.existsSync(otherBranch), "a check that keeps more keeps three times as much, so another branch's results stay");
   });
 
   test("a rebuilt packaged command can generate a project from the repository root", async () => {

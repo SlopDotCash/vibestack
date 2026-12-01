@@ -1086,36 +1086,38 @@ export const isActionEntry = (name: string) => name.startsWith("action-") && ENT
 
 /**
  * The cache directory of a project, made if it is not there. A new one starts with the entries the repository's main
- * worktree keeps for the same project, cloned where the disk can (APFS, Btrfs, XFS) and copied elsewhere: an entry is
- * named by everything that decides it, and holds no path of the checkout that computed it (action.ts, `act`), so one
- * computed there is the entry this checkout would compute. Only entries are taken, never a lock or a run's modules.
+ * worktree keeps for the same project, each cloned where the disk can (APFS, Btrfs, XFS) and copied elsewhere, as old
+ * as it was there: an entry is named by everything that decides it, and holds no path of the checkout that computed it
+ * (run.ts, `relativeTo`), so one computed there is the entry this checkout would compute. Only entries are taken, never
+ * a lock or a run's modules, and each whole or not at all.
  */
 export function openCache(root: string, cache = cacheDirectory(root)): string {
   if (fs.mkdirSync(cache, { recursive: true }) === undefined) return cache;
-  const source = mainWorktreeCache(root, cache);
-  if (!source) return cache;
-  const seed = path.join(cache, `seed-${process.pid}`);
-  try {
-    if (process.platform === "darwin") execFileSync("cp", ["-c", "-p", "-R", source, seed], { stdio: "ignore" });
-    else fs.cpSync(source, seed, { recursive: true, mode: fs.constants.COPYFILE_FICLONE, preserveTimestamps: true });
-    for (const name of fs.readdirSync(seed)) if (ENTRY.test(name)) fs.renameSync(path.join(seed, name), path.join(cache, name));
-  } catch { /* a cache that starts empty */ } finally {
-    fs.rmSync(seed, { recursive: true, force: true });
+  for (const from of mainWorktreeEntries(root, cache)) {
+    const partial = path.join(cache, `${path.basename(from)}.${process.pid}.seed`);
+    try {
+      fs.copyFileSync(from, partial, fs.constants.COPYFILE_FICLONE);
+      const { atime, mtime } = fs.statSync(from);
+      fs.utimesSync(partial, atime, mtime);
+      fs.renameSync(partial, path.join(cache, path.basename(from)));
+    } catch {
+      fs.rmSync(partial, { force: true });
+    }
   }
   return cache;
 }
 
-/** Where the main worktree of the repository that holds `cache` keeps the same cache, if it is another checkout's and is there. */
-function mainWorktreeCache(root: string, cache: string): string | undefined {
+/** The entries the main worktree of the repository that holds `cache` keeps in the same cache, if that is another checkout's. */
+function mainWorktreeEntries(root: string, cache: string): string[] {
   const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   try {
     const [main, kind] = git("worktree", "list", "--porcelain").split("\n");
-    if (!main.startsWith("worktree ") || kind === "bare") return undefined;
+    if (!main.startsWith("worktree ") || kind === "bare") return [];
     const here = fs.realpathSync(cache);
-    const source = path.join(main.slice("worktree ".length), path.relative(git("rev-parse", "--show-toplevel").trim(), here));
-    return source !== here && fs.statSync(source, { throwIfNoEntry: false })?.isDirectory() ? source : undefined;
+    const source = path.join(fs.realpathSync(main.slice("worktree ".length)), path.relative(fs.realpathSync(git("rev-parse", "--show-toplevel").trim()), here));
+    return source === here ? [] : fs.readdirSync(source).filter((name) => ENTRY.test(name)).map((name) => path.join(source, name));
   } catch {
-    return undefined;
+    return [];
   }
 }
 
