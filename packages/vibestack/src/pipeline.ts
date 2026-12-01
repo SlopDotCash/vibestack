@@ -945,16 +945,22 @@ async function watch(root: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let checking: ChildProcess | undefined;
   let specRoot = path.join(root, "spec");
-  /** What changed since the last run began, by path, or undefined where a watcher could not say; and what that run's check wrote itself, with its text. */
+  /**
+   * What changed since the last run began, by path, or undefined where a watcher could not say; and the text the last run
+   * knew of a file: each spec file's as the run began, and each file its check wrote itself. A file whose text is the one
+   * known is not a change, however late or often a watcher reports it.
+   */
   const pending = new Set<string | undefined>([undefined]);
-  let wrote = new Map<string, string>();
+  let known = new Map<string, string | undefined>();
   const text = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
-  /** Whether a named change is to the spec: only that stops a check. One no watcher could name is generated for, in case. */
-  const respecified = () => [...pending].some((file) => file !== undefined && !path.relative(specRoot, file).startsWith(".."));
+  const changedText = (file: string) => !known.has(file) || known.get(file) !== text(file);
+  const specFiles = () => { try { return fs.readdirSync(specRoot, { recursive: true, encoding: "utf8" }).map((file) => path.join(specRoot, file)); } catch { return []; } };
+  /** Whether the spec changed, by a change a watcher named: only that stops a check. One no watcher could name is generated for, in case. */
+  const respecified = () => [...pending].some((file) => file !== undefined && !path.relative(specRoot, file).startsWith("..") && changedText(file));
   const seconds = (since: number) => ((Date.now() - since) / 1000).toFixed(1);
   const once = async () => {
     running = true;
-    while ([...pending].some((file) => file === undefined || !wrote.has(file) || wrote.get(file) !== text(file))) {
+    while ([...pending].some((file) => file === undefined || changedText(file))) {
       const started = Date.now();
       console.log(`\n--- ${new Date().toLocaleTimeString()} ---`);
       try {
@@ -966,6 +972,7 @@ async function watch(root: string) {
       }
       const regenerating = pending.has(undefined) || respecified();
       pending.clear();
+      known = new Map(specFiles().map((file) => [file, text(file)]));
       if (regenerating) {
         try {
           const files = await regenerate(root);
@@ -978,9 +985,14 @@ async function watch(root: string) {
       }
       const round = await checkApart(root, (child) => { checking = child; });
       checking = undefined;
-      if (round.kind === "stopped") continue;
-      wrote = round.kind === "answered" ? round.wrote : new Map();
-      if (round.kind === "answered") console.log(`\nnext: ${round.next}`);
+      if (round.kind === "stopped") {
+        pending.add(undefined);
+        continue;
+      }
+      if (round.kind === "answered") {
+        for (const [file, written] of round.wrote) known.set(file, written);
+        console.log(`\nnext: ${round.next}`);
+      }
       console.log(`(${seconds(started)}s; watching what the check reads, here and in the packages the spec names; Ctrl-C to stop)`);
     }
     pending.clear();
