@@ -65,6 +65,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/spec.ts`, `packages/vibestack/src/pipeline.ts` | the `vibestack` / `spec` CLI, and the pipeline it runs |
 | `packages/vibestack/src/config.ts` | `vibestack.json` and `package.json#vibestack` configuration (`mode`, `spec.exclude`, `spec.owners`, `cacheDir`, `stages`) |
 | `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor [--install-dafny]`, `vibestack init`, `vibestack link`, and `vibestack upgrade` |
+| `packages/vibestack/src/worktrees.ts` | `vibestack worktrees` and `vibestack clean`: the `.worktrees.json` registry, each worktree's class, and removal |
 | `packages/vibestack/src/parse.ts`, `packages/vibestack/src/review.ts` | literate specs and the review ledger |
 | `packages/vibestack/src/cache.ts`, `packages/vibestack/src/run.ts` | stage caches and bounded tool execution |
 | `packages/vibestack/src/units.ts`, `packages/vibestack/src/simulate.ts` | generation, proof units, simulation and replay |

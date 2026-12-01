@@ -10,9 +10,10 @@ import type { Model } from "./gen.ts";
 import { conformance, type Machine } from "./conform.ts";
 import { explore } from "./explore.ts";
 import { abandonedProof, ensuresOf, LIB_FILE, libraryFor, proofPaths, prove, type Offered, type Proof } from "./prove.ts";
-import { run } from "./run.ts";
+import { run, tryLock } from "./run.ts";
 import { cacheDirectory, loadConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport } from "./doctor.ts";
+import { cleanCommand, worktreesCommand } from "./worktrees.ts";
 import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExploreCommand, startPhaseTimings } from "./commands.ts";
 import { formatUpgradeResult, initProject, linkAgents, upgradeProject, type InitOptions } from "./upgrade.ts";
 import { readSpecs, badSpecName, specFiles, specName, isStd, located, type Spec } from "./parse.ts";
@@ -80,42 +81,9 @@ export function nextStep(results: Result[]): string {
 function lockProject(root: string, cache = cacheDirectory(root)): () => void {
   const file = path.join(cache, "lock");
   fs.mkdirSync(cache, { recursive: true });
-  const alive = (pid: number) => {
-    if (!Number.isSafeInteger(pid) || pid <= 0) return false;
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (e) {
-      return (e as NodeJS.ErrnoException).code === "EPERM";
-    }
-  };
-  const holderOf = (lock: string) => { try { return parseInt(fs.readFileSync(lock, "utf8"), 10); } catch { return NaN; /* removed in the meantime */ } };
-  const refuse = (holder: number): never => { throw new Error(`another check or accept is running in this project (process ${holder}); wait for it to finish. If no such process is running, delete ${path.relative(root, file)}`); };
-  for (let attempt = 0; ; attempt++) {
-    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-    try {
-      fs.writeFileSync(tmp, `${process.pid}\n`);
-      fs.linkSync(tmp, file);
-      return () => fs.rmSync(file, { force: true });
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    } finally {
-      fs.rmSync(tmp, { force: true });
-    }
-    const holder = holderOf(file);
-    if (alive(holder) || attempt) refuse(holder);
-    // A rename moves the stale lock away for one process only. One that moved the lock of a process that had just
-    // taken over instead puts it back.
-    const stale = `${file}.${process.pid}.stale`;
-    try { fs.renameSync(file, stale); } catch { continue; }
-    const moved = holderOf(stale);
-    if (alive(moved)) {
-      try { fs.linkSync(stale, file); } catch { /* taken again in the meantime */ }
-      fs.rmSync(stale, { force: true });
-      refuse(moved);
-    }
-    fs.rmSync(stale, { force: true });
-  }
+  const taken = tryLock(file);
+  if (typeof taken === "number") throw new Error(`another check or accept is running in this project (process ${taken}); wait for it to finish. If no such process is running, delete ${path.relative(root, file)}`);
+  return taken;
 }
 
 /**
@@ -889,6 +857,8 @@ const COMMANDS = [
   ["stories", "gen [--watch] [--check]", "generate component stories"],
   ["tokens", "build|check|apply", "build, check or change design tokens"],
   ["tasks", "[<task>…]", "run the workspace's tasks through Turborepo and its cache"],
+  ["worktrees", "[--json] | add <name> --purpose <text> [--base <ref>] | note <path> <purpose>", "list this repository's worktrees with their class, size and purpose, or add or describe one"],
+  ["clean", "[--json] [--apply] [--idle] [--orphans] [--days <n>]", "show what stale worktrees and agent leftovers take; --apply removes them"],
 ];
 const USAGE = `usage: spec <command>\n\n${COMMANDS.map(([name, args, does]) => `  ${`${name} ${args}`.padEnd(40)}  ${does}`).join("\n")}`;
 
@@ -1190,6 +1160,10 @@ export async function main(argv = process.argv.slice(2)) {
     } else if (command === "explore" && takes([], ["--nightly"])) {
       const ok = await runExploreCommand(root, args.includes("--nightly") ? "nightly" : "normal", lockProject);
       process.exitCode = ok ? 0 : 1;
+    } else if (command === "worktrees") {
+      process.exitCode = await worktreesCommand(root, args);
+    } else if (command === "clean") {
+      process.exitCode = await cleanCommand(root, args);
     } else if (command === "ci") {
       process.exitCode = await runCiCommand(root, args, prepareSimulationReceipts);
     } else if (command === "create") {

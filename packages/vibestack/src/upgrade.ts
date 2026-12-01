@@ -4,7 +4,7 @@ import path from "node:path";
 import { loadConfig, type VibestackConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { exec, writeWhole } from "./run.ts";
-import { GENERATED_AGENT_IGNORES, linkProjectAgents, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, type PackageAssets } from "./skill-links.ts";
+import { GENERATED_AGENT_IGNORES, linkProjectAgents, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 
 export { linkProjectAgents as linkAgents };
@@ -40,6 +40,7 @@ export const GITIGNORE_ENTRIES = [
   ...TOOL_IGNORE_DIRS.map((dir) => `${dir}/`),
   "test/__traces__/",
   ...GENERATED_AGENT_IGNORES,
+  `/${REGISTRY}`,
 ];
 
 export interface ManagedManifest {

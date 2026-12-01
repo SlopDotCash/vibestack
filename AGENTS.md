@@ -27,6 +27,11 @@ The spec format, naming rules and everything the tools accept are in
 - **Just do it.** Use any available MCP tool within its permissions. Reversible
   work and authorized external actions (team chat, ticket updates, kicking off
   evals) proceed without asking for confirmation.
+- **Worktrees** → make one with `pnpm exec vibestack worktrees add <name>
+  --purpose <text>` or your agent's own command, never in `/tmp` or a scratch
+  directory; after a merge and at the end of a session run
+  `pnpm exec vibestack clean` and report what it can reclaim
+  ([`worktrees` skill](.agents/skills/worktrees/SKILL.md)).
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add
@@ -38,7 +43,7 @@ The spec format, naming rules and everything the tools accept are in
 ## Loading skills
 
 The canonical skill files are committed in `.agents/skills/`, including
-`sync`, `shell`, `prove`, `design`, `alchemy`, `architect`, `bug-review` and the [principles](#principles).
+`sync`, `shell`, `prove`, `design`, `alchemy`, `architect`, `bug-review`, `worktrees` and the [principles](#principles).
 Edit them there. `pnpm install` (via `vibestack link`) and `vibestack init`
 create project-relative skill links for Claude, Cursor, Muse, Grokbot and the
 other supported agents, and `CLAUDE.md` links to `AGENTS.md`. Use
@@ -117,6 +122,7 @@ installed the tools has `README.md` in `node_modules/vibestack/`.
 | [`prove` skill](.agents/skills/prove/SKILL.md) | a `proof` stage `✗`, writing a `.proof.dfy`, or a `//@` file |
 | [`design` skill](.agents/skills/design/SKILL.md) | anything a person looks at: layout, components, stories and tokens |
 | [`alchemy` skill](.agents/skills/alchemy/SKILL.md) | configuring `alchemy.run.ts`, running local `workerd` dev/tests (`pnpm dev:cf`, `pnpm test:deploy`), deploying to Cloudflare, or writing deployment CI workflows |
+| [`worktrees` skill](.agents/skills/worktrees/SKILL.md) | creating a worktree for parallel work, after a pull request merges, at the end of a session, and when the disk fills up |
 | [`bug-review` skill](.agents/skills/bug-review/SKILL.md) | finishing an app, feature or PR: parallel review for bugs, leaks, state/rendering issues, inefficiencies and smells past `pnpm check` |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | generated files, tests, caching and CI; adding a package or task, or changing the tools under `packages/vibestack/`, `packages/studio/` or `packages/create-vibestack/` |
 | [README.md](README.md#commands) | the commands, Studio, configuration, and [adding Vibestack to an existing project](README.md#add-to-an-existing-project) |

@@ -6,6 +6,7 @@ import { dafnyVersion } from "./cache.ts";
 import { evaluatorIdentity } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
 import { GENERATED_AGENT_DIRECTORIES } from "./skill-links.ts";
+import { formatBytes, staleWorktrees } from "./worktrees.ts";
 
 export interface DoctorCheck {
   name: string;
@@ -299,16 +300,25 @@ export function checkAlchemy(root: string, env: Readonly<Record<string, string |
   };
 }
 
+async function checkWorktrees(root: string): Promise<DoctorCheck | undefined> {
+  const stale = await staleWorktrees(root).catch(() => undefined);
+  if (!stale) return undefined;
+  return stale.count
+    ? { name: "worktrees", status: "warn", detail: `${stale.count} stale worktrees, ${formatBytes(stale.bytes)} reclaimable (run \`vibestack clean\`)` }
+    : { name: "worktrees", status: "ok", detail: "none stale" };
+}
+
 export async function doctor(root: string, options: DoctorOptions = {}): Promise<DoctorReport> {
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   const nodeCheck: DoctorCheck = nodeMajor >= MIN_NODE
     ? { name: "node", status: "ok", detail: `v${process.versions.node} (${process.execPath})` }
     : { name: "node", status: "fail", detail: `v${process.versions.node} found; requires Node >=${MIN_NODE}` };
 
-  const [pnpmCheck, dafnyCheck, chromiumCheck] = await Promise.all([
+  const [pnpmCheck, dafnyCheck, chromiumCheck, worktreesCheck] = await Promise.all([
     checkPnpm(root),
     checkDafny(Boolean(options.installDafny)),
     checkChromium(),
+    checkWorktrees(root),
   ]);
 
   const alchemyCheck = checkAlchemy(root);
@@ -321,6 +331,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     checkSkillLinks(root),
     checkManifest(root),
     ...(alchemyCheck ? [alchemyCheck] : []),
+    ...(worktreesCheck ? [worktreesCheck] : []),
   ];
   return { ok: checks.every((c) => c.status !== "fail"), checks };
 }
