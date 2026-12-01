@@ -5419,9 +5419,16 @@ assert.equal((await other).status, 0);
     fs.writeFileSync(path.join(loadedVersion.root, "vibestack/simulator.ts"), `
   import fs from "node:fs";
   import { createRequire } from "node:module";
+  import path from "node:path";
   export const SIMULATOR = import.meta.filename;
   export const TABLE = "table.json";
-  if (import.meta.main) fs.writeFileSync(TABLE, JSON.stringify(createRequire(import.meta.url)("@informalsystems/quint/identity.cjs")));
+  if (import.meta.main) {
+    process.on("message", ({ cwd }) => {
+      fs.writeFileSync(path.join(cwd, TABLE), JSON.stringify(createRequire(import.meta.url)("@informalsystems/quint/identity.cjs")));
+      process.send({ status: 0 });
+    });
+    process.send({ ready: true });
+  }
   `);
     const roles = await exec(process.execPath, ["--input-type=module", "--eval", `
       import assert from "node:assert/strict";
