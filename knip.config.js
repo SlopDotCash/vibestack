@@ -34,7 +34,9 @@ export default {
         "selftest/**/*.ts"
       ],
       "ignoreBinaries": [
-        "alchemy"
+        "alchemy",
+        "boat",
+        "systemd-run"
       ],
       "ignoreDependencies": [
         "@antithesishq/bombadil",
@@ -63,6 +65,7 @@ export default {
         "src/design/cli.ts",
         "src/stories/cli.ts",
         "src/remote-cache.ts",
+        "src/remote/box.ts",
         "src/chromium.ts",
         "src/formal.ts",
         "src/eslint.ts",
