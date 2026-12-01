@@ -38,10 +38,11 @@ files too: `node_modules`, builds and local environment files.
 | `moved` | its repository moved, so git's links to it broke | never: `--apply` relinks it with `git worktree repair` |
 | `offline` | its directory is missing but may be on a disk that is not mounted | never |
 | `prunable` | its directory is gone for certain | by default, with `git worktree remove` |
+| `stranded` | its directory is gone, but its detached `HEAD` holds commits no branch, tag or remote has | never: `git branch <name> <head>` keeps them, and it is `prunable` after |
 | `integrated` | commits were made in it, and its head is in the base branch: merged, cherry-picked, squashed (merging it changes nothing), or a merged pull request's head. A fresh checkout of the base is not | by default, with `git worktree remove`, and its branch |
 | `idle` | clean, every commit pushed, untouched for 14 days (`--days`) | with `--idle`; the branch stays |
 | `gone` | its upstream was deleted but its commits are not in the base | never: read it and decide |
-| `orphans` | a directory under `~/.codex/worktrees`, `~/.gemini/antigravity/worktrees`, `<repo>/.claude/worktrees` or `<repo>/.worktrees` that holds no clone and whose every `.git` names a repository gone for certain: not one this repository can relink, nor one on an unmounted disk | with `--orphans` |
+| `orphans` | a directory under `~/.codex/worktrees` or `~/.gemini/antigravity/worktrees` that holds no clone and whose every `.git` names a repository no longer at its path for certain: not one this repository can relink, nor one on an unmounted disk. A repository moved without its worktrees looks the same from another one: run `vibestack clean --apply` in it first, which relinks them | with `--orphans` |
 
 Sizing orphans and the rest of the machine is slow, so it waits for a flag:
 `--orphans` sizes the orphans, and `--machine` also sizes what else fills the

@@ -44,6 +44,7 @@ const CLASSES = {
   locked: { does: "keep", why: "locked" },
   offline: { does: "keep", why: "on a disk that is not there now" },
   prunable: { does: "remove", why: "its directory is gone" },
+  stranded: { does: "keep", why: "its directory is gone, but its HEAD holds commits no branch, tag or remote has" },
   dirty: { does: "keep", why: "uncommitted or untracked changes" },
   recent: { does: "keep", why: "used in the last hour" },
   integrated: { does: "remove", why: "the commits made in it are in the base" },
@@ -70,6 +71,7 @@ interface Facts {
   offline: boolean;
   dirty: boolean;
   unpushed: number;
+  stranded: number;
   integrated?: Integration;
   gone: boolean;
   createdAt: number;
@@ -96,7 +98,9 @@ function classify(w: Facts, now: number, idleDays: number): { class: Class; deta
   if (w.current) return { class: "current" };
   if (w.relink) return { class: "moved", detail: w.relink === w.path ? undefined : `now at ${tilde(w.relink)}` };
   if (w.locked !== undefined) return { class: "locked", detail: w.locked || undefined };
-  if (w.missing) return { class: w.offline ? "offline" : "prunable" };
+  if (w.missing && w.offline) return { class: "offline" };
+  if (w.missing && w.stranded) return { class: "stranded", detail: `\`git branch <name> ${w.head}\` keeps its ${w.stranded} commit${w.stranded === 1 ? "" : "s"}` };
+  if (w.missing) return { class: "prunable" };
   if (w.dirty) return { class: "dirty" };
   if (now - w.lastUsed < HOUR) return { class: "recent" };
   if (w.integrated) return { class: "integrated", detail: w.integrated };
@@ -235,13 +239,13 @@ async function baseRef(main: string): Promise<string | undefined> {
   return undefined;
 }
 
-/** Commits GitHub merged, by head commit, when `gh` can say; nothing offline. */
-async function mergedHeads(main: string): Promise<Set<string>> {
+/** The head commits of pull requests GitHub merged into the base branch, when `gh` can say; nothing offline. */
+async function mergedHeads(main: string, baseBranch: string): Promise<Set<string>> {
   const url = await git(main, ["remote", "get-url", "origin"]);
   const gh = onPath("gh");
   if (!gh || !url.ok || !url.out.includes("github.com")) return new Set();
   try {
-    const { stdout } = await run(gh, ["pr", "list", "--state", "merged", "--limit", "500", "--json", "headRefOid", "--jq", ".[].headRefOid"], { cwd: main, timeout: 60_000, maxBuffer: 1 << 24 });
+    const { stdout } = await run(gh, ["pr", "list", "--state", "merged", "--base", baseBranch, "--limit", "500", "--json", "headRefOid", "--jq", ".[].headRefOid"], { cwd: main, timeout: 60_000, maxBuffer: 1 << 24 });
     return new Set(stdout.split("\n").filter(Boolean));
   } catch {
     return new Set();
@@ -281,13 +285,21 @@ async function repository(cwd: string): Promise<Place> {
 /** A checkout under a directory where agents keep worktrees; `gitdir` is absent for a full clone. */
 interface Link { top: string; dir: string; gitdir?: string }
 
-/** Where agents keep worktrees: these machines' agent homes, and this repository's own places. */
+/** Where agents keep worktrees: this machine's agent homes, and this repository's own places. */
 const agentRoots = (main: string) => [
   path.join(os.homedir(), ".codex", "worktrees"),
   path.join(os.homedir(), ".gemini", "antigravity", "worktrees"),
   path.join(main, ".claude", "worktrees"),
   path.join(main, WORKTREE_DIR),
 ];
+
+const within = (parent: string, dir: string) => {
+  const relative = path.relative(parent, dir);
+  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+};
+
+/** The repository a `.git` file names: a linked worktree's administrative directory sits in its `worktrees/`. */
+const repositoryOf = (gitdir: string) => path.basename(path.dirname(gitdir)) === "worktrees" ? path.dirname(path.dirname(gitdir)) : gitdir;
 
 /** Every checkout one level or two under the agent roots; a directory that cannot be read counts as a clone, never as an orphan. */
 function agentLinks(main: string): Link[] {
@@ -335,13 +347,13 @@ async function inventory(cwd: string, options: { network: boolean; idleDays: num
   const admins = adminDirs(common);
   const base = await baseRef(main);
   const links = agentLinks(main);
+  const baseBranch = base?.replace(/^[^/]+\//, "");
   const [gone, merged, baseTree] = await Promise.all([
     git(main, ["for-each-ref", "--format=%(refname:short)%00%(upstream:track)", "refs/heads"]).then(({ out }) =>
       new Set(out.split("\n").map((line) => line.split("\0")).filter(([, track]) => track === "[gone]").map(([name]) => name))),
-    options.network ? mergedHeads(main) : Promise.resolve(new Set<string>()),
+    options.network && baseBranch ? mergedHeads(main, baseBranch) : Promise.resolve(new Set<string>()),
     base ? git(main, ["rev-parse", `${base}^{tree}`]).then(({ out }) => out.trim()) : Promise.resolve(""),
   ]);
-  const baseBranch = base?.replace(/^[^/]+\//, "");
   const longLived = (branch: string | undefined) => Boolean(branch && (LONG_LIVED.test(branch) || branch === baseBranch));
   const now = Date.now();
   const worktrees = await pool(listed, async (w): Promise<Worktree> => {
@@ -351,13 +363,14 @@ async function inventory(cwd: string, options: { network: boolean; idleDays: num
     const gitdir = isMain || missing ? undefined : gitdirOf(w.path);
     const relink = isMain ? undefined : missing ? movedTo(w.path, admin, main, links) : gitdir && !fs.existsSync(gitdir) ? w.path : undefined;
     const head = w.head && !/^0+$/.test(w.head) ? w.head : undefined;
-    const [status, unpushed] = await Promise.all([
+    const [status, unpushed, stranded] = await Promise.all([
       missing || isMain || relink ? Promise.resolve("") : git(w.path, ["status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"]).then(({ ok, out }) => ok ? out : "unreadable"),
-      head && !missing ? git(main, ["rev-list", "--count", head, "--not", "--remotes"]).then(({ out }) => Number(out.trim()) || 0) : Promise.resolve(0),
+      head && !missing ? git(main, ["rev-list", "--count", head, "--not", "--remotes"]).then(({ ok, out }) => ok ? Number(out.trim()) : 1) : Promise.resolve(0),
+      head && missing ? git(main, ["rev-list", "--count", head, "--not", "--branches", "--tags", "--remotes"]).then(({ ok, out }) => ok ? Number(out.trim()) : 1) : Promise.resolve(0),
     ]);
     const facts: Facts = {
       path: w.path, head, branch: w.branch, main: isMain, current: !isMain && real(w.path) === current, locked: w.locked, relink,
-      missing, offline: missing && !confirmedMissing(w.path), dirty: status.trim() !== "", unpushed, gone: Boolean(w.branch && gone.has(w.branch)),
+      missing, offline: missing && !confirmedMissing(w.path), dirty: status.trim() !== "", unpushed, stranded, gone: Boolean(w.branch && gone.has(w.branch)),
       ...times(admin),
     };
     const entry = registry.worktrees[w.path];
@@ -371,9 +384,9 @@ async function inventory(cwd: string, options: { network: boolean; idleDays: num
     return options.sized(worktree) && !missing ? { ...worktree, bytes: await size(w.path) } : worktree;
   });
   const claimed = new Set([...listed.map((w) => real(w.path)), ...worktrees.flatMap((w) => w.relink ? [real(w.relink)] : [])]);
-  const tops = [...new Set(links.map((link) => link.top))];
+  const tops = [...new Set(links.map((link) => link.top))].filter((top) => !within(main, top));
   const orphans = tops.filter((top) => links.filter((link) => link.top === top)
-    .every(({ dir, gitdir }) => gitdir !== undefined && confirmedMissing(gitdir) && !claimed.has(real(dir))));
+    .every(({ dir, gitdir }) => gitdir !== undefined && confirmedMissing(repositoryOf(gitdir)) && !claimed.has(real(dir))));
   return { main, base, worktrees, orphans };
 }
 
@@ -684,7 +697,7 @@ function describe(repo: Repo, doomed: Worktree[], left: Orphan[], other: Machine
   const now = Date.now();
   const lines: string[] = [`${tilde(repo.main)}, base ${repo.base ?? "(none found)"}`];
   const section = (title: string, worktrees: Worktree[]) => { if (worktrees.length) lines.push("", title, worktreeTable(worktrees, now)); };
-  const named: Class[] = ["moved", "gone", "offline"];
+  const named: Class[] = ["moved", "stranded", "gone", "offline"];
   section("removes:", doomed);
   section("review (`--apply` relinks moved ones with `git worktree repair`):", repo.worktrees.filter((w) => named.includes(w.class)));
   const kept = new Map<Class, number>();
@@ -693,7 +706,7 @@ function describe(repo: Repo, doomed: Worktree[], left: Orphan[], other: Machine
   if (left.length && left.every((o) => o.bytes !== undefined)) {
     const total = left.reduce((sum, o) => sum + (o.bytes ?? 0), 0);
     lines.push("", `orphans, ${formatBytes(total)}${options.withOrphans ? "" : " (--orphans removes)"}:`, table([["size", "path"], ...[...left].sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0)).map((o) => [formatBytes(o.bytes ?? 0), tilde(o.path)])]));
-  } else if (left.length) lines.push("", `${left.length} orphan checkouts of repositories that no longer exist under the agents' worktree directories (--orphans sizes and removes them)`);
+  } else if (left.length) lines.push("", `${left.length} orphan checkouts under the agents' worktree directories, of repositories no longer at their paths (--orphans sizes and removes them)`);
   if (other.length) lines.push("", "elsewhere on this machine (not removed):", table([["what", "size", "path", "frees it"], ...other.map((m) => [m.label, formatBytes(m.bytes), tilde(m.path), m.free])]));
   else if (!options.withMachine) lines.push("", "--machine also sizes transcripts, agent sessions, emulator images and caches");
   const removable = doomed.length || (options.withOrphans && left.length);
