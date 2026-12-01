@@ -25,7 +25,7 @@ pnpm dev
 | `pnpm cli <command>` | Runs project CLI subcommands (`pnpm cli --help` lists commands; pass `--json` for structured output) |
 | `pnpm check` | Runs the full verification pipeline: model, simulation, proofs, types, tests, traces, explore, review |
 | `pnpm gen` | Generates TypeScript, Effect adapters, and React hooks from `spec/` |
-| `pnpm accept` | Records reviewed rules in `spec/lock.json` |
+| `pnpm accept` | With `"signOff": true` in `vibestack.json`, records reviewed rules in `spec/lock.json`; otherwise `pnpm check` records them |
 | `pnpm new <name>` | Scaffolds a new spec area |
 | `pnpm quick` | Fast local check: typecheck, unit tests, and lint |
 | `pnpm verify` | Full build, typecheck, tests, browser tests, `check`, and lint |

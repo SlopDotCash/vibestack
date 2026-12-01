@@ -52,12 +52,12 @@
     },
     "//#typecheck": {
       "dependsOn": ["//#gen"],
-      "inputs": ["package.json", "tsconfig.json", "spec/**", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", "!**/*.{md,dfy,qnt}"],
+      "inputs": ["package.json", "tsconfig.json", "spec/**", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", "!**/*.{md,dfy,qnt}"],
       "outputs": []
     },
     "//#test": {
       "dependsOn": ["//#gen", "^build"],
-      "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store"],
+      "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store"],
       "outputs": [".cache/test-result-*.json"]
     },
     "//#check": {

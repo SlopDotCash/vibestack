@@ -50,6 +50,7 @@ const F = "`".repeat(3);
 /** What makes the order example a VibeLang package: its manifest, and what its compiler and test runner read. */
 const PACKAGE = Object.fromEntries(["package.json", "tsconfig.json", "vitest.config.ts"].map((f) => [f, read(f, EXAMPLE)]));
 const roots: string[] = [];
+const SIGN_OFF = { "vibestack.json": JSON.stringify({ signOff: true }) };
 const nodeModules = (function find(dir: string): string {
   const here = path.join(dir, "node_modules");
   return fs.existsSync(here) ? here : dir === path.dirname(dir) ? assert.fail("no node_modules: run pnpm install") : find(path.dirname(dir));
@@ -75,10 +76,11 @@ after(() => {
   roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
-/** A scratch project holding the given files. */
+/** A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check. */
 function scratch(files: Record<string, string>): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-selftest-")));
   roots.push(root);
+  if (!files["vibestack.json"] && !files["package.json"] && Object.keys(files).some((f) => f.startsWith("spec/"))) files = { ...SIGN_OFF, ...files };
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -167,7 +169,7 @@ async function until(ready: () => boolean | Promise<boolean>, why: () => string 
 
 // The order example with whatever awaits sign-off here accepted, checked once before the tests that copy it
 // so that every copy starts with its cache: an edit then re-runs only what it changes.
-const pristine = shared(scratch({}));
+const pristine = shared(scratch(SIGN_OFF));
 
 /** A copy of the pristine project with `edit` applied to one file. */
 function copyOfProject(file?: string, edit: (text: string) => string = (s) => s): string {
@@ -851,6 +853,30 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.deepEqual((await run(copyOfProject("spec/index.md", (s) => unguarded(reworded(s))), "reviews")).failed, ["always", "review"]);
   });
 
+  test("without sign-off, a check that passes every other stage records reworded prose, and never a story without rules or an obligation that is simulated only", async () => {
+    const withoutSignOff = (root: string) => { fs.writeFileSync(path.join(root, "vibestack.json"), "{}"); return root; };
+    const ledger = (root: string) => read("spec/lock.json", root);
+    const root = withoutSignOff(copyOfProject("spec/index.md", (s) => s.replace("Every unit costs the same", "Each unit has one price")));
+    const before = ledger(root);
+    const recorded = await run(root);
+    assert.deepEqual(recorded.failed, [], recorded.text);
+    assert.match(recorded.said("review", /^spec\/index\.md: recorded as reconciled: /)?.detail ?? "", /recorded: prose changed\n[\s\S]*Each unit has one price/, recorded.text);
+    const after = ledger(root);
+    assert.notEqual(after, before);
+    assert.equal(recorded.next, "all green");
+    const again = await run(root);
+    assert.deepEqual([again.failed, again.said("review", /^spec\/index\.md: prose and model reconciled/)?.ok, ledger(root)], [[], true, after], again.text);
+    const misconfigured = await run(scratch({ "vibestack.json": JSON.stringify({ signOff: "yes" }), "spec/index.md": "" }));
+    assert.deepEqual([misconfigured.failed, misconfigured.said("model", /^vibestack\.json: signOff must be true or false\n/)?.ok], [["model"], false], misconfigured.text);
+    const accept = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "accept");
+    assert.deepEqual([accept.status, /^sign-off is off for this project/.test(accept.stdout)], [0, true], accept.stdout + accept.stderr);
+    const unformalized = withoutSignOff(copyOfProject("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n"));
+    const unproved = withoutSignOff(copyOfProject("spec/index.md", notInductive));
+    const [story, proof] = await Promise.all([run(unformalized), run(unproved)]);
+    assert.deepEqual([story.failed, proof.failed], [["review"], ["proof", "review"]], story.text + proof.text);
+    assert.deepEqual([ledger(unformalized), ledger(unproved)], [before, before]);
+  });
+
   test("a rule with no formal half is flagged", async () => {
     const failed = await failedStages("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n");
     assert.deepEqual(failed, ["review"]);
@@ -1258,9 +1284,9 @@ pure def alwaysValid(n: int): bool = n <= 2`);
       "kit/a.ts": [true, true], "kit/package.json": [true, true], "kit/spec/a.md": [false, false], "kit/nested/a.ts": [false, false],
       "kit/README.md": [false, false], "kit/fixtures/a.md": [true, false], "kit/test/a.test.ts": [false, false], "kit/gen/a.ts": [false, false], ".DS_Store": [false, false],
       "notes.md": [true, false], "README.md": [false, false], "AGENTS.md": [false, false], "style.css": [true, false], "gen/a.qnt": [false, false],
-      "gen/traces/a.b.0/0.itf.json": [false, false], "generated/stories/.cache/manifest.json": [false, false], "spec/a.md": [false, false], "spec/lock.json": [true, false],
+      "gen/traces/a.b.0/0.itf.json": [false, false], "generated/stories/.cache/manifest.json": [false, false], "spec/a.md": [false, false], "spec/lock.json": [false, false],
       "spec/a.proof.dfy": [true, false], "src/a.proof.dfy": [true, false],
-    }, "the tests read the package, its test fixtures, what its workspace dependencies ship to it and the fixtures they keep; the typecheck reads only scripts and JSON, and no traces or counterexamples; neither reads a spec's prose or its Quint copy, the prose kept for people and agents, the simulations' traces or the stories' bookkeeping");
+    }, "the tests read the package, its test fixtures, what its workspace dependencies ship to it and the fixtures they keep; the typecheck reads only scripts and JSON, and no traces or counterexamples; neither reads a spec's prose or its Quint copy, the review ledger a check may record, the prose kept for people and agents, the simulations' traces or the stories' bookkeeping");
     fs.writeFileSync(path.join(workspace, "kit/a.ts"), 'export const fixture = `import "./gen/a.ts"; export * from "./gen/a.ts"`;\n');
     assert.deepEqual(changed("kit/gen/a.ts"), [false, false], "a dependency's fixture source does not import the generated module it describes");
     fs.writeFileSync(path.join(workspace, "kit/a.ts"), 'export * from "./gen/a.ts";\n');
@@ -2548,7 +2574,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
   });
 
   test("gzip cache entries still work, truncated entries are recomputed and generated modules run in a CommonJS project", async () => {
-    const root = fixtures(["door"], (f) => { f["package.json"] = '{"type":"commonjs"}'; });
+    const root = fixtures(["door"], (f) => Object.assign(f, SIGN_OFF, { "package.json": '{"type":"commonjs"}' }));
     const before = await runIsolated(root);
     assert.deepEqual(before.failed, ["review"], before.text);
     const cache = path.join(root, ".spec-cache");
@@ -2589,7 +2615,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
   });
 
   test("proof caching follows library changes and the prover's own code, verifies nothing again for a change to the tools that leaves the Dafny alone, and compiler failure waits for proof completion", async () => {
-    const root = toolchain(fixtures(["highest"], (f) => { f["package.json"] = '{"type":"module"}'; }), "quint", "lsc");
+    const root = toolchain(fixtures(["highest"], (f) => Object.assign(f, SIGN_OFF, { "package.json": '{"type":"module"}' })), "quint", "lsc");
     const script = path.join(root, "vibestack/spec.ts");
     const first = await runCli(script, root, "check", "--json");
     const checked = answer(first.stdout);
@@ -3682,12 +3708,20 @@ function eachCheck() {
       f["package.json"] = JSON.stringify({ scripts: { test: "node --test test/change.test.ts" } });
       f["test/change.test.ts"] = `${citing("spec/door.md", "Story: Use the door")}import fs from "node:fs";\nimport { test } from "node:test";\ntest("an editor changes source", () => fs.writeFileSync("src/count.ts", ${JSON.stringify(changed)}));\n`;
     });
+    const ledger = () => (fs.existsSync(path.join(root, "spec/lock.json")) ? fs.readFileSync(path.join(root, "spec/lock.json"), "utf8") : "");
+    const refused = async (accept: false | "reviews" | "unproved", what: string) => {
+      fs.writeFileSync(path.join(root, "src/count.ts"), ONE);
+      const before = ledger();
+      const result = await run(root, accept);
+      assert.deepEqual([result.said("review", /^sources changed while the check ran; nothing was recorded/)?.ok, ledger(), /^a file the check read changed while it ran/.test(result.next)],
+        [false, before, !result.results.some((r) => !r.ok && r.stage !== "review")], `${what}\n${result.text}`);
+    };
+    await refused(false, "a check that records the review itself, without sign-off");
     for (const spec of readSpecs(root)) acceptReviews(root, spec);
     acceptContracts(root);
-    const ledger = fs.readFileSync(path.join(root, "spec/lock.json"), "utf8");
-    const result = await run(root, "reviews");
-    assert.equal(result.said("review", /^sources changed while the check ran; nothing was accepted/)?.ok, false, result.text);
-    assert.equal(fs.readFileSync(path.join(root, "spec/lock.json"), "utf8"), ledger);
+    await refused("reviews", "a sign-off");
+    fs.writeFileSync(path.join(root, "vibestack.json"), SIGN_OFF["vibestack.json"]);
+    await refused("unproved", "a record of the obligations simulated only, where the project signs off");
   });
 
   test("moving an unchanged contract to another function requires review", () => {
@@ -3893,6 +3927,7 @@ function eachCheck() {
     const parent = scratch({});
     const root = path.join(parent, "a project");
     fs.mkdirSync(root);
+    fs.writeFileSync(path.join(root, "vibestack.json"), SIGN_OFF["vibestack.json"]);
     const blank = scratch({ "spec/index.md": "" });
     assert.equal((await cli(blank, "new")).status, 0);
     assert.match(fs.readFileSync(path.join(blank, "spec/index.md"), "utf8"), /## Story:/);
@@ -5715,6 +5750,7 @@ assert.equal((await other).status, 0);
         mode: "typescript",
         spec: { dir: "specs", exclude: ["drafts"] },
         stages: { explore: "skip" },
+        signOff: true,
       }),
       "specs/drafts/ignored.md": "# Ignored\n```quint\nbad quint\n```\n",
       "specs/drafts/ignored.proof.dfy": "lemma Ignored() {}\n",

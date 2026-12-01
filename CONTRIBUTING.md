@@ -63,7 +63,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | File | Role |
 |---|---|
 | `packages/vibestack/src/spec.ts`, `packages/vibestack/src/pipeline.ts` | the `vibestack` / `spec` CLI, and the pipeline it runs |
-| `packages/vibestack/src/config.ts` | `vibestack.json` and `package.json#vibestack` configuration (`mode`, `spec.exclude`, `spec.owners`, `cacheDir`, `stages`) |
+| `packages/vibestack/src/config.ts` | `vibestack.json` and `package.json#vibestack` configuration (`mode`, `spec.exclude`, `spec.owners`, `cacheDir`, `stages`, `signOff`) |
 | `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor [--install-dafny]`, `vibestack init`, `vibestack link`, and `vibestack upgrade` |
 | `packages/vibestack/src/parse.ts`, `packages/vibestack/src/review.ts` | literate specs and the review ledger |
 | `packages/vibestack/src/cache.ts`, `packages/vibestack/src/run.ts` | stage caches and bounded tool execution |
@@ -166,7 +166,7 @@ See [SPEC.md, "One spec tree"](SPEC.md#one-spec-tree).
 | `template/packages/design-system/tokens.json` | Theme CSS in `template/packages/design-system/generated/` | `packages/vibestack/src/design`; no |
 | `packages/vibestack/src/` | Packaged `vibestack` / `spec` CLI and typed subpath exports in `dist/` | `pnpm build`; no, included in the package |
 | `packages/studio/` | Standalone `vibestack-studio` server (`dist/server.mjs`) and prebuilt UI (`dist/page/`) | `pnpm build`; no, included in the package |
-| A person's review | `spec/lock.json` | `pnpm accept`; yes |
+| The review | `spec/lock.json` | `spec check` once every other stage passes, or `pnpm accept` with `"signOff": true`; yes |
 | A journey or walk that disagrees with the application | `test/counterexamples/<name>/` | `traces`; yes, replayed before later walks |
 | An exploration that broke a property | Bombadil's run of the page in `test/__traces__/bombadil/` | `explore` (`packages/vibestack/src/explore.ts`); no, replayed first and removed once it breaks nothing |
 

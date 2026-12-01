@@ -23,6 +23,8 @@ export interface VibestackConfig {
   spec?: VibestackSpecConfig;
   cacheDir?: string;
   stages?: VibestackStagesConfig;
+  /** Whether a person signs off each review with `accept`; when false, a check that passes everything else records it. */
+  signOff?: boolean;
 }
 
 export interface ResolvedVibestackConfig {
@@ -38,6 +40,7 @@ export interface ResolvedVibestackConfig {
     tests: TestsStageMode;
     explore: ExploreStageMode;
   };
+  signOff: boolean;
 }
 
 const MODES = new Set<string>(["vibelang", "typescript", "specs-only"]);
@@ -120,6 +123,10 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
       spec.owners = parseOwnersRecord(raw.spec.owners, "spec.owners", source);
     }
     parsed.spec = spec;
+  }
+  if (raw.signOff !== undefined) {
+    if (typeof raw.signOff !== "boolean") throw new Error(`${source}: signOff must be true or false`);
+    parsed.signOff = raw.signOff;
   }
   if (raw.stages !== undefined) {
     if (!isRecord(raw.stages)) throw new Error(`${source}: stages must be an object`);
@@ -206,6 +213,7 @@ export function loadConfig(root: string): ResolvedVibestackConfig {
       tests: rawConfig.stages?.tests ?? defaultTests,
       explore: rawConfig.stages?.explore ?? defaultExplore,
     },
+    signOff: rawConfig.signOff ?? false,
   };
   if (!configCache.has(resolvedRoot) && configCache.size >= CONFIG_CACHE_LIMIT) {
     configCache.delete(configCache.keys().next().value!);

@@ -62,12 +62,12 @@ flowchart LR
   ui --> tests
   spec -. simulate .-> sim([counterexample or witness])
   gen -. "Dafny + LemmaScript" .-> proof([proof for all states and inputs])
-  tests -. "pnpm check" .-> review(["review → pnpm accept"])
+  tests -. "pnpm check" .-> review(["review, recorded by the check"])
 ```
 
 | Layer | Owns | Verified by |
 | --- | --- | --- |
-| Requirements | Stories and rules in `spec/**/*.md`, edited in Markdown or [Studio](#studio) | `review` → `pnpm accept` |
+| Requirements | Stories and rules in `spec/**/*.md`, edited in Markdown or [Studio](#studio) | `review`, recorded by `pnpm check` (or `pnpm accept` with [`signOff`](#configuration)) |
 | Model | Quint state, transitions, `always` / `step` / `sometimes` / `leadsTo` rules, laws | `model`, `always`, `sometimes` |
 | Generated core | `gen/<name>.ts`, `gen/<name>.effect.vibe` (`Machine`), `gen/<name>.react.ts` | `replay`, `proof` (Dafny + LemmaScript) |
 | Shell | HTTP, storage, queues, I/O in VibeLang on Effect 4 (or plain TS in `typescript` mode) | `types` (`vibelang` / `tsc`) |
@@ -75,7 +75,7 @@ flowchart LR
 | Deployment | Alchemy v2 (`alchemy.run`) on Cloudflare Workers, Static Assets, and SQLite Durable Objects | `pnpm test:deploy` (`workerd`), post-deploy `Alchemy.Action` |
 | Tests | Vitest + Playwright journeys, spec conformance drivers, Bombadil page exploration | `tests`, `traces`, `explore` |
 
-Agents follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md), and [`.agents/skills/`](.agents/skills/), iterating on `pnpm check` until only your sign-off (`pnpm accept`) remains. See [CONTRIBUTING.md](CONTRIBUTING.md#architecture) for caching, test policy, and CI details.
+Agents follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md), and [`.agents/skills/`](.agents/skills/), iterating on `pnpm check` until it is green; what moved in the spec is recorded by that check and shows in its output and the diff, or, with [`signOff`](#configuration) on, waits for your `pnpm accept`. See [CONTRIBUTING.md](CONTRIBUTING.md#architecture) for caching, test policy, and CI details.
 
 ## Studio
 
@@ -90,7 +90,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 pnpm dev
 ```
 
-`vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and sign off directly in the browser.
+`vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and, with `signOff` on, sign off directly in the browser.
 
 ## Add to an existing project
 
@@ -124,9 +124,18 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
     "owners": { "assistant": "packages/plugin-assistant" }
   },
   "cacheDir": ".spec-cache",
-  "stages": { "types": "vibelang", "tests": "vitest", "explore": "auto" }
+  "stages": { "types": "vibelang", "tests": "vitest", "explore": "auto" },
+  "signOff": false
 }
 ```
+
+`signOff` (default `false`) decides who records the review in `spec/lock.json`.
+Off, a `pnpm check` that passes every other stage, with every story given rules
+and every rule its Quint, records what moved itself and prints it under
+`review`; a push is never held for a separate sign-off. On, each changed
+story, rule and contract stays a failing `review` item until a person reads it
+and runs `pnpm accept`. Obligations that are simulated only are recorded by
+`pnpm accept unproved` in either case.
 
 ## Commands
 
@@ -145,7 +154,7 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check [<dir>] [--json] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
-| `pnpm accept [<dir>]` | User sign-off: checks afresh and records reviewed rules in `spec/lock.json` |
+| `pnpm accept [<dir>] [unproved]` | With `"signOff": true`, the user's sign-off: checks afresh and records reviewed rules in `spec/lock.json`; off, says the check records them. `unproved` records the obligations that are simulated only |
 | `pnpm new [<path>]` | Fills an empty root spec or creates a starter `spec/<path>/index.md` |
 | `pnpm cli <command> [--json]` | Runs project CLI subcommands (`packages/cli`); `pnpm cli --help` lists registered levers |
 | `pnpm quick` | Fast local types, lint, and tests of changed packages |

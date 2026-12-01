@@ -224,6 +224,10 @@ pure def sometimesGreen(s: Session): bool = s.verdict == Green
 > As a spec author, I want to record my review once only review is left, so
 > that the spec I sign off is the one that was checked.
 
+Only a project whose `signOff` setting is on is signed off. Otherwise the
+check records the review itself once everything else passes, so the verdict
+it gives is never `Reviewable` and this story never starts.
+
 ### Sign-off needs a check that left only review, nothing unpublished and nothing waiting
 
 No job may be running either.
