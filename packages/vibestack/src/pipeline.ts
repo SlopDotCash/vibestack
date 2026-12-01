@@ -873,7 +873,7 @@ const COMMANDS = [
   ["doctor", "[<directory>] [--install-dafny]", "check Node, pnpm, Dafny 4.11, Quint, Chromium, skills, and manifest"],
   ["conformance", "[<module>] [--nightly]", "run conformance drivers and traces for one or all modules"],
   ["explore", "[<directory>] [--nightly]", "run Bombadil page exploration"],
-  ["studio", "[<directory>] [--port <n>]", "open standalone Vibestack Studio"],
+  ["studio", "[<directory>] [--port <n>] [--open]", "open standalone Vibestack Studio; --open opens the browser where output is not a terminal"],
   ["create", "[<args>…]", "scaffold a new Vibestack project via create-vibestack"],
   ["ci", "precompute-simulations|chromium [options]", "run CI helper commands"],
   ["tests", "[<directory>]", "generate tests from a package's declared contracts"],
@@ -1174,7 +1174,8 @@ export async function main(argv = process.argv.slice(2)) {
   const skipGenOnPack = args[1] === "--skip-gen-on-pack";
   const installTasks = args.slice(skipGenOnPack ? 2 : 1);
   const installing = command === "gen" && args[0] === "--install" && installTasks.every((task) => /^(?:[\w@./-]+|\/\/)#[\w.:-]+$/.test(task));
-  const takes = (...allowed: string[][]) => allowed.some((a) => a.length === args.length && a.every((x, i) => x === "*" || x === args[i]));
+  const fits = (given: string[], allowed: string[][]) => allowed.some((a) => a.length === given.length && a.every((x, i) => x === "*" || x === given[i]));
+  const takes = (...allowed: string[][]) => fits(args, allowed);
   try {
     if (Number(process.versions.node.split(".")[0]) < NODE) throw new Error(`spec needs Node ${NODE} or later; this is Node ${process.versions.node}`);
     if (installing) {
@@ -1284,7 +1285,7 @@ export async function main(argv = process.argv.slice(2)) {
       launchCreate(root, args);
     } else if (command === "watch" && takes([])) {
       await watch(root);
-    } else if (command === "studio" && takes([], ["*"], ["--port", "*"], ["*", "--port", "*"])) {
+    } else if (command === "studio" && fits(args.filter((arg) => arg !== "--open"), [[], ["*"], ["--port", "*"], ["*", "--port", "*"]])) {
       launchStudio(root, args);
     } else if (command === "stories" || command === "tokens") {
       // Each is a command line of its own, reading its arguments after its name (stories/cli.ts, design/cli.ts).

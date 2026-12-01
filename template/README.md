@@ -1,6 +1,6 @@
 # my-vibestack-app
 
-Built with [Vibestack](https://github.com/lalalune/vibestack): stories, rules and Quint state machines in `spec/`, verified TypeScript and Effect adapters out, and a React interface on `@repo/ui` and `@repo/design-system`.
+Built with [Vibestack](https://github.com/lalalune/vibestack) ([docs](https://vibestack.fun/docs)): stories, rules and Quint state machines in `spec/`, verified TypeScript and Effect adapters out, and a React interface on `@repo/ui` and `@repo/design-system`.
 
 ## Getting started
 
@@ -8,21 +8,23 @@ Requires Node 26+, pnpm 10+, and Dafny 4.11 (`pnpm doctor --install-dafny` check
 
 ```sh
 pnpm install
-pnpm doctor
-pnpm check
+pnpm doctor --install-dafny
 pnpm dev
 ```
+
+`pnpm dev` serves Vibestack Studio on http://localhost:4321 and the app on http://localhost:5173 (or the next free ports), and opens Studio in the browser. Studio is where you read and edit the stories, rules and state machines in `spec/`; `pnpm check` verifies the spec, code and tests, and records or asks for your sign-off.
 
 ## Commands
 
 | Command | Does |
 | --- | --- |
-| `pnpm dev` | Writes `gen/`, runs the app and launches Vibestack Studio; a saved spec change reaches the running app without a rebuild |
+| `pnpm dev` | Writes `gen/`, runs the app and Vibestack Studio, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
+| `pnpm start` | Runs the app alone; Studio's app preview runs it |
 | `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code: open it on a phone on the same Wi-Fi. Anyone on that network can read the project's files through it while it runs |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy` |
 | `pnpm test:deploy` | Verifies the built app inside offline local `workerd` |
-| `pnpm studio` | Opens Vibestack Studio |
+| `pnpm studio` | Runs Vibestack Studio alone |
 | `pnpm cli <command>` | Runs project CLI subcommands (`pnpm cli --help` lists commands; pass `--json` for structured output) |
 | `pnpm check` | Runs the full verification pipeline: model, simulation, proofs, types, tests, traces, explore, review |
 | `pnpm gen` | Generates TypeScript, Effect adapters, and React hooks from `spec/` |

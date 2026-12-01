@@ -89,6 +89,8 @@ export const readManifest = trusted((root: string) => readJson<Manifest>(manifes
 export const stateFile = (root: string) => path.join(root, ".studio", "state.json");
 /** @throws {never} */
 export const manifestFile = (root: string) => path.join(root, ".studio", "manifest.json");
+/** Where a running `spec studio` says it serves. @throws {never} */
+export const servingFile = (root: string) => path.join(root, ".studio", "serving.json");
 
 /**
  * The script that runs the project's app (spec/index.md, "The app can be started and stopped whenever, beside any job"):

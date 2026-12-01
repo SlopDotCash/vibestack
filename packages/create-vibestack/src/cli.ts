@@ -1,14 +1,19 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import readline from "node:readline/promises";
 
 const EXAMPLES = ["order", "dashboard", "fullstack", "assistant"] as const;
 const MODES = ["vibelang", "typescript", "specs-only"] as const;
 const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
 const STUDIO_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack-studio.tgz`;
 const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
+const DOCS_URL = "https://vibestack.fun/docs";
+const STUDIO_URL = "http://localhost:4321";
+const APP_URL = "http://localhost:5173";
+const PNPM = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 
 function defaultVibestackSpec(version: string): string {
   return `${GITHUB_RELEASES_BASE}/download/v${version}/vibestack-${version}.tgz`;
@@ -16,6 +21,7 @@ function defaultVibestackSpec(version: string): string {
 
 type ExampleName = (typeof EXAMPLES)[number];
 type ProjectMode = (typeof MODES)[number];
+type DevStart = "ask" | "start" | "skip";
 
 type ProjectSource =
   | { readonly kind: "template" }
@@ -33,8 +39,10 @@ type CliCommand =
       readonly source: ProjectSource;
       readonly mode: ProjectMode | undefined;
       readonly install: boolean;
+      readonly dev: DevStart;
       readonly vibestackVersion: string;
     };
+type CreateCommand = Extract<CliCommand, { kind: "create" }>;
 
 const EXCLUDED_ENTRIES = new Set([
   "node_modules",
@@ -62,6 +70,8 @@ const USAGE = [
   "  --example <order|dashboard|fullstack|assistant>  Scaffold an official example",
   "  --mode <vibelang|typescript|specs-only>          Write vibestack.json with mode",
   "  --no-install                                     Skip pnpm install, init, and doctor",
+  "  --dev                                            Start pnpm dev (Studio and the app) when done",
+  "  --no-dev                                         Do not offer to start pnpm dev",
   "  --vibestack-version <ver|path>                   Pin vibestack version or local path",
   "  -v, --version                                    Show CLI version",
   "  -h, --help                                       Show this help message",
@@ -143,6 +153,7 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
   let source: ProjectSource = { kind: "template" };
   let mode: ProjectMode | undefined;
   let install = true;
+  let dev: DevStart = "ask";
   let vibestackVersion = defaultVibestackSpec(defaultVersion);
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -152,6 +163,10 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
     if (arg === "-v" || arg === "--version") return { kind: "version" };
     if (arg === "--no-install") {
       install = false;
+      continue;
+    }
+    if (arg === "--dev" || arg === "--no-dev") {
+      dev = arg === "--dev" ? "start" : "skip";
       continue;
     }
     if (arg === "--example" || arg.startsWith("--example=")) {
@@ -193,6 +208,9 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
   if (targetArg === undefined) {
     return { kind: "error", message: "Missing project name." };
   }
+  if (dev === "start" && !install) {
+    return { kind: "error", message: "--dev starts the project, which needs its install: drop --no-install." };
+  }
 
   const targetDir = path.resolve(cwd, targetArg);
   const projectName = sanitizeProjectName(path.basename(targetDir));
@@ -204,6 +222,7 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
     source,
     mode,
     install,
+    dev,
     vibestackVersion,
   };
 }
@@ -390,51 +409,108 @@ function runCommand(command: string, args: readonly string[], cwd: string): numb
 }
 
 function installAndSetup(targetDir: string): void {
-  const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
   const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
 
-  const installStatus = runCommand(pnpm, installArgs, targetDir);
+  const installStatus = runCommand(PNPM, installArgs, targetDir);
   if (installStatus !== 0) {
     throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
   }
 
-  const initStatus = runCommand(pnpm, ["exec", "vibestack", "init", "--yes"], targetDir);
+  const initStatus = runCommand(PNPM, ["exec", "vibestack", "init", "--yes"], targetDir);
   if (initStatus !== 0) {
     throw new Error(`pnpm exec vibestack init --yes exited with status ${initStatus}.`);
   }
 
   if (fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"))) {
-    const tokensStatus = runCommand(pnpm, ["--filter", "@repo/design-system", "build"], targetDir);
+    const tokensStatus = runCommand(PNPM, ["--filter", "@repo/design-system", "build"], targetDir);
     if (tokensStatus !== 0) {
       throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
     }
   }
 
-  runCommand(pnpm, ["exec", "vibestack", "doctor"], targetDir);
+  runCommand(PNPM, ["exec", "vibestack", "doctor", "--install-dafny"], targetDir);
 }
 
-function printNextSteps(command: Extract<CliCommand, { kind: "create" }>): void {
+type DevServes = "studio-and-app" | "studio" | "none";
+
+function devServes(targetDir: string): DevServes {
+  const parsed: unknown = JSON.parse(fs.readFileSync(path.join(targetDir, "package.json"), "utf8"));
+  const dev = isRecord(parsed) && isRecord(parsed.scripts) ? parsed.scripts.dev : undefined;
+  if (typeof dev !== "string") return "none";
+  return /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio";
+}
+
+const SERVES: Record<DevServes, { readonly run: string; readonly says: string }> = {
+  "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).` },
+  studio: { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} (or the next free port).` },
+  none: { run: `pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`, says: `That serves Studio on ${STUDIO_URL} (or the next free port).` },
+};
+
+function printNextSteps(command: CreateCommand, serves: DevServes): void {
+  const { run, says } = SERVES[serves];
   const lines = [
     "",
     `Created ${command.projectName} in ${command.targetDir}`,
     "",
     "Next steps:",
     `  cd ${command.targetArg}`,
+    ...(command.install ? [] : ["  pnpm install"]),
+    `  ${run}`,
+    "",
+    says,
+    "Studio is where you read and edit the stories, rules and state machines in spec/.",
+    "pnpm check verifies the spec, code and tests, and records or asks for your sign-off.",
+    `Docs: ${DOCS_URL}`,
+    "",
   ];
-  if (!command.install) {
-    lines.push("  pnpm install");
-  }
-  if (command.source.kind === "template") {
-    lines.push("  pnpm dev");
-    lines.push("  pnpm check");
-    lines.push("  pnpm studio");
-  } else {
-    lines.push("  pnpm check");
-    lines.push(`  pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`);
-  }
-  lines.push("");
   process.stdout.write(lines.join("\n"));
+}
+
+async function confirmDev(serves: DevServes): Promise<boolean> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY || process.env.CI) return false;
+  const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const stop = new AbortController();
+  prompt.once("SIGINT", () => stop.abort());
+  const question = `\nStart ${serves === "studio-and-app" ? "Studio and the app" : "Studio"} now? (Y/n) `;
+  const answer = await prompt.question(question, { signal: stop.signal }).catch(() => "n");
+  prompt.close();
+  return /^(y|yes)?$/i.test(answer.trim());
+}
+
+async function wantsDev(command: CreateCommand, serves: DevServes): Promise<boolean> {
+  if (serves === "none") {
+    if (command.dev === "start") {
+      process.stderr.write("--dev: the project has no dev script to start.\n");
+      process.exitCode = 1;
+    }
+    return false;
+  }
+  switch (command.dev) {
+    case "start":
+      return true;
+    case "skip":
+      return false;
+    case "ask":
+      return command.install && confirmDev(serves);
+    default: {
+      const _exhaustive: never = command.dev;
+      throw new Error(`Unhandled dev choice: ${String(_exhaustive)}`);
+    }
+  }
+}
+
+function runDev(targetDir: string): Promise<number> {
+  process.stdout.write(`\nRunning pnpm dev in ${targetDir}; Ctrl-C stops it.\n\n`);
+  let stopped = false;
+  process.on("SIGINT", () => {
+    stopped = true;
+  });
+  const child = spawn(PNPM, ["dev"], { cwd: targetDir, stdio: "inherit" });
+  return new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code, signal) => resolve(stopped ? 0 : (code ?? (signal ? 1 : 0))));
+  });
 }
 
 async function main(): Promise<void> {
@@ -453,15 +529,20 @@ async function main(): Promise<void> {
       process.stderr.write(`Error: ${command.message}\n\n${USAGE}`);
       process.exitCode = 1;
       return;
-    case "create":
+    case "create": {
       validateTargetDir(command.targetDir);
       await populateTarget(command.source, packageRoot, pkgVersion, command.targetDir);
       applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
       if (command.install) {
         installAndSetup(command.targetDir);
       }
-      printNextSteps(command);
+      const serves = devServes(command.targetDir);
+      printNextSteps(command, serves);
+      if (await wantsDev(command, serves)) {
+        process.exitCode = await runDev(command.targetDir);
+      }
       return;
+    }
     default: {
       const _exhaustive: never = command;
       throw new Error(`Unhandled command: ${String(_exhaustive)}`);

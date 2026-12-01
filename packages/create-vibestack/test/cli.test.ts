@@ -83,8 +83,9 @@ describe.concurrent("create-vibestack CLI", () => {
       },
     });
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
-    expect(out).toContain("pnpm dev");
-    expect(out).toContain("pnpm studio");
+    expect(out).toContain("\n  pnpm dev\n");
+    expect(out).toContain("pnpm dev serves Studio on http://localhost:4321 and the app on http://localhost:5173");
+    expect(out).toContain("https://vibestack.fun/docs");
   }));
 
   test("defaults vibestack dependency to the matching GitHub Release tarball URL", () => withTempDir(async (cwd) => {
@@ -127,6 +128,7 @@ describe.concurrent("create-vibestack CLI", () => {
     await Promise.all([
       expect(runNode([cliPath, "taken", "--no-install"], cwd)).rejects.toThrow(),
       expect(runNode([cliPath, "app", "--example", "nonexistent", "--no-install"], cwd)).rejects.toThrow(),
+      expect(runNode([cliPath, "app", "--dev", "--no-install"], cwd)).rejects.toThrow("--dev starts the project"),
     ]);
   }));
 

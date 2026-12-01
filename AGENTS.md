@@ -32,6 +32,16 @@ The spec format, naming rules and everything the tools accept are in
   directory; after a merge and at the end of a session run
   `pnpm exec vibestack clean` and report what it can reclaim
   ([`worktrees` skill](.agents/skills/worktrees/SKILL.md)).
+- **Showing the user a change** → `pnpm dev` serves Studio and the app.
+  While Studio serves, `.studio/serving.json` names its `url`. If that file is
+  missing or its `url` does not answer (`curl -sf <url>`), ask the user
+  whether to start `pnpm dev`; on yes, run it as a background task (Claude
+  Code's `run_in_background`, or your client's equivalent). Give the user
+  Studio's address and the app's: the `Local: http://…` line `pnpm dev`
+  prints, http://localhost:5173 unless that port was taken. If the app's
+  address does not answer, Studio was started alone (`pnpm studio`): ask to
+  start `pnpm dev` as above. For a phone on the same Wi-Fi, a scaffolded
+  project's `pnpm cli device` prints the app's address and a QR code.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add

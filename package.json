@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "turbo run dev //#studio --continue=always",
-    "studio": "node packages/vibestack/src/spec.ts studio template",
+    "studio": "node packages/vibestack/src/spec.ts studio template --open",
     "cli": "node template/packages/cli/src/main.ts",
     "check": "node packages/vibestack/src/spec.ts check template",
     "gen": "node packages/vibestack/src/spec.ts gen template",

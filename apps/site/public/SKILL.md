@@ -31,7 +31,7 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 > Packages are installed from [GitHub Releases](https://github.com/lalalune/vibestack/releases) `.tgz` tarballs — do not run `pnpm add -D vibestack` or `pnpm create vibestack` against npm (the unscoped `vibestack` npm name belongs to an unrelated package).
 
-3. Enter the project directory and verify/install Dafny 4.11 if missing (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor`):
+3. Enter the project directory and make sure Dafny 4.11 is installed (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor`; `--install-dafny` downloads Dafny only if it is missing):
 
 ```bash
 cd <project-name>
@@ -51,7 +51,7 @@ pnpm check
 ```
 
 8. Never edit `gen/`, `.spec-cache/`, `.studio/`, or `spec/lock.json`, and never weaken or delete a rule to pass checks.
-9. Show the user how to run the app (`pnpm dev`) and summarize what the check recorded under `review`. Where the project sets `"signOff": true`, wait for their explicit confirmation before running `pnpm accept`.
+9. Show the user the app: `pnpm dev` serves Vibestack Studio and the app. While Studio serves, `.studio/serving.json` names its `url`. If that file is missing or its `url` does not answer (`curl -sf <url>`), ask the user whether to start `pnpm dev`; on yes, run it as a background task (Claude Code's `run_in_background`, or your client's equivalent). Give the user Studio's address and the app's: the `Local: http://…` line `pnpm dev` prints, http://localhost:5173 unless that port was taken. Then summarize what the check recorded under `review`. Where the project sets `"signOff": true`, wait for their explicit confirmation before running `pnpm accept`.
 
 ---
 
@@ -103,7 +103,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
 ```
 
-Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongside your application's dev server, and `pnpm studio` opens Vibestack Studio alone.
+Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
 
 ---
 

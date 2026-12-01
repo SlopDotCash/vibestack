@@ -40,7 +40,7 @@ For desktop app deeplinks (`codex://`, `claude://`, `grokbot://`, `cursor://`) o
 ```bash
 # New project (or scaffold an example: order | dashboard | fullstack | assistant)
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
-cd my-app && pnpm exec vibestack doctor --install-dafny && pnpm dev
+cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install-dafny, and offers to start this itself
 
 # Launch Vibestack Studio on any project with spec/
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
@@ -86,12 +86,14 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 # open Vibestack Studio on any directory with spec/
 npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
 
-# in a scaffolded app: Studio + app dev servers
+# in a scaffolded app: Studio + app dev servers, Studio opened in the browser
 pnpm dev
 
 # the app on a phone on the same Wi-Fi, with hot reload: scan the QR code it prints
 pnpm cli device
 ```
+
+Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and, with `signOff` on, sign off directly in the browser.
 
@@ -155,7 +157,7 @@ and runs `pnpm accept`. Obligations that are simulated only are recorded by
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`; adds one under `.worktrees/` on a branch of its own, or records why one exists |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes them and relinks worktrees of a moved repository |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
-| `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`; a saved spec change reaches the running app without a rebuild |
+| `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
 | `pnpm cli device [--app <path>] [--port <number>] [--host <address>]` | In a scaffolded app: serves the app on the local network with hot reload, prints its address and a QR code for a phone on the same Wi-Fi and, when `adb` is installed, the `adb reverse` command for Android over USB; it reuses a server it already started. While it runs, anyone on that network can read the project's files through it |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |

@@ -12,7 +12,7 @@ import type { Event, Session } from "../gen/index.ts"
 import { promptFor } from "./doc.ts"
 import {
   PUBLIC, checkCommand, closePreview, createServer, finder, graphOfDraft, interactive, manifestFile, opener, ownedFiles, buildPage, appScript, servedAt, buildable, buildCommand, componentsOf,
-  planPublish, projectName, readTree, readManifest, simulateModule, skillPath, specCommand, specStamp, stateFile, studioPreview, studioRoot, signsOff, verdictOf, type Check, type JobView, type ProjectTree, type Publish, type Snapshot,
+  planPublish, projectName, readTree, readManifest, servingFile, simulateModule, skillPath, specCommand, specStamp, stateFile, studioPreview, studioRoot, signsOff, verdictOf, type Check, type JobView, type ProjectTree, type Publish, type Snapshot,
 } from "./project.ts"
 
 const DEEPLINK_LIMIT = 5000 // characters of a prompt a claude-cli:// link carries
@@ -483,8 +483,14 @@ export effect function startStudio({ projects, open = projects[0].id, port = 432
   return { url: `http://localhost:${at}` }
 }
 
-/** `spec studio [<directory>] [--port <n>]`: the selected project's spec tree, open until the program is stopped. */
-export effect function serve(cwd: string, args: string[]) {
+/**
+ * `spec studio [<directory>] [--port <n>] [--open]`: the selected project's spec tree, open until the program is stopped,
+ * its address in `.studio/serving.json` while it serves; opened in the browser from a terminal, or with `--open`
+ * (`pnpm dev` under Turborepo).
+ */
+export effect function serve(cwd: string, argv: string[]) {
+  const opens = argv.includes("--open") || interactive()
+  const args = argv.filter((a) => a !== "--open")
   const at = args.indexOf("--port")
   const port = at < 0 ? undefined : Number(args[at + 1])
   if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65536)) throw new Refused({ status: 400, message: `--port ${args[at + 1]}: not a port` })
@@ -492,7 +498,20 @@ export effect function serve(cwd: string, args: string[]) {
   const root = studioRoot(cwd, dirArg)
   const studio = try startStudio({ projects: [{ id: ".", name: projectName(root), root }], port })
   const url = `${studio.url}/?project=.`
+  const files = try FileSystem.FileSystem
+  const path = try Path.Path
+  const serving = JSON.stringify({ url }) + "\n"
+  effect {
+    try files.makeDirectory(path.dirname(servingFile(root)), { recursive: true })
+    try files.writeFileString(servingFile(root), serving)
+    try Scope.addFinalizer(try Scope.Scope, Effect.ignore(effect {
+      if ((try files.readFileString(servingFile(root))) === serving) try files.remove(servingFile(root))
+    }))
+  } catch () => undefined
   try Console.log(`studio: ${url}`)
-  if (interactive()) scoped(effect { try (try ChildProcessSpawner).spawn(ChildProcess.make(opener(), [url], { detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" })) }) catch () => undefined
+  if (opens) scoped(effect {
+    const browser = try (try ChildProcessSpawner).spawn(ChildProcess.make(opener(), [url], { detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" }))
+    try browser.unref
+  }) catch () => undefined
   return try Effect.never
 }

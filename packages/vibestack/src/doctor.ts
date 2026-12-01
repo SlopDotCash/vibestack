@@ -78,6 +78,7 @@ export async function installDafny(): Promise<string> {
   const targetDir = cachedDafnyDir();
   const binName = process.platform === "win32" ? "dafny.exe" : "dafny";
   const targetBin = path.join(targetDir, binName);
+  console.log(`downloading Dafny ${DAFNY_VERSION}, which the proof stage runs, from ${url} into ${targetDir}`);
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-dafny-"));
   const archive = path.join(staging, asset);
   const extracted = path.join(staging, "out");
