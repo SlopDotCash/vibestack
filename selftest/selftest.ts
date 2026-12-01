@@ -867,7 +867,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const again = await run(root);
     assert.deepEqual([again.failed, again.said("review", /^spec\/index\.md: prose and model reconciled/)?.ok, ledger(root)], [[], true, after], again.text);
     const misconfigured = await run(scratch({ "vibestack.json": JSON.stringify({ signOff: "yes" }), "spec/index.md": "" }));
-    assert.deepEqual([misconfigured.failed, misconfigured.said("model", /signOff must be true or false$/)?.ok], [["model"], false], misconfigured.text);
+    assert.deepEqual([misconfigured.failed, misconfigured.said("model", /^vibestack\.json: signOff must be true or false\n/)?.ok], [["model"], false], misconfigured.text);
     const accept = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "accept");
     assert.deepEqual([accept.status, /^sign-off is off for this project/.test(accept.stdout)], [0, true], accept.stdout + accept.stderr);
     const unformalized = withoutSignOff(copyOfProject("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n"));
