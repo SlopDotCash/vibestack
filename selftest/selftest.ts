@@ -5444,6 +5444,22 @@ assert.equal((await other).status, 0);
     );
   });
 
+  test("the lint refuses a module that exports a component and anything else, which Fast Refresh reloads as a whole page", async () => {
+    const { ESLint } = await import("eslint");
+    const { default: js } = await import("@eslint/js");
+    const { default: tseslint } = await import("typescript-eslint");
+    const { default: refresh } = await import("eslint-plugin-react-refresh");
+    const { vibestackConfig } = await import("../packages/vibestack/src/eslint.ts");
+    const root = scratch({ "package.json": JSON.stringify({ name: "refresh-probe", type: "module" }) });
+    const lint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: vibestackConfig({ root, plugins: { js, tseslint, refresh }, untyped: ["**"], own: ["apps/**"] }) as never });
+    const hits = async (file: string, lines: readonly string[]) => (await lint.lintText(lines.join("\n"), { filePath: path.join(root, file) }))[0]!.messages
+      .map((m) => `${m.line} ${m.ruleId ?? "fatal"}`);
+    const mixed = ["export const greeting = (name: string) => `Hello, ${name}`;", "export function Greeter() {", "  return <p>{greeting(\"you\")}</p>;", "}"];
+    assert.deepEqual(await hits("apps/app/src/Greeter.tsx", mixed), ["1 react-refresh/only-export-components"]);
+    assert.deepEqual(await hits("apps/app/src/Greeter.tsx", mixed.slice(1).map((line) => line.replace("greeting(\"you\")", "\"Hello\""))), []);
+    assert.deepEqual([await hits("apps/app/test/Greeter.test.tsx", mixed), await hits("tools/page/Greeter.tsx", mixed)], [[], []]);
+  });
+
   test("the barrel lint refuses non-barrel workspace exports, subpath imports, inline disables and stale ratchets", async (context) => {
     const { ESLint } = await import("eslint");
     const { default: js } = await import("@eslint/js");
