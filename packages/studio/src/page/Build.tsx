@@ -74,7 +74,7 @@ export function Ask({ open, onOpenChange, title, action, disabled = false, wide 
         <DialogTitle className="px-6 py-4 pr-12 leading-normal">{title}</DialogTitle>
         {children ? <div className="flex flex-col gap-4 overflow-auto border-t border-border px-6 py-4">{children}</div> : null}
         <div className="flex justify-end gap-2 border-t border-border px-6 py-3">
-          <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+          <DialogClose asChild><Button variant="outline">{action ? "Cancel" : "Close"}</Button></DialogClose>
           {action ? <Button disabled={disabled} onClick={() => { onOpenChange(false); onConfirm(); }}>{action}</Button> : null}
         </div>
       </DialogContent>
@@ -162,7 +162,7 @@ function pipelineHeadline(steps: PipelineStep[]): { text: string; state: StageSt
   return { text: "In step", state: "idle" };
 }
 
-/** The 48px Top Bar: sidebar toggle, project switcher, active lens switcher, compact 5-dot status stepper, and icon actions. */
+/** The 48px Top Bar: sidebar toggle, project switcher, active lens switcher, compact status stepper, and icon actions. */
 export function TopBar({ onPublish }: { onPublish: () => void }) {
   const snap = S.snap;
   const [asking, setAsking] = useState<"discard" | "review">();

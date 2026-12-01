@@ -206,7 +206,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       { signed: [200, "passed", "Green", [], true], touched: ["Unknown", "Green", true] },
     ))
 
-    // spec/index.md, "A finished check gives its verdict": without sign-off the check records the review itself, and no sign-off is offered.
+    // spec/index.md, "Story: Sign off": without sign-off the check records the review itself, and no sign-off is offered.
     const unsigned = try scratch({ "spec/door.md": text, "vibestack.json": "{}" })
     const studio = try studioOn(unsigned)
     const recheck = (try studio.post("check", {})).status

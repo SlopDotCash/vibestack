@@ -158,11 +158,12 @@ export function skillPath(root: string): string {
 
 /**
  * The review ledger (`ledgerFile`) and Studio's state, as written: they belong to the tools, not the sync agent. Without
- * sign-off (`signsOff`) the checks the agent runs record the ledger, so it is not among them. A trusted call.
+ * sign-off (`signOff`, read once before the sync) the checks the agent runs record the ledger, so it is not among them.
+ * A trusted call.
  */
-export const ownedFiles = trusted(function ownedFiles(root: string): Record<string, string> {
+export const ownedFiles = trusted(function ownedFiles(root: string, { signOff }: { signOff: boolean }): Record<string, string> {
   const ledger = path.relative(root, ledgerFile(root));
-  return Object.fromEntries([...(signsOff(root) && fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...filesUnder(root, ".studio")]
+  return Object.fromEntries([...(signOff && fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...filesUnder(root, ".studio")]
     .map((f) => [f, fs.readFileSync(path.join(root, f), "utf8")]));
 }, [Error]);
 
@@ -183,7 +184,7 @@ export function signsOff(root: string): boolean {
  * passed, every story has rules and every rule has Quint. Without sign-off the check records that itself, so what it
  * left is `Failing`. @throws {never}
  */
-export function verdictOf(results: Result[], signOff: boolean): Verdict {
+export function verdictOf(results: Result[], { signOff }: { signOff: boolean }): Verdict {
   const failed = results.filter((r) => !r.ok);
   if (!failed.length) return "Green";
   const canAccept = signOff && failed.every((r) => r.stage === "review" && !/story has no rules|not formalized/.test(r.detail));
