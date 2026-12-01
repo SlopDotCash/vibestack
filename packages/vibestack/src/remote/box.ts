@@ -355,7 +355,8 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
     await git(bare, ["worktree", "add", "-q", "--detach", "--force", wt, state]);
   } else {
     const base = refValue(bare, inRef);
-    if (base) await applyDelta(wt, base, state, "target-wins");
+    // The laptop never sends outputs back, so their absence there is not a deletion.
+    if (base) await applyDelta(wt, base, state, "target-wins", undefined, (file) => run.needs.outputs.some((glob) => path.matchesGlob(file, glob)));
     else await git(wt, ["checkout", "-q", "-f", "--detach", state]);
   }
   await git(bare, ["update-ref", inRef, state]);
@@ -389,10 +390,12 @@ function setupDigest(wt: string, commands: readonly string[], inputs: readonly s
   return hash.digest("hex").slice(0, 24);
 }
 
-function runShell(session: Session, command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<number> {
+/** Setup and provision commands get the run's limit, so an install cannot take the box down either. */
+function runShell(session: Session, command: string, cwd: string, env: NodeJS.ProcessEnv, limit: number): Promise<number> {
   return new Promise((resolve) => {
     if (session.cancelled) { resolve(130); return; }
-    const child = session.spawnTracked("bash", ["-c", command], { cwd, env, stdin: false });
+    const argv = canScope() ? inScope(limit, ["bash", "-c", command]) : ["bash", "-c", command];
+    const child = session.spawnTracked(argv[0]!, argv.slice(1), { cwd, env, stdin: false });
     const forward = (chunk: Buffer) => send({ t: "err", data: chunk.toString("base64") });
     child.stdout!.on("data", forward);
     child.stderr!.on("data", forward);
@@ -404,7 +407,7 @@ function runShell(session: Session, command: string, cwd: string, env: NodeJS.Pr
 const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "") && ["install", "i", "add", "remove", "rm", "update", "up"].includes(argv[1] ?? "");
 
 /** Installs when the setup inputs changed. Under the worktree lock, so two first runs install once. */
-async function setup(session: Session, run: RunRequest, wt: string, stateDir: string, env: NodeJS.ProcessEnv): Promise<number> {
+async function setup(session: Session, run: RunRequest, wt: string, stateDir: string, env: NodeJS.ProcessEnv, limit: number): Promise<number> {
   const { setup: commands, setupInputs, provision } = run.needs;
   if (!isInstall(run.argv) && commands.length) {
     const code = await withLock(stateDir, async () => {
@@ -414,7 +417,7 @@ async function setup(session: Session, run: RunRequest, wt: string, stateDir: st
       if (installed && fs.readFileSync(digestFile, { encoding: "utf8", flag: "a+" }).trim() === digest) return 0;
       for (const command of commands) {
         send({ t: "phase", phase: "setup", detail: command });
-        const status = await runShell(session, command, wt, env);
+        const status = await runShell(session, command, wt, env, limit);
         if (status !== 0) return status;
       }
       fs.writeFileSync(digestFile, digest);
@@ -428,7 +431,7 @@ async function setup(session: Session, run: RunRequest, wt: string, stateDir: st
       if (fs.existsSync(marker)) return 0;
       for (const command of provision) {
         send({ t: "phase", phase: "provision", detail: command });
-        const status = await runShell(session, command, wt, env);
+        const status = await runShell(session, command, wt, env, limit);
         if (status !== 0) return status;
       }
       fs.writeFileSync(marker, new Date().toISOString());
@@ -476,22 +479,27 @@ const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 
 /**
  * Waits until the live reservations plus this one fit. A run alone always
- * starts, and after MEMORY_WAIT_MS a run starts anyway: its own cgroup limit
- * still protects the others.
+ * starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left
+ * (at least 1 GB), so it cannot push the runs already going out of memory.
+ * Resolves with the time waited and the limit the run starts with.
  */
-async function admit(session: Session, runId: string, reservation: Reservation): Promise<number> {
+async function admit(session: Session, runId: string, reservation: Reservation, limit: number): Promise<{ waitedMs: number; limit: number }> {
   const started = Date.now();
-  const total = capacity() * 0.9;
+  const total = ceiling();
+  let granted = limit;
   let told = 0;
   for (;;) {
-    if (session.cancelled) return Date.now() - started;
+    if (session.cancelled) return { waitedMs: Date.now() - started, limit };
     const admitted = await withLock(ROOT, () => {
       const live = liveReservations();
       const reserved = live.reduce((sum, r) => sum + r.bytes, 0);
       const overdue = Date.now() - started > MEMORY_WAIT_MS;
       if (live.length === 0 || reserved + reservation.bytes <= total || overdue) {
-        if (overdue && live.length) say(`[remote] starting without room after ${Math.round(MEMORY_WAIT_MS / 60_000)} min: ${gb(reserved)} of ${gb(total)} GB reserved\n`);
-        fs.writeFileSync(path.join(reservations(), `${runId}.json`), JSON.stringify(reservation));
+        if (overdue && live.length && reserved + reservation.bytes > total) {
+          granted = Math.min(limit, Math.max(total - reserved, 1024 ** 3));
+          say(`[remote] no room after ${Math.round(MEMORY_WAIT_MS / 60_000)} min (${gb(reserved)} of ${gb(total)} GB reserved); starting with a ${gb(granted)} GB limit\n`);
+        }
+        fs.writeFileSync(path.join(reservations(), `${runId}.json`), JSON.stringify({ ...reservation, bytes: Math.min(reservation.bytes, granted) }));
         return true;
       }
       if (Date.now() - told > 15_000) {
@@ -500,7 +508,7 @@ async function admit(session: Session, runId: string, reservation: Reservation):
       }
       return false;
     });
-    if (admitted) return Date.now() - started;
+    if (admitted) return { waitedMs: Date.now() - started, limit: granted };
     await sleep(1000);
   }
 }
@@ -564,10 +572,29 @@ function readAccounting(prefix: string): { peak: number; oomKills: number } {
   return { peak, oomKills };
 }
 
-/** User scopes outlive a dropped ssh session only when the user's systemd manager lingers. */
-const canScope = () =>
-  fs.existsSync(`/var/lib/systemd/linger/${os.userInfo().username}`) &&
-  spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+const SLICE = "vs.slice";
+/** Most a single run may use, and all runs together: the rest stays for sshd and the agent. */
+const ceiling = () => Math.floor(capacity() * 0.9);
+let scopes: boolean | null = null;
+
+/**
+ * User scopes outlive a dropped ssh session only when the user's systemd
+ * manager lingers. Every scope goes in one slice capped below RAM, so runs
+ * whose limits add up past it OOM-kill runs, never sshd or the agent.
+ */
+function canScope(): boolean {
+  if (scopes !== null) return scopes;
+  scopes = fs.existsSync(`/var/lib/systemd/linger/${os.userInfo().username}`) &&
+    spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+  if (scopes) spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${ceiling()}`, "MemorySwapMax=0"], { stdio: "ignore", timeout: 10_000 });
+  return scopes;
+}
+
+/** OOMPolicy=continue keeps systemd from SIGTERMing the rest of the scope when the kernel kills a process. */
+const inScope = (limit: number, argv: readonly string[], unit?: string) => [
+  "systemd-run", "--user", "--scope", "--quiet", "--collect", `--slice=${SLICE}`, ...(unit ? [`--unit=${unit}`] : []),
+  "-p", `MemoryMax=${limit}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue", "--", ...argv,
+];
 
 /** Keeps the newest `keep` refs under a prefix. */
 async function pruneRefs(bare: string, prefix: string, keep: number) {
@@ -589,6 +616,20 @@ function turboCache(wt: string): NodeJS.ProcessEnv {
   return {};
 }
 
+/**
+ * Why a command cannot start (missing directory or program), checked before
+ * spawning, so a scope wrapper's shell cannot turn it into an ordinary exit.
+ */
+function cannotStart(program: string, cwd: string, searchPath: string): NodeJS.ErrnoException | null {
+  const missing = (message: string) => Object.assign(new Error(message), { code: "ENOENT" });
+  if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) return missing(`no directory ${cwd}`);
+  const candidates = program.includes("/") ? [path.resolve(cwd, program)] : searchPath.split(":").filter(Boolean).map((dir) => path.join(dir, program));
+  const runnable = (file: string) => {
+    try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); } catch { return false; }
+  };
+  return candidates.some(runnable) ? null : missing(`${program}: command not found`);
+}
+
 // ------------------------------------------------------------- serve
 
 async function serve(session: Session) {
@@ -600,11 +641,11 @@ async function serve(session: Session) {
   const stateDir = path.join(ROOT, "state", run.key);
   fs.mkdirSync(stateDir, { recursive: true });
   const began = Date.now();
-  const limit = Math.min(run.needs.memoryBytes, capacity());
+  let limit = Math.min(run.needs.memoryBytes, ceiling());
   const record = (outcome: Outcome, exitCode: number, extra: Partial<RunRecord> = {}): RunRecord => ({
     runId, box: os.hostname(), worktree: run.worktree, script: run.script, argv: run.argv, outcome, exitCode,
-    waitedMs: 0, setupMs: Date.now() - began, durationMs: 0, limitBytes: limit, peakBytes: 0, boxMemoryBytes: capacity(),
-    endedAt: new Date().toISOString(), ...extra,
+    waitedMs: 0, setupMs: Date.now() - began, durationMs: 0, requestedBytes: run.needs.memoryBytes, limitBytes: limit,
+    peakBytes: 0, cgroupPeakBytes: 0, boxMemoryBytes: capacity(), endedAt: new Date().toISOString(), ...extra,
   });
   const stop = () => send({ t: "exit", record: record("cancelled", 130) });
 
@@ -635,8 +676,9 @@ async function serve(session: Session) {
   await Promise.race([session.confirmed, session.whenCancelled]);
   if (session.cancelled) return stop();
 
+  if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
   const env: NodeJS.ProcessEnv = { ...process.env, ...turboCache(wt), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
-  const setupCode = await setup(session, run, wt, stateDir, env);
+  const setupCode = await setup(session, run, wt, stateDir, env, limit);
   if (session.cancelled) return stop();
   if (setupCode !== 0) {
     say(`[remote] setup failed with exit ${setupCode}\n`);
@@ -645,24 +687,24 @@ async function serve(session: Session) {
   }
   const setupMs = Date.now() - began;
 
-  const reserve = run.needs.watch ? Math.min(limit, WATCH_RESERVATION) : limit;
-  const waitedMs = await admit(session, runId, { pid: process.pid, boot: bootId(), bytes: reserve, worktree: run.worktree, argv: run.argv, started: Date.now() });
+  const wanted = Math.min(limit, run.needs.watch ? WATCH_RESERVATION : run.needs.reserveBytes);
+  const admission = await admit(session, runId, { pid: process.pid, boot: bootId(), bytes: wanted, worktree: run.worktree, argv: run.argv, started: Date.now() }, limit);
+  const { waitedMs } = admission;
+  limit = admission.limit;
+  const reserve = Math.min(wanted, limit);
   const reservationFile = path.join(reservations(), `${runId}.json`);
   if (session.cancelled) { fs.rmSync(reservationFile, { force: true }); return stop(); }
 
   const scoped = canScope();
   // In a scope, a small wrapper outlives the command so it can read the scope's
-  // exact peak and OOM count before the scope disappears. OOMPolicy=continue
-  // keeps systemd from SIGTERMing the wrapper when the kernel kills a process.
+  // exact peak and OOM count before the scope disappears.
   const accounting = path.join(stateDir, `run-${runId}`);
-  const argv = scoped
-    ? ["systemd-run", "--user", "--scope", "--quiet", "--collect", `--unit=vs-${runId}`, "-p", `MemoryMax=${limit}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue", "--",
-      "/bin/sh", "-c", SCOPE_WRAPPER, "vs-run", accounting, ...run.argv]
-    : [...run.argv];
+  const argv = scoped ? inScope(limit, ["/bin/sh", "-c", SCOPE_WRAPPER, "vs-run", accounting, ...run.argv], `vs-${runId}`) : [...run.argv];
   const startedRun = Date.now();
-  const child = session.spawnTracked(argv[0]!, argv.slice(1), { cwd: path.join(wt, run.cwd), env, stdin: true });
-  const spawnError = await new Promise<NodeJS.ErrnoException | null>((resolve) => { child.once("spawn", () => resolve(null)); child.once("error", resolve); });
-  if (spawnError || !child.pid) {
+  const missing = cannotStart(run.argv[0]!, path.join(wt, run.cwd), env.PATH ?? "");
+  const child = missing ? null : session.spawnTracked(argv[0]!, argv.slice(1), { cwd: path.join(wt, run.cwd), env, stdin: true });
+  const spawnError = missing ?? (child && await new Promise<NodeJS.ErrnoException | null>((resolve) => { child.once("spawn", () => resolve(null)); child.once("error", resolve); }));
+  if (!child || spawnError || !child.pid) {
     fs.rmSync(reservationFile, { force: true });
     say(`[remote] cannot run ${run.argv[0]} in ${run.cwd || "."}: ${spawnError?.message ?? "no process"}\n`);
     const failed = record("failed", spawnError?.code === "ENOENT" ? 127 : 126, { waitedMs, setupMs });
@@ -721,12 +763,11 @@ async function serve(session: Session) {
   await syncing;
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
   const measured = readAccounting(accounting);
-  if (measured.peak) peak = measured.peak;
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
 
   // Outputs: what the box worktree now holds beyond the last synced state.
   await withLock(stateDir, async () => {
-    const result = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: run.needs.include, maxFileBytes: MAX_FILE_BYTES });
+    const result = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...run.needs.include, ...run.needs.outputs], maxFileBytes: MAX_FILE_BYTES });
     const currentTree = (await git(bare, ["rev-parse", `${current}^{tree}`])).toString().trim();
     if (result.tree === currentTree) return;
     const outRef = `refs/vs/${run.key}/out/${runId}`;
@@ -737,7 +778,7 @@ async function serve(session: Session) {
     send({ t: "result", base: current, result: result.commit, ref: outRef });
   });
 
-  const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, { waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak });
+  const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, { waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak });
   fs.appendFileSync(path.join(ROOT, "runs.jsonl"), JSON.stringify({ ...final, scoped }) + "\n");
   send({ t: "exit", record: final });
 }

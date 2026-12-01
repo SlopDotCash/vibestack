@@ -6,12 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { agentDigest, agentFiles } from "./agent.ts";
-import { acquireBox, note, projectLayers, runLocal, runRemote } from "./client.ts";
+import { BOAT_TYPES, boatPlan, findKey, jsonValues, type BoatPlan } from "./boat.ts";
+import { acquireBox, note, projectLayers, runLocal, runRemote, saveTemplateOnce } from "./client.ts";
 import {
   cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readState, saveMachine, writeMarker,
-  type BoatType, type Worktree,
+  type BoatType, type MachineConfig, type ProviderConfig, type RepoMarker, type Worktree,
 } from "./machine.ts";
-import { parseRemoteProject, requirementsFor, route, SHIMMED, type Tool } from "./project.ts";
+import { boxRequirements, parseRemoteProject, requirementsFor, route, SHIMMED, type Tool } from "./project.ts";
 import { providerFor } from "./provider.ts";
 import { destination, shellQuote, sshOptions, sshRun } from "./ssh.ts";
 import type { RunRecord } from "./wire.ts";
@@ -31,16 +32,18 @@ its box; files the command writes come back; ports are forwarded to localhost.
                             use boat.dev sandboxes (installs the CLI and logs in if needed)
   add ssh <host> [--name N] [--user U] [--port P] [--identity FILE]
                             add an always-on box you reach over SSH (Hetzner, exe.dev, any VM)
-  enable [--provider NAME] [--box NAME]
-                            run this repository's commands remotely (all its worktrees)
+  enable [--provider NAME] [--box NAME] [--config FILE]
+                            run this repository's commands remotely (all its worktrees);
+                            --config stores FILE's remote block for branches without one
   disable                   run this repository's commands locally again
-  status                    this worktree's box: memory, load, running commands
+  status                    this worktree's box and plan; never starts a sandbox
   stats [--write]           peak memory per command; --write records limits in vibestack.json
   doctor                    check the client, shims, provider and box end to end
   shell                     open a shell in this worktree on its box
   template                  boat: save this worktree's warmed sandbox as the repository's template
   stop | destroy            boat: stop or delete this worktree's sandbox
-  gc                        boat: delete sandboxes whose local worktree is gone
+  gc [--yes]                boat: delete sandboxes whose local worktree is gone; --yes also
+                            deletes "vs ..." sandboxes this machine has no record of
   run -- <command...>       run any command on the box (same as \`vsr <command...>\`)
 
 Set VIBESTACK_REMOTE=off to run one command locally.`;
@@ -52,6 +55,21 @@ const option = (args: string[], name: string) => {
   if (value === undefined) throw new Error(`${name} needs a value`);
   return value;
 };
+
+const GB = 1024 ** 3;
+const gb = (bytes: number) => `${(bytes / GB).toFixed(1)} GB`;
+/** The most of a box one command may ask for; the rest is the box's own processes and page cache. */
+const FIT = 0.9;
+
+const planLine = (plan: BoatPlan) => `${plan.plan ?? "unknown plan"}, ${plan.activeSandboxes ?? "?"} of ${plan.maxActiveSandboxes ?? "?"} sandboxes active, ` +
+  `${plan.remainingHours === null ? "?" : Math.floor(plan.remainingHours)} h left`;
+
+/** The largest boat type the plan allows, within `maxType`. */
+export function largestBoat(available: readonly BoatType[], maxType: BoatType = "xlarge") {
+  return BOAT_TYPES.slice(0, BOAT_TYPES.findIndex((t) => t.type === maxType) + 1).filter((t) => available.includes(t.type)).at(-1) ?? null;
+}
+
+const providerConfig = (machine: MachineConfig, marker: RepoMarker | null): ProviderConfig => machine.providers[providerFor(machine, marker).name]!;
 
 function requireWorktree(cwd: string): Worktree {
   const worktree = findWorktree(cwd);
@@ -74,17 +92,33 @@ async function exec(tool: Tool, args: string[], cwd: string): Promise<number> {
 
 // ------------------------------------------------------------- setup
 
+/** Where the installed client was copied from, recorded by setup in the install dir. */
+interface Install { readonly source: string; readonly checkout: string; readonly version: string }
+
+const readInstall = (): Install | null => {
+  try { return JSON.parse(fs.readFileSync(path.join(shareDir(), "current", "source.json"), "utf8")) as Install; } catch { return null; }
+};
+
+/** What setup copies from `dir`: the agent's files, chosen as agentFiles() chooses them, then the shim. */
+const clientFiles = (dir: string) => [
+  ...fs.readdirSync(dir).filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith(".d.ts") && name !== "shim.sh").sort(), "shim.sh",
+].map((name) => path.join(dir, name));
+
 function setup(): number {
-  const files = [...agentFiles(), path.join(HERE, "shim.sh")];
+  // The installed client reinstalls from the checkout it came from, so `vibestack-remote setup` picks up an updated vibestack.
+  const installed = readInstall();
+  const source = HERE.startsWith(shareDir()) && installed && fs.existsSync(installed.source) ? installed.source : HERE;
+  const files = clientFiles(source);
   const version = agentDigest(files);
   const target = path.join(shareDir(), version);
   fs.mkdirSync(target, { recursive: true });
-  for (const file of files) fs.copyFileSync(file, path.join(target, path.basename(file)));
+  if (source !== target) for (const file of files) fs.copyFileSync(file, path.join(target, path.basename(file)));
+  fs.writeFileSync(path.join(target, "source.json"), JSON.stringify({ source, checkout: findWorktree(source)?.path ?? source, version } satisfies Install) + "\n");
   const current = path.join(shareDir(), "current");
   fs.rmSync(current, { force: true });
   fs.symlinkSync(target, current);
   const entry = fs.existsSync(path.join(current, "cli.ts")) ? "cli.ts" : "cli.js";
-  const shim = fs.readFileSync(path.join(HERE, "shim.sh"), "utf8")
+  const shim = fs.readFileSync(path.join(source, "shim.sh"), "utf8")
     .replaceAll("__NODE__", process.execPath)
     .replaceAll("__CLI__", path.join(current, entry));
   fs.mkdirSync(binDir(), { recursive: true });
@@ -99,7 +133,7 @@ function setup(): number {
     fs.writeFileSync(file, shim, { mode: 0o755 });
   }
   const resolved = spawnSync("sh", ["-lc", "command -v pnpm"], { encoding: "utf8" }).stdout.trim();
-  console.log(`installed the client in ${target}`);
+  console.log(`installed the client from ${source} in ${target}`);
   console.log(`shims: ${SHIMMED.map((tool) => path.join(binDir(), tool)).join(", ")}; manage with ${admin}`);
   if (resolved !== path.join(binDir(), "pnpm")) {
     console.log(`\nnote: \`pnpm\` resolves to ${resolved || "nothing"} in a login shell; put ${binDir()} first on PATH, e.g. at the end of ~/.zshrc and ~/.zprofile:\n  export PATH="${binDir()}:$PATH"`);
@@ -136,17 +170,20 @@ async function add(args: string[]): Promise<number> {
       console.log("logging in to boat.dev in your browser");
       if (await run("boat", ["login"]) !== 0) return 1;
     }
-    if (maxType && !["small", "default", "large", "xlarge"].includes(maxType)) throw new Error("--max-type is small, default, large or xlarge");
+    if (maxType && !BOAT_TYPES.some((t) => t.type === maxType)) throw new Error("--max-type is small, default, large or xlarge");
+    const plan = await boatPlan();
+    const chosen = BOAT_TYPES.find((t) => t.type === maxType) ?? largestBoat(plan.available);
     const previous = machine.providers[name];
     machine.providers[name] = {
       kind: "boat",
       ...(previous?.kind === "boat" ? previous : {}),
-      ...(maxType ? { maxType } : {}),
+      ...(chosen ? { maxType: chosen.type } : {}),
       ...(idle ? { idleMinutes: Number(idle) } : {}),
     };
     machine.defaultProvider ||= name;
     saveMachine(machine);
-    console.log(`provider ${name}: boat.dev sandboxes, one per worktree`);
+    console.log(`provider ${name}: boat.dev sandboxes, one per worktree${chosen ? `, up to ${chosen.type} (${chosen.cpus} vCPU, ${chosen.memoryGb} GB)` : ""}`);
+    console.log(`plan: ${planLine(plan)}`);
     return 0;
   }
   if (kind === "ssh") {
@@ -174,11 +211,14 @@ function enable(args: string[], cwd: string): number {
   const worktree = requireWorktree(cwd);
   const provider = option(args, "--provider");
   const box = option(args, "--box");
+  const config = option(args, "--config");
   const machine = loadMachine();
   const name = provider ?? machine.defaultProvider;
   if (!name || !machine.providers[name]) throw new Error("add a provider first: `vibestack-remote add boat` or `vibestack-remote add ssh <host>`");
-  writeMarker(worktree, { ...readMarker(worktree), provider: name, ...(box ? { box } : {}) });
+  const project = config ? parseRemoteProject((JSON.parse(fs.readFileSync(config, "utf8")) as { remote?: unknown }).remote, `${config}: remote`, "strict") : undefined;
+  writeMarker(worktree, { ...readMarker(worktree), provider: name, ...(box ? { box } : {}), ...(project ? { project } : {}) });
   console.log(`enabled: pnpm, npx and pnpx in every worktree of ${path.basename(path.dirname(worktree.commonDir)) || worktree.path} run on ${name}`);
+  if (project) console.log(`remote config from ${config} applies to every worktree; a branch's own vibestack.json remote settings win over it`);
   if (spawnSync("sh", ["-lc", "command -v pnpm"], { encoding: "utf8" }).stdout.trim() !== path.join(binDir(), "pnpm")) {
     console.log("note: the shims are not first on PATH yet; run `vibestack-remote setup`");
   }
@@ -194,23 +234,44 @@ function disable(cwd: string): number {
 
 // ------------------------------------------------------------- reporting
 
-const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+/** `boat` with JSON output, without its self-update. */
+const boatSync = (args: readonly string[]) => {
+  const out = spawnSync("boat", [...args], { encoding: "utf8", timeout: 30_000, env: { ...process.env, BOAT_NO_UPDATE: "1" } });
+  return { code: out.status ?? 1, stdout: out.stdout ?? "", stderr: out.stderr ?? "" };
+};
 
+/** Never creates, resumes or wakes a box: boat's sandbox comes from local state and `boat info`. */
 async function status(cwd: string): Promise<number> {
   const worktree = requireWorktree(cwd);
   const marker = readMarker(worktree);
   console.log(`worktree  ${worktree.path}`);
   console.log(`remote    ${marker ? `enabled (${marker.provider ?? "default provider"})` : "disabled"}`);
   if (!marker) return 0;
-  const { box, provider } = await acquireBox(worktree, requirementsFor(projectLayers(worktree), null));
-  console.log(`box       ${box.name} via ${provider.name} (${destination(box.ssh)})`);
-  const agent = agentDigest(agentFiles());
-  const out = await sshRun(box.ssh, `node=.vibestack/node/bin/node; d=.vibestack/agent/${agent}; test -f $d/box.ts && exec $node $d/box.ts status || test -f $d/box.js && exec $node $d/box.js status || exit 199`, { timeoutMs: 30_000 });
-  if (out.code !== 0) {
-    console.log(out.code === 199 ? "agent     not installed yet (runs on the first command)" : `agent     unreachable: ${out.stderr.trim()}`);
+  const agentCommand = `node=.vibestack/node/bin/node; d=.vibestack/agent/${agentDigest(agentFiles())}; test -f $d/box.ts && exec $node $d/box.ts status || test -f $d/box.js && exec $node $d/box.js status || echo missing`;
+  let out: { code: number; stdout: string; stderr: string };
+  if (providerConfig(loadMachine(), marker).kind === "boat") {
+    console.log(`plan      ${planLine(await boatPlan())}`);
+    const known = readState<{ id: string; type?: BoatType }>("boat", worktree.key);
+    if (!known) { console.log("sandbox   no sandbox yet (created on the first command)"); return 0; }
+    const info = jsonValues(boatSync(["info", known.id, "--json"]).stdout)[0];
+    const state = String(findKey(info, "state") ?? "unknown");
+    const active = /running|idle|ready/.test(state);
+    const autoStop = active ? findKey(info, "archiveAfter") : undefined;
+    console.log(`sandbox   ${known.id} ${String(findKey(info, "type") ?? known.type ?? "")}, ${state}${typeof autoStop === "string" ? `, auto-stops at ${new Date(autoStop).toLocaleTimeString()}` : ""}`);
+    if (!active) return 0;
+    out = boatSync(["ssh", known.id, agentCommand]);
+  } else {
+    const { box, provider } = await acquireBox(worktree);
+    console.log(`box       ${box.name} via ${provider.name} (${destination(box.ssh)})`);
+    const result = await sshRun(box.ssh, agentCommand, { timeoutMs: 30_000 });
+    out = { ...result, stdout: result.stdout.toString() };
+  }
+  // `boat ssh` reports every failure as exit 1, so a missing agent is told apart on stdout.
+  if (out.code !== 0 || out.stdout.trim() === "missing") {
+    console.log(out.code === 0 ? "agent     not installed yet (runs on the first command)" : `agent     unreachable: ${out.stderr.trim() || out.stdout.trim()}`);
     return 0;
   }
-  const info = JSON.parse(out.stdout.toString()) as {
+  const info = JSON.parse(out.stdout) as {
     hostname: string; arch: string; cpus: number; load: number[]; capacityBytes: number; availableBytes: number; diskFreeBytes: number;
     runs: { worktree: string; argv: string[]; reservedBytes: number; rssBytes: number; startedAt: number }[];
   };
@@ -234,10 +295,33 @@ const quantile = (values: number[], q: number) => {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
 };
 
-/** Suggested limit: p95 peak plus 30%, rounded up to a whole GB, at least 1. */
-export const suggestGb = (peaks: number[]) => Math.max(1, Math.ceil((quantile(peaks, 0.95) * 1.3) / 1024 ** 3));
+/**
+ * A command's limit in whole GB: the p95 of its sampled RSS peaks plus 30%, at
+ * least 1. An oom only says the command needed more than its limit, so it counts
+ * as a peak at that limit; a cancelled run says nothing. Never above FIT of the
+ * largest box, since a larger limit could never be admitted.
+ */
+export function suggestLimit(runs: readonly Pick<RunRecord, "outcome" | "peakBytes" | "limitBytes">[], largestBoxBytes: number | null): { gb: number; capped: boolean } | null {
+  const completed = runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled" && r.peakBytes > 0).map((r) => r.peakBytes);
+  const oomLimit = Math.max(0, ...runs.filter((r) => r.outcome === "oom").map((r) => r.limitBytes));
+  if (!completed.length && !oomLimit) return null;
+  const wanted = Math.max(1, Math.ceil((Math.max(quantile(completed, 0.95), oomLimit) * 1.3) / GB));
+  const cap = largestBoxBytes ? Math.max(1, Math.floor((largestBoxBytes * FIT) / GB)) : Infinity;
+  return { gb: Math.min(wanted, cap), capped: wanted > cap };
+}
 
-function stats(args: string[], cwd: string): number {
+/** The memory of the largest box this repository's provider can supply; for SSH boxes, the largest one a run has seen. */
+async function largestBox(worktree: Worktree | null, runs: readonly RunRecord[]): Promise<{ bytes: number; name: string } | null> {
+  const config = worktree ? providerConfig(loadMachine(), readMarker(worktree)) : null;
+  if (config?.kind === "boat") {
+    const top = largestBoat((await boatPlan()).available, config.maxType);
+    return top && { bytes: top.memoryGb * GB, name: `boat ${top.type}` };
+  }
+  const seen = Math.max(0, ...runs.map((r) => r.boxMemoryBytes));
+  return seen ? { bytes: seen, name: "the largest box" } : null;
+}
+
+async function stats(args: string[], cwd: string): Promise<number> {
   const worktree = findWorktree(cwd);
   const write = args.includes("--write");
   const runs = readRuns().filter((r) => !worktree || r.repo === worktree.repoKey);
@@ -247,13 +331,19 @@ function stats(args: string[], cwd: string): number {
     const name = r.script ?? r.argv.slice(0, 2).join(" ");
     groups.set(name, [...(groups.get(name) ?? []), r]);
   }
-  console.log(`${"command".padEnd(24)} ${"runs".padStart(5)} ${"p95 peak".padStart(10)} ${"max peak".padStart(10)} ${"limit".padStart(9)} ${"p50 time".padStart(9)}  suggest`);
+  const largest = await largestBox(worktree && readMarker(worktree) ? worktree : null, runs);
+  console.log(`${"command".padEnd(24)} ${"runs".padStart(5)} ${"oom".padStart(4)} ${"p95 peak".padStart(10)} ${"max peak".padStart(10)} ${"limit".padStart(9)} ${"p50 time".padStart(9)}  suggest`);
   const commands: Record<string, { memoryGb: number }> = {};
+  let capped = false;
   for (const [name, list] of [...groups].sort()) {
-    const peaks = list.map((r) => r.peakBytes).filter((p) => p > 0);
-    const suggestion = peaks.length ? suggestGb(peaks) : null;
-    if (suggestion && list[0]!.script) commands[list[0]!.script] = { memoryGb: suggestion };
-    console.log(`${name.slice(0, 24).padEnd(24)} ${String(list.length).padStart(5)} ${gb(quantile(peaks, 0.95)).padStart(10)} ${gb(Math.max(0, ...peaks)).padStart(10)} ${gb(list.at(-1)!.limitBytes).padStart(9)} ${`${(quantile(list.map((r) => r.durationMs), 0.5) / 1000).toFixed(1)}s`.padStart(9)}  ${suggestion ? `${suggestion} GB` : "-"}`);
+    const peaks = list.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled").map((r) => r.peakBytes).filter((p) => p > 0);
+    const suggestion = suggestLimit(list, largest?.bytes ?? null);
+    capped ||= Boolean(suggestion?.capped);
+    if (suggestion && list[0]!.script) commands[list[0]!.script] = { memoryGb: suggestion.gb };
+    console.log(`${name.slice(0, 24).padEnd(24)} ${String(list.length).padStart(5)} ${String(list.filter((r) => r.outcome === "oom").length).padStart(4)} ${gb(quantile(peaks, 0.95)).padStart(10)} ${gb(Math.max(0, ...peaks)).padStart(10)} ${gb(list.at(-1)!.limitBytes).padStart(9)} ${`${(quantile(list.map((r) => r.durationMs), 0.5) / 1000).toFixed(1)}s`.padStart(9)}  ${suggestion ? `${suggestion.gb} GB${suggestion.capped ? " (capped)" : ""}` : "-"}`);
+  }
+  if (capped && largest) {
+    console.log(`\ncapped at ${Math.floor((largest.bytes * FIT) / GB)} GB, ${FIT * 100}% of ${largest.name} (${gb(largest.bytes)}): a capped command needs a bigger box (a bigger plan) or less memory`);
   }
   if (!Object.keys(commands).length) return 0;
   if (write && worktree) {
@@ -280,7 +370,10 @@ async function doctor(cwd: string): Promise<number> {
   };
   const resolved = spawnSync("sh", ["-lc", "command -v pnpm"], { encoding: "utf8" }).stdout.trim();
   check(resolved === path.join(binDir(), "pnpm"), "pnpm shim first on PATH", resolved || "not found");
-  check(fs.existsSync(path.join(shareDir(), "current")), "client installed", path.join(shareDir(), "current"));
+  const install = readInstall();
+  const stale = install !== null && fs.existsSync(install.source) && agentDigest(clientFiles(install.source)) !== install.version;
+  check(fs.existsSync(path.join(shareDir(), "current")) && !stale, "client installed",
+    stale ? `client is older than ${install.checkout}; run vibestack-remote setup` : path.join(shareDir(), "current"));
   const machine = loadMachine();
   if (!check(Object.keys(machine.providers).length > 0, "provider configured", Object.keys(machine.providers).join(", ") || "run `vibestack-remote add boat`")) return 1;
   const worktree = findWorktree(cwd);
@@ -293,39 +386,51 @@ async function doctor(cwd: string): Promise<number> {
   } catch (error) {
     check(false, "vibestack.json remote", (error as Error).message);
   }
-  const needs = requirementsFor(projectLayers(worktree), null);
-  check(true, "project requirements", `${gb(needs.memoryBytes)} per run, include ${needs.include.join(" ")}${needs.envNames.length ? `, env ${needs.envNames.join(" ")}` : ""}`);
+  const layers = projectLayers(worktree);
+  const needs = requirementsFor(layers, null);
+  const largestNeed = boxRequirements(layers);
+  check(true, "project requirements", `${gb(needs.memoryBytes)} per run, ${gb(largestNeed.memoryBytes)} for the largest command, include ${needs.include.join(" ")}${needs.envNames.length ? `, env ${needs.envNames.join(" ")}` : ""}`);
+  const config = providerConfig(machine, marker);
+  if (config.kind === "boat") {
+    const plan = await boatPlan();
+    check(plan.maxActiveSandboxes !== null, "boat plan", plan.maxActiveSandboxes !== null ? planLine(plan) : "`boat limits` failed; run `boat login`");
+    const top = largestBoat(plan.available, config.maxType);
+    const fits = top !== null && largestNeed.memoryBytes <= top.memoryGb * GB * FIT;
+    check(fits, "largest box", `${top ? `${top.type} (${top.memoryGb} GB)` : "none available"} for a largest need of ${gb(largestNeed.memoryBytes)}${fits ? "" : `; lower remote.commands memoryGb to ${top ? Math.floor(top.memoryGb * FIT) : 0} or move to a bigger boat plan`}`);
+  }
   let acquired;
-  try { acquired = await acquireBox(worktree, needs); } catch (error) { check(false, "box", (error as Error).message); return 1; }
-  const probe = await sshRun(acquired.box.ssh, "uname -m; nproc; .vibestack/node/bin/node -v 2>/dev/null || echo no-node; systemd-run --user --scope --quiet --collect -p MemoryMax=64M -- true 2>/dev/null && echo scoped || echo unscoped", { timeoutMs: 30_000 });
+  try { acquired = await acquireBox(worktree); } catch (error) { check(false, "box", (error as Error).message); return 1; }
+  const probe = await sshRun(acquired.box.ssh, "uname -m; nproc; .vibestack/node/bin/node -v 2>/dev/null || echo no-node; systemd-run --user --scope --quiet --collect -p MemoryMax=64M -- true 2>/dev/null && echo scoped || echo unscoped; test -f /var/lib/systemd/linger/$(id -un) && echo linger || echo no-linger", { timeoutMs: 30_000 });
   if (!check(probe.code === 0, "ssh to box", probe.code === 0 ? `${acquired.box.name} (${destination(acquired.box.ssh)})` : probe.stderr.trim())) return 1;
-  const [arch, cpus, node, scope] = probe.stdout.toString().trim().split("\n");
+  const [arch, cpus, node, scope, linger] = probe.stdout.toString().trim().split("\n");
   check(arch === "x86_64", "box architecture", `${arch} with ${cpus} cpus${arch === "x86_64" ? "" : " (Dafny proofs need x86_64)"}`);
   check(node !== "no-node", "box toolchain", node === "no-node" ? "bootstraps on the first command" : `node ${node}`);
-  check(scope === "scoped", "per-run memory limits", scope === "scoped" ? "systemd user scopes" : "no systemd user manager: runs are measured but not capped");
+  // The box agent caps runs only when the user manager lingers, since a scope must outlive a dropped ssh session; bootstrap enables linger.
+  const limits = linger !== "linger" ? "off (no linger)" : scope === "scoped" ? "systemd user scopes" : "off (no systemd user manager)";
+  check(limits === "systemd user scopes" || node === "no-node", "per-run memory limits", node === "no-node" && linger !== "linger" ? `${limits} until the first command bootstraps the box` : limits);
   const token = spawnSync("gh", ["auth", "token"], { encoding: "utf8" });
-  check(token.status === 0, "GitHub token for seeding the box", token.status === 0 ? "gh auth token" : "not logged in; the first sync uploads history over ssh");
+  console.log(token.status === 0 ? "✓ GitHub token for seeding the box: gh auth token" : "- note: no GitHub token (`gh auth login`); the first sync uploads history over ssh instead");
   return failed ? 1 : 0;
 }
 
 async function shell(cwd: string): Promise<number> {
   const worktree = requireWorktree(cwd);
-  const { box } = await acquireBox(worktree, requirementsFor(projectLayers(worktree), null));
+  const { box } = await acquireBox(worktree);
   const rel = path.relative(worktree.path, cwd);
   const command = `cd ${shellQuote([path.join(worktree.path, rel)])} 2>/dev/null || cd ~/vs/${worktree.key} 2>/dev/null; export PATH="$HOME/.vibestack/node/bin:$HOME/.local/bin:$PATH" VIBESTACK_REMOTE_SIDE=1; exec bash -l`;
   return run("ssh", [...sshOptions(box.ssh), "-t", destination(box.ssh), command]);
 }
 
-async function boatAction(action: "stop" | "destroy" | "template", cwd: string): Promise<number> {
+async function boatAction(action: "stop" | "destroy" | "template", cwd: string, args: readonly string[]): Promise<number> {
   const worktree = requireWorktree(cwd);
   const machine = loadMachine();
   const provider = providerFor(machine, readMarker(worktree));
-  const needs = requirementsFor(projectLayers(worktree), null);
   if (action === "template") {
     const code = await runRemote({ argv: ["true"], script: null, worktree, cwd: worktree.path, env: process.env });
     if (code !== 0) return code;
-    const { box } = await acquireBox(worktree, needs);
-    const name = await provider.saveTemplate(box, worktree);
+    const { box } = await acquireBox(worktree);
+    // --if-missing: the background save after a repository's first setup.
+    const name = args.includes("--if-missing") ? await saveTemplateOnce(provider, box, worktree) : await provider.saveTemplate(box, worktree);
     console.log(name ? `saved template ${name}; new worktrees of this repository start from it` : `${provider.name} boxes stay warm; no template needed`);
     return 0;
   }
@@ -337,21 +442,35 @@ async function boatAction(action: "stop" | "destroy" | "template", cwd: string):
   return 0;
 }
 
-async function gc(): Promise<number> {
-  const dir = path.join(cacheDir(), "boat");
-  if (!fs.existsSync(dir)) return 0;
+/** Local state is removed only once its sandbox is deleted, so a failed delete is retried by the next gc. */
+async function gc(args: string[]): Promise<number> {
   const machine = loadMachine();
   const boat = Object.entries(machine.providers).find(([, config]) => config.kind === "boat");
   if (!boat) return 0;
   const provider = providerFor(machine, { provider: boat[0] });
-  for (const name of fs.readdirSync(dir)) {
-    const state = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")) as { id: string; worktree?: string };
+  const dir = path.join(cacheDir(), "boat");
+  const states = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((name) => name.endsWith(".json")).flatMap((name) => {
+    try { return [{ file: path.join(dir, name), ...(JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")) as { id: string; worktree?: string }) }]; } catch { return []; }
+  });
+  let failed = 0;
+  const destroy = (id: string, what: string) => provider.destroy(id).then(() => { console.log(`deleted ${id} (${what})`); return true; }, (error: unknown) => {
+    failed++;
+    note(`could not delete ${id}: ${(error as Error).message}`);
+    return false;
+  });
+  for (const state of states) {
     if (state.worktree && fs.existsSync(state.worktree)) continue;
-    await provider.destroy(state.id).catch((error: unknown) => note((error as Error).message));
-    fs.rmSync(path.join(dir, name), { force: true });
-    console.log(`deleted ${state.id} (${state.worktree ?? "unknown worktree"})`);
+    if (await destroy(state.id, state.worktree ?? "unknown worktree")) fs.rmSync(state.file, { force: true });
   }
-  return 0;
+  // Sandboxes vibestack named but this machine has no record of: a lost cache, or another machine's.
+  const known = new Set(states.map((state) => state.id));
+  const orphans = (await provider.list()).filter((box) => box.detail.startsWith("vs ") && !known.has(box.name));
+  for (const box of orphans) {
+    if (args.includes("--yes")) await destroy(box.name, `${box.detail}, ${box.state}`);
+    else console.log(`unrecorded ${box.name} (${box.detail}, ${box.state})`);
+  }
+  if (orphans.length && !args.includes("--yes")) console.log("these sandboxes match no worktree on this machine; `vibestack-remote gc --yes` deletes them");
+  return failed ? 1 : 0;
 }
 
 // ------------------------------------------------------------- main
@@ -372,11 +491,11 @@ export async function main(argv: readonly string[], cwd = process.cwd()): Promis
       case "enable": return enable(args, cwd);
       case "disable": return disable(cwd);
       case "status": return await status(cwd);
-      case "stats": return stats(args, cwd);
+      case "stats": return await stats(args, cwd);
       case "doctor": return await doctor(cwd);
       case "shell": return await shell(cwd);
-      case "stop": case "destroy": case "template": return await boatAction(command, cwd);
-      case "gc": return await gc();
+      case "stop": case "destroy": case "template": return await boatAction(command, cwd, args);
+      case "gc": return await gc(args);
       case undefined: case "help": case "--help": case "-h": console.log(USAGE); return 0;
       default: console.error(USAGE); return 2;
     }

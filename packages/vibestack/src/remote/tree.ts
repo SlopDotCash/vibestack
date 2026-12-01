@@ -2,7 +2,7 @@
 // between two states. Runs on both sides: the client snapshots the laptop and
 // applies outputs back; the box applies the laptop's edits and snapshots its
 // outputs. Imports only node:* so the directory can be copied to a box as is.
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { Sha } from "./wire.ts";
@@ -48,19 +48,25 @@ export function git(cwd: string, args: readonly string[], options: { env?: NodeJ
 const text = async (cwd: string, args: readonly string[], env?: NodeJS.ProcessEnv) => (await git(cwd, args, { env })).toString().trim();
 const NUL = "\0";
 
-/** Expands include globs, never descending into node_modules or .git. */
+/**
+ * Expands include globs over the files git sees: tracked, untracked and
+ * ignored. Git does the walk, so it prunes by pattern prefix, never enters
+ * node_modules, nested repositories, worktrees or submodules (which `git add`
+ * would refuse), and stays fast in a big worktree; `matchesGlob` then keeps
+ * the glob semantics exact (git's `**` also matches dot directories).
+ * Brace patterns are not expanded.
+ */
 export function expandInclude(worktree: string, include: readonly string[]): string[] {
   if (include.length === 0) return [];
-  const found = fs.globSync(include as string[], {
-    cwd: worktree,
-    exclude: (entry: string | fs.Dirent) => {
-      const name = typeof entry === "string" ? path.basename(entry) : entry.name;
-      return name === "node_modules" || name === ".git";
-    },
+  const listed = execFileSync("git", ["ls-files", "-z", "-c", "-o", "-x", "node_modules", "--", ...include.map((glob) => `:(glob)${glob}`)], {
+    cwd: worktree, encoding: "buffer", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "pipe"],
   });
-  return found.filter((file) => {
+  const found = new Set(listed.toString().split(NUL).filter((file) =>
+    file && !file.endsWith("/") && !file.split("/").some((part) => part === "node_modules" || part === ".git")
+    && include.some((glob) => path.matchesGlob(file, glob))));
+  return [...found].filter((file) => {
     try { return fs.statSync(path.join(worktree, file)).isFile(); } catch { return false; }
-  }).map((file) => file.split(path.sep).join("/")).sort();
+  }).sort();
 }
 
 /**
@@ -208,8 +214,9 @@ export interface Applied {
  * differ between them. Unchanged files keep their mtime. Running it twice
  * yields only "same" steps.
  */
-export async function applyDelta(worktree: string, base: Sha, target: Sha, priority: Priority, ours?: (file: string, entry: Entry | null) => boolean): Promise<Applied> {
-  const delta = await diffTrees(worktree, base, target);
+/** `spare`: paths whose deletion is skipped (outputs the other side never sends back). */
+export async function applyDelta(worktree: string, base: Sha, target: Sha, priority: Priority, ours?: (file: string, entry: Entry | null) => boolean, spare?: (file: string) => boolean): Promise<Applied> {
+  const delta = (await diffTrees(worktree, base, target)).filter((d) => !(d.target === null && spare?.(d.path)));
   const unsafe = delta.find((d) => !safePath(d.path));
   if (unsafe) throw new Error(`refusing to write ${JSON.stringify(unsafe.path)}`);
   const disk = await onDisk(worktree, delta.map((d) => d.path));

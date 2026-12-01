@@ -62,10 +62,15 @@ run on a remote box. Use them exactly as usual:
 - `pnpm exec vibestack worktrees`, `clean` and `remote` manage this machine and run
   here, from a local install: `VIBESTACK_REMOTE=off pnpm install` makes one.
 - A dev server prints `[remote] http://localhost:PORT`; open that URL.
-- Exit code 75 means no box was available: report it; `VIBESTACK_REMOTE=off` runs one
-  command locally.
+- `[remote] ... reserved by N run(s)` and `reconnecting` mean the command is queued for
+  memory or still running: wait, do not interrupt or rerun it.
+- Exit code 75 means the runner could not start or reach the command: wait a minute and
+  retry once, then report it. Never use `VIBESTACK_REMOTE=off` for builds, tests or
+  proofs; this machine cannot take them.
+- `[remote] setup failed` means fix `remote.setup` in `vibestack.json`.
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
-  `vibestack.json`; `vibestack-remote stats` suggests values.
+  `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
+  is too small, the boat plan or the command's limit must change: report it.
 
 ## Loading skills
 

@@ -8,10 +8,10 @@ import os from "node:os";
 import path from "node:path";
 import { agentDigest, agentFiles, AGENT_ENTRY } from "./agent.ts";
 import {
-  cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, readMarker, readProject, readState, writeState,
+  cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, readMarker, readProject, readState, withLocalLock, writeState,
   type MachineConfig, type Worktree,
 } from "./machine.ts";
-import { requirementsFor, type RemoteProject, type Requirements } from "./project.ts";
+import { boxRequirements, requirementsFor, type RemoteProject, type Requirements } from "./project.ts";
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, git, snapshot, type Snapshot } from "./tree.ts";
@@ -121,12 +121,16 @@ async function freePort(preferred: number): Promise<number> {
   throw new Error(`no free local port for box port ${preferred}`);
 }
 
-/** Forwards box ports to this machine. The box side is `localhost`, so sshd reaches a server bound to ::1 or 127.0.0.1. */
+/**
+ * Forwards box ports to this machine. The box side is `localhost`, so sshd reaches a server bound to ::1 or 127.0.0.1.
+ * Only dev servers announce their URL: test runs start throwaway servers whose addresses are noise.
+ */
 class Forwards {
   private readonly open = new Map<number, number>();
+  private readonly announce: boolean;
   /** Replaced when the run moves to a re-acquired box. */
   box: Box;
-  constructor(box: Box) { this.box = box; }
+  constructor(box: Box, announce: boolean) { this.box = box; this.announce = announce; }
   async add(remote: number) {
     if (this.open.has(remote)) return;
     const local = await freePort(remote).catch(() => null);
@@ -134,7 +138,7 @@ class Forwards {
     const spec = `localhost:${local}:localhost:${remote}`;
     if (!(await sshControl(this.box.ssh, "forward", ["-L", spec]))) return note(`could not forward port ${remote}`);
     this.open.set(remote, local);
-    note(`http://localhost:${local}${local === remote ? "" : ` (box port ${remote})`}`);
+    if (this.announce) note(`http://localhost:${local}${local === remote ? "" : ` (box port ${remote})`}`);
   }
   async remove(remote: number) {
     const local = this.open.get(remote);
@@ -162,7 +166,8 @@ class Forwards {
  * ran nothing for it. `lost`: the run may have started; never rerun it.
  */
 type Attempt =
-  | { kind: "done"; code: number }
+  /** `setUp`: the box ran setup for this run, so it is warm enough to save as a template. */
+  | { kind: "done"; code: number; setUp?: boolean }
   | { kind: "no-agent" }
   | { kind: "unreachable"; detail: string }
   | { kind: "lost"; detail: string };
@@ -182,11 +187,24 @@ async function retrying<T>(task: () => Promise<T>, deadline: () => number): Prom
   }
 }
 
+const pushedKey = (box: Box, worktree: Worktree) => digest(`${box.name} ${box.ssh.host} ${worktree.repoKey}`);
+
 /** Pushes a state under a ref of its own, so concurrent runs never contend for a ref lock. */
-async function push(box: Box, worktree: Worktree, sha: string): Promise<string> {
-  const ref = `refs/vs/${worktree.key}/incoming/${Date.now().toString(36)}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+async function push(box: Box, worktree: Worktree, sha: string, ref = `refs/vs/${worktree.key}/incoming/${Date.now().toString(36)}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`): Promise<string> {
   await git(worktree.path, ["push", "-q", "--no-verify", repoUrl(box.ssh, worktree.repoKey), `+${sha}:${ref}`], { env: gitEnv(box) });
+  const pushed = readState<string[]>("pushed", pushedKey(box, worktree)) ?? [];
+  writeState("pushed", pushedKey(box, worktree), [...pushed.filter((known) => known !== sha).slice(-49), sha]);
   return ref;
+}
+
+/**
+ * Sends the snapshot while the agent installs, so a box that already has the
+ * repository rarely asks for it. One ref per worktree keeps the box's refs
+ * bounded; a push that loses a race for it only means the box asks again.
+ */
+async function pushEarly(box: Box, worktree: Worktree, sha: string): Promise<{ box: Box; ref: string } | null> {
+  if (readState<string[]>("pushed", pushedKey(box, worktree))?.includes(sha)) return null;
+  return { box, ref: await push(box, worktree, sha, `refs/vs/${worktree.key}/early`) };
 }
 
 /** Contents this machine last received from a box, per path: a file still holding one was not edited here. */
@@ -229,6 +247,8 @@ interface Session {
   readonly box: Box;
   readonly needs: Requirements;
   readonly snap: Snapshot;
+  /** The snapshot pushed before the run started, if that push succeeded. */
+  readonly early: Promise<{ box: Box; ref: string } | null>;
   readonly token: string | null;
   readonly keepAlive: (box: Box) => Promise<void>;
   readonly recover: (box: Box) => Promise<Box>;
@@ -248,7 +268,7 @@ interface LinkEnd { readonly code: number; readonly stderr: string; readonly gon
  * box, which outlives a dropped link and stops the run only on `bye` or when
  * this side has been silent for LEASE_MS.
  */
-async function attempt({ inv, box: firstBox, needs, snap, token, keepAlive, recover, input }: Session): Promise<Attempt> {
+async function attempt({ inv, box: firstBox, needs, snap, early, token, keepAlive, recover, input }: Session): Promise<Attempt> {
   const { worktree } = inv;
   const agent = agentDigest(agentFiles());
   const runId = `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;
@@ -260,9 +280,9 @@ async function attempt({ inv, box: firstBox, needs, snap, token, keepAlive, reco
     origin, originToken: token, state: snap.commit, head: snap.head, argv: inv.argv, script: inv.script,
     env: runEnv(inv.env, needs), needs,
   };
-  const forwards = new Forwards(box);
+  const forwards = new Forwards(box, needs.watch || Boolean(process.env.VIBESTACK_REMOTE_DEBUG));
   /** Written by frame handlers; read after the run ends. */
-  const ending: { record: RunRecord | null; fatal: string | null; applyError: string | null } = { record: null, fatal: null, applyError: null };
+  const ending: { record: RunRecord | null; fatal: string | null; applyError: string | null; setUp: boolean } = { record: null, fatal: null, applyError: null, setUp: false };
   let lastState = snap.commit;
   let work = Promise.resolve();
   const queue = (task: () => Promise<void>) => { work = work.then(task).catch((error: unknown) => note(String((error as Error).message))); };
@@ -295,10 +315,14 @@ async function attempt({ inv, box: firstBox, needs, snap, token, keepAlive, reco
     switch (frame.t) {
       case "out": process.stdout.write(Buffer.from(frame.data, "base64")); break;
       case "err": process.stderr.write(Buffer.from(frame.data, "base64")); break;
-      case "phase": note(frame.phase === "setup" || frame.phase === "provision" ? `${frame.phase}: ${frame.detail}` : frame.detail); break;
+      case "phase":
+        if (frame.phase === "setup") ending.setUp = true;
+        note(frame.phase === "setup" || frame.phase === "provision" ? `${frame.phase}: ${frame.detail}` : frame.detail);
+        break;
       case "need": queue(async () => {
         try {
-          toBox({ t: "pushed", state: frame.state, ref: await retrying(() => push(box, worktree, frame.state), budget) });
+          const sent = frame.state === snap.commit ? await early : null;
+          toBox({ t: "pushed", state: frame.state, ref: sent?.box === box ? sent.ref : await retrying(() => push(box, worktree, frame.state), budget) });
         } catch (error) {
           ending.fatal = `could not send the worktree to the box: ${(error as Error).message}`;
           bye();
@@ -471,7 +495,7 @@ async function attempt({ inv, box: firstBox, needs, snap, token, keepAlive, reco
   await work;
   await forwards.closeAll();
   if (outcome) return outcome;
-  const { record, fatal, applyError } = ending;
+  const { record, fatal, applyError, setUp } = ending;
   if (record) {
     appendRun(record, box, worktree);
     explain(record);
@@ -479,7 +503,7 @@ async function attempt({ inv, box: firstBox, needs, snap, token, keepAlive, reco
       note(`the command finished but its files could not be brought back: ${applyError}`);
       return { kind: "done", code: record.exitCode || 1 };
     }
-    return { kind: "done", code: record.exitCode };
+    return { kind: "done", code: record.exitCode, setUp };
   }
   note(`box error: ${fatal}`);
   return { kind: "done", code: 1 };
@@ -492,8 +516,15 @@ function appendRun(record: RunRecord, box: Box, worktree: Worktree) {
 
 function explain(record: RunRecord) {
   if (record.outcome === "oom") {
-    note(`out of memory: ${record.script ?? record.argv.join(" ")} hit its ${gb(record.limitBytes)} GB limit (box has ${gb(record.boxMemoryBytes)} GB). ` +
-      `Raise remote.${record.script ? `commands.${record.script}.` : ""}memoryGb in vibestack.json.`);
+    const command = record.script ?? record.argv.join(" ");
+    const key = `remote.${record.script ? `commands.${record.script}.` : ""}memoryGb`;
+    // A limit the box capped, or one near the box's size, cannot be raised: the box is the constraint.
+    if (record.requestedBytes > record.limitBytes || record.limitBytes >= 0.85 * record.boxMemoryBytes) {
+      note(`out of memory: the box (${gb(record.boxMemoryBytes)} GB) is too small for ${command}, which asked for ${gb(record.requestedBytes)} GB. ` +
+        `Raise the boat plan for a larger box, or set a smaller ${key} in vibestack.json.`);
+    } else {
+      note(`out of memory: ${command} hit its ${gb(record.limitBytes)} GB limit (box has ${gb(record.boxMemoryBytes)} GB). Raise ${key} in vibestack.json.`);
+    }
   }
   if (record.waitedMs > 5000) note(`waited ${(record.waitedMs / 1000).toFixed(0)}s for memory on the box`);
 }
@@ -501,27 +532,82 @@ function explain(record: RunRecord) {
 const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 export const indexFileOf = (worktree: Worktree) => path.join(worktree.gitDir, "vibestack-remote.index");
 
-/** Resolves the box this worktree runs on, using the project's requirements for the script. */
-export async function acquireBox(worktree: Worktree, needs: Requirements): Promise<{ box: Box; provider: Provider; want: BoxWant; machine: MachineConfig }> {
+/**
+ * Resolves the box this worktree runs on, sized for the project's largest
+ * remote command: a worktree keeps one box, so sizing it for whichever command
+ * happened to run first would leave later, larger ones without room.
+ */
+export async function acquireBox(worktree: Worktree): Promise<{ box: Box; provider: Provider; want: BoxWant; machine: MachineConfig }> {
   const machine = loadMachine();
   const marker = readMarker(worktree);
   const provider = providerFor(machine, marker);
-  const want: BoxWant = { worktree, memoryBytes: needs.memoryBytes, cpus: needs.cpus, pinned: marker?.box ?? null };
+  const want: BoxWant = { worktree, ...boxRequirements(projectLayers(worktree)), pinned: marker?.box ?? null };
   return { box: await provider.acquire(want), provider, want, machine };
 }
 
+const exists = (root: string, file: string) => fs.existsSync(path.join(root, file));
+const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
+
+/** Provisioning for a project that names none: Dafny for vibestack's proofs, Chromium when it uses Playwright. */
+export function defaultProvision(root: string): string[] {
+  const manifest = JSON.parse(readText(path.join(root, "package.json")) || "{}") as Record<string, Record<string, string> | undefined>;
+  const usesVibestack = ["dependencies", "devDependencies"].some((field) => manifest[field]?.vibestack !== undefined);
+  return [
+    ...(exists(root, "vibestack/spec.ts") ? ["node vibestack/spec.ts doctor --install-dafny"] : usesVibestack ? ["pnpm exec vibestack doctor --install-dafny"] : []),
+    ...(readText(path.join(root, "pnpm-lock.yaml")).includes("playwright") ? ["pnpm exec playwright install --with-deps chromium"] : []),
+  ];
+}
+
+/** Says which submodules hold changes the box will not see: it checks out their committed state. */
+async function noteSubmodules(worktree: Worktree) {
+  if (!exists(worktree.path, ".gitmodules")) return;
+  const paths = (await git(worktree.path, ["submodule", "status"])).toString().split("\n").flatMap((line) => line.slice(1).trim().split(" ")[1] ?? []);
+  if (!paths.length) return;
+  // Lists a submodule whose checkout moved off the recorded commit (`+` in its status) or whose files changed.
+  const changed = (await git(worktree.path, ["diff", "--name-only", "--ignore-submodules=none", "HEAD", "--", ...paths])).toString().trim();
+  if (changed) note(`uncommitted changes in ${changed.split("\n").join(", ")} are not sent to the box`);
+}
+
+/** Whether this repository needs no template from this provider: it has one, or the provider keeps boxes warm itself. */
+const templated = (provider: Provider, repoKey: string) => {
+  const entry = loadMachine().providers[provider.name];
+  return entry?.kind !== "boat" || Boolean(entry.templates?.[repoKey]);
+};
+
+/** Saves a box that ran setup as the repository's boat template, once per repository, so new worktrees start with it done. */
+export function saveTemplateOnce(provider: Provider, box: Box, worktree: Worktree): Promise<string | null> {
+  if (templated(provider, worktree.repoKey)) return Promise.resolve(null);
+  return withLocalLock(`template-${worktree.repoKey}`, async () => (templated(provider, worktree.repoKey) ? null : provider.saveTemplate(box, worktree)));
+}
+
+/** Saves the template in a detached process: snapshotting takes minutes and the agent waits on this command's exit. */
+function saveTemplateLater(worktree: Worktree) {
+  const cli = path.join(import.meta.dirname, import.meta.filename.endsWith(".js") ? "cli.js" : "cli.ts");
+  spawn(process.execPath, [cli, "template", "--if-missing"], { cwd: worktree.path, detached: true, stdio: "ignore" }).unref();
+  note("saving a boat template in the background so new worktrees start warm");
+}
+
 export async function runRemote(inv: Invocation): Promise<number> {
-  const needs = requirementsFor(projectLayers(inv.worktree), inv.script);
+  const layers = projectLayers(inv.worktree);
+  const named = requirementsFor(layers, inv.script);
+  const needs = layers.some((layer) => layer.provision) ? named : { ...named, provision: defaultProvision(inv.worktree.path) };
   const indexFile = indexFileOf(inv.worktree);
+  // `needs.include` only: outputs are never sent, they only come back.
   const [snap, acquired] = await Promise.all([
     snapshot({ worktree: inv.worktree.path, indexFile }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES }),
-    acquireBox(inv.worktree, needs).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: error as Error })),
+    acquireBox(inv.worktree).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: error as Error })),
+    noteSubmodules(inv.worktree).catch(() => undefined),
   ]);
   debug(`snapshot ${snap.commit.slice(0, 8)}, box ${acquired.ok ? acquired.value.box.name : "none"}`);
   if (snap.skipped.length) note(`not sent (over 50 MB): ${snap.skipped.join(", ")}`);
   if (!acquired.ok) return unavailable(inv, acquired.error.message);
   let { box } = acquired.value;
   const { provider, want, machine } = acquired.value;
+  // The token is only for the box's first fetch of this repository's history.
+  const seededKey = digest(`${box.name} ${box.ssh.host} ${inv.worktree.repoKey}`);
+  const seeded = Boolean(readState("seeded", seededKey));
+  // Only into a repository the box already holds: an unseeded one would take the whole history over this link.
+  const early = seeded ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
   await provider.keepAlive(box, want).catch(() => undefined);
   try {
     await installAgent(box, machine, false);
@@ -530,9 +616,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
     try { await installAgent(box, machine, true); } catch { return unavailable(inv, (error as Error).message); }
   }
   debug("agent ready");
-  // The token is only for the box's first fetch of this repository's history.
-  const seededKey = digest(`${box.name} ${box.ssh.host} ${inv.worktree.repoKey}`);
-  const token = readState("seeded", seededKey) ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
+  const token = seeded ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
   // stdin: piped input reaches the command; a terminal's stays here.
   const input: Input | null = process.stdin.isTTY ? null : { chunks: [], ended: false, sink: null };
   if (input) {
@@ -542,16 +626,18 @@ export async function runRemote(inv: Invocation): Promise<number> {
   try {
     for (let tries = 0; tries < 2; tries++) {
       const result = await attempt({
-        inv, box, needs, snap, token, input,
+        inv, box, needs, snap, early, token, input,
         keepAlive: (current) => provider.keepAlive(current, want),
         recover: async (failed) => (box = await provider.recover(want, failed)),
       });
       if (result.kind === "done") {
         writeState("seeded", seededKey, { at: new Date().toISOString() });
+        if (result.code === 0 && result.setUp && !templated(provider, inv.worktree.repoKey)) saveTemplateLater(inv.worktree);
         return result.code;
       }
       if (result.kind === "lost") {
-        note(`lost the box after the command started (${result.detail}); the box stops it within ${Math.round(LEASE_MS / 60_000)} min and it is not rerun`);
+        note(`lost the box after the command started (${result.detail}); the box stops it within ${Math.round(LEASE_MS / 60_000)} min and it is not rerun. ` +
+          "Wait a minute and retry once.");
         return EXIT_UNAVAILABLE;
       }
       if (result.kind === "unreachable") return unavailable(inv, result.detail);
@@ -571,7 +657,7 @@ async function unavailable(inv: Invocation, why: string): Promise<number> {
     return runLocal(inv.argv, inv.cwd);
   }
   note(`no box available: ${why}`);
-  note("run `vibestack-remote doctor`, or run this command locally with VIBESTACK_REMOTE=off");
+  note("wait a minute and retry once; `vibestack-remote doctor` says what is wrong if it fails again");
   return EXIT_UNAVAILABLE;
 }
 

@@ -174,7 +174,7 @@ describe("project", () => {
       .toEqual({ where: "remote", argv: ["pnpm", "-C", "apps/web", "run", "test:browser", "--", "-t", "x"], script: "test:browser" });
     expect(route("pnpx", ["cowsay", "hi"], needs)).toEqual({ where: "remote", argv: ["pnpm", "dlx", "cowsay", "hi"], script: "cowsay" });
     expect(route("npx", ["-y", "quint", "verify"], needs)).toEqual({ where: "remote", argv: ["npx", "-y", "quint", "verify"], script: "quint" });
-    expect(route("vsr", ["node", "vibestack/spec.ts", "check"], needs)).toEqual({ where: "remote", argv: ["node", "vibestack/spec.ts", "check"], script: null });
+    expect(route("vsr", ["node", "vibestack/spec.ts", "check"], needs)).toEqual({ where: "remote", argv: ["node", "vibestack/spec.ts", "check"], script: "node" });
     expect(scriptOf("pnpm", ["--filter", "web", "build"])).toBe("build");
     expect(route("pnpm", ["exec", "vibestack", "remote", "enable"], needs)).toEqual({ where: "local" });
     expect(route("vsr", ["node", "vibestack/spec.ts", "remote", "status"], needs)).toEqual({ where: "local" });
@@ -251,6 +251,18 @@ describe("run links", () => {
     return { child, lines, send, frames, find, closed };
   }
 
+  /** A first link that starts `request` as `runId` and, like the client, acknowledges the run. */
+  async function startRun(home: string, runId: string, request: RunRequest, acknowledge = true) {
+    const first = link(home, runId, true, acknowledge);
+    first.send({ t: "hello", seen: 0 });
+    first.send({ t: "start", run: request }, 1);
+    if (acknowledge) {
+      await until(() => first.lines.find(isAck), "the box's ack");
+      first.send({ t: "ack", n: 0 });
+    }
+    return first;
+  }
+
   const text = (frames: readonly Numbered<FromBox>[]) =>
     frames.map(({ frame }) => (frame.t === "out" ? Buffer.from(frame.data, "base64").toString() : "")).join("");
   const records = (home: string): RunRecord[] => {
@@ -261,11 +273,7 @@ describe("run links", () => {
 
   it("keeps a run going through a dropped link and replays exactly what the client missed", async () => {
     const { home, request, worktree } = boxFor("for i in 1 2 3 4 5 6; do echo $i; sleep 0.3; done; echo done > out.txt");
-    const first = link(home, "drop-1", true);
-    first.send({ t: "hello", seen: 0 });
-    first.send({ t: "start", run: request }, 1);
-    await until(() => first.lines.find(isAck), "the box's ack");
-    first.send({ t: "ack", n: 0 });
+    const first = await startRun(home, "drop-1", request);
     await until(() => (text(first.frames()).includes("2\n") ? true : undefined), "output 2");
     first.child.kill("SIGKILL");
     await first.closed;
@@ -289,11 +297,7 @@ describe("run links", () => {
 
   it("stops the run of a client that goes silent, after the lease", async () => {
     const { home, request, worktree } = boxFor("echo started; sleep 20; touch late");
-    const first = link(home, "silent-1", true);
-    first.send({ t: "hello", seen: 0 });
-    first.send({ t: "start", run: request }, 1);
-    await until(() => first.lines.find(isAck), "the box's ack");
-    first.send({ t: "ack", n: 0 });
+    const first = await startRun(home, "silent-1", request);
     await until(() => (text(first.frames()).includes("started") ? true : undefined), "the command to start");
     first.child.kill("SIGKILL");
     const record = await until(() => records(home).find((r) => r.runId === "silent-1"), "the cancelled record");
@@ -308,9 +312,7 @@ describe("run links", () => {
 
   it("reports a command that cannot start as a failed run, and the box stays up", async () => {
     const { home, request } = boxFor("true");
-    const first = link(home, "nostart-1", true);
-    first.send({ t: "hello", seen: 0 });
-    first.send({ t: "start", run: { ...request, argv: ["no-such-program-vsr"] } }, 1);
+    const first = await startRun(home, "nostart-1", { ...request, argv: ["no-such-program-vsr"] });
     const exit = await until(() => first.find("exit"), "the exit frame");
     expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "failed", exitCode: 127 });
     first.send({ t: "bye" }, 2);
@@ -319,9 +321,7 @@ describe("run links", () => {
 
   it("runs none of the user's commands for a client that never acknowledged the run", async () => {
     const { home, request, worktree } = boxFor("touch ran", ["touch setup-ran"]);
-    const first = link(home, "gate-1", true, false);
-    first.send({ t: "hello", seen: 0 });
-    first.send({ t: "start", run: request }, 1);
+    const first = await startRun(home, "gate-1", request, false);
     await until(() => first.find("synced"), "synced");
     first.child.kill("SIGKILL");
     await until(() => (fs.existsSync(path.join(home, ".vibestack", "runs")) && runsLeft(home).length === 0 ? true : undefined), "the owner to give up");

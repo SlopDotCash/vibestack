@@ -44,8 +44,13 @@ export interface RunRecord {
   readonly waitedMs: number;
   readonly setupMs: number;
   readonly durationMs: number;
+  /** The run's memory need before the box capped it at limitBytes. */
+  readonly requestedBytes: number;
   readonly limitBytes: number;
+  /** The highest RSS sum of the run's processes, sampled each second: what the command itself needs. */
   readonly peakBytes: number;
+  /** The run's cgroup memory.peak, page cache included; 0 when the run had no scope. */
+  readonly cgroupPeakBytes: number;
   readonly boxMemoryBytes: number;
   readonly endedAt: string;
 }

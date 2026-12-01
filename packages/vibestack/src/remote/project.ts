@@ -19,6 +19,8 @@ export interface RemoteProject {
   commands?: Record<string, CommandOverride>;
   /** Ignored paths that travel both ways: secret files, outputs you want back. */
   include?: string[];
+  /** Ignored paths that only come back from the box: generated files the laptop never sends. */
+  outputs?: string[];
   /** Names of environment variables copied from the invoking shell. */
   env?: string[];
   /** Run in the box worktree before a command when `setupInputs` changed. */
@@ -30,12 +32,16 @@ export interface RemoteProject {
 }
 
 export interface Requirements {
+  /** The run's memory limit. */
   readonly memoryBytes: number;
+  /** What the box sets aside to admit the run: the limit when the project named one, else at most 2 GB. */
+  readonly reserveBytes: number;
   readonly cpus: number;
   readonly watch: boolean;
   readonly local: boolean;
   readonly timeoutMs: number;
   readonly include: readonly string[];
+  readonly outputs: readonly string[];
   readonly envNames: readonly string[];
   readonly setup: readonly string[];
   readonly setupInputs: readonly string[];
@@ -43,19 +49,20 @@ export interface Requirements {
 }
 
 export const DEFAULTS = {
-  memoryGb: 8,
+  memoryGb: 6,
   cpus: 4,
   include: ["**/.env", "**/.env.*", "**/.dev.vars", "**/.dev.vars.*"],
+  outputs: ["gen/**", "**/gen/**"],
   setup: ["pnpm install --frozen-lockfile --prefer-offline"],
   setupInputs: ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", ".npmrc", "patches/**"],
   timeoutMinutes: 120,
 } as const;
 
-const WATCHED = /^(?:dev|start|serve|preview|studio|storybook|watch)(?::|$)/;
+const WATCHED = /(?:^|:)(?:dev|start|serve|preview|studio|storybook|watch)(?::|$)/;
 const GB = 1024 ** 3;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "env", "setup", "setupInputs", "provision", "timeoutMinutes"]);
+const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "timeoutMinutes"]);
 const OVERRIDE_KEYS = new Set(["memoryGb", "cpus", "watch", "local"]);
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -89,7 +96,7 @@ export function parseRemoteProject(raw: unknown, source: string, mode: "strict" 
       case "memoryGb": out.memoryGb = positive(value, key, source, 4096); break;
       case "cpus": out.cpus = positive(value, key, source, 512); break;
       case "timeoutMinutes": out.timeoutMinutes = positive(value, key, source, 7 * 24 * 60); break;
-      case "include": case "setupInputs": out[key] = strings(value, key, source, relativeGlob); break;
+      case "include": case "outputs": case "setupInputs": out[key] = strings(value, key, source, relativeGlob); break;
       case "env": out.env = strings(value, key, source, (name) => ENV_NAME.test(name)); break;
       case "setup": case "provision": out[key] = strings(value, key, source); break;
       case "commands": {
@@ -122,17 +129,32 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
   const merged: RemoteProject = Object.assign({}, ...layers);
   const overrides = layers.map((layer) => ({ ...layer.commands?.["*"], ...(script ? layer.commands?.[script] : undefined) }));
   const override: CommandOverride = Object.assign({}, ...overrides);
+  const memoryBytes = Math.round((override.memoryGb ?? merged.memoryGb ?? DEFAULTS.memoryGb) * GB);
   return {
-    memoryBytes: Math.round((override.memoryGb ?? merged.memoryGb ?? DEFAULTS.memoryGb) * GB),
+    memoryBytes,
+    // Most runs peak well below their limit; reserving all of it would admit few at a time.
+    reserveBytes: override.memoryGb === undefined ? Math.min(memoryBytes, 2 * GB) : memoryBytes,
     cpus: override.cpus ?? merged.cpus ?? DEFAULTS.cpus,
     watch: override.watch ?? (script !== null && WATCHED.test(script)),
     local: override.local ?? false,
     timeoutMs: (merged.timeoutMinutes ?? DEFAULTS.timeoutMinutes) * 60_000,
     include: merged.include ?? DEFAULTS.include,
+    outputs: merged.outputs ?? DEFAULTS.outputs,
     envNames: merged.env ?? [],
     setup: merged.setup ?? DEFAULTS.setup,
     setupInputs: merged.setupInputs ?? DEFAULTS.setupInputs,
     provision: merged.provision ?? [],
+  };
+}
+
+/** The box this project needs: room for its largest remote command, so the box is sized once, not per command. */
+export function boxRequirements(layers: readonly RemoteProject[]): { memoryBytes: number; cpus: number } {
+  const merged: RemoteProject = Object.assign({}, ...layers);
+  const names = new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})));
+  const needs = [...names].map((name) => requirementsFor(layers, name)).filter((need) => !need.local);
+  return {
+    memoryBytes: Math.max(Math.round((merged.memoryGb ?? DEFAULTS.memoryGb) * GB), ...needs.map((need) => need.memoryBytes)),
+    cpus: Math.max(merged.cpus ?? DEFAULTS.cpus, ...needs.map((need) => need.cpus)),
   };
 }
 
@@ -166,10 +188,11 @@ export function pnpmSubcommand(args: readonly string[]): { name: string | null; 
 
 /** The name `commands` overrides are looked up by. */
 export function scriptOf(tool: Tool, args: readonly string[]): string | null {
-  if (tool === "vsr") return null;
+  if (tool === "vsr") return args[0]?.split("/").at(-1) ?? null;
   if (tool !== "pnpm") return args.find((arg) => !arg.startsWith("-")) ?? null;
   const { name, index } = pnpmSubcommand(args);
   if (name === "run" || name === "run-script") return pnpmSubcommand(args.slice(index + 1)).name;
+  if (name === "exec" || name === "dlx") return args.slice(index + 1).find((arg) => !arg.startsWith("-")) ?? null;
   return name;
 }
 
