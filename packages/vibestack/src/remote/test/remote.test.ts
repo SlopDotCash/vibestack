@@ -332,20 +332,23 @@ describe("run links", () => {
 
 describe("lock", () => {
   it("lets one process at a time past a lock whose holder died, however many take it over at once", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
-    dirs.push(dir);
-    const lock = path.join(dir, "lock");
     const dead = spawn(process.execPath, ["-e", ""]);
     await new Promise((resolve) => dead.on("close", resolve));
-    fs.mkdirSync(lock);
-    fs.writeFileSync(path.join(lock, "pid"), String(dead.pid));
-    const body = `import fs from "node:fs"; import { withLock } from ${JSON.stringify(path.join(import.meta.dirname, "..", "lock.ts"))};
-      await withLock(${JSON.stringify(lock)}, async () => { fs.writeFileSync(${JSON.stringify(path.join(dir, "inside"))}, "", { flag: "wx" }); await new Promise((r) => setTimeout(r, 30)); fs.rmSync(${JSON.stringify(path.join(dir, "inside"))}); });`;
-    const codes = await Promise.all(Array.from({ length: 8 }, () => new Promise<number | null>((resolve) => {
-      spawn(process.execPath, ["--input-type=module", "-e", body], { stdio: "ignore" }).on("close", resolve);
-    })));
-    expect(codes).toEqual(Array(8).fill(0));
-    expect(fs.existsSync(lock)).toBe(false);
+    for (let round = 0; round < 4; round++) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+      dirs.push(dir);
+      const lock = path.join(dir, "lock");
+      fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "pid"), String(dead.pid));
+      const inside = JSON.stringify(path.join(dir, "inside"));
+      const body = `import fs from "node:fs"; import { withLock } from ${JSON.stringify(path.join(import.meta.dirname, "..", "lock.ts"))};
+        await withLock(${JSON.stringify(lock)}, async () => { fs.writeFileSync(${inside}, "", { flag: "wx" }); await new Promise((r) => setTimeout(r, 30)); fs.rmSync(${inside}); });`;
+      const codes = await Promise.all(Array.from({ length: 8 }, () => new Promise<number | null>((resolve) => {
+        spawn(process.execPath, ["--input-type=module", "-e", body], { stdio: "ignore" }).on("close", resolve);
+      })));
+      expect({ round, codes }).toEqual({ round, codes: Array(8).fill(0) });
+      expect(fs.readdirSync(dir)).toEqual([]);
+    }
   }, 60_000);
 });
 
