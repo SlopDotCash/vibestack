@@ -78,8 +78,10 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
   const since = script && stamp([script]);
   const id = installed ? installed.id && installed.id + (script ? ` ${executableDigest(script)}` : "") : await verifierIdentity();
   const evaluates = (tool === "quint" || tool === "simulator") && args[0] === "run";
-  const keyTail = [JSON.stringify(args), ...Object.keys(files).sort().flatMap((f) => [f, files[f].key])];
-  let at = await entry(memory.root, "action", [id, ...keyTail], evaluates);
+  const inputs = Object.keys(files).sort();
+  const subject = [tool, args[0], ...inputs].join(" ");
+  const key = { args: JSON.stringify(args), ...Object.fromEntries(inputs.map((f) => [`input ${f}`, files[f].key])) };
+  let at = await entry(memory.root, "action", subject, { program: id, ...key }, evaluates);
   const known = recall<Ran>(memory, at);
   if (known) return known;
   if (installed && !verifyIsolatedProgram(installed)) {
@@ -90,7 +92,7 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
       throw new InstallationChanged();
     }
     const recoveredId = installed.id && installed.id + (script ? ` ${executableDigest(script)}` : "");
-    if (recoveredId !== id) at = await entry(memory.root, "action", [recoveredId, ...keyTail], evaluates);
+    if (recoveredId !== id) at = await entry(memory.root, "action", subject, { program: recoveredId, ...key }, evaluates);
   }
   const temporary = typeof dir !== "string";
   const where = temporary ? fs.mkdtempSync(path.join(os.tmpdir(), dir.tempPrefix)) : path.resolve(memory.root, dir);

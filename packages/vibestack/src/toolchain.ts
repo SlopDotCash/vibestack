@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { executableDigest, InstallationChanged, lasting } from "./installed.ts";
-import { exec, findDafny, formatStamp, NEEDS_DAFNY, onPath, stamp } from "./run.ts";
+import { exec, findDafny, formatStamp, NEEDS_DAFNY, stamp } from "./run.ts";
 import { sha } from "./util.ts";
 
 type Stamps = Iterable<readonly [string, string]>;
@@ -202,40 +202,38 @@ export async function readDafnyIdentity(inst: DafnyInstall | undefined, onComput
 
 class SolverUnavailable extends Error {}
 
+/**
+ * The solvers bundled with the Dafny in use, the one Dafny 4.11 is tested with first: never a solver the PATH finds,
+ * which differs from shell to shell and would prove the same text again under another identity.
+ */
 export function solverCandidates(): string[] {
   const dafny = findDafny();
-  const z3 = onPath("z3");
-  const candidates: string[] = [];
-  if (dafny) {
-    const real = fs.realpathSync(dafny);
-    for (const dir of [path.dirname(real), path.join(path.dirname(real), "..", "libexec")]) {
-      const bundled = path.join(dir, "z3", "bin");
-      if (!fs.existsSync(bundled)) continue;
-      const preferred = (name: string) => name.includes("4.12.1") ? 0 : name.includes("4.8.5") ? 1 : 2;
-      candidates.push(...fs.readdirSync(bundled).filter((name) => /^z3(-\d+(\.\d+)*)?(\.exe)?$/.test(name))
-        .sort((a, b) => preferred(a) - preferred(b) || a.localeCompare(b)).map((name) => path.join(bundled, name)));
-    }
-  }
-  if (z3) candidates.push(z3);
-  return candidates;
+  if (!dafny) return [];
+  const real = fs.realpathSync(dafny);
+  const preferred = (name: string) => name.includes("4.12.1") ? 0 : name.includes("4.8.5") ? 1 : 2;
+  return [path.dirname(real), path.join(path.dirname(real), "..", "libexec")].map((dir) => path.join(dir, "z3", "bin")).filter((bundled) => fs.existsSync(bundled))
+    .flatMap((bundled) => fs.readdirSync(bundled).filter((name) => /^z3(-\d+(\.\d+)*)?(\.exe)?$/.test(name))
+      .sort((a, b) => preferred(a) - preferred(b) || a.localeCompare(b)).map((name) => path.join(bundled, name)));
 }
 
 export const solverStamp = (candidates: string[]) => JSON.stringify(candidates.map((file) => [file, fileStamp(file), fileStamp(file, false)]));
 
+/**
+ * The solver a proof runs: the first of the bundled ones, by name alone. One that cannot say its version, as a busy
+ * machine can make it, stops the proof stage for this check rather than proving with the next one under another identity.
+ */
 export async function resolveSolver(onCandidates?: (stampText: string) => void): Promise<{ path: string; version: string }> {
   const candidates = solverCandidates();
   onCandidates?.(solverStamp(candidates));
-  for (const candidate of candidates) {
-    try {
-      const real = fs.realpathSync(candidate);
-      const { value, keep } = lasting(`z3 --version ${candidate}`, [candidate, real]);
-      if (value) return { path: real, version: value };
-      const result = await exec(candidate, ["--version"], path.dirname(candidate));
-      const version = result.status === 0 && !result.stopped && result.stdout.match(/Z3 version (\d+\.\d+\.\d+)/)?.[1];
-      if (version) return { path: real, version: keep(version) };
-    } catch { /* try the next solver supplied by this installation */ }
-  }
-  throw new SolverUnavailable("the proof stage needs the Z3 solver bundled with Dafny or on the PATH");
+  const [chosen] = candidates;
+  if (!chosen) throw new SolverUnavailable(`the proof stage needs the Z3 solver bundled with Dafny 4.11, and ${findDafny() ?? "the Dafny found"} has none: run \`vibestack doctor --install-dafny\``);
+  const real = fs.realpathSync(chosen);
+  const { value, keep } = lasting(`z3 --version ${chosen}`, [chosen, real]);
+  if (value) return { path: real, version: value };
+  const result = await exec(chosen, ["--version"], path.dirname(chosen)).catch((error: Error) => ({ status: -1, stdout: "", stderr: error.message, stopped: undefined }));
+  const version = result.status === 0 && !result.stopped && result.stdout.match(/Z3 version (\d+\.\d+\.\d+)/)?.[1];
+  if (!version) throw new SolverUnavailable(`${chosen} did not say its version (${(result.stopped ?? result.stderr.trim()) || result.stdout.trim() || `status ${result.status}`}); check again`);
+  return { path: real, version: keep(version) };
 }
 
 export async function findVibelangBinary(): Promise<string | null> {

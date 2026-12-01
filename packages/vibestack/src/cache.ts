@@ -8,7 +8,7 @@ import { gunzipSync, zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { cacheDirectory } from "./config.ts";
 import { sha, tokenize } from "./util.ts";
 import { type Evaluator, installedEvaluator, executableDigest, InstallationChanged, LASTING, lasting, packageLocation, packageRoots } from "./installed.ts";
-import { findBin, findDafny, formatStamp, writeWhole } from "./run.ts";
+import { findBin, findDafny, formatStamp, NEEDS_DAFNY, writeWhole } from "./run.ts";
 import {
   cacheCredentials,
   type DafnyInstall,
@@ -700,12 +700,16 @@ function perDafny<T>(read: (inst: DafnyInstall | undefined) => Promise<T>, kept:
 /** The version of Dafny on the PATH, or why it could not be read: asked of Dafny only when its installation changed. */
 export const dafnyVersion = perDafny(readDafnyVersion, (r) => !r.problem);
 
-/** The verifier's launchers, managed assemblies, and any separately installed .NET host, by their bytes. */
-export const dafnyIdentity = perDafny(readDafnyIdentity);
+/** The verifier's version, launchers, managed assemblies, and any separately installed .NET host, by their bytes; read again while its version could not be. */
+export const dafnyIdentity = perDafny(readDafnyIdentity, (identity) => identity.version !== undefined);
 
-/** Dafny, told apart by its installation and the solver it is given. */
+/**
+ * Dafny, told apart by its installation and the solver it is given. A Dafny that could not say its version, as a busy
+ * machine can make it, has no identity in this check, rather than another one that names no version.
+ */
 export const verifierIdentity = perCheck(async () => {
   const [dafny, z3] = await Promise.all([dafnyIdentity(), solver()]);
+  if (dafny.version === undefined) throw new Error(`Dafny did not say its version; check again. ${NEEDS_DAFNY}`);
   return JSON.stringify({ dafny, z3: `${z3.version}:${executableDigest(z3.path)}`, platform: `${process.platform}:${process.arch}` });
 });
 export function dafnyLauncher() {
@@ -837,8 +841,8 @@ type Stage = (typeof STAGES)[number];
  * The versions and the verifier are read for each key, so a process that outlives a reinstall, as `watch` does, keys by
  * what is installed now.
  */
-const toolchains = new Map<string, Promise<string>>();
-async function toolchainId(root: string, stage: Stage): Promise<string | undefined> {
+const toolchains = new Map<string, Promise<Key | undefined>>();
+async function toolchainId(root: string, stage: Stage): Promise<Key | undefined> {
   const everything = stage === "tests" || stage === "traces" || stage === "explore";
   const proofVerifier = stage === "prove" ? await verifierIdentity() : "";
   const versions = (stage === "action" || stage === "prove" || stage === "simulate" ? []
@@ -854,21 +858,16 @@ async function toolchainId(root: string, stage: Stage): Promise<string | undefin
   const known = [stage, ...versions, verifier].join(" ");
   let id = toolchains.get(known);
   if (id) return id;
-  toolchains.set(known, (id = (async () => {
-    if (stage === "action") return `${stage} ${code([`action${ext}`, `run${ext}`])}`;
+  toolchains.set(known, (id = (async (): Promise<Key> => {
+    if (stage === "action") return { code: code([`action${ext}`, `run${ext}`]) };
     const node = `node@${process.versions.node}:${process.platform}:${process.arch}`;
-    if (stage === "prove") return [stage, node, code(closure("prove")), ...versions, verifier].join(" ");
-    if (stage === "simulate") return [stage, ...versions, node, code(closure("simulate", "units"))].join(" ");
-    if (stage === "types") {
-      const [typescript, vibelang] = versions;
-      const compiler = await findVibelangBinary();
-      const vibelangId = compiler ? `${vibelang}:${executableDigest(compiler)}` : "no vibelang";
-      return [stage, node, code(closure("run", "util")), typescript, vibelangId].join(" ");
-    }
-    const [quint, typescript, vibelang, ...rest] = versions;
+    if (stage === "prove") return { node, code: code(closure("prove")), lsc: versions[0], verifier };
+    if (stage === "simulate") return { quint: versions[0], node, code: code(closure("simulate", "units")) };
     const compiler = await findVibelangBinary();
-    const vibelangId = compiler ? `${vibelang}:${executableDigest(compiler)}` : "no vibelang";
-    return [stage, quint, node, code(stage === "explore" ? closure("explore") : [...tools.keys()]), typescript, vibelangId, ...rest, verifier].filter(Boolean).join(" ");
+    const vibelang = compiler ? `${versions[stage === "types" ? 1 : 2]}:${executableDigest(compiler)}` : "no vibelang";
+    if (stage === "types") return { node, code: code(closure("run", "util")), typescript: versions[0], vibelang };
+    const [quint, typescript, , lemmascript, quintProgram, lscProgram] = versions;
+    return { quint, node, code: code(stage === "explore" ? closure("explore") : [...tools.keys()]), typescript, vibelang, lemmascript, "quint program": quintProgram, "lsc program": lscProgram, verifier };
   })()));
   // A failed probe is not remembered: the next check probes again.
   id.catch(() => toolchains.delete(known));
@@ -886,8 +885,15 @@ export interface Memory {
   /** Actual receipt bytes, including writes pending installation certification. */
   captureReceipt?: (receipt: { name: string; bytes: Uint8Array }) => void;
 }
-/** An entry of `.spec-cache`: JSON, compressed, since a run of the simulator says megabytes. */
-interface Entry { name: string; file: string; reusable: boolean; evaluator?: Evaluator }
+/** What a key is made of, each part by its name. A part that cannot be known makes the entry one never reused. */
+export type Key = Record<string, string | undefined>;
+/** How an entry was keyed, as `cache why` reads it: what it is for, when it was written, and each part as it was, or a long part by its digest. */
+export interface Why { stage: Stage; subject: string; at: string; parts: Record<string, string> }
+/**
+ * An entry of `.spec-cache`, compressed, since a run of the simulator says megabytes: a line of JSON saying how it was
+ * keyed (`Why`), and the JSON of what it holds.
+ */
+interface Entry { name: string; file: string; reusable: boolean; evaluator?: Evaluator; why: Omit<Why, "at"> }
 const formats = [["zst", zstdDecompressSync], ["gz", gunzipSync]] as const;
 const primaryExtension = `.${formats[0][0]}`;
 const localCache = (root: string) => {
@@ -911,12 +917,27 @@ export async function withFormalCache<T>(directory: string, run: () => Promise<T
   return result;
 }
 
-export async function entry(root: string, stage: Stage, key: (string | undefined)[], evaluates = ["simulate", "tests", "traces", "explore"].includes(stage)): Promise<Entry> {
+const SHOWN_PART = 2048;
+const shownPart = (part: string | undefined) => part === undefined ? "(unknown)"
+  : part.length <= SHOWN_PART ? part : `sha256:${createHash("sha256").update(part).digest("hex").slice(0, 16)}/${part.length}`;
+
+/**
+ * The entry that remembers a result of `stage` for `subject`, under the tools that produce it and `key`. The subject
+ * names what the result is for across changes, a unit or a package, so that `cache why` can tell what changed between
+ * its entries; it is part of the key, which must still hold everything that decides the result.
+ */
+export async function entry(root: string, stage: Stage, subject: string, key: Key, evaluates = ["simulate", "tests", "traces", "explore"].includes(stage)): Promise<Entry> {
   const evaluator = evaluates ? evaluatorForCheck(root) : undefined;
-  const inputs = [await toolchainId(root, stage), ...evaluates ? [evaluator?.id] : [], ...key];
-  const reusable = inputs.every((input) => input !== undefined);
-  const name = `${stage}-${sha(...inputs.map((input) => input ?? "")).slice(0, 24)}.json${primaryExtension}`;
-  return { name, file: cacheFile(root, name), reusable, evaluator };
+  const toolchain = await toolchainId(root, stage);
+  const parts: Key = {
+    ...toolchain ? Object.fromEntries(Object.entries(toolchain).map(([name, part]) => [`toolchain.${name}`, part])) : { toolchain: undefined },
+    ...evaluates ? { evaluator: evaluator?.id } : {},
+    ...key,
+  };
+  const named = Object.entries(parts);
+  const reusable = named.every(([, part]) => part !== undefined);
+  const name = `${stage}-${sha(stage, subject, ...named.flatMap(([n, part]) => [n, part ?? ""])).slice(0, 24)}.json${primaryExtension}`;
+  return { name, file: cacheFile(root, name), reusable, evaluator, why: { stage, subject, parts: Object.fromEntries(named.map(([n, part]) => [n, shownPart(part)])) } };
 }
 const touchedByMemory = new WeakMap<Memory, Set<string>>();
 /** Entries are deleted when unused for a while (see collectGarbage), so a hit says the entry is in use. */
@@ -967,7 +988,10 @@ function readReceipt<T>(memory: Memory, { name, file }: Entry): T | undefined {
     }
     let value: T;
     try {
-      value = JSON.parse(decompress(bytes).toString("utf8")) as T;
+      const text = decompress(bytes).toString("utf8");
+      const held = text.indexOf("\n");
+      if (held < 0) throw new Error("an entry without its key");
+      value = JSON.parse(text.slice(held + 1)) as T;
     } catch {
       fs.rmSync(stored, { force: true });
       continue;
@@ -1005,7 +1029,7 @@ export function store(memory: Memory, raw: Entry, value: unknown, source?: { pro
   }
   const compact = projected && memory.actionProjection?.encode(value);
   const { name, file } = projected && compact !== undefined ? projected : raw;
-  const bytes = zstdCompressSync(JSON.stringify(compact === undefined ? value : compact));
+  const bytes = zstdCompressSync(`${JSON.stringify({ ...raw.why, at: new Date().toISOString() } satisfies Why)}\n${JSON.stringify(compact === undefined ? value : compact)}`);
   memory.used.add(name);
   memory.wrote = true;
   sharedCache(name)?.used.add(name);
@@ -1096,6 +1120,79 @@ function mainWorktreeCache(root: string, cache: string): string | undefined {
     return undefined;
   }
 }
+
+
+/** A part of a key that differs between two entries for one subject, by its path: a value inside a part that is JSON is told apart by its own path. */
+export interface Changed { part: string; before?: string; after?: string }
+/** An entry written for a subject that already had one: the result was produced again because these parts of its key changed. */
+export interface Miss { stage: Stage; subject: string; at: string; was: string; now: string; changed: Changed[] }
+
+function leaves(parts: Record<string, string>): Map<string, string> {
+  const found = new Map<string, string>();
+  const walk = (at: string, value: unknown) => {
+    if (value !== null && typeof value === "object") for (const [name, inner] of Object.entries(value)) walk(`${at}.${name}`, inner);
+    else found.set(at, typeof value === "string" ? value : JSON.stringify(value));
+  };
+  for (const [name, part] of Object.entries(parts)) {
+    let value: unknown = part;
+    if (/^[[{]/.test(part)) try { value = JSON.parse(part); } catch { /* a part that only looks like JSON is shown whole */ }
+    walk(name, value);
+  }
+  return found;
+}
+
+const isWhy = (value: unknown): value is Why => typeof value === "object" && value !== null
+  && "stage" in value && typeof value.stage === "string" && "subject" in value && typeof value.subject === "string"
+  && "at" in value && typeof value.at === "string" && "parts" in value && typeof value.parts === "object" && value.parts !== null
+  && Object.values(value.parts).every((part) => typeof part === "string");
+
+/** How each entry in the project's cache was keyed: its first line, or nothing for an entry that cannot be read. */
+function keyedEntries(root: string): { name: string; why: Why }[] {
+  const directory = cacheDirectory(root);
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory).filter((name) => ENTRY.test(name)).sort().flatMap((name) => {
+    const decompress = formats.find(([extension]) => name.endsWith(`.${extension}`))![1];
+    try {
+      const text = decompress(fs.readFileSync(path.join(directory, name))).toString("utf8");
+      const why: unknown = JSON.parse(text.slice(0, text.indexOf("\n")));
+      return isWhy(why) ? [{ name, why }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * Why the cache missed: for each entry written for a subject that already had one, the parts of its key that differ
+ * from the nearest earlier entry for that subject, and how often each part differed. A subject whose spec changed shows
+ * its input; one whose tools or verifier changed shows that part, down to the value inside it.
+ */
+export function explainMisses(root: string): { entries: number; misses: Miss[]; parts: Record<string, number> } {
+  const keyed = keyedEntries(root);
+  const subjects = new Map<string, typeof keyed>();
+  for (const e of keyed) {
+    const subject = `${e.why.stage}\0${e.why.subject}`;
+    const group = subjects.get(subject);
+    if (group) group.push(e);
+    else subjects.set(subject, [e]);
+  }
+  const misses: Miss[] = [];
+  for (const group of subjects.values()) {
+    const ordered = group.map((e) => ({ ...e, leaves: leaves(e.why.parts) })).sort((a, b) => a.why.at.localeCompare(b.why.at) || a.name.localeCompare(b.name));
+    for (const [i, later] of ordered.entries()) {
+      if (!i) continue;
+      const nearest = ordered.slice(0, i).map((earlier) => ({ earlier, changed: [...new Set([...earlier.leaves.keys(), ...later.leaves.keys()])]
+        .filter((part) => earlier.leaves.get(part) !== later.leaves.get(part))
+        .map((part) => ({ part, before: earlier.leaves.get(part), after: later.leaves.get(part) })) }))
+        .reduce((best, next) => next.changed.length < best.changed.length ? next : best);
+      misses.push({ stage: later.why.stage, subject: later.why.subject, at: later.why.at, was: nearest.earlier.name, now: later.name, changed: nearest.changed });
+    }
+  }
+  const parts: Record<string, number> = {};
+  for (const { changed } of misses) for (const { part } of changed) parts[part] = (parts[part] ?? 0) + 1;
+  return { entries: keyed.length, misses: misses.sort((a, b) => a.at.localeCompare(b.at)), parts };
+}
+
 
 /** Keep recent branches and profiles for a month, within the larger of 256 MiB and three times what this check uses; never evict this check's entries. */
 export function collectGarbage(memory: Memory) {

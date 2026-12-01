@@ -399,10 +399,16 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
   let reusable = true;
   let ordinary: Promise<Input | undefined> | undefined;
   const project = () => ordinary ??= ordinaryModelInput(spec, model).catch(() => { reusable = false; return undefined; });
-  const key = [...Object.keys(files).sort().map((f) => `${f}\0${files[f].key}`), model.guardHarness, ...(model.witness ? [model.witness.harness] : []),
-    ...(model.refusal ? [model.refusal.harness, String(REFUSAL_GUIDE_STEPS)] : []), spec.file, spec.rules.map((r) => `${r.key}\0${r.defs.join(" ")}`).join("\n"),
-    String([SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed])];
-  return remembered<Simulation>(memory, entry(memory.root, "simulate", key), async (memory) => {
+  const key = {
+    ...Object.fromEntries(Object.keys(files).sort().map((f) => [`input ${f}`, files[f].key])),
+    guard: model.guardHarness,
+    witness: model.witness?.harness ?? "",
+    refusal: model.refusal ? `${model.refusal.harness}\0${REFUSAL_GUIDE_STEPS}` : "",
+    spec: spec.file,
+    rules: spec.rules.map((r) => `${r.key}\0${r.defs.join(" ")}`).join("\n"),
+    profile: String([SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
+  };
+  return remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (memory) => {
     const mainInput = await project();
     const harness: Harness = mainInput ? { memory, model, files: { ...files, [modelFile]: mainInput }, reproduceIn } : { memory, model, files };
     const guided = model.witness && { memory, model, files: harnessFiles(spec, specs, model, model.witness), main: witnessFile(model.name) } satisfies Harness;

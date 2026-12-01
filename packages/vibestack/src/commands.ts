@@ -142,7 +142,7 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
         path.join(root, dir),
         machines,
         packageScripts(path.join(root, dir)),
-        (key, ran, keep) => remembered(memory, entry(root, "traces", [dir, key]), ran, keep),
+        (key, ran, keep) => remembered(memory, entry(root, "traces", dir, { inputs: key }), ran, keep),
         wrote,
         mode,
       )));
@@ -160,7 +160,7 @@ export async function runExploreCommand(root: string, mode: TestProfile = "norma
   const results = await runLockedCommand(root, mode, lockProject, (memory) =>
     mapCodeDirs(root, (dir) => explore(
       path.join(root, dir),
-      (key, ran, keep) => remembered(memory, entry(root, "explore", [dir, key]), ran, keep),
+      (key, ran, keep) => remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep),
       mode,
       root,
     )));

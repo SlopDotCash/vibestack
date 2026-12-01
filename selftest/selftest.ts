@@ -2633,7 +2633,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     const after = await runIsolated(root);
     assert.deepEqual(after.results, before.results, after.text);
     assert.deepEqual(entries(), initial);
-    for (const entry of entries()) assert.doesNotThrow(() => JSON.parse(zstdDecompressSync(fs.readFileSync(path.join(cache, entry))).toString("utf8")));
+    for (const entry of entries()) for (const line of zstdDecompressSync(fs.readFileSync(path.join(cache, entry))).toString("utf8").split("\n")) assert.doesNotThrow(() => JSON.parse(line));
   });
 
   test("changing an imported definition invalidates model and simulation results", async () => {
@@ -2668,6 +2668,10 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     assert.ok(answer(rescanned.stdout).results.some((r: Result) => r.stage === "proof" && r.ok), rescanned.stdout + rescanned.stderr);
     assert.notEqual(remembered(), proved, "a change to the prover's code proves again");
     assert.ok(!["gen", "check", "verify", "audit"].some((run) => fs.existsSync(path.join(root, "gen/proof/highest", run))), "a remembered run of LemmaScript or Dafny is not run again");
+    const why = await runCli(script, root, "cache", "why", "--json");
+    const { misses }: { misses: { stage: string; subject: string; changed: { part: string }[] }[] } = JSON.parse(why.stdout);
+    assert.deepEqual(misses.filter((m) => m.stage === "prove").map((m) => [m.subject, m.changed.map((c) => c.part)]), [["highest.ts", ["toolchain.code"]]],
+      "the cache says which part of the proof's key changed: the prover's code");
     const before = remembered();
     const marker = "// A distinct proof-library version for this scratch project.";
     fs.appendFileSync(path.join(root, "vibestack/proof/lib.dfy"), `\n${marker}\n`);
@@ -3279,7 +3283,7 @@ function eachCheck() {
     const root = toolchain(scratch({}), "quint");
     const touch = `fs.appendFileSync(${JSON.stringify(path.join(root, "vibestack/parse.ts"))}, "\\nexport {};\\n");`;
     const load = `const { entry, store } = await import(${JSON.stringify(path.join(root, "vibestack/cache.ts"))});`;
-    const remember = 'const at = await entry(".", "simulate", ["same"]); store({ root: ".", fresh: false, used: new Set() }, at, 1); console.log(JSON.stringify({ name: at.name, kept: fs.existsSync(at.file) }));';
+    const remember = 'const at = await entry(".", "simulate", "same", { key: "same" }); store({ root: ".", fresh: false, used: new Set() }, at, 1); console.log(JSON.stringify({ name: at.name, kept: fs.existsSync(at.file) }));';
     const checked = async (...steps: string[]) => {
       const r = await exec(process.execPath, ["--input-type=module", "--eval", ['const fs = await import("node:fs");', ...steps].join("\n")], root);
       assert.equal(r.status, 0, r.stderr);
@@ -3289,7 +3293,7 @@ function eachCheck() {
     assert.equal(loaded.kept, true, "a tool changed after a check loaded it leaves that check's results remembered");
     assert.notEqual((await checked(load, remember)).name, loaded.name, "under the code that computed them, not the code there now");
     assert.equal((await checked(touch, load, remember)).kept, false, "a tool changed while a check loaded it leaves nothing remembered");
-    const names = 'console.log(JSON.stringify(Object.fromEntries(await Promise.all(["simulate", "tests", "explore", "action"].map(async (stage) => [stage, (await entry(".", stage, ["same"])).name])))));';
+    const names = 'console.log(JSON.stringify(Object.fromEntries(await Promise.all(["simulate", "tests", "explore", "action"].map(async (stage) => [stage, (await entry(".", stage, "same", { key: "same" })).name])))));';
     const named = async (tool: string, appended = "\nexport {};\n") => {
       const before = await checked(load, names);
       fs.appendFileSync(path.join(root, "vibestack", tool), appended);
@@ -3385,19 +3389,19 @@ function eachCheck() {
       `const { entry, steady, remembered } = await import(${JSON.stringify(path.join(root, "vibestack/cache.ts"))});`,
       'const memory = { root: ".", fresh: false, used: new Set() };',
       `const runs = async () => { await act(memory, "quint", ["typecheck"], "typed", { "a.qnt": { text: "module a {}", key: "a" } }); return fs.readFileSync(${JSON.stringify(log)}, "utf8").trim().split("\\n"); };`,
-      'const simulation = async () => (await entry(".", "simulate", ["same"])).name;',
+      'const simulation = async () => (await entry(".", "simulate", "same", { key: "same" })).name;',
       'const said = { before: [await runs(), await runs()], simulation: await simulation() };',
       `fs.writeFileSync(${JSON.stringify(cli)}, fs.readFileSync(${JSON.stringify(cli)}, "utf8").replace('"first', '"second'));`,
       `fs.writeFileSync(${JSON.stringify(manifest)}, JSON.stringify({ ...JSON.parse(fs.readFileSync(${JSON.stringify(manifest)}, "utf8")), version: "0.0.0-reinstalled" }));`,
-      'const reinstalled = await steady(async () => ({ after: [await runs(), await runs()], reinstalled: await simulation(), proof: (await entry(".", "prove", ["same"])).name }));',
+      'const reinstalled = await steady(async () => ({ after: [await runs(), await runs()], reinstalled: await simulation(), proof: (await entry(".", "prove", "same", { key: "same" })).name }));',
       `fs.writeFileSync(${JSON.stringify(dependency)}, JSON.stringify({ name: "quint-dependency", version: "1.0.1" }));`,
-      'const dependency = await steady(async () => ({ runs: [await runs(), await runs()], simulation: await simulation(), proof: (await entry(".", "prove", ["same"])).name }));',
+      'const dependency = await steady(async () => ({ runs: [await runs(), await runs()], simulation: await simulation(), proof: (await entry(".", "prove", "same", { key: "same" })).name }));',
       `fs.writeFileSync(${JSON.stringify(source)}, "export const version = 2;\\n");`,
       'const patched = await steady(async () => ({ runs: [await runs(), await runs()], simulation: await simulation() }));',
       `process.env.QUINT_HOME = ${JSON.stringify(path.join(root, "quint-home"))};`,
       `const native = ${JSON.stringify(native)};`,
       'const simulate = (schedule, scope = memory, after) => steady(async () => {',
-      '  const key = await entry(".", "simulate", ["native"]);',
+      '  const key = await entry(".", "simulate", "native", { key: "native" });',
       '  await remembered(scope, key, (child) => act(child, "quint", ["run"], "simulated", {}), (r) => r.ok, schedule);',
       '  after?.();',
       `  return { key: key.name, saved: fs.existsSync(key.file), runs: fs.readFileSync(${JSON.stringify(log)}, "utf8").trim().split("\\n").length };`,
@@ -3407,9 +3411,9 @@ function eachCheck() {
       'const restore = () => fs.renameSync(native + ".old", native);',
       'const rotated = await simulate(undefined, memory, rotate).then(() => "", (error) => error.message); restore();',
       'const restored = await simulate(undefined, memory, () => { rotate(); restore(); }).then(() => "", (error) => error.message);',
-      'const held = await entry(".", "simulate", ["native"]);',
+      'const held = await entry(".", "simulate", "native", { key: "native" });',
       'const bytes = fs.readFileSync(held.file);',
-      'const { used } = JSON.parse((await import("node:zlib")).zstdDecompressSync(bytes));',
+      'const { used } = JSON.parse((await import("node:zlib")).zstdDecompressSync(bytes).toString("utf8").split("\\n")[1]);',
       'fs.unlinkSync(held.file);',
       'for (const name of used) fs.rmSync(".spec-cache/"+name, { force: true });',
       'const scope = { ...memory, used: new Set() };',
@@ -3565,7 +3569,7 @@ function eachCheck() {
       fs.writeFileSync(path.join(directory, "System.Private.CoreLib.dll"), "the self-contained runtime");
       fs.writeFileSync(path.join(directory, "Support.dll"), "a supporting assembly");
     }
-    const script = `const fs = await import("node:fs"); const { entry } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))}); const { toolchainFingerprint } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/toolchain.ts"))}); const proof = async () => (await entry(".", "prove", ["same obligation"])).name; const tests = (await entry(".", "tests", ["same"])).name; const before = await proof(); const unchanged = await proof(); const file = process.env.REINSTALL; const original = file && fs.existsSync(file) ? fs.readFileSync(file) : undefined; if (file) fs.writeFileSync(file, "the verifier, reinstalled"); const task = await toolchainFingerprint(); const reinstalled = await proof(); if (file) { if (original) fs.writeFileSync(file, original); else fs.rmSync(file); } console.log(JSON.stringify({ proof: before, unchanged, tests, task, reinstalled, restored: await proof() }));`;
+    const script = `const fs = await import("node:fs"); const { entry } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))}); const { toolchainFingerprint } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/toolchain.ts"))}); const proof = async () => (await entry(".", "prove", "same obligation", { key: "same obligation" })).name; const tests = (await entry(".", "tests", "same", { key: "same" })).name; const before = await proof(); const unchanged = await proof(); const file = process.env.REINSTALL; const original = file && fs.existsSync(file) ? fs.readFileSync(file) : undefined; if (file) fs.writeFileSync(file, "the verifier, reinstalled"); const task = await toolchainFingerprint(); const reinstalled = await proof(); if (file) { if (original) fs.writeFileSync(file, original); else fs.rmSync(file); } console.log(JSON.stringify({ proof: before, unchanged, tests, task, reinstalled, restored: await proof() }));`;
     const said = path.join(root, "cache/vibestack/toolchain.json");
     const keyed = async (name: string, reinstall?: string) => {
       const result = await exec(process.execPath, ["--input-type=module", "--eval", script], root,
@@ -3580,7 +3584,7 @@ function eachCheck() {
       `const { entry } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))});`,
       `const { toolchainFingerprint } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/toolchain.ts"))});`,
       'const task = await toolchainFingerprint();',
-      'const proof = await entry(".", "prove", ["same obligation"]).then(() => "accepted", (error) => error.message);',
+      'const proof = await entry(".", "prove", "same obligation", { key: "same obligation" }).then(() => "accepted", (error) => error.message);',
       'console.log(JSON.stringify({ task, proof }));',
     ].join("\n")], root, { ...process.env, PATH: path.join(root, "without-verifiers") });
     assert.equal(unavailable.status, 0, unavailable.stderr);
@@ -3625,7 +3629,7 @@ function eachCheck() {
       `const { act } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/action.ts"))});`,
       `const { entry, steady, solver, store } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))});`,
       'const memory = { root: ".", fresh: false, used: new Set() };',
-      'const proof = async () => (await entry(".", "prove", ["same obligation"])).name;',
+      'const proof = async () => (await entry(".", "prove", "same obligation", { key: "same obligation" })).name;',
       'const outcome = (work) => steady(work).then(() => "certified", (error) => error.message);',
       'const audit = () => act(memory, "dafny", ["audit", "a.dfy"], "audited", { "a.dfy": { text: "", key: "a" } });',
       'const kept = async () => { const result = await outcome(audit); return [result, fs.existsSync(".spec-cache") ? fs.readdirSync(".spec-cache").filter((f) => f.startsWith("action-")).length : 0]; };',
@@ -3637,7 +3641,7 @@ function eachCheck() {
       'const keptAfter = await kept();',
       'const restored = await outcome(async () => { await audit(); const file = "audit/z3"; const original = fs.readFileSync(file); fs.appendFileSync(file, " "); fs.writeFileSync(file, original); });',
       'const warm = await outcome(async () => { await audit(); fs.appendFileSync("audit/Support.dll", " changed after a warm hit"); });',
-      'const published = await steady(async () => { await proof(); const entries = await Promise.all(Array.from({length: 64}, (_, i) => entry(".", "action", ["batch", String(i)]))); for (const e of entries) store(memory, e, "verified", "dafny"); return entries.filter(e => fs.existsSync(e.file)).length; });',
+      'const published = await steady(async () => { await proof(); const entries = await Promise.all(Array.from({length: 64}, (_, i) => entry(".", "action", "batch", { key: String(i) }))); for (const e of entries) store(memory, e, "verified", "dafny"); return entries.filter(e => fs.existsSync(e.file)).length; });',
       'const choose = () => steady(async () => [(await solver()).version, await proof()]);',
       'const bundled = "libexec/z3/bin/z3-4.12.1"; fs.mkdirSync("libexec/z3/bin", { recursive: true });',
       'const install = (v) => { fs.writeFileSync(bundled + ".next", ["#!/bin/sh", "echo Z3 version " + v, ""].join(String.fromCharCode(10)), { mode: 0o755 }); fs.renameSync(bundled + ".next", bundled); };',
@@ -5314,8 +5318,8 @@ assert.equal((await other).status, 0);
       import fs from "node:fs";
       import { entry, installedProgram, recall, steady, store } from "./vibestack/cache.ts";
       const memory = { root: ".", fresh: false, used: new Set() };
-      const [first, next, tainted] = await Promise.all(["first", "next", "tainted"].map(key => entry(".", "action", [key])));
-      const aggregate = await entry(".", "types", ["together"]);
+      const [first, next, tainted] = await Promise.all(["first", "next", "tainted"].map(key => entry(".", "action", key, { key: key })));
+      const aggregate = await entry(".", "types", "together", { key: "together" });
       const program = installedProgram(".", "quint");
       const write = to => store(memory, to, to.name, { program, began: performance.now() });
       await steady(async () => {
