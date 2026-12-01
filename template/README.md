@@ -8,20 +8,22 @@ Requires Node 26+, pnpm 10+, and Dafny 4.11 (`pnpm doctor --install-dafny` check
 
 ```sh
 pnpm install
-pnpm doctor
-pnpm check
+pnpm doctor --install-dafny
 pnpm dev
 ```
+
+`pnpm dev` serves Vibestack Studio on http://localhost:4321 and the app on http://localhost:5173 (or the next free ports), and opens Studio in the browser. Studio is where you read and edit the stories, rules and state machines in `spec/`; `pnpm check` verifies the spec, code and tests, and records or asks for your sign-off.
 
 ## Commands
 
 | Command | Does |
 | --- | --- |
 | `pnpm dev` | Runs the app and Vibestack Studio, and opens Studio in the browser |
+| `pnpm start` | Runs the app alone; Studio's app preview runs it |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy` |
 | `pnpm test:deploy` | Verifies the built app inside offline local `workerd` |
-| `pnpm studio` | Opens Vibestack Studio |
+| `pnpm studio` | Runs Vibestack Studio alone |
 | `pnpm cli <command>` | Runs project CLI subcommands (`pnpm cli --help` lists commands; pass `--json` for structured output) |
 | `pnpm check` | Runs the full verification pipeline: model, simulation, proofs, types, tests, traces, explore, review |
 | `pnpm gen` | Generates TypeScript, Effect adapters, and React hooks from `spec/` |
