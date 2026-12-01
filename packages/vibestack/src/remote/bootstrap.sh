@@ -62,9 +62,11 @@ cmd_bootstrap() {
   # package also ships a pnpm bin, so it gets its own prefix and only
   # `corepack` is linked, leaving pnpm 10 in place.
   if ! [ -x "$LOCAL_BIN/corepack" ]; then
-    "$HOME/.vibestack/node/bin/npm" install -g --silent --prefix "$HOME/.vibestack/corepack" corepack@0.34 >&2 \
-      && ln -sf "$HOME/.vibestack/corepack/bin/corepack" "$LOCAL_BIN/corepack" \
-      || note "could not install corepack"
+    if "$HOME/.vibestack/node/bin/npm" install -g --silent --prefix "$HOME/.vibestack/corepack" corepack@0.34 >&2; then
+      ln -sf "$HOME/.vibestack/corepack/bin/corepack" "$LOCAL_BIN/corepack"
+    else
+      note "could not install corepack"
+    fi
   fi
   # Services and `systemd-run --user` need a user manager that outlives SSH sessions.
   if command -v loginctl >/dev/null && [ -d /run/systemd/system ]; then
@@ -72,8 +74,9 @@ cmd_bootstrap() {
   fi
   # Mirror the laptop's home path (e.g. /Users/me) so worktree paths match.
   if [ -n "$laptop_home" ] && [[ "$laptop_home" =~ ^/[A-Za-z0-9._/-]+$ ]] && [ ! -w "$laptop_home" ]; then
-    sudo -n mkdir -p "$laptop_home" 2>/dev/null && sudo -n chown "$(id -u):$(id -g)" "$laptop_home" 2>/dev/null \
-      || note "cannot create $laptop_home; worktrees will live under ~/vs"
+    if ! { sudo -n mkdir -p "$laptop_home" && sudo -n chown "$(id -u):$(id -g)" "$laptop_home"; } 2>/dev/null; then
+      note "cannot create $laptop_home; worktrees will live under ~/vs"
+    fi
   fi
   echo ok
 }
