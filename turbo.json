@@ -629,12 +629,8 @@
         ".cache/test-result-*.json"
       ]
     },
-    "@repo/site#build": {
-      "dependsOn": [
-        "^build"
-      ],
+    "@repo/site#repository": {
       "inputs": [
-        "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/SPEC.md",
         "$TURBO_ROOT$/AGENTS.md",
@@ -642,6 +638,13 @@
         "$TURBO_ROOT$/examples/order/spec/**",
         "$TURBO_ROOT$/examples/order/src/app.vibe",
         "$TURBO_ROOT$/examples/order/test/app.test.vibe"
+      ],
+      "outputs": []
+    },
+    "@repo/site#build": {
+      "dependsOn": [
+        "^build",
+        "repository"
       ],
       "outputs": [
         "dist/**"
@@ -649,17 +652,8 @@
     },
     "@repo/site#test": {
       "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/README.md",
-        "$TURBO_ROOT$/SPEC.md",
-        "$TURBO_ROOT$/AGENTS.md",
-        "$TURBO_ROOT$/.github/assets/**",
-        "$TURBO_ROOT$/examples/order/spec/**",
-        "$TURBO_ROOT$/examples/order/src/app.vibe",
-        "$TURBO_ROOT$/examples/order/test/app.test.vibe"
+        "^build",
+        "repository"
       ],
       "outputs": [
         ".cache/test-result-*.json"

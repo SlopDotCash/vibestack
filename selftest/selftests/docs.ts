@@ -163,6 +163,12 @@ describe("the documents name what exists", () => {
     assert.deepEqual(fs.readdirSync(path.join(project, ".github/workflows")).filter((flow) => /\bdevelop\b/.test(read(`.github/workflows/${flow}`).replace(/^ +branches: \[[\w, ]+\]$/gm, ""))), [], "develop is named only where a workflow lists the branches that trigger it");
   });
 
+  test("the site deploys when a repository file it renders changes", () => {
+    const sources: string[] = JSON.parse(read("turbo.json")).tasks["@repo/site#repository"].inputs.map((input: string) => input.replace("$TURBO_ROOT$/", ""));
+    const on = parseDocument(read(".github/workflows/deploy-site.yml")).toJS().on;
+    assert.deepEqual(["push", "pull_request"].map((event) => sources.filter((source) => !on[event].paths.includes(source))), [[], []]);
+  });
+
   test("merged PR verification retires on every CI target branch", () => {
     const ci = parseDocument(read(".github/workflows/ci.yml"));
     const retirement = parseDocument(read(".github/workflows/retire-merged-pr.yml"));
@@ -268,7 +274,7 @@ describe("the documents name what exists", () => {
       lintWaitsFor: vibeDeclared.filter((id) => tasks.get("//#lint:js")!.dependencies.includes(id)),
       devWaitsFor: tasks.get("vibestack-studio#dev")!.dependencies.toSorted(),
       prose: [studio(prose), prose.includes("@repo/kit#test"), prose.includes("//#analyze")],
-      readme: [selftests(readme), readme.includes("//#analyze")],
+      readme: [selftests(readme), readme.includes("//#analyze"), readme.filter((id) => id.startsWith("@repo/site#"))],
       selftest: [studio(selftest), selftest.includes("vibestack#build"), ["a", "b", "rest"].every((shard) => selftest.includes(`//#selftest:tools:${shard}`))],
       fixture: { studio: studio(fixture), build: fixture.includes("vibestack#build"), selftest: fixture.includes("//#selftest:tools:a") },
       frameworkTest: { build: frameworkTest.includes("vibestack#build"), test: frameworkTest.includes("vibestack#test") },
@@ -291,7 +297,7 @@ describe("the documents name what exists", () => {
         "vibestack-studio#build", "vibestack-studio#dev", "vibestack-studio#test", "vibestack-studio#typecheck",
       ],
       analyzeWaitsFor: ["//#gen", "@repo/design-system#build", "@repo/ui#gen", "vibestack#build", "vibestack-studio#gen"],
-      lintWaitsFor: vibeDeclared, devWaitsFor: tasks.get("vibestack-studio#build")!.dependencies.toSorted(), prose: [[], true, true], readme: [["//#selftest:docs", "//#selftest:tools:rest"], false], selftest: [[], false, true],
+      lintWaitsFor: vibeDeclared, devWaitsFor: tasks.get("vibestack-studio#build")!.dependencies.toSorted(), prose: [[], true, true], readme: [["//#selftest:docs", "//#selftest:tools:rest"], false, ["@repo/site#build", "@repo/site#repository", "@repo/site#test"]], selftest: [[], false, true],
       fixture: { studio: ["vibestack-studio#test"], build: false, selftest: true },
       frameworkTest: { build: false, test: true },
       independentOwner: true, leftovers: [],

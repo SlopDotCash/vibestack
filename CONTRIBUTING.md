@@ -333,7 +333,10 @@ and the inner verification cache as a check does; the nightly check bypasses the
 dependency, or reaches one through a workspace dependency, runs its inner tests, typecheck and
 drivers afresh. The linked checkout can supply compiled files and resources outside the
 consumer's lockfile. Its project's Turbo tasks can cache those commands when they declare
-the external inputs and outputs they use.
+the external inputs and outputs they use. The site in `apps/site` renders the root's
+documents and the order example: `@repo/site#repository` in `turbo.json` lists those files
+once, its build and tests wait on it, and its build refuses a file it reads from outside
+the site and its workspace dependencies that the list leaves out.
 
 The spec cache retains recent branch and profile results for 30 days within
 256 MiB, evicting the oldest unused results first. A check's own entries are
