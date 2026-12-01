@@ -441,7 +441,7 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     const prose = prosePattern(specDir);
     const lockPath = `${specDir}/lock.json`;
     const reads: Record<Inputs, (file: string) => boolean> = {
-      tests: (file) => !prose.test(file) && !file.startsWith(`${SIMULATIONS}/`),
+      tests: (file) => !prose.test(file) && file !== lockPath && !file.startsWith(`${SIMULATIONS}/`),
       types: (file) => /\.(?:[cm]?[jt]sx?|json|vibex?)$/.test(file) && file !== lockPath && ![TRACES, COUNTEREXAMPLES, SIMULATIONS].some((dir) => file.startsWith(`${dir}/`)),
     };
     const keep = (file: string) => reads[read](file) && (own || (served(file) && !file.startsWith(`${specDir}/`) && !file.startsWith("gen/") && (!file.endsWith(".md") || /(?:^|\/)fixtures\//.test(file))));
