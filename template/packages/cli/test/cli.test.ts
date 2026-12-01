@@ -1,7 +1,9 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, type ChildProcessByStdio } from "node:child_process";
+import { once } from "node:events";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import type { Readable } from "node:stream";
 import { describe, expect, test } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
 
@@ -27,6 +29,23 @@ function createRecorder(): { readonly io: CliIo; readonly out: () => string; rea
 
 function parseJson(raw: string): unknown {
   return JSON.parse(raw) as unknown;
+}
+
+async function freePort(): Promise<number> {
+  const server = http.createServer();
+  await new Promise<void>((resolve) => { server.listen(0, resolve); });
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve) => { server.close(() => { resolve(); }); });
+  return port;
+}
+
+async function firstReport(child: ChildProcessByStdio<null, Readable, null>): Promise<unknown> {
+  let text = "";
+  for await (const chunk of child.stdout) {
+    text += String(chunk);
+    if (text.endsWith("}\n")) return parseJson(text);
+  }
+  throw new Error(`device exited before reporting: ${text}`);
 }
 
 describe("project CLI", () => {
@@ -81,6 +100,15 @@ describe("project CLI", () => {
                 kind: "string",
                 description: "Explicit base URL to verify when running --verify",
               },
+            },
+          },
+          {
+            name: "device",
+            summary: "Serve the app on the local network with hot reload, and print a QR code for a phone",
+            usage: "pnpm cli device [--app <path>] [--port <number>] [--json]",
+            flags: {
+              app: { kind: "string", short: "a", description: "App package to serve (defaults to apps/app)" },
+              port: { kind: "string", short: "p", description: "Port to serve on (defaults to the app's Vite port, or the next free one)" },
             },
           },
         ],
@@ -284,6 +312,29 @@ describe("project CLI", () => {
     expect(parsed.command).toBe("status");
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
+
+  test("device serves the app on the network with its hot-reload socket, and a second run reuses that server", async () => {
+    const port = String(await freePort());
+    const args = [mainPath, "device", "--json", "--port", port];
+    const first = spawn(process.execPath, args, { cwd: templateRoot, stdio: ["ignore", "pipe", "inherit"] });
+    try {
+      const started = await firstReport(first) as { readonly data: { readonly urls: readonly [string, ...string[]] } };
+      expect(started).toMatchObject({ ok: true, command: "device", data: { app: "apps/app", reused: false, port: Number(port) } });
+      const [url] = started.data.urls;
+      expect((await fetch(url)).status).toBe(200);
+      const client = await (await fetch(new URL("@vite/client", url))).text();
+      const token = /const wsToken = "([^"]+)"/.exec(client)?.[1] ?? "";
+      const socket = new WebSocket(`${url.replace(/^http/, "ws")}?token=${token}`, "vite-hmr");
+      const [message] = await once(socket, "message") as [MessageEvent<string>];
+      socket.close();
+      expect(parseJson(message.data)).toEqual({ type: "connected" });
+
+      const again = parseJson(execFileSync(process.execPath, args, { cwd: templateRoot, encoding: "utf8" }));
+      expect(again).toEqual({ ...started, data: { ...started.data, reused: true } });
+    } finally {
+      first.kill();
+    }
+  }, 600_000);
 
   test("deploy validates conflicting flags and verifies explicit endpoints", async () => {
     const conflict = createRecorder();

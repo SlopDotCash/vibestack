@@ -88,6 +88,9 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 
 # in a scaffolded app: Studio + app dev servers
 pnpm dev
+
+# the app on a phone on the same Wi-Fi, with hot reload: scan the QR code it prints
+pnpm cli device
 ```
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and sign off directly in the browser.
@@ -139,7 +142,8 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
 | `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins |
 | `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11, Quint, Chromium, and installs Dafny 4.11 if missing |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
-| `pnpm dev` | Starts Vibestack Studio and every workspace package's `dev` script together |
+| `pnpm dev` | Starts Vibestack Studio and every workspace package's `dev` script together, on `localhost` |
+| `pnpm cli device [--app <path>] [--port <number>]` | In a scaffolded app: serves the app on the local network with hot reload, prints its address and a QR code for a phone on the same Wi-Fi, and the `adb reverse` command for Android over USB |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
