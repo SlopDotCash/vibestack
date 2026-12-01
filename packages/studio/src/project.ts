@@ -124,10 +124,11 @@ export const specTexts = trusted(function specTexts(root: string): Record<string
   return Object.fromEntries(specFiles(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]));
 }, [Error]);
 
-/** @throws {never} */
+/** What the files under spec/ are on disk, to tell when they change; without sign-off (`signsOff`) the review ledger is the check's own record, and left out. @throws {never} */
 export function specStamp(root: string): string | undefined {
   try {
-    return short(filesUnder(root, "spec").map((file) => {
+    const recorded = signsOff(root) ? undefined : path.relative(root, ledgerFile(root)).split(path.sep).join("/");
+    return short(filesUnder(root, "spec").filter((file) => file !== recorded).map((file) => {
       const stat = fs.lstatSync(path.join(root, file), { bigint: true, throwIfNoEntry: false });
       return `${file} ${stat?.ino} ${stat?.ctimeNs} ${stat?.size}`;
     }).join("\n"));
