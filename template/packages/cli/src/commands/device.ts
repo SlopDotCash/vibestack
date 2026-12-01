@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import type { Plugin } from "vite";
 import { defineCommand } from "../runner.ts";
 import { readJsonRecord } from "../workspace.ts";
 
@@ -27,6 +28,7 @@ type PortState = "ours" | "taken" | "free";
 
 const PORTS_TRIED = 20;
 const PROBE_MS = 2000;
+const APP_DIR_PATH = "__vibestack/app-dir";
 const EXPOSURE = "Anyone on this network can open this server and read the project's files through it while it runs.";
 const VIRTUAL_INTERFACE = /^(utun|tun|tap|ppp|docker|br-|bridge|virbr|veth|vmnet|vboxnet|tailscale|zt|wg)/i;
 
@@ -56,14 +58,26 @@ function accepts(host: string, port: number): Promise<boolean> {
   });
 }
 
-async function servesApp(baseUrl: string, name: string): Promise<boolean> {
-  const response = await fetch(new URL("package.json", baseUrl), { signal: AbortSignal.timeout(PROBE_MS) }).catch(() => undefined);
-  const manifest: unknown = await response?.json().catch(() => undefined);
-  return typeof manifest === "object" && manifest !== null && "name" in manifest && manifest.name === name;
+async function servesApp(baseUrl: string, root: string): Promise<boolean> {
+  const response = await fetch(new URL(APP_DIR_PATH, baseUrl), { signal: AbortSignal.timeout(PROBE_MS) }).catch(() => undefined);
+  return response?.ok === true && (await response.text().catch(() => undefined)) === root;
 }
 
-async function portState(baseUrl: (port: number) => string, host: string, port: number, name: string): Promise<PortState> {
-  if (await accepts(host, port)) return (await servesApp(baseUrl(port), name)) ? "ours" : "taken";
+function answerAppDir(root: string): Plugin {
+  return {
+    name: "vibestack-device-app-dir",
+    configureServer(server) {
+      const at = `${server.config.base}${APP_DIR_PATH}`;
+      server.middlewares.use((req, res, next) => {
+        if (req.url === at) res.end(root);
+        else next();
+      });
+    },
+  };
+}
+
+async function portState(baseUrl: (port: number) => string, host: string, port: number, root: string): Promise<PortState> {
+  if (await accepts(host, port)) return (await servesApp(baseUrl(port), root)) ? "ours" : "taken";
   return (await accepts("localhost", port)) ? "taken" : "free";
 }
 
@@ -136,16 +150,18 @@ export const deviceCommand = defineCommand({
     }
 
     process.chdir(appDir);
+    const root = fs.realpathSync(appDir);
     const { createServer } = await import("vite");
     const server = await createServer({
       clearScreen: false,
+      plugins: [answerAppDir(root)],
       logLevel: ctx.json ? "warn" : "info",
       server: { host: flags.host ?? true, strictPort: true },
     });
     const { base } = server.config;
     const protocol = server.config.server.https ? "https" : "http";
     const url = (host: string, at: number) => `${protocol}://${host}:${String(at)}${base}`;
-    const chosen = await choosePort(port ?? server.config.server.port, port === undefined ? PORTS_TRIED : 1, (at) => portState((p) => url(firstHost, p), firstHost, at, name));
+    const chosen = await choosePort(port ?? server.config.server.port, port === undefined ? PORTS_TRIED : 1, (at) => portState((p) => url(firstHost, p), firstHost, at, root));
     if (chosen === undefined) {
       await server.close();
       const tried = port === undefined ? `ports ${String(server.config.server.port)} to ${String(server.config.server.port + PORTS_TRIED - 1)} are` : `port ${String(port)} is`;
