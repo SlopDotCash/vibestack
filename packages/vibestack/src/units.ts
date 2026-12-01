@@ -12,7 +12,7 @@ import { defines } from "./review.ts";
 import { act } from "./action.ts";
 import type { Memory } from "./cache.ts";
 import { plainText } from "./scan.ts";
-import { codeDirOf, codeDirs, filesUnder, manifest, owner, readSrc, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
+import { codeDirOf, codeDirs, filesUnder, manifest, owner, readSrc, sha, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
 import { effectAdapter } from "./gen/vibe.ts";
 import { reactHook } from "./gen/react.ts";
 
@@ -209,10 +209,52 @@ export function mirrorGen(root: string, specs: Spec[], scope?: { scratch: string
 }
 
 /**
- * Quint's typed IR of every spec, typechecked all at once and without blocking, or remembered: it depends only on the
- * Quint of the spec and of what it imports (action.ts). Each promise rejects with the errors of its spec. This begins a
- * generation of gen/ (`mirrorGen` ends it); gen/<name>.qnt is written for every spec, since the simulation harness
- * imports it.
+ * What a module that imports this one reads of it when Quint typechecks the two: each top-level declaration without
+ * the body of a definition or an assumption, with the type and the effect Quint inferred for it, the variables each
+ * scheme quantifies renamed in the order they appear, and no ids, which shift with any edit above them. Undefined when
+ * Quint's output lacks the effects, or when the module declares a `const`, which an instance overrides with its own value.
+ */
+function signatureOf(output: any, name: string): string | undefined {
+  const module = output?.modules?.find((m: any) => m?.name === name);
+  if (!Array.isArray(module?.declarations) || !output.types || !output.effects || module.declarations.some((d: any) => d?.kind === "const")) return undefined;
+  const canonical = (value: unknown, bound: string[] = []) => {
+    const renamed = new Map<string, string>();
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const node: Record<string, unknown> = Object.fromEntries(Object.entries(v).filter(([k]) => k !== "id").sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, walk(x)]));
+      if ((node.kind === "var" || node.kind === "variable") && typeof node.name === "string" && bound.includes(node.name)) {
+        if (!renamed.has(node.name)) renamed.set(node.name, `#${renamed.size}`);
+        node.name = renamed.get(node.name);
+      }
+      return node;
+    };
+    return JSON.stringify(walk(value)) ?? "";
+  };
+  return sha(...module.declarations.map((d: any) => {
+    const type = output.types[d.id];
+    const effect = output.effects[d.id];
+    return [
+      canonical({ ...d, expr: undefined, assumption: undefined }),
+      canonical(type?.type, [...type?.typeVariables ?? [], ...type?.rowVariables ?? []]),
+      canonical(effect?.effect, [...effect?.effectVariables ?? [], ...effect?.entityVariables ?? []]),
+    ].join("\0");
+  }).sort());
+}
+
+/** What a typecheck's remembered projection is, which names the code that computes a signature. */
+const PROJECTION = `model-module-v2 ${sha(signatureOf.toString())}`;
+
+/** A spec as Quint typechecked it: its own module and the types of its expressions, and its `signatureOf` when known. */
+interface Typed { ir: { modules: unknown[]; types: Record<string, unknown> }; signature?: string }
+
+/**
+ * Quint's typed IR of every spec, typechecked without blocking, or remembered: it depends only on the Quint of the
+ * spec and on the signature of each module it imports (`signatureOf`), or that module's Quint when it has none
+ * (action.ts). A spec is typechecked once the modules it imports are, so an edit inside a body that leaves a module's
+ * signature alone typechecks that module only; what is simulated and proved is still keyed by the Quint itself. Each
+ * promise rejects with the errors of its spec. This begins a generation of gen/ (`mirrorGen` ends it); gen/<name>.qnt
+ * is written for every spec, since the simulation harness imports it.
  */
 export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>): Map<string, Promise<any>> {
   if (!staged) {
@@ -221,16 +263,24 @@ export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root
   }
   const dir = genDir(output, staged);
   for (const spec of specs) put(output, path.join(dir, `${spec.name}.qnt`), spec.qnt, staged);
-  return new Map(specs.map((spec) => {
-    const ir = (async () => {
-      let decoded: any;
+  const checked = new Map<string, Promise<Typed>>();
+  for (const spec of specs) {
+    const own = `${spec.name}.qnt`;
+    const inputs = modules(spec, specs);
+    const below = Object.keys(inputs).filter((f) => f !== own).map((f) => [f, checked.get(f.slice(0, -".qnt".length))] as const);
+    const typed = (async (): Promise<Typed> => {
+      for (const [file, imported] of below) {
+        const signature = await imported?.then((t) => t.signature, () => undefined);
+        if (signature) inputs[file] = { text: inputs[file].text, key: `signature ${signature}` };
+      }
+      let projected: Typed | undefined;
       const readIr = (text?: string) => {
         try { return text === undefined ? undefined : JSON.parse(text); } catch { return undefined; }
       };
       const encode = (value: unknown) => {
         if (!value || typeof value !== "object" || !("ok" in value) || value.ok !== true || !("files" in value) ||
             !value.files || typeof value.files !== "object" || !("ir.json" in value.files) || typeof value.files["ir.json"] !== "string") return undefined;
-        decoded = readIr(value.files["ir.json"]);
+        const decoded = readIr(value.files["ir.json"]);
         if (!Array.isArray(decoded?.modules) || !decoded.types || typeof decoded.types !== "object" || decoded.errors?.length) return undefined;
         const module = decoded.modules.find((entry: unknown) => entry !== null && typeof entry === "object" && "name" in entry && entry.name === spec.name);
         if (!Array.isArray(module?.declarations)) return undefined;
@@ -245,17 +295,24 @@ export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root
           }
           for (const child of Object.values(node)) nodes.push(child);
         }
-        decoded = { modules: [module], types: Object.fromEntries(types) };
-        return { ...value, files: { ...value.files, "ir.json": JSON.stringify(decoded) } };
+        const signature = signatureOf(decoded, spec.name);
+        projected = { ir: { modules: [module], types: Object.fromEntries(types) }, signature };
+        return { ...value, files: { ...value.files, "ir.json": JSON.stringify(projected.ir), ...signature ? { signature } : {} } };
       };
-      const actionProjection = { version: "model-module-v1", encode };
-      const typed = await act({ ...memory, actionProjection }, "quint", ["typecheck", "--out", "ir.json", `${spec.name}.qnt`], { tempPrefix: "vibestack-typecheck-" }, modules(spec, specs));
-      const ir = decoded ?? readIr(typed.files["ir.json"]);
-      if (!typed.ok || !ir || ir.errors?.length) throw typeErrors(spec, ir, typed.out, specs);
-      return { modules: ir.modules, types: ir.types };
+      const actionProjection = { version: PROJECTION, encode };
+      const ran = await act({ ...memory, actionProjection }, "quint", ["typecheck", "--out", "ir.json", own], { tempPrefix: "vibestack-typecheck-" }, inputs);
+      const full = projected ? undefined : readIr(ran.files["ir.json"]);
+      const ir = projected?.ir ?? full;
+      if (!ran.ok || !ir || ir.errors?.length) throw typeErrors(spec, ir, ran.out, specs);
+      return { ir: { modules: ir.modules, types: ir.types }, signature: projected?.signature ?? ran.files.signature ?? signatureOf(full, spec.name) };
     })();
+    typed.catch(() => {});
+    checked.set(spec.name, typed);
+  }
+  return new Map([...checked].map(([name, typed]) => {
+    const ir = typed.then((t) => t.ir);
     ir.catch(() => {}); // a spec that is not valid is reported in its turn, not as an unhandled rejection
-    return [spec.name, ir] as const;
+    return [name, ir] as const;
   }));
 }
 

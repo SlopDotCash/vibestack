@@ -3414,6 +3414,41 @@ function eachCheck() {
     assert.match(renamed.broken?.summary ?? "", /"Story \/ Tiny" \(spec\/index\.md:7\)/, JSON.stringify(renamed.broken));
   });
 
+  test("an edit inside a body that leaves a module's signature alone typechecks that module alone, generates what imports it as a fresh generation would and simulates it again; a change to an exported type or effect typechecks it again", { skip: process.platform === "win32" }, async () => {
+    const lib = (price: string) => ruleSpec(`${price}\ntype Size = Small | Large\ntype Item = { size: Size, cost: int }\npure def costOf(i: Item): int = i.cost\npure val sizes: Set[Size] = Set(Small, Large)`, "Price", "Library", "Values");
+    const use = ruleSpec('import lib as L from "./lib"\npure def lawPrice(k: int): bool = L::price(k) == k + 1\npure val iValues: Set[L::Item] = Set({ size: L::Small, cost: 1 }, { size: L::Large, cost: 2 })\npure def lawCost(i: L::Item): bool = L::costOf(i) == i.cost and L::sizes.contains(i.size)', "Price", "Use", "Values");
+    const root = toolchain(libAndUse(lib("pure def price(k: int): int = k + 1"), use));
+    const log = path.join(root, "quint.log");
+    stockQuint(root, `if (process.argv[2] === "typecheck") require("node:fs").appendFileSync(${JSON.stringify(log)}, process.argv[5] + "\\n");`);
+    const generatedFiles = () => Object.fromEntries(fs.readdirSync(path.join(root, "gen")).filter((f) => f.endsWith(".ts") || f.endsWith(".qnt")).map((f) => [f, read(`gen/${f}`, root)]));
+    const checked = async (price?: string) => {
+      if (price) fs.writeFileSync(path.join(root, "spec/lib.md"), lib(price));
+      fs.rmSync(log, { force: true });
+      const { stdout, stderr } = await runCli(path.join(root, "vibestack/spec.ts"), root, "check", "--json");
+      const results: Result[] = answer(stdout).results;
+      return { typechecked: fs.existsSync(log) ? read("quint.log", root).trim().split("\n").sort() : [], broken: results.filter((r) => !r.ok && r.stage !== "review" && r.stage !== "proof").map((r) => `${r.stage}: ${r.summary}`), text: stdout + stderr };
+    };
+    const first = await checked();
+    assert.deepEqual(first.typechecked, ["lib.qnt", "use.qnt"], first.text);
+    assert.deepEqual(first.broken, [], first.text);
+    const shifted = await checked("pure def price(k: int): int = (k + 2) - 1");
+    assert.deepEqual(shifted.typechecked, ["lib.qnt"], "a body that keeps the signature typechecks only its own module, though every id after it moved");
+    assert.deepEqual(shifted.broken, [], shifted.text);
+    const reused = generatedFiles();
+    fs.rmSync(path.join(root, ".spec-cache"), { recursive: true, force: true });
+    const fresh = await runCli(path.join(root, "vibestack/spec.ts"), root, "gen");
+    assert.equal(fresh.status, 0, fresh.stdout + fresh.stderr);
+    assert.deepEqual(generatedFiles(), reused, "the remembered typecheck of what imports it generates what a fresh one does");
+    const wrong = await checked("pure def price(k: int): int = k + 2");
+    assert.deepEqual(wrong.typechecked, ["lib.qnt"], wrong.text);
+    assert.ok(wrong.broken.some((b) => /^always: .*lawPrice/.test(b)), `what imports it is simulated again: ${wrong.text}`);
+    const effect = await checked("pure def price(k: int): int = 1");
+    assert.deepEqual(effect.typechecked, ["lib.qnt", "use.qnt"], "an effect that no longer reads the parameter typechecks what imports it again");
+    const typed = await checked('pure def price(k: int): str = "one"');
+    assert.ok(typed.typechecked.includes("use.qnt"), typed.text);
+    assert.ok(typed.broken.some((b) => /use/.test(b)), `a type that changed is reported where it is used: ${typed.text}`);
+  });
+
   test("a Quint string ends at its next quote, as Quint reads it, and a change inside one is simulated again", async () => {
     const quint = (b: string) => `pure val b: str = if (1 == 2) "p\\" else "${b}"\npure val initial: int = 0\npure def up(n: int): int = n + 1\npure def alwaysSame(n: int): bool = b == "x // y"`;
     const root = oneRule("index", "Same", quint("x // y"));
