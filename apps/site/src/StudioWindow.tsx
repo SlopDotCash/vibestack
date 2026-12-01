@@ -311,7 +311,7 @@ function StatesInspector({
             {activeTransition.from} → {activeTransition.to}
           </span>
         </div>
-        <QuintSnippet code={activeTransition.quint} />
+        <QuintSnippet code={spec.rules[activeTransition.ruleId].quint} />
       </div>
 
       <div className="flex flex-col gap-1.5 border-t border-border pt-3">
@@ -438,7 +438,7 @@ export function StudioWindow({ spec }: { readonly spec: SpecRegistry }) {
           <div className="flex h-9 flex-none items-center justify-between gap-2 border-b border-border bg-card/70 px-4">
             <span className="text-xs font-semibold text-foreground">Stories</span>
             <span className="font-mono text-xs text-muted-foreground">
-              spec/{spec.moduleName}/index.md
+              {spec.specFile}
             </span>
           </div>
           <StoriesPane
@@ -468,7 +468,7 @@ export function StudioWindow({ spec }: { readonly spec: SpecRegistry }) {
             />
             <div className="flex w-full max-w-sm flex-col gap-1.5">
               <span className="font-mono text-xs text-muted-foreground">
-                gen/{spec.moduleName}.ts
+                {spec.genFile}
               </span>
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border font-mono text-xs">
                 {[
