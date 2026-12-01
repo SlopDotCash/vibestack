@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
-import { installedPackages, toolScripts, toolsCode } from "./cache.ts";
+import { installedPackages, otherToolBuild, toolScripts, toolsCode } from "./cache.ts";
 import { chromiumForExplore } from "./chromium.ts";
 import { bin, exec, startGroup } from "./run.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
@@ -204,6 +204,10 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
     if (dir && (typeof bin === "string" ? [name.split("/").pop()!] : Object.keys(bin ?? {})).some((command) => words.has(command))) offer(dir);
   }
   const tools = new Set(toolScripts().map((tool) => fs.realpathSync(tool)));
+  // The other build of the same tools is not followed as page code either; Vibestack's own is read whole (cache.ts).
+  const other = otherToolBuild();
+  const built = other?.scripts ?? new Set<string>();
+  const isTool = (file: string) => tools.has(file) || built.has(file);
   const contentCache = new Map<string, Buffer>();
   const readBytes = (file: string) => {
     let bytes = contentCache.get(file);
@@ -212,7 +216,7 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
   };
   let next = 0;
   const walk = () => {
-    for (; complete && next < queue.length; next++) if (!tools.has(queue[next]) && CODE.test(queue[next]) && path.basename(queue[next]) !== "package.json")
+    for (; complete && next < queue.length; next++) if (!isTool(queue[next]) && CODE.test(queue[next]) && path.basename(queue[next]) !== "package.json")
       for (const match of readBytes(queue[next]).toString("utf8").matchAll(QUOTED)) follow(queue[next], match[2], match);
   };
   walk();
@@ -223,9 +227,12 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
     walk();
   }
   if (!complete) return undefined;
-  const runsTools = [...tools].some((tool) => reads.has(tool));
-  const hash = createHash("sha256").update(JSON.stringify(["page-v1", process.versions.node, process.platform, process.arch, profile(mode), runsTools && toolsCode()]));
-  for (const [name, file] of [...reads.keys()].filter((file) => !tools.has(file)).map((file) => [path.relative(base, file).split(path.sep).join("/"), file]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+  const runsBuilt = [...built].some((tool) => reads.has(tool));
+  const builtBytes = runsBuilt ? other?.digest?.() : undefined;
+  if (runsBuilt && other?.digest && builtBytes === undefined) return undefined;
+  const runsTools = runsBuilt || [...tools].some((tool) => reads.has(tool));
+  const hash = createHash("sha256").update(JSON.stringify(["page-v1", process.versions.node, process.platform, process.arch, profile(mode), runsTools && toolsCode(), ...builtBytes ? [builtBytes] : []]));
+  for (const [name, file] of [...reads.keys()].filter((file) => !isTool(file)).map((file) => [path.relative(base, file).split(path.sep).join("/"), file]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const bytes = readBytes(file);
     hash.update(`${name}\0${bytes.length}\0`).update(bytes);
   }
