@@ -1,4 +1,4 @@
-import { lex, plainText, slugOf, toBlocks, type Block, type Inline, type MarkedToken, type Resolve } from "./markdown.ts";
+import { headingSlug, lex, plainText, toBlocks, type Block, type Inline, type MarkedToken, type Resolve } from "./markdown.ts";
 import { repositoryAssetUrl, repositoryFileUrl, repositoryText } from "./repository.ts";
 
 export type DocFile = "README.md" | "SPEC.md" | "AGENTS.md";
@@ -55,7 +55,7 @@ function draftsOf(source: DocSource): Draft[] {
   }
   return sections.map((tokens, index) => {
     const first = tokens[0];
-    const slug = index > 0 && first?.type === "heading" ? slugOf(first.text) : "";
+    const slug = index > 0 && first?.type === "heading" ? headingSlug(first) : "";
     return { source, slug, path: slug ? `${source.base}/${slug}` : source.base, tokens };
   });
 }
@@ -67,7 +67,7 @@ function anchorsOf(drafts: readonly Draft[]): ReadonlyMap<string, string> {
     if (!draft.slug) anchors.set(draft.source.file, draft.path);
     for (const token of draft.tokens) {
       if (token.type !== "heading") continue;
-      const slug = slugOf(token.text);
+      const slug = headingSlug(token);
       const key = `${draft.source.file}#${slug}`;
       if (!anchors.has(key)) anchors.set(key, slug === draft.slug ? draft.path : `${draft.path}#${slug}`);
     }

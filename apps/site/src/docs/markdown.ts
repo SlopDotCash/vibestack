@@ -1,4 +1,4 @@
-import { Lexer, type MarkedToken } from "marked";
+import { Lexer, type MarkedToken, type Tokens } from "marked";
 
 export type { MarkedToken };
 
@@ -36,6 +36,35 @@ export interface Resolve {
   readonly image: (src: string) => string;
 }
 
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: "\u00a0",
+  copy: "©",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  larr: "←",
+  rarr: "→",
+  times: "×",
+  middot: "·",
+};
+
+function decoded(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([A-Za-z][A-Za-z\d]{1,31}));/g, (entity, decimal?: string, hex?: string, name?: string) => {
+    if (name === undefined) {
+      const point = decimal === undefined ? Number.parseInt(hex ?? "", 16) : Number(decimal);
+      return point > 0 && point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : "\ufffd";
+    }
+    const character = NAMED_ENTITIES[name];
+    if (character === undefined) throw new Error(`The docs site does not decode ${entity}: write the character itself`);
+    return character;
+  });
+}
+
 export function slugOf(text: string): string {
   return text
     .toLowerCase()
@@ -69,7 +98,7 @@ function inlines(tokens: readonly MarkedToken[], resolve: Resolve): Inline[] {
   return tokens.flatMap((token): Inline[] => {
     switch (token.type) {
       case "text":
-        return token.tokens ? inlines(tokensOf(token.tokens), resolve) : [{ kind: "text", text: token.text }];
+        return token.tokens ? inlines(tokensOf(token.tokens), resolve) : [{ kind: "text", text: decoded(token.text) }];
       case "escape":
         return [{ kind: "text", text: token.text }];
       case "codespan":
@@ -79,9 +108,9 @@ function inlines(tokens: readonly MarkedToken[], resolve: Resolve): Inline[] {
       case "del":
         return [{ kind: token.type, children: inlines(tokensOf(token.tokens), resolve) }];
       case "link":
-        return [{ kind: "link", ...resolve.link(token.href), children: inlines(tokensOf(token.tokens), resolve) }];
+        return [{ kind: "link", ...resolve.link(decoded(token.href)), children: inlines(tokensOf(token.tokens), resolve) }];
       case "image":
-        return [{ kind: "image", src: resolve.image(token.href), alt: token.text }];
+        return [{ kind: "image", src: resolve.image(decoded(token.href)), alt: decoded(token.text) }];
       case "br":
         return [{ kind: "break" }];
       case "html":
@@ -92,11 +121,15 @@ function inlines(tokens: readonly MarkedToken[], resolve: Resolve): Inline[] {
   });
 }
 
+const UNRESOLVED: Resolve = { link: (href) => ({ href, external: true }), image: (src) => src };
+
+export const headingSlug = (heading: Tokens.Heading): string => slugOf(plainText(inlines(tokensOf(heading.tokens), UNRESOLVED)));
+
 export function toBlocks(tokens: readonly MarkedToken[], resolve: Resolve): Block[] {
   return tokens.flatMap((token): Block[] => {
     switch (token.type) {
       case "heading":
-        return [{ kind: "heading", depth: token.depth, slug: slugOf(token.text), children: inlines(tokensOf(token.tokens), resolve) }];
+        return [{ kind: "heading", depth: token.depth, slug: headingSlug(token), children: inlines(tokensOf(token.tokens), resolve) }];
       case "paragraph":
         return [{ kind: "paragraph", children: inlines(tokensOf(token.tokens), resolve) }];
       case "text":
