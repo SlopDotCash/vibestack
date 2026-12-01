@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -416,7 +417,7 @@ export function workspacePackages(root: string, observe?: (directory: string) =>
  * the top of its gen/ (an owner's is mirrored from the root's), the fixtures nested under its test/, the workspace packages it depends on, the lock file
  * and the fuzzing budget. Of a workspace package depended on, only what a dependent can load: not its spec/, Markdown
  * outside fixtures/, tests, drivers, traces or counterexamples, nor the packages nested in it, nor its gen/ unless its
- * scripts or its manifest reach into it.
+ * scripts or its manifest reach into it, nor what git ignores unless it names it (`dependencyFiles`).
  */
 export function testInputs(root: string, mode: TestProfile = "normal", read: Inputs = "tests"): string | undefined {
   const evaluator = read === "tests" ? evaluatorIdentity(root) : undefined;
@@ -449,7 +450,7 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     if ([pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].some((deps) =>
       Object.values(deps ?? {}).some((version) => typeof version === "string" && version.startsWith("link:")))) return undefined;
     let gen = own || /(?:^|["/.])gen\//.test(JSON.stringify([pkg.exports, pkg.main, pkg.module, pkg.types]));
-    for (const file of packageFiles(from, keep, "", own)) {
+    for (const file of own ? packageFiles(from, keep, "", true) : dependencyFiles(from, keep)) {
       const checkGen = !gen && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file);
       if (update(from, file, checkGen)) gen = true;
     }
@@ -543,6 +544,54 @@ export function packageFiles(root: string, keep: (file: string) => boolean, dir 
   }).sort();
 }
 export const packageCode = (root: string) => packageFiles(root, (file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file) && !SIDECAR.test(file));
+
+/** What git ignores and does not track in a package, as paths from it, a directory's ending in "/": nothing outside a repository. */
+function gitIgnored(root: string): Set<string> {
+  const listed = spawnSync("git", ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+  return new Set(listed.status === 0 ? listed.stdout.split("\0").filter((entry) => entry && entry !== "./" && !entry.startsWith("../")) : []);
+}
+
+/** A file that may name what else is loaded: a script, a style sheet, a page or a configuration. */
+export const NAMES_PATHS = /\.(?:[cm]?[jt]sx?|vibex?|css|html?|json)$/;
+const QUOTED_NAME = /(["'`])([^"'`\s?#]+)(?:[?#][^"'`\s]*)?\1/g;
+
+/**
+ * Of a workspace package depended on, the files `keep` accepts (`packageFiles`) that a dependent can reach: those git
+ * tracks or does not ignore, and of those it ignores, each that its manifest or a file reached names by a path, with or
+ * without a suffix or below a wildcard, as an `exports` entry names a generated stylesheet or code imports a generated
+ * module. A name of the naming file's own directory or one enclosing it, or a pattern that names no directory below
+ * it, such as `**\/*.json`, reaches nothing ignored.
+ */
+export function dependencyFiles(root: string, keep: (file: string) => boolean): string[] {
+  const files = packageFiles(root, keep);
+  const ignored = gitIgnored(root);
+  if (!ignored.size) return files;
+  const isIgnored = (file: string) => ignored.has(file) || file.split("/").slice(0, -1).some((_, i, dirs) => ignored.has(`${dirs.slice(0, i + 1).join("/")}/`));
+  const unreached = files.filter(isIgnored);
+  const reached = new Set(files.filter((file) => !isIgnored(file)));
+  const queue = [...new Set(["package.json", ...reached])].filter((file) => NAMES_PATHS.test(file) && fs.existsSync(path.join(root, file)));
+  const inPackage = (dir: string, name: string) => path.posix.join(dir, name).replace(/^\.?\/?$|\/$/, "");
+  const reach = (from: string, name: string) => {
+    const within = path.posix.dirname(from), dir = name.startsWith("/") ? "." : within;
+    const wild = name.search(/\*|\$\{/);
+    const literal = wild < 0 ? name : name.slice(0, wild);
+    const named = inPackage(dir, wild < 0 ? name : literal.slice(0, literal.lastIndexOf("/") + 1));
+    if (named === ".." || named.startsWith("../") || `${within}/`.startsWith(named ? `${named}/` : "")) return;
+    const at = wild < 0 ? named : path.posix.join(dir, literal);
+    let low = 0, high = unreached.length;
+    while (low < high) { const mid = (low + high) >> 1; if (unreached[mid] < at) low = mid + 1; else high = mid; }
+    for (let i = low; i < unreached.length && unreached[i].startsWith(at); i++) {
+      const file = unreached[i], rest = file.slice(at.length);
+      if (reached.has(file) || !(wild >= 0 || rest === "" || rest.startsWith(".") || rest.startsWith("/"))) continue;
+      reached.add(file);
+      if (NAMES_PATHS.test(file)) queue.push(file);
+    }
+  };
+  for (let next = 0; next < queue.length; next++) {
+    for (const [, , name] of fs.readFileSync(path.join(root, queue[next]), "utf8").matchAll(QUOTED_NAME)) reach(queue[next], name);
+  }
+  return files.filter((file) => reached.has(file));
+}
 
 /** A test of a package: test/**\/*.test.*, but not a driver, which the traces stage runs. */
 export const isTestFile = (file: string) => /^test\/(?!drivers\/).*\.test\.[^/.]+$/.test(file);

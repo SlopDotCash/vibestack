@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { fileDigest, manifest as readManifest, packageFiles, packageManager, workspacePackages, writeWhole } from "../util.ts";
+import { dependencyFiles, fileDigest, manifest as readManifest, packageFiles, packageManager, workspacePackages, writeWhole } from "../util.ts";
 import type * as PropertiesModule from "./properties.ts";
 
 export const VERSION = 1;
@@ -56,7 +56,7 @@ function generationFingerprint(root: string, testingPackage: string | undefined,
     const keep = (file: string) => /\.(?:[cm]?[jt]sx?|vibex?|json)$/.test(file) && !/(?:^|\/)\.|\.d(?:\.vibe)?\.[cm]?ts$/.test(file) && (own
       ? (file === "package.json" || file === "tsconfig.json" || (file.startsWith("src/") && !isFixture(file)))
       : (!file.startsWith("test/") && !file.startsWith("spec/") && !file.startsWith("gen/")));
-    if (scanFiles(from, packageFiles(from, keep, "", false))) return { hash: undefined, hasVibe: true };
+    if (scanFiles(from, own ? packageFiles(from, keep) : dependencyFiles(from, keep))) return { hash: undefined, hasVibe: true };
     const genDir = path.join(from, "gen");
     if (fs.existsSync(genDir)) {
       const top = fs.readdirSync(genDir, { withFileTypes: true })
