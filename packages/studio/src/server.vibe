@@ -480,7 +480,8 @@ export effect function startStudio({ projects, open = projects[0].id, port = 432
 
 /**
  * `spec studio [<directory>] [--port <n>] [--open]`: the selected project's spec tree, open until the program is stopped,
- * its address in `.studio/serving.json`; opened in the browser from a terminal, or with `--open` (`pnpm dev` under Turborepo).
+ * its address in `.studio/serving.json` while it serves; opened in the browser from a terminal, or with `--open`
+ * (`pnpm dev` under Turborepo).
  */
 export effect function serve(cwd: string, argv: string[]) {
   const opens = argv.includes("--open") || interactive()
@@ -494,9 +495,13 @@ export effect function serve(cwd: string, argv: string[]) {
   const url = `${studio.url}/?project=.`
   const files = try FileSystem.FileSystem
   const path = try Path.Path
+  const serving = JSON.stringify({ url }) + "\n"
   effect {
     try files.makeDirectory(path.dirname(servingFile(root)), { recursive: true })
-    try files.writeFileString(servingFile(root), JSON.stringify({ url }) + "\n")
+    try files.writeFileString(servingFile(root), serving)
+    try Scope.addFinalizer(try Scope.Scope, Effect.ignore(effect {
+      if ((try files.readFileString(servingFile(root))) === serving) try files.remove(servingFile(root))
+    }))
   } catch () => undefined
   try Console.log(`studio: ${url}`)
   if (opens) scoped(effect {

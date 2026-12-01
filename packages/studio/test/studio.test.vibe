@@ -538,5 +538,26 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     for (const target of [invalid, path.join(invalid, "file-spec")]) failures.push(try Effect.flip(serve(repo, [target, "--port", "0"])))
     try check(() => assert.deepStrictEqual(failures.map((e) => (e as Error).message.replace(/^.*: /, "")),
       ["not an existing project directory", "not an existing project directory", "no spec/ directory; run `spec init` in the project first", "no spec/ directory; run `spec init` in the project first"]))
+
+    // `spec studio --open`, as `pnpm dev` starts it where its output is no terminal: the browser opens on the project,
+    // and `.studio/serving.json` names the address while Studio serves.
+    const opener = "#!/bin/sh\nprintf '%s' \"$1\" > \"$(dirname \"$0\")/opened\"\n"
+    const bin = try scratch({ "open": opener, "xdg-open": opener })
+    for (const name of ["open", "xdg-open"]) try fs.chmod(path.join(bin, name), 0o755)
+    const opening = try scratch({ "spec/index.md": "# Opened\n" })
+    const servingFile = path.join(opening, ".studio/serving.json")
+    const searched = try Config.String("PATH")
+    const served = try scoped(effect {
+      const child = try spawner.spawn(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "studio", "--open", "--port", "0"], {
+        cwd: opening, extendEnv: true, env: { PATH: `${bin}:${searched}` },
+      }))
+      const line = try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(child.stdout)), (l) => l.startsWith("studio: ")))
+      const url = Option.getOrThrow(line).slice("studio: ".length)
+      try until(() => fs.exists(path.join(bin, "opened")), (opened) => opened, (opened) => opened)
+      const serving = try fs.readFileString(servingFile)
+      return { url, opened: try fs.readFileString(path.join(bin, "opened")), serving: try Effect.try(() => JSON.parse(serving)) }
+    })
+    const left = try until(() => fs.exists(servingFile), (exists) => !exists, (exists) => exists)
+    try check(() => assert.deepStrictEqual({ opened: served.opened, serving: served.serving, left }, { opened: served.url, serving: { url: served.url }, left: false }))
   }) } })
 })

@@ -90,7 +90,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 pnpm dev
 ```
 
-Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and writes it to `.studio/serving.json`, where an agent finds it. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
+Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and sign off directly in the browser.
 
