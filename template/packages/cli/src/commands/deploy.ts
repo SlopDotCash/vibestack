@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DeploymentReceipt, StageTarget } from "vibestack/alchemy";
 import { defineCommand } from "../runner.ts";
+import { findBin } from "../workspace.ts";
 
 interface DeploySummary {
   readonly action: "plan" | "deploy" | "destroy";
@@ -12,17 +13,6 @@ interface DeploySummary {
   readonly exitCode: number;
   readonly url?: string;
   readonly receipt?: DeploymentReceipt;
-}
-
-function findAlchemyBin(rootDir: string): string | undefined {
-  const name = process.platform === "win32" ? "alchemy.cmd" : "alchemy";
-  for (let dir = path.resolve(rootDir); ; ) {
-    const candidate = path.join(dir, "node_modules", ".bin", name);
-    if (fs.existsSync(candidate)) return candidate;
-    const parent = path.dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
-  }
 }
 
 function extractDeployedUrl(output: string): string | undefined {
@@ -102,7 +92,7 @@ export const deployCommand = defineCommand({
       return { ok: false, message: `No alchemy.run.ts found in ${ctx.rootDir}.`, exitCode: 1 };
     }
 
-    const alchemyBin = findAlchemyBin(ctx.rootDir);
+    const alchemyBin = findBin(ctx.rootDir, "alchemy");
     if (!alchemyBin) {
       return { ok: false, message: "alchemy binary not found in node_modules/.bin. Run pnpm install.", exitCode: 1 };
     }

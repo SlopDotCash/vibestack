@@ -18,6 +18,7 @@ pnpm dev
 | Command | Does |
 | --- | --- |
 | `pnpm dev` | Writes `gen/`, runs the app and launches Vibestack Studio; a saved spec change reaches the running app without a rebuild |
+| `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code: open it on a phone on the same Wi-Fi. Anyone on that network can read the project's files through it while it runs |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy` |
 | `pnpm test:deploy` | Verifies the built app inside offline local `workerd` |

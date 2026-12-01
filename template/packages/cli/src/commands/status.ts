@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { defineCommand } from "../runner.ts";
+import { readJsonRecord } from "../workspace.ts";
 
 interface PackageSummary {
   readonly name: string;
@@ -14,13 +15,6 @@ interface WorkspaceStatus {
   readonly rootGen: boolean;
   readonly specs: readonly string[];
   readonly packages: readonly PackageSummary[];
-}
-
-function readJsonRecord(filePath: string): Record<string, unknown> | undefined {
-  if (!fs.existsSync(filePath)) return undefined;
-  const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
-  return parsed as Record<string, unknown>;
 }
 
 function readScriptNames(manifest: Record<string, unknown>): readonly string[] {
