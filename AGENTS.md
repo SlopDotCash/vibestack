@@ -35,6 +35,26 @@ The spec format, naming rules and everything the tools accept are in
   judgment, not a validation. Agreement is not the default, candor over
   sycophancy.
 
+## Remote boxes
+
+When a repository is enabled with `vibestack-remote enable`, `pnpm`, `npx` and `pnpx`
+run on a remote box. Use them exactly as usual:
+
+- Lines starting with `[remote]` come from the runner. Files the command writes come
+  back when it exits; commit and push locally as usual.
+- There may be no local `node_modules`: run tools through pnpm (`pnpm exec vitest`), and
+  prefix any other heavy command with `vsr` (`vsr node packages/vibestack/src/spec.ts check`).
+- A dev server prints `[remote] http://localhost:PORT`; open that URL.
+- `[remote] ... reserved by N run(s)` and `reconnecting` mean the command is queued for
+  memory or still running: wait, do not interrupt or rerun it.
+- Exit code 75 means the runner could not start or reach the command: wait a minute and
+  retry once, then report it. Never use `VIBESTACK_REMOTE=off` for builds, tests or
+  proofs; this machine cannot take them.
+- `[remote] setup failed` means fix `remote.setup` in `vibestack.json`.
+- `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
+  `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
+  is too small, the boat plan or the command's limit must change: report it.
+
 ## Loading skills
 
 The canonical skill files are committed in `.agents/skills/`, including
