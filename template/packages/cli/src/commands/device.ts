@@ -21,10 +21,13 @@ interface DeviceServer {
   readonly usb?: UsbForward;
 }
 
+const VIRTUAL_INTERFACE = /^(utun|tun|tap|ppp|docker|br-|bridge|virbr|veth|vmnet|vboxnet|tailscale|zt|wg)/i;
+
 function lanAddresses(): string[] {
-  return Object.values(os.networkInterfaces())
-    .flatMap((entries) => entries ?? [])
+  return Object.entries(os.networkInterfaces())
+    .flatMap(([name, entries]) => (entries ?? []).map((entry) => ({ ...entry, virtual: VIRTUAL_INTERFACE.test(name) || entry.address.startsWith("169.254.") })))
     .filter((entry) => entry.family === "IPv4" && !entry.internal)
+    .sort((a, b) => Number(a.virtual) - Number(b.virtual))
     .map((entry) => entry.address);
 }
 
@@ -33,8 +36,9 @@ function onPath(binary: string): boolean {
   return (process.env.PATH ?? "").split(path.delimiter).some((dir) => dir !== "" && fs.existsSync(path.join(dir, name)));
 }
 
-async function servesVite(baseUrl: string): Promise<boolean> {
-  const response = await fetch(new URL("@vite/client", baseUrl)).catch(() => undefined);
+async function servesRoot(baseUrl: string, root: string): Promise<boolean> {
+  const page = new URL(`@fs/${root.replace(/^\//, "")}/index.html`, baseUrl);
+  const response = await fetch(page, { signal: AbortSignal.timeout(2000) }).catch(() => undefined);
   await response?.body?.cancel();
   return response?.ok === true;
 }
@@ -98,9 +102,9 @@ export const deviceCommand = defineCommand({
       logLevel: ctx.json ? "warn" : "info",
       server: { host: true, ...(port === undefined ? {} : { port }) },
     });
-    const { base } = server.config;
+    const { base, root } = server.config;
     const protocol = server.config.server.https ? "https" : "http";
-    const reused = await servesVite(`${protocol}://${firstHost}:${String(server.config.server.port)}${base}`);
+    const reused = await servesRoot(`${protocol}://${firstHost}:${String(server.config.server.port)}${base}`, root);
     if (reused) {
       await server.close();
     } else {
