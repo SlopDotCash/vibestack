@@ -325,7 +325,12 @@ the external inputs and outputs they use.
 
 The spec cache retains recent branch and profile results for 30 days within
 256 MiB, evicting the oldest unused results first. A check's own entries are
-preserved. Proof identity covers the verifier and solver contents, so moving
+preserved. Each entry's first line says how it was keyed: its stage, its subject
+(a unit, a package, a tool run on named inputs), when it was written, and each part
+of its key by name, a long part by its digest. `vibestack cache why [--json]` pairs
+each entry with the nearest earlier one for the same subject and names the parts
+that differ, down to a value inside a part that is JSON, such as the verifier's
+version, so a result produced again can be explained. Proof identity covers the verifier and solver contents, so moving
 an identical installation does not invalidate it and replacing an executable
 with the same version does; tests, drivers and explorations are keyed by the
 verifier too, since they may run proofs, as Studio's do. A process that

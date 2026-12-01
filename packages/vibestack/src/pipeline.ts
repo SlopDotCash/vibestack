@@ -17,7 +17,7 @@ import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExp
 import { formatUpgradeResult, initProject, linkAgents, upgradeProject, type InitOptions } from "./upgrade.ts";
 import { readSpecs, badSpecName, specFiles, specName, isStd, located, type Spec } from "./parse.ts";
 import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, pendingSpecs, moved, showPending, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
-import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, withStableInstallation, type Memory } from "./cache.ts";
+import { dafnyVersion, entry, explainMisses, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, withStableInstallation, type Memory } from "./cache.ts";
 import { generated, mirrorGen, publishGen, typecheckAll, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
 import { simulation, type Simulation } from "./simulate.ts";
 import { runTasks } from "./tasks.ts";
@@ -335,7 +335,7 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
       proofTexts.set(u.unit, proofText);
       let recalled!: (hit: boolean) => void;
       remembering.set(u.unit, new Promise((settle) => { recalled = settle; }));
-      const proving = (axioms: Offered[], discarded?: () => boolean, signal: AbortSignal = stopped) => remembered<Proof | typeof abandonedProof>({ ...proofMemory, actionSignal: signal }, entry(root, "prove", [JSON.stringify({ ...u, text: undefined }), proofText ?? "", proofText === undefined ? "" : libraryFor(lib, proofText) ?? "", JSON.stringify(axioms)]),
+      const proving = (axioms: Offered[], discarded?: () => boolean, signal: AbortSignal = stopped) => remembered<Proof | typeof abandonedProof>({ ...proofMemory, actionSignal: signal }, entry(root, "prove", u.unit, { unit: JSON.stringify({ ...u, text: undefined }), proof: proofText ?? "", library: proofText === undefined ? "" : libraryFor(lib, proofText) ?? "", axioms: JSON.stringify(axioms) }),
         (memory) => {
           recalled(false);
           if (signal.aborted) return abandonedProof;
@@ -503,7 +503,7 @@ async function typecheck(memory: Memory, root: string, dir: string, compiler: "v
   const stamps = (paths: readonly WatchedPath[]) => paths.map((entry): [string, string, boolean?] =>
     entry.shallow ? [path.relative(root, entry.path), watchStamp(entry.path, true), true] : [path.relative(root, entry.path), watchStamp(entry.path)]);
   const inputs = testInputs(at, "normal", "types");
-  const kept = inputs === undefined ? undefined : await entry(root, "types", ["types-v4", compiler, dir, inputs]);
+  const kept = inputs === undefined ? undefined : await entry(root, "types", dir, { format: "types-v4", compiler, inputs });
   const passed = kept && recall<TypecheckCache>(memory, kept);
   if (passed && matches(passed.read)) {
     if (passed.safeSkip
@@ -700,13 +700,13 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
         } else {
           const tested = observe?.("tests");
           const allTestRows = await withSpecDir(config.spec.dir, () => allDone(dirs.map((dir) =>
-            tests(root, dir, specs, (key, ran, keep) => remembered(memory, entry(root, "tests", [dir, key]), ran, keep), mode, memory.fresh, config.stages.tests === "vitest"))));
+            tests(root, dir, specs, (key, ran, keep) => remembered(memory, entry(root, "tests", dir, { inputs: key }), ran, keep), mode, memory.fresh, config.stages.tests === "vitest"))));
           for (let i = 0; i < dirs.length; i++) for (const r of allTestRows[i]) report(within(dirs[i], result(r)));
           tested?.();
         }
         const traced = observe?.("traces");
         const allTraceRows = await allDone(dirs.map((dir) =>
-          conformance(path.join(root, dir), machines, scripts.get(dir)!, (key, ran, keep) => remembered(memory, entry(root, "traces", [dir, key]), ran, keep), wrote, mode)));
+          conformance(path.join(root, dir), machines, scripts.get(dir)!, (key, ran, keep) => remembered(memory, entry(root, "traces", dir, { inputs: key }), ran, keep), wrote, mode)));
         for (let i = 0; i < dirs.length; i++) for (const r of allTraceRows[i]) report(within(dirs[i], result(r)));
         traced?.();
         if (config.stages.explore === "skip") {
@@ -714,7 +714,7 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
         } else {
           const explored = observe?.("explore");
           const allExploreRows = await allDone(dirs.map((dir) =>
-            explore(path.join(root, dir), (key, ran, keep) => remembered(memory, entry(root, "explore", [dir, key]), ran, keep), mode, root)));
+            explore(path.join(root, dir), (key, ran, keep) => remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep), mode, root)));
           for (let i = 0; i < dirs.length; i++) for (const r of allExploreRows[i]) report(within(dirs[i], result(r)));
           explored?.();
         }
@@ -869,6 +869,15 @@ export function newSpec(root: string, name = ""): string {
 
 // --- CLI -----------------------------------------------------------------------------
 
+/** Each part that changed, how often, and its latest change: what was, and what is. */
+function showMisses({ entries, misses, parts }: ReturnType<typeof explainMisses>) {
+  const latest = new Map(misses.flatMap(({ changed }) => changed.map((c) => [c.part, c] as const)));
+  const short = (value?: string) => value === undefined ? "(none)" : value.length > 72 ? `${value.slice(0, 69)}...` : value;
+  const rows = Object.entries(parts).sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .map(([part, count]) => `${String(count).padStart(6)}  ${part}\n        ${short(latest.get(part)?.before)} -> ${short(latest.get(part)?.after)}`);
+  return [`${misses.length} of ${entries} entries were produced again for a changed key`, ...rows].join("\n");
+}
+
 /** Every command: what follows its name, and what it does. */
 const COMMANDS = [
   ["check", "[<directory>] [--json] [--nightly] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --timings prints phase durations"],
@@ -880,6 +889,7 @@ const COMMANDS = [
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks (postinstall-safe)"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
   ["doctor", "[<directory>] [--install-dafny]", "check Node, pnpm, Dafny 4.11, Quint, Chromium, skills, and manifest"],
+  ["cache why", "[<directory>] [--json]", "say which part of each key changed where a result was produced again"],
   ["conformance", "[<module>] [--nightly]", "run conformance drivers and traces for one or all modules"],
   ["explore", "[<directory>] [--nightly]", "run Bombadil page exploration"],
   ["studio", "[<directory>] [--port <n>]", "open standalone Vibestack Studio"],
@@ -1122,6 +1132,7 @@ export async function main(argv = process.argv.slice(2)) {
       watch: [],
       link: [],
       doctor: ["--install-dafny"],
+      cache: ["why", "--json"],
       explore: ["--nightly"],
     };
     if (Object.hasOwn(options, command)) {
@@ -1182,6 +1193,9 @@ export async function main(argv = process.argv.slice(2)) {
       const report = await doctor(root, { installDafny: args.includes("--install-dafny") });
       console.log(formatDoctorReport(report));
       process.exitCode = report.ok ? 0 : 1;
+    } else if (command === "cache" && args[0] === "why" && args.slice(1).every((arg) => arg === "--json")) {
+      const explained = explainMisses(root);
+      console.log(args.includes("--json") ? JSON.stringify(explained) : showMisses(explained));
     } else if (command === "conformance" && args.every((arg) => arg === "--nightly" || !arg.startsWith("-"))) {
       const nightly = args.includes("--nightly");
       const moduleName = args.find((arg) => !arg.startsWith("-"));
