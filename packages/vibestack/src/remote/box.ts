@@ -34,7 +34,24 @@ const send = (frame: FromBox): void => { active?.send(frame); };
 const say = (text: string): void => { active?.say(text); };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const killGroup = (pgid: number, signal: NodeJS.Signals) => { try { process.kill(-pgid, signal); } catch { /* gone */ } };
+/**
+ * Everything a command started, by the session the box gave it: its session,
+ * which spans the process groups task runners such as turbo give each task,
+ * plus descendants that started sessions of their own (detached servers).
+ */
+function members(sid: number, table = processes()): Map<number, ProcessInfo> {
+  const out = new Map([...table].filter(([pid, p]) => p.sid === sid || pid === sid));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [pid, p] of table) if (!out.has(pid) && out.has(p.ppid)) { out.set(pid, p); grew = true; }
+  }
+  return out;
+}
+
+const killGroup = (sid: number, signal: NodeJS.Signals) => {
+  const groups = new Set([sid, ...[...members(sid).values()].map((p) => p.pgrp)]);
+  for (const pgid of groups) { try { process.kill(-pgid, signal); } catch { /* gone */ } }
+};
 
 // ------------------------------------------------------------- session
 
@@ -490,9 +507,11 @@ async function admit(session: Session, runId: string, reservation: Reservation):
 
 const PAGE = 4096;
 
-/** pid -> [process group, rss bytes] for every process. */
-function processes(): Map<number, { pgrp: number; rss: number }> {
-  const out = new Map<number, { pgrp: number; rss: number }>();
+interface ProcessInfo { readonly ppid: number; readonly pgrp: number; readonly sid: number; readonly rss: number }
+
+/** Every process by pid. */
+function processes(): Map<number, ProcessInfo> {
+  const out = new Map<number, ProcessInfo>();
   let names: string[];
   try { names = fs.readdirSync("/proc"); } catch { return out; }
   for (const name of names) {
@@ -500,7 +519,7 @@ function processes(): Map<number, { pgrp: number; rss: number }> {
     try {
       const stat = fs.readFileSync(`/proc/${name}/stat`, "utf8");
       const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-      out.set(Number(name), { pgrp: Number(fields[2]), rss: Number(fields[21]) * PAGE });
+      out.set(Number(name), { ppid: Number(fields[1]), pgrp: Number(fields[2]), sid: Number(fields[3]), rss: Number(fields[21]) * PAGE });
     } catch { /* exited */ }
   }
   return out;
@@ -556,6 +575,20 @@ async function pruneRefs(bare: string, prefix: string, keep: number) {
   for (const ref of refs.slice(keep)) await git(bare, ["update-ref", "-d", ref]);
 }
 
+/**
+ * The shared Turbo remote cache for every turbo run on the box, not only the
+ * ones vibestack's task runner wraps (`turbo run dev` directly): the machine's
+ * cache credentials, when the project's turbo.json names the same cache.
+ */
+function turboCache(wt: string): NodeJS.ProcessEnv {
+  try {
+    const cache = JSON.parse(fs.readFileSync(path.join(HOME, ".config", "vibestack", "turbo-cache.json"), "utf8")) as { apiUrl?: unknown; writeToken?: unknown };
+    const declared = (JSON.parse(fs.readFileSync(path.join(wt, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl;
+    if (typeof cache.apiUrl === "string" && typeof cache.writeToken === "string" && declared === cache.apiUrl) return { TURBO_API: cache.apiUrl, TURBO_TOKEN: cache.writeToken };
+  } catch { /* no cache configured */ }
+  return {};
+}
+
 // ------------------------------------------------------------- serve
 
 async function serve(session: Session) {
@@ -602,7 +635,7 @@ async function serve(session: Session) {
   await Promise.race([session.confirmed, session.whenCancelled]);
   if (session.cancelled) return stop();
 
-  const env: NodeJS.ProcessEnv = { ...process.env, ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
+  const env: NodeJS.ProcessEnv = { ...process.env, ...turboCache(wt), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
   const setupCode = await setup(session, run, wt, stateDir, env);
   if (session.cancelled) return stop();
   if (setupCode !== 0) {
@@ -661,7 +694,7 @@ async function serve(session: Session) {
   let peak = 0;
   let open = new Set<number>();
   const monitor = setInterval(() => {
-    const group = [...processes()].filter(([, p]) => p.pgrp === pgid);
+    const group = [...members(pgid)];
     peak = Math.max(peak, group.reduce((sum, [, p]) => sum + p.rss, 0));
     if (run.needs.watch || Date.now() - startedRun > 3000) {
       const ports = listeningPorts(group.map(([pid]) => pid));
@@ -681,9 +714,9 @@ async function serve(session: Session) {
   });
   clearInterval(monitor);
   if (timeout) clearTimeout(timeout);
-  // Whatever of the group ignored SIGTERM goes now, before its memory is released.
-  for (let tries = 0; tries < 30 && [...processes().values()].some((p) => p.pgrp === pgid); tries++) await sleep(100);
-  if ([...processes().values()].some((p) => p.pgrp === pgid)) killGroup(pgid, "SIGKILL");
+  // Whatever of the session ignored SIGTERM goes now, before its memory is released.
+  for (let tries = 0; tries < 30 && members(pgid).size; tries++) await sleep(100);
+  if (members(pgid).size) killGroup(pgid, "SIGKILL");
   fs.rmSync(reservationFile, { force: true });
   await syncing;
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
@@ -714,7 +747,7 @@ function status() {
   const table = processes();
   const runs = liveReservations().map((r) => ({
     worktree: r.worktree, argv: r.argv, reservedBytes: r.bytes, startedAt: r.started,
-    rssBytes: [...table.values()].filter((p) => p.pgrp === (r.group ?? -1)).reduce((sum, p) => sum + p.rss, 0),
+    rssBytes: r.group ? [...members(r.group, table).values()].reduce((sum, p) => sum + p.rss, 0) : 0,
   }));
   const available = Number(fs.readFileSync("/proc/meminfo", "utf8").match(/MemAvailable:\s+(\d+)/)?.[1] ?? 0) * 1024;
   let diskFree = 0;

@@ -49,6 +49,9 @@ export function sshOptions(target: SshTarget): string[] {
     "-o", "ServerAliveInterval=15",
     "-o", "ServerAliveCountMax=8",
     "-o", "ConnectTimeout=15",
+    // Dev servers send megabytes of uncompressed JavaScript; on a slow link
+    // compressing it is the difference between minutes and seconds.
+    "-o", "Compression=yes",
     "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=accept-new",
   ];
