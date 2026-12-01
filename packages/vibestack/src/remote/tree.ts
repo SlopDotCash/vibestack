@@ -115,15 +115,21 @@ export type Step =
 
 const sameEntry = (a: Entry | null, b: Entry | null) => a === b || (a !== null && b !== null && a.blob === b.blob && a.mode === b.mode);
 
-/** Pure. `current` is what is on disk now (null when absent). */
-export function planDelta(delta: readonly PathDelta[], current: (file: string) => Entry | null, priority: Priority): Step[] {
+/**
+ * Pure. `current` is what is on disk now (null when absent). `ours` says the
+ * runner itself wrote that content last (an earlier output), so nobody edited it.
+ */
+export function planDelta(delta: readonly PathDelta[], current: (file: string) => Entry | null, priority: Priority, ours: (file: string, entry: Entry | null) => boolean = () => false): Step[] {
   return delta.map(({ path: file, base, target }): Step => {
     const now = current(file);
     if (sameEntry(now, target)) return { kind: "same", path: file };
-    if (priority === "keep-if-edited" && !sameEntry(now, base)) return { kind: "kept", path: file, entry: target };
+    if (priority === "keep-if-edited" && !sameEntry(now, base) && !ours(file, now)) return { kind: "kept", path: file, entry: target };
     return target ? { kind: "write", path: file, entry: target } : { kind: "delete", path: file };
   });
 }
+
+/** A path a sync may write: relative, inside the worktree, never into a .git directory. */
+export const safePath = (file: string) => !file.startsWith("/") && !file.split("/").some((part) => part === ".." || part === ".git" || part === "");
 
 /** The changed paths between two trees or commits; submodules (gitlinks) are left to git. */
 export async function diffTrees(worktree: string, base: Sha, target: Sha): Promise<PathDelta[]> {
@@ -203,17 +209,18 @@ export interface Applied {
  * differ between them. Unchanged files keep their mtime. Running it twice
  * yields only "same" steps.
  */
-export async function applyDelta(worktree: string, base: Sha, target: Sha, priority: Priority): Promise<Applied> {
+export async function applyDelta(worktree: string, base: Sha, target: Sha, priority: Priority, ours?: (file: string, entry: Entry | null) => boolean): Promise<Applied> {
   const delta = await diffTrees(worktree, base, target);
+  const unsafe = delta.find((d) => !safePath(d.path));
+  if (unsafe) throw new Error(`refusing to write ${JSON.stringify(unsafe.path)}`);
   const disk = await onDisk(worktree, delta.map((d) => d.path));
-  const steps = planDelta(delta, (file) => disk.get(file) ?? null, priority);
+  const steps = planDelta(delta, (file) => disk.get(file) ?? null, priority, ours);
   const needed = steps.flatMap((step) => (step.kind === "write" || (step.kind === "kept" && step.entry) ? [step.entry!.blob] : []));
   const blobs = await readBlobs(worktree, needed);
   const keptContent = new Map<string, Buffer>();
   const root = path.resolve(worktree);
   for (const step of steps) {
     const full = path.resolve(root, step.path);
-    if (!full.startsWith(root + path.sep)) throw new Error(`path escapes the worktree: ${step.path}`);
     if (step.kind === "kept") { if (step.entry) keptContent.set(step.path, blobs.get(step.entry.blob)!); continue; }
     if (step.kind === "delete") {
       fs.rmSync(full, { force: true });

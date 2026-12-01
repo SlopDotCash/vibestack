@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
-import { normalizeOrigin } from "../machine.ts";
+import { findWorktree, normalizeOrigin } from "../machine.ts";
 import { parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
-import { applyDelta, planDelta, snapshot } from "../tree.ts";
+import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { decodeFromBox, decodeToBox, encode } from "../wire.ts";
 
 const dirs: string[] = [];
@@ -80,6 +80,10 @@ describe("planDelta", () => {
     ], (file) => ({ same: e("2"), edited: e("9"), gone: e("1") })[file] ?? null, "target-wins");
     expect(steps.map((s) => s.kind)).toEqual(["same", "write", "delete"]);
   });
+  it("treats content the runner wrote itself as not edited", () => {
+    const steps = planDelta([{ path: "gen.ts", base: e("1"), target: e("3") }], () => e("2"), "keep-if-edited", (_file, entry) => entry?.blob === "2");
+    expect(steps.map((s) => s.kind)).toEqual(["write"]);
+  });
   it("keep-if-edited only lands where the file still equals base", () => {
     const steps = planDelta([
       { path: "clean", base: e("1"), target: e("2") },
@@ -133,6 +137,13 @@ describe("applyDelta", () => {
   });
 });
 
+describe("safePath", () => {
+  it("never lets a sync write outside the worktree or into a .git directory", () => {
+    expect([".gitignore", "a/.github/x.yml", "gen/out.ts"].every(safePath)).toBe(true);
+    expect(["../x", "/etc/passwd", ".git/hooks/pre-commit", "sub/.git/config", "a//b"].some(safePath)).toBe(false);
+  });
+});
+
 describe("project", () => {
   it("rejects unknown keys strictly and ignores them leniently", () => {
     expect(() => parseRemoteProject({ memoryGB: 8 }, "vibestack.json: remote", "strict")).toThrow(/unknown key "memoryGB"/);
@@ -165,13 +176,16 @@ describe("project", () => {
     expect(route("npx", ["-y", "quint", "verify"], needs)).toEqual({ where: "remote", argv: ["npx", "-y", "quint", "verify"], script: "quint" });
     expect(route("vsr", ["node", "vibestack/spec.ts", "check"], needs)).toEqual({ where: "remote", argv: ["node", "vibestack/spec.ts", "check"], script: null });
     expect(scriptOf("pnpm", ["--filter", "web", "build"])).toBe("build");
+    expect(route("pnpm", ["exec", "vibestack", "remote", "enable"], needs)).toEqual({ where: "local" });
+    expect(route("vsr", ["node", "vibestack/spec.ts", "remote", "status"], needs)).toEqual({ where: "local" });
   });
 });
 
 describe("wire", () => {
   it("round-trips frames and rejects malformed ones", () => {
     const sha = "a".repeat(40);
-    expect(decodeToBox(encode({ t: "pushed", state: sha }))).toEqual({ t: "pushed", state: sha });
+    expect(decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" }))).toEqual({ t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" });
+    expect(() => decodeToBox(JSON.stringify({ t: "pushed", state: sha, ref: "refs/heads/main" }))).toThrow();
     expect(decodeFromBox(encode({ t: "port", port: 5173, open: true }))).toEqual({ t: "port", port: 5173, open: true });
     expect(() => decodeToBox(JSON.stringify({ t: "pushed", state: "nope" }))).toThrow();
     expect(() => decodeFromBox(JSON.stringify({ t: "phase", phase: "bogus", detail: "" }))).toThrow();
@@ -193,6 +207,15 @@ describe("providers", () => {
     expect(addressOf({ sandbox: { ip: "1.2.3.4", sshEndpoint: null } })).toEqual({ host: "1.2.3.4", port: null });
     expect(addressOf({ sshEndpoint: "ssh.boat.dev:22042", ip: "2a01::1" })).toEqual({ host: "ssh.boat.dev", port: 22042 });
     expect(addressOf({ sshEndpoint: "[2a01::1]:2201" })).toEqual({ host: "2a01::1", port: 2201 });
+  });
+
+  it("names a worktree by its repository and path, reading origin from the repository's config", () => {
+    const dir = repo({ "a.txt": "a\n" });
+    git(dir, "remote", "add", "origin", "git@github.com:lalalune/vibestack.git");
+    const worktree = findWorktree(path.join(dir, "."))!;
+    expect(worktree.origin).toBe("git@github.com:lalalune/vibestack.git");
+    expect(worktree.repoKey).toMatch(/^lalalune-vibestack-[0-9a-f]{6}$/);
+    expect(worktree.path).toBe(fs.realpathSync(dir));
   });
 
   it("normalizes origins for keys and seeding", () => {

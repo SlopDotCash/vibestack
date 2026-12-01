@@ -160,9 +160,9 @@ tests, dev servers) to remote Linux boxes. Agents keep running locally and type 
 commands; nothing in Claude Code, Codex or Antigravity changes.
 
 ```sh
-pnpm exec vibestack remote setup          # once per machine: client + pnpm/npx/pnpx/vsr shims in ~/.local/bin
-pnpm exec vibestack remote add boat       # boat.dev sandboxes: installs the CLI, logs in through the browser
-pnpm exec vibestack remote enable         # once per repository: every worktree of it now runs remotely
+pnpm exec vibestack remote setup          # once per machine: the client, pnpm/npx/pnpx/vsr shims and vibestack-remote in ~/.local/bin
+vibestack-remote add boat                 # boat.dev sandboxes: installs the CLI, logs in through the browser
+vibestack-remote enable                   # once per repository: every worktree of it now runs remotely
 pnpm check                                # runs on the box; output, exit code and files it writes come back
 pnpm dev                                  # runs on the box; prints [remote] http://localhost:5173
 ```
@@ -182,14 +182,18 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   and the box's copy is saved under `.git/vibestack-remote/kept/`. Dev servers also get
   your edits live.
 - **Git stays local.** Commit and push as usual; the box never pushes.
+- **Like a local process.** Piped stdin reaches the command, Ctrl-C and SIGTERM stop it,
+  and when the agent that ran it goes away the box stops it too. A command whose
+  connection drops after it started is never rerun; it exits 75.
 - **Ports.** Ports a command listens on are forwarded to `localhost` while it runs.
 - **Secrets.** Ignored files matching `include` (default `.env`, `.env.*`, `.dev.vars`)
-  travel with the worktree; variables named in `env` are copied from your shell.
+  travel with the worktree (and so into a boat template saved from it, which stays
+  private to your account); variables named in `env` are copied from your shell.
   `~/.config/vibestack/turbo-cache.json` is copied to each box, so boxes share the
   Turbo remote cache with your machine and CI.
 - **Memory.** Every command runs in its own cgroup capped at its `memoryGb`; a box admits
   a command only when the limits of what already runs leave room, so one runaway proof
-  cannot take down the others. `vibestack remote stats` reports peak memory per command
+  cannot take down the others. `vibestack-remote stats` reports peak memory per command
   and `--write` records suggested limits in `vibestack.json`.
 
 The project commits what it needs, never where it runs:
@@ -207,7 +211,7 @@ The project commits what it needs, never where it runs:
 ```
 
 `setup` (default: a frozen, offline-preferred pnpm install) runs on the box when the
-lockfile or `setupInputs` change; `provision` runs once per box. `vibestack remote status`
+lockfile or `setupInputs` change; `provision` runs once per box. `vibestack-remote status`
 shows the box's memory, load and running commands, `doctor` checks everything end to
 end, `shell` opens a shell in the worktree on its box, and `VIBESTACK_REMOTE=off` runs
 one command locally.

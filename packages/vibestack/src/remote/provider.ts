@@ -120,7 +120,7 @@ function poolProvider(name: string, config: Extract<ProviderConfig, { kind: "ssh
   return {
     name,
     async acquire(want) {
-      if (config.boxes.length === 0) throw new Error(`provider ${name} lists no boxes; add one with \`vibestack remote add ssh <host>\``);
+      if (config.boxes.length === 0) throw new Error(`provider ${name} lists no boxes; add one with \`vibestack-remote add ssh <host>\``);
       if (want.pinned) return byName(want.pinned);
       const assigned = readState<Assignment>("assign", want.worktree.key);
       if (assigned && config.boxes.some((box) => box.name === assigned.box)) return byName(assigned.box);
@@ -152,6 +152,6 @@ function poolProvider(name: string, config: Extract<ProviderConfig, { kind: "ssh
 export function providerFor(machine: MachineConfig, marker: RepoMarker | null): Provider {
   const name = marker?.provider || machine.defaultProvider || Object.keys(machine.providers)[0];
   const config = name ? machine.providers[name] : undefined;
-  if (!name || !config) throw new Error("no remote provider is configured; run `vibestack remote add boat` or `vibestack remote add ssh <host>`");
+  if (!name || !config) throw new Error("no remote provider is configured; run `vibestack-remote add boat` or `vibestack-remote add ssh <host>`");
   return config.kind === "boat" ? boatProvider(name, config) : poolProvider(name, config);
 }

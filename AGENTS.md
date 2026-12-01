@@ -37,7 +37,7 @@ The spec format, naming rules and everything the tools accept are in
 
 ## Remote boxes
 
-When a repository is enabled with `vibestack remote enable`, `pnpm`, `npx` and `pnpx`
+When a repository is enabled with `vibestack-remote enable`, `pnpm`, `npx` and `pnpx`
 run on a remote box. Use them exactly as usual:
 
 - Lines starting with `[remote]` come from the runner. Files the command writes come
@@ -48,7 +48,7 @@ run on a remote box. Use them exactly as usual:
 - Exit code 75 means no box was available: report it; `VIBESTACK_REMOTE=off` runs one
   command locally.
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
-  `vibestack.json`; `vibestack remote stats` suggests values.
+  `vibestack.json`; `vibestack-remote stats` suggests values.
 
 ## Loading skills
 

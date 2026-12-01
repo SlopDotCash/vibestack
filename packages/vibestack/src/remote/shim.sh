@@ -9,7 +9,7 @@ case "${VIBESTACK_REMOTE:-on}" in off|0|false|no) remote=0 ;; *) remote=1 ;; esa
 [ -n "${VIBESTACK_REMOTE_SIDE:-}" ] && remote=0
 if [ "$remote" = 1 ]; then
   common=$(git rev-parse --git-common-dir 2>/dev/null) && [ -f "$common/vibestack-remote.json" ] \
-    && exec "__NODE__" "__CLI__" exec "$tool" "$@"
+    && { node="__NODE__"; [ -x "$node" ] || node=$(command -v node); exec "$node" "__CLI__" exec "$tool" "$@"; }
 fi
 if [ "$tool" = vsr ]; then
   [ "$#" -gt 0 ] || { echo "usage: vsr <command...>  (runs on this repository's box)" >&2; exit 2; }

@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cacheDir, ensureDir, loadMachine, readState, saveMachine, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
+import { cacheDir, ensureDir, loadMachine, readState, saveMachine, withLocalLock, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
 import { sshControl, sshRun, type Box, type Provider, type SshTarget } from "./provider.ts";
 
 /** RAM per type (https://docs.boat.dev/pricing.md); all are x86_64 Ubuntu 24.04. */
@@ -87,17 +87,30 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
   });
   const boxOf = (sandbox: Sandbox): Box => ({ name: sandbox.id, ssh: targetOf(sandbox) });
 
-  /** Resume if stopped, then authorize our key and re-pin the host key, which change on every resume. */
+  const ttlMs = ttlSeconds * 1000;
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const info = async (id: string) => jsonValues(await boat(["info", id, "--json"], { quiet: true }))[0];
+  const stateOf = (value: unknown) => String(findKey(value, "state") ?? "");
+
+  /**
+   * Resumes a stopped sandbox (waiting out transitions such as `stopping`),
+   * restarts its TTL from now, then authorizes our key and re-pins the host
+   * key, which change on every resume.
+   */
   async function wake(worktree: { key: string; path: string }, id: string): Promise<Sandbox> {
-    let info = jsonValues(await boat(["info", id, "--json"], { quiet: true }))[0];
-    const state = String(findKey(info, "state") ?? "");
-    if (!/running|ready/i.test(state)) {
-      process.stderr.write(`\u001b[2m[remote] resuming boat sandbox ${id} (${state || "unknown state"})\u001b[0m\n`);
-      await boat(["resume", id, "--json"], { quiet: true });
-      info = jsonValues(await boat(["info", id, "--json"], { quiet: true }))[0];
+    let current = await info(id);
+    for (let waited = 0; /ing$/i.test(stateOf(current)) && !/running/i.test(stateOf(current)) && waited < 180_000; waited += 2000) {
+      await sleep(2000);
+      current = await info(id);
     }
+    if (!/running|ready/i.test(stateOf(current))) {
+      process.stderr.write(`\u001b[2m[remote] resuming boat sandbox ${id} (${stateOf(current) || "unknown state"})\u001b[0m\n`);
+      await boat(["resume", id, "--json"], { quiet: true });
+      current = await info(id);
+    }
+    await runBoat(["extend", id, "--ttl", String(ttlSeconds)], { quiet: true });
     await boat(["ssh", id, "true"], { quiet: true });
-    const address = addressOf(info);
+    const address = addressOf(current);
     if (!address) throw new Error(`boat info ${id} has no ip or sshEndpoint`);
     removeHostKey(`boat-${id}`);
     const sandbox: Sandbox = { id, worktree: worktree.path, ...address, extendedAt: Date.now() };
@@ -112,44 +125,53 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
   }
 
   async function create(want: Parameters<Provider["acquire"]>[0]): Promise<Sandbox> {
-    const type = boatTypeFor(want.memoryBytes, want.cpus, config.maxType);
-    const template = loadMachine().providers[name]?.kind === "boat" ? (loadMachine().providers[name] as typeof config).templates?.[want.worktree.repoKey] : undefined;
+    const entry = loadMachine().providers[name];
+    const template = entry?.kind === "boat" ? entry.templates?.[want.worktree.repoKey] : undefined;
     const label = `vs ${path.basename(want.worktree.path)} ${want.worktree.key.slice(-10)}`;
-    process.stderr.write(`\u001b[2m[remote] creating boat sandbox (${type}${template ? `, from ${template}` : ""})\u001b[0m\n`);
-    const out = await boat(["new", "--type", type, "--name", label, "--ttl", String(ttlSeconds), ...(template ? ["--from", template] : []), "--json"], { quiet: true });
-    const events = jsonValues(out);
-    const ready = events.find((event) => findKey(event, "event") === "ready") ?? events.at(-1);
-    const id = findKey(ready, "id");
-    if (typeof id !== "string") throw new Error(`boat new did not report a sandbox id: ${out.slice(0, 200)}`);
-    return wake(want.worktree, id);
+    const preferred = boatTypeFor(want.memoryBytes, want.cpus, config.maxType);
+    // Trial accounts refuse large and xlarge; fall back to the largest they allow.
+    for (const type of preferred === "default" || preferred === "small" ? [preferred] : [preferred, "default" as const]) {
+      process.stderr.write(`\u001b[2m[remote] creating boat sandbox (${type}${template ? `, from ${template}` : ""})\u001b[0m\n`);
+      const result = await runBoat(["new", "--type", type, "--name", label, "--ttl", String(ttlSeconds), ...(template ? ["--from", template] : []), "--json"], { quiet: true });
+      if (result.code !== 0) {
+        if (type !== "default") { process.stderr.write(`\u001b[2m[remote] boat refused ${type}: ${result.stderr.trim().split("\n").at(-1)}\u001b[0m\n`); continue; }
+        throw new Error(`boat new: ${result.stderr.trim() || `exit ${result.code}`}`);
+      }
+      const events = jsonValues(result.stdout);
+      const id = findKey(events.find((event) => findKey(event, "event") === "ready") ?? events.at(-1), "id");
+      if (typeof id !== "string") throw new Error(`boat new did not report a sandbox id: ${result.stdout.slice(0, 200)}`);
+      return wake(want.worktree, id);
+    }
+    throw new Error("boat refused every sandbox size");
   }
 
   return {
     name,
     async acquire(want) {
-      const known = readState<Sandbox>("boat", want.worktree.key);
-      if (known?.host) {
-        const box = boxOf(known);
-        if (await sshControl(box.ssh, "check")) return box;
-        const probe = await sshRun(box.ssh, "true", { timeoutMs: 20_000 });
-        if (probe.code === 0) return box;
-      }
-      if (known) {
-        try { return boxOf(await wake(want.worktree, known.id)); } catch (error) {
-          process.stderr.write(`\u001b[2m[remote] sandbox ${known.id} is gone (${(error as Error).message}); creating a new one\u001b[0m\n`);
+      const fast = readState<Sandbox>("boat", want.worktree.key);
+      if (fast?.host && (await sshControl(boxOf(fast).ssh, "check"))) return boxOf(fast);
+      // One creator per worktree: concurrent first commands share one sandbox.
+      return withLocalLock(`boat-${want.worktree.key}`, async () => {
+        const known = readState<Sandbox>("boat", want.worktree.key);
+        if (known?.host && (await sshRun(boxOf(known).ssh, "true", { timeoutMs: 20_000 })).code === 0) return boxOf(known);
+        if (known) {
+          try { return boxOf(await wake(want.worktree, known.id)); } catch (error) {
+            process.stderr.write(`\u001b[2m[remote] sandbox ${known.id} is unavailable (${(error as Error).message}); creating a new one\u001b[0m\n`);
+          }
         }
-      }
-      return boxOf(await create(want));
+        return boxOf(await create(want));
+      });
     },
     async recover(want, failed) {
       await sshControl(failed.ssh, "exit");
-      return boxOf(await wake(want.worktree, failed.name));
+      return withLocalLock(`boat-${want.worktree.key}`, async () => boxOf(await wake(want.worktree, failed.name)));
     },
+    /** boat's TTL counts from the last start or extend, not from idleness: renew it while runs last. */
     async keepAlive(box, want) {
       const known = readState<Sandbox>("boat", want.worktree.key);
-      if (known && Date.now() - known.extendedAt < 5 * 60_000) return;
-      await runBoat(["extend", box.name, "--ttl", String(ttlSeconds)], { quiet: true });
-      if (known) writeState("boat", want.worktree.key, { ...known, extendedAt: Date.now() });
+      if (known && Date.now() - known.extendedAt < ttlMs / 3) return;
+      const result = await runBoat(["extend", box.name, "--ttl", String(ttlSeconds)], { quiet: true });
+      if (known && result.code === 0) writeState("boat", want.worktree.key, { ...known, extendedAt: Date.now() });
     },
     async list() {
       const values = jsonValues(await boat(["list", "--all", "--json"], { quiet: true }));

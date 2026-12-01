@@ -177,6 +177,8 @@ export function route(tool: Tool, args: readonly string[], needsFor: (script: st
     if (name === null || PNPM_LOCAL.has(name)) return { where: "local" };
   }
   if (tool === "vsr" && args.length === 0) return { where: "local" };
+  // Managing remote runs (`pnpm exec vibestack remote enable`) always happens here.
+  if (args.some((arg, i) => /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/.test(arg) && args[i + 1] === "remote")) return { where: "local" };
   const script = scriptOf(tool, args);
   if (needsFor(script).local) return { where: "local" };
   const argv = tool === "pnpx" ? ["pnpm", "dlx", ...args] : tool === "vsr" ? [...args] : [tool, ...args];

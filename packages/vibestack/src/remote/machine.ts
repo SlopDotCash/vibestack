@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { withLock } from "./lock.ts";
 import { parseRemoteProject, type RemoteProject } from "./project.ts";
 
 export interface Worktree {
@@ -82,15 +83,20 @@ export function findWorktree(cwd: string): Worktree | null {
     return null;
   }
   const [root, gitDir, commonDir] = out.trim().split("\n") as [string, string, string];
-  let origin: string | null = null;
-  try {
-    origin = execFileSync("git", ["config", "--get", "remote.origin.url"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || null;
-  } catch { /* no origin */ }
+  const origin = originOf(commonDir);
   const normalized = origin ? normalizeOrigin(origin) : null;
   const repoKey = normalized
     ? `${slug(normalized.key.split("/").slice(1).join("-"))}-${digest(normalized.key, 6)}`
     : `${slug(path.basename(path.dirname(commonDir)))}-${digest(commonDir, 6)}`;
-  return { path: root, gitDir, commonDir, repoKey, key: `${slug(path.basename(root))}-${digest(root, 10)}`, origin };
+  return { path: root, gitDir, commonDir, repoKey, key: `${slug(path.basename(root))}-${digest(`${root}\0${repoKey}`, 10)}`, origin };
+}
+
+/** remote.origin.url from the repository's config file, without spawning git. */
+export function originOf(commonDir: string): string | null {
+  let config: string;
+  try { config = fs.readFileSync(path.join(commonDir, "config"), "utf8"); } catch { return null; }
+  const section = config.split(/^\s*\[/m).find((block) => /^remote\s+"origin"\s*\]/.test(block));
+  return section?.match(/^\s*url\s*=\s*(.+?)\s*$/m)?.[1] ?? null;
 }
 
 export function readMarker(worktree: Pick<Worktree, "commonDir">): RepoMarker | null {
@@ -168,3 +174,6 @@ export function writeState(kind: string, key: string, value: unknown) {
   fs.writeFileSync(scratch, JSON.stringify(value) + "\n", { mode: 0o600 });
   fs.renameSync(scratch, file);
 }
+
+/** A per-machine lock for slow provider steps (creating or resuming a sandbox). */
+export const withLocalLock = <T>(name: string, body: () => Promise<T>) => withLock(path.join(cacheDir(), "locks", name), body, 15 * 60_000);

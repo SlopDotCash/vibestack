@@ -143,39 +143,73 @@ class Forwards {
 
 // ------------------------------------------------------------- run
 
-type Attempt = { kind: "done"; code: number } | { kind: "no-agent" } | { kind: "unreachable"; detail: string };
+/** How one ssh session ended. `lost` means the command may have started: never rerun it. */
+type Attempt =
+  | { kind: "done"; code: number }
+  | { kind: "no-agent" }
+  | { kind: "unreachable"; detail: string }
+  | { kind: "lost"; detail: string };
 
-async function push(box: Box, worktree: Worktree, sha: string) {
-  await git(worktree.path, ["push", "-q", "--no-verify", repoUrl(box.ssh, worktree.repoKey), `+${sha}:refs/vs/${worktree.key}/incoming`], {
-    env: { GIT_SSH_COMMAND: gitSshCommand(box.ssh), GIT_TERMINAL_PROMPT: "0" },
-  });
+const gitEnv = (box: Box) => ({ GIT_SSH_COMMAND: gitSshCommand(box.ssh), GIT_TERMINAL_PROMPT: "0" });
+
+/** Pushes a state under a ref of its own, so concurrent runs never contend for a ref lock. */
+async function push(box: Box, worktree: Worktree, sha: string): Promise<string> {
+  const ref = `refs/vs/${worktree.key}/incoming/${Date.now().toString(36)}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  await git(worktree.path, ["push", "-q", "--no-verify", repoUrl(box.ssh, worktree.repoKey), `+${sha}:${ref}`], { env: gitEnv(box) });
+  return ref;
 }
 
-async function fetchAndApply(box: Box, worktree: Worktree, frame: Extract<FromBox, { t: "result" }>, runId: () => string) {
-  await git(worktree.path, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", repoUrl(box.ssh, worktree.repoKey), `+${frame.ref}:refs/vibestack-remote/${worktree.key}`], {
-    env: { GIT_SSH_COMMAND: gitSshCommand(box.ssh), GIT_TERMINAL_PROMPT: "0" },
-  });
-  const { steps, keptContent } = await applyDelta(worktree.path, frame.base, frame.result, "keep-if-edited");
-  const changed = steps.filter((step) => step.kind === "write" || step.kind === "delete");
-  if (changed.length) note(`${changed.length} file${changed.length === 1 ? "" : "s"} updated from the box${changed.length <= 5 ? `: ${changed.map((s) => s.path).join(", ")}` : ""}`);
-  if (keptContent.size) {
-    const dir = path.join(worktree.gitDir, "vibestack-remote", "kept", runId());
-    for (const [file, body] of keptContent) {
-      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-      fs.writeFileSync(path.join(dir, file), body);
+/** Contents this machine last received from a box, per path: a file still holding one was not edited here. */
+type Applied = Record<string, string>;
+
+async function fetchAndApply(box: Box, worktree: Worktree, frame: Extract<FromBox, { t: "result" }>, runId: string) {
+  const local = `refs/vibestack-remote/${worktree.key}/${runId}`;
+  await git(worktree.path, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", repoUrl(box.ssh, worktree.repoKey), `+${frame.ref}:${local}`], { env: gitEnv(box) });
+  try {
+    const applied = readState<Applied>("applied", worktree.key) ?? {};
+    const { steps, keptContent } = await applyDelta(worktree.path, frame.base, frame.result, "keep-if-edited",
+      (file, entry) => entry !== null && applied[file] === entry.blob);
+    for (const step of steps) {
+      if (step.kind === "write") applied[step.path] = step.entry.blob;
+      else if (step.kind === "delete") delete applied[step.path];
     }
-    note(`kept your local edits to ${[...keptContent.keys()].join(", ")}; the box's versions are in ${dir}`);
+    const names = Object.keys(applied);
+    for (const name of names.slice(0, Math.max(0, names.length - 20_000))) delete applied[name];
+    writeState("applied", worktree.key, applied);
+    const changed = steps.filter((step) => step.kind === "write" || step.kind === "delete");
+    if (changed.length) note(`${changed.length} file${changed.length === 1 ? "" : "s"} updated from the box${changed.length <= 5 ? `: ${changed.map((s) => s.path).join(", ")}` : ""}`);
+    if (keptContent.size) {
+      const dir = path.join(worktree.gitDir, "vibestack-remote", "kept", runId);
+      for (const [file, body] of keptContent) {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), body);
+      }
+      note(`kept your local edits to ${[...keptContent.keys()].join(", ")}; the box's versions are in ${dir}`);
+    }
+  } finally {
+    // The snapshot may hold secret files: leave no ref that a push could publish.
+    await git(worktree.path, ["update-ref", "-d", local]).catch(() => undefined);
   }
 }
 
-async function attempt(inv: Invocation, box: Box, needs: Requirements, snap: Snapshot, token: string | null): Promise<Attempt> {
+interface Session {
+  readonly inv: Invocation;
+  readonly box: Box;
+  readonly needs: Requirements;
+  readonly snap: Snapshot;
+  readonly token: string | null;
+  readonly keepAlive: () => Promise<void>;
+}
+
+async function attempt({ inv, box, needs, snap, token, keepAlive }: Session): Promise<Attempt> {
   const { worktree } = inv;
   const agent = agentDigest(agentFiles());
   const remoteCommand = `d=.vibestack/agent/${agent}; test -f $d/${AGENT_ENTRY} && test -x .vibestack/node/bin/node && exec .vibestack/node/bin/node $d/${AGENT_ENTRY} || exit 199`;
   const ssh = spawn("ssh", [...sshOptions(box.ssh), destination(box.ssh), remoteCommand], { stdio: ["pipe", "pipe", "pipe"] });
+  ssh.stdin.on("error", () => undefined);
   const toBox = (frame: ToBox) => {
-    debug(`→ ${frame.t}`);
-    if (!ssh.stdin.destroyed) ssh.stdin.write(encode(frame));
+    if (frame.t !== "stdin") debug(`→ ${frame.t}`);
+    if (!ssh.stdin.destroyed && ssh.stdin.writable) ssh.stdin.write(encode(frame));
   };
   const origin = inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null;
   const request: RunRequest = {
@@ -186,15 +220,14 @@ async function attempt(inv: Invocation, box: Box, needs: Requirements, snap: Sna
   };
   const forwards = new Forwards(box);
   /** Written by frame handlers; read after the session closes. */
-  const ending: { record: RunRecord | null; fatal: string | null } = { record: null, fatal: null };
-  let sawFrame = false;
+  const ending: { record: RunRecord | null; fatal: string | null; applyError: string | null; synced: boolean; sawFrame: boolean } =
+    { record: null, fatal: null, applyError: null, synced: false, sawFrame: false };
   let lastState = snap.commit;
   let work = Promise.resolve();
-  let runId = "run";
   const queue = (task: () => Promise<void>) => { work = work.then(task).catch((error: unknown) => note(String((error as Error).message))); };
 
   const onFrame = (frame: FromBox) => {
-    sawFrame = true;
+    ending.sawFrame = true;
     if (frame.t !== "out" && frame.t !== "err") debug(`← ${frame.t}`);
     switch (frame.t) {
       case "out": process.stdout.write(Buffer.from(frame.data, "base64")); break;
@@ -202,17 +235,22 @@ async function attempt(inv: Invocation, box: Box, needs: Requirements, snap: Sna
       case "phase": note(frame.phase === "setup" || frame.phase === "provision" ? `${frame.phase}: ${frame.detail}` : frame.detail); break;
       case "need": queue(async () => {
         try {
-          await push(box, worktree, frame.state);
-          toBox({ t: "pushed", state: frame.state });
+          toBox({ t: "pushed", state: frame.state, ref: await push(box, worktree, frame.state) });
         } catch (error) {
           ending.fatal = `could not send the worktree to the box: ${(error as Error).message}`;
           ssh.stdin.end();
         }
       }); break;
       case "port": queue(() => (frame.open ? forwards.add(frame.port) : forwards.remove(frame.port))); break;
-      case "synced": break;
-      case "result": queue(() => fetchAndApply(box, worktree, frame, () => runId)); break;
-      case "exit": ending.record = frame.record; runId = frame.record.runId; break;
+      case "synced": ending.synced = true; break;
+      case "result": {
+        const runId = `${Date.now().toString(36)}-${frame.result.slice(0, 8)}`;
+        queue(() => fetchAndApply(box, worktree, frame, runId).catch((error: unknown) => {
+          ending.applyError = (error as Error).message;
+        }));
+        break;
+      }
+      case "exit": ending.record = frame.record; break;
       case "fatal": ending.fatal = frame.message; break;
     }
   };
@@ -222,6 +260,15 @@ async function attempt(inv: Invocation, box: Box, needs: Requirements, snap: Sna
   }));
   ssh.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
   toBox({ t: "start", run: request });
+
+  // stdin: piped input reaches the command; a terminal's stays here.
+  const forwardStdin = !process.stdin.isTTY;
+  const onStdin = (chunk: Buffer) => toBox({ t: "stdin", data: chunk.toString("base64") });
+  const onStdinEnd = () => toBox({ t: "stdin-end" });
+  if (forwardStdin) {
+    process.stdin.on("data", onStdin);
+    process.stdin.once("end", onStdinEnd);
+  }
 
   // Signals: forward the first, give the box 5 s to stop the run, then close.
   let signalled = 0;
@@ -236,6 +283,9 @@ async function attempt(inv: Invocation, box: Box, needs: Requirements, snap: Sna
   process.on("SIGINT", sigint);
   process.on("SIGTERM", sigterm);
   process.on("SIGHUP", sigterm);
+
+  // Providers that stop idle boxes are told the box is busy while the run lasts.
+  const heartbeat = setInterval(() => { void keepAlive().catch(() => undefined); }, 60_000);
 
   // Live sync for dev servers: local edits reach the box while it runs. Polling
   // is the floor (fseventsd drops events on a loaded Mac); fs.watch only speeds it up.
@@ -252,10 +302,9 @@ async function attempt(inv: Invocation, box: Box, needs: Requirements, snap: Sna
         try {
           const next = await snapshot({ worktree: worktree.path, indexFile: indexFileOf(worktree) }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES });
           if (next.commit === lastState) return;
-          lastState = next.commit;
           debug(`live push ${next.commit.slice(0, 8)}`);
-          await push(box, worktree, next.commit);
-          toBox({ t: "pushed", state: next.commit });
+          toBox({ t: "pushed", state: next.commit, ref: await push(box, worktree, next.commit) });
+          lastState = next.commit;
         } finally {
           interval = Math.max(2000, 3 * (performance.now() - started));
           busy = false;
@@ -274,21 +323,32 @@ async function attempt(inv: Invocation, box: Box, needs: Requirements, snap: Sna
   const code = await new Promise<number>((resolve) => ssh.on("close", (c) => resolve(c ?? 255)));
   watcher?.close();
   if (poller) clearTimeout(poller);
+  clearInterval(heartbeat);
   process.off("SIGINT", sigint);
   process.off("SIGTERM", sigterm);
   process.off("SIGHUP", sigterm);
+  if (forwardStdin) {
+    process.stdin.off("data", onStdin);
+    process.stdin.off("end", onStdinEnd);
+    process.stdin.pause();
+  }
   await work;
   await forwards.closeAll();
-  const { record, fatal } = ending;
+  const { record, fatal, applyError } = ending;
   if (record) {
     appendRun(record, box, worktree);
     explain(record);
+    if (applyError) {
+      note(`the command finished but its files could not be brought back: ${applyError}`);
+      return { kind: "done", code: record.exitCode || 1 };
+    }
     return { kind: "done", code: record.exitCode };
   }
   if (fatal) { note(`box error: ${fatal}`); return { kind: "done", code: 1 }; }
-  if (code === 199 && !sawFrame) return { kind: "no-agent" };
   if (signalled) return { kind: "done", code: 130 };
-  return { kind: "unreachable", detail: stderr.trim().split("\n").at(-1) || `ssh exited ${code}` };
+  if (code === 199 && !ending.sawFrame) return { kind: "no-agent" };
+  const detail = stderr.trim().split("\n").at(-1) || `ssh exited ${code}`;
+  return ending.synced ? { kind: "lost", detail } : { kind: "unreachable", detail };
 }
 
 function appendRun(record: RunRecord, box: Box, worktree: Worktree) {
@@ -340,17 +400,22 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const seededKey = digest(`${box.name} ${box.ssh.host} ${inv.worktree.repoKey}`);
   const token = readState("seeded", seededKey) ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
   for (let tries = 0; tries < 3; tries++) {
-    const result = await attempt(inv, box, needs, snap, token);
+    const current = box;
+    const result = await attempt({ inv, box: current, needs, snap, token, keepAlive: () => provider.keepAlive(current, want) });
     if (result.kind === "done") {
       writeState("seeded", seededKey, { at: new Date().toISOString() });
       return result.code;
+    }
+    if (result.kind === "lost") {
+      note(`lost the box after the command started (${result.detail}); it was stopped there and is not rerun`);
+      return EXIT_UNAVAILABLE;
     }
     if (result.kind === "no-agent") {
       await installAgent(box, machine, true).catch((error: unknown) => note((error as Error).message));
       continue;
     }
     if (tries === 0) {
-      note(`lost the box (${result.detail}); reconnecting`);
+      note(`could not reach the box (${result.detail}); reconnecting`);
       box = await provider.recover(want, box).catch(() => box);
       continue;
     }
@@ -366,7 +431,7 @@ async function unavailable(inv: Invocation, why: string): Promise<number> {
     return runLocal(inv.argv, inv.cwd);
   }
   note(`no box available: ${why}`);
-  note("run `vibestack remote doctor`, or run this command locally with VIBESTACK_REMOTE=off");
+  note("run `vibestack-remote doctor`, or run this command locally with VIBESTACK_REMOTE=off");
   return EXIT_UNAVAILABLE;
 }
 
@@ -389,7 +454,14 @@ export function runLocal(argv: readonly string[], cwd: string): Promise<number> 
   const binary = realBinary(argv[0]!) ?? argv[0]!;
   return new Promise((resolve) => {
     const child = spawn(binary, argv.slice(1), { cwd, stdio: "inherit", env: { ...process.env, VIBESTACK_REMOTE: "off" } });
-    child.on("error", (error) => { process.stderr.write(`${error.message}\n`); resolve(127); });
-    child.on("close", (code, signal) => resolve(code ?? 128 + (signal ? os.constants.signals[signal] : 0)));
+    const relay = (signal: NodeJS.Signals) => () => child.kill(signal);
+    const handlers = (["SIGINT", "SIGTERM", "SIGHUP"] as const).map((signal) => [signal, relay(signal)] as const);
+    for (const [signal, handler] of handlers) process.on(signal, handler);
+    const done = (code: number) => {
+      for (const [signal, handler] of handlers) process.off(signal, handler);
+      resolve(code);
+    };
+    child.on("error", (error) => { process.stderr.write(`${error.message}\n`); done(127); });
+    child.on("close", (code, signal) => done(code ?? 128 + (signal ? os.constants.signals[signal] : 0)));
   });
 }

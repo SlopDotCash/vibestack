@@ -49,8 +49,11 @@ export interface RunRecord {
 
 export type ToBox =
   | { readonly t: "start"; readonly run: RunRequest }
-  | { readonly t: "pushed"; readonly state: Sha }
-  | { readonly t: "signal"; readonly name: "SIGINT" | "SIGTERM" };
+  /** A state is in the box's repository under `ref`, which the box deletes once applied. */
+  | { readonly t: "pushed"; readonly state: Sha; readonly ref: string }
+  | { readonly t: "signal"; readonly name: "SIGINT" | "SIGTERM" }
+  | { readonly t: "stdin"; readonly data: string }
+  | { readonly t: "stdin-end" };
 
 export type Phase = "seeding" | "worktree" | "setup" | "provision" | "waiting";
 
@@ -79,7 +82,9 @@ function parse(line: string): Record<string, unknown> {
 export function decodeToBox(line: string): ToBox {
   const frame = parse(line);
   if (frame.t === "start" && isRecord(frame.run) && isSha(frame.run.state) && Array.isArray(frame.run.argv)) return frame as unknown as ToBox;
-  if (frame.t === "pushed" && isSha(frame.state)) return { t: "pushed", state: frame.state };
+  if (frame.t === "pushed" && isSha(frame.state) && typeof frame.ref === "string" && /^refs\/vs\/[A-Za-z0-9._/-]+$/.test(frame.ref)) return { t: "pushed", state: frame.state, ref: frame.ref };
+  if (frame.t === "stdin" && typeof frame.data === "string") return { t: "stdin", data: frame.data };
+  if (frame.t === "stdin-end") return { t: "stdin-end" };
   if (frame.t === "signal" && (frame.name === "SIGINT" || frame.name === "SIGTERM")) return { t: "signal", name: frame.name };
   throw new Error(`unexpected frame from client: ${String(frame.t)}`);
 }

@@ -17,20 +17,32 @@ cmd_bootstrap() {
   local want="$1" laptop_home="${2:-}" have="" arch
   [[ "$want" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid node version: $want"
   mkdir -p "$LOCAL_BIN" "$HOME/.vibestack"
-  local -a missing=()
-  command -v git >/dev/null || missing+=(git)
-  command -v curl >/dev/null || missing+=(curl ca-certificates)
-  command -v flock >/dev/null || missing+=(util-linux)
-  command -v xz >/dev/null || missing+=(xz-utils)
-  command -v cc >/dev/null || missing+=(build-essential python3)
-  command -v ss >/dev/null || missing+=(iproute2)
-  # Apalache (quint verify) needs Java; Dafny needs .NET 8, which ships for x86_64 only.
-  command -v java >/dev/null || missing+=(openjdk-21-jre-headless)
-  if [ "$(uname -m)" = x86_64 ] && ! command -v dotnet >/dev/null; then missing+=(dotnet-sdk-8.0); fi
-  if [ "${#missing[@]}" -gt 0 ]; then
-    note "installing ${missing[*]}"
-    sudo -n DEBIAN_FRONTEND=noninteractive apt-get update -qq >&2
-    sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}" >&2 || note "some packages failed to install: ${missing[*]}"
+  # Required to run anything, then optional: Java for Apalache (quint verify) and
+  # .NET 8 for Dafny, which ships for x86_64 only. A missing optional package
+  # costs one stage, never the box.
+  local -a required=() optional=()
+  command -v git >/dev/null || required+=(git)
+  command -v curl >/dev/null || required+=(curl ca-certificates)
+  command -v xz >/dev/null || required+=(xz-utils)
+  command -v cc >/dev/null || optional+=(build-essential python3)
+  command -v java >/dev/null || optional+=(openjdk-21-jre-headless)
+  if [ "$(uname -m)" = x86_64 ] && ! command -v dotnet >/dev/null; then optional+=(dotnet-sdk-8.0); fi
+  if [ "${#required[@]}" -gt 0 ] || [ "${#optional[@]}" -gt 0 ]; then
+    if command -v apt-get >/dev/null && sudo -n true 2>/dev/null; then
+      note "installing ${required[*]} ${optional[*]}"
+      sudo -n DEBIAN_FRONTEND=noninteractive apt-get update -qq >&2 || note "apt-get update failed"
+      if [ "${#required[@]}" -gt 0 ]; then
+        sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${required[@]}" >&2 || die "could not install ${required[*]}"
+      fi
+      local package
+      for package in "${optional[@]}"; do
+        sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$package" >&2 || note "could not install $package"
+      done
+    elif [ "${#required[@]}" -gt 0 ]; then
+      die "install ${required[*]} on this box (no apt-get with passwordless sudo here)"
+    else
+      note "skipping ${optional[*]}: no apt-get with passwordless sudo"
+    fi
   fi
   if [ -x "$HOME/.vibestack/node/bin/node" ]; then have="$("$HOME/.vibestack/node/bin/node" -v)"; fi
   if [ "$have" != "$want" ]; then
