@@ -6,6 +6,8 @@ import { dafnyVersion } from "./cache.ts";
 import { evaluatorIdentity } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
 import { GENERATED_AGENT_DIRECTORIES } from "./skill-links.ts";
+import { resolveSolver } from "./toolchain.ts";
+import { formatBytes, staleWorktrees } from "./worktrees.ts";
 
 export interface DoctorCheck {
   name: string;
@@ -77,6 +79,7 @@ export async function installDafny(): Promise<string> {
   const targetDir = cachedDafnyDir();
   const binName = process.platform === "win32" ? "dafny.exe" : "dafny";
   const targetBin = path.join(targetDir, binName);
+  console.log(`downloading Dafny ${DAFNY_VERSION}, which the proof stage runs, from ${url} into ${targetDir}`);
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-dafny-"));
   const archive = path.join(staging, asset);
   const extracted = path.join(staging, "out");
@@ -181,6 +184,14 @@ async function checkDafny(install: boolean): Promise<DoctorCheck> {
     return { name: "dafny", status: "fail", detail: checked.problem };
   }
   return { name: "dafny", status: "ok", detail: `${checked.version} (${dafny})` };
+}
+
+/** The Z3 a proof runs (toolchain.ts, `solverCandidates`), and how to get the one bundled with the managed Dafny when it is another. */
+async function checkSolver(): Promise<DoctorCheck> {
+  const managed = (fs.existsSync(cachedDafnyDir()) ? fs.realpathSync(cachedDafnyDir()) : cachedDafnyDir()) + path.sep;
+  return resolveSolver().then(
+    ({ path: chosen, version }) => ({ name: "z3", status: "ok", detail: `${version} (${chosen})${chosen.startsWith(managed) ? "" : `; \`vibestack doctor --install-dafny\` installs the Z3 bundled with Dafny ${DAFNY_VERSION}, which CI proves with`}` }),
+    (error: Error) => ({ name: "z3", status: "fail", detail: error.message }));
 }
 
 function checkQuint(root: string): DoctorCheck {
@@ -299,16 +310,25 @@ export function checkAlchemy(root: string, env: Readonly<Record<string, string |
   };
 }
 
+async function checkWorktrees(root: string): Promise<DoctorCheck | undefined> {
+  const stale = await staleWorktrees(root).catch(() => undefined);
+  if (!stale) return undefined;
+  return stale.count
+    ? { name: "worktrees", status: "warn", detail: `${stale.count} stale worktrees, ${formatBytes(stale.bytes)} reclaimable (run \`vibestack clean\`)` }
+    : { name: "worktrees", status: "ok", detail: "none stale" };
+}
+
 export async function doctor(root: string, options: DoctorOptions = {}): Promise<DoctorReport> {
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   const nodeCheck: DoctorCheck = nodeMajor >= MIN_NODE
     ? { name: "node", status: "ok", detail: `v${process.versions.node} (${process.execPath})` }
     : { name: "node", status: "fail", detail: `v${process.versions.node} found; requires Node >=${MIN_NODE}` };
 
-  const [pnpmCheck, dafnyCheck, chromiumCheck] = await Promise.all([
+  const [pnpmCheck, dafnyCheck, chromiumCheck, worktreesCheck] = await Promise.all([
     checkPnpm(root),
     checkDafny(Boolean(options.installDafny)),
     checkChromium(),
+    checkWorktrees(root),
   ]);
 
   const alchemyCheck = checkAlchemy(root);
@@ -316,11 +336,13 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     nodeCheck,
     pnpmCheck,
     dafnyCheck,
+    await checkSolver(),
     checkQuint(root),
     chromiumCheck,
     checkSkillLinks(root),
     checkManifest(root),
     ...(alchemyCheck ? [alchemyCheck] : []),
+    ...(worktreesCheck ? [worktreesCheck] : []),
   ];
   return { ok: checks.every((c) => c.status !== "fail"), checks };
 }

@@ -8,7 +8,7 @@ export type StateId = "Draft" | "Pending" | "OnHold" | "Paid";
 export type TransitionId = "addItem" | "submit" | "hold" | "release" | "pay";
 export type ControlId = "add-unit" | "submit-order" | "toggle-hold" | "pay-balance";
 export type LayoutPartId = "OrderCheckout" | "BalanceMeter" | "ActionBar";
-export type RuleId = "r-add" | "r-submit" | "r-hold" | "r-release" | "r-pay" | "r-due" | "r-paid" | "r-pending";
+export type RuleId = "r-add" | "r-submit" | "r-hold" | "r-pay" | "r-paid-off" | "r-due" | "r-paid" | "r-pending";
 export type StoryId = "fill-draft" | "checkout" | "hold-order";
 export type PromptModeId = "new" | "existing";
 export type AgentLauncherId = "chatgpt" | "claude" | "grok" | "cursor" | "muse";
@@ -40,7 +40,6 @@ export interface TransitionSpec {
   readonly from: StateId;
   readonly to: StateId;
   readonly sender: ActorRole;
-  readonly quint: string;
   readonly ruleId: RuleId;
   readonly storyId: StoryId;
   readonly controlId: ControlId;
@@ -94,7 +93,8 @@ export interface AgentLauncher {
 
 export interface SpecRegistry {
   readonly projectName: string;
-  readonly moduleName: string;
+  readonly specFile: string;
+  readonly genFile: string;
   readonly stateType: string;
   readonly initial: ModelSnapshot;
   readonly stateOrder: readonly StateId[];
@@ -201,6 +201,39 @@ export const AGENT_LAUNCHERS: readonly AgentLauncher[] = [
 export const PIPELINE_STEPS = ["Edit", "Publish", "Sync", "Check", "Sign off"] as const;
 export const CHECK_STAGES = ["model", "replay", "proof", "tests"] as const;
 
+const ORDER_FILE = "examples/order/spec/index.md";
+const ORDER_SOURCES = import.meta.glob<string>("../../../examples/order/spec/index.md", { query: "?raw", import: "default", eager: true });
+const orderLines = Object.values(ORDER_SOURCES).join("\n").split("\n");
+const headingDepth = (line: string) => /^(#{1,6}) /.exec(line)?.[1].length ?? 0;
+
+function sectionOf(depth: number, heading: string, within: readonly [number, number] = [0, orderLines.length]): readonly [number, number] {
+  const start = orderLines.findIndex((line, index) => index >= within[0] && index < within[1] && line === `${"#".repeat(depth)} ${heading}`);
+  if (start === -1) throw new Error(`${ORDER_FILE} has no heading "${heading}" for the home page's Studio`);
+  const end = orderLines.findIndex((line, index) => index > start && headingDepth(line) > 0 && headingDepth(line) <= depth);
+  return [start, end === -1 ? orderLines.length : end];
+}
+
+const STORY_TITLES: Readonly<Record<StoryId, string>> = {
+  "fill-draft": "Story: Fill a draft",
+  checkout: "Story: Check out",
+  "hold-order": "Story: Put an order on hold",
+};
+
+function story(id: StoryId, rules: readonly RuleId[]): StorySpec {
+  sectionOf(2, STORY_TITLES[id]);
+  return { id, title: STORY_TITLES[id], rules };
+}
+
+function rule(id: RuleId, storyId: StoryId, heading: string, shown: Pick<RuleSpec, "states" | "transitions" | "check">): RuleSpec {
+  const [from, to] = sectionOf(3, heading, sectionOf(2, STORY_TITLES[storyId]));
+  const open = orderLines.indexOf("```quint", from);
+  const close = orderLines.indexOf("```", open + 1);
+  if (open === -1 || close === -1 || close >= to) throw new Error(`${ORDER_FILE} has no Quint under "${heading}"`);
+  const quint = orderLines.slice(open + 1, close).join("\n");
+  const kind = quint.startsWith("pure def always") ? "always" : quint.startsWith("pure def sometimes") ? "sometimes" : "transition";
+  return { id, storyId, kind, heading, quint, ...shown };
+}
+
 const INITIAL_SNAPSHOT: ModelSnapshot = {
   status: "Draft",
   units: 2,
@@ -212,7 +245,8 @@ const INITIAL_SNAPSHOT: ModelSnapshot = {
 
 export const ORDER_SPEC: SpecRegistry = {
   projectName: "order",
-  moduleName: "order",
+  specFile: "spec/index.md",
+  genFile: "gen/index.ts",
   stateType: "Order",
   initial: INITIAL_SNAPSHOT,
   stateOrder: ["Draft", "Pending", "OnHold", "Paid"],
@@ -233,15 +267,15 @@ export const ORDER_SPEC: SpecRegistry = {
     OnHold: {
       id: "OnHold",
       label: "OnHold",
-      invariantLines: ["0 <= paid <= due"],
-      rules: ["r-hold", "r-release", "r-paid"],
+      invariantLines: ["paid < due"],
+      rules: ["r-hold", "r-paid"],
     },
     Paid: {
       id: "Paid",
       label: "Paid",
       goal: true,
       invariantLines: ["paid == due", "due > 0"],
-      rules: ["r-pay", "r-paid"],
+      rules: ["r-pay", "r-paid", "r-paid-off"],
     },
   },
   transitionOrder: ["addItem", "submit", "hold", "release", "pay"],
@@ -252,11 +286,6 @@ export const ORDER_SPEC: SpecRegistry = {
       from: "Draft",
       to: "Draft",
       sender: "Shopper",
-      quint: `pure def canAddItem(o: Order, qty: int, by: Role): bool =
-  by == Shopper and o.status == Draft and qty > 0 and o.units + qty <= maxUnits
-
-pure def addItem(o: Order, qty: int, by: Role): Order =
-  { ...o, units: o.units + qty, due: o.due + qty * unitPrice }`,
       ruleId: "r-add",
       storyId: "fill-draft",
       controlId: "add-unit",
@@ -275,11 +304,6 @@ pure def addItem(o: Order, qty: int, by: Role): Order =
       from: "Draft",
       to: "Pending",
       sender: "Shopper",
-      quint: `pure def canSubmit(o: Order, by: Role): bool =
-  by == Shopper and o.status == Draft and o.units > 0
-
-pure def submit(o: Order, by: Role): Order =
-  { ...o, status: Pending }`,
       ruleId: "r-submit",
       storyId: "checkout",
       controlId: "submit-order",
@@ -297,11 +321,6 @@ pure def submit(o: Order, by: Role): Order =
       from: "Pending",
       to: "OnHold",
       sender: "Staff",
-      quint: `pure def canHold(o: Order, by: Role): bool =
-  by == Staff and o.status == Pending
-
-pure def hold(o: Order, by: Role): Order =
-  { ...o, status: OnHold }`,
       ruleId: "r-hold",
       storyId: "hold-order",
       controlId: "toggle-hold",
@@ -319,12 +338,7 @@ pure def hold(o: Order, by: Role): Order =
       from: "OnHold",
       to: "Pending",
       sender: "Staff",
-      quint: `pure def canRelease(o: Order, by: Role): bool =
-  by == Staff and o.status == OnHold
-
-pure def release(o: Order, by: Role): Order =
-  { ...o, status: Pending }`,
-      ruleId: "r-release",
+      ruleId: "r-hold",
       storyId: "hold-order",
       controlId: "toggle-hold",
       canFire: (s) => s.status === "OnHold",
@@ -341,12 +355,6 @@ pure def release(o: Order, by: Role): Order =
       from: "Pending",
       to: "Paid",
       sender: "Shopper",
-      quint: `pure def canPay(o: Order, amount: int, by: Role): bool =
-  by == Shopper and o.status == Pending and amount > 0 and o.paid + amount <= o.due
-
-pure def pay(o: Order, amount: int, by: Role): Order =
-  val paid = o.paid + amount
-  { ...o, paid: paid, status: if (paid == o.due) Paid else Pending }`,
       ruleId: "r-pay",
       storyId: "checkout",
       controlId: "pay-balance",
@@ -366,99 +374,35 @@ pure def pay(o: Order, amount: int, by: Role): Order =
   },
   storyOrder: ["fill-draft", "checkout", "hold-order"],
   stories: {
-    "fill-draft": {
-      id: "fill-draft",
-      title: "Story: Fill a draft",
-      rules: ["r-add", "r-due"],
-    },
-    checkout: {
-      id: "checkout",
-      title: "Story: Check out",
-      rules: ["r-submit", "r-pay", "r-paid", "r-pending"],
-    },
-    "hold-order": {
-      id: "hold-order",
-      title: "Story: Hold an order",
-      rules: ["r-hold", "r-release"],
-    },
+    "fill-draft": story("fill-draft", ["r-add", "r-due"]),
+    checkout: story("checkout", ["r-submit", "r-pay", "r-paid", "r-pending", "r-paid-off"]),
+    "hold-order": story("hold-order", ["r-hold"]),
   },
-  ruleOrder: ["r-add", "r-due", "r-submit", "r-pay", "r-paid", "r-pending", "r-hold", "r-release"],
+  ruleOrder: ["r-add", "r-due", "r-submit", "r-pay", "r-paid", "r-pending", "r-paid-off", "r-hold"],
   rules: {
-    "r-add": {
-      id: "r-add",
-      storyId: "fill-draft",
-      kind: "transition",
-      heading: "Items can only be added to a draft",
-      quint: "canAddItem(o, qty, by) = by == Shopper and o.status == Draft and o.units + qty <= maxUnits",
-      states: ["Draft"],
-      transitions: ["addItem"],
-    },
-    "r-due": {
-      id: "r-due",
-      storyId: "fill-draft",
-      kind: "always",
-      heading: "Amount due always matches unit price",
-      quint: "alwaysDueMatchesUnits(o) = o.due == o.units * unitPrice",
+    "r-add": rule("r-add", "fill-draft", "Items can only be added to a draft", { states: ["Draft"], transitions: ["addItem"] }),
+    "r-due": rule("r-due", "fill-draft", "The amount due is always the price of the units", {
       states: ["Draft", "Pending", "OnHold", "Paid"],
       transitions: ["addItem"],
       check: (s) => s.due === s.units * UNIT_PRICE,
-    },
-    "r-submit": {
-      id: "r-submit",
-      storyId: "checkout",
-      kind: "transition",
-      heading: "Only a non-empty draft can be submitted",
-      quint: "canSubmit(o, by) = by == Shopper and o.status == Draft and o.units > 0",
-      states: ["Draft", "Pending"],
-      transitions: ["submit"],
-    },
-    "r-pay": {
-      id: "r-pay",
-      storyId: "checkout",
-      kind: "sometimes",
-      heading: "A payment never exceeds the balance",
-      quint: "canPay(o, amount, by) = o.status == Pending and amount > 0 and o.paid + amount <= o.due",
-      states: ["Pending", "Paid"],
-      transitions: ["pay"],
-    },
-    "r-paid": {
-      id: "r-paid",
-      storyId: "checkout",
-      kind: "always",
-      heading: "Amount paid stays within due",
-      quint: "alwaysPaidWithinDue(o) = 0 <= o.paid and o.paid <= o.due",
+    }),
+    "r-submit": rule("r-submit", "checkout", "Only a non-empty draft can be submitted", { states: ["Draft", "Pending"], transitions: ["submit"] }),
+    "r-pay": rule("r-pay", "checkout", "A payment never exceeds the balance", { states: ["Pending", "Paid"], transitions: ["pay"] }),
+    "r-paid": rule("r-paid", "checkout", "The amount paid is never negative and never more than is due", {
       states: ["Draft", "Pending", "OnHold", "Paid"],
       transitions: ["pay"],
       check: (s) => s.paid >= 0 && s.paid <= s.due,
-    },
-    "r-pending": {
-      id: "r-pending",
-      storyId: "checkout",
-      kind: "always",
-      heading: "A pending order still has a balance",
-      quint: "alwaysPendingHasBalance(o) = o.status == Pending implies o.paid < o.due",
+    }),
+    "r-pending": rule("r-pending", "checkout", "A pending order still has a balance", {
       states: ["Pending"],
       transitions: ["submit", "pay"],
       check: (s) => s.status !== "Pending" || s.paid < s.due,
-    },
-    "r-hold": {
-      id: "r-hold",
-      storyId: "hold-order",
-      kind: "transition",
-      heading: "Only staff can put a pending order on hold",
-      quint: "canHold(o, by) = by == Staff and o.status == Pending",
+    }),
+    "r-paid-off": rule("r-paid-off", "checkout", "An order can be paid off", { states: ["Paid"], transitions: ["pay"] }),
+    "r-hold": rule("r-hold", "hold-order", "Staff can put a pending order on hold and release it again", {
       states: ["Pending", "OnHold"],
-      transitions: ["hold"],
-    },
-    "r-release": {
-      id: "r-release",
-      storyId: "hold-order",
-      kind: "transition",
-      heading: "Only staff can release a held order",
-      quint: "canRelease(o, by) = by == Staff and o.status == OnHold",
-      states: ["OnHold", "Pending"],
-      transitions: ["release"],
-    },
+      transitions: ["hold", "release"],
+    }),
   },
   partOrder: ["OrderCheckout", "BalanceMeter", "ActionBar"],
   parts: {

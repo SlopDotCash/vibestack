@@ -7,8 +7,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "turbo run dev //#studio",
-    "studio": "node packages/vibestack/src/spec.ts studio template",
+    "dev": "turbo run dev //#studio --continue=always",
+    "studio": "node packages/vibestack/src/spec.ts studio template --open",
     "cli": "node template/packages/cli/src/main.ts",
     "check": "node packages/vibestack/src/spec.ts check template",
     "gen": "node packages/vibestack/src/spec.ts gen template",
@@ -51,6 +51,7 @@
     "eslint-plugin-better-tailwindcss": "catalog:",
     "eslint-plugin-boundaries": "catalog:",
     "eslint-plugin-react-hooks": "catalog:",
+    "eslint-plugin-react-refresh": "catalog:",
     "happy-dom": "catalog:",
     "jscpd": "catalog:",
     "jsdom": "catalog:",

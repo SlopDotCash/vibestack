@@ -11,6 +11,8 @@ import { dragging } from "./Spec.tsx";
 
 interface LayoutRow { component: Component; depth: number }
 
+const DOCS = "https://vibestack.fun/docs";
+
 /** Partition components into a hierarchical Layouts tree (model-bound or composing >= 2 catalogued children) and Primitives. */
 function splitComponents(index: ComponentIndex) {
   const byName = new Map<string, Component>();
@@ -280,12 +282,16 @@ export function Rail() {
         {S.components && <ComponentTree index={S.components} />}
       </div>
 
-      <div className="flex-none border-t border-border p-2.5">
+      <div className="flex flex-none flex-col gap-1 border-t border-border p-2.5">
         <button type="button" onClick={() => setCmdOpen(true)}
           className={cn(focusRing, "flex w-full items-center justify-between rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground")}>
           <span className="flex items-center gap-1.5"><Icon name="search" className="size-3.5" />Jump to…</span>
           <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">⌘K</span>
         </button>
+        <a href={DOCS} target="_blank" rel="noreferrer"
+          className={cn(focusRing, "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <Icon name="external" className="size-3.5" />Docs
+        </a>
       </div>
     </aside>
   );

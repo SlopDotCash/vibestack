@@ -9,6 +9,7 @@ What you want is what you get.
 
 [vibestack.fun](https://vibestack.fun) ·
 [SKILL.md](https://vibestack.fun/SKILL.md) ·
+[How it works](#how-it-works) ·
 [Quickstart](#quickstart) ·
 [The stack](#the-stack) ·
 [Studio](#studio) ·
@@ -17,7 +18,69 @@ What you want is what you get.
 
 </div>
 
+Vibestack is a way to build an app with a coding agent in which what the app
+does is written down and proved, not hoped for. You describe the app in
+stories; your agent turns them into rules, a formal model and the code;
+`pnpm check` proves the code keeps every rule and records the rules that
+changed for you to read. [How it works](#how-it-works) walks through it with a real example,
+and [Quickstart](#quickstart) starts a project.
+
 [![Vibestack Studio](.github/assets/studio.png)](https://vibestack.fun)
+
+## How it works
+
+You say what your app should do, in plain English. Vibestack turns it into
+rules and a state machine, proves that the rules hold in every state and for
+every input, generates the code that runs the machine, and checks that your
+app keeps to it. A test catches only the bugs someone thought to test for; a
+proof covers every case a rule speaks of.
+
+### From a story to a running app
+
+```mermaid
+flowchart LR
+  you(["You: stories"]) --> spec["spec/**/*.md<br/>stories · rules · Quint"]
+  spec -- generate --> gen["gen/<br/>TypeScript core · Effect adapter"]
+  gen --> shell["src/*.vibe<br/>VibeLang shell"]
+  gen --> ui["src/*.tsx<br/>React interface"]
+  shell --> tests["test/<br/>journeys · conformance"]
+  ui --> tests
+  spec -. simulate .-> sim([counterexample or witness])
+  gen -. "Dafny + LemmaScript" .-> proof([proof for all states and inputs])
+  tests -. "pnpm check" .-> review(["review, recorded by the check"])
+```
+
+1. **Story.** In `spec/index.md` you write what a user wants: "As a shopper, I
+   want to submit my order and pay it off in one or more payments, so that I do
+   not need the whole amount at once."
+2. **Rules.** Each story gets rules, one checkable sentence each: "A payment
+   never exceeds the balance."
+3. **Model.** Under each rule, a few lines of [Quint](https://quint-lang.org)
+   say the same thing formally: the state, the events that change it, and when
+   each one is allowed.
+4. **Generated machine.** `pnpm gen` writes `gen/` from the model: a TypeScript
+   state machine, an Effect `Machine` service and React hooks. Nobody edits it.
+5. **App.** Code in `src/` does what a model cannot: storage, HTTP, the
+   screens. It sends each event through the machine, so it can only do what
+   the rules allow.
+6. **Check.** `pnpm check` simulates the model, proves the generated code with
+   [Dafny](https://dafny.org), and runs the types, the tests and a bot that
+   explores every page. A broken rule comes back as a counterexample: the
+   steps that break it.
+7. **Review.** Once every other stage passes, `pnpm check` records each rule
+   that changed in `spec/lock.json`, and you read them in the diff. With
+   [`"signOff": true`](#configuration) the rules wait for your `pnpm accept`
+   instead. A rule changed later comes back for review.
+
+Your agent does steps 2 to 6, looping on `pnpm check` until it passes, or,
+with `signOff`, until only your sign-off is left ([AGENTS.md](AGENTS.md)). [Studio](#studio) shows the same spec live:
+the stories, the screens and the state machine, which you can step through.
+
+### What `pnpm check` runs
+
+Its stages run in order, and a failure stops the ones that depend on it. The
+[stage table](SPEC.md#stages-of-pnpm-check) says what each catches and when it
+is skipped.
 
 ## Quickstart
 
@@ -40,7 +103,7 @@ For desktop app deeplinks (`codex://`, `claude://`, `grokbot://`, `cursor://`) o
 ```bash
 # New project (or scaffold an example: order | dashboard | fullstack | assistant)
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
-cd my-app && pnpm exec vibestack doctor --install-dafny && pnpm dev
+cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install-dafny, and offers to start this itself
 
 # Launch Vibestack Studio on any project with spec/
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
@@ -52,22 +115,9 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 Stories and rules live in `spec/**/*.md` with formal [Quint](https://quint-lang.org) underneath. `gen/` is derived, simulated, and proved with [Dafny](https://dafny.org) and [LemmaScript](https://github.com/midspiral/LemmaScript). Effects run in [VibeLang](https://github.com/smithersai/vibelang) on [Effect](https://effect.website), interfaces in [React](https://react.dev) + [Tailwind](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com), and real journeys in Vitest, [Storybook](https://storybook.js.org), [Bombadil](https://github.com/antithesishq/bombadil), and [ESLint](https://eslint.org).
 
-```mermaid
-flowchart LR
-  you(["You: stories"]) --> spec["spec/**/*.md<br/>stories · rules · Quint"]
-  spec -- generate --> gen["gen/<br/>TypeScript core · Effect adapter"]
-  gen --> shell["src/*.vibe<br/>VibeLang shell"]
-  gen --> ui["src/*.tsx<br/>React interface"]
-  shell --> tests["test/<br/>journeys · conformance"]
-  ui --> tests
-  spec -. simulate .-> sim([counterexample or witness])
-  gen -. "Dafny + LemmaScript" .-> proof([proof for all states and inputs])
-  tests -. "pnpm check" .-> review(["review → pnpm accept"])
-```
-
 | Layer | Owns | Verified by |
 | --- | --- | --- |
-| Requirements | Stories and rules in `spec/**/*.md`, edited in Markdown or [Studio](#studio) | `review` → `pnpm accept` |
+| Requirements | Stories and rules in `spec/**/*.md`, edited in Markdown or [Studio](#studio) | `review`, recorded by `pnpm check` (or `pnpm accept` with [`signOff`](#configuration)) |
 | Model | Quint state, transitions, `always` / `step` / `sometimes` / `leadsTo` rules, laws | `model`, `always`, `sometimes` |
 | Generated core | `gen/<name>.ts`, `gen/<name>.effect.vibe` (`Machine`), `gen/<name>.react.ts` | `replay`, `proof` (Dafny + LemmaScript) |
 | Shell | HTTP, storage, queues, I/O in VibeLang on Effect 4 (or plain TS in `typescript` mode) | `types` (`vibelang` / `tsc`) |
@@ -75,7 +125,7 @@ flowchart LR
 | Deployment | Alchemy v2 (`alchemy.run`) on Cloudflare Workers, Static Assets, and SQLite Durable Objects | `pnpm test:deploy` (`workerd`), post-deploy `Alchemy.Action` |
 | Tests | Vitest + Playwright journeys, spec conformance drivers, Bombadil page exploration | `tests`, `traces`, `explore` |
 
-Agents follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md), and [`.agents/skills/`](.agents/skills/), iterating on `pnpm check` until only your sign-off (`pnpm accept`) remains. See [CONTRIBUTING.md](CONTRIBUTING.md#architecture) for caching, test policy, and CI details.
+Agents follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md), and [`.agents/skills/`](.agents/skills/), iterating on `pnpm check` until it is green; what moved in the spec is recorded by that check and shows in its output and the diff, or, with [`signOff`](#configuration) on, waits for your `pnpm accept`. See [CONTRIBUTING.md](CONTRIBUTING.md#architecture) for caching, test policy, and CI details.
 
 ## Studio
 
@@ -86,11 +136,18 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 # open Vibestack Studio on any directory with spec/
 npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
 
-# in a scaffolded app: Studio + app dev servers
+# in a scaffolded app: Studio + app dev servers, Studio opened in the browser
 pnpm dev
+
+# the app on a phone on the same Wi-Fi, with hot reload: scan the QR code it prints
+pnpm cli device
 ```
 
-`vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and sign off directly in the browser.
+Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
+
+`vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and, with `signOff` on, sign off directly in the browser.
+
+`pnpm dev` writes `gen/` before it starts the app's Vite server beside Studio. Then save a spec in any editor: Studio stops a check still running and checks again, and a check writes `gen/` before anything else, only the files whose text changed, so Vite serves the new modules without a rebuild while simulation, proofs and tests run behind it. A spec that is not valid keeps its last good modules in `gen/`, so the app keeps running until it is fixed. An edit made in Studio's page reaches `gen/` once it is published. Without Studio, `pnpm exec spec watch` does the same in a terminal, and writes `gen/` in its own warm process before each check.
 
 ## Add to an existing project
 
@@ -124,9 +181,18 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
     "owners": { "assistant": "packages/plugin-assistant" }
   },
   "cacheDir": ".spec-cache",
-  "stages": { "types": "vibelang", "tests": "vitest", "explore": "auto" }
+  "stages": { "types": "vibelang", "tests": "vitest", "explore": "auto" },
+  "signOff": false
 }
 ```
+
+`signOff` (default `false`) decides who records the review in `spec/lock.json`.
+Off, a `pnpm check` that passes every other stage, with every story given rules
+and every rule its Quint, records what moved itself and prints it under
+`review`; a push is never held for a separate sign-off. On, each changed
+story, rule and contract stays a failing `review` item until a person reads it
+and runs `pnpm accept`. Obligations that are simulated only are recorded by
+`pnpm accept unproved` in either case.
 
 ## Commands
 
@@ -137,15 +203,20 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant]` | Scaffolds a clean project from `template/` or a standalone example |
 | `pnpm exec vibestack init [<dir>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository |
 | `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins |
-| `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11, Quint, Chromium, and installs Dafny 4.11 if missing |
+| `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint, Chromium, and stale worktrees, and installs Dafny 4.11 if missing |
+| `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`; adds one under `.worktrees/` on a branch of its own, or records why one exists |
+| `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes them and relinks worktrees of a moved repository |
+| `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
-| `pnpm dev` | Starts Vibestack Studio and every workspace package's `dev` script together |
+| `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
+| `pnpm cli device [--app <path>] [--port <number>] [--host <address>]` | In a scaffolded app: serves the app on the local network with hot reload, prints its address and a QR code for a phone on the same Wi-Fi and, when `adb` is installed, the `adb reverse` command for Android over USB; a server of the same app already on the network is reused, not started twice. While it runs, anyone on that network can read the project's files through it |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check [<dir>] [--json] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
-| `pnpm accept [<dir>] [unproved] [--timings]` | User sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json` |
+| `pnpm exec spec watch [<dir>]` | Writes `gen/` whenever the spec changes, then checks; a newer change to the spec stops that check and starts again |
+| `pnpm accept [<dir>] [unproved] [--timings]` | With `"signOff": true`, the user's sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json`; off, says the check records them. `unproved` records the obligations that are simulated only |
 | `pnpm new [<path>]` | Fills an empty root spec or creates a starter `spec/<path>/index.md` |
 | `pnpm cli <command> [--json]` | Runs project CLI subcommands (`packages/cli`); `pnpm cli --help` lists registered levers |
 | `pnpm quick` | Fast local types, lint, and tests of changed packages |
@@ -219,7 +290,7 @@ The project commits what it needs, never where it runs:
     "include": ["**/.env", "**/.dev.vars"],
     "outputs": ["gen/**", "**/gen/**"],
     "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
-    "provision": ["node packages/vibestack/src/spec.ts doctor --install-dafny"]
+    "provision": ["pnpm exec vibestack doctor --install-dafny"]
   }
 }
 ```
@@ -259,7 +330,7 @@ Each example is a standalone project consuming `vibestack` as a package:
 | `packages/vibestack` | Released as `vibestack.tgz`: CLI, generator, simulator, prover, testing/design/eslint exports, and bundled skills |
 | `packages/studio` | Released as `vibestack-studio.tgz`: standalone Vibestack Studio server and prebuilt React UI |
 | `packages/create-vibestack` | Released as `create-vibestack.tgz`: project scaffolder bundling `template/` |
-| `apps/site` | Marketing landing page deployed to [vibestack.fun](https://vibestack.fun) |
+| `apps/site` | [vibestack.fun](https://vibestack.fun): the landing page, and the docs rendered from `README.md`, `SPEC.md` and `AGENTS.md` |
 | `template/` | Starter workspace (`template/apps/app`, `template/packages/cli`, `template/packages/design-system`, `template/packages/ui`, `template/spec/`) |
 | `examples/` | Standalone example applications (`examples/order`, `examples/dashboard`, `examples/fullstack`, `examples/assistant`) |
 | `selftest/` | Tool self-tests, docs/example checks, and spec fixtures |

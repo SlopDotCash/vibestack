@@ -3,8 +3,15 @@ name: deploy-site
 on:
   push:
     branches: [main]
-    paths:
+    paths: &site-sources
       - "apps/site/**"
+      - "README.md"
+      - "SPEC.md"
+      - "AGENTS.md"
+      - ".github/assets/**"
+      - "examples/order/spec/**"
+      - "examples/order/src/app.vibe"
+      - "examples/order/test/app.test.vibe"
       - "packages/vibestack/src/alchemy.ts"
       - "template/packages/design-system/**"
       - "template/packages/ui/**"
@@ -13,14 +20,7 @@ on:
       - ".github/workflows/deploy-site.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "apps/site/**"
-      - "packages/vibestack/src/alchemy.ts"
-      - "template/packages/design-system/**"
-      - "template/packages/ui/**"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/deploy-site.yml"
+    paths: *site-sources
   workflow_dispatch:
 
 concurrency:

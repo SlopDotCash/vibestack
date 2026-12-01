@@ -31,7 +31,7 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 > Packages are installed from [GitHub Releases](https://github.com/lalalune/vibestack/releases) `.tgz` tarballs — do not run `pnpm add -D vibestack` or `pnpm create vibestack` against npm (the unscoped `vibestack` npm name belongs to an unrelated package).
 
-3. Enter the project directory and verify/install Dafny 4.11 if missing (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor`):
+3. Enter the project directory and make sure Dafny 4.11 is installed (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor`; `--install-dafny` downloads Dafny only if it is missing):
 
 ```bash
 cd <project-name>
@@ -44,14 +44,14 @@ pnpm exec vibestack doctor --install-dafny
    - Shell effects and I/O in VibeLang (`src/*.vibe`) over the generated `gen/<name>.effect.vibe` `Machine` service.
    - Interface in React (`src/*.tsx`) using `@repo/design-system` tokens and `@repo/ui` components.
    - Whole-journey tests (`test/*.test.{vibe,tsx}`) against real services, citing the story or rule heading each test verifies.
-7. Run checks and iterate until only user review remains:
+7. Run checks and iterate until they are green (with `"signOff": true`, until only user review remains):
 
 ```bash
 pnpm check
 ```
 
 8. Never edit `gen/`, `.spec-cache/`, `.studio/`, or `spec/lock.json`, and never weaken or delete a rule to pass checks.
-9. Show the user how to run the app (`pnpm dev`), summarize what needs review, and wait for their explicit confirmation before running `pnpm accept`.
+9. Show the user the app: `pnpm dev` serves Vibestack Studio and the app. While Studio serves, `.studio/serving.json` names its `url`. If that file is missing or its `url` does not answer (`curl -sf <url>`), ask the user whether to start `pnpm dev`; on yes, run it as a background task (Claude Code's `run_in_background`, or your client's equivalent). Give the user Studio's address and the app's: the `Local: http://…` line `pnpm dev` prints, http://localhost:5173 unless that port was taken. Then summarize what the check recorded under `review`. Where the project sets `"signOff": true`, wait for their explicit confirmation before running `pnpm accept`.
 
 ---
 
@@ -87,7 +87,7 @@ pnpm exec vibestack doctor --install-dafny
 pnpm check
 ```
 
-Read `AGENTS.md` and `SPEC.md` in full after initializing or upgrading, fix any check failures until only user review remains, and wait for the user before running `pnpm accept`.
+Read `AGENTS.md` and `SPEC.md` in full after initializing or upgrading, fix any check failures until the check is green (with `"signOff": true`, until only user review remains, and wait for the user before running `pnpm accept`).
 
 ---
 
@@ -103,7 +103,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
 ```
 
-Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongside your application's dev server, and `pnpm studio` opens Vibestack Studio alone.
+Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
 
 ---
 
@@ -115,11 +115,13 @@ Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongsid
 | `pnpm add -D https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz && pnpm exec vibestack init` | Non-destructively adds Vibestack to an existing repository |
 | `pnpm vibestack upgrade` | Upgrades Vibestack, refreshes managed agent skills/docs, and aligns pins |
 | `pnpm exec vibestack doctor --install-dafny` | Checks Node 26+, pnpm, Dafny 4.11, Quint, Chromium, and installs Dafny 4.11 if missing |
+| `pnpm exec vibestack cache why [--json]` | Says which part of each cache key changed where `check` produced a result again |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
-| `pnpm dev` | Starts Vibestack Studio and every workspace app dev server together |
+| `pnpm dev` | Starts Vibestack Studio and every workspace app dev server together, on `localhost` |
+| `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code for a phone on the same Wi-Fi; anyone on that network can read the project's files through it while it runs |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via Alchemy (`pnpm cli deploy`) |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check` | Generates core, simulates traces, runs Dafny/LemmaScript proofs, typechecks, runs tests, conformance, and Bombadil exploration |
 | `pnpm gen` | Regenerates `gen/` only |
-| `pnpm accept` | User sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json` |
+| `pnpm accept` | With `"signOff": true`, user sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json`; otherwise `pnpm check` records them |

@@ -186,6 +186,7 @@
       "env": ["!VITE_*"],
       "inputs": [
         "template/spec/**",
+        "!template/spec/lock.json",
         "template/apps/*/package.json",
         "template/apps/*/spec/**",
         "template/packages/*/package.json",
@@ -444,6 +445,7 @@
       "inputs": [
         "**/*.css",
         "!.claude/**",
+        "!.worktrees/**",
         "!packages/create-vibestack/template/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**",
         "!**/.DS_Store",
@@ -480,6 +482,11 @@
       "outputs": []
     },
     "dev": {
+      "dependsOn": [
+        "gen",
+        "//#gen",
+        "^build"
+      ],
       "cache": false,
       "persistent": true
     },
@@ -491,6 +498,7 @@
       "env": ["!VITE_*"],
       "inputs": [
         "spec/**",
+        "!spec/lock.json",
         "package.json",
         "$TURBO_ROOT$/packages/vibestack/src/*.ts",
         "$TURBO_ROOT$/packages/vibestack/src/gen/**",
@@ -621,12 +629,34 @@
         ".cache/test-result-*.json"
       ]
     },
+    "@repo/site#repository": {
+      "inputs": [
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/SPEC.md",
+        "$TURBO_ROOT$/AGENTS.md",
+        "$TURBO_ROOT$/.github/assets/**",
+        "$TURBO_ROOT$/examples/order/spec/**",
+        "$TURBO_ROOT$/examples/order/src/app.vibe",
+        "$TURBO_ROOT$/examples/order/test/app.test.vibe"
+      ],
+      "outputs": []
+    },
     "@repo/site#build": {
       "dependsOn": [
-        "^build"
+        "^build",
+        "repository"
       ],
       "outputs": [
         "dist/**"
+      ]
+    },
+    "@repo/site#test": {
+      "dependsOn": [
+        "^build",
+        "repository"
+      ],
+      "outputs": [
+        ".cache/test-result-*.json"
       ]
     },
     "@repo/site#typecheck": {

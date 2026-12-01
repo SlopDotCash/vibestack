@@ -6,6 +6,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { trusted } from "vibelang-runtime";
+import { loadConfig } from "../../vibestack/src/config.ts";
 import type { Result } from "../../vibestack/src/pipeline.ts";
 import { isStd, parseSpec, readSpecs, specFiles, specName } from "../../vibestack/src/parse.ts";
 import { citationLookup, ledgerFile, pending, pendingContracts, pendingKey, pendingSpecs, type Lock, type Pending, type ReviewSpec } from "../../vibestack/src/review.ts";
@@ -88,6 +89,8 @@ export const readManifest = trusted((root: string) => readJson<Manifest>(manifes
 export const stateFile = (root: string) => path.join(root, ".studio", "state.json");
 /** @throws {never} */
 export const manifestFile = (root: string) => path.join(root, ".studio", "manifest.json");
+/** Where a running `spec studio` says it serves. @throws {never} */
+export const servingFile = (root: string) => path.join(root, ".studio", "serving.json");
 
 /**
  * The script that runs the project's app (spec/index.md, "The app can be started and stopped whenever, beside any job"):
@@ -123,10 +126,11 @@ export const specTexts = trusted(function specTexts(root: string): Record<string
   return Object.fromEntries(specFiles(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]));
 }, [Error]);
 
-/** @throws {never} */
+/** What the files under spec/ are on disk, to tell when they change; without sign-off (`signsOff`) the review ledger is the check's own record, and left out. @throws {never} */
 export function specStamp(root: string): string | undefined {
   try {
-    return short(filesUnder(root, "spec").map((file) => {
+    const recorded = signsOff(root) ? undefined : path.relative(root, ledgerFile(root)).split(path.sep).join("/");
+    return short(filesUnder(root, "spec").filter((file) => file !== recorded).map((file) => {
       const stat = fs.lstatSync(path.join(root, file), { bigint: true, throwIfNoEntry: false });
       return `${file} ${stat?.ino} ${stat?.ctimeNs} ${stat?.size}`;
     }).join("\n"));
@@ -154,21 +158,38 @@ export function skillPath(root: string): string {
   }
 }
 
-/** The review ledger (`ledgerFile`) and Studio's state, as written: they belong to the tools, not the sync agent. A trusted call. */
-export const ownedFiles = trusted(function ownedFiles(root: string): Record<string, string> {
+/**
+ * The review ledger (`ledgerFile`) and Studio's state, as written: they belong to the tools, not the sync agent. Without
+ * sign-off (`signOff`, read once before the sync) the checks the agent runs record the ledger, so it is not among them.
+ * A trusted call.
+ */
+export const ownedFiles = trusted(function ownedFiles(root: string, { signOff }: { signOff: boolean }): Record<string, string> {
   const ledger = path.relative(root, ledgerFile(root));
-  return Object.fromEntries([...(fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...filesUnder(root, ".studio")]
+  return Object.fromEntries([...(signOff && fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...filesUnder(root, ".studio")]
     .map((f) => [f, fs.readFileSync(path.join(root, f), "utf8")]));
 }, [Error]);
 
 /**
- * What a check found, as spec/index.md's verdict. `Reviewable` is what `accept` can record: every stage but review
- * passed, every story has rules and every rule has Quint. @throws {never}
+ * Whether the project signs off each review with `accept`, its `signOff` setting. A configuration that cannot be read is
+ * the check's to report, and keeps the sign-off. @throws {never}
  */
-export function verdictOf(results: Result[]): Verdict {
+export function signsOff(root: string): boolean {
+  try {
+    return loadConfig(root).signOff;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * What a check found, as spec/index.md's verdict. `Reviewable` is what `accept` can record: every stage but review
+ * passed, every story has rules and every rule has Quint. Without sign-off the check records that itself, so what it
+ * left is `Failing`. @throws {never}
+ */
+export function verdictOf(results: Result[], { signOff }: { signOff: boolean }): Verdict {
   const failed = results.filter((r) => !r.ok);
   if (!failed.length) return "Green";
-  const canAccept = failed.every((r) => r.stage === "review" && !/story has no rules|not formalized/.test(r.detail));
+  const canAccept = signOff && failed.every((r) => r.stage === "review" && !/story has no rules|not formalized/.test(r.detail));
   return canAccept ? "Reviewable" : "Failing";
 }
 
@@ -425,6 +446,8 @@ export interface Snapshot {
   specs: SpecView[];
   graphs: Record<string, SpecModelGraph>;
   review: ReviewItem[];
+  /** Whether a person signs the review off (`signsOff`); otherwise a check records it. */
+  signOff: boolean;
   problem?: string;
   manifest?: Manifest;
   prompt: string;

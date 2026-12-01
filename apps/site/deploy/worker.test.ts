@@ -5,6 +5,7 @@ import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import { expect } from "vitest";
 import { hashAssetDirectory, resolveStage, verifyDeploymentEndpoints } from "vibestack/alchemy";
+import { SITE_PROBES } from "./probes.ts";
 
 const distDir = path.resolve(import.meta.dirname, "../dist");
 const stage = resolveStage({ mode: "test", cwd: path.resolve(import.meta.dirname, "..") }).stage;
@@ -38,7 +39,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(SiteWorkerdStack));
 afterAll(destroy(SiteWorkerdStack));
 
-test("serves marketing site, SKILL.md, and SPA fallback in local workerd", Effect.gen(function* () {
+test("serves the landing page, SKILL.md, the docs routes and SPA fallback in local workerd", Effect.gen(function* () {
   const outputs = yield* stack;
   expect(outputs?.url).toMatch(/^http:\/\/(?:localhost|127\.0\.0\.1):/);
   const url = outputs?.url;
@@ -46,14 +47,10 @@ test("serves marketing site, SKILL.md, and SPA fallback in local workerd", Effec
   const receipt = yield* Effect.promise(() =>
     verifyDeploymentEndpoints(
       url,
-      [
-        { path: "/", expectedStatus: 200, bodyIncludes: ["Vibestack"] },
-        { path: "/SKILL.md", expectedStatus: 200, bodyIncludes: ["Vibestack"] },
-        { path: "/unknown-spa-route", expectedStatus: 200, bodyIncludes: ["Vibestack"] },
-      ],
+      [...SITE_PROBES, { path: "/unknown-spa-route", expectedStatus: 200, bodyIncludes: ["Vibestack"] }],
       { assetHash: outputs.assetHash },
     ),
   );
   expect(receipt.ok).toBe(true);
-  expect(receipt.probes).toHaveLength(3);
+  expect(receipt.probes).toHaveLength(SITE_PROBES.length + 1);
 }));

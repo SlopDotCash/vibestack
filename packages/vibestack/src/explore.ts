@@ -9,7 +9,7 @@ import { installedPackages, otherToolBuild, toolScripts, toolsCode } from "./cac
 import { chromiumForExplore } from "./chromium.ts";
 import { bin, exec, startGroup } from "./run.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
-import { appScript, COLOUR, COUNTEREXAMPLES, DRIVERS, filesUnder, indent, isTestFile, manifest, packageFiles, packageManager, servedAt, TRACES, tsApi, type Remember, type Reported } from "./util.ts";
+import { appScript, COLOUR, COUNTEREXAMPLES, dependencyFiles, DRIVERS, fileDigest, filesUnder, indent, isTestFile, manifest, NAMES_PATHS, packageFiles, packageManager, servedAt, TRACES, tsApi, type Remember, type Reported } from "./util.ts";
 
 const SPECIFICATION = "test/bombadil.ts";
 const SAVED = "test/__traces__/bombadil";
@@ -31,8 +31,6 @@ const pageOf = (root: string) => fs.existsSync(path.join(root, "index.html"))
 /** A package's files that only its checks read: its tests and their configuration, drivers, traces, counterexamples, contracts, proofs and spec/. */
 const checkedOnly = (file: string) => isTestFile(file) || /^vitest\.(?:config|workspace)\.[^/]+$|\.contract\.[^/.]+$|\.proof\.dfy$/.test(file)
   || [DRIVERS, TRACES, COUNTEREXAMPLES, "spec"].some((dir) => file.startsWith(`${dir}/`));
-/** A file that may name what else a page loads: a script, a style sheet, a page or a configuration. */
-const CODE = /\.(?:[cm]?[jt]sx?|vibex?|css|html?|json)$/;
 /** A quoted path or package name, without its query or fragment. */
 const QUOTED = /(["'`])([^"'`\s$?#]+)(?:[?#][^"'`\s]*)?\1/g;
 /** The package a bare module specifier names. */
@@ -85,7 +83,7 @@ function offered(dir: string): string[] {
   const pkg = manifest(dir);
   const leaves = (value: unknown): string[] => typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(leaves) : [];
   const entries = leaves([pkg.exports, pkg.main, pkg.module, pkg.browser, pkg.bin]);
-  if (!entries.length) return packageFiles(dir, (file) => !file.startsWith("spec/")).map((file) => path.join(dir, file));
+  if (!entries.length) return dependencyFiles(dir, (file) => !file.startsWith("spec/")).map((file) => path.join(dir, file));
   return entries.flatMap((entry) => {
     const wildcard = entry.indexOf("*");
     if (wildcard === -1) return [path.resolve(dir, entry)];
@@ -180,7 +178,7 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
           }
         }
       }
-      const file = SUFFIXES.map((suffix) => at + suffix).find(isFile);
+      const file = [...SUFFIXES.map((suffix) => at + suffix), at.replace(/\.([cm]?)js(x?)$/, ".$1ts$2")].find(isFile);
       if (file) {
         const resolvedFile = fs.realpathSync(file);
         if (withinScope(resolvedFile)) read(resolvedFile, true);
@@ -194,7 +192,7 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
     const dir = found.get(looked);
     if (dir) offer(dir);
   };
-  for (const file of packageFiles(base, (file) => !checkedOnly(file) && !file.startsWith("gen/"), "", true)) read(path.join(base, file), true);
+  for (const file of packageFiles(base, (file) => !checkedOnly(file) && !file.startsWith("gen/"), { fixtures: true })) read(path.join(base, file), true);
   const own = manifest(base);
   const words = new Set(Object.values(own.scripts ?? {}).flatMap((script) => String(script).split(/\s+/)));
   for (const word of words) if (word.startsWith("./") || word.startsWith("../")) follow(path.join(base, "package.json"), word);
@@ -204,20 +202,14 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
     if (dir && (typeof bin === "string" ? [name.split("/").pop()!] : Object.keys(bin ?? {})).some((command) => words.has(command))) offer(dir);
   }
   const tools = new Set(toolScripts().map((tool) => fs.realpathSync(tool)));
-  // The other build of the same tools is not followed as page code either; Vibestack's own is read whole (cache.ts).
+  // The other build of the same tools is not followed as page code either; the page reads all of it (cache.ts).
   const other = otherToolBuild();
   const built = other?.scripts ?? new Set<string>();
   const isTool = (file: string) => tools.has(file) || built.has(file);
-  const contentCache = new Map<string, Buffer>();
-  const readBytes = (file: string) => {
-    let bytes = contentCache.get(file);
-    if (!bytes) contentCache.set(file, bytes = fs.readFileSync(file));
-    return bytes;
-  };
   let next = 0;
   const walk = () => {
-    for (; complete && next < queue.length; next++) if (!isTool(queue[next]) && CODE.test(queue[next]) && path.basename(queue[next]) !== "package.json")
-      for (const match of readBytes(queue[next]).toString("utf8").matchAll(QUOTED)) follow(queue[next], match[2], match);
+    for (; complete && next < queue.length; next++) if (!isTool(queue[next]) && NAMES_PATHS.test(queue[next]) && path.basename(queue[next]) !== "package.json")
+      for (const match of fs.readFileSync(queue[next], "utf8").matchAll(QUOTED)) follow(queue[next], match[2], match);
   };
   walk();
   if (!complete) return undefined;
@@ -228,16 +220,15 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
   }
   if (!complete) return undefined;
   const runsBuilt = [...built].some((tool) => reads.has(tool));
-  const builtBytes = runsBuilt ? other?.digest?.() : undefined;
-  if (runsBuilt && other?.digest && builtBytes === undefined) return undefined;
+  const builtBytes = runsBuilt ? other!.digest() : undefined;
+  if (runsBuilt && builtBytes === undefined) return undefined;
   const runsTools = runsBuilt || [...tools].some((tool) => reads.has(tool));
-  const hash = createHash("sha256").update(JSON.stringify(["page-v1", process.versions.node, process.platform, process.arch, profile(mode), runsTools && toolsCode(), ...builtBytes ? [builtBytes] : []]));
+  const hash = createHash("sha256").update(JSON.stringify(["page-v2", process.versions.node, process.platform, process.arch, profile(mode), runsTools && toolsCode(), ...builtBytes ? [builtBytes] : []]));
   for (const [name, file] of [...reads.keys()].filter((file) => !isTool(file)).map((file) => [path.relative(base, file).split(path.sep).join("/"), file]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    const bytes = readBytes(file);
-    hash.update(`${name}\0${bytes.length}\0`).update(bytes);
+    hash.update(`${name}\0${fileDigest(file)}\0`);
   }
   const { lock } = packageManager(root);
-  if (lock) hash.update(fs.readFileSync(lock));
+  if (lock) hash.update(fileDigest(lock));
   return hash.digest("hex");
 }
 

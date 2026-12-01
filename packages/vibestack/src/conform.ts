@@ -329,7 +329,7 @@ if (import.meta.main) {
 /**
  * Every driver, configured program and recorded trace of the package `root`. A driver's pass is remembered until what
  * its run reads changes: the package's tests, drivers, counterexamples and code (util.ts, `testInputs`), and the
- * events the simulator found; a failure runs again. A `driver:` program may be anything, so it runs every time. A shell
+ * events the simulator found; a failure, or a run during which what it reads changed, runs again. A `driver:` program may be anything, so it runs every time. A shell
  * with no driver gets one to fill in; what the stage writes is added to `wrote`.
  */
 export async function conformance(root: string, machines: Map<string, Machine>, scripts: Record<string, string>, remember: Remember, wrote: Map<string, string>, mode: TestProfile = "normal"): Promise<Reported<"traces">[]> {
@@ -352,7 +352,7 @@ export async function conformance(root: string, machines: Map<string, Machine>, 
     const name = path.basename(file, ".ts"), machine = machines.get(name);
     if (!machine) return { file, machine: undefined, problem: "no state-machine spec has this name", summary: "" };
     const run = () => driven(root, name, machine, mode, wrote);
-    const { problem, summary } = await (inputs === undefined ? run() : remember(JSON.stringify([name, inputs, sha(JSON.stringify(machine.found))]), run, (r) => !r.problem));
+    const { problem, summary } = await (inputs === undefined ? run() : remember(JSON.stringify([name, inputs, sha(JSON.stringify(machine.found))]), run, (r) => !r.problem && testInputs(root, mode) === inputs));
     return { file, machine, problem, summary: summary ?? "" };
   }));
   for (const { file, machine, problem, summary } of driverOutcomes) add(file, machine, problem, summary);

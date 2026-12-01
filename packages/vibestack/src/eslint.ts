@@ -1159,6 +1159,7 @@ export interface VibestackEslintPlugins {
   vibelang?: unknown
   react?: unknown
   reactHooks?: unknown
+  refresh?: unknown
   boundaries?: unknown
   tailwind?: unknown
 }
@@ -1426,6 +1427,10 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
 
   if (plugins.react && plugins.reactHooks) {
     entries.push(...createReactEntries(plugins.react, plugins.reactHooks))
+  }
+
+  if (plugins.refresh && own.length) {
+    entries.push(...scopeEntries(asConfigArray((plugins.refresh as any)?.configs?.vite), own, { ignores: ["**/test/**"] }))
   }
 
   if (design && plugins.tailwind) {

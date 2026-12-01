@@ -27,6 +27,21 @@ The spec format, naming rules and everything the tools accept are in
 - **Just do it.** Use any available MCP tool within its permissions. Reversible
   work and authorized external actions (team chat, ticket updates, kicking off
   evals) proceed without asking for confirmation.
+- **Worktrees** → make one with `pnpm exec vibestack worktrees add <name>
+  --purpose <text>` or your agent's own command, never in `/tmp` or a scratch
+  directory; after a merge and at the end of a session run
+  `pnpm exec vibestack clean` and report what it can reclaim
+  ([`worktrees` skill](.agents/skills/worktrees/SKILL.md)).
+- **Showing the user a change** → `pnpm dev` serves Studio and the app.
+  While Studio serves, `.studio/serving.json` names its `url`. If that file is
+  missing or its `url` does not answer (`curl -sf <url>`), ask the user
+  whether to start `pnpm dev`; on yes, run it as a background task (Claude
+  Code's `run_in_background`, or your client's equivalent). Give the user
+  Studio's address and the app's: the `Local: http://…` line `pnpm dev`
+  prints, http://localhost:5173 unless that port was taken. If the app's
+  address does not answer, Studio was started alone (`pnpm studio`): ask to
+  start `pnpm dev` as above. For a phone on the same Wi-Fi, a scaffolded
+  project's `pnpm cli device` prints the app's address and a QR code.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add
@@ -43,7 +58,9 @@ run on a remote box. Use them exactly as usual:
 - Lines starting with `[remote]` come from the runner. Files the command writes come
   back when it exits; commit and push locally as usual.
 - There may be no local `node_modules`: run tools through pnpm (`pnpm exec vitest`), and
-  prefix any other heavy command with `vsr` (`vsr node packages/vibestack/src/spec.ts check`).
+  prefix any other heavy command with `vsr` (`vsr node <script>`).
+- `pnpm exec vibestack worktrees`, `clean` and `remote` manage this machine and run
+  here, from a local install: `VIBESTACK_REMOTE=off pnpm install` makes one.
 - A dev server prints `[remote] http://localhost:PORT`; open that URL.
 - `[remote] ... reserved by N run(s)` and `reconnecting` mean the command is queued for
   memory or still running: wait, do not interrupt or rerun it.
@@ -58,7 +75,7 @@ run on a remote box. Use them exactly as usual:
 ## Loading skills
 
 The canonical skill files are committed in `.agents/skills/`, including
-`sync`, `shell`, `prove`, `design`, `alchemy`, `architect`, `bug-review` and the [principles](#principles).
+`sync`, `shell`, `prove`, `design`, `alchemy`, `architect`, `bug-review`, `worktrees` and the [principles](#principles).
 Edit them there. `pnpm install` (via `vibestack link`) and `vibestack init`
 create project-relative skill links for Claude, Cursor, Muse, Grokbot and the
 other supported agents, and `CLAUDE.md` links to `AGENTS.md`. Use
@@ -99,7 +116,9 @@ needs no other program or account.
 each failure asks of you, and what to report. Read the skill before following
 its loop.
 
-The user signs off with `pnpm accept`.
+`pnpm check` records what moved in the spec once every other stage passes,
+and the user reads it in the diff. A project with `"signOff": true` in its
+configuration waits for the user's `pnpm accept` instead.
 
 ## The stack
 
@@ -137,6 +156,7 @@ installed the tools has `README.md` in `node_modules/vibestack/`.
 | [`prove` skill](.agents/skills/prove/SKILL.md) | a `proof` stage `✗`, writing a `.proof.dfy`, or a `//@` file |
 | [`design` skill](.agents/skills/design/SKILL.md) | anything a person looks at: layout, components, stories and tokens |
 | [`alchemy` skill](.agents/skills/alchemy/SKILL.md) | configuring `alchemy.run.ts`, running local `workerd` dev/tests (`pnpm dev:cf`, `pnpm test:deploy`), deploying to Cloudflare, or writing deployment CI workflows |
+| [`worktrees` skill](.agents/skills/worktrees/SKILL.md) | creating a worktree for parallel work, after a pull request merges, at the end of a session, and when the disk fills up |
 | [`bug-review` skill](.agents/skills/bug-review/SKILL.md) | finishing an app, feature or PR: parallel review for bugs, leaks, state/rendering issues, inefficiencies and smells past `pnpm check` |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | generated files, tests, caching and CI; adding a package or task, or changing the tools under `packages/vibestack/`, `packages/studio/` or `packages/create-vibestack/` |
 | [README.md](README.md#commands) | the commands, Studio, configuration, and [adding Vibestack to an existing project](README.md#add-to-an-existing-project) |
@@ -152,8 +172,9 @@ installed the tools has `README.md` in `node_modules/vibestack/`.
   pass that should not.
 - Never run `pnpm accept unproved` unless the user asks. It lowers the
   listed obligations from proved to simulated.
-- Run `pnpm accept` only when the user asks, and only after reading each
-  rule `review` lists and finding that its prose and Quint say the same thing.
+- Read each rule `review` lists, recorded or not, and make its prose and
+  Quint say the same thing. Where the project sets `"signOff": true`, run
+  `pnpm accept` only when the user asks, and only after that reading.
 - Never weaken or delete a rule (`always`, `step`, `sometimes`, `leadsTo` or `law`) to
   make a check pass without telling the user which rule and why.
 - Proving obligations is your work, in `spec/<path>.proof.dfy` or
@@ -376,8 +397,8 @@ How `pnpm check` runs them, in its `tests` stage:
   The exit code decides; a failure shows the runner's list of failures, at
   most 200 lines of it. A pass is remembered until something the tests read
   changes, and a complete passing Vitest run records a receipt that lets `check`
-  reuse the same result. Filtered or failed runs supply no receipt; acceptance
-  and nightly checks always run afresh.
+  reuse the same result, in `accept` too. Filtered or failed runs supply no
+  receipt; the nightly check always runs afresh.
 - **One configuration.** The `test` script is `vitest run`, on
   `project({ root: import.meta.dirname })` from `vibestack/testing/vitest`, as
   `vibestack init` writes it; a package with `test/` and no `test` script gets

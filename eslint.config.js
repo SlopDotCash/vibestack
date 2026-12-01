@@ -3,6 +3,7 @@ import react from "@eslint-react/eslint-plugin"
 import tailwind from "eslint-plugin-better-tailwindcss"
 import boundaries from "eslint-plugin-boundaries"
 import reactHooks from "eslint-plugin-react-hooks"
+import refresh from "eslint-plugin-react-refresh"
 import tseslint from "typescript-eslint"
 import vibelang from "vibelang/eslint"
 import { STACK_IMPORT_PATTERNS, vibestackConfig } from "./packages/vibestack/src/eslint.ts"
@@ -45,7 +46,7 @@ export default vibestackConfig({
   ignores: ["!packages/vibestack/src/gen/", "**/test/fixture/", "packages/vibestack/assets/", "packages/create-vibestack/template/", "examples/", "selftest/fixtures/"],
   commented,
   scheduled,
-  plugins: { js, tseslint, vibelang, react, reactHooks, tailwind },
+  plugins: { js, tseslint, vibelang, react, reactHooks, refresh, tailwind },
   extra: [
     {
       plugins: { boundaries },
