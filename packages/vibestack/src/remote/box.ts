@@ -407,8 +407,10 @@ function runShell(session: Session, command: string, cwd: string, env: NodeJS.Pr
 const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "") && ["install", "i", "add", "remove", "rm", "update", "up"].includes(argv[1] ?? "");
 
 /** Installs when the setup inputs changed. Under the worktree lock, so two first runs install once. */
-async function setup(session: Session, run: RunRequest, wt: string, stateDir: string, env: NodeJS.ProcessEnv, limit: number): Promise<number> {
+async function setup(session: Session, run: RunRequest, wt: string, stateDir: string, runEnv: NodeJS.ProcessEnv, limit: number): Promise<number> {
   const { setup: commands, setupInputs, provision } = run.needs;
+  // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
+  const env = { ...runEnv, CI: runEnv.CI ?? "true" };
   if (!isInstall(run.argv) && commands.length) {
     const code = await withLock(stateDir, async () => {
       const digestFile = path.join(stateDir, "setup");
