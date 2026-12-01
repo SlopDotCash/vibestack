@@ -55,6 +55,7 @@ function githubToken(origin: string | null): Promise<string | null> {
 
 // ------------------------------------------------------------- box agent
 
+/** What a box holds, keyed by its name: a boat sandbox keeps its disk across a stop, not its address. */
 interface BoxInstall { agent: string; homeFiles: string }
 
 /** Bootstrap the box (once) and upload this agent and the machine's home files. */
@@ -63,7 +64,7 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean) {
   const agent = agentDigest(files);
   const homeFiles = machine.homeFiles.filter((file) => fs.existsSync(path.join(os.homedir(), file)));
   const homeDigest = digest(homeFiles.map((file) => file + fs.readFileSync(path.join(os.homedir(), file), "utf8")).join("\0"));
-  const known = readState<BoxInstall>("box", digest(box.name + box.ssh.host));
+  const known = readState<BoxInstall>("box", digest(box.name));
   if (!force && known?.agent === agent && known.homeFiles === homeDigest) return;
   note(`preparing box ${box.name}`);
   const bootstrap = fs.readFileSync(files.find((file) => path.basename(file) === "bootstrap.sh")!);
@@ -78,7 +79,7 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean) {
     const copied = await sshRun(box.ssh, "umask 077 && tar -x -C ~", { input: home });
     if (copied.code !== 0) throw new Error(`copying home files failed: ${copied.stderr.trim()}`);
   }
-  writeState("box", digest(box.name + box.ssh.host), { agent, homeFiles: homeDigest } satisfies BoxInstall);
+  writeState("box", digest(box.name), { agent, homeFiles: homeDigest } satisfies BoxInstall);
 }
 
 /** A tar stream of [source, name-in-archive] pairs, built with the system tar. */
@@ -187,7 +188,7 @@ async function retrying<T>(task: () => Promise<T>, deadline: () => number): Prom
   }
 }
 
-const pushedKey = (box: Box, worktree: Worktree) => digest(`${box.name} ${box.ssh.host} ${worktree.repoKey}`);
+const pushedKey = (box: Box, worktree: Worktree) => digest(`${box.name} ${worktree.repoKey}`);
 
 /** Pushes a state under a ref of its own, so concurrent runs never contend for a ref lock. */
 async function push(box: Box, worktree: Worktree, sha: string, ref = `refs/vs/${worktree.key}/incoming/${Date.now().toString(36)}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`): Promise<string> {
@@ -604,7 +605,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
   let { box } = acquired.value;
   const { provider, want, machine } = acquired.value;
   // The token is only for the box's first fetch of this repository's history.
-  const seededKey = digest(`${box.name} ${box.ssh.host} ${inv.worktree.repoKey}`);
+  const seededKey = digest(`${box.name} ${inv.worktree.repoKey}`);
   const seeded = Boolean(readState("seeded", seededKey));
   // Only into a repository the box already holds: an unseeded one would take the whole history over this link.
   const early = seeded ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
