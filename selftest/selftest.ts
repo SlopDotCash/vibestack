@@ -2240,7 +2240,7 @@ pure val amountValues = Set(0, 1)`;
     assert.throws(() => spliced("lemma ProofLib() { }"), /the name is already declared/);
     // Of the library, only what the proof file calls goes in, with everything that uses in turn.
     const withLib = splice(GENERATED_F, { proof: { file: "p.dfy", text: "lemma H(xs: seq<int>) { ProofLib.FilterMember((x: int) => x > 0, xs, 1); }\n" }, axioms: [], lib: read("packages/vibestack/src/proof/lib.dfy") }).dfy;
-    assert.deepEqual([...withLib.slice(withLib.indexOf("module ProofLib")).matchAll(/^\s*(?:ghost )?(?:lemma|function|predicate) (\w+)/gm)].map((m) => m[1]), ["Filter", "FilterNil", "FilterCons", "FilterMember"]);
+    assert.deepEqual([...withLib.match(/^module ProofLib \{[\s\S]*?^\}/m)![0].matchAll(/^\s*(?:ghost )?(?:lemma|function|predicate) (\w+)/gm)].map((m) => m[1]), ["Filter", "FilterNil", "FilterCons", "FilterMember"]);
   });
 
   test("an obligation that fails is not assumed while the others are checked", async () => {
