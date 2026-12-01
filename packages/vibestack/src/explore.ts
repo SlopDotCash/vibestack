@@ -178,7 +178,7 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
           }
         }
       }
-      const file = SUFFIXES.map((suffix) => at + suffix).find(isFile);
+      const file = [...SUFFIXES.map((suffix) => at + suffix), at.replace(/\.([cm]?)js(x?)$/, ".$1ts$2")].find(isFile);
       if (file) {
         const resolvedFile = fs.realpathSync(file);
         if (withinScope(resolvedFile)) read(resolvedFile, true);

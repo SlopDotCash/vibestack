@@ -1321,7 +1321,8 @@ pure def alwaysValid(n: int): bool = n <= 2`);
       "package.json": JSON.stringify({ scripts: { dev: "vite" }, dependencies: { kit: "workspace:*", loose: "workspace:*" } }),
       "src/main.ts": 'import "kit";\nimport "loose";\n', "captures/own.json": "{}",
       "kit/package.json": JSON.stringify({ exports: { ".": "./src/index.ts", "./tokens.css": "./generated/tokens.css" } }),
-      "kit/.gitignore": "src/made.ts\n", "kit/src/index.ts": 'export * from "./made.ts";\nexport const glob = "**/*.json";\n', "kit/src/made.ts": "export const made = 1;\n",
+      "kit/.gitignore": "src/made.ts\ndata/\n", "kit/src/made.ts": "export const made = 1;\n", "kit/data/table.json": "{}",
+      "kit/src/index.ts": 'export * from "./made.js";\nexport const glob = "**/*.json";\nexport const table = (name: string) => `${import.meta.dirname}/../data/${name}.json`;\n',
       "kit/generated/tokens.css": "\n", "kit/generated/unused.css": "\n", "kit/captures/shot.json": "{}", "kit/debug.log": "\n", "kit/kept.log": "\n",
       "loose/package.json": "{}", "loose/a.ts": "export const a = 1;\n", "loose/captures/shot.json": "{}",
     });
@@ -1335,13 +1336,13 @@ pure def alwaysValid(n: int): bool = n <= 2`);
       fs.appendFileSync(path.join(workspace, file), " ");
       return inputs().map((after, i) => after !== before[i]);
     };
-    const files = ["captures/own.json", "kit/src/index.ts", "kit/src/made.ts", "kit/generated/tokens.css", "kit/generated/unused.css", "kit/captures/shot.json", "kit/debug.log", "kit/kept.log",
-      "loose/a.ts", "loose/captures/shot.json"];
+    const files = ["captures/own.json", "kit/src/index.ts", "kit/src/made.ts", "kit/data/table.json", "kit/generated/tokens.css", "kit/generated/unused.css", "kit/captures/shot.json", "kit/debug.log",
+      "kit/kept.log", "loose/a.ts", "loose/captures/shot.json"];
     assert.deepEqual(Object.fromEntries(files.map((f) => [f, changed(f)])), {
-      "captures/own.json": [true, true, true], "kit/src/index.ts": [true, true, true], "kit/src/made.ts": [true, true, true], "kit/generated/tokens.css": [true, false, true],
-      "kit/generated/unused.css": [false, false, false], "kit/captures/shot.json": [false, false, false], "kit/debug.log": [false, false, false], "kit/kept.log": [true, false, false],
-      "loose/a.ts": [true, true, true], "loose/captures/shot.json": [false, false, false],
-    }, "a package's own ignored files may be read by its tests by any path; a dependency's are build output and local artifacts, read by a dependent only where its manifest or the code it loads names them, and a file git tracks is read whatever ignores it");
+      "captures/own.json": [true, true, true], "kit/src/index.ts": [true, true, true], "kit/src/made.ts": [true, true, true], "kit/data/table.json": [true, true, false],
+      "kit/generated/tokens.css": [true, false, true], "kit/generated/unused.css": [true, false, false], "kit/captures/shot.json": [false, false, false], "kit/debug.log": [false, false, false],
+      "kit/kept.log": [true, false, false], "loose/a.ts": [true, true, true], "loose/captures/shot.json": [false, false, false],
+    }, "a package's own ignored files may be read by its tests by any path; a dependency's are build output and local artifacts, read by a dependent wherever its manifest or the code it loads names them, by a path with any suffix or a template, and a file git tracks is read whatever ignores it");
     fs.rmSync(path.join(workspace, ".git"), { recursive: true });
     assert.deepEqual(changed("kit/captures/shot.json"), [true, true, false], "outside a repository nothing is ignored");
   });

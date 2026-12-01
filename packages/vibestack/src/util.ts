@@ -552,42 +552,56 @@ function gitIgnored(root: string): Set<string> {
 
 /** A file that may name what else is loaded: a script, a style sheet, a page or a configuration. */
 export const NAMES_PATHS = /\.(?:[cm]?[jt]sx?|vibex?|css|html?|json)$/;
-const QUOTED_NAME = /(["'`])([^"'`\s?#]+)(?:[?#][^"'`\s]*)?\1/g;
+/** A word of a path, pattern, string or comment: what lies between separators, slashes and quotes. */
+const WORD = /[^\s"'`()[\]{}<>,;:=+|&!?#\\/]+/g;
+/** A name as code may write it, without what follows its first dot: `made` for `made.ts`, `made.js` or `made.d.ts`. */
+const stem = (name: string) => name.replace(/(?<=.)\..*$/, "");
 
 /**
  * Of a workspace package depended on, the files `keep` accepts (`packageFiles`) that a dependent can reach: those git
- * tracks or does not ignore, and of those it ignores, each that its manifest or a file reached names by a path, with or
- * without a suffix or below a wildcard, as an `exports` entry names a generated stylesheet or code imports a generated
- * module. A name of the naming file's own directory or one enclosing it, or a pattern that names no directory below
- * it, such as `**\/*.json`, reaches nothing ignored.
+ * tracks or does not ignore, and each it ignores whose outermost ignored file or directory its manifest, or a file
+ * reached, names anywhere as a word, with any suffix: `./made.js` names an ignored `made.ts`, and an export of
+ * `./generated/tokens.css`, a template `${dir}/generated/${name}.json` or `gen*` names all of `generated/`. A pattern
+ * such as `**\/*.json` names nothing, so captures and build output that the package never names stay out.
  */
 export function dependencyFiles(root: string, keep: (file: string) => boolean): string[] {
   const files = packageFiles(root, keep);
   const ignored = gitIgnored(root);
-  if (!ignored.size) return files;
-  const isIgnored = (file: string) => ignored.has(file) || file.split("/").slice(0, -1).some((_, i, dirs) => ignored.has(`${dirs.slice(0, i + 1).join("/")}/`));
-  const unreached = files.filter(isIgnored);
-  const reached = new Set(files.filter((file) => !isIgnored(file)));
-  const queue = [...new Set(["package.json", ...reached])].filter((file) => NAMES_PATHS.test(file) && fs.existsSync(path.join(root, file)));
-  const inPackage = (dir: string, name: string) => path.posix.join(dir, name).replace(/^\.?\/?$|\/$/, "");
-  const reach = (from: string, name: string) => {
-    const within = path.posix.dirname(from), dir = name.startsWith("/") ? "." : within;
-    const wild = name.search(/\*|\$\{/);
-    const literal = wild < 0 ? name : name.slice(0, wild);
-    const named = inPackage(dir, wild < 0 ? name : literal.slice(0, literal.lastIndexOf("/") + 1));
-    if (named === ".." || named.startsWith("../") || `${within}/`.startsWith(named ? `${named}/` : "")) return;
-    const at = wild < 0 ? named : path.posix.join(dir, literal);
-    let low = 0, high = unreached.length;
-    while (low < high) { const mid = (low + high) >> 1; if (unreached[mid] < at) low = mid + 1; else high = mid; }
-    for (let i = low; i < unreached.length && unreached[i].startsWith(at); i++) {
-      const file = unreached[i], rest = file.slice(at.length);
-      if (reached.has(file) || !(wild >= 0 || rest === "" || rest.startsWith(".") || rest.startsWith("/"))) continue;
-      reached.add(file);
-      if (NAMES_PATHS.test(file)) queue.push(file);
+  const outermost = (file: string) => {
+    const parts = file.split("/");
+    for (let i = 1; i < parts.length; i++) if (ignored.has(`${parts.slice(0, i).join("/")}/`)) return `${parts.slice(0, i).join("/")}/`;
+    return ignored.has(file) ? file : undefined;
+  };
+  const reached = new Set<string>();
+  const unnamed = new Map<string, string[]>();
+  for (const file of files) {
+    const entry = outermost(file);
+    if (entry) unnamed.set(entry, [...unnamed.get(entry) ?? [], file]);
+    else reached.add(file);
+  }
+  if (!unnamed.size) return files;
+  const stems = new Set<string>();
+  const prefixes = new Set<string>();
+  const scan = (file: string) => {
+    for (const [word] of fs.readFileSync(path.join(root, file), "utf8").matchAll(WORD)) {
+      const wild = word.indexOf("*");
+      if (wild < 0) stems.add(stem(word));
+      else if (wild > 0) prefixes.add(word.slice(0, wild));
     }
   };
-  for (let next = 0; next < queue.length; next++) {
-    for (const [, , name] of fs.readFileSync(path.join(root, queue[next]), "utf8").matchAll(QUOTED_NAME)) reach(queue[next], name);
+  for (const file of new Set(["package.json", ...reached])) if (NAMES_PATHS.test(file) && fs.existsSync(path.join(root, file))) scan(file);
+  for (let found = true; found;) {
+    found = false;
+    for (const [entry, under] of unnamed) {
+      const name = path.posix.basename(entry);
+      if (!stems.has(stem(name)) && ![...prefixes].some((prefix) => name.startsWith(prefix))) continue;
+      unnamed.delete(entry);
+      found = true;
+      for (const file of under) {
+        reached.add(file);
+        if (NAMES_PATHS.test(file)) scan(file);
+      }
+    }
   }
   return files.filter((file) => reached.has(file));
 }
