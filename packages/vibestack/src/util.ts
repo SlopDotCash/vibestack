@@ -41,16 +41,18 @@ export const filesUnder = (root: string, dir: string) => !fs.existsSync(path.joi
 const sidecarSource = /^(.*?)(?:\.vibex?\.[^./]+\.d\.ts|\.d\.vibex?\.tsx?|\.d\.ts)$/;
 
 const FILE_DIGEST_CACHE_LIMIT = 16_384;
-const fileDigestCache = new Map<string, { stamp: string; sha: string; genImport?: boolean }>();
+/** What a file is known to be while its stamp holds: its digest, and, once asked, whether it imports gen/ and the names it writes (`namesIn`). */
+interface Stamped { stamp: string; sha: string; genImport?: boolean; names?: Names }
+const fileDigestCache = new Map<string, Stamped>();
 
-function statEntry(file: string, checkGen?: (text: string) => boolean): { stamp: string; sha: string; genImport?: boolean } | undefined {
+function statEntry(file: string, checkGen?: (text: string) => boolean): Stamped | undefined {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   if (!stat) return undefined;
   const at = formatStamp(stat);
   const cached = fileDigestCache.get(file);
   if (cached && cached.stamp === at) return cached;
   const bytes = fs.readFileSync(file);
-  const entry: { stamp: string; sha: string; genImport?: boolean } = {
+  const entry: Stamped = {
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
     ...(checkGen ? { genImport: checkGen(bytes.toString("utf8")) } : {}),
@@ -449,7 +451,7 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     if ([pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].some((deps) =>
       Object.values(deps ?? {}).some((version) => typeof version === "string" && version.startsWith("link:")))) return undefined;
     let gen = own || /(?:^|["/.])gen\//.test(JSON.stringify([pkg.exports, pkg.main, pkg.module, pkg.types]));
-    for (const file of own ? packageFiles(from, keep, "", true) : dependencyFiles(from, keep)) {
+    for (const file of own ? packageFiles(from, keep, { fixtures: true }) : dependencyFiles(from, keep)) {
       const checkGen = !gen && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file);
       if (update(from, file, checkGen)) gen = true;
     }
@@ -527,11 +529,12 @@ export const danglingCitations = (root: string, specs: Spec[], dir = ""): string
 export const UNREAD = /^(node_modules|dist|build|out|coverage|storybook-static|__traces__|__screenshots__|\..*)$/;
 
 /**
- * A package's files that `keep` accepts, as paths from it: not gen/, build output, dependencies, hidden directories
- * (such as `.cache/`) or `.DS_Store`, nor the packages nested in it, which are checked on their own, except, with
- * `fixtures`, those under a test/ directory, which its tests read.
+ * A package's files under `dir` that `keep` accepts, as paths from it: not gen/, build output, dependencies, hidden
+ * directories (such as `.cache/`) or `.DS_Store`, nor the packages nested in it, which are checked on their own, except,
+ * with `fixtures`, those under a test/ directory, which its tests read; and in no directory `enters` refuses.
  */
-export function packageFiles(root: string, keep: (file: string) => boolean, dir = "", fixtures = false): string[] {
+export function packageFiles(root: string, keep: (file: string) => boolean,
+  { dir = "", fixtures = false, enters = () => true }: { dir?: string; fixtures?: boolean; enters?: (dir: string) => boolean } = {}): string[] {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
     const rel = dir ? `${dir}/${e.name}` : e.name;
     if (e.name === ".git" || e.name === ".DS_Store") return [];
@@ -539,7 +542,7 @@ export function packageFiles(root: string, keep: (file: string) => boolean, dir 
     if (!e.isDirectory() || UNREAD.test(e.name)) return [];
     const nested = fs.existsSync(path.join(root, rel, "package.json"));
     const skip = nested && (e.name === "gen" || !fixtures || !/(?:^|\/)test\//.test(rel));
-    return skip ? [] : packageFiles(root, keep, rel, fixtures);
+    return skip || !enters(rel) ? [] : packageFiles(root, keep, { dir: rel, fixtures, enters });
   }).sort();
 }
 export const packageCode = (root: string) => packageFiles(root, (file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file) && !SIDECAR.test(file));
@@ -556,38 +559,54 @@ export const NAMES_PATHS = /\.(?:[cm]?[jt]sx?|vibex?|css|html?|json)$/;
 const WORD = /[^\s"'`()[\]{}<>,;:=+|&!?#\\/]+/g;
 /** A name as code may write it, without what follows its first dot: `made` for `made.ts`, `made.js` or `made.d.ts`. */
 const stem = (name: string) => name.replace(/(?<=.)\..*$/, "");
+/** The names a file writes: each word's `stem`, and what precedes the first wildcard of a word that has one before it. */
+interface Names { stems: string[]; prefixes: string[] }
+
+/** The names a file writes, remembered while it holds the bytes they were read from. */
+function namesIn(file: string): Names {
+  const entry = statEntry(file);
+  if (entry?.names) return entry.names;
+  const bytes = fs.readFileSync(file);
+  const stems = new Set<string>();
+  const prefixes = new Set<string>();
+  for (const [word] of bytes.toString("utf8").matchAll(WORD)) {
+    const wild = word.indexOf("*");
+    if (wild < 0) stems.add(stem(word));
+    else if (wild > 0) prefixes.add(word.slice(0, wild));
+  }
+  const names = { stems: [...stems], prefixes: [...prefixes] };
+  if (entry && createHash("sha256").update(bytes).digest("hex") === entry.sha) entry.names = names;
+  return names;
+}
 
 /**
  * Of a workspace package depended on, the files `keep` accepts (`packageFiles`) that a dependent can reach: those git
  * tracks or does not ignore, and each it ignores whose outermost ignored file or directory its manifest, or a file
  * reached, names anywhere as a word, with any suffix: `./made.js` names an ignored `made.ts`, and an export of
  * `./generated/tokens.css`, a template `${dir}/generated/${name}.json` or `gen*` names all of `generated/`. A pattern
- * such as `**\/*.json` names nothing, so captures and build output that the package never names stay out.
+ * such as `**\/*.json` names nothing, so captures and build output that the package never names stay out, and an
+ * ignored directory is listed only once it is named.
  */
 export function dependencyFiles(root: string, keep: (file: string) => boolean): string[] {
-  const files = packageFiles(root, keep);
   const ignored = gitIgnored(root);
-  const outermost = (file: string) => {
-    const parts = file.split("/");
-    for (let i = 1; i < parts.length; i++) if (ignored.has(`${parts.slice(0, i).join("/")}/`)) return `${parts.slice(0, i).join("/")}/`;
-    return ignored.has(file) ? file : undefined;
+  const unnamed = new Map<string, () => string[]>();
+  const enters = (dir: string) => {
+    if (!ignored.has(`${dir}/`)) return true;
+    unnamed.set(dir, () => packageFiles(root, keep, { dir }));
+    return false;
   };
   const reached = new Set<string>();
-  const unnamed = new Map<string, string[]>();
-  for (const file of files) {
-    const entry = outermost(file);
-    if (entry) unnamed.set(entry, [...unnamed.get(entry) ?? [], file]);
+  for (const file of packageFiles(root, keep, { enters })) {
+    if (ignored.has(file)) unnamed.set(file, () => [file]);
     else reached.add(file);
   }
-  if (!unnamed.size) return files;
+  if (!unnamed.size) return [...reached];
   const stems = new Set<string>();
   const prefixes = new Set<string>();
   const scan = (file: string) => {
-    for (const [word] of fs.readFileSync(path.join(root, file), "utf8").matchAll(WORD)) {
-      const wild = word.indexOf("*");
-      if (wild < 0) stems.add(stem(word));
-      else if (wild > 0) prefixes.add(word.slice(0, wild));
-    }
+    const names = namesIn(path.join(root, file));
+    for (const name of names.stems) stems.add(name);
+    for (const prefix of names.prefixes) prefixes.add(prefix);
   };
   for (const file of new Set(["package.json", ...reached])) if (NAMES_PATHS.test(file) && fs.existsSync(path.join(root, file))) scan(file);
   for (let found = true; found;) {
@@ -597,13 +616,13 @@ export function dependencyFiles(root: string, keep: (file: string) => boolean): 
       if (!stems.has(stem(name)) && ![...prefixes].some((prefix) => name.startsWith(prefix))) continue;
       unnamed.delete(entry);
       found = true;
-      for (const file of under) {
+      for (const file of under()) {
         reached.add(file);
         if (NAMES_PATHS.test(file)) scan(file);
       }
     }
   }
-  return files.filter((file) => reached.has(file));
+  return [...reached].sort();
 }
 
 /** A test of a package: test/**\/*.test.*, but not a driver, which the traces stage runs. */

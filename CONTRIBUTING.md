@@ -327,7 +327,8 @@ load: not its `spec/`, Markdown outside `fixtures/`, tests, drivers, traces,
 counterexamples or nested packages, nor its `gen/` unless its code or manifest reaches into it,
 nor what git ignores and does not track unless its manifest or the code it keeps names the
 ignored file or directory anywhere, with any suffix or in a pattern or template: an export of
-`./generated/tokens.css` keeps all of `generated/`, while captures no code names stay out. A
+`./generated/tokens.css` keeps all of `generated/`, while captures no code names stay out,
+unlisted. A
 package's own ignored files stay in, since its tests may read them by any path. A
 file a test reads from elsewhere comes through a declared dependency, as the
 root's `@repo/design-system` does. A typecheck is keyed by the scripts and

@@ -1379,6 +1379,8 @@ pure def alwaysValid(n: int): bool = n <= 2`);
       "kit/generated/tokens.css": [true, false, true], "kit/generated/unused.css": [true, false, false], "kit/captures/shot.json": [false, false, false], "kit/debug.log": [false, false, false],
       "kit/kept.log": [true, false, false], "loose/a.ts": [true, true, true], "loose/captures/shot.json": [false, false, false],
     }, "a package's own ignored files may be read by its tests by any path; a dependency's are build output and local artifacts, read by a dependent wherever its manifest or the code it loads names them, by a path with any suffix or a template, and a file git tracks is read whatever ignores it");
+    fs.appendFileSync(path.join(workspace, "kit/src/index.ts"), 'export const shots = "captures";\n');
+    assert.deepEqual(changed("kit/captures/shot.json"), [true, true, false], "code that comes to name an ignored directory reads it from then on, in the same process");
     fs.rmSync(path.join(workspace, ".git"), { recursive: true });
     assert.deepEqual(changed("kit/captures/shot.json"), [true, true, false], "outside a repository nothing is ignored");
   });

@@ -192,7 +192,7 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
     const dir = found.get(looked);
     if (dir) offer(dir);
   };
-  for (const file of packageFiles(base, (file) => !checkedOnly(file) && !file.startsWith("gen/"), "", true)) read(path.join(base, file), true);
+  for (const file of packageFiles(base, (file) => !checkedOnly(file) && !file.startsWith("gen/"), { fixtures: true })) read(path.join(base, file), true);
   const own = manifest(base);
   const words = new Set(Object.values(own.scripts ?? {}).flatMap((script) => String(script).split(/\s+/)));
   for (const word of words) if (word.startsWith("./") || word.startsWith("../")) follow(path.join(base, "package.json"), word);
