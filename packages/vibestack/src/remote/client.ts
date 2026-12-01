@@ -554,12 +554,20 @@ const exists = (root: string, file: string) => fs.existsSync(path.join(root, fil
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 
 /** Provisioning for a project that names none: Dafny for vibestack's proofs, Chromium when it uses Playwright. */
+/**
+ * Downloads Quint's Rust evaluator from its release, as CI does: Quint's own
+ * downloader asks GitHub's API, which limits the addresses boxes share.
+ */
+const QUINT_EVALUATOR = `v=$(node -p "require('@informalsystems/quint/dist/src/rust/binaryManager.js').QUINT_EVALUATOR_VERSION" 2>/dev/null) || exit 0; d="$HOME/.quint/rust-evaluator-$v"; [ -x "$d/quint_evaluator" ] || { mkdir -p "$d" && curl -fsSL --retry 3 --retry-all-errors "https://github.com/quint-co/quint/releases/download/evaluator/$v/quint_evaluator-$(uname -m)-unknown-linux-gnu.tar.gz" | tar -xz -C "$d"; }`;
+
 export function defaultProvision(root: string): string[] {
   const manifest = JSON.parse(readText(path.join(root, "package.json")) || "{}") as Record<string, Record<string, string> | undefined>;
   const usesVibestack = ["dependencies", "devDependencies"].some((field) => manifest[field]?.vibestack !== undefined);
+  const lock = readText(path.join(root, "pnpm-lock.yaml"));
   return [
     ...(exists(root, "vibestack/spec.ts") ? ["node vibestack/spec.ts doctor --install-dafny"] : usesVibestack ? ["pnpm exec vibestack doctor --install-dafny"] : []),
-    ...(readText(path.join(root, "pnpm-lock.yaml")).includes("playwright") ? ["pnpm exec playwright install --with-deps chromium"] : []),
+    ...(lock.includes("playwright") ? ["pnpm exec playwright install --with-deps chromium"] : []),
+    ...(lock.includes("@informalsystems/quint") ? [QUINT_EVALUATOR] : []),
   ];
 }
 
