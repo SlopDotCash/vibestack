@@ -391,7 +391,9 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
   // they are checked, a running check starting again, so gen/ follows them (spec/index.md, "A change to the specs on
   // disk is checked when no job runs and nothing is unpublished").
   if (try files.exists(path.join(root, "spec"))) try Effect.forkIn(effect {
-    return Stream.runForEach(Stream.debounce(Stream.retry(files.watch(path.join(root, "spec"), { recursive: true }), Schedule.spaced("1 second")), "300 millis"), () => lock.withPermits(1)(effect {
+    const reported = Stream.retry(files.watch(path.join(root, "spec"), { recursive: true }), Schedule.spaced("1 second"))
+    const restamped = Stream.filter(Stream.tick("2 seconds"), () => specStamp(root) !== lastHeard)
+    return Stream.runForEach(Stream.debounce(Stream.merge(reported, restamped), "300 millis"), () => lock.withPermits(1)(effect {
       const stamp = specStamp(root)
       if (stamp !== lastHeard) {
         lastHeard = stamp

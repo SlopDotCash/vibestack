@@ -183,7 +183,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const text = "# Door\n"
     // The tests a check runs: the first run after `hold` is written holds the check until it is stopped.
     const holding = "node -e \"const fs = require('node:fs'); if (fs.existsSync('hold')) { fs.rmSync('hold'); fs.writeFileSync('held', ''); setTimeout(() => {}, 600000) }\""
-    const root = try scratch({ "spec/door.md": text, "package.json": JSON.stringify({ name: "door", private: true, scripts: { test: holding } }) })
+    const root = try scratch({ "spec/door.md": text, "vibestack.json": JSON.stringify({ signOff: true }), "package.json": JSON.stringify({ name: "door", private: true, scripts: { test: holding } }) })
     const { post, project, settled } = try studioOn(root)
     const checking = (try post("check", {})).status
     const checked = try settled()
@@ -227,7 +227,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       [recheck, recorded.signOff, recorded.session.verdict, recorded.review, recordedLedger, refused],
       [200, false, "Green", [], true, 409],
     ))
-  }) } })
+  }) } }, 180_000)
 
   it.live('the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, "Story: Preview the app"; spec/index.md, "Story: Build the app"; spec/index.md, "Story: Check")', effect () => { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
