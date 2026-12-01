@@ -772,27 +772,32 @@ const code = (files: string[]) => sha(...files.sort().map((f) => `${f}\0${tools.
 /** Every tool's script, where it is: a page that runs one of them may run any (explore.ts, `pageInputs`). */
 export const toolScripts = () => [...tools.keys()].map((f) => path.join(import.meta.dirname, f));
 /**
- * The same tools in the vibestack package's other build, where this is that package and it has one: `dist/` beside
- * `src/`, or `src/` beside `dist/`. A page reaches either, as the package's bin and exports run the built one while a
- * checkout runs the source. Its scripts are the tools, not page code, and what a page that reaches them reads is the
- * whole build, by its bytes: a build of other code than this, stale or not, is another page. The digest is undefined
- * for a build that is gone or holds anything but files and directories.
+ * The same tools in their other build, which a page may reach instead of the copy that runs: the package's bin and
+ * exports run the built one while a checkout runs the source. Its scripts are the tools, not page code, and are never
+ * followed. Where the tools are developed, Vibestack's own package (`src/` and `dist/`), the build may be stale or
+ * hold other code, so a page that reaches it reads all of it: `digest` gives its bytes, or undefined for a build that is
+ * gone or holds anything but files and directories. A project that vendors the tools (`vibestack/`, built into its
+ * own `dist/`) has no `digest`: its build is made from the very sources the page is keyed by, and is ignored.
  */
-export function otherToolBuild(): { scripts: Set<string>; digest: () => string | undefined } | undefined {
+export function otherToolBuild(): { scripts: Set<string>; digest?: () => string | undefined } | undefined {
   const root = path.dirname(import.meta.dirname);
   const layer = path.basename(import.meta.dirname);
-  if (layer !== "src" && layer !== "dist") return undefined;
+  if (layer !== "src" && layer !== "dist" && layer !== "vibestack") return undefined;
   try {
     if (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).name !== "vibestack") return undefined;
   } catch {
     return undefined;
   }
-  const dir = path.join(root, layer === "src" ? "dist" : "src");
-  const extension = layer === "src" ? ".js" : ".ts";
-  if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const isDirectory = (dir: string) => !!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory();
+  const source = layer === "dist" ? ["src", "vibestack"].find((dir) => isDirectory(path.join(root, dir))) : layer;
+  if (!source) return undefined;
+  const dir = path.join(root, layer === "dist" ? source : "dist");
+  if (!isDirectory(dir)) return undefined;
+  const extension = layer === "dist" ? ".ts" : ".js";
   const scripts = new Set([...tools.keys()].map((file) => fs.realpathSync(dir) + path.sep + file.slice(0, -ext.length) + extension));
+  if (source !== "src") return { scripts };
   const digest = () => {
-    if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+    if (!isDirectory(dir)) return undefined;
     const entries = fs.readdirSync(dir, { recursive: true, withFileTypes: true });
     if (entries.some((entry) => !entry.isDirectory() && !entry.isFile())) return undefined;
     const hash = createHash("sha256");
@@ -804,6 +809,7 @@ export function otherToolBuild(): { scripts: Set<string>; digest: () => string |
   };
   return { scripts, digest };
 }
+
 /** The code of every tool, which such a page reads. */
 export const toolsCode = () => code([...tools.keys()]);
 /** The scripts that run when these do. */

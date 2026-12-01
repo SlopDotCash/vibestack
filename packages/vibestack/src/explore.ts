@@ -204,7 +204,7 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
     if (dir && (typeof bin === "string" ? [name.split("/").pop()!] : Object.keys(bin ?? {})).some((command) => words.has(command))) offer(dir);
   }
   const tools = new Set(toolScripts().map((tool) => fs.realpathSync(tool)));
-  // The other build of the same tools is not followed as page code either; the page reads all of it (cache.ts).
+  // The other build of the same tools is not followed as page code either; Vibestack's own is read whole (cache.ts).
   const other = otherToolBuild();
   const built = other?.scripts ?? new Set<string>();
   const isTool = (file: string) => tools.has(file) || built.has(file);
@@ -228,8 +228,8 @@ export function pageInputs(root: string, mode: TestProfile = "normal", project?:
   }
   if (!complete) return undefined;
   const runsBuilt = [...built].some((tool) => reads.has(tool));
-  const builtBytes = runsBuilt ? other!.digest() : undefined;
-  if (runsBuilt && builtBytes === undefined) return undefined;
+  const builtBytes = runsBuilt ? other?.digest?.() : undefined;
+  if (runsBuilt && other?.digest && builtBytes === undefined) return undefined;
   const runsTools = runsBuilt || [...tools].some((tool) => reads.has(tool));
   const hash = createHash("sha256").update(JSON.stringify(["page-v1", process.versions.node, process.platform, process.arch, profile(mode), runsTools && toolsCode(), ...builtBytes ? [builtBytes] : []]));
   for (const [name, file] of [...reads.keys()].filter((file) => !isTool(file)).map((file) => [path.relative(base, file).split(path.sep).join("/"), file]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {

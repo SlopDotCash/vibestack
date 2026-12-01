@@ -3265,13 +3265,24 @@ function eachCheck() {
     fs.appendFileSync(path.join(root, "vibestack/review.ts"), "\nexport {};\n");
     assert.deepEqual([commented, await checked(pages)].map((after) => after.map((key: string, i: number) => key !== keys[i])), [[false, false], [true, false]],
       "a page that runs one of the tools reads the code of them all, not their comments, and a page that runs none reads none");
-    fs.renameSync(path.join(root, "vibestack"), path.join(root, "src"));
+    // A project that vendors the tools in vibestack/ builds them into its own dist/: a page reaching that build runs
+    // the tools whose code it is keyed by, so the build is neither followed nor read.
     fs.writeFileSync(path.join(root, "package.json"), '{"name":"vibestack","type":"module"}');
     fs.mkdirSync(path.join(root, "dist"));
     fs.writeFileSync(path.join(root, "dist/skill-links.js"), 'const alias = import.meta.dirname; export const dir = path.resolve(alias, "../");');
-    fs.writeFileSync(path.join(root, "runs/src/main.ts"), 'import "../../dist/skill-links.js";');
     fs.writeFileSync(path.join(root, "dist/built-only.js"), "export default 1;");
-    // The built copy of the tools is the tools, not page code: what it resolves is not followed, and the page is keyed by every byte of the build.
+    fs.writeFileSync(path.join(root, "runs/src/main.ts"), 'import "../../dist/skill-links.js";');
+    const vendored = await checked(`
+      const { pageInputs } = await import("./vibestack/explore.ts");
+      const key = pageInputs("runs");
+      fs.appendFileSync("dist/skill-links.js", "export const b=1;");
+      console.log(JSON.stringify([typeof key, pageInputs("runs") === key]));
+    `);
+    assert.deepEqual(vendored, ["string", true], "a vendored project's build of the tools is ignored: the page is cacheable and keyed by the tools' code, not their build");
+    fs.renameSync(path.join(root, "vibestack"), path.join(root, "src"));
+    fs.writeFileSync(path.join(root, "dist/skill-links.js"), 'const alias = import.meta.dirname; export const dir = path.resolve(alias, "../");');
+    // Where the tools are developed, src/ beside dist/, the build may be stale: it is still not followed as page code,
+    // but the page is keyed by every byte of it.
     const built = await checked(`
       const { pageInputs } = await import("./src/explore.ts");
       const key = pageInputs("runs"), plain = pageInputs("plain");
