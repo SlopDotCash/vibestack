@@ -45,7 +45,9 @@ cmd_bootstrap() {
     fi
   fi
   if [ -x "$HOME/.vibestack/node/bin/node" ]; then have="$("$HOME/.vibestack/node/bin/node" -v)"; fi
-  if [ "$have" != "$want" ]; then
+  # Same major as the laptop is enough: following every patch release would
+  # reinstall Node and pnpm, and so every box's node_modules, after each update.
+  if [ "${have%%.*}" != "${want%%.*}" ]; then
     case "$(uname -m)" in x86_64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) die "unsupported arch $(uname -m)" ;; esac
     note "installing node $want ($arch)"
     local tmp; tmp="$(mktemp -d)"

@@ -920,7 +920,8 @@ function heard(root: string, line: string): { kind: "result"; result: Parameters
 
 /** `spec check --json` in a process of its own, its results shown as `spec check` shows them; `started` hears of the process, to stop it. */
 function checkApart(root: string, started: (child: ChildProcess) => void): Promise<CheckRound> {
-  const child = startAttached(process.execPath, [path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`), "check", "--json", root], root, ["ignore", "pipe", "inherit"]);
+  const child = startAttached(process.execPath, [path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`), "check", "--json", root], root, ["ignore", "pipe", "pipe"]);
+  child.stderr!.pipe(process.stderr, { end: false });
   started(child);
   let answer: { next: string; wrote: Map<string, string> } | undefined;
   createInterface({ input: child.stdout! }).on("line", (line) => {

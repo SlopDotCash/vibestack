@@ -189,7 +189,8 @@ changed files. An invalid edit leaves the existing outputs in use. A check loads
 each generated module from its own `.spec-cache/run-<number>/`, removed when it ends. The first check in a new
 process uses the same path so Node can reuse compiled modules. `.spec-cache/`
 remembers each run of Quint (which parses and typechecks a harness once for all its simulations, each run by Quint's
-evaluator on the result: `packages/vibestack/src/simulator.ts`), and of LemmaScript and Dafny on a proof, under the program as installed, its arguments and
+evaluator on the result, in workers that load Quint once and take one typecheck, compile or simulation after another:
+`packages/vibestack/src/simulator.ts`, keyed by the bytes of that script too), and of LemmaScript and Dafny on a proof, under the program as installed, its arguments and
 the files it reads, without their prose, comments and layout (`packages/vibestack/src/action.ts`),
 and each simulation and proof result under a fingerprint of a spec and its
 imports, the versions of the programs beneath (Quint and Node for a
@@ -201,14 +202,19 @@ nothing again. A typecheck reads each module the spec imports only as its
 signature (`signatureOf` in `packages/vibestack/src/units.ts`): its declarations
 without their bodies and the types and effects Quint inferred for them, so it
 starts once the typechecks of what it imports end, and a body edit that keeps
-the signature typechecks no spec that imports it. A
+the signature typechecks no spec that imports it. What it remembers keeps no
+ids and numbers Quint's fresh type variables again, since both count what Quint
+read of the bodies imported. A
 simulation cites each rule at the line it is on now, so prose that only moves
 the rules simulates nothing again. The programs and their versions are read
 for each key, so a process that outlives a reinstall, as `watch` does, runs and
 remembers under the programs installed now. Each tool runs in a process group
 of its own, and a check that is interrupted, or that exits, ends each group
 still running and the group of each process a tool started outside its own, as
-a browser is: no verifier, simulation or browser outlives it. A tool stopped
+a browser is: no verifier, simulation or browser outlives it. A worker of the
+simulator also ends when the process that started it is killed, once the job it
+is in ends; one that ends in a job leaves that job unremembered and is replaced
+for the next. A tool stopped
 for its time or its output is ended the same way. An unreached simulation goal
 or an event its guard never allows cancels the queued proofs started alongside
 the simulations. On systems with process groups, it also stops their running
@@ -349,15 +355,24 @@ unused results first. A check's own entries are preserved. A checkout's first
 check starts from the entries the repository's main worktree keeps, cloned
 where the disk can and copied elsewhere: an entry is named by everything that
 decides it, and a tool's output is kept relative to the checkout, so an entry
-made in another checkout is the one this checkout would make. Each entry's first line says how it was keyed: its stage, its subject
-(a unit, a package, a tool run on named inputs), when it was written, and each part
-of its key by name, a long part by its digest. `vibestack cache why [--json]` pairs
-each entry with the nearest earlier one for the same subject and names the parts
-that differ, down to a value inside a part that is JSON, such as the verifier's
-version, so a result produced again can be explained. Proof identity covers the verifier and solver contents, so moving
-an identical installation does not invalidate it and replacing an executable
-with the same version does; tests, drivers and explorations are keyed by the
-verifier too, since they may run proofs, as Studio's do. A process that
+made in another checkout is the one this checkout would make. Each entry's
+first line says how it was keyed: its stage, its subject (a unit, a package, a
+tool run on named inputs), when it was written, and each part of its key by
+name, a long part by its digest. `vibestack cache why [--json]` pairs each
+entry with the nearest earlier one for the same subject and names the parts
+that differ, down to a value inside a part that is JSON, such as the
+verifier's version, so a result produced again can be explained. Proof
+identity covers the verifier and solver contents, so moving an identical
+installation does not invalidate it and replacing an executable with the same
+version does. The solver is Dafny's own: one bundled with it, or else the Z3
+installed beside its launcher, as Homebrew installs it, never whichever the
+PATH finds first; a Dafny that cannot say its version has no identity, and
+nothing is proved or kept under one that names none. A run of a tool is keyed
+by `action.ts` and by `run.ts` without the declarations that only find,
+schedule, watch and stop programs (`SCHEDULING` in `cache.ts`), since a
+stopped run is never kept; any other declaration, a new one included, keys
+every run anew. Tests, drivers and explorations are keyed by the verifier too,
+since they may run proofs, as Studio's do. A process that
 outlives a reinstall, as `spec watch` does for the generation it runs
 itself, reads the installed toolchain again on the next run. Simulations and
 proofs include the resolved package files

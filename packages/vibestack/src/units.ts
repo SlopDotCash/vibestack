@@ -267,17 +267,51 @@ function signatureOf(output: any, name: string): string | undefined {
   }).sort());
 }
 
-/** What a typecheck's remembered projection is, which names the code that computes a signature. */
-const PROJECTION = `model-module-v2 ${sha(signatureOf.toString())}`;
-
 /** A spec as Quint typechecked it: its own module and the types of its expressions, and its `signatureOf` when known. */
 interface Typed { ir: { modules: unknown[]; types: Record<string, unknown> }; signature?: string }
 
 /**
+ * What is remembered of Quint's typecheck of the module `name` (`typecheckAll`): the module, the type of each of its
+ * nodes, and its `signatureOf`. A type keeps no ids, and Quint's fresh type variables (`_t<n>`) are numbered again in
+ * the order they appear: both count what Quint read before, the bodies of the modules imported too, while a typecheck
+ * is remembered under only their signatures, so it must be what any typecheck under them gives. Undefined when the
+ * output has errors or no such module.
+ */
+function projectionOf(output: any, name: string): Typed | undefined {
+  if (!Array.isArray(output?.modules) || !output.types || typeof output.types !== "object" || output.errors?.length) return undefined;
+  const module = output.modules.find((m: any) => m?.name === name);
+  if (!Array.isArray(module?.declarations)) return undefined;
+  const ids = new Set<number>();
+  const nodes: unknown[] = [module];
+  while (nodes.length) {
+    const node = nodes.pop();
+    if (!node || typeof node !== "object") continue;
+    if ("id" in node && typeof node.id === "number" && Object.hasOwn(output.types, node.id)) ids.add(node.id);
+    nodes.push(...Object.values(node));
+  }
+  const fresh = new Map<string, string>();
+  const renamed = (variable: string) => /^_t\d+$/.test(variable) ? fresh.get(variable) ?? fresh.set(variable, `_t${fresh.size}`).get(variable)! : variable;
+  const canonical = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (!value || typeof value !== "object") return value;
+    const node = Object.fromEntries(Object.entries(value).flatMap(([k, v]) => k === "id" ? []
+      : [[k, (k === "typeVariables" || k === "rowVariables") && Array.isArray(v) ? v.map(renamed) : canonical(v)]]));
+    if (node.kind === "var" && typeof node.name === "string") node.name = renamed(node.name);
+    return node;
+  };
+  const types = Object.fromEntries([...ids].sort((a, b) => a - b).map((id) => [id, canonical(output.types[id])]));
+  return { ir: { modules: [module], types }, signature: signatureOf(output, name) };
+}
+
+/** What a remembered typecheck holds, by the code that makes it. */
+const PROJECTION = `model-module-v3 ${sha(projectionOf.toString(), signatureOf.toString())}`;
+
+/**
  * Quint's typed IR of every spec, typechecked without blocking, or remembered: it depends only on the Quint of the
  * spec and on the signature of each module it imports (`signatureOf`), or that module's Quint when it has none
- * (action.ts). A spec is typechecked once the modules it imports are, so an edit inside a body that leaves a module's
- * signature alone typechecks that module only; what is simulated and proved is still keyed by the Quint itself. Each
+ * (action.ts). A spec is typechecked once the modules it imports are, when `specs` has each after them as `readSpecs`
+ * does, so an edit inside a body that leaves a module's signature alone typechecks that module only; what is simulated
+ * and proved is still keyed by the Quint itself (`projectionOf` keeps what is remembered to what that key decides). Each
  * promise rejects with the errors of its spec. This begins a generation of gen/ (`mirrorGen` ends it); gen/<name>.qnt
  * is written for every spec, since the simulation harness imports it.
  */
@@ -305,31 +339,17 @@ export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root
       const encode = (value: unknown) => {
         if (!value || typeof value !== "object" || !("ok" in value) || value.ok !== true || !("files" in value) ||
             !value.files || typeof value.files !== "object" || !("ir.json" in value.files) || typeof value.files["ir.json"] !== "string") return undefined;
-        const decoded = readIr(value.files["ir.json"]);
-        if (!Array.isArray(decoded?.modules) || !decoded.types || typeof decoded.types !== "object" || decoded.errors?.length) return undefined;
-        const module = decoded.modules.find((entry: unknown) => entry !== null && typeof entry === "object" && "name" in entry && entry.name === spec.name);
-        if (!Array.isArray(module?.declarations)) return undefined;
-        const types = new Map<string | number, unknown>();
-        const selected = decoded.types;
-        const nodes: unknown[] = [module];
-        while (nodes.length) {
-          const node = nodes.pop();
-          if (!node || typeof node !== "object") continue;
-          if ("id" in node && (typeof node.id === "number" || typeof node.id === "string") && Object.hasOwn(selected, node.id)) {
-            types.set(node.id, selected[node.id]);
-          }
-          for (const child of Object.values(node)) nodes.push(child);
-        }
-        const signature = signatureOf(decoded, spec.name);
-        projected = { ir: { modules: [module], types: Object.fromEntries(types) }, signature };
+        projected = projectionOf(readIr(value.files["ir.json"]), spec.name);
+        if (!projected) return undefined;
+        const { signature } = projected;
         return { ...value, files: { ...value.files, "ir.json": JSON.stringify(projected.ir), ...signature ? { signature } : {} } };
       };
       const actionProjection = { version: PROJECTION, encode };
       const ran = await act({ ...memory, actionProjection }, "simulator", ["typecheck", "--out", "ir.json", own], { tempPrefix: "vibestack-typecheck-" }, inputs);
-      const full = projected ? undefined : readIr(ran.files["ir.json"]);
-      const ir = projected?.ir ?? full;
-      if (!ran.ok || !ir || ir.errors?.length) throw typeErrors(spec, ir, ran.out, specs);
-      return { ir: { modules: ir.modules, types: ir.types }, signature: projected?.signature ?? ran.files.signature ?? signatureOf(full, spec.name) };
+      const said = projected ? undefined : readIr(ran.files["ir.json"]);
+      const kept = projected ?? projectionOf(said, spec.name);
+      if (!ran.ok || !kept) throw typeErrors(spec, said, ran.out, specs);
+      return { ir: kept.ir, signature: kept.signature ?? ran.files.signature };
     })();
     typed.catch(() => {});
     checked.set(spec.name, typed);

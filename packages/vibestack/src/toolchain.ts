@@ -203,30 +203,33 @@ export async function readDafnyIdentity(inst: DafnyInstall | undefined, onComput
 class SolverUnavailable extends Error {}
 
 /**
- * The solvers bundled with the Dafny in use, the one Dafny 4.11 is tested with first: never a solver the PATH finds,
- * which differs from shell to shell and would prove the same text again under another identity.
+ * The solvers of the Dafny in use: those bundled with it, the one Dafny 4.11 is tested with first, then the one
+ * installed beside its launcher, as a package manager installs Dafny's solver with it. Never whichever solver comes
+ * first on the PATH, which differs from shell to shell and would prove the same text again under another identity.
  */
 export function solverCandidates(): string[] {
   const dafny = findDafny();
   if (!dafny) return [];
   const real = fs.realpathSync(dafny);
   const preferred = (name: string) => name.includes("4.12.1") ? 0 : name.includes("4.8.5") ? 1 : 2;
-  return [path.dirname(real), path.join(path.dirname(real), "..", "libexec")].map((dir) => path.join(dir, "z3", "bin")).filter((bundled) => fs.existsSync(bundled))
-    .flatMap((bundled) => fs.readdirSync(bundled).filter((name) => /^z3(-\d+(\.\d+)*)?(\.exe)?$/.test(name))
-      .sort((a, b) => preferred(a) - preferred(b) || a.localeCompare(b)).map((name) => path.join(bundled, name)));
+  const bundled = [path.dirname(real), path.join(path.dirname(real), "..", "libexec")].map((dir) => path.join(dir, "z3", "bin")).filter((dir) => fs.existsSync(dir))
+    .flatMap((dir) => fs.readdirSync(dir).filter((name) => /^z3(-\d+(\.\d+)*)?(\.exe)?$/.test(name))
+      .sort((a, b) => preferred(a) - preferred(b) || a.localeCompare(b)).map((name) => path.join(dir, name)));
+  const beside = path.join(path.dirname(dafny), process.platform === "win32" ? "z3.exe" : "z3");
+  return fs.statSync(beside, { throwIfNoEntry: false })?.isFile() ? [...bundled, beside] : bundled;
 }
 
 export const solverStamp = (candidates: string[]) => JSON.stringify(candidates.map((file) => [file, fileStamp(file), fileStamp(file, false)]));
 
 /**
- * The solver a proof runs: the first of the bundled ones, by name alone. One that cannot say its version, as a busy
- * machine can make it, stops the proof stage for this check rather than proving with the next one under another identity.
+ * The solver a proof runs: the first of Dafny's own, by name alone. One that cannot say its version, as a busy machine
+ * can make it, stops the proof stage for this check rather than proving with the next one under another identity.
  */
 export async function resolveSolver(onCandidates?: (stampText: string) => void): Promise<{ path: string; version: string }> {
   const candidates = solverCandidates();
   onCandidates?.(solverStamp(candidates));
   const [chosen] = candidates;
-  if (!chosen) throw new SolverUnavailable(`the proof stage needs the Z3 solver bundled with Dafny 4.11, and ${findDafny() ?? "the Dafny found"} has none: run \`vibestack doctor --install-dafny\``);
+  if (!chosen) throw new SolverUnavailable(`the proof stage needs the Z3 solver bundled with Dafny 4.11 or installed beside it, and ${findDafny() ?? "the Dafny found"} has neither: run \`vibestack doctor --install-dafny\``);
   const real = fs.realpathSync(chosen);
   const { value, keep } = lasting(`z3 --version ${chosen}`, [chosen, real]);
   if (value) return { path: real, version: value };

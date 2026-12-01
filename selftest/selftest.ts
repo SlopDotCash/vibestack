@@ -15,10 +15,10 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import { gzipSync, zstdDecompressSync } from "node:zlib";
 import { Miniflare } from "miniflare";
-import { violated } from "../packages/vibestack/src/action.ts";
+import { act, violated } from "../packages/vibestack/src/action.ts";
 import { cacheCredentials, collectGarbage, isActionEntry, withFormalCache, type installedProgram as lookupTool } from "../packages/vibestack/src/cache.ts";
 import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "../packages/vibestack/src/prove.ts";
-import { heading } from "../packages/vibestack/src/parse.ts";
+import { heading, modules } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
@@ -125,7 +125,11 @@ function toolchain(root: string, ...tools: string[]): string {
     fs.symlinkSync(path.join(nodeModules, ".bin", tool), path.join(modules, ".bin", tool), "file");
   return root;
 }
-function stockQuint(root: string, prelude: string) {
+/**
+ * `root` with a copy of Quint of its own, whose `load`, where a typecheck, a compile and a run begin in Quint's CLI and in
+ * the simulator's workers alike, first runs `onLoad`, which reads the command's `args`: `out` for a typecheck, `input`.
+ */
+function stockQuint(root: string, onLoad: string) {
   const originalStore = path.join(nodeModules, ".pnpm");
   const realStore = fs.realpathSync(originalStore);
   const source = fs.realpathSync(path.join(nodeModules, "@informalsystems/quint"));
@@ -140,8 +144,7 @@ function stockQuint(root: string, prelude: string) {
   const cli = path.join(directory, JSON.parse(read("package.json", directory)).bin.quint);
   const launcher = path.join(root, "node_modules/.bin/quint");
   fs.writeFileSync(launcher, read(".bin/quint", nodeModules).replaceAll(originalStore, store).replaceAll(realStore, store), { mode: 0o755 });
-  const original = fs.readFileSync(cli, "utf8");
-  fs.writeFileSync(cli, original.replace(/^#![^\n]*\n/, (shebang) => `${shebang}"use strict";\n${prelude}\n`));
+  fs.appendFileSync(path.join(directory, "dist/src/cliCommands.js"), `\n{ const load = exports.load; exports.load = (args) => { ${onLoad}\n return load(args); }; }\n`);
   return { directory, manifest, cli };
 }
 /** A line of a test that cites a story or rule, built so that the root's check does not read it as one of its own. */
@@ -3333,7 +3336,7 @@ function eachCheck() {
     assert.deepEqual(init(workspace), []);
   });
 
-  test("a check remembers its results under the code of the tools it loaded, not their comments, and nothing when they changed as it loaded them", async () => {
+  test("a check remembers its results under the code of the tools it loaded, not their comments, a run of a tool under only the code that decides what it said, and nothing when they changed as it loaded them", async () => {
     const root = toolchain(scratch({}), "quint");
     const touch = `fs.appendFileSync(${JSON.stringify(path.join(root, "vibestack/parse.ts"))}, "\\nexport {};\\n");`;
     const load = `const { entry, store } = await import(${JSON.stringify(path.join(root, "vibestack/cache.ts"))});`;
@@ -3357,6 +3360,21 @@ function eachCheck() {
     assert.deepEqual(reworded.after, reworded.before, "rewording a comment in a tool every stage and every run of a tool rests on keys nothing anew");
     const rerun = await named("run.ts");
     assert.ok(Object.keys(rerun.before).every((stage) => rerun.after[stage] !== rerun.before[stage]), "a change to its code keys every one anew");
+    const rewritten = async (from: string, to: string) => {
+      const before = await checked(load, names);
+      const file = path.join(root, "vibestack/run.ts");
+      fs.writeFileSync(file, read("vibestack/run.ts", root).replace(from, to));
+      return { before, after: await checked(load, names) };
+    };
+    const scheduled = await rewritten("const SLOTS = availableParallelism();", "const SLOTS = Math.max(1, availableParallelism());");
+    assert.deepEqual([scheduled.after.action === scheduled.before.action, scheduled.after.tests === scheduled.before.tests], [true, false],
+      "a change to how run.ts schedules programs keeps every run of a tool remembered, and only that");
+    const said = await rewritten("export const escapeRegex = (text: string) =>", "export const escapeRegex = (text: string): string =>");
+    assert.notEqual(said.after.action, said.before.action, "a change to what run.ts makes of a program's output runs every tool again");
+    const explained = await checked(load, `const { explainMisses } = await import(${JSON.stringify(path.join(root, "vibestack/cache.ts"))});`,
+      'for (const version of ["4.11.0", "4.11.1"]) store({ root: ".", fresh: false, used: new Set() }, await entry(".", "action", "dafny verify a.dfy", { program: JSON.stringify({ dafny: { version, assemblies: "same" }, z3: "4.12.1" }), args: "[]" }), 1);',
+      'console.log(JSON.stringify(explainMisses(".").misses.filter((m) => m.subject === "dafny verify a.dfy").map((m) => m.changed.map((c) => c.part))));');
+    assert.deepEqual(explained, [["program.dafny.version"]], "the cache names the part of a run's key that changed, down to a value inside the verifier's identity");
     for (const tool of ["explore.ts", "stories/emit.ts", "design/tokens.ts", "testing/vitest.ts", "testing/check.ts"]) {
       const { before, after } = await named(tool);
       assert.equal(after.simulate, before.simulate, `a simulation is not keyed by ${tool}, which it does not run`);
@@ -3528,7 +3546,7 @@ function eachCheck() {
   test("a change to the tools or the prose that leaves the Quint alone runs no Quint again, nor a simulation for prose that only moves the rules, and its results cite the rules where they now are", { skip: process.platform === "win32" }, async () => {
     const root = toolchain(oneRule("index", "Small", "pure val initial: int = 0\npure def up(n: int): int = n + 1\npure def alwaysSmall(n: int): bool = n < 3"));
     const log = path.join(root, "quint.log");
-    stockQuint(root, `require("node:fs").appendFileSync(${JSON.stringify(log)}, process.argv[2] + "\\n");`);
+    stockQuint(root, `require("node:fs").appendFileSync(${JSON.stringify(log)}, (args.out ? "typecheck" : "compile") + "\\n");`);
     const checked = async () => {
       fs.rmSync(log, { force: true });
       const { stdout } = await runCli(path.join(root, "vibestack/spec.ts"), root, "check", "--json");
@@ -3536,7 +3554,7 @@ function eachCheck() {
     };
     const first = await checked();
     assert.match(first.broken?.summary ?? "", /"Story \/ Small" \(spec\/index\.md:5\)/, JSON.stringify(first.broken));
-    assert.deepEqual([...new Set(first.ran)].sort(), ["simulate", "typecheck"]);
+    assert.deepEqual([...new Set(first.ran)].sort(), ["compile", "simulate", "typecheck"]);
     assert.deepEqual((await checked()).ran, []);
     fs.appendFileSync(path.join(root, "vibestack/review.ts"), "\nexport {};\n");
     const tooled = await checked();
@@ -3561,7 +3579,7 @@ function eachCheck() {
     const use = ruleSpec('import lib as L from "./lib"\npure def lawPrice(k: int): bool = L::price(k) == k + 1\npure val iValues: Set[L::Item] = Set({ size: L::Small, cost: 1 }, { size: L::Large, cost: 2 })\npure def lawCost(i: L::Item): bool = L::costOf(i) == i.cost and L::sizes.contains(i.size)', "Price", "Use", "Values");
     const root = toolchain(libAndUse(lib("pure def price(k: int): int = k + 1"), use));
     const log = path.join(root, "quint.log");
-    stockQuint(root, `if (process.argv[2] === "typecheck") require("node:fs").appendFileSync(${JSON.stringify(log)}, process.argv[5] + "\\n");`);
+    stockQuint(root, `if (args.out) require("node:fs").appendFileSync(${JSON.stringify(log)}, args.input + "\\n");`);
     const generatedFiles = () => Object.fromEntries(fs.readdirSync(path.join(root, "gen")).filter((f) => f.endsWith(".ts") || f.endsWith(".qnt")).map((f) => [f, read(`gen/${f}`, root)]));
     const checked = async (price?: string) => {
       if (price) fs.writeFileSync(path.join(root, "spec/lib.md"), lib(price));
@@ -3576,6 +3594,11 @@ function eachCheck() {
     const shifted = await checked("pure def price(k: int): int = (k + 2) - 1");
     assert.deepEqual(shifted.typechecked, ["lib.qnt"], "a body that keeps the signature typechecks only its own module, though every id after it moved");
     assert.deepEqual(shifted.broken, [], shifted.text);
+    const typedUse = (fresh: boolean) => typecheckAll({ root, fresh, used: new Set() }, readSpecs(root)).get("use")!;
+    fs.rmSync(log, { force: true });
+    const remembered = await typedUse(false);
+    assert.equal(fs.existsSync(log), false, "the typechecks are remembered");
+    assert.deepEqual(remembered, await typedUse(true), "what is remembered of the typecheck of what imports it is what a fresh one gives, though the ids of the types it imports moved");
     const reused = generatedFiles();
     fs.rmSync(path.join(root, ".spec-cache"), { recursive: true, force: true });
     const fresh = await runCli(path.join(root, "vibestack/spec.ts"), root, "gen");
@@ -3583,7 +3606,7 @@ function eachCheck() {
     assert.deepEqual(generatedFiles(), reused, "the remembered typecheck of what imports it generates what a fresh one does");
     const wrong = await checked("pure def price(k: int): int = k + 2");
     assert.deepEqual(wrong.typechecked, ["lib.qnt"], wrong.text);
-    assert.ok(wrong.broken.some((b) => /^always: .*lawPrice/.test(b)), `what imports it is simulated again: ${wrong.text}`);
+    assert.ok(wrong.broken.some((b) => /^always: the law "Values \/ Price" \(spec\/use\.md:5\) is false/.test(b)), `what imports it is simulated again: ${wrong.text}`);
     const effect = await checked("pure def price(k: int): int = 1");
     assert.deepEqual(effect.typechecked, ["lib.qnt", "use.qnt"], "an effect that no longer reads the parameter typechecks what imports it again");
     const typed = await checked('pure def price(k: int): str = "one"');
@@ -3712,6 +3735,9 @@ function eachCheck() {
     }
     const audit = path.join(root, "audit");
     fs.cpSync(path.join(root, "first"), audit, { recursive: true });
+    const decoy = path.join(root, "decoy");
+    fs.mkdirSync(decoy);
+    fs.writeFileSync(path.join(decoy, "z3"), "#!/bin/sh\nprintf 'Z3 version 9.9.9\\n'\n", { mode: 0o755 });
     fs.writeFileSync(path.join(audit, "dafny"), "#!/bin/sh\nif [ \"$1\" = audit ]; then\n  [ -n \"$REWRITE\" ] && printf x >> \"$(dirname \"$0\")/Dafny.dll\"\n  echo 'Dafny auditor completed'\nelse printf '4.11.0\\n'; fi\n", { mode: 0o755 });
     const checked = await exec(process.execPath, ["--input-type=module", "--eval", [
       'const fs = await import("node:fs");',
@@ -3736,7 +3762,7 @@ function eachCheck() {
       'const install = (v) => { fs.writeFileSync(bundled + ".next", ["#!/bin/sh", "echo Z3 version " + v, ""].join(String.fromCharCode(10)), { mode: 0o755 }); fs.renameSync(bundled + ".next", bundled); };',
       'const fallback = await choose(); install("4.12.0"); const preferred = await choose(); install("4.12.2"); const replaced = await choose(); fs.unlinkSync(bundled);',
       'console.log(JSON.stringify({ within, after, changedDuring, restored, warm, published, kept: [rewritten, keptAfter], selected: [fallback, preferred, replaced, await choose()] }));',
-    ].join("\n")], root, { ...process.env, XDG_CACHE_HOME: path.join(root, "cache"), PATH: `${audit}${path.delimiter}${process.env.PATH ?? ""}` });
+    ].join("\n")], root, { ...process.env, XDG_CACHE_HOME: path.join(root, "cache"), PATH: [decoy, audit, process.env.PATH ?? ""].join(path.delimiter) });
     assert.equal(checked.status, 0, checked.stderr);
     const steadily = JSON.parse(checked.stdout);
     assert.equal(steadily.within[1], steadily.within[0], "a check reads Dafny's installation once");
@@ -3745,7 +3771,7 @@ function eachCheck() {
     for (const changed of [steadily.changedDuring, steadily.restored, steadily.warm]) assert.match(changed, /tool installation changed/);
     assert.deepEqual(steadily.kept, [["a tool installation changed during this check; run the check again", 0], ["certified", 1]], "a run of Dafny during which it was installed again is not remembered, though its check read the installation before");
     const selected: [string, string][] = steadily.selected;
-    assert.deepEqual(selected.map(([version]) => version), ["4.12.1", "4.12.0", "4.12.2", "4.12.1"], "a preferred bundled solver is discovered, updated, and removed between checks");
+    assert.deepEqual(selected.map(([version]) => version), ["4.12.1", "4.12.0", "4.12.2", "4.12.1"], "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken, never one the PATH finds first");
     assert.equal(new Set(selected.map(([, proof]) => proof)).size, 3, "each installed solver has its own proof identity");
     assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
   });
@@ -4984,6 +5010,57 @@ await win.close();
     }
   });
 
+  test("a typecheck in the simulator's workers writes the IR `quint typecheck` writes, byte for byte, for each spec of the examples, one after another", async () => {
+    const quint = path.join(nodeModules, ".bin", process.platform === "win32" ? "quint.cmd" : "quint");
+    const memory = { root: scratch({}), fresh: true, used: new Set<string>() };
+    const examples = fs.readdirSync(path.join(project, "examples")).filter((e) => fs.existsSync(path.join(project, "examples", e, "spec")));
+    let typechecked = 0;
+    for (const example of examples) {
+      const specs = readSpecs(path.join(project, "examples", example));
+      for (const spec of specs) {
+        const files = modules(spec, specs);
+        const args = ["typecheck", "--out", "ir.json", `${spec.name}.qnt`];
+        const dir = scratch(Object.fromEntries(Object.entries(files).map(([f, { text }]) => [f, text])));
+        const cli = await exec(quint, args, dir);
+        const worker = await act(memory, "simulator", args, { tempPrefix: "vibestack-typecheck-" }, files);
+        assert.deepEqual([worker.status, worker.files["ir.json"] === read("ir.json", dir)], [cli.status, true], `${example}: ${spec.name}`);
+        typechecked++;
+      }
+    }
+    assert.ok(typechecked >= examples.length, String(typechecked));
+  });
+
+  test("the simulator's workers end with the process that started them, one in the middle of a job too, and one that dies in a job is replaced: that job is not remembered and the next runs", { skip: process.platform === "win32" }, async () => {
+    const root = toolchain(scratch({}));
+    const loads = path.join(root, "loads.log");
+    const crashed = path.join(root, "crashed");
+    stockQuint(root, `const fs = require("node:fs");
+      fs.appendFileSync(${JSON.stringify(loads)}, process.pid + " " + args.input + "\\n");
+      if (args.input === "crash.qnt" && !fs.existsSync(${JSON.stringify(crashed)})) { fs.writeFileSync(${JSON.stringify(crashed)}, ""); process.kill(process.pid, "SIGKILL"); }
+      if (args.input === "hang.qnt") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);`);
+    const script = `
+      const { act } = await import(${JSON.stringify(path.join(root, "vibestack/action.ts"))});
+      const memory = { root: ".", fresh: false, used: new Set() };
+      const typecheck = (name) => act(memory, "simulator", ["typecheck", "--out", "ir.json", name + ".qnt"], { tempPrefix: "vibestack-workers-" }, { [name + ".qnt"]: { text: "module " + name + " { pure val a: int = 1 }", key: name } });
+      const said = [];
+      for (const name of ["crash", "crash", "crash"]) { const r = await typecheck(name); said.push([r.ok, r.stopped !== undefined]); }
+      console.log(JSON.stringify(said));
+      void typecheck("hang");
+      setInterval(() => {}, 1000);
+    `;
+    const parent = spawn(process.execPath, ["--input-type=module", "--eval", script], { cwd: root, stdio: ["ignore", "pipe", "inherit"] });
+    const [line] = await once(parent.stdout.setEncoding("utf8"), "data");
+    assert.deepEqual(JSON.parse(line), [[false, true], [true, false], [true, false]], "the job its worker died in is not remembered, the next runs on a new worker and is remembered");
+    const logged = () => read("loads.log", root).trim().split("\n").map((l) => l.split(" "));
+    while (!logged().some(([, input]) => input === "hang.qnt")) await new Promise((wake) => setTimeout(wake, 50));
+    assert.equal(logged().filter(([, input]) => input === "crash.qnt").length, 2);
+    parent.kill("SIGKILL");
+    await once(parent, "close");
+    const alive = () => [...new Set(logged().map(([pid]) => Number(pid)))].filter((pid) => { try { process.kill(pid, 0); return true; } catch { return false; } });
+    for (const deadline = Date.now() + 60_000; alive().length && Date.now() < deadline;) await new Promise((wake) => setTimeout(wake, 100));
+    assert.deepEqual(alive(), [], "no worker outlives the process that started it");
+  });
+
   test("a verifier retains the CPU used by a helper it has already waited for", { skip: process.platform !== "linux" && process.platform !== "darwin" }, async () => {
     const root = scratch({
       "helper.mjs": 'const start = process.cpuUsage();\nfor (;;) { const cpu = process.cpuUsage(start); if (cpu.user + cpu.system >= 300_000) break; }\n',
@@ -5509,7 +5586,7 @@ assert.equal((await other).status, 0);
       "spec/counter.md": ruleSpec("pure val initial: int = 0\npure def bump(n: int): int = n + 1\npure def alwaysPositive(n: int): bool = n > 0"),
       "spec/definitions.md": ruleSpec("pure val answer: int = 42"),
     }));
-    stockQuint(root, `if (process.argv[2] === "typecheck" && process.argv[5] === "definitions.qnt") {
+    stockQuint(root, `if (args.out && args.input === "definitions.qnt") {
       const fs = require("node:fs");
       const marker = ${JSON.stringify(path.join(root, "simulation-finished"))};
       const signal = new Int32Array(new SharedArrayBuffer(4));

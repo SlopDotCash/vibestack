@@ -98,7 +98,7 @@ async function simulating<T>(root: string, go: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Simulated traces per process, at least: below this, a run is not split, since each process costs about a tenth of a second of processor time to start. */
+/** Simulated traces per run, at least: below this, a run is not split, since each run starts Quint's evaluator on the whole compiled harness. */
 const SHARD_SAMPLES = 1000;
 const MAX_SHARDS = 4;
 

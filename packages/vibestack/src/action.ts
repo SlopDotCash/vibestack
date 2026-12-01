@@ -35,7 +35,8 @@ const declined = (r: Ran) => r.status === 1 && /^(?:ERROR|WARNING): /m.test(r.st
 /**
  * The tools run as actions. Each names its program: Quint and LemmaScript by the bytes of their launchers, every package
  * they load, and the Node and platform that run them; the simulator (simulator.ts), which typechecks, compiles and
- * simulates in workers that Node keeps running on Quint's packages (run.ts, `serve`), by the bytes of its script too; Dafny by its installation and the solver it is given. And each says whether a run
+ * simulates in workers that Node keeps running on Quint's packages (run.ts, `serve`), by the bytes of the script that
+ * runs too, its isolated copy where it has one; Dafny by its installation and the solver it is given. And each says whether a run
  * reached its answer, the only kind remembered: a typecheck that found no error and wrote the IR, a harness compiled
  * to its table, or a simulation that held or broke the invariant and wrote its traces; LemmaScript generating the
  * Dafny, or refusing its input; Dafny refusing a file it cannot parse or resolve, an audit that completed, or a
@@ -67,8 +68,9 @@ const TOOLS = {
 /**
  * Run a tool with `args` in `dir`, a directory of the project or an absolute one, made anew with only `files` in it, or
  * say what the same run said before. A run is remembered under the program, the arguments and what decides each file,
- * and the code of this file and run.ts: a change elsewhere in these tools runs the tool again only where it changes
- * what the tool reads, and a file left out of `files` is one the tool cannot find. Only a run that reached its answer
+ * and the code of this file and of run.ts but what only schedules and stops programs (cache.ts, `SCHEDULING`): a change
+ * elsewhere in these tools runs the tool again only where it changes what the tool reads, and a file left out of
+ * `files` is one the tool cannot find. Only a run that reached its answer
  * is remembered, and not when the program was installed again during the run; a process that outlives a reinstall
  * names the program installed now.
  */
@@ -78,8 +80,10 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
   let installed = launcher && installedProgram(memory.root, launcher);
   if (launcher && !installed) throw new Error(`${launcher} is not installed; run pnpm install`);
   const exe = installed?.exe ?? dafnyLauncher();
-  const since = script && stamp([script]);
-  const id = installed ? installed.id && installed.id + (script ? ` ${executableDigest(script)}` : "") : await verifierIdentity();
+  const scriptOf = (program: typeof installed) => script && (program?.isolated?.script ?? script);
+  const idOf = (program: NonNullable<typeof installed>) => program.id && program.id + (script ? ` ${executableDigest(scriptOf(program)!)}` : "");
+  const since = script && stamp([scriptOf(installed)!]);
+  const id = installed ? idOf(installed) : await verifierIdentity();
   const evaluates = (tool === "quint" || tool === "simulator") && args[0] === "run";
   const inputs = Object.keys(files).sort();
   const subject = [tool, args[0], ...inputs].join(" ");
@@ -94,7 +98,7 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
       stableInstallation(false);
       throw new InstallationChanged();
     }
-    const recoveredId = installed.id && installed.id + (script ? ` ${executableDigest(script)}` : "");
+    const recoveredId = idOf(installed);
     if (recoveredId !== id) at = await entry(memory.root, "action", subject, { program: recoveredId, ...key }, evaluates);
   }
   const temporary = typeof dir !== "string";
@@ -107,7 +111,7 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
     for (const [f, { text }] of Object.entries(files)) fs.writeFileSync(path.join(where, f), text);
     const began = performance.now();
     const isolated = installed?.isolated;
-    const selected = script ? isolated?.script ?? script : isolated?.entry;
+    const selected = script ? scriptOf(installed) : isolated?.entry;
     const env = isolated ? { ...process.env, NODE_PATH: undefined, NODE_OPTIONS: undefined, NODE_PRESERVE_SYMLINKS: undefined, NODE_PRESERVE_SYMLINKS_MAIN: undefined } : undefined;
     const priority = tool === "quint" || tool === "simulator" ? 0 : 2;
     const flags = isolated ? ["--no-global-search-paths"] : [];
@@ -120,7 +124,7 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
       files: Object.fromEntries(written.map((f) => [f, fs.readFileSync(path.join(where, f), "utf8")])) };
     if (!ran.stopped && answered(args, ran)) {
       if (installed) {
-        if (stableInstallation(!script || stamp([script]) === since)) store(memory, at, ran, { program: installed, began });
+        if (stableInstallation(!script || stamp([selected!]) === since)) store(memory, at, ran, { program: installed, began });
       } else store(memory, at, ran, "dafny");
     }
     return ran;

@@ -472,9 +472,9 @@ function supervise(child: ChildProcess, name: string, cancellation: AbortSignal 
     unabort?.[Symbol.dispose]();
     unwatch();
   };
-  const outcome = (status: number, by?: NodeJS.Signals | null): Outcome => {
+  const outcome = (status: number, by?: NodeJS.Signals | null, ended?: string): Outcome => {
     close();
-    return { status, ...output, stopped: stopped ?? (by ? `${name} was killed by ${by} after ${Math.round((Date.now() - started) / 1000)} s` : undefined) };
+    return { status, ...output, stopped: stopped ?? (by ? `${name} was killed by ${by} after ${Math.round((Date.now() - started) / 1000)} s` : ended && `${name} ${ended}`) };
   };
   return { take, close, outcome };
 }
@@ -509,9 +509,10 @@ export function exec(exe: string, args: string[], cwd: string, env?: NodeJS.Proc
 /**
  * A Node process that runs one job after another (simulator.ts), for the program it was started for, as that program was
  * when it loaded it: the same `owner`, the object that names one inventory of an installation (cache.ts), and the same
- * script, flags and environment. While it waits for a job it keeps nothing of the check's alive.
+ * script, as its stamp was then, flags and environment. While it waits for a job it keeps nothing of the check's alive.
+ * A job ends when the worker says how, or as stopped when the worker ends first.
  */
-interface Worker { child: ChildProcess; owner: object; key: string; ready: boolean; queued?: Job; job?: { take: (stream: "stdout" | "stderr", chunk: string) => void; end: (status: number, by?: NodeJS.Signals | null) => void; fail: (error: Error) => void } }
+interface Worker { child: ChildProcess; owner: object; key: string; ready: boolean; idleSince: number; queued?: Job; job?: { take: (stream: "stdout" | "stderr", chunk: string) => void; end: (status: number, by?: NodeJS.Signals | null, ended?: string) => void; fail: (error: Error) => void } }
 const workers = new Set<Worker>();
 
 const hold = ({ child }: Worker, held: boolean) => {
@@ -524,6 +525,19 @@ const retire = (worker: Worker) => {
   workers.delete(worker);
   signal(worker.child, "SIGKILL");
 };
+/**
+ * Workers that wait for a job once the jobs stop coming, as between the checks of `watch`, each holding Quint's code and
+ * heap, some 200 MB: the most recently used of them stay, and any other ends once it has waited `IDLE_GRACE`.
+ */
+const KEPT_IDLE = 2;
+const IDLE_GRACE = 10_000;
+let trimming: NodeJS.Timeout | undefined;
+function trimIdle() {
+  trimming = undefined;
+  const idle = [...workers].filter((w) => !w.job).sort((a, b) => b.idleSince - a.idleSince).slice(KEPT_IDLE);
+  for (const worker of idle) if (performance.now() - worker.idleSince >= IDLE_GRACE) retire(worker);
+  if (idle.some((w) => workers.has(w))) trimming = setTimeout(trimIdle, IDLE_GRACE).unref();
+}
 process.on("beforeExit", () => {
   for (const worker of workers) {
     workers.delete(worker);
@@ -539,7 +553,7 @@ function startWorker(owner: object, key: string, script: string, flags: string[]
   }
   const child = spawn(process.execPath, [...flags, script], { cwd: path.dirname(script), env, stdio: ["ignore", "pipe", "pipe", "ipc"], detached: !WINDOWS });
   endsWithTheCheck(child, "SIGKILL");
-  const worker: Worker = { child, owner, key, ready: false };
+  const worker: Worker = { child, owner, key, ready: false, idleSince: performance.now() };
   workers.add(worker);
   for (const stream of ["stdout", "stderr"] as const) child[stream]!.setEncoding("utf8").on("data", (chunk: string) => worker.job?.take(stream, chunk));
   child.on("message", (said: Said) => {
@@ -557,7 +571,7 @@ function startWorker(owner: object, key: string, script: string, flags: string[]
   });
   child.once("close", (code, by) => {
     workers.delete(worker);
-    worker.job?.end(code ?? -1, by);
+    worker.job?.end(code ?? -1, by, `ended during its job with exit code ${code}`);
   });
   return worker;
 }
@@ -569,16 +583,18 @@ function startWorker(owner: object, key: string, script: string, flags: string[]
  */
 export function serve(owner: object, script: string, flags: string[], env: NodeJS.ProcessEnv | undefined, job: Job, cancellation?: AbortSignal, priority: Priority = 1): Promise<Outcome> {
   return inSlot(cancellation, priority, () => new Promise((resolve, reject) => {
-    const key = JSON.stringify([process.execPath, script, flags, env ?? process.env]);
-    const worker = [...workers].find((w) => !w.job && w.owner === owner && w.key === key) ?? startWorker(owner, key, script, flags, env);
+    const key = JSON.stringify([process.execPath, script, stamp([script]), flags, env ?? process.env]);
+    const worker = [...workers].find((w) => !w.job && w.child.connected && w.owner === owner && w.key === key) ?? startWorker(owner, key, script, flags, env);
     const run = supervise(worker.child, path.basename(script, path.extname(script)), cancellation, () => workers.delete(worker), true);
     const settle = () => {
       worker.job = undefined;
+      worker.idleSince = performance.now();
       hold(worker, false);
+      trimming ??= setTimeout(trimIdle, IDLE_GRACE).unref();
     };
     worker.job = {
       take: run.take,
-      end: (status, by) => { settle(); resolve(run.outcome(status, by)); },
+      end: (status, by, ended) => { settle(); resolve(run.outcome(status, by, ended)); },
       fail: (error) => { settle(); run.close(); reject(error); },
     };
     hold(worker, true);

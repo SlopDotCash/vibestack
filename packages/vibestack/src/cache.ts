@@ -703,13 +703,14 @@ export const dafnyVersion = perDafny(readDafnyVersion, (r) => !r.problem);
 /** The verifier's version, launchers, managed assemblies, and any separately installed .NET host, by their bytes; read again while its version could not be. */
 export const dafnyIdentity = perDafny(readDafnyIdentity, (identity) => identity.version !== undefined);
 
+class VersionUnsaid extends Error {}
 /**
  * Dafny, told apart by its installation and the solver it is given. A Dafny that could not say its version, as a busy
  * machine can make it, has no identity in this check, rather than another one that names no version.
  */
 export const verifierIdentity = perCheck(async () => {
   const [dafny, z3] = await Promise.all([dafnyIdentity(), solver()]);
-  if (dafny.version === undefined) throw new Error(`Dafny did not say its version; check again. ${NEEDS_DAFNY}`);
+  if (dafny.version === undefined) throw new VersionUnsaid(`Dafny did not say its version; check again. ${NEEDS_DAFNY}`);
   return JSON.stringify({ dafny, z3: `${z3.version}:${executableDigest(z3.path)}`, platform: `${process.platform}:${process.arch}` });
 });
 export function dafnyLauncher() {
@@ -733,10 +734,32 @@ const TOOL_DIRS = ["", "gen", "testing", "stories", "design"];
  * this process loads them, so that a key names the code that runs, however the files change after. A script is named
  * by its tokens and the line breaks between them, which decide what it does, and not by its comments or indentation,
  * so that rewording a comment runs nothing again; that name is remembered across processes while the file is
- * unchanged, from before it was read.
+ * unchanged, from before it was read. run.ts is named a second time, by what decides what a run of a tool says (`RUNNER`).
  */
+const RUNNER = `run${ext}`;
+/**
+ * The declarations of run.ts that only find, schedule, watch and stop programs: a run stopped is never kept, and the
+ * program a run used is in its key (action.ts), so none of them changes what a kept run said, and a change to one keeps
+ * every run of a tool remembered. Any other declaration, a new one included, is part of what a run says.
+ */
+const SCHEDULING = new Set(["TOOL_TIMEOUT", "WATCH", "ACCOUNTING_TIMEOUT", "onPath", "cachedDafnyDir", "findDafny", "writeWhole", "tryLock", "findBin", "bin",
+  "seconds", "psArgs", "processTable", "processes", "readCounters", "startedBy", "darwinCpu", "linuxTicksPerSecond", "cpuCounters", "CpuReading",
+  "toolCpuSeconds", "CpuRetry", "CpuWatcher", "watched", "watchTimer", "polling", "watchCpu", "signal", "ending", "endAll", "endsWithTheCheck",
+  "startAttached", "Priority", "SLOTS", "busy", "waiting", "abortedTables", "waitForSlot", "releaseSlot", "inSlot", "startGroup", "NEEDS_DAFNY", "run"]);
+const DECLARES = new Set(["export", "declare", "async", "function", "const", "let", "var", "class", "interface", "type", "enum", "import"]);
+/** A script's code, named as `loadTools` names it, without the top-level declarations `left` names. */
+function codeWithout(text: string, left: ReadonlySet<string>) {
+  const tokens = tokenize(text);
+  if (!tokens) return sha(text);
+  let kept = true;
+  return sha(...tokens.flatMap((t, i) => {
+    if (!t.depth && (t.fresh || !i) && DECLARES.has(t.text)) kept = !left.has(tokens.slice(i).find((next) => !DECLARES.has(next.text))?.text ?? "");
+    return kept ? [`${t.fresh ? "\n" : ""}${t.text}`] : [];
+  }));
+}
+
 function loadTools() {
-  const tools = new Map<string, { code: string; imports: string[] }>();
+  const tools = new Map<string, { code: string; imports: string[]; answers?: string }>();
   let unsure = false;
   const load = (f: string) => {
     if (tools.has(f)) return;
@@ -747,9 +770,9 @@ function loadTools() {
     if (value !== undefined) {
       try {
         const parsed: unknown = JSON.parse(value);
-        if (Array.isArray(parsed) && parsed.length === 2 && typeof parsed[0] === "string"
-          && Array.isArray(parsed[1]) && parsed[1].every((item) => typeof item === "string")) {
-          tools.set(f, { code: parsed[0], imports: parsed[1] });
+        if (Array.isArray(parsed) && parsed.length === (f === RUNNER ? 3 : 2) && typeof parsed[0] === "string"
+          && Array.isArray(parsed[1]) && parsed[1].every((item) => typeof item === "string") && (f !== RUNNER || typeof parsed[2] === "string")) {
+          tools.set(f, { code: parsed[0], imports: parsed[1], answers: parsed[2] });
           parsed[1].forEach(load);
           return;
         }
@@ -758,8 +781,9 @@ function loadTools() {
     const text = fs.readFileSync(file, "utf8");
     const imports = [...text.matchAll(IMPORT)].map(([, to]) => path.join(path.dirname(f), to.replace(/\.ts$/, ext)));
     const codeHash = sha(...tokenize(text)?.map((t) => `${t.fresh ? "\n" : ""}${t.text}`) ?? [text]);
-    keep(JSON.stringify([codeHash, imports]));
-    tools.set(f, { code: codeHash, imports });
+    const answers = f === RUNNER ? codeWithout(text, SCHEDULING) : undefined;
+    keep(JSON.stringify(answers === undefined ? [codeHash, imports] : [codeHash, imports, answers]));
+    tools.set(f, { code: codeHash, imports, answers });
     imports.forEach(load);
   };
   for (const dir of TOOL_DIRS) {
@@ -835,7 +859,8 @@ type Stage = (typeof STAGES)[number];
  * an exploration may run any of these tools, as Studio's do, proofs included, so they depend on the verifier, or on
  * there being none; tests and a driver's run on all the tools' code too, and an exploration on the code that explores:
  * a page that runs the tools has their code in what it reads (explore.ts, `pageInputs`).
- * An action depends only on the code that runs a tool and keeps what it said: its key names the tool and all the tool reads.
+ * An action depends only on the code that runs a tool and keeps what it said, action.ts and what of run.ts makes a run's
+ * output (`SCHEDULING`): its key names the tool and all the tool reads.
  * The versions and the verifier are read for each key, so a process that outlives a reinstall, as `watch` does, keys by
  * what is installed now.
  */
@@ -852,12 +877,12 @@ async function toolchainId(root: string, stage: Stage): Promise<Key | undefined>
     if (program && !program.id) return undefined;
     versions.push(program?.id ?? `no ${tool} launcher`);
   }
-  const verifier = everything ? await verifierIdentity().catch(() => "no verifier") : proofVerifier;
+  const verifier = everything ? await verifierIdentity().catch((error: unknown) => error instanceof VersionUnsaid ? undefined : "no verifier") : proofVerifier;
   const known = [stage, ...versions, verifier].join(" ");
   let id = toolchains.get(known);
   if (id) return id;
   toolchains.set(known, (id = (async (): Promise<Key> => {
-    if (stage === "action") return { code: code([`action${ext}`, `run${ext}`]) };
+    if (stage === "action") return { code: code([`action${ext}`]), runner: tools.get(RUNNER)?.answers };
     const node = `node@${process.versions.node}:${process.platform}:${process.arch}`;
     if (stage === "prove") return { node, code: code(closure("prove")), lsc: versions[0], verifier };
     if (stage === "simulate") return { quint: versions[0], node, code: code(closure("simulate", "units")) };
@@ -1142,7 +1167,7 @@ function leaves(parts: Record<string, string>): Map<string, string> {
 }
 
 const isWhy = (value: unknown): value is Why => typeof value === "object" && value !== null
-  && "stage" in value && typeof value.stage === "string" && "subject" in value && typeof value.subject === "string"
+  && "stage" in value && STAGES.some((stage) => stage === value.stage) && "subject" in value && typeof value.subject === "string"
   && "at" in value && typeof value.at === "string" && "parts" in value && typeof value.parts === "object" && value.parts !== null
   && Object.values(value.parts).every((part) => typeof part === "string");
 
@@ -1153,8 +1178,8 @@ function keyedEntries(root: string): { name: string; why: Why }[] {
   return fs.readdirSync(directory).filter((name) => ENTRY.test(name)).sort().flatMap((name) => {
     const decompress = formats.find(([extension]) => name.endsWith(`.${extension}`))![1];
     try {
-      const text = decompress(fs.readFileSync(path.join(directory, name))).toString("utf8");
-      const why: unknown = JSON.parse(text.slice(0, text.indexOf("\n")));
+      const bytes = decompress(fs.readFileSync(path.join(directory, name)));
+      const why: unknown = JSON.parse(bytes.subarray(0, bytes.indexOf(10)).toString("utf8"));
       return isWhy(why) ? [{ name, why }] : [];
     } catch {
       return [];
