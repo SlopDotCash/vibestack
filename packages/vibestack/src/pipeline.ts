@@ -896,6 +896,7 @@ const COMMANDS = [
   ["tasks", "[<task>…]", "run the workspace's tasks through Turborepo and its cache"],
   ["worktrees", "[--json] | add <name> --purpose <text> [--base <ref>] | note <path> <purpose>", "list this repository's worktrees with their class, size and purpose, or add one or record why it exists"],
   ["clean", "[--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]", "show what stale worktrees and agent leftovers take; --apply removes them"],
+  ["remote", "<command>", "run this repository's builds, tests, checks and dev servers on remote boxes; `remote help` lists its commands"],
 ];
 const USAGE = `usage: spec <command>\n\n${COMMANDS.map(([name, args, does]) => `  ${`${name} ${args}`.padEnd(40)}  ${does}`).join("\n")}`;
 

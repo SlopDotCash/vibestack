@@ -58,7 +58,7 @@ run on a remote box. Use them exactly as usual:
 - Lines starting with `[remote]` come from the runner. Files the command writes come
   back when it exits; commit and push locally as usual.
 - There may be no local `node_modules`: run tools through pnpm (`pnpm exec vitest`), and
-  prefix any other heavy command with `vsr` (`vsr node packages/vibestack/src/spec.ts check`).
+  prefix any other heavy command with `vsr` (`vsr node <script>`).
 - A dev server prints `[remote] http://localhost:PORT`; open that URL.
 - Exit code 75 means no box was available: report it; `VIBESTACK_REMOTE=off` runs one
   command locally.
