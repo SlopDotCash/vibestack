@@ -97,10 +97,11 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 
 Node runs all of it directly; `pnpm build` builds `packages/vibestack`, `packages/studio`, and `packages/create-vibestack`.
 
-`check(root)` returns `{ ok, results, next }`, and `spec check --json` prints each result as one line of JSON as soon as
-it is reported, then that object as its last line. Each result has `ok`, `stage` (a stage, or `skipped`), `summary`,
-`detail` and, when it concerns them, `where` and `rules` (each rule as `{ file, key }`); `next` is the line the command
-line ends with. `pnpm selftest` builds scratch projects from this project's spec or from `selftest/fixtures/`, breaks
+`check(root)` returns `{ ok, results, next, wrote }`, and `spec check --json` prints each result as one line of JSON as
+soon as it is reported, then that object as its last line. Each result has `ok`, `stage` (a stage, or `skipped`),
+`summary`, `detail` and, when it concerns them, `where` and `rules` (each rule as `{ file, key }`); `next` is the line the
+command line ends with; `wrote` holds the paths of the files the check wrote itself, a driver it began or a
+counterexample it saved, which `spec watch` does not take for a change to check again. `pnpm selftest` builds scratch projects from this project's spec or from `selftest/fixtures/`, breaks
 one thing at a time and asserts which stage catches each. It runs as five cached tasks, each keyed by what its tests
 read: `selftest:docs` the documents against every file they can name, `selftest:examples` each standalone example
 against its own files and the tools. `selftest:tools:a` and `selftest:tools:b` build scratch projects from the order
@@ -329,8 +330,8 @@ preserved. Proof identity covers the verifier and solver contents, so moving
 an identical installation does not invalidate it and replacing an executable
 with the same version does; tests, drivers and explorations are keyed by the
 verifier too, since they may run proofs, as Studio's do. A process that
-outlives a reinstall, as `spec watch` does, reads the installed toolchain
-again on the next check. Simulations and proofs include the resolved package files
+outlives a reinstall, as `spec watch` does for the generation it runs itself,
+reads the installed toolchain again on the next run. Simulations and proofs include the resolved package files
 and dependency links for Quint and LemmaScript. Each check shares an installation
 inventory across runs of the same tool and validates its files before publishing a batch.
 Recognized stock pnpm POSIX tools run in private copies of their declared package

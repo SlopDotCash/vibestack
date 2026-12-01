@@ -1,16 +1,18 @@
 import { InstallationChanged } from "./installed.ts";
 // The spec pipeline and command line, which spec.ts runs. Parsing, review, generation, simulation and proof each have one implementation.
 import { channel } from "node:diagnostics_channel";
+import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import type { Model } from "./gen.ts";
 import { conformance, type Machine } from "./conform.ts";
 import { explore } from "./explore.ts";
 import { abandonedProof, ensuresOf, LIB_FILE, libraryFor, proofPaths, prove, type Offered, type Proof } from "./prove.ts";
-import { run } from "./run.ts";
+import { run, startAttached } from "./run.ts";
 import { cacheDirectory, loadConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport } from "./doctor.ts";
 import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExploreCommand, startPhaseTimings } from "./commands.ts";
@@ -872,7 +874,7 @@ export function newSpec(root: string, name = ""): string {
 /** Every command: what follows its name, and what it does. */
 const COMMANDS = [
   ["check", "[<directory>] [--json] [--nightly] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --timings prints phase durations"],
-  ["watch", "[<directory>]", "check again whenever spec/, src/, test/ or tsconfig.json changes"],
+  ["watch", "[<directory>]", "write gen/ whenever spec/ changes, and check again whenever spec/, src/, test/ or tsconfig.json changes"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
   ["accept", "[<directory>] [unproved]", "record what was reviewed, or the obligations that are simulated only"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
@@ -892,36 +894,78 @@ const COMMANDS = [
 ];
 const USAGE = `usage: spec <command>\n\n${COMMANDS.map(([name, args, does]) => `  ${`${name} ${args}`.padEnd(40)}  ${does}`).join("\n")}`;
 
+/** How a check in a process of its own ended: stopped by a newer change, with its answer, or without one, as its errors say. */
+type CheckRound = { kind: "stopped" } | { kind: "answered"; next: string; wrote: string[] } | { kind: "unanswered" };
+
+/** `spec check --json` in a process of its own, its results shown as `spec check` shows them; `started` hears of the process, to stop it. */
+function checkApart(root: string, started: (child: ChildProcess) => void): Promise<CheckRound> {
+  const child = startAttached(process.execPath, [path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`), "check", "--json", root], root, ["ignore", "pipe", "inherit"]);
+  started(child);
+  let answer: { next: string; wrote: string[] } | undefined;
+  createInterface({ input: child.stdout! }).on("line", (line) => {
+    let said: unknown;
+    try { said = JSON.parse(line); } catch { said = undefined; }
+    if (said && typeof said === "object" && "stage" in said) console.log(show(said as Result));
+    else if (said && typeof said === "object" && "next" in said && "wrote" in said) answer = said as { next: string; wrote: string[] };
+    else console.log(line);
+  });
+  return new Promise((settle) => {
+    child.once("error", (error) => { console.error(`the check could not be started: ${error.message}`); settle({ kind: "unanswered" }); });
+    child.once("close", (_, signal) => settle(signal === "SIGTERM" ? { kind: "stopped" } : answer ? { kind: "answered", ...answer } : { kind: "unanswered" }));
+  });
+}
+
 /**
- * Check, then check again whenever a file changes in the root or an owner, outside its gen/ and the directories no stage
- * reads (util.ts, `UNREAD`): a missed change would leave a stale pass on screen, and a run that finds nothing changed
- * comes from the cache. One process stays warm between runs
- * (the compiler, the toolchain's fingerprint and the cache are already loaded), edits that arrive during a run start
- * one more run after it, and what is unchanged comes from the cache as in any check.
+ * Generate, then check, and again whenever a file changes in the root or an owner, outside its gen/ and the directories
+ * no stage reads (util.ts, `UNREAD`): a missed change would leave a stale pass on screen. Generation runs in this process,
+ * which stays warm, and writes only the files whose text changed, so an application's dev server reloads those modules
+ * alone, seconds after the spec changed. The check runs after it in a process of its own: a change to the spec stops
+ * it and starts again from generation; any other change waits for it, and one it made itself starts nothing. What is
+ * unchanged comes from the cache, as in any check.
  */
 async function watch(root: string) {
   let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** What changed since the last run began, by path, or undefined where a watcher could not say; and what that run wrote itself. */
+  let checking: ChildProcess | undefined;
+  /** What changed since the last run began, by path, or undefined where a watcher could not say; and what that run's check wrote itself. */
   const pending = new Set<string | undefined>([undefined]);
-  let wrote = new Map<string, string>();
+  let wrote = new Map<string, string | undefined>();
   const text = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
+  const specified = (file: string | undefined) => {
+    if (file === undefined) return true;
+    try { return !path.relative(path.join(root, loadConfig(root).spec.dir), file).startsWith(".."); } catch { return true; }
+  };
+  const seconds = (since: number) => ((Date.now() - since) / 1000).toFixed(1);
   const once = async () => {
-    if (running) return;
     running = true;
     while ([...pending].some((file) => file === undefined || !wrote.has(file) || wrote.get(file) !== text(file))) {
-      pending.clear();
       const started = Date.now();
       console.log(`\n--- ${new Date().toLocaleTimeString()} ---`);
       try {
         refreshWatches();
-        const checked = await check(root, false, (r) => console.log(show(r)));
-        wrote = checked.wrote;
-        console.log(`\nnext: ${checked.next}\n(${((Date.now() - started) / 1000).toFixed(1)}s; watching what the check reads, here and in the packages the spec names; Ctrl-C to stop)`);
       } catch (e) {
-        wrote = new Map();
         console.error((e as Error).message);
+        running = false;
+        return;
       }
+      const respecified = [...pending].some(specified);
+      pending.clear();
+      if (respecified) {
+        try {
+          const written = await regenerate(root);
+          console.log(`gen/: ${written.length ? `${written.length} files written` : "unchanged"} (${seconds(started)}s)`);
+        } catch (e) {
+          console.log(`gen/ was not written: ${(e as Error).message.split("\n")[0]}`);
+        }
+        if ([...pending].some(specified)) continue;
+        pending.clear();
+      }
+      const round = await checkApart(root, (child) => { checking = child; });
+      checking = undefined;
+      if (round.kind === "stopped") continue;
+      wrote = new Map(round.kind === "answered" ? round.wrote.map((file) => [file, text(file)]) : []);
+      if (round.kind === "answered") console.log(`\nnext: ${round.next}`);
+      console.log(`(${seconds(started)}s; watching what the check reads, here and in the packages the spec names; Ctrl-C to stop)`);
     }
     pending.clear();
     running = false;
@@ -930,7 +974,14 @@ async function watch(root: string) {
     if (file && path.relative(root, file).split(path.sep).some((part) => UNREAD.test(part))) return;
     pending.add(file);
     clearTimeout(timer);
-    timer = setTimeout(once, 200);
+    timer = setTimeout(() => {
+      if (!running) void once();
+      else if (checking && [...pending].some(specified)) {
+        console.log("\nthe spec changed: the check stops, and starts again after gen/");
+        checking.kill("SIGTERM");
+        checking = undefined;
+      }
+    }, 200);
   };
   // Watch each package's directories when they exist, the workspace packages they depend on whole, and the package itself for its files and for creation, replacement and atomic saves.
   type WatchMode = "container" | "directory" | "tree";
@@ -1006,8 +1057,18 @@ async function generateFiles(root: string, output = root, ownerName?: string) {
     return { specs, staged };
   });
   if (generated.error) throw generated.error;
-  publishGen(output, generated.staged);
-  return generated.specs;
+  return { specs: generated.specs, written: publishGen(output, generated.staged) };
+}
+
+/** gen/ written from the spec under the project's lock, the root's and each owner's: the files whose text changed. */
+async function regenerate(root: string): Promise<string[]> {
+  const release = lockProject(root);
+  try {
+    const { specs, written } = await generateFiles(root);
+    return [...written, ...mirrorGen(root, specs)];
+  } finally {
+    release();
+  }
 }
 
 async function generateOwner(root: string, name: string) {
@@ -1018,7 +1079,7 @@ async function generateOwner(root: string, name: string) {
   try {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-owner-gen-"));
     try {
-      const specs = await generateFiles(root, scratch, name);
+      const { specs } = await generateFiles(root, scratch, name);
       mirrorGen(root, specs, { scratch, ownerDir: `${ownerDir}/` });
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
@@ -1138,16 +1199,11 @@ export async function main(argv = process.argv.slice(2)) {
       else process.exitCode = code ?? 1;
     } else if (command === "gen" && takes([], ["--if-valid"])) {
       // --if-valid is for `pnpm install`: a spec in the middle of an edit, or a check running, must not make installing fail.
-      let release = () => {};
       try {
-        release = lockProject(root);
-        const specs = await generateFiles(root);
-        mirrorGen(root, specs);
+        await regenerate(root);
       } catch (e) {
         if (!args.length) throw e;
         console.log(`note: gen/ was not generated (${(e as Error).message.split("\n")[0]}); \`pnpm check\` says why`);
-      } finally {
-        release();
       }
     } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"]))) {
       const json = args.includes("--json");
@@ -1155,8 +1211,8 @@ export async function main(argv = process.argv.slice(2)) {
       const accept = command === "check" ? false : args[0] === "unproved" ? "unproved" : "reviews";
       const finishTimings = timings ? startPhaseTimings() : undefined;
       try {
-        const { ok, results, next } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");
-        console.log(json ? JSON.stringify({ ok, results, next }) : `\nnext: ${next}`);
+        const { ok, results, next, wrote } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");
+        console.log(json ? JSON.stringify({ ok, results, next, wrote: [...wrote.keys()] }) : `\nnext: ${next}`);
         if (finishTimings) {
           const summary = finishTimings();
           if (summary) (json ? console.error : console.log)(summary);
