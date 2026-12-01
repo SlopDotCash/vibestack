@@ -35,6 +35,16 @@ export { scanSpec } from "./scan.ts";
 export interface Result { ok: boolean; stage: "model" | "always" | "sometimes" | "replay" | "types" | "proof" | "tests" | "traces" | "explore" | "review" | "skipped"; summary: string; detail: string; where?: string; /** The rules the result concerns, each by its spec and key. */ rules?: { file: string; key: string }[] }
 /** The Node these tools run on: the major release .nvmrc pins, and the root's `engines` floor. */
 export const NODE = 26;
+/** A held exploration's summary with its count of actions, which a time-bounded run does not repeat, left out. */
+const heldExploration = (row: Result) => row.stage === "explore" && row.ok && /^.+?: \d+ actions in /.test(row.summary)
+  ? row.summary.replace(/^(.+?: )\d+ actions in /, "$1# actions in ") : undefined;
+/**
+ * Whether a retried check's row says what the row already shown said. An exploration is bounded by time, not by its
+ * actions, so one that holds again agrees with one that held on the same page however many actions each took.
+ */
+const agrees = (row: Result, shown: Result) => isDeepStrictEqual(row, shown)
+  || (heldExploration(row) !== undefined && heldExploration(row) === heldExploration(shown)
+    && isDeepStrictEqual({ ...row, summary: "" }, { ...shown, summary: "" }));
 export const show = ({ ok, stage, summary, detail }: Result) => `${stage === "skipped" ? "-" : ok ? "✓" : "✗"} ${stage.padEnd(9)} ${summary}${detail ? "\n" + detail.trimEnd() : ""}`;
 
 /** Whether `accept` can record a check: every stage but review passed, every story has rules and every rule has Quint. */
@@ -234,8 +244,10 @@ const checkRuns = globalThis as typeof globalThis & { [CHECK_RUN]?: number };
  * model are skipped, and said to be, because their failures would only restate
  * the first one. `accept` is "reviews" to record reconciled stories, rules and
  * contracts, or "unproved" to record the obligations that are simulated but not
- * proved; either way nothing remembered from an earlier run is used. Only one
- * check or accept runs in a project at a time; another is refused.
+ * proved. Either way it reads the same remembered results a check does: every
+ * entry is keyed by the tools and all the inputs it was computed from, so only
+ * what changed since the last check or accept runs again. Only one check or
+ * accept runs in a project at a time; another is refused.
  */
 export async function check(root: string, accept: false | "reviews" | "unproved" = false, log?: (result: Result) => void, mode: TestProfile = "normal"): Promise<{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string> }> {
   // The tests stage names the project that is checking: checking it again from its tests, or from an owner's, which are
@@ -264,12 +276,13 @@ export async function check(root: string, accept: false | "reviews" | "unproved"
     const results: Result[] = [];
     let diverged = false;
     const report = (result: Result) => {
-      if (results.length < reported.length) diverged ||= !isDeepStrictEqual(result, reported[results.length]);
+      const shown = reported[results.length];
+      if (shown) diverged ||= !agrees(result, shown);
       else if (!diverged && log) {
         reported.push(result);
         log(result);
       }
-      results.push(result);
+      results.push(shown ?? result);
     };
     const confirmReported = () => {
       if (diverged || results.length < reported.length) throw new InstallationChanged();
@@ -549,8 +562,11 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
   const report = (r: Result) => { allOk &&= r.ok; log(r); };
   const skip = (stages: string, why: string) => report({ ok: true, stage: "skipped", summary: `${stages}: ${why}`, detail: "" });
   const config = loadConfig(root);
-  /** The cache entries this run uses stay; recent entries of other branches and profiles survive pruning. */
-  const memory: Memory = { root, fresh: !!accept || mode === "nightly", used: new Set() };
+  /**
+   * The cache entries this run uses stay; recent entries of other branches and profiles survive pruning. An accept
+   * reads them as a check does, since each is keyed by everything that decides it; only a nightly check recomputes.
+   */
+  const memory: Memory = { root, fresh: mode === "nightly", used: new Set() };
   let specs: Spec[];
   let srcFiles: SrcFile[];
   const proofInputs = () => proofFiles(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]);
@@ -863,7 +879,7 @@ const COMMANDS = [
   ["check", "[<directory>] [--json] [--nightly] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --timings prints phase durations"],
   ["watch", "[<directory>]", "check again whenever spec/, src/, test/ or tsconfig.json changes"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
-  ["accept", "[<directory>] [unproved]", "record what was reviewed, or the obligations that are simulated only"],
+  ["accept", "[<directory>] [unproved] [--timings]", "record what was reviewed, or the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
   ["init", "[<directory>] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks (postinstall-safe)"],
@@ -902,8 +918,8 @@ async function watch(root: string) {
       pending.clear();
       const started = Date.now();
       console.log(`\n--- ${new Date().toLocaleTimeString()} ---`);
-      attach(); // a package that came to own part of the spec tree is watched from the next run
       try {
+        refreshWatches();
         const checked = await check(root, false, (r) => console.log(show(r)));
         wrote = checked.wrote;
         console.log(`\nnext: ${checked.next}\n(${((Date.now() - started) / 1000).toFixed(1)}s; watching what the check reads, here and in the packages the spec names; Ctrl-C to stop)`);
@@ -922,49 +938,61 @@ async function watch(root: string) {
     timer = setTimeout(once, 200);
   };
   // Watch each package's directories when they exist, the workspace packages they depend on whole, and the package itself for its files and for creation, replacement and atomic saves.
-  const watched = new Map<string, { watcher: fs.FSWatcher; ino: number }>();
+  type WatchMode = "container" | "directory" | "tree";
+  const watched = new Map<string, { watcher: fs.FSWatcher; ino: number; mode: WatchMode }>();
   const inode = (dir: string) => { try { return fs.statSync(path.join(root, dir)).ino; } catch { return undefined; } };
   const read = (dir: string) => { try { return fs.readdirSync(path.join(root, dir || "."), { withFileTypes: true }); } catch { return []; } };
   const containers = ["apps", "packages"];
-  const dependencies = (dir: string) => { try { return workspacePackages(path.join(root, dir)); } catch { return []; } };
-  const attach = () => {
-    let packages: string[];
-    let owners: string[];
-    let specDir: string;
-    try {
-      specDir = loadConfig(root).spec.dir;
-      const areas = read(specDir).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-      owners = codeDirs(root);
-      const ownedPaths = new Set(owners.filter(Boolean).map((d) => d.slice(0, -1)));
-      packages = [...containers, ...areas.flatMap((area) => specOwnerPaths(root, area)).filter((d) => !ownedPaths.has(d))];
-    } catch { return; }
-    const own = (dir: string) => read(dir).filter((e) => e.isDirectory() && !UNREAD.test(e.name) && e.name !== "gen" && !(dir === "" && containers.includes(e.name))
-      && !fs.existsSync(path.join(root, dir, e.name, "package.json"))).map((e): [string, boolean] => [`${dir}${e.name}`, true]);
-    const depended = owners.flatMap((dir) => dependencies(dir).map(({ directory }) => path.relative(root, directory)))
-      .filter((dir) => dir && !dir.startsWith("..") && !path.isAbsolute(dir) && !owners.includes(`${dir}/`)).map((dir): [string, boolean] => [dir, true]);
-    const dirs = new Map([...packages.map((dir): [string, boolean] => [dir, false]), ...owners.flatMap((dir): [string, boolean][] => [[dir ? dir.slice(0, -1) : ".", false], ...own(dir)]), ...depended]);
-    const packageSet = new Set(packages);
+  const containerWatches = new Map<string, WatchMode>(containers.map((dir) => [dir, "container"]));
+  let directWatches = new Map<string, WatchMode>([[".", "directory"], ...containerWatches]);
+  let dependencyWatches = new Map<string, WatchMode>();
+  const attach = (dirs: ReadonlyMap<string, WatchMode>) => {
     for (const dir of new Set([...dirs.keys(), ...watched.keys()])) {
-      const ino = dirs.has(dir) ? inode(dir) : undefined;
+      const mode = dirs.get(dir);
+      const ino = mode === undefined ? undefined : inode(dir);
       const had = watched.get(dir);
-      if (had && had.ino === ino) continue;
+      if (had && had.ino === ino && had.mode === mode) continue;
       if (had) { had.watcher.close(); watched.delete(dir); }
-      if (ino === undefined) continue;
+      if (ino === undefined || mode === undefined) continue;
       try {
-        const watcher = fs.watch(path.join(root, dir), { recursive: dirs.get(dir) }, (_, file) => {
-          if (dirs.get(dir)) changed(file ? path.join(root, dir, file) : undefined);
-          else if (packageSet.has(dir)) {
+        const watcher = fs.watch(path.join(root, dir), { recursive: mode === "tree" }, (_, file) => {
+          if (mode === "container") {
             if (file && (UNREAD.test(file) || file === "gen")) return;
-            const child = file && `${dir}/${file}`;
-            if (child && inode(child) !== watched.get(child)?.ino) { attach(); changed(); }
-          } else if (!file || (!UNREAD.test(file) && file !== "gen")) { attach(); changed(file ? path.join(root, dir, file) : undefined); }
+            if (!file || inode(path.join(dir, file)) !== watched.get(path.join(dir, file))?.ino) changed();
+          } else if (mode === "tree" || (!file || (!UNREAD.test(file) && file !== "gen"))) changed(file ? path.join(root, dir, file) : undefined);
         });
         watcher.on("error", () => { watcher.close(); if (watched.get(dir)?.watcher === watcher) watched.delete(dir); });
-        watched.set(dir, { watcher, ino });
+        watched.set(dir, { watcher, ino, mode });
       } catch { /* the directory was removed while attaching; its next parent event retries */ }
     }
   };
-  attach();
+  const realRoot = (() => { try { return fs.realpathSync(root); } catch { return path.resolve(root); } })();
+  const refreshWatches = () => {
+    const reached = new Map<string, WatchMode>();
+    try {
+      const specDir = loadConfig(root).spec.dir;
+      const areas = read(specDir).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+      const owners = codeDirs(root);
+      const candidates = areas.flatMap((area) => specOwnerPaths(root, area));
+      const own = (dir: string) => read(dir).filter((e) => e.isDirectory() && !UNREAD.test(e.name) && e.name !== "gen" && !(dir === "" && containers.includes(e.name))
+        && !fs.existsSync(path.join(root, dir, e.name, "package.json"))).map((e): [string, WatchMode] => [path.join(dir, e.name), "tree"]);
+      directWatches = new Map([
+        ...containerWatches,
+        ...candidates.map((dir): [string, WatchMode] => [dir, "directory"]),
+        ...owners.flatMap((dir): [string, WatchMode][] => [[path.relative(root, path.join(root, dir)) || ".", "directory"], ...own(dir)]),
+      ]);
+      for (const ownerDir of owners) workspacePackages(path.join(root, ownerDir), (directory) => {
+        const dir = path.relative(realRoot, directory);
+        if (dir && !dir.startsWith("..") && !path.isAbsolute(dir)) reached.set(dir, "tree");
+      });
+      dependencyWatches = reached;
+    } catch (error) {
+      dependencyWatches = new Map([...dependencyWatches, ...reached]);
+      throw error;
+    } finally {
+      attach(new Map([...dependencyWatches, ...directWatches]));
+    }
+  };
   await once();
 }
 
@@ -1095,7 +1123,7 @@ export async function main(argv = process.argv.slice(2)) {
     const options: Record<string, string[]> = {
       check: ["--json", "--nightly", "--timings"],
       gen: ["--if-valid"],
-      accept: ["unproved"],
+      accept: ["unproved", "--timings"],
       watch: [],
       link: [],
       doctor: ["--install-dafny"],
@@ -1126,10 +1154,10 @@ export async function main(argv = process.argv.slice(2)) {
       } finally {
         release();
       }
-    } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"]))) {
+    } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"], ["--timings"], ["unproved", "--timings"], ["--timings", "unproved"]))) {
       const json = args.includes("--json");
-      const timings = command === "check" && args.includes("--timings");
-      const accept = command === "check" ? false : args[0] === "unproved" ? "unproved" : "reviews";
+      const timings = args.includes("--timings");
+      const accept = command === "check" ? false : args.includes("unproved") ? "unproved" : "reviews";
       const finishTimings = timings ? startPhaseTimings() : undefined;
       try {
         const { ok, results, next } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");

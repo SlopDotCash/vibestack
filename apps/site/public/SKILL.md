@@ -122,4 +122,4 @@ Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongsid
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check` | Generates core, simulates traces, runs Dafny/LemmaScript proofs, typechecks, runs tests, conformance, and Bombadil exploration |
 | `pnpm gen` | Regenerates `gen/` only |
-| `pnpm accept` | User sign-off: checks afresh and records reviewed rules in `spec/lock.json` |
+| `pnpm accept` | User sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json` |

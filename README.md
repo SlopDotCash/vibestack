@@ -145,7 +145,7 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check [<dir>] [--json] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
-| `pnpm accept [<dir>]` | User sign-off: checks afresh and records reviewed rules in `spec/lock.json` |
+| `pnpm accept [<dir>] [unproved] [--timings]` | User sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json` |
 | `pnpm new [<path>]` | Fills an empty root spec or creates a starter `spec/<path>/index.md` |
 | `pnpm cli <command> [--json]` | Runs project CLI subcommands (`packages/cli`); `pnpm cli --help` lists registered levers |
 | `pnpm quick` | Fast local types, lint, and tests of changed packages |
