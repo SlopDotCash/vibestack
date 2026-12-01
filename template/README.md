@@ -17,7 +17,7 @@ pnpm dev
 
 | Command | Does |
 | --- | --- |
-| `pnpm dev` | Writes `gen/`, runs the app and launches Vibestack Studio; a spec change reaches the running app within seconds |
+| `pnpm dev` | Writes `gen/`, runs the app and launches Vibestack Studio; a saved spec change reaches the running app without a rebuild |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy` |
 | `pnpm test:deploy` | Verifies the built app inside offline local `workerd` |
