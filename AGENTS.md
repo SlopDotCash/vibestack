@@ -79,7 +79,9 @@ needs no other program or account.
 each failure asks of you, and what to report. Read the skill before following
 its loop.
 
-The user signs off with `pnpm accept`.
+`pnpm check` records what moved in the spec once every other stage passes,
+and the user reads it in the diff. A project with `"signOff": true` in its
+configuration waits for the user's `pnpm accept` instead.
 
 ## The stack
 
@@ -132,8 +134,9 @@ installed the tools has `README.md` in `node_modules/vibestack/`.
   pass that should not.
 - Never run `pnpm accept unproved` unless the user asks. It lowers the
   listed obligations from proved to simulated.
-- Run `pnpm accept` only when the user asks, and only after reading each
-  rule `review` lists and finding that its prose and Quint say the same thing.
+- Read each rule `review` lists, recorded or not, and make its prose and
+  Quint say the same thing. Where the project sets `"signOff": true`, run
+  `pnpm accept` only when the user asks, and only after that reading.
 - Never weaken or delete a rule (`always`, `step`, `sometimes`, `leadsTo` or `law`) to
   make a check pass without telling the user which rule and why.
 - Proving obligations is your work, in `spec/<path>.proof.dfy` or

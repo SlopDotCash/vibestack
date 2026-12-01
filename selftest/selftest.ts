@@ -75,10 +75,11 @@ after(() => {
   roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
-/** A scratch project holding the given files. */
+/** A scratch project holding the given files; one without a configuration of its own signs off with `accept`, so that a review left pending fails its check. */
 function scratch(files: Record<string, string>): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-selftest-")));
   roots.push(root);
+  if (!files["vibestack.json"] && !files["package.json"]) files = { "vibestack.json": JSON.stringify({ signOff: true }), ...files };
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -849,6 +850,25 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.deepEqual((await run(root)).failed, ["review"]);
     assert.deepEqual((await run(root, "reviews")).failed, []);
     assert.deepEqual((await run(copyOfProject("spec/index.md", (s) => unguarded(reworded(s))), "reviews")).failed, ["always", "review"]);
+  });
+
+  test("without sign-off, a check that passes every other stage records reworded prose, and never a story without rules or an obligation that is simulated only", async () => {
+    const withoutSignOff = (root: string) => { fs.writeFileSync(path.join(root, "vibestack.json"), "{}"); return root; };
+    const ledger = (root: string) => read("spec/lock.json", root);
+    const root = withoutSignOff(copyOfProject("spec/index.md", (s) => s.replace("Every unit costs the same", "Each unit has one price")));
+    const before = ledger(root);
+    const recorded = await run(root);
+    assert.deepEqual(recorded.failed, [], recorded.text);
+    assert.match(recorded.said("review", /^spec\/index\.md: recorded as reconciled: /)?.detail ?? "", /prose changed[\s\S]*Each unit has one price/, recorded.text);
+    assert.notEqual(ledger(root), before);
+    assert.equal(recorded.next, "all green");
+    const accept = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "accept");
+    assert.deepEqual([accept.status, /^sign-off is off for this project/.test(accept.stdout)], [0, true], accept.stdout + accept.stderr);
+    const unformalized = withoutSignOff(copyOfProject("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n"));
+    const unproved = withoutSignOff(copyOfProject("spec/index.md", notInductive));
+    const [story, proof] = await Promise.all([run(unformalized), run(unproved)]);
+    assert.deepEqual([story.failed, proof.failed], [["review"], ["proof", "review"]], story.text + proof.text);
+    assert.deepEqual([ledger(unformalized), ledger(unproved)], [before, before]);
   });
 
   test("a rule with no formal half is flagged", async () => {
@@ -3686,7 +3706,7 @@ function eachCheck() {
     acceptContracts(root);
     const ledger = fs.readFileSync(path.join(root, "spec/lock.json"), "utf8");
     const result = await run(root, "reviews");
-    assert.equal(result.said("review", /^sources changed while the check ran; nothing was accepted/)?.ok, false, result.text);
+    assert.equal(result.said("review", /^sources changed while the check ran; nothing was recorded/)?.ok, false, result.text);
     assert.equal(fs.readFileSync(path.join(root, "spec/lock.json"), "utf8"), ledger);
   });
 

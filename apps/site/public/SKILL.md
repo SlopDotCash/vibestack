@@ -44,14 +44,14 @@ pnpm exec vibestack doctor --install-dafny
    - Shell effects and I/O in VibeLang (`src/*.vibe`) over the generated `gen/<name>.effect.vibe` `Machine` service.
    - Interface in React (`src/*.tsx`) using `@repo/design-system` tokens and `@repo/ui` components.
    - Whole-journey tests (`test/*.test.{vibe,tsx}`) against real services, citing the story or rule heading each test verifies.
-7. Run checks and iterate until only user review remains:
+7. Run checks and iterate until they are green (with `"signOff": true`, until only user review remains):
 
 ```bash
 pnpm check
 ```
 
 8. Never edit `gen/`, `.spec-cache/`, `.studio/`, or `spec/lock.json`, and never weaken or delete a rule to pass checks.
-9. Show the user how to run the app (`pnpm dev`), summarize what needs review, and wait for their explicit confirmation before running `pnpm accept`.
+9. Show the user how to run the app (`pnpm dev`) and summarize what the check recorded under `review`. Where the project sets `"signOff": true`, wait for their explicit confirmation before running `pnpm accept`.
 
 ---
 
@@ -87,7 +87,7 @@ pnpm exec vibestack doctor --install-dafny
 pnpm check
 ```
 
-Read `AGENTS.md` and `SPEC.md` in full after initializing or upgrading, fix any check failures until only user review remains, and wait for the user before running `pnpm accept`.
+Read `AGENTS.md` and `SPEC.md` in full after initializing or upgrading, fix any check failures until the check is green (with `"signOff": true`, until only user review remains, and wait for the user before running `pnpm accept`).
 
 ---
 
@@ -122,4 +122,4 @@ Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongsid
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check` | Generates core, simulates traces, runs Dafny/LemmaScript proofs, typechecks, runs tests, conformance, and Bombadil exploration |
 | `pnpm gen` | Regenerates `gen/` only |
-| `pnpm accept` | User sign-off: checks afresh and records reviewed rules in `spec/lock.json` |
+| `pnpm accept` | With `"signOff": true`, user sign-off: checks afresh and records reviewed rules in `spec/lock.json`; otherwise `pnpm check` records them |

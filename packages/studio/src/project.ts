@@ -6,6 +6,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { trusted } from "vibelang-runtime";
+import { loadConfig } from "../../vibestack/src/config.ts";
 import type { Result } from "../../vibestack/src/pipeline.ts";
 import { isStd, parseSpec, readSpecs, specFiles, specName } from "../../vibestack/src/parse.ts";
 import { citationLookup, ledgerFile, pending, pendingContracts, pendingKey, pendingSpecs, type Lock, type Pending, type ReviewSpec } from "../../vibestack/src/review.ts";
@@ -154,21 +155,37 @@ export function skillPath(root: string): string {
   }
 }
 
-/** The review ledger (`ledgerFile`) and Studio's state, as written: they belong to the tools, not the sync agent. A trusted call. */
+/**
+ * The review ledger (`ledgerFile`) and Studio's state, as written: they belong to the tools, not the sync agent. Without
+ * sign-off (`signsOff`) the checks the agent runs record the ledger, so it is not among them. A trusted call.
+ */
 export const ownedFiles = trusted(function ownedFiles(root: string): Record<string, string> {
   const ledger = path.relative(root, ledgerFile(root));
-  return Object.fromEntries([...(fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...filesUnder(root, ".studio")]
+  return Object.fromEntries([...(signsOff(root) && fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...filesUnder(root, ".studio")]
     .map((f) => [f, fs.readFileSync(path.join(root, f), "utf8")]));
 }, [Error]);
 
 /**
- * What a check found, as spec/index.md's verdict. `Reviewable` is what `accept` can record: every stage but review
- * passed, every story has rules and every rule has Quint. @throws {never}
+ * Whether the project signs off each review with `accept`, its `signOff` setting. A configuration that cannot be read is
+ * the check's to report, and keeps the sign-off. @throws {never}
  */
-export function verdictOf(results: Result[]): Verdict {
+export function signsOff(root: string): boolean {
+  try {
+    return loadConfig(root).signOff;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * What a check found, as spec/index.md's verdict. `Reviewable` is what `accept` can record: every stage but review
+ * passed, every story has rules and every rule has Quint. Without sign-off the check records that itself, so what it
+ * left is `Failing`. @throws {never}
+ */
+export function verdictOf(results: Result[], signOff: boolean): Verdict {
   const failed = results.filter((r) => !r.ok);
   if (!failed.length) return "Green";
-  const canAccept = failed.every((r) => r.stage === "review" && !/story has no rules|not formalized/.test(r.detail));
+  const canAccept = signOff && failed.every((r) => r.stage === "review" && !/story has no rules|not formalized/.test(r.detail));
   return canAccept ? "Reviewable" : "Failing";
 }
 
@@ -425,6 +442,8 @@ export interface Snapshot {
   specs: SpecView[];
   graphs: Record<string, SpecModelGraph>;
   review: ReviewItem[];
+  /** Whether a person signs the review off (`signsOff`); otherwise a check records it. */
+  signOff: boolean;
   problem?: string;
   manifest?: Manifest;
   prompt: string;

@@ -182,7 +182,9 @@ pure def touch(s: Session): Session =
 ### A finished check gives its verdict
 
 `Reviewable` means only review is left and every story has rules and every
-rule has Quint, so the review can be recorded.
+rule has Quint, so the review can be recorded. A project whose `signOff`
+setting is off has the check record the review itself, so its check is never
+`Reviewable`: what a check leaves is `Failing`, and nothing is signed off.
 
 ```quint
 pure def canChecked(s: Session, verdict: Verdict): bool = s.job == Checking and verdict != Unknown

@@ -36,8 +36,12 @@ export function readReviewLock(root: string): ReviewLock {
   return data as unknown as ReviewLock;
 }
 
-/** Publish all sections together; an interrupted write cannot leave half a ledger. */
-const writeReviewLock = (root: string, lock: ReviewLock) => writeWhole(ledgerFile(root), JSON.stringify(lock, null, 2) + "\n");
+/** Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is. */
+function writeReviewLock(root: string, lock: ReviewLock) {
+  const file = ledgerFile(root);
+  const text = JSON.stringify(lock, null, 2) + "\n";
+  if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== text) writeWhole(file, text);
+}
 /** Prose may be re-wrapped without becoming a different sentence. Code may not: a line break can end a comment. */
 const proseFingerprint = (prose: string) => short(prose.replace(/\s+/g, " ").trim());
 const fingerprint = (r: Rule): [string, string] => [proseFingerprint(r.prose), short(r.code.split("\n").map((l) => l.trimEnd()).join("\n").trim())];
