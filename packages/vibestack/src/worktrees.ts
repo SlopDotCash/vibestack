@@ -164,8 +164,8 @@ function adminDirs(common: string): Map<string, string> {
 }
 
 const times = (admin: string | undefined) => {
-  if (!admin) return { createdAt: 0, lastUsed: Date.now() };
-  const stat = fs.statSync(admin);
+  const stat = admin && fs.statSync(admin, { throwIfNoEntry: false });
+  if (!admin || !stat) return { createdAt: 0, lastUsed: Date.now() };
   const used = ["HEAD", "index", "logs/HEAD"].map((f) => fs.statSync(path.join(admin, f), { throwIfNoEntry: false })?.mtimeMs ?? 0);
   return { createdAt: stat.birthtimeMs || stat.ctimeMs, lastUsed: Math.max(...used) };
 };
@@ -356,13 +356,15 @@ async function orphans(main: string): Promise<Orphan[]> {
     for (const name of fs.existsSync(root) ? fs.readdirSync(root) : []) {
       const dir = path.join(root, name);
       if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) continue;
-      const children = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(dir, e.name));
-      const gitFiles = [dir, ...children].map((d) => path.join(d, ".git")).filter((f) => fs.statSync(f, { throwIfNoEntry: false })?.isFile());
-      const gitdirs = gitFiles.map((f) => {
-        const line = /^gitdir: (.+)$/m.exec(fs.readFileSync(f, "utf8"))?.[1]?.trim();
-        return line ? path.resolve(path.dirname(f), line) : undefined;
-      });
-      if (gitdirs.length && gitdirs.every((g) => g !== undefined && confirmedMissing(g))) found.push(dir);
+      try {
+        const children = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(dir, e.name));
+        const gitFiles = [dir, ...children].map((d) => path.join(d, ".git")).filter((f) => fs.statSync(f, { throwIfNoEntry: false })?.isFile());
+        const gitdirs = gitFiles.map((f) => {
+          const line = /^gitdir: (.+)$/m.exec(fs.readFileSync(f, "utf8"))?.[1]?.trim();
+          return line ? path.resolve(path.dirname(f), line) : undefined;
+        });
+        if (gitdirs.length && gitdirs.every((g) => g !== undefined && confirmedMissing(g))) found.push(dir);
+      } catch { /* unreadable: not ours to judge */ }
     }
   }
   return pool(found, async (dir) => ({ path: dir, bytes: await size(dir) }));
