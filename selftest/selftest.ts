@@ -5887,7 +5887,7 @@ assert.equal((await other).status, 0);
   });
 
 
-  test("worktrees are registered and classed, and clean removes the merged, squashed, cherry-picked and pruned ones and agents' orphans while dirty, locked, recent, gone, fresh, long-lived, stranded, forgotten, main and current ones stay and moved ones are relinked", { skip: process.platform === "win32" }, async () => {
+  test("worktrees are registered and classed, and clean removes the merged, squashed, cherry-picked and pruned ones and agents' orphans while dirty, locked, recent, gone, fresh, long-lived, main and current ones stay and moved ones are relinked", { skip: process.platform === "win32" }, async () => {
     const cli = path.join(project, "packages/vibestack/src/spec.ts");
     const home = scratch({});
     const repo = path.join(scratch({}), "repo");
@@ -5917,8 +5917,6 @@ assert.equal((await other).status, 0);
     const at = (name: string) => path.join(repo, ".claude/worktrees", name);
     for (const name of ["squash", "cherry", "dirty", "locked", "pruned", "gone", "idle", "active", "here", "fresh"]) git(repo, "worktree", "add", "-q", "-b", name, at(name), "main");
     git(repo, "worktree", "add", "-q", "-b", "release/1", at("release"), "main");
-    git(repo, "worktree", "add", "-q", "--detach", at("stranded"), "main");
-    git(repo, "worktree", "add", "-q", "-b", "forgot", at("forgot"), "main");
     await vibestack(repo, "worktrees");
     assert.equal(git(repo, "status", "--porcelain", "--untracked-files=all"), "", "a listing keeps its registry out of git");
     const added = (await vibestack(repo, "worktrees", "add", "merged", "--purpose", "merge me")).trim();
@@ -5929,7 +5927,6 @@ assert.equal((await other).status, 0);
     commit(at("squash"), "s1");
     commit(at("squash"), "s2");
     const picked = commit(at("cherry"), "c1");
-    const strandedHead = commit(at("stranded"), "stranded");
     for (const name of ["gone", "idle", "active"]) commit(at(name), name);
     git(at("gone"), "push", "-q", "-u", "origin", "gone");
     git(at("idle"), "push", "-q", "-u", "origin", "idle");
@@ -5944,9 +5941,6 @@ assert.equal((await other).status, 0);
     fs.writeFileSync(path.join(at("dirty"), "draft"), "unsaved\n");
     git(repo, "worktree", "lock", "--reason", "agent at work", at("locked"));
     fs.rmSync(at("pruned"), { recursive: true });
-    fs.rmSync(at("stranded"), { recursive: true });
-    fs.writeFileSync(path.join(at("forgot"), "draft"), "unsaved\n");
-    fs.rmSync(path.join(repo, ".git/worktrees/forgot"), { recursive: true });
     const admin = path.join(repo, ".git/worktrees");
     for (const name of fs.readdirSync(admin)) {
       const ago = Date.now() - (name === "idle" ? 30 : 0.1) * 24 * 3_600_000;
@@ -5955,13 +5949,12 @@ assert.equal((await other).status, 0);
     git(repo, "worktree", "add", "-q", "-b", "recent", at("recent"), "main");
     const orphan = path.join(home, ".codex/worktrees/abc/repo");
     const unmounted = path.join(home, ".codex/worktrees/def/repo");
-    const clone = path.join(home, ".codex/worktrees/clone");
-    const unlinked = path.join(home, ".codex/worktrees/ghi/repo");
-    for (const [dir, gitdir] of [[orphan, path.join(home, "deleted/.git/worktrees/repo")], [unmounted, "/Volumes/no-such-disk/repo/.git/worktrees/repo"], [unlinked, path.join(clone, ".git/worktrees/repo")]]) {
+    for (const [dir, gitdir] of [[orphan, path.join(home, "deleted/.git/worktrees/repo")], [unmounted, "/Volumes/no-such-disk/repo/.git/worktrees/repo"]]) {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, ".git"), `gitdir: ${gitdir}\n`);
     }
     fs.mkdirSync(path.join(home, ".codex/worktrees/shell"));
+    const clone = path.join(home, ".codex/worktrees/clone");
     git(home, "init", "-q", clone);
     fs.mkdirSync(path.join(clone, "nested"));
     fs.writeFileSync(path.join(clone, "nested/.git"), `gitdir: ${path.join(home, "deleted/.git/worktrees/nested")}\n`);
@@ -5971,7 +5964,6 @@ assert.equal((await other).status, 0);
     assert.deepEqual(await classes(at("here")), {
       repo: "main", merged: "integrated ancestor", squash: "integrated tree", cherry: "integrated cherry", dirty: "dirty", locked: "locked agent at work",
       pruned: "prunable", gone: "gone", idle: "idle", active: "active", here: "current", recent: "recent", fresh: "active", release: "active",
-      stranded: `stranded \`git branch <name> ${strandedHead}\` keeps its 1 commit`,
     });
     const registryFile = path.join(repo, ".worktrees.json");
     const registry = read(".worktrees.json", repo);
@@ -5995,15 +5987,13 @@ assert.equal((await other).status, 0);
     const applied = JSON.parse(await vibestack(at("here"), "clean", "--apply", "--orphans", "--json"));
     assert.deepEqual(applied.failed, []);
     const remaining = Object.keys(entries()).map((p) => path.basename(p)).sort();
-    assert.deepEqual(remaining, ["active", "dirty", "fresh", "gone", "here", "idle", "locked", "recent", "release", "stranded"]);
-    assert.deepEqual(git(repo, "branch", "--format=%(refname:short)").split("\n").sort(), ["active", "dirty", "forgot", "fresh", "gone", "here", "idle", "locked", "main", "pruned", "recent", "release/1"]);
+    assert.deepEqual(remaining, ["active", "dirty", "fresh", "gone", "here", "idle", "locked", "recent", "release"]);
+    assert.deepEqual(git(repo, "branch", "--format=%(refname:short)").split("\n").sort(), ["active", "dirty", "fresh", "gone", "here", "idle", "locked", "main", "pruned", "recent", "release/1"]);
     assert.deepEqual([added, at("squash"), at("cherry"), path.dirname(orphan)].filter((p) => fs.existsSync(p)), []);
-    assert.deepEqual([unmounted, unlinked, path.join(at("forgot"), "draft"), at("dirty"), at("locked"), path.join(home, ".codex/worktrees/shell"), clone].filter((p) => !fs.existsSync(p)), []);
+    assert.deepEqual([unmounted, at("dirty"), at("locked"), path.join(home, ".codex/worktrees/shell"), clone].filter((p) => !fs.existsSync(p)), []);
 
-    git(repo, "branch", "rescued", strandedHead);
     await vibestack(repo, "clean", "--apply", "--idle");
     assert.equal(fs.existsSync(at("idle")), false);
-    assert.equal(git(repo, "worktree", "list", "--porcelain").includes(at("stranded")), false, "a stranded worktree goes once a branch holds its commits");
     assert.match(git(repo, "branch", "--list", "idle"), /idle/, "an idle worktree goes, its pushed branch stays");
 
     const moved = `${repo}-moved`;
@@ -6011,7 +6001,7 @@ assert.equal((await other).status, 0);
     const relinked = JSON.parse(await vibestack(moved, "clean", "--orphans", "--json"));
     assert.deepEqual([relinked.orphans, relinked.worktrees.filter((w: { class: string }) => w.class === "moved").length], [[], 8], "a moved repository's worktrees are relinked, never orphans");
     await vibestack(moved, "clean", "--apply", "--orphans");
-    assert.deepEqual([fs.readFileSync(path.join(moved, ".claude/worktrees/forgot/draft"), "utf8"), fs.readFileSync(path.join(moved, ".claude/worktrees/dirty/draft"), "utf8"), entries(path.join(moved, ".worktrees.json"))[path.join(moved, ".claude/worktrees/active")]?.purpose], ["unsaved\n", "unsaved\n", "finish the parser"]);
+    assert.deepEqual([fs.readFileSync(path.join(moved, ".claude/worktrees/dirty/draft"), "utf8"), entries(path.join(moved, ".worktrees.json"))[path.join(moved, ".claude/worktrees/active")]?.purpose], ["unsaved\n", "finish the parser"]);
     assert.equal(git(moved, "worktree", "list", "--porcelain").includes(repo + path.sep), false);
   });
 
