@@ -118,13 +118,15 @@ function isVitePublicBase(from: string, literal: RegExpMatchArray): boolean {
 /**
  * What the page of the package at `root` reads, which its exploration is remembered under: the package's files but
  * those only its checks read; each file its code or its scripts name by a path, and each directory, which Tailwind
- * scans as text; what each workspace package its code imports, or its scripts run, offers; and, in turn, what those
- * name, the generated modules it imports among them, or all of them where its code names none, as through an alias.
+ * scans as text, where it lies in `project`, the project being checked, or in a package the page reads; what each
+ * workspace package its code imports, or its scripts run, offers; and, in turn, what those name, the generated modules
+ * it imports among them, or all of them where its code names none, as through an alias.
  * A page that runs one of these tools may run any of them, as Studio's does, and reads the code of them all, as the
  * stages do (cache.ts). An unbounded enclosing directory has no reusable fingerprint.
  */
-export function pageInputs(root: string, mode: TestProfile = "normal"): string | undefined {
+export function pageInputs(root: string, mode: TestProfile = "normal", project?: string): string | undefined {
   const base = fs.realpathSync(root);
+  const top = project === undefined ? undefined : fs.realpathSync(project);
   const workspacePackage = makeWorkspaceLookup();
   /** Each file the page reads, and whether it runs, so that what it names is read too, or is only scanned as text. */
   const reads = new Map<string, boolean>();
@@ -135,6 +137,11 @@ export function pageInputs(root: string, mode: TestProfile = "normal"): string |
     if (runs) queue.push(file);
   };
   const packages = new Set([base]);
+  const withinScope = (target: string) => top === undefined
+    || [top, ...packages].some((dir) => {
+      const rel = path.relative(dir, target);
+      return rel.split(path.sep)[0] !== ".." && !path.isAbsolute(rel);
+    });
   const found = new Map<string, string | undefined>();
   const offer = (dir: string) => {
     if (packages.has(dir)) return;
@@ -155,7 +162,6 @@ export function pageInputs(root: string, mode: TestProfile = "normal"): string |
       /(?:\bfrom|\bimport|@import|\b(?:import|require(?:\.resolve)?|URL|opendir(?:Sync)?|readdir(?:Sync)?|glob(?:Sync)?)\s*\()\s*$/.test(before);
     if (cssSource || bareDirectory || name.startsWith("./") || name.startsWith("../")) {
       const at = path.resolve(path.dirname(from), name);
-      const file = SUFFIXES.map((suffix) => at + suffix).find(isFile);
       if (isDirectory(at)) {
         const dir = fs.realpathSync(at);
         const toBase = path.relative(dir, base);
@@ -165,15 +171,20 @@ export function pageInputs(root: string, mode: TestProfile = "normal"): string |
           const publicBase = dir === base && /^vite\.config\.[cm]?[jt]s$/.test(path.basename(from)) && quoted
             && /\bbase\s*:\s*$/.test(before ?? "") && isVitePublicBase(from, quoted);
           if (!publicBase) complete = false;
-        } else {
+        } else if (withinScope(dir)) {
           for (const f of packageFiles(dir, () => true)) {
             const scanned = fs.realpathSync(path.join(dir, f));
+            if (!withinScope(scanned)) continue;
             const own = path.relative(base, scanned).split(path.sep).join("/");
             if (cssSource || own.startsWith("../") || !checkedOnly(own)) read(scanned, false);
           }
         }
       }
-      if (file) read(fs.realpathSync(file), true);
+      const file = SUFFIXES.map((suffix) => at + suffix).find(isFile);
+      if (file) {
+        const resolvedFile = fs.realpathSync(file);
+        if (withinScope(resolvedFile)) read(resolvedFile, true);
+      }
       return;
     }
     const pkg = name.match(BARE)?.[1];
@@ -326,7 +337,7 @@ export async function explore(directory: string, remember: Remember, mode: TestP
       results.push([true, "explore", `${page}: the replay of ${SAVED} ${again.kind === "held" ? "breaks nothing now" : "no longer applies to the page"}, so it was removed`, "", page]);
     }
     const { explore: seconds } = profile(mode);
-    const fingerprint = pageInputs(root, mode);
+    const fingerprint = pageInputs(root, mode, resolved);
     const run = async (): Promise<Reported<"explore">> => {
       const output = path.join(scratch, "run");
       const fresh = await served(root, script, resolved, (origin) => bombadil(root, origin, { seconds }, output));
