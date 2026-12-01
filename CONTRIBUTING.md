@@ -364,14 +364,20 @@ that differ, down to a value inside a part that is JSON, such as the
 verifier's version, so a result produced again can be explained. Proof
 identity covers the verifier and solver contents, so moving an identical
 installation does not invalidate it and replacing an executable with the same
-version does. The solver is Dafny's own: one bundled with it, or else the Z3
-installed beside its launcher, as Homebrew installs it, never whichever the
-PATH finds first; a Dafny that cannot say its version has no identity, and
-nothing is proved or kept under one that names none. A run of a tool is keyed
-by `action.ts` and by `run.ts` without the declarations that only find,
-schedule, watch and stop programs (`SCHEDULING` in `cache.ts`), since a
-stopped run is never kept; any other declaration, a new one included, keys
-every run anew. Tests, drivers and explorations are keyed by the verifier too,
+version does. The solver is chosen in a fixed order (`solverCandidates` in
+`toolchain.ts`): one bundled with the Dafny in use, which is the managed one
+`vibestack doctor --install-dafny` installs and CI proves with, then the Z3
+installed beside Dafny's launcher, as Homebrew installs it, then the one the
+PATH finds; `vibestack doctor` names the one in use. A Dafny that cannot say
+its version has no identity, and nothing is proved or kept under one that
+names none. A run of a tool is keyed by none of the tools' code but by
+`ANSWERS` in `action.ts`, the version of what a kept run holds, so a change to
+the tools that leaves the Dafny alone verifies nothing again. Raise it with any
+change to what a kept run holds: a selftest records the digest of the code
+that decides it, all of `action.ts` and `run.ts` but the declarations that only
+find, schedule, watch and stop programs (`SCHEDULING` in `cache.ts`), and fails
+on any change to that code until the digest is recorded again. Tests, drivers
+and explorations are keyed by the verifier too,
 since they may run proofs, as Studio's do. A process that
 outlives a reinstall, as `spec watch` does for the generation it runs
 itself, reads the installed toolchain again on the next run. Simulations and

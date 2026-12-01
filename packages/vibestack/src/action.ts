@@ -66,11 +66,20 @@ const TOOLS = {
 } satisfies Record<string, Tool>;
 
 /**
+ * The version of what a kept run of a tool holds: the `Ran` it is kept as, what of a program's output and files makes
+ * it (this file and run.ts, `relativeTo`), and which runs reached their answer (`TOOLS`). A run is remembered under it in
+ * place of the code of these files, so that a change to the tools that leaves what a run holds as it was runs no
+ * verifier again. Raise it with any change to what a kept run holds: the selftest "a run of a tool is remembered under
+ * the version of what it holds" records the digest of the code that decides it (cache.ts, `answeringCode`) for this
+ * version, and fails on any change to that code until the digest is recorded again.
+ */
+export const ANSWERS = 1;
+
+/**
  * Run a tool with `args` in `dir`, a directory of the project or an absolute one, made anew with only `files` in it, or
- * say what the same run said before. A run is remembered under the program, the arguments and what decides each file,
- * and the code of this file and of run.ts but what only schedules and stops programs (cache.ts, `SCHEDULING`): a change
- * elsewhere in these tools runs the tool again only where it changes what the tool reads, and a file left out of
- * `files` is one the tool cannot find. Only a run that reached its answer
+ * say what the same run said before. A run is remembered under the program, the arguments, what decides each file and
+ * `ANSWERS`: a change elsewhere in the tools runs the tool again only where it changes what the tool reads, and a file
+ * left out of `files` is one the tool cannot find. Only a run that reached its answer
  * is remembered, and not when the program was installed again during the run; a process that outlives a reinstall
  * names the program installed now.
  */
@@ -87,7 +96,7 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
   const evaluates = (tool === "quint" || tool === "simulator") && args[0] === "run";
   const inputs = Object.keys(files).sort();
   const subject = [tool, args[0], ...inputs].join(" ");
-  const key = { args: JSON.stringify(args), ...Object.fromEntries(inputs.map((f) => [`input ${f}`, files[f].key])) };
+  const key = { answers: String(ANSWERS), args: JSON.stringify(args), ...Object.fromEntries(inputs.map((f) => [`input ${f}`, files[f].key])) };
   let at = await entry(memory.root, "action", subject, { program: id, ...key }, evaluates);
   const known = recall<Ran>(memory, at);
   if (known) return known;

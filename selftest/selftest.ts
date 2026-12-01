@@ -15,8 +15,8 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import { gzipSync, zstdDecompressSync } from "node:zlib";
 import { Miniflare } from "miniflare";
-import { act, violated } from "../packages/vibestack/src/action.ts";
-import { cacheCredentials, collectGarbage, isActionEntry, withFormalCache, type installedProgram as lookupTool } from "../packages/vibestack/src/cache.ts";
+import { act, ANSWERS, violated } from "../packages/vibestack/src/action.ts";
+import { answeringCode, cacheCredentials, collectGarbage, isActionEntry, withFormalCache, type installedProgram as lookupTool } from "../packages/vibestack/src/cache.ts";
 import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "../packages/vibestack/src/prove.ts";
 import { heading, modules } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
@@ -3336,7 +3336,7 @@ function eachCheck() {
     assert.deepEqual(init(workspace), []);
   });
 
-  test("a check remembers its results under the code of the tools it loaded, not their comments, a run of a tool under only the code that decides what it said, and nothing when they changed as it loaded them", async () => {
+  test("a check remembers its results under the code of the tools it loaded, not their comments, a run of a tool under the version of what it holds, and nothing when they changed as it loaded them", async () => {
     const root = toolchain(scratch({}), "quint");
     const touch = `fs.appendFileSync(${JSON.stringify(path.join(root, "vibestack/parse.ts"))}, "\\nexport {};\\n");`;
     const load = `const { entry, store } = await import(${JSON.stringify(path.join(root, "vibestack/cache.ts"))});`;
@@ -3358,19 +3358,22 @@ function eachCheck() {
     };
     const reworded = await named("run.ts", "\n\n// A comment, two lines below the code.\n");
     assert.deepEqual(reworded.after, reworded.before, "rewording a comment in a tool every stage and every run of a tool rests on keys nothing anew");
-    const rerun = await named("run.ts");
-    assert.ok(Object.keys(rerun.before).every((stage) => rerun.after[stage] !== rerun.before[stage]), "a change to its code keys every one anew");
+    for (const tool of ["run.ts", "action.ts"]) {
+      const rerun = await named(tool);
+      assert.deepEqual(Object.keys(rerun.before).filter((stage) => rerun.after[stage] !== rerun.before[stage]), ["simulate", "tests", "explore"].filter((stage) => tool === "run.ts" || stage !== "explore"),
+        `a change to the code of ${tool} keys anew every stage that runs it, and no run of a tool, which is kept under the version of what it holds`);
+    }
+    const answering = `const { answeringCode } = await import(${JSON.stringify(path.join(root, "vibestack/cache.ts"))}); console.log(JSON.stringify(answeringCode()));`;
     const rewritten = async (from: string, to: string) => {
-      const before = await checked(load, names);
+      const before = await checked(answering);
       const file = path.join(root, "vibestack/run.ts");
       fs.writeFileSync(file, read("vibestack/run.ts", root).replace(from, to));
-      return { before, after: await checked(load, names) };
+      return before !== await checked(answering);
     };
-    const scheduled = await rewritten("const SLOTS = availableParallelism();", "const SLOTS = Math.max(1, availableParallelism());");
-    assert.deepEqual([scheduled.after.action === scheduled.before.action, scheduled.after.tests === scheduled.before.tests], [true, false],
-      "a change to how run.ts schedules programs keeps every run of a tool remembered, and only that");
-    const said = await rewritten("export const escapeRegex = (text: string) =>", "export const escapeRegex = (text: string): string =>");
-    assert.notEqual(said.after.action, said.before.action, "a change to what run.ts makes of a program's output runs every tool again");
+    assert.deepEqual([
+      await rewritten("const SLOTS = availableParallelism();", "const SLOTS = Math.max(1, availableParallelism());"),
+      await rewritten("export const escapeRegex = (text: string) =>", "export const escapeRegex = (text: string): string =>"),
+    ], [false, true], "the code that decides what a kept run holds leaves out how run.ts schedules programs, and not what it makes of their output");
     const explained = await checked(load, `const { explainMisses } = await import(${JSON.stringify(path.join(root, "vibestack/cache.ts"))});`,
       'for (const version of ["4.11.0", "4.11.1"]) store({ root: ".", fresh: false, used: new Set() }, await entry(".", "action", "dafny verify a.dfy", { program: JSON.stringify({ dafny: { version, assemblies: "same" }, z3: "4.12.1" }), args: "[]" }), 1);',
       'console.log(JSON.stringify(explainMisses(".").misses.filter((m) => m.subject === "dafny verify a.dfy").map((m) => m.changed.map((c) => c.part))));');
@@ -3649,6 +3652,11 @@ function eachCheck() {
     assert.deepEqual(JSON.parse(probe.stdout), [[1, [], []], [0, [], []]]);
   });
 
+  test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 1, code: "57d5f4d03661e86e202c2ae42cc292ebce74fd266db0df10a47817f343b6ad4d" },
+      "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
+  });
+
   test("proof and task cache identity follows verifier and compiler bytes rather than installation directories, read again only once they change", { skip: process.platform === "win32" }, async () => {
     const credentials = { apiUrl: "https://trusted-cache.example", writeToken: "test-only-publisher" };
     const trusted = { TURBO_API: credentials.apiUrl, TURBO_TOKEN: credentials.writeToken };
@@ -3704,7 +3712,7 @@ function eachCheck() {
     assert.equal(omitted.task.dafny, null);
     assert.equal(omitted.task.z3, null);
     assert.notDeepEqual(omitted.task, keys[0].task);
-    assert.match(omitted.proof, /Dafny is not on PATH|the proof stage needs the Z3 solver/);
+    assert.match(omitted.proof, /Dafny is not on PATH|the proof stage needs a Z3 solver/);
     for (const other of keys.slice(2)) {
       assert.notEqual(keys[0].proof, other.proof, "different verifier bytes invalidate a proof even at the same version");
       assert.notEqual(keys[0].tests, other.tests, "and tests, which may run proofs");
@@ -3761,7 +3769,8 @@ function eachCheck() {
       'const bundled = "libexec/z3/bin/z3-4.12.1"; fs.mkdirSync("libexec/z3/bin", { recursive: true });',
       'const install = (v) => { fs.writeFileSync(bundled + ".next", ["#!/bin/sh", "echo Z3 version " + v, ""].join(String.fromCharCode(10)), { mode: 0o755 }); fs.renameSync(bundled + ".next", bundled); };',
       'const fallback = await choose(); install("4.12.0"); const preferred = await choose(); install("4.12.2"); const replaced = await choose(); fs.unlinkSync(bundled);',
-      'console.log(JSON.stringify({ within, after, changedDuring, restored, warm, published, kept: [rewritten, keptAfter], selected: [fallback, preferred, replaced, await choose()] }));',
+      'const removed = await choose(); fs.renameSync("audit/z3", "audit/z3.away"); const onPath = await choose(); fs.renameSync("audit/z3.away", "audit/z3");',
+      'console.log(JSON.stringify({ within, after, changedDuring, restored, warm, published, kept: [rewritten, keptAfter], selected: [fallback, preferred, replaced, removed, onPath] }));',
     ].join("\n")], root, { ...process.env, XDG_CACHE_HOME: path.join(root, "cache"), PATH: [decoy, audit, process.env.PATH ?? ""].join(path.delimiter) });
     assert.equal(checked.status, 0, checked.stderr);
     const steadily = JSON.parse(checked.stdout);
@@ -3771,8 +3780,9 @@ function eachCheck() {
     for (const changed of [steadily.changedDuring, steadily.restored, steadily.warm]) assert.match(changed, /tool installation changed/);
     assert.deepEqual(steadily.kept, [["a tool installation changed during this check; run the check again", 0], ["certified", 1]], "a run of Dafny during which it was installed again is not remembered, though its check read the installation before");
     const selected: [string, string][] = steadily.selected;
-    assert.deepEqual(selected.map(([version]) => version), ["4.12.1", "4.12.0", "4.12.2", "4.12.1"], "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken, never one the PATH finds first");
-    assert.equal(new Set(selected.map(([, proof]) => proof)).size, 3, "each installed solver has its own proof identity");
+    assert.deepEqual(selected.map(([version]) => version), ["4.12.1", "4.12.0", "4.12.2", "4.12.1", "9.9.9"],
+      "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken before the one the PATH finds first, which is taken only when Dafny has none");
+    assert.equal(new Set(selected.map(([, proof]) => proof)).size, 4, "each installed solver has its own proof identity");
     assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
   });
 

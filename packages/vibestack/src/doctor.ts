@@ -6,6 +6,7 @@ import { dafnyVersion } from "./cache.ts";
 import { evaluatorIdentity } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
 import { GENERATED_AGENT_DIRECTORIES } from "./skill-links.ts";
+import { resolveSolver } from "./toolchain.ts";
 import { formatBytes, staleWorktrees } from "./worktrees.ts";
 
 export interface DoctorCheck {
@@ -185,6 +186,14 @@ async function checkDafny(install: boolean): Promise<DoctorCheck> {
   return { name: "dafny", status: "ok", detail: `${checked.version} (${dafny})` };
 }
 
+/** The Z3 a proof runs (toolchain.ts, `solverCandidates`), and how to get the one bundled with the managed Dafny when it is another. */
+async function checkSolver(): Promise<DoctorCheck> {
+  const managed = (fs.existsSync(cachedDafnyDir()) ? fs.realpathSync(cachedDafnyDir()) : cachedDafnyDir()) + path.sep;
+  return resolveSolver().then(
+    ({ path: chosen, version }) => ({ name: "z3", status: "ok", detail: `${version} (${chosen})${chosen.startsWith(managed) ? "" : `; \`vibestack doctor --install-dafny\` installs the Z3 bundled with Dafny ${DAFNY_VERSION}, which CI proves with`}` }),
+    (error: Error) => ({ name: "z3", status: "fail", detail: error.message }));
+}
+
 function checkQuint(root: string): DoctorCheck {
   const quint = findBin("quint", root);
   if (!quint) return { name: "quint", status: "fail", detail: "quint CLI not found; run pnpm install" };
@@ -327,6 +336,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     nodeCheck,
     pnpmCheck,
     dafnyCheck,
+    await checkSolver(),
     checkQuint(root),
     chromiumCheck,
     checkSkillLinks(root),
