@@ -7,6 +7,7 @@
 set -euo pipefail
 umask 022
 LOCAL_BIN="$HOME/.local/bin"
+export PATH="$HOME/.vibestack/node/bin:$LOCAL_BIN:$PATH"
 note() { printf '\033[2m[remote] box: %s\033[0m\n' "$*" >&2; }
 die() { printf '[remote] box: %s\n' "$*" >&2; exit 2; }
 

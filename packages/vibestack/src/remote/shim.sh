@@ -20,6 +20,7 @@ for dir in $PATH; do
   [ -n "$dir" ] && [ -x "$dir/$tool" ] || continue
   [ "$(cd "$dir" 2>/dev/null && pwd -P)" = "$self" ] && continue
   unset IFS
+  # shellcheck disable=SC2093 # the first real binary on PATH replaces this shim
   exec "$dir/$tool" "$@"
 done
 echo "$tool: not found on PATH (vibestack remote shim)" >&2
