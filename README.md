@@ -150,6 +150,67 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
 | `pnpm cli <command> [--json]` | Runs project CLI subcommands (`packages/cli`); `pnpm cli --help` lists registered levers |
 | `pnpm quick` | Fast local types, lint, and tests of changed packages |
 | `pnpm verify` | Full CI suite: build, types, tests, browser tests, checks, lint, analyze, selftests |
+| `pnpm exec vibestack remote <command>` | Runs this repository's builds, tests, checks and dev servers on remote boxes; see [Remote boxes](#remote-boxes) |
+
+## Remote boxes
+
+Twenty agents running `pnpm check` at once will saturate any laptop. `vibestack remote`
+moves the heavy work (installs, builds, tests, Quint model checking, Dafny proofs, browser
+tests, dev servers) to remote Linux boxes. Agents keep running locally and type the same
+commands; nothing in Claude Code, Codex or Antigravity changes.
+
+```sh
+pnpm exec vibestack remote setup          # once per machine: client + pnpm/npx/pnpx/vsr shims in ~/.local/bin
+pnpm exec vibestack remote add boat       # boat.dev sandboxes: installs the CLI, logs in through the browser
+pnpm exec vibestack remote enable         # once per repository: every worktree of it now runs remotely
+pnpm check                                # runs on the box; output, exit code and files it writes come back
+pnpm dev                                  # runs on the box; prints [remote] http://localhost:5173
+```
+
+- **Where.** `add boat` gives each worktree its own boat.dev sandbox (x86_64 Ubuntu,
+  up to 16 vCPU / 32 GB), sized from the project's memory needs, stopped when idle and
+  resumed in seconds. `add ssh <host>` adds an always-on box you reach over SSH (a
+  Hetzner dedicated server, exe.dev, any VM); worktrees stick to the box with the most
+  free memory. Both kinds can be configured; `enable --provider <name>` picks one.
+- **Sync.** Before each command the worktree (tracked, untracked and the `include`
+  files below) is snapshotted as a git commit with a private index and pushed over one
+  multiplexed SSH connection; only new objects travel. The box fetches history from
+  GitHub once, using your `gh` token for that fetch only. It rewrites only the files that
+  changed, at the same absolute path as on your machine, so error paths are real local
+  paths and mtime caches stay warm. Files the command writes (`gen/`, the lockfile,
+  snapshots) come back when it exits; a file you edited meanwhile keeps your version
+  and the box's copy is saved under `.git/vibestack-remote/kept/`. Dev servers also get
+  your edits live.
+- **Git stays local.** Commit and push as usual; the box never pushes.
+- **Ports.** Ports a command listens on are forwarded to `localhost` while it runs.
+- **Secrets.** Ignored files matching `include` (default `.env`, `.env.*`, `.dev.vars`)
+  travel with the worktree; variables named in `env` are copied from your shell.
+  `~/.config/vibestack/turbo-cache.json` is copied to each box, so boxes share the
+  Turbo remote cache with your machine and CI.
+- **Memory.** Every command runs in its own cgroup capped at its `memoryGb`; a box admits
+  a command only when the limits of what already runs leave room, so one runaway proof
+  cannot take down the others. `vibestack remote stats` reports peak memory per command
+  and `--write` records suggested limits in `vibestack.json`.
+
+The project commits what it needs, never where it runs:
+
+```json
+{
+  "remote": {
+    "memoryGb": 8,
+    "commands": { "check": { "memoryGb": 24 }, "dev": { "watch": true }, "deploy": { "local": true } },
+    "include": ["**/.env", "**/.dev.vars"],
+    "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
+    "provision": ["node packages/vibestack/src/spec.ts doctor --install-dafny"]
+  }
+}
+```
+
+`setup` (default: a frozen, offline-preferred pnpm install) runs on the box when the
+lockfile or `setupInputs` change; `provision` runs once per box. `vibestack remote status`
+shows the box's memory, load and running commands, `doctor` checks everything end to
+end, `shell` opens a shell in the worktree on its box, and `VIBESTACK_REMOTE=off` runs
+one command locally.
 
 ## Examples
 
