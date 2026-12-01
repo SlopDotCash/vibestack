@@ -74,7 +74,7 @@
       "outputs": []
     },
     "dev": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["//#gen", "^build"],
       "cache": false,
       "persistent": true
     },
