@@ -13,7 +13,7 @@ const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.
 const DOCS_URL = "https://vibestack.fun/docs";
 const STUDIO_URL = "http://localhost:4321";
 const APP_URL = "http://localhost:5173";
-const PNPM = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+const THROUGH_SHELL = process.platform === "win32";
 
 function defaultVibestackSpec(version: string): string {
   return `${GITHUB_RELEASES_BASE}/download/v${version}/vibestack-${version}.tgz`;
@@ -400,8 +400,12 @@ function applyProjectCustomizations(
   }
 }
 
-function runCommand(command: string, args: readonly string[], cwd: string): number {
-  const result = spawnSync(command, args, { cwd, stdio: "inherit" });
+function pnpm(args: readonly string[]): readonly [file: string, args: readonly string[]] {
+  return THROUGH_SHELL ? [["pnpm", ...args].join(" "), []] : ["pnpm", args];
+}
+
+function runPnpm(args: readonly string[], cwd: string): number {
+  const result = spawnSync(...pnpm(args), { cwd, stdio: "inherit", shell: THROUGH_SHELL });
   if (result.error) {
     throw result.error;
   }
@@ -412,24 +416,24 @@ function installAndSetup(targetDir: string): void {
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
   const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
 
-  const installStatus = runCommand(PNPM, installArgs, targetDir);
+  const installStatus = runPnpm(installArgs, targetDir);
   if (installStatus !== 0) {
     throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
   }
 
-  const initStatus = runCommand(PNPM, ["exec", "vibestack", "init", "--yes"], targetDir);
+  const initStatus = runPnpm(["exec", "vibestack", "init", "--yes"], targetDir);
   if (initStatus !== 0) {
     throw new Error(`pnpm exec vibestack init --yes exited with status ${initStatus}.`);
   }
 
   if (fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"))) {
-    const tokensStatus = runCommand(PNPM, ["--filter", "@repo/design-system", "build"], targetDir);
+    const tokensStatus = runPnpm(["--filter", "@repo/design-system", "build"], targetDir);
     if (tokensStatus !== 0) {
       throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
     }
   }
 
-  runCommand(PNPM, ["exec", "vibestack", "doctor", "--install-dafny"], targetDir);
+  runPnpm(["exec", "vibestack", "doctor", "--install-dafny"], targetDir);
 }
 
 type DevServes = "studio-and-app" | "studio" | "none";
@@ -447,6 +451,10 @@ const SERVES: Record<DevServes, { readonly run: string; readonly says: string }>
   none: { run: `pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`, says: `That serves Studio on ${STUDIO_URL} (or the next free port).` },
 };
 
+function shellWord(word: string): string {
+  return /^[\w./:@+-]+$/.test(word) ? word : `"${word}"`;
+}
+
 function printNextSteps(command: CreateCommand, serves: DevServes): void {
   const { run, says } = SERVES[serves];
   const lines = [
@@ -454,7 +462,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     `Created ${command.projectName} in ${command.targetDir}`,
     "",
     "Next steps:",
-    `  cd ${command.targetArg}`,
+    `  cd ${shellWord(command.targetArg)}`,
     ...(command.install ? [] : ["  pnpm install"]),
     `  ${run}`,
     "",
@@ -472,6 +480,7 @@ async function confirmDev(serves: DevServes): Promise<boolean> {
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
   const stop = new AbortController();
   prompt.once("SIGINT", () => stop.abort());
+  prompt.once("close", () => stop.abort());
   const question = `\nStart ${serves === "studio-and-app" ? "Studio and the app" : "Studio"} now? (Y/n) `;
   const answer = await prompt.question(question, { signal: stop.signal }).catch(() => "n");
   prompt.close();
@@ -506,7 +515,7 @@ function runDev(targetDir: string): Promise<number> {
   process.on("SIGINT", () => {
     stopped = true;
   });
-  const child = spawn(PNPM, ["dev"], { cwd: targetDir, stdio: "inherit" });
+  const child = spawn(...pnpm(["dev"]), { cwd: targetDir, stdio: "inherit", shell: THROUGH_SHELL });
   return new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("exit", (code, signal) => resolve(stopped ? 0 : (code ?? (signal ? 1 : 0))));

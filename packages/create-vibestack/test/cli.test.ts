@@ -83,7 +83,7 @@ describe.concurrent("create-vibestack CLI", () => {
       },
     });
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
-    expect(out).toContain("\n  pnpm dev\n");
+    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm dev\n");
     expect(out).toContain("pnpm dev serves Studio on http://localhost:4321 and the app on http://localhost:5173");
     expect(out).toContain("https://vibestack.fun/docs");
   }));
