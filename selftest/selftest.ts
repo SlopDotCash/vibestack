@@ -2101,6 +2101,8 @@ pure val amountValues = Set(0, 1)`;
     assert.deepEqual(proved.failed, ["review"], proved.text);
     assert.ok(proved.said("proof", /^ticket\.ts: all 3 obligations proved/), proved.text);
     assert.match(fs.readFileSync(path.join(root, "gen/proof/ticket/ticket.dfy"), "utf8"), /lemma \{:axiom\} highest_lawTheHighestIsAtLeastTheStart_ensures/);
+    assert.match(fs.readFileSync(path.join(root, "gen/proof/highest/highest.dfy"), "utf8"), /^module Std\.Collections\.Seq \{$/m);
+    assert.match(fs.readFileSync(path.join(root, "gen/proof/highest.log"), "utf8"), /^Dafny auditor completed with 0 findings$/m);
     // A law its own unit does not prove is not offered.
     assert.equal(unoffered.said("proof", /^ticket\.ts: Dafny could not check it[\s\S]*unresolved identifier: highest_lawTheHighestIsAtLeastTheStart_ensures/)?.ok, false, unoffered.text);
     // That refusal is remembered: checked again, the unit runs neither LemmaScript nor Dafny, and says the same.
@@ -2813,16 +2815,22 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
   const bumpHeader = "lemma bump_ensures(c: C, k: int)\n  ensures (inv(c) ==> canBump(c, k) ==> alwaysNonNegative(bump(c, k)))\n  ensures (inv(c) ==> canBump(c, k) ==> alwaysBumpsNonNegative(bump(c, k)))\n{\n";
   const magic = (proof?: string) => fixtures(["magic"], (f) => { if (proof !== undefined) f["spec/magic.proof.dfy"] = proof; });
 
-  test("a proof file reaches the standard library only by the names the generated code uses, and the tools' library only by its own", () => {
+  test("a proof file reaches Std only by the tools' own Std.Collections.Seq, added where the unit uses it, and the tools' library only by its own", () => {
     const lib = fs.readFileSync(LIB_FILE, "utf8");
     const gen = "function f(xs: seq<int>): bool\n{\n  Std.Collections.Seq.All(xs, (x: int) => x > 0)\n}\n\nlemma f_ensures(xs: seq<int>)\n  ensures (f(xs) == true)\n{\n}\n";
     const header = "lemma f_ensures(xs: seq<int>)\n  ensures (f(xs) == true)\n{\n";
-    const spliced = (body: string) => splice(gen, { proof: { file: "p.dfy", text: `${header}${body}\n}\n` }, axioms: [], lib }).dfy;
-    // Std.Ordinal.TimesIncreasingOnLeft is a false {:axiom}; dafny audit reports it only against the library's own file.
-    assert.throws(() => spliced("  Std.Ordinal.TimesIncreasingOnLeft(0, 0, 0);"), /p\.dfy:4: `Std\.Ordinal\.TimesIncreasingOnLeft` is not allowed[^\n]*\(Std\.Collections\.Seq\.All\)/);
+    const spliced = (body: string) => splice(gen, { proof: { file: "p.dfy", text: `${header}${body}\n}\n` }, axioms: [], lib });
+    assert.throws(() => spliced("  Std.Ordinal.TimesIncreasingOnLeft(0, 0, 0);"), /p\.dfy:4: `Std\.Ordinal\.TimesIncreasingOnLeft` is not allowed: of Dafny's standard library the tools supply only Std\.Collections\.Seq\.Filter, Std\.Collections\.Seq\.FoldLeft, Std\.Collections\.Seq\.All$/);
     assert.throws(() => spliced("  ProofLib.Seq.LemmaFlattenConcat<int>([], []);"), /`ProofLib\.Seq\.LemmaFlattenConcat` is not a lemma or function of vibestack\/proof\/lib\.dfy/);
     assert.throws(() => spliced("  assert (xs).Std.Ordinal == 0;"), /`Std` may only begin a name/);
-    assert.ok(spliced("  assert Std.Collections.Seq.All(xs, (x: int) => x > 0) == f(xs);\n  ProofLib.FilterNil((x: int) => true, []);").includes("ProofLib.FilterNil"));
+    assert.throws(() => splice(gen, { proof: { file: "p.dfy", text: `${header}}\nlemma Std()\n{\n}\n` }, axioms: [] }), /lemma Std: the name is already declared/);
+    const { dfy, regions } = spliced("  assert Std.Collections.Seq.FoldLeft((a: int, x: int) => a + x, 0, xs) >= 0 || true;\n  ProofLib.FilterNil((x: int) => true, []);");
+    assert.ok(dfy.includes("ProofLib.FilterNil"));
+    const module = dfy.split("\n").indexOf("module Std.Collections.Seq {");
+    assert.deepEqual(regions.slice(module, module + 2), [{ def: "Std", generated: false }, { def: "Std", generated: false }]);
+    assert.match([...readVerdict(`p.dfy(${module + 6},0): Error: assertion might not hold\n\nDafny program verifier finished with 1 verified, 1 error\n`, dfy, "p.dfy", regions).errors].join("\n"), /^Std \(p\.dfy:\d+\) does not verify: assertion might not hold: .*; a lemma that is not generated must prove$/);
+    assert.ok(!splice(gen.replaceAll("Std.Collections.Seq.All(xs, (x: int) => x > 0)", "true"), { axioms: [] }).dfy.includes("module Std"));
+    assert.equal(splice(gen, { axioms: [] }).dfy.split("\n").filter((l) => l === "module Std.Collections.Seq {").length, 1);
   });
 
   test("a failure is charged to the definition it is in, by where the tools put each line, not by reading the text back", () => {
