@@ -49,6 +49,7 @@ async function runOnBox(script: string, memoryBytes: number) {
   send({ t: "hello", seen: 0 });
   send({ t: "start", run }, 1);
   const exit = await until(() => frames().find((frame) => frame.t === "exit"), "the exit frame");
+  clearInterval(ping);
   send({ t: "bye" }, 2);
   await closed;
   const text = (t: "out" | "err") => frames().map((frame) => (frame.t === t ? Buffer.from(frame.data, "base64").toString() : "")).join("");
