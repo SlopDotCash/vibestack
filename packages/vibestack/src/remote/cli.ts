@@ -128,7 +128,9 @@ async function add(args: string[]): Promise<number> {
     const name = option(args, "--name") ?? "boat";
     if (spawnSync("boat", ["--version"], { stdio: "ignore" }).status !== 0) {
       console.log("installing the boat CLI from https://boat.dev/install");
-      if (await run("sh", ["-c", "curl -fsSL https://boat.dev/install | sh"]) !== 0) return 1;
+      // The installer ends with an interactive onboarding step that fails without a terminal; the CLI is what matters.
+      await run("sh", ["-c", "curl -fsSL https://boat.dev/install | sh"]);
+      if (spawnSync("boat", ["--version"], { stdio: "ignore" }).status !== 0) { console.error("the boat CLI did not install"); return 1; }
     }
     if (spawnSync("boat", ["limits", "--json"], { stdio: "ignore" }).status !== 0) {
       console.log("logging in to boat.dev in your browser");
