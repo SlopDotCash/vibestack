@@ -76,8 +76,9 @@ cmd_bootstrap() {
   fi
   # Mirror the laptop's home path (e.g. /Users/me) so worktree paths match.
   if [ -n "$laptop_home" ] && [[ "$laptop_home" =~ ^/[A-Za-z0-9._/-]+$ ]] && [ ! -w "$laptop_home" ]; then
-    sudo -n mkdir -p "$laptop_home" 2>/dev/null && sudo -n chown "$(id -u):$(id -g)" "$laptop_home" 2>/dev/null \
-      || note "cannot create $laptop_home; worktrees will live under ~/vs"
+    if ! { sudo -n mkdir -p "$laptop_home" && sudo -n chown "$(id -u):$(id -g)" "$laptop_home"; } 2>/dev/null; then
+      note "cannot create $laptop_home; worktrees will live under ~/vs"
+    fi
   fi
   echo ok
 }
