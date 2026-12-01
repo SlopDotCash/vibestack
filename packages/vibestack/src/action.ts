@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { entry, executableDigest, installedProgram, inSteadyCheck, recall, recoverIsolatedProgram, stableInstallation, store, steady, dafnyLauncher, verifierIdentity, verifyIsolatedProgram, type Memory } from "./cache.ts";
 import { InstallationChanged } from "./installed.ts";
-import { NEEDS_DAFNY, exec, stamp } from "./run.ts";
+import { NEEDS_DAFNY, exec, serve, stamp } from "./run.ts";
 
 const SIMULATOR = path.join(import.meta.dirname, `simulator${path.extname(import.meta.filename)}`);
 const TABLE = "table.json";
@@ -20,6 +20,9 @@ export const violated = (r: Pick<Ran, "status" | "stderr">) => r.status === 1 &&
 /** Whether a simulation reached its answer: the invariant held or broke, and its traces are written. */
 export const completed = (r: Ran) => (r.ok || violated(r)) && Object.keys(r.files).some((f) => f.endsWith(".itf.json"));
 
+/** Whether a typecheck found no error and wrote the IR. */
+const typed = (r: Ran) => r.ok && Object.keys(r.files).length > 0;
+
 /** Dafny's closing line, with the failures it counts beside its errors. */
 const DAFNY_SUMMARY = /^Dafny program verifier finished with \d+ verified, \d+ errors?((?:, \d+ [a-z ]+)*)$/m;
 
@@ -31,8 +34,8 @@ const declined = (r: Ran) => r.status === 1 && /^(?:ERROR|WARNING): /m.test(r.st
 
 /**
  * The tools run as actions. Each names its program: Quint and LemmaScript by the bytes of their launchers, every package
- * they load, and the Node and platform that run them; the simulator (simulator.ts), which Node runs on Quint's packages,
- * by the bytes of its script too; Dafny by its installation and the solver it is given. And each says whether a run
+ * they load, and the Node and platform that run them; the simulator (simulator.ts), which typechecks, compiles and
+ * simulates in workers that Node keeps running on Quint's packages (run.ts, `serve`), by the bytes of its script too; Dafny by its installation and the solver it is given. And each says whether a run
  * reached its answer, the only kind remembered: a typecheck that found no error and wrote the IR, a harness compiled
  * to its table, or a simulation that held or broke the invariant and wrote its traces; LemmaScript generating the
  * Dafny, or refusing its input; Dafny refusing a file it cannot parse or resolve, an audit that completed, or a
@@ -43,12 +46,12 @@ interface Tool { launcher?: "quint" | "lsc"; script?: string; answered: (args: s
 const TOOLS = {
   quint: {
     launcher: "quint",
-    answered: (args: string[], r: Ran) => args[0] === "typecheck" ? r.ok && Object.keys(r.files).length > 0 : completed(r),
+    answered: (args: string[], r: Ran) => args[0] === "typecheck" ? typed(r) : completed(r),
   },
   simulator: {
     launcher: "quint",
     script: SIMULATOR,
-    answered: (args: string[], r: Ran) => args[0] === "compile" ? r.ok && Object.hasOwn(r.files, TABLE) : completed(r),
+    answered: (args: string[], r: Ran) => args[0] === "typecheck" ? typed(r) : args[0] === "compile" ? r.ok && Object.hasOwn(r.files, TABLE) : completed(r),
   },
   lsc: {
     launcher: "lsc",
@@ -105,7 +108,10 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
     const selected = script ? isolated?.script ?? script : isolated?.entry;
     const env = isolated ? { ...process.env, NODE_PATH: undefined, NODE_OPTIONS: undefined, NODE_PRESERVE_SYMLINKS: undefined, NODE_PRESERVE_SYMLINKS_MAIN: undefined } : undefined;
     const priority = tool === "quint" || tool === "simulator" ? 0 : 2;
-    const r = await exec(selected ? process.execPath : exe, selected ? [...isolated ? ["--no-global-search-paths"] : [], selected, ...args] : args, where, env, undefined, memory.actionSignal, priority).catch((e: Error) => { throw new Error(`${tool} could not be run (${exe}): ${e.message}; ${tool === "dafny" ? NEEDS_DAFNY : "run pnpm install"}`); });
+    const flags = isolated ? ["--no-global-search-paths"] : [];
+    const r = await (script ? serve(isolated ?? installed!, selected!, flags, env, { cwd: where, args }, memory.actionSignal, priority)
+      : exec(selected ? process.execPath : exe, selected ? [...flags, selected, ...args] : args, where, env, undefined, memory.actionSignal, priority))
+      .catch((e: Error) => { throw new Error(`${tool} could not be run (${exe}): ${e.message}; ${tool === "dafny" ? NEEDS_DAFNY : "run pnpm install"}`); });
     const written = fs.readdirSync(where, { withFileTypes: true }).filter((f) => f.isFile() && !Object.hasOwn(files, f.name)).map((f) => f.name).sort();
     const ran: Ran = { ok: r.status === 0 && !r.stopped, status: r.status, out: `${r.stdout}${r.stderr}${r.stopped ? `\n${r.stopped}\n` : ""}`, stderr: r.stderr, stopped: r.stopped,
       files: Object.fromEntries(written.map((f) => [f, fs.readFileSync(path.join(where, f), "utf8")])) };

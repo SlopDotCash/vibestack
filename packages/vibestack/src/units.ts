@@ -249,7 +249,7 @@ export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root
         return { ...value, files: { ...value.files, "ir.json": JSON.stringify(decoded) } };
       };
       const actionProjection = { version: "model-module-v1", encode };
-      const typed = await act({ ...memory, actionProjection }, "quint", ["typecheck", "--out", "ir.json", `${spec.name}.qnt`], { tempPrefix: "vibestack-typecheck-" }, modules(spec, specs));
+      const typed = await act({ ...memory, actionProjection }, "simulator", ["typecheck", "--out", "ir.json", `${spec.name}.qnt`], { tempPrefix: "vibestack-typecheck-" }, modules(spec, specs));
       const ir = decoded ?? readIr(typed.files["ir.json"]);
       if (!typed.ok || !ir || ir.errors?.length) throw typeErrors(spec, ir, typed.out, specs);
       return { modules: ir.modules, types: ir.types };
