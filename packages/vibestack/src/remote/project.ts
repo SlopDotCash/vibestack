@@ -149,6 +149,9 @@ const PNPM_LOCAL = new Set(["-v", "--version", "help", "-h", "--help", "config",
 /** pnpm options that take a value, so the subcommand is found after them. */
 const PNPM_VALUE_FLAGS = new Set(["-C", "--dir", "--filter", "-F", "--workspace-dir", "--reporter", "--loglevel", "--filter-prod", "--test-pattern", "--changed-files-ignore-pattern"]);
 
+/** vibestack commands about this machine: its remote runs, its worktrees and what fills its disk. */
+const LOCAL_COMMANDS = new Set(["remote", "worktrees", "clean"]);
+
 /** The first positional argument of a pnpm command line. */
 export function pnpmSubcommand(args: readonly string[]): { name: string | null; index: number } {
   for (let i = 0; i < args.length; i++) {
@@ -177,8 +180,8 @@ export function route(tool: Tool, args: readonly string[], needsFor: (script: st
     if (name === null || PNPM_LOCAL.has(name)) return { where: "local" };
   }
   if (tool === "vsr" && args.length === 0) return { where: "local" };
-  // Managing remote runs (`pnpm exec vibestack remote enable`) always happens here.
-  if (args.some((arg, i) => /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/.test(arg) && args[i + 1] === "remote")) return { where: "local" };
+  // Managing remote runs (`pnpm exec vibestack remote enable`) and this machine's checkouts (`worktrees`, `clean`) always happens here.
+  if (args.some((arg, i) => /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/.test(arg) && LOCAL_COMMANDS.has(args[i + 1] ?? ""))) return { where: "local" };
   const script = scriptOf(tool, args);
   if (needsFor(script).local) return { where: "local" };
   const argv = tool === "pnpx" ? ["pnpm", "dlx", ...args] : tool === "vsr" ? [...args] : [tool, ...args];

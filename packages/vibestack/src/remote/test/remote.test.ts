@@ -178,6 +178,9 @@ describe("project", () => {
     expect(scriptOf("pnpm", ["--filter", "web", "build"])).toBe("build");
     expect(route("pnpm", ["exec", "vibestack", "remote", "enable"], needs)).toEqual({ where: "local" });
     expect(route("vsr", ["node", "vibestack/spec.ts", "remote", "status"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["exec", "vibestack", "worktrees", "add", "fix", "--purpose", "x"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["exec", "vibestack", "clean", "--apply"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["exec", "vibestack", "check"], needs)).toMatchObject({ where: "remote" });
   });
 });
 
@@ -325,6 +328,25 @@ describe("run links", () => {
     expect(fs.existsSync(path.join(worktree, "setup-ran"))).toBe(false);
     expect(fs.existsSync(path.join(worktree, "ran"))).toBe(false);
   }, 300_000);
+});
+
+describe("lock", () => {
+  it("lets one process at a time past a lock whose holder died, however many take it over at once", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const lock = path.join(dir, "lock");
+    const dead = spawn(process.execPath, ["-e", ""]);
+    await new Promise((resolve) => dead.on("close", resolve));
+    fs.mkdirSync(lock);
+    fs.writeFileSync(path.join(lock, "pid"), String(dead.pid));
+    const body = `import fs from "node:fs"; import { withLock } from ${JSON.stringify(path.join(import.meta.dirname, "..", "lock.ts"))};
+      await withLock(${JSON.stringify(lock)}, async () => { fs.writeFileSync(${JSON.stringify(path.join(dir, "inside"))}, "", { flag: "wx" }); await new Promise((r) => setTimeout(r, 30)); fs.rmSync(${JSON.stringify(path.join(dir, "inside"))}); });`;
+    const codes = await Promise.all(Array.from({ length: 8 }, () => new Promise<number | null>((resolve) => {
+      spawn(process.execPath, ["--input-type=module", "-e", body], { stdio: "ignore" }).on("close", resolve);
+    })));
+    expect(codes).toEqual(Array(8).fill(0));
+    expect(fs.existsSync(lock)).toBe(false);
+  }, 60_000);
 });
 
 describe("providers", () => {
