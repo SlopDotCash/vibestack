@@ -9,7 +9,7 @@ import { cacheDirectory } from "./config.ts";
 import { conformance, type Machine } from "./conform.ts";
 import { explore } from "./explore.ts";
 import { readSpecs } from "./parse.ts";
-import { entry, remembered, withStableInstallation, type Memory } from "./cache.ts";
+import { entry, openCache, remembered, withStableInstallation, type Memory } from "./cache.ts";
 import { findBin, onPath, startAttached } from "./run.ts";
 import { simulation, type Simulation } from "./simulate.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
@@ -83,8 +83,7 @@ async function runLockedCommand(
   lockProject: ((root: string, cache?: string) => () => void) | undefined,
   run: (memory: Memory, cache: string) => Promise<CommandResult[]>,
 ): Promise<CommandResult[]> {
-  const cache = cacheDirectory(root);
-  fs.mkdirSync(cache, { recursive: true });
+  const cache = openCache(root);
   const release = lockProject ? lockProject(root, cache) : () => {};
   try {
     return await withStableInstallation(() => run({ root, fresh: mode === "nightly", used: new Set() }, cache));

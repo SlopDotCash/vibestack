@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type * as TS from "typescript";
 import { isExcludedSpecPath, loadConfig, type ResolvedVibestackConfig } from "./config.ts";
-import { formatStamp, writeWhole } from "./run.ts";
+import { escapeRegex, formatStamp, writeWhole } from "./run.ts";
 import { evaluatorIdentity } from "./installed.ts";
 import { heading, type Spec } from "./parse.ts";
 import type { Result } from "./pipeline.ts";
@@ -381,7 +381,6 @@ export type Remember = <T>(fingerprint: string, run: () => Promise<T>, keep: (re
  */
 export type Inputs = "tests" | "types";
 
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const prosePatterns = new Map<string, RegExp>();
 /** What no test reads: a spec's prose and its Quint copy, and the prose `spec init` and these tools keep for people and agents at a package's top. */
 const prosePattern = (specDir: string) => {

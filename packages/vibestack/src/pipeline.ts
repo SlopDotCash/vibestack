@@ -20,7 +20,7 @@ import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExp
 import { formatUpgradeResult, initProject, linkAgents, upgradeProject, type InitOptions } from "./upgrade.ts";
 import { readSpecs, badSpecName, specFiles, specName, isStd, located, type Spec } from "./parse.ts";
 import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, pendingSpecs, moved, showPending, showRecorded, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
-import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, withStableInstallation, type Memory } from "./cache.ts";
+import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, openCache, withStableInstallation, type Memory } from "./cache.ts";
 import { generated, keepLast, mirrorGen, publishGen, typecheckAll, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
 import { simulation, type Simulation } from "./simulate.ts";
 import { runTasks } from "./tasks.ts";
@@ -85,8 +85,7 @@ export function nextStep(results: Result[], { signOff }: { signOff: boolean }): 
 
 /** Take the project's lock for one check, accept or gen at a time; returns what releases it. A lock left by a process that has ended is taken over. */
 function lockProject(root: string, cache = cacheDirectory(root)): () => void {
-  const file = path.join(cache, "lock");
-  fs.mkdirSync(cache, { recursive: true });
+  const file = path.join(openCache(root, cache), "lock");
   const taken = tryLock(file);
   if (typeof taken === "number") throw new Error(`another check or accept is running in this project (process ${taken}); wait for it to finish. If no such process is running, delete ${path.relative(root, file)}`);
   return taken;
