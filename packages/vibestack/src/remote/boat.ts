@@ -41,6 +41,12 @@ function runBoat(args: readonly string[], options: { quiet?: boolean } = {}): Pr
   });
 }
 
+/** Why a boat command failed: its JSON error on stdout, else the last stderr line. */
+function failure(result: { code: number; stdout: string; stderr: string }): string {
+  const error = jsonValues(result.stdout).map((value) => findKey(value, "error") ?? findKey(value, "message")).find((value) => typeof value === "string");
+  return (error as string | undefined) ?? (result.stderr.trim().split("\n").at(-1) || `exit ${result.code}`);
+}
+
 async function boat(args: readonly string[], options: { quiet?: boolean } = {}): Promise<string> {
   const result = await runBoat(args, options);
   if (result.code !== 0) throw new Error(`boat ${args[0]}: ${result.stderr.trim() || `exit ${result.code}`}`);
@@ -103,7 +109,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       await sleep(2000);
       current = await info(id);
     }
-    if (!/running|ready/i.test(stateOf(current))) {
+    if (!/running|ready|idle|provisioned/i.test(stateOf(current))) {
       process.stderr.write(`\u001b[2m[remote] resuming boat sandbox ${id} (${stateOf(current) || "unknown state"})\u001b[0m\n`);
       await boat(["resume", id, "--json"], { quiet: true });
       current = await info(id);
@@ -134,8 +140,8 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       process.stderr.write(`\u001b[2m[remote] creating boat sandbox (${type}${template ? `, from ${template}` : ""})\u001b[0m\n`);
       const result = await runBoat(["new", "--type", type, "--name", label, "--ttl", String(ttlSeconds), ...(template ? ["--from", template] : []), "--json"], { quiet: true });
       if (result.code !== 0) {
-        if (type !== "default") { process.stderr.write(`\u001b[2m[remote] boat refused ${type}: ${result.stderr.trim().split("\n").at(-1)}\u001b[0m\n`); continue; }
-        throw new Error(`boat new: ${result.stderr.trim() || `exit ${result.code}`}`);
+        if (type !== "default") { process.stderr.write(`\u001b[2m[remote] boat refused ${type}: ${failure(result)}\u001b[0m\n`); continue; }
+        throw new Error(`boat new: ${failure(result)}`);
       }
       const events = jsonValues(result.stdout);
       const id = findKey(events.find((event) => findKey(event, "event") === "ready") ?? events.at(-1), "id");
