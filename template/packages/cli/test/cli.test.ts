@@ -296,6 +296,23 @@ describe("project CLI", () => {
     })).toBe(2);
     expect(parseJson(conflict.out())).toMatchObject({ ok: false, command: "deploy" });
 
+    for (const blankArgv of [
+      ["deploy", "--stage=", "--json"],
+      ["deploy", "--stage=   ", "--json"],
+      ["deploy", "--verify", "--url=", "--json"],
+      ["deploy", "--verify", "--url=   ", "--json"],
+    ]) {
+      const blank = createRecorder();
+      expect(await runCli({
+        argv: blankArgv,
+        commands,
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: blank.io,
+      })).toBe(2);
+      expect(parseJson(blank.out())).toMatchObject({ ok: false, command: "deploy" });
+    }
+
     const server = http.createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/html" });
       res.end('<div id="root">ok</div>');

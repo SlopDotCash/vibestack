@@ -22,7 +22,7 @@ import { heading } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
-import { filesUnder, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
+import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
 import { profile } from "../packages/vibestack/src/testing/profile.ts";
 import { installChromium } from "../packages/vibestack/src/chromium.ts";
 import { hostedCachedFixture, isolatedInstalls } from "./selftests/install.ts";
@@ -1261,6 +1261,8 @@ pure def alwaysValid(n: int): bool = n <= 2`);
       "gen/traces/a.b.0/0.itf.json": [false, false], "generated/stories/.cache/manifest.json": [false, false], "spec/a.md": [false, false], "spec/lock.json": [true, false],
       "spec/a.proof.dfy": [true, false], "src/a.proof.dfy": [true, false],
     }, "the tests read the package, its test fixtures, what its workspace dependencies ship to it and the fixtures they keep; the typecheck reads only scripts and JSON, and no traces or counterexamples; neither reads a spec's prose or its Quint copy, the prose kept for people and agents, the simulations' traces or the stories' bookkeeping");
+    fs.writeFileSync(path.join(workspace, "kit/a.ts"), 'export const fixture = `import "./gen/a.ts"; export * from "./gen/a.ts"`;\n');
+    assert.deepEqual(changed("kit/gen/a.ts"), [false, false], "a dependency's fixture source does not import the generated module it describes");
     fs.writeFileSync(path.join(workspace, "kit/a.ts"), 'export * from "./gen/a.ts";\n');
     assert.deepEqual(changed("kit/gen/a.ts"), [true, true], "a dependency's gen/ is read once its code imports it");
     fs.writeFileSync(path.join(workspace, "kit/package.json"), '{"dependencies":{"linked":"link:../runtime"}}');
@@ -1360,6 +1362,19 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     fs.rmdirSync(items);
     fs.symlinkSync("items", items, "dir");
     assert.throws(() => pageInputs(page), { code: "ELOOP" });
+    const nested = scratch({ "outside/x.ts": "\n", "project/app/package.json": "{}\n", "project/app/src/main.ts": 'export const sibling = "../../../outside"; export const file = "../../../outside/x.ts";\n' });
+    const [nestedApp, nestedProject, outside] = ["project/app", "project", "outside"].map((dir) => path.join(nested, dir));
+    const unread = pageInputs(nestedApp, "normal", nestedProject);
+    assert.ok(unread, "a sibling directory outside the project is skipped without invalidating the fingerprint");
+    fs.appendFileSync(path.join(outside, "x.ts"), " ");
+    fs.chmodSync(outside, 0);
+    try {
+      assert.equal(pageInputs(nestedApp, "normal", nestedProject), unread, "a directory outside the project that the page's code names is neither read nor listed, as one the user may not list");
+      fs.writeFileSync(path.join(nestedApp, "src/main.ts"), 'export const up = "../../..";\n');
+      assert.equal(pageInputs(nestedApp, "normal", nestedProject), undefined, "an enclosing directory above the project remains unbounded without listing unreadable siblings");
+    } finally {
+      fs.chmodSync(outside, 0o700);
+    }
   });
 
   test("a rule whose prose or model changed names the code that cites it, for a person to read again", () => {
@@ -1639,6 +1654,19 @@ export const driver = {
       assert.equal(stopped.result[0], false, stopped.result.join("\n"));
       assert.match(stopped.result[3] ?? "", /did not finish: node was killed by SIGKILL[\s\S]*"summary":"1 model path, 1 walks of seed 1 \(1\/1 transitions accepted, 1\/1 refused\)"/);
       assert.deepEqual(stopped.kept, [false]);
+      const blank = await checkDriver(driver.replace("reset() { state = 0; }", 'reset() { throw new Error(""); }'));
+      assert.equal(blank.result[0], false, blank.result.join("\n"));
+      assert.match(blank.result[2], /did not get as far as comparing/);
+      assert.match(blank.result[3] ?? "", /the driver failed without an error message/);
+      assert.deepEqual(blank.kept, [false]);
+      const tagged = await checkDriver(driver.replace("reset() { state = 0; }", 'reset() { throw Object.assign(new Error(""), { _tag: "ConfigInvalid", name: "ORIGIN", issue: "missing" }); }'));
+      assert.equal(tagged.result[0], false, tagged.result.join("\n"));
+      assert.match(tagged.result[3] ?? "", /ConfigInvalid: name=ORIGIN, issue=missing/);
+      assert.deepEqual(tagged.kept, [false]);
+      const failedExit = await checkDriver(`${driver}\nprocess.exitCode = 7;`);
+      assert.equal(failedExit.result[0], false, failedExit.result.join("\n"));
+      assert.match(failedExit.result[3] ?? "", /did not finish: exited with status 7/);
+      assert.deepEqual(failedExit.kept, [false]);
       const disagreement = await checkDriver(driver.replace("return state;", "return state + 1;"));
       assert.equal(disagreement.result[0], false, disagreement.result.join("\n"));
       assert.match(disagreement.result[2], /the program departs from the spec/);
@@ -3939,7 +3967,10 @@ function eachCheck() {
       fs.writeFileSync(path.join(watchedRoot, "spec/app/index.md"), "");
       await waitFor(() => checks() > runs);
       fs.mkdirSync(path.join(watchedRoot, "apps/app"), { recursive: true });
-      fs.writeFileSync(path.join(watchedRoot, "apps/app/package.json"), '{"name":"watched-app","type":"module"}');
+      const manifest = path.join(watchedRoot, "apps/app/package.json");
+      fs.writeFileSync(manifest, '{"name":');
+      await waitFor(() => said.output.includes(`${manifest}: Unexpected end of JSON input`));
+      fs.writeFileSync(manifest, '{"name":"watched-app","type":"module"}');
       await waitFor(() => said.output.includes("apps/app: skipped: there is no tsconfig.json"));
       said.output = "";
       fs.writeFileSync(path.join(watchedRoot, "apps/app/tsconfig.json"), '{"compilerOptions":{"unknownOption":true}}');
@@ -4023,6 +4054,47 @@ function theCommandLine() {
       assert.equal(rows.filter((row) => row.stage === "model").length, 1);
       assert.ok(!fs.existsSync(path.join(root, ".spec-cache/lock")));
     }
+  });
+
+  const exploreRetried = async (secondRun: string) => {
+    const root = toolchain(oneRule("value", "A value", "pure val answer = 42"), "quint", "lsc");
+    const shim = path.join(root, "node_modules/.bin/quint");
+    fs.unlinkSync(shim);
+    fs.copyFileSync(path.join(nodeModules, ".bin/quint"), shim);
+    const { packageManager } = JSON.parse(read("package.json"));
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", packageManager, scripts: { start: "node server.js" } }));
+    fs.writeFileSync(path.join(root, "index.html"), "<!doctype html><html><head><title>Page</title></head><body><button>Go</button></body></html>");
+    fs.writeFileSync(path.join(root, "server.js"), 'import http from "node:http"; import fs from "node:fs";\nconst app = http.createServer((_, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(fs.readFileSync("index.html")); });\napp.listen(0, "127.0.0.1", () => console.log(`Local: http://localhost:${app.address().port}/`));\n');
+    fs.writeFileSync(path.join(root, "node_modules/.bin/bombadil"), `#!/usr/bin/env node
+const fs = require("node:fs");
+const first = !fs.existsSync("explorations");
+if (first) fs.linkSync("node_modules/.bin/quint", "second-install-quint");
+fs.appendFileSync("explorations", "explored\\n");
+if (!first) { ${secondRun} }
+const actions = fs.readFileSync("explorations", "utf8").split("\\n").length;
+for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
+`, { mode: 0o755 });
+    const retry = await exec(process.execPath, ["--input-type=module", "--eval", `
+      import { main } from "./vibestack/pipeline.ts";
+      await main(["check", "--json"]);
+    `], root, { ...process.env, CHROME: process.execPath });
+    return { retry, explorations: read("explorations", root) };
+  };
+  const exploringPlatform = { skip: !["linux-x64", "linux-arm64", "darwin-arm64"].includes(`${process.platform}-${process.arch}`) };
+
+  test("a verifier install during the exploration retries the check, whose second exploration agrees with the pass already shown", exploringPlatform, async () => {
+    const { retry, explorations } = await exploreRetried("");
+    assert.equal(retry.stderr, "", retry.stdout);
+    assert.equal(explorations, "explored\nexplored\n");
+    const rows = retry.stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
+    assert.deepEqual(rows.slice(0, -1), rows.at(-1).results);
+    assert.deepEqual(rows.filter((row) => row.stage === "explore").map((row) => [row.ok, row.summary]),
+      [[true, `index.html: 2 actions in ${profile("normal").explore} s broke no property of Bombadil's defaults (pnpm run start)`]]);
+  });
+
+  test("a retried exploration that no longer holds never agrees with the pass already shown", exploringPlatform, async () => {
+    const { retry } = await exploreRetried('console.error("the page broke"); process.exit(1);');
+    assert.match(retry.stderr, /tool installation changed/, retry.stdout);
   });
 
   test("usage lists every command, check --json prints a line for each result and then the whole answer, and gen runs under the project's lock", async () => {
@@ -5292,6 +5364,13 @@ assert.equal((await other).status, 0);
       `globalThis["queueMicrotask"](later);`,
       "// eslint-disable-next-line no-undef -- a global the page defines",
     ]), ["6 code/comments", "7 code/comments", "8 code/comments", "9 code/comments", "10 code/effects", "11 code/effects", "12 code/effects", "13 no-console", "14 code/effects", "15 code/effects"]);
+    const quoted = '"Funded by" lists finalized deposits';
+    const quotedFile = "spec/quoted.md";
+    const quotedCitations = [`// ${quotedFile}, "${quoted}"; ${specFile}, "${ruleHeading}"`, `it('funds (${quotedFile}, "${quoted}")', () => {})`];
+    assert.deepEqual(await found("template/apps/app/src/probe.vibe", quotedCitations.slice(0, 1)), []);
+    const quotedSpec = parseSpec(project, quotedFile, ruleSpec("pure val funded: bool = true", quoted));
+    assert.deepEqual(quotedCitations.flatMap((line) => fileCitations("test/probe.test.vibe", line)).map((c) => c.heading), [quoted, ruleHeading, quoted]);
+    assert.deepEqual(missingCitations([quotedSpec], fileCitations("test/probe.test.vibe", quotedCitations[1])), []);
     assert.deepEqual([...new Set(await found("template/apps/app/src/probe.vibe", [
       "const clock = { setTimeout: () => undefined }",
       "const capture = { setTimeout: globalThis.setTimeout }",

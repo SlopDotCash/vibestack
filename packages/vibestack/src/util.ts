@@ -394,13 +394,14 @@ const prosePattern = (specDir: string) => {
 };
 
 /** A package and the workspace packages it depends on, and theirs, each once: by its real directory and the name it is depended on by. */
-export function workspacePackages(root: string): { directory: string; name: string }[] {
+export function workspacePackages(root: string, observe?: (directory: string) => void): { directory: string; name: string }[] {
   const found = new Map<string, string>();
   const pending = [{ directory: root, name: "." }];
   for (const { directory, name } of pending) {
     const from = fs.realpathSync(directory);
     if (found.has(from)) continue;
     found.set(from, name);
+    observe?.(from);
     const pkg = manifest(from);
     for (const [dependency, version] of Object.entries({ ...pkg.peerDependencies, ...pkg.devDependencies, ...pkg.dependencies, ...pkg.optionalDependencies }).sort(([a], [b]) => a.localeCompare(b))) {
       const at = path.join(from, "node_modules", dependency);
@@ -409,9 +410,6 @@ export function workspacePackages(root: string): { directory: string; name: stri
   }
   return [...found].map(([directory, name]) => ({ directory, name }));
 }
-
-/** A relative module a script names, by import, export or `import()`. */
-const SPECIFIER = /(?:\bfrom\s+|\bimport\s*\(\s*|^\s*import\s+)["'](\.\.?\/[^"']+)["']/gm;
 
 /**
  * A fingerprint of what a package's tests or its typecheck read: its files but `PROSE` and the simulations' traces, and
@@ -427,7 +425,8 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
   const served = (file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((dir) => file.startsWith(`${dir}/`));
   const update = (from: string, file: string, checkGenImport: boolean): boolean => {
     const full = path.join(from, file);
-    const hasGenImport = (text: string) => [...text.matchAll(SPECIFIER)].some(([, to]) => path.posix.join(path.posix.dirname(file), to).startsWith("gen/"));
+    const hasGenImport = (text: string) => tsApi().preProcessFile(text, true, true).importedFiles
+      .some(({ fileName }) => /^\.\.?\//.test(fileName) && path.posix.join(path.posix.dirname(file), fileName).startsWith("gen/"));
     const entry = statEntry(full, checkGenImport ? hasGenImport : undefined);
     if (!entry) throw new Error(`ENOENT: no such file or directory, open '${full}'`);
     hash.update(`${file}\0${entry.sha}\0`);
@@ -468,11 +467,12 @@ export const testReceipt = (root: string, mode: TestProfile = "normal") => path.
 const specDirContext = new AsyncLocalStorage<string>();
 export const withSpecDir = <T>(specDir: string, run: () => T): T => specDirContext.run(specDir, run);
 
+const QUOTED_HEADING = '(?:[^"]|"(?=[^\\s"\';),`])[^"]*")+';
 const citationMatchers = new Map<string, { global: RegExp; test: RegExp }>();
 function citationMatcher(specDir: string) {
   let entry = citationMatchers.get(specDir);
   if (!entry) {
-    const source = `(?<![\\w/.-])(${escapeRegex(specDir)}\\/(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]+\\.md), "([^"]+)"`;
+    const source = `(?<![\\w/.-])(${escapeRegex(specDir)}\\/(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]+\\.md), "(${QUOTED_HEADING})"`;
     entry = { global: new RegExp(source, "g"), test: new RegExp(source) };
     citationMatchers.set(specDir, entry);
   }
