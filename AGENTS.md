@@ -59,6 +59,8 @@ run on a remote box. Use them exactly as usual:
   back when it exits; commit and push locally as usual.
 - There may be no local `node_modules`: run tools through pnpm (`pnpm exec vitest`), and
   prefix any other heavy command with `vsr` (`vsr node <script>`).
+- `pnpm exec vibestack worktrees`, `clean` and `remote` manage this machine and run
+  here, from a local install: `VIBESTACK_REMOTE=off pnpm install` makes one.
 - A dev server prints `[remote] http://localhost:PORT`; open that URL.
 - Exit code 75 means no box was available: report it; `VIBESTACK_REMOTE=off` runs one
   command locally.
