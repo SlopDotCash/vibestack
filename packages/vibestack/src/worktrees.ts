@@ -42,6 +42,7 @@ const CLASSES = {
   current: { does: "keep", why: "this shell is in it" },
   moved: { does: "repair", why: "moved with its repository; `git worktree repair` relinks it" },
   locked: { does: "keep", why: "locked" },
+  holds: { does: "keep", why: "another worktree is inside it, and removing it would delete that one's files" },
   offline: { does: "keep", why: "on a disk that is not there now" },
   prunable: { does: "remove", why: "its directory is gone" },
   stranded: { does: "keep", why: "its directory is gone, but its HEAD holds commits no branch, tag or remote has" },
@@ -66,6 +67,7 @@ interface Facts {
   main: boolean;
   current: boolean;
   locked?: string;
+  holds?: string;
   relink?: string;
   missing: boolean;
   offline: boolean;
@@ -98,6 +100,7 @@ function classify(w: Facts, now: number, idleDays: number): { class: Class; deta
   if (w.current) return { class: "current" };
   if (w.relink) return { class: "moved", detail: w.relink === w.path ? undefined : `now at ${tilde(w.relink)}` };
   if (w.locked !== undefined) return { class: "locked", detail: w.locked || undefined };
+  if (w.holds) return { class: "holds", detail: tilde(w.holds) };
   if (w.missing && w.offline) return { class: "offline" };
   if (w.missing && w.stranded) return { class: "stranded", detail: `\`git branch <name> ${w.head}\` keeps its ${w.stranded} commit${w.stranded === 1 ? "" : "s"}` };
   if (w.missing) return { class: "prunable" };
@@ -356,6 +359,7 @@ async function inventory(cwd: string, options: { network: boolean; idleDays: num
   ]);
   const longLived = (branch: string | undefined) => Boolean(branch && (LONG_LIVED.test(branch) || branch === baseBranch));
   const now = Date.now();
+  const present = listed.filter((w) => fs.existsSync(w.path)).map((w) => real(w.path));
   const worktrees = await pool(listed, async (w): Promise<Worktree> => {
     const isMain = w.path === main;
     const admin = admins.get(real(w.path));
@@ -370,6 +374,7 @@ async function inventory(cwd: string, options: { network: boolean; idleDays: num
     ]);
     const facts: Facts = {
       path: w.path, head, branch: w.branch, main: isMain, current: !isMain && real(w.path) === current, locked: w.locked, relink,
+      holds: present.find((inside) => within(real(w.path), inside)),
       missing, offline: missing && !confirmedMissing(w.path), dirty: status.trim() !== "", unpushed, stranded, gone: Boolean(w.branch && gone.has(w.branch)),
       ...times(admin),
     };
