@@ -244,8 +244,10 @@ const checkRuns = globalThis as typeof globalThis & { [CHECK_RUN]?: number };
  * model are skipped, and said to be, because their failures would only restate
  * the first one. `accept` is "reviews" to record reconciled stories, rules and
  * contracts, or "unproved" to record the obligations that are simulated but not
- * proved; either way nothing remembered from an earlier run is used. Only one
- * check or accept runs in a project at a time; another is refused.
+ * proved. Either way it reads the same remembered results a check does: every
+ * entry is keyed by the tools and all the inputs it was computed from, so only
+ * what changed since the last check or accept runs again. Only one check or
+ * accept runs in a project at a time; another is refused.
  */
 export async function check(root: string, accept: false | "reviews" | "unproved" = false, log?: (result: Result) => void, mode: TestProfile = "normal"): Promise<{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string> }> {
   // The tests stage names the project that is checking: checking it again from its tests, or from an owner's, which are
@@ -560,8 +562,11 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
   const report = (r: Result) => { allOk &&= r.ok; log(r); };
   const skip = (stages: string, why: string) => report({ ok: true, stage: "skipped", summary: `${stages}: ${why}`, detail: "" });
   const config = loadConfig(root);
-  /** The cache entries this run uses stay; recent entries of other branches and profiles survive pruning. */
-  const memory: Memory = { root, fresh: !!accept || mode === "nightly", used: new Set() };
+  /**
+   * The cache entries this run uses stay; recent entries of other branches and profiles survive pruning. An accept
+   * reads them as a check does, since each is keyed by everything that decides it; only a nightly check recomputes.
+   */
+  const memory: Memory = { root, fresh: mode === "nightly", used: new Set() };
   let specs: Spec[];
   let srcFiles: SrcFile[];
   const proofInputs = () => proofFiles(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]);
@@ -874,7 +879,7 @@ const COMMANDS = [
   ["check", "[<directory>] [--json] [--nightly] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --timings prints phase durations"],
   ["watch", "[<directory>]", "check again whenever spec/, src/, test/ or tsconfig.json changes"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
-  ["accept", "[<directory>] [unproved]", "record what was reviewed, or the obligations that are simulated only"],
+  ["accept", "[<directory>] [unproved] [--timings]", "record what was reviewed, or the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
   ["init", "[<directory>] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks (postinstall-safe)"],
@@ -1118,7 +1123,7 @@ export async function main(argv = process.argv.slice(2)) {
     const options: Record<string, string[]> = {
       check: ["--json", "--nightly", "--timings"],
       gen: ["--if-valid"],
-      accept: ["unproved"],
+      accept: ["unproved", "--timings"],
       watch: [],
       link: [],
       doctor: ["--install-dafny"],
@@ -1149,10 +1154,10 @@ export async function main(argv = process.argv.slice(2)) {
       } finally {
         release();
       }
-    } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"]))) {
+    } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"], ["--timings"], ["unproved", "--timings"], ["--timings", "unproved"]))) {
       const json = args.includes("--json");
-      const timings = command === "check" && args.includes("--timings");
-      const accept = command === "check" ? false : args[0] === "unproved" ? "unproved" : "reviews";
+      const timings = args.includes("--timings");
+      const accept = command === "check" ? false : args.includes("unproved") ? "unproved" : "reviews";
       const finishTimings = timings ? startPhaseTimings() : undefined;
       try {
         const { ok, results, next } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");

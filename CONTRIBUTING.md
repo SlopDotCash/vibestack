@@ -247,7 +247,8 @@ in the same Node process. Use a persistent cache directory writable only
 by trusted runs. It holds
 the completed Quint, LemmaScript, and Dafny actions, keyed by the installed
 tools and their inputs. The project directory holds its lock, generated files,
-and stage results. An acceptance or nightly check always reads fresh inputs.
+and stage results. An acceptance reuses the results a check remembered for the same
+inputs; a nightly check always recomputes them.
 
 To precompute normal-profile simulations for a subset of a disposable project,
 use `precomputeSimulations(projectDirectory, readSpecs(projectDirectory), moduleNames)`

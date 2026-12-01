@@ -771,6 +771,39 @@ const isUnsure = () => unsure;
 const code = (files: string[]) => sha(...files.sort().map((f) => `${f}\0${tools.get(f)?.code}`)).slice(0, 12);
 /** Every tool's script, where it is: a page that runs one of them may run any (explore.ts, `pageInputs`). */
 export const toolScripts = () => [...tools.keys()].map((f) => path.join(import.meta.dirname, f));
+/**
+ * The same tools in the vibestack package's other build, where this is that package and it has one: `dist/` beside
+ * `src/`, or `src/` beside `dist/`. A page reaches either, as the package's bin and exports run the built one while a
+ * checkout runs the source. Its scripts are the tools, not page code, and what a page that reaches them reads is the
+ * whole build, by its bytes: a build of other code than this, stale or not, is another page. The digest is undefined
+ * for a build that is gone or holds anything but files and directories.
+ */
+export function otherToolBuild(): { scripts: Set<string>; digest: () => string | undefined } | undefined {
+  const root = path.dirname(import.meta.dirname);
+  const layer = path.basename(import.meta.dirname);
+  if (layer !== "src" && layer !== "dist") return undefined;
+  try {
+    if (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).name !== "vibestack") return undefined;
+  } catch {
+    return undefined;
+  }
+  const dir = path.join(root, layer === "src" ? "dist" : "src");
+  const extension = layer === "src" ? ".js" : ".ts";
+  if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const scripts = new Set([...tools.keys()].map((file) => fs.realpathSync(dir) + path.sep + file.slice(0, -ext.length) + extension));
+  const digest = () => {
+    if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+    const entries = fs.readdirSync(dir, { recursive: true, withFileTypes: true });
+    if (entries.some((entry) => !entry.isDirectory() && !entry.isFile())) return undefined;
+    const hash = createHash("sha256");
+    for (const file of entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name)).sort()) {
+      const bytes = fs.readFileSync(file);
+      hash.update(`${path.relative(dir, file).split(path.sep).join("/")}\0${bytes.length}\0`).update(bytes);
+    }
+    return hash.digest("hex");
+  };
+  return { scripts, digest };
+}
 /** The code of every tool, which such a page reads. */
 export const toolsCode = () => code([...tools.keys()]);
 /** The scripts that run when these do. */
@@ -994,8 +1027,8 @@ export function store(memory: Memory, raw: Entry, value: unknown, source?: { pro
 
 /**
  * `produce()`, or what it returned the last time for the same key, if that was
- * worth keeping. This is what keeps a check proportional to what changed. The
- * cache is a convenience: `accept` never reads it. Every entry read or written is recorded as used, so that a
+ * worth keeping. This is what keeps a check, and an accept, proportional to what changed; only a nightly check
+ * reads none of it. Every entry read or written is recorded as used, so that a
  * full check keeps its results while pruning older branches and profiles. A result also names the entries its
  * producer used, the runs of tools beneath it, and a hit keeps those in use too: a change to these tools asks for the
  * result again, and finds the runs still there. Work delayed by a queue reads the same entry once more on admission.

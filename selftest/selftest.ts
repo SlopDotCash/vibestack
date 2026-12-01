@@ -2520,6 +2520,10 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     const counted = copyOfProject("test/drivers/index.ts", (s) => `import { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(ran)}, "x");\n${s}`);
     const driverRuns = async () => { await run(counted); return fs.readFileSync(ran, "utf8").length; };
     assert.deepEqual([await driverRuns(), await driverRuns()], [1, 1]);
+    // Accepting what was just checked reruns nothing that has not changed: the driver's run is remembered, as for a check.
+    const signed = await run(counted, "reviews");
+    assert.deepEqual(signed.failed, [], signed.text);
+    assert.equal(fs.readFileSync(ran, "utf8").length, 1, "accept reuses the driver run the check remembered");
     fs.writeFileSync(path.join(counted, "src/app.vibe"), read("src/app.vibe", counted).replace("{ type Order,", "{ type Event, type Order,").replace("const event = try decodeEvent(input)", "const event = input as Event"));
     assert.deepEqual([await driverRuns(), await driverRuns()], [2, 3]);
   });
@@ -3266,8 +3270,19 @@ function eachCheck() {
     fs.mkdirSync(path.join(root, "dist"));
     fs.writeFileSync(path.join(root, "dist/skill-links.js"), 'const alias = import.meta.dirname; export const dir = path.resolve(alias, "../");');
     fs.writeFileSync(path.join(root, "runs/src/main.ts"), 'import "../../dist/skill-links.js";');
-    const built = await checked('const { pageInputs } = await import("./src/explore.ts"); console.log(JSON.stringify([pageInputs("runs"), typeof pageInputs("plain")]));');
-    assert.deepEqual(built, [null, "string"], "a built tool with a caller-dependent directory is uncacheable and an unrelated page remains cacheable");
+    fs.writeFileSync(path.join(root, "dist/built-only.js"), "export default 1;");
+    // The built copy of the tools is the tools, not page code: what it resolves is not followed, and the page is keyed by every byte of the build.
+    const built = await checked(`
+      const { pageInputs } = await import("./src/explore.ts");
+      const key = pageInputs("runs"), plain = pageInputs("plain");
+      const again = pageInputs("runs");
+      fs.appendFileSync("dist/built-only.js", "export const a=1;");
+      const changedHelper = pageInputs("runs");
+      fs.appendFileSync("dist/skill-links.js", "export const b=2;");
+      const changedEntry = pageInputs("runs");
+      console.log(JSON.stringify([typeof key, key === again, key !== changedHelper, changedEntry !== changedHelper, pageInputs("plain") === plain]));
+    `);
+    assert.deepEqual(built, ["string", true, true, true, true], "a page reaching the built tools is cacheable, keyed by the whole build, and an unrelated page is unaffected by it");
   });
 
   test("a process that outlives a reinstall of Quint, as watch does, keys what it runs and simulates by the Quint installed now, and remembers its runs again", { skip: process.platform === "win32" }, async () => {
