@@ -7,7 +7,7 @@
   },
   "packageManager": "pnpm@10.24.0",
   "scripts": {
-    "dev": "turbo run dev //#studio",
+    "dev": "turbo run dev //#studio --continue=always",
     "dev:cf": "ALCHEMY_FAST_DISTILLED=1 alchemy dev",
     "studio": "spec studio",
     "cli": "node packages/cli/src/main.ts",

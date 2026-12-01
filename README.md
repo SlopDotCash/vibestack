@@ -92,6 +92,8 @@ pnpm dev
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and, with `signOff` on, sign off directly in the browser.
 
+`pnpm dev` writes `gen/` before it starts the app's Vite server beside Studio. Then save a spec in any editor: Studio stops a check still running and checks again, and a check writes `gen/` before anything else, only the files whose text changed, so Vite serves the new modules without a rebuild while simulation, proofs and tests run behind it. A spec that is not valid keeps its last good modules in `gen/`, so the app keeps running until it is fixed. An edit made in Studio's page reaches `gen/` once it is published. Without Studio, `pnpm exec spec watch` does the same in a terminal, and writes `gen/` in its own warm process before each check.
+
 ## Add to an existing project
 
 `vibestack init` is non-destructive and auto-detects `vibelang` vs. plain `typescript` mode (pass `--mode vibelang|typescript|specs-only` or `--exclude <dirs>` to customize):
@@ -150,12 +152,13 @@ and runs `pnpm accept`. Obligations that are simulated only are recorded by
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`; adds one under `.worktrees/` on a branch of its own, or records why one exists |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes them and relinks worktrees of a moved repository |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
-| `pnpm dev` | Starts Vibestack Studio and every workspace package's `dev` script together |
+| `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together; a saved spec change reaches the running app without a rebuild |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check [<dir>] [--json] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
+| `pnpm exec spec watch [<dir>]` | Writes `gen/` whenever the spec changes, then checks; a newer change to the spec stops that check and starts again |
 | `pnpm accept [<dir>] [unproved]` | With `"signOff": true`, the user's sign-off: checks afresh and records reviewed rules in `spec/lock.json`; off, says the check records them. `unproved` records the obligations that are simulated only |
 | `pnpm new [<path>]` | Fills an empty root spec or creates a starter `spec/<path>/index.md` |
 | `pnpm cli <command> [--json]` | Runs project CLI subcommands (`packages/cli`); `pnpm cli --help` lists registered levers |

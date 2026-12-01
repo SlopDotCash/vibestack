@@ -1,5 +1,5 @@
 // Shared bounded execution for the Quint, TypeScript, test and proof stages.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess, type StdioOptions } from "node:child_process";
 import { addAbortListener } from "node:events";
 import fs from "node:fs";
 import os, { availableParallelism } from "node:os";
@@ -334,8 +334,8 @@ function endsWithTheCheck(child: ChildProcess, name: NodeJS.Signals) {
   for (const over of ["close", "error"] as const) child.once(over, () => ending.delete(child));
 }
 
-export function startAttached(exe: string, args: string[], cwd: string) {
-  const child = spawn(exe, args, { cwd, stdio: "inherit", detached: !WINDOWS });
+export function startAttached(exe: string, args: string[], cwd: string, stdio: StdioOptions = "inherit") {
+  const child = spawn(exe, args, { cwd, stdio, detached: !WINDOWS });
   endsWithTheCheck(child, "SIGTERM");
   return child;
 }

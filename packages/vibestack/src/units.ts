@@ -23,15 +23,17 @@ const ANNOTATIONS = ["backend", "pure", "requires", "ensures", "invariant", "dec
  * watches gen/ hears of what changed alone; what the generation did not write is swept away (`mirrorGen`).
  */
 const generations = new Map<string, Set<string>>();
-function put(root: string, file: string, text: string, staged?: Map<string, string>) {
+function put(root: string, file: string, text: string, staged?: Map<string, string>): boolean {
   if (staged) {
     staged.set(file, text);
-    return;
+    return false;
   }
   generations.get(root)?.add(file);
   let was: string | undefined;
   try { was = fs.readFileSync(file, "utf8"); } catch { was = undefined; }
-  if (was !== text) fs.writeFileSync(file, text);
+  if (was === text) return false;
+  fs.writeFileSync(file, text);
+  return true;
 }
 
 /**
@@ -45,7 +47,11 @@ function genDir(root: string, staged?: Map<string, string>): string {
   return dir;
 }
 
-export function publishGen(root: string, staged: ReadonlyMap<string, string>) {
+/**
+ * Write what a generation staged, only the files whose text changed, and return them. gen/traces, the simulations'
+ * scratch (simulate.ts), is cleared only when a file changed: then a model may have, and what was simulated of it is stale.
+ */
+export function publishGen(root: string, staged: ReadonlyMap<string, string>): string[] {
   const changed = new Map<string, string | undefined>();
   const dir = path.join(root, "gen");
   const existed = fs.existsSync(dir);
@@ -66,7 +72,7 @@ export function publishGen(root: string, staged: ReadonlyMap<string, string>) {
       changed.set(file, saved);
       writeWhole(file, text);
     }
-    fs.rmSync(path.join(root, SIMULATIONS), { recursive: true, force: true });
+    if (changed.size) fs.rmSync(path.join(root, SIMULATIONS), { recursive: true, force: true });
   } catch (error) {
     for (const [file, previous] of changed) {
       if (previous) fs.renameSync(previous, file);
@@ -78,6 +84,7 @@ export function publishGen(root: string, staged: ReadonlyMap<string, string>) {
   }
   if (undo) fs.rmSync(undo, { recursive: true, force: true });
   generations.set(root, new Set(staged.keys()));
+  return [...changed.keys()];
 }
 
 /** Quint's errors, at their places in the Markdown: tangling keeps line numbers. */
@@ -138,10 +145,11 @@ function packageFaceInfo(dir: string): PackageFaceInfo {
  * Into `to`, the gen/ of the package in `dir`, what gen/<name>.ts (`text`) is for its shell: the Effect adapter, whose
  * `Machine` key carries the package's name, and the React hook where the package depends on react.
  */
-function writeFaces(root: string, dir: string, to: string, spec: Spec, text: string, staged?: Map<string, string>, info = packageFaceInfo(dir)) {
-  put(root, path.join(to, `${spec.name}.effect.vibe`), effectAdapter(spec.name, spec.file, text, info.ns), staged);
+function writeFaces(root: string, dir: string, to: string, spec: Spec, text: string, staged?: Map<string, string>, info = packageFaceInfo(dir)): string[] {
+  const faces = new Map([[path.join(to, `${spec.name}.effect.vibe`), effectAdapter(spec.name, spec.file, text, info.ns)]]);
   const hook = info.hasReact && reactHook(spec.name, spec.file, text);
-  if (hook) put(root, path.join(to, `${spec.name}.react.ts`), hook, staged);
+  if (hook) faces.set(path.join(to, `${spec.name}.react.ts`), hook);
+  return [...faces].filter(([file, face]) => put(root, file, face, staged)).map(([file]) => file);
 }
 
 /**
@@ -162,19 +170,24 @@ function namespace(dir: string, name: unknown): string {
  * Each owner's gen/, from the root's: the modules of its specs and of every spec they import, under the root's module
  * names, with the types their drivers are written to, so that a package imports only from its own gen/. The Effect
  * adapter and the React hook are written for the owner (`writeFaces`): that is the package the service runs in.
- * A module not generated, because its spec is not valid, is not there. This ends a generation: what it did not write,
- * in the root's gen/ or an owner's, is removed, so that nothing stale survives a rename; but for gen/traces, where this
- * check's simulations write what they run (simulate.ts), still running as this does, and which the next generation
- * begins by removing.
+ * A spec that is not valid keeps the modules its last generation wrote (`keepLast`). This ends a generation and returns
+ * the files it changed: what it did not write or keep, in the root's gen/ or an owner's, is removed, so that nothing
+ * stale survives a rename; but for gen/traces, where this check's simulations write what they run (simulate.ts), still
+ * running as this does, and which the next check begins by removing.
  */
-export function mirrorGen(root: string, specs: Spec[], scope?: { scratch: string; ownerDir: string }) {
+export function mirrorGen(root: string, specs: Spec[], scope?: { scratch: string; ownerDir: string }): string[] {
   const output = scope?.scratch ?? root;
+  const wrote: string[] = [];
   const written = generations.get(output) ?? new Set<string>();
   generations.set(output, written);
   written.add(path.join(output, SIMULATIONS));
   const sweep = (dir: string) => {
     if (!fs.existsSync(dir)) return;
-    for (const f of fs.readdirSync(dir)) if (!written.has(path.join(dir, f))) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+    for (const f of fs.readdirSync(dir)) {
+      if (written.has(path.join(dir, f))) continue;
+      fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+      wrote.push(path.join(dir, f));
+    }
     if (!fs.readdirSync(dir).length) fs.rmSync(dir, { recursive: true });
   };
   const from = path.join(output, "gen");
@@ -194,18 +207,30 @@ export function mirrorGen(root: string, specs: Spec[], scope?: { scratch: string
       for (const f of [...files, "package.json", ...files.some((f) => f.endsWith(".conformance.ts")) ? ["_conformance.ts"] : []]) {
         const text = fs.readFileSync(path.join(from, f), "utf8");
         copied.set(f, text);
-        put(output, path.join(to, f), text);
+        if (put(output, path.join(to, f), text)) wrote.push(path.join(to, f));
       }
     }
     const ownerDir = path.join(root, dir);
     const info = files.length ? packageFaceInfo(ownerDir) : undefined;
     for (const spec of specs) {
       const tsText = copied.get(`${spec.name}.ts`);
-      if (tsText !== undefined) writeFaces(output, ownerDir, to, spec, tsText, undefined, info);
+      if (tsText !== undefined) wrote.push(...writeFaces(output, ownerDir, to, spec, tsText, undefined, info));
     }
     sweep(to);
   }
   generations.delete(output);
+  return wrote;
+}
+
+/**
+ * The modules a spec's last generation wrote to gen/, kept by the generation running now, which could not generate them
+ * again: the spec is not valid. An application running from gen/ keeps its last good module while the spec is edited,
+ * and no stage reads it, since a check stops at the model.
+ */
+export function keepLast(output: string, name: string) {
+  const dir = path.join(output, "gen");
+  const written = generations.get(output);
+  if (written && fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.startsWith(`${name}.`)) written.add(path.join(dir, f));
 }
 
 /**

@@ -4141,7 +4141,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const bare = await runCli(script, root);
     assert.deepEqual([bare.status, bare.stdout, bare.stderr], [2, "", help.stdout]);
     const lines = (await runCli(script, root, "check", "--json")).stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
-    assert.deepEqual(Object.keys(lines.at(-1)), ["ok", "results", "next"]);
+    assert.deepEqual(Object.keys(lines.at(-1)), ["ok", "results", "next", "wrote"]);
     assert.deepEqual(lines.slice(0, -1), lines.at(-1).results);
     // A manifest that is not JSON is a result like any other, not an exception on the way to the scripts it names.
     fs.writeFileSync(path.join(root, "package.json"), "{");
@@ -4755,6 +4755,31 @@ await win.close();
       fs.writeFileSync(manifestPath, original);
       fs.appendFileSync(path.join(root, "spec/door.md"), "\nWatch recovery note.\n");
       await watch.waitFor(() => watch.checks() >= 2);
+    } finally {
+      await watch.stop();
+    }
+  });
+
+  test("spec watch writes gen/ before it checks, a change to the spec stops a check still running and writes gen/ again, and a spec that is not valid keeps the last good gen/", async () => {
+    const blocking = "node -e \"require('node:fs').writeFileSync('testing', ''); setTimeout(() => {}, 60000)\"";
+    const root = fixtures(["door"], (f) => Object.assign(f, {
+      "package.json": JSON.stringify({ name: "watch-first", private: true, type: "module", scripts: { test: blocking } }),
+    }));
+    const testing = path.join(root, "testing");
+    const generated = path.join(root, "gen/door.ts");
+    const watch = watching(root);
+    try {
+      await watch.waitFor(() => fs.existsSync(testing));
+      assert.match(watch.said.output, /^\n--- .+ ---\ngen\/: \d+ files changed \([\d.]+s\)\n/);
+      fs.rmSync(testing);
+      fs.writeFileSync(path.join(root, "spec/door.md"), read("selftest/fixtures/door.md").replace("opened: 0, alarm: false }", "opened: 0, alarm: true }"));
+      await watch.waitFor(() => fs.existsSync(testing) && /alarm: true/.test(fs.readFileSync(generated, "utf8")));
+      assert.match(watch.said.output, /the spec changed: the check stops, and starts again after gen\/\n[\s\S]*\ngen\/: \d+ files changed/);
+      assert.equal(watch.checks(), 0, "the check that read the old spec never reported");
+      fs.writeFileSync(path.join(root, "spec/door.md"), read("selftest/fixtures/door.md").replace("opened: 0, alarm: false }", "opened: 0, alarm: onn }"));
+      await watch.waitFor(() => /✗ model +spec\/door\.md is not a valid model/.test(watch.said.output));
+      assert.match(watch.said.output, /gen\/ is unchanged: /);
+      assert.match(fs.readFileSync(generated, "utf8"), /alarm: true/, "the check after it keeps the last good module too");
     } finally {
       await watch.stop();
     }

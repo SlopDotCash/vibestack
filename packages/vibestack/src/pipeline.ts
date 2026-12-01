@@ -1,16 +1,18 @@
 import { InstallationChanged } from "./installed.ts";
 // The spec pipeline and command line, which spec.ts runs. Parsing, review, generation, simulation and proof each have one implementation.
 import { channel } from "node:diagnostics_channel";
+import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import type { Model } from "./gen.ts";
 import { conformance, type Machine } from "./conform.ts";
 import { explore } from "./explore.ts";
 import { abandonedProof, ensuresOf, LIB_FILE, libraryFor, proofPaths, prove, type Offered, type Proof } from "./prove.ts";
-import { run, tryLock } from "./run.ts";
+import { run, startAttached, tryLock } from "./run.ts";
 import { cacheDirectory, loadConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport } from "./doctor.ts";
 import { cleanCommand, worktreesCommand } from "./worktrees.ts";
@@ -19,7 +21,7 @@ import { formatUpgradeResult, initProject, linkAgents, upgradeProject, type Init
 import { readSpecs, badSpecName, specFiles, specName, isStd, located, type Spec } from "./parse.ts";
 import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, pendingSpecs, moved, showPending, showRecorded, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
 import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, isActionEntry, withStableInstallation, type Memory } from "./cache.ts";
-import { generated, mirrorGen, publishGen, typecheckAll, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
+import { generated, keepLast, mirrorGen, publishGen, typecheckAll, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
 import { simulation, type Simulation } from "./simulate.ts";
 import { runTasks } from "./tasks.ts";
 import { tests } from "./testing/check.ts";
@@ -46,7 +48,7 @@ const heldExploration = (row: Result) => row.stage === "explore" && row.ok && /^
 const agrees = (row: Result, shown: Result) => isDeepStrictEqual(row, shown)
   || (heldExploration(row) !== undefined && heldExploration(row) === heldExploration(shown)
     && isDeepStrictEqual({ ...row, summary: "" }, { ...shown, summary: "" }));
-export const show = ({ ok, stage, summary, detail }: Result) => `${stage === "skipped" ? "-" : ok ? "✓" : "✗"} ${stage.padEnd(9)} ${summary}${detail ? "\n" + detail.trimEnd() : ""}`;
+export const show = ({ ok, stage, summary, detail }: Pick<Result, "ok" | "summary" | "detail"> & { stage: string }) => `${stage === "skipped" ? "-" : ok ? "✓" : "✗"} ${stage.padEnd(9)} ${summary}${detail ? "\n" + detail.trimEnd() : ""}`;
 
 /** How a review result that recorded nothing, because a file the check read changed during the run, begins. */
 const SOURCES_CHANGED = "sources changed while the check ran";
@@ -91,8 +93,8 @@ function lockProject(root: string, cache = cacheDirectory(root)): () => void {
 }
 
 /**
- * Each spec's module written to gen/: its model as it is generated, or why it has none. The owners' gen/ follows once
- * every module is written (units.ts, `mirrorGen`).
+ * Each spec's module written to gen/: its model as it is generated, or why it has none, and then its last module stays
+ * (units.ts, `keepLast`). The owners' gen/ follows once every module is written (units.ts, `mirrorGen`).
  */
 async function* generating(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>): AsyncGenerator<{ spec: Spec; model: Model; error?: undefined } | { spec: Spec; model?: undefined; error: Error }> {
   const models = new Map<string, Model>();
@@ -105,7 +107,10 @@ async function* generating(memory: Memory, specs: Spec[], output = memory.root, 
       const missing = spec.imports.find((i) => !models.has(i));
       if (missing) return { spec, error: new Error(`it imports ${missing}, which is not a valid model`) };
       return typed.get(spec.name)!.then((ir) => ({ spec, model: generated(output, spec, ir, models, staged) })).catch((error: Error) => ({ spec, error }));
-    })();
+    })().then((done) => {
+      if ("error" in done && !staged) keepLast(output, spec.name);
+      return done;
+    });
     void task.catch(() => {});
     built.set(spec.name, task);
   }
@@ -858,7 +863,7 @@ export function newSpec(root: string, name = ""): string {
 /** Every command: what follows its name, and what it does. */
 const COMMANDS = [
   ["check", "[<directory>] [--json] [--nightly] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --timings prints phase durations"],
-  ["watch", "[<directory>]", "check again whenever spec/, src/, test/ or tsconfig.json changes"],
+  ["watch", "[<directory>]", "write gen/ whenever spec/ changes, and check again whenever spec/, src/, test/ or tsconfig.json changes"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
   ["accept", "[<directory>] [unproved]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
@@ -880,39 +885,111 @@ const COMMANDS = [
 ];
 const USAGE = `usage: spec <command>\n\n${COMMANDS.map(([name, args, does]) => `  ${`${name} ${args}`.padEnd(40)}  ${does}`).join("\n")}`;
 
+/** How a check in a process of its own ended: stopped by a newer change, with its answer, or without one, as its errors say. */
+type CheckRound = { kind: "stopped" } | { kind: "answered"; next: string; wrote: Map<string, string> } | { kind: "unanswered" };
+
+/** A line of `spec check --json` from the project at `root`: a result as it is reported, the whole answer last, or neither. */
+function heard(root: string, line: string): { kind: "result"; result: Parameters<typeof show>[0] } | { kind: "answer"; next: string; wrote: Map<string, string> } | { kind: "other" } {
+  let said: unknown;
+  try { said = JSON.parse(line); } catch { return { kind: "other" }; }
+  if (!said || typeof said !== "object") return { kind: "other" };
+  if ("stage" in said && typeof said.stage === "string" && "ok" in said && typeof said.ok === "boolean" && "summary" in said && typeof said.summary === "string") {
+    return { kind: "result", result: { stage: said.stage, ok: said.ok, summary: said.summary, detail: "detail" in said && typeof said.detail === "string" ? said.detail : "" } };
+  }
+  if ("next" in said && typeof said.next === "string" && "wrote" in said && said.wrote && typeof said.wrote === "object") {
+    const wrote = Object.entries(said.wrote).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+    return { kind: "answer", next: said.next, wrote: new Map(wrote.map(([file, text]) => [path.join(root, file), text])) };
+  }
+  return { kind: "other" };
+}
+
+/** `spec check --json` in a process of its own, its results shown as `spec check` shows them; `started` hears of the process, to stop it. */
+function checkApart(root: string, started: (child: ChildProcess) => void): Promise<CheckRound> {
+  const child = startAttached(process.execPath, [path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`), "check", "--json", root], root, ["ignore", "pipe", "inherit"]);
+  started(child);
+  let answer: { next: string; wrote: Map<string, string> } | undefined;
+  createInterface({ input: child.stdout! }).on("line", (line) => {
+    const said = heard(root, line);
+    if (said.kind === "result") console.log(show(said.result));
+    else if (said.kind === "answer") answer = said;
+    else console.log(line);
+  });
+  return new Promise((settle) => {
+    child.once("error", (error) => { console.error(`the check could not be started: ${error.message}`); settle({ kind: "unanswered" }); });
+    child.once("close", (_, signal) => settle(signal === "SIGTERM" ? { kind: "stopped" } : answer ? { kind: "answered", next: answer.next, wrote: answer.wrote } : { kind: "unanswered" }));
+  });
+}
+
 /**
- * Check, then check again whenever a file changes in the root or an owner, outside its gen/ and the directories no stage
- * reads (util.ts, `UNREAD`): a missed change would leave a stale pass on screen, and a run that finds nothing changed
- * comes from the cache. One process stays warm between runs
- * (the compiler, the toolchain's fingerprint and the cache are already loaded), edits that arrive during a run start
- * one more run after it, and what is unchanged comes from the cache as in any check.
+ * Generate, then check, and again whenever a file changes in the root or an owner, outside its gen/ and the directories
+ * no stage reads (util.ts, `UNREAD`): a missed change would leave a stale pass on screen. Generation runs in this process,
+ * which stays warm, and changes only the files whose text changed, so an application's dev server reloads those modules
+ * alone; a spec that is not valid changes nothing, and the application keeps its last good modules. The check runs after
+ * it in a process of its own: a change to the spec stops it and starts again from generation; any other change waits for
+ * it, and one it made itself starts nothing. What is unchanged comes from the cache, as in any check.
  */
 async function watch(root: string) {
   let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** What changed since the last run began, by path, or undefined where a watcher could not say; and what that run wrote itself. */
+  let checking: ChildProcess | undefined;
+  let specRoot = path.join(root, "spec");
+  let ledger = ledgerFile(root);
+  let checkPid: number | undefined;
+  /**
+   * What changed since the last run began, by path, or undefined where a watcher could not say; and the text the last run
+   * knew of a file: each spec file's as the run began, and each file its check wrote itself. A file whose text is the one
+   * known is not a change, however late or often a watcher reports it.
+   */
   const pending = new Set<string | undefined>([undefined]);
-  let wrote = new Map<string, string>();
+  let known = new Map<string, string | undefined>();
   const text = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
-  /** Whether the run wrote `file` itself: the file as it left it, or the temporary a whole write (`writeWhole`) renamed into it. */
-  const ownWrite = (file: string) => (wrote.has(file) && wrote.get(file) === text(file))
-    || (/\.tmp$/.test(file) && !fs.existsSync(file) && [...wrote.keys()].some((written) => file.startsWith(`${written}.${process.pid}.`)));
+  /** Whether `file` is a temporary that a whole write (`writeWhole`) of the last check renamed into a file it wrote. */
+  const ownTemporary = (file: string) => /\.tmp$/.test(file) && !fs.existsSync(file) && [...known.keys()].some((written) => file.startsWith(`${written}.${checkPid}.`));
+  const changedText = (file: string) => !ownTemporary(file) && (!known.has(file) || known.get(file) !== text(file));
+  const specFiles = () => { try { return fs.readdirSync(specRoot, { recursive: true, encoding: "utf8" }).map((file) => path.join(specRoot, file)); } catch { return []; } };
+  const inSpec = (file: string) => !path.relative(specRoot, file).startsWith("..") && file !== ledger && !file.startsWith(`${ledger}.`);
+  /**
+   * Whether the spec changed, by a change a watcher named: only that stops a check. The review ledger a check records is
+   * not the spec. One no watcher could name is generated for, in case.
+   */
+  const respecified = () => [...pending].some((file) => file !== undefined && inSpec(file) && changedText(file));
+  const seconds = (since: number) => ((Date.now() - since) / 1000).toFixed(1);
   const once = async () => {
-    if (running) return;
     running = true;
-    while ([...pending].some((file) => file === undefined || !ownWrite(file))) {
-      pending.clear();
+    while ([...pending].some((file) => file === undefined || changedText(file))) {
       const started = Date.now();
       console.log(`\n--- ${new Date().toLocaleTimeString()} ---`);
       try {
         refreshWatches();
-        const checked = await check(root, false, (r) => console.log(show(r)));
-        wrote = checked.wrote;
-        console.log(`\nnext: ${checked.next}\n(${((Date.now() - started) / 1000).toFixed(1)}s; watching what the check reads, here and in the packages the spec names; Ctrl-C to stop)`);
       } catch (e) {
-        wrote = new Map();
         console.error((e as Error).message);
+        running = false;
+        return;
       }
+      const regenerating = pending.has(undefined) || respecified();
+      pending.clear();
+      known = new Map(specFiles().map((file) => [file, text(file)]));
+      if (regenerating) {
+        try {
+          const files = await regenerate(root);
+          console.log(`gen/: ${files.length ? `${files.length} files changed` : "unchanged"} (${seconds(started)}s)`);
+        } catch (e) {
+          console.log(`gen/ is unchanged: ${(e as Error).message.split("\n")[0]}`);
+        }
+        if (respecified()) continue;
+        pending.clear();
+      }
+      const round = await checkApart(root, (child) => { checking = child; checkPid = child.pid; });
+      checking = undefined;
+      if (round.kind === "stopped") {
+        pending.add(undefined);
+        continue;
+      }
+      if (round.kind === "answered") {
+        for (const [file, written] of round.wrote) known.set(file, written);
+        console.log(`\nnext: ${round.next}`);
+      }
+      console.log(`(${seconds(started)}s; watching what the check reads, here and in the packages the spec names; Ctrl-C to stop)`);
     }
     pending.clear();
     running = false;
@@ -921,7 +998,14 @@ async function watch(root: string) {
     if (file && path.relative(root, file).split(path.sep).some((part) => UNREAD.test(part))) return;
     pending.add(file);
     clearTimeout(timer);
-    timer = setTimeout(once, 200);
+    timer = setTimeout(() => {
+      if (!running) void once();
+      else if (checking && respecified()) {
+        console.log("\nthe spec changed: the check stops, and starts again after gen/");
+        checking.kill("SIGTERM");
+        checking = undefined;
+      }
+    }, 200);
   };
   // Watch each package's directories when they exist, the workspace packages they depend on whole, and the package itself for its files and for creation, replacement and atomic saves.
   type WatchMode = "container" | "directory" | "tree";
@@ -957,6 +1041,8 @@ async function watch(root: string) {
     const reached = new Map<string, WatchMode>();
     try {
       const specDir = loadConfig(root).spec.dir;
+      specRoot = path.join(root, specDir);
+      ledger = ledgerFile(root);
       const areas = read(specDir).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
       const owners = codeDirs(root);
       const candidates = areas.flatMap((area) => specOwnerPaths(root, area));
@@ -997,8 +1083,18 @@ async function generateFiles(root: string, output = root, ownerName?: string) {
     return { specs, staged };
   });
   if (generated.error) throw generated.error;
-  publishGen(output, generated.staged);
-  return generated.specs;
+  return { specs: generated.specs, written: publishGen(output, generated.staged) };
+}
+
+/** gen/ written from the spec under the project's lock, the root's and each owner's: the files it changed or removed. */
+async function regenerate(root: string): Promise<string[]> {
+  const release = lockProject(root);
+  try {
+    const { specs, written } = await generateFiles(root);
+    return [...written, ...mirrorGen(root, specs)];
+  } finally {
+    release();
+  }
 }
 
 async function generateOwner(root: string, name: string) {
@@ -1009,7 +1105,7 @@ async function generateOwner(root: string, name: string) {
   try {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-owner-gen-"));
     try {
-      const specs = await generateFiles(root, scratch, name);
+      const { specs } = await generateFiles(root, scratch, name);
       mirrorGen(root, specs, { scratch, ownerDir: `${ownerDir}/` });
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
@@ -1129,16 +1225,11 @@ export async function main(argv = process.argv.slice(2)) {
       else process.exitCode = code ?? 1;
     } else if (command === "gen" && takes([], ["--if-valid"])) {
       // --if-valid is for `pnpm install`: a spec in the middle of an edit, or a check running, must not make installing fail.
-      let release = () => {};
       try {
-        release = lockProject(root);
-        const specs = await generateFiles(root);
-        mirrorGen(root, specs);
+        await regenerate(root);
       } catch (e) {
         if (!args.length) throw e;
         console.log(`note: gen/ was not generated (${(e as Error).message.split("\n")[0]}); \`pnpm check\` says why`);
-      } finally {
-        release();
       }
     } else if (command === "accept" && takes([]) && !loadConfig(root).signOff) {
       console.log("sign-off is off for this project: `pnpm check` records the review once every other stage passes, so there is nothing to accept. Set \"signOff\": true in the project's configuration (vibestack.json, or \"vibestack\" in package.json) to sign off each review with `pnpm accept`.");
@@ -1148,8 +1239,8 @@ export async function main(argv = process.argv.slice(2)) {
       const accept = command === "check" ? false : args[0] === "unproved" ? "unproved" : "reviews";
       const finishTimings = timings ? startPhaseTimings() : undefined;
       try {
-        const { ok, results, next } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");
-        console.log(json ? JSON.stringify({ ok, results, next }) : `\nnext: ${next}`);
+        const { ok, results, next, wrote } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");
+        console.log(json ? JSON.stringify({ ok, results, next, wrote: Object.fromEntries([...wrote].map(([file, text]) => [path.relative(root, file), text])) }) : `\nnext: ${next}`);
         if (finishTimings) {
           const summary = finishTimings();
           if (summary) (json ? console.error : console.log)(summary);
