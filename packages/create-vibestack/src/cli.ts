@@ -436,19 +436,24 @@ function installAndSetup(targetDir: string): void {
   runPnpm(["exec", "vibestack", "doctor", "--install-dafny"], targetDir);
 }
 
-type DevServes = "studio-and-app" | "studio" | "none";
+type DevServes = "studio-and-app" | "studio" | "app" | "none";
 
 function devServes(targetDir: string): DevServes {
   const parsed: unknown = JSON.parse(fs.readFileSync(path.join(targetDir, "package.json"), "utf8"));
   const dev = isRecord(parsed) && isRecord(parsed.scripts) ? parsed.scripts.dev : undefined;
   if (typeof dev !== "string") return "none";
+  const studio = /\/\/#studio\b|\b(?:spec|vibestack) studio\b|\bvibestack-studio\b/.test(dev);
+  if (!studio) return "app";
   return /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio";
 }
 
-const SERVES: Record<DevServes, { readonly run: string; readonly says: string }> = {
-  "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).` },
-  studio: { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} (or the next free port).` },
-  none: { run: `pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`, says: `That serves Studio on ${STUDIO_URL} (or the next free port).` },
+const STUDIO_ALONE = `pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`;
+
+const SERVES: Record<DevServes, { readonly run: string; readonly says: string; readonly starts: string }> = {
+  "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).`, starts: "Studio and the app" },
+  studio: { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} (or the next free port).`, starts: "Studio" },
+  app: { run: "pnpm dev", says: `pnpm dev starts the app's dev server. ${STUDIO_ALONE} serves Studio beside it on ${STUDIO_URL} (or the next free port).`, starts: "the app" },
+  none: { run: STUDIO_ALONE, says: `That serves Studio on ${STUDIO_URL} (or the next free port).`, starts: "Studio" },
 };
 
 function shellWord(word: string): string {
@@ -481,7 +486,7 @@ async function confirmDev(serves: DevServes): Promise<boolean> {
   const stop = new AbortController();
   prompt.once("SIGINT", () => stop.abort());
   prompt.once("close", () => stop.abort());
-  const question = `\nStart ${serves === "studio-and-app" ? "Studio and the app" : "Studio"} now? (Y/n) `;
+  const question = `\nStart ${SERVES[serves].starts} now? (Y/n) `;
   const answer = await prompt.question(question, { signal: stop.signal }).catch(() => "n");
   prompt.close();
   return /^(y|yes)?$/i.test(answer.trim());
