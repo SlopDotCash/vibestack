@@ -1058,7 +1058,7 @@ function mainWorktreeCache(root: string, cache: string): string | undefined {
   }
 }
 
-/** Keep recent branches and profiles for a month, within 256 MiB; never evict this check's entries. */
+/** Keep recent branches and profiles for a month, within the larger of 256 MiB and three times what this check uses; never evict this check's entries. */
 export function collectGarbage(memory: Memory) {
   pruneCache(localCache(memory.root), memory.used);
 }
@@ -1081,8 +1081,9 @@ function pruneCache(directory: string, inUse: ReadonlySet<string>, owns?: (name:
   }
   let bytes = retained.reduce((total, entry) => total + entry.size, 0);
   let count = retained.length;
+  const budget = Math.max(256 * 2 ** 20, 3 * retained.reduce((total, entry) => total + (entry.used ? entry.size : 0), 0));
   for (const entry of retained.filter((entry) => !entry.used).sort((a, b) => a.touched - b.touched || a.file.localeCompare(b.file))) {
-    const overBytes = bytes > 256 * 2 ** 20;
+    const overBytes = bytes > budget;
     const overCount = maxEntries !== undefined && count > maxEntries && entry.touched < recentGrace;
     if (!overBytes && !overCount) break;
     fs.rmSync(entry.file, { force: true });
