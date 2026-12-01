@@ -367,8 +367,13 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
     await git(wt, ["reset", "-q", run.head]);
     if (fs.existsSync(path.join(wt, ".gitmodules"))) {
       send({ t: "phase", phase: "worktree", detail: "updating submodules" });
-      await git(wt, ["submodule", "update", "--init", "--recursive", "--depth", "1"], { env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) } })
-        .catch((error: unknown) => say(`[remote] submodules: ${(error as Error).message.split("\n")[0]}\n`));
+      const update = (depth: string[]) => git(wt, ["submodule", "update", "--init", "--recursive", ...depth], { env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) } });
+      const failure = await update(["--depth", "1"]).then(() => null, () => update([]).then(() => null, (error: unknown) => error as Error));
+      if (failure) {
+        const lines = failure.message.split("\n").filter((line) => line.trim());
+        say(`[remote] submodules not updated; the next run retries: ${lines.find((line) => /fatal|error/i.test(line)) ?? lines.at(-1)}\n`);
+        return;
+      }
     }
     fs.writeFileSync(headFile, run.head);
   }
