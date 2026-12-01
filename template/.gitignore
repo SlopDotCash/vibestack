@@ -22,7 +22,7 @@ _apalache-out/
 .alchemy/
 .wrangler/
 .worktrees/
-/.worktrees.json
+/.worktrees.json*
 generated/
 storybook-static/
 .vibe/

@@ -40,7 +40,7 @@ export const GITIGNORE_ENTRIES = [
   ...TOOL_IGNORE_DIRS.map((dir) => `${dir}/`),
   "test/__traces__/",
   ...GENERATED_AGENT_IGNORES,
-  `/${REGISTRY}`,
+  `/${REGISTRY}*`,
 ];
 
 export interface ManagedManifest {

@@ -17,30 +17,37 @@ tool: run them as `pnpm exec vibestack …`, adding `--json` for a script.
 | When | Run |
 |---|---|
 | Before parallel work | `vibestack worktrees`, to reuse a worktree that fits; else `vibestack worktrees add <name> --purpose "<what it is for>"` |
-| Working in a worktree made some other way | `vibestack worktrees note <path> "<what it is for>"` |
+| Working in a worktree your agent made its own way | `vibestack worktrees note <path> "<what it is for>"` straight away |
 | After a pull request merges | `git fetch --prune`, then `vibestack clean` and `vibestack clean --apply` |
 | At the end of a session | `vibestack clean`, and say in your report what it can reclaim |
-| The disk is filling up | `vibestack clean --idle --orphans`; read every line before adding `--apply` |
+| The disk is filling up | `vibestack clean --idle --orphans --machine`; read every line before adding `--apply` |
 
 ## Classes
 
 `vibestack clean` gives each worktree one class and removes only `prunable`
 and `integrated` by default: `idle` with `--idle`, and the agents' orphans
 with `--orphans`. It never removes the main worktree, the one it runs in, a
-locked one (an agent holds it), one with uncommitted or untracked changes, or
-one used in the last hour.
+locked one (an agent holds it), one with uncommitted or untracked changes
+(whatever `status.showUntrackedFiles` says), one used in the last hour, or a
+long-lived branch (`main`, `master`, `develop`, `trunk`, `stable`,
+`release/*` and the base's own name). Removing a worktree deletes its ignored
+files too: `node_modules`, builds and local environment files.
 
 | Class | Means | Removed |
 |---|---|---|
-| `prunable` | its directory is gone | by default, with `git worktree prune` |
-| `integrated` | its head is in the base branch: merged, cherry-picked, squashed (merging it changes nothing), or a merged pull request's head | by default, with `git worktree remove`, and its branch |
+| `moved` | its repository moved, so git's links to it broke | never: `--apply` relinks it with `git worktree repair` |
+| `offline` | its directory is missing but may be on a disk that is not mounted | never |
+| `prunable` | its directory is gone for certain | by default, with `git worktree remove` |
+| `integrated` | commits were made in it, and its head is in the base branch: merged, cherry-picked, squashed (merging it changes nothing), or a merged pull request's head. A fresh checkout of the base is not | by default, with `git worktree remove`, and its branch |
 | `idle` | clean, every commit pushed, untouched for 14 days (`--days`) | with `--idle`; the branch stays |
 | `gone` | its upstream was deleted but its commits are not in the base | never: read it and decide |
-| `orphans` | a directory under `~/.codex/worktrees`, `~/.gemini/antigravity/worktrees`, `<repo>/.claude/worktrees` or `<repo>/.worktrees` whose repository no longer exists | with `--orphans` |
+| `orphans` | a directory under `~/.codex/worktrees`, `~/.gemini/antigravity/worktrees`, `<repo>/.claude/worktrees` or `<repo>/.worktrees` that holds no clone and whose every `.git` names a repository gone for certain: not one this repository can relink, nor one on an unmounted disk | with `--orphans` |
 
-The last part of its output is what else fills the disk on this machine
-(transcripts, sessions, emulator images, caches), each with the command that
-frees it. `vibestack clean` deletes none of them; tell the user what they take.
+Sizing orphans and the rest of the machine is slow, so it waits for a flag:
+`--orphans` sizes the orphans, and `--machine` also sizes what else fills the
+disk (transcripts, sessions, emulator images, caches), each with the command
+that frees it. `vibestack clean` deletes none of those; tell the user what
+they take.
 
 ## Habits
 
@@ -48,8 +55,10 @@ frees it. `vibestack clean` deletes none of them; tell the user what they take.
   place (`claude --worktree`, Codex's worktrees). Never in `/tmp` or a
   session's scratch directory: it is lost on reboot and leaves git a dead
   entry.
-- Give each worktree a purpose, so whoever finds it knows whether it is done.
-- Never `rm -rf` a worktree. `git worktree remove` refuses one with changes;
-  `vibestack clean --apply` uses it.
+- Give each worktree a purpose, so whoever finds it knows whether it is done:
+  `add` records it, and `note` does for one your agent made.
+- Never `rm -rf` a worktree, and never `git worktree prune` after moving a
+  repository: `git worktree repair` relinks it. `git worktree remove` refuses
+  one with changes; `vibestack clean --apply` uses it.
 - Remove your worktree once its pull request merges.
 - `vibestack doctor` counts the stale worktrees; zero is the goal.
