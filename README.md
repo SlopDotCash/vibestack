@@ -92,6 +92,8 @@ pnpm dev
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and sign off directly in the browser.
 
+`pnpm dev` writes `gen/` before it starts the app's Vite server beside Studio. Then edit a spec, in Studio or in any editor: Studio stops a check still running and checks again, and a check writes `gen/` first, only the files whose text changed, so the running app hot-reloads those modules within seconds while simulation, proofs and tests catch up behind it. Without Studio, `pnpm exec spec watch` does the same in a terminal.
+
 ## Add to an existing project
 
 `vibestack init` is non-destructive and auto-detects `vibelang` vs. plain `typescript` mode (pass `--mode vibelang|typescript|specs-only` or `--exclude <dirs>` to customize):
@@ -139,12 +141,13 @@ Configure Vibestack in an optional root `vibestack.json` (or under `"vibestack"`
 | `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins |
 | `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11, Quint, Chromium, and installs Dafny 4.11 if missing |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
-| `pnpm dev` | Starts Vibestack Studio and every workspace package's `dev` script together |
+| `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together; a spec change reaches the running app within seconds |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check [<dir>] [--json] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
+| `pnpm exec spec watch [<dir>]` | Writes `gen/` whenever the spec changes, then checks; a newer change to the spec stops that check and starts again |
 | `pnpm accept [<dir>]` | User sign-off: checks afresh and records reviewed rules in `spec/lock.json` |
 | `pnpm new [<path>]` | Fills an empty root spec or creates a starter `spec/<path>/index.md` |
 | `pnpm cli <command> [--json]` | Runs project CLI subcommands (`packages/cli`); `pnpm cli --help` lists registered levers |

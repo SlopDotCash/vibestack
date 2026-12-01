@@ -135,6 +135,7 @@ must hold in every state the page reaches goes in `test/bombadil.ts`
 
 | | Command | Does |
 |---|---|---|
+| develop | `pnpm dev` | writes `gen/`, then serves the app with Vite beside Studio; a spec change rewrites only the `gen/` files whose text changed, which Vite hot-reloads within seconds, while the check runs again behind it (`spec watch` does the same without Studio) |
 | check | `pnpm check` | `types` checks `src/`, `test/` and `gen/` with `vibelang --noEmit -p .` |
 | build | `pnpm build` (`vibelang`) | checks, and writes JavaScript to `dist/`, as `dist/src/…` and `dist/gen/…` |
 | run | `pnpm build && node dist/src/main.js` | runs the built `src/main.vibe` |
