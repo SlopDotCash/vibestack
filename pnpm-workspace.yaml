@@ -37,6 +37,7 @@ catalog:
   jsdom: ^31.0.1
   knip: ^6.45.1
   madge: ^8.0.0
+  marked: 18.2.0
   playwright: 1.65.0
   react: ^19.3.1
   react-dom: ^19.3.1

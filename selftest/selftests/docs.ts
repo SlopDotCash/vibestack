@@ -285,7 +285,7 @@ describe("the documents name what exists", () => {
     }, {
       notWaiting: [
         "//#lint:css", "//#selftest:docs", "//#selftest:examples", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:rest",
-        "@repo/cli#test", "@repo/cli#typecheck", "@repo/design-system#build", "@repo/site#build", "@repo/site#typecheck", "@repo/ui#typecheck",
+        "@repo/cli#test", "@repo/cli#typecheck", "@repo/design-system#build", "@repo/site#build", "@repo/site#test", "@repo/site#typecheck", "@repo/ui#typecheck",
         "create-vibestack#build", "create-vibestack#test", "create-vibestack#typecheck",
         "vibestack#build", "vibestack#test", "vibestack#typecheck",
         "vibestack-studio#build", "vibestack-studio#dev", "vibestack-studio#test", "vibestack-studio#typecheck",

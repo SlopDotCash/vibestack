@@ -13,6 +13,7 @@ import {
   resolveStage,
   verifyDeploymentEndpoints,
 } from "vibestack/alchemy";
+import { SITE_PROBES } from "./deploy/probes.ts";
 
 const distDir = path.resolve(import.meta.dirname, "dist");
 
@@ -62,14 +63,7 @@ const VerifySite = Alchemy.Action(
   (input: { readonly url: string | undefined; readonly assetHash: string }) =>
     Effect.tryPromise(async () => {
       if (!input.url) throw new Error("Deployed site worker did not return a URL");
-      return verifyDeploymentEndpoints(
-        input.url,
-        [
-          { path: "/", expectedStatus: 200, bodyIncludes: ["Vibestack"] },
-          { path: "/SKILL.md", expectedStatus: 200, bodyIncludes: ["Vibestack"] },
-        ],
-        { assetHash: input.assetHash },
-      );
+      return verifyDeploymentEndpoints(input.url, SITE_PROBES, { assetHash: input.assetHash });
     }),
 );
 

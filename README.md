@@ -9,6 +9,7 @@ What you want is what you get.
 
 [vibestack.fun](https://vibestack.fun) ·
 [SKILL.md](https://vibestack.fun/SKILL.md) ·
+[How it works](#how-it-works) ·
 [Quickstart](#quickstart) ·
 [The stack](#the-stack) ·
 [Studio](#studio) ·
@@ -17,7 +18,69 @@ What you want is what you get.
 
 </div>
 
+Vibestack is a way to build an app with a coding agent in which what the app
+does is written down and proved, not hoped for. You describe the app in
+stories; your agent turns them into rules, a formal model and the code;
+`pnpm check` proves the code keeps every rule and records the rules that
+changed for you to read. [How it works](#how-it-works) walks through it with a real example,
+and [Quickstart](#quickstart) starts a project.
+
 [![Vibestack Studio](.github/assets/studio.png)](https://vibestack.fun)
+
+## How it works
+
+You say what your app should do, in plain English. Vibestack turns it into
+rules and a state machine, proves that the rules hold in every state and for
+every input, generates the code that runs the machine, and checks that your
+app keeps to it. A test catches only the bugs someone thought to test for; a
+proof covers every case a rule speaks of.
+
+### From a story to a running app
+
+```mermaid
+flowchart LR
+  you(["You: stories"]) --> spec["spec/**/*.md<br/>stories · rules · Quint"]
+  spec -- generate --> gen["gen/<br/>TypeScript core · Effect adapter"]
+  gen --> shell["src/*.vibe<br/>VibeLang shell"]
+  gen --> ui["src/*.tsx<br/>React interface"]
+  shell --> tests["test/<br/>journeys · conformance"]
+  ui --> tests
+  spec -. simulate .-> sim([counterexample or witness])
+  gen -. "Dafny + LemmaScript" .-> proof([proof for all states and inputs])
+  tests -. "pnpm check" .-> review(["review, recorded by the check"])
+```
+
+1. **Story.** In `spec/index.md` you write what a user wants: "As a shopper, I
+   want to submit my order and pay it off in one or more payments, so that I do
+   not need the whole amount at once."
+2. **Rules.** Each story gets rules, one checkable sentence each: "A payment
+   never exceeds the balance."
+3. **Model.** Under each rule, a few lines of [Quint](https://quint-lang.org)
+   say the same thing formally: the state, the events that change it, and when
+   each one is allowed.
+4. **Generated machine.** `pnpm gen` writes `gen/` from the model: a TypeScript
+   state machine, an Effect `Machine` service and React hooks. Nobody edits it.
+5. **App.** Code in `src/` does what a model cannot: storage, HTTP, the
+   screens. It sends each event through the machine, so it can only do what
+   the rules allow.
+6. **Check.** `pnpm check` simulates the model, proves the generated code with
+   [Dafny](https://dafny.org), and runs the types, the tests and a bot that
+   explores every page. A broken rule comes back as a counterexample: the
+   steps that break it.
+7. **Review.** Once every other stage passes, `pnpm check` records each rule
+   that changed in `spec/lock.json`, and you read them in the diff. With
+   [`"signOff": true`](#configuration) the rules wait for your `pnpm accept`
+   instead. A rule changed later comes back for review.
+
+Your agent does steps 2 to 6, looping on `pnpm check` until it passes, or,
+with `signOff`, until only your sign-off is left ([AGENTS.md](AGENTS.md)). [Studio](#studio) shows the same spec live:
+the stories, the screens and the state machine, which you can step through.
+
+### What `pnpm check` runs
+
+Its stages run in order, and a failure stops the ones that depend on it. The
+[stage table](SPEC.md#stages-of-pnpm-check) says what each catches and when it
+is skipped.
 
 ## Quickstart
 
@@ -51,19 +114,6 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 ## The stack
 
 Stories and rules live in `spec/**/*.md` with formal [Quint](https://quint-lang.org) underneath. `gen/` is derived, simulated, and proved with [Dafny](https://dafny.org) and [LemmaScript](https://github.com/midspiral/LemmaScript). Effects run in [VibeLang](https://github.com/smithersai/vibelang) on [Effect](https://effect.website), interfaces in [React](https://react.dev) + [Tailwind](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com), and real journeys in Vitest, [Storybook](https://storybook.js.org), [Bombadil](https://github.com/antithesishq/bombadil), and [ESLint](https://eslint.org).
-
-```mermaid
-flowchart LR
-  you(["You: stories"]) --> spec["spec/**/*.md<br/>stories · rules · Quint"]
-  spec -- generate --> gen["gen/<br/>TypeScript core · Effect adapter"]
-  gen --> shell["src/*.vibe<br/>VibeLang shell"]
-  gen --> ui["src/*.tsx<br/>React interface"]
-  shell --> tests["test/<br/>journeys · conformance"]
-  ui --> tests
-  spec -. simulate .-> sim([counterexample or witness])
-  gen -. "Dafny + LemmaScript" .-> proof([proof for all states and inputs])
-  tests -. "pnpm check" .-> review(["review, recorded by the check"])
-```
 
 | Layer | Owns | Verified by |
 | --- | --- | --- |
@@ -189,7 +239,7 @@ Each example is a standalone project consuming `vibestack` as a package:
 | `packages/vibestack` | Released as `vibestack.tgz`: CLI, generator, simulator, prover, testing/design/eslint exports, and bundled skills |
 | `packages/studio` | Released as `vibestack-studio.tgz`: standalone Vibestack Studio server and prebuilt React UI |
 | `packages/create-vibestack` | Released as `create-vibestack.tgz`: project scaffolder bundling `template/` |
-| `apps/site` | Marketing landing page deployed to [vibestack.fun](https://vibestack.fun) |
+| `apps/site` | [vibestack.fun](https://vibestack.fun): the landing page, and the docs rendered from `README.md`, `SPEC.md` and `AGENTS.md` |
 | `template/` | Starter workspace (`template/apps/app`, `template/packages/cli`, `template/packages/design-system`, `template/packages/ui`, `template/spec/`) |
 | `examples/` | Standalone example applications (`examples/order`, `examples/dashboard`, `examples/fullstack`, `examples/assistant`) |
 | `selftest/` | Tool self-tests, docs/example checks, and spec fixtures |
