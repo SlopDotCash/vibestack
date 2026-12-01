@@ -60,6 +60,11 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 const sharing: string[] = [];
 const attempt = (act: () => void) => { try { act(); } catch { return; } };
 const toolRuns = (dir: string) => fs.existsSync(dir) ? fs.readdirSync(dir).filter(isActionEntry) : [];
+const changedBy = (root: string, inputs: () => unknown[]) => (file: string) => {
+  const before = inputs();
+  fs.appendFileSync(path.join(root, file), " ");
+  return inputs().map((after, i) => after !== before[i]);
+};
 const unused = (root: string, since: number) => toolRuns(path.join(root, ".spec-cache")).filter((f) => fs.statSync(path.join(root, ".spec-cache", f)).mtimeMs < since);
 const keepRuns = (from: string, to: string) => {
   for (const name of toolRuns(from)) attempt(() => {
@@ -1324,11 +1329,7 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     fs.mkdirSync(path.join(workspace, "node_modules"));
     fs.symlinkSync("../kit", path.join(workspace, "node_modules/kit"), "dir");
     const inputs = () => (["tests", "types"] as const).map((read) => testInputs(workspace, "normal", read));
-    const changed = (file: string) => {
-      const before = inputs();
-      fs.appendFileSync(path.join(workspace, file), " ");
-      return inputs().map((after, i) => after !== before[i]);
-    };
+    const changed = changedBy(workspace, inputs);
     assert.deepEqual(Object.fromEntries(["src/a.ts", "test/a.test.ts", "test/drivers/a.ts", "test/traces/a.jsonl", "test/counterexamples/a.json", "test/bombadil.ts",
       "test/fixtures/p/a.ts", "apps/other/a.ts", "kit/a.ts", "kit/package.json", "kit/spec/a.md", "kit/nested/a.ts", "kit/README.md", "kit/fixtures/a.md", "kit/test/a.test.ts", "kit/gen/a.ts",
       ".DS_Store", "notes.md", "README.md", "AGENTS.md", "style.css", "gen/a.qnt", "gen/traces/a.b.0/0.itf.json", "generated/stories/.cache/manifest.json", "spec/a.md", "spec/lock.json", "spec/a.proof.dfy", "src/a.proof.dfy"].map((f) => [f, changed(f)])), {
@@ -1366,12 +1367,7 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     assert.equal(spawnSync("git", ["add", "-f", "kit/kept.log"], { cwd: workspace }).status, 0);
     fs.mkdirSync(path.join(workspace, "node_modules"));
     for (const dependency of ["kit", "loose"]) fs.symlinkSync(`../${dependency}`, path.join(workspace, "node_modules", dependency), "dir");
-    const inputs = () => [testInputs(workspace, "normal", "tests"), testInputs(workspace, "normal", "types"), pageInputs(workspace)];
-    const changed = (file: string) => {
-      const before = inputs();
-      fs.appendFileSync(path.join(workspace, file), " ");
-      return inputs().map((after, i) => after !== before[i]);
-    };
+    const changed = changedBy(workspace, () => [testInputs(workspace, "normal", "tests"), testInputs(workspace, "normal", "types"), pageInputs(workspace)]);
     const files = ["captures/own.json", "kit/src/index.ts", "kit/src/made.ts", "kit/data/table.json", "kit/generated/tokens.css", "kit/generated/unused.css", "kit/captures/shot.json", "kit/debug.log",
       "kit/kept.log", "loose/a.ts", "loose/captures/shot.json"];
     assert.deepEqual(Object.fromEntries(files.map((f) => [f, changed(f)])), {
