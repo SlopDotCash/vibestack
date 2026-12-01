@@ -221,10 +221,12 @@ const checkRuns = globalThis as typeof globalThis & { [CHECK_RUN]?: number };
  * model are skipped, and said to be, because their failures would only restate
  * the first one. `accept` is "reviews" to record reconciled stories, rules and
  * contracts, or "unproved" to record the obligations that are simulated but not
- * proved; either way nothing remembered from an earlier run is used. Where the
- * project's `signOff` is false, every check records the review as "reviews"
- * does, once every other stage passes. Only one check or accept runs in a
- * project at a time; another is refused.
+ * proved. Either way it reads the same remembered results a check does: every
+ * entry is keyed by the tools and all the inputs it was computed from, so only
+ * what changed since the last check or accept runs again. Where the project's
+ * `signOff` is false, every check records the review as "reviews" does, once
+ * every other stage passes. Only one check or accept runs in a project at a
+ * time; another is refused.
  */
 export async function check(root: string, accept: false | "reviews" | "unproved" = false, log?: (result: Result) => void, mode: TestProfile = "normal"): Promise<{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string> }> {
   // The tests stage names the project that is checking: checking it again from its tests, or from an owner's, which are
@@ -541,8 +543,11 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
   const report = (r: Result) => { allOk &&= r.ok; log(r); };
   const skip = (stages: string, why: string) => report({ ok: true, stage: "skipped", summary: `${stages}: ${why}`, detail: "" });
   const config = loadConfig(root);
-  /** The cache entries this run uses stay; recent entries of other branches and profiles survive pruning. */
-  const memory: Memory = { root, fresh: !!accept || mode === "nightly", used: new Set() };
+  /**
+   * The cache entries this run uses stay; recent entries of other branches and profiles survive pruning. An accept
+   * reads them as a check does, since each is keyed by everything that decides it; only a nightly check recomputes.
+   */
+  const memory: Memory = { root, fresh: mode === "nightly", used: new Set() };
   /** Whether this run records the review once everything else passes: `accept`'s sign-off, or any check where the project needs none. */
   const records = accept === "reviews" || !config.signOff;
   /** Whether this run reads the sources again before it writes the ledger, to refuse a record of files that changed under it. */
@@ -865,7 +870,7 @@ const COMMANDS = [
   ["check", "[<directory>] [--json] [--nightly] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --timings prints phase durations"],
   ["watch", "[<directory>]", "write gen/ whenever spec/ changes, and check again whenever spec/, src/, test/ or tsconfig.json changes"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
-  ["accept", "[<directory>] [unproved]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only"],
+  ["accept", "[<directory>] [unproved] [--timings]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
   ["init", "[<directory>] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks (postinstall-safe)"],
@@ -1206,7 +1211,7 @@ export async function main(argv = process.argv.slice(2)) {
     const options: Record<string, string[]> = {
       check: ["--json", "--nightly", "--timings"],
       gen: ["--if-valid"],
-      accept: ["unproved"],
+      accept: ["unproved", "--timings"],
       watch: [],
       link: [],
       doctor: ["--install-dafny"],
@@ -1232,12 +1237,12 @@ export async function main(argv = process.argv.slice(2)) {
         if (!args.length) throw e;
         console.log(`note: gen/ was not generated (${(e as Error).message.split("\n")[0]}); \`pnpm check\` says why`);
       }
-    } else if (command === "accept" && takes([]) && !loadConfig(root).signOff) {
+    } else if (command === "accept" && takes([], ["--timings"]) && !loadConfig(root).signOff) {
       console.log("sign-off is off for this project: `pnpm check` records the review once every other stage passes, so there is nothing to accept. Set \"signOff\": true in the project's configuration (vibestack.json, or \"vibestack\" in package.json) to sign off each review with `pnpm accept`.");
-    } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"]))) {
+    } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"], ["--timings"], ["unproved", "--timings"], ["--timings", "unproved"]))) {
       const json = args.includes("--json");
-      const timings = command === "check" && args.includes("--timings");
-      const accept = command === "check" ? false : args[0] === "unproved" ? "unproved" : "reviews";
+      const timings = args.includes("--timings");
+      const accept = command === "check" ? false : args.includes("unproved") ? "unproved" : "reviews";
       const finishTimings = timings ? startPhaseTimings() : undefined;
       try {
         const { ok, results, next, wrote } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");

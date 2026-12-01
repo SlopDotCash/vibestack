@@ -2547,6 +2547,10 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     const counted = copyOfProject("test/drivers/index.ts", (s) => `import { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(ran)}, "x");\n${s}`);
     const driverRuns = async () => { await run(counted); return fs.readFileSync(ran, "utf8").length; };
     assert.deepEqual([await driverRuns(), await driverRuns()], [1, 1]);
+    // Accepting what was just checked reruns nothing that has not changed: the driver's run is remembered, as for a check.
+    const signed = await run(counted, "reviews");
+    assert.deepEqual(signed.failed, [], signed.text);
+    assert.equal(fs.readFileSync(ran, "utf8").length, 1, "accept reuses the driver run the check remembered");
     fs.writeFileSync(path.join(counted, "src/app.vibe"), read("src/app.vibe", counted).replace("{ type Order,", "{ type Event, type Order,").replace("const event = try decodeEvent(input)", "const event = input as Event"));
     assert.deepEqual([await driverRuns(), await driverRuns()], [2, 3]);
   });
@@ -3288,13 +3292,35 @@ function eachCheck() {
     fs.appendFileSync(path.join(root, "vibestack/review.ts"), "\nexport {};\n");
     assert.deepEqual([commented, await checked(pages)].map((after) => after.map((key: string, i: number) => key !== keys[i])), [[false, false], [true, false]],
       "a page that runs one of the tools reads the code of them all, not their comments, and a page that runs none reads none");
-    fs.renameSync(path.join(root, "vibestack"), path.join(root, "src"));
+    // A project that vendors the tools in vibestack/ builds them into its own dist/: a page reaching that build runs
+    // the tools whose code it is keyed by, so the build is neither followed nor read.
     fs.writeFileSync(path.join(root, "package.json"), '{"name":"vibestack","type":"module"}');
     fs.mkdirSync(path.join(root, "dist"));
     fs.writeFileSync(path.join(root, "dist/skill-links.js"), 'const alias = import.meta.dirname; export const dir = path.resolve(alias, "../");');
+    fs.writeFileSync(path.join(root, "dist/built-only.js"), "export default 1;");
     fs.writeFileSync(path.join(root, "runs/src/main.ts"), 'import "../../dist/skill-links.js";');
-    const built = await checked('const { pageInputs } = await import("./src/explore.ts"); console.log(JSON.stringify([pageInputs("runs"), typeof pageInputs("plain")]));');
-    assert.deepEqual(built, [null, "string"], "a built tool with a caller-dependent directory is uncacheable and an unrelated page remains cacheable");
+    const vendored = await checked(`
+      const { pageInputs } = await import("./vibestack/explore.ts");
+      const key = pageInputs("runs");
+      fs.appendFileSync("dist/skill-links.js", "export const b=1;");
+      console.log(JSON.stringify([typeof key, pageInputs("runs") === key]));
+    `);
+    assert.deepEqual(vendored, ["string", true], "a vendored project's build of the tools is ignored: the page is cacheable and keyed by the tools' code, not their build");
+    fs.renameSync(path.join(root, "vibestack"), path.join(root, "src"));
+    fs.writeFileSync(path.join(root, "dist/skill-links.js"), 'const alias = import.meta.dirname; export const dir = path.resolve(alias, "../");');
+    // Where the tools are developed, src/ beside dist/, the build may be stale: it is still not followed as page code,
+    // but the page is keyed by every byte of it.
+    const built = await checked(`
+      const { pageInputs } = await import("./src/explore.ts");
+      const key = pageInputs("runs"), plain = pageInputs("plain");
+      const again = pageInputs("runs");
+      fs.appendFileSync("dist/built-only.js", "export const a=1;");
+      const changedHelper = pageInputs("runs");
+      fs.appendFileSync("dist/skill-links.js", "export const b=2;");
+      const changedEntry = pageInputs("runs");
+      console.log(JSON.stringify([typeof key, key === again, key !== changedHelper, changedEntry !== changedHelper, pageInputs("plain") === plain]));
+    `);
+    assert.deepEqual(built, ["string", true, true, true, true], "a page reaching the built tools is cacheable, keyed by the whole build, and an unrelated page is unaffected by it");
   });
 
   test("a process that outlives a reinstall of Quint, as watch does, keys what it runs and simulates by the Quint installed now, and remembers its runs again", { skip: process.platform === "win32" }, async () => {
