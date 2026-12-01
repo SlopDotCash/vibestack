@@ -441,28 +441,26 @@ function devServes(targetDir: string): DevServes {
   return /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio";
 }
 
-const SERVES: Record<DevServes, readonly [run: string, does: string]> = {
-  "studio-and-app": ["pnpm dev", `Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports)`],
-  studio: ["pnpm dev", `Studio on ${STUDIO_URL} (or the next free port)`],
-  none: [`pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`, `Studio on ${STUDIO_URL}`],
+const SERVES: Record<DevServes, { readonly run: string; readonly says: string }> = {
+  "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).` },
+  studio: { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} (or the next free port).` },
+  none: { run: `pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`, says: `That serves Studio on ${STUDIO_URL} (or the next free port).` },
 };
 
 function printNextSteps(command: CreateCommand, serves: DevServes): void {
-  const steps: (readonly [run: string, does: string])[] = [
-    SERVES[serves],
-    ["pnpm check", "verifies the spec, code and tests, and records or asks for your sign-off"],
-  ];
-  const width = Math.max(...steps.map(([run]) => run.length).filter((length) => length <= 16));
+  const { run, says } = SERVES[serves];
   const lines = [
     "",
     `Created ${command.projectName} in ${command.targetDir}`,
     "",
+    "Next steps:",
     `  cd ${command.targetArg}`,
     ...(command.install ? [] : ["  pnpm install"]),
-    ...steps.map(([run, does]) => `  ${run.padEnd(width)}  ${does}`),
+    `  ${run}`,
     "",
-    "Studio is where you read and edit the stories, rules and state machines in spec/;",
-    "pnpm check turns them into checked code and says what is left.",
+    says,
+    "Studio is where you read and edit the stories, rules and state machines in spec/.",
+    "pnpm check verifies the spec, code and tests, and records or asks for your sign-off.",
     `Docs: ${DOCS_URL}`,
     "",
   ];
@@ -482,7 +480,10 @@ async function confirmDev(serves: DevServes): Promise<boolean> {
 
 async function wantsDev(command: CreateCommand, serves: DevServes): Promise<boolean> {
   if (serves === "none") {
-    if (command.dev === "start") process.stderr.write("--dev: the project has no dev script to start.\n");
+    if (command.dev === "start") {
+      process.stderr.write("--dev: the project has no dev script to start.\n");
+      process.exitCode = 1;
+    }
     return false;
   }
   switch (command.dev) {
