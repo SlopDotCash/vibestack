@@ -779,12 +779,11 @@ export const toolScripts = () => [...tools.keys()].map((f) => path.join(import.m
 /**
  * The same tools in their other build, which a page may reach instead of the copy that runs: the package's bin and
  * exports run the built one while a checkout runs the source. Its scripts are the tools, not page code, and are never
- * followed. Where the tools are developed, Vibestack's own package (`src/` and `dist/`), the build may be stale or
- * hold other code, so a page that reaches it reads all of it: `digest` gives its bytes, or undefined for a build that is
- * gone or holds anything but files and directories. A project that vendors the tools (`vibestack/`, built into its
- * own `dist/`) has no `digest`: its build is made from the very sources the page is keyed by, and is ignored.
+ * followed. The build may be stale or hold other code, in Vibestack's own package (`src/` and `dist/`) as in a project
+ * that vendors the tools (`vibestack/`, built into its own `dist/`), so a page that reaches it reads all of it: `digest`
+ * gives its bytes, or undefined for a build that is gone or holds anything but files and directories.
  */
-export function otherToolBuild(): { scripts: Set<string>; digest?: () => string | undefined } | undefined {
+export function otherToolBuild(): { scripts: Set<string>; digest: () => string | undefined } | undefined {
   const root = path.dirname(import.meta.dirname);
   const layer = path.basename(import.meta.dirname);
   if (layer !== "src" && layer !== "dist" && layer !== "vibestack") return undefined;
@@ -800,7 +799,6 @@ export function otherToolBuild(): { scripts: Set<string>; digest?: () => string 
   if (!isDirectory(dir)) return undefined;
   const extension = layer === "dist" ? ".ts" : ".js";
   const scripts = new Set([...tools.keys()].map((file) => fs.realpathSync(dir) + path.sep + file.slice(0, -ext.length) + extension));
-  if (source !== "src") return { scripts };
   const digest = () => {
     if (!isDirectory(dir)) return undefined;
     const entries = fs.readdirSync(dir, { recursive: true, withFileTypes: true });
