@@ -156,6 +156,12 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
   const changed = PubSub.publish(ticks, undefined)
   const running = () => Object.values(jobs).find((j) => j.status === "running")
   const failed = (job: Job, e: unknown) => { job.status = "failed"; appendLog(job, `✗ ${messageOf(e)}`) }
+  /** A running job ends with its process, before another takes the project; what it would have said is not stepped. */
+  effect function halt(job: Job) {
+    job.status = "stopped"
+    job.finished = Date.now()
+    if (job.fiber) try Fiber.interrupt(job.fiber)
+  }
 
   /** The session moves only by an event it allows; refused, the page hears why. */
   effect function act(event: Event): Session!Refused {
@@ -231,9 +237,11 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
 
   /**
    * The check the session is now waiting on (`job == Checking`). `spec check --json` prints each result as a line as
-   * it is reported, which the pages see at once, and then the whole answer as its last line.
+   * it is reported, which the pages see at once, and then the whole answer as its last line. A check still running read
+   * specs that changed since, and is halted first.
    */
   effect function runCheck() {
+    if (jobs.check?.status === "running") try halt(jobs.check)
     const now: Check = { results: [] }
     check = now
     lastHeard = specStamp(root)
@@ -244,7 +252,7 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
       return `${result.stage === "skipped" ? "-" : result.ok ? "✓" : "✗"} ${result.stage} ${result.summary}`
     }, (job, out) => effect {
       const found: Check | undefined = parseJsonLine(out)
-      if (found?.next !== undefined) check = { ...found, finished: Date.now() }
+      if (found?.next !== undefined) check = { results: found.results, ok: found.ok, next: found.next, finished: Date.now() }
       appendLog(job, found?.next ?? "the check did not finish")
       const verdict = check?.finished ? verdictOf(check.results) : "Failing"
       job.status = verdict === "Failing" ? "failed" : "passed"
@@ -363,14 +371,10 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
         return {}
       case "/api/stop": {
         try act({ type: "stop" })
+        // A stopped job's end was already stepped (spec/index.md, "A running job can be stopped, and then nothing is known of its result").
         const job = running()
-        if (job) {
-          // A stopped job's end was already stepped (spec/index.md, "A running job can be stopped, and then nothing is known of its result").
-          job.status = "stopped"
-          job.finished = Date.now()
-          if (job.fiber) try Fiber.interrupt(job.fiber)
-          try changed
-        }
+        if (job) try halt(job)
+        try changed
         return {}
       }
       case "/api/synced":
@@ -382,15 +386,15 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
     }
   }
 
-  // Changes to the specs reach every page, whoever made them, once they stop for a moment; when no job runs they are
-  // checked (spec/index.md, "A change to the specs on disk is checked when no job runs and nothing is unpublished").
+  // Changes to the specs reach every page, whoever made them, once they stop for a moment; when no job but a check runs
+  // they are checked, a running check starting again, so gen/ follows them within seconds (spec/index.md, "A change to
+  // the specs on disk is checked when no job runs and nothing is unpublished").
   if (try files.exists(path.join(root, "spec"))) try Effect.forkIn(effect {
     return Stream.runForEach(Stream.debounce(Stream.retry(files.watch(path.join(root, "spec"), { recursive: true }), Schedule.spaced("1 second")), "300 millis"), () => lock.withPermits(1)(effect {
       const stamp = specStamp(root)
       if (stamp !== lastHeard) {
         lastHeard = stamp
-        const was = (try session.get()).job
-        if ((try act({ type: "touch" })).job !== was) try runCheck()
+        if ((try act({ type: "touch" })).job === "Checking") try runCheck()
       }
       try PubSub.publish(touched, undefined)
     })) catch () => undefined

@@ -198,12 +198,17 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try fs.writeFileString(`${root}/spec/door.md`, text)
     const touched = try until(project, (p) => p.session.job === "Checking", (p) => p.session)
     const rechecked = try settled()
+    // A check already running when the specs change starts again on them, so its verdict is about what is on disk now.
+    const checkingAgain = (try post("check", {})).status
+    try fs.writeFileString(`${root}/spec/door.md`, `${text}\nA door opens.\n`)
+    const restarted = try settled()
     try check(() => assert.deepStrictEqual(
       {
         signed: [signed, green.jobs.accept!.status, green.session.verdict, green.review, ledger],
         touched: [touched.session.verdict, rechecked.session.verdict, rechecked.check!.finished! > green.check!.finished!],
+        restarted: [checkingAgain, restarted.session.verdict, restarted.review.length > 0],
       },
-      { signed: [200, "passed", "Green", [], true], touched: ["Unknown", "Green", true] },
+      { signed: [200, "passed", "Green", [], true], touched: ["Unknown", "Green", true], restarted: [200, "Reviewable", true] },
     ))
   }) } })
 
