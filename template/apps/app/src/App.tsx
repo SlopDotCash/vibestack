@@ -30,7 +30,12 @@ export function App({ runtime, search }: AppProps) {
   // A reload of the same link is refused by the rules, and so is StrictMode's second run of this effect.
   useEffect(() => {
     const carried = nameIn(search);
-    if (carried) void runtime.runPromiseExit(linked({ type: "greet", name: carried })).then(setLast);
+    if (!carried) return;
+    let active = true;
+    void runtime.runPromiseExit(linked({ type: "greet", name: carried })).then((exit) => {
+      if (active) setLast(exit);
+    });
+    return () => { active = false; };
   }, [runtime, search]);
 
   if (cause) return <Alert variant="destructive" className="m-6">Cannot read the saved greeter</Alert>;

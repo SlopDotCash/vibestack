@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn, focusRing } from "@repo/ui";
-import { SHAW_URL } from "./studioData.ts";
+import { SHAW_URL } from "./links.ts";
 
 interface StackLink {
   readonly name: string;

@@ -51,9 +51,9 @@ as `@repo/app`'s are. `pnpm lint:js` on its own needs what `gen` and `typecheck`
 `pnpm all //#analyze` also runs or restores the application and Studio generators,
 the UI stories and the design theme before analysis reads their outputs.
 
-The hosted VibeStack app build keys its `//#gen` dependency on `template/apps/app/gen/`.
+The `@repo/app#build` task keys its `//#gen` dependency on `template/apps/app/gen/` in `turbo.json`.
 Its other inputs come from `template/apps/app/` and the declared workspace builds. Add any
-new reads outside those inputs to the build profile in `.github/workflows/ci.yml`.
+new reads outside those inputs to `@repo/app#build` in `turbo.json`.
 
 Pull requests go to `main`, the only long-lived branch; what CI runs on them is in
 [CI](#ci).

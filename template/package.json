@@ -26,8 +26,8 @@
     "test:deploy": "spec tasks test:deploy",
     "typecheck": "vibelang --noEmit -p tsconfig.json",
     "lint": "spec tasks //#lint:js //#lint:css",
-    "lint:js": "eslint . --concurrency auto --max-warnings 0 --cache --cache-location .cache/eslint",
-    "lint:css": "stylelint \"**/*.css\" --allow-empty-input",
+    "lint:js": "eslint . --concurrency auto --max-warnings 0 --cache --cache-strategy content --cache-location .cache/eslint",
+    "lint:css": "stylelint \"**/*.css\" --allow-empty-input --cache --cache-location .cache/stylelint",
     "quick": "spec tasks typecheck test //#lint:js //#lint:css",
     "verify": "spec tasks build typecheck test test:browser check //#lint:js //#lint:css",
     "all": "spec tasks"

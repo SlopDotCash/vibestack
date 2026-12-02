@@ -1,13 +1,39 @@
-import { lazy, Suspense } from "react";
-import { App } from "./App.tsx";
+import type { ReactElement } from "react";
+import type { DocPage } from "virtual:docs-data";
 
-const DocsPage = lazy(() => import("./docs/DocsPage.tsx").then(({ DocsPage }) => ({ default: DocsPage })));
+export type RouteKind = "home" | "docs";
 
-export function Site({ pathname }: { readonly pathname: string }) {
-  if (pathname === "/" || pathname === "/index.html") return <App />;
-  return (
-    <Suspense>
-      <DocsPage pathname={pathname} />
-    </Suspense>
-  );
+export interface LoadedSiteRoute {
+  readonly kind: RouteKind;
+  readonly element: ReactElement;
+}
+
+async function loadDocPages(pathname: string): Promise<readonly DocPage[]> {
+  if (pathname === "/docs/spec" || pathname.startsWith("/docs/spec/")) {
+    return (await import("virtual:docs-file/SPEC.md")).DOC_FILE_PAGES;
+  }
+  if (pathname === "/docs" || pathname.startsWith("/docs/")) {
+    return (await import("virtual:docs-file/README.md")).DOC_FILE_PAGES;
+  }
+  return [];
+}
+
+export async function loadSiteRoute(pathname: string): Promise<LoadedSiteRoute> {
+  if (pathname === "/" || pathname === "/index.html") {
+    const { App } = await import("./App.tsx");
+    return { kind: "home", element: <App /> };
+  }
+  if (pathname === "/docs/studio" || pathname === "/docs/studio/") {
+    const [{ DocsPage }, pages, { StatesFigure }] = await Promise.all([
+      import("./docs/DocsPage.tsx"),
+      loadDocPages(pathname),
+      import("./docs/StatesFigure.tsx"),
+    ]);
+    return { kind: "docs", element: <DocsPage pathname={pathname} pages={pages} statesFigure={StatesFigure} /> };
+  }
+  const [{ DocsPage }, pages] = await Promise.all([
+    import("./docs/DocsPage.tsx"),
+    loadDocPages(pathname),
+  ]);
+  return { kind: "docs", element: <DocsPage pathname={pathname} pages={pages} /> };
 }

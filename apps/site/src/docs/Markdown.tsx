@@ -45,7 +45,18 @@ export function Inlines({ inlines }: { readonly inlines: readonly Inline[] }) {
           </a>
         );
       case "image":
-        return <img key={index} src={inline.src} alt={inline.alt} className="inline-block max-w-full align-middle" />;
+        return (
+          <img
+            key={index}
+            src={inline.src}
+            alt={inline.alt}
+            width={inline.width}
+            height={inline.height}
+            loading="lazy"
+            decoding="async"
+            className="inline-block h-auto max-w-full align-middle"
+          />
+        );
       case "break":
         return <br key={index} />;
       default: {

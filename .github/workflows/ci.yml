@@ -30,7 +30,7 @@ jobs:
       matrix:
         include:
           - name: verify
-            tasks: build typecheck test test:browser check //#lint:js //#lint:css //#analyze //#selftest:docs //#selftest:examples
+            tasks: build typecheck test test:browser check //#lint:js //#lint:css //#analyze //#selftest:docs
     environment: &cache-environment ${{ github.event_name == 'push' && 'turbo-cache-publish' || 'turbo-cache-read' }}
     env: &cache-env
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -128,6 +128,17 @@ jobs:
           JS
       - if: steps.simulations.outcome == 'failure' || steps.import-simulations.outcome == 'failure'
         run: echo "::warning::The shard receipts were not fully imported; the ordinary check will compute missing results."
+      - id: restore-lint-cache
+        if: matrix.name == 'verify'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .cache/eslint
+            .cache/knip
+          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: |
+            lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-
       - id: verify-tasks
         env:
           JOB: ${{ matrix.name }}
@@ -137,17 +148,8 @@ jobs:
           options=()
           if [[ $JOB == verify ]]; then
             options+=(--log-order=stream --concurrency=4)
-            config=.cache/verify-turbo.json
-            if [[ $GITHUB_REPOSITORY == lalalune/vibestack && -z ${TURBO_ROOT_TURBO_JSON+x} && ! -e turbo.jsonc && ! -L turbo.jsonc &&
-              -d template/spec/app && -f template/apps/app/package.json && ! -e template/apps/app/spec && ! -e template/apps/app/turbo.json && ! -e template/apps/app/turbo.jsonc ]] &&
-              jq -e --slurpfile app template/apps/app/package.json '
-                select($app[0] | .name == "@repo/app" and .scripts.build == "vite build" and (.scripts | has("prebuild") or has("postbuild") | not))
-                | select(.tasks | (has("@repo/app#build") | not) and (.build | type == "object" and (has("inputs") or has("command") | not) and (.dependsOn | index("//#gen") != null)))
-                | select(.tasks["//#gen"].outputs | index("template/apps/*/gen/**") != null and all(.[]; startswith("!") | not))
-                | .tasks["@repo/app#build"] = (.tasks.build + {inputs: ["$TURBO_DEFAULT$", {mode: "dependencyOutputs", from: ["//#gen"], globs: ["template/apps/app/gen/**"]}]})
-              ' turbo.json > "$config"; then
-              options+=(--root-turbo-json "$config")
-            fi
+          elif [[ $JOB == examples-* ]]; then
+            options+=(--log-order=stream --concurrency=3)
           elif [[ $JOB == selftest-* ]]; then
             options+=(--only)
           fi
@@ -171,6 +173,16 @@ jobs:
           wait $checks || status=1
           [[ -n $others ]] && { wait $others || status=1; }
           exit $status
+      - if: >-
+          matrix.name == 'verify' && steps.verify-tasks.outcome == 'success' &&
+          github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            .cache/eslint
+            .cache/knip
+          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
       - id: publish-tool-selftest
         if: >-
           github.event_name == 'push' && steps.tool-selftest-cache.outputs.key != '' &&
@@ -547,6 +559,22 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
+  vibestack-example-selftests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: examples-fullstack
+            tasks: //#selftest:examples:fullstack
+          - name: examples-rest
+            tasks: //#selftest:examples:dashboard //#selftest:examples:assistant //#selftest:examples:order
+    environment: *cache-environment
+    env: *cache-env
+    steps: *verification-steps
+
   vibestack-fixture-selftests:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -559,6 +587,8 @@ jobs:
             tasks: //#selftest:tools:a
           - name: selftest-b
             tasks: //#selftest:tools:b
+          - name: selftest-c
+            tasks: //#selftest:tools:c
           - name: selftest-rest
             tasks: //#selftest:tools:rest
     environment: *cache-environment

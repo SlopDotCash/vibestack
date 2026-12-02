@@ -21,8 +21,11 @@
   "include": [
     "src/alchemy.ts",
     "src/spec.ts",
+    "src/gen-fast.ts",
     "src/formal.ts",
     "src/simulator.ts",
+    "src/lsc-worker.ts",
+    "src/conform-worker.ts",
     "src/skill-links.ts",
     "src/testing/index.ts",
     "src/testing/vitest.ts",

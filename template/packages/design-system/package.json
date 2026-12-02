@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": ["*.css"],
   "exports": {
     "./tokens.json": "./tokens.json",
     "./tokens.css": "./generated/tokens.css",

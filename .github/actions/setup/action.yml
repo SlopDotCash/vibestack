@@ -51,6 +51,7 @@ runs:
       env:
         JOB: ${{ inputs.job }}
         VERIFICATION: ${{ inputs.verification }}
+        CACHE_VERIFICATION: ${{ inputs.cache-verification }}
         INSTALL_DAFNY: ${{ inputs.install-dafny }}
         INSTALL_CHROMIUM: ${{ inputs.install-chromium }}
         NODE_VERSION_FILE: ${{ inputs.node-version-file }}
@@ -63,15 +64,25 @@ runs:
           dafny=true
         fi
         chromium=none
+        playwright_set=none
         case "$INSTALL_CHROMIUM" in
-          false|none) chromium=none ;;
-          true|both) chromium=both ;;
-          full|shell) chromium=$INSTALL_CHROMIUM ;;
+          false|none) chromium=none; playwright_set=none ;;
+          true|both) chromium=both; playwright_set=both ;;
+          full|shell) chromium=$INSTALL_CHROMIUM; playwright_set=$INSTALL_CHROMIUM ;;
           "")
-            if [[ $VERIFICATION == true && $JOB != selftest-b && $JOB != selftest-rest && $JOB != simulate-* ]]; then
-              if [[ $JOB == selftest-a ]]; then chromium=selftest-a
-              elif [[ $JOB == verify ]]; then chromium=verify
-              else chromium=both
+            if [[ $VERIFICATION == true && $JOB != selftest-b && $JOB != selftest-c && $JOB != selftest-rest && $JOB != examples-rest && $JOB != simulate-* ]]; then
+              if [[ $JOB == selftest-a ]]; then
+                chromium=selftest-a
+                playwright_set=full
+              elif [[ $JOB == examples-fullstack ]]; then
+                chromium=full
+                playwright_set=full
+              elif [[ $JOB == verify ]]; then
+                chromium=verify
+                if [[ $CACHE_VERIFICATION == true ]]; then playwright_set=shell; else playwright_set=both; fi
+              else
+                chromium=both
+                playwright_set=both
               fi
             fi
             ;;
@@ -84,6 +95,7 @@ runs:
         {
           echo "install-dafny=$dafny"
           echo "install-chromium=$chromium"
+          echo "playwright-set=$playwright_set"
           echo "has-nvmrc=$has_nvmrc"
           echo "key-prefix=$prefix"
         } >> "$GITHUB_OUTPUT"
@@ -139,7 +151,8 @@ runs:
         [[ $PNPM_SETUP_DIR == /* && ${store#"$PNPM_SETUP_DIR"/node_modules/.bin/store/v} =~ ^[0-9]+$ && $LOCK_HASH =~ ^[a-f0-9]{64}$ ]] || exit 0
         [[ $(realpath -m -- "$store") == "$store" ]] || exit 0
         arch=$(node -p 'process.arch')
-        printf 'path=%s\nkey=%snode-cache-%s-%s-pnpm-%s\n' "$store" "$KEY_PREFIX" "$RUNNER_OS" "$arch" "$LOCK_HASH" >> "$GITHUB_OUTPUT"
+        prefix="${KEY_PREFIX}node-cache-${RUNNER_OS}-${arch}-pnpm-"
+        printf 'path=%s\nprefix=%s\nkey=%s%s\n' "$store" "$prefix" "$prefix" "$LOCK_HASH" >> "$GITHUB_OUTPUT"
     - id: restore-pnpm-store
       if: steps.pnpm-store.outputs.key != ''
       continue-on-error: true
@@ -147,6 +160,8 @@ runs:
       with:
         path: ${{ steps.pnpm-store.outputs.path }}
         key: ${{ steps.pnpm-store.outputs.key }}
+        restore-keys: |
+          ${{ steps.pnpm-store.outputs.prefix }}
     # Turborepo skips a task whose inputs it has seen; spec skips a simulation or proof it has seen, and the selftest's
     # shared projects skip a tool run an earlier selftest made (nightly, fuzz.yml runs it without them).
     # Quint downloads its evaluator to ~/.quint from GitHub's rate-limited API: once per cache, not per run.
@@ -184,12 +199,13 @@ runs:
           echo "key=$key"
           echo "path<<EOF"
           if [[ $JOB == selftest-* ]]; then printf '%s\n' .cache/selftest/.spec-cache
+          elif [[ $JOB == examples-* ]]; then
+            printf '%s\n' 'examples/*/.spec-cache/*.json.zst' 'examples/*/.spec-cache/*.json.gz'
           else
-            for cache in .spec-cache 'apps/*/.spec-cache' 'packages/*/.spec-cache' template/.spec-cache 'template/apps/*/.spec-cache' 'template/packages/*/.spec-cache' 'examples/*/.spec-cache'; do
+            for cache in .spec-cache 'apps/*/.spec-cache' 'packages/*/.spec-cache' template/.spec-cache 'template/apps/*/.spec-cache' 'template/packages/*/.spec-cache'; do
               printf '%s\n' "$cache/*.json.zst" "$cache/*.json.gz"
             done
           fi
-          echo '~/.quint'
           echo "EOF"
         } >> "$GITHUB_OUTPUT"
     - id: restore-spec-cache
@@ -299,26 +315,7 @@ runs:
       shell: bash
       env:
         PUBLISH_GEN_SEED: ${{ inputs.verification == 'true' && steps.gen-seed.outputs.prefix != '' }}
-        REMEMBER_RESTORED_EVALUATORS: >-
-          ${{ startsWith(inputs.job, 'selftest-') &&
-              steps.restore-spec-cache.outcome == 'success' && steps.restore-spec-cache.outputs.cache-matched-key != '' &&
-              ((github.event_name == 'pull_request' && steps.spec-cache.outputs.pr-lock-prefix != '' &&
-                startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.pr-lock-prefix)) ||
-               (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
-                steps.spec-cache.outputs.lock-prefix != '' && steps.spec-cache.outputs.prior-lock-prefix != '' &&
-                (startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.lock-prefix) ||
-                 startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.prior-lock-prefix)))) }}
       run: |
-        if [[ $REMEMBER_RESTORED_EVALUATORS == true ]]; then
-          {
-            echo 'evaluators<<EOF'
-            for evaluator in "$HOME"/.quint/rust-evaluator-*/quint_evaluator; do
-              [[ -f $evaluator && -x $evaluator && ! -L $evaluator ]] || continue
-              stat -c '%d:%i:%s:%y:%z' -- "$evaluator" || true
-            done
-            echo EOF
-          } >> "$GITHUB_OUTPUT"
-        fi
         if [[ $PUBLISH_GEN_SEED == true ]]; then export TURBO_RUN_SUMMARY=true; fi
         pnpm install --frozen-lockfile
     - id: publish-gen-seed
@@ -404,38 +401,56 @@ runs:
         )
         echo "version=$version" >> "$GITHUB_OUTPUT"
     - id: quint-cache
-      if: inputs.verification == 'true' && inputs.cache-verification == 'false'
+      if: inputs.verification == 'true'
+      continue-on-error: true
       uses: actions/cache/restore@v6
       with:
         path: ~/.quint/rust-evaluator-${{ steps.quint-evaluator.outputs.version }}
         key: ${{ steps.resolve-options.outputs.key-prefix }}quint-evaluator-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint-evaluator.outputs.version }}
     # Quint's first-run downloader uses the unauthenticated GitHub API.
-    # Fetch its pinned release directly before concurrent checks need it.
+    # Fetch its pinned release directly before concurrent checks need it and verify its SHA-256.
     - name: Install Quint evaluator
       id: install-quint-evaluator
       if: inputs.verification == 'true'
       env:
         EVALUATOR_VERSION: ${{ steps.quint-evaluator.outputs.version }}
-        RESTORED_EVALUATORS: ${{ steps.install-workspace.outputs.evaluators }}
+        SPEC_CACHE_MATCHED: >-
+          ${{ startsWith(inputs.job, 'selftest-') &&
+              steps.restore-spec-cache.outcome == 'success' && steps.restore-spec-cache.outputs.cache-matched-key != '' &&
+              ((github.event_name == 'pull_request' && steps.spec-cache.outputs.pr-lock-prefix != '' &&
+                startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.pr-lock-prefix)) ||
+               (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+                steps.spec-cache.outputs.lock-prefix != '' && steps.spec-cache.outputs.prior-lock-prefix != '' &&
+                (startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.lock-prefix) ||
+                 startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.prior-lock-prefix)))) }}
       run: |
         evaluator_dir="$HOME/.quint/rust-evaluator-$EVALUATOR_VERSION"
         if [ ! -x "$evaluator_dir/quint_evaluator" ]; then
+          archive="$RUNNER_TEMP/quint_evaluator-$EVALUATOR_VERSION.tar.gz"
+          curl --fail --location --retry 3 -o "$archive" "https://github.com/quint-co/quint/releases/download/evaluator/$EVALUATOR_VERSION/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz"
+          if [ "$EVALUATOR_VERSION" = "v0.7.1" ]; then
+            printf '%s  %s\n' "ce0502bdef65dc26c242a9e56379a9bb26de6f3db38f0e3989339d46a542f5eb" "$archive" | sha256sum --check --strict
+          else
+            echo "::error::No pinned SHA-256 digest for quint_evaluator $EVALUATOR_VERSION in .github/actions/setup/action.yml" >&2
+            exit 1
+          fi
           mkdir -p "$evaluator_dir"
-          curl --fail --location --retry 3 "https://github.com/quint-co/quint/releases/download/evaluator/$EVALUATOR_VERSION/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$evaluator_dir"
-        elif [[ -n $RESTORED_EVALUATORS ]] &&
-          stamp=$(stat -c '%d:%i:%s:%y:%z' -- "$evaluator_dir/quint_evaluator") &&
-          grep -Fxq -- "$stamp" <<< "$RESTORED_EVALUATORS"; then
+          tar -xzf "$archive" -C "$evaluator_dir"
+          rm -f "$archive"
+        fi
+        if [[ $SPEC_CACHE_MATCHED == true ]]; then
           echo 'spec-evaluator-restored=true' >> "$GITHUB_OUTPUT"
         fi
         "$evaluator_dir/quint_evaluator" --help
       shell: bash
-    - if: inputs.job == 'verify' && steps.quint-cache.outputs.cache-primary-key != '' && steps.quint-cache.outputs.cache-hit != 'true'
+    - if: inputs.verification == 'true' && inputs.job == 'verify' && steps.quint-cache.outputs.cache-primary-key != '' && steps.quint-cache.outputs.cache-hit != 'true'
+      continue-on-error: true
       uses: actions/cache/save@v6
       with:
         path: ~/.quint/rust-evaluator-${{ steps.quint-evaluator.outputs.version }}
         key: ${{ steps.quint-cache.outputs.cache-primary-key }}
     - id: playwright-version
-      if: steps.resolve-options.outputs.install-chromium != 'none' && !(steps.resolve-options.outputs.install-chromium == 'selftest-a' && inputs.cache-verification == 'true')
+      if: steps.resolve-options.outputs.playwright-set != 'none'
       shell: bash
       run: |
         ver=$(node --input-type=module <<'JS'
@@ -455,11 +470,11 @@ runs:
         ) || true
         echo "version=${ver:-unknown}" >> "$GITHUB_OUTPUT"
     - id: playwright-cache
-      if: steps.resolve-options.outputs.install-chromium != 'none' && !(steps.resolve-options.outputs.install-chromium == 'selftest-a' && inputs.cache-verification == 'true') && steps.playwright-version.outputs.version != 'unknown'
+      if: steps.resolve-options.outputs.playwright-set != 'none' && steps.playwright-version.outputs.version != 'unknown'
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-${{ steps.resolve-options.outputs.install-chromium }}
+        key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-${{ steps.resolve-options.outputs.playwright-set }}
     - name: Install Chromium
       if: steps.resolve-options.outputs.install-chromium != 'none'
       env:

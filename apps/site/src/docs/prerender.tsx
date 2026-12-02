@@ -1,13 +1,21 @@
-import { Suspense } from "react";
 import { renderToString } from "react-dom/server";
+import { App } from "../App.tsx";
 import { DocsPage } from "./DocsPage.tsx";
 import { plainText } from "./markdown.ts";
 import { DOC_PAGES, type DocPage } from "./pages.ts";
+import { StatesFigure } from "./StatesFigure.tsx";
 
 export interface PrerenderedPage {
   readonly path: string;
   readonly file: string;
   readonly html: string;
+}
+
+export interface RoutePreloads {
+  readonly home?: readonly string[];
+  readonly docs?: readonly string[];
+  readonly docFiles?: Readonly<Partial<Record<DocPage["file"], readonly string[]>>>;
+  readonly studioDoc?: readonly string[];
 }
 
 const ORIGIN = "https://vibestack.fun";
@@ -23,11 +31,27 @@ function descriptionOf(page: DocPage): string | undefined {
 }
 
 function replaced(html: string, pattern: RegExp, value: string): string {
-  if (!pattern.test(html)) throw new Error(`index.html has nothing matching ${String(pattern)} to prerender the docs into`);
+  if (!pattern.test(html)) throw new Error(`index.html has nothing matching ${String(pattern)} to prerender into`);
   return html.replace(pattern, (_, before: string) => `${before}${value}`);
 }
 
-function documentOf(template: string, page: DocPage, body: string): string {
+function withPreloads(html: string, preloads: readonly string[] | undefined): string {
+  if (!preloads || preloads.length === 0) return html;
+  const tags = preloads
+    .filter((href) => !html.includes(`href="${href}"`))
+    .map((href) => `    <link rel="modulepreload" crossorigin href="${escapeHtml(href)}" />`)
+    .join("\n");
+  if (!tags) return html;
+  return html.replace("</head>", `${tags}\n  </head>`);
+}
+
+function withBody(html: string, route: "home" | "docs", body: string): string {
+  const pattern = /<div id="root"><\/div>/;
+  if (!pattern.test(html)) throw new Error('index.html has no <div id="root"></div> to prerender into');
+  return html.replace(pattern, `<div id="root" data-route="${route}">${body}</div>`);
+}
+
+function documentOf(template: string, page: DocPage, body: string, preloads?: readonly string[]): string {
   const title = escapeHtml(`${page.label} · Vibestack docs`);
   const url = escapeHtml(`${ORIGIN}${encodeURI(page.path)}`);
   const description = descriptionOf(page);
@@ -40,23 +64,40 @@ function documentOf(template: string, page: DocPage, body: string): string {
     [/(name="description"\s+content=")[^"]*/, description && escapeHtml(description)],
     [/(property="og:description"\s+content=")[^"]*/, description && escapeHtml(description)],
     [/(name="twitter:description"\s+content=")[^"]*/, description && escapeHtml(description)],
-    [/(<div id="root">)(?=<\/div>)/, body],
   ];
-  return head.reduce((html, [pattern, value]) => (value === undefined ? html : replaced(html, pattern, value)), template);
+  const withHead = head.reduce((html, [pattern, value]) => (value === undefined ? html : replaced(html, pattern, value)), template);
+  return withBody(withPreloads(withHead, preloads), "docs", body);
 }
 
-export function prerenderDocs(template: string): readonly PrerenderedPage[] {
-  return DOC_PAGES.map((page) => ({
-    path: page.path,
-    file: `${page.path.slice(1)}.html`,
-    html: documentOf(
-      template,
-      page,
-      renderToString(
-        <Suspense>
-          <DocsPage pathname={encodeURI(page.path)} />
-        </Suspense>,
+export function prerenderHome(template: string, preloads?: readonly string[]): PrerenderedPage {
+  return {
+    path: "/",
+    file: "index.html",
+    html: withBody(withPreloads(template, preloads), "home", renderToString(<App />)),
+  };
+}
+
+export function prerenderDocs(template: string, preloads?: RoutePreloads): readonly PrerenderedPage[] {
+  return DOC_PAGES.map((page) => {
+    const filePreloads = preloads?.docFiles?.[page.file] ?? [];
+    const pagePreloads = [
+      ...(preloads?.docs ?? []),
+      ...filePreloads,
+      ...(page.file === "README.md" && page.slug === "studio" ? (preloads?.studioDoc ?? []) : []),
+    ];
+    return {
+      path: page.path,
+      file: `${page.path.slice(1)}.html`,
+      html: documentOf(
+        template,
+        page,
+        renderToString(<DocsPage pathname={encodeURI(page.path)} pages={DOC_PAGES} statesFigure={StatesFigure} />),
+        pagePreloads,
       ),
-    ),
-  }));
+    };
+  });
+}
+
+export function prerenderSite(template: string, preloads?: RoutePreloads): readonly PrerenderedPage[] {
+  return [prerenderHome(template, preloads?.home), ...prerenderDocs(template, preloads)];
 }

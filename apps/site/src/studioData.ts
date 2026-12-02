@@ -1,6 +1,6 @@
-export const GITHUB_URL = "https://github.com/lalalune/vibestack";
-export const SKILL_URL = "https://vibestack.fun/SKILL.md";
-export const SHAW_URL = "https://x.com/shawmakesmagic";
+import { ORDER_QUINT_RULES } from "virtual:order-quint";
+import { SKILL_URL } from "./links.ts";
+
 export const UNIT_PRICE = 5;
 export const MAX_UNITS = 60;
 
@@ -13,7 +13,6 @@ export type StoryId = "fill-draft" | "checkout" | "hold-order";
 export type PromptModeId = "new" | "existing";
 export type AgentLauncherId = "chatgpt" | "claude" | "grok" | "cursor" | "muse";
 export type DensityMode = "prose" | "quint";
-export type ThemeChoice = "light" | "dark";
 export type ActorRole = "Shopper" | "Staff";
 
 export interface ModelSnapshot {
@@ -201,18 +200,6 @@ export const AGENT_LAUNCHERS: readonly AgentLauncher[] = [
 export const PIPELINE_STEPS = ["Edit", "Publish", "Sync", "Check", "Sign off"] as const;
 export const CHECK_STAGES = ["model", "replay", "proof", "tests"] as const;
 
-const ORDER_FILE = "examples/order/spec/index.md";
-const ORDER_SOURCES = import.meta.glob<string>("../../../examples/order/spec/index.md", { query: "?raw", import: "default", eager: true });
-const orderLines = Object.values(ORDER_SOURCES).join("\n").split("\n");
-const headingDepth = (line: string) => /^(#{1,6}) /.exec(line)?.[1].length ?? 0;
-
-function sectionOf(depth: number, heading: string, within: readonly [number, number] = [0, orderLines.length]): readonly [number, number] {
-  const start = orderLines.findIndex((line, index) => index >= within[0] && index < within[1] && line === `${"#".repeat(depth)} ${heading}`);
-  if (start === -1) throw new Error(`${ORDER_FILE} has no heading "${heading}" for the home page's Studio`);
-  const end = orderLines.findIndex((line, index) => index > start && headingDepth(line) > 0 && headingDepth(line) <= depth);
-  return [start, end === -1 ? orderLines.length : end];
-}
-
 const STORY_TITLES: Readonly<Record<StoryId, string>> = {
   "fill-draft": "Story: Fill a draft",
   checkout: "Story: Check out",
@@ -220,18 +207,13 @@ const STORY_TITLES: Readonly<Record<StoryId, string>> = {
 };
 
 function story(id: StoryId, rules: readonly RuleId[]): StorySpec {
-  sectionOf(2, STORY_TITLES[id]);
   return { id, title: STORY_TITLES[id], rules };
 }
 
 function rule(id: RuleId, storyId: StoryId, heading: string, shown: Pick<RuleSpec, "states" | "transitions" | "check">): RuleSpec {
-  const [from, to] = sectionOf(3, heading, sectionOf(2, STORY_TITLES[storyId]));
-  const open = orderLines.indexOf("```quint", from);
-  const close = orderLines.indexOf("```", open + 1);
-  if (open === -1 || close === -1 || close >= to) throw new Error(`${ORDER_FILE} has no Quint under "${heading}"`);
-  const quint = orderLines.slice(open + 1, close).join("\n");
-  const kind = quint.startsWith("pure def always") ? "always" : quint.startsWith("pure def sometimes") ? "sometimes" : "transition";
-  return { id, storyId, kind, heading, quint, ...shown };
+  const extracted = ORDER_QUINT_RULES[id];
+  if (!extracted) throw new Error(`Missing extracted Quint rule "${id}"`);
+  return { id, storyId, kind: extracted.kind, heading, quint: extracted.quint, ...shown };
 }
 
 const INITIAL_SNAPSHOT: ModelSnapshot = {
