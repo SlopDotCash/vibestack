@@ -2059,7 +2059,7 @@ it.effect("a till", effect () => {
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 1, code: "d84b43ae44a0c96f4085920751970386f20bc144ff073c4f9647a291263c898a" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "b8b799a1b2f2c150e3f9602fed18a6977030f6a72fc795ff62f113e6b96e3f02" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 
@@ -2777,6 +2777,19 @@ pure val amountValues = Set(0, 1)`;
     assert.ok(lying.said("proof", /may only import generated modules/), lying.text);
     assert.deepEqual(disguised.failed, ["proof"], disguised.text);
     assert.ok(disguised.said("proof", /may only import generated modules/), disguised.text);
+  });
+
+  test("a proof cannot be forged through what an earlier check left in gen/proof", async () => {
+    const root = fixtures(["door"], (files) => { files["spec/door.md"] = files["spec/door.md"].replace("d.opened - (0 - 1) > 0 and ", ""); });
+    const first = await runIsolated(root);
+    assert.ok(first.said("proof", /^door\.ts: 2 of 4 obligations not proved/), first.text);
+    const unit = read("gen/proof/door/gen/door.ts", root);
+    const provable = unit.replace(/(export function alwaysCountsOpenings\(d: Door\): boolean \{\n\s*return )[^;]+;/, "$1true;");
+    assert.notEqual(provable, unit);
+    fs.writeFileSync(path.join(root, "gen/proof/door/gen/door.ts"), provable);
+    fs.rmSync(path.join(root, ".spec-cache"), { recursive: true });
+    const forged = await runIsolated(root);
+    assert.deepEqual(forged.results, first.results, forged.text);
   });
 
   test("one spec tree: the package a spec directory names gets its modules and their imports in its own gen/, and the root's check runs its types, tests, traces, proofs and contract review under its path; an area without a package, and a package with a spec/ of its own, get none of it", async () => {
