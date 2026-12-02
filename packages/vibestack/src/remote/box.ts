@@ -947,9 +947,6 @@ function canScope(): boolean {
   return scopes;
 }
 
-/** A check with no client is looked at for listening ports every this many polls of its monitor. */
-const LISTEN_POLLS = 5;
-
 const MAX_RUNS_LOG_BYTES = 5 * 1024 * 1024;
 const KEEP_RUNS_LOG_LINES = 5000;
 async function appendRunsLog(file: string, entry: unknown) {
@@ -1336,8 +1333,6 @@ async function serve(session: Session) {
   let cachedCgDir = "";
   // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
   let polled: ScopeMemory = { peak: 0, oomKills: 0 };
-  let polls = 0;
-  // Only a dev server's ports are forwarded: a check's throwaway servers would each cost a forward on the laptop.
   const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
@@ -1354,15 +1349,13 @@ async function serve(session: Session) {
       }
       polled = { peak: Math.max(polled.peak, now.peak), oomKills: Math.max(polled.oomKills, now.oomKills) };
     }
-    const pids = () => (sampled ? sampled.pids : group!.map(([pid]) => pid));
-    if (watchPorts) {
-      const ports = listeningPorts(pids());
+    if (watchPorts || Date.now() - startedRun > 3000) {
+      const pids = sampled ? sampled.pids : group!.map(([pid]) => pid);
+      const ports = listeningPorts(pids);
       for (const port of ports) if (!open.has(port)) send({ t: "port", port, open: true });
       for (const port of open) if (!ports.has(port)) send({ t: "port", port, open: false });
       open = ports;
-    } else if (polls++ % LISTEN_POLLS === 0) {
-      // A check that listens with no client may be a server nobody can reach (see judge): looked at only while nobody is linked.
-      session.listening = !session.linked && listeningPorts(pids()).size > 0;
+      session.listening = ports.size > 0;
     }
   }, pollMs);
 

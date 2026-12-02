@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { X509Certificate } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -8,13 +8,13 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
-import type { Plugin, UserConfig, ViteDevServer } from "vite";
+import type { InlineConfig, Plugin, ViteDevServer } from "vite";
 import type { CliContext, CommandResult } from "../runner.ts";
 import { findBin, readJsonRecord } from "../workspace.ts";
 
 type NonEmpty<T> = readonly [T, ...T[]];
 
-export interface DeviceFlags {
+interface DeviceFlags {
   readonly app: string | undefined;
   readonly port: string | undefined;
   readonly host: string | undefined;
@@ -76,6 +76,10 @@ type Choice =
   | { readonly platform: "ios"; readonly simulator: Simulator }
   | { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: AndroidChoice };
 
+type Booted =
+  | { readonly platform: "ios"; readonly device: string; readonly name: string; readonly booted: boolean }
+  | { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: string; readonly name: string; readonly booted: boolean };
+
 interface Forwarding {
   readonly sdk: AndroidSdk;
   readonly ports: NonEmpty<number>;
@@ -90,7 +94,13 @@ interface Certificate {
 interface Shown {
   readonly qr: string;
   readonly again: string;
-  readonly loopback: boolean;
+  readonly hints: boolean;
+  readonly watched: string | undefined;
+}
+
+interface Owned {
+  readonly stop: () => Promise<void>;
+  readonly track: (complain: (msg: string) => void) => void;
   readonly watched: string | undefined;
 }
 
@@ -98,12 +108,6 @@ interface Ran {
   readonly ok: boolean;
   readonly out: string;
   readonly err: string;
-}
-
-interface ViteHints {
-  readonly port: number;
-  readonly base: string;
-  readonly canFastReuse: boolean;
 }
 
 class Refusal extends Error {
@@ -114,21 +118,29 @@ class Refusal extends Error {
   }
 }
 
-type PortState = "ours" | "taken" | "free";
+type PortState = "ours" | "exposed" | "taken" | "free";
+
+type Picked =
+  | { readonly kind: "chosen"; readonly port: number; readonly reused: boolean }
+  | { readonly kind: "none"; readonly states: readonly PortState[] };
 
 const PORTS_TRIED = 20;
-const DEFAULT_VITE_PORT = 5173;
+const LAST_PORT = 65_535;
 const TCP_PROBE_MS = 250;
 const PROBE_MS = 2000;
+const BUILD_OUTPUT_BYTES = 16 * 1024 * 1024;
 const CLEANUP_MS = 10_000;
 const STEP_MS = 60_000;
 const BOOT_MS = 300_000;
 const CERTIFICATE_DAYS = 30;
 const CONSOLE_PORTS = { first: 5554, last: 5584 };
 const ANDROID_BOOTED = 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done';
+const IOS_BROWSER = "com.apple.mobilesafari";
 const APP_DIR_PATH = "__vibestack/app-dir";
 const EXPOSURE = "Anyone on this network can open this server and read the project's files through it while it runs.";
 const PLATFORMS: readonly Platform[] = ["ios", "android"];
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+const EVERY_ADDRESS = "0.0.0.0";
 const PLATFORM_NAMES: Readonly<Record<Platform, string>> = { ios: "iOS Simulator", android: "Android emulator" };
 const VIRTUAL_INTERFACE = /^(utun|tun|tap|ppp|docker|br-|bridge|virbr|veth|vmnet|vboxnet|tailscale|zt|wg|awdl|llw|anpi|ap\d)/i;
 const WIFI_INTERFACE = "en0";
@@ -169,20 +181,9 @@ function androidSdk(): AndroidSdk {
 
 function execute(file: string, args: readonly string[], options: { readonly cwd?: string; readonly maxBuffer?: number; readonly timeout?: number; readonly signal?: AbortSignal } = {}): Promise<Ran> {
   return new Promise((resolve) => {
-    execFile(
-      file,
-      args,
-      {
-        encoding: "utf8",
-        timeout: options.timeout ?? STEP_MS,
-        ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
-        ...(options.maxBuffer !== undefined ? { maxBuffer: options.maxBuffer } : {}),
-        ...(options.signal ? { signal: options.signal } : {}),
-      },
-      (error, out, err) => {
-        resolve({ ok: error === null, out, err: err.trim() || (error?.message ?? "") });
-      },
-    );
+    execFile(file, args, { encoding: "utf8", ...options, timeout: options.timeout ?? STEP_MS }, (error, out, err) => {
+      resolve({ ok: error === null, out, err: err.trim() || (error?.message ?? "") });
+    });
   });
 }
 
@@ -330,21 +331,33 @@ async function bootAvd(sdk: AndroidSdk, name: string): Promise<string> {
   return serial;
 }
 
-async function open(choice: Choice, ports: NonEmpty<number>, url: string): Promise<Opened> {
+function unlockByLaunching(udid: string, app: string): Promise<string> {
+  return must("xcrun", ["simctl", "launch", udid, app]);
+}
+
+async function boot(choice: Choice): Promise<Booted> {
   if (choice.platform === "ios") {
     const { udid, name, booted } = choice.simulator;
     await must("xcrun", ["simctl", "bootstatus", udid, "-b"], BOOT_MS);
     await must("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid]);
-    await must("xcrun", ["simctl", "openurl", udid, url]);
-    return { platform: "ios", device: udid, name, booted: !booted, url };
+    return { platform: "ios", device: udid, name, booted: !booted };
   }
   const { sdk, device } = choice;
-  const serial = device.kind === "avd" ? await bootAvd(sdk, device.name) : device.serial;
-  if (device.kind === "attached") await must(sdk.adb, ["-s", serial, "wait-for-device", "shell", ANDROID_BOOTED], BOOT_MS);
-  for (const port of ports) await must(sdk.adb, reverseArgs(serial, port));
-  const started = await must(sdk.adb, ["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url]);
-  if (started.includes("Error")) throw new Refusal(`${serial} could not open ${url}: ${started.trim()}`, 1);
-  return { platform: "android", device: serial, name: device.name, booted: device.kind === "avd", url };
+  if (device.kind === "avd") return { platform: "android", sdk, device: await bootAvd(sdk, device.name), name: device.name, booted: true };
+  await must(sdk.adb, ["-s", device.serial, "wait-for-device", "shell", ANDROID_BOOTED], BOOT_MS);
+  return { platform: "android", sdk, device: device.serial, name: device.name, booted: false };
+}
+
+async function show(booted: Booted, ports: NonEmpty<number>, url: string): Promise<Opened> {
+  if (booted.platform === "ios") {
+    await unlockByLaunching(booted.device, IOS_BROWSER);
+    await must("xcrun", ["simctl", "openurl", booted.device, url]);
+  } else {
+    for (const port of ports) await must(booted.sdk.adb, reverseArgs(booted.device, port));
+    const started = await must(booted.sdk.adb, ["-s", booted.device, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url]);
+    if (started.includes("Error")) throw new Refusal(`${booted.device} could not open ${url}: ${started.trim()}`, 1);
+  }
+  return { platform: booted.platform, device: booted.device, name: booted.name, booted: booted.booted, url };
 }
 
 function accepts(host: string, port: number): Promise<boolean> {
@@ -360,7 +373,7 @@ function accepts(host: string, port: number): Promise<boolean> {
   });
 }
 
-async function servesApp(baseUrl: string, root: string, ca: Buffer | undefined): Promise<boolean> {
+async function servesApp(baseUrl: string, root: string): Promise<boolean> {
   const url = new URL(APP_DIR_PATH, baseUrl);
   const answer = await new Promise<string | undefined>((resolve) => {
     const read = (response: http.IncomingMessage) => {
@@ -368,21 +381,16 @@ async function servesApp(baseUrl: string, root: string, ca: Buffer | undefined):
       else resolve(undefined);
       response.resume();
     };
-    const request = url.protocol === "https:" ? https.get(url, { agent: false, timeout: PROBE_MS, ca }, read) : http.get(url, { agent: false, timeout: PROBE_MS }, read);
+    const request = url.protocol === "https:" ? https.get(url, { agent: false, timeout: PROBE_MS, rejectUnauthorized: false }, read) : http.get(url, { agent: false, timeout: PROBE_MS }, read);
     request.once("timeout", () => { request.destroy(); });
     request.once("error", () => { resolve(undefined); });
   });
   return answer === root;
 }
 
-function answerAppDir(root: string, onClose: () => Promise<unknown> | undefined): Plugin {
+function answerAppDir(root: string): Plugin {
   return {
     name: "vibestack-device-app-dir",
-    config(userConfig: UserConfig): UserConfig {
-      if (userConfig.server?.allowedHosts === true) return {};
-      const existing = Array.isArray(userConfig.server?.allowedHosts) ? userConfig.server.allowedHosts : [];
-      return existing.includes(".local") ? {} : { server: { allowedHosts: [".local"] } };
-    },
     configureServer(server) {
       const at = `${server.config.base}${APP_DIR_PATH}`;
       server.middlewares.use((req, res, next) => {
@@ -390,71 +398,27 @@ function answerAppDir(root: string, onClose: () => Promise<unknown> | undefined)
         else next();
       });
     },
-    async closeServer() {
-      await onClose();
-    },
   };
 }
 
-function readViteHints(appDir: string): ViteHints {
-  const configPath = path.join(appDir, "vite.config.ts");
-  if (!fs.existsSync(configPath)) return { port: DEFAULT_VITE_PORT, base: "/", canFastReuse: true };
-  const content = fs.readFileSync(configPath, "utf8");
-  const portMatch = /\bport\s*:\s*(\d{2,5})\b/.exec(content);
-  const parsedPort = portMatch ? Number(portMatch[1]) : DEFAULT_VITE_PORT;
-  const port = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort < 65536 ? parsedPort : DEFAULT_VITE_PORT;
-  const baseMatch = /\bbase\s*:\s*["']([^"']+)["']/.exec(content);
-  const rawBase = baseMatch?.[1] ?? "/";
-  const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
-  const canFastReuse = !/\b(?:proxy|https)\s*:/.test(content);
-  return { port, base, canFastReuse };
+async function portState(baseUrl: string, host: string, port: number, root: string): Promise<PortState> {
+  if (!(await accepts(host, port))) return (await accepts("localhost", port)) ? "taken" : "free";
+  if (!(await servesApp(baseUrl, root))) return "taken";
+  if (!host.startsWith("127.")) return "ours";
+  return (await Promise.all(lanAddresses().map((address) => accepts(address, port)))).some(Boolean) ? "exposed" : "ours";
 }
 
-async function portState(baseUrl: (port: number) => string, host: string, port: number, root: string, ca: Buffer | undefined): Promise<PortState> {
-  if (await accepts(host, port)) return (await servesApp(baseUrl(port), root, ca)) ? "ours" : "taken";
-  return (await accepts("localhost", port)) ? "taken" : "free";
-}
-
-async function choosePortFast(first: number, tries: number, state: (port: number) => Promise<PortState>): Promise<{ readonly port: number; readonly reused: boolean } | undefined> {
-  if (first < 1 || first > 65535) return undefined;
-  const firstState = await state(first).catch(() => "taken" as const);
-  if (firstState === "ours") return { port: first, reused: true };
-  if (tries <= 1) return firstState === "free" ? { port: first, reused: false } : undefined;
-  const rest: number[] = [];
-  for (let offset = 0; offset < tries - 1; offset += 1) {
-    const candidate = first + offset + 1;
-    if (candidate <= 65535) rest.push(candidate);
-  }
-  if (rest.length === 0) return firstState === "free" ? { port: first, reused: false } : undefined;
+function choosePort(candidates: readonly number[], state: (port: number) => Promise<PortState>): Promise<Picked> {
   return new Promise((resolve) => {
-    const results = new Array<PortState | undefined>(rest.length);
-    let remaining = rest.length;
-    let settled = false;
-    for (let i = 0; i < rest.length; i += 1) {
-      const idx = i;
-      const candidate = rest[idx];
-      void state(candidate)
-        .catch(() => "taken" as const)
-        .then((portResult) => {
-          if (settled) return;
-          results[idx] = portResult;
-          if (portResult === "ours") {
-            settled = true;
-            resolve({ port: candidate, reused: true });
-            return;
-          }
-          remaining -= 1;
-          if (remaining === 0) {
-            settled = true;
-            if (firstState === "free") {
-              resolve({ port: first, reused: false });
-              return;
-            }
-            const freeIdx = results.indexOf("free");
-            resolve(freeIdx >= 0 ? { port: rest[freeIdx], reused: false } : undefined);
-          }
-        });
-    }
+    const states = candidates.map(async (at) => {
+      const found = await state(at);
+      if (found === "ours") resolve({ kind: "chosen", port: at, reused: true });
+      return found;
+    });
+    void Promise.all(states).then((settled) => {
+      const free = candidates[settled.indexOf("free")];
+      resolve(free === undefined ? { kind: "none", states: settled } : { kind: "chosen", port: free, reused: false });
+    });
   });
 }
 
@@ -477,19 +441,15 @@ async function certificate(rootDir: string, names: readonly string[]): Promise<C
   return read();
 }
 
-async function buildDependenciesAsync(rootDir: string, name: string): Promise<string | undefined> {
+async function buildDependencies(rootDir: string, name: string): Promise<string | undefined> {
   const turbo = createRequire(path.join(rootDir, "package.json")).resolve("turbo/bin/turbo");
   const tasks = readJsonRecord(path.join(rootDir, "turbo.json"))?.tasks;
   const generated = typeof tasks === "object" && tasks !== null && "//#gen" in tasks ? ["//#gen"] : [];
-  const built = await execute(
-    process.execPath,
-    [turbo, "run", ...generated, "build", `--filter=${name}^...`, "--output-logs=errors-only"],
-    { cwd: rootDir, timeout: BOOT_MS, maxBuffer: 16 * 1024 * 1024 },
-  );
+  const built = await execute(process.execPath, [turbo, "run", ...generated, "build", `--filter=${name}^...`, "--output-logs=errors-only"], { cwd: rootDir, timeout: 0, maxBuffer: BUILD_OUTPUT_BYTES });
   return built.ok ? undefined : `${built.out}${built.err}`.trim();
 }
 
-function regenerateOnSave(server: ViteDevServer, rootDir: string, dir: string, complain: (msg: string) => void): { readonly dir: string; readonly stop: () => void } | undefined {
+function regenerateOnSave(rootDir: string, dir: string, complain: (msg: string) => void): { readonly dir: string; readonly plugin: Plugin; readonly stop: () => void } | undefined {
   const specs = path.join(rootDir, dir);
   const spec = findBin(rootDir, "spec");
   if (spec === undefined || !fs.existsSync(specs)) return undefined;
@@ -513,69 +473,80 @@ function regenerateOnSave(server: ViteDevServer, rootDir: string, dir: string, c
     });
   };
   const saved = (_event: string, file: string) => {
-    const rel = path.relative(specs, file);
-    if (!rel.startsWith("..") && !path.isAbsolute(rel) && rel !== "lock.json" && !rel.endsWith(".tmp")) generate();
+    const relative = path.relative(specs, file);
+    if (!relative.startsWith("..") && !path.isAbsolute(relative) && relative !== "lock.json" && !relative.endsWith(".tmp")) generate();
   };
-  server.watcher.add(specs).on("all", saved);
   return {
     dir,
+    plugin: {
+      name: "vibestack-device-spec-gen",
+      configureServer(server) {
+        server.watcher.add(specs).on("all", saved);
+      },
+    },
     stop: () => {
-      server.watcher.off("all", saved);
       queued = false;
       running?.kill();
     },
   };
 }
 
-function keepForwarding({ sdk, ports, present }: Forwarding, complain: (msg: string) => void): () => Promise<unknown> {
+function unforward(sdk: AndroidSdk, ports: NonEmpty<number>, serials: Iterable<string>): void {
+  for (const serial of serials) {
+    for (const port of ports) spawnSync(sdk.adb, ["-s", serial, "reverse", "--remove", `tcp:${String(port)}`], { stdio: "ignore", timeout: CLEANUP_MS });
+  }
+}
+
+function keepForwarding({ sdk, ports, present }: Forwarding, complain: (msg: string) => void): () => Promise<void> {
   let forwards = Promise.resolve(present);
   let stopped = false;
+  let why = "";
   const listings = trackedListings();
   const tracker = spawn(sdk.adb, ["track-devices"], { stdio: ["ignore", "pipe", "ignore"] });
-  tracker.once("error", (error) => { complain(`adb track-devices did not start, so a phone attached from now on is not forwarded: ${error.message}\n`); });
-  const onData = (chunk: string) => {
-    if (stopped) return;
+  tracker.once("error", (error) => { why = `: ${error.message}`; });
+  tracker.once("close", () => {
+    if (!stopped) complain(`adb track-devices stopped, so a phone attached from now on is not forwarded${why || "."}\n`);
+  });
+  tracker.stdout.setEncoding("utf8").on("data", (chunk: string) => {
     for (const listing of listings(chunk)) {
       forwards = forwards.then((already) => (stopped ? already : forwardAttached(sdk, ports, serialsIn(listing, ["device"]), already, complain)));
     }
-  };
-  tracker.stdout.setEncoding("utf8").on("data", onData);
-  return async () => {
+  });
+  return () => {
     stopped = true;
-    tracker.stdout.off("data", onData);
     tracker.kill();
-    const removals = [...(await forwards)].flatMap((serial) => ports.map((port) => ["-s", serial, "reverse", "--remove", `tcp:${String(port)}`]));
-    return Promise.all(removals.map((removal) => execute(sdk.adb, removal, { timeout: CLEANUP_MS })));
+    return forwards.then((last) => { unforward(sdk, ports, last); });
   };
 }
 
-function serveUntilStopped(
-  server: ViteDevServer,
-  ctx: CliContext,
-  specDir: string,
-  forwarding: Forwarding | undefined,
-  setOnClose: (fn: () => Promise<unknown>) => void,
-): string | undefined {
-  const watching = regenerateOnSave(server, ctx.rootDir, specDir, ctx.io.writeErr);
-  const forget = forwarding === undefined ? () => Promise.resolve() : keepForwarding(forwarding, ctx.io.writeErr);
-  let closing: Promise<unknown> | undefined;
-  const cleanup = () => (closing ??= Promise.resolve().then(() => {
-    watching?.stop();
-    return forget();
-  }));
-  setOnClose(cleanup);
-  const stop = () => {
-    process.off("SIGINT", stop);
-    process.off("SIGTERM", stop);
-    void cleanup().then(() => server.close()).finally(() => { process.exit(0); });
+async function own(ctx: CliContext, inline: InlineConfig, specDir: string, forwarding: Forwarding): Promise<Owned> {
+  const generating = regenerateOnSave(ctx.rootDir, specDir, ctx.io.writeErr);
+  const { createServer } = await import("vite");
+  const server = await createServer({ ...inline, plugins: [...(inline.plugins ?? []), ...(generating === undefined ? [] : [generating.plugin])] });
+  let forget: () => Promise<void> | void = () => { unforward(forwarding.sdk, forwarding.ports, forwarding.present); };
+  const stop = async () => {
+    for (const signal of SIGNALS) process.off(signal, stopAndExit);
+    generating?.stop();
+    await forget();
+    await server.close();
   };
-  process.once("SIGINT", stop);
-  process.once("SIGTERM", stop);
-  return watching?.dir;
+  const stopAndExit = () => { void stop().finally(() => { process.exit(0); }); };
+  try {
+    await server.listen();
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  for (const signal of SIGNALS) process.once(signal, stopAndExit);
+  return {
+    stop,
+    track: (complain) => { forget = keepForwarding(forwarding, complain); },
+    watched: generating?.dir,
+  };
 }
 
 function formatDevice(server: DeviceServer, shown: Shown): readonly string[] {
-  const hinted = shown.loopback ? PLATFORMS.filter((platform) => (platform !== "ios" || process.platform === "darwin") && !server.opened?.some((opened) => opened.platform === platform)) : [];
+  const hinted = shown.hints ? PLATFORMS.filter((platform) => (platform !== "ios" || process.platform === "darwin") && !server.opened?.some((opened) => opened.platform === platform)) : [];
   return [
     shown.qr,
     "",
@@ -590,116 +561,6 @@ function formatDevice(server: DeviceServer, shown: Shown): readonly string[] {
     ...(shown.watched === undefined ? [] : [`Saving a spec under ${shown.watched}/ regenerates its code.`]),
     server.reused ? `Already serving on port ${String(server.port)}.` : "Serving until Ctrl+C.",
   ];
-}
-
-async function resolveOrStartServer(opts: {
-  readonly app: string;
-  readonly name: string;
-  readonly root: string;
-  readonly rootDir: string;
-  readonly port: number | undefined;
-  readonly host: string | undefined;
-  readonly firstHost: string;
-  readonly hosts: readonly string[];
-  readonly secured: Certificate | undefined;
-  readonly json: boolean;
-  readonly writeErr: (msg: string) => void;
-}): Promise<
-  | { readonly ok: false; readonly message: string; readonly exitCode: 1 }
-  | {
-    readonly ok: true;
-    readonly server: ViteDevServer | undefined;
-    readonly setOnClose: (fn: () => Promise<unknown>) => void;
-    readonly chosen: { readonly port: number; readonly reused: boolean };
-    readonly base: string;
-    readonly protocol: "http" | "https";
-    readonly extraProxyPorts: readonly number[];
-  }
-> {
-  const hints = readViteHints(opts.root);
-  let onServerClose: (() => Promise<unknown>) | undefined;
-  const setOnClose = (fn: () => Promise<unknown>) => {
-    onServerClose = fn;
-  };
-  const serverOpts = {
-    root: opts.root,
-    clearScreen: false,
-    plugins: [answerAppDir(opts.root, () => onServerClose?.())],
-    logLevel: opts.json ? ("warn" as const) : ("info" as const),
-    server: {
-      host: opts.host ?? (opts.hosts.length === 0 ? "127.0.0.1" : true),
-      strictPort: true,
-      ...(opts.secured === undefined ? {} : { https: opts.secured }),
-    },
-  };
-
-  if (hints.canFastReuse) {
-    const protocol: "http" | "https" = opts.secured === undefined ? "http" : "https";
-    const startPort = opts.port ?? hints.port;
-    const chosen = await choosePortFast(
-      startPort,
-      opts.port === undefined ? PORTS_TRIED : 1,
-      (at) => portState((p) => `${protocol}://${opts.firstHost}:${String(p)}${hints.base}`, opts.firstHost, at, opts.root, opts.secured?.cert),
-    );
-    if (chosen === undefined) {
-      const tried = opts.port === undefined ? `ports ${String(startPort)} to ${String(startPort + PORTS_TRIED - 1)} are` : `port ${String(opts.port)} is`;
-      return { ok: false, message: `${tried} in use by another server: pass a free --port.`, exitCode: 1 };
-    }
-    if (chosen.reused) {
-      return { ok: true, server: undefined, setOnClose, chosen, base: hints.base, protocol, extraProxyPorts: [] };
-    }
-    if (!opts.json) opts.writeErr(`Building what ${opts.app} uses...\n`);
-    const [failed, vite] = await Promise.all([buildDependenciesAsync(opts.rootDir, opts.name), import("vite")]);
-    if (failed !== undefined) {
-      return { ok: false, message: `Building what ${opts.app} uses failed:\n${failed}`, exitCode: 1 };
-    }
-    const server = await vite.createServer(serverOpts);
-    await server.listen(chosen.port).catch(async (error: unknown) => {
-      await server.close();
-      throw error;
-    });
-    return {
-      ok: true,
-      server,
-      setOnClose,
-      chosen,
-      base: server.config.base,
-      protocol: server.config.server.https ? "https" : "http",
-      extraProxyPorts: proxyPorts(server.config.server.proxy),
-    };
-  }
-
-  const { createServer } = await import("vite");
-  const server = await createServer(serverOpts);
-  const { base } = server.config;
-  const protocol: "http" | "https" = server.config.server.https ? "https" : "http";
-  const startPort = opts.port ?? server.config.server.port;
-  const chosen = await choosePortFast(
-    startPort,
-    opts.port === undefined ? PORTS_TRIED : 1,
-    (at) => portState((p) => `${protocol}://${opts.firstHost}:${String(p)}${base}`, opts.firstHost, at, opts.root, opts.secured?.cert),
-  );
-  if (chosen === undefined) {
-    await server.close();
-    const tried = opts.port === undefined ? `ports ${String(startPort)} to ${String(startPort + PORTS_TRIED - 1)} are` : `port ${String(opts.port)} is`;
-    return { ok: false, message: `${tried} in use by another server: pass a free --port.`, exitCode: 1 };
-  }
-  const extraProxyPorts = proxyPorts(server.config.server.proxy);
-  if (chosen.reused) {
-    await server.close();
-    return { ok: true, server: undefined, setOnClose, chosen, base, protocol, extraProxyPorts };
-  }
-  if (!opts.json) opts.writeErr(`Building what ${opts.app} uses...\n`);
-  const failed = await buildDependenciesAsync(opts.rootDir, opts.name);
-  if (failed !== undefined) {
-    await server.close();
-    return { ok: false, message: `Building what ${opts.app} uses failed:\n${failed}`, exitCode: 1 };
-  }
-  await server.listen(chosen.port).catch(async (error: unknown) => {
-    await server.close();
-    throw error;
-  });
-  return { ok: true, server, setOnClose, chosen, base, protocol, extraProxyPorts };
 }
 
 async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult> {
@@ -723,72 +584,88 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   if (platforms.length > 0 && flags.host !== undefined && !answersLoopback(flags.host)) {
     return { ok: false, message: loopbackOnly(flags.host), exitCode: 2 };
   }
+  if (platforms.length > 0 && flags.https) {
+    return { ok: false, message: "--ios and --android open localhost, which a browser already treats as secure: drop --https.", exitCode: 2 };
+  }
+  const specDir = (await import("vibestack/config")).loadConfig(ctx.rootDir).spec.dir;
+  const { renderUnicodeCompact } = await import("uqr");
   const choices: Choice[] = [];
   for (const platform of platforms) choices.push(platform === "ios" ? await chooseIos(flags.target) : await chooseAndroid(flags.target));
-  const hosts = flags.host === undefined ? lanAddresses() : [flags.host];
+  const devices: Booted[] = [];
+  for (const choice of choices) devices.push(await boot(choice));
+  const everywhere = flags.host === undefined || flags.host === EVERY_ADDRESS;
+  const hosts = everywhere ? lanAddresses() : [flags.host];
   const [firstHost = "127.0.0.1", ...otherHosts] = hosts;
   const exposed = !firstHost.startsWith("127.");
-  const bonjour = flags.host === undefined && exposed ? await bonjourName() : undefined;
-  const secured = flags.https ? await certificate(ctx.rootDir, [...new Set(["localhost", "127.0.0.1", ...hosts, ...(bonjour === undefined ? [] : [bonjour])])]) : undefined;
 
   const root = fs.realpathSync(appDir);
-  const started = await resolveOrStartServer({
-    app,
-    name,
-    root,
-    rootDir: ctx.rootDir,
-    port,
-    host: flags.host,
-    firstHost,
-    hosts,
-    secured,
-    json: ctx.json,
-    writeErr: ctx.io.writeErr,
-  });
-  if (!started.ok) return started;
-
-  const { server, setOnClose, chosen, base, protocol, extraProxyPorts } = started;
-  const url = (host: string, at: number) => `${protocol}://${host}:${String(at)}${base}`;
-  const loopback = await accepts("127.0.0.1", chosen.port);
+  const logLevel = ctx.json ? "warn" : "info";
+  const config = await (await import("vite")).resolveConfig({ root, logLevel }, "serve");
+  const protocol = flags.https || config.server.https ? "https" : "http";
+  const url = (host: string, at: number) => `${protocol}://${host}:${String(at)}${config.base}`;
+  const lastTried = Math.min(config.server.port + PORTS_TRIED - 1, LAST_PORT);
+  const candidates = port === undefined ? Array.from({ length: lastTried - config.server.port + 1 }, (_, offset) => config.server.port + offset) : [port];
+  const chosen = await choosePort(candidates, (at) => portState(url(firstHost, at), firstHost, at, root));
+  if (chosen.kind === "none") {
+    if (port !== undefined && chosen.states[0] === "exposed") {
+      return { ok: false, message: `The server on port ${String(port)} serves this app on every network address, which --host ${firstHost} keeps it off: stop it, or pass a free --port.`, exitCode: 1 };
+    }
+    const tried = port === undefined ? `ports ${String(config.server.port)} to ${String(lastTried)} are` : `port ${String(port)} is`;
+    return { ok: false, message: `${tried} in use by another server: pass a free --port.`, exitCode: 1 };
+  }
+  const loopback = chosen.reused ? await accepts("127.0.0.1", chosen.port) : flags.host === undefined || answersLoopback(flags.host);
+  if (devices.length > 0 && !loopback) {
+    return { ok: false, message: `The server already on port ${String(chosen.port)} answers only ${firstHost}, not the localhost that --ios and --android open: stop it, or pass --host 127.0.0.1 to start another.`, exitCode: 2 };
+  }
   const local = url("localhost", chosen.port);
-  const ports: NonEmpty<number> = [chosen.port, ...extraProxyPorts.filter((proxied) => proxied !== chosen.port)];
-  const opening = async (): Promise<Opened[]> => {
-    if (choices.length > 0 && !loopback) throw new Refusal(loopbackOnly(firstHost), 2);
-    const opened: Opened[] = [];
-    for (const choice of choices) opened.push(await open(choice, ports, local));
-    return opened;
-  };
-  const [opened, ...moreOpened] = await opening().catch(async (error: unknown) => {
-    if (server !== undefined) await server.close();
-    throw error;
-  });
+  const ports: NonEmpty<number> = [chosen.port, ...proxyPorts(config.server.proxy).filter((proxied) => proxied !== chosen.port)];
   const sdk = androidSdk();
   const usb = loopback && (path.isAbsolute(sdk.adb) || onPath(sdk.adb));
-  const openedAndroid = new Set([opened, ...moreOpened].flatMap((device) => (device?.platform === "android" ? [device.device] : [])));
-  const found = usb ? await forwardAttached(sdk, ports, serialsIn((await execute(sdk.adb, ["devices"])).out, ["device"]), openedAndroid, ctx.io.writeErr) : new Set<string>();
-  const present = new Set([...openedAndroid, ...found]);
-  const [forwarded, ...moreForwarded] = [...present].map((serial): Forwarded => ({ serial, ports, url: local }));
-  const watched = server === undefined ? undefined : serveUntilStopped(server, ctx, (await import("vibestack/config")).loadConfig(ctx.rootDir).spec.dir, usb ? { sdk, ports, present } : undefined, setOnClose);
-  const data: DeviceServer = {
-    app,
-    reused: chosen.reused,
-    port: chosen.port,
-    urls: [url(firstHost, chosen.port), ...otherHosts.map((host) => url(host, chosen.port))],
-    ...(bonjour === undefined ? {} : { bonjour: url(bonjour, chosen.port) }),
-    ...(exposed ? { warning: EXPOSURE } : {}),
-    ...(opened === undefined ? {} : { opened: [opened, ...moreOpened] }),
-    ...(forwarded === undefined ? {} : { forwarded: [forwarded, ...moreForwarded] }),
-    ...(usb && forwarded === undefined ? { usb: { command: `${sdk.adb} reverse tcp:${String(chosen.port)} tcp:${String(chosen.port)}`, url: local } } : {}),
-  };
-  const { renderUnicodeCompact } = await import("uqr");
-  const again = [...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.port)}`, ...(flags.host === undefined ? [] : [`--host ${flags.host}`]), ...(flags.https ? ["--https"] : [])].join(" ");
-  return { ok: true, data, lines: formatDevice(data, { qr: renderUnicodeCompact(data.urls[0]), again, loopback, watched }) };
+  const made = new Set(devices.flatMap((device) => (device.platform === "android" ? [device.device] : [])));
+  const bonjour = everywhere && exposed ? await bonjourName() : undefined;
+
+  let owned: Owned | undefined;
+  if (!chosen.reused) {
+    const secured = flags.https ? await certificate(ctx.rootDir, [...new Set(["localhost", "127.0.0.1", ...hosts, ...(bonjour === undefined ? [] : [bonjour])])]) : undefined;
+    if (!ctx.json) ctx.io.writeErr(`Building what ${app} uses...\n`);
+    const failed = await buildDependencies(ctx.rootDir, name);
+    if (failed !== undefined) return { ok: false, message: `Building what ${app} uses failed:\n${failed}`, exitCode: 1 };
+    owned = await own(ctx, {
+      root,
+      clearScreen: false,
+      logLevel,
+      plugins: [answerAppDir(root)],
+      server: { host: flags.host ?? (hosts.length === 0 ? "127.0.0.1" : true), port: chosen.port, strictPort: true, ...(secured === undefined ? {} : { https: secured }) },
+    }, specDir, { sdk, ports, present: made });
+  }
+  try {
+    const opened: Opened[] = [];
+    for (const device of devices) opened.push(await show(device, ports, local));
+    const found = usb ? await forwardAttached(sdk, ports, serialsIn((await execute(sdk.adb, ["devices"])).out, ["device"]), made, ctx.io.writeErr) : new Set<string>();
+    for (const serial of found) made.add(serial);
+    if (usb) owned?.track(ctx.io.writeErr);
+    const [first, ...moreOpened] = opened;
+    const [forwarded, ...moreForwarded] = [...made].map((serial): Forwarded => ({ serial, ports, url: local }));
+    const data: DeviceServer = {
+      app,
+      reused: chosen.reused,
+      port: chosen.port,
+      urls: [url(firstHost, chosen.port), ...otherHosts.map((host) => url(host, chosen.port))],
+      ...(bonjour === undefined ? {} : { bonjour: url(bonjour, chosen.port) }),
+      ...(exposed ? { warning: EXPOSURE } : {}),
+      ...(first === undefined ? {} : { opened: [first, ...moreOpened] }),
+      ...(forwarded === undefined ? {} : { forwarded: [forwarded, ...moreForwarded] }),
+      ...(usb && forwarded === undefined ? { usb: { command: `${sdk.adb} reverse tcp:${String(chosen.port)} tcp:${String(chosen.port)}`, url: local } } : {}),
+    };
+    const again = [...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.port)}`, ...(flags.host === undefined ? [] : [`--host ${flags.host}`])].join(" ");
+    return { ok: true, data, lines: formatDevice(data, { qr: renderUnicodeCompact(data.urls[0]), again, hints: loopback && !flags.https, watched: owned?.watched }) };
+  } catch (error) {
+    await owned?.stop();
+    throw error;
+  }
 }
 
-export async function runDevice(
-  { flags }: { readonly flags: DeviceFlags; readonly positionals: readonly string[] },
-  ctx: CliContext,
-): Promise<CommandResult> {
+export function runDevice({ flags }: { readonly flags: DeviceFlags; readonly positionals: readonly string[] }, ctx: CliContext): Promise<CommandResult> {
   return serve(flags, ctx).catch((error: unknown) => {
     if (error instanceof Refusal) return { ok: false, message: error.message, exitCode: error.exitCode };
     throw error;
