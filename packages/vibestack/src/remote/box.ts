@@ -20,7 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { depotEnv, depotPaths, gcDepot, openDepot, turboCache } from "./depot.ts";
 import {
-  bootId, buryJob, claimJob, epitaph, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, LISTENER_MS, moveWorktree, openJournal, PREPARE_MS, readJob, replaces, runs, runsDir,
+  BOAT_ON, bootId, buryJob, claimJob, collected, epitaph, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, LISTENER_MS, moveWorktree, openJournal, OWED_MS, PREPARE_MS, readJob, replaces, runs, runsDir,
   stallCpuMs, stopJob, stopWhy, superseded, sweepJobs, worktreeAt, writeJob,
   type JobInfo, type Journal, type Lifetime, type Replacing, type StopReason, type StopWhy,
 } from "./job.ts";
@@ -75,8 +75,6 @@ const STALL_MS = 60_000;
 const SILENT_MS = 8 * PING_MS;
 /** How long an owner whose command ended keeps the box on for its linked clients to fetch the result. */
 const LINGER_MS = 15 * 60_000;
-/** A client whose link dropped without a word is expected back for this long: until then another client's bye does not forget the job. */
-const OWED_MS = 10 * 60_000;
 /** How long a start waits for the jobs it replaced to end, so their ports and memory are free. */
 const REPLACE_WAIT_MS = 30_000;
 /** Linux counts a process's CPU time in ticks of 10 ms. */
@@ -105,7 +103,7 @@ function stopLine(reason: StopReason | StopWhy, run: RunRequest | null): string 
       + `a server that should outlive its client is ${run?.script ? `remote.commands.${run.script}.watch` : "a command with `watch`"} in vibestack.json`;
     case "cancelled": return "cancelled by `vibestack-remote cancel`";
     case "superseded": return `stopped: a newer start of \`${run?.argv.join(" ") ?? ""}\` in this worktree replaced it`;
-    case "moved": return "stopped: another command moved this worktree to other files on the box and no client followed this run; run it again";
+    case "moved": return "stopped: another command moved this worktree to other files on the box and no client followed this run";
   }
 }
 
@@ -128,8 +126,8 @@ interface Follower {
   heard: number;
   /** It has acknowledged the job: only then do its signals and its bye count. */
   confirmed: boolean;
-  /** It will not be back: it has the job's exit (`bye`), or it left the job to go on (`detach`). */
-  done: "bye" | "detach" | null;
+  /** It has the job's exit (`bye`), left the job to go on and may be back for it (`detach`), or cancelled it while others follow it (`cancel`). */
+  done: "bye" | "detach" | "cancel" | null;
   link: FollowerLink | null;
   /** When it was last heard from, or its link closed. */
   lastSeenAt: number;
@@ -182,8 +180,9 @@ class Session {
   private commandAt: number | null = null;
   private exitCode: number | null = null;
   private servedAt: number | null = null;
-  /** A client has taken the job's exit. */
-  private collected = false;
+  /** When a client took the job's exit, and how many others may still come back for it. */
+  private collectedAt: number | null = null;
+  private owed = 0;
   private closed = false;
   private movedTold = false;
   /** The client that started the job: the one whose input the command reads. */
@@ -406,7 +405,8 @@ class Session {
         if (!follower.confirmed) break;
         if (this.servedAt !== null) {
           follower.done = "bye";
-          this.collected = true;
+          this.collectedAt ??= Date.now();
+          this.save();
           follower.link?.socket.end();
         } else if (this.followedBeside(follower)) this.leave(follower);
         else {
@@ -426,7 +426,7 @@ class Session {
 
   /** A client that cancels a job others follow only leaves it. */
   private leave(follower: Follower) {
-    follower.done = "detach";
+    follower.done = "cancel";
     follower.link?.socket.end(encode({ t: "left", followers: this.followedBeside(follower) }));
   }
 
@@ -479,15 +479,16 @@ class Session {
 
   /**
    * The owner leaves a finished job once no linked client still waits for its exit. The job is forgotten
-   * when a client took the exit and no other is owed it: one linked, or one whose link dropped without a
-   * word less than OWED_MS ago, comes back for it and finds it on disk.
+   * when a client took the exit and no other is owed it: one whose link dropped, or that detached, less than
+   * OWED_MS ago comes back for it, by its id or as the same command run again, and finds it on disk.
    */
   private maybeRelease() {
     if (this.servedAt === null) return;
     const followers = [...this.followers.values()];
     if (followers.some((follower) => follower.link && follower.done !== "bye")) return;
-    const owed = followers.some((follower) => follower.confirmed && follower.done === null && Date.now() - follower.lastSeenAt < OWED_MS);
-    this.discard ||= this.collected && !owed;
+    this.owed = followers.filter((follower) => follower.confirmed && (follower.done === null || follower.done === "detach") && Date.now() - follower.lastSeenAt < OWED_MS).length;
+    this.discard ||= this.collectedAt !== null && this.owed === 0;
+    this.save();
     this.markReleased();
   }
 
@@ -500,14 +501,17 @@ class Session {
       : null;
     writeJob(this.runId, this.servedAt === null
       ? { s: "live", startedAt: this.startedAt, pid: process.pid, boot: bootId(), phase: this.phase, linked: this.linked, info }
-      : { s: "finished", startedAt: this.startedAt, at: this.servedAt, exitCode: this.exitCode, info });
+      : { s: "finished", startedAt: this.startedAt, at: this.servedAt, exitCode: this.exitCode, owed: this.owed, collectedAt: this.collectedAt, info });
   }
 
   /** Hands a client's link the journal frames after its cursor, as fast as it takes them. */
   private pump(follower: Follower) {
     const link = follower.link;
     if (!link || link.draining) return;
-    for (const entry of this.journal.read(link.cursor, link.tail)) {
+    // The tail cuts only what was written before the link came: frames written while it drains are all its.
+    const entries = this.journal.read(link.cursor, link.tail);
+    link.tail = undefined;
+    for (const entry of entries) {
       link.cursor = entry.n;
       if (!link.socket.write(entry.line)) {
         link.draining = true;
@@ -520,7 +524,6 @@ class Session {
         return;
       }
     }
-    link.tail = undefined;
     link.lastDrain = performance.now();
   }
 
@@ -794,11 +797,18 @@ const LINGER_DIR = process.env.VS_LINGER_DIR ?? "/var/lib/systemd/linger";
 
 /**
  * Why this box can run nothing now, or null. A boat sandbox that was stopped keeps answering ssh for
- * minutes, over an open connection and a new one: its user manager is already gone, so no scope can
- * start, and whatever is written there is lost at the next resume. Seen as: the user lingers, so its
- * manager is up from boot to shutdown, yet neither the manager's socket nor its bus is there.
+ * minutes, over an open connection and a new one, while its user manager no longer answers, so no scope
+ * can start, and whatever is written there is lost at the next resume. Seen as: boat, asked from inside
+ * the sandbox, says it is not running; later the user lingers, so its manager is up from boot to
+ * shutdown, yet neither the manager's socket nor its bus is there.
  */
 function shuttingDown(): string | null {
+  if (process.env.BOAT_ID) {
+    const asked = spawnSync("boat", ["info", "self", "--json"], { encoding: "utf8", timeout: 10_000, env: { ...process.env, PATH, BOAT_NO_UPDATE: "1" } });
+    let state = "";
+    try { state = String((JSON.parse(asked.stdout) as { sandbox?: { state?: unknown } }).sandbox?.state ?? ""); } catch { /* boat could not say: believe the box */ }
+    if (state && !BOAT_ON.test(state)) return `the box is shutting down: boat reports it ${state}`;
+  }
   const user = os.userInfo();
   if (!fs.existsSync(path.join(LINGER_DIR, user.username))) return null;
   const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${user.uid}`;
@@ -1283,7 +1293,8 @@ function join(runId: string, job: JobKey | null): string | null {
 
 /**
  * Serves a finished job whose owner has left, from its journal: the client
- * gets what it missed, then says bye (the job is forgotten) or leaves.
+ * gets what it missed, then says bye (the job is forgotten once no other
+ * client that followed it may come back for it) or leaves.
  */
 function collect(runId: string, startedAt: number, info: JobInfo) {
   const journal = openJournal(jobDir(runId));
@@ -1296,7 +1307,8 @@ function collect(runId: string, startedAt: number, info: JobInfo) {
     try { message = decodeToBox(line); } catch { process.exit(0); }
     if ("frame" in message) {
       heard = Math.max(heard, message.n);
-      if (message.frame.t === "bye") forgetJob(runId);
+      const state = message.frame.t === "bye" ? readJob(runId) : null;
+      if (state?.s === "finished") collected(runId, state);
       if (message.frame.t === "bye" || message.frame.t === "detach") process.stdout.end(() => process.exit(0));
       return;
     }

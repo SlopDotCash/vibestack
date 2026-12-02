@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { BOAT_ON } from "./job.ts";
 import { cacheDir, ensureDir, loadMachine, readState, saveMachine, withLocalLock, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
 import { sshControl, sshRun, type Box, type BoxWant, type Provider, type SshTarget } from "./ssh.ts";
 
@@ -164,13 +165,12 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const info = async (id: string) => jsonValues(await boat(["info", id, "--json"], { quiet: true }))[0];
   const stateOf = (value: unknown) => String(findKey(value, "state") ?? "");
-  const RUNNING = /running|ready|idle|provisioned/i;
   /**
    * Whether an answer over ssh means the sandbox is on. It does while this machine renewed its lifetime less
    * than one lifetime ago; after that boat may have stopped it, and a stopped sandbox still answers ssh for
    * minutes, so boat is asked. When boat cannot be asked, ssh is believed, as the box agent checks again.
    */
-  const on = async (sandbox: Sandbox) => Date.now() - sandbox.extendedAt < ttlMs || RUNNING.test(stateOf(await info(sandbox.id).catch(() => ({ state: "running" }))));
+  const on = async (sandbox: Sandbox) => Date.now() - sandbox.extendedAt < ttlMs || BOAT_ON.test(stateOf(await info(sandbox.id).catch(() => ({ state: "running" }))));
   const typeOf = (value: unknown) => BOAT_TYPES.find((t) => t.type === findKey(value, "type"))?.type ?? null;
   /** The type this project wants, capped by `maxType` and by what the plan allows. */
   const wantedType = async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(config.maxType ?? "xlarge", (await boatPlan()).available)[0]!);
@@ -199,7 +199,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     const have = typeOf(current);
     const wanted = await wantedType(want);
     const grow = have !== null && rank(have) < rank(wanted);
-    if (!RUNNING.test(stateOf(current))) {
+    if (!BOAT_ON.test(stateOf(current))) {
       note(`resuming boat sandbox ${id} (${stateOf(current) || "unknown state"}${grow ? `, ${have} -> ${wanted}` : ""})`);
       const resized = grow ? await runBoat(["resume", id, "--type", wanted, "--json"], { quiet: true }) : null;
       if (resized && resized.code !== 0) note(`boat refused to resume ${id} as ${wanted}: ${failure(resized)}`);

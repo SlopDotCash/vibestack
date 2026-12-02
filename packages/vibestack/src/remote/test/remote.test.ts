@@ -549,7 +549,7 @@ describe("run links", () => {
     const back = link(home, "old-4", false);
     back.hello(0);
     await back.closed;
-    expect(back.lines).toEqual([{ t: "gone", why: "stopped", detail: "stopped: another command moved this worktree to other files on the box and no client followed this run; run it again" }]);
+    expect(back.lines).toEqual([{ t: "gone", why: "stopped", detail: "stopped: another command moved this worktree to other files on the box and no client followed this run" }]);
     expect(await quick("old-5", { job: jobKey("2") })).toMatchObject({ out: "a\n", joined: false });
     expect(records(home).map((r) => [r.runId, r.outcome])).toEqual([
       ["same-1", "exited"], ["sub-1", "exited"], ["other-1", "exited"], ["old-1", "cancelled"], ["new-1", "exited"], ["old-2", "cancelled"], ["old-3", "exited"],
@@ -954,8 +954,8 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect(read(dir, "gen/out.txt")).toBe("made\n");
   }, 300_000);
 
-  it("runs a detached check anew, on this worktree's files, once another command has moved the box's copy to other files, and never lands that move here as the check's output", async () => {
-    const { dir, client, boxWorktree } = laptopFor({ "src.txt": "baseline\n" });
+  it("runs a detached check anew, on this worktree's files, once another command has moved the box's copy to other files, whether the check still ran or had finished, and never lands that move here as the check's output", async () => {
+    const { home, dir, client, boxWorktree } = laptopFor({ "src.txt": "baseline\n" });
     const work = "an hour of uncommitted work\n";
     const check = `echo checking; ${GATE}; echo "checked: $(cat src.txt)"`;
     /** Starts the check and detaches it at its gate, as an agent's tool timeout does; resolves with its run. */
@@ -966,11 +966,17 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
       expect(await run.code).toBe(EXIT_UNAVAILABLE);
       return runOf(run.said.err)!;
     };
-    /** The same check again, as exit 75 says to: let through its gate once it runs, and the file that opened the gate taken off the laptop. */
+    /** Lets the check through its gate, and takes the file that opens it off the box once it has ended. */
+    const open = async (ended: Promise<unknown>) => {
+      fs.writeFileSync(path.join(boxWorktree(), "go"), "");
+      await ended;
+      fs.rmSync(path.join(boxWorktree(), "go"), { force: true });
+    };
+    /** The same check again, as exit 75 says to, let through its gate once it runs, and the file that opened the gate taken off the laptop. */
     const again = async (old: string) => {
       const run = client(check);
       await until(() => (/checking/.test(run.said.out) ? true : undefined), "the check to run again");
-      fs.writeFileSync(path.join(boxWorktree(), "go"), "");
+      await open(run.code);
       const ended = { code: await run.code, out: run.said.out, pickedUp: run.said.err.includes(`attached to run ${old}`) };
       fs.rmSync(path.join(dir, "go"));
       return ended;
@@ -996,7 +1002,17 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     write(dir, "src.txt", work);
     expect(await again(second)).toEqual(fresh);
     expect(read(dir, "src.txt")).toBe(work);
-  }, 600_000);
+
+    // The check finishes with nobody attached before the agent stashes, runs another command and pops: its result is not collected as this worktree's.
+    const third = await detached();
+    await open(until(() => (owned(home, third) ? undefined : true), "the check to end with no client"));
+    git(dir, "stash");
+    const onStash = client("cat src.txt");
+    expect({ code: await onStash.code, out: onStash.said.out }).toEqual({ code: 0, out: "baseline\n" });
+    git(dir, "stash", "pop");
+    expect(await again(third)).toEqual(fresh);
+    expect([read(dir, "src.txt"), git(dir, "stash", "list")]).toEqual([work, ""]);
+  }, 900_000);
 
   it("lets a check its client follows go on when another command moves the box's copy to other files, says so, and brings back none of what it then wrote but what it generated, with the next run", async () => {
     const { dir, client, boxWorktree } = laptopFor({ "src.txt": "baseline\n" });
@@ -1041,7 +1057,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect(whole.said.err).not.toContain("showing the last");
   }, 600_000);
 
-  it("lets several clients follow one check, each from its own place in its output: a client's newer link retires only its own older one, only the starter feeds and ends the command's input, a cancel by one of several only takes that one off, and the check is forgotten when the last of them has its exit", async () => {
+  it("lets several clients follow one check, each from its own place in its output: a client's newer link retires only its own older one, only the starter feeds and ends the command's input, a cancel by one of several only takes that one off, and the check is forgotten when the last of those that may come back for it has its exit, by its id or as the same command run again", async () => {
     const { home, request } = boxFor("cat; echo closed; exit 4");
     const job = { ...request, job: jobKey("c1") };
     const stdin = (data: string): ToBox => ({ t: "stdin", data: Buffer.from(data).toString("base64") });
@@ -1071,6 +1087,10 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     canceller.send({ t: "signal", name: "SIGINT" }, 2);
     await canceller.closed;
     expect(said(canceller).at(-1)).toEqual({ t: "left", followers: 2 });
+    // A fourth joins and detaches, as an agent's tool timeout does: it may come back.
+    const detacher = await startRun(home, "multi-4", job);
+    detacher.send({ t: "detach" }, 2);
+    await detacher.closed;
 
     // The joiner's link drops with no word; the check ends, and the starter's client takes its exit and says so.
     joiner.child.kill("SIGKILL");
@@ -1083,7 +1103,14 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     await starterAgain.closed;
     await until(() => (owned(home, "multi-1") ? undefined : true), "the owner to leave");
 
-    // The check waits for the joiner, which comes back for the rest and its exit: then it is forgotten.
+    // The check waits for the two that may come back. The detached one runs the same command again, and gets the exit from the journal.
+    const rerun = await startRun(home, "multi-5", job);
+    const rerunExit = await until(() => rerun.find("exit"), "the rerun's exit frame");
+    expect([text(rerun.frames()), rerunExit.frame.t === "exit" && rerunExit.frame.record.exitCode, said(rerun)[0]])
+      .toEqual(["x\ny\nz\nclosed\n", 4, { t: "attached", run: "multi-1", startedAt: expect.any(Number) as number, phase: "finished", trimmed: false }]);
+    rerun.send({ t: "bye" }, 2);
+    await rerun.closed;
+    // The joiner comes back by the run's id for the rest and its exit: then it is forgotten.
     const joinerAgain = link(home, "multi-1", false, { client: joiner.client });
     joinerAgain.hello(joiner.frames().at(-1)!.n);
     const late = await until(() => joinerAgain.find("exit"), "the joiner's exit frame");

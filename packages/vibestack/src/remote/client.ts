@@ -598,19 +598,19 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
       outcome = { kind: "done", code: 130 };
       break;
     }
-    // A box that is shutting down ran nothing for a client it never acknowledged: the caller wakes it and starts over.
-    if (end?.down && !welcomed && !leaving) { outcome = { kind: "down", detail: end.down }; break; }
     if (leaving === "detach") {
       const warning = onlyHeartbeat ? " The box cannot keep itself on and may stop at its idle limit before the run ends: pick it up soon and stay attached." : "";
       outcome = { kind: "left", message: `detached: \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.${warning}` };
       break;
     }
     // A cancelled run that never started, or whose box let it go, is done; nothing is rerun.
-    if (leaving === "cancel" && (interrupted || !welcomed || end?.gone)) { outcome = { kind: "done", code: 130 }; break; }
+    if (leaving === "cancel" && (interrupted || !welcomed || end?.gone || end?.down)) { outcome = { kind: "done", code: 130 }; break; }
     if (!end) continue;
+    // A box that is shutting down says so before the command runs, and drops the job: the caller wakes it and starts over.
+    if (end.down) { outcome = { kind: "down", detail: end.down }; break; }
     if (end.gone) { outcome = { kind: "gone", gone: end.gone }; break; }
     if (!welcomed && end.code === 199 && !end.sawLine) { outcome = { kind: "no-agent" }; break; }
-    const detail = end.down ?? (end.stderr.trim().split("\n").at(-1) || `ssh exited ${end.code}`);
+    const detail = end.stderr.trim().split("\n").at(-1) || `ssh exited ${end.code}`;
     outage ??= Date.now();
     if (!welcomed && Date.now() > outage + 20_000) { outcome = { kind: "unreachable", detail }; break; }
     // With the result here, an undelivered bye only leaves the job for a later run to collect.
@@ -624,8 +624,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
       toldAt = Date.now();
     }
     await Promise.race([sleep(Math.min(10_000, 1000 * 2 ** reconnects++)), whenInterrupted]);
-    // No word from the box, or its word that it is shutting down under this run: ask the provider for it again.
-    if ((!end.sawLine || end.down !== null) && !interrupted && Date.now() - recoveredAt > 60_000) {
+    if (!end.sawLine && !interrupted && Date.now() - recoveredAt > 60_000) {
       recoveredAt = Date.now();
       box = await Promise.race([recover(box).catch(() => box), whenInterrupted.then(() => box)]);
       forwards.box = box;
@@ -830,7 +829,7 @@ function leave(result: Extract<Attempt, { kind: "left" | "gone" }>): number {
   if (result.kind === "left") note(result.message);
   else {
     const { gone } = result;
-    const why = gone.why === "stopped" ? `it ${gone.detail}` : gone.why === "restarted" ? "it restarted under it" : "nothing by that id";
+    const why = gone.why === "stopped" ? gone.detail : gone.why === "restarted" ? "it restarted under it" : "nothing by that id";
     note(`the box no longer has this run (${why}); run the command again`);
   }
   return EXIT_UNAVAILABLE;

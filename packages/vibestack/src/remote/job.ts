@@ -239,7 +239,14 @@ export interface JobInfo {
 /** `info` is null until the start frame arrives. */
 export type JobState =
   | { readonly s: "live"; readonly startedAt: number; readonly pid: number; readonly boot: string; readonly phase: Exclude<JobPhase, "finished">; readonly linked: boolean; readonly info: JobInfo | null }
-  | { readonly s: "finished"; readonly startedAt: number; readonly at: number; readonly exitCode: number | null; readonly info: JobInfo | null };
+  /**
+   * `owed`: how many clients that followed it may come back for its exit; it is forgotten when the last has it.
+   * `collectedAt`: when a client took its exit; it waits OWED_MS from then for the others.
+   */
+  | {
+    readonly s: "finished"; readonly startedAt: number; readonly at: number; readonly exitCode: number | null;
+    readonly owed?: number; readonly collectedAt?: number | null; readonly info: JobInfo | null;
+  };
 
 /** One line of `vibestack-remote runs`. */
 export interface JobListing {
@@ -280,6 +287,15 @@ export function writeJob(runId: string, state: JobState) {
 }
 
 /** A live job whose owner is still running on this boot. */
+/**
+ * A client that followed a job and left it, or lost its link, is expected back for this long: until then another
+ * client taking the exit does not forget the job, and the same command run again still picks it up.
+ */
+export const OWED_MS = 10 * 60_000;
+
+/** A finished job whose exit a client took more than OWED_MS ago: nobody is owed it, and a start runs anew. */
+const expired = (state: JobState, now: number) => state.s === "finished" && typeof state.collectedAt === "number" && now - state.collectedAt > OWED_MS;
+
 export const isLive = (runId: string, state: JobState | null): boolean => state?.s === "live" && state.boot === bootId() && runs(state.pid, runId);
 
 /**
@@ -300,7 +316,7 @@ export function findJob(job: JobKey): { readonly runId: string; readonly state: 
   let runId: string;
   try { runId = fs.readFileSync(byJob(job), "utf8"); } catch { return null; }
   const state = readJob(runId);
-  if (state && (state.s === "finished" || isLive(runId, state)) && onItsFiles(runId, state)) return { runId, state };
+  if (state && ((state.s === "finished" && !expired(state, Date.now())) || isLive(runId, state)) && onItsFiles(runId, state)) return { runId, state };
   forgetKey(job, runId);
   return null;
 }
@@ -324,6 +340,13 @@ export function claimJob(job: JobKey, runId: string): boolean {
 const forgetKey = (job: JobKey, runId: string) => {
   try { if (fs.readFileSync(byJob(job), "utf8") === runId) fs.rmSync(byJob(job), { force: true }); } catch { /* already gone */ }
 };
+
+/** A client took a finished job's exit: forgets the job unless other clients that followed it may still come back for it. */
+export function collected(runId: string, state: Extract<JobState, { s: "finished" }>) {
+  const owed = (state.owed ?? 0) - 1;
+  if (owed > 0) writeJob(runId, { ...state, owed, collectedAt: state.collectedAt ?? Date.now() });
+  else forgetJob(runId);
+}
 
 /** Removes a job and its key: a client took its result, or nobody can want it. */
 export function forgetJob(runId: string) {
@@ -413,7 +436,7 @@ export function stopWhy(runId: string): StopWhy {
 export function sweepJobs(now = Date.now()) {
   for (const { runId, state } of listJobs()) {
     const since = state.s === "finished" ? state.at : state.startedAt;
-    if (now - since > KEEP_MS && (state.s === "finished" || !isLive(runId, state))) forgetJob(runId);
+    if (expired(state, now) || (now - since > KEEP_MS && (state.s === "finished" || !isLive(runId, state)))) forgetJob(runId);
   }
   let left: string[];
   try { left = fs.readdirSync(stoppedDir()); } catch { return; }
@@ -457,7 +480,7 @@ export function moveWorktree(key: string, to: Omit<WorktreeAt, "runs">, runId: s
     if (!state?.info) continue;
     forgetKey(state.info.job, other);
     if (other === runId) continue;
-    fs.writeFileSync(movedMark(other), "");
+    try { fs.writeFileSync(movedMark(other), ""); } catch { continue; }
     if (state.s !== "live" || state.info.kind !== "result" || !stopJob(other, "moved")) continue;
     if (!state.linked) unfollowed.push({ runId: other, startedAt: state.startedAt, info: state.info });
   }
@@ -467,6 +490,9 @@ export function moveWorktree(key: string, to: Omit<WorktreeAt, "runs">, runId: s
 }
 
 // ------------------------------------------------------------- staying on
+
+/** The states in which boat reports a sandbox on: asked by the laptop, and by the sandbox about itself. */
+export const BOAT_ON = /running|ready|idle|provisioned/i;
 
 /** Who keeps the box on: the box itself, or only the heartbeat of a connected client. */
 export type StayedOnBy = "self" | "laptop";
