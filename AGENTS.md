@@ -286,7 +286,7 @@ Check each point before you write, and again after.
   `packages/vibestack/`, `packages/studio/` and vendored checkouts are upstream's. In `apps/` and
   `packages/`, `pnpm lint:js` enforces it, with no effect hooks, timers or
   `console`. An `eslint-disable` there names its rules, never `code/*`,
-  `barrel/*` or `no-console`, and says why; any other inline config fails the
+  `barrel/*`, `machine/*` or `no-console`, and says why; any other inline config fails the
   lint.
 - **Scripts, project CLI and tests.** Put operational, verification, seeding,
   inspection, validation, and migration levers in the project CLI
@@ -481,7 +481,8 @@ How `pnpm check` runs them, in its `tests` stage:
   package: untransformed, so without `import.meta.env`. Before each run it
   writes the
   [generated property tests](CONTRIBUTING.md#which-test-for-what) of
-  every `src/**/*.schema.*` and `src/**/*.contract.*`; a module that yields
+  every `src/**/*.schema.*` and `src/**/*.contract.*`, and of the Schemas
+  each `gen/<name>.effect.vibe` exports; a `src/` module that yields
   none fails the run, with why. A package with no tests passes.
 - **Citations.** A test, or a shell file in `src/`, in VibeLang or
   TypeScript, names the story or rule it serves by its heading, on one line:

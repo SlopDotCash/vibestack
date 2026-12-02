@@ -39,6 +39,7 @@
     "src/config.ts",
     "src/doctor.ts",
     "src/upgrade.ts",
-    "src/vite.ts"
+    "src/vite.ts",
+    "src/machine.ts"
   ]
 }
