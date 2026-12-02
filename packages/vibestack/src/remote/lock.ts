@@ -1,6 +1,7 @@
 // A directory lock for processes on one machine: the holder's pid is written
-// before the lock becomes visible (atomic rename), and a lock whose holder is
-// gone, or that is older than `staleMs`, is taken over. One waiter at a time
+// before the lock becomes visible (atomic rename), and the holder touches the
+// lock while it lives, so only a lock whose holder is gone, or that nobody
+// touched for `staleMs` (a reused pid), is taken over. One waiter at a time
 // breaks a stale lock, deciding again once it alone may, so a lock another
 // waiter has just taken over is never broken in its place. A lock is moved
 // aside before it is removed: a rename onto the emptied directory would
@@ -56,5 +57,11 @@ export async function withLock<T>(lock: string, body: () => T | Promise<T>, stal
       fs.rmSync(breaker, { recursive: true, force: true });
     }
   }
-  try { return await body(); } finally { remove(lock); }
+  const touch = () => { const at = new Date(); try { fs.utimesSync(lock, at, at); } catch { /* removed under us */ } };
+  const heartbeat = setInterval(touch, Math.max(10, staleMs / 4));
+  heartbeat.unref();
+  try { return await body(); } finally {
+    clearInterval(heartbeat);
+    remove(lock);
+  }
 }

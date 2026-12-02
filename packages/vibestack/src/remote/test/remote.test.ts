@@ -377,6 +377,21 @@ describe("lock", () => {
       expect(fs.readdirSync(dir)).toEqual([]);
     }
   }, 60_000);
+
+  it("never takes over a live holder's lock, however long it holds it", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const log = path.join(dir, "log");
+    const holder = (name: string, ms: number) => spawn(process.execPath, ["--input-type=module", "-e",
+      `import fs from "node:fs"; import { withLock } from ${JSON.stringify(path.join(import.meta.dirname, "..", "lock.ts"))};
+      await withLock(${JSON.stringify(path.join(dir, "lock"))}, async () => { fs.appendFileSync(${JSON.stringify(log)}, "${name} in\\n"); await new Promise((r) => setTimeout(r, ${ms})); fs.appendFileSync(${JSON.stringify(log)}, "${name} out\\n"); }, 200);`,
+    ], { stdio: "ignore" });
+    const closed = (child: ReturnType<typeof spawn>) => new Promise((resolve) => child.on("close", resolve));
+    const first = holder("a", 2000);
+    for (let waited = 0; !fs.existsSync(log) && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+    await Promise.all([closed(first), closed(holder("b", 0))]);
+    expect(fs.readFileSync(log, "utf8")).toBe("a in\na out\nb in\nb out\n");
+  }, 90_000);
 });
 
 describe("providers", () => {
