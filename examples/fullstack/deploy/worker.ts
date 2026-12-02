@@ -290,17 +290,14 @@ export class TodoRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) {
-      if (url.pathname === "/api/health" || instances.Endpoint.some((endpoint) => endpoint.path === url.pathname)) {
-        const room = url.searchParams.get("room") ?? "default";
-        if (!SAFE_ROOM.test(room)) {
-          return jsonResponse({ error: "invalid room" }, 400);
-        }
-        const stub = env.ROOM.getByName(room);
-        return stub.fetch(request);
+    if (url.pathname === "/api/health" || instances.Endpoint.some((endpoint) => endpoint.path === url.pathname)) {
+      const room = url.searchParams.get("room") ?? "default";
+      if (!SAFE_ROOM.test(room)) {
+        return jsonResponse({ error: "invalid room" }, 400);
       }
-      return jsonResponse({ error: "not found" }, 404);
+      return env.ROOM.getByName(room).fetch(request);
     }
+    if (url.pathname.startsWith("/api/")) return jsonResponse({ error: "not found" }, 404);
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<FullstackWorkerEnv>;
