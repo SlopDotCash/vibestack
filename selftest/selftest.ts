@@ -3337,7 +3337,7 @@ function eachCheck() {
     init(workspace);
     assert.equal(read("package.json", workspace), templatePkgBefore, "workspace root init leaves template package.json intact");
     assert.equal(json(workspace, "package.json").scripts.build, undefined, "workspace root init does not add a root vibelang build script");
-    for (const file of [".agents/skills/bug-review/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md"]) {
+    for (const file of [".agents/skills/bug-review/SKILL.md", ".agents/skills/make-a-prototype/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md"]) {
       assert.equal(read(file, workspace), read(file));
     }
     assert.deepEqual(init(workspace), []);
@@ -4186,7 +4186,7 @@ function eachCheck() {
     const scaffold = scratch({});
     const initialized = await runCli(path.join(installed, "dist/spec.js"), scaffold, "init");
     assert.equal(initialized.status, 0, initialized.stdout + initialized.stderr);
-    for (const file of [".agents/skills/LICENSE.pstack", ".agents/skills/bug-review/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md", ".agents/skills/architect/references/runner-prompt.md", ".agents/skills/typescript-best-practices/references/patterns.md", ".agents/skills/typescript-best-practices/references/typereferences.md"]) {
+    for (const file of [".agents/skills/LICENSE.pstack", ".agents/skills/bug-review/SKILL.md", ".agents/skills/make-a-prototype/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md", ".agents/skills/architect/references/runner-prompt.md", ".agents/skills/typescript-best-practices/references/patterns.md", ".agents/skills/typescript-best-practices/references/typereferences.md"]) {
       assert.equal(read(file, scaffold), read(file));
     }
     for (const alias of harnessSkillPaths) assert.equal(fs.realpathSync(path.join(scaffold, alias)), path.join(scaffold, ".agents/skills"));
@@ -4201,7 +4201,7 @@ function eachCheck() {
     const createdInit = await runCli(path.join(installed, "dist/spec.js"), createdApp, "init", "--yes");
     assert.equal(createdInit.status, 0, createdInit.stdout + createdInit.stderr);
     assert.equal(read("package.json", createdApp), createdPkgBefore);
-    for (const file of [".agents/skills/bug-review/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md"]) {
+    for (const file of [".agents/skills/bug-review/SKILL.md", ".agents/skills/make-a-prototype/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md"]) {
       assert.equal(read(file, createdApp), read(file));
     }
     assert.ok(fs.existsSync(path.join(createdApp, "AGENTS.md")));

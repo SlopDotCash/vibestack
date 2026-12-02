@@ -348,6 +348,7 @@ function pageIsFresh(studio: string): boolean {
     path.join(studio, "src", "markdown.ts"),
     path.join(studio, "src", "doc.ts"),
     path.join(studio, "src", "graph.ts"),
+    path.join(studio, "src", "prototype-types.ts"),
     path.join(studio, "package.json"),
     path.join(studio, "gen", "index.ts"),
     path.join(studio, "gen", "outline.ts"),
