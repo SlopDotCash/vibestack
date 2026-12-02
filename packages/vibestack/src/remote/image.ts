@@ -101,7 +101,7 @@ export function imageOf(machine: MachineConfig, provider: string, repoKey: strin
 
 /** Records the repository's image in remote.json, or forgets it (null), unless `only` names another image than the one recorded. */
 export function recordImage(provider: string, repoKey: string, image: ImageFacts | null, only?: string): Promise<void> {
-  return withLocalLock("machine", () => {
+  return withLocalLock("machine-config", () => {
     const machine = loadMachine();
     const entry = machine.providers[provider];
     if (entry?.kind !== "boat" || (only !== undefined && imageOf(machine, provider, repoKey)?.name !== only)) return Promise.resolve();
