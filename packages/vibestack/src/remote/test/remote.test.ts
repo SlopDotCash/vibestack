@@ -4,7 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
+import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { findWorktree, normalizeOrigin } from "../machine.ts";
+import { planSetup, provisionDue, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { decodeFromBox, decodeToBox, encode, lineReader, type FromBox, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
@@ -413,5 +415,69 @@ describe("providers", () => {
     expect(normalizeOrigin("git@github.com:lalalune/vibestack.git")).toEqual({ key: "github.com/lalalune/vibestack", https: "https://github.com/lalalune/vibestack" });
     expect(normalizeOrigin("https://x-access-token:abc@github.com/a/b.git")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
     expect(normalizeOrigin("ssh://git@github.com/a/b")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
+  });
+});
+
+describe("depot", () => {
+  const step = (command: string, inputs = "i1") => ({ command, inputs });
+  const record = (epoch: string, ...steps: SetupRecord["steps"]): SetupRecord => ({ epoch, steps });
+
+  it("keeps the longest matching prefix of the setup steps", () => {
+    const wanted = record("e1", step("install"), step("gen"));
+    const table: [SetupRecord | null, boolean, number][] = [
+      [null, true, 0],
+      [record("e1", step("install"), step("gen")), true, 2],
+      [record("e1", step("install")), true, 1],
+      [record("e1", step("install"), step("gen"), step("old")), true, 2],
+      [record("e1", step("install", "i0"), step("gen", "i0")), true, 0],
+      [record("e1", step("other"), step("gen")), true, 0],
+      [record("e0", step("install"), step("gen")), true, 0],
+      [record("e1", step("install"), step("gen")), false, 0],
+    ];
+    for (const [recorded, installed, keep] of table) {
+      expect({ recorded, installed, plan: planSetup(recorded, wanted, installed) }).toEqual({ recorded, installed, plan: { keep, run: wanted.steps.slice(keep) } });
+    }
+  });
+
+  it("runs provision when its commands, the setup inputs it saw or its tools changed, never because a tool home grew", () => {
+    const done: ProvisionRecord = { commands: "c1", inputs: ["i1", "i0"], tools: [".quint/x", "dpkg 10 1"], at: "2026-12-01T00:00:00Z" };
+    const table: [ProvisionRecord | null, string, string, string[], boolean][] = [
+      [null, "c1", "i1", [], true],
+      [done, "c1", "i1", [".quint/x", "dpkg 10 1"], false],
+      [done, "c1", "i0", [".quint/x", "dpkg 10 1"], false],
+      [done, "c1", "i1", [".cache/vibestack/programs", ".quint/x", "dpkg 10 1"], false],
+      [done, "c2", "i1", [".quint/x", "dpkg 10 1"], true],
+      [done, "c1", "i2", [".quint/x", "dpkg 10 1"], true],
+      [done, "c1", "i1", ["dpkg 10 1"], true],
+      [done, "c1", "i1", [".quint/x", "dpkg 12 2"], true],
+    ];
+    for (const [recorded, commands, inputs, tools, due] of table) {
+      expect({ commands, inputs, tools, due: provisionDue(recorded, commands, inputs, tools) }).toEqual({ commands, inputs, tools, due });
+    }
+  });
+
+  it("keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own", () => {
+    const box = fs.mkdtempSync("/tmp/vsd-");
+    dirs.push(box);
+    const home = path.join(box, "Users", "me");
+    const worktree = path.join(home, "src", "wt");
+    fs.mkdirSync(worktree, { recursive: true });
+    expect(openDepot(home, worktree, path.join(box, "state"))).toEqual({ root: path.join(home, ".vibestack-depot"), store: "linked" });
+    write(box, "blocked", "");
+    expect(openDepot(path.join(box, "blocked"), worktree, path.join(box, "own"))).toEqual({ root: path.join(box, "own", "depot"), store: "linked" });
+    expect(fs.readdirSync(path.dirname(worktree))).toEqual(["wt"]);
+  });
+
+  it("forgets pool entries and Turbo artifacts nobody touched for long, at most once a day", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-depot-"));
+    dirs.push(root);
+    const paths = depotPaths({ root, store: "linked" }, "r");
+    const old = new Date(Date.now() - 40 * 24 * 60 * 60_000);
+    for (const file of [".spec-cache/action-old.json.zst", ".spec-cache/action-new.json.zst", "ledger.json"]) write(paths.pool, file, "x");
+    write(paths.turbo, "old.tar.zst", "x");
+    for (const file of [path.join(paths.pool, ".spec-cache/action-old.json.zst"), path.join(paths.pool, "ledger.json"), path.join(paths.turbo, "old.tar.zst")]) fs.utimesSync(file, old, old);
+    expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 2 });
+    expect([fs.readdirSync(path.join(paths.pool, ".spec-cache")), fs.readdirSync(paths.turbo), fs.existsSync(paths.ledger)]).toEqual([["action-new.json.zst"], [], true]);
+    expect(await gcDepot(root, Date.now())).toBeNull();
   });
 });
