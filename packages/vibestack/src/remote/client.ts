@@ -453,7 +453,7 @@ async function bringBack(boxOf: () => Box, worktree: Worktree, frame: Offer, run
 
 /** How much of a job's earlier output a command that joins it shows; `vibestack-remote attach` shows all of it. */
 const JOIN_TAIL = 400;
-/** How long a client keeps reconnecting to a run that keeps its box on before it leaves the run to a later command. */
+/** How long a client keeps reconnecting to a run that keeps its box on before it leaves the run, which goes on, to a later command. */
 const GIVE_UP_MS = 30 * 60_000;
 
 const ago = (since: number) => `${Math.max(0, Math.round((Date.now() - since) / 60_000))}m`;
@@ -711,11 +711,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
     const detail = end.stderr.trim().split("\n").at(-1) || `ssh exited ${end.code}`;
     outage ??= Date.now();
     if (!welcomed && Date.now() > outage + 20_000) { outcome = { kind: "unreachable", detail }; break; }
-    // A run that keeps its box on goes on without this client: past a long outage, stop waking the box for it and let a later command pick it up.
-    if (welcomed && !over() && !onlyHeartbeat && Date.now() > outage + GIVE_UP_MS) {
-      outcome = { kind: "left", message: `detached: could not reach the box for ${ago(outage)} (${detail}); \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.` };
-      break;
-    }
+    if (welcomed && !over() && !onlyHeartbeat && Date.now() > outage + GIVE_UP_MS) { outcome = { kind: "left", message: `detached: could not reach the box for ${ago(outage)} (${detail}); \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.` }; break; }
     // With the result here, an undelivered bye only leaves the job for a later run to collect.
     if (over() && Date.now() > outage + 60_000) break;
     if (over()) debug("the link closed before bye; reconnecting to release the run");
