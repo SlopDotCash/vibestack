@@ -93,6 +93,67 @@ function scratchApp(): { readonly root: string; readonly app: string; readonly t
   return { root, app, tokens: path.join(design, "tokens.json") };
 }
 
+interface FakeDevices {
+  readonly dir: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly answer: (command: string, output: string) => void;
+  readonly fail: (command: string, error: string) => void;
+  readonly calls: () => readonly string[];
+  readonly emulatorDies: (dies: boolean) => void;
+  readonly remove: () => void;
+}
+
+function fakeDevices(): FakeDevices {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fake-devices-"));
+  const sdk = path.join(dir, "sdk");
+  const script = [
+    "#!/bin/sh",
+    'echo "$(basename "$0") $*" >> "$FAKE_DEVICES/calls"',
+    'answer="$FAKE_DEVICES/answers/$(echo "$(basename "$0") $*" | tr / _)"',
+    '[ -f "$answer" ] && cat "$answer"',
+    '[ -f "$answer.fail" ] && { cat "$answer.fail" >&2; exit 1; }',
+    'dies="$FAKE_DEVICES/emulator-dies"',
+    'case "$*" in "-avd "*) [ -f "$dies" ] && exit 1;; *wait-for-device*) [ -f "$dies" ] || exit 0;; *) exit 0;; esac',
+    'echo $$ >> "$FAKE_DEVICES/sleepers"',
+    "exec sleep 30",
+  ].join("\n");
+  for (const tool of ["bin/xcrun", "bin/defaults", "bin/open", "sdk/platform-tools/adb", "sdk/emulator/emulator"]) {
+    fs.mkdirSync(path.dirname(path.join(dir, tool)), { recursive: true });
+    fs.writeFileSync(path.join(dir, tool), script, { mode: 0o755 });
+  }
+  fs.mkdirSync(path.join(dir, "answers"));
+  return {
+    dir,
+    env: { ...process.env, PATH: `${path.join(dir, "bin")}${path.delimiter}${process.env.PATH ?? ""}`, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: "", FAKE_DEVICES: dir, TMPDIR: dir },
+    answer: (command, output) => { fs.writeFileSync(path.join(dir, "answers", command.replaceAll("/", "_")), output); },
+    fail: (command, error) => { fs.writeFileSync(path.join(dir, "answers", `${command.replaceAll("/", "_")}.fail`), error); },
+    calls: () => fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n"),
+    emulatorDies: (dies) => { if (dies) fs.writeFileSync(path.join(dir, "emulator-dies"), ""); else fs.rmSync(path.join(dir, "emulator-dies")); },
+    remove: () => {
+      const sleepers = fs.existsSync(path.join(dir, "sleepers")) ? fs.readFileSync(path.join(dir, "sleepers"), "utf8").trim().split("\n") : [];
+      for (const pid of sleepers) {
+        try {
+          process.kill(Number(pid));
+        } catch {
+          continue;
+        }
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+function simulatorList(booted: readonly string[]): string {
+  const device = (udid: string, name: string) => ({ udid, name, state: booted.includes(udid) ? "Booted" : "Shutdown", isAvailable: true });
+  return JSON.stringify({
+    devices: {
+      "com.apple.CoreSimulator.SimRuntime.iOS-18-1": [device("OLD-PHONE", "iPhone 16 Pro")],
+      "com.apple.CoreSimulator.SimRuntime.iOS-26-4": [device("AGENT-SIM", "Agent Deeplinks T3"), device("NEW-PHONE", "iPhone 17 Pro")],
+      "com.apple.CoreSimulator.SimRuntime.watchOS-11-1": [device("WATCH", "Apple Watch")],
+    },
+  });
+}
+
 describe("project CLI", () => {
   test("lists registered commands in human and JSON help output", async () => {
     const human = createRecorder();
@@ -150,11 +211,14 @@ describe("project CLI", () => {
           {
             name: "device",
             summary: "Serve the app on the local network with hot reload, and print a QR code for a phone",
-            usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--json]",
+            usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--json]",
             flags: {
               app: { kind: "string", short: "a", description: "App package to serve (defaults to apps/app)" },
               port: { kind: "string", short: "p", description: "Port to serve on, and no other (defaults to the app's Vite port, or the next free one)" },
               host: { kind: "string", description: "IPv4 address to serve on (defaults to every network address, Wi-Fi and Ethernet listed first)" },
+              ios: { kind: "boolean", description: "Open the app in an iOS Simulator, booting one if none is" },
+              android: { kind: "boolean", description: "Open the app in an Android emulator, or a phone attached over USB, booting the only AVD if none is attached" },
+              target: { kind: "string", description: "The simulator's name or UDID, or the AVD's name or adb serial, to open with --ios or --android" },
             },
           },
         ],
@@ -359,7 +423,7 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app with its hot-reload socket, reuses that server, and refuses a port another project's server of the same app name holds", async () => {
+  test("device serves the app with its hot-reload socket, reuses that server, opens it in the iOS Simulator and an Android emulator it chooses, and refuses a port another project's server of the same app name holds", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
     const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
     await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
@@ -374,6 +438,7 @@ describe("project CLI", () => {
     const port = String(await freePort());
     const args = deviceArgs(port);
     const first = spawn(process.execPath, args, { cwd: templateRoot, stdio: ["ignore", "pipe", "inherit"] });
+    const devices = fakeDevices();
     try {
       const started = await firstReport(first) as { readonly data: { readonly urls: readonly [string, ...string[]] } };
       expect(started).toMatchObject({ ok: true, command: "device", data: { app: "apps/app", reused: false, port: Number(port), urls: [`http://127.0.0.1:${port}/`] } });
@@ -386,8 +451,88 @@ describe("project CLI", () => {
 
       const again = parseJson(execFileSync(process.execPath, args, { cwd: templateRoot, encoding: "utf8", timeout: 300_000 }));
       expect(again).toEqual({ ...started, data: { ...started.data, reused: true } });
+
+      const local = `http://localhost:${port}/`;
+      devices.answer("xcrun simctl list devices available --json", simulatorList(["AGENT-SIM", "NEW-PHONE"]));
+      devices.answer("adb devices", "List of devices attached\n\n");
+      devices.answer("emulator -list-avds", "INFO    | Storing crashdata in: /tmp/crash\nPixel_API_35\nOther_AVD\n");
+      const ambiguous = (platform: string) => spawnSync(process.execPath, [...args, `--${platform}`], { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 60_000 });
+      for (const [platform, listed] of [["ios", "Agent Deeplinks T3 (AGENT-SIM), iPhone 17 Pro (NEW-PHONE)"], ["android", "AVDs: Pixel_API_35, Other_AVD"]] as const) {
+        const refused = ambiguous(platform);
+        expect(refused.status).toBe(2);
+        expect((parseJson(refused.stdout) as { readonly error: string }).error).toContain(listed);
+      }
+
+      const earlier = devices.calls().length;
+      devices.answer("xcrun simctl list devices available --json", simulatorList([]));
+      devices.answer("emulator -list-avds", "Pixel_API_35\n");
+      const opened = parseJson(execFileSync(process.execPath, [...args, "--ios", "--android"], { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 })) as { readonly data: { readonly opened: readonly [unknown, { readonly device: string }] } };
+      const serial = opened.data.opened[1].device;
+      expect(opened).toMatchObject({
+        ok: true,
+        data: {
+          reused: true,
+          opened: [
+            { platform: "ios", device: "NEW-PHONE", name: "iPhone 17 Pro", booted: true, url: local },
+            { platform: "android", device: expect.stringMatching(/^emulator-\d+$/) as string, name: "Pixel_API_35", booted: true, url: local },
+          ],
+        },
+      });
+      expect(opened).not.toHaveProperty("data.usb");
+      const calls = devices.calls().slice(earlier);
+      expect(calls).toContain(`emulator -avd Pixel_API_35 -port ${serial.replace("emulator-", "")}`);
+      expect(calls.filter((call) => !call.startsWith("emulator -avd"))).toEqual([
+        "xcrun simctl list devices available --json",
+        "defaults read com.apple.iphonesimulator CurrentDeviceUDID",
+        "adb devices",
+        "emulator -list-avds",
+        "xcrun simctl bootstatus NEW-PHONE -b",
+        "open -a Simulator --args -CurrentDeviceUDID NEW-PHONE",
+        `xcrun simctl openurl NEW-PHONE ${local}`,
+        `adb -s ${serial} wait-for-device shell while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done`,
+        `adb -s ${serial} reverse tcp:${port} tcp:${port}`,
+        `adb -s ${serial} shell am start -a android.intent.action.VIEW -d ${local}`,
+      ]);
+
+      const booting = devices.calls().length;
+      devices.answer("adb devices", "List of devices attached\nemulator-5560\toffline\n\n");
+      devices.answer("adb -s emulator-5560 emu avd name", "Pixel_API_35\r\nOK\r\n");
+      const attached = parseJson(execFileSync(process.execPath, [...args, "--android", "--target", "Pixel_API_35"], { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 }));
+      expect(attached).toMatchObject({ ok: true, data: { opened: [{ platform: "android", device: "emulator-5560", name: "Pixel_API_35", booted: false, url: local }] } });
+      expect(devices.calls().slice(booting).filter((call) => call.startsWith("emulator") || call.includes(" reverse "))).toEqual(["emulator -list-avds", `adb -s emulator-5560 reverse tcp:${port} tcp:${port}`]);
+
+      const run = (extra: readonly string[], runArgs: readonly string[] = args) => spawnSync(process.execPath, [...runArgs, ...extra], { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 });
+      const refusal = (ran: ReturnType<typeof run>) => ({ status: ran.status, error: (parseJson(ran.stdout) as { readonly error: string }).error });
+      const beforeRefusals = devices.calls().length;
+      expect(refusal(run(["--ios", "--android", "--target", "Pixel_API_35"]))).toEqual({ status: 2, error: "--target names one device: pass it with --ios or with --android." });
+      expect(refusal(run(["--ios"], [mainPath, "device", "--json", "--host", "192.0.2.1", "--port", port]))).toEqual({ status: 2, error: "--ios and --android open the app at localhost, which a server on --host 192.0.2.1 does not answer: pass --host 127.0.0.1, or no --host." });
+      expect(devices.calls()).toHaveLength(beforeRefusals);
+
+      devices.answer("defaults read com.apple.iphonesimulator CurrentDeviceUDID", "OLD-PHONE\n");
+      const openedIos = (extra: readonly string[]) => (parseJson(run(["--ios", ...extra]).stdout) as { readonly data: { readonly opened: readonly [{ readonly device: string }] } }).data.opened[0].device;
+      expect([openedIos([]), openedIos(["--target", "iPhone 17 Pro"]), openedIos(["--target", "OLD-PHONE"])]).toEqual(["OLD-PHONE", "NEW-PHONE", "OLD-PHONE"]);
+
+      devices.answer("adb devices", "List of devices attached\n\n");
+      devices.emulatorDies(true);
+      const died = refusal(run(["--android"]));
+      devices.emulatorDies(false);
+      expect(died).toEqual({ status: 1, error: expect.stringMatching(new RegExp(`^The emulator stopped before Pixel_API_35 booted; its output is in ${devices.dir}/vibestack-emulator-\\w+/Pixel_API_35\\.log\\.$`)) as string });
+
+      devices.answer("adb devices", "List of devices attached\nemulator-5560\tdevice\n\n");
+      devices.answer(`adb -s emulator-5560 shell am start -a android.intent.action.VIEW -d ${local}`, "Starting: Intent { act=android.intent.action.VIEW }\nError: Activity not started, unable to resolve Intent\n");
+      expect(refusal(run(["--android"]))).toEqual({ status: 1, error: `emulator-5560 could not open ${local}: Starting: Intent { act=android.intent.action.VIEW }\nError: Activity not started, unable to resolve Intent` });
+
+      const unnamed = devices.calls().length;
+      devices.fail("adb -s emulator-5560 emu avd name", "error: connection refused\n");
+      expect(refusal(run(["--android", "--target", "Pixel_API_35"]))).toEqual({ status: 1, error: "emulator-5560 did not say which AVD it runs, so Pixel_API_35 may be running there already: pass --target emulator-5560 to open it. error: connection refused" });
+      expect(devices.calls().slice(unnamed).filter((call) => call.startsWith("emulator -avd"))).toEqual([]);
+
+      const human = run([], [mainPath, "device", "--app", "apps/app", "--host", "127.0.0.1", "--port", port]).stdout;
+      expect(human).toContain(`Android emulator: pnpm cli device --android --app apps/app --port ${port} --host 127.0.0.1`);
+      expect(human.includes(`iOS Simulator: pnpm cli device --ios --app apps/app --port ${port} --host 127.0.0.1`)).toBe(process.platform === "darwin");
     } finally {
       first.kill();
+      devices.remove();
     }
   }, 600_000);
 

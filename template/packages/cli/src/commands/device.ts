@@ -90,6 +90,14 @@ function lanAddresses(): string[] {
     .map((entry) => entry.address);
 }
 
+function answersLoopback(host: string): boolean {
+  return host.startsWith("127.") || host === "0.0.0.0";
+}
+
+function loopbackOnly(host: string): string {
+  return `--ios and --android open the app at localhost, which a server on --host ${host} does not answer: pass --host 127.0.0.1, or no --host.`;
+}
+
 function executable(binary: string): string {
   return process.platform === "win32" ? `${binary}.exe` : binary;
 }
@@ -167,19 +175,24 @@ async function chooseAndroid(target: string | undefined): Promise<Choice> {
   const listed = await execute(sdk.adb, ["devices"]);
   if (!listed.ok) throw new Refusal(`--android needs the Android SDK's adb: install Android Studio, or set ANDROID_HOME. ${listed.err}`, 1);
   const serials = lines(listed.out).slice(1).map((line) => line.split(/\s+/)).filter(([, state]) => state === "device" || state === "offline").map(([serial]) => serial ?? "");
-  const attached = await Promise.all(serials.map(async (serial) => ({
-    serial,
-    name: serial.startsWith("emulator-") ? lines((await execute(sdk.adb, ["-s", serial, "emu", "avd", "name"])).out)[0] ?? serial : serial,
-  })));
+  const attached = await Promise.all(serials.map(async (serial) => {
+    if (!serial.startsWith("emulator-")) return { serial, name: serial, err: "" };
+    const named = await execute(sdk.adb, ["-s", serial, "emu", "avd", "name"]);
+    return { serial, name: named.ok ? lines(named.out)[0] : undefined, err: named.err };
+  }));
   const avds = lines((await execute(sdk.emulator, ["-list-avds"])).out).filter((line) => /^[\w.-]+$/.test(line));
   const choose = (device: AndroidChoice): Choice => ({ platform: "android", sdk, device });
   const running = attached.find((device) => device.serial === target || device.name === target);
-  if (running !== undefined) return choose({ kind: "attached", ...running });
+  if (running !== undefined) return choose({ kind: "attached", serial: running.serial, name: running.name ?? running.serial });
+  const unnamed = attached.find((device) => device.name === undefined);
+  if (target !== undefined && avds.includes(target) && unnamed !== undefined) {
+    throw new Refusal(`${unnamed.serial} did not say which AVD it runs, so ${target} may be running there already: pass --target ${unnamed.serial} to open it. ${unnamed.err}`.trim(), 1);
+  }
   if (target !== undefined && avds.includes(target)) return choose({ kind: "avd", name: target });
   const listing = `attached: ${attached.map((device) => device.serial).join(", ") || "none"}; AVDs: ${avds.join(", ") || "none"}`;
   if (target !== undefined) throw new Refusal(`No attached device or AVD is "${target}" (${listing}).`, 2);
   const [only, ...more] = attached;
-  if (only !== undefined && more.length === 0) return choose({ kind: "attached", ...only });
+  if (only !== undefined && more.length === 0) return choose({ kind: "attached", serial: only.serial, name: only.name ?? only.serial });
   const [avd, ...moreAvds] = avds;
   if (only === undefined && avd !== undefined && moreAvds.length === 0) return choose({ kind: "avd", name: avd });
   if (only === undefined && avd === undefined) throw new Refusal("--android found no device: create an AVD in Android Studio's Device Manager, or attach a phone with USB debugging on.", 1);
@@ -196,8 +209,8 @@ async function freeConsolePort(): Promise<number> {
 async function bootAvd(sdk: AndroidSdk, name: string): Promise<string> {
   const port = await freeConsolePort();
   const serial = `emulator-${String(port)}`;
-  const log = path.join(os.tmpdir(), `vibestack-emulator-${name}.log`);
-  const output = fs.openSync(log, "w");
+  const log = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-emulator-")), `${name}.log`);
+  const output = fs.openSync(log, "wx");
   const emulator = spawn(sdk.emulator, ["-avd", name, "-port", String(port)], { detached: true, stdio: ["ignore", output, output] });
   fs.closeSync(output);
   emulator.unref();
@@ -278,7 +291,8 @@ async function choosePort(first: number, tries: number, state: (port: number) =>
   return free === undefined ? undefined : { port: free, reused: false };
 }
 
-function formatDevice(server: DeviceServer, qr: string, again: string): readonly string[] {
+function formatDevice(server: DeviceServer, qr: string, again: string, loopback: boolean): readonly string[] {
+  const hinted = loopback ? PLATFORMS.filter((platform) => (platform !== "ios" || process.platform === "darwin") && !server.opened?.some((opened) => opened.platform === platform)) : [];
   return [
     qr,
     "",
@@ -287,7 +301,7 @@ function formatDevice(server: DeviceServer, qr: string, again: string): readonly
     ...(server.warning === undefined ? [] : [server.warning]),
     ...(server.usb ? [`Android over USB: ${server.usb.command}, then ${server.usb.url}`] : []),
     ...(server.opened ?? []).map((opened) => `Opened in ${opened.name}${opened.booted ? ", which this run booted" : ""}: ${opened.url}`),
-    ...PLATFORMS.filter((platform) => !server.opened?.some((opened) => opened.platform === platform)).map((platform) => `${PLATFORM_NAMES[platform]}: pnpm cli device --${platform} ${again}`),
+    ...hinted.map((platform) => `${PLATFORM_NAMES[platform]}: pnpm cli device --${platform} ${again}`),
     server.reused ? `Already serving on port ${String(server.port)}.` : "Serving until Ctrl+C.",
   ];
 }
@@ -352,6 +366,9 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   if (flags.target !== undefined && platforms.length !== 1) {
     return { ok: false, message: "--target names one device: pass it with --ios or with --android.", exitCode: 2 };
   }
+  if (platforms.length > 0 && flags.host !== undefined && !answersLoopback(flags.host)) {
+    return { ok: false, message: loopbackOnly(flags.host), exitCode: 2 };
+  }
   const choices: Choice[] = [];
   for (const platform of platforms) choices.push(platform === "ios" ? await chooseIos(flags.target) : await chooseAndroid(flags.target));
   const [firstHost, ...otherHosts] = flags.host === undefined ? lanAddresses() : [flags.host];
@@ -395,7 +412,7 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   const loopback = await accepts("127.0.0.1", chosen.port);
   const local = url("localhost", chosen.port);
   const opening = async (): Promise<Opened[]> => {
-    if (choices.length > 0 && !loopback) throw new Refusal(`--ios and --android open ${local}, which a server on --host ${firstHost} does not answer: pass --host 127.0.0.1, or no --host.`, 2);
+    if (choices.length > 0 && !loopback) throw new Refusal(loopbackOnly(firstHost), 2);
     const opened: Opened[] = [];
     for (const choice of choices) opened.push(await open(choice, chosen.port, local));
     return opened;
@@ -415,6 +432,6 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
     ...(!flags.android && loopback && (path.isAbsolute(adb) || onPath(adb)) ? { usb: { command: `${adb} reverse tcp:${String(chosen.port)} tcp:${String(chosen.port)}`, url: local } } : {}),
   };
   const { renderUnicodeCompact } = await import("uqr");
-  const again = [`--port ${String(chosen.port)}`, ...(flags.host === undefined ? [] : [`--host ${flags.host}`])].join(" ");
-  return { ok: true, data, lines: formatDevice(data, renderUnicodeCompact(data.urls[0]), again) };
+  const again = [...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.port)}`, ...(flags.host === undefined ? [] : [`--host ${flags.host}`])].join(" ");
+  return { ok: true, data, lines: formatDevice(data, renderUnicodeCompact(data.urls[0]), again, loopback) };
 }
