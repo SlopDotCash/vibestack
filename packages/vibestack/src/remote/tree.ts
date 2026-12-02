@@ -49,10 +49,19 @@ export function git(cwd: string, args: readonly string[], options: { env?: NodeJ
 const text = async (cwd: string, args: readonly string[], env?: NodeJS.ProcessEnv) => (await git(cwd, args, { env })).toString().trim();
 const NUL = "\0";
 
+/** Directories an untracked file is looked for in only when a glob names them: caches and build output, large and nobody's source. */
+const PRUNED = [".turbo", ".spec-cache", "dist", "gen"];
+
+/** Pure. The `git ls-files` flags that keep the walk for `include` out of node_modules and of every PRUNED directory no glob names. */
+export function pruneFlags(include: readonly string[]): string[] {
+  const named = (dir: string) => include.some((glob) => glob.split("/").some((part) => part !== "*" && part !== "**" && path.matchesGlob(dir, part)));
+  return ["-x", "node_modules", ...PRUNED.filter((dir) => !named(dir)).flatMap((dir) => ["-x", `${dir}/`])];
+}
+
 /**
  * Expands include globs over the files git sees: tracked, untracked and
  * ignored. Git does the walk, so it prunes by pattern prefix, never enters
- * node_modules, nested repositories, worktrees or submodules (which `git add`
+ * node_modules, a PRUNED directory no glob names, nested repositories, worktrees or submodules (which `git add`
  * would refuse; `submodules` adds their tracked files, for reading), and stays fast in a big worktree; `matchesGlob` then keeps
  * the glob semantics exact (git's `**` also matches dot directories).
  * Brace patterns are not expanded.
@@ -73,14 +82,14 @@ export function expandInclude(worktree: string, include: readonly string[], { su
     cwd: worktree, encoding: "buffer", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "pipe"],
   }).toString();
   // Files inside submodules are listed only when asked: a snapshot cannot add them, a digest must read them.
-  const listed = list(["-c", "-o", "-x", "node_modules"]) + (submodules && fs.existsSync(path.join(worktree, ".gitmodules")) ? NUL + list(["--recurse-submodules", "-c"]) : "");
+  const listed = list(["-c", "-o", ...pruneFlags(include)]) + (submodules && fs.existsSync(path.join(worktree, ".gitmodules")) ? NUL + list(["--recurse-submodules", "-c"]) : "");
   return filterExpanded(worktree, include, listed);
 }
 
 export async function expandIncludeAsync(worktree: string, include: readonly string[], { submodules = false } = {}): Promise<string[]> {
   if (include.length === 0) return [];
   const patterns = include.map((glob) => `:(glob)${glob}`);
-  const mainList = git(worktree, ["ls-files", "-z", "-c", "-o", "-x", "node_modules", "--", ...patterns]);
+  const mainList = git(worktree, ["ls-files", "-z", "-c", "-o", ...pruneFlags(include), "--", ...patterns]);
   const subList = submodules && fs.existsSync(path.join(worktree, ".gitmodules"))
     ? git(worktree, ["ls-files", "-z", "--recurse-submodules", "-c", "--", ...patterns])
     : Promise.resolve(Buffer.alloc(0));
@@ -140,25 +149,33 @@ export async function snapshot(repo: Repo, options: SnapshotOptions): Promise<Sn
   }
 }
 
-/** `base` plus the files `from` adds to it that `keep` accepts, as a commit on `base`; `base` itself when there are none. */
-export async function withAdded(repo: string, base: Sha, from: Sha, keep: (file: string) => boolean): Promise<{ readonly commit: Sha; readonly tree: Sha }> {
+/**
+ * `base`'s tree with `from`'s side at each path where they differ and `take` accepts the difference, and the
+ * differences it took and left. `base` and `from` are commits or trees of `repo`.
+ */
+export async function overlay(repo: string, base: Sha, from: Sha, take: (delta: PathDelta) => boolean): Promise<{ readonly tree: Sha; readonly taken: readonly PathDelta[]; readonly left: readonly PathDelta[] }> {
   const tree = await text(repo, ["rev-parse", `${base}^{tree}`]);
-  const raw = (await git(repo, ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--diff-filter=A", base, from])).toString().split(NUL);
-  const entries: string[] = [];
-  for (let i = 0; i + 1 < raw.length; i += 2) {
-    const [, mode, , blob] = raw[i]!.split(" ");
-    if (keep(raw[i + 1]!)) entries.push(`${mode} ${blob}\t${raw[i + 1]}`);
-  }
-  if (!entries.length) return { commit: base, tree };
+  const delta = await diffTrees(repo, base, from);
+  const taken: PathDelta[] = [];
+  const left: PathDelta[] = [];
+  for (const d of delta) (take(d) ? taken : left).push(d);
+  if (!taken.length) return { tree, taken, left };
   const env = { GIT_INDEX_FILE: path.join(repo, `index.${process.pid}.${Math.random().toString(36).slice(2, 8)}`) };
   try {
-    await git(repo, ["read-tree", base], { env });
+    await git(repo, ["read-tree", tree], { env });
+    const entries = taken.map(({ path: file, target }) => `${target?.mode ?? "0"} ${target?.blob ?? "0".repeat(tree.length)}\t${file}`);
     await git(repo, ["update-index", "-z", "--index-info"], { env, input: entries.join(NUL) + NUL });
-    const added = await text(repo, ["write-tree"], env);
-    return { commit: await text(repo, ["commit-tree", added, "-p", base, "-m", "vibestack remote outputs"], { ...env, ...IDENTITY }), tree: added };
+    return { tree: await text(repo, ["write-tree"], env), taken, left };
   } finally {
     fs.rmSync(env.GIT_INDEX_FILE, { force: true });
   }
+}
+
+/** `base` plus the files `from` adds to it that `keep` accepts, as a commit on `base`; `base` itself when there are none. */
+export async function withAdded(repo: string, base: Sha, from: Sha, keep: (file: string) => boolean): Promise<{ readonly commit: Sha; readonly tree: Sha }> {
+  const { tree, taken } = await overlay(repo, base, from, (d) => d.base === null && keep(d.path));
+  if (!taken.length) return { commit: base, tree };
+  return { commit: await text(repo, ["commit-tree", tree, "-p", base, "-m", "vibestack remote outputs"], IDENTITY), tree };
 }
 
 export interface Entry { readonly blob: Sha; readonly mode: string }
