@@ -2,8 +2,9 @@
 // starts new boxes from (a boat template). It is refreshed when the boxes
 // have moved on from it: a save runs detached after a green run, at most
 // every six hours. A save that fails is said by the next run, and leaves the
-// image before it in use: every save has a name of its own, and the older one
-// is removed only once the new one is recorded. Laptop side.
+// image before it in use: every save has a name of its own, and the image it
+// replaces is kept, so a worse one can be undone by recording it again, until
+// the next save removes it. Laptop side.
 //
 //   remote.json providers.<name>.templates.<repoKey>   ImageFacts; a bare name was saved before images had facts
 //   <cache>/image/<provider>.<repoKey>.json            SaveState: the last save and how it ended
@@ -46,9 +47,11 @@ interface SaveState {
   readonly failure: { readonly at: number; readonly error: string; readonly told: boolean } | null;
   /** Images to remove: the one a save is making until it is recorded, and older ones a save could not remove. */
   readonly retired: readonly string[];
+  /** The image the recorded one replaced: kept until the next save. */
+  readonly kept: string | null;
 }
 
-const IDLE: SaveState = { attemptAt: 0, failure: null, retired: [] };
+const IDLE: SaveState = { attemptAt: 0, failure: null, retired: [], kept: null };
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const stateKey = (provider: string, repoKey: string) => `${provider}.${repoKey}`;
 const readSave = (key: string): SaveState => ({ ...IDLE, ...readState<Partial<SaveState>>("image", key) });
@@ -190,8 +193,9 @@ export type Saved =
   | { readonly kind: "busy"; readonly jobs: number };
 
 /**
- * Seals the box, saves it under a new name, records the image, then removes
- * the images it replaces. One at a time per repository on this machine. A
+ * Seals the box, saves it under a new name, records the image, keeps the one
+ * it replaces and removes the one kept before. One at a time per repository on
+ * this machine. A
  * failure anywhere is recorded for the next run to say, and thrown; the image
  * recorded before stays in use. A box with jobs still writing is not saved:
  * a green run ten minutes on tries again.
@@ -220,15 +224,16 @@ export function saveImage({ provider, worktree, seal, force, now = Date.now }: S
       const snapshotMs = now() - snapshotStarted;
       await recordImage(provider.name, worktree.repoKey, image);
       pending = [];
-      const old = [...new Set([...before.retired, ...(previous ? [previous.name] : [])])].filter((name) => name !== image.name);
+      const kept = previous?.name ?? null;
+      const old = [...new Set([...before.retired, ...(before.kept ? [before.kept] : [])])].filter((name) => name !== image.name && name !== kept);
       const existing = old.length ? await images.list().catch(() => old) : [];
       const retired: string[] = [];
       for (const name of old.filter((candidate) => existing.includes(candidate))) await images.remove(name).catch(() => retired.push(name));
-      writeState("image", key, { attemptAt: started, failure: null, retired } satisfies SaveState);
+      writeState("image", key, { attemptAt: started, failure: null, retired, kept } satisfies SaveState);
       return { kind: "saved", image, replaced: previous?.name ?? null, snapshotMs };
     } catch (error) {
       const failure = { at: now(), error: (error as Error).message.trim().split("\n")[0] ?? "unknown error", told: false };
-      writeState("image", key, { attemptAt: started, failure, retired: [...before.retired, ...pending] } satisfies SaveState);
+      writeState("image", key, { ...before, attemptAt: started, failure, retired: [...before.retired, ...pending] } satisfies SaveState);
       throw error;
     }
   });

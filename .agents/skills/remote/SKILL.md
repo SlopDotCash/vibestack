@@ -130,7 +130,8 @@ it runs:
   (plus cross-box spec packs when `boxToken` is set). On boat, new worktrees
   start from the repository's image, saved in the background after a green run
   when it has fallen behind (at most every 6 hours); `template --refresh` saves
-  one now, and `status` and `doctor` show its age and the last save's failure.
+  one now, and `status` and `doctor` show its age and the last save's failure. A
+  save keeps the image it replaced until the next save removes it.
 - **Dev servers.** Ports the command listens on are forwarded to `localhost`,
   on the same port when it is free here, else that port plus 1000 or any
   free one, and announced as

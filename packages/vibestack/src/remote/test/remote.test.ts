@@ -2042,7 +2042,7 @@ describe("images", () => {
     expect(table.map(([saved, held]) => saveDue(saved, held, now, "/Users/me"))).toEqual(table.map(([, , why]) => why));
   });
 
-  it("starts a save after a green run when the image is behind, not within an hour of one that started or failed nor within six hours of one that worked; says a failed save once and keeps the image before it; removes an image only once its replacement is recorded", async () => {
+  it("starts a save after a green run when the image is behind, not within an hour of one that started or failed nor within six hours of one that worked; says a failed save once and keeps the image before it; keeps the image a save replaced until the next save removes it", async () => {
     const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
     dirs.push(laptop);
     vi.stubEnv("XDG_CONFIG_HOME", path.join(laptop, "config"));
@@ -2112,18 +2112,19 @@ describe("images", () => {
       clock += 61 * MINUTE;
       const second = imageName("r", clock);
       expect(await save(more)).toMatchObject({ kind: "saved", replaced: first });
-      expect([recorded(), stored, calls.slice(-2)]).toEqual([{ name: second, savedAt: new Date(clock).toISOString(), ...more }, [second], [`save ${second}`, `remove ${first}`]]);
+      // The image it replaced is kept until the next save, so a worse new one can be undone.
+      expect([recorded(), stored, calls.at(-1)]).toEqual([{ name: second, savedAt: new Date(clock).toISOString(), ...more }, [first, second], `save ${second}`]);
       expect(await save(more)).toEqual({ kind: "fresh", image: recorded() });
       clock += MINUTE;
-      expect([await save(more, true), stored]).toEqual([expect.objectContaining({ kind: "saved", replaced: second }), [imageName("r", clock)]]);
+      expect([await save(more, true), stored, calls.slice(-2)]).toEqual([expect.objectContaining({ kind: "saved", replaced: second }), [second, imageName("r", clock)], [`save ${imageName("r", clock)}`, `remove ${first}`]]);
       expect([await save(null, true), greenRun({ ...more, node: "27.0.0" })]).toEqual([{ kind: "busy", jobs: 2 }, quiet]);
 
-      // An image saved before images had facts is replaced after the next green run, and removed once the new one is recorded.
+      // An image saved before images had facts is replaced after the next green run, and kept beside the new one.
       configure({ r: "vs-r" });
       stored.splice(0, stored.length, "vs-r");
       clock += 11 * MINUTE;
       expect(greenRun(more)).toEqual({ started: 1, said: [expect.stringContaining("(it was saved by an older vibestack)")] });
-      expect([await save(more), stored, recorded()?.name]).toEqual([expect.objectContaining({ kind: "saved", replaced: "vs-r" }), [imageName("r", clock)], imageName("r", clock)]);
+      expect([await save(more), stored, recorded()?.name]).toEqual([expect.objectContaining({ kind: "saved", replaced: "vs-r" }), ["vs-r", imageName("r", clock)], imageName("r", clock)]);
     } finally {
       vi.unstubAllEnvs();
     }

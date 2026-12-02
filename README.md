@@ -291,7 +291,8 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   twice the rate of `default` (4 vCPU, 8 GB), so keep `memoryGb` honest. New worktrees
   start from the repository's image, a saved copy of a warmed sandbox, re-saved in the
   background after a green run when it has fallen behind (at most every 6 hours; a failed
-  save is printed by the next run); `vibestack-remote template --refresh` saves one now.
+  save is printed by the next run); `vibestack-remote template --refresh` saves one now. A
+  save keeps the image it replaced until the next save removes it.
 - **Sync.** Before each command the worktree (tracked, untracked and the `include`
   files below) is snapshotted as a git commit with a private index and pushed over one
   multiplexed SSH connection; only new objects travel. Commits origin has never cross
