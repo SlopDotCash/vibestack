@@ -428,7 +428,7 @@ async function doctor(cwd: string): Promise<number> {
   const limits = linger !== "linger" ? "off (no linger)" : scope === "scoped" ? "systemd user scopes" : "off (no systemd user manager)";
   check(limits === "systemd user scopes" || node === "no-node", "per-run memory limits", node === "no-node" && linger !== "linger" ? `${limits} until the first command bootstraps the box` : limits);
   const token = spawnSync("gh", ["auth", "token"], { encoding: "utf8" });
-  console.log(token.status === 0 ? "✓ GitHub token for seeding the box: gh auth token" : "- note: no GitHub token (`gh auth login`); the first sync uploads history over ssh instead");
+  console.log(token.status === 0 ? "✓ GitHub token for the box's fetches from origin: gh auth token" : "- note: no GitHub token (`gh auth login`): a box cannot fetch a private repository's history from GitHub, and this machine uploads at most 50 MB of it (VSR_UPLOAD_HISTORY=1 for more)");
   return failed ? 1 : 0;
 }
 

@@ -293,14 +293,21 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   `vibestack-remote template` saves a fresh one.
 - **Sync.** Before each command the worktree (tracked, untracked and the `include`
   files below) is snapshotted as a git commit with a private index and pushed over one
-  multiplexed SSH connection; only new objects travel. The box fetches history from
-  GitHub once, using your `gh` token for that fetch only. It rewrites only the files that
-  changed, at the same absolute path as on your machine, so error paths are real local
-  paths and mtime caches stay warm. Files the command writes (the lockfile, snapshots,
-  and ignored files matching `outputs`, by default `gen/**`) come back when it exits; a
-  file you edited meanwhile keeps your version and the box's copy is saved under
-  `.git/vibestack-remote/kept/`. Dev servers also get your edits live. SSH compresses
-  the traffic, which matters most on a slow link.
+  multiplexed SSH connection; only new objects travel. Commits origin has never cross
+  your link: a box that lacks them fetches them from GitHub itself, asking the client
+  for your `gh` token for that fetch only (it is never stored), and your machine sends
+  only its own commits. It refuses to upload more than 50 MB of history to a box that
+  holds none of the repository (one that could not fetch origin), runs nothing and says
+  why; `VSR_UPLOAD_HISTORY=1` before the command uploads it. The box rewrites only the
+  files that changed, at the same absolute path as on your machine, so error paths are
+  real local paths and mtime caches stay warm. Files the command writes (the lockfile,
+  snapshots, and ignored files matching `outputs`, by default `gen/**`) come back when it
+  exits; a file you edited meanwhile keeps your version and the box's copy is saved under
+  `.git/vibestack-remote/kept/`. Files matching `lazyOutputs` (by default
+  `gen/traces/**`, often thousands of files) stay on the box, and one `[remote]` line says
+  how many when that changed; `vsr pull` brings them all back, `vsr pull '<glob>'` the
+  ones you need, with the same rule for files you edited. Dev servers also get your edits
+  live. SSH compresses the traffic, which matters most on a slow link.
 - **Git stays local.** Commit and push as usual; the box never pushes.
 - **Like a local process, that survives you.** Piped stdin reaches the command and Ctrl-C
   stops it. The command runs on the box as a job, detached from the SSH connection and
@@ -308,19 +315,28 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   for as long as it takes and receives the output it missed, exactly once. SIGTERM or
   SIGHUP (an agent's tool timeout, a closed terminal) detaches a check, build or test: it
   keeps running and the client exits 75. Running the same command again on the same files
-  picks it up, live or finished, with every line and its exit code, whether or not you
-  committed those files meanwhile; a finished run waits 7 days to be collected. A newer
-  start of the same command in the same directory on changed files stops an older one no
-  client is following and says which run it replaced; a run that was replaced or
-  cancelled is not kept, so asking for it again runs it. A dev server (`watch`) stops on
+  picks it up, live or finished, with its output and its exit code, whether or not you
+  committed those files meanwhile; a finished run waits 7 days to be collected. `vsr
+  attach` picks up the newest run whatever the files are now, and `--tail N` starts from
+  its last N lines. A newer start of the same command in the same directory on changed
+  files (a new log or scratch file in the worktree counts) stops an older one no client is
+  following and says which run it replaced; a run that was replaced or cancelled is not
+  kept, so asking for it again runs it from the beginning. A dev server (`watch`) stops on
   any signal, 12 hours (`detachHours`) after its client went silent, and when its script
-  is started again in that directory while no client follows it.
+  is started again in that directory while no client follows it. Any other command
+  detaches like a check, so a server started without `watch` (`pnpm exec vite`, `vsr node
+  server.js`) keeps running after a signal: give its script `watch: true` or stop it with
+  `vsr cancel`.
 - **Exit code.** Always the command's own. Files that could not be brought back are a
   `[remote]` line, and the next run brings them.
-- **Ports.** Ports a command listens on are forwarded to `localhost` while it runs.
+- **Ports.** A dev server's (`watch`) ports are forwarded to `localhost` while it runs,
+  on the same port when it is free here, and printed as `[remote] http://localhost:PORT`.
+  A check's, build's or test's servers are never forwarded.
 - **Secrets.** Ignored files matching `include` (default `.env`, `.env.*`, `.dev.vars`)
   travel with the worktree (and so into a boat template saved from it, which stays
-  private to your account); variables named in `env` are copied from your shell.
+  private to your account); variables named in `env` are copied from your shell, and an
+  `env` entry `NAME=value` sets the variable for every command whatever your shell holds
+  (`VITEST_MAX_WORKERS=2`).
   `~/.config/vibestack/turbo-cache.json` is copied to each box, so boxes share the
   Turbo remote cache with your machine and CI. When it also has a `boxToken` (the
   cache worker's optional `CACHE_BOX_TOKEN`), a box receives only the `apiUrl` and
@@ -347,7 +363,8 @@ The project commits what it needs, never where it runs:
     "commands": { "check": { "memoryGb": 12 }, "dev": { "watch": true }, "deploy": { "local": true } },
     "include": ["**/.env", "**/.dev.vars"],
     "outputs": ["gen/**", "**/gen/**"],
-    "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
+    "lazyOutputs": ["gen/traces/**", "**/gen/traces/**"],
+    "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "VITEST_MAX_WORKERS=2"],
     "provision": ["pnpm exec vibestack doctor --install-dafny"],
     "start": ["docker compose up -d"]
   }
@@ -372,7 +389,7 @@ template` after updating. A command that is not watched stops after `timeoutMinu
 (default 45); `commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
 `vibestack.json` wins over it. The other `vibestack-remote` commands (in an enabled
-repository `vsr runs`, `vsr attach` and `vsr cancel` are the same as the three here):
+repository `vsr runs`, `vsr attach`, `vsr cancel` and `vsr pull` are the same as the four here):
 
 | Command | Does |
 |---|---|
@@ -380,9 +397,10 @@ repository `vsr runs`, `vsr attach` and `vsr cancel` are the same as the three h
 | `stats [--write]` | peak memory per command and suggested limits |
 | `doctor` | checks the client, plan, box and memory limits end to end |
 | `shell` | opens a shell in the worktree on its box |
-| `runs` | the worktree's runs on its box, live and not yet collected: id, age, state, command |
-| `attach [run] [--tail N]` | follows a run to its end, files and exit code included |
-| `cancel [run]` | stops a run on the box, the newest live one when none is named; naming a finished run drops it |
+| `runs` | the worktree's runs on its box, live and not yet collected: id, age, state, command; never starts or resumes a sandbox |
+| `attach [run] [--tail N]` | follows a run to its end, files and exit code included; resumes a stopped sandbox |
+| `cancel [run]` | stops a run on the box, the newest live one when none is named; naming a finished run drops it; never starts or resumes a sandbox |
+| `pull [glob...]` | brings back the `lazyOutputs` the worktree's box holds, all or the ones the globs match; resumes a stopped sandbox |
 | `template` | saves the warmed sandbox as the repository's template |
 | `stop`, `destroy` | stops or deletes the worktree's sandbox |
 | `gc [--yes]` | deletes sandboxes of removed worktrees; `--yes` also deletes `vs …` sandboxes this machine has no record of |

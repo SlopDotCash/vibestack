@@ -1113,6 +1113,31 @@ esac
     expect(await vsr(["sh", "-c", "echo ran"], { VSR_UPLOAD_HISTORY: "1" })).toMatchObject({ code: 0, out: "ran\n" });
   }, 300_000);
 
+  it("sends only this machine's own commits to a box that fetched a large history from origin, though origin moved past what this machine last fetched", async () => {
+    const { home, dir, tool, vsr } = laptopFor({});
+    const origin = path.join(home, "origin.git");
+    execFileSync("git", ["init", "-q", "--bare", origin]);
+    write(home, ".gitconfig", `[url "${origin}"]\n\tinsteadOf = https://github.com/acme/app\n`);
+    tool("gh", "echo t0k\n");
+    for (const name of ["one.bin", "two.bin"]) fs.writeFileSync(path.join(dir, name), randomBytes(26 * 1024 * 1024));
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "52 MB that origin holds");
+    git(dir, "push", "-q", origin, "HEAD:refs/heads/main");
+    git(dir, "remote", "add", "origin", "https://github.com/acme/app.git");
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    const teammate = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-teammate-"));
+    dirs.push(teammate);
+    execFileSync("git", ["clone", "-q", origin, teammate]);
+    write(teammate, "theirs.txt", "theirs\n");
+    git(teammate, "add", "-A");
+    git(teammate, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a commit this machine never fetched");
+    git(teammate, "push", "-q", "origin", "HEAD:main");
+    write(dir, "mine.txt", "mine\n");
+
+    const ran = await vsr(["sh", "-c", "cat mine.txt"]);
+    expect({ code: ran.code, out: ran.out, refused: ran.err.includes("not uploading") }).toEqual({ code: 0, out: "mine\n", refused: false });
+  }, 300_000);
+
   it.runIf(process.platform === "linux")("tells its client the ports a dev server listens on, and none of a check's", async () => {
     const { home, request } = boxFor(`${process.execPath} -e "require('net').createServer().listen(0, '127.0.0.1', () => console.log('up')); setTimeout(() => {}, 6000)"`);
     const check = await startRun(home, "port-1", request);

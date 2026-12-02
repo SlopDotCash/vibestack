@@ -917,6 +917,8 @@ async function serve(session: Session) {
   // A new repository, or one without the commits the laptop got from origin, gets them from origin before the laptop is asked for anything.
   if (!hasCommit(bare, run.state) && (created || (run.upstream !== null && !hasCommit(bare, run.upstream)))) await fetchOrigin(session, run, bare);
   if (session.cancelled) return stop();
+  // Named by a ref, origin's commit is one the laptop knows when it pushes, so only its own commits travel, however far origin has moved on.
+  if (run.upstream !== null && hasCommit(bare, run.upstream)) await git(bare, ["update-ref", `refs/vs/${run.key}/upstream`, run.upstream]);
   if (!hasCommit(bare, run.state)) {
     const arrived = new Promise<void>((resolve) => { awaited = { state: run.state, resolve }; });
     send({ t: "need", state: run.state, repo: `~/.vibestack/repos/${run.repoKey}.git` });
