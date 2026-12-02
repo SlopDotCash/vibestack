@@ -275,7 +275,7 @@ async function run(root: string, accept: false | "frozen" | "reviews" | "unprove
   return withFormalCache(STORE, () => runIsolated(root, accept, log));
 }
 const failedStages = async (file: string, edit: (text: string) => string) => (await run(copyOfProject(file, edit))).failed;
-const pendingItems = (root: string) => readSpecs(root).flatMap((spec) => pending(root, spec).map((p) => `${p.where.split("  ")[1]}: ${p.status}${p.note ?? ""}`));
+const pendingItems = (root: string) => readSpecs(root).filter((spec) => !isStd(spec.file)).flatMap((spec) => pending(root, spec).map((p) => `${p.where.split("  ")[1]}: ${p.status}${p.note ?? ""}`));
 /** gen/ for one spec, as `check` and `spec gen` generate it. */
 const gen = async (root: string, spec: Spec) => generated(root, spec, await typecheckAll({ root, fresh: true, used: new Set() }, readSpecs(root)).get(spec.name)!, new Map());
 /** gen/ for every spec of a project, in dependency order: the files it holds. */
@@ -1426,12 +1426,13 @@ pure def alwaysValid(n: int): bool = n <= 2`);
 
   test("a rule whose prose or model changed names the code that cites it, for a person to read again", () => {
     const root = copyOfProject("spec/index.md", (s) => s.replace("### No more can be removed than the order holds\n", "$&\nNot one more.\n"));
-    const shown = pending(root, readSpecs(root)[0]).filter((p) => p.cited).map(showPending);
+    const index = () => readSpecs(root).find((spec) => spec.file === "spec/index.md")!;
+    const shown = pending(root, index()).filter((p) => p.cited).map(showPending);
     const line = read("spec/index.md", root).split("\n").indexOf("### No more can be removed than the order holds") + 1;
     const citedLine = read("test/app.test.vibe", root).split("\n").findIndex((entry) => entry.includes("No more can be removed than the order holds")) + 1;
     assert.deepEqual(shown, [`spec/index.md:${line}  Story: Change my mind / No more can be removed than the order holds\n      prose changed: update the model to match, or confirm it already does\n      cited by test/app.test.vibe:${citedLine}: read them again against it`]);
     fs.writeFileSync(path.join(root, "test/app.test.vibe"), "\n" + read("test/app.test.vibe", root));
-    assert.deepEqual(pending(root, readSpecs(root)[0]).flatMap((p) => p.cited ?? []), [`test/app.test.vibe:${citedLine + 1}`]);
+    assert.deepEqual(pending(root, index()).flatMap((p) => p.cited ?? []), [`test/app.test.vibe:${citedLine + 1}`]);
   });
 
   test("a shell written for a transition the spec has since renamed no longer fits the generated contract", async () => {
