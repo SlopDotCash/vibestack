@@ -31,7 +31,6 @@ const BOOTSTRAP = path.join(import.meta.dirname, "bootstrap.sh");
 const RESTORE_WAIT_MS = 10 * 60_000;
 const RESTORE_POLL_MS = 3_000;
 const RESTORE_SAY_MS = 60_000;
-const DPKG_STATUS = "/var/lib/dpkg/status";
 
 const digest = (...parts: readonly string[]) => createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -64,33 +63,34 @@ export function planSetup(recorded: SetupRecord | null, wanted: SetupRecord, ins
   return { keep, run: wanted.steps.slice(keep) };
 }
 
+/** A tool directory a provision record keeps: not a hidden one a tool makes and prunes itself (`programs/.corrupt-*`), nor the package database's size and time an older record holds. */
+const isToolDir = (tool: string) => !tool.startsWith("dpkg ") && !path.basename(tool).startsWith(".");
+
 /**
  * Pure. Provision runs when its commands changed, when it never ran against
  * these lockfiles and provision inputs (its commands read node_modules and
  * vendored source: Playwright's browser, the Quint evaluator's version, the
  * Dafny a vendored doctor.ts names), or when a tool home lost something it held.
+ * An apt upgrade, another repository's provision included, is none of these.
  */
 export function provisionDue(record: ProvisionRecord | null, commands: string, locks: string, tools: readonly string[]): boolean {
   if (!record || record.commands !== commands || !record.locks.includes(locks)) return true;
   const now = new Set(tools);
-  return record.tools.some((tool) => !now.has(tool));
+  return record.tools.some((tool) => isToolDir(tool) && !now.has(tool));
 }
 
 /**
  * The directories, two levels deep, of ms-playwright and vibestack in the
- * commands' `cache` home and of ~/.quint, plus the size and mtime of the dpkg
- * status file. Directories only: the files beside them are caches their tools
- * prune. Directory metadata only, so a disk that is still hydrating is never
- * asked for file contents.
+ * commands' `cache` home and of ~/.quint, hidden ones apart. Directories only:
+ * the files beside them are caches their tools prune. Directory metadata only,
+ * so a disk that is still hydrating is never asked for file contents.
  */
 export function toolFingerprint(cache: string, home = HOME): string[] {
   const dirs = (dir: string) => {
-    try { return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name)); } catch { return []; }
+    try { return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name)).filter(isToolDir); } catch { return []; }
   };
   const homes = [path.join(cache, "ms-playwright"), path.join(cache, "vibestack"), path.join(home, ".quint")];
-  const tools = homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)]));
-  const dpkg = fs.statSync(DPKG_STATUS, { throwIfNoEntry: false });
-  return [...tools, ...(dpkg ? [`dpkg ${dpkg.size} ${dpkg.mtimeMs}`] : [])].sort();
+  return homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)])).sort();
 }
 
 function readJson<T>(file: string, parse: (value: Record<string, unknown>) => T | null): T | null {
