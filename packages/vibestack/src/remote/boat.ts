@@ -260,7 +260,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       await sshControl(failed.ssh, "exit");
       return withLocalLock(`boat-${want.worktree.key}`, async () => boxOf(await wake(want, failed.name)));
     },
-    stayOn: () => ({ argv: ["env", "BOAT_NO_UPDATE=1", "boat", "extend", "self", "--ttl", String(ttlSeconds)], everyMs: ttlMs / 3, idleMs: ttlMs }),
+    stayOn: () => ({ argv: ["boat", "extend", "self", "--ttl", String(ttlSeconds)], everyMs: ttlMs / 3, idleMs: ttlMs }),
     /** boat's TTL counts from the last start or extend, not from idleness: renew it while runs last. */
     async keepAlive(box, want) {
       const known = readState<Sandbox>("boat", want.worktree.key);

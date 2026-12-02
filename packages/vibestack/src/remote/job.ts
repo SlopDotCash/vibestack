@@ -319,7 +319,8 @@ export function sweepJobs(now = Date.now()) {
  * then, so the box stops `idleMs` after its last job ended. Many owners running
  * it at once is harmless: it sets a remaining lifetime, it does not add to one.
  * Resolves "self" after the first success and "laptop" after the first
- * failure: then the client's heartbeat is all that keeps the box on.
+ * failure: then the client's heartbeat is all that keeps the box on. The
+ * command runs with BOAT_NO_UPDATE=1, so boat's CLI never stops to update itself.
  */
 export function keepOn(stayOn: StayOn, ended: Promise<void>): Promise<"self" | "laptop"> {
   return new Promise((resolve) => {
@@ -327,7 +328,7 @@ export function keepOn(stayOn: StayOn, ended: Promise<void>): Promise<"self" | "
     let timer: NodeJS.Timeout | undefined;
     const run = () => {
       // Detached: the last run outlives an owner that exits right after its job.
-      const child = spawn(stayOn.argv[0]!, stayOn.argv.slice(1), { stdio: "ignore", detached: true });
+      const child = spawn(stayOn.argv[0]!, stayOn.argv.slice(1), { stdio: "ignore", detached: true, env: { ...process.env, BOAT_NO_UPDATE: "1" } });
       child.unref();
       let settled = false;
       const done = (ok: boolean) => {
