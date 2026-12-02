@@ -12,7 +12,7 @@ import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../bo
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, forgetOldState, gcDepot, openDepot, upkeep } from "../depot.ts";
 import { afterRun, debt, describeImage, imageName, imageOf, saveDue, saveImage, type ImageDebt, type ImageFacts } from "../image.ts";
-import { bootId, judge, keepOn, openJournal, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
+import { bootId, judge, keepOn, openJournal, OWED_MS, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { withLock, withLockBy } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, loadMachine, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger, type PackRemote } from "../packs.ts";
@@ -513,8 +513,21 @@ describe("run links", () => {
     expect(third.find("result")).toEqual(second.find("result"));
     third.send({ t: "bye" }, 2);
     await third.closed;
-    expect(runsLeft(home)).toEqual([]);
+    // Two clients that acknowledged it lost their links (the first, and the one that joined unheard and acknowledged later):
+    // either may come back for the exit, so the job waits for them, OWED_MS from this collection.
+    const kept = JSON.parse(read(home, ".vibestack/runs/keep-1/job.json")) as JobState;
+    expect([runsLeft(home), kept]).toEqual([["keep-1", job.job], expect.objectContaining({ s: "finished", owed: 2, collectedAt: expect.any(Number) as number })]);
     expect(records(home).map((r) => r.runId)).toEqual(["keep-1"]);
+
+    // Once that wait is over nobody is owed it: the same command runs anew, and the old job is forgotten.
+    write(home, ".vibestack/runs/keep-1/job.json", JSON.stringify({ ...kept, collectedAt: Date.now() - OWED_MS - 1000 }));
+    const fourth = await startRun(home, "keep-4", job);
+    await until(() => (text(fourth.frames()).includes("3\n") ? true : undefined), "the new run to reach its gate");
+    fs.writeFileSync(path.join(worktree, "go"), "");
+    await until(() => fourth.find("exit"), "the new run's exit frame");
+    expect([attached(fourth), runsLeft(home).includes("keep-1"), records(home).map((r) => r.runId)]).toEqual([undefined, false, ["keep-1", "keep-4"]]);
+    fourth.send({ t: "bye" }, 2);
+    await fourth.closed;
   }, 300_000);
 
   it("stops a dev server whose client went silent for its orphan window, and forgets it", async () => {
