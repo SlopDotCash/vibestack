@@ -148,7 +148,7 @@ describe("shared spec results", () => {
       const machine = (body: unknown) => { writeFiles(config, { "vibestack/remote.json": JSON.stringify(body) }); return loadMachine().sharedCache; };
       expect([machine({ sharedCache: { spec: "r" } }), machine({ sharedCache: { spec: "off" } }), machine({ sharedCache: {} }), machine({})])
         .toEqual([{ spec: "r" }, { spec: "off" }, undefined, undefined]);
-      const mistyped = [{ spec: "ro" }, { spec: "read" }, { spec: "OFF" }, { spec: false }, { spec: "everything" }, "off", "rw", false, null, ["off"]];
+      const mistyped = [{ spec: "ro" }, { spec: "read" }, { spec: "OFF" }, { spec: false }, { spec: "everything" }, { Spec: "off" }, { spec: "off", specs: "off" }, "off", "rw", false, null, ["off"]];
       expect(mistyped.filter((sharedCache) => { try { machine({ sharedCache }); return true; } catch (error) { return !/remote\.json: sharedCache must be \{ "spec": "rw" \| "r" \| "off" \}/.test((error as Error).message); } })).toEqual([]);
     } finally {
       if (before === undefined) delete process.env.XDG_CONFIG_HOME;
