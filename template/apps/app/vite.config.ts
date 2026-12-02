@@ -4,9 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import vibelang from "vibelang-vite";
 import { buildTokenProject } from "vibestack/design/project";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
 
-const tokens = fileURLToPath(import.meta.resolve("@repo/design-system/tokens.json"));
+const tokens = normalizePath(fileURLToPath(import.meta.resolve("@repo/design-system/tokens.json")));
 const designSystem = dirname(tokens);
 
 const designTokens: Plugin = {
@@ -18,7 +18,7 @@ const designTokens: Plugin = {
   hotUpdate({ file, modules }) {
     if (file !== tokens || this.environment.name !== "client") return;
     const rewritten = buildTokenProject(designSystem);
-    return [...modules, ...rewritten.flatMap((written) => [...(this.environment.moduleGraph.getModulesByFile(written) ?? [])])];
+    return [...modules, ...rewritten.flatMap((written) => [...(this.environment.moduleGraph.getModulesByFile(normalizePath(written)) ?? [])])];
   },
 };
 
