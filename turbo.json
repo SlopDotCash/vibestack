@@ -524,7 +524,8 @@
     "vibestack-studio#dev": {
       "dependsOn": [
         "gen",
-        "^build"
+        "^build",
+        "vibestack#build"
       ],
       "cache": false,
       "persistent": true
@@ -532,7 +533,8 @@
     "vibestack-studio#build": {
       "dependsOn": [
         "gen",
-        "^build"
+        "^build",
+        "vibestack#build"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -546,7 +548,8 @@
     "vibestack-studio#typecheck": {
       "dependsOn": [
         "gen",
-        "^build"
+        "^build",
+        "vibestack#build"
       ],
       "outputs": [
         ".vibe/declarations/**"
@@ -574,7 +577,8 @@
     "vibestack-studio#test:browser": {
       "dependsOn": [
         "gen",
-        "^build"
+        "^build",
+        "vibestack#build"
       ],
       "outputs": [],
       "env": [

@@ -72,6 +72,7 @@ export default {
         "src/eslint.ts",
         "src/config.ts",
         "src/vite.ts",
+        "src/machine.ts",
         "src/testing/{index,vitest,generate}.ts",
         "src/stories/{meta,storybook}.ts",
         "src/design/{eslint,tokens,project}.ts",

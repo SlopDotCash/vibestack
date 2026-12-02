@@ -79,7 +79,8 @@ export const project = ({ root, tests = TESTS, plugins = [] }: Project): ReturnT
     const generatedTests = {
       name: "vibestack-generated-tests",
       async configureVitest() {
-        if (fs.existsSync(path.join(root, GENERATED)) || fs.globSync("src/**/*.{schema,contract}.{ts,vibe}", { cwd: root }).some((file) => !/(?:^|\/)test\/fixtures?\//.test(file.split(path.sep).join("/"))))
+        if (fs.existsSync(path.join(root, GENERATED)) || fs.globSync("gen/*.effect.vibe", { cwd: root }).length
+          || fs.globSync("src/**/*.{schema,contract}.{ts,vibe}", { cwd: root }).some((file) => !/(?:^|\/)test\/fixtures?\//.test(file.split(path.sep).join("/"))))
           await (await import("./generate.ts")).main(root);
       },
     };

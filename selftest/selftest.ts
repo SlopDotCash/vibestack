@@ -1516,9 +1516,10 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     const root = copyOfProject("spec/index.md", (s) => s.replace("### No more can be removed than the order holds\n", "$&\nNot one more.\n"));
     const shown = pending(root, readSpecs(root)[0]).filter((p) => p.cited).map(showPending);
     const line = read("spec/index.md", root).split("\n").indexOf("### No more can be removed than the order holds") + 1;
-    assert.deepEqual(shown, [`spec/index.md:${line}  Story: Change my mind / No more can be removed than the order holds\n      prose changed: update the model to match, or confirm it already does\n      cited by test/app.test.vibe:19: read them again against it`]);
+    const citedLine = read("test/app.test.vibe", root).split("\n").findIndex((entry) => entry.includes("No more can be removed than the order holds")) + 1;
+    assert.deepEqual(shown, [`spec/index.md:${line}  Story: Change my mind / No more can be removed than the order holds\n      prose changed: update the model to match, or confirm it already does\n      cited by test/app.test.vibe:${citedLine}: read them again against it`]);
     fs.writeFileSync(path.join(root, "test/app.test.vibe"), "\n" + read("test/app.test.vibe", root));
-    assert.deepEqual(pending(root, readSpecs(root)[0]).flatMap((p) => p.cited ?? []), ["test/app.test.vibe:20"]);
+    assert.deepEqual(pending(root, readSpecs(root)[0]).flatMap((p) => p.cited ?? []), [`test/app.test.vibe:${citedLine + 1}`]);
   });
 
   test("a shell written for a transition the spec has since renamed no longer fits the generated contract", async () => {
@@ -1528,19 +1529,54 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     assert.match(next, /^types \(src\/ and test\/\) is the first ✗: update src\/ and test\/ to the generated contract/);
   });
 
+  test("a proof, a receipt or a sender the shell writes down itself does not fit the generated contract, and each made the one way does", async () => {
+    const refused = [
+      `const forged: Accepted<"index", { type: "hold" }> = { spec: "index", event: { type: "hold" } }`,
+      `const written: Receipt<"index", "notice", "hold"> = { spec: "index", effect: "notice", step: "hold", event: { type: "hold" } }`,
+      `const paid: Receipt<"index", "notice", "pay"> = fileReceipt("index", "notice", held)`,
+      `const owed: Receipt<"index", "notice", "hold"> = fileDebt("index", "notice")`,
+      `try orders.send({ type: "hold" }, parseSender(body.by) ?? "Staff")`,
+      `try orders.send({ type: "hold" }, "Staff")`,
+    ];
+    const shell = (marked: boolean) => [
+      citing("spec/index.md", "Story: Check out").trimEnd(),
+      `import { type Accepted, type Receipt, fileDebt, fileReceipt } from "vibestack/machine"`,
+      `import { Machine, parseSender } from "../gen/index.effect.vibe"`,
+      `import { signedIn } from "./sign-in.auth.vibe"`,
+      `export effect function hold(body: { by: unknown }) {`,
+      `  const orders = try Machine`,
+      `  const held = try orders.send({ type: "hold" }, signedIn("Staff"))`,
+      `  const noticed: Receipt<"index", "notice", "hold"> = fileReceipt("index", "notice", held)`,
+      ...refused.flatMap((line) => [...marked ? ["  // @ts-expect-error"] : [], `  ${line}`]),
+      `  return [noticed, fileDebt("index", "email")]`,
+      `}`,
+      ``,
+    ].join("\n");
+    const [fits, unfit] = await Promise.all([true, false].map((marked) => run(copyOfProject("src/hold.vibe", () => shell(marked)))));
+    assert.deepEqual(fits.failed, [], fits.text);
+    assert.equal(unfit.said("types", /./)?.summary, "application does not fit the generated contract", unfit.text);
+    const lines = [...stripVTControlCharacters(unfit.text).matchAll(/src\/hold\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g)].map((found) => Number(found[1] ?? found[2]));
+    assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 9 + at), unfit.text);
+    assert.match(stripVTControlCharacters(unfit.text), /is not assignable to parameter of type 'Sender<Role>'/);
+  });
+
   test("every generated module has an Effect adapter, which the compiler accepts inside gen/ with a shell that uses it, for a library, a machine built on it, one built on a machine, one with a sender and one with effects", async () => {
     const names = ["lamp", "lib", "mailer", "room", "shop", "vault"];
-    const root = scratch({ ...Object.fromEntries(names.map((n) => [`spec/${n}.md`, read(`selftest/fixtures/${n}.md`)])), "src/desk.vibe": `import { total } from "../gen/lib.effect.vibe"
+    const root = scratch({ ...Object.fromEntries(names.map((n) => [`spec/${n}.md`, read(`selftest/fixtures/${n}.md`)])), "src/vault.auth.vibe": `import { type Sender, authenticated } from "vibestack/machine"
+import type { Actor } from "../gen/vault.effect.vibe"
+export function signedIn<const By extends Actor>(by: By): Sender<By> { return authenticated(by) }
+`, "src/desk.vibe": `import { total } from "../gen/lib.effect.vibe"
 import { Machine as Mailer, machine as mailer } from "../gen/mailer.effect.vibe"
 import { add, apply, initial } from "../gen/shop.effect.vibe"
 import { type NotASender, type Rejected, Machine as Vault, decodeSender, machine as vault } from "../gen/vault.effect.vibe"
+import { signedIn } from "./vault.auth.vibe"
 
-/** The owner opens the vault, and whoever \`input\` names relabels it. */
-export effect function relabelled(input: unknown, label: string): string!(NotASender | Rejected) {
+/** The owner opens the vault, and whoever \`recorded\` names relabels it. */
+export effect function relabelled(recorded: unknown, label: string): string!(NotASender | Rejected) {
   provide vault() {
     const held = try Vault
-    try held.send({ type: "open" }, "Owner")
-    return (try held.send({ type: "relabel", label }, try decodeSender(input))).label
+    try held.send({ type: "open" }, signedIn("Owner"))
+    return (try held.send({ type: "relabel", label }, signedIn(try decodeSender(recorded)))).label
   }
 }
 
@@ -1643,6 +1679,8 @@ export effect function probe() {
     const { failed, said, text } = await run(oneRule("t", "A rule", "pure val initial: int = 0\npure def apply(n: int, k: int): int = n + k"));
     assert.deepEqual(failed, ["model"], text);
     assert.ok(said("model", /^spec\/t\.md is not a valid model\n\s+spec\/t\.md: `apply` is a name of the generated Effect adapter \(gen\/t\.effect\.vibe\); name the definition otherwise$/), text);
+    const typed = await run(oneRule("t", "A rule", "type Schemas = { n: int }\npure val none: Schemas = { n: 0 }"));
+    assert.ok(typed.said("model", /^spec\/t\.md is not a valid model\n\s+spec\/t\.md: `Schemas` is a name of the generated Effect adapter \(gen\/t\.effect\.vibe\); name the definition otherwise$/), typed.text);
     const library = oneRule("t", "A rule", "pure def apply(n: int, k: int): int = n + k");
     await gen(library, parseSpec(library, "spec/t.md"));
     assert.match(read("gen/t.effect.vibe", library), /^export \{ apply \}$/m);
@@ -2010,7 +2048,7 @@ pure val amountValues = Set(0, 1)`;
     const { failed, said, text } = await run(root);
     assert.deepEqual(failed, ["review"], text);
     assert.ok(said("proof", /^parcel\.ts: all \d+ obligations proved/), text);
-    assert.match(fs.readFileSync(path.join(root, "gen/parcel.ts"), "utf8"), /\| \{ tag: "Shipped"; weight: number; labels: string\[\]; hops: number \}/);
+    assert.match(fs.readFileSync(path.join(root, "gen/parcel.ts"), "utf8"), /\| \{ tag: "Shipped"; weight: number; labels: \/\* set \*\/ string\[\]; hops: number \}/);
     const parcel = await import(path.join(root, "gen/parcel.ts"));
     assert.deepEqual(parcel.parseState({ tag: "Packed", weight: 1, labels: ["fragile"] }), { tag: "Packed", weight: 1, labels: ["fragile"] });
     for (const x of [{ tag: "Packed", weight: 1, labels: ["a", "a"] }, { tag: "Lost", weight: 1 }, { tag: "Shipped", weight: 1, labels: [], hops: -1 }, { tag: "Gone" }])
@@ -2049,6 +2087,68 @@ pure val amountValues = Set(0, 1)`;
     assert.deepEqual([booked.byRow, booked.byKind], [{ 1: 1 }, { Adult: 1 }]);
     for (const x of [{ ...booked, byRow: { "01": 1 } }, { ...booked, byRow: { $1: 1 } }, { ...booked, byKind: { Senior: 1 } }])
       assert.equal(hall.parseState(x), undefined, JSON.stringify(x));
+  });
+
+  test("the Effect adapter exports a Schema of each type, typed by it and tested on generated values; a proof stays with the state send returned, and a receipt carries the event it was accepted with", async () => {
+    const root = fixtures(["hall", "parcel"], (f) => Object.assign(f, PACKAGE, {
+      "spec/till.md": ruleSpec("type Who = Clerk | Guest\ntype Till = { taken: int }\npure val initial: Till = { taken: 0 }\npure def canTake(t: Till, amount: int, by: Who): bool = by == Clerk and amount > 0\npure def take(t: Till, amount: int, by: Who): Till = { taken: t.taken + amount }\npure def look(t: Till, by: Who): Till = t", "A till"),
+      "src/till.auth.vibe": `${citing("spec/till.md", "A till")}import { type Sender, authenticated } from "vibestack/machine"
+import type { Who } from "../gen/till.effect.vibe"
+export function signedIn<const By extends Who>(by: By): Sender<By> { return authenticated(by) }
+`,
+      "src/probe.vibe": `${citing("spec/till.md", "A till")}import { fileDebt, fileReceipt } from "vibestack/machine"
+import { Schemas as Hall } from "../gen/hall.effect.vibe"
+import { Schemas as Parcel } from "../gen/parcel.effect.vibe"
+import { Machine, Schemas, machine } from "../gen/till.effect.vibe"
+import { signedIn } from "./till.auth.vibe"
+function refuses(act: () => unknown): boolean {
+  try { act(); return false } catch (error) { return error instanceof TypeError }
+}
+const takes = (schema: Schema.Codec<any>, value: unknown) => Option.isSome(Schema.decodeUnknownOption(schema)(value))
+export effect function probe() {
+  provide machine() {
+    const till = try Machine
+    const taken = try till.send({ type: "take", amount: 2 }, signedIn("Clerk"))
+    const looked = try till.send({ type: "look" }, signedIn("Guest"))
+    const again = try till.send({ type: "look" }, signedIn("Guest"))
+    return {
+      receipts: [fileReceipt("till", "cash", taken), fileReceipt("till", "glance", looked), fileReceipt("till", "glance", again), fileDebt("till", "bell")],
+      states: [taken.taken, looked.taken, again.taken, (try till.get()).taken],
+      copied: refuses(() => fileReceipt("till", "cash", { ...taken })),
+      taken: [
+        takes(Schemas.Till, { taken: 1 }), takes(Schemas.Till, { taken: 1.5 }), takes(Schemas.Event, { type: "take", amount: 2 ** 53 }), takes(Schemas.Who, "Owner"),
+        takes(Hall.Hall, { booked: [{ row: 1, kind: "Child" }], byRow: { "1": 2 }, byKind: { Child: 1 } }), takes(Hall.Hall, { booked: [], byRow: { one: 2 }, byKind: {} }), takes(Hall.Hall, { booked: [], byRow: {}, byKind: { Senior: 1 } }),
+        takes(Hall.Desk, { seats: { "2": "Adult" }, names: { $ann: 1 } }), takes(Hall.Desk, { seats: {}, names: { ann: 1 } }),
+        takes(Parcel.Parcel, { tag: "Packed", weight: 1, labels: ["a", "b"] }), takes(Parcel.Parcel, { tag: "Packed", weight: 1, labels: ["a", "a"] }), takes(Parcel.Parcel, { tag: "Packed", labels: [] }),
+      ],
+    }
+  }
+}
+`,
+      "test/till.test.vibe": `${citing("spec/till.md", "A till")}import { assert, it } from "@effect/vitest"
+import { probe } from "../src/probe.vibe"
+it.effect("a till", effect () => {
+  const found = try probe()
+  try Effect.try(() => assert.deepStrictEqual<unknown>(found, {
+    receipts: [
+      { spec: "till", effect: "cash", step: "take", event: { type: "take", amount: 2 } },
+      { spec: "till", effect: "glance", step: "look", event: { type: "look" } },
+      { spec: "till", effect: "glance", step: "look", event: { type: "look" } },
+      { spec: "till", effect: "bell", step: null, event: null },
+    ],
+    states: [2, 2, 2, 2],
+    copied: true,
+    taken: [true, false, false, false, true, false, false, true, false, true, false, false],
+  }))
+})
+`,
+    }));
+    fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
+    const { failed, said, text } = await run(root);
+    assert.deepEqual(failed, [], text);
+    assert.ok(said("tests", /^pass/), text);
+    const tested = (module: string) => [...read(`.cache/generated/tests/gen/${module}.effect.test.ts`, root).matchAll(/schemaTests\("(\w+)", Schemas\["\1"\]\)/g)].map((found) => found[1]);
+    assert.deepEqual([tested("till"), tested("parcel")], [["Who", "Till", "Event"], ["Parcel", "Event"]]);
   });
 
   test("one machine uses another under a name, keeps its rules, and adds rules about the pair", async () => {
@@ -4767,18 +4867,23 @@ export effect function twoPages() {
   }
 }
 `,
+      "src/vault.auth.ts": `import { type Sender, authenticated } from "vibestack/machine";
+import type { Actor } from "../gen/vault.effect.vibe";
+export function signedIn<const By extends Actor>(by: By): Sender<By> { return authenticated(by); }
+`,
       "src/shown.ts": `import type { ManagedRuntime } from "effect";
 import type { Machine } from "../gen/index.effect.vibe";
 import { useMachine } from "../gen/index.react.ts";
 import type { Machine as Vault } from "../gen/vault.effect.vibe";
 import { useMachine as useVault } from "../gen/vault.react.ts";
+import { signedIn } from "./vault.auth.ts";
 
 /** What a component reads and offers: the count, and the vault to its owner. */
 export function useShown(counter: ManagedRuntime.ManagedRuntime<Machine, never>, vault: ManagedRuntime.ManagedRuntime<Vault, never>) {
   const { state, cause, can, send } = useMachine(counter);
   const held = useVault(vault);
   const count: number | undefined = state;
-  return { count, cause, more: can({ type: "inc" }) ? () => send({ type: "inc" }) : undefined, open: held.can({ type: "open" }, "Owner") ? () => held.send({ type: "open" }, "Owner") : undefined };
+  return { count, cause, more: can({ type: "inc" }) ? () => send({ type: "inc" }) : undefined, open: held.can({ type: "open" }, "Owner") ? () => held.send({ type: "open" }, signedIn("Owner")) : undefined };
 }
 `,
     });
@@ -4899,7 +5004,11 @@ await Effect.runPromise(Effect.gen(function*() {
   assert.equal(g2, s1);
   assert.equal(parses, beforeReads);
   const touched = yield* m.send({ type: "touch" });
-  assert.equal(touched, s1);
+  assert.deepEqual(touched, s1);
+  assert.notEqual(touched, s1);
+  assert.equal(Object.isFrozen(touched), true);
+  assert.equal(yield* m.get(), touched);
+  assert.equal(parses, beforeReads);
   assert.equal(sets, 1);
   backing.set("board", JSON.stringify({ count: 2, note: "ext", tags: [] }));
   const g3 = yield* m.get();
@@ -5905,7 +6014,7 @@ assert.equal((await other).status, 0);
       "  export function readWhitespace() {}",
       "}",
     ]), ["6 code/comments", "8 code/comments", "11 code/comments", "13 code/comments"]);
-    const hiding = [["useEffect(() => {}, []); // eslint-disable-line"], ["/* eslint-disable */", "// a note"], ["/* eslint-disable code/comments, code/effects -- it must */", "setTimeout(() => {}, 1);"], ["/* eslint code/comments: off, no-console: off */", `console.log("seen");`], ["// eslint-disable-next-line no-console -- it must", `console.log("seen");`]];
+    const hiding = [["useEffect(() => {}, []); // eslint-disable-line"], ["/* eslint-disable */", "// a note"], ["/* eslint-disable code/comments, code/effects -- it must */", "setTimeout(() => {}, 1);"], ["/* eslint code/comments: off, no-console: off */", `console.log("seen");`], ["// eslint-disable-next-line no-console -- it must", `console.log("seen");`], ["// eslint-disable-next-line machine/senders -- it must", 'import { authenticated } from "vibestack/machine";']];
     assert.deepEqual(await Promise.all(hiding.map((lines) => found("template/apps/app/src/probe.vibe", lines))), hiding.map(() => ["1 inline config"]));
     assert.deepEqual(await found("template/packages/ui/src/components/probe.vibe", ["/** What a component takes, which the stories generator reads. */", "export function Probe() {", "  /** inside it */", "  return 1;", "}", "// a note"]), ["3 code/comments", "6 code/comments"]);
     const { default: config } = await import(path.join(project, "eslint.config.js"));
@@ -5952,6 +6061,46 @@ assert.equal((await other).status, 0);
         'code/effects: Stale scheduled ratchet (2) for "apps/app/src/ratchet.vibe": 0 remain; remove it so the ratchet tightens.',
       ],
     );
+  });
+
+  test("the lint keeps proofs to generated code and senders to the sign-in module, refuses a cast to either, and refuses a sender parsed from what a request carried", async () => {
+    const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig }] = await Promise.all([
+      import("eslint"),
+      import("@eslint/js"),
+      import("typescript-eslint"),
+      import("vibelang/eslint"),
+      import("../packages/vibestack/src/eslint.ts"),
+    ]);
+    const root = scratch({ "package.json": JSON.stringify({ name: "machine-probe", type: "module" }) });
+    const lint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: vibestackConfig({ root, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: [] }) as never });
+    const hits = async (file: string, lines: readonly string[]) => (await lint.lintText(lines.join("\n"), { filePath: path.join(root, file) }))[0]!.messages
+      .filter((m) => !m.ruleId || m.ruleId.startsWith("machine/")).map((m) => `${m.line} ${m.ruleId ?? "fatal"}`).sort();
+    const made = [
+      'import { type Sender, authenticated, prove } from "vibestack/machine";',
+      'import * as M from "vibestack/machine";',
+      'export const proved = [prove("m", {}, { type: "x" }), M.prove("m", {}, { type: "x" })];',
+      'export const signed = [authenticated("Staff"), M.authenticated("Staff")];',
+      'export const cast = ["Staff" as Sender<"Staff">, {} as M.Accepted<"m", { type: "x" }>, <M.Receipt<"m", "e", null>>{}];',
+      'export { prove, authenticated } from "vibestack/machine";',
+      'export * from "vibestack/machine";',
+      'export const { prove: p, authenticated: a } = M;',
+    ];
+    assert.deepEqual(await hits("apps/app/src/shell.ts", made), ["1 machine/proofs", "1 machine/senders", "3 machine/proofs", "4 machine/senders", "5 machine/casts", "5 machine/casts", "5 machine/casts", "6 machine/proofs", "6 machine/senders", "7 machine/proofs", "7 machine/senders", "8 machine/proofs", "8 machine/senders"]);
+    assert.deepEqual(await hits("apps/app/src/sign-in.auth.ts", made), ["1 machine/proofs", "3 machine/proofs", "5 machine/casts", "5 machine/casts", "5 machine/casts", "6 machine/proofs", "7 machine/proofs", "8 machine/proofs"]);
+    assert.deepEqual(await hits("apps/app/src/shell.vibe", ['import { authenticated } from "vibestack/machine"', 'export const staff = authenticated("Staff")']), ["1 machine/senders"]);
+    assert.deepEqual(await hits("apps/app/src/sign-in.auth.vibe", ['import { authenticated } from "vibestack/machine"', 'export const staff = authenticated("Staff")']), []);
+    assert.deepEqual(await hits("apps/app/deploy/worker.ts", [
+      'import * as Model from "../gen/index.ts";',
+      'import { parseSender } from "../gen/index.ts";',
+      'export const dispatch = (payload: Record<string, unknown>) => Model.parseSender(payload.by);',
+      'export async function handle(request: Request) {',
+      '  const sent = (await request.json()) as { by?: unknown };',
+      '  const who = sent.by;',
+      '  return parseSender(who);',
+      '}',
+      'export const replayed = (log: { by: unknown }[]) => log.map((item) => parseSender(item.by));',
+      'export const tokens = (table: Record<string, unknown>) => Object.entries(table).map(([token, name]) => [token, parseSender(name)]);',
+    ]), ["3 machine/requests", "7 machine/requests"]);
   });
 
   test("the lint refuses a module that exports a component and anything else, which Fast Refresh reloads as a whole page", async () => {
