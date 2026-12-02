@@ -288,9 +288,10 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   minutes after its last ends (the box keeps itself on while a command runs; if it prints
   `[remote] the box cannot keep itself on`, only a connected client does, so stay attached
   to a long run); the next command resumes it in seconds. `large` bills at
-  twice the rate of `default` (4 vCPU, 8 GB), so keep `memoryGb` honest. The first
-  setup in a repository saves a template automatically, so new worktrees start warm;
-  `vibestack-remote template` saves a fresh one.
+  twice the rate of `default` (4 vCPU, 8 GB), so keep `memoryGb` honest. New worktrees
+  start from the repository's image, a saved copy of a warmed sandbox, re-saved in the
+  background after a green run when it has fallen behind (at most every 6 hours; a failed
+  save is printed by the next run); `vibestack-remote template --refresh` saves one now.
 - **Sync.** Before each command the worktree (tracked, untracked and the `include`
   files below) is snapshotted as a git commit with a private index and pushed over one
   multiplexed SSH connection; only new objects travel. The box fetches history from
@@ -365,9 +366,9 @@ running, such as a local database, which no stop survives. An install command (`
 install`, `pnpm add`) is its own setup, and neither runs before it. Commands run on the
 exact Node `node` names (default 26.13.1). The worktrees of a box share one pnpm store,
 one Turbo cache per repository and every spec result (`.spec-cache` entries) any of them
-computed, so a new worktree starts warm, and a template carries all three to new boxes:
-one saved by an older vibestack holds none, so save a fresh one with `vibestack-remote
-template` after updating. A command that is not watched stops after `timeoutMinutes`
+computed, so a new worktree starts warm, and the image carries all three to new boxes
+(a box made from it keeps them and drops the image's own worktree and runs; one saved by
+an older vibestack holds none and is replaced after the next green run). A command that is not watched stops after `timeoutMinutes`
 (default 1440), or when its processes used no CPU and wrote nothing for `stallMinutes`
 (default 45); `commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
@@ -383,7 +384,7 @@ repository `vsr runs`, `vsr attach` and `vsr cancel` are the same as the three h
 | `runs` | the worktree's runs on its box, live and not yet collected: id, age, state, command |
 | `attach [run] [--tail N]` | follows a run to its end, files and exit code included |
 | `cancel [run]` | stops a run on the box, the newest live one when none is named; naming a finished run drops it |
-| `template` | saves the warmed sandbox as the repository's template |
+| `template --refresh` | saves the worktree's sandbox as the repository's image now; `status` and `doctor` show the image's age, whether it is behind and the last save's failure |
 | `stop`, `destroy` | stops or deletes the worktree's sandbox |
 | `gc [--yes]` | deletes sandboxes of removed worktrees; `--yes` also deletes `vs …` sandboxes this machine has no record of |
 
