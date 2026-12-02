@@ -117,7 +117,8 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   memory or still running: wait, do not interrupt or rerun it.
 - Exit code 75 means the runner could not start or reach the command, or that it
   detached from it (`[remote] detached: ... keeps running on the box`): run the same
-  command again, which picks the run up where it is, then report it if it fails again.
+  command again, which picks the run up where it is (with its last 400 lines; `vsr attach
+  <run>` prints all of them), then report it if it fails again.
   A dropped connection never loses a check; the runner reconnects until it ends. Never
   use `VIBESTACK_REMOTE=off` for builds, tests or proofs; this machine cannot take them.
 - `[remote] the box cannot keep itself on` means the box stays on only while a command is

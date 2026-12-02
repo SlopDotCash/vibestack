@@ -308,13 +308,20 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   for as long as it takes and receives the output it missed, exactly once. SIGTERM or
   SIGHUP (an agent's tool timeout, a closed terminal) detaches a check, build or test: it
   keeps running and the client exits 75. Running the same command again on the same files
-  picks it up, live or finished, with every line and its exit code, whether or not you
-  committed those files meanwhile; a finished run waits 7 days to be collected. A newer
+  picks it up, live or finished, with the last 400 lines it wrote so far (`vsr attach
+  <run>` shows all of them) and its exit code, whether or not you committed those files
+  meanwhile; a finished run waits 7 days to be collected. Several commands can follow one
+  run, and each gets its exit code. A run whose box worktree another command moved to
+  other files is never picked up: with no client following it, it stops and the same
+  command runs anew; a followed one goes on, and its files are not brought back. A newer
   start of the same command in the same directory on changed files stops an older one no
   client is following and says which run it replaced; a run that was replaced or
-  cancelled is not kept, so asking for it again runs it. A dev server (`watch`) stops on
-  any signal, 12 hours (`detachHours`) after its client went silent, and when its script
-  is started again in that directory while no client follows it.
+  cancelled is not kept, so asking for it again runs it. A command that is not `watch`ed
+  and listens on a port, such as `pnpm exec vite`, is a server nobody can reach once its
+  client is gone: it stops after 10 minutes of doing nothing; declare it with `watch`, or
+  stop it with `vsr cancel`. A dev server (`watch`) stops on any signal, 12 hours
+  (`detachHours`) after its client went silent, and when its script is started again in
+  that directory while no client follows it.
 - **Exit code.** Always the command's own. Files that could not be brought back are a
   `[remote]` line, and the next run brings them.
 - **Ports.** Ports a command listens on are forwarded to `localhost` while it runs.
@@ -367,9 +374,10 @@ exact Node `node` names (default 26.13.1). The worktrees of a box share one pnpm
 one Turbo cache per repository and every spec result (`.spec-cache` entries) any of them
 computed, so a new worktree starts warm, and a template carries all three to new boxes:
 one saved by an older vibestack holds none, so save a fresh one with `vibestack-remote
-template` after updating. A command that is not watched stops after `timeoutMinutes`
-(default 1440), or when its processes used no CPU and wrote nothing for `stallMinutes`
-(default 45); `commands.<script>` sets either for one command. `enable --config <file>`
+template` after updating. A command that is not watched stops `timeoutMinutes` (default
+1440) after it started, the box's preparation not counted (that has its own bound of 3
+hours), or when its processes wrote nothing and used under 2% of one core for
+`stallMinutes` (default 45); `commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
 `vibestack.json` wins over it. The other `vibestack-remote` commands (in an enabled
 repository `vsr runs`, `vsr attach` and `vsr cancel` are the same as the three here):

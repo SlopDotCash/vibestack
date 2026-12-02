@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { scopeMemory } from "../box.ts";
 import { requirementsFor } from "../project.ts";
 import { decodeFromBox, encode, isJobKey, lineReader, type FromBox, type Link, type Numbered, type RunRequest, type ToBox } from "../wire.ts";
 
@@ -61,6 +62,12 @@ async function runOnBox(script: string, memoryBytes: number) {
 }
 
 describe("box memory", () => {
+  it("reads a scope's peak and the processes the kernel killed in it from its cgroup files, and nothing from files that are gone", () => {
+    const events = "low 0\nhigh 3\nmax 7\noom 2\noom_kill 2\noom_group_kill 0\n";
+    expect([scopeMemory("12884901888\n", events), scopeMemory("max\n", "oom_kill 0\n"), scopeMemory("", "")])
+      .toEqual([{ peak: 12884901888, oomKills: 2 }, { peak: 0, oomKills: 0 }, { peak: 0, oomKills: 0 }]);
+  });
+
   it("runs a command that asks for more than the box has under a limit below it, records both, and brings gen/ back", async () => {
     const asked = os.totalmem() * 4;
     const { record, out, err, files } = await runOnBox("echo ran; mkdir -p gen; echo x > gen/x.txt", asked);

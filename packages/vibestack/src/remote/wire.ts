@@ -2,8 +2,10 @@
 // line, client to box (ToBox) and box to client (FromBox). A run is a job on
 // the box that outlives any one ssh link and any one client: every run frame
 // carries a per-direction number `n`, the box keeps its frames in the job's
-// journal, and a new link resumes with `hello` and `ack` (Link). A link's end,
-// or `detach`, only leaves the job; `bye` ends it. Shared by client.ts and box.ts.
+// journal, and a new link resumes with `hello` and `ack` (Link). Several
+// clients may follow one job, each from its own place in the journal. A link's
+// end, or `detach`, only leaves the job; `bye` ends it for a client that has
+// its exit, and stops a job no other client follows. Shared by client.ts and box.ts.
 import { StringDecoder } from "node:string_decoder";
 import type { Lifetime, StayedOnBy } from "./job.ts";
 import type { PackRemote } from "./packs.ts";
@@ -72,6 +74,8 @@ export interface RunRecord {
   readonly peakBytes: number;
   /** The run's cgroup memory.peak, page cache included; 0 when the run had no scope. */
   readonly cgroupPeakBytes: number;
+  /** Processes of the run the kernel killed at its memory limit, whatever ended the run. */
+  readonly oomKills: number;
   readonly boxMemoryBytes: number;
   readonly endedAt: string;
   /** What the depot's spec pool did for a run that started its command. */
@@ -95,18 +99,22 @@ export type JobPhase = "preparing" | "running" | "finished";
 /** Unnumbered, never replayed: opens a link, acknowledges frames, and says whose job it carries. */
 export type Link =
   /**
-   * First line of every link: the last box frame the client handled. `client` names the client process,
-   * so a new one takes the job over; `tail` limits a replay to the newest output lines.
+   * First line of every link: the last box frame the client handled. `client` names the client process:
+   * its newer link retires its older one, and other clients follow the job beside it. `tail` limits what
+   * a client that joins another's job is shown of the output written before it came, to the newest lines.
    */
   | { readonly t: "hello"; readonly seen: number; readonly client: string; readonly tail?: number }
-  /** Client: the last box frame it handled. Box: the last client frame it applied, and its run. */
+  /** Client: the last box frame it handled. Box: the last frame of this client it applied, and its run. */
   | { readonly t: "ack"; readonly n: number; readonly run?: string }
-  /** Box: this link joined a job another client started; its frames are this job's. */
-  | { readonly t: "attached"; readonly run: string; readonly startedAt: number; readonly phase: JobPhase }
-  /** Box: another client took this job over; this one leaves it running. */
-  | { readonly t: "taken" }
-  /** Box: no job by that id. `restarted`: the box restarted under it. */
-  | { readonly t: "gone"; readonly why: "unknown" | "restarted" };
+  /** Box: this link joined a job another client started; its frames are this job's. `trimmed`: older output was left out. */
+  | { readonly t: "attached"; readonly run: string; readonly startedAt: number; readonly phase: JobPhase; readonly trimmed: boolean }
+  /** Box: this client's cancel only took it off the job, which `followers` other clients still follow. */
+  | { readonly t: "left"; readonly followers: number }
+  /** Box: this machine is shutting down under a connection that outlived it (`detail`); it ran nothing for this link. */
+  | { readonly t: "down"; readonly detail: string }
+  /** Box: no job by that id. `restarted`: the box restarted under it. `stopped`: the box stopped and forgot it, and `detail` says why. */
+  | { readonly t: "gone"; readonly why: "unknown" | "restarted" }
+  | { readonly t: "gone"; readonly why: "stopped"; readonly detail: string };
 
 export interface Numbered<F> { readonly n: number; readonly frame: F }
 
@@ -159,12 +167,19 @@ function numbered<F>(line: string, decode: (frame: Record<string, unknown>) => F
       if (isSeq(frame.n) && (frame.run === undefined || typeof frame.run === "string")) return frame.run === undefined ? { t: "ack", n: frame.n } : { t: "ack", n: frame.n, run: frame.run };
       throw new Error("bad ack");
     case "attached":
-      if (isName(frame.run) && isSeq(frame.startedAt) && isJobPhase(frame.phase)) return { t: "attached", run: frame.run, startedAt: frame.startedAt, phase: frame.phase };
+      if (isName(frame.run) && isSeq(frame.startedAt) && isJobPhase(frame.phase) && typeof frame.trimmed === "boolean") {
+        return { t: "attached", run: frame.run, startedAt: frame.startedAt, phase: frame.phase, trimmed: frame.trimmed };
+      }
       throw new Error("bad attached");
-    case "taken":
-      return { t: "taken" };
+    case "left":
+      if (isSeq(frame.followers)) return { t: "left", followers: frame.followers };
+      throw new Error("bad left");
+    case "down":
+      if (typeof frame.detail === "string") return { t: "down", detail: frame.detail };
+      throw new Error("bad down");
     case "gone":
       if (frame.why === "unknown" || frame.why === "restarted") return { t: "gone", why: frame.why };
+      if (frame.why === "stopped" && typeof frame.detail === "string") return { t: "gone", why: "stopped", detail: frame.detail };
       throw new Error("bad gone");
   }
   const { n, ...rest } = frame;

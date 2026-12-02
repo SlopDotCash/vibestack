@@ -9,7 +9,7 @@ import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, forgetOldState, gcDepot, openDepot, upkeep } from "../depot.ts";
-import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
+import { bootId, judge, keepOn, openJournal, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { withLock, withLockBy } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger, type PackRemote } from "../packs.ts";
@@ -312,9 +312,13 @@ describe("wire", () => {
     expect(decodeToBox(encode({ t: "hello", seen: 4, client: "c1" }))).toEqual({ t: "hello", seen: 4, client: "c1" });
     expect(decodeToBox(encode({ t: "hello", seen: 0, client: "c1", tail: 200 }))).toEqual({ t: "hello", seen: 0, client: "c1", tail: 200 });
     expect(decodeFromBox(encode({ t: "ack", n: 2, run: "r1" }))).toEqual({ t: "ack", n: 2, run: "r1" });
-    expect(decodeFromBox(encode({ t: "attached", run: "r1", startedAt: 5, phase: "running" }))).toEqual({ t: "attached", run: "r1", startedAt: 5, phase: "running" });
-    expect(decodeFromBox(encode({ t: "taken" }))).toEqual({ t: "taken" });
+    expect(decodeFromBox(encode({ t: "attached", run: "r1", startedAt: 5, phase: "running", trimmed: true }))).toEqual({ t: "attached", run: "r1", startedAt: 5, phase: "running", trimmed: true });
+    expect(decodeFromBox(encode({ t: "left", followers: 2 }))).toEqual({ t: "left", followers: 2 });
+    expect(decodeFromBox(encode({ t: "down", detail: "shutting down" }))).toEqual({ t: "down", detail: "shutting down" });
     expect(decodeFromBox(encode({ t: "gone", why: "restarted" }))).toEqual({ t: "gone", why: "restarted" });
+    expect(decodeFromBox(encode({ t: "gone", why: "stopped", detail: "no client" }))).toEqual({ t: "gone", why: "stopped", detail: "no client" });
+    expect(() => decodeFromBox(JSON.stringify({ t: "gone", why: "stopped" }))).toThrow();
+    expect(() => decodeFromBox(JSON.stringify({ t: "attached", run: "r1", startedAt: 5, phase: "running" }))).toThrow();
     expect(decodeFromBox(encode({ t: "stay-on", by: "laptop", why: "exit 1" }, 7))).toEqual({ n: 7, frame: { t: "stay-on", by: "laptop", why: "exit 1" } });
     expect(() => decodeFromBox(encode({ t: "stay-on", by: "nobody" as "self", why: "" }, 7))).toThrow();
     const run: RunRequest = {
@@ -515,14 +519,15 @@ describe("run links", () => {
     expect(record.outcome).toBe("cancelled");
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
     expect(fs.existsSync(path.join(worktree, "late"))).toBe(false);
+    // A client that comes back for it is told why it is gone.
     const again = link(home, "silent-1", false);
     again.hello(0);
     await again.closed;
-    expect(again.lines).toEqual([{ t: "gone", why: "unknown" }]);
+    expect(again.lines).toEqual([{ t: "gone", why: "stopped", detail: "no client for 0 h; stopping it (remote.detachHours in vibestack.json)" }]);
   }, 300_000);
 
-  it("replaces an abandoned check only by the same command in the same directory on other files and says so, and runs a replaced or cancelled check anew when it is asked for again", async () => {
-    const { dir, home, bare, request } = boxFor("true");
+  it("replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files, stops it for any command on other files, and runs a replaced, cancelled or stopped check anew when it is asked for again", async () => {
+    const { dir, home, bare, request } = boxFor("true", [], { "sub/a.txt": "sub\n" });
     const pushed = (branch: string) => {
       execFileSync("git", ["push", "-q", bare, `HEAD:refs/heads/${branch}`], { cwd: dir });
       return { state: git(dir, "rev-parse", "HEAD"), tree: git(dir, "rev-parse", "HEAD^{tree}") };
@@ -530,7 +535,6 @@ describe("run links", () => {
     git(dir, "commit", "-q", "--allow-empty", "-m", "the same files, committed");
     const recommitted = pushed("same");
     write(dir, "a.txt", "b\n");
-    write(dir, "sub/a.txt", "sub\n");
     git(dir, "add", "-A");
     git(dir, "commit", "-qm", "next");
     const next = pushed("next");
@@ -551,13 +555,13 @@ describe("run links", () => {
     };
     await abandoned("old-1");
 
-    // The same files after a commit, another directory, another command: none of them replaces it.
+    // On its own files, after a commit of them: the same command, another directory, another command. None of them ends it.
     const others = [
       await quick("same-1", { ...recommitted, job: jobKey("3") }),
-      await quick("sub-1", { ...next, cwd: "sub", job: jobKey("4") }),
-      await quick("other-1", { ...next, argv: ["sh", "-c", "echo other"], job: jobKey("5") }),
+      await quick("sub-1", { ...recommitted, cwd: "sub", job: jobKey("4") }),
+      await quick("other-1", { ...recommitted, argv: ["sh", "-c", "echo other"], job: jobKey("5") }),
     ];
-    expect(others.map((run) => [run.out, run.said.includes("replaced run")])).toEqual([["a\n", false], ["sub\n", false], ["other\n", false]]);
+    expect(others.map((run) => [run.out, /(?:replaced|stopped) run/.test(run.said)])).toEqual([["a\n", false], ["sub\n", false], ["other\n", false]]);
     expect({ owned: owned(home, "old-1"), ended: records(home).map((r) => r.runId) }).toEqual({ owned: true, ended: ["same-1", "sub-1", "other-1"] });
 
     const newer = await quick("new-1", { ...next, job: jobKey("6") });
@@ -570,8 +574,21 @@ describe("run links", () => {
     expect(JSON.parse(execFileSync(process.execPath, [BOX, "cancel", "old-2"], { env: { ...process.env, HOME: home }, encoding: "utf8" }))).toEqual({ stopped: true });
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the cancelled check to be forgotten");
     expect(await quick("old-3", { job: jobKey("2") })).toMatchObject({ out: "a\n", joined: false });
+
+    // Any command that moves the worktree to other files ends a check nobody follows: its verdict would be about files it did not start on.
+    await abandoned("old-4");
+    const mover = await quick("mover-1", { ...next, argv: ["sh", "-c", "echo other"], job: jobKey("5") });
+    expect(mover).toMatchObject({ out: "other\n", joined: false });
+    expect(mover.said).toMatch(/\[remote\] stopped run old-4 \(`sh -c .*`, started \d+m ago\): this worktree has other files now, and no client followed it/);
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the stopped check to be forgotten");
+    const back = link(home, "old-4", false);
+    back.hello(0);
+    await back.closed;
+    expect(back.lines).toEqual([{ t: "gone", why: "stopped", detail: "stopped: another command moved this worktree to other files on the box and no client followed this run" }]);
+    expect(await quick("old-5", { job: jobKey("2") })).toMatchObject({ out: "a\n", joined: false });
     expect(records(home).map((r) => [r.runId, r.outcome])).toEqual([
       ["same-1", "exited"], ["sub-1", "exited"], ["other-1", "exited"], ["old-1", "cancelled"], ["new-1", "exited"], ["old-2", "cancelled"], ["old-3", "exited"],
+      ["old-4", "cancelled"], ["mover-1", "exited"], ["old-5", "exited"],
     ]);
   }, 300_000);
 
@@ -644,10 +661,10 @@ describe("run links", () => {
     expect({ renewals: count(), flags: fs.readFileSync(ticks, "utf8").replaceAll("1", "") }).toEqual({ renewals: after, flags: "" });
   }, 300_000);
 
-  it("stops a check at its own timeoutMinutes, or once it has written nothing for its own stallMinutes, and says which key lengthens each", async () => {
-    const stopped = async (runId: string, script: string, limits: Record<string, number>) => {
+  it("stops a check at its own timeoutMinutes, counted from the command's start, or once it has written nothing for its own stallMinutes, and says which key lengthens each", async () => {
+    const stopped = async (runId: string, script: string, limits: Record<string, number>, setup: string[] = []) => {
       const { home, request, worktree } = boxFor(script);
-      const project = parseRemoteProject({ setup: [], include: [], node: process.versions.node, timeoutMinutes: 600, commands: { check: limits } }, "vibestack.json: remote", "strict");
+      const project = parseRemoteProject({ setup, include: [], node: process.versions.node, timeoutMinutes: 600, commands: { check: limits } }, "vibestack.json: remote", "strict");
       const run = await startRun(home, runId, { ...request, script: "check", needs: requirementsFor([project], "check") });
       const exit = await until(() => run.find("exit"), "the exit frame");
       run.send({ t: "bye" }, 2);
@@ -655,11 +672,14 @@ describe("run links", () => {
       await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
       return { record: exit.frame.t === "exit" && exit.frame.record, out: text(run.frames()), said: text(run.frames(), "err"), late: fs.existsSync(path.join(worktree, "late")) };
     };
-    const [ceiling, stall] = await Promise.all([
+    const [ceiling, stall, prepared] = await Promise.all([
       stopped("limit-1", "echo started; sleep 60; touch late", { timeoutMinutes: 0.05 }),
       // It writes for longer than its stall window: output is progress.
       stopped("stall-1", "for i in 1 2 3 4 5 6 7 8; do echo $i; sleep 1; done; sleep 60; touch late", { stallMinutes: 0.1 }),
+      // Its setup alone takes longer than its timeoutMinutes, which count from the command's start.
+      stopped("late-1", "echo ran", { timeoutMinutes: 0.2 }, ["sleep 14"]),
     ]);
+    expect(prepared).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "ran\n" });
     expect(ceiling).toMatchObject({ record: { outcome: "cancelled", exitCode: 130 }, late: false });
     expect(ceiling.said).toContain("[remote] timed out after 0 minutes; a longer limit is remote.commands.check.timeoutMinutes, or remote.timeoutMinutes for every command, in vibestack.json");
     expect(stall).toMatchObject({ record: { outcome: "cancelled", exitCode: 130 }, out: "1\n2\n3\n4\n5\n6\n7\n8\n", late: false });
@@ -941,36 +961,45 @@ describe("run links", () => {
     expect(fs.existsSync(path.join(worktree, "ran"))).toBe(false);
   }, 300_000);
 
-  // The real client, its `ssh` replaced by a program that runs the box's side on this machine under the box's home.
-  it("detaches a check when its client gets SIGTERM, exiting 75 with the run's id; the same command run again, after a commit of the same files, gets every line once and the command's own exit code though its files cannot be fetched, and the next run brings them", async () => {
+  /**
+   * A laptop whose repository is enabled for one box, and the real client on it: cli.ts, its `ssh` replaced by a program that
+   * runs the box's side on this machine under the box's home. The box is prepared (Node, this agent, and the client's record of
+   * both) unless `prepared` is false. `control` is what that ssh does for a control command (`$2` names it), `before` what it does
+   * with a command line (`$*`) before running it, and `boxEnv` the variables it runs the box's side with.
+   */
+  function laptopFor(files: Record<string, string>, { remote = {}, prepared = true, control = "", before = "", boxEnv = "" }: { remote?: Record<string, unknown>; prepared?: boolean; control?: string; before?: string; boxEnv?: string } = {}) {
     const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
     const home = fs.mkdtempSync("/tmp/vsb-");
     dirs.push(laptop, home);
-    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], node: process.versions.node } }) });
+    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], node: process.versions.node, ...remote } }), ...files });
     write(dir, ".git/vibestack-remote.json", "{}");
     write(laptop, ".config/vibestack/remote.json", JSON.stringify({ defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] }));
-    // A box that is already prepared: Node, this agent, and the client's record of both.
     const agent = agentDigest(agentFiles());
     fs.mkdirSync(path.join(home, ".vibestack", "node", "bin"), { recursive: true });
     fs.symlinkSync(process.execPath, path.join(home, ".vibestack", "node", "bin", "node"));
-    for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
-    write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest("b")}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
+    if (prepared) {
+      for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
+      write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest("b")}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
+    }
     write(laptop, "bin/ssh", `#!/bin/sh
+BOX="${home}"
 while [ $# -gt 0 ]; do
   case "$1" in
-    -O) exit 0 ;;
+    -O) ${control}
+      exit 0 ;;
     -o|-p|-i|-L) shift 2 ;;
     -*) shift ;;
     *) break ;;
   esac
 done
 shift
-cd "${home}" && HOME="${home}" exec sh -c "$*"
+${before}
+cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
 `);
     fs.chmodSync(path.join(laptop, "bin", "ssh"), 0o755);
-    const script = `for i in 1 2 3; do echo $i; done; ${GATE}; for i in 4 5 6; do echo $i; done; mkdir -p gen; echo made > gen/out.txt; exit 7`;
-    const client = (command: string) => {
-      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), "exec", "vsr", "sh", "-c", command], {
+    /** `vibestack-remote exec vsr <args>` in the repository, as the vsr shim runs it. */
+    const vsr = (...args: string[]) => {
+      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), "exec", "vsr", ...args], {
         cwd: dir, stdio: ["ignore", "pipe", "pipe"],
         env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}` },
       });
@@ -979,6 +1008,18 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
       child.stderr.on("data", (chunk: Buffer) => { said.err += chunk.toString(); });
       return { child, said, code: new Promise<number | null>((resolve) => child.on("close", resolve)) };
     };
+    const client = (command: string) => vsr("sh", "-c", command);
+    /** The box's checkout of the repository, once a run has made it. */
+    const boxWorktree = () => path.join(home, "vs", fs.readdirSync(path.join(home, "vs"))[0]!);
+    return { laptop, home, dir, vsr, client, boxWorktree };
+  }
+
+  /** The id of the run a client said it detached from or attached to. */
+  const runOf = (err: string) => /(?:\(run|attached to run) ([\w-]+)/.exec(err)?.[1];
+
+  it("detaches a check when its client gets SIGTERM, exiting 75 with the run's id; the same command run again, after a commit of the same files, gets every line once and the command's own exit code though its files cannot be fetched, and the next run brings them", async () => {
+    const { home, dir, client, boxWorktree } = laptopFor({});
+    const script = `for i in 1 2 3; do echo $i; done; ${GATE}; for i in 4 5 6; do echo $i; done; mkdir -p gen; echo made > gen/out.txt; exit 7`;
 
     write(dir, "edit.txt", "not committed yet\n");
     const first = client(script);
@@ -993,8 +1034,7 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
     expect(owned(home, runId!)).toBe(true);
 
     // The check ends with nobody there, and its files cannot be fetched: the box lost the ref that holds them.
-    const [worktree] = fs.readdirSync(path.join(home, "vs"));
-    fs.writeFileSync(path.join(home, "vs", worktree!, "go"), "");
+    fs.writeFileSync(path.join(boxWorktree(), "go"), "");
     await until(() => (owned(home, runId!) ? undefined : true), "the check to end and its owner to leave");
     const [bare] = fs.readdirSync(path.join(home, ".vibestack", "repos"));
     const inBare = (...args: string[]) => git(path.join(home, ".vibestack", "repos", bare!), ...args);
@@ -1011,14 +1051,251 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
     expect({ code: await third.code, out: third.said.out }).toEqual({ code: 0, out: "" });
     expect(read(dir, "gen/out.txt")).toBe("made\n");
   }, 300_000);
+
+  it("runs a detached check anew, on this worktree's files, once another command has moved the box's copy to other files, whether the check still ran or had finished, and never lands that move here as the check's output", async () => {
+    const { home, dir, client, boxWorktree } = laptopFor({ "src.txt": "baseline\n" });
+    const work = "an hour of uncommitted work\n";
+    const check = `echo checking; ${GATE}; echo "checked: $(cat src.txt)"`;
+    /** Starts the check and detaches it at its gate, as an agent's tool timeout does; resolves with its run. */
+    const detached = async () => {
+      const run = client(check);
+      await until(() => (run.said.out.includes("checking") ? true : undefined), "the check to start");
+      run.child.kill("SIGTERM");
+      expect(await run.code).toBe(EXIT_UNAVAILABLE);
+      return runOf(run.said.err)!;
+    };
+    /** Lets the check through its gate, and takes the file that opens it off the box once it has ended. */
+    const open = async (ended: Promise<unknown>) => {
+      fs.writeFileSync(path.join(boxWorktree(), "go"), "");
+      await ended;
+      fs.rmSync(path.join(boxWorktree(), "go"), { force: true });
+    };
+    /** The same check again, as exit 75 says to, let through its gate once it runs, and the file that opened the gate taken off the laptop. */
+    const again = async (old: string) => {
+      const run = client(check);
+      await until(() => (/checking/.test(run.said.out) ? true : undefined), "the check to run again");
+      await open(run.code);
+      const ended = { code: await run.code, out: run.said.out, pickedUp: run.said.err.includes(`attached to run ${old}`) };
+      fs.rmSync(path.join(dir, "go"));
+      return ended;
+    };
+    const fresh = { code: 0, out: `checking\nchecked: ${work}`, pickedUp: false };
+
+    // The agent stashes its work to try another command on the baseline, pops the stash and picks its check up.
+    write(dir, "src.txt", work);
+    const first = await detached();
+    git(dir, "stash");
+    const onBaseline = client("cat src.txt");
+    expect({ code: await onBaseline.code, out: onBaseline.said.out }).toEqual({ code: 0, out: "baseline\n" });
+    expect(onBaseline.said.err).toContain(`stopped run ${first} (`);
+    git(dir, "stash", "pop");
+    expect(await again(first)).toEqual(fresh);
+    expect([read(dir, "src.txt"), git(dir, "stash", "list")]).toEqual([work, ""]);
+
+    // It tries an edit with another command and reverts it: the check is not about that edit, and the edit does not come back.
+    const second = await detached();
+    write(dir, "src.txt", "experiment\n");
+    const onEdit = client("cat src.txt");
+    expect({ code: await onEdit.code, out: onEdit.said.out }).toEqual({ code: 0, out: "experiment\n" });
+    write(dir, "src.txt", work);
+    expect(await again(second)).toEqual(fresh);
+    expect(read(dir, "src.txt")).toBe(work);
+
+    // The check finishes with nobody attached before the agent stashes, runs another command and pops: its result is not collected as this worktree's.
+    const third = await detached();
+    await open(until(() => (owned(home, third) ? undefined : true), "the check to end with no client"));
+    git(dir, "stash");
+    const onStash = client("cat src.txt");
+    expect({ code: await onStash.code, out: onStash.said.out }).toEqual({ code: 0, out: "baseline\n" });
+    git(dir, "stash", "pop");
+    expect(await again(third)).toEqual(fresh);
+    expect([read(dir, "src.txt"), git(dir, "stash", "list")]).toEqual([work, ""]);
+  }, 900_000);
+
+  it("lets a check its client follows go on when another command moves the box's copy to other files, says so, and brings back none of what it then wrote but what it generated, with the next run", async () => {
+    const { dir, client, boxWorktree } = laptopFor({ "src.txt": "baseline\n" });
+    const work = "uncommitted work\n";
+    write(dir, "src.txt", work);
+    const check = client(`echo checking; ${GATE}; echo rewritten > src.txt; mkdir -p gen; echo made > gen/out.txt; exit 3`);
+    await until(() => (check.said.out.includes("checking") ? true : undefined), "the check to start");
+    git(dir, "stash");
+    const onBaseline = client("cat src.txt");
+    expect({ code: await onBaseline.code, out: onBaseline.said.out, stopped: onBaseline.said.err.includes("stopped run") }).toEqual({ code: 0, out: "baseline\n", stopped: false });
+    git(dir, "stash", "pop");
+    fs.writeFileSync(path.join(boxWorktree(), "go"), "");
+
+    expect({ code: await check.code, out: check.said.out }).toEqual({ code: 3, out: "checking\n" });
+    expect(check.said.err).toContain("[remote] another command moved this worktree to other files on the box");
+    expect(check.said.err).toMatch(/\[remote\] the files `sh -c .*` wrote are not brought back: the box ran it on other files than this worktree has/);
+    expect([read(dir, "src.txt"), fs.existsSync(path.join(dir, "go")), fs.existsSync(path.join(dir, "gen"))]).toEqual([work, false, false]);
+
+    const next = client("true");
+    expect(await next.code).toBe(0);
+    expect([read(dir, "src.txt"), read(dir, "gen/out.txt")]).toEqual([work, "made\n"]);
+  }, 600_000);
+
+  it("shows a command that joins a run only the newest of what the run wrote before it came, and `vsr attach` all of it, both to the run's end with its exit code", async () => {
+    const { client, vsr, boxWorktree } = laptopFor({});
+    const script = `seq 1 50; sleep 4; seq 51 1000; ${GATE}; echo end; exit 5`;
+    const lines = (from: number) => Array.from({ length: 1001 - from }, (_, i) => `${from + i}\n`).join("");
+    const first = client(script);
+    await until(() => (first.said.out.endsWith("\n1000\n") ? true : undefined), "the check's output");
+    first.child.kill("SIGTERM");
+    expect({ code: await first.code, out: first.said.out }).toEqual({ code: EXIT_UNAVAILABLE, out: lines(1) });
+    const runId = runOf(first.said.err)!;
+
+    const [joined, whole] = [client(script), vsr("attach", runId)];
+    await until(() => (joined.said.out.endsWith("\n1000\n") && whole.said.out.endsWith("\n1000\n") ? true : undefined), "both to be shown the run so far");
+    fs.writeFileSync(path.join(boxWorktree(), "go"), "");
+    expect([await joined.code, await whole.code]).toEqual([5, 5]);
+    const from = Number(joined.said.out.split("\n")[0]);
+    expect(from).toBeGreaterThan(50);
+    expect([joined.said.out, whole.said.out]).toEqual([`${lines(from)}end\n`, `${lines(1)}end\n`]);
+    expect(joined.said.err).toMatch(new RegExp(`attached to run ${runId} \\(running, started \\d+m ago\\); showing the last 400 lines of its output, \`vsr attach ${runId}\` shows all of it`));
+    expect(whole.said.err).not.toContain("showing the last");
+  }, 600_000);
+
+  it("lets several clients follow one check, each from its own place in its output: a client's newer link retires only its own older one, only the starter feeds and ends the command's input, a cancel by one of several only takes that one off, and the check is forgotten when the last of those that may come back for it has its exit, by its id or as the same command run again", async () => {
+    const { home, request } = boxFor("cat; echo closed; exit 4");
+    const job = { ...request, job: jobKey("c1") };
+    const stdin = (data: string): ToBox => ({ t: "stdin", data: Buffer.from(data).toString("base64") });
+    const said = (run: ReturnType<typeof link>) => run.lines.filter((line): line is Link => !("frame" in line) && line.t !== "ack");
+    const taken = (run: ReturnType<typeof link>, n: number) => until(() => run.lines.find((line) => !("frame" in line) && line.t === "ack" && line.n === n), `the box to take frame ${n}`);
+    const shown = (run: ReturnType<typeof link>, out: string, what: string) => until(() => (text(run.frames()) === out ? true : undefined), what);
+
+    const starter = await startRun(home, "multi-1", job);
+    starter.send(stdin("x\n"), 2);
+    await shown(starter, "x\n", "the starter's first line");
+    const joiner = await startRun(home, "multi-2", job);
+    await shown(joiner, "x\n", "the joiner to be shown what the starter saw");
+    // What the joiner sends as input, and its end of input, are not the command's.
+    joiner.send(stdin("not the command's\n"), 2);
+    joiner.send({ t: "stdin-end" }, 3);
+    await taken(joiner, 3);
+    starter.send(stdin("y\n"), 3);
+    await Promise.all([shown(starter, "x\ny\n", "the starter's second line"), shown(joiner, "x\ny\n", "the joiner to see it too")]);
+
+    // The starter's client opens a new link: its older one ends, the joiner's stays.
+    const seen = starter.frames().at(-1)!.n;
+    const starterAgain = link(home, "multi-1", false, { client: starter.client });
+    starterAgain.hello(seen);
+    await starter.closed;
+    // A third client joins and cancels: while others follow the check, that only takes it off.
+    const canceller = await startRun(home, "multi-3", job);
+    canceller.send({ t: "signal", name: "SIGINT" }, 2);
+    await canceller.closed;
+    expect(said(canceller).at(-1)).toEqual({ t: "left", followers: 2 });
+    // A fourth joins and detaches, as an agent's tool timeout does: it may come back.
+    const detacher = await startRun(home, "multi-4", job);
+    detacher.send({ t: "detach" }, 2);
+    await detacher.closed;
+
+    // The joiner's link drops with no word; the check ends, and the starter's client takes its exit and says so.
+    joiner.child.kill("SIGKILL");
+    await joiner.closed;
+    starterAgain.send(stdin("z\n"), 4);
+    starterAgain.send({ t: "stdin-end" }, 5);
+    const exit = await until(() => starterAgain.find("exit"), "the exit frame");
+    expect([text([...starter.frames(), ...starterAgain.frames()]), exit.frame.t === "exit" && exit.frame.record.exitCode]).toEqual(["x\ny\nz\nclosed\n", 4]);
+    starterAgain.send({ t: "bye" }, 6);
+    await starterAgain.closed;
+    await until(() => (owned(home, "multi-1") ? undefined : true), "the owner to leave");
+
+    // The check waits for the two that may come back. The detached one runs the same command again, and gets the exit from the journal.
+    const rerun = await startRun(home, "multi-5", job);
+    const rerunExit = await until(() => rerun.find("exit"), "the rerun's exit frame");
+    expect([text(rerun.frames()), rerunExit.frame.t === "exit" && rerunExit.frame.record.exitCode, said(rerun)[0]])
+      .toEqual(["x\ny\nz\nclosed\n", 4, { t: "attached", run: "multi-1", startedAt: expect.any(Number) as number, phase: "finished", trimmed: false }]);
+    rerun.send({ t: "bye" }, 2);
+    await rerun.closed;
+    // The joiner comes back by the run's id for the rest and its exit: then it is forgotten.
+    const joinerAgain = link(home, "multi-1", false, { client: joiner.client });
+    joinerAgain.hello(joiner.frames().at(-1)!.n);
+    const late = await until(() => joinerAgain.find("exit"), "the joiner's exit frame");
+    expect([text([...joiner.frames(), ...joinerAgain.frames()]), late.frame.t === "exit" && late.frame.record.exitCode]).toEqual(["x\ny\nz\nclosed\n", 4]);
+    expect(said(joiner)).toEqual([{ t: "attached", run: "multi-1", startedAt: expect.any(Number) as number, phase: "running", trimmed: false }]);
+    joinerAgain.send({ t: "bye" }, 4);
+    await joinerAgain.closed;
+    expect(runsLeft(home)).toEqual([]);
+  }, 300_000);
+
+  it("drops a job that waits for its client's files once no client has been there for the lease, and tells the client that comes back for it why", async () => {
+    const { dir, home, request } = boxFor("touch ran");
+    write(dir, "a.txt", "not on the box\n");
+    git(dir, "commit", "-qam", "not pushed");
+    const unpushed = { state: git(dir, "rev-parse", "HEAD"), tree: git(dir, "rev-parse", "HEAD^{tree}") };
+    const first = await startRun(home, "need-1", { ...request, ...unpushed, job: jobKey("d1") });
+    await until(() => first.find("need"), "the box to ask for the files");
+    first.child.kill("SIGKILL");
+    await first.closed;
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the box to drop the job", 60_000);
+    const back = link(home, "need-1", false, { client: first.client });
+    back.hello(first.frames().at(-1)!.n);
+    await back.closed;
+    expect(back.lines).toEqual([{ t: "gone", why: "stopped", detail: "stopped before anything ran: it waited 5s for this worktree's files with no client connected" }]);
+  }, 300_000);
+
+  it("stops a check that has written nothing for its stallMinutes though the runner wrote about it meanwhile: only the command's own output is its progress", async () => {
+    const { dir, home, request, advance, worktree } = boxFor("echo started; sleep 200; touch late");
+    const project = parseRemoteProject({ setup: [], include: [], node: process.versions.node, commands: { check: { stallMinutes: 1 } } }, "vibestack.json: remote", "strict");
+    const check = await startRun(home, "quiet-1", { ...request, script: "check", needs: requirementsFor([project], "check"), job: jobKey("e1") });
+    await until(() => (text(check.frames()).includes("started") ? true : undefined), "the check to start");
+    // Half a stall window in, another command moves the worktree to other files: the runner tells the check's client.
+    await sleep(30_000);
+    const state = advance({ "a.txt": "b\n" });
+    await finish(home, "quiet-2", { ...request, state, tree: git(dir, "rev-parse", "HEAD^{tree}"), argv: ["true"] });
+    const exit = await until(() => check.find("exit"), "the exit frame", 240_000);
+    const record = exit.frame.t === "exit" ? exit.frame.record : null;
+    check.send({ t: "bye" }, 2);
+    await check.closed;
+    const told = text(check.frames(), "err");
+    expect(told).toContain("[remote] another command moved this worktree to other files on the box");
+    expect(told).toContain("[remote] stopped: nothing written and under 1 s of CPU used in 1 minutes; a longer wait is remote.commands.check.stallMinutes");
+    expect({ outcome: record?.outcome, stoppedAtItsWindow: record !== null && record.durationMs < 88_000, late: fs.existsSync(path.join(worktree, "late")) })
+      .toEqual({ outcome: "cancelled", stoppedAtItsWindow: true, late: false });
+  }, 600_000);
+
+  it("wakes a box that answers but is shutting down and runs the command once it is back, and reports a box that stays down as unavailable, having run nothing on either", async () => {
+    const lingers = (home: string) => write(home, `linger/${os.userInfo().username}`, "");
+    const boxEnv = 'VS_LINGER_DIR="$BOX/linger" XDG_RUNTIME_DIR="$BOX/run"';
+    const command = 'echo ran; echo once >> "$HOME/ran"';
+    // Dropping the connection and asking for the box again brings it back up.
+    const woken = laptopFor({}, { boxEnv, control: '[ "$2" != exit ] || { mkdir -p "$BOX/run" && : > "$BOX/run/bus"; }' });
+    lingers(woken.home);
+    const run = woken.client(command);
+    expect({ code: await run.code, out: run.said.out, ran: read(woken.home, "ran") }).toEqual({ code: 0, out: "ran\n", ran: "once\n" });
+    expect(run.said.err).toContain("[remote] the box is shutting down: its user services are gone; waking it and starting over");
+
+    const stuck = laptopFor({}, { boxEnv });
+    lingers(stuck.home);
+    const refused = stuck.client(command);
+    expect({ code: await refused.code, out: refused.said.out, ran: fs.existsSync(path.join(stuck.home, "ran")), runs: fs.existsSync(path.join(stuck.home, ".vibestack", "runs")) })
+      .toEqual({ code: EXIT_UNAVAILABLE, out: "", ran: false, runs: false });
+    expect(refused.said.err).toContain("[remote] no box available: the box is shutting down: its user services are gone");
+  }, 300_000);
+
+  it("prepares a box once when two commands reach it unprepared at the same time", async () => {
+    const { home, client } = laptopFor({}, {
+      prepared: false,
+      before: 'case "$*" in "bash -s --"*) echo bootstrap >> "$BOX/bootstraps"; cat > /dev/null; sleep 2; echo ok; exit 0 ;; esac',
+    });
+    const [one, two] = [client("echo one"), client("echo two")];
+    expect([await one.code, one.said.out, await two.code, two.said.out]).toEqual([0, "one\n", 0, "two\n"]);
+    expect(read(home, "bootstraps")).toBe("bootstrap\n");
+  }, 300_000);
 });
 
 describe("jobs", () => {
   const MIN = 60_000;
   const result: Lifetime = { kind: "result", ceilingMs: 1440 * MIN, stallMs: 45 * MIN };
   const service: Lifetime = { kind: "service", orphanMs: 12 * 60 * MIN };
-  /** A clock `age` after the job started, its client last heard `silent` ago, its last progress `idle` ago. */
-  const at = (age: number, silent: number, idle: number, confirmed = true): [JobClock, number] => [{ startedAt: 0, lastClientAt: age - silent, lastProgressAt: age - idle, confirmed }, age];
+  /**
+   * A clock `age` after the job started, its client last heard `silent` ago, its last progress `idle` ago. Unless `more` says
+   * otherwise its command started with it, a client is linked, it waits for nothing of a client's and listens on no port.
+   */
+  const at = (age: number, silent: number, idle: number, confirmed = true, more: Partial<JobClock> = {}): [JobClock, number] =>
+    [{ startedAt: 0, commandAt: 0, lastClientAt: age - silent, lastProgressAt: age - idle, confirmed, linked: true, needsClient: false, listening: false, ...more }, age];
+  const alone = { linked: false };
 
   it("stops a job only by its lifetime: unconfirmed, ceiling and stall for checks, client silence for dev servers", () => {
     const rows: [string, Lifetime, [JobClock, number], ReturnType<typeof judge>][] = [
@@ -1035,6 +1312,30 @@ describe("jobs", () => {
       ["dev server running for days with a client", service, at(5000 * MIN, 0, 5000 * MIN), { kind: "go" }],
     ];
     expect(rows.map(([name, lifetime, [clock, now]]) => [name, judge(clock, lifetime, now)])).toEqual(rows.map(([name, , , verdict]) => [name, verdict]));
+  });
+
+  it("counts a check's ceiling from its command's start, bounds its preparation apart, gives a job that waits for a client's files the lease, and a server nobody can reach ten idle minutes", () => {
+    const quick: Lifetime = { kind: "result", ceilingMs: 5 * MIN, stallMs: 45 * MIN };
+    const rows: [string, Lifetime, [JobClock, number], ReturnType<typeof judge>][] = [
+      ["check whose command started late, inside its ceiling from then", result, at(1500 * MIN, 0, 0, true, { commandAt: 100 * MIN }), { kind: "go" }],
+      ["check whose command started late, past its ceiling from then", result, at(1541 * MIN, 0, 0, true, { commandAt: 100 * MIN }), { kind: "stop", reason: "ceiling" }],
+      ["check still preparing for longer than its own ceiling", quick, at(60 * MIN, 0, 0, true, { commandAt: null }), { kind: "go" }],
+      ["check still preparing past the bound on preparing", quick, at(PREPARE_MS + MIN, 0, 0, true, { commandAt: null }), { kind: "stop", reason: "preparing" }],
+      ["check whose setup did nothing for the stall window", result, at(100 * MIN, 0, 46 * MIN, true, { commandAt: null }), { kind: "stop", reason: "stalled" }],
+      ["job waiting for its files with no client, inside the lease", result, at(100 * MIN, 200_000, 0, true, { commandAt: null, needsClient: true, ...alone }), { kind: "go" }],
+      ["job waiting for its files with no client, past the lease", result, at(100 * MIN, 241_000, 0, true, { commandAt: null, needsClient: true, ...alone }), { kind: "stop", reason: "unclaimed" }],
+      ["dev server waiting for its files with no client, past the lease", service, at(100 * MIN, 241_000, 0, true, { commandAt: null, needsClient: true, ...alone }), { kind: "stop", reason: "unclaimed" }],
+      ["job waiting for its files from a linked client, however slow", result, at(100 * MIN, 0, 0, true, { commandAt: null, needsClient: true }), { kind: "go" }],
+      ["check with no client that waits for nothing of one", result, at(100 * MIN, 99 * MIN, 0, true, alone), { kind: "go" }],
+      ["check that listens with no client, idle past ten minutes", result, at(100 * MIN, 50 * MIN, 11 * MIN, true, { listening: true, ...alone }), { kind: "stop", reason: "listening" }],
+      ["check that listens with no client and works", result, at(100 * MIN, 50 * MIN, 9 * MIN, true, { listening: true, ...alone }), { kind: "go" }],
+      ["check that listens, idle, with a client linked", result, at(100 * MIN, 0, 11 * MIN, true, { listening: true }), { kind: "go" }],
+      ["check that listens on nothing, idle, with no client", result, at(100 * MIN, 50 * MIN, 11 * MIN, true, alone), { kind: "go" }],
+      ["check that listens with no client, past a stall window shorter than ten minutes", { ...result, stallMs: 5 * MIN }, at(100 * MIN, 50 * MIN, 6 * MIN, true, { listening: true, ...alone }), { kind: "stop", reason: "stalled" }],
+      ["dev server that listens, its client silent inside its window", service, at(700 * MIN, 600 * MIN, 600 * MIN, true, { listening: true, ...alone }), { kind: "go" }],
+    ];
+    expect(rows.map(([name, lifetime, [clock, now]]) => [name, judge(clock, lifetime, now)])).toEqual(rows.map(([name, , , verdict]) => [name, verdict]));
+    expect([45 * MIN, 6000, 7 * 24 * 60 * MIN].map(stallCpuMs)).toEqual([54_000, 1000, 12_096_000]);
   });
 
   it("keeps every frame but output in its journal, and the first and newest output past its limit, across a reopen", () => {
@@ -1233,18 +1534,54 @@ describe("providers", () => {
     expect(boatTypeFor(64 * 1024 ** 3, 4, "large")).toBe("large");
   });
 
-  it("has a boat box keep itself on for its idle time, renewed at a third of it, and leaves an ssh box alone", () => {
+  it("has a boat box keep itself on for its idle time, renewed at a third of it and every four minutes at least, and leaves an ssh box alone", () => {
     const cache = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"));
     dirs.push(cache);
     vi.stubEnv("XDG_CACHE_HOME", cache);
     try {
-      expect(boatProvider("boat", { kind: "boat" }).stayOn()).toEqual({ argv: ["boat", "extend", "self", "--ttl", "1800"], everyMs: 600_000, idleMs: 1_800_000 });
+      expect(boatProvider("boat", { kind: "boat" }).stayOn()).toEqual({ argv: ["boat", "extend", "self", "--ttl", "1800"], everyMs: 240_000, idleMs: 1_800_000 });
       expect(boatProvider("boat", { kind: "boat", idleMinutes: 12 }).stayOn()).toEqual({ argv: ["boat", "extend", "self", "--ttl", "720"], everyMs: 240_000, idleMs: 720_000 });
       expect(providerFor({ defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [] } }, homeFiles: [], onUnavailable: "fail" }, null).stayOn()).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }
   });
+
+  it("believes an answer over ssh from a sandbox it renewed within its lifetime, asks boat about an older one, and resumes one boat has stopped though it still answers", async () => {
+    const cache = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"));
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-bin-"));
+    dirs.push(cache, bin);
+    const script = (name: string, body: string) => { write(bin, name, `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(bin, name), 0o755); };
+    // A sandbox that answers ssh whatever its state, as a stopped one does for minutes, and a boat that resumes it when told to.
+    script("ssh", `echo "$*" >> "${bin}/ssh-calls"`);
+    script("boat", `echo "$1 $2" >> "${bin}/boat-calls"
+[ "$1" != resume ] || : > "${bin}/resumed"
+state=stopped; [ ! -f "${bin}/resumed" ] || state=running
+echo '{"sandbox":{"id":"bx_1","state":"'$state'","type":"large","sshEndpoint":"box.test:22"}}'`);
+    const calls = (tool: "ssh" | "boat") => {
+      const file = path.join(bin, `${tool}-calls`);
+      const made = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n") : [];
+      fs.rmSync(file, { force: true });
+      return made;
+    };
+    const worktree = { path: "/w", gitDir: "/w/.git", commonDir: "/w/.git", repoKey: "r", key: "k1", origin: null };
+    const renewed = (ago: number) => write(cache, "vibestack/remote/boat/k1.json", JSON.stringify({ id: "bx_1", worktree: "/w", host: "box.test", port: 22, extendedAt: Date.now() - ago, type: "large" }));
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+    try {
+      const acquire = async () => (await boatProvider("boat", { kind: "boat" }).acquire({ worktree, memoryBytes: 1024 ** 3, cpus: 2, pinned: null })).name;
+      renewed(60_000);
+      expect([await acquire(), calls("boat")]).toEqual(["bx_1", []]);
+      renewed(2 * 60 * 60_000);
+      expect(await acquire()).toBe("bx_1");
+      expect(calls("boat")).toEqual(expect.arrayContaining(["info bx_1", "resume bx_1"]));
+      expect(calls("ssh").some((line) => line.includes("-O exit"))).toBe(true);
+      renewed(2 * 60 * 60_000);
+      expect([await acquire(), calls("boat")]).toEqual(["bx_1", ["info bx_1"]]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 120_000);
 
   it("reads boat's JSON and JSON-lines output", () => {
     const lines = '{"event":"creating"}\n{"event":"ready","sandbox":{"id":"sb_1","ip":"2a01::1"}}\n';

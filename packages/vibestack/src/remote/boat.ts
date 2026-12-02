@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { BOAT_ON } from "./job.ts";
 import { BOAT_TYPES, cacheDir, ensureDir, loadMachine, readState, saveMachine, withLocalLock, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
 import { sshControl, sshRun, type Box, type BoxWant, type Provider, type SshTarget } from "./ssh.ts";
 
@@ -81,6 +82,13 @@ export interface Sandbox { id: string; worktree: string; host: string | null; po
 
 const note = (text: string) => process.stderr.write(`\u001b[2m[remote] ${text}\u001b[0m\n`);
 
+/**
+ * The longest a box with work goes between its own renewals, whatever its idle time: a client from before
+ * boxes kept themselves on still sets a lifetime of ten minutes with every heartbeat, and a renewal a third
+ * of thirty minutes later would come as that one runs out.
+ */
+const RENEW_MS = 4 * 60_000;
+
 const KEY = path.join(os.homedir(), ".ssh", "ascii_box_ed25519");
 
 function runBoat(args: readonly string[], options: { quiet?: boolean } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -141,7 +149,7 @@ export function addressOf(info: unknown): { host: string; port: number | null } 
 }
 
 export function boatProvider(name: string, config: Extract<ProviderConfig, { kind: "boat" }>): Provider {
-  // Counted from the end of the last run: the box's jobs renew it (stayOn), and keepAlive from here, at a third of it.
+  // Counted from the end of the last run: the box's jobs renew it (stayOn), and keepAlive from here.
   const ttlSeconds = Math.round((config.idleMinutes ?? 30) * 60);
   const knownHosts = path.join(ensureDir(cacheDir()), "boat_known_hosts");
   const targetOf = (sandbox: Sandbox): SshTarget => ({
@@ -154,6 +162,12 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const info = async (id: string) => jsonValues(await boat(["info", id, "--json"], { quiet: true }))[0];
   const stateOf = (value: unknown) => String(findKey(value, "state") ?? "");
+  /**
+   * Whether an answer over ssh means the sandbox is on. It does while this machine renewed its lifetime less
+   * than one lifetime ago; after that boat may have stopped it, and a stopped sandbox still answers ssh for
+   * minutes, so boat is asked. When boat cannot be asked, ssh is believed, as the box agent checks again.
+   */
+  const on = async (sandbox: Sandbox) => Date.now() - sandbox.extendedAt < ttlMs || BOAT_ON.test(stateOf(await info(sandbox.id).catch(() => ({ state: "running" }))));
   const typeOf = (value: unknown) => BOAT_TYPES.find((t) => t.type === findKey(value, "type"))?.type ?? null;
   /** The type this project wants, capped by `maxType` and by what the plan allows. */
   const wantedType = async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(config.maxType ?? "xlarge", (await boatPlan()).available)[0]!);
@@ -185,7 +199,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     }
     const have = typeOf(current);
     const grow = have !== null && rank(have) < rank(wanted);
-    if (!/running|ready|idle|provisioned/i.test(stateOf(current))) {
+    if (!BOAT_ON.test(stateOf(current))) {
       note(`resuming boat sandbox ${id} (${stateOf(current) || "unknown state"}${grow ? `, ${have} -> ${wanted}` : ""})`);
       const resized = grow ? await runBoat(["resume", id, "--type", wanted, "--json"], { quiet: true }) : null;
       if (resized && resized.code !== 0) note(`boat refused to resume ${id} as ${wanted}: ${failure(resized)}`);
@@ -245,11 +259,16 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     name,
     async acquire(want) {
       const fast = readState<Sandbox>("boat", want.worktree.key);
-      if (fast?.host && (await sshControl(boxOf(fast).ssh, "check"))) return boxOf(fast);
+      if (fast?.host && (await sshControl(boxOf(fast).ssh, "check")) && (await on(fast))) return boxOf(fast);
       // One creator per worktree: concurrent first commands share one sandbox.
       return withLocalLock(`boat-${want.worktree.key}`, async () => {
         const known = readState<Sandbox>("boat", want.worktree.key);
-        if (known?.host && (await sshRun(boxOf(known).ssh, "true", { timeoutMs: 20_000 })).code === 0) return boxOf(known);
+        if (known?.host) {
+          const running = await on(known);
+          if (running && (await sshRun(boxOf(known).ssh, "true", { timeoutMs: 20_000 })).code === 0) return boxOf(known);
+          // Whatever still answers there is not the sandbox the wake below brings back.
+          if (!running) await sshControl(boxOf(known).ssh, "exit");
+        }
         if (known) {
           try { return boxOf(await wake(want, known.id)); } catch (error) {
             if (!(await gone(known.id))) throw error;
@@ -264,7 +283,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       await sshControl(failed.ssh, "exit");
       return withLocalLock(`boat-${want.worktree.key}`, async () => boxOf(await wake(want, failed.name)));
     },
-    stayOn: () => ({ argv: ["boat", "extend", "self", "--ttl", String(ttlSeconds)], everyMs: ttlMs / 3, idleMs: ttlMs }),
+    stayOn: () => ({ argv: ["boat", "extend", "self", "--ttl", String(ttlSeconds)], everyMs: Math.min(ttlMs / 3, RENEW_MS), idleMs: ttlMs }),
     /** boat's TTL counts from the last start or extend, not from idleness: renew it while runs last. */
     async keepAlive(box, want) {
       const known = readState<Sandbox>("boat", want.worktree.key);
