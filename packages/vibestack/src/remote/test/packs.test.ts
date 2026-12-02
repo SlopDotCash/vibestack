@@ -189,7 +189,8 @@ describe("packs", () => {
   it("shares results only between boxes that run the same Node, whatever Node the box agent runs", () => {
     expect(platformClass("26.13.1")).toMatch(/^[0-9a-f]{16}$/);
     expect(platformClass("v26.13.1")).toBe(platformClass("26.13.1"));
-    expect(new Set(["26.13.1", "26.13.0", "24.11.0", process.version].map(platformClass)).size).toBe(process.version === "v26.13.1" ? 3 : 4);
+    const versions = ["26.13.1", "26.13.0", "24.11.0", process.version];
+    expect(new Set(versions.map(platformClass)).size).toBe(new Set(versions.map((v) => v.replace(/^v/, ""))).size);
   });
 
   it("one box publishes what it computed and another box imports every entry, once", async () => {
