@@ -787,16 +787,21 @@ function explain(record: RunRecord) {
 const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 export const indexFileOf = (worktree: Worktree) => path.join(worktree.gitDir, "vibestack-remote.index");
 
+function boxContext(worktree: Worktree): { provider: Provider; want: BoxWant; machine: MachineConfig } {
+  const machine = loadMachine();
+  const marker = readMarker(worktree);
+  const provider = providerFor(machine, marker);
+  const want: BoxWant = { worktree, ...boxRequirements(projectLayers(worktree)), pinned: marker?.box ?? null };
+  return { provider, want, machine };
+}
+
 /**
  * Resolves the box this worktree runs on, sized for the project's largest
  * remote command: a worktree keeps one box, so sizing it for whichever command
  * happened to run first would leave later, larger ones without room.
  */
 export async function acquireBox(worktree: Worktree): Promise<{ box: Box; provider: Provider; want: BoxWant; machine: MachineConfig }> {
-  const machine = loadMachine();
-  const marker = readMarker(worktree);
-  const provider = providerFor(machine, marker);
-  const want: BoxWant = { worktree, ...boxRequirements(projectLayers(worktree)), pinned: marker?.box ?? null };
+  const { provider, want, machine } = boxContext(worktree);
   return { box: await provider.acquire(want), provider, want, machine };
 }
 
@@ -991,10 +996,7 @@ export class NoBox extends Error {
  * and resumes a stopped one only when `resume`: otherwise it throws NoBox, which is the answer.
  */
 async function existingBox(worktree: Worktree, resume: boolean) {
-  const machine = loadMachine();
-  const marker = readMarker(worktree);
-  const provider = providerFor(machine, marker);
-  const want: BoxWant = { worktree, ...boxRequirements(projectLayers(worktree)), pinned: marker?.box ?? null };
+  const { provider, want, machine } = boxContext(worktree);
   const found = await provider.existing(want, resume);
   if (found.kind !== "box") throw new NoBox(found.kind, found.kind === "stopped" ? found.name : undefined);
   return { box: found.box, provider, want, machine };

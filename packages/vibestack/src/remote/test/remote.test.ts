@@ -1164,6 +1164,43 @@ describe("run links", () => {
     expect(fs.existsSync(path.join(worktree, "ran"))).toBe(false);
   }, 300_000);
 
+  const POOL = { defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] };
+
+  interface LaptopFixtureOptions {
+    readonly files: Record<string, string>;
+    readonly remote: Record<string, unknown>;
+    readonly machine?: Record<string, unknown>;
+    readonly box?: string;
+    readonly prepared?: boolean;
+  }
+
+  function laptopFixture({ files, remote, machine = POOL, box = "b", prepared = true }: LaptopFixtureOptions) {
+    const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
+    const home = fs.mkdtempSync("/tmp/vsb-");
+    dirs.push(laptop, home);
+    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], node: process.versions.node, ...remote } }), ...files });
+    write(dir, ".git/vibestack-remote.json", "{}");
+    write(laptop, ".config/vibestack/remote.json", JSON.stringify(machine));
+    const agent = agentDigest(agentFiles());
+    fs.mkdirSync(path.join(home, ".vibestack", "node", "bin"), { recursive: true });
+    fs.symlinkSync(process.execPath, path.join(home, ".vibestack", "node", "bin", "node"));
+    if (prepared) {
+      for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
+      write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest(box)}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
+    }
+    const startCli = (args: readonly string[], env: NodeJS.ProcessEnv = {}) => {
+      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), ...args], {
+        cwd: dir, stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}`, ...env },
+      });
+      const said = { out: "", err: "" };
+      child.stdout.on("data", (chunk: Buffer) => { said.out += chunk.toString(); });
+      child.stderr.on("data", (chunk: Buffer) => { said.err += chunk.toString(); });
+      return { child, said, code: new Promise<number | null>((resolve) => child.on("close", resolve)) };
+    };
+    return { laptop, home, dir, startCli };
+  }
+
   /**
    * A laptop whose repository is enabled for one box, and the real client on it: cli.ts, its `ssh` replaced by a program that
    * runs the box's side on this machine under the box's home. The box is prepared (Node, this agent, and the client's record of
@@ -1171,19 +1208,7 @@ describe("run links", () => {
    * with a command line (`$*`) before running it, and `boxEnv` the variables it runs the box's side with.
    */
   function laptopFor(files: Record<string, string>, { remote = {}, prepared = true, control = "", before = "", boxEnv = "" }: { remote?: Record<string, unknown>; prepared?: boolean; control?: string; before?: string; boxEnv?: string } = {}) {
-    const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
-    const home = fs.mkdtempSync("/tmp/vsb-");
-    dirs.push(laptop, home);
-    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], node: process.versions.node, ...remote } }), ...files });
-    write(dir, ".git/vibestack-remote.json", "{}");
-    write(laptop, ".config/vibestack/remote.json", JSON.stringify({ defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] }));
-    const agent = agentDigest(agentFiles());
-    fs.mkdirSync(path.join(home, ".vibestack", "node", "bin"), { recursive: true });
-    fs.symlinkSync(process.execPath, path.join(home, ".vibestack", "node", "bin", "node"));
-    if (prepared) {
-      for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
-      write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest("b")}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
-    }
+    const { laptop, home, dir, startCli } = laptopFixture({ files, remote, prepared });
     write(laptop, "bin/ssh", `#!/bin/sh
 BOX="${home}"
 while [ $# -gt 0 ]; do
@@ -1201,16 +1226,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
 `);
     fs.chmodSync(path.join(laptop, "bin", "ssh"), 0o755);
     /** `vibestack-remote exec vsr <args>` in the repository, as the vsr shim runs it. */
-    const vsr = (...args: string[]) => {
-      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), "exec", "vsr", ...args], {
-        cwd: dir, stdio: ["ignore", "pipe", "pipe"],
-        env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}` },
-      });
-      const said = { out: "", err: "" };
-      child.stdout.on("data", (chunk: Buffer) => { said.out += chunk.toString(); });
-      child.stderr.on("data", (chunk: Buffer) => { said.err += chunk.toString(); });
-      return { child, said, code: new Promise<number | null>((resolve) => child.on("close", resolve)) };
-    };
+    const vsr = (...args: string[]) => startCli(["exec", "vsr", ...args]);
     const client = (command: string) => vsr("sh", "-c", command);
     /** The box's checkout of the repository, once a run has made it. */
     const boxWorktree = () => path.join(home, "vs", fs.readdirSync(path.join(home, "vs"))[0]!);
@@ -1520,8 +1536,6 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect([await after.code, after.said.out]).toEqual([0, "after\n"]);
   }, 300_000);
 
-  const POOL = { defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] };
-
   /**
    * A laptop home, a worktree with `remote` in its vibestack.json, and the home of a box named `box` that is
    * already prepared, for the real client: its `ssh` runs the box's side on this machine under the box's home,
@@ -1529,17 +1543,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
    * always once `zombie` is there, as a sandbox boat stopped does for minutes.
    */
   function laptopWith(remote: Record<string, unknown>, files: Record<string, string> = {}, machine: Record<string, unknown> = POOL, box = "b") {
-    const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
-    const home = fs.mkdtempSync("/tmp/vsb-");
-    dirs.push(laptop, home);
-    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], node: process.versions.node, ...remote } }), ...files });
-    write(dir, ".git/vibestack-remote.json", "{}");
-    write(laptop, ".config/vibestack/remote.json", JSON.stringify(machine));
-    const agent = agentDigest(agentFiles());
-    fs.mkdirSync(path.join(home, ".vibestack", "node", "bin"), { recursive: true });
-    fs.symlinkSync(process.execPath, path.join(home, ".vibestack", "node", "bin", "node"));
-    for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
-    write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest(box)}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
+    const { laptop, home, dir, startCli } = laptopFixture({ files, remote, machine, box });
     const tool = (name: string, body: string) => { write(laptop, `bin/${name}`, `#!/bin/sh\n${body}`); fs.chmodSync(path.join(laptop, "bin", name), 0o755); };
     tool("ssh", `while [ $# -gt 0 ]; do
   case "$1" in
@@ -1553,14 +1557,8 @@ shift
 cd "${home}" && HOME="${home}" exec sh -c "$*"
 `);
     const cli = async (args: readonly string[], env: NodeJS.ProcessEnv = {}) => {
-      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), ...args], {
-        cwd: dir, stdio: ["ignore", "pipe", "pipe"],
-        env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", VSR_UPLOAD_HISTORY: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}`, ...env },
-      });
-      const said = { out: "", err: "" };
-      child.stdout.on("data", (chunk: Buffer) => { said.out += chunk.toString(); });
-      child.stderr.on("data", (chunk: Buffer) => { said.err += chunk.toString(); });
-      return { code: await new Promise<number | null>((resolve) => child.on("close", resolve)), ...said };
+      const run = startCli(args, { VSR_UPLOAD_HISTORY: "", ...env });
+      return { code: await run.code, ...run.said };
     };
     return { laptop, home, dir, tool, cli, vsr: (args: readonly string[], env: NodeJS.ProcessEnv = {}) => cli(["exec", "vsr", ...args], env) };
   }
@@ -2362,11 +2360,16 @@ describe("depot", () => {
     expect((JSON.parse(read(paths.pool, "ledger.json")) as Ledger).fresh).toEqual([`.spec-cache/${path.basename(entry)}`]);
   });
 
-  it("shares what a command has computed while it still runs, so a run that is killed later loses none of it", async () => {
+  function aroundFixture() {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-around-"));
     dirs.push(root);
     const depot = { root: path.join(root, "depot"), store: "linked" } as const;
     const worktree = path.join(root, "wt");
+    return { depot, worktree };
+  }
+
+  it("shares what a command has computed while it still runs, so a run that is killed later loses none of it", async () => {
+    const { depot, worktree } = aroundFixture();
     const entry = "action-0123456789abcdef01234567.json.zst";
     let exit: () => void = () => undefined;
     const said: string[] = [];
@@ -2380,10 +2383,7 @@ describe("depot", () => {
   });
 
   it("says in one line what the pool and the shared store did for a run, what went wrong once however many rounds, of exchanges or of harvests, it went wrong in, and nothing when nothing happened", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-around-"));
-    dirs.push(root);
-    const depot = { root: path.join(root, "depot"), store: "linked" } as const;
-    const worktree = path.join(root, "wt");
+    const { depot, worktree } = aroundFixture();
     const rounds: string[] = [];
     const refusing = http.createServer((req, res) => { rounds.push(req.url ?? ""); res.writeHead(401).end(); });
     await new Promise<void>((resolve) => refusing.listen(0, "127.0.0.1", resolve));
