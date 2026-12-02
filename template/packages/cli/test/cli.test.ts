@@ -1,9 +1,12 @@
 import { execFileSync, spawn, spawnSync, type ChildProcessByStdio } from "node:child_process";
 import { once } from "node:events";
+import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import os from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
+import { buildTokenProject } from "vibestack/design/project";
 import { describe, expect, test } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
 
@@ -46,6 +49,48 @@ async function firstReport(child: ChildProcessByStdio<null, Readable, null>): Pr
     if (text.endsWith("}\n")) return parseJson(text);
   }
   throw new Error(`device exited before reporting: ${text}`);
+}
+
+async function hmrSocket(url: string): Promise<WebSocket> {
+  const client = await (await fetch(new URL("@vite/client", url))).text();
+  const token = /const wsToken = "([^"]+)"/.exec(client)?.[1] ?? "";
+  return new WebSocket(`${url.replace(/^http/, "ws")}?token=${token}`, "vite-hmr");
+}
+
+interface HmrMessage {
+  readonly type: string;
+  readonly updates?: readonly { readonly path: string }[];
+}
+
+function nextHmrMessage(socket: WebSocket, matches: (message: HmrMessage) => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    const listen = (event: MessageEvent<string>) => {
+      if (!matches(parseJson(event.data) as HmrMessage)) return;
+      socket.removeEventListener("message", listen);
+      resolve();
+    };
+    socket.addEventListener("message", listen);
+  });
+}
+
+function scratchApp(): { readonly root: string; readonly app: string; readonly tokens: string } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tokens-hmr-"));
+  const app = path.join(root, "apps/app");
+  const design = path.join(root, "packages/design-system");
+  const modules = path.join(templateRoot, "apps/app/node_modules");
+  for (const file of ["apps/app/package.json", "apps/app/vite.config.ts", "apps/app/src/main.css", "packages/design-system/package.json", "packages/design-system/tokens.json", "packages/design-system/design.md"]) {
+    fs.cpSync(path.join(templateRoot, file), path.join(root, file));
+  }
+  fs.symlinkSync(fs.realpathSync(path.join(templateRoot, "packages/design-system/node_modules")), path.join(design, "node_modules"));
+  const installed = fs.readdirSync(modules).filter((name) => !name.startsWith("."))
+    .flatMap((name) => name.startsWith("@") ? fs.readdirSync(path.join(modules, name)).map((scoped) => `${name}/${scoped}`) : [name]);
+  for (const name of installed) {
+    const link = path.join(app, "node_modules", name);
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(name === "@repo/design-system" ? design : fs.realpathSync(path.join(modules, name)), link);
+  }
+  buildTokenProject(design);
+  return { root, app, tokens: path.join(design, "tokens.json") };
 }
 
 describe("project CLI", () => {
@@ -334,9 +379,7 @@ describe("project CLI", () => {
       expect(started).toMatchObject({ ok: true, command: "device", data: { app: "apps/app", reused: false, port: Number(port), urls: [`http://127.0.0.1:${port}/`] } });
       const [url] = started.data.urls;
       expect((await fetch(url)).status).toBe(200);
-      const client = await (await fetch(new URL("@vite/client", url))).text();
-      const token = /const wsToken = "([^"]+)"/.exec(client)?.[1] ?? "";
-      const socket = new WebSocket(`${url.replace(/^http/, "ws")}?token=${token}`, "vite-hmr");
+      const socket = await hmrSocket(url);
       const [message] = await once(socket, "message") as [MessageEvent<string>];
       socket.close();
       expect(parseJson(message.data)).toEqual({ type: "connected" });
@@ -347,6 +390,36 @@ describe("project CLI", () => {
       first.kill();
     }
   }, 600_000);
+
+  test("a design token edit restyles the served app without a restart, and a broken tokens.json shows as an error", async () => {
+    const { root, app, tokens } = scratchApp();
+    const { createServer } = await import("vite");
+    const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
+    try {
+      await server.listen();
+      const url = server.resolvedUrls?.local[0] ?? "";
+      const stylesheet = async () => (await fetch(new URL("src/main.css", url))).text();
+      const original = JSON.parse(fs.readFileSync(tokens, "utf8")) as { readonly color: { readonly light: { readonly primary: string } } };
+      expect(await stylesheet()).toContain(`--primary: ${original.color.light.primary};`);
+
+      const socket = await hmrSocket(url);
+      await once(socket, "open");
+      const restyled = nextHmrMessage(socket, (message) => message.updates?.some((update) => update.path === "/src/main.css") === true);
+      const primary = "oklch(0.45 0.2 277)";
+      fs.writeFileSync(tokens, `${JSON.stringify({ ...original, color: { ...original.color, light: { ...original.color.light, primary } } }, null, 2)}\n`);
+      await restyled;
+      expect(await stylesheet()).toContain(`--primary: ${primary};`);
+
+      const refused = nextHmrMessage(socket, (message) => message.type === "error");
+      fs.writeFileSync(tokens, "{");
+      await refused;
+      socket.close();
+      expect(await stylesheet()).toContain(`--primary: ${primary};`);
+    } finally {
+      await server.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 
   test("deploy validates conflicting flags and verifies explicit endpoints", async () => {
     const conflict = createRecorder();

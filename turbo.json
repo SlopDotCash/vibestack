@@ -623,7 +623,11 @@
         "$TURBO_ROOT$/template/package.json",
         "$TURBO_ROOT$/template/spec/**/*.md",
         "$TURBO_ROOT$/template/apps/*/package.json",
-        "$TURBO_ROOT$/template/packages/*/package.json"
+        "$TURBO_ROOT$/template/packages/*/package.json",
+        "$TURBO_ROOT$/template/apps/app/vite.config.ts",
+        "$TURBO_ROOT$/template/apps/app/src/main.css",
+        "$TURBO_ROOT$/template/packages/design-system/tokens.json",
+        "$TURBO_ROOT$/template/packages/design-system/design.md"
       ],
       "outputs": [
         ".cache/test-result-*.json"
