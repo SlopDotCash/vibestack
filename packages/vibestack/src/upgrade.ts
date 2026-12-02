@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { loadConfig, type VibestackConfig, type VibestackMode } from "./config.ts";
+import { choosesSignOff, loadConfig, type VibestackConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
+import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
 import { GENERATED_AGENT_IGNORES, linkProjectAgents, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
@@ -522,6 +523,27 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
   return pinned;
 }
 
+/** The last release a project may come from without having been told that `signOff` defaults to false since 0.3.0. */
+const SIGN_OFF_NOTICE_THROUGH = [0, 3, 0];
+const SIGN_OFF_NOTICE = "signOff now defaults to false: this project records reviews in its spec lock.json and names no \"signOff\", so `pnpm check` now records each review itself once every other stage passes, and `pnpm accept` is no longer asked for. To keep signing off each review with `pnpm accept`, set \"signOff\": true in vibestack.json (or under \"vibestack\" in package.json).";
+
+const releaseParts = (version: string) => version.replace(/^v/, "").split(/[-+]/)[0].split(".").map(Number);
+const atMost = (version: string, limit: number[]) => {
+  const parts = releaseParts(version);
+  const at = limit.findIndex((part, i) => (parts[i] ?? 0) !== part);
+  return at < 0 || (parts[at] ?? 0) < limit[at];
+};
+
+/** Whether the project has reviews recorded that its check, without a sign-off, would now record on its own. An unreadable ledger records none. */
+function recordsReviews(root: string): boolean {
+  try {
+    const lock = readReviewLock(root);
+    return Object.values(lock.specs).some((rules) => Object.keys(rules).length > 0) || Object.keys(lock.contracts).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function pruneEmptyDirs(root: string, startDir: string) {
   let dir = startDir;
   const stop = path.join(root, ".agents");
@@ -632,6 +654,8 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
       warn(`pnpm install after catalog pin update exited ${synced.status}`);
     }
   }
+
+  if ((!prevManifest || atMost(prevManifest.version, SIGN_OFF_NOTICE_THROUGH)) && !choosesSignOff(root) && recordsReviews(root)) warn(SIGN_OFF_NOTICE);
 
   const linked = dryRun ? [] : linkProjectAgents(root, warn);
   const doctorReport = dryRun ? undefined : await doctor(root);
