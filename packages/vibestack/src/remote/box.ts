@@ -934,12 +934,11 @@ async function serve(session: Session) {
 
   let peak = 0;
   let open = new Set<number>();
-  const watchPorts = Boolean(run.needs.watch || run.env.VIBESTACK_REMOTE_PORTS);
-  const pollMs = watchPorts || !scoped ? 1000 : 3000;
+  const pollMs = run.needs.watch || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
     const group = [...members(pgid)];
     peak = Math.max(peak, group.reduce((sum, [, p]) => sum + p.rss, 0));
-    if (watchPorts) {
+    if (run.needs.watch || Date.now() - startedRun > 3000) {
       const ports = listeningPorts(group.map(([pid]) => pid));
       for (const port of ports) if (!open.has(port)) send({ t: "port", port, open: true });
       for (const port of open) if (!ports.has(port)) send({ t: "port", port, open: false });
