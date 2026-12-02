@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import { cn } from "@repo/ui";
 import type {
   SpecRegistry,
@@ -261,8 +261,9 @@ export function StateCanvas({
   onTriggerTransition,
 }: StateCanvasProps) {
   const uid = useId().replace(/:/g, "");
-  const enabledSet = new Set(
-    view.transitions.filter((item) => item.enabled).map((item) => item.spec.id),
+  const enabledSet = useMemo(
+    () => new Set(view.transitions.filter((item) => item.enabled).map((item) => item.spec.id)),
+    [view.transitions],
   );
 
   return (

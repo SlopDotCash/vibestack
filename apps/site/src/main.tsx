@@ -1,13 +1,36 @@
 import { StrictMode } from "react";
-import { createRoot, hydrateRoot } from "react-dom/client";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import "./main.css";
-import { Site } from "./Site.tsx";
+import { loadSiteRoute } from "./Site.tsx";
 
-const root = document.getElementById("root");
-const page = (
-  <StrictMode>
-    <Site pathname={window.location.pathname} />
-  </StrictMode>
-);
-if (root?.firstElementChild) hydrateRoot(root, page);
-else if (root) createRoot(root).render(page);
+interface HotState {
+  root?: Root;
+}
+
+const hotState = import.meta.hot?.data as HotState | undefined;
+const container = document.getElementById("root");
+const pathname = window.location.pathname;
+let root = hotState?.root;
+
+async function mount() {
+  if (!container) return;
+  const route = await loadSiteRoute(pathname);
+  const page = <StrictMode>{route.element}</StrictMode>;
+  if (root) {
+    root.render(page);
+  } else if (container.firstElementChild && container.dataset.route === route.kind) {
+    root = hydrateRoot(container, page);
+  } else {
+    root = createRoot(container);
+    root.render(page);
+  }
+}
+
+if (import.meta.hot) {
+  import.meta.hot.accept();
+  import.meta.hot.dispose((data: HotState) => {
+    data.root = root;
+  });
+}
+
+void mount();

@@ -1,23 +1,25 @@
 import path from "node:path";
-import * as Cloudflare from "@alchemy.run/cloudflare";
+import type { Providers } from "@alchemy.run/cloudflare/Providers";
+import * as Workers from "@alchemy.run/cloudflare/Workers";
 import * as Test from "@alchemy.run/test/Vitest";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import { expect } from "vitest";
-import { hashAssetDirectory, resolveStage, verifyDeploymentEndpoints } from "vibestack/alchemy";
+import { hashAssetDirectory, resolveStage, verifyDeploymentEndpoints, workerOnlyProviders } from "vibestack/alchemy";
 
 const distDir = path.resolve(import.meta.dirname, "../dist");
 const stage = resolveStage({ mode: "test", cwd: path.resolve(import.meta.dirname, "..") }).stage;
+const providers = await workerOnlyProviders<Providers>({ from: import.meta.url });
 
 const AppStack = Alchemy.Stack(
   "TemplateAppWorkerdTest",
   {
-    providers: Cloudflare.providers(),
+    providers,
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
     const assets = hashAssetDirectory(distDir);
-    const worker = yield* Cloudflare.Worker("App", {
+    const worker = yield* Workers.Worker("App", {
       assets: {
         directory: assets.directory,
         hash: assets.hash,
@@ -30,8 +32,9 @@ const AppStack = Alchemy.Stack(
 );
 
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
-  providers: Cloudflare.providers(),
+  providers,
   dev: true,
+  sidecar: false,
   stage,
 });
 
@@ -47,7 +50,16 @@ test("serves built SPA and falls back to index.html inside local workerd", Effec
     verifyDeploymentEndpoints(
       url,
       [
-        { path: "/", expectedStatus: 200, bodyIncludes: ['id="root"'] },
+        {
+          path: "/",
+          expectedStatus: 200,
+          expectedHeaders: {
+            "x-content-type-options": "nosniff",
+            "x-frame-options": "DENY",
+            "cache-control": "must-revalidate",
+          },
+          bodyIncludes: ['id="root"'],
+        },
         { path: "/deep-link/greeting", expectedStatus: 200, bodyIncludes: ['id="root"'] },
       ],
       { assetHash: outputs.assetHash },

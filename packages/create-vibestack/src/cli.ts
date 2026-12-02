@@ -1,9 +1,14 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const EXAMPLES = ["order", "dashboard", "fullstack", "assistant"] as const;
 const MODES = ["vibelang", "typescript", "specs-only"] as const;
@@ -241,24 +246,39 @@ function validateTargetDir(targetDir: string): void {
   fs.mkdirSync(targetDir, { recursive: true });
 }
 
-function copyDirectory(srcDir: string, destDir: string, options: { readonly skipLockfile: boolean }): void {
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    if (EXCLUDED_ENTRIES.has(entry.name)) continue;
-    if (options.skipLockfile && entry.name === "pnpm-lock.yaml") continue;
-    const srcPath = path.join(srcDir, entry.name);
-    const destName = entry.name === "_gitignore" ? ".gitignore" : entry.name;
-    const destPath = path.join(destDir, destName);
-    if (entry.isDirectory()) {
-      copyDirectory(srcPath, destPath, options);
-    } else if (entry.isFile()) {
-      fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE);
-      const mode = fs.statSync(srcPath).mode;
-      if ((mode & 0o111) !== 0) {
-        fs.chmodSync(destPath, mode);
+async function copyDirectory(srcDir: string, destDir: string, options: { readonly skipLockfile: boolean }): Promise<void> {
+  const files: { readonly srcPath: string; readonly destPath: string }[] = [];
+  const collect = (fromDir: string, toDir: string): void => {
+    fs.mkdirSync(toDir, { recursive: true });
+    for (const entry of fs.readdirSync(fromDir, { withFileTypes: true })) {
+      if (EXCLUDED_ENTRIES.has(entry.name)) continue;
+      if (options.skipLockfile && entry.name === "pnpm-lock.yaml") continue;
+      const srcPath = path.join(fromDir, entry.name);
+      const destName = entry.name === "_gitignore" ? ".gitignore" : entry.name;
+      const destPath = path.join(toDir, destName);
+      if (entry.isDirectory()) {
+        collect(srcPath, destPath);
+      } else if (entry.isFile()) {
+        files.push({ srcPath, destPath });
       }
     }
-  }
+  };
+  collect(srcDir, destDir);
+
+  const concurrency = 16;
+  let nextIndex = 0;
+  const worker = async (): Promise<void> => {
+    while (nextIndex < files.length) {
+      const item = files[nextIndex++];
+      if (!item) break;
+      await fs.promises.copyFile(item.srcPath, item.destPath, fs.constants.COPYFILE_FICLONE);
+      const { mode } = await fs.promises.stat(item.srcPath);
+      if ((mode & 0o111) !== 0) {
+        await fs.promises.chmod(item.destPath, mode);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, () => worker()));
 }
 
 function resolveTemplateDir(packageRoot: string): string {
@@ -274,11 +294,53 @@ function resolveTemplateDir(packageRoot: string): string {
   throw new Error("Bundled template directory could not be found.");
 }
 
+async function detectTarFlavor(): Promise<"bsd" | "gnu" | "other"> {
+  try {
+    const { stdout, stderr } = await execFileAsync("tar", ["--version"], { encoding: "utf8" });
+    const text = `${stdout}\n${stderr}`;
+    if (/bsdtar/i.test(text)) return "bsd";
+    if (/GNU tar/i.test(text)) return "gnu";
+  } catch {
+    // Unknown tar flavor; fall back to two-pass extraction via temp file.
+  }
+  return "other";
+}
+
+async function extractExampleStream(
+  body: ReadableStream<Uint8Array>,
+  name: ExampleName,
+  targetDir: string,
+  flavor: "bsd" | "gnu",
+): Promise<void> {
+  const args = flavor === "bsd"
+    ? ["-xzf", "-", "--strip-components=3", "-C", targetDir, `--include=*/examples/${name}/*`]
+    : ["-xzf", "-", "--strip-components=3", "-C", targetDir, "--wildcards", `*/examples/${name}/*`];
+  const child = spawn("tar", args, { stdio: ["pipe", "ignore", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
+  const exitPromise = new Promise<number>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code, signal) => resolve(code ?? (signal ? 1 : 0)));
+  });
+  const streamPromise = pipeline(
+    Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]),
+    child.stdin,
+  ).catch(() => {});
+  const [status] = await Promise.all([exitPromise, streamPromise]);
+  if (status !== 0) {
+    throw new Error(`Failed to extract example "${name}": ${stderr.trim()}`);
+  }
+  if (fs.readdirSync(targetDir).length === 0) {
+    throw new Error(`Example "${name}" was not found in the downloaded archive.`);
+  }
+}
+
 async function downloadExampleFromGitHub(name: ExampleName, version: string, targetDir: string): Promise<void> {
   const urls = [
     `https://github.com/lalalune/vibestack/archive/refs/tags/v${version}.tar.gz`,
     "https://github.com/lalalune/vibestack/archive/refs/heads/main.tar.gz",
   ];
+  const flavorPromise = detectTarFlavor();
   let response: Response | undefined;
   for (const url of urls) {
     const attempt = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(60_000) });
@@ -290,6 +352,13 @@ async function downloadExampleFromGitHub(name: ExampleName, version: string, tar
   if (!response) {
     throw new Error(`Failed to download example "${name}" from GitHub.`);
   }
+  const flavor = await flavorPromise;
+  if (flavor !== "other" && response.body) {
+    await extractExampleStream(response.body, name, targetDir, flavor);
+    fs.rmSync(path.join(targetDir, "pnpm-lock.yaml"), { force: true });
+    return;
+  }
+
   const archiveBytes = Buffer.from(await response.arrayBuffer());
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-"));
   const tarballPath = path.join(tmpDir, "vibestack.tar.gz");
@@ -322,12 +391,12 @@ async function downloadExampleFromGitHub(name: ExampleName, version: string, tar
 
 async function populateTarget(source: ProjectSource, packageRoot: string, pkgVersion: string, targetDir: string): Promise<void> {
   if (source.kind === "template") {
-    copyDirectory(resolveTemplateDir(packageRoot), targetDir, { skipLockfile: false });
+    await copyDirectory(resolveTemplateDir(packageRoot), targetDir, { skipLockfile: false });
     return;
   }
   const localExampleDir = path.resolve(packageRoot, "..", "..", "examples", source.name);
   if (fs.existsSync(path.join(localExampleDir, "package.json"))) {
-    copyDirectory(localExampleDir, targetDir, { skipLockfile: true });
+    await copyDirectory(localExampleDir, targetDir, { skipLockfile: true });
     return;
   }
   await downloadExampleFromGitHub(source.name, pkgVersion, targetDir);
@@ -404,14 +473,6 @@ function pnpm(args: readonly string[]): readonly [file: string, args: readonly s
   return THROUGH_SHELL ? [["pnpm", ...args].join(" "), []] : ["pnpm", args];
 }
 
-function runPnpm(args: readonly string[], cwd: string): number {
-  const result = spawnSync(...pnpm(args), { cwd, stdio: "inherit", shell: THROUGH_SHELL });
-  if (result.error) {
-    throw result.error;
-  }
-  return result.status ?? 1;
-}
-
 function runPnpmAsync(args: readonly string[], cwd: string): Promise<number> {
   const child = spawn(...pnpm(args), { cwd, stdio: "inherit", shell: THROUGH_SHELL });
   return new Promise((resolve, reject) => {
@@ -424,23 +485,28 @@ async function installAndSetup(targetDir: string): Promise<void> {
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
   const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
 
-  const installStatus = runPnpm(installArgs, targetDir);
+  const installStatus = await runPnpmAsync(installArgs, targetDir);
   if (installStatus !== 0) {
     throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
   }
 
-  const initStatus = runPnpm(["exec", "vibestack", "init", "--yes"], targetDir);
+  const initStatus = await runPnpmAsync(["exec", "vibestack", "init", "--yes"], targetDir);
   if (initStatus !== 0) {
     throw new Error(`pnpm exec vibestack init --yes exited with status ${initStatus}.`);
   }
-
   const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
-  const [tokensStatus] = await Promise.all([
+  const [tokensStatus, doctorStatus] = await Promise.all([
     hasTokens ? runPnpmAsync(["--filter", "@repo/design-system", "build"], targetDir) : Promise.resolve(0),
     runPnpmAsync(["exec", "vibestack", "doctor", "--install-dafny"], targetDir),
   ]);
   if (tokensStatus !== 0) {
     throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
+  }
+  if (doctorStatus !== 0) {
+    process.stderr.write(
+      `\nWarning: pnpm exec vibestack doctor --install-dafny exited with status ${doctorStatus}.\n`
+      + "Retry later with: pnpm exec vibestack doctor --install-dafny\n",
+    );
   }
 }
 

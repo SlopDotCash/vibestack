@@ -1,6 +1,8 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "../.cache/tsbuildinfo/deploy.tsbuildinfo",
     "lib": [
       "es2024",
       "dom"

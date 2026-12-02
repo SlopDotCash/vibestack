@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { Button, cn, focusRing } from "@repo/ui";
+import { SKILL_URL } from "./links.ts";
 import { SiteHeader } from "./SiteHeader.tsx";
 import { StackFooter } from "./StackFooter.tsx";
 import { StudioWindow } from "./StudioWindow.tsx";
@@ -7,7 +8,6 @@ import {
   AGENT_LAUNCHERS,
   AGENT_PROMPTS,
   ORDER_SPEC,
-  SKILL_URL,
   type AgentLauncherId,
   type PromptModeId,
 } from "./studioData.ts";
@@ -64,12 +64,13 @@ function AgentMark({ id }: { readonly id: AgentLauncherId }) {
   );
 }
 
-export function App() {
+function HeroPromptPicker() {
   const [modeId, setModeId] = useState<PromptModeId>("new");
   const [copiedMode, setCopiedMode] = useState<PromptModeId | null>(null);
+  const tabRef = useRef<Partial<Record<PromptModeId, HTMLButtonElement | null>>>({});
 
-  const activePrompt =
-    AGENT_PROMPTS.find((item) => item.id === modeId) ?? AGENT_PROMPTS[0];
+  const activeIndex = Math.max(0, AGENT_PROMPTS.findIndex((item) => item.id === modeId));
+  const activePrompt = AGENT_PROMPTS[activeIndex] ?? AGENT_PROMPTS[0];
   const isCopied = copiedMode === activePrompt.id;
 
   const selectMode = (id: PromptModeId) => {
@@ -77,11 +78,130 @@ export function App() {
     setCopiedMode(null);
   };
 
-  const copyPrompt = () => {
-    void navigator.clipboard?.writeText(activePrompt.prompt);
-    setCopiedMode(activePrompt.id);
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const last = AGENT_PROMPTS.length - 1;
+    let nextIndex: number | undefined;
+    if (event.key === "ArrowRight") nextIndex = activeIndex === last ? 0 : activeIndex + 1;
+    else if (event.key === "ArrowLeft") nextIndex = activeIndex === 0 ? last : activeIndex - 1;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = last;
+    if (nextIndex === undefined) return;
+    const nextPrompt = AGENT_PROMPTS[nextIndex];
+    if (!nextPrompt) return;
+    event.preventDefault();
+    selectMode(nextPrompt.id);
+    tabRef.current[nextPrompt.id]?.focus();
   };
 
+  const copyPrompt = async () => {
+    const clipboard = navigator.clipboard;
+    if (!clipboard) return;
+    try {
+      await clipboard.writeText(activePrompt.prompt);
+      setCopiedMode(activePrompt.id);
+    } catch {
+      return;
+    }
+  };
+
+  return (
+    <div className="mt-12 flex w-full max-w-3xl flex-col items-center gap-4">
+      <div
+        role="tablist"
+        aria-label="Project mode"
+        className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+      >
+        {AGENT_PROMPTS.map((item) => {
+          const active = item.id === activePrompt.id;
+          return (
+            <button
+              key={item.id}
+              ref={(element) => { tabRef.current[item.id] = element; }}
+              id={`prompt-tab-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="prompt-tabpanel"
+              tabIndex={active ? 0 : -1}
+              onClick={() => selectMode(item.id)}
+              onKeyDown={onTabKeyDown}
+              className={cn(
+                focusRing,
+                "rounded-md px-4 py-1.5 text-xs font-medium transition-colors duration-fast sm:text-sm",
+                active
+                  ? "bg-foreground text-background shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        id="prompt-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`prompt-tab-${activePrompt.id}`}
+        className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-card p-2 pl-4 text-left shadow-sm sm:pl-5"
+      >
+        <output
+          aria-label="Agent prompt"
+          className="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-relaxed text-foreground sm:text-sm"
+        >
+          <code className="whitespace-nowrap">
+            Read{" "}
+            <a
+              href="/SKILL.md"
+              target="_blank"
+              rel="noreferrer"
+              className={cn(
+                focusRing,
+                "rounded-sm text-primary underline-offset-4 hover:underline",
+              )}
+            >
+              {SKILL_URL.replace(/^https:\/\//, "")}
+            </a>{" "}
+            {activePrompt.suffix}
+          </code>
+        </output>
+
+        <Button
+          size="md"
+          variant="primary"
+          aria-label={isCopied ? "Copied agent prompt" : "Copy agent prompt"}
+          onClick={() => { void copyPrompt(); }}
+          className="flex-none"
+        >
+          <CopyMark copied={isCopied} />
+          {isCopied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <span className="mr-1 text-xs text-muted-foreground">Open in</span>
+        {AGENT_LAUNCHERS.map((launcher) => (
+          <a
+            key={launcher.id}
+            href={launcher.buildUrl(activePrompt.prompt)}
+            title={launcher.label}
+            aria-label={`Open in ${launcher.label}`}
+            target={launcher.external ? "_blank" : undefined}
+            rel={launcher.external ? "noreferrer" : undefined}
+            className={cn(
+              focusRing,
+              "grid size-10 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors duration-fast hover:border-primary hover:text-primary",
+            )}
+          >
+            <AgentMark id={launcher.id} />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function App() {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <SiteHeader />
@@ -98,89 +218,7 @@ export function App() {
             What you want is what you get.
           </p>
 
-          <div className="mt-12 flex w-full max-w-3xl flex-col items-center gap-4">
-            <div
-              role="tablist"
-              aria-label="Project mode"
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
-            >
-              {AGENT_PROMPTS.map((item) => {
-                const active = item.id === activePrompt.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => selectMode(item.id)}
-                    className={cn(
-                      focusRing,
-                      "rounded-md px-4 py-1.5 text-xs font-medium transition-colors duration-fast sm:text-sm",
-                      active
-                        ? "bg-foreground text-background shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-card p-2 pl-4 text-left shadow-sm sm:pl-5">
-              <output
-                aria-label="Agent prompt"
-                className="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-relaxed text-foreground sm:text-sm"
-              >
-                <code className="whitespace-nowrap">
-                  Read{" "}
-                  <a
-                    href="/SKILL.md"
-                    target="_blank"
-                    rel="noreferrer"
-                    className={cn(
-                      focusRing,
-                      "rounded-sm text-primary underline-offset-4 hover:underline",
-                    )}
-                  >
-                    {SKILL_URL.replace(/^https:\/\//, "")}
-                  </a>{" "}
-                  {activePrompt.suffix}
-                </code>
-              </output>
-
-              <Button
-                size="md"
-                variant="primary"
-                aria-label={isCopied ? "Copied agent prompt" : "Copy agent prompt"}
-                onClick={copyPrompt}
-                className="flex-none"
-              >
-                <CopyMark copied={isCopied} />
-                {isCopied ? "Copied" : "Copy"}
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <span className="mr-1 text-xs text-muted-foreground">Open in</span>
-              {AGENT_LAUNCHERS.map((launcher) => (
-                <a
-                  key={launcher.id}
-                  href={launcher.buildUrl(activePrompt.prompt)}
-                  title={launcher.label}
-                  aria-label={`Open in ${launcher.label}`}
-                  target={launcher.external ? "_blank" : undefined}
-                  rel={launcher.external ? "noreferrer" : undefined}
-                  className={cn(
-                    focusRing,
-                    "grid size-10 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors duration-fast hover:border-primary hover:text-primary",
-                  )}
-                >
-                  <AgentMark id={launcher.id} />
-                </a>
-              ))}
-            </div>
-          </div>
+          <HeroPromptPicker />
         </section>
 
         <section className="pb-20">

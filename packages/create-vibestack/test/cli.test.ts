@@ -82,7 +82,7 @@ describe.concurrent("create-vibestack CLI", () => {
       devDependencies: { "@effect/vitest": "catalog:", "@antithesishq/bombadil": "catalog:", vibelang: "catalog:", "vibelang-vite": "catalog:" },
     });
     expect(readJson(path.join(target, "packages/ui/package.json"))).toMatchObject({
-      devDependencies: { vibelang: "catalog:" },
+      devDependencies: { typescript: "catalog:", vibestack: "catalog:" },
     });
     expect(readme).toContain("# my-cool-app");
     expect(readme).not.toContain("my-vibestack-app");

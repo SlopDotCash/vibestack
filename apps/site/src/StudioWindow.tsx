@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Button, Card, CardFooter, CardTitle, Progress, cn, focusRing } from "@repo/ui";
 import { StateCanvas } from "./StateCanvas.tsx";
 import {
@@ -37,39 +37,42 @@ const QUINT_KEYWORD_SET = new Set([
   "bool",
 ]);
 
-function QuintSnippet({ code }: { readonly code: string }) {
-  const parts: ReactNode[] = [];
-  let offset = 0;
-  for (const hit of code.matchAll(/\b(\d+)\b|\b([A-Za-z_]\w*)\b/g)) {
-    const start = hit.index;
-    if (start > offset) parts.push(code.slice(offset, start));
-    const num = hit[1];
-    const word = hit[2];
-    if (num) {
-      parts.push(
-        <span key={start} className="text-warn">
-          {num}
-        </span>,
-      );
-    } else if (word && QUINT_KEYWORD_SET.has(word)) {
-      parts.push(
-        <span key={start} className="text-primary">
-          {word}
-        </span>,
-      );
-    } else {
-      parts.push(word);
+const QuintSnippet = memo(function QuintSnippet({ code }: { readonly code: string }) {
+  const parts = useMemo(() => {
+    const out: ReactNode[] = [];
+    let offset = 0;
+    for (const hit of code.matchAll(/\b(\d+)\b|\b([A-Za-z_]\w*)\b/g)) {
+      const start = hit.index;
+      if (start > offset) out.push(code.slice(offset, start));
+      const num = hit[1];
+      const word = hit[2];
+      if (num) {
+        out.push(
+          <span key={start} className="text-warn">
+            {num}
+          </span>,
+        );
+      } else if (word && QUINT_KEYWORD_SET.has(word)) {
+        out.push(
+          <span key={start} className="text-primary">
+            {word}
+          </span>,
+        );
+      } else {
+        out.push(word);
+      }
+      offset = start + hit[0].length;
     }
-    offset = start + hit[0].length;
-  }
-  if (offset < code.length) parts.push(code.slice(offset));
+    if (offset < code.length) out.push(code.slice(offset));
+    return out;
+  }, [code]);
 
   return (
     <pre className="rounded-md border border-border bg-muted/60 px-2.5 py-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-foreground">
       <code>{parts}</code>
     </pre>
   );
-}
+});
 
 function StatusIndicator({ status }: { readonly status: StateId }) {
   const dotColor =

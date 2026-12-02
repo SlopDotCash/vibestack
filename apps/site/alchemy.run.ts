@@ -1,62 +1,20 @@
 import path from "node:path";
-import * as Cloudflare from "@alchemy.run/cloudflare";
+import type { Providers } from "@alchemy.run/cloudflare/Providers";
+import * as Workers from "@alchemy.run/cloudflare/Workers";
 import * as Alchemy from "alchemy";
-import { makeBucketState } from "alchemy/State/BucketState";
-import { State, StateStoreError } from "alchemy/State/State";
+import type { State } from "alchemy/State/State";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Scope from "effect/Scope";
 import {
   assertStageGuard,
   hashAssetDirectory,
-  makeR2BucketObjects,
+  resolveAlchemyStateLayer,
   resolveStage,
   verifyDeploymentEndpoints,
+  workerOnlyProviders,
 } from "vibestack/alchemy";
 import { SITE_PROBES } from "./deploy/probes.ts";
 
 const distDir = path.resolve(import.meta.dirname, "dist");
-
-function resolveStateLayer() {
-  if (process.env.ALCHEMY_STATE_STORE === "cloudflare") {
-    return Cloudflare.state({
-      ...(process.env.CLOUDFLARE_ACCOUNT_ID ? { accountId: process.env.CLOUDFLARE_ACCOUNT_ID } : {}),
-    });
-  }
-  const bucket = process.env.R2_STATE_BUCKET;
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const accessKeyId = process.env.R2_STATE_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.R2_STATE_SECRET_ACCESS_KEY;
-  if (bucket && accountId && accessKeyId && secretAccessKey) {
-    const objects = makeR2BucketObjects<StateStoreError>(
-      { kind: "s3", accountId, bucket, accessKeyId, secretAccessKey },
-      {
-        tryPromise: Effect.tryPromise,
-        makeError: ({ message, cause, status }) =>
-          new StateStoreError({
-            message,
-            ...(cause ? { cause } : {}),
-            ...(status !== undefined ? { http: { status } } : {}),
-          }),
-      },
-    );
-    return Layer.effect(
-      State,
-      Effect.gen(function* () {
-        const context = yield* Effect.context();
-        const scope = yield* Effect.scope;
-        const make = makeBucketState({
-          id: "r2",
-          label: "Cloudflare R2",
-          prefix: process.env.R2_STATE_PREFIX ?? "alchemy/vibestack-site/",
-          objects: Effect.succeed(objects),
-        }).pipe(Scope.provide(scope), Effect.provideContext(context));
-        return yield* Effect.cached(make);
-      }),
-    );
-  }
-  return Alchemy.localState();
-}
 
 const VerifySite = Alchemy.Action(
   "VerifySite",
@@ -67,13 +25,21 @@ const VerifySite = Alchemy.Action(
     }),
 );
 
+const providers = await workerOnlyProviders<Providers>({ from: import.meta.url });
+
+const state = await resolveAlchemyStateLayer<State>({
+  from: import.meta.url,
+  defaultPrefix: "alchemy/vibestack-site/",
+});
+
 export default Alchemy.Stack(
   "VibestackSite",
   {
-    providers: Cloudflare.providers(),
-    state: resolveStateLayer(),
+    providers,
+    state,
   },
   Effect.gen(function* () {
+    const ctx = yield* Alchemy.AlchemyContext;
     const stageName = yield* Alchemy.Stage;
     const stageTarget = resolveStage({ stage: stageName, cwd: import.meta.dirname });
     const configuredDomain = process.env.SITE_DOMAIN?.trim();
@@ -85,7 +51,7 @@ export default Alchemy.Stack(
     });
 
     const assets = hashAssetDirectory(distDir);
-    const site = yield* Cloudflare.Worker("Site", {
+    const site = yield* Workers.Worker("Site", {
       assets: {
         directory: assets.directory,
         hash: assets.hash,
@@ -95,6 +61,9 @@ export default Alchemy.Stack(
       ...(bindDomain ? { domain: bindDomain } : {}),
     }).pipe(Alchemy.AdoptPolicy.adopt(true));
 
+    if (ctx.dev) {
+      return { url: site.url, stage: stageTarget.stage, assetHash: assets.hash };
+    }
     const receipt = yield* VerifySite({ url: site.url, assetHash: assets.hash });
     return { url: site.url, stage: stageTarget.stage, assetHash: assets.hash, receipt };
   }),

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -37,11 +37,12 @@ function syncDirectory(srcDir, destDir, options = {}) {
       syncDirectory(srcPath, destPath, options);
     } else if (entry.isFile()) {
       const destStat = fs.statSync(destPath, { throwIfNoEntry: false });
+      const srcStat = fs.statSync(srcPath);
       const same = destStat !== undefined
         && destStat.isFile()
-        && destStat.size === fs.statSync(srcPath).size
+        && destStat.size === srcStat.size
         && fs.readFileSync(destPath).equals(fs.readFileSync(srcPath));
-      if (!same) fs.copyFileSync(srcPath, destPath);
+      if (!same) fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE);
     }
   }
   for (const existing of fs.readdirSync(destDir, { withFileTypes: true })) {
@@ -77,30 +78,44 @@ function removeOrphanedOutputs(dir, rootDir) {
 fs.mkdirSync(distDir, { recursive: true });
 fs.mkdirSync(cacheDir, { recursive: true });
 removeOrphanedOutputs(distDir, distDir);
-execFileSync(
-  process.execPath,
-  [
-    tscBin,
-    "-p",
-    path.join(pkgDir, "tsconfig.build.json"),
-    "--outDir",
-    distDir,
-    "--incremental",
-    "--tsBuildInfoFile",
-    buildInfo,
-  ],
-  { cwd: pkgDir, stdio: "inherit" },
-);
-
-const cliOut = path.join(distDir, "cli.js");
-if ((fs.statSync(cliOut).mode & 0o777) !== 0o755) {
-  fs.chmodSync(cliOut, 0o755);
-}
 
 if (!fs.existsSync(sourceTemplateDir)) {
   throw new Error(`Starter template directory not found: ${sourceTemplateDir}`);
 }
-syncDirectory(sourceTemplateDir, bundledTemplateDir, {
-  exclude: EXCLUDED_ENTRIES,
-  mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
+
+const runTsc = () => new Promise((resolve, reject) => {
+  const child = spawn(
+    process.execPath,
+    [
+      tscBin,
+      "-p",
+      path.join(pkgDir, "tsconfig.build.json"),
+      "--outDir",
+      distDir,
+      "--incremental",
+      "--tsBuildInfoFile",
+      buildInfo,
+    ],
+    { cwd: pkgDir, stdio: "inherit" },
+  );
+  child.once("error", reject);
+  child.once("exit", (code, signal) => {
+    if (code === 0) resolve();
+    else reject(new Error(`tsc exited with ${code ?? signal}`));
+  });
 });
+
+await Promise.all([
+  runTsc().then(() => {
+    const cliOut = path.join(distDir, "cli.js");
+    if ((fs.statSync(cliOut).mode & 0o777) !== 0o755) {
+      fs.chmodSync(cliOut, 0o755);
+    }
+  }),
+  Promise.resolve().then(() => {
+    syncDirectory(sourceTemplateDir, bundledTemplateDir, {
+      exclude: EXCLUDED_ENTRIES,
+      mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
+    });
+  }),
+]);

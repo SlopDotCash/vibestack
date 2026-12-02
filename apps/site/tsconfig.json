@@ -2,12 +2,15 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
+    "incremental": true,
+    "tsBuildInfoFile": ".cache/tsbuildinfo/site.tsbuildinfo",
     "lib": [
       "es2024",
       "dom",
       "dom.iterable"
     ],
     "types": [
+      "node",
       "vite/client"
     ],
     "rootDir": "."

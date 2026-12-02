@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": ["*.css"],
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./styles.css"
@@ -14,7 +14,7 @@
     "storybook:build": "storybook build",
     "test": "vitest run",
     "test:browser": "vitest run --project browser",
-    "typecheck": "vibelang --noEmit -p ."
+    "typecheck": "tsc --noEmit -p ."
   },
   "peerDependencies": {
     "react": "^19",
@@ -46,7 +46,6 @@
     "storybook": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vibelang": "catalog:",
     "vibestack": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
