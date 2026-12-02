@@ -70,7 +70,9 @@ The spec format, naming rules and everything the tools accept are in
   `pnpm cli device --json --host 127.0.0.1 --ios` opens it in Safari in the
   iOS Simulator, on a server that answers this computer alone, and
   `--android` runs `adb reverse` and opens it in Chrome in an Android
-  emulator. That was checked in a simulator and an
+  emulator. Studio's App drawer shows the same: the app's network address
+  and QR code while it answers there, else these commands; `pnpm dev`
+  keeps the app on `localhost`. That was checked in a simulator and an
   emulator, never on a phone: there a saved `.tsx` edit or design token
   reaches the page as a hot update that keeps what was typed. A saved
   `.vibe` edit reaches it as a hot update that `src/main.tsx` takes without
