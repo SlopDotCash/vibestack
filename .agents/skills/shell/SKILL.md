@@ -170,13 +170,21 @@ runtime is built from, as the template's entry does:
 `import.meta.hot?.accept("./greeter.vibe", (saved) => …)`, written out in
 full, because Vite finds the call by its text. A saved `.vibe` edit then hands
 the callback the new module and the entry does not run again: build a new
-runtime from it, `dispose()` the old one so HMR never leaks Effect fibers, SSE
-streams or locks, and render the same `App` the entry imported, which React
-Refresh keeps up to date. Given the new runtime, `useMachine` keeps the last
-state each component showed until the new machine gives one, and `can` allows
-nothing until then, so nothing under a loading gate unmounts: the app keeps
-what its components hold, focus included. A saved module without the layer
-reloads the page, which then shows why. An entry that accepts itself runs
+runtime from it, `await ready(runtime)` from `gen/<name>.react.ts`, which
+builds its layer and keeps its Machine's state for the first render, render
+the same `App` the entry imported over it, which React Refresh keeps up to
+date, with `flushSync`, and only then `dispose()` the old one, so HMR never
+leaks Effect fibers, SSE streams or locks and no mounted component holds a
+disposed runtime. A callback a later save overtook disposes its own runtime
+instead. `useMachine` never shows a runtime's state before that runtime has
+one: a component handed a runtime nothing readied reads `undefined` until its
+machine gives a state. Readied, nothing under a loading gate unmounts and `can`
+answers from the new state at once, so the app keeps what its components hold
+and focus stays where it was. Send what the page was opened with once, from
+the entry on its first runtime, never from an effect that a new runtime runs
+again. A module that failed to evaluate reaches the callback as `undefined`:
+keep the page, since Vite has said why; one that loaded without the layer
+calls `import.meta.hot.invalidate`, which reloads the page. An entry that accepts itself runs
 again instead, renders the `App` it imports anew before React Refresh knows it
 for the same component, and remounts it; one that accepts nothing reloads the
 page. For native Capacitor
@@ -205,8 +213,8 @@ project's `pnpm cli device`:
   emulator, not on a phone: a `.tsx` edit or a design token is a hot update
   that keeps what was typed. A `.vibe` edit is a hot update that `src/main.tsx`
   takes without running again, which neither reloads the page nor loses what
-  was typed, focus or what a component holds; that was checked in desktop
-  Chromium only.
+  was typed, focus, on the name field or on Greet, or what a component holds;
+  that was checked in desktop Chromium only.
 - `--https` serves it with a self-signed certificate, for what a phone's
   browser allows only on a secure page; `--ios` and `--android` refuse it,
   since `localhost` is already secure.
