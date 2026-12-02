@@ -2665,15 +2665,24 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     assert.deepEqual([await driverRuns(), await driverRuns()], [2, 3]);
   });
 
-  test("nothing stale survives in gen/ or hides a renamed source, and a check that changes no spec leaves gen/ as it was", async () => {
+  test("nothing stale survives in gen/ or hides a renamed source, and a check that changes no spec leaves gen/ as it was, with each proved unit's log and final Dafny", async () => {
     const root = copyOfProject();
     fs.mkdirSync(path.join(root, "gen"), { recursive: true });
     for (const stale of ["renamed.ts", "renamed.effect.vibe", "index.effect.vibe.pure.d.ts"]) fs.writeFileSync(path.join(root, "gen", stale), "export const stale = true;\n");
+    for (const stale of ["renamed.log", "renamed/renamed.dfy", "index/verify/index.dfy"]) {
+      fs.mkdirSync(path.dirname(path.join(root, "gen/proof", stale)), { recursive: true });
+      fs.writeFileSync(path.join(root, "gen/proof", stale), "");
+    }
     await check(root);
     // tsconfig.json keeps the compiler's declaration sidecars under .vibe/declarations/.
     assert.deepEqual(fs.readdirSync(path.join(root, "gen")).filter((f) => /\.(ts|vibe)$/.test(f)).sort(),
       ["_conformance.ts", "index.conformance.ts", "index.effect.vibe", "index.ts"]);
-    const stamps = () => fs.readdirSync(path.join(root, "gen"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => [e.name, fs.statSync(path.join(root, "gen", e.name)).mtimeMs]);
+    const proofs = () => fs.globSync("**/*", { cwd: path.join(root, "gen/proof") }).map((f) => f.split(path.sep).join("/")).sort();
+    assert.deepEqual(proofs(), ["index", "index.log", "index/index.dfy", "src-ledger", "src-ledger.log", "src-ledger/src-ledger.dfy"]);
+    const stamps = () => [...fs.readdirSync(path.join(root, "gen"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name), ...proofs().map((f) => `proof/${f}`)].map((f) => {
+      const { ino, mtimeNs } = fs.statSync(path.join(root, "gen", f), { bigint: true });
+      return [f, ino, mtimeNs];
+    });
     const stamped = stamps();
     await check(root);
     assert.deepEqual(stamps(), stamped);

@@ -471,7 +471,10 @@ How `pnpm check` runs them, in its `tests` stage:
   both from `check`. It runs `test/**/*.test.{ts,tsx,vibe}` in Node (a test
   that needs a DOM says `// @vitest-environment happy-dom`), and
   `*.browser.test.*` in Chromium, by `vitest run --project browser` (the
-  `test:browser` script). Before each run it writes the
+  `test:browser` script). What the tests load from the built `dist/` of a
+  workspace package they depend on, Node loads as it does an installed
+  package: untransformed, so without `import.meta.env`. Before each run it
+  writes the
   [generated property tests](CONTRIBUTING.md#which-test-for-what) of
   every `src/**/*.schema.*` and `src/**/*.contract.*`; a module that yields
   none fails the run, with why. A package with no tests passes.
