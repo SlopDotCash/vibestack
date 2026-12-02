@@ -319,6 +319,63 @@ function acquireViewLease(cacheDir: string, viewName: string) {
   } catch { /* optional lease */ }
 }
 
+function writeOnceAtomic(target: string, bytes: Buffer, expectedDigest: string) {
+  const tmp = `${target}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    fs.writeFileSync(tmp, bytes);
+    try {
+      fs.linkSync(tmp, target);
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST" && hashFileBytes(target) === expectedDigest) return;
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+  writeWhole(target, bytes);
+}
+
+function verifyObservedFiles(
+  observations: Map<string, string>,
+  links: Map<string, string>,
+  graph: readonly { dir: string }[],
+  isolatedRoot: string,
+): boolean {
+  if (sameFiles(observations, links)) return true;
+  if (!sameFiles([], links)) return false;
+  const sourceDirs = graph.map((node, index) => ({
+    prefix: node.dir + path.sep,
+    dst: path.join(isolatedRoot, "packages", String(index)),
+  })).sort((a, b) => b.prefix.length - a.prefix.length);
+  for (const [file, expectedStamp] of observations) {
+    const current = fileStamp(file);
+    if (current === expectedStamp) continue;
+    if (!expectedStamp || !current) return false;
+    const prev = expectedStamp.split(":");
+    const next = current.split(":");
+    if (prev.length !== 5 || next.length !== 5 || prev[0] !== next[0] || prev[1] !== next[1] || prev[2] !== next[2] || prev[3] !== next[3]) return false;
+    let realFile: string;
+    let stat: fs.BigIntStats;
+    try {
+      stat = fs.statSync(file, { bigint: true });
+      if (!stat.isFile() || stat.nlink < 2n) return false;
+      realFile = fs.realpathSync(file);
+    } catch { return false; }
+    const owner = sourceDirs.find((entry) => realFile.startsWith(entry.prefix));
+    if (!owner) return false;
+    const copyPath = path.join(owner.dst, realFile.slice(owner.prefix.length));
+    try {
+      const copyStat = fs.statSync(copyPath, { bigint: true });
+      if (!copyStat.isFile() || (stat.mode & 0o700n) !== (copyStat.mode & 0o700n)) return false;
+      if (!fs.readFileSync(file).equals(fs.readFileSync(copyPath))) return false;
+      const after = fs.statSync(file, { bigint: true });
+      if (!after.isFile() || `${after.dev}:${after.ino}:${after.size}:${after.mtimeNs}` !== `${prev[0]}:${prev[1]}:${prev[2]}:${prev[3]}`) return false;
+      observations.set(file, formatStamp(after));
+    } catch { return false; }
+  }
+  return true;
+}
+
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function acquireBuildLock(lockFile: string, view: string): (() => void) | undefined {
   fs.mkdirSync(path.dirname(lockFile), { recursive: true });
@@ -641,6 +698,9 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
     const directory = fs.realpathSync(rawDirectory);
     const viewName = id;
     const view = path.join(directory, viewName);
+    const privateScriptName = script && scriptSpec && scriptId
+      ? `${scriptSpec.prefix}-${scriptId.slice(0, 12)}${path.extname(script)}`
+      : undefined;
     const dependencies = graph.map((node, index): [string, number | null][] => node.dependencies.some(([depName]) => depName === node.name) ? node.dependencies : [...node.dependencies, [node.name, index]]);
     acquireViewLease(cacheDir, viewName);
     let builtHere = false;
@@ -710,9 +770,9 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
               copyWalk(dir, target, finalRoot, new Set());
               if (!sawDirSymlink && sha(...entries.sort()) !== expected[index]) throw new Error("an isolated package differs from its source");
               if (sawDirSymlink) anyDirSymlink = true;
-              stagedFiles.set(finalRoot, fileStamp(target));
               const modules = path.join(target, "node_modules");
               fs.mkdirSync(modules);
+              stagedFiles.set(finalRoot, fileStamp(target));
               for (const [depName, dependency] of dependencies[index]) if (dependency !== null) {
                 const link = path.join(modules, depName);
                 fs.mkdirSync(path.dirname(link), { recursive: true });
@@ -720,11 +780,12 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
               }
             }
             fs.writeFileSync(path.join(staged, "package.json"), '{"type":"module"}');
+            if (privateScriptName && script) fs.writeFileSync(path.join(staged, privateScriptName), fs.readFileSync(script));
             const loadedIdx = roots[1] ?? roots[0];
             const link = path.join(staged, "node_modules", name);
             fs.mkdirSync(path.dirname(link), { recursive: true });
             fs.symlinkSync(path.relative(path.dirname(link), path.join(staged, "packages", String(loadedIdx))), link, "dir");
-            if (!sameFiles(observations, links)) throw new InstallationChanged();
+            if (!verifyObservedFiles(observations, links, graph, staged)) throw new InstallationChanged();
             try {
               fs.renameSync(staged, view);
               builtHere = !anyDirSymlink;
@@ -800,12 +861,10 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
         writeWhole(viewManifestPath(view), zstdFast(JSON.stringify(["iso-manifest-v1", id, expected, verifiedBytes, encodeStamps(verifiedPkgFiles), encodeStamps(verifiedPkgLinks)])));
       } catch { /* optional manifest */ }
     }
-    const privateScript = script && scriptSpec && scriptId
-      ? path.join(view, `${scriptSpec.prefix}-${scriptId.slice(0, 12)}${path.extname(script)}`)
-      : undefined;
+    const privateScript = privateScriptName ? path.join(view, privateScriptName) : undefined;
     if (privateScript && script && scriptId) {
       const existingScriptOk = fs.existsSync(privateScript) && hashFileBytes(privateScript) === scriptId;
-      if (!existingScriptOk) writeWhole(privateScript, fs.readFileSync(script));
+      if (!existingScriptOk) writeOnceAtomic(privateScript, fs.readFileSync(script), scriptId);
     }
     const privateEntry = path.join(view, "packages", String(roots[0]), path.relative(main, entry));
     if (!observeLocation(privateEntry) || path.relative(path.join(view, "packages", String(roots[0])), fs.realpathSync(privateEntry)).split(path.sep).includes("..")
@@ -821,7 +880,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
       if (parent === path.dirname(parent)) break;
     }
     if (observeLocation(path.join(view, "packages", "node_modules"))) throw new Error("isolated packages have ambient modules");
-    if (!sameFiles(observations, links)) throw new InstallationChanged();
+    if (!verifyObservedFiles(observations, links, graph, view)) throw new InstallationChanged();
     return privateScript ? { dir: view, entry: privateEntry, script: privateScript } : { dir: view, entry: privateEntry };
   };
   const unchanged = () => sameFiles(observations, links);
@@ -1072,12 +1131,12 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
         const launcher = launcherInputs(exe, main, observeLocation);
         if (launcher) {
           const expected = graph.map(({ dir, name: pkgName }) => contents(dir, pkgName));
-          const sourceFilesSnapshot: [string, string][] = [...files];
-          const sourceLinksSnapshot: [string, string][] = [...links];
-          const sourceFileKeys = new Set(sourceFilesSnapshot.map(([f]) => f));
-          const sourceLinkKeys = new Set(sourceLinksSnapshot.map(([f]) => f));
+          const sourceFileKeys = new Set(files.keys());
+          const sourceLinkKeys = new Set(links.keys());
           const id = sha("view-v2", launcher.digest, JSON.stringify([roots, graph.map(({ version, dependencies }, index) => [version, expected[index], dependencies])]), `node@${process.versions.node}:${process.platform}:${process.arch}`);
           const isolated = isolate(id, launcher.entry, expected, needsScript ? { source: scriptSource, prefix: toolScriptName(tool) } : undefined);
+          const sourceFilesSnapshot: [string, string][] = [...files].filter(([f]) => sourceFileKeys.has(f));
+          const sourceLinksSnapshot: [string, string][] = [...links].filter(([f]) => sourceLinkKeys.has(f));
           const isolatedFiles = [...files].filter(([f]) => !sourceFileKeys.has(f));
           const isolatedLinks = [...links].filter(([f]) => !sourceLinkKeys.has(f));
           const parsedSourceFiles = parseStamps(sourceFilesSnapshot);

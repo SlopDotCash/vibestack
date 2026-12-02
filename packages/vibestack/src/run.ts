@@ -1047,7 +1047,7 @@ function startWorker(owner: object, key: string, script: string, flags: string[]
 const heavyPools = new Map<string, { active: number; waiters: Set<(ok: boolean) => void> }>();
 
 async function acquireHeavyPermit(poolKey: string, cancellation?: AbortSignal): Promise<(() => void) | undefined> {
-  const maxHeavy = Math.max(1, Math.min(4, Math.ceil(SLOTS / 4)));
+  const maxHeavy = Math.min(SLOTS, Math.max(2, Math.min(4, Math.ceil(SLOTS / 2))));
   let pool = heavyPools.get(poolKey);
   if (!pool) heavyPools.set(poolKey, pool = { active: 0, waiters: new Set() });
   if (pool.active >= maxHeavy) {

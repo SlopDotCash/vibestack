@@ -712,6 +712,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
 
     try on(() => noteCard().getByRole("button", { name: "Resolve note", exact: true }).click())
     try on(() => notesAside().getByText("No notes").waitFor())
+    try on(() => frame().getByRole("button", { name: "Note 1", exact: true }).waitFor({ state: "detached" }))
     const unlinkedAfterDelete = try fs.exists(notesPath)
     const pinsAfterDelete = try on(() => shadowHost().evaluate((host) => host.shadowRoot?.querySelectorAll("button.pin").length ?? -1))
 

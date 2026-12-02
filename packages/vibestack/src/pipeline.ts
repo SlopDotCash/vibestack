@@ -345,12 +345,6 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
     const proofTexts = new Map<string, string | undefined>();
     const usedImportsByUnit = new Map<string, ReturnType<typeof referencedImports<{ fn: string; def: string; from: string }>>>();
     for (const u of units) {
-      const unitDir = path.join(root, proofPaths(u.unit).dir);
-      if (fs.existsSync(unitDir)) {
-        for (const item of fs.readdirSync(unitDir, { withFileTypes: true })) {
-          if (item.isDirectory()) fs.rmSync(path.join(unitDir, item.name), { recursive: true, force: true });
-        }
-      }
       const proofText = preReadProofs && !isStd(u.proofFile)
         ? preReadProofs.get(u.proofFile)
         : (() => {
@@ -726,6 +720,73 @@ async function verifyDefinitionsLoad(memory: Memory, root: string, name: string,
   }, Boolean);
 }
 
+function cleanPriorProofToolDirs(root: string) {
+  const proofRoot = path.join(root, "gen", "proof");
+  if (!fs.existsSync(proofRoot)) return;
+  for (const unit of fs.readdirSync(proofRoot, { withFileTypes: true })) {
+    if (!unit.isDirectory() || unit.name.startsWith(".")) continue;
+    const unitDir = path.join(proofRoot, unit.name);
+    for (const item of fs.readdirSync(unitDir, { withFileTypes: true })) {
+      if (item.isDirectory()) fs.rmSync(path.join(unitDir, item.name), { recursive: true, force: true });
+    }
+  }
+}
+
+function tsconfigMayIncludeGenProof(root: string): boolean {
+  const file = path.join(root, "tsconfig.json");
+  if (!fs.existsSync(file)) return false;
+  try {
+    const raw = fs.readFileSync(file, "utf8")
+      .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "$1")
+      .replace(/,\s*([}\]])/g, "$1");
+    const parsed = JSON.parse(raw) as { include?: unknown; exclude?: unknown; files?: unknown };
+    if (Array.isArray(parsed.exclude) && parsed.exclude.some((e) => typeof e === "string" && /^(?:\.\/)?gen(?:\/proof)?(?:\/\*+|\/)?$/.test(e))) {
+      return false;
+    }
+    if (Array.isArray(parsed.files) && !Array.isArray(parsed.include)) return false;
+    if (!Array.isArray(parsed.include)) return true;
+    return parsed.include.some((p) => {
+      if (typeof p !== "string") return true;
+      const norm = p.replace(/^\.\//, "");
+      return norm === "." || norm === "*" || norm.startsWith("**") || norm === "gen" || norm === "gen/" || norm.startsWith("gen/proof") || norm.startsWith("gen/**") || norm.startsWith("gen/*/");
+    });
+  } catch {
+    return true;
+  }
+}
+
+function startTypesAndProof(
+  root: string,
+  memory: Memory,
+  config: ResolvedVibestackConfig,
+  dirs: readonly string[],
+  specs: Spec[],
+  models: Model[],
+  srcFiles: SrcFile[],
+  unproved: Record<string, Accepted | undefined>,
+  accept: false | "frozen" | "reviews" | "unproved",
+  proofSignal: AbortSignal,
+  proofTextsRead: ReadonlyMap<string, string>,
+  observe?: StartPhase,
+) {
+  cleanPriorProofToolDirs(root);
+  const typed = config.stages.types === "skip" ? undefined : observe?.("types");
+  const typechecks = config.stages.types === "skip"
+    ? []
+    : dirs.map(async (dir) => fs.existsSync(path.join(root, dir, "tsconfig.json")) ? typecheck(memory, root, dir, config.stages.types as "vibelang" | "tsc") : undefined);
+  if (typed) void Promise.allSettled(typechecks).then(() => typed());
+  const rootTypesIdx = config.stages.types === "skip" ? -1 : dirs.indexOf("");
+  const waitRootTypes = rootTypesIdx >= 0 && tsconfigMayIncludeGenProof(root) ? typechecks[rootTypesIdx] : undefined;
+  const startProof = () => {
+    const proved = observe?.("proof");
+    const p = proofStage(root, memory, specs, models, srcFiles, unproved, accept, proofSignal, proofTextsRead, config.spec.dir);
+    if (proved) void p.then(() => proved(), () => proved());
+    return p;
+  };
+  const proving = waitRootTypes ? waitRootTypes.then(startProof, startProof) : startProof();
+  return { typechecks, proving };
+}
+
 async function checkLocked(root: string, accept: false | "frozen" | "reviews" | "unproved", loaded: string, log: (result: Result) => void, mode: TestProfile, wrote: Map<string, string>, confirmReported: () => void, observe?: StartPhase): Promise<CheckManifestMeta | undefined> {
   const generated = observe?.("generation");
   const { seed } = profile(mode);
@@ -841,17 +902,7 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
     // The typechecks and the proofs read only what generation wrote, so they run while the simulations do.
     // VibeLang's compiler checks `.vibe`, `.ts` and `.tsx` as one program.
     // Each of the root and the owners is a program of its own, checked against its own gen/.
-    const started = allOk ? (() => {
-      const typed = config.stages.types === "skip" ? undefined : observe?.("types");
-      const typechecks = config.stages.types === "skip"
-        ? []
-        : dirs.map(async (dir) => fs.existsSync(path.join(root, dir, "tsconfig.json")) ? typecheck(memory, root, dir, config.stages.types as "vibelang" | "tsc") : undefined);
-      if (typed) void Promise.allSettled(typechecks).then(() => typed());
-      const proved = observe?.("proof");
-      const proving = proofStage(root, memory, specs, models, srcFiles, lock.unproved, accept, proofWork.signal, proofTextsRead, config.spec.dir);
-      if (proved) void proving.then(() => proved(), () => proved());
-      return { typechecks, proving };
-    })() : undefined;
+    const started = allOk ? startTypesAndProof(root, memory, config, dirs, specs, models, srcFiles, lock.unproved, accept, proofWork.signal, proofTextsRead, observe) : undefined;
     if (started) for (const p of [...started.typechecks, started.proving]) running.push(p.catch(() => {}));
     for (const { spec, model, simulated } of simulations) {
       const { said, tested } = await simulated;
