@@ -401,25 +401,30 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
   return { text: lines.join(eol), changed, found };
 }
 
-function rewriteMemberVibestackSpecs(root: string, targetSpec: string, dryRun: boolean, bumped: string[]) {
-  for (const container of ["apps", "packages"]) {
+/** Each workspace package directly under apps/ or packages/, as a path from the root, in order. */
+function memberDirectories(root: string): string[] {
+  return ["apps", "packages"].flatMap((container) => {
     const containerDir = path.join(root, container);
-    if (!fs.existsSync(containerDir)) continue;
-    for (const entry of fs.readdirSync(containerDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (!entry.isDirectory()) continue;
-      const pkgFile = path.join(containerDir, entry.name, "package.json");
-      if (!fs.existsSync(pkgFile)) continue;
-      const json = JSON.parse(fs.readFileSync(pkgFile, "utf8")) as Record<string, Record<string, string> | undefined>;
-      let changed = false;
-      for (const field of ["devDependencies", "dependencies"] as const) {
-        if (json[field] && "vibestack" in json[field] && json[field].vibestack !== targetSpec) {
-          json[field].vibestack = targetSpec;
-          changed = true;
-          bumped.push(`${container}/${entry.name}/package.json ${field}.vibestack -> ${targetSpec}`);
-        }
+    if (!fs.existsSync(containerDir)) return [];
+    return fs.readdirSync(containerDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(containerDir, entry.name, "package.json")))
+      .map((entry) => entry.name).sort((a, b) => a.localeCompare(b)).map((name) => `${container}/${name}`);
+  });
+}
+
+function rewriteMemberVibestackSpecs(root: string, targetSpec: string, dryRun: boolean, bumped: string[]) {
+  for (const member of memberDirectories(root)) {
+    const pkgFile = path.join(root, member, "package.json");
+    const json = JSON.parse(fs.readFileSync(pkgFile, "utf8")) as Record<string, Record<string, string> | undefined>;
+    let changed = false;
+    for (const field of ["devDependencies", "dependencies"] as const) {
+      if (json[field] && "vibestack" in json[field] && json[field].vibestack !== targetSpec) {
+        json[field].vibestack = targetSpec;
+        changed = true;
+        bumped.push(`${member}/package.json ${field}.vibestack -> ${targetSpec}`);
       }
-      if (changed && !dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
     }
+    if (changed && !dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
   }
 }
 
@@ -525,7 +530,11 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
 
 /** The last release a project may come from without having been told that `signOff` defaults to false since 0.3.0. */
 const SIGN_OFF_NOTICE_THROUGH = [0, 3, 0];
-const SIGN_OFF_NOTICE = "signOff now defaults to false: this project records reviews in its spec lock.json and names no \"signOff\", so `pnpm check` now records each review itself once every other stage passes, and `pnpm accept` is no longer asked for. To keep signing off each review with `pnpm accept`, set \"signOff\": true in vibestack.json (or under \"vibestack\" in package.json).";
+const signOffNotice = (trees: string[]) => {
+  const names = trees.map((tree) => (tree === "." ? "this project" : tree));
+  const one = names.length === 1;
+  return `signOff now defaults to false: ${names.join(" and ")} ${one ? "records reviews in its" : "record reviews in their"} spec lock.json and name${one ? "s" : ""} no "signOff", so \`pnpm check\` now records each review itself once every other stage passes, and \`pnpm accept\` is no longer asked for. To keep signing off each review with \`pnpm accept\`, set "signOff": true in ${one ? "its" : "each one's"} vibestack.json (or under "vibestack" in its package.json).`;
+};
 
 const releaseParts = (version: string) => version.replace(/^v/, "").split(/[-+]/)[0].split(".").map(Number);
 const atMost = (version: string, limit: number[]) => {
@@ -534,14 +543,21 @@ const atMost = (version: string, limit: number[]) => {
   return at < 0 || (parts[at] ?? 0) < limit[at];
 };
 
-/** Whether the project has reviews recorded that its check, without a sign-off, would now record on its own. An unreadable ledger records none. */
-function recordsReviews(root: string): boolean {
-  try {
-    const lock = readReviewLock(root);
-    return Object.values(lock.specs).some((rules) => Object.keys(rules).length > 0) || Object.keys(lock.contracts).length > 0;
-  } catch {
-    return false;
-  }
+/**
+ * The root, then each workspace package with a spec tree and a check of its own, that has reviews recorded in its ledger
+ * and names no `signOff`: a check there, without a sign-off, now records them itself. An unreadable configuration or
+ * ledger records none.
+ */
+function recordsReviewsUnchosen(root: string): string[] {
+  return [".", ...memberDirectories(root)].filter((tree) => {
+    const at = path.join(root, tree);
+    try {
+      const lock = readReviewLock(at);
+      return !choosesSignOff(at) && (Object.values(lock.specs).some((rules) => Object.keys(rules).length > 0) || Object.keys(lock.contracts).length > 0);
+    } catch {
+      return false;
+    }
+  });
 }
 
 function pruneEmptyDirs(root: string, startDir: string) {
@@ -655,7 +671,8 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     }
   }
 
-  if ((!prevManifest || atMost(prevManifest.version, SIGN_OFF_NOTICE_THROUGH)) && !choosesSignOff(root) && recordsReviews(root)) warn(SIGN_OFF_NOTICE);
+  const unchosen = !prevManifest || atMost(prevManifest.version, SIGN_OFF_NOTICE_THROUGH) ? recordsReviewsUnchosen(root) : [];
+  if (unchosen.length) warn(signOffNotice(unchosen));
 
   const linked = dryRun ? [] : linkProjectAgents(root, warn);
   const doctorReport = dryRun ? undefined : await doctor(root);

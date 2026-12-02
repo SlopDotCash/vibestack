@@ -152,13 +152,21 @@ jobs:
             options+=(--only)
           fi
           if [[ -f packages/vibestack/src/spec.ts ]]; then spec=(node packages/vibestack/src/spec.ts); else spec=(pnpm exec spec); fi
-          others=()
-          for task in "${tasks[@]}"; do [[ $task == check ]] || others+=("$task"); done
-          status=0
-          "${spec[@]}" tasks "${others[@]}" --continue=dependencies-successful --summarize "${options[@]}" || status=$?
-          if (( ${#others[@]} < ${#tasks[@]} )); then
-            "${spec[@]}" tasks check --only --continue --summarize "${options[@]}" -- --frozen || status=$?
+          run() { "${spec[@]}" tasks "$@" --summarize "${options[@]}"; }
+          if [[ " ${tasks[*]} " != *" check "* ]]; then run "${tasks[@]}" --continue=dependencies-successful; exit; fi
+          prepare=() rest=()
+          for task in "${tasks[@]}"; do
+            case $task in check) ;; //#*) rest+=("$task") ;; *) prepare+=("$task") ;; esac
+          done
+          if ! run "${prepare[@]}" --continue=dependencies-successful; then
+            run "${rest[@]}" --continue=dependencies-successful
+            exit 1
           fi
+          "${spec[@]}" tasks check --only --continue --summarize "${options[@]}" -- --frozen & checks=$!
+          run "${rest[@]}" --only --continue & others=$!
+          status=0
+          wait $checks || status=1
+          wait $others || status=1
           exit $status
       - id: publish-tool-selftest
         if: >-
