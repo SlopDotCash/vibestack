@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { findWorktree, normalizeOrigin } from "../machine.ts";
-import { parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
+import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { decodeFromBox, decodeToBox, encode, lineReader, type FromBox, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
 
@@ -150,6 +150,8 @@ describe("project", () => {
     expect(parseRemoteProject({ memoryGB: 8, memoryGb: 4 }, "x", "lenient")).toEqual({ memoryGb: 4 });
     expect(() => parseRemoteProject({ env: ["NOT VALID"] }, "x", "strict")).toThrow(/env/);
     expect(() => parseRemoteProject({ include: ["../secrets"] }, "x", "strict")).toThrow(/include/);
+    expect(() => parseRemoteProject({ node: "26" }, "x", "strict")).toThrow(/node must be an exact version/);
+    expect(parseRemoteProject({ node: "26.14.0" }, "x", "strict")).toEqual({ node: "26.14.0" });
   });
 
   it("derives per-command requirements, later layers winning", () => {
@@ -161,6 +163,8 @@ describe("project", () => {
     expect(requirementsFor(layers, "dev").watch).toBe(false);
     expect(requirementsFor(layers, "deploy").local).toBe(true);
     expect(requirementsFor([], null).setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline"]);
+    expect(requirementsFor([], null).node).toBe(BOX_NODE);
+    expect(requirementsFor([{ node: "26.14.0" }], null).node).toBe("26.14.0");
   });
 
   it("routes pnpm bookkeeping locally and everything else to the box", () => {

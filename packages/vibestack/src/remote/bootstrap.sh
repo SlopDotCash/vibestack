@@ -44,21 +44,31 @@ cmd_bootstrap() {
       note "skipping ${optional[*]}: no apt-get with passwordless sudo"
     fi
   fi
-  if [ -x "$HOME/.vibestack/node/bin/node" ]; then have="$("$HOME/.vibestack/node/bin/node" -v)"; fi
-  # Same major as the laptop is enough: following every patch release would
-  # reinstall Node and pnpm, and so every box's node_modules, after each update.
-  if [ "${have%%.*}" != "${want%%.*}" ]; then
+  # Each exact version lives in its own directory, ~/.vibestack/node-<version>;
+  # ~/.vibestack/node links to the one the agent runs on. A directory left by
+  # an older bootstrap moves beside the others, so a running command keeps its files.
+  local node_home="$HOME/.vibestack/node-${want#v}"
+  if [ -d "$HOME/.vibestack/node" ] && ! [ -L "$HOME/.vibestack/node" ]; then
+    have="$("$HOME/.vibestack/node/bin/node" -v 2>/dev/null || true)"
+    if [[ "$have" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && ! [ -e "$HOME/.vibestack/node-${have#v}" ]; then
+      mv "$HOME/.vibestack/node" "$HOME/.vibestack/node-${have#v}"
+    else
+      rm -rf "$HOME/.vibestack/node"
+    fi
+  fi
+  if ! [ -x "$node_home/bin/node" ]; then
     case "$(uname -m)" in x86_64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) die "unsupported arch $(uname -m)" ;; esac
     note "installing node $want ($arch)"
     local tmp; tmp="$(mktemp -d)"
     curl -fsSL "https://nodejs.org/dist/$want/node-$want-linux-$arch.tar.xz" | tar -xJ -C "$tmp"
-    rm -rf "$HOME/.vibestack/node" && mv "$tmp/node-$want-linux-$arch" "$HOME/.vibestack/node" && rm -rf "$tmp"
+    rm -rf "$node_home" && mv "$tmp/node-$want-linux-$arch" "$node_home" && rm -rf "$tmp"
   fi
+  ln -sfn "node-${want#v}" "$HOME/.vibestack/node"
   # Node 25+ no longer bundles corepack. pnpm 10 switches itself to the
   # version a project's packageManager field pins.
-  if ! [ -x "$HOME/.vibestack/node/bin/pnpm" ]; then
+  if ! [ -x "$node_home/bin/pnpm" ]; then
     note "installing pnpm"
-    "$HOME/.vibestack/node/bin/npm" install -g --silent pnpm@10 >&2
+    "$node_home/bin/npm" install -g --silent pnpm@10 >&2
   fi
   # Nor corepack, which `corepack pnpm@<version>` needs on plain SSH boxes. Its
   # package also ships a pnpm bin, so it gets its own prefix and only

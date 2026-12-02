@@ -11,7 +11,7 @@ import {
   cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, readMarker, readProject, readState, withLocalLock, writeState,
   type MachineConfig, type Worktree,
 } from "./machine.ts";
-import { boxRequirements, requirementsFor, type RemoteProject, type Requirements } from "./project.ts";
+import { BOX_NODE, boxRequirements, requirementsFor, type RemoteProject, type Requirements } from "./project.ts";
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, git, snapshot, type Snapshot } from "./tree.ts";
@@ -26,7 +26,6 @@ export interface Invocation {
 }
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-const NODE_VERSION = Number(process.versions.node.split(".")[0]) >= 26 ? process.version : "v26.13.0";
 const dim = (text: string) => (process.stderr.isTTY ? `\u001b[2m${text}\u001b[0m` : text);
 export const note = (text: string): void => { process.stderr.write(dim(`[remote] ${text}`) + "\n"); };
 /** VIBESTACK_REMOTE_DEBUG=1 traces frames and phases with milliseconds since start. */
@@ -68,7 +67,7 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean) {
   if (!force && known?.agent === agent && known.homeFiles === homeDigest) return;
   note(`preparing box ${box.name}`);
   const bootstrap = fs.readFileSync(files.find((file) => path.basename(file) === "bootstrap.sh")!);
-  const boot = await sshRun(box.ssh, shellQuote(["bash", "-s", "--", NODE_VERSION, os.homedir()]), { input: bootstrap });
+  const boot = await sshRun(box.ssh, shellQuote(["bash", "-s", "--", `v${BOX_NODE}`, os.homedir()]), { input: bootstrap });
   if (boot.code !== 0) throw new Error(`box bootstrap failed: ${boot.stderr.trim().split("\n").slice(-3).join(" ")}`);
   const tar = await tarFiles(files.map((file) => [file, path.basename(file)]));
   const target = `.vibestack/agent/${agent}`;
