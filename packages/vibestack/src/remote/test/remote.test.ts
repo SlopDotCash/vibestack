@@ -868,29 +868,31 @@ describe("run links", () => {
   }
 
   it("leaves lazy outputs on the box, says once what stayed and how to pull it, and hands over on a pull only the ones asked for", async () => {
-    const { home, bare, request } = boxFor("true", [], { ".gitignore": "gen/\n" });
-    const run = (runId: string, script: string, delivered: string | null) => finish(home, runId, { ...request, delivered, argv: ["sh", "-c", script] });
+    const { home, bare, request } = boxFor("true", [], { ".gitignore": "gen/\ncoverage/\n" });
+    const needs = { ...request.needs, lazyOutputs: [...request.needs.lazyOutputs, "coverage/**"] };
+    const run = (runId: string, script: string, delivered: string | null) => finish(home, runId, { ...request, needs, delivered, argv: ["sh", "-c", script] });
     const changed = (base: string, result: string) => git(bare, "diff", "--name-only", base, result).split("\n").filter(Boolean);
     const stayed = (err: string) => err.split("\n").filter((line) => line.includes("stayed on the box"));
 
-    const first = await run("lazy-1", "mkdir -p gen/traces/t && echo model > gen/model.ts && echo one > gen/traces/t/1.json && echo two > gen/traces/t/2.json", null);
+    const first = await run("lazy-1", "mkdir -p gen/traces/t coverage && echo model > gen/model.ts && echo one > gen/traces/t/1.json && echo two > gen/traces/t/2.json && echo coverage > coverage/report.json", null);
     expect(first.result && changed(first.result.base, first.result.result)).toEqual(["gen/model.ts"]);
-    expect(stayed(first.err)).toEqual(["[remote] 2 files (1 kB) matching gen/traces/** stayed on the box; `vsr pull` brings them all back, `vsr pull '<glob>'` the ones it matches"]);
+    expect(stayed(first.err)).toEqual(["[remote] 3 files (1 kB) matching coverage/**, gen/traces/** stayed on the box; `vsr pull` brings them all back, `vsr pull '<glob>'` the ones it matches"]);
 
     const second = await run("lazy-2", "true", first.result!.result);
     expect({ result: second.result, stayed: stayed(second.err) }).toEqual({ result: null, stayed: [] });
 
     const third = await run("lazy-3", "echo three > gen/traces/t/3.json && echo again > gen/model.ts", first.result!.result);
     expect(third.result && changed(third.result.base, third.result.result)).toEqual(["gen/model.ts"]);
-    expect(stayed(third.err)).toEqual([expect.stringContaining("[remote] 3 files (1 kB) matching gen/traces/** stayed on the box")]);
+    expect(stayed(third.err)).toEqual([expect.stringContaining("[remote] 4 files (1 kB) matching coverage/**, gen/traces/** stayed on the box")]);
 
     const pull = (...globs: string[]) => {
-      const out = JSON.parse(execFileSync(process.execPath, [BOX, "pull", "r", "k"], { env: { ...process.env, HOME: home }, input: JSON.stringify({ globs, needs: request.needs }), encoding: "utf8" })) as { base?: string; result?: string; ref?: string; files: number };
+      const out = JSON.parse(execFileSync(process.execPath, [BOX, "pull", "r", "k"], { env: { ...process.env, HOME: home }, input: JSON.stringify({ globs, needs }), encoding: "utf8" })) as { base?: string; result?: string; ref?: string; files: number };
       return { files: out.files, names: out.base && out.result ? changed(out.base, out.result) : [], ref: out.ref };
     };
     expect(pull("gen/traces/t/1*")).toMatchObject({ files: 1, names: ["gen/traces/t/1.json"] });
+    expect(pull("coverage/*")).toMatchObject({ files: 1, names: ["coverage/report.json"] });
     const all = pull();
-    expect(all).toMatchObject({ files: 3, names: ["gen/traces/t/1.json", "gen/traces/t/2.json", "gen/traces/t/3.json"] });
+    expect(all).toMatchObject({ files: 4, names: ["coverage/report.json", "gen/traces/t/1.json", "gen/traces/t/2.json", "gen/traces/t/3.json"] });
     expect(git(bare, "show", `${all.ref}:gen/traces/t/3.json`)).toBe("three");
     expect(pull("gen/model.ts", "a.txt")).toEqual({ files: 0, names: [], ref: undefined });
   }, 300_000);
@@ -1669,7 +1671,7 @@ esac
   }, 300_000);
 
   it.runIf(process.platform === "linux")("forwards a watched port immediately and skips short-lived non-watch ports", async () => {
-    const { home, request } = boxFor(`${process.execPath} -e "require('net').createServer().listen(0, '127.0.0.1', () => console.log('up')); setTimeout(() => {}, 2500)"`);
+    const { home, request } = boxFor(`${process.execPath} -e "const server = require('node:net').createServer().listen(0, '127.0.0.1', () => console.log('up')); setTimeout(() => server.close(), 2500)"`);
     const check = await startRun(home, "port-1", request);
     await until(() => check.find("exit"), "the check to end");
     expect({ up: text(check.frames()), port: check.find("port") }).toEqual({ up: "up\n", port: undefined });

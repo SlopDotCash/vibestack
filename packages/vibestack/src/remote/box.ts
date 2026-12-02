@@ -1128,7 +1128,7 @@ async function pull(repoKey: string, key: string) {
   const wt = fs.existsSync(owned) ? fs.readFileSync(owned, "utf8") : "";
   if (!wt || !fs.existsSync(path.join(wt, ".git"))) { process.stdout.write(JSON.stringify({ files: 0 }) + "\n"); return; }
   await withLock(stateDir, async () => {
-    const held = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...needs.include, ...needs.outputs], maxFileBytes: MAX_FILE_BYTES });
+    const held = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...needs.include, ...needs.outputs, ...needs.lazyOutputs], maxFileBytes: MAX_FILE_BYTES });
     const empty = (await git(bare, ["mktree"], { input: "" })).toString().trim();
     const asked = await overlay(bare, empty, held.commit, (d) => !returnsToLaptop(needs, d.path) && (!globs.length || globs.some((glob) => path.matchesGlob(d.path, glob))));
     if (!asked.taken.length) { process.stdout.write(JSON.stringify({ files: 0 }) + "\n"); return; }
@@ -1390,7 +1390,7 @@ async function serve(session: Session) {
   // worktree's, not this job's: another command may have moved the worktree since this one started, and a
   // result against this job's own state would report that move as this command's output.
   await withLock(stateDir, async () => {
-    const result = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...run.needs.include, ...run.needs.outputs], maxFileBytes: MAX_FILE_BYTES });
+    const result = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...run.needs.include, ...run.needs.outputs, ...run.needs.lazyOutputs], maxFileBytes: MAX_FILE_BYTES });
     const at = worktreeAt(run.key) ?? { state: current, delivered: run.delivered };
     // The laptop holds that state plus the outputs it last applied, which it never sends back. One predicate,
     // returnsToLaptop, decides both what that base holds and what the result brings: a lazy output is in neither.
