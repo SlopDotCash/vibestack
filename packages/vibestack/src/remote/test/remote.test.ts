@@ -3,6 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
@@ -291,13 +292,15 @@ describe("wire", () => {
     expect(decodeFromBox(encode({ t: "stay-on", by: "laptop", why: "exit 1" }, 7))).toEqual({ n: 7, frame: { t: "stay-on", by: "laptop", why: "exit 1" } });
     expect(() => decodeFromBox(encode({ t: "stay-on", by: "nobody" as "self", why: "" }, 7))).toThrow();
     const run: RunRequest = {
-      agent: "a", repoKey: "r", key: "k", worktree: "/w", cwd: "", origin: null, originToken: null, state: sha, tree: sha, head: null, delivered: null,
-      argv: ["pnpm", "check"], script: "check", env: {}, needs: requirementsFor([], "check"), job: jobKey("ab"), stayOn: { argv: ["boat", "extend"], everyMs: 600_000, idleMs: 1_800_000 },
+      agent: "a", repoKey: "r", key: "k", worktree: "/w", home: "/h", cwd: "", origin: null, originToken: null, state: sha, tree: sha, head: null, delivered: null,
+      argv: ["pnpm", "check"], script: "check", env: {}, needs: requirementsFor([], "check"), job: jobKey("ab"), stayOn: { argv: ["boat", "extend"], everyMs: 600_000, idleMs: 1_800_000 }, packs: null,
     };
     expect(decodeToBox(encode({ t: "start", run }, 1))).toEqual({ n: 1, frame: { t: "start", run } });
     const start = (changed: Record<string, unknown>) => JSON.stringify({ n: 1, t: "start", run: { ...run, ...changed } });
     expect(() => decodeToBox(start({ job: "short" }))).toThrow();
     expect(() => decodeToBox(start({ tree: "short" }))).toThrow();
+    expect(() => decodeToBox(start({ home: 42 }))).toThrow();
+    expect(() => decodeToBox(start({ packs: { apiUrl: "https://x", token: "t", mode: "off" } }))).toThrow();
     expect(() => decodeToBox(start({ stayOn: { argv: [], everyMs: 1, idleMs: 1 } }))).toThrow();
     expect(() => decodeToBox(start({ needs: { ...run.needs, lifetime: { kind: "service" } } }))).toThrow();
     expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/heads/main" }, 1))).toThrow();
@@ -757,17 +760,25 @@ describe("run links", () => {
     expect([lines(path.join(home, "curl-calls")), fs.readdirSync(path.join(home, ".vibestack")).filter((name) => name.includes(".part-"))]).toEqual([["none"], []]);
   }, 600_000);
 
+  async function withServer(handler: http.RequestListener, body: (apiUrl: string) => Promise<void>) {
+    const worker = http.createServer(handler);
+    await new Promise<void>((resolve) => worker.listen(0, "127.0.0.1", resolve));
+    try {
+      await body(`http://127.0.0.1:${(worker.address() as { port: number }).port}`);
+    } finally {
+      worker.closeAllConnections();
+      await new Promise((resolve) => worker.close(resolve));
+    }
+  }
+
   it("gives a run the box token even beside a write token, and no shared cache at all, said once, when the cache worker refuses it", async () => {
     const tokens = { box: "boxer-".padEnd(48, "b"), write: "writer-".padEnd(48, "w") };
     const asked: string[] = [];
     let accepts = true;
-    const worker = http.createServer((req, res) => {
+    await withServer((req, res) => {
       asked.push(`${req.method} ${req.url} ${req.headers.authorization}`);
       res.writeHead(accepts ? 200 : 401).end("{}");
-    });
-    await new Promise<void>((resolve) => worker.listen(0, "127.0.0.1", resolve));
-    try {
-      const apiUrl = `http://127.0.0.1:${(worker.address() as { port: number }).port}`;
+    }, async (apiUrl) => {
       const { home, request } = boxFor('echo "token=${TURBO_TOKEN:-none} api=${TURBO_API:-none}"', [], { "turbo.json": JSON.stringify({ remoteCache: { apiUrl } }) });
       write(home, ".config/vibestack/turbo-cache.json", JSON.stringify({ apiUrl, writeToken: tokens.write, boxToken: tokens.box }));
       const runCache = async (runId: string) => {
@@ -781,11 +792,47 @@ describe("run links", () => {
       expect(await runCache("cache-2")).toEqual({ out: "token=none api=none\n", said: [expect.stringMatching(/^\[remote\] the shared cache at .* does not accept this machine's boxToken: this run uses no remote Turbo cache and shares no spec results/)] });
       expect(asked.filter((line) => line.includes("/status"))).toEqual(Array(2).fill(`GET /v8/artifacts/status?slug=vibestack Bearer ${tokens.box}`));
       expect(asked.slice(beforeRefused)).toEqual([`GET /v8/artifacts/status?slug=vibestack Bearer ${tokens.box}`]);
-    } finally {
-      worker.closeAllConnections();
-      await new Promise((resolve) => worker.close(resolve));
-    }
+    });
   }, 300_000);
+
+  it("publishes spec results to the shared cache after exit and pulls them into a fresh box before its first run", async () => {
+    const stored = new Map<string, Buffer>();
+    await withServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        const body = Buffer.concat(chunks);
+        const route = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+        if (route === "/v8/artifacts/status") { res.writeHead(200).end("{}"); return; }
+        if (route === "/v8/artifacts" && req.method === "POST") {
+          const { hashes } = JSON.parse(body.toString("utf8")) as { hashes: string[] };
+          res.writeHead(200).end(JSON.stringify(Object.fromEntries(hashes.map((h) => [h, stored.has(h) ? { size: stored.get(h)!.length } : null]))));
+          return;
+        }
+        const hash = route.match(/^\/v8\/artifacts\/([^/]+)$/)?.[1];
+        if (!hash) { res.writeHead(404).end(); return; }
+        if (req.method === "PUT") { stored.set(hash, body); res.writeHead(200).end("{}"); return; }
+        const hit = stored.get(hash);
+        if (!hit) { res.writeHead(404).end(); return; }
+        res.writeHead(200, { "Content-Length": String(hit.length) }).end(hit);
+      });
+    }, async (apiUrl) => {
+      const token = "boxer-".padEnd(48, "b");
+      const entryName = "simulate-0123456789abcdef01234567.json.zst";
+      const payload = zstdCompressSync(Buffer.from(`${JSON.stringify({ stage: "simulate", parts: {} })}\n${JSON.stringify({ ok: true })}`)).toString("base64");
+      const boxA = boxFor(`mkdir -p .spec-cache && printf '%s' '${payload}' | base64 -d > .spec-cache/${entryName}`);
+      const first = await finish(boxA.home, "pack-a", { ...boxA.request, packs: { apiUrl, token, mode: "rw" } }, { BOAT_ID: "box-a" });
+      expect(first.record).toMatchObject({ exitCode: 0, warm: { seeded: 0, harvested: 1 } });
+      await until(() => (runsLeft(boxA.home).length === 0 ? true : undefined), "box A owner to finish publishing packs");
+
+      const boxB = boxFor(`test -f .spec-cache/${entryName} && echo hit`);
+      const second = await finish(boxB.home, "pack-b", { ...boxB.request, packs: { apiUrl, token, mode: "r" } }, { BOAT_ID: "box-b" });
+      await until(() => (runsLeft(boxB.home).length === 0 ? true : undefined), "box B owner to exit");
+      expect(second.out).toBe("hit\n");
+      expect(second.record).toMatchObject({ exitCode: 0, warm: { seeded: 1, pulled: 1 } });
+    });
+  }, 300_000);
+
   it("runs none of the user's commands for a client that never acknowledged the run", async () => {
     const { home, request, worktree } = boxFor("touch ran", ["touch setup-ran"]);
     const first = await startRun(home, "gate-1", request, false);

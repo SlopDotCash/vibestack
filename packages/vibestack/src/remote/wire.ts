@@ -186,9 +186,12 @@ function isLifetime(value: unknown): value is Lifetime {
 const isStayOn = (value: unknown): value is StayOn => isRecord(value) && Array.isArray(value.argv) && value.argv.length > 0 &&
   value.argv.every((arg) => typeof arg === "string") && isMs(value.everyMs) && isMs(value.idleMs);
 
+const isPackRemote = (value: unknown): value is PackRemote =>
+  isRecord(value) && typeof value.apiUrl === "string" && typeof value.token === "string" && (value.mode === "rw" || value.mode === "r");
+
 function isRunRequest(run: unknown): run is RunRequest {
-  return isRecord(run) && isSha(run.state) && isSha(run.tree) && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job) && (run.stayOn === null || isStayOn(run.stayOn)) &&
-    isRecord(run.needs) && isLifetime(run.needs.lifetime);
+  return isRecord(run) && isSha(run.state) && isSha(run.tree) && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
+    && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs)) && isRecord(run.needs) && isLifetime(run.needs.lifetime);
 }
 
 function toBox(frame: Record<string, unknown>): ToBox {

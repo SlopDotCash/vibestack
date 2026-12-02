@@ -171,6 +171,7 @@ class Session {
   }
 
   send(frame: FromBox) {
+    if (this.closed) return;
     if (frame.t === "out" || frame.t === "err") this.lastProgressAt = Date.now();
     if (frame.t === "exit") this.exitCode = frame.record.exitCode;
     this.journal.append(frame);
@@ -864,10 +865,12 @@ async function serve(session: Session) {
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
   const depot = openDepot(run.home, wt);
   const [shared, nodeBin] = await Promise.all([sharedCache(run, wt), ensureNode(run.needs.node)]);
+  if (session.cancelled) return stop();
   const tools = depotEnv({ depot, repoKey: run.repoKey, nodeBin, path: PATH });
   const compileCache = process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache");
   const env: NodeJS.ProcessEnv = { ...process.env, NODE_COMPILE_CACHE: compileCache, ...tools, ...shared.turbo, ...systemChrome(), ...run.env, PATH: tools.PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
   const initial = await pullPool({ depot, repoKey: run.repoKey, node: run.needs.node, packs: shared.packs, say });
+  if (session.cancelled) return stop();
   const seeded = seedPool(depotPaths(depot, run.repoKey).pool, wt, depot.store);
   // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
   const setupEnv = { ...env, CI: env.CI ?? "true" };
@@ -1055,6 +1058,7 @@ async function own(runId: string) {
   await job.released;
   server.close();
   await job.close();
+  active = null;
   job.journal.close();
   if (job.discard) forgetJob(runId);
   fs.rmSync(socketOf(runId), { force: true });
