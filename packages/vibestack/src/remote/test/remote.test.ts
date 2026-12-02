@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { OLDER_IMAGE } from "../adopt.ts";
 import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { jobKey as jobKeyOf } from "../client.ts";
@@ -649,6 +650,81 @@ describe("run links", () => {
     expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "failed", exitCode: 127 });
     first.send({ t: "bye" }, 2);
     await first.closed;
+  }, 300_000);
+
+  /** One of the box agent's one-shot commands (`adopt`, `seal`), as the client runs them over ssh. */
+  const onBox = (home: string, ...args: string[]): unknown =>
+    JSON.parse(execFileSync(process.execPath, [BOX, ...args], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
+
+  it("says after each run what the box holds, seals it only when nothing is still writing, and has a box that woke as a copy of it keep the depot, the repository and the provision record while it drops the other worktree, every run and the saved box's claims on the ledger, also when it was stopped midway", async () => {
+    const entry = "simulate-0123456789abcdef01234567.json.zst";
+    const { home, bare, request, worktree } = boxFor(`mkdir -p .spec-cache && echo s > .spec-cache/${entry}; ${GATE}`, ["touch setup-ran"]);
+    const seal = (key: string) => onBox(home, "seal", "bx-a", "r", key, process.versions.node, home);
+    const adopt = (name: string) => onBox(home, "adopt", name, "k2");
+    const depot = path.join(home, ".vibestack-depot");
+    const refs = () => git(bare, "for-each-ref", "--format=%(refname)", "refs/vs/").split("\n").map((ref) => ref.split("/")[2]);
+    expect(onBox(home, "adopt", "bx-a", "k")).toEqual({ from: null, removed: [] });
+
+    const first = await startRun(home, "img-1", request);
+    await until(() => (fs.existsSync(path.join(worktree, ".spec-cache", entry)) ? true : undefined), "the check to write its result");
+    expect(seal("k")).toEqual({ facts: null, busy: 1 });
+    fs.writeFileSync(path.join(worktree, "go"), "");
+    const exit = await until(() => first.find("exit"), "the exit frame");
+    // Its client never collects it: the result waits on the saved box, and would in a copy.
+    first.child.kill("SIGKILL");
+    await until(() => (owned(home, "img-1") ? undefined : true), "the check's owner to leave");
+    const second = await finish(home, "img-2", { ...request, key: "k2", worktree: path.join(home, "wt2"), argv: ["sh", "-c", `test -f .spec-cache/${entry}`] });
+    const facts = { setup: expect.stringMatching(/^[0-9a-f]{24}$/) as string, provision: "", node: process.versions.node, specResults: 1, depot };
+    expect([exit.frame.t === "exit" && exit.frame.record.facts, second.record]).toEqual([facts, expect.objectContaining({ exitCode: 0, facts })]);
+    expect(seal("k2")).toEqual({ busy: 0, facts: second.record!.facts });
+
+    const pack = { sha256: "c".repeat(64), bytes: 9, entries: 1, at: "2026-11-30T00:00:00.000Z" };
+    write(depot, "spec/r/ledger.json", JSON.stringify({ imported: { ["d".repeat(64)]: "2026-11-29T00:00:00.000Z" }, published: [pack], fresh: [`.spec-cache/${entry}`], box: "bx-a" }));
+    write(depot, "provisioned/r.json", JSON.stringify({ commands: "c", locks: ["l"], tools: [".quint/x", "dpkg 1 2"], at: "2026-11-30T00:00:00.000Z" }));
+    expect([fs.readdirSync(path.join(home, ".vibestack", "state")).sort(), runsLeft(home).includes("img-1"), [...new Set(refs())].sort()]).toEqual([["k", "k2"], true, ["k", "k2"]]);
+
+    expect(adopt("bx-b")).toEqual({ from: "bx-a", removed: [worktree] });
+    const left = () => ({
+      state: fs.readdirSync(path.join(home, ".vibestack", "state")), worktrees: [fs.existsSync(worktree), read(path.join(home, "wt2"), `.spec-cache/${entry}`)],
+      runs: runsLeft(home), refs: [...new Set(refs())], pool: fs.readdirSync(path.join(depot, "spec", "r", ".spec-cache")), provisioned: fs.existsSync(path.join(depot, "provisioned", "r.json")),
+      ledger: JSON.parse(read(depot, "spec/r/ledger.json")) as Record<string, unknown>,
+    });
+    const adopted = {
+      state: ["k2"], worktrees: [false, "s\n"], runs: [], refs: ["k2"], pool: [entry], provisioned: true,
+      ledger: { imported: { ["d".repeat(64)]: "2026-11-29T00:00:00.000Z", [pack.sha256]: expect.stringMatching(/^20/) as string }, published: [], fresh: [], box: "bx-a" },
+    };
+    expect(left()).toEqual(adopted);
+    expect([adopt("bx-b"), seal("k2")]).toEqual([{ from: null, removed: [] }, { busy: 0, facts: { ...second.record!.facts, provision: expect.stringMatching(/^[0-9a-f]{24}$/) as string } }]);
+
+    // Stopped before it recorded its name: what the saved box left is still there, and the next call finishes.
+    write(home, ".vibestack/box", "bx-a");
+    write(home, "vs/k3/a.txt", "a\n");
+    write(home, ".vibestack/state/k3/owned", path.join(home, "vs", "k3"));
+    write(home, ".vibestack/runs/old-1/job.json", JSON.stringify({ s: "finished", startedAt: 1, at: 2, exitCode: 0, info: { job: jobKey("9"), key: "k2", cwd: "", script: null, argv: ["true"], tree: request.tree, kind: "result", client: "c" } } satisfies JobState));
+    write(home, `.vibestack/runs/by-job/${jobKey("9")}`, "old-1");
+    expect([adopt("bx-b"), left(), read(home, ".vibestack/box")]).toEqual([{ from: "bx-a", removed: [path.join(home, "vs", "k3")] }, adopted, "bx-b"]);
+
+    // A box that never recorded a name and holds only its own worktree is no copy: it keeps everything.
+    fs.rmSync(path.join(home, ".vibestack", "box"));
+    expect([adopt("bx-c"), left(), read(home, ".vibestack/box")]).toEqual([{ from: null, removed: [] }, adopted, "bx-c"]);
+
+    // A copy of an image saved before boxes recorded their names, which then served its own worktree for a while: the
+    // other worktree, its runs and the saved box's packs go; this worktree's runs and the results it has yet to publish stay.
+    fs.rmSync(path.join(home, ".vibestack", "box"));
+    write(home, "vs/k4/a.txt", "a\n");
+    write(home, ".vibestack/state/k4/owned", path.join(home, "vs", "k4"));
+    const finished = (runId: string, seed: string, key: string) => {
+      write(home, `.vibestack/runs/${runId}/job.json`, JSON.stringify({ s: "finished", startedAt: 1, at: 2, exitCode: 0, info: { job: jobKey(seed), key, cwd: "", script: null, argv: ["true"], tree: request.tree, kind: "result", client: "c" } } satisfies JobState));
+      write(home, `.vibestack/runs/by-job/${jobKey(seed)}`, runId);
+    };
+    finished("own-1", "a", "k2");
+    finished("old-2", "b", "k4");
+    const pack2 = { ...pack, sha256: "e".repeat(64) };
+    write(depot, "spec/r/ledger.json", JSON.stringify({ imported: {}, published: [pack2], fresh: [`.spec-cache/${entry}`] }));
+    expect([adopt("bx-d"), left(), read(home, ".vibestack/box")]).toEqual([{ from: OLDER_IMAGE, removed: [path.join(home, "vs", "k4")] }, {
+      ...adopted, runs: ["own-1", jobKey("a")],
+      ledger: { imported: { [pack2.sha256]: expect.stringMatching(/^20/) as string }, published: [], fresh: [`.spec-cache/${entry}`] },
+    }, "bx-d"]);
   }, 300_000);
 
   it("brings outputs back once, and a run's outputs survive the pruning of older runs", async () => {

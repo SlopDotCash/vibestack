@@ -106,6 +106,12 @@ export function openDepot(home: string, worktree: string, state = ROOT): Depot {
   return { root, store };
 }
 
+/** The depots this box has: the one a probe placed under a laptop's home, and its own fallback. */
+export function depotRoots(state = ROOT): string[] {
+  const probed = readProbe(path.join(state, "depot.json"))?.root;
+  return [...new Set([...(probed ? [probed] : []), path.join(state, "depot")])].filter((root) => fs.existsSync(root));
+}
+
 /** Worktree-relative directories down to `depth` levels below `root` ("" for itself), outside node_modules and .git. */
 export function dirsUnder(root: string, depth: number): string[] {
   const out: string[] = [];
