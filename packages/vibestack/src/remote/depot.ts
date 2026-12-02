@@ -8,6 +8,7 @@
 //   <depot>/spec/<repoKey>/<slug>/<entry>   spec results; <slug> is the cache directory's worktree path, "/" as "~"
 //   <depot>/spec/<repoKey>/ledger.json      what the pool shared with other boxes
 //   <depot>/provisioned/<repoKey>.json      what provision installed
+//   <depot>/cache/                          the commands' XDG_CACHE_HOME: what provision installs there (Dafny, Playwright's browsers)
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -46,6 +47,8 @@ export const depotPaths = (depot: Depot, repoKey: string) => ({
   pool: path.join(depot.root, "spec", repoKey),
   ledger: path.join(depot.root, "spec", repoKey, "ledger.json"),
   provisioned: path.join(depot.root, "provisioned", `${repoKey}.json`),
+  /** The commands' cache home: boat drops what a box adds to ~/.cache when it stops, and a provision record must not outlive what it installed. */
+  cache: path.join(depot.root, "cache"),
   /** Held while the store is pruned; an install passes through it first. */
   storeLock: path.join(depot.root, "pnpm-store.lock"),
 });
@@ -147,12 +150,13 @@ export function turboCache(worktree: string, home = HOME): BoxCache | null {
   return dirsUnder(worktree, 3).some(names) ? cache : null;
 }
 
-/** The environment every setup, provision and command of the worktree runs with: the depot's stores and the pinned Node first on PATH. */
+/** The environment every setup, provision and command of the worktree runs with: the depot's stores and cache home, and the pinned Node first on PATH. */
 export function depotEnv(want: { readonly depot: Depot; readonly repoKey: string; readonly nodeBin: string; readonly path: string }): Record<string, string> & { PATH: string } {
   const paths = depotPaths(want.depot, want.repoKey);
   return {
     npm_config_store_dir: paths.store,
     TURBO_CACHE_DIR: paths.turbo,
+    XDG_CACHE_HOME: paths.cache,
     PATH: `${want.nodeBin}:${want.path}`,
   };
 }
@@ -301,8 +305,8 @@ export interface Upkeep {
   readonly env: NodeJS.ProcessEnv;
 }
 
-/** After a run, for the next ones: the depot's daily trim, with it what an upgraded box no longer reads, and the pnpm store's weekly prune. */
+/** After a run, for the next ones: the depot's daily trim, with it what an upgraded box no longer reads while no other job runs, and the pnpm store's weekly prune. */
 export async function upkeep(want: Upkeep, now = Date.now()): Promise<void> {
-  if ((await gcDepot(want.depot.root, now))?.finished) forgetOldState(want.home, want.state);
+  if ((await gcDepot(want.depot.root, now))?.finished && want.alone()) forgetOldState(want.home, want.state);
   await pruneStore(want.depot, want.repoKey, now, want.alone, want.env);
 }

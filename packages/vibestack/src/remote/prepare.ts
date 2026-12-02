@@ -29,7 +29,6 @@ const RETRY_MS = 20_000;
 const PROVISION_LOCKS = 32;
 const LOCKFILE = /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/;
 const BOOTSTRAP = path.join(import.meta.dirname, "bootstrap.sh");
-const TOOL_HOMES = [".cache/ms-playwright", ".cache/vibestack", ".quint"];
 const RESTORE_WAIT_MS = 10 * 60_000;
 const RESTORE_POLL_MS = 3_000;
 const RESTORE_SAY_MS = 60_000;
@@ -79,16 +78,18 @@ export function provisionDue(record: ProvisionRecord | null, commands: string, l
 }
 
 /**
- * The directories, two levels deep, of ~/.cache/ms-playwright, ~/.cache/vibestack
- * and ~/.quint, plus the size and mtime of the dpkg status file. Directories
- * only: the files beside them are caches their tools prune. Directory metadata
- * only, so a disk that is still hydrating is never asked for file contents.
+ * The directories, two levels deep, of ms-playwright and vibestack in the
+ * commands' `cache` home and of ~/.quint, plus the size and mtime of the dpkg
+ * status file. Directories only: the files beside them are caches their tools
+ * prune. Directory metadata only, so a disk that is still hydrating is never
+ * asked for file contents.
  */
-export function toolFingerprint(home = HOME): string[] {
+export function toolFingerprint(cache: string, home = HOME): string[] {
   const dirs = (dir: string) => {
-    try { return fs.readdirSync(path.join(home, dir), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `${dir}/${entry.name}`); } catch { return []; }
+    try { return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name)); } catch { return []; }
   };
-  const tools = TOOL_HOMES.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)]));
+  const homes = [path.join(cache, "ms-playwright"), path.join(cache, "vibestack"), path.join(home, ".quint")];
+  const tools = homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)]));
   const dpkg = fs.statSync(DPKG_STATUS, { throwIfNoEntry: false });
   return [...tools, ...(dpkg ? [`dpkg ${dpkg.size} ${dpkg.mtimeMs}`] : [])].sort();
 }
@@ -199,14 +200,11 @@ function inputDigests(worktree: string, setupInputs: readonly string[], provisio
   const setup = createHash("sha256");
   const provision = createHash("sha256");
   const add = (hash: ReturnType<typeof createHash>, file: string, body: Buffer) => hash.update(file).update("\0").update(body).update("\0");
-  const locks = new Set<string>();
-  for (const file of expandInclude(worktree, setupInputs, { submodules: true })) {
+  const among = (file: string, globs: readonly string[]) => globs.some((glob) => path.matchesGlob(file, glob));
+  for (const file of expandInclude(worktree, [...setupInputs, ...provisionInputs], { submodules: true })) {
     const body = fs.readFileSync(path.join(worktree, file));
-    add(setup, file, body);
-    if (LOCKFILE.test(file)) { add(provision, file, body); locks.add(file); }
-  }
-  for (const file of expandInclude(worktree, provisionInputs, { submodules: true })) {
-    if (!locks.has(file)) add(provision, file, fs.readFileSync(path.join(worktree, file)));
+    if (among(file, setupInputs)) add(setup, file, body);
+    if ((LOCKFILE.test(file) && among(file, setupInputs)) || among(file, provisionInputs)) add(provision, file, body);
   }
   return { setup: setup.digest("hex").slice(0, 24), provision: provision.digest("hex").slice(0, 24) };
 }
@@ -278,20 +276,20 @@ export async function prepare(want: PrepareWant): Promise<PrepareFailure | null>
 async function provisionIfDue(want: PrepareWant, inputs: string): Promise<PrepareFailure | null> {
   const { provision, start } = want.run.needs;
   if (!provision.length) return null;
-  const file = depotPaths(want.depot, want.run.repoKey).provisioned;
+  const { provisioned: file, cache } = depotPaths(want.depot, want.run.repoKey);
   const commands = digest(...provision);
   const heard = path.join(want.stateDir, "provisioned");
   const mark = `boot ${want.boot}`;
   return withLock(path.join(path.dirname(file), "lock"), async () => {
     const recorded = readJson(file, parseProvision);
-    if (provisionDue(recorded, commands, inputs, toolFingerprint())) {
+    if (provisionDue(recorded, commands, inputs, toolFingerprint(cache))) {
       for (const command of provision) {
         want.phase("provision", command);
         const code = await patiently(want, "provision", command);
         if (code !== 0) return { phase: "provision", code };
       }
       const earlier = recorded?.commands === commands ? recorded.locks.filter((seen) => seen !== inputs) : [];
-      writeJson(file, { commands, locks: [inputs, ...earlier].slice(0, PROVISION_LOCKS), tools: toolFingerprint(), at: new Date().toISOString() } satisfies ProvisionRecord);
+      writeJson(file, { commands, locks: [inputs, ...earlier].slice(0, PROVISION_LOCKS), tools: toolFingerprint(cache), at: new Date().toISOString() } satisfies ProvisionRecord);
     } else if (fs.readFileSync(heard, { encoding: "utf8", flag: "a+" }) !== mark) {
       want.phase("provision", start.length ? "up to date" : "up to date; it does not run again after a restart, so what must (a database, a daemon) belongs in remote.start");
     }

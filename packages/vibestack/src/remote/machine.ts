@@ -164,7 +164,8 @@ export function loadMachine(): MachineConfig {
  * `{ "spec": "rw" | "r" | "off" }` is an error naming the file, never a grant: a mistyped "off" must not publish.
  */
 export function sharedCacheOf(raw: unknown, source: string): Pick<MachineConfig, "sharedCache"> {
-  const spec: unknown = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as { spec?: unknown }).spec : raw;
+  if (raw === undefined) return {};
+  const spec: unknown = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as { spec?: unknown }).spec : null;
   if (spec === undefined) return {};
   if (spec !== "rw" && spec !== "r" && spec !== "off") throw new Error(`${source}: sharedCache must be { "spec": "rw" | "r" | "off" }, not ${JSON.stringify(raw)}`);
   return { sharedCache: { spec } };

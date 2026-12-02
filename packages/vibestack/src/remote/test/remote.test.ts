@@ -692,7 +692,7 @@ describe("run links", () => {
 
   it("shares spec results between worktrees of a repository through the box's depot, from a failed run too and from a tool's own cache five directories down, never a test's scratch cache, takes a result a worktree made again, and says so in one line or none", async () => {
     const studio = "tools/vibestack/vibestack/studio";
-    const { home, request } = boxFor("true", [], { [`${studio}/package.json`]: "{}\n" });
+    const { home, request } = boxFor("true", [], { [`${studio}/package.json`]: "{}\n", ".gitignore": ".spec-cache/\n.cache/\n" });
     const hex = "0123456789abcdef01234567";
     const simulate = `simulate-${hex}.json.zst`;
     const action = `action-${hex}.json.zst`;
@@ -715,7 +715,7 @@ describe("run links", () => {
     expect((await finish(home, "spec-4", { ...request, key: "k3", worktree: path.join(home, "wt3"), argv: ["true"] })).warm).toEqual([]);
   }, 300_000);
 
-  it("runs only the setup steps a worktree has not run, then provision when its commands, a lockfile or a provision input changed, and start once per boot; says once per boot that provision was up to date; and names the list that failed", async () => {
+  it("runs only the setup steps a worktree has not run, then provision when its commands, a lockfile or a provision input changed, and start once per boot; says once per boot that provision was up to date, after a stop that dropped the box's ~/.cache too; and names the list that failed", async () => {
     const { home, request, advance, worktree } = boxFor("true", [], { "a.txt": "a\n", "pnpm-lock.yaml": "v1\n", "src/a.ts": "1\n", "tools/vibestack/doctor.ts": "dafny 4.11\n" });
     const log = path.join(home, "log");
     const says = (word: string) => `echo ${word} >> ${log}`;
@@ -763,6 +763,12 @@ describe("run links", () => {
     expect([unprovisioned.record?.exitCode, unprovisioned.err]).toEqual([7, expect.stringContaining("[remote] provision failed with exit 7")]);
     const unstarted = await next("setup-15", [install, says("B"), tools], doctor, [], ["exit 9"]);
     expect([unstarted.record?.exitCode, unstarted.err]).toEqual([9, expect.stringContaining("[remote] start failed with exit 9")]);
+
+    const dafny = `mkdir -p "\${XDG_CACHE_HOME:-$HOME/.cache}/vibestack/dafny/4.11" && ${says("D")}`;
+    await next("setup-16", [install, says("B"), tools], dafny, ["D"]);
+    fs.rmSync(path.join(home, ".cache"), { recursive: true, force: true });
+    anotherBoot();
+    expect((await next("setup-17", [install, says("B"), tools], dafny, ["S"])).phases).toEqual(["provision: up to date", `start: ${says("S")}`]);
   }, 900_000);
 
   it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks once per boot", async () => {
@@ -799,7 +805,7 @@ describe("run links", () => {
     const says = (word: string) => `echo ${word} >> ${log}`;
     const needs: Requirements = { ...request.needs, node: FAKE_NODE, setup: [says("A")], provision: [says("P")], start: [says("S")] };
     const install = { ...request, needs, argv: ["pnpm", "install"] };
-    const shows = "node -v; echo $npm_config_store_dir; echo $TURBO_CACHE_DIR; echo $TURBO_API $TURBO_TOKEN";
+    const shows = "node -v; echo $npm_config_store_dir; echo $TURBO_CACHE_DIR; echo $XDG_CACHE_HOME; echo $TURBO_API $TURBO_TOKEN";
 
     expect((await finish(home, "node-1", install, env)).record).toMatchObject({ exitCode: 0 });
     expect([lines(log), lines(path.join(home, "pnpm-calls")), lines(path.join(home, "curl-calls"))]).toEqual([[], ["-v", "install"], ["none"]]);
@@ -807,7 +813,7 @@ describe("run links", () => {
     expect(lines(log)).toEqual(["A"]);
     const shown = await finish(home, "node-3", { ...request, needs, argv: ["sh", "-c", shows] }, env);
     const depot = path.join(home, ".vibestack-depot");
-    expect(shown.out.split("\n")).toEqual([`v${FAKE_NODE}`, path.join(depot, "pnpm-store"), path.join(depot, "turbo", "r"), "https://cache.example box", ""]);
+    expect(shown.out.split("\n")).toEqual([`v${FAKE_NODE}`, path.join(depot, "pnpm-store"), path.join(depot, "turbo", "r"), path.join(depot, "cache"), "https://cache.example box", ""]);
     expect(lines(log)).toEqual(["A", "P", "S"]);
     const state = advance({ "pnpm-lock.yaml": "v2\n" });
     await finish(home, "node-4", { ...install, state }, env);
@@ -1246,12 +1252,12 @@ describe("depot", () => {
     }
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-home-"));
     dirs.push(home);
-    for (const file of [".cache/vibestack/installations/installed-0123456789abcdef01234567.json.zst", ".cache/vibestack/dafny/4.11.0/dafny/dafny", ".quint/rust-evaluator-1/quint_evaluator"]) write(home, file, "");
-    const homes = () => toolFingerprint(home).filter((tool) => !tool.startsWith("dpkg "));
+    for (const file of ["depot/cache/vibestack/installations/installed-0123456789abcdef01234567.json.zst", "depot/cache/vibestack/dafny/4.11.0/dafny/dafny", ".quint/rust-evaluator-1/quint_evaluator", ".cache/vibestack/dafny/4.11/dafny"]) write(home, file, "");
+    const homes = () => toolFingerprint(path.join(home, "depot", "cache"), home).filter((tool) => !tool.startsWith("dpkg ")).map((tool) => path.relative(home, tool));
     const held = homes();
-    expect(held).toEqual([".cache/vibestack/dafny", ".cache/vibestack/dafny/4.11.0", ".cache/vibestack/installations", ".quint/rust-evaluator-1"]);
-    fs.rmSync(path.join(home, ".cache/vibestack/installations"), { recursive: true });
-    fs.mkdirSync(path.join(home, ".cache/vibestack/installations"));
+    expect(held).toEqual([".quint/rust-evaluator-1", "depot/cache/vibestack/dafny", "depot/cache/vibestack/dafny/4.11.0", "depot/cache/vibestack/installations"]);
+    fs.rmSync(path.join(home, "depot/cache/vibestack/installations"), { recursive: true });
+    fs.mkdirSync(path.join(home, "depot/cache/vibestack/installations"));
     expect(homes()).toEqual(held);
   });
 
