@@ -37,7 +37,7 @@ export function projectLayers(worktree: Worktree): RemoteProject[] {
   return [marker?.project, readProject(worktree.path)].filter((layer): layer is RemoteProject => Boolean(layer));
 }
 
-/** Environment the run inherits: the project's named variables plus terminal hints. */
+/** Environment the run inherits: the project's named variables and terminal hints from the shell, then the values the project sets itself. */
 function runEnv(env: NodeJS.ProcessEnv, needs: Requirements): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of [...needs.envNames, "FORCE_COLOR", "NO_COLOR", "TERM", "CI", "DEBUG", "NODE_OPTIONS", "VIBESTACK_NIGHTLY"]) {
@@ -122,15 +122,14 @@ async function freePort(preferred: number): Promise<number> {
 }
 
 /**
- * Forwards box ports to this machine. The box side is `localhost`, so sshd reaches a server bound to ::1 or 127.0.0.1.
- * Only dev servers announce their URL: test runs start throwaway servers whose addresses are noise.
+ * Forwards a dev server's box ports to this machine and announces each URL. The box side is `localhost`, so sshd
+ * reaches a server bound to ::1 or 127.0.0.1. Only watch runs have one: a check's throwaway servers are never forwarded.
  */
 class Forwards {
   private readonly open = new Map<number, number>();
-  private readonly announce: boolean;
   /** Replaced when the run moves to a re-acquired box. */
   box: Box;
-  constructor(box: Box, announce: boolean) { this.box = box; this.announce = announce; }
+  constructor(box: Box) { this.box = box; }
   async add(remote: number) {
     if (this.open.has(remote)) return;
     const local = await freePort(remote).catch(() => null);
@@ -138,7 +137,7 @@ class Forwards {
     const spec = `localhost:${local}:localhost:${remote}`;
     if (!(await sshControl(this.box.ssh, "forward", ["-L", spec]))) return note(`could not forward port ${remote}`);
     this.open.set(remote, local);
-    if (this.announce) note(`http://localhost:${local}${local === remote ? "" : ` (box port ${remote})`}`);
+    note(`http://localhost:${local}${local === remote ? "" : ` (box port ${remote})`}`);
   }
   async remove(remote: number) {
     const local = this.open.get(remote);
@@ -341,9 +340,9 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, ke
   let runId = "attach" in target ? target.attach : `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;
   const label = argv.join(" ");
   let box = firstBox;
-  const forwards = new Forwards(box, needs.watch || Boolean(process.env.VIBESTACK_REMOTE_DEBUG));
+  const forwards = new Forwards(box);
   /** Written by frame handlers; read after the run ends. */
-  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; setUp: boolean } = { record: null, fatal: null, unsent: null, setUp: false };
+  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; refused: string | null; setUp: boolean } = { record: null, fatal: null, unsent: null, refused: null, setUp: false };
   const over = () => Boolean(ending.record || ending.fatal);
   /** The box said its own renewals fail: only this client's heartbeat keeps it on. */
   let onlyHeartbeat = false;
@@ -412,7 +411,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, ke
           else interrupt();
         }
       }); break;
-      case "port": queue(() => (frame.open ? forwards.add(frame.port) : forwards.remove(frame.port))); break;
+      case "port": if (needs.watch) queue(() => (frame.open ? forwards.add(frame.port) : forwards.remove(frame.port))); break;
       case "synced": break;
       case "stay-on":
         onlyHeartbeat = frame.by === "laptop";

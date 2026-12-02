@@ -934,7 +934,8 @@ async function serve(session: Session) {
 
   let peak = 0;
   let open = new Set<number>();
-  const watchPorts = Boolean(run.needs.watch || run.env.VIBESTACK_REMOTE_PORTS);
+  // Only a dev server's ports are forwarded: a check's throwaway servers would each cost a forward on the laptop.
+  const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
     const group = [...members(pgid)];
