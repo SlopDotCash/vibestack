@@ -9,6 +9,7 @@ What you want is what you get.
 
 [vibestack.fun](https://vibestack.fun) ·
 [SKILL.md](https://vibestack.fun/SKILL.md) ·
+[Concepts](#concepts) ·
 [How it works](#how-it-works) ·
 [Quickstart](#quickstart) ·
 [The stack](#the-stack) ·
@@ -22,10 +23,58 @@ Vibestack is a way to build an app with a coding agent in which what the app
 does is written down and proved, not hoped for. You describe the app in
 stories; your agent turns them into rules, a formal model and the code;
 `pnpm check` proves the code keeps every rule and records the rules that
-changed for you to read. [How it works](#how-it-works) walks through it with a real example,
-and [Quickstart](#quickstart) starts a project.
+changed for you to read. [Concepts](#concepts) explains the words if formal
+methods are new to you, [How it works](#how-it-works) walks through it with a
+real example, and [Quickstart](#quickstart) starts a project.
 
 [![Vibestack Studio](.github/assets/studio.png)](https://vibestack.fun)
+
+## Concepts
+
+You need no background in formal methods: you write stories and read rules,
+and your agent writes the rest. These are the words you will meet.
+
+- **State machine.** The app described as the states it can be in (an order
+  is open, submitted or paid) and the events that move it between them
+  (submit, pay), each allowed only when its condition holds.
+- **Story.** What a person wants from the app, in their own words: "As a
+  shopper, I want to pay off my order in one or more payments."
+- **Rule.** One sentence about the app that is either true or false: "A
+  payment never exceeds the balance." The rules under a story are what the
+  app promises; reading them is how you check that it promises what you meant.
+- **Quint model.** Each rule said again exactly, in
+  [Quint](https://quint-lang.org), a small language for state machines: the
+  state, the events, when each is allowed and what it changes. A program can
+  run it and cannot misread it, and `pnpm gen` writes the app's TypeScript
+  core from it.
+- **Simulation.** Running the model through many random sequences of events
+  and testing every rule after each step. A broken rule comes back as a
+  **counterexample**, the exact steps that break it. A simulation is fast and
+  finds most mistakes, but it tries many cases, not all of them.
+- **Proof.** A machine-checked argument, by [Dafny](https://dafny.org), that
+  the generated code keeps a rule in every state and for every input,
+  including the ones no simulation or test tried.
+- **Proved or simulated.** What the code owes a rule is *proved* once Dafny
+  finishes the proof. Until then it is *simulated only*: it held in every
+  simulation, which is strong evidence but not a guarantee, and `pnpm check`
+  fails until a person settles for that with `pnpm accept unproved`.
+
+### What each check tells you
+
+`pnpm check` runs these stages in order and names the one that failed, with
+the steps or the error that shows why; the
+[stage table](SPEC.md#stages-of-pnpm-check) has the detail.
+
+| Stage | A pass tells you |
+| --- | --- |
+| `model` | every spec reads as a valid Quint model |
+| `always`, `sometimes` | in simulation no rule broke, and every goal and every event was reached |
+| `replay` | the generated TypeScript does what the model does, step for step |
+| `types` | the hand-written code fits the generated core |
+| `proof` | the generated code keeps its rules in every state, or says which are simulated only |
+| `tests`, `traces` | the real app, with its storage, network and screens, walks the stories and agrees with the model |
+| `explore` | a bot clicking through every page found nothing broken |
+| `review` | which stories and rules changed, recorded for you to read |
 
 ## How it works
 
@@ -296,7 +345,9 @@ The project commits what it needs, never where it runs:
 ```
 
 `setup` (default: a frozen, offline-preferred pnpm install) runs on the box when the
-lockfile or `setupInputs` change; `provision` runs once per box. `enable --config <file>`
+lockfile or `setupInputs` change, files inside submodules included; `provision` runs once
+per box boot. A command that is not watched stops after `timeoutMinutes` (default 360),
+set per command for a long cold check. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
 `vibestack.json` wins over it. The other `vibestack-remote` commands:
 
@@ -330,7 +381,7 @@ Each example is a standalone project consuming `vibestack` as a package:
 | `packages/vibestack` | Released as `vibestack.tgz`: CLI, generator, simulator, prover, testing/design/eslint exports, and bundled skills |
 | `packages/studio` | Released as `vibestack-studio.tgz`: standalone Vibestack Studio server and prebuilt React UI |
 | `packages/create-vibestack` | Released as `create-vibestack.tgz`: project scaffolder bundling `template/` |
-| `apps/site` | [vibestack.fun](https://vibestack.fun): the landing page, and the docs rendered from `README.md`, `SPEC.md` and `AGENTS.md` |
+| `apps/site` | [vibestack.fun](https://vibestack.fun): the landing page, and the docs rendered from `README.md` and `SPEC.md` |
 | `template/` | Starter workspace (`template/apps/app`, `template/packages/cli`, `template/packages/design-system`, `template/packages/ui`, `template/spec/`) |
 | `examples/` | Standalone example applications (`examples/order`, `examples/dashboard`, `examples/fullstack`, `examples/assistant`) |
 | `selftest/` | Tool self-tests, docs/example checks, and spec fixtures |

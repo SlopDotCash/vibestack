@@ -55,7 +55,7 @@ export const DEFAULTS = {
   outputs: ["gen/**", "**/gen/**"],
   setup: ["pnpm install --frozen-lockfile --prefer-offline"],
   setupInputs: ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", ".npmrc", "patches/**"],
-  timeoutMinutes: 120,
+  timeoutMinutes: 360,
 } as const;
 
 const WATCHED = /(?:^|:)(?:dev|start|serve|preview|studio|storybook|watch)(?::|$)/;
