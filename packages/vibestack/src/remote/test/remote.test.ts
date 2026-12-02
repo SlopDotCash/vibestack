@@ -1019,7 +1019,7 @@ describe("run links", () => {
     expect((await next("setup-17", [install, says("B"), tools], dafny, ["S"])).phases).toEqual(["provision: up to date", `start: ${says("S")}`]);
   }, 900_000);
 
-  it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks once per boot", async () => {
+  it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot", async () => {
     const { home, request, worktree } = boxFor("echo ran");
     const tools = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-boat-"));
     dirs.push(tools);
@@ -1039,9 +1039,16 @@ describe("run links", () => {
     await run.closed;
     expect(text(run.frames())).toBe("ran\n");
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
-    const before = asked();
-    expect((await finish(home, "restore-2", { ...request, stayOn, argv: ["sh", "-c", "echo again"] }, env)).out).toBe("again\n");
-    expect(asked()).toBe(before);
+    // A resume can keep the boot while boat copies the disk in again: the next run asks too, and waits again.
+    fs.rmSync(path.join(home, "restored"));
+    const again = await startRun(home, "restore-2", { ...request, stayOn, argv: ["sh", "-c", "echo again"], job: jobKey("b") }, true, env);
+    await until(() => (text(again.frames(), "err").includes("[remote] the box's disk is still restoring (43%); waiting for it") ? true : undefined), "the box to say its disk is restoring again");
+    expect(again.find("synced")).toBeUndefined();
+    fs.writeFileSync(path.join(home, "restored"), "");
+    await until(() => again.find("exit"), "the second exit frame");
+    again.send({ t: "bye" }, 2);
+    await again.closed;
+    expect(text(again.frames())).toBe("again\n");
   }, 300_000);
 
   it.skipIf(!hasXz)("installs the Node a project pins beside the box's, hands commands the depot's stores, and leaves an install command to install", async () => {

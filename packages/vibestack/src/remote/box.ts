@@ -1169,7 +1169,7 @@ async function serve(session: Session) {
     applyLive();
   };
 
-  if (run.stayOn) await restored({ cli: run.stayOn.argv[0]!, boot: bootId(), state: ROOT, say, stop: session.whenCancelled });
+  if (run.stayOn) await restored({ cli: run.stayOn.argv[0]!, say, stop: session.whenCancelled });
   if (session.cancelled) return stop();
   const created = await ensureRepo(bare);
   // A new repository, or one without the commits the laptop got from origin, gets them from origin before the laptop is asked for anything.

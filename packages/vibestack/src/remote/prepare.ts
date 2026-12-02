@@ -4,7 +4,6 @@
 // running since the box booted. Runs on the box.
 //
 //   ~/.vibestack/node-<version>/          one directory per exact Node version
-//   ~/.vibestack/restored                 the boot whose disk boat has finished restoring
 //   ~/.vibestack/state/<key>/setup.json   the setup steps done in this worktree
 //   ~/.vibestack/state/<key>/started      the boot and start commands this worktree last ran
 //   ~/.vibestack/state/<key>/provisioned  the boot this worktree last ran provision on, or heard it was up to date
@@ -115,8 +114,8 @@ const writeJson = (file: string, value: unknown) => {
   fs.renameSync(`${file}.${process.pid}`, file);
 };
 
-const run = (command: string, args: readonly string[], env?: NodeJS.ProcessEnv) => new Promise<{ ok: boolean; stdout: string; stderr: string }>((resolve) => {
-  execFile(command, args, { env, timeout: 10 * 60_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) => resolve({ ok: !error, stdout, stderr }));
+const run = (command: string, args: readonly string[], env?: NodeJS.ProcessEnv, timeout = 10 * 60_000) => new Promise<{ ok: boolean; stdout: string; stderr: string }>((resolve) => {
+  execFile(command, args, { env, timeout, maxBuffer: 1 << 24 }, (error, stdout, stderr) => resolve({ ok: !error, stdout, stderr }));
 });
 
 /**
@@ -146,7 +145,7 @@ function uptimeSeconds(): number | null {
 
 /** What `<cli> info self --json` says of this box's disk: whether boat is still copying it in and how far it is; null when it cannot be asked. */
 async function restoring(cli = "boat"): Promise<{ readonly done: boolean; readonly percent: number | null } | null> {
-  const info = await run(cli, ["info", "self", "--json"], { ...process.env, BOAT_NO_UPDATE: "1" });
+  const info = await run(cli, ["info", "self", "--json"], { ...process.env, BOAT_NO_UPDATE: "1" }, 30_000);
   if (!info.ok) return null;
   try {
     const { sandbox } = JSON.parse(info.stdout) as { sandbox?: { hydrated?: unknown; hydration?: { percent?: unknown } | null } };
@@ -159,28 +158,21 @@ async function restoring(cli = "boat"): Promise<{ readonly done: boolean; readon
  * Waits until boat has finished copying a resumed box's disk in. Until then
  * tool homes, the depot and the worktree are there in part: provision would
  * install again what is on its way, and a check would see its tools replaced
- * under it. Asked through the CLI that keeps the box on, once per boot (the
- * answer is kept in `<state>/restored`); says so each minute it waits; gives
- * up after `waitMs`, when `stop` resolves, or when the CLI cannot say.
+ * under it. Asked through the CLI that keeps the box on, on every run: a
+ * resume can keep the boot while the disk is copied in again. Says so each
+ * minute it waits; gives up after `waitMs`, when `stop` resolves, or when the
+ * CLI cannot say.
  */
 export async function restored(
-  want: { readonly cli: string; readonly boot: string; readonly state: string; readonly say: (text: string) => void; readonly stop: Promise<unknown> },
+  want: { readonly cli: string; readonly say: (text: string) => void; readonly stop: Promise<unknown> },
   waitMs = RESTORE_WAIT_MS, pollMs = RESTORE_POLL_MS,
 ): Promise<void> {
-  const mark = path.join(want.state, "restored");
-  const marked = () => { try { return fs.readFileSync(mark, "utf8") === want.boot; } catch { return false; } };
-  if (marked()) return;
   let stopped = false;
   void want.stop.then(() => { stopped = true; });
   const began = Date.now();
   for (let saidAt = -Infinity; !stopped; await Promise.race([sleep(pollMs), want.stop])) {
     const disk = await restoring(want.cli);
-    if (!disk) return;
-    if (disk.done) {
-      fs.mkdirSync(path.dirname(mark), { recursive: true });
-      fs.writeFileSync(mark, want.boot);
-      return;
-    }
+    if (!disk || disk.done) return;
     if (Date.now() - began >= waitMs) {
       want.say(`[remote] the box's disk is still restoring after ${Math.round(waitMs / 60_000)} minutes; starting anyway\n`);
       return;
