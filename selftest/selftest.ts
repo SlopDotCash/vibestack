@@ -20,7 +20,7 @@ import { Miniflare } from "miniflare";
 import { act, ANSWERS, violated } from "../packages/vibestack/src/action.ts";
 import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, recall, store, USE_TOUCH_MS, withFormalCache, type installedProgram as lookupTool } from "../packages/vibestack/src/cache.ts";
 import { createBatchAuditor, LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "../packages/vibestack/src/prove.ts";
-import { heading } from "../packages/vibestack/src/parse.ts";
+import { heading, isStd } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
@@ -231,10 +231,10 @@ function getPristine(): string {
 function ensurePristine(): Promise<void> {
   return (pristineReady ??= (async () => {
     const dir = getPristine();
-    for (const file of ["spec/index.md", "src", "test"]) fs.cpSync(path.join(EXAMPLE, file), path.join(dir, file), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
+    for (const file of ["spec/index.md", "spec/kinds", "src", "test"]) fs.cpSync(path.join(EXAMPLE, file), path.join(dir, file), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
     for (const [file, text] of Object.entries(PACKAGE)) fs.writeFileSync(path.join(dir, file), text);
     fs.symlinkSync(nodeModules, path.join(dir, "node_modules"), "dir");
-    for (const spec of readSpecs(dir)) acceptReviews(dir, spec);
+    for (const spec of readSpecs(dir)) if (!isStd(spec.file)) acceptReviews(dir, spec);
     acceptContracts(dir);
     const began = Date.now() - 1000;
     const pristineCheck = await check(dir);
@@ -2257,7 +2257,7 @@ it.effect("a till", effect () => {
     // Across specs: a change to a library definition flags the rules that use it,
     // through a namespace beside a local namesake, and past a comment that hides a namesake.
     const libChanged = (root: string, lib: string) => {
-      for (const spec of readSpecs(root)) acceptReviews(root, spec);
+      for (const spec of readSpecs(root)) if (!isStd(spec.file)) acceptReviews(root, spec);
       fs.writeFileSync(path.join(root, "spec/lib.md"), lib);
       return pendingItems(root);
     };
@@ -3941,6 +3941,70 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
     assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 12 + at), miscompiled.out);
   });
 
+  test("an instance that breaks a rule of its kind fails where it is declared, with the rule: a step its machine has not, a sender the step's guard refuses, a path another spec's instance has, a read that drives a step; so does one that names a step whose guard says of the sender what no table holds, and a rule no instance can be asked", async () => {
+    const kind = read("spec/kinds/endpoint.md", EXAMPLE);
+    const route = (name: string, method: string, at: string, does: string, as: string) => `pure val ${name}: Endpoint = { method: ${method}, path: "${at}", does: "${does}", as: ${as}, machine: reflected }`;
+    const till = (routes: string[]) => ruleSpec(`type Who = Clerk | Guest
+type Till = { taken: int }
+pure val initial: Till = { taken: 0 }
+pure def canTake(t: Till, amount: int, by: Who): bool = by == Clerk and amount > 0
+pure def take(t: Till, amount: int, by: Who): Till = { taken: t.taken + amount }
+pure def canPeek(t: Till, by: Who): bool = by == Clerk or t.taken > 0
+pure def peek(t: Till, by: Who): Till = t
+import endpoint.* from "./kinds/endpoint"
+${routes.join("\n")}`, "A till");
+    const desk = (at: string) => ruleSpec(`type Keeper = Owner | Visitor
+type Desk = { open: bool }
+pure val initial: Desk = { open: false }
+pure def canFlip(d: Desk, by: Keeper): bool = by == Owner
+pure def flip(d: Desk, by: Keeper): Desk = { open: not(d.open) }
+import endpoint.* from "./kinds/endpoint"
+${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
+    const taking = route("takeRoute", "Post", "/take", "take", "senderName(Clerk)");
+    const reading = route("readRoute", "Get", "/till", "", '""');
+    const generating = async (files: Record<string, string>) => {
+      const root = scratch({ "package.json": PACKAGE["package.json"], "spec/kinds/endpoint.md": kind, ...files });
+      const ran = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "gen");
+      return { root, status: ran.status, said: (ran.stdout + ran.stderr).trim() };
+    };
+    const line = (text: string, has: string) => text.split("\n").findIndex((entry) => entry.includes(has)) + 1;
+    const rule = (name: string) => `(spec/kinds/endpoint.md:${line(kind, `### ${name}`)})`;
+    const [drives, admitted, distinct] = ["A POST drives a step of its machine, and a GET drives none", "An endpoint's sender is one its step's guard admits", "No two endpoints of the project share a method and a path"];
+    const valid = await generating({ "spec/till.md": till([taking, reading]), "spec/desk.md": desk("/flip") });
+    assert.equal(valid.status, 0, valid.said);
+    const generated = read("gen/till.ts", valid.root);
+    assert.match(generated, /^export const takeRoute: TakeRoute = \{"as":"Clerk","does":"take","machine":\{"spec":"till"\},"method":"Post","path":"\/take"\};$/m);
+    assert.match(generated, /^export const instances: \{ readonly Endpoint: readonly \[TakeRoute, ReadRoute\] \} = \{ Endpoint: \[takeRoute, readRoute\] \};$/m);
+    assert.match(read("gen/till.effect.vibe", valid.root), /^export const takeRoute: adapter_runtime\.Bound<T\.TakeRoute, undefined, T\.Event> = /m);
+    assert.deepEqual(fs.readdirSync(path.join(valid.root, "gen")).filter((f) => /reflect|kinds|machine/.test(f)).sort(), ["_machine.ts", "desk.reflect.qnt", "kinds__endpoint.qnt", "machine.qnt", "till.reflect.qnt"]);
+    const broken: [string[], string, string[]][] = [
+      [[route("takeRoute", "Post", "/take", "tak", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "tak"`, `: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("tak", "Clerk")`]],
+      [[route("takeRoute", "Post", "/take", "take", "senderName(Guest)")], "takeRoute", [`: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("take", "Guest")`]],
+      [[route("takeRoute", "Post", "/flip", "take", "senderName(Clerk)")], "flipRoute", [`: flipRoute breaks wfAllDistinct beside the project's other Endpoints, "${distinct}" ${rule(distinct)}: "/flip"`]],
+      [[route("takeRoute", "Get", "/take", "take", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "take"`]],
+      [[taking, route("peekRoute", "Post", "/peek", "peek", "senderName(Clerk)")], "peekRoute", [": peekRoute names the step peek, whose guard canPeek says something of `by` together with the state or another parameter, so who it admits cannot be listed and no rule can be checked against it: write what depends on `by` alone as a conjunct of its own"]],
+      [[route("takeRoute", "Put", "/take", "take", "senderName(Clerk)")], "takeRoute", ["  [QNT404] Name 'Put' not found"]],
+    ];
+    // `gen` stops at the first spec that is not valid: of two specs whose routes share a path, that is the desk's.
+    for (const [routes, named, said] of broken) {
+      const specs = { "spec/till.md": till(routes), "spec/desk.md": desk("/flip") };
+      const [file, text] = Object.entries(specs).find(([, spec]) => spec.includes(`pure val ${named}`))!;
+      const refused = await generating(specs);
+      assert.deepEqual([refused.status, refused.said.split("\n"), fs.existsSync(path.join(refused.root, "gen/till.ts"))],
+        [1, said.map((entry) => `${file}:${line(text, `pure val ${named}`)}${entry}`), false], refused.said);
+    }
+    const unasked = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Two endpoints differ\n\n${F}quint\npure def wfDiffer(a: Endpoint, b: Endpoint): Set[str] = Set()\n${F}\n`, "spec/till.md": till([taking]) });
+    assert.deepEqual([unasked.status, unasked.said], [1, `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}: wfDiffer: a \`wf\` rule takes one instance of a record type this kind declares, as in \`wfDiffer(x: Method)\`, and nothing else`]);
+  });
+
+  test("a change to any rule of a kind reopens the review of every instance of it", () => {
+    const root = copyOfProject("spec/kinds/endpoint.md", (s) => s.replace('if (e.does == "") Set() else Set(e.does)', "Set()"));
+    const reopened = pendingItems(root);
+    assert.ok(reopened.includes("An endpoint / A POST drives a step of its machine, and a GET drives none: model changed"), reopened.join("\n"));
+    for (const instance of ["An order can be read by anyone who has its address", "Holding an order and releasing it each have a route of their own, sent as staff"])
+      assert.ok(reopened.some((item) => item.startsWith(`Story: Reach the shop over HTTP / ${instance}: model changed through `) && item.includes("(spec/kinds/endpoint.md: An endpoint / A POST drives a step of its machine, and a GET drives none)")), reopened.join("\n"));
+  });
+
   test("a machine that binds a name of its Effect adapter is refused, and a library, which has no such names, may bind it", async () => {
     const { failed, said, text } = await run(oneRule("t", "A rule", "pure val initial: int = 0\npure def apply(n: int, k: int): int = n + k"));
     assert.deepEqual(failed, ["model"], text);
@@ -4351,7 +4415,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
 
   test("one lock holds reviews, contracts and proof acceptance and records deleted specs", async () => {
     const root = fixtures(["door"]);
-    for (const spec of readSpecs(root)) acceptReviews(root, spec);
+    for (const spec of readSpecs(root)) if (!isStd(spec.file)) acceptReviews(root, spec);
     const proof = { "door.ts": { text: "previously-reviewed", unproved: ["an obligation"] } };
     writeLedger(root, proof);
     const lockPath = path.join(root, "spec/lock.json");
@@ -4688,7 +4752,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
         [false, before, !result.results.some((r) => !r.ok && r.stage !== "review")], `${what}\n${result.text}`);
     };
     await refused(false, "a check that records the review itself, without sign-off");
-    for (const spec of readSpecs(root)) acceptReviews(root, spec);
+    for (const spec of readSpecs(root)) if (!isStd(spec.file)) acceptReviews(root, spec);
     acceptContracts(root);
     await refused("reviews", "a sign-off");
     fs.writeFileSync(path.join(root, "vibestack.json"), SIGN_OFF["vibestack.json"]);
