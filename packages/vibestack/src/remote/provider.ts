@@ -35,6 +35,7 @@ function poolProvider(name: string, config: Extract<ProviderConfig, { kind: "ssh
       writeState("assign", want.worktree.key, { box: best.name } satisfies Assignment);
       return best;
     },
+    async existing(want) { return { kind: "box", box: await this.acquire(want) }; },
     async recover(_want, failed) {
       await sshControl(failed.ssh, "exit");
       return failed;

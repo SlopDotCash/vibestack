@@ -34,8 +34,8 @@ export interface RunRequest {
   /** Command directory relative to the worktree ("" for the root). */
   readonly cwd: string;
   readonly origin: string | null;
-  /** Used for the box's one seeding fetch from origin; never stored. */
-  readonly originToken: string | null;
+  /** The newest commit of the laptop's history that origin has, as far as the laptop knows: a box that lacks it fetches origin itself. */
+  readonly upstream: Sha | null;
   readonly state: Sha;
   /** The tree of `state`: the files themselves, whatever HEAD they sit on. */
   readonly tree: Sha;
@@ -89,6 +89,8 @@ export type ToBox =
   | { readonly t: "signal"; readonly name: "SIGINT" | "SIGTERM" }
   | { readonly t: "stdin"; readonly data: string }
   | { readonly t: "stdin-end" }
+  /** The answer to `ask-token`: a token the box may fetch origin with for this job, never stored; null when this machine has none. */
+  | { readonly t: "token"; readonly token: string | null }
   /** The client is leaving; the job goes on by its Lifetime. */
   | { readonly t: "detach" }
   /** The client is done with the run: stop whatever still runs, forget the job. */
@@ -127,6 +129,8 @@ export type Phase = "seeding" | "worktree" | "setup" | "provision" | "start" | "
 
 export type FromBox =
   | { readonly t: "need"; readonly state: Sha; readonly repo: string }
+  /** The box is about to fetch from origin and asks for a token to do it with. */
+  | { readonly t: "ask-token" }
   | { readonly t: "phase"; readonly phase: Phase; readonly detail: string }
   | { readonly t: "out" | "err"; readonly data: string }
   | { readonly t: "port"; readonly port: number; readonly open: boolean }
@@ -205,7 +209,7 @@ const isPackRemote = (value: unknown): value is PackRemote =>
   isRecord(value) && typeof value.apiUrl === "string" && typeof value.token === "string" && (value.mode === "rw" || value.mode === "r");
 
 function isRunRequest(run: unknown): run is RunRequest {
-  return isRecord(run) && isSha(run.state) && isSha(run.tree) && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
+  return isRecord(run) && isSha(run.state) && isSha(run.tree) && (run.upstream === null || isSha(run.upstream)) && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
     && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs)) && isRecord(run.needs) && isLifetime(run.needs.lifetime);
 }
 
@@ -214,6 +218,7 @@ function toBox(frame: Record<string, unknown>): ToBox {
   if (frame.t === "pushed" && isSha(frame.state) && typeof frame.ref === "string" && /^refs\/vs\/[A-Za-z0-9._/-]+$/.test(frame.ref)) return { t: "pushed", state: frame.state, ref: frame.ref };
   if (frame.t === "stdin" && typeof frame.data === "string") return { t: "stdin", data: frame.data };
   if (frame.t === "stdin-end") return { t: "stdin-end" };
+  if (frame.t === "token" && (frame.token === null || typeof frame.token === "string")) return { t: "token", token: frame.token };
   if (frame.t === "signal" && (frame.name === "SIGINT" || frame.name === "SIGTERM")) return { t: "signal", name: frame.name };
   if (frame.t === "detach") return { t: "detach" };
   if (frame.t === "bye") return { t: "bye" };
@@ -225,6 +230,7 @@ const PHASES = new Set<string>(["seeding", "worktree", "setup", "provision", "st
 function fromBox(frame: Record<string, unknown>): FromBox {
   switch (frame.t) {
     case "need": if (isSha(frame.state) && typeof frame.repo === "string") return { t: "need", state: frame.state, repo: frame.repo }; break;
+    case "ask-token": return { t: "ask-token" };
     case "phase": if (typeof frame.phase === "string" && PHASES.has(frame.phase) && typeof frame.detail === "string") return frame as unknown as FromBox; break;
     case "out": case "err": if (typeof frame.data === "string") return { t: frame.t, data: frame.data }; break;
     case "port": if (Number.isInteger(frame.port) && typeof frame.open === "boolean") return { t: "port", port: frame.port as number, open: frame.open }; break;

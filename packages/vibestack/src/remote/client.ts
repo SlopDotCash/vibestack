@@ -12,7 +12,7 @@ import {
   type MachineConfig, type Worktree,
 } from "./machine.ts";
 import type { JobListing } from "./job.ts";
-import { BOX_NODE, boxRequirements, requirementsFor, type RemoteProject, type Requirements } from "./project.ts";
+import { BOX_NODE, boxRequirements, isOutput, requirementsFor, returnsToLaptop, type RemoteProject, type Requirements } from "./project.ts";
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, diffTrees, git, snapshot, type Snapshot } from "./tree.ts";
@@ -37,7 +37,7 @@ export function projectLayers(worktree: Worktree): RemoteProject[] {
   return [marker?.project, readProject(worktree.path)].filter((layer): layer is RemoteProject => Boolean(layer));
 }
 
-/** Environment the run inherits: the project's named variables plus terminal hints. */
+/** Environment the run inherits: the project's named variables and terminal hints from the shell, then the values the project sets itself. */
 function runEnv(env: NodeJS.ProcessEnv, needs: Requirements): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of [...needs.envNames, "FORCE_COLOR", "NO_COLOR", "TERM", "CI", "DEBUG", "NODE_OPTIONS", "VIBESTACK_NIGHTLY"]) {
@@ -45,13 +45,16 @@ function runEnv(env: NodeJS.ProcessEnv, needs: Requirements): Record<string, str
     if (value !== undefined) out[name] = value;
   }
   if (process.stdout.isTTY && out.FORCE_COLOR === undefined && out.NO_COLOR === undefined) out.FORCE_COLOR = "1";
-  return out;
+  return { ...out, ...needs.envValues };
 }
 
 function githubToken(origin: string | null): Promise<string | null> {
   if (!origin || !/^https:\/\/github\.com\//.test(origin)) return Promise.resolve(null);
   return new Promise((resolve) => execFile("gh", ["auth", "token"], { timeout: 10_000 }, (error, stdout) => resolve(error ? null : stdout.trim() || null)));
 }
+
+/** The repository's origin as https, for the box to fetch from and for keys. */
+const originOf = (worktree: Worktree) => (worktree.origin ? normalizeOrigin(worktree.origin)?.https ?? null : null);
 
 // ------------------------------------------------------------- box agent
 
@@ -146,15 +149,14 @@ async function freePort(preferred: number): Promise<number> {
 }
 
 /**
- * Forwards box ports to this machine. The box side is `localhost`, so sshd reaches a server bound to ::1 or 127.0.0.1.
- * Only dev servers announce their URL: test runs start throwaway servers whose addresses are noise.
+ * Forwards a dev server's box ports to this machine and announces each URL. The box side is `localhost`, so sshd
+ * reaches a server bound to ::1 or 127.0.0.1. Only watch runs have one: a check's throwaway servers are never forwarded.
  */
 class Forwards {
   private readonly open = new Map<number, number>();
-  private readonly announce: boolean;
   /** Replaced when the run moves to a re-acquired box. */
   box: Box;
-  constructor(box: Box, announce: boolean) { this.box = box; this.announce = announce; }
+  constructor(box: Box) { this.box = box; }
   async add(remote: number) {
     if (this.open.has(remote)) return;
     const local = await freePort(remote).catch(() => null);
@@ -162,7 +164,7 @@ class Forwards {
     const spec = `localhost:${local}:localhost:${remote}`;
     if (!(await sshControl(this.box.ssh, "forward", ["-L", spec]))) return note(`could not forward port ${remote}`);
     this.open.set(remote, local);
-    if (this.announce) note(`http://localhost:${local}${local === remote ? "" : ` (box port ${remote})`}`);
+    note(`http://localhost:${local}${local === remote ? "" : ` (box port ${remote})`}`);
   }
   async remove(remote: number) {
     const local = this.open.get(remote);
@@ -244,33 +246,62 @@ async function pushEarly(box: Box, worktree: Worktree, sha: string): Promise<{ b
   return { box, ref: await push(box, worktree, sha, `refs/vs/${worktree.key}/early`) };
 }
 
+/** The most history this machine uploads, unasked, to a box that holds none of the repository. */
+const HISTORY_BYTES = 50 * 1024 * 1024;
+
+/** Pure. Whether an upload of `bytes` of history is refused: only to a box that shares none of it, past the limit, and not when the user asked for it. */
+export const refusesUpload = (bytes: number, boxHasHistory: boolean, env: NodeJS.ProcessEnv): boolean =>
+  !boxHasHistory && bytes > HISTORY_BYTES && !/^(?:1|true|yes)$/.test(env.VSR_UPLOAD_HISTORY ?? "");
+
+/**
+ * Why `sha` is not pushed to a box, or null when it may be: a box that holds none of this repository's
+ * commits (it could not fetch origin) would take the whole history over this machine's link.
+ */
+async function historyRefusal(box: Box, worktree: Worktree, sha: string): Promise<string | null> {
+  const theirs = (await git(worktree.path, ["ls-remote", repoUrl(box.ssh, worktree.repoKey)], { env: gitEnv(box) })).toString().split("\n").flatMap((line) => line.split("\t")[0] || []);
+  const known = theirs.length ? (await git(worktree.path, ["cat-file", "--batch-check=%(objecttype)"], { input: theirs.join("\n") + "\n" })).toString() : "";
+  const shared = /^commit$/m.test(known);
+  const bytes = shared ? 0 : Number((await git(worktree.path, ["rev-list", "--objects", "--disk-usage", sha])).toString().trim());
+  if (!refusesUpload(bytes, shared, process.env)) return null;
+  const origin = originOf(worktree);
+  return `not uploading ${(bytes / 1024 ** 2).toFixed(0)} MB of this repository's history to a box that holds none of it, and nothing has run. ` +
+    `${origin ? `The box fetches it from ${origin} itself when it can: \`gh auth login\` on this machine gives it a token for GitHub.` : "This repository has no origin the box could fetch it from."} ` +
+    "VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead.";
+}
+
 /** Contents this machine last received from a box, per path: a file still holding one was not edited here. */
 type Applied = Record<string, string>;
 
 /**
  * Whether a result's `base` stands for the files this client sent (`tree`): the same files, plus only
- * outputs of earlier runs, which the laptop holds though it never sends them. A result on any other base
- * would land the difference between two laptop states as if a command had written it.
+ * outputs of earlier runs that came back here, which the laptop holds though it never sends them. The box
+ * builds that base with the same predicates (isOutput, returnsToLaptop). A result on any other base would
+ * land the difference between two laptop states as if a command had written it.
  */
-async function basedOn(worktree: Worktree, base: string, tree: string, outputs: readonly string[]): Promise<boolean> {
+async function basedOn(worktree: Worktree, base: string, tree: string, needs: Sent["needs"]): Promise<boolean> {
   const added = await diffTrees(worktree.path, tree, base);
-  return added.every((file) => file.base === null && outputs.some((glob) => path.matchesGlob(file.path, glob)));
+  return added.every((file) => file.base === null && isOutput(needs, file.path) && returnsToLaptop(needs, file.path));
 }
 
 /** What a run's result is applied to: the tree this client last sent the box, and the project's output globs. */
-interface Sent { readonly tree: string; readonly outputs: readonly string[] }
+interface Sent { readonly tree: string; readonly needs: Pick<Requirements, "outputs" | "lazyOutputs"> }
+
+/** What the box offers this worktree: the commits `base` and `result` under `ref`, whose difference is the files to bring. */
+type Offer = Pick<Extract<FromBox, { t: "result" }>, "base" | "result" | "ref">;
 
 /**
  * Fetches a run's outputs (retrying through an outage, from whichever box holds the run) and applies them
- * once. A result the box made on other files than this client sent is not applied at all: nothing here changes,
- * and the box keeps the outputs for the next run. Resolves with whether it was applied.
+ * once. `sent`: the offer is a run's result, which the box from then on takes this worktree to hold; null for
+ * `vsr pull`, whose base is empty and which delivers nothing. A result the box made on other files than this
+ * client sent is not applied at all: nothing here changes, and the box keeps the outputs for the next run.
+ * Resolves with whether it was applied.
  */
-async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Extract<FromBox, { t: "result" }>, runId: string, sent: Sent): Promise<boolean> {
+async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Offer, runId: string, sent: Sent | null): Promise<boolean> {
   const local = `refs/vibestack-remote/${worktree.key}/${runId}`;
   const until = Date.now() + 180_000;
   await retrying(() => git(worktree.path, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", repoUrl(boxOf().ssh, worktree.repoKey), `+${frame.ref}:${local}`], { env: gitEnv(boxOf()) }), () => until);
   try {
-    if (!(await basedOn(worktree, frame.base, sent.tree, sent.outputs))) return false;
+    if (sent && !(await basedOn(worktree, frame.base, sent.tree, sent.needs))) return false;
     const applied = readState<Applied>("applied", worktree.key) ?? {};
     const { steps, keptContent } = await applyDelta(worktree.path, frame.base, frame.result, "keep-if-edited",
       (file, entry) => entry !== null && applied[file] === entry.blob);
@@ -281,7 +312,7 @@ async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Extrac
     const names = Object.keys(applied);
     for (const name of names.slice(0, Math.max(0, names.length - 20_000))) delete applied[name];
     writeState("applied", worktree.key, applied);
-    writeState("delivered", worktree.key, frame.result);
+    if (sent) writeState("delivered", worktree.key, frame.result);
     const changed = steps.filter((step) => step.kind === "write" || step.kind === "delete");
     if (changed.length) note(`${changed.length} file${changed.length === 1 ? "" : "s"} updated from the box${changed.length <= 5 ? `: ${changed.map((s) => s.path).join(", ")}` : ""}`);
     if (keptContent.size) {
@@ -362,7 +393,8 @@ interface Session {
   readonly argv: readonly string[];
   /** A new run (which joins the job with its key if the box has one), or a job on the box to attach to. */
   readonly target:
-    | { readonly start: RunRequest; readonly early: Promise<{ box: Box; ref: string } | null> }
+    /** `seeded`: a run of this repository has finished on this box, so the box holds its history. */
+    | { readonly start: RunRequest; readonly early: Promise<{ box: Box; ref: string } | null>; readonly seeded: boolean }
     | { readonly attach: string; readonly tail: number | undefined };
   /** The worktree's files as this client sees them: what it sends a new run, and what any result must be based on. */
   readonly snap: Snapshot;
@@ -398,9 +430,9 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   let runId = "attach" in target ? target.attach : `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;
   const label = argv.join(" ");
   let box = firstBox;
-  const forwards = new Forwards(box, needs.watch || Boolean(process.env.VIBESTACK_REMOTE_DEBUG));
+  const forwards = new Forwards(box);
   /** Written by frame handlers; read after the run ends. */
-  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; setUp: boolean } = { record: null, fatal: null, unsent: null, setUp: false };
+  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; refused: string | null; setUp: boolean } = { record: null, fatal: null, unsent: null, refused: null, setUp: false };
   const over = () => Boolean(ending.record || ending.fatal);
   /** The box said its own renewals fail: only this client's heartbeat keeps it on. */
   let onlyHeartbeat = false;
@@ -453,9 +485,17 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
         note(frame.phase === "setup" || frame.phase === "provision" || frame.phase === "start" ? `${frame.phase}: ${frame.detail}` : frame.detail);
         break;
       // A job that was past this when joined replays its old request; the box holds that state.
+      case "ask-token": if (attached && attached !== "preparing") break; queue(async () => toBox({ t: "token", token: await githubToken(originOf(worktree)) })); break;
       case "need": if (attached && attached !== "preparing") break; queue(async () => {
         try {
           const sent = start && frame.state === snap.commit ? await start.early : null;
+          // Nothing of the user's has run and nothing will: the job is dropped, not left waiting for these files.
+          ending.refused = sent || start?.seeded ? null : await historyRefusal(box, worktree, frame.state);
+          if (ending.refused) {
+            bye();
+            setTimeout(interrupt, 5000).unref();
+            return;
+          }
           // The time to send it counts from the box's request, and only while the box answers: an outage is waited out.
           let until = Date.now() + TRANSFER_MS;
           const deadline = () => {
@@ -471,13 +511,13 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
           else interrupt();
         }
       }); break;
-      case "port": queue(() => (frame.open ? forwards.add(frame.port) : forwards.remove(frame.port))); break;
+      case "port": if (needs.watch) queue(() => (frame.open ? forwards.add(frame.port) : forwards.remove(frame.port))); break;
       case "synced": break;
       case "stay-on":
         onlyHeartbeat = frame.by === "laptop";
         note(onlyHeartbeat ? `the box cannot keep itself on (${frame.why}); it stays on only while a client is connected` : "the box keeps itself on again");
         break;
-      case "result": queue(() => fetchAndApply(() => box, worktree, frame, runId, { tree: lastTree, outputs: needs.outputs }).then((applied) => {
+      case "result": queue(() => fetchAndApply(() => box, worktree, frame, runId, { tree: lastTree, needs }).then((applied) => {
         if (!applied) note(`the files \`${label}\` wrote are not brought back: the box ran it on other files than this worktree has. Nothing here was changed; the next run brings what it generated`);
       }, (error: unknown) => {
         note(`the files \`${label}\` wrote could not be brought back (${(error as Error).message.split("\n")[0]}); the next run brings them`);
@@ -625,6 +665,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   }
   while (!outcome) {
     const end = interrupted ? null : await Promise.race([connect(), whenInterrupted.then(() => null)]);
+    if (ending.refused) { outcome = { kind: "left", message: ending.refused }; break; }
     // With the run's end here, its exit code is this command's, whoever attaches or signals meanwhile.
     if (over() && (interrupted || end?.gone || leaving === "detach" || (byeSent && end?.code === 0))) break;
     if (ending.unsent) { outcome = { kind: "left", message: `could not send this worktree's files to the box (${ending.unsent}); \`${label}\` has not started. Run the same command again.` }; break; }
@@ -756,6 +797,20 @@ export function defaultProvision(root: string): string[] {
   ];
 }
 
+/** A box that has finished a run of a repository, and the upstream commits its runs were based on: the box holds those. */
+interface Seeded { readonly at: string; readonly upstreams?: readonly string[] }
+
+/**
+ * The newest commit of HEAD's history that origin has, as far as this clone's remote-tracking branches
+ * say; null when they say nothing. A box fetches it, and everything before it, from origin itself.
+ */
+async function upstreamOf(worktree: Worktree): Promise<string | null> {
+  const listed = await git(worktree.path, ["rev-list", "--boundary", "HEAD", "--not", "--remotes=origin"]).then((out) => out.toString().trim(), () => null);
+  if (listed === null) return null;
+  if (listed === "") return (await git(worktree.path, ["rev-parse", "--verify", "-q", "HEAD"]).then((out) => out.toString().trim(), () => "")) || null;
+  return listed.split("\n").find((line) => line.startsWith("-"))?.slice(1) ?? null;
+}
+
 /** Says which submodules hold changes the box will not see: it checks out their committed state. */
 async function noteSubmodules(worktree: Worktree) {
   if (!exists(worktree.path, ".gitmodules")) return;
@@ -791,9 +846,10 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const needs = layers.some((layer) => layer.provision) ? named : { ...named, provision: defaultProvision(inv.worktree.path) };
   const indexFile = indexFileOf(inv.worktree);
   // `needs.include` only: outputs are never sent, they only come back.
-  const [snap, acquired] = await Promise.all([
+  const [snap, acquired, upstream] = await Promise.all([
     snapshot({ worktree: inv.worktree.path, indexFile }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES }),
     acquireBox(inv.worktree).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: error as Error })),
+    upstreamOf(inv.worktree),
     noteSubmodules(inv.worktree).catch(() => undefined),
   ]);
   debug(`snapshot ${snap.commit.slice(0, 8)}, box ${acquired.ok ? acquired.value.box.name : "none"}`);
@@ -801,13 +857,12 @@ export async function runRemote(inv: Invocation): Promise<number> {
   if (!acquired.ok) return unavailable(inv, acquired.error.message);
   let { box } = acquired.value;
   const { provider, want, machine } = acquired.value;
-  // The token is only for the box's first fetch of this repository's history.
   const seededKey = digest(`${box.name} ${inv.worktree.repoKey}`);
-  const seeded = Boolean(readState("seeded", seededKey));
+  const seeded = readState<Seeded>("seeded", seededKey);
   const files = agentFiles();
   const agent = agentDigest(files);
-  // Only into a repository the box already holds: an unseeded one would take the whole history over this link.
-  const early = seeded ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
+  // Only into a repository that holds what origin has of this history: a box without it fetches origin first, so those commits never cross this link.
+  const early = seeded && (upstream === null || seeded.upstreams?.includes(upstream)) ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
   void provider.keepAlive(box, want).catch(() => undefined);
   try {
     await installAgent(box, machine, false, files, agent);
@@ -816,7 +871,6 @@ export async function runRemote(inv: Invocation): Promise<number> {
     try { await installAgent(box, machine, true, files, agent); } catch { return unavailable(inv, (error as Error).message); }
   }
   debug("agent ready");
-  const token = seeded ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
   // stdin: piped input reaches the command; a terminal's stays here.
   const input: Input | null = process.stdin.isTTY ? null : { chunks: [], bufferedBytes: 0, overflowed: false, accepted: false, ended: false, sink: null };
   if (input) {
@@ -844,7 +898,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const env = runEnv(inv.env, needs);
   const request: RunRequest = {
     agent, repoKey: inv.worktree.repoKey, key: inv.worktree.key, worktree: inv.worktree.path, home: os.homedir(), cwd: cwdOf(inv),
-    origin: inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null, originToken: token, state: snap.commit, tree: snap.tree, head: snap.head,
+    origin: originOf(inv.worktree), upstream, state: snap.commit, tree: snap.tree, head: snap.head,
     delivered: readState<string>("delivered", inv.worktree.key) ?? null, argv: inv.argv, script: inv.script, env, needs,
     job: jobKey(inv, snap, env), stayOn: provider.stayOn(), packs: packRemote(machine),
   };
@@ -853,12 +907,12 @@ export async function runRemote(inv: Invocation): Promise<number> {
     const tried = new Set<Attempt["kind"]>();
     for (;;) {
       const result = await attempt({
-        worktree: inv.worktree, agent, box, needs, argv: inv.argv, target: { start: request, early }, snap, input,
+        worktree: inv.worktree, agent, box, needs, argv: inv.argv, target: { start: request, early, seeded: seeded !== null }, snap, input,
         keepAlive: (current) => provider.keepAlive(current, want),
         recover: async (failed) => (box = await provider.recover(want, failed)),
       });
       if (result.kind === "done") {
-        writeState("seeded", seededKey, { at: new Date().toISOString() });
+        writeState("seeded", seededKey, { at: new Date().toISOString(), upstreams: [...(seeded?.upstreams ?? []).filter((known) => known !== upstream).slice(-19), ...(upstream ? [upstream] : [])] } satisfies Seeded);
         if (result.code === 0 && result.setUp && !templated(provider, inv.worktree.repoKey)) saveTemplateLater(inv.worktree);
         return result.code;
       }
@@ -913,22 +967,45 @@ export function jobKey(inv: Invocation, snap: Pick<Snapshot, "tree">, env: Reado
   return key;
 }
 
-/** Runs `box.ts <args>` on this worktree's box, installing the agent first when the box lacks this version. */
-async function onBox(worktree: Worktree, args: readonly string[]) {
-  const acquired = await acquireBox(worktree);
-  await installAgent(acquired.box, acquired.machine, false);
-  const result = await sshRun(acquired.box.ssh, `.vibestack/node/bin/node .vibestack/agent/${agentDigest(agentFiles())}/${AGENT_ENTRY} ${shellQuote(args)}`, { timeoutMs: 60_000 });
+/** Why a question about a worktree's box has no box to ask: the worktree has none yet, or its sandbox is stopped. */
+export class NoBox extends Error {
+  readonly why: "none" | "stopped";
+  constructor(why: "none" | "stopped", name?: string) {
+    super(why === "none" ? "this worktree has no sandbox yet: nothing of it runs or waits on a box" : `sandbox ${name} is stopped: nothing runs there, and finished runs wait on its disk`);
+    this.why = why;
+  }
+}
+
+/**
+ * The box this worktree already has, for a question about its runs or files. Never creates a sandbox,
+ * and resumes a stopped one only when `resume`: otherwise it throws NoBox, which is the answer.
+ */
+async function existingBox(worktree: Worktree, resume: boolean) {
+  const machine = loadMachine();
+  const marker = readMarker(worktree);
+  const provider = providerFor(machine, marker);
+  const want: BoxWant = { worktree, ...boxRequirements(projectLayers(worktree)), pinned: marker?.box ?? null };
+  const found = await provider.existing(want, resume);
+  if (found.kind !== "box") throw new NoBox(found.kind, found.kind === "stopped" ? found.name : undefined);
+  return { box: found.box, provider, want, machine };
+}
+
+/** Runs `box.ts <args>` on the box this worktree already has, installing the agent first when the box lacks this version. */
+async function onBox(worktree: Worktree, args: readonly string[], options: { resume?: boolean; input?: string; timeoutMs?: number } = {}) {
+  const found = await existingBox(worktree, options.resume ?? false);
+  await installAgent(found.box, found.machine, false);
+  const result = await sshRun(found.box.ssh, `.vibestack/node/bin/node .vibestack/agent/${agentDigest(agentFiles())}/${AGENT_ENTRY} ${shellQuote(args)}`, { input: options.input, timeoutMs: options.timeoutMs ?? 60_000 });
   if (result.code !== 0) throw new Error(`the box agent failed: ${result.stderr.trim().split("\n").at(-1) ?? `exit ${result.code}`}`);
-  return { ...acquired, stdout: result.stdout.toString() };
+  return { ...found, stdout: result.stdout.toString() };
 }
 
 const isJobListing = (value: unknown): value is JobListing => typeof value === "object" && value !== null &&
   typeof (value as JobListing).runId === "string" && Array.isArray((value as JobListing).argv) && typeof (value as JobListing).startedAt === "number" &&
   ["preparing", "running", "finished"].includes((value as JobListing).phase);
 
-/** This worktree's jobs on its box: the live ones and the finished ones no client collected, oldest first. */
-export async function boxJobs(worktree: Worktree): Promise<JobListing[]> {
-  const listed: unknown = JSON.parse((await onBox(worktree, ["jobs", worktree.key])).stdout);
+/** This worktree's jobs on its box: the live ones and the finished ones no client collected, oldest first. `resume`: wake a stopped sandbox to ask. */
+export async function boxJobs(worktree: Worktree, resume = false): Promise<JobListing[]> {
+  const listed: unknown = JSON.parse((await onBox(worktree, ["jobs", worktree.key], { resume })).stdout);
   if (!Array.isArray(listed) || !listed.every(isJobListing)) throw new Error("the box listed its jobs in a form this client does not read");
   return listed;
 }
@@ -946,7 +1023,7 @@ export async function attachJob(worktree: Worktree, job: JobListing, tail: numbe
   const needs = requirementsFor(projectLayers(worktree), job.script);
   const [snap, acquired] = await Promise.all([
     snapshot({ worktree: worktree.path, indexFile: indexFileOf(worktree) }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES }),
-    acquireBox(worktree),
+    existingBox(worktree, true),
   ]);
   let { box } = acquired;
   const { provider, want, machine } = acquired;
@@ -965,6 +1042,26 @@ export async function attachJob(worktree: Worktree, job: JobListing, tail: numbe
   if (result.kind === "left" || result.kind === "gone") return leave(result);
   note(result.kind === "no-agent" ? "the box agent did not start" : `could not reach the box: ${result.detail}`);
   return EXIT_UNAVAILABLE;
+}
+
+const isOffer = (value: unknown): value is Offer & { files: number; bytes: number } => typeof value === "object" && value !== null &&
+  (["base", "result", "ref"] as const).every((key) => typeof (value as Offer)[key] === "string") && typeof (value as { files?: unknown }).files === "number";
+
+/**
+ * `vsr pull [glob...]`: brings back the lazy outputs this worktree's box holds now, all of them or the ones
+ * the globs match, resuming a stopped sandbox for it. A file edited here keeps this machine's version.
+ */
+export async function pullOutputs(worktree: Worktree, globs: readonly string[]): Promise<number> {
+  const needs = requirementsFor(projectLayers(worktree), null);
+  const { box, stdout } = await onBox(worktree, ["pull", worktree.repoKey, worktree.key], { resume: true, input: JSON.stringify({ globs, needs }), timeoutMs: 600_000 });
+  const offer: unknown = JSON.parse(stdout);
+  if (!isOffer(offer)) {
+    note(`nothing on the box matches${globs.length ? ` ${globs.join(" ")} among` : ""} the files it keeps for this worktree (remote.lazyOutputs: ${needs.lazyOutputs.join(", ")})`);
+    return 1;
+  }
+  note(`pulling ${offer.files} file${offer.files === 1 ? "" : "s"} (${(offer.bytes / 1024 ** 2).toFixed(1)} MB on the box)`);
+  await fetchAndApply(() => box, worktree, offer, `pull-${Date.now().toString(36)}`, null);
+  return 0;
 }
 
 async function unavailable(inv: Invocation, why: string): Promise<number> {

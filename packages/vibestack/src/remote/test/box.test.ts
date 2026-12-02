@@ -38,7 +38,7 @@ async function runOnBox(script: string, memoryBytes: number) {
   const job = "b".repeat(32);
   if (!isJobKey(job)) throw new Error("not a job key");
   const run: RunRequest = {
-    agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), home, cwd: "", origin: null, originToken: null, packs: null,
+    agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), home, cwd: "", origin: null, upstream: null, packs: null,
     state: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}"), head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
     needs: { ...requirementsFor([{ setup: [], include: [] }], null), memoryBytes, node: process.versions.node }, job, stayOn: null,
   };

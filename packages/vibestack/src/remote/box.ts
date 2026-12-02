@@ -28,7 +28,8 @@ import {
 import { withLock as lockAt } from "./lock.ts";
 import { refused, type PackRemote } from "./packs.ts";
 import { ensureNode, prepare, restored } from "./prepare.ts";
-import { applyDelta, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
+import { isOutput, returnsToLaptop, type Requirements } from "./project.ts";
+import { applyDelta, git, IDENTITY, overlay, snapshot, withAdded, type PathDelta } from "./tree.ts";
 import { around, pullPool, seedPool } from "./warm.ts";
 import {
   decodeToBox, encode, isJobKey, LEASE_MS, lineReader, PING_MS, type FromBox, type JobKey, type Link, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox,
@@ -79,6 +80,8 @@ const SILENT_MS = 8 * PING_MS;
 const LINGER_MS = 15 * 60_000;
 /** How long a start waits for the jobs it replaced to end, so their ports and memory are free. */
 const REPLACE_WAIT_MS = 30_000;
+/** How long a fetch from origin waits for its client's token before it goes without one. */
+const TOKEN_WAIT_MS = 30_000;
 /** Linux counts a process's CPU time in ticks of 10 ms. */
 const TICK_MS = 10;
 /** Until the start frame arrives only the unconfirmed rule and the bound on preparing apply. */
@@ -166,6 +169,9 @@ class Session {
   child: ChildProcess | null = null;
   readonly children = new Set<number>();
   onPushed: (state: Sha, ref: string) => void = () => undefined;
+  /** The client's token for this job's fetches from origin, once it has sent one; kept in this process only. */
+  originToken: string | null = null;
+  private onToken: (token: string | null) => void = () => undefined;
   /** Resolves when the run is cancelled, for racing against waits. */
   readonly whenCancelled: Promise<void>;
   /** Resolves on a client's first acknowledgement. */
@@ -256,6 +262,13 @@ class Session {
       }
       socket.destroy();
     }, { onOverflow: () => socket.destroy() }));
+  }
+
+  /** Asks the client for a token to fetch origin with; null when it has none, or says nothing for TOKEN_WAIT_MS. */
+  askToken(): Promise<string | null> {
+    const answered = new Promise<string | null>((resolve) => { this.onToken = resolve; });
+    this.send({ t: "ask-token" });
+    return Promise.race([answered, this.whenCancelled.then(() => null), sleep(TOKEN_WAIT_MS).then(() => null)]);
   }
 
   firstRun(): Promise<RunRequest | null> {
@@ -399,6 +412,10 @@ class Session {
       // The command reads its input once, from the client that started it: one that joined would feed it a second copy, or end it.
       case "stdin": if (follower.client === this.starter) this.toChild(Buffer.from(frame.data, "base64")); break;
       case "stdin-end": if (follower.client === this.starter) this.endStdin(); break;
+      case "token":
+        this.originToken = frame.token;
+        this.onToken(frame.token);
+        break;
       case "detach":
         follower.done = "detach";
         follower.link?.socket.end();
@@ -553,20 +570,30 @@ const refValue = (cwd: string, ref: string) => {
   return out.status === 0 ? out.stdout.trim() : null;
 };
 
-async function ensureRepo(run: RunRequest, bare: string) {
-  if (fs.existsSync(path.join(bare, "HEAD"))) return;
+/** Makes the box's repository for `run` when it has none; true when it did. */
+async function ensureRepo(bare: string): Promise<boolean> {
+  if (fs.existsSync(path.join(bare, "HEAD"))) return false;
   fs.mkdirSync(bare, { recursive: true });
   await git(bare, ["init", "-q", "--bare"]);
   await git(bare, ["config", "gc.auto", "0"]);
   await git(bare, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
+  return true;
+}
+
+/**
+ * Fetches origin's branches into the box's repository with a token the client sends for it, so history
+ * that origin has reaches the box from origin and never over the laptop's link.
+ */
+async function fetchOrigin(session: Session, run: RunRequest, bare: string) {
   if (!run.origin || !/^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._/-]+$/.test(run.origin)) return;
   send({ t: "phase", phase: "seeding", detail: `fetching history from ${run.origin}` });
+  const token = await session.askToken();
   try {
     await git(bare, ["fetch", "-q", "--no-tags", run.origin, "+refs/heads/*:refs/remotes/origin/*"], {
-      env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) },
+      env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(token) },
     });
   } catch (error) {
-    say(`[remote] could not fetch ${run.origin} (${(error as Error).message.split("\n")[0]}); the first sync uploads history instead\n`);
+    say(`[remote] could not fetch ${run.origin} (${(error as Error).message.split("\n")[0]}); this machine uploads what the box lacks instead\n`);
   }
 }
 
@@ -613,7 +640,7 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
     await git(wt, ["reset", "-q", run.head]);
     if (fs.existsSync(path.join(wt, ".gitmodules"))) {
       send({ t: "phase", phase: "worktree", detail: "updating submodules" });
-      const update = (depth: string[]) => git(wt, ["submodule", "update", "--init", "--recursive", ...depth], { env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) } });
+      const update = (depth: string[]) => git(wt, ["submodule", "update", "--init", "--recursive", ...depth], { env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(active?.originToken ?? null) } });
       const failure = await update(["--depth", "1"]).then(() => null, () => update([]).then(() => null, (error: unknown) => error as Error));
       if (failure) {
         const lines = failure.message.split("\n").filter((line) => line.trim());
@@ -625,12 +652,12 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
   }
 }
 
-/** Lets git fetch with the run's GitHub token (first runs only); the token stays in this process's environment. */
-function askpassEnv(run: RunRequest): Record<string, string> {
-  if (!run.originToken) return {};
+/** Lets git fetch with the client's GitHub token, when it sent one; the token stays in this process's environment. */
+function askpassEnv(token: string | null): Record<string, string> {
+  if (!token) return {};
   const askpass = path.join(ROOT, "askpass.sh");
   fs.writeFileSync(askpass, "#!/bin/sh\ncase \"$1\" in Username*) echo x-access-token ;; *) echo \"$VS_GIT_TOKEN\" ;; esac\n", { mode: 0o700 });
-  return { GIT_ASKPASS: askpass, VS_GIT_TOKEN: run.originToken };
+  return { GIT_ASKPASS: askpass, VS_GIT_TOKEN: token };
 }
 
 // ------------------------------------------------------------- setup
@@ -1018,6 +1045,52 @@ function systemChrome(): NodeJS.ProcessEnv {
   return chrome ? { CHROME: chrome } : {};
 }
 
+// ------------------------------------------------------------- lazy outputs
+
+const size = (bytes: number) => (bytes >= 1024 ** 3 ? `${gb(bytes)} GB` : bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} kB`);
+const bytesOf = (wt: string, files: readonly PathDelta[]) => files.reduce((sum, file) => sum + (fs.lstatSync(path.join(wt, file.path), { throwIfNoEntry: false })?.size ?? 0), 0);
+
+/**
+ * Says in one line what a run left on the box (`left`: the lazy outputs that differ from what the laptop holds)
+ * and how to get it, when that changed since the worktree's last run said so.
+ */
+async function sayStayed(needs: Requirements, bare: string, wt: string, stateDir: string, left: readonly PathDelta[]) {
+  const stayed = left.filter((file) => file.target !== null);
+  const mark = path.join(stateDir, "stayed");
+  const now = stayed.length ? (await git(bare, ["hash-object", "--stdin"], { input: stayed.map((file) => `${file.target!.blob} ${file.path}`).join("\n") })).toString().trim() : "";
+  if (now === fs.readFileSync(mark, { encoding: "utf8", flag: "a+" })) return;
+  fs.writeFileSync(mark, now);
+  if (!stayed.length) return;
+  const globs = new Set(stayed.map((file) => needs.lazyOutputs.find((glob) => path.matchesGlob(file.path, glob))));
+  say(`[remote] ${stayed.length} file${stayed.length === 1 ? "" : "s"} (${size(bytesOf(wt, stayed))}) matching ${[...globs].join(", ")} stayed on the box; \`vsr pull\` brings them all back, \`vsr pull '<glob>'\` the ones it matches\n`);
+}
+
+/**
+ * `box.ts pull <repoKey> <worktreeKey>`, with `{ globs, needs }` on stdin: commits the lazy outputs the worktree
+ * holds now (those matching `globs`, when there are any) on an empty commit and prints the pair for the client to fetch.
+ */
+async function pull(repoKey: string, key: string) {
+  const { globs, needs } = JSON.parse(fs.readFileSync(0, "utf8")) as { globs: readonly string[]; needs: Requirements };
+  const bare = path.join(ROOT, "repos", `${repoKey}.git`);
+  const stateDir = path.join(ROOT, "state", key);
+  const owned = path.join(stateDir, "owned");
+  const wt = fs.existsSync(owned) ? fs.readFileSync(owned, "utf8") : "";
+  if (!wt || !fs.existsSync(path.join(wt, ".git"))) { process.stdout.write(JSON.stringify({ files: 0 }) + "\n"); return; }
+  await withLock(stateDir, async () => {
+    const held = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...needs.include, ...needs.outputs], maxFileBytes: MAX_FILE_BYTES });
+    const empty = (await git(bare, ["mktree"], { input: "" })).toString().trim();
+    const asked = await overlay(bare, empty, held.commit, (d) => !returnsToLaptop(needs, d.path) && (!globs.length || globs.some((glob) => path.matchesGlob(d.path, glob))));
+    if (!asked.taken.length) { process.stdout.write(JSON.stringify({ files: 0 }) + "\n"); return; }
+    const commit = async (tree: Sha, parents: readonly Sha[]) => (await git(bare, ["commit-tree", tree, ...parents.flatMap((parent) => ["-p", parent]), "-m", "vibestack remote pull"], { env: IDENTITY })).toString().trim();
+    const base = await commit(empty, []);
+    const result = await commit(asked.tree, [base]);
+    const ref = `refs/vs/${key}/pull/${Date.now().toString(36)}-${process.pid}`;
+    await git(bare, ["update-ref", ref, result]);
+    await pruneRefs(bare, `refs/vs/${key}/pull/`, 3, ref);
+    process.stdout.write(JSON.stringify({ base, result, ref, files: asked.taken.length, bytes: bytesOf(wt, asked.taken) }) + "\n");
+  });
+}
+
 // ------------------------------------------------------------- serve
 
 async function serve(session: Session) {
@@ -1061,8 +1134,12 @@ async function serve(session: Session) {
 
   if (run.stayOn) await restored({ cli: run.stayOn.argv[0]!, boot: bootId(), state: ROOT, say, stop: session.whenCancelled });
   if (session.cancelled) return stop();
-  await ensureRepo(run, bare);
+  const created = await ensureRepo(bare);
+  // A new repository, or one without the commits the laptop got from origin, gets them from origin before the laptop is asked for anything.
+  if (!hasCommit(bare, run.state) && (created || (run.upstream !== null && !hasCommit(bare, run.upstream)))) await fetchOrigin(session, run, bare);
   if (session.cancelled) return stop();
+  // Named by a ref, origin's commit is one the laptop knows when it pushes, so only its own commits travel, however far origin has moved on.
+  if (run.upstream !== null && hasCommit(bare, run.upstream)) await git(bare, ["update-ref", `refs/vs/${run.key}/upstream`, run.upstream]);
   if (!hasCommit(bare, run.state)) {
     const arrived = new Promise<void>((resolve) => { awaited = { state: run.state, resolve }; });
     session.needsClient = true;
@@ -1206,7 +1283,8 @@ async function serve(session: Session) {
   // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
   let polled: ScopeMemory = { peak: 0, oomKills: 0 };
   let polls = 0;
-  const watchPorts = Boolean(run.needs.watch || run.env.VIBESTACK_REMOTE_PORTS);
+  // Only a dev server's ports are forwarded: a check's throwaway servers would each cost a forward on the laptop.
+  const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
     if (scoped && !cachedCgDir) cachedCgDir = readTrimmed(`${accounting}.cg`);
@@ -1265,12 +1343,15 @@ async function serve(session: Session) {
   await withLock(stateDir, async () => {
     const result = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...run.needs.include, ...run.needs.outputs], maxFileBytes: MAX_FILE_BYTES });
     const at = worktreeAt(run.key) ?? { state: current, delivered: run.delivered };
-    // The laptop holds that state plus the outputs it last applied, which it never sends back.
+    // The laptop holds that state plus the outputs it last applied, which it never sends back. One predicate,
+    // returnsToLaptop, decides both what that base holds and what the result brings: a lazy output is in neither.
     const delivered = at.delivered && hasCommit(bare, at.delivered) ? at.delivered : at.state;
-    const laptop = await withAdded(bare, at.state, delivered, (file) => run.needs.outputs.some((glob) => path.matchesGlob(file, glob)));
-    if (result.tree === laptop.tree) return;
+    const laptop = await withAdded(bare, at.state, delivered, (file) => isOutput(run.needs, file) && returnsToLaptop(run.needs, file));
+    const back = await overlay(bare, laptop.commit, result.commit, (d) => returnsToLaptop(run.needs, d.path));
+    await sayStayed(run.needs, bare, wt, stateDir, back.left);
+    if (!back.taken.length) return;
     // A child of its base, so a client that fetches the result has the base to check and to apply from.
-    const commit = (await git(bare, ["commit-tree", result.tree, "-p", laptop.commit, "-m", "vibestack remote outputs"], { env: IDENTITY })).toString().trim();
+    const commit = (await git(bare, ["commit-tree", back.tree, "-p", laptop.commit, "-m", "vibestack remote outputs"], { env: IDENTITY })).toString().trim();
     const outRef = `refs/vs/${run.key}/out/${runId}`;
     await git(bare, ["update-ref", outRef, commit]);
     await pruneRefs(bare, `refs/vs/${run.key}/out/`, 20, outRef);
@@ -1477,10 +1558,11 @@ if (import.meta.main) {
   if (command === "status") status();
   else if (command === "jobs" && named) process.stdout.write(JSON.stringify(jobsOf(id)) + "\n");
   else if (command === "cancel" && named) process.stdout.write(JSON.stringify({ stopped: stopJob(id, "cancelled") }) + "\n");
+  else if (command === "pull" && named && flag !== undefined && NAME.test(flag)) void pull(id, flag);
   else if (command === "own" && named) void own(id);
   else if (command === "run" && named && (flag === undefined || flag === "new") && (key === undefined || isJobKey(key))) void relay(id, flag === "new", key ?? null);
   else {
-    process.stderr.write("usage: box.ts status | jobs <worktreeKey> | cancel <runId> | run <runId> [new [jobKey]] | own <runId>\n");
+    process.stderr.write("usage: box.ts status | jobs <worktreeKey> | cancel <runId> | pull <repoKey> <worktreeKey> | run <runId> [new [jobKey]] | own <runId>\n");
     process.exit(2);
   }
 }
