@@ -62,7 +62,7 @@ describe("job key", () => {
   it("is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs", () => {
     const worktree = { path: "/w", gitDir: "/w/.git", commonDir: "/w/.git", repoKey: "r", key: "k", origin: null };
     const inv: Invocation = { argv: ["pnpm", "check"], script: "check", worktree, cwd: "/w/apps/web", env: {} };
-    const snap = { commit: "a".repeat(40) };
+    const snap = { tree: "a".repeat(40) };
     const key = jobKey(inv, snap, { CI: "1", TERM: "xterm" });
     expect(key).toMatch(/^[0-9a-f]{32}$/);
     expect(jobKey({ ...inv, env: { UNRELATED: "x" } }, { ...snap }, { TERM: "xterm", CI: "1" })).toBe(key);
@@ -71,7 +71,7 @@ describe("job key", () => {
       jobKey({ ...inv, cwd: "/w" }, snap, { CI: "1", TERM: "xterm" }),
       jobKey({ ...inv, argv: ["pnpm", "check", "--fast"] }, snap, { CI: "1", TERM: "xterm" }),
       jobKey({ ...inv, script: null }, snap, { CI: "1", TERM: "xterm" }),
-      jobKey(inv, { commit: "b".repeat(40) }, { CI: "1", TERM: "xterm" }),
+      jobKey(inv, { tree: "b".repeat(40) }, { CI: "1", TERM: "xterm" }),
       jobKey(inv, snap, { CI: "1", TERM: "dumb" }),
     ];
     expect(new Set([key, ...others]).size).toBe(7);

@@ -5,12 +5,12 @@
 // journal, and a new link resumes with `hello` and `ack` (Link). A link's end,
 // or `detach`, only leaves the job; `bye` ends it. Shared by client.ts and box.ts.
 import { StringDecoder } from "node:string_decoder";
-import type { Lifetime } from "./job.ts";
+import type { Lifetime, StayedOnBy } from "./job.ts";
 import type { Requirements } from "./project.ts";
 
 export type Sha = string;
 
-/** Same worktree, directory, command, environment and worktree state: two starts with one JobKey are one job. */
+/** Same worktree, directory, command, environment and files: two starts with one JobKey are one job. */
 export type JobKey = string & { readonly __job: unique symbol };
 export const isJobKey = (value: unknown): value is JobKey => typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
 
@@ -31,6 +31,8 @@ export interface RunRequest {
   /** Used for the box's one seeding fetch from origin; never stored. */
   readonly originToken: string | null;
   readonly state: Sha;
+  /** The tree of `state`: the files themselves, whatever HEAD they sit on. */
+  readonly tree: Sha;
   readonly head: Sha | null;
   /** The last result this worktree applied: its outputs are on the laptop though it never sends them. */
   readonly delivered: Sha | null;
@@ -113,6 +115,8 @@ export type FromBox =
   | { readonly t: "out" | "err"; readonly data: string }
   | { readonly t: "port"; readonly port: number; readonly open: boolean }
   | { readonly t: "synced"; readonly state: Sha }
+  /** Who keeps the box on changed: `laptop` when the box's own renewals fail (`why`), `self` when they work again. */
+  | { readonly t: "stay-on"; readonly by: StayedOnBy; readonly why: string }
   | { readonly t: "result"; readonly base: Sha; readonly result: Sha; readonly ref: string }
   | { readonly t: "exit"; readonly record: RunRecord }
   | { readonly t: "fatal"; readonly message: string };
@@ -175,7 +179,7 @@ const isStayOn = (value: unknown): value is StayOn => isRecord(value) && Array.i
   value.argv.every((arg) => typeof arg === "string") && isMs(value.everyMs) && isMs(value.idleMs);
 
 function isRunRequest(run: unknown): run is RunRequest {
-  return isRecord(run) && isSha(run.state) && Array.isArray(run.argv) && isJobKey(run.job) && (run.stayOn === null || isStayOn(run.stayOn)) &&
+  return isRecord(run) && isSha(run.state) && isSha(run.tree) && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job) && (run.stayOn === null || isStayOn(run.stayOn)) &&
     isRecord(run.needs) && isLifetime(run.needs.lifetime);
 }
 
@@ -199,6 +203,7 @@ function fromBox(frame: Record<string, unknown>): FromBox {
     case "out": case "err": if (typeof frame.data === "string") return { t: frame.t, data: frame.data }; break;
     case "port": if (Number.isInteger(frame.port) && typeof frame.open === "boolean") return { t: "port", port: frame.port as number, open: frame.open }; break;
     case "synced": if (isSha(frame.state)) return { t: "synced", state: frame.state }; break;
+    case "stay-on": if ((frame.by === "self" || frame.by === "laptop") && typeof frame.why === "string") return { t: "stay-on", by: frame.by, why: frame.why }; break;
     case "result": if (isSha(frame.base) && isSha(frame.result) && typeof frame.ref === "string") return { t: "result", base: frame.base, result: frame.result, ref: frame.ref }; break;
     case "exit": if (isRecord(frame.record) && Number.isInteger(frame.record.exitCode)) return frame as unknown as FromBox; break;
     case "fatal": if (typeof frame.message === "string") return { t: "fatal", message: frame.message }; break;

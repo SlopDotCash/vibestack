@@ -5,11 +5,12 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
+import { jobKey as jobKeyOf } from "../client.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { providerFor } from "../provider.ts";
 import { parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
-import { judge, keepOn, openJournal, type JobClock, type Lifetime } from "../job.ts";
+import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { decodeFromBox, decodeToBox, encode, isJobKey, lineReader, type FromBox, type JobKey, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
 
 const dirs: string[] = [];
@@ -61,14 +62,21 @@ describe("snapshot", () => {
     expect(git(dir, "diff", "--cached", "--name-only")).toBe("");
   });
 
-  it("is deterministic: the same files give the same commit", async () => {
+  it("is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is", async () => {
     const dir = repo({ "a.txt": "a\n" });
     const index = path.join(dir, ".git", "vsr.index");
     const first = await snapshot({ worktree: dir, indexFile: index }, opts);
     const second = await snapshot({ worktree: dir, indexFile: index }, opts);
     expect(second.commit).toBe(first.commit);
     write(dir, "a.txt", "b\n");
-    expect((await snapshot({ worktree: dir, indexFile: index }, opts)).commit).not.toBe(first.commit);
+    const edited = await snapshot({ worktree: dir, indexFile: index }, opts);
+    expect(edited.commit).not.toBe(first.commit);
+    git(dir, "commit", "-qam", "the edit, as it is on disk");
+    const committed = await snapshot({ worktree: dir, indexFile: index }, opts);
+    const inv = { argv: ["pnpm", "check"], script: "check", worktree: findWorktree(dir)!, cwd: dir, env: {} };
+    expect({ commit: committed.commit === edited.commit, tree: committed.tree, job: jobKeyOf(inv, committed, {}) })
+      .toEqual({ commit: false, tree: edited.tree, job: jobKeyOf(inv, edited, {}) });
+    expect(jobKeyOf(inv, first, {})).not.toBe(jobKeyOf(inv, edited, {}));
   });
 
   it("records deletions of tracked files", async () => {
@@ -235,13 +243,16 @@ describe("wire", () => {
     expect(decodeFromBox(encode({ t: "attached", run: "r1", startedAt: 5, phase: "running" }))).toEqual({ t: "attached", run: "r1", startedAt: 5, phase: "running" });
     expect(decodeFromBox(encode({ t: "taken" }))).toEqual({ t: "taken" });
     expect(decodeFromBox(encode({ t: "gone", why: "restarted" }))).toEqual({ t: "gone", why: "restarted" });
+    expect(decodeFromBox(encode({ t: "stay-on", by: "laptop", why: "exit 1" }, 7))).toEqual({ n: 7, frame: { t: "stay-on", by: "laptop", why: "exit 1" } });
+    expect(() => decodeFromBox(encode({ t: "stay-on", by: "nobody" as "self", why: "" }, 7))).toThrow();
     const run: RunRequest = {
-      agent: "a", repoKey: "r", key: "k", worktree: "/w", cwd: "", origin: null, originToken: null, state: sha, head: null, delivered: null,
+      agent: "a", repoKey: "r", key: "k", worktree: "/w", cwd: "", origin: null, originToken: null, state: sha, tree: sha, head: null, delivered: null,
       argv: ["pnpm", "check"], script: "check", env: {}, needs: requirementsFor([], "check"), job: jobKey("ab"), stayOn: { argv: ["boat", "extend"], everyMs: 600_000, idleMs: 1_800_000 },
     };
     expect(decodeToBox(encode({ t: "start", run }, 1))).toEqual({ n: 1, frame: { t: "start", run } });
     const start = (changed: Record<string, unknown>) => JSON.stringify({ n: 1, t: "start", run: { ...run, ...changed } });
     expect(() => decodeToBox(start({ job: "short" }))).toThrow();
+    expect(() => decodeToBox(start({ tree: "short" }))).toThrow();
     expect(() => decodeToBox(start({ stayOn: { argv: [], everyMs: 1, idleMs: 1 } }))).toThrow();
     expect(() => decodeToBox(start({ needs: { ...run.needs, lifetime: { kind: "service" } } }))).toThrow();
     expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/heads/main" }, 1))).toThrow();
@@ -282,10 +293,10 @@ describe("run links", () => {
     const bare = path.join(home, ".vibestack", "repos", "r.git");
     execFileSync("git", ["init", "-q", "--bare", bare]);
     execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir });
-    const state = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+    const state = git(dir, "rev-parse", "HEAD");
     const request: RunRequest = {
       agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
-      state, head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
+      state, tree: git(dir, "rev-parse", "HEAD^{tree}"), head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
       needs: requirementsFor([{ setup, include: [] }], null), job: jobKey("0"), stayOn: null,
     };
     return { dir, home, bare, request, worktree: path.join(home, "wt") };
@@ -360,7 +371,7 @@ describe("run links", () => {
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
   }, 300_000);
 
-  it("keeps a check going with no client for longer than the lease, gives the next start of the same command every line once and the exit, and again from its journal after the owner left", async () => {
+  it("keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left", async () => {
     const { home, request, worktree } = boxFor(`for i in 1 2 3; do echo $i; done; ${GATE}; for i in 4 5 6; do echo $i; done; echo done > out.txt`);
     const job = { ...request, job: jobKey("1") };
     const attached = (run: ReturnType<typeof link>) => run.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached");
@@ -372,6 +383,18 @@ describe("run links", () => {
     // Nobody is linked for longer than the lease (5 s here): a check goes on.
     await sleep(6500);
     expect({ owned: owned(home, "keep-1"), records: records(home) }).toEqual({ owned: true, records: [] });
+
+    // A client that joins and is signalled before it has heard of the job stops nothing, whatever it sent:
+    // the box's ack of its three frames shows it took them from a client that had not acknowledged.
+    const stray = link(home, "keep-0", true, { acknowledge: false, key: job.job });
+    stray.hello(0);
+    stray.send({ t: "start", run: job }, 1);
+    stray.send({ t: "signal", name: "SIGTERM" }, 2);
+    stray.send({ t: "bye" }, 3);
+    stray.send({ t: "ack", n: 0 });
+    await until(() => stray.lines.find((line) => !("frame" in line) && line.t === "ack" && line.n === 3), "the box to take the stray client's frames");
+    stray.child.kill("SIGKILL");
+    await stray.closed;
 
     // The same command again, while the job runs: it joins the job instead of starting another.
     const second = await startRun(home, "keep-2", job);
@@ -417,28 +440,127 @@ describe("run links", () => {
     expect(again.lines).toEqual([{ t: "gone", why: "unknown" }]);
   }, 300_000);
 
-  it("stops an older check of the same script when a start with newer files arrives, and keeps what it said for its client", async () => {
+  it("replaces an abandoned check only by the same command in the same directory on other files and says so, and runs a replaced or cancelled check anew when it is asked for again", async () => {
     const { dir, home, bare, request } = boxFor("true");
+    const pushed = (branch: string) => {
+      execFileSync("git", ["push", "-q", bare, `HEAD:refs/heads/${branch}`], { cwd: dir });
+      return { state: git(dir, "rev-parse", "HEAD"), tree: git(dir, "rev-parse", "HEAD^{tree}") };
+    };
+    git(dir, "commit", "-q", "--allow-empty", "-m", "the same files, committed");
+    const recommitted = pushed("same");
     write(dir, "a.txt", "b\n");
-    git(dir, "commit", "-qam", "next");
-    execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/next"], { cwd: dir });
-    const older = { ...request, script: "check", argv: ["sh", "-c", "echo started; sleep 60; touch late"], job: jobKey("2") };
-    const first = await startRun(home, "old-1", older);
-    await until(() => (text(first.frames()).includes("started") ? true : undefined), "the older check to start");
+    write(dir, "sub/a.txt", "sub\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "next");
+    const next = pushed("next");
+    // Prints the file it checks, then waits for the gate unless told to be quick.
+    const check = { ...request, script: "check", argv: ["sh", "-c", `cat a.txt; [ -n "$QUICK" ] || { ${GATE}; }`] };
+    const quick = async (runId: string, changed: Partial<RunRequest>) => {
+      const run = await startRun(home, runId, { ...check, env: { QUICK: "1" }, ...changed });
+      await until(() => run.find("exit"), `the exit of ${runId}`);
+      run.send({ t: "bye" }, 2);
+      await run.closed;
+      return { out: text(run.frames()), said: text(run.frames(), "err"), joined: run.lines.some((line) => !("frame" in line) && line.t === "attached") };
+    };
+    const abandoned = async (runId: string) => {
+      const run = await startRun(home, runId, { ...check, job: jobKey("2") });
+      await until(() => (text(run.frames()).includes("a\n") ? true : undefined), `${runId} to start`);
+      run.child.kill("SIGKILL");
+      await run.closed;
+    };
+    await abandoned("old-1");
+
+    // The same files after a commit, another directory, another command: none of them replaces it.
+    const others = [
+      await quick("same-1", { ...recommitted, job: jobKey("3") }),
+      await quick("sub-1", { ...next, cwd: "sub", job: jobKey("4") }),
+      await quick("other-1", { ...next, argv: ["sh", "-c", "echo other"], job: jobKey("5") }),
+    ];
+    expect(others.map((run) => [run.out, run.said.includes("replaced run")])).toEqual([["a\n", false], ["sub\n", false], ["other\n", false]]);
+    expect({ owned: owned(home, "old-1"), ended: records(home).map((r) => r.runId) }).toEqual({ owned: true, ended: ["same-1", "sub-1", "other-1"] });
+
+    const newer = await quick("new-1", { ...next, job: jobKey("6") });
+    expect(newer).toMatchObject({ out: "b\n", joined: false });
+    expect(newer.said).toMatch(/\[remote\] replaced run old-1 \(started \d+m ago\)/);
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the replaced check to be forgotten");
+
+    // Back on the older files the command runs anew instead of reporting the run that was replaced, and again after a cancel.
+    await abandoned("old-2");
+    expect(JSON.parse(execFileSync(process.execPath, [BOX, "cancel", "old-2"], { env: { ...process.env, HOME: home }, encoding: "utf8" }))).toEqual({ stopped: true });
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the cancelled check to be forgotten");
+    expect(await quick("old-3", { job: jobKey("2") })).toMatchObject({ out: "a\n", joined: false });
+    expect(records(home).map((r) => [r.runId, r.outcome])).toEqual([
+      ["same-1", "exited"], ["sub-1", "exited"], ["other-1", "exited"], ["old-1", "cancelled"], ["new-1", "exited"], ["old-2", "cancelled"], ["old-3", "exited"],
+    ]);
+  }, 300_000);
+
+  it("stops a dev server left without a client when its script is started again, and starts the new one only once the old one is gone", async () => {
+    const { home, request } = boxFor("true");
+    const lifetime: Lifetime = { kind: "service", orphanMs: 3_600_000 };
+    const dev = { ...request, script: "dev", needs: { ...request.needs, watch: true, lifetime } };
+    // Takes a second to stop, and leaves a file once it has.
+    const first = await startRun(home, "dev-1", { ...dev, argv: ["sh", "-c", "trap 'sleep 1; touch stopped; exit 0' TERM; echo up; sleep 60 & wait"], job: jobKey("7") });
+    await until(() => (text(first.frames()).includes("up") ? true : undefined), "the dev server to start");
     first.child.kill("SIGKILL");
     await first.closed;
 
-    const newer = await startRun(home, "new-1", { ...older, state: git(dir, "rev-parse", "HEAD"), argv: ["sh", "-c", "echo newer"], job: jobKey("3") });
-    await until(() => newer.find("exit"), "the newer check's exit");
-    newer.send({ t: "bye" }, 2);
-    expect(await until(() => records(home).find((r) => r.runId === "old-1"), "the older record")).toMatchObject({ outcome: "cancelled", exitCode: 130 });
+    const second = await startRun(home, "dev-2", { ...dev, argv: ["sh", "-c", "ls stopped; echo up again; sleep 60"], job: jobKey("8") });
+    await until(() => (text(second.frames()).includes("up again") ? true : undefined), "the new dev server to start");
+    expect(text(second.frames())).toBe("stopped\nup again\n");
+    expect(text(second.frames(), "err")).toMatch(/\[remote\] replaced run dev-1 \(started \d+m ago\)/);
+    // Its link drops. The bye its client sends first thing on the next link, before any ack there, still stops the server.
+    second.child.kill("SIGKILL");
+    await second.closed;
+    const back = link(home, "dev-2", false, { client: second.client, acknowledge: false });
+    back.hello(second.frames().at(-1)!.n);
+    back.send({ t: "bye" }, 2);
+    await back.closed;
+    // Neither is kept: a dev server that ended has no result to collect.
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "both dev servers to be forgotten");
+    expect(records(home).map((r) => [r.runId, r.outcome])).toEqual([["dev-1", "cancelled"], ["dev-2", "cancelled"]]);
+  }, 300_000);
 
-    const collect = await startRun(home, "old-2", older);
-    await until(() => collect.find("exit"), "the older check's exit");
-    expect(text(collect.frames(), "err")).toContain("a newer start of `check` in this worktree replaced it");
-    collect.send({ t: "bye" }, 2);
-    await Promise.all([collect.closed, newer.closed]);
-    await until(() => (runsLeft(home).length === 0 ? true : undefined), "both jobs to be forgotten");
+  it("starts a check at once when the job the box records for its key died and another process has its pid", async () => {
+    const { home, request } = boxFor("echo ran");
+    const job = jobKey("9");
+    const stale: JobState = {
+      s: "live", startedAt: Date.now() - 60_000, pid: process.pid, boot: bootId(), phase: "running", linked: false,
+      info: { job, key: request.key, cwd: "", script: null, argv: request.argv, tree: request.tree, kind: "result", client: "c0" },
+    };
+    write(home, ".vibestack/runs/dead-1/job.json", JSON.stringify(stale));
+    write(home, `.vibestack/runs/by-job/${job}`, "dead-1");
+    const run = await startRun(home, "fresh-1", { ...request, job });
+    const exit = await until(() => run.find("exit"), "the exit frame", 50_000);
+    expect({ record: exit.frame.t === "exit" && exit.frame.record, out: text(run.frames()), links: run.lines.filter((line) => !("frame" in line) && line.t !== "ack") })
+      .toMatchObject({ record: { runId: "fresh-1", outcome: "exited", exitCode: 0 }, out: "ran\n", links: [] });
+    run.send({ t: "bye" }, 2);
+    await run.closed;
+  }, 300_000);
+
+  it("renews the box's stay-on command while a job lives, tells its client when the box cannot keep itself on and when it can again, and stops renewing once the job is over", async () => {
+    const { home, request, worktree } = boxFor(`echo started; ${GATE}; echo ended`);
+    const ticks = path.join(home, "ticks");
+    const failing = path.join(home, "failing");
+    const count = () => (fs.existsSync(ticks) ? fs.readFileSync(ticks, "utf8").length : 0);
+    const stayOn = { argv: ["sh", "-c", `printf "$BOAT_NO_UPDATE" >> ${ticks}; [ ! -f ${failing} ]`], everyMs: 300, idleMs: 900 };
+    const run = await startRun(home, "stay-1", { ...request, stayOn, job: jobKey("a") });
+    const told = () => run.frames().flatMap(({ frame }) => (frame.t === "stay-on" ? [frame.by] : []));
+    await until(() => (count() >= 3 ? true : undefined), "three renewals");
+    expect(told()).toEqual([]);
+    fs.writeFileSync(failing, "");
+    await until(() => (told().length === 1 ? true : undefined), "the box to say it cannot keep itself on");
+    expect(run.find("stay-on")?.frame).toEqual({ t: "stay-on", by: "laptop", why: "exit 1" });
+    fs.rmSync(failing);
+    await until(() => (told().length === 2 ? true : undefined), "the box to say it keeps itself on again");
+    expect(told()).toEqual(["laptop", "self"]);
+    fs.writeFileSync(path.join(worktree, "go"), "");
+    await until(() => run.find("exit"), "the exit frame");
+    run.send({ t: "bye" }, 2);
+    await run.closed;
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
+    const after = count();
+    await sleep(1500);
+    expect({ renewals: count(), flags: fs.readFileSync(ticks, "utf8").replaceAll("1", "") }).toEqual({ renewals: after, flags: "" });
   }, 300_000);
 
   it("stops a check at its own timeoutMinutes, or once it has written nothing for its own stallMinutes, and says which key lengthens each", async () => {
@@ -458,9 +580,20 @@ describe("run links", () => {
       stopped("stall-1", "for i in 1 2 3 4 5 6 7 8; do echo $i; sleep 1; done; sleep 60; touch late", { stallMinutes: 0.1 }),
     ]);
     expect(ceiling).toMatchObject({ record: { outcome: "cancelled", exitCode: 130 }, late: false });
-    expect(ceiling.said).toContain("a longer limit is remote.timeoutMinutes in vibestack.json");
+    expect(ceiling.said).toContain("[remote] timed out after 0 minutes; a longer limit is remote.commands.check.timeoutMinutes, or remote.timeoutMinutes for every command, in vibestack.json");
     expect(stall).toMatchObject({ record: { outcome: "cancelled", exitCode: 130 }, out: "1\n2\n3\n4\n5\n6\n7\n8\n", late: false });
-    expect(stall.said).toContain("a longer wait is remote.stallMinutes in vibestack.json");
+    expect(stall.said).toContain("a longer wait is remote.commands.check.stallMinutes, or remote.stallMinutes for every command, in vibestack.json");
+  }, 300_000);
+
+  // CPU time is read from /proc: only a Linux box has it.
+  it.runIf(process.platform === "linux")("keeps a check that computes without writing anything for longer than its stallMinutes", async () => {
+    const { home, request } = boxFor("end=$(($(date +%s) + 15)); while [ $(date +%s) -lt $end ]; do :; done; echo computed");
+    const project = parseRemoteProject({ setup: [], include: [], commands: { check: { stallMinutes: 0.1 } } }, "vibestack.json: remote", "strict");
+    const run = await startRun(home, "busy-1", { ...request, script: "check", needs: requirementsFor([project], "check") });
+    const exit = await until(() => run.find("exit"), "the exit frame");
+    expect({ record: exit.frame.t === "exit" && exit.frame.record, out: text(run.frames()) }).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "computed\n" });
+    run.send({ t: "bye" }, 2);
+    await run.closed;
   }, 300_000);
 
   it("reports a command that cannot start as a failed run, and the box stays up", async () => {
@@ -505,7 +638,7 @@ describe("run links", () => {
   }, 300_000);
 
   // The real client, its `ssh` replaced by a program that runs the box's side on this machine under the box's home.
-  it("detaches a check when its client gets SIGTERM, exiting 75 with the run's id; the same command run again gets every line once and the command's own exit code though its files cannot be fetched, and the next run brings them", async () => {
+  it("detaches a check when its client gets SIGTERM, exiting 75 with the run's id; the same command run again, after a commit of the same files, gets every line once and the command's own exit code though its files cannot be fetched, and the next run brings them", async () => {
     const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
     const home = fs.mkdtempSync("/tmp/vsb-");
     dirs.push(laptop, home);
@@ -543,10 +676,14 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
       return { child, said, code: new Promise<number | null>((resolve) => child.on("close", resolve)) };
     };
 
+    write(dir, "edit.txt", "not committed yet\n");
     const first = client(script);
     await until(() => (first.said.out.includes("3\n") ? true : undefined), "the check's first lines");
     first.child.kill("SIGTERM");
     expect({ code: await first.code, out: first.said.out }).toEqual({ code: EXIT_UNAVAILABLE, out: "1\n2\n3\n" });
+    // The agent commits its work while the check runs: the files are the same, so the run is still this command's.
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "the edit the check runs on");
     const runId = /detached: `sh -c .*` keeps running on the box \(run ([\w-]+)\)\. Run the same command again to pick it up\./.exec(first.said.err)?.[1];
     expect(runId).toBeDefined();
     expect(owned(home, runId!)).toBe(true);
@@ -625,24 +762,81 @@ describe("jobs", () => {
     read.close();
   });
 
-  it("keeps a box on while its job lives and once more when it ends, and says when it cannot", async () => {
+  it("replaces a job by the start of the same check on other files, or of the same dev server script, in one worktree and directory", () => {
+    const check: Replacing = { key: "k", cwd: "", script: "check", argv: ["pnpm", "check"], tree: "a".repeat(40), kind: "result" };
+    const dev: Replacing = { ...check, script: "dev", argv: ["pnpm", "dev"], kind: "service" };
+    const edited = "b".repeat(40);
+    const rows: [string, Replacing, Replacing, boolean][] = [
+      ["the same check on other files", { ...check, tree: edited }, check, true],
+      ["the same check on the same files", check, check, false],
+      ["a check in another worktree", { ...check, key: "other", tree: edited }, check, false],
+      ["a check in another directory", { ...check, cwd: "packages/b", tree: edited }, check, false],
+      ["another command of the same tool", { ...check, script: "quint", argv: ["npx", "quint", "typecheck", "x.qnt"], tree: edited }, { ...check, script: "quint", argv: ["npx", "quint", "verify", "big.qnt"] }, false],
+      ["a check and a dev server", { ...check, tree: edited }, { ...check, kind: "service" }, false],
+      ["the same dev server, whatever its files", dev, dev, true],
+      ["the same dev server script with other arguments", { ...dev, argv: ["pnpm", "dev", "--host"], tree: edited }, dev, true],
+      ["a dev server in another directory", { ...dev, cwd: "apps/web" }, dev, false],
+      ["another dev server script", { ...dev, script: "storybook", argv: ["pnpm", "storybook"] }, dev, false],
+      ["a watched command with no script name and other arguments", { ...dev, script: null, argv: ["serve", "a"] }, { ...dev, script: null, argv: ["serve", "b"] }, false],
+    ];
+    expect(rows.map(([name, next, job]) => [name, replaces(next, job)])).toEqual(rows.map(([name, , , replaced]) => [name, replaced]));
+  });
+
+  it("renews a stay-on command while its job lives and once more when it ends, keeps trying through a renewal that fails or hangs, and reports when that starts and stops", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-stayon-"));
     dirs.push(dir);
-    const ticks = path.join(dir, "ticks");
-    const count = () => (fs.existsSync(ticks) ? fs.readFileSync(ticks, "utf8").length : 0);
-    let end: () => void = () => undefined;
-    const ended = new Promise<void>((resolve) => { end = resolve; });
-    expect(await keepOn({ argv: ["sh", "-c", `printf "$BOAT_NO_UPDATE" >> ${ticks}`], everyMs: 50, idleMs: 150 }, ended)).toBe("self");
-    for (let waited = 0; count() < 3 && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
-    const before = count();
-    end();
-    for (let waited = 0; count() <= before && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
-    const after = count();
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(count()).toBe(after);
-    expect(fs.readFileSync(ticks, "utf8")).toMatch(/^1+$/);
-    expect(await keepOn({ argv: ["false"], everyMs: 50, idleMs: 150 }, Promise.resolve())).toBe("laptop");
-  }, 120_000);
+    const wait = async (done: () => boolean, what: string) => {
+      for (const deadline = Date.now() + 120_000; !done();) {
+        if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    };
+    /** A stay-on command that counts its runs in `ticks`, fails while `failing` exists and hangs while `hanging` does. */
+    const renewal = (name: string) => {
+      const file = (kind: string) => path.join(dir, `${name}-${kind}`);
+      const said: string[] = [];
+      let end: () => void = () => undefined;
+      const ended = new Promise<void>((resolve) => { end = resolve; });
+      const argv = ["sh", "-c", `printf "$BOAT_NO_UPDATE" >> ${file("ticks")}; [ ! -f ${file("hanging")} ] || exec sleep 600; [ ! -f ${file("failing")} ]`];
+      const count = () => (fs.existsSync(file("ticks")) ? fs.readFileSync(file("ticks"), "utf8").length : 0);
+      return { argv, said, end: () => end(), ended, count, file, report: (by: string, why: string) => { said.push(`${by} ${why}`.trim()); } };
+    };
+
+    const failing = renewal("failing");
+    const whenFailingOver = keepOn({ argv: failing.argv, everyMs: 100, idleMs: 300 }, failing.ended, failing.report);
+    await wait(() => failing.count() >= 3, "three renewals");
+    expect(failing.said).toEqual([]);
+    fs.writeFileSync(failing.file("failing"), "");
+    await wait(() => failing.said.length === 1, "the failure to be reported");
+    const failed = failing.count();
+    await wait(() => failing.count() >= failed + 3, "renewals to go on while they fail");
+    fs.rmSync(failing.file("failing"));
+    await wait(() => failing.said.length === 2, "the recovery to be reported");
+    expect(failing.said).toEqual(["laptop exit 1", "self"]);
+    failing.end();
+    await whenFailingOver;
+    expect(fs.readFileSync(failing.file("ticks"), "utf8")).toMatch(/^1+$/);
+
+    // A renewal that never answers is stopped and tried again: the loop outlives it.
+    const hanging = renewal("hanging");
+    fs.writeFileSync(hanging.file("hanging"), "");
+    const whenHangingOver = keepOn({ argv: hanging.argv, everyMs: 100, idleMs: 300 }, hanging.ended, hanging.report, 1000);
+    await wait(() => hanging.count() >= 3, "three renewals though each one hangs");
+    expect(hanging.said[0]).toBe("laptop no answer in 1 s");
+    fs.rmSync(hanging.file("hanging"));
+    await wait(() => hanging.said.at(-1) === "self", "the recovery to be reported");
+    hanging.end();
+    await whenHangingOver;
+
+    // With the next renewal ten minutes away, the one more at the end is the only one after the first.
+    const last = renewal("last");
+    const whenLastOver = keepOn({ argv: last.argv, everyMs: 600_000, idleMs: 1_800_000 }, last.ended, last.report);
+    await wait(() => last.count() === 1, "the first renewal");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    last.end();
+    await whenLastOver;
+    expect({ renewals: last.count(), said: last.said }).toEqual({ renewals: 2, said: [] });
+  }, 300_000);
 });
 
 describe("lock", () => {

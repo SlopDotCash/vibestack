@@ -663,7 +663,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const env = runEnv(inv.env, needs);
   const request: RunRequest = {
     agent: agentDigest(agentFiles()), repoKey: inv.worktree.repoKey, key: inv.worktree.key, worktree: inv.worktree.path, cwd: cwdOf(inv),
-    origin: inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null, originToken: token, state: snap.commit, head: snap.head,
+    origin: inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null, originToken: token, state: snap.commit, tree: snap.tree, head: snap.head,
     delivered: readState<string>("delivered", inv.worktree.key) ?? null, argv: inv.argv, script: inv.script, env, needs,
     job: jobKey(inv, snap, env), stayOn: provider.stayOn(),
   };
@@ -698,9 +698,12 @@ function leave(result: Extract<Attempt, { kind: "left" | "gone" }>): number {
 
 const cwdOf = (inv: Invocation) => path.relative(inv.worktree.path, inv.cwd).split(path.sep).join("/");
 
-/** Pure. The job a run is: the same worktree, directory, command, script, worktree state and environment make the same job. */
-export function jobKey(inv: Invocation, snap: Pick<Snapshot, "commit">, env: Readonly<Record<string, string>>): JobKey {
-  const key = digest(JSON.stringify([inv.worktree.key, cwdOf(inv), inv.argv, inv.script, snap.commit, Object.entries(env).sort(([a], [b]) => (a < b ? -1 : 1))]), 32);
+/**
+ * Pure. The job a run is: the same worktree, directory, command, script, files and environment make the same job.
+ * The files are the snapshot's tree, not its commit, so a `git commit` of them between two runs keeps the job.
+ */
+export function jobKey(inv: Invocation, snap: Pick<Snapshot, "tree">, env: Readonly<Record<string, string>>): JobKey {
+  const key = digest(JSON.stringify([inv.worktree.key, cwdOf(inv), inv.argv, inv.script, snap.tree, Object.entries(env).sort(([a], [b]) => (a < b ? -1 : 1))]), 32);
   if (!isJobKey(key)) throw new Error(`not a job key: ${key}`);
   return key;
 }

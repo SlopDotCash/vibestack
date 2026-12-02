@@ -8,7 +8,7 @@
 //   <runId>/journal       every frame the job sent, numbered as on the wire
 //   <runId>/stop          why the owner was asked to stop (cancelled, superseded)
 //   by-job/<JobKey>       the runId of the job a start with that key joins
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -169,8 +169,19 @@ const newlines = (line: string) => {
 
 // ------------------------------------------------------------- jobs on disk
 
-export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 export const bootId = () => { try { return fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim(); } catch { return ""; } };
+
+const PROC = fs.existsSync("/proc/self/cmdline");
+
+/** The arguments a running process was started with, none when it is gone; from `ps` where there is no /proc (a test on macOS). */
+function argvOf(pid: number): string[] {
+  if (PROC) { try { return fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0"); } catch { return []; } }
+  const ps = spawnSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" });
+  return ps.status === 0 ? ps.stdout.trim().split(/\s+/) : [];
+}
+
+/** Whether `pid` is a process of the run `runId`: its owner, or the relay that starts it. Another process that got the pid later is not. */
+export const runs = (pid: number, runId: string) => argvOf(pid).includes(runId);
 
 /** A finished job waits this long for a client to collect it. */
 const KEEP_MS = 7 * 24 * 60 * 60_000;
@@ -179,9 +190,10 @@ const KEEP_MS = 7 * 24 * 60 * 60_000;
 export interface JobInfo {
   readonly job: JobKey;
   readonly key: string;
+  readonly cwd: string;
   readonly script: string | null;
   readonly argv: readonly string[];
-  readonly state: Sha;
+  readonly tree: Sha;
   readonly kind: Lifetime["kind"];
   readonly client: string;
 }
@@ -222,14 +234,14 @@ export function writeJob(runId: string, state: JobState) {
 }
 
 /** A live job whose owner is still running on this boot. */
-export const isLive = (state: JobState | null): boolean => state?.s === "live" && state.boot === bootId() && alive(state.pid);
+export const isLive = (runId: string, state: JobState | null): boolean => state?.s === "live" && state.boot === bootId() && runs(state.pid, runId);
 
 /** The job a start with `job` joins: one that is live, or finished with a result no client has taken. Null: start a new job. */
 export function findJob(job: JobKey): { readonly runId: string; readonly state: JobState } | null {
   let runId: string;
   try { runId = fs.readFileSync(byJob(job), "utf8"); } catch { return null; }
   const state = readJob(runId);
-  if (state && (state.s === "finished" ? state.info !== null : isLive(state))) return { runId, state };
+  if (state && (state.s === "finished" ? state.info !== null : isLive(runId, state))) return { runId, state };
   forgetKey(job, runId);
   return null;
 }
@@ -273,7 +285,7 @@ function listJobs(): { readonly runId: string; readonly state: JobState }[] {
 /** This worktree's live jobs and the finished ones no client has collected, oldest first. */
 export function jobsOf(key: string): JobListing[] {
   return listJobs()
-    .filter(({ state }) => state.info?.key === key && (state.s === "finished" || isLive(state)))
+    .filter(({ runId, state }) => state.info?.key === key && (state.s === "finished" || isLive(runId, state)))
     .map(({ runId, state }): JobListing => ({
       runId, argv: state.info!.argv, script: state.info!.script, startedAt: state.startedAt,
       phase: state.s === "finished" ? "finished" : state.phase, exitCode: state.s === "finished" ? state.exitCode : null,
@@ -281,21 +293,34 @@ export function jobsOf(key: string): JobListing[] {
     .sort((a, b) => a.startedAt - b.startedAt);
 }
 
+/** What of a start decides which older jobs it replaces. */
+export type Replacing = Pick<JobInfo, "key" | "cwd" | "script" | "argv" | "tree" | "kind">;
+
+const sameArgv = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((arg, i) => arg === b[i]);
+
 /**
- * Jobs a new start replaces: result jobs of the same worktree and script whose worktree state
- * differs and that have no linked client. Their result would describe files about to change.
+ * Pure. Whether the start `next` replaces the live job `job`, which has no linked client. Both are of one
+ * worktree, directory and kind. A check replaces the same command on other files: its result would describe
+ * files that have changed. A dev server replaces every server of its script, whatever its files and
+ * arguments: the ports and memory an abandoned one holds are the new one's.
  */
-export function superseded(key: string, script: string | null, state: Sha): string[] {
-  if (script === null) return [];
-  return listJobs().filter(({ state: job }) => job.s === "live" && !job.linked && isLive(job) && job.info?.kind === "result" &&
-    job.info.key === key && job.info.script === script && job.info.state !== state).map(({ runId }) => runId);
+export function replaces(next: Replacing, job: Replacing): boolean {
+  if (job.key !== next.key || job.cwd !== next.cwd || job.kind !== next.kind) return false;
+  if (next.kind === "service" && next.script !== null) return job.script === next.script;
+  return sameArgv(job.argv, next.argv) && (next.kind === "service" || job.tree !== next.tree);
+}
+
+/** The live jobs with no linked client that the start `next`, running as `self`, replaces. */
+export function superseded(self: string, next: Replacing): { readonly runId: string; readonly startedAt: number }[] {
+  return listJobs().flatMap(({ runId, state }) => (runId !== self && state.s === "live" && !state.linked && state.info !== null &&
+    replaces(next, state.info) && isLive(runId, state) ? [{ runId, startedAt: state.startedAt }] : []));
 }
 
 /** Asks a live job's owner to stop, saying why; a finished job is forgotten. False: no such job. */
 export function stopJob(runId: string, why: StopWhy): boolean {
   const state = readJob(runId);
   if (state?.s === "finished") { forgetJob(runId); return true; }
-  if (!isLive(state) || state?.s !== "live") return false;
+  if (!isLive(runId, state) || state?.s !== "live") return false;
   fs.writeFileSync(path.join(jobDir(runId), "stop"), why);
   try { process.kill(state.pid, "SIGUSR2"); return true; } catch { return false; }
 }
@@ -308,43 +333,60 @@ export function stopWhy(runId: string): StopWhy {
 export function sweepJobs(now = Date.now()) {
   for (const { runId, state } of listJobs()) {
     const since = state.s === "finished" ? state.at : state.startedAt;
-    if (now - since > KEEP_MS && (state.s === "finished" || !isLive(state))) forgetJob(runId);
+    if (now - since > KEEP_MS && (state.s === "finished" || !isLive(runId, state))) forgetJob(runId);
   }
 }
 
 // ------------------------------------------------------------- staying on
 
+/** Who keeps the box on: the box itself, or only the heartbeat of a connected client. */
+export type StayedOnBy = "self" | "laptop";
+
+/** One run of the stay-on command, stopped after `timeoutMs`: null when it worked, else why it did not. */
+function renew(stayOn: StayOn, timeoutMs: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const child = spawn(stayOn.argv[0]!, stayOn.argv.slice(1), { stdio: "ignore", detached: true, env: { ...process.env, BOAT_NO_UPDATE: "1" } });
+    const late = setTimeout(() => {
+      if (child.pid) { try { process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ } }
+      resolve(`no answer in ${Math.round(timeoutMs / 1000)} s`);
+    }, timeoutMs);
+    const done = (failure: string | null) => { clearTimeout(late); resolve(failure); };
+    child.once("error", (error) => done(error.message));
+    child.once("exit", (code, signal) => done(code === 0 ? null : `exit ${code ?? signal}`));
+  });
+}
+
 /**
  * Runs `stayOn.argv` every `everyMs` until `ended` resolves, and once more
- * then, so the box stops `idleMs` after its last job ended. Many owners running
- * it at once is harmless: it sets a remaining lifetime, it does not add to one.
- * Resolves "self" after the first success and "laptop" after the first
- * failure: then the client's heartbeat is all that keeps the box on. The
- * command runs with BOAT_NO_UPDATE=1, so boat's CLI never stops to update itself.
+ * then, so the box stops `idleMs` after its last job ended. A renewal that
+ * fails, or does not answer within `timeoutMs`, is tried again after a tenth
+ * of `everyMs`, for as long as the job lives. `report` hears "laptop" and why
+ * when renewals start to fail (a connected client's heartbeat is then all that
+ * keeps the box on) and "self" when they work again. Resolves when the last
+ * renewal is over. Many owners running it at once is harmless: it sets a
+ * remaining lifetime, it does not add to one. The command runs with
+ * BOAT_NO_UPDATE=1, so boat's CLI never stops to update itself.
  */
-export function keepOn(stayOn: StayOn, ended: Promise<void>): Promise<"self" | "laptop"> {
+export function keepOn(stayOn: StayOn, ended: Promise<void>, report: (by: StayedOnBy, why: string) => void, timeoutMs = 60_000): Promise<void> {
   return new Promise((resolve) => {
     let over = false;
+    let failing = false;
     let timer: NodeJS.Timeout | undefined;
-    const run = () => {
-      // Detached: the last run outlives an owner that exits right after its job.
-      const child = spawn(stayOn.argv[0]!, stayOn.argv.slice(1), { stdio: "ignore", detached: true, env: { ...process.env, BOAT_NO_UPDATE: "1" } });
-      child.unref();
-      let settled = false;
-      const done = (ok: boolean) => {
-        if (settled) return;
-        settled = true;
-        resolve(ok ? "self" : "laptop");
-        if (!over) timer = setTimeout(run, stayOn.everyMs).unref();
-      };
-      child.once("error", () => done(false));
-      child.once("exit", (code) => done(code === 0));
+    const round = async () => {
+      const failure = await renew(stayOn, timeoutMs);
+      if (over) return;
+      if ((failure !== null) !== failing) {
+        failing = failure !== null;
+        report(failing ? "laptop" : "self", failure ?? "");
+      }
+      timer = setTimeout(() => void round(), failing ? stayOn.everyMs / 10 : stayOn.everyMs);
     };
-    void ended.then(() => {
+    void ended.then(async () => {
       over = true;
       clearTimeout(timer);
-      run();
+      await renew(stayOn, timeoutMs);
+      resolve();
     });
-    run();
+    void round();
   });
 }
