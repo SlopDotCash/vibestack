@@ -7,7 +7,7 @@ import { SIGN, edits, nodesOfOutline } from "../markdown.ts";
 import type { JobView } from "../project.ts";
 import {
   S, can, dirtySpecs, discard, failing, graphOf, isDarkTheme, locate, openComponent, openStateFocus, publish,
-  publishedText, reveal, select, setCmdOpen, setDensity, setDrawer, setView, specLabel, stagesOf, start, toast,
+  publishedText, reveal, select, setCmdOpen, setDensity, setDrawer, setView, specLabel, stagesOf, start, studioVersion, toast,
   toggleRail, toggleTheme, type StageMark, type StudioView,
 } from "./studio.ts";
 import { Code, Dot, Icon, IconButton, Markdown, Quint, Tooltip, type IconName } from "./text.tsx";
@@ -463,13 +463,23 @@ function paletteItems(): PaletteItem[] {
   return out;
 }
 
+let paletteCache: { ver: number; items: PaletteItem[] } | undefined;
+
+function memoPaletteItems(ver: number): PaletteItem[] {
+  if (paletteCache?.ver === ver) return paletteCache.items;
+  const items = paletteItems();
+  paletteCache = { ver, items };
+  return items;
+}
+
 /** ⌘K Jump Palette across specs, stories, rules, states, transitions, and components. */
 export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   if (!S.cmdOpen) return null;
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const items = paletteItems().filter((item) => words.every((w) => `${item.kind} ${item.title} ${item.detail}`.toLowerCase().includes(w))).slice(0, 30);
+  const allItems = memoPaletteItems(studioVersion());
+  const items = allItems.filter((item) => words.every((w) => `${item.kind} ${item.title} ${item.detail}`.toLowerCase().includes(w))).slice(0, 30);
   const active = Math.min(cursor, Math.max(0, items.length - 1));
   const close = () => { setQuery(""); setCursor(0); setCmdOpen(false); };
   const pick = (item: PaletteItem | undefined) => { if (!item) return; close(); item.run(); };

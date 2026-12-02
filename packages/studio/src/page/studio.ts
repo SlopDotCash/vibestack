@@ -56,6 +56,12 @@ export const S = {
 
 let version = 0;
 const listeners = new Set<() => void>();
+/** Current render revision of the studio store, incremented on each `redraw()`. */
+export const studioVersion = () => version;
+/** What is being dragged, for drop targets across Spec and Rail. */
+export interface DragItem { uid: string; kind: "story" | "rule" }
+export let dragging: DragItem | null = null;
+export function setDragging(next: DragItem | null) { dragging = next; }
 /** Redraw every component that reads the page's state. */
 export const redraw = () => { version++; listeners.forEach((l) => l()); };
 /** The page's state, redrawn whenever it changes. */
@@ -266,8 +272,12 @@ export function postSim(body: { module: string; state?: unknown; event?: unknown
   return api("sim", body) as Promise<SimResult>;
 }
 
-export interface PreviewHostInfo { url: string | null; mode: "embedded" | "storybook" | "none" }
+export interface PreviewHostInfo { url: string | null; mode: "embedded" | "storybook" | "none"; error?: string }
 let previewCache: { project: string; promise: Promise<PreviewHostInfo>; value?: PreviewHostInfo } | undefined;
+
+export function clearPreviewCache() {
+  previewCache = undefined;
+}
 
 export function cachedPreview(): PreviewHostInfo | undefined {
   return previewCache && previewCache.project === S.project ? previewCache.value : undefined;
@@ -279,7 +289,14 @@ export function fetchPreview(): Promise<PreviewHostInfo> {
   const entry: { project: string; promise: Promise<PreviewHostInfo>; value?: PreviewHostInfo } = {
     project,
     promise: (api("preview") as Promise<PreviewHostInfo>).then(
-      (res) => { entry.value = res; return res; },
+      (res) => {
+        if (res.url === null) {
+          if (previewCache === entry) previewCache = undefined;
+        } else {
+          entry.value = res;
+        }
+        return res;
+      },
       (err) => { if (previewCache === entry) previewCache = undefined; throw err; },
     ),
   };
@@ -309,8 +326,10 @@ export async function refresh(published?: { specs: Map<string, { text: string | 
     S.specs = acknowledge(S.specs);
     S.history = S.history.slice(published.history).map(acknowledge);
   }
+  const hadComponents = Boolean(S.components?.components.length);
   S.snap = snap;
   S.components = components;
+  if (!hadComponents && Boolean(components?.components.length)) clearPreviewCache();
   if (!components && (S.view === "components" || S.view === "split")) S.view = "specs";
   S.specs = merge(snap, S.specs);
   if (!S.specs.some((s) => s.file === S.sel)) S.sel = S.specs[0]?.file ?? "";
@@ -331,7 +350,7 @@ export function connect(): () => void {
     S.project ||= open;
     await refresh();
   };
-  events.onopen = () => { S.offline = false; load().catch((e: Error) => toast(e.message)); };
+  events.onopen = () => { S.offline = false; clearPreviewCache(); load().catch((e: Error) => toast(e.message)); };
   events.onerror = () => { S.offline = true; redraw(); };
   events.addEventListener("files", () => { refresh().catch((e: Error) => toast(e.message)); });
   events.addEventListener("job", (e) => {

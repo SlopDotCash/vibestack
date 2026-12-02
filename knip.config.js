@@ -70,6 +70,7 @@ export default {
         "src/formal.ts",
         "src/eslint.ts",
         "src/config.ts",
+        "src/vite.ts",
         "src/testing/{index,vitest,generate}.ts",
         "src/stories/{meta,storybook}.ts",
         "src/design/{eslint,tokens,project}.ts",
@@ -147,6 +148,12 @@ export default {
       "project": [
         "src/**/*.ts",
         "test/**/*.ts"
+      ],
+      "ignoreBinaries": [
+        "adb",
+        "scutil",
+        "idevice_id",
+        "openssl"
       ],
       "ignoreDependencies": [
         "vibestack"

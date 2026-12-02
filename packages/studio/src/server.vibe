@@ -12,7 +12,7 @@ import type { Event, Session } from "../gen/index.ts"
 import { promptFor } from "./doc.ts"
 import {
   PUBLIC, checkCommand, closePreview, createServer, finder, graphOfDraft, interactive, manifestFile, opener, ownedFiles, buildPage, appScript, servedAt, buildable, buildCommand, componentsOf,
-  planPublish, projectName, readTree, readManifest, servingFile, simulateModule, skillPath, specCommand, specStamp, stateFile, studioPreview, studioRoot, signsOff, verdictOf, type Check, type JobView, type ProjectTree, type Publish, type Snapshot,
+  planPublish, projectName, readTree, readManifest, servingFile, simulateModule, skillPath, specCommand, specStamp, stateFile, studioPreview, studioRoot, signsOff, verdictOf, writeServingFile, type Check, type JobView, type ProjectTree, type Publish, type Snapshot,
 } from "./project.ts"
 
 const DEEPLINK_LIMIT = 5000 // characters of a prompt a claude-cli:// link carries
@@ -99,15 +99,15 @@ effect function makeSpawner(root: string) {
 }
 
 /** Handle read-only POST endpoints that do not mutate session state. */
-effect function handleReadOnlyPost(root: string, route: string, body: any) {
+effect function handleReadOnlyPost(tree: ProjectTree, route: string, body: any) {
   if (route === "/api/graph") {
     if (typeof body.file !== "string" || typeof body.text !== "string") throw new Refused({ status: 400, message: "file and text are required" })
-    return json(200, graphOfDraft(root, body.file, body.text))
+    return json(200, graphOfDraft(tree, body.file, body.text))
   }
   if (route === "/api/sim") {
     if (typeof body.module !== "string") throw new Refused({ status: 400, message: "module is required" })
     const result = try tryPromise({
-      try: () => simulateModule(root, body.module, { state: body.state, event: body.event, by: body.by }),
+      try: () => simulateModule(tree.root, body.module, { state: body.state, event: body.event, by: body.by }),
       catch: (e) => new Refused({ status: 500, message: messageOf(e) }),
     })
     return json(200, result)
@@ -129,9 +129,14 @@ effect function handleReadOnlyGet(root: string, method: string, route: string, a
 }
 
 const LOG_LIMIT = 400
+const APP_LOG_LIMIT = 200
 function appendLog(job: Job, line: string) {
   job.log.push(line)
   if (job.log.length > LOG_LIMIT) job.log.splice(0, job.log.length - LOG_LIMIT)
+}
+function appendAppLog(log: string[], line: string) {
+  log.push(line)
+  if (log.length > APP_LOG_LIMIT) log.splice(0, log.length - APP_LOG_LIMIT)
 }
 function readAppMeta(root: string) {
   let script: string | undefined
@@ -144,6 +149,27 @@ const sseFrame = (event: string, data: unknown) => `event: ${event}\ndata: ${JSO
 const viewJobs = (jobs: Partial<Record<Kind, Job>>): Partial<Record<Kind, JobView>> =>
   Object.fromEntries(Object.entries(jobs).map(([kind, { fiber: _fiber, ...j }]) => [kind, { ...j, log: [...j.log] }]))
 const parseJsonLine = (text: string): any => { try { return JSON.parse(text) } catch { return undefined } }
+
+effect function restoreOwnedFiles(files: FileSystem.FileSystem, path: Path.Path, root: string, owned: Record<string, string>, now: Record<string, string>) {
+  const changedFiles = [...new Set([...Object.keys(owned), ...Object.keys(now)])].filter((f) => owned[f] !== now[f])
+  for (const f of changedFiles) {
+    if (!(f in owned)) try files.remove(path.join(root, f))
+    else {
+      try files.makeDirectory(path.dirname(path.join(root, f)), { recursive: true })
+      try files.writeFileString(path.join(root, f), owned[f])
+    }
+  }
+  return changedFiles
+}
+
+effect function watchSpecsDir(root: string, isStale: () => boolean, onChange: () => void!unknown) {
+  const files = try FileSystem.FileSystem
+  const path = try Path.Path
+  if (!(try files.exists(path.join(root, "spec")))) return
+  const reported = Stream.retry(files.watch(path.join(root, "spec"), { recursive: true }), Schedule.spaced("1 second"))
+  const restamped = Stream.filter(Stream.tick("5 seconds"), isStale)
+  return Stream.runForEach(Stream.debounce(Stream.merge(reported, restamped), "300 millis"), onChange) catch () => undefined
+}
 
 /** One project's studio: its session, its jobs, and the HTTP handler its page talks to. Lives as long as the scope. */
 effect function studio(project: Project, agents: Record<string, Agent>, tree: ProjectTree) {
@@ -160,6 +186,7 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
   const jobs: Partial<Record<Kind, Job>> = {}
   let check: Check | undefined
   let lastHeard = specStamp(root)
+  let lastNotified = lastHeard
   /** A job's progress, for the pages; the session's changes reach them by `session.changes`. */
   const ticks = try PubSub.unbounded<void>()
   /** The specs changed on disk: the pages read them again. */
@@ -231,9 +258,9 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
     app.fiber = try Effect.forkIn(effect {
       spawned(["pnpm", ["run", script]], (line) => effect {
         app.url ??= servedAt(line)
-        if (line.trim()) app.log = [...app.log.slice(-199), line]
+        if (line.trim()) appendAppLog(app.log, line)
         try changed
-      }, { env: { BROWSER: "none" } }) catch (e) => { app.log = [...app.log.slice(-199), `✗ ${messageOf(e)}`] }
+      }, { env: { BROWSER: "none" } }) catch (e) => { appendAppLog(app.log, `✗ ${messageOf(e)}`) }
       // An app that stops by itself is no longer running.
       try lock.withPermits(1)(effect {
         if (app.runId === runId) act({ type: "endPreview" }) catch () => undefined
@@ -258,6 +285,7 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
     const now: Check = { results: [] }
     check = now
     lastHeard = specStamp(root)
+    lastNotified = lastHeard
     try run("check", "check", specCommand(root, ["check", "--json"]), undefined, (text) => {
       const result = parseJsonLine(text)
       if (!result?.stage) return result ? undefined : text
@@ -294,7 +322,7 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
     const current = try lock.withPermits(1)(effect { return { session: try session.get(), heard: specStamp(root) === lastHeard } })
     refreshAppMeta()
     return { project, ...current, ...read, signOff: signsOff(root), prompt: promptFor(read.manifest, context), check, jobs: viewJobs(jobs), agents: shown,
-      app: { script: appMeta.script, url: app.url, log: app.log, buildable: appMeta.buildable } }
+      app: { script: appMeta.script, url: app.url, log: [...app.log], buildable: appMeta.buildable } }
   }
 
   effect function publish(body: Publish) {
@@ -336,15 +364,7 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
       // The review ledgers and Studio's state are the tools' to write: what a sync did to them is undone, and it is not trusted.
       // Whatever happens here, the sync ends (spec/index.md, "A sync that ends well leaves nothing waiting and checks again").
       effect {
-        const now = ownedFiles(root, signOff)
-        const changedFiles = [...new Set([...Object.keys(owned), ...Object.keys(now)])].filter((f) => owned[f] !== now[f])
-        for (const f of changedFiles) {
-          if (!(f in owned)) try files.remove(path.join(root, f))
-          else {
-            try files.makeDirectory(path.dirname(path.join(root, f)), { recursive: true })
-            try files.writeFileString(path.join(root, f), owned[f])
-          }
-        }
+        const changedFiles = try restoreOwnedFiles(files, path, root, owned, ownedFiles(root, signOff))
         if (changedFiles.length) { job.status = "failed"; appendLog(job, `✗ the agent changed, and Studio put back, ${changedFiles.join(", ")}: not marked synced`) }
         if (job.status === "passed") try clearManifest
       } catch (e) => failed(job, e)
@@ -363,7 +383,15 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
         const command = buildCommand(root)
         if (!command) throw new Refused({ status: 404, message: "the project has no build script, and no app under apps/ has one" })
         try act({ type: "build" })
-        try run("build", "build", command, undefined, (l) => l, () => act({ type: "built" }))
+        try run("build", "build", command, undefined, (l) => l, () => effect {
+          try act({ type: "built" })
+          const stamp = specStamp(root)
+          if (stamp !== lastHeard) {
+            lastHeard = stamp
+            lastNotified = stamp
+            if ((try act({ type: "touch" })).job === "Checking") try runCheck()
+          }
+        })
         return {}
       }
       case "/api/check":
@@ -403,26 +431,25 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
   // Changes to the specs reach every page, whoever made them, once they stop for a moment; when no job but a check runs
   // they are checked, a running check starting again, so gen/ follows them (spec/index.md, "A change to the specs on
   // disk is checked when no job runs and nothing is unpublished").
-  if (try files.exists(path.join(root, "spec"))) try Effect.forkIn(effect {
-    const reported = Stream.retry(files.watch(path.join(root, "spec"), { recursive: true }), Schedule.spaced("1 second"))
-    const restamped = Stream.filter(Stream.tick("2 seconds"), () => specStamp(root) !== lastHeard)
-    return Stream.runForEach(Stream.debounce(Stream.merge(reported, restamped), "300 millis"), () => lock.withPermits(1)(effect {
-      const stamp = specStamp(root)
-      if (stamp !== lastHeard) {
-        lastHeard = stamp
-        if ((try act({ type: "touch" })).job === "Checking") try runCheck()
-      }
-      try PubSub.publish(touched, undefined)
-    })) catch () => undefined
-  }, scope)
+  try Effect.forkIn(watchSpecsDir(root, () => specStamp(root) !== lastHeard, () => lock.withPermits(1)(effect {
+    const stamp = specStamp(root)
+    if (stamp === lastHeard) return
+    const notify = stamp !== lastNotified
+    lastNotified = stamp
+    const after = try act({ type: "touch" })
+    if (after.job === "Checking") { lastHeard = stamp; try runCheck() }
+    else if (after.job !== "Building") lastHeard = stamp
+    if (notify) try PubSub.publish(touched, undefined)
+  })), scope)
 
   /** What a page hears: its job's progress, a little at a time, and when the specs change. */
-  const events = Stream.encodeText(Stream.concat(Stream.make(": studio\n\n"), Stream.merge(
-    Stream.mapEffect(Stream.debounce(Stream.merge(Stream.fromPubSub(ticks), Stream.map(session.changes, () => undefined)), "100 millis"),
-      () => effect {
-        return sseFrame("job", { session: try session.get(), jobs: viewJobs(jobs), check, app: { script: appMeta.script, url: app.url, log: app.log, buildable: appMeta.buildable } })
-      }),
-    Stream.map(Stream.fromPubSub(touched), () => sseFrame("files", {})))))
+  const jobFrames = Stream.mapEffect(Stream.debounce(Stream.merge(Stream.fromPubSub(ticks), Stream.map(session.changes, () => undefined)), "100 millis"),
+    () => effect {
+      return sseFrame("job", { session: try session.get(), jobs: viewJobs(jobs), check, app: { script: appMeta.script, url: app.url, log: [...app.log], buildable: appMeta.buildable } })
+    })
+  const fileFrames = Stream.map(Stream.fromPubSub(touched), () => sseFrame("files", {}))
+  const heartbeats = Stream.map(Stream.tick("25 seconds"), () => ": ping\n\n")
+  const events = Stream.encodeText(Stream.concat(Stream.make(": studio\n\n"), Stream.merge(Stream.merge(jobFrames, fileFrames), heartbeats)))
 
   return {
     snapshot,
@@ -432,7 +459,7 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
       if (method === "GET" && route === "/api/project") return json(200, try snapshot())
       if (method !== "POST") return try handleReadOnlyGet(root, method, route, allowedOrigins)
       const body = try parseJsonBody(request)
-      const direct = try handleReadOnlyPost(root, route, body)
+      const direct = try handleReadOnlyPost(tree, route, body)
       if (direct) return direct
       return json(200, try lock.withPermits(1)(post(route, body)))
     },
@@ -473,7 +500,8 @@ export effect function startStudio({ projects, open = projects[0].id, port = 432
         const resolved = files.realPath(file) catch () => undefined
         const kind = resolved ? (files.stat(resolved) catch () => undefined) : undefined
         if (!resolved || !resolved.startsWith(publicRoot + path.sep) || kind?.type !== "File") throw new Refused({ status: 404, message: "not found" })
-        return HttpServerResponse.uint8Array(try files.readFile(resolved), { contentType: TYPES[path.extname(resolved)] ?? "application/octet-stream", headers: { "cache-control": "no-store" } })
+        const cache = url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-store"
+        return HttpServerResponse.uint8Array(try files.readFile(resolved), { contentType: TYPES[path.extname(resolved)] ?? "application/octet-stream", headers: { "cache-control": cache } })
       }
       if (url.pathname === "/api/projects") return json(200, { projects: projects.map(({ id, name }) => ({ id, name })), open })
       const live = lives.get(url.searchParams.get("project") ?? open)
@@ -509,7 +537,7 @@ export effect function serve(cwd: string, argv: string[]) {
   const serving = JSON.stringify({ url }) + "\n"
   effect {
     try files.makeDirectory(path.dirname(servingFile(root)), { recursive: true })
-    try files.writeFileString(servingFile(root), serving)
+    writeServingFile(root, serving)
     try Scope.addFinalizer(try Scope.Scope, Effect.ignore(effect {
       if ((try files.readFileString(servingFile(root))) === serving) try files.remove(servingFile(root))
     }))

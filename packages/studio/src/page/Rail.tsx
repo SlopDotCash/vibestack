@@ -3,11 +3,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Input, Skeleton, cn, focusRing } from "@repo/ui";
 import type { Component, ComponentIndex } from "../../../vibestack/src/stories/emit.ts";
 import {
-  S, deleteSpec, failures, find, focusLater, graphOf, isDirty, move, newSpec, openComponent, openStateFocus, redraw,
+  S, deleteSpec, dragging, failures, find, focusLater, graphOf, isDirty, move, newSpec, openComponent, openStateFocus, redraw,
   reviewCount, select, setCmdOpen, specLabel, ui, type Working,
 } from "./studio.ts";
 import { Dot, Icon, IconButton, type Mark } from "./text.tsx";
-import { dragging } from "./Spec.tsx";
 
 interface LayoutRow { component: Component; depth: number }
 
