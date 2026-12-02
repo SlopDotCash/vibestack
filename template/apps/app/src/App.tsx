@@ -1,42 +1,31 @@
 // spec/app/index.md, "Story: Say hello"
 import { Alert, Button, Input } from "@repo/ui";
 import { Cause, Exit, type ManagedRuntime } from "effect";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Greeted, Machine } from "../gen/app.effect.vibe";
 import { useMachine } from "../gen/app.react.ts";
-import { linked, typed } from "./greeter.vibe";
+import { typed } from "./greeter.vibe";
 import { greeting } from "./greeting.ts";
-import { linkTo, nameIn } from "./link.ts";
+import { linkTo } from "./link.ts";
 
 export interface AppProps {
   /** Provides the greeter: `greeter` of greeter.vibe over a store. */
   runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>;
-  /** The query of the address the page was opened with, which may carry a name to greet (link.ts). */
-  search: string;
+  /** What greeting the name that the page's link carries did (link.ts), sent once when the page opened; none without one. */
+  greeted?: Exit.Exit<Greeted, unknown>;
 }
 
 /**
- * The greeter: Greet is offered exactly when the rules allow greeting the name typed, a link greets the name it
- * carries, and each greeting is said to a screen reader as the spec's `out` says it.
+ * The greeter: Greet is offered exactly when the rules allow greeting the name typed, and each greeting, the one a
+ * link gave included, is said to a screen reader as the spec's `out` says it.
  * @model spec/app/index.md
  */
-export function App({ runtime, search }: AppProps) {
+export function App({ runtime, greeted }: AppProps) {
   const { state, cause, can } = useMachine(runtime);
   const [name, setName] = useState("");
   /** What the last event did: what the rules had the page say, or why it failed. */
-  const [last, setLast] = useState<Exit.Exit<Greeted, unknown>>();
+  const [last, setLast] = useState(greeted);
   const nameRef = useRef<HTMLInputElement>(null);
-
-  // A reload of the same link is refused by the rules, and so is StrictMode's second run of this effect.
-  useEffect(() => {
-    const carried = nameIn(search);
-    if (!carried) return;
-    let active = true;
-    void runtime.runPromiseExit(linked({ type: "greet", name: carried })).then((exit) => {
-      if (active) setLast(exit);
-    });
-    return () => { active = false; };
-  }, [runtime, search]);
 
   if (cause) return <Alert variant="destructive" className="m-6">Cannot read the saved greeter</Alert>;
   if (!state) return null;
