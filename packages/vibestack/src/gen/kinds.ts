@@ -5,7 +5,7 @@
 // gen knows of the machine (`reflected`), reads the answers, and prints an instance as a TypeScript constant. Running
 // Quint on it is kinds.ts.
 import type { Instance, Rule, Spec } from "../parse.ts";
-import { heading } from "../parse.ts";
+import { expandBuiltins, expandListHelpers, heading } from "../parse.ts";
 import type { Admission } from "./admits.ts";
 import { fail, type Json } from "./types.ts";
 
@@ -61,7 +61,8 @@ const text = (s: string) => JSON.stringify(s);
  * what gen knows of its machine; and after them one `pure val` for each thing asked.
  */
 export function reflecting(spec: Spec, machine: { sender: Json | undefined; steps: string[]; admits: Admission | undefined }, kinds: Kind[], withMachine: boolean): { text: string; asked: Asked[] } {
-  const lines = spec.held.split("\n");
+  // The held lines are the spec's own Quint, so they take the same expansions its module does (parse.ts, `finish`).
+  const lines = expandBuiltins(expandListHelpers(spec.held), reflectModule(spec.name)).text.split("\n");
   const names = machine.admits?.senders ?? [];
   const senderType = machine.sender?.kind === "const" ? machine.sender.name as string : undefined;
   const reflected = !withMachine ? [] : [
@@ -69,7 +70,9 @@ export function reflecting(spec: Spec, machine: { sender: Json | undefined; step
     ...(senderType && names.length ? [`pure def senderName(by: ${senderType}): str = match by { ${names.map((n) => `| ${n} => ${text(n)}`).join(" ")} }`] : []),
     `pure val reflected: vibestack_machine::MachineRef = { spec: ${text(spec.name)}, steps: Set(${machine.steps.map(text).join(", ")}), senders: Set(${names.map(text).join(", ")}), admits: Set(${(machine.admits?.steps ?? []).flatMap((s) => s.admitted.map((by) => `(${text(s.name)}, ${text(by)})`)).join(", ")}) }`,
   ];
-  lines[0] = [`module ${reflectModule(spec.name)} {`, `import ${spec.name}.* from "./${spec.name}"`, ...reflected].join(" ");
+  // Each kind's rules are reached through a name gen gives it, whichever way the spec imported the kind.
+  const qualified = (kind: Kind) => `vibestack_kind_${kinds.indexOf(kind)}`;
+  lines[0] = [`module ${reflectModule(spec.name)} {`, `import ${spec.name}.* from "./${spec.name}"`, ...reflected, ...kinds.map((kind) => `import ${kind.spec.name} as ${qualified(kind)} from "./${kind.spec.name}"`)].join(" ");
   const asked: Asked[] = [];
   const ask = (instance: Instance, kind: Kind, called: string, rule?: KindRule) => {
     lines.push(`pure val ${ASKED}${asked.length} = ${rule ? `${called}(${instance.name})` : instance.name}`);
@@ -80,7 +83,7 @@ export function reflecting(spec: Spec, machine: { sender: Json | undefined; step
     const kind = kinds.find((k) => k.types.includes(written) && spec.kinds.some((use) => use.module === k.spec.name && (alias ? use.alias === alias : use.star || use.names.includes(written))))
       ?? fail(`${spec.file}:${instance.line}: internal: ${instance.name} is of no kind this spec imports`);
     ask(instance, kind, instance.name);
-    for (const rule of kind.rules) if (!rule.all && rule.of === written) ask(instance, kind, `${alias ? `${alias}::` : ""}${rule.name}`, rule);
+    for (const rule of kind.rules) if (!rule.all && rule.of === written) ask(instance, kind, `${qualified(kind)}::${rule.name}`, rule);
   }
   return { text: [...lines, "}", ""].join("\n"), asked };
 }
@@ -97,7 +100,10 @@ export function plain(v: Json, carrying: (tag: string) => boolean): Json {
   const next = (x: Json) => plain(x, carrying);
   if (v === null || typeof v !== "object") return v;
   if (Array.isArray(v)) return v.map(next);
-  if (typeof v["#bigint"] === "string") return Number(v["#bigint"]);
+  if (typeof v["#bigint"] === "string") {
+    const n = Number(v["#bigint"]);
+    return Number.isSafeInteger(n) ? n : fail(`an instance holds the integer ${v["#bigint"]}, beyond 2^53, where TypeScript cannot hold it exactly`);
+  }
   if (Array.isArray(v["#set"])) return v["#set"].map(next).sort((a: Json, b: Json) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (Array.isArray(v["#tup"])) return v["#tup"].map(next);
   if (Array.isArray(v["#map"])) return Object.fromEntries(v["#map"].map(([k, x]: [Json, Json]) => [String(typeof next(k) === "object" ? JSON.stringify(next(k)) : next(k)), next(x)]));

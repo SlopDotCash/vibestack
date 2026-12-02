@@ -5,8 +5,8 @@
 import path from "node:path";
 import { act } from "./action.ts";
 import type { Memory } from "./cache.ts";
-import type { Model } from "./gen.ts";
-import { askedAs, derivedField, instanceTs, instanceType, instanceValue, plain, problems, reflectFile, reflectModule, reflecting, shown, type Kind, type KindRule } from "./gen/kinds.ts";
+import { taken, type Model } from "./gen.ts";
+import { askedAs, derivedField, instanceTs, instanceType, instanceValue, plain, problems, reflectFile, reflectModule, reflecting, type Kind, type KindRule } from "./gen/kinds.ts";
 import type { Json } from "./gen/types.ts";
 import { codeOf, heading, modules, type Instance, type Spec } from "./parse.ts";
 import { VALUES } from "./simulator.ts";
@@ -20,32 +20,43 @@ export interface Held { spec: Spec; reflect: string; ts: string[]; evaluated: Ev
 const IR = "ir.json";
 const ACROSS = "kinds_across";
 
-/** Whether a variant's type has a variant that carries something, by the types of every module Quint read. */
+/**
+ * Whether a variant's type has a variant that carries something, by the types of every module Quint read. Two sums
+ * that share a variant's name and differ in this cannot be told apart in a trace, so a value with that variant fails.
+ */
 function carryingIn(ir: Json): (tag: string) => boolean {
-  const carries = new Map<string, boolean>();
+  const carries = new Map<string, Set<boolean>>();
   for (const module of ir.modules ?? []) for (const d of module.declarations ?? []) {
     if (d.kind !== "typedef" || d.type?.kind !== "sum") continue;
     const fields: Json[] = d.type.fields.fields;
     const some = fields.some((f) => !(f.fieldType.kind === "tup" && !(f.fieldType.fields.fields ?? []).length));
-    for (const f of fields) carries.set(f.fieldName, carries.get(f.fieldName) || some);
+    for (const f of fields) carries.set(f.fieldName, new Set([...carries.get(f.fieldName) ?? [], some]));
   }
-  return (tag) => carries.get(tag) ?? false;
+  return (tag) => {
+    const known = carries.get(tag);
+    if (known?.size === 2) throw new Error(`the variant ${tag} belongs to two types the instances read, one whose variants carry something and one whose do not: name one of them otherwise`);
+    return known?.has(true) ?? false;
+  };
 }
 
-/** One run of Quint on `text`, a module beside `inputs`: the values of what it asks, or why there are none, with each error at its spec's line. */
-async function evaluated(memory: Memory, file: string, main: string, text: string, inputs: Record<string, Input>, where: (source: string, line: number) => string): Promise<{ values: Json; carrying: (tag: string) => boolean }> {
+/**
+ * One run of Quint on `text`, a module beside `inputs`: the values of what it asks, or why there are none, with each
+ * error at its spec's line and each value Quint could not compute named by what it asked (`named`).
+ */
+async function evaluated(memory: Memory, file: string, main: string, text: string, inputs: Record<string, Input>, where: (source: string, line: number) => string, named: (asked: string) => string): Promise<{ values: Json; carrying: (tag: string) => boolean }> {
   const ran = await act(memory, "simulator", ["evaluate", file, "--main", main, "--out", IR], { tempPrefix: "vibestack-kinds-" }, { ...inputs, [file]: { text, key: codeOf(text) } });
   const ir = ran.files[IR] ? JSON.parse(ran.files[IR]) : undefined;
   const errors: string[] = (ir?.errors ?? []).map((e: Json) => {
     const at = e.locs?.[0];
     return `${at ? `${where(path.basename(at.source), at.start.line)}  ` : ""}${e.explanation}`;
   });
-  if (errors.length || !ran.files[VALUES]) throw new Error(errors.join("\n") || (ran.stderr + ran.out).trim() || "Quint could not evaluate the instances");
+  // The evaluator says which asked value it could not compute, one line each (simulator.ts, `evaluate`).
+  const failed = [...ran.stderr.matchAll(/^error: (eval_\d+): (.*)$/gm)].map(([, asked, why]) => `${named(asked)}: ${why}`);
+  if (errors.length || failed.length || !ran.files[VALUES]) throw new Error([...errors, ...failed].join("\n") || (ran.stderr + ran.out).trim() || "Quint could not evaluate the instances");
   return { values: JSON.parse(ran.files[VALUES]).states[0], carrying: carryingIn(ir) };
 }
 
 const strings = (v: Json): string[] => (typeof v === "string" ? [v] : v !== null && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
-const within = (v: Json, part: string): boolean => JSON.stringify(v) === part || (v !== null && typeof v === "object" && Object.values(v).some((x) => within(x, part)));
 const broken = (e: Pick<Evaluated, "spec" | "instance" | "kind">, rule: KindRule, found: string, among = "") =>
   `${e.spec.file}:${e.instance.line}: ${e.instance.name} breaks ${rule.name}${among}, "${rule.heading}" (${e.kind.spec.file}:${rule.line}): ${found}`;
 
@@ -63,6 +74,9 @@ export async function holding(memory: Memory, spec: Spec, specs: Spec[], model: 
   const { values, carrying } = await evaluated(memory, reflectFile(spec.name), reflectModule(spec.name), text, inputs, (source, line) => {
     const owner = source === reflectFile(spec.name) ? spec : specs.find((s) => `${s.name}.qnt` === source);
     return owner === spec && (line === 0 || line >= lines) ? `${spec.file}: in what gen asks of its instances:` : `${owner?.file ?? source}:${line + 1}`;
+  }, (name) => {
+    const { instance, kind, rule } = asked[Number(name.slice(askedAs(0).length - 1))];
+    return `${spec.file}:${instance.line}: ${instance.name}${rule ? `, asked ${rule.name} (${kind.spec.file}:${rule.line}),` : ""} could not be evaluated`;
   });
   const answers = asked.map((a, at) => ({ ...a, answer: plain(values[askedAs(at)], carrying) }));
   const found: string[] = [];
@@ -79,8 +93,9 @@ export async function holding(memory: Memory, spec: Spec, specs: Spec[], model: 
       const guard = model.transitions.find((t) => t.name === step.name)?.guard;
       found.push(`${spec.file}:${instance.line}: ${instance.name} names the step ${step.name}, whose guard ${guard} says something of \`by\` together with the state or another parameter, so who it admits cannot be listed and no rule can be checked against it: write what depends on \`by\` alone as a conjunct of its own`);
     }
-    const clash = Object.keys(derived).find((field) => Object.hasOwn(answer, field)) ?? (typed.has(instanceType(instance.name)) ? instanceType(instance.name) : undefined);
-    if (clash) found.push(`${spec.file}:${instance.line}: ${instance.name}: \`${clash}\` is taken, by a field of the instance or a name of the spec, where gen writes the instance: name one of them otherwise`);
+    const clash = Object.keys(derived).find((field) => Object.hasOwn(answer, field))
+      ?? [instance.name, instanceType(instance.name)].find((name) => taken(name) || (name !== instance.name && typed.has(name)));
+    if (clash) found.push(`${spec.file}:${instance.line}: ${instance.name}: \`${clash}\` is taken, by a field of the instance, a name of the spec or one the generated code uses, where gen writes the instance: name one of them otherwise`);
     typed.add(instanceType(instance.name));
     const origin = spec.rules.find((r) => r.defs.includes(instance.name));
     ts.push(...instanceTs(instance.name, value, origin ? `/** ${heading(origin).replace(/\*\//g, "* /")} (${spec.file}) */\n` : ""));
@@ -97,8 +112,8 @@ export async function holding(memory: Memory, spec: Spec, specs: Spec[], model: 
 
 /**
  * Asks every `wfAll` rule of the instances of the whole project together, which no spec's own check can: two routes
- * with one path may be in two specs. The problems come back by the spec that holds an instance they name, or, where
- * they name none, by every spec that holds one of that type.
+ * with one path may be in two specs. A problem is blamed on each instance without which the rule no longer finds it,
+ * asked again of the others; where none is, on every instance the rule was asked of.
  */
 export async function holdingAll(memory: Memory, specs: Spec[], held: Held[]): Promise<Map<string, string[]>> {
   const all = held.flatMap((h) => h.evaluated);
@@ -108,22 +123,31 @@ export async function holdingAll(memory: Memory, specs: Spec[], held: Held[]): P
   if (!rules.length) return found;
   const holders = [...new Set(rules.flatMap(({ of }) => of.map((e) => e.spec)))];
   const kindsUsed = [...new Set(rules.map(({ kind }) => kind))];
-  const text = [
-    `module ${ACROSS} {`,
-    ...holders.map((spec, at) => `import ${reflectModule(spec.name)} as I${at} from "./${reflectFile(spec.name).replace(/\.qnt$/, "")}"`),
-    ...kindsUsed.map((kind, at) => `import ${kind.spec.name} as K${at} from "./${kind.spec.name}"`),
-    ...rules.map(({ kind, rule, of }, at) => `pure val ${askedAs(at)} = K${kindsUsed.indexOf(kind)}::${rule.name}(Set(${of.map((e) => `I${holders.indexOf(e.spec)}::${e.instance.name}`).join(", ")}))`),
-    `}`,
-    ``,
-  ].join("\n");
-  const inputs = [...holders, ...kindsUsed.map((kind) => kind.spec), ...specs.filter((s) => s.name === "machine" && s.file.startsWith("std/"))].reduce((into, s) => modules(s, specs, into), {} as Record<string, Input>);
+  const inputs = [...holders, ...kindsUsed.map((kind) => kind.spec), ...holders.flatMap((spec) => spec.kinds.map((use) => specs.find((s) => s.name === use.module)!)),
+    ...specs.filter((s) => s.name === "machine" && s.file.startsWith("std/"))].reduce((into, s) => modules(s, specs, into), {} as Record<string, Input>);
   for (const h of held) inputs[reflectFile(h.spec.name)] = { text: h.reflect, key: codeOf(h.reflect) };
-  const { values, carrying } = await evaluated(memory, `${ACROSS}.qnt`, ACROSS, text, inputs, (source, line) => `${specs.find((s) => `${s.name}.qnt` === source)?.file ?? source}:${line + 1}`);
-  for (const [at, { rule, of }] of rules.entries()) for (const problem of problems(plain(values[askedAs(at)], carrying))) {
-    const answer = plain(values[askedAs(at)], carrying);
-    const part = Array.isArray(answer) ? JSON.stringify(answer.find((x: Json) => shown(x) === problem)) : "";
-    const named = of.filter((e) => part && within(e.value, part));
-    for (const e of named.length ? named : of) found.set(e.spec.name, [...found.get(e.spec.name) ?? [], broken(e, rule, problem, ` beside the project's other ${rule.of}s`)]);
+  /** Each rule asked of each set of instances in `asks`, by the module of the project's instances. */
+  const ask = async (asks: { kind: Kind; rule: KindRule; of: Evaluated[] }[]) => {
+    const text = [
+      `module ${ACROSS} {`,
+      ...holders.map((spec, at) => `import ${reflectModule(spec.name)} as I${at} from "./${reflectFile(spec.name).replace(/\.qnt$/, "")}"`),
+      ...kindsUsed.map((kind, at) => `import ${kind.spec.name} as K${at} from "./${kind.spec.name}"`),
+      ...asks.map(({ kind, rule, of }, at) => `pure val ${askedAs(at)} = K${kindsUsed.indexOf(kind)}::${rule.name}(Set(${of.map((e) => `I${holders.indexOf(e.spec)}::${e.instance.name}`).join(", ")}))`),
+      `}`,
+      ``,
+    ].join("\n");
+    const { values, carrying } = await evaluated(memory, `${ACROSS}.qnt`, ACROSS, text, inputs, (source, line) => `${specs.find((s) => `${s.name}.qnt` === source)?.file ?? source}:${line + 1}`,
+      (name) => { const { kind, rule } = asks[Number(name.slice(askedAs(0).length - 1))]; return `${rule.name} (${kind.spec.file}:${rule.line}) could not be evaluated on the project's ${rule.of}s`; });
+    return asks.map((_, at) => problems(plain(values[askedAs(at)], carrying)));
+  };
+  const first = await ask(rules);
+  const broke = rules.flatMap((r, at) => (first[at].length ? [{ ...r, problems: first[at] }] : []));
+  if (!broke.length) return found;
+  const without = broke.flatMap((r) => r.of.map((e) => ({ ...r, left: e, of: r.of.filter((other) => other !== e) })));
+  const again = await ask(without);
+  for (const r of broke) for (const problem of r.problems) {
+    const blamed = without.filter((w, at) => w.rule === r.rule && w.kind === r.kind && !again[at].includes(problem)).map((w) => w.left);
+    for (const e of blamed.length ? blamed : r.of) found.set(e.spec.name, [...found.get(e.spec.name) ?? [], broken(e, r.rule, problem, ` beside the project's other ${r.rule.of}s`)]);
   }
   return found;
 }

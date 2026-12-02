@@ -135,9 +135,17 @@ async function evaluate(input: string, main: string, out: string) {
   const evaluator = new Evaluator(typed.value.resolver.table, newTraceRecorder(0, rng, 1), rng);
   const asked = quint.toExpr(typed.value, `{ ${names.map((name) => `${name}: ${name}`).join(", ")} }`).unwrap();
   const state = evaluator.evaluate(asked);
-  const trace = state.isRight() ? toItf(names, [state.value]) : undefined;
-  if (!trace?.isRight()) {
-    console.error(`error: ${state.isLeft() ? state.value.message ?? state.value.code : trace?.isLeft() ? trace.value : "no value"}`);
+  if (state.isLeft()) {
+    // Which of them could not be computed, each on its own, for the error to name what was asked.
+    for (const name of names) {
+      const one = evaluator.evaluate(quint.toExpr(typed.value, name).unwrap());
+      if (one.isLeft()) console.error(`error: ${name}: ${one.value.message ?? one.value.code}`);
+    }
+    return 2;
+  }
+  const trace = toItf(names, [state.value]);
+  if (trace.isLeft()) {
+    console.error(`error: ${trace.value}`);
     return 2;
   }
   fs.writeFileSync(VALUES, quint.json.stringify(trace.value, quint.bigintCheckerReplacer));

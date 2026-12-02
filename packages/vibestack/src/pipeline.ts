@@ -190,7 +190,7 @@ async function precomputedSimulations(root: string, specs: Spec[], targets: read
     if (selected.has(name)) return;
     const spec = byName.get(name);
     if (!spec) throw new Error(`no spec has the module name "${name}"`);
-    for (const imported of spec.imports) include(imported);
+    for (const imported of [...spec.imports, ...spec.kinds.map((kind) => kind.module)]) include(imported);
     selected.set(name, spec);
   };
   for (const name of requested) include(name);

@@ -3995,6 +3995,31 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     }
     const unasked = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Two endpoints differ\n\n${F}quint\npure def wfDiffer(a: Endpoint, b: Endpoint): Set[str] = Set()\n${F}\n`, "spec/till.md": till([taking]) });
     assert.deepEqual([unasked.status, unasked.said], [1, `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}: wfDiffer: a \`wf\` rule takes one instance of a record type this kind declares, as in \`wfDiffer(x: Method)\`, and nothing else`]);
+    // A rule in another shape than gen can ask, one after another.
+    const shaped = async (rule: string) => {
+      const ran = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Another rule\n\n${F}quint\n${rule}\n${F}\n`, "spec/till.md": till([taking]) });
+      return [ran.status, ran.said];
+    };
+    const another = `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}`;
+    assert.deepEqual(await shaped("pure def wfAllOne(e: Endpoint): Set[str] = Set()"), [1, `${another}: wfAllOne: a \`wfAll\` rule takes the set of every instance of one record type this kind declares, as in \`wfAllOne(xs: Set[Method])\``]);
+    assert.deepEqual(await shaped("pure def wfCount(e: Endpoint): int = 0"), [1, `${another}: wfCount: a \`wf\` rule returns the set of problems it finds, empty where there is none, or a bool`]);
+    // An instance's name, or the interface named after it, is one a spec or the generated code already has.
+    for (const [named, clash] of [["till", "Till"], ["apply", "apply"]] as const) {
+      const text = till([route(named, "Get", "/t", "", '""')]);
+      const ran = await generating({ "spec/till.md": text });
+      assert.deepEqual([ran.status, ran.said], [1, `spec/till.md:${line(text, `pure val ${named}`)}: ${named}: \`${clash}\` is taken, by a field of the instance, a name of the spec or one the generated code uses, where gen writes the instance: name one of them otherwise`]);
+    }
+    // A kind imported under a name reaches its rules as well, and an instance may use the operations a spec may.
+    const aliased = till([]).replace('import endpoint.* from "./kinds/endpoint"', 'import endpoint as E from "./kinds/endpoint"')
+      .replace("```\n", 'pure val takeRoute: E::Endpoint = { method: E::Post, path: List("/take").nthOr(0, ""), does: "take", as: senderName(Clerk), machine: reflected }\n```\n');
+    const named = await generating({ "spec/till.md": aliased });
+    assert.equal(named.status, 0, named.said);
+    assert.match(read("gen/till.ts", named.root), /^export const takeRoute: TakeRoute = \{"as":"Clerk","does":"take","machine":\{"spec":"till"\},"method":"Post","path":"\/take"\};$/m);
+    // A spec under kinds/ holds no machine, and a project's spec may not take the name of the tools' std/machine.md.
+    const stateful = await generating({ "spec/kinds/endpoint.md": `${kind}\n### A state\n\n${F}quint\npure val initial: Endpoint = { method: Get, path: "", does: "", as: "", machine: { spec: "", steps: Set(), senders: Set(), admits: Set() } }\npure def touch(e: Endpoint): Endpoint = e\n${F}\n`, "spec/till.md": till([taking]) });
+    assert.deepEqual([stateful.status, stateful.said], [1, "spec/kinds/endpoint.md: a spec under kinds/ is a kind, which holds no machine of its own; move its `initial` and transitions to a spec outside kinds/"]);
+    const shadowing = await generating({ "spec/machine.md": ruleSpec("pure val one = 1"), "spec/till.md": till([taking]) });
+    assert.deepEqual([shadowing.status, shadowing.said], [1, "spec/machine.md: the module name machine is the tools' std/machine.md, which every kind imports; name this spec otherwise"]);
   });
 
   test("a change to any rule of a kind reopens the review of every instance of it", () => {

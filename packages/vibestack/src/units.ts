@@ -123,6 +123,8 @@ export function generated(root: string, spec: Spec, ir: any, models: Map<string,
     throw new Error(`${spec.file}:${rule?.line ?? 1}: \`${untracked}\` is a top-level definition with no rule assignment; start it on its own line in the same column as the definition above it`);
   }
   if (isKind(spec)) {
+    const state = (ir.modules?.find((m: any) => m.name === spec.name)?.declarations ?? []).find((d: any) => d.kind === "def" && d.name === "initial");
+    if (state) throw new Error(`${spec.file}: a spec under kinds/ is a kind, which holds no machine of its own; move its \`initial\` and transitions to a spec outside kinds/`);
     const kind = kindModel(spec.name, spec.file, spec.imports, kindOf(spec, ir));
     models.set(spec.name, kind);
     return kind;
@@ -153,6 +155,9 @@ export function generated(root: string, spec: Spec, ir: any, models: Map<string,
 export function instantiated(root: string, spec: Spec, model: Model, held: Held, staged?: Map<string, string>): Model {
   const dir = genDir(root, staged);
   model.ts = [model.ts.trimEnd(), ...held.ts, ""].join("\n");
+  // Code proved beside the module reads it as gen/<name>.ts has it, instances included; a proof bundle's prefixed copies need none.
+  const render = model.render;
+  model.render = (prefix, docs) => (prefix ? render(prefix, docs) : [render(prefix, docs).trimEnd(), ...held.ts, ""].join("\n"));
   put(root, path.join(dir, `${spec.name}.ts`), model.ts, staged);
   put(root, path.join(dir, reflectFile(spec.name)), held.reflect, staged);
   writeFaces(root, root, dir, spec, model.ts, staged);

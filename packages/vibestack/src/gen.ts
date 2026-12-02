@@ -13,6 +13,7 @@ import { admission, subsets } from "./gen/admits.ts";
 import { classify, ROLES, SENDER, type ImportedMachine, type Opaque, type Param, type Roles } from "./gen/classify.ts";
 import { harness, HARNESS, type Eval, type Fairness, type WitnessStep } from "./gen/harness.ts";
 import { REFLECTED, type Kind } from "./gen/kinds.ts";
+import { ADAPTER } from "./gen/vibe.ts";
 import { BUILTIN, printer } from "./gen/print.ts";
 import { checkSecrets } from "./gen/secrecy.ts";
 import { EMITTED, HELPERS, typescript } from "./gen/typescript.ts";
@@ -83,6 +84,8 @@ const TAKEN = new Set([...EMITTED, ...HARNESS, ...REFLECTED, ...`
   eval arguments implements interface package private protected public
   assigned least greatest older hide
 `.split(/\s+/).filter(Boolean)]);
+/** Whether a name is one gen, TypeScript or an Effect adapter keeps for itself, which a spec's instance cannot take either. */
+export const taken = (n: string) => TAKEN.has(n) || GENERATED.test(n) || ADAPTER.includes(n);
 const RULE_OR_GUARD = new RegExp(`^(${[...ROLES, "can"].join("|")})[A-Z]`);
 const GENERATED = new RegExp(`^(${[...HELPERS, "eval", "Out", "set", "opaque", "table", "else"].join("|")})_|^x\\d+$|__\\d+$`);
 const WITNESS_PREFIX = "eval_witness_";

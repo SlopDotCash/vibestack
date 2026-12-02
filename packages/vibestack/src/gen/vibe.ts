@@ -13,6 +13,8 @@ const FAILURES = ["Rejected", "NotAnEvent", "NotAState", "NotASender"];
 const OWN = [...FAILURES, "Machine", "machine", "machineOver", "stored", "apply", "decodeEvent", "decodeState", "decodeSender"];
 /** The Schemas of a module's types, which an adapter exports under this one name; a spec that declares a type cannot bind it. */
 const SCHEMAS = "Schemas";
+/** Every name an adapter binds beside a spec's own, which an instance, written into the adapter too, cannot take. */
+export const ADAPTER = [...OWN, SCHEMAS, "T"];
 /** The adapter's own bindings, under the prefix no spec may use (HELPERS): Effect's Schema module, the runtime every machine shares, and an integer as the generated parsers take one. */
 const CODEC = "adapter_codec";
 const RUNTIME = "adapter_runtime";
@@ -414,7 +416,7 @@ function buildTemplate(name: string, source: string, text: string): CachedTempla
     `import { ${[...names, ...instances.map(held), ...step ? [freeze, capture, cacheSet, prove] : []].join(", ")} } from pure`,
     ...(names.length ? [`export { ${names.join(", ")} }`] : []),
   ] : [];
-  const inputOf = (c: ParsedConst) => (types.includes(`${c.type}Input`) ? `adapter_schema_${c.type}Input` : undefined);
+  const inputOf = (c: ParsedConst) => (declared.some((d) => d.name === `${c.type}Input` && d.shape.kind !== "instance") ? `adapter_schema_${c.type}Input` : undefined);
   const bound = instances.flatMap((c) => [
     `/** ${c.doc ? `${c.doc} ` : ""}The instance, the Schema of its input and, as a type, the events of its machine, for its kind's lowering. */`,
     `export const ${c.name}: ${RUNTIME}.Bound<T.${c.type}, ${inputOf(c) ? `typeof ${inputOf(c)}` : "undefined"}, ${step ? "T.Event" : "never"}> = { instance: ${held(c)}, input: ${inputOf(c) ?? "undefined"} }`,

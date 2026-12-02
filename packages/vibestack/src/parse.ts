@@ -459,7 +459,7 @@ export const bareQuint = (text: string) => {
 };
 
 /** Expand total collection operations without moving the source lines. */
-function expandBuiltins(text: string, module: string): { text: string; names: string[] } {
+export function expandBuiltins(text: string, module: string): { text: string; names: string[] } {
   if (!HAS_BUILTIN.test(text)) return { text, names: [] };
   const { mask } = scan(text);
   const used = new Set<string>();
@@ -500,6 +500,7 @@ export function readSpecs(root: string, texts?: Record<string, string>, ownerNam
   const byFile = new Map<string, Spec>();
   const byName = new Map<string, Spec>();
   const add = (spec: Spec) => {
+    if (spec.name === "machine" && !isStd(spec.file)) throw new Error(`${spec.file}: the module name machine is the tools' std/machine.md, which every kind imports; name this spec otherwise`);
     const previous = byName.get(spec.name);
     if (previous) throw new Error(`${previous.file} and ${spec.file} have the same module name ${spec.name}; keep only one`);
     all.push(spec);
@@ -559,7 +560,8 @@ export function readSpecs(root: string, texts?: Record<string, string>, ownerNam
     const hold = (from: number, to: number) => { for (let i = from; i <= to; i++) { held[i] = lines[i]; lines[i] = ""; } };
     if (!isKind(spec)) {
       const kinds = spec.uses.filter((use) => isKind(byName.get(use.module)!));
-      const typed = new Map(kinds.flatMap((use) => [...byName.get(use.module)!.tangled.matchAll(/^\s*type\s+(\w+)\s*=/gm)]
+      // Only a record type of a kind makes an instance: a value of one of its plain sums, such as `Get`, is the spec's own.
+      const typed = new Map(kinds.flatMap((use) => [...byName.get(use.module)!.tangled.matchAll(/^\s*type\s+(\w+)\s*=\s*\{/gm)]
         .filter((type) => use.star || use.alias !== undefined || use.names.includes(type[1])).map((type) => [use.alias ? `${use.alias}::${type[1]}` : type[1], use.module] as const)));
       for (const [at, use] of spec.uses.entries()) if (kinds.includes(use)) hold(imports[at].line - 1, (imports[at].pathLine ?? imports[at].line) - 1);
       const quint = quintLines.get(spec) ?? [];
