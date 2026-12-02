@@ -391,7 +391,7 @@ function askpassEnv(run: RunRequest): Record<string, string> {
 
 function setupDigest(wt: string, commands: readonly string[], inputs: readonly string[]) {
   const hash = createHash("sha256").update(commands.join("\n"));
-  for (const file of expandInclude(wt, inputs)) hash.update(file).update(fs.readFileSync(path.join(wt, file)));
+  for (const file of expandInclude(wt, inputs, { submodules: true })) hash.update(file).update(fs.readFileSync(path.join(wt, file)));
   return hash.digest("hex").slice(0, 24);
 }
 
@@ -754,7 +754,7 @@ async function serve(session: Session) {
   applyLive();
 
   // Dev servers run as long as they are wanted; everything else has a backstop.
-  const timeout = run.needs.watch ? null : setTimeout(() => { say(`[remote] timed out after ${run.needs.timeoutMs / 60_000} minutes\n`); session.cancel(); }, run.needs.timeoutMs);
+  const timeout = run.needs.watch ? null : setTimeout(() => { say(`[remote] timed out after ${run.needs.timeoutMs / 60_000} minutes; a longer limit is remote.commands.${run.script ?? "<script>"}.timeoutMinutes in vibestack.json\n`); session.cancel(); }, run.needs.timeoutMs);
   let peak = 0;
   let open = new Set<number>();
   const monitor = setInterval(() => {

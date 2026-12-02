@@ -245,6 +245,8 @@ describe("run links", () => {
     });
     const lines: (Numbered<FromBox> | Link)[] = [];
     child.stdout.on("data", lineReader((line) => lines.push(decodeFromBox(line))));
+    // A test that kills the link may still have a ping in flight: that write fails, as a dropped ssh link's would.
+    child.stdin.on("error", () => undefined);
     const send = (frame: ToBox | Link, n?: number) => { if (child.stdin.writable) child.stdin.write(encode(frame, n)); };
     const frames = () => lines.filter((line): line is Numbered<FromBox> => "frame" in line);
     // Like the client: acknowledge what arrived, often enough to keep the lease.
