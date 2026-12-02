@@ -19,7 +19,7 @@ export interface CacheEnvironment {
   CACHE_BUCKET: CacheBucket;
   CACHE_READ_TOKEN: string;
   CACHE_WRITE_TOKEN: string;
-  /** Optional: boxes write only under box/ and read box/ before the main namespace. */
+  /** Optional: boxes write only under box/ and read box/ before the main namespace. A value that is not a token, or is one of the other two, grants nothing. */
   CACHE_BOX_TOKEN?: string;
 }
 
@@ -63,10 +63,9 @@ const equal = (left: ArrayBuffer, right: ArrayBuffer) => {
 };
 
 async function authorize(request: Request, env: CacheEnvironment): Promise<Role> {
-  const box = env.CACHE_BOX_TOKEN || undefined;
   if (!TOKEN.test(env.CACHE_READ_TOKEN ?? "") || !TOKEN.test(env.CACHE_WRITE_TOKEN ?? "")
-    || env.CACHE_READ_TOKEN === env.CACHE_WRITE_TOKEN
-    || (box !== undefined && (!TOKEN.test(box) || box === env.CACHE_READ_TOKEN || box === env.CACHE_WRITE_TOKEN))) throw new RequestError(503, "Cache credentials are not configured");
+    || env.CACHE_READ_TOKEN === env.CACHE_WRITE_TOKEN) throw new RequestError(503, "Cache credentials are not configured");
+  const box = TOKEN.test(env.CACHE_BOX_TOKEN ?? "") && env.CACHE_BOX_TOKEN !== env.CACHE_READ_TOKEN && env.CACHE_BOX_TOKEN !== env.CACHE_WRITE_TOKEN ? env.CACHE_BOX_TOKEN : undefined;
   const token = request.headers.get("Authorization")?.match(/^Bearer ([!-~]{32,512})$/)?.[1];
   if (!token) throw new RequestError(401, "Unauthorized");
   const encoder = new TextEncoder();
