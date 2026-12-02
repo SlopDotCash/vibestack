@@ -3,8 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
-import { findWorktree, normalizeOrigin } from "../machine.ts";
+import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { providerFor } from "../provider.ts";
 import { parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
@@ -248,6 +249,8 @@ describe("wire", () => {
 describe("run links", () => {
   const BOX = path.join(import.meta.dirname, "..", "box.ts");
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  /** Holds a command until the test writes `go` in its directory; three minutes at most, so a failed test leaves nothing running. */
+  const GATE = "n=0; while [ ! -f go ] && [ $n -lt 900 ]; do sleep 0.2; n=$((n+1)); done";
 
   async function until<T>(read: () => T | undefined, what: string, ms = 120_000): Promise<T> {
     const deadline = Date.now() + ms;
@@ -349,7 +352,7 @@ describe("run links", () => {
   }, 300_000);
 
   it("keeps a check going with no client for longer than the lease, gives the next start of the same command every line once and the exit, and again from its journal after the owner left", async () => {
-    const { home, request, worktree } = boxFor("for i in 1 2 3; do echo $i; done; while [ ! -f go ]; do sleep 0.2; done; for i in 4 5 6; do echo $i; done; echo done > out.txt");
+    const { home, request, worktree } = boxFor(`for i in 1 2 3; do echo $i; done; ${GATE}; for i in 4 5 6; do echo $i; done; echo done > out.txt`);
     const job = { ...request, job: jobKey("1") };
     const attached = (run: ReturnType<typeof link>) => run.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached");
     const first = await startRun(home, "keep-1", job);
@@ -372,8 +375,8 @@ describe("run links", () => {
     expect(second.find("result")).toBeDefined();
     expect(fs.readFileSync(path.join(worktree, "out.txt"), "utf8")).toBe("done\n");
 
-    // That client dies before it says bye: the owner leaves, the result waits on disk.
-    second.child.kill("SIGKILL");
+    // That client detaches (SIGTERM on the laptop) before it says bye: the owner leaves, the result waits on disk.
+    second.send({ t: "detach" }, 2);
     await second.closed;
     await until(() => (owned(home, "keep-1") ? undefined : true), "the owner to leave");
 
@@ -429,17 +432,26 @@ describe("run links", () => {
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "both jobs to be forgotten");
   }, 300_000);
 
-  it("stops a check at its own timeoutMinutes from vibestack.json, shorter than the project's, and says which key lengthens it", async () => {
-    const { home, request, worktree } = boxFor("echo started; sleep 60; touch late");
-    const project = parseRemoteProject({ setup: [], include: [], timeoutMinutes: 600, commands: { check: { timeoutMinutes: 0.05 } } }, "vibestack.json: remote", "strict");
-    const run = await startRun(home, "limit-1", { ...request, script: "check", needs: requirementsFor([project], "check"), job: jobKey("4") });
-    const exit = await until(() => run.find("exit"), "the exit frame");
-    expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "cancelled", exitCode: 130 });
-    expect(text(run.frames(), "err")).toContain("a longer limit is remote.timeoutMinutes in vibestack.json");
-    run.send({ t: "bye" }, 2);
-    await run.closed;
-    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
-    expect(fs.existsSync(path.join(worktree, "late"))).toBe(false);
+  it("stops a check at its own timeoutMinutes, or once it has written nothing for its own stallMinutes, and says which key lengthens each", async () => {
+    const stopped = async (runId: string, script: string, limits: Record<string, number>) => {
+      const { home, request, worktree } = boxFor(script);
+      const project = parseRemoteProject({ setup: [], include: [], timeoutMinutes: 600, commands: { check: limits } }, "vibestack.json: remote", "strict");
+      const run = await startRun(home, runId, { ...request, script: "check", needs: requirementsFor([project], "check") });
+      const exit = await until(() => run.find("exit"), "the exit frame");
+      run.send({ t: "bye" }, 2);
+      await run.closed;
+      await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
+      return { record: exit.frame.t === "exit" && exit.frame.record, out: text(run.frames()), said: text(run.frames(), "err"), late: fs.existsSync(path.join(worktree, "late")) };
+    };
+    const [ceiling, stall] = await Promise.all([
+      stopped("limit-1", "echo started; sleep 60; touch late", { timeoutMinutes: 0.05 }),
+      // It writes for longer than its stall window: output is progress.
+      stopped("stall-1", "for i in 1 2 3 4 5 6 7 8; do echo $i; sleep 1; done; sleep 60; touch late", { stallMinutes: 0.1 }),
+    ]);
+    expect(ceiling).toMatchObject({ record: { outcome: "cancelled", exitCode: 130 }, late: false });
+    expect(ceiling.said).toContain("a longer limit is remote.timeoutMinutes in vibestack.json");
+    expect(stall).toMatchObject({ record: { outcome: "cancelled", exitCode: 130 }, out: "1\n2\n3\n4\n5\n6\n7\n8\n", late: false });
+    expect(stall.said).toContain("a longer wait is remote.stallMinutes in vibestack.json");
   }, 300_000);
 
   it("reports a command that cannot start as a failed run, and the box stays up", async () => {
@@ -481,6 +493,73 @@ describe("run links", () => {
     await until(() => (fs.existsSync(path.join(home, ".vibestack", "runs")) && runsLeft(home).length === 0 ? true : undefined), "the owner to give up");
     expect(fs.existsSync(path.join(worktree, "setup-ran"))).toBe(false);
     expect(fs.existsSync(path.join(worktree, "ran"))).toBe(false);
+  }, 300_000);
+
+  // The real client, its `ssh` replaced by a program that runs the box's side on this machine under the box's home.
+  it("detaches a check when its client gets SIGTERM, exiting 75 with the run's id; the same command run again gets every line once and the command's own exit code though its files cannot be fetched, and the next run brings them", async () => {
+    const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
+    const home = fs.mkdtempSync("/tmp/vsb-");
+    dirs.push(laptop, home);
+    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [] } }) });
+    write(dir, ".git/vibestack-remote.json", "{}");
+    write(laptop, ".config/vibestack/remote.json", JSON.stringify({ defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] }));
+    // A box that is already prepared: Node, this agent, and the client's record of both.
+    const agent = agentDigest(agentFiles());
+    fs.mkdirSync(path.join(home, ".vibestack", "node", "bin"), { recursive: true });
+    fs.symlinkSync(process.execPath, path.join(home, ".vibestack", "node", "bin", "node"));
+    for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
+    write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest("b")}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
+    write(laptop, "bin/ssh", `#!/bin/sh
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -O) exit 0 ;;
+    -o|-p|-i|-L) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+shift
+cd "${home}" && HOME="${home}" exec sh -c "$*"
+`);
+    fs.chmodSync(path.join(laptop, "bin", "ssh"), 0o755);
+    const script = `for i in 1 2 3; do echo $i; done; ${GATE}; for i in 4 5 6; do echo $i; done; mkdir -p gen; echo made > gen/out.txt; exit 7`;
+    const client = (command: string) => {
+      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), "exec", "vsr", "sh", "-c", command], {
+        cwd: dir, stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}` },
+      });
+      const said = { out: "", err: "" };
+      child.stdout.on("data", (chunk: Buffer) => { said.out += chunk.toString(); });
+      child.stderr.on("data", (chunk: Buffer) => { said.err += chunk.toString(); });
+      return { child, said, code: new Promise<number | null>((resolve) => child.on("close", resolve)) };
+    };
+
+    const first = client(script);
+    await until(() => (first.said.out.includes("3\n") ? true : undefined), "the check's first lines");
+    first.child.kill("SIGTERM");
+    expect({ code: await first.code, out: first.said.out }).toEqual({ code: EXIT_UNAVAILABLE, out: "1\n2\n3\n" });
+    const runId = /detached: `sh -c .*` keeps running on the box \(run ([\w-]+)\)\. Run the same command again to pick it up\./.exec(first.said.err)?.[1];
+    expect(runId).toBeDefined();
+    expect(owned(home, runId!)).toBe(true);
+
+    // The check ends with nobody there, and its files cannot be fetched: the box lost the ref that holds them.
+    const [worktree] = fs.readdirSync(path.join(home, "vs"));
+    fs.writeFileSync(path.join(home, "vs", worktree!, "go"), "");
+    await until(() => (owned(home, runId!) ? undefined : true), "the check to end and its owner to leave");
+    const [bare] = fs.readdirSync(path.join(home, ".vibestack", "repos"));
+    const inBare = (...args: string[]) => git(path.join(home, ".vibestack", "repos", bare!), ...args);
+    for (const ref of inBare("for-each-ref", "--format=%(refname)", "refs/vs/").split("\n").filter((name) => name.includes("/out/"))) inBare("update-ref", "-d", ref);
+
+    const second = client(script);
+    expect({ code: await second.code, out: second.said.out }).toEqual({ code: 7, out: "1\n2\n3\n4\n5\n6\n" });
+    expect(second.said.err).toContain(`attached to run ${runId} (finished`);
+    expect(second.said.err).toMatch(/the files `sh -c .*` wrote could not be brought back \(.*\); the next run brings them/);
+    expect(fs.existsSync(path.join(dir, "gen"))).toBe(false);
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the collected job to be forgotten");
+
+    const third = client("true");
+    expect({ code: await third.code, out: third.said.out }).toEqual({ code: 0, out: "" });
+    expect(read(dir, "gen/out.txt")).toBe("made\n");
   }, 300_000);
 });
 
