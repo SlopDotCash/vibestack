@@ -36,9 +36,10 @@ function syncDirectory(srcDir, destDir, options = {}) {
     if (entry.isDirectory()) {
       syncDirectory(srcPath, destPath, options);
     } else if (entry.isFile()) {
-      const same = fs.existsSync(destPath)
-        && fs.statSync(destPath).isFile()
-        && fs.statSync(destPath).size === fs.statSync(srcPath).size
+      const destStat = fs.statSync(destPath, { throwIfNoEntry: false });
+      const same = destStat !== undefined
+        && destStat.isFile()
+        && destStat.size === fs.statSync(srcPath).size
         && fs.readFileSync(destPath).equals(fs.readFileSync(srcPath));
       if (!same) fs.copyFileSync(srcPath, destPath);
     }
@@ -54,7 +55,6 @@ const pkgDir = path.resolve(import.meta.dirname, "..");
 const srcDir = path.join(pkgDir, "src");
 const distDir = path.join(pkgDir, "dist");
 const cacheDir = path.join(pkgDir, ".cache");
-const stageDist = path.join(cacheDir, "dist-stage");
 const buildInfo = path.join(cacheDir, "build.tsbuildinfo");
 const bundledTemplateDir = path.join(pkgDir, "template");
 const sourceTemplateDir = path.resolve(pkgDir, "..", "..", "template");
@@ -74,8 +74,9 @@ function removeOrphanedOutputs(dir, rootDir) {
   }
 }
 
-fs.mkdirSync(stageDist, { recursive: true });
-removeOrphanedOutputs(stageDist, stageDist);
+fs.mkdirSync(distDir, { recursive: true });
+fs.mkdirSync(cacheDir, { recursive: true });
+removeOrphanedOutputs(distDir, distDir);
 execFileSync(
   process.execPath,
   [
@@ -83,15 +84,13 @@ execFileSync(
     "-p",
     path.join(pkgDir, "tsconfig.build.json"),
     "--outDir",
-    stageDist,
+    distDir,
     "--incremental",
     "--tsBuildInfoFile",
     buildInfo,
   ],
   { cwd: pkgDir, stdio: "inherit" },
 );
-
-syncDirectory(stageDist, distDir);
 
 const cliOut = path.join(distDir, "cli.js");
 if ((fs.statSync(cliOut).mode & 0o777) !== 0o755) {

@@ -44,8 +44,12 @@ The spec format, naming rules and everything the tools accept are in
   Studio's address and the app's: the `Local: http://…` line `pnpm dev`
   prints, http://localhost:5173 unless that port was taken. If the app's
   address does not answer, Studio was started alone (`pnpm studio`): ask to
-  start `pnpm dev` as above. For a phone on the same Wi-Fi, a scaffolded
-  project's `pnpm cli device` prints the app's address and a QR code.
+  start `pnpm dev` as above. For a phone over USB or Wi-Fi, a scaffolded
+  project's `pnpm cli device` auto-configures Android `adb reverse` (and
+  detects iOS Simulators / physical iOS over Bonjour `.local`), watches
+  `spec/`, and prints URLs and a QR code (`--mode usb` works offline on
+  `127.0.0.1`; `--https` enables Secure Context; `--open-sim` opens a booted
+  iOS Simulator).
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add

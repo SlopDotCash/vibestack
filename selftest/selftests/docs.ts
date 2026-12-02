@@ -19,7 +19,20 @@ const examplesSource = "selftest/selftests/examples.ts";
 const toolMetadata = "selftest/selftests/tools.ts";
 const EXAMPLES = "examples";
 
-describe("the documents name what exists", () => {
+async function runPool<T>(limit: number, jobs: readonly (() => Promise<T>)[]): Promise<T[]> {
+  const results = new Array<T>(jobs.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const index = next++;
+      results[index] = await jobs[index]();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, worker));
+  return results;
+}
+
+describe("the documents name what exists", { concurrency: 4 }, () => {
   const DOCS = ["AGENTS.md", "SPEC.md", "README.md", "CONTRIBUTING.md", ...filesUnder(project, ".agents/skills").filter((file) => file.endsWith(".md"))];
   const manifest = (dir: string): Record<string, Record<string, string> | undefined> => JSON.parse(read(path.join(dir, "package.json")));
   const within = (dir: string) => fs.existsSync(path.join(project, dir)) ? fs.readdirSync(path.join(project, dir), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => `${dir}/${e.name}`) : [];
@@ -103,21 +116,25 @@ describe("the documents name what exists", () => {
     const missed = (hashed: Set<string>, read: (file: string) => boolean) => tracked.filter((file) => read(file) && !hashed.has(file));
     const workspace = (file: string) => /^(template\/|packages\/create-vibestack\/|apps\/)/.test(file);
     const [shardA, shardB, packed] = tools;
+    const shardInput = (file: string) => ![docsSource, examplesSource].includes(file)
+      && (/^(packages\/vibestack\/|selftest\/|examples\/order\/)/.test(file)
+        || ["package.json", "tsconfig.json", "tsconfig.base.json", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", ".nvmrc"].includes(file));
     const toolInput = (file: string) => ![docsSource, examplesSource].includes(file)
       && ((!workspace(file) && !file.startsWith("patches/") && PACKED.includes(file)) || /^(packages\/vibestack\/|packages\/studio\/|selftest\/|examples\/order\/|\.agents\/skills\/)/.test(file));
     assert.deepEqual({
       docs: missed(docs, () => true),
       examples: missed(examples, (file) => ![toolSource, docsSource, toolMetadata].includes(file) && /^(examples\/|packages\/vibestack\/(?!src\/(testing|stories|design)\/test\/))/.test(file)),
-      tools: tools.flatMap((hashed) => missed(hashed, (file) => toolInput(file) && (hashed === packed || file !== "README.md"))),
-      packed: missed(packed, (file) => file === ".gitignore" || PACKED.includes(file) || /^(template\/|packages\/create-vibestack\/)/.test(file)),
+      shards: [shardA, shardB].flatMap((hashed) => missed(hashed, shardInput)),
+      packed: missed(packed, (file) => file === ".gitignore" || toolInput(file) || PACKED.includes(file) || /^(template\/|packages\/create-vibestack\/)/.test(file)),
       unstagedAppFiles: [...packed].filter((file) => file.startsWith("apps/") && !PACKED.includes(file)),
       readmeInFixtures: [shardA, shardB].some((hashed) => hashed.has("README.md")),
+      irrelevantInFixtures: [shardA, shardB].flatMap((hashed) => [...hashed].filter((file) => /^(packages\/studio\/|\.agents\/|AGENTS\.md$|SPEC\.md$|LICENSE$)/.test(file))),
       workspaceInFixtures: [shardA, shardB].flatMap((hashed) => [...hashed].filter(workspace)),
       examplesInTools: tools.flatMap((hashed) => [...hashed]).filter((file) => /^examples\/(?!order\/)/.test(file)),
       selftestInGlobal: global.filter((file) => /^(selftest\/|packages\/vibestack\/src\/remote-cache\.ts$)|\/test\//.test(file)),
       independentSourcesInTools: tools.flatMap((hashed) => [docsSource, examplesSource].filter((file) => hashed.has(file))),
       independentSourcesInExamples: [toolSource, docsSource, toolMetadata].filter((file) => examples.has(file)),
-    }, { docs: [], examples: [], tools: [], packed: [], unstagedAppFiles: [], readmeInFixtures: false, workspaceInFixtures: [], examplesInTools: [], selftestInGlobal: [], independentSourcesInTools: [], independentSourcesInExamples: [] });
+    }, { docs: [], examples: [], shards: [], packed: [], unstagedAppFiles: [], readmeInFixtures: false, irrelevantInFixtures: [], workspaceInFixtures: [], examplesInTools: [], selftestInGlobal: [], independentSourcesInTools: [], independentSourcesInExamples: [] });
     assert.deepEqual([shards, listed("selftest").sort(), listed("verify").filter((task) => task.includes("selftest")).sort()],
       [["selftest:tools:a", "selftest:tools:b", "selftest:tools:rest"], selftests.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`)], "pnpm selftest and pnpm verify run every selftest task");
     const each = "the tools each check catches its own kind of mistake";
@@ -153,13 +170,18 @@ describe("the documents name what exists", () => {
     assert.match(release, /^ +- run: pnpm selftest --only --concurrency=1$/m);
     const releasePrerequisites = release.match(/^ +- run: pnpm all (.+) --concurrency=1$/m)?.[1].split(" ").sort();
     assert.match(scripts.prepare, /^node packages\/vibestack\/src\/spec\.ts gen --install --skip-gen-on-pack vibestack#build(?: |$)/);
-    assert.deepEqual(["vibestack#build", "vibestack-studio#build", "create-vibestack#build", ...releasePrerequisites ?? []].sort(), JSON.parse(read("turbo.json")).tasks["//#selftest:tools:a"].dependsOn.toSorted(), "build and the release tasks materialize every prerequisite before using the isolated CI shard cache");
+    assert.deepEqual(["vibestack#build", "vibestack-studio#build", "create-vibestack#build", ...releasePrerequisites ?? []].sort(), JSON.parse(read("turbo.json")).tasks["//#selftest:tools:rest"].dependsOn.toSorted(), "build and the release tasks materialize every prerequisite before using the isolated CI shard cache");
     const fuzz = read(".github/workflows/fuzz.yml");
     const nightly = fuzz.match(/^  vibestack-nightly-check:\n((?: {4}.*\n|\n)*)/m)?.[1] ?? "";
     assert.match(nightly, /^ +- run: pnpm all check --continue -- --nightly$/m);
     assert.deepEqual(fuzz.match(/^ +shard: \[(.+)\]$/m)?.[1].split(", "), shards.map((task) => task.split(":")[2]), "the nightly run names every shard");
-    const [first, ...others] = shards.map((task) => JSON.parse(read("turbo.json")).tasks[`//#${task}`].dependsOn);
-    assert.deepEqual(others, others.map(() => first), "the shards wait for the same integration prerequisites");
+    const turboTasks = JSON.parse(read("turbo.json")).tasks;
+    const shardADeps: string[] = turboTasks["//#selftest:tools:a"].dependsOn.toSorted();
+    const shardBDeps: string[] = turboTasks["//#selftest:tools:b"].dependsOn.toSorted();
+    const restDeps: string[] = turboTasks["//#selftest:tools:rest"].dependsOn.toSorted();
+    assert.deepEqual(shardADeps, shardBDeps, "fixture shards wait for the same tool prerequisites");
+    assert.deepEqual(shardADeps, ["vibestack#build", "vibestack#test"], "fixture shards only wait for vibestack build and test");
+    assert.ok(shardADeps.every((dep) => restDeps.includes(dep)), "rest waits for every prerequisite the fixture shards wait for");
     assert.deepEqual(fs.readdirSync(path.join(project, ".github/workflows")).filter((flow) => /\bdevelop\b/.test(read(`.github/workflows/${flow}`).replace(/^ +branches: \[[\w, ]+\]$/gm, ""))), [], "develop is named only where a workflow lists the branches that trigger it");
   });
 
@@ -210,64 +232,106 @@ describe("the documents name what exists", () => {
     const staged = await exec("git", ["add", "-A"], root);
     assert.equal(staged.status, 0, staged.stderr);
     const evaluatorHome = path.join(root, "custom quint home");
-    const child = await exec(turbo, ["run", "@repo/kit#test", "--only", "--env-mode=strict", "--cache=local:rw", "--output-logs=full"], root,
-      { ...process.env, QUINT_HOME: evaluatorHome, TURBO_TELEMETRY_DISABLED: "1" });
-    assert.equal(child.status, 0, child.stderr);
-    assert.ok(child.stdout.includes(evaluatorHome), child.stdout);
-    const plan = async () => {
-      const dry = await exec(turbo, ["run", "build", "typecheck", "test", "test:browser", "vibestack-studio#dev", "//#lint:js", "//#lint:css", "//#analyze", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:rest", "//#selftest:docs", "//#selftest:examples", "--dry=json", "--cache=local:w"], root, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
+    const planIn = async (dir: string) => {
+      const dry = await exec(turbo, ["run", "build", "typecheck", "test", "test:browser", "vibestack-studio#dev", "//#lint:js", "//#lint:css", "//#analyze", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:rest", "//#selftest:docs", "//#selftest:examples", "--dry=json", "--cache=local:w"], dir, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
       assert.equal(dry.status, 0, dry.stderr);
       const tasks: { taskId: string; hash: string; command: string; dependencies: string[]; inputs: Record<string, string> }[] = JSON.parse(dry.stdout).tasks;
       return new Map(tasks.map((task) => [task.taskId, task]));
     };
-    const tasks = await plan();
+    const cloneRoot = () => {
+      const copy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-docs-clone-")));
+      context.after(() => fs.rmSync(copy, { recursive: true, force: true }));
+      fs.cpSync(root, copy, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
+      return copy;
+    };
+    const [child, tasks, baseExampleKeys] = await Promise.all([
+      exec(turbo, ["run", "@repo/kit#test", "--only", "--env-mode=strict", "--cache=local:rw", "--output-logs=full"], root,
+        { ...process.env, QUINT_HOME: evaluatorHome, TURBO_TELEMETRY_DISABLED: "1" }),
+      planIn(root),
+      exampleCheckKeys(root, turbo),
+    ]);
+    assert.equal(child.status, 0, child.stderr);
+    assert.ok(child.stdout.includes(evaluatorHome), child.stdout);
     const reach = (id: string, seen = new Set<string>()): Set<string> => {
       for (const dependency of tasks.get(id)!.dependencies) if (!seen.has(dependency)) reach(dependency, seen.add(dependency));
       return seen;
     };
     const real = [...tasks.values()].filter((task) => task.command !== "<NONEXISTENT>" && !task.taskId.endsWith("#gen")).map((task) => task.taskId);
-    let previousPlan = tasks;
-    const changedBy = async (edit: () => void | Promise<void>) => {
-      const before = previousPlan;
-      await edit();
-      previousPlan = await plan();
-      return [...previousPlan].filter(([id, task]) => before.get(id)?.hash !== task.hash).map(([id]) => id).sort();
+    const makeRunner = (dir: string) => {
+      let previousPlan = tasks;
+      let previousExampleKeys = baseExampleKeys;
+      return {
+        append: (file: string, text = "\nMore words.\n") => () => fs.appendFileSync(path.join(dir, file), text),
+        changedBy: async (edit: () => void | Promise<void>) => {
+          const before = previousPlan;
+          await edit();
+          previousPlan = await planIn(dir);
+          return [...previousPlan].filter(([id, task]) => before.get(id)?.hash !== task.hash).map(([id]) => id).sort();
+        },
+        examplesChangedBy: async (edit: () => void) => {
+          const before = previousExampleKeys;
+          edit();
+          previousExampleKeys = await exampleCheckKeys(dir, turbo);
+          return [...previousExampleKeys].filter(([name, key]) => before.get(name) !== key).map(([name]) => name).sort();
+        },
+      };
     };
     const studio = (ids: string[]) => ids.filter((id) => /^(vibestack-studio#(?!check)|@repo\/(ui#(build|typecheck)|design-system#build)|\/\/#lint:css)/.test(id));
-    const append = (file: string, text = "\nMore words.\n") => () => fs.appendFileSync(path.join(root, file), text);
-    assert.ok((await changedBy(append(patch))).includes("//#selftest:tools:rest"));
+    const selftests = (ids: string[]) => ids.filter((id) => /^(?:\/\/#selftest:|vibestack#(?:build|test)$)/.test(id));
     const vibeDeclared = ["packages", "apps", "template/packages", "template/apps"].flatMap(within)
       .filter((dir) => fs.existsSync(path.join(root, dir, "tsconfig.json")) && read(`${dir}/tsconfig.json`, root).includes(".vibe/declarations"))
       .map((dir) => `${JSON.parse(read(`${dir}/package.json`, root)).name}#typecheck`);
-    const [prose, selftest, fixture, frameworkTest] = [
-      await changedBy(append("template/spec/kit/index.md")),
-      await changedBy(append(toolSource, "\n")),
-      await changedBy(append("selftest/fixtures/door.md")),
-      await changedBy(append("packages/vibestack/src/design/test/design.test.ts", "\n")),
-    ];
-    const selftests = (ids: string[]) => ids.filter((id) => /^(?:\/\/#selftest:|vibestack#(?:build|test)$)/.test(id));
-    assert.deepEqual(selftests(await changedBy(append(docsSource, "\n"))), ["//#selftest:docs"]);
-    assert.deepEqual(selftests(await changedBy(append(examplesSource, "\n"))), ["//#selftest:docs", "//#selftest:examples"]);
-    let previousExampleKeys = await exampleCheckKeys(root, turbo);
-    const examplesChangedBy = async (edit: () => void) => {
-      const before = previousExampleKeys;
-      edit();
-      previousExampleKeys = await exampleCheckKeys(root, turbo);
-      return [...previousExampleKeys].filter(([name, key]) => before.get(name) !== key).map(([name]) => name).sort();
-    };
+    const [clone1, clone2, clone3] = [cloneRoot(), cloneRoot(), cloneRoot()];
+    const r0 = makeRunner(root);
+    const r1 = makeRunner(clone1);
+    const r2 = makeRunner(clone2);
+    const r3 = makeRunner(clone3);
     const order = path.join(EXAMPLES, "order");
-    const exampleChanges = [
-      await examplesChangedBy(append(toolSource, "\n")),
-      await examplesChangedBy(append(docsSource, "\n")),
-      await examplesChangedBy(append(path.join(order, "src/app.vibe"), "\n")),
-      await examplesChangedBy(append(path.join(order, "pnpm-lock.yaml"), "\n")),
-      await examplesChangedBy(append("packages/vibestack/src/run.ts", "\n")),
-      await examplesChangedBy(append(examplesSource, "\n")),
-    ];
+    const [
+      [patchChanged, prose, selftest, fixture],
+      [frameworkTest, docsOnly, examplesOnly, readme],
+      [independentOwnerChanged, leftovers, exTool, exDocs],
+      [exOrderVibe, exOrderLock, exRunTs, exExamplesSrc],
+    ] = await Promise.all([
+      (async () => [
+        await r0.changedBy(r0.append(patch)),
+        await r0.changedBy(r0.append("template/spec/kit/index.md")),
+        await r0.changedBy(r0.append(toolSource, "\n")),
+        await r0.changedBy(r0.append("selftest/fixtures/door.md")),
+      ] as const)(),
+      (async () => [
+        await r1.changedBy(r1.append("packages/vibestack/src/design/test/design.test.ts", "\n")),
+        await r1.changedBy(r1.append(docsSource, "\n")),
+        await r1.changedBy(r1.append(examplesSource, "\n")),
+        await r1.changedBy(r1.append("README.md")),
+      ] as const)(),
+      (async () => [
+        await r2.changedBy(() => {
+          fs.mkdirSync(path.join(clone2, "template/packages/kit/spec"));
+          fs.writeFileSync(path.join(clone2, "template/packages/kit/spec/index.md"), "# Standalone kit\n");
+        }),
+        await r2.changedBy(async () => {
+          for (const dir of ["", "template/packages/ui/", "selftest/fixtures/"]) fs.writeFileSync(path.join(clone2, `${dir}.DS_Store`), "\0");
+          fs.mkdirSync(path.join(clone2, "template/packages/ui/.cache/vitest/attachments"), { recursive: true });
+          fs.writeFileSync(path.join(clone2, "template/packages/ui/.cache/vitest/attachments/failed.png"), "\0");
+          assert.equal((await exec("git", ["add", "-A"], clone2)).status, 0);
+        }),
+        await r2.examplesChangedBy(r2.append(toolSource, "\n")),
+        await r2.examplesChangedBy(r2.append(docsSource, "\n")),
+      ] as const)(),
+      (async () => [
+        await r3.examplesChangedBy(r3.append(path.join(order, "src/app.vibe"), "\n")),
+        await r3.examplesChangedBy(r3.append(path.join(order, "pnpm-lock.yaml"), "\n")),
+        await r3.examplesChangedBy(r3.append("packages/vibestack/src/run.ts", "\n")),
+        await r3.examplesChangedBy(r3.append(examplesSource, "\n")),
+      ] as const)(),
+    ]);
+    assert.ok(patchChanged.includes("//#selftest:tools:rest"));
+    assert.deepEqual(selftests(docsOnly), ["//#selftest:docs"]);
+    assert.deepEqual(selftests(examplesOnly), ["//#selftest:docs", "//#selftest:examples"]);
+    const exampleChanges = [exTool, exDocs, exOrderVibe, exOrderLock, exRunTs, exExamplesSrc];
     const exampleNames = fs.readdirSync(path.join(root, EXAMPLES)).sort();
     assert.deepEqual(exampleChanges, [[], [], ["order"], ["order"], exampleNames, exampleNames]);
-    previousPlan = await plan();
-    const readme = await changedBy(append("README.md"));
     assert.deepEqual({
       notWaiting: real.filter((id) => !reach(id).has("//#gen")).sort(),
       analyzeWaitsFor: tasks.get("//#analyze")!.dependencies.toSorted(),
@@ -278,16 +342,8 @@ describe("the documents name what exists", () => {
       selftest: [studio(selftest), selftest.includes("vibestack#build"), ["a", "b", "rest"].every((shard) => selftest.includes(`//#selftest:tools:${shard}`))],
       fixture: { studio: studio(fixture), build: fixture.includes("vibestack#build"), selftest: fixture.includes("//#selftest:tools:a") },
       frameworkTest: { build: frameworkTest.includes("vibestack#build"), test: frameworkTest.includes("vibestack#test") },
-      independentOwner: (await changedBy(() => {
-        fs.mkdirSync(path.join(root, "template/packages/kit/spec"));
-        fs.writeFileSync(path.join(root, "template/packages/kit/spec/index.md"), "# Standalone kit\n");
-      })).includes("//#gen"),
-      leftovers: await changedBy(async () => {
-        for (const dir of ["", "template/packages/ui/", "selftest/fixtures/"]) fs.writeFileSync(path.join(root, `${dir}.DS_Store`), "\0");
-        fs.mkdirSync(path.join(root, "template/packages/ui/.cache/vitest/attachments"), { recursive: true });
-        fs.writeFileSync(path.join(root, "template/packages/ui/.cache/vitest/attachments/failed.png"), "\0");
-        assert.equal((await exec("git", ["add", "-A"], root)).status, 0);
-      }),
+      independentOwner: independentOwnerChanged.includes("//#gen"),
+      leftovers,
     }, {
       notWaiting: [
         "//#lint:css", "//#selftest:docs", "//#selftest:examples", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:rest",
@@ -308,26 +364,34 @@ describe("the documents name what exists", () => {
 });
 
 async function verifyGenerationInputs(root: string) {
-  const consumer = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-gen-inputs-")));
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-gen-inputs-")));
+  const tempDirs = [base];
   try {
-    for (const file of [".nvmrc", "tsconfig.base.json"]) fs.cpSync(path.join(root, file), path.join(consumer, file));
-    fs.cpSync(path.join(root, "template/package.json"), path.join(consumer, "package.json"));
-    fs.cpSync(path.join(root, "template/pnpm-workspace.yaml"), path.join(consumer, "pnpm-workspace.yaml"));
-    fs.cpSync(path.join(root, "template/turbo.json"), path.join(consumer, "turbo.json"));
-    fs.mkdirSync(path.join(consumer, "spec/kit"), { recursive: true });
-    fs.mkdirSync(path.join(consumer, "packages/kit"), { recursive: true });
-    fs.mkdirSync(path.join(consumer, "apps/app"), { recursive: true });
-    fs.mkdirSync(path.join(consumer, "packages/ui"), { recursive: true });
-    fs.writeFileSync(path.join(consumer, "spec/kit/index.md"), "# Kit\n");
-    fs.writeFileSync(path.join(consumer, "packages/kit/package.json"), JSON.stringify({ name: "@repo/kit", scripts: { build: "true", typecheck: "true", test: "true" } }));
-    fs.writeFileSync(path.join(consumer, "apps/app/package.json"), JSON.stringify({ name: "@repo/app", scripts: { build: "true" } }));
-    fs.writeFileSync(path.join(consumer, "packages/ui/package.json"), JSON.stringify({ name: "@repo/ui", scripts: { build: "true" } }));
-    fs.cpSync(path.join(root, "packages/vibestack/src"), path.join(consumer, "packages/vibestack/src"), { recursive: true });
-    fs.symlinkSync(path.join(project, "node_modules"), path.join(consumer, "node_modules"), "dir");
-    await exec("git", ["init", "-q"], consumer);
-    await exec("git", ["add", "-A"], consumer);
+    for (const file of [".nvmrc", "tsconfig.base.json"]) fs.cpSync(path.join(root, file), path.join(base, file));
+    fs.cpSync(path.join(root, "template/package.json"), path.join(base, "package.json"));
+    fs.cpSync(path.join(root, "template/pnpm-workspace.yaml"), path.join(base, "pnpm-workspace.yaml"));
+    fs.cpSync(path.join(root, "template/turbo.json"), path.join(base, "turbo.json"));
+    fs.mkdirSync(path.join(base, "spec/kit"), { recursive: true });
+    fs.mkdirSync(path.join(base, "packages/kit"), { recursive: true });
+    fs.mkdirSync(path.join(base, "apps/app"), { recursive: true });
+    fs.mkdirSync(path.join(base, "packages/ui"), { recursive: true });
+    fs.writeFileSync(path.join(base, "spec/kit/index.md"), "# Kit\n");
+    fs.writeFileSync(path.join(base, "spec/kit/index.proof.dfy"), "lemma One() {}\n");
+    fs.writeFileSync(path.join(base, "packages/kit/package.json"), JSON.stringify({ name: "@repo/kit", scripts: { build: "true", typecheck: "true", test: "true" } }));
+    fs.writeFileSync(path.join(base, "apps/app/package.json"), JSON.stringify({ name: "@repo/app", scripts: { build: "true" } }));
+    fs.writeFileSync(path.join(base, "packages/ui/package.json"), JSON.stringify({ name: "@repo/ui", scripts: { build: "true" } }));
+    fs.cpSync(path.join(root, "packages/vibestack/src"), path.join(base, "packages/vibestack/src"), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
+    fs.symlinkSync(path.join(project, "node_modules"), path.join(base, "node_modules"), "dir");
+    await exec("git", ["init", "-q"], base);
+    await exec("git", ["add", "-A"], base);
 
-    const generationPlan = async (options: string[] = [], env: NodeJS.ProcessEnv = {}) => {
+    const cloneConsumer = () => {
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-gen-inputs-case-")));
+      tempDirs.push(dir);
+      fs.cpSync(base, dir, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
+      return dir;
+    };
+    const generationPlan = async (consumer: string, options: string[] = [], env: NodeJS.ProcessEnv = {}) => {
       const dry = await exec(process.execPath, [path.join(consumer, "packages/vibestack/src/spec.ts"), "tasks", "//#gen", "@repo/kit#build", "//#lint:css", "--dry=json", "--cache=local:w", ...options], consumer, {
         ...process.env, TURBO_TOKEN: "", TURBO_ROOT_TURBO_JSON: undefined, GITHUB_ACTIONS: "true", GITHUB_JOB: "verify", GITHUB_WORKSPACE: consumer,
         GITHUB_REPOSITORY: "lalalune/vibestack", GITHUB_WORKFLOW_REF: "lalalune/vibestack/.github/workflows/ci.yml@refs/heads/main", ...env,
@@ -345,67 +409,74 @@ async function verifyGenerationInputs(root: string) {
       assert.notEqual(after.gen, before.gen, `generation key for ${file}`);
       assert.notEqual(after.build, before.build, `dependent build key for ${file}`);
     };
-
-    const companion = path.join(consumer, "spec/kit/index.proof.dfy");
-    fs.writeFileSync(companion, "lemma One() {}\n");
-    const canonical = await generationPlan();
-    fs.appendFileSync(companion, "lemma Two() {}\n");
-    assert.deepEqual(await generationPlan(), canonical);
-    fs.appendFileSync(path.join(consumer, "spec/kit/index.md"), "\nThis is still the kit.\n");
-    changed(canonical, await generationPlan(), "spec/kit/index.md");
-
     const prior = "prior turbo.jsonc";
-    const config = JSON.parse(read("turbo.json", consumer));
-    config.tasks["//#gen"].inputs.push("!spec/**/*.proof.dfy");
-    const customEnv = ["PRIOR_PROOF_TEST"];
-    config.tasks["//#lint:css"].env = customEnv;
-    const writePriorConfig = () => fs.writeFileSync(path.join(consumer, prior), JSON.stringify(config).replace(/^{/, "{\n// The project selects this config.\n"));
-    writePriorConfig();
     const selected = ["--root-turbo-json", prior];
-    const rootOnly = await generationPlan(selected);
-    assert.deepEqual(rootOnly.cssEnv, customEnv);
-    fs.appendFileSync(companion, "lemma Three() {}\n");
-    assert.deepEqual(await generationPlan(selected), rootOnly);
+    const customEnv = ["PRIOR_PROOF_TEST"];
+    const writePriorConfig = (consumer: string, extraInputs: string[]) => {
+      const config = JSON.parse(read("turbo.json", consumer));
+      config.tasks["//#gen"].inputs.push(...extraInputs);
+      config.tasks["//#lint:css"].env = customEnv;
+      fs.writeFileSync(path.join(consumer, prior), JSON.stringify(config).replace(/^{/, "{\n// The project selects this config.\n"));
+    };
 
-    const standalone = path.join(consumer, "packages/kit/spec");
-    fs.mkdirSync(standalone);
-    changed(rootOnly, await generationPlan(selected), "empty packages/kit/spec with only the root proof exclusion");
-    fs.rmdirSync(standalone);
-    assert.deepEqual(await generationPlan(selected), rootOnly);
-
-    config.tasks["//#gen"].inputs.push("!apps/*/spec/**/*.proof.dfy", "!packages/*/spec/**/*.proof.dfy");
-    writePriorConfig();
-    const attached = await generationPlan(selected);
-
-    for (const area of ["spec/kit", "apps/app/spec", "packages/ui/spec"]) {
-      const file = `${area}/old.proof.dfy/model.md`;
-      const directory = path.join(consumer, area);
-      fs.mkdirSync(path.dirname(path.join(consumer, file)), { recursive: true });
-      fs.writeFileSync(path.join(consumer, file), "# Hidden model\n");
-      const before = await generationPlan(selected);
-      changed(attached, before, file);
-      fs.appendFileSync(path.join(consumer, file), "\nA second version of this model.\n");
-      const after = await generationPlan(selected);
-      changed(before, after, file);
-      assert.deepEqual(after.cssEnv, customEnv);
-      if (area === "spec/kit") {
-        assert.deepEqual(await generationPlan([`--root-turbo-json=${prior}`]), after);
-        assert.deepEqual(await generationPlan([], { TURBO_ROOT_TURBO_JSON: prior }), after);
-        assert.deepEqual(await generationPlan([...selected, "--cwd=packages/kit"]), after);
-      }
-      fs.rmSync(path.join(directory, "old.proof.dfy"), { recursive: true });
-      if (area !== "spec/kit") fs.rmdirSync(directory);
-    }
-
-    const manifest = JSON.parse(read("package.json", consumer));
-    for (const scripts of [{ ...manifest.scripts, pregen: "node -e 0" }, { ...manifest.scripts, gen: "node custom-generator.mjs" }]) {
-      fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ ...manifest, scripts }));
-      const attached = await generationPlan(selected);
-      fs.mkdirSync(standalone);
-      changed(attached, await generationPlan(selected), "a generation task with a project-defined command or hook");
-      fs.rmdirSync(standalone);
-    }
+    const jobs: (() => Promise<void>)[] = [
+      async () => {
+        const consumer = cloneConsumer();
+        const canonical = await generationPlan(consumer);
+        fs.appendFileSync(path.join(consumer, "spec/kit/index.proof.dfy"), "lemma Two() {}\n");
+        assert.deepEqual(await generationPlan(consumer), canonical);
+        fs.appendFileSync(path.join(consumer, "spec/kit/index.md"), "\nThis is still the kit.\n");
+        changed(canonical, await generationPlan(consumer), "spec/kit/index.md");
+      },
+      async () => {
+        const consumer = cloneConsumer();
+        writePriorConfig(consumer, ["!spec/**/*.proof.dfy"]);
+        const rootOnly = await generationPlan(consumer, selected);
+        assert.deepEqual(rootOnly.cssEnv, customEnv);
+        fs.appendFileSync(path.join(consumer, "spec/kit/index.proof.dfy"), "lemma Three() {}\n");
+        assert.deepEqual(await generationPlan(consumer, selected), rootOnly);
+        const standalone = path.join(consumer, "packages/kit/spec");
+        fs.mkdirSync(standalone);
+        changed(rootOnly, await generationPlan(consumer, selected), "empty packages/kit/spec with only the root proof exclusion");
+        fs.rmdirSync(standalone);
+        assert.deepEqual(await generationPlan(consumer, selected), rootOnly);
+      },
+      ...(["spec/kit", "apps/app/spec", "packages/ui/spec"] as const).map((area) => async () => {
+        const consumer = cloneConsumer();
+        writePriorConfig(consumer, ["!spec/**/*.proof.dfy", "!apps/*/spec/**/*.proof.dfy", "!packages/*/spec/**/*.proof.dfy"]);
+        const attached = await generationPlan(consumer, selected);
+        const file = `${area}/old.proof.dfy/model.md`;
+        fs.mkdirSync(path.dirname(path.join(consumer, file)), { recursive: true });
+        fs.writeFileSync(path.join(consumer, file), "# Hidden model\n");
+        const before = await generationPlan(consumer, selected);
+        changed(attached, before, file);
+        fs.appendFileSync(path.join(consumer, file), "\nA second version of this model.\n");
+        const after = await generationPlan(consumer, selected);
+        changed(before, after, file);
+        assert.deepEqual(after.cssEnv, customEnv);
+        if (area === "spec/kit") {
+          const [eqFlag, envVar, cwdFlag] = await Promise.all([
+            generationPlan(consumer, [`--root-turbo-json=${prior}`]),
+            generationPlan(consumer, [], { TURBO_ROOT_TURBO_JSON: prior }),
+            generationPlan(consumer, [...selected, "--cwd=packages/kit"]),
+          ]);
+          assert.deepEqual(eqFlag, after);
+          assert.deepEqual(envVar, after);
+          assert.deepEqual(cwdFlag, after);
+        }
+      }),
+      ...([{ pregen: "node -e 0" }, { gen: "node custom-generator.mjs" }] as const).map((override) => async () => {
+        const consumer = cloneConsumer();
+        writePriorConfig(consumer, ["!spec/**/*.proof.dfy", "!apps/*/spec/**/*.proof.dfy", "!packages/*/spec/**/*.proof.dfy"]);
+        const manifest = JSON.parse(read("package.json", consumer));
+        fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ ...manifest, scripts: { ...manifest.scripts, ...override } }));
+        const attached = await generationPlan(consumer, selected);
+        fs.mkdirSync(path.join(consumer, "packages/kit/spec"));
+        changed(attached, await generationPlan(consumer, selected), "a generation task with a project-defined command or hook");
+      }),
+    ];
+    await runPool(4, jobs);
   } finally {
-    fs.rmSync(consumer, { recursive: true, force: true });
+    for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
   }
 }

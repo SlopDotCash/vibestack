@@ -35,12 +35,15 @@ function workspaceDirectories(): readonly string[] {
   );
 }
 
+let cachedInputs: readonly string[] | undefined;
+let cachedOwners: readonly string[] | undefined;
+
 const repositoryInputsListed: Plugin = {
   name: "repository-inputs-listed",
   apply: "build",
   buildEnd() {
-    const inputs = repositoryInputs();
-    const owners = [SITE, ...workspaceDirectories()];
+    const inputs = (cachedInputs ??= repositoryInputs());
+    const owners = (cachedOwners ??= [SITE, ...workspaceDirectories()]);
     const unlisted = [...this.getModuleIds()]
       .map((id) => id.replace(/\?.*$/, ""))
       .filter((file) => path.isAbsolute(file) && !file.split(path.sep).includes("node_modules") && !owners.some((owner) => file.startsWith(`${owner}${path.sep}`)))
@@ -72,18 +75,17 @@ export default defineConfig({
     async buildApp(builder) {
       const { client, ssr } = builder.environments;
       if (!client || !ssr) throw new Error("The site builds a client and a prerender environment");
-      await builder.build(client);
-      await builder.build(ssr);
+      await Promise.all([builder.build(client), builder.build(ssr)]);
       const root = builder.config.root;
       const dist = path.resolve(root, client.config.build.outDir);
       const prerender: unknown = await import(pathToFileURL(path.resolve(root, PRERENDER_DIR, "prerender.js")).href);
       if (!isPrerender(prerender)) throw new Error(`${PRERENDER_DIR}/prerender.js does not export prerenderDocs`);
       const template = await readFile(path.join(dist, "index.html"), "utf8");
-      for (const page of prerender.prerenderDocs(template)) {
+      await Promise.all(prerender.prerenderDocs(template).map(async (page) => {
         const file = path.join(dist, page.file);
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, page.html);
-      }
+      }));
     },
   },
 });

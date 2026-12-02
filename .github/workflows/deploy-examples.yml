@@ -48,6 +48,11 @@ jobs:
         with:
           job: deploy-examples-${{ matrix.example }}
           verification: "false"
+          run-install: "false"
+      - name: Install and build vibestack toolchain package
+        run: |
+          pnpm --filter vibestack... install --frozen-lockfile --ignore-scripts
+          pnpm --filter vibestack build
       - name: Install, build, and verify example in offline workerd
         working-directory: examples/${{ matrix.example }}
         run: |
