@@ -1441,7 +1441,7 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     assert.match(next, /^types \(src\/ and test\/\) is the first ✗: update src\/ and test\/ to the generated contract/);
   });
 
-  test("a proof, a receipt or a sender the shell writes down itself does not fit the generated contract, and each made the one way does", async () => {
+  test("a proof, a receipt or a sender the shell writes down itself, or a sender the transition's guard never admits, does not fit the generated contract, and each made the one way does", async () => {
     const refused = [
       `const forged: Accepted<"index", { type: "hold" }> = { spec: "index", event: { type: "hold" } }`,
       `const written: Receipt<"index", "notice", "hold"> = { spec: "index", effect: "notice", step: "hold", event: { type: "hold" } }`,
@@ -1449,11 +1449,16 @@ pure def alwaysValid(n: int): bool = n <= 2`);
       `const owed: Receipt<"index", "notice", "hold"> = fileDebt("index", "notice")`,
       `try orders.send({ type: "hold" }, parseSender(body.by) ?? "Staff")`,
       `try orders.send({ type: "hold" }, "Staff")`,
+      `const spread: Receipt<"index", "notice", "hold"> = { ...fileDebt("index", "notice"), step: "hold", event: { type: "hold" } }`,
+      `const moved: Receipt<"index", "email", "hold"> = { ...noticed, effect: "email" }`,
+      `const copied: Accepted<"index", { type: "hold" }> = { ...held }`,
+      `try orders.send({ type: "hold" }, signedIn("Shopper"))`,
+      `try apply(initial, { type: "addItem", qty: 1 }, signedIn("Staff"))`,
     ];
     const shell = (marked: boolean) => [
       citing("spec/index.md", "Story: Check out").trimEnd(),
       `import { type Accepted, type Receipt, fileDebt, fileReceipt } from "../gen/_machine.ts"`,
-      `import { Machine, parseSender } from "../gen/index.effect.vibe"`,
+      `import { Machine, apply, initial, parseSender } from "../gen/index.effect.vibe"`,
       `import { signedIn } from "./sign-in.auth.vibe"`,
       `export effect function hold(body: { by: unknown }) {`,
       `  const orders = try Machine`,
@@ -1469,7 +1474,7 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     assert.equal(unfit.said("types", /./)?.summary, "application does not fit the generated contract", unfit.text);
     const lines = [...stripVTControlCharacters(unfit.text).matchAll(/src\/hold\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g)].map((found) => Number(found[1] ?? found[2]));
     assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 9 + at), unfit.text);
-    assert.match(stripVTControlCharacters(unfit.text), /is not assignable to parameter of type 'Sender<Role>'/);
+    assert.match(stripVTControlCharacters(unfit.text), /Argument of type 'Sender<"Shopper">' is not assignable to parameter of type 'Sender<"Staff">'/);
   });
 
   test("every generated module has an Effect adapter, which the compiler accepts inside gen/ with a shell that uses it, for a library, a machine built on it, one built on a machine, one with a sender and one with effects", async () => {
@@ -1480,15 +1485,15 @@ export function signedIn<const By extends Actor>(by: By): Sender<By> { return au
 `, "src/desk.vibe": `import { total } from "../gen/lib.effect.vibe"
 import { Machine as Mailer, machine as mailer } from "../gen/mailer.effect.vibe"
 import { add, apply, initial } from "../gen/shop.effect.vibe"
-import { type NotASender, type Rejected, Machine as Vault, decodeSender, machine as vault } from "../gen/vault.effect.vibe"
+import { type NotASender, type NotAnEvent, type Rejected, Machine as Vault, decodeSender, machine as vault } from "../gen/vault.effect.vibe"
 import { signedIn } from "./vault.auth.vibe"
 
 /** The owner opens the vault, and whoever \`recorded\` names relabels it. */
-export effect function relabelled(recorded: unknown, label: string): string!(NotASender | Rejected) {
+export effect function relabelled(recorded: unknown, label: string): string!(NotASender | NotAnEvent | Rejected) {
   provide vault() {
     const held = try Vault
     try held.send({ type: "open" }, signedIn("Owner"))
-    return (try held.send({ type: "relabel", label }, signedIn(try decodeSender(recorded)))).label
+    return (try held.receive({ type: "relabel", label }, signedIn(try decodeSender(recorded)))).label
   }
 }
 
@@ -1685,10 +1690,12 @@ export effect function probe() {
     const taken = try till.send({ type: "take", amount: 2 }, signedIn("Clerk"))
     const looked = try till.send({ type: "look" }, signedIn("Guest"))
     const again = try till.send({ type: "look" }, signedIn("Guest"))
+    // @ts-expect-error
+    const crossed = () => fileReceipt("hall", "cash", taken)
     return {
       receipts: [fileReceipt("till", "cash", taken), fileReceipt("till", "glance", looked), fileReceipt("till", "glance", again), fileDebt("till", "bell")],
       states: [taken.taken, looked.taken, again.taken, (try till.get()).taken],
-      copied: refuses(() => fileReceipt("till", "cash", { ...taken })),
+      copied: refuses(() => fileReceipt("till", "cash", { ...taken } as typeof taken)),
       taken: [
         takes(Schemas.Till, { taken: 1 }), takes(Schemas.Till, { taken: 1.5 }), takes(Schemas.Event, { type: "take", amount: 2 ** 53 }), takes(Schemas.Who, "Owner"),
         takes(Hall.Hall, { booked: [{ row: 1, kind: "Child" }], byRow: { "1": 2 }, byKind: { Child: 1 } }), takes(Hall.Hall, { booked: [], byRow: { one: 2 }, byKind: {} }), takes(Hall.Hall, { booked: [], byRow: {}, byKind: { Senior: 1 } }),
@@ -3866,6 +3873,72 @@ function eachCheckC() {
     assert.equal(chance.said("always", /breaks "Story: Issue a badge \/ The last code issued is a digit"/)?.ok, false, chance.text);
     assert.equal(contradiction.said("always", /no table the simulator chose for code satisfies the laws stated with them/)?.ok, false, contradiction.text);
     assert.equal(contradiction.said("model", /import of badge: it declares opaque functions \(code\)/)?.ok, false, contradiction.text);
+  });
+
+  test("who a guard's own conditions refuse cannot send its event, one named string is not sent for another, and a predicate on a sum names the variants it holds of; a condition that also reads the state refuses nobody", async () => {
+    const till = ruleSpec(`type Who = Clerk | Guest | Owner
+type Phase = Draft | Open | Closed
+type NoteId = str
+type TillId = str
+type Till = { phase: Phase, notes: List[str], taken: int }
+pure val initial: Till = { phase: Draft, notes: List(), taken: 0 }
+pure val staff = Set(Clerk, Owner)
+pure def mayCount(by: Who): bool = staff.contains(by)
+pure def isOpen(p: Phase): bool = p == Draft or p == Open
+pure def canTake(t: Till, amount: int, by: Who): bool = mayCount(by) and amount > 0 and isOpen(t.phase)
+pure def take(t: Till, amount: int, by: Who): Till = { ...t, taken: t.taken + amount }
+pure def canJot(t: Till, text: NoteId, by: Who): bool = by != Guest or t.taken > 0
+pure def jot(t: Till, text: NoteId, by: Who): Till = { ...t, notes: t.notes.append(text) }
+pure def canMove(t: Till, target: TillId, by: Who): bool = if (by == Owner) true else false
+pure def move(t: Till, target: TillId, by: Who): Till = t
+pure def shut(t: Till): Till = { ...t, phase: Closed }`, "A till");
+    const refused = [
+      `try tills.send({ type: "take", amount: 1 }, signedIn("Guest"))`,
+      `try tills.send({ type: "move", target: till }, signedIn("Clerk"))`,
+      `try tills.send({ type: "jot", text: till }, signedIn("Clerk"))`,
+      `try tills.send({ type: "move", target: note }, signedIn("Owner"))`,
+      `const closed: OpenPhase = "Closed"`,
+      `const any: OpenPhase = phase`,
+    ];
+    const shell = (marked: boolean) => [
+      citing("spec/till.md", "A till").trimEnd(),
+      `import { type NoteId, type OpenPhase, type Phase, type TillId, Machine, isOpen } from "../gen/till.effect.vibe"`,
+      `import { signedIn } from "./till.auth.vibe"`,
+      `export effect function use(phase: Phase, note: NoteId, till: TillId) {`,
+      `  const tills = try Machine`,
+      `  try tills.send({ type: "take", amount: 1 }, signedIn("Clerk"))`,
+      `  try tills.send({ type: "jot", text: note }, signedIn("Guest"))`,
+      `  try tills.send({ type: "jot", text: "plain" }, signedIn("Guest"))`,
+      `  try tills.send({ type: "move", target: till }, signedIn("Owner"))`,
+      `  try tills.send({ type: "shut" }, signedIn("Guest"))`,
+      `  const open: OpenPhase | undefined = isOpen(phase) ? phase : undefined`,
+      ...refused.flatMap((line) => [...marked ? ["  // @ts-expect-error"] : [], `  ${line}`]),
+      `  return open`,
+      `}`,
+      ``,
+    ].join("\n");
+    const signIn = `${citing("spec/till.md", "A till")}import { type Sender, authenticated } from "../gen/_machine.ts"
+import type { Who } from "../gen/till.effect.vibe"
+export function signedIn<const By extends Who>(by: By): Sender<By> { return authenticated(by) }
+`;
+    const project = (marked: boolean) => scratch({ "package.json": PACKAGE["package.json"], "spec/till.md": till, "src/till.auth.vibe": signIn, "src/use.vibe": shell(marked) });
+    const [fits, unfit] = [project(true), project(false)];
+    const model = await gen(fits, parseSpec(fits, "spec/till.md"));
+    assert.deepEqual(model.admits, { senders: ["Clerk", "Guest", "Owner"], steps: [
+      { name: "take", admitted: ["Clerk", "Owner"], exact: true },
+      { name: "jot", admitted: ["Clerk", "Guest", "Owner"], exact: false },
+      { name: "move", admitted: ["Owner"], exact: true },
+      { name: "shut", admitted: ["Clerk", "Guest", "Owner"], exact: true },
+    ] });
+    const generated = read("gen/till.ts", fits);
+    assert.match(generated, /^export type OpenPhase = Extract<Phase, "Draft" \| "Open">;$/m);
+    assert.match(generated, /^export type NoteId = string & \{ readonly __named\?: "till\.NoteId" \};$/m);
+    assert.match(generated, /^  \| \{ type: "move"; target: TillId \}$/m);
+    await genAll(unfit);
+    const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));
+    assert.ok(compiled.ok, compiled.out);
+    const lines = [...stripVTControlCharacters(miscompiled.out).matchAll(/src\/use\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g)].map((found) => Number(found[1] ?? found[2]));
+    assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 12 + at), miscompiled.out);
   });
 
   test("a machine that binds a name of its Effect adapter is refused, and a library, which has no such names, may bind it", async () => {
@@ -6945,7 +7018,7 @@ await Effect.runPromise(Effect.gen(function*() {
   assert.deepEqual(touched, s1);
   assert.notEqual(touched, s1);
   assert.equal(Object.isFrozen(touched), true);
-  assert.equal(yield* m.get(), touched);
+  assert.equal(yield* m.get(), s1);
   assert.equal(parses, beforeReads);
   assert.equal(sets, 1);
   backing.set("board", JSON.stringify({ count: 2, note: "ext", tags: [] }));
@@ -7281,7 +7354,13 @@ await win.close();
       '}',
       'export const replayed = (log: { by: unknown }[]) => log.map((item) => parseSender(item.by));',
       'export const tokens = (table: Record<string, unknown>) => Object.entries(table).map(([token, name]) => [token, parseSender(name)]);',
+      'export const kept = async (logs: { get(key: string): Promise<Response> }) => parseSender(((await (await logs.get("last")).json()) as { by?: unknown }).by);',
     ]), ["3 machine/requests", "7 machine/requests"]);
+    assert.deepEqual(await hits("apps/app/src/late.ts", ['import { "prove" as made } from "../gen/_machine.ts";', 'export const later = [made, import("../gen/_machine.ts")];']), ["1 machine/proofs", "2 machine/proofs", "2 machine/senders"]);
+    // Where the project is checked out exempts nothing: only where the file is in it.
+    const under = path.join(scratch({ "gen/app/package.json": JSON.stringify({ name: "under-gen", type: "module" }) }), "gen/app");
+    const within = new ESLint({ cwd: under, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: under, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: [] }) as never });
+    assert.deepEqual((await within.lintText('import { prove } from "../gen/_machine.ts";\nexport const made = prove;', { filePath: path.join(under, "src/shell.ts") }))[0]!.messages.map((m) => m.ruleId), ["machine/proofs"]);
   });
 
   test("the lint refuses a module that exports a component and anything else, which Fast Refresh reloads as a whole page", async () => {
