@@ -35,9 +35,9 @@ async function runOnBox(script: string, memoryBytes: number) {
   execFileSync("git", ["init", "-q", "--bare", bare]);
   git("push", "-q", bare, "HEAD:refs/heads/main");
   const run: RunRequest = {
-    agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
+    agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), home, cwd: "", origin: null, originToken: null,
     state: git("rev-parse", "HEAD"), head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
-    needs: { ...requirementsFor([{ setup: [], include: [] }], null), memoryBytes },
+    needs: { ...requirementsFor([{ setup: [], include: [] }], null), memoryBytes, node: process.versions.node },
   };
   const child = spawn(process.execPath, [BOX, "run", "big-1", "new"], { env: { ...process.env, HOME: home, VS_LEASE_MS: "5000" }, stdio: ["pipe", "pipe", "pipe"] });
   const lines: (Numbered<FromBox> | Link)[] = [];

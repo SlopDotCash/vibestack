@@ -6,6 +6,7 @@
 // without a line from the client, ends the run. Shared by client.ts and box.ts.
 import { StringDecoder } from "node:string_decoder";
 import type { Requirements } from "./project.ts";
+import type { WarmReport } from "./warm.ts";
 
 export type Sha = string;
 
@@ -17,6 +18,8 @@ export interface RunRequest {
   readonly key: string;
   /** Absolute worktree path, identical on the box when it can be. */
   readonly worktree: string;
+  /** The laptop's home directory: the box keeps its depot under the same path when it can. */
+  readonly home: string;
   /** Command directory relative to the worktree ("" for the root). */
   readonly cwd: string;
   readonly origin: string | null;
@@ -55,6 +58,8 @@ export interface RunRecord {
   readonly cgroupPeakBytes: number;
   readonly boxMemoryBytes: number;
   readonly endedAt: string;
+  /** What the depot's spec pool did for a run that started its command. */
+  readonly warm?: WarmReport;
 }
 
 export type ToBox =
@@ -83,7 +88,7 @@ export const PING_MS = 15_000;
 /** A run whose client has said nothing for this long is cancelled. */
 export const LEASE_MS = Number(process.env.VS_LEASE_MS ?? 240_000);
 
-export type Phase = "seeding" | "worktree" | "setup" | "provision" | "waiting";
+export type Phase = "seeding" | "worktree" | "setup" | "provision" | "start" | "waiting";
 
 export type FromBox =
   | { readonly t: "need"; readonly state: Sha; readonly repo: string }
@@ -140,7 +145,7 @@ function toBox(frame: Record<string, unknown>): ToBox {
   throw new Error(`unexpected frame from client: ${String(frame.t)}`);
 }
 
-const PHASES = new Set<string>(["seeding", "worktree", "setup", "provision", "waiting"]);
+const PHASES = new Set<string>(["seeding", "worktree", "setup", "provision", "start", "waiting"]);
 
 function fromBox(frame: Record<string, unknown>): FromBox {
   switch (frame.t) {

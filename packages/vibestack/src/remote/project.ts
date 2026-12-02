@@ -26,9 +26,13 @@ export interface RemoteProject {
   /** Run in the box worktree before a command when `setupInputs` changed. */
   setup?: string[];
   setupInputs?: string[];
-  /** Run once per box per digest of this list, after setup. */
+  /** Run when this list or a lockfile among `setupInputs` changes, or a tool it installed is gone: what the box needs installed. */
   provision?: string[];
+  /** Run once per boot of the box in each worktree, after setup and provision: what a command needs running, such as a local database. */
+  start?: string[];
   timeoutMinutes?: number;
+  /** The exact Node version on the box, e.g. "26.13.1". */
+  node?: string;
 }
 
 export interface Requirements {
@@ -46,6 +50,9 @@ export interface Requirements {
   readonly setup: readonly string[];
   readonly setupInputs: readonly string[];
   readonly provision: readonly string[];
+  readonly start: readonly string[];
+  /** The exact Node version commands run with on the box: "26.13.1". */
+  readonly node: string;
 }
 
 export const DEFAULTS = {
@@ -58,11 +65,15 @@ export const DEFAULTS = {
   timeoutMinutes: 360,
 } as const;
 
+/** The box's Node unless the project names one: exact, so every box of a repository computes the same cache keys. */
+export const BOX_NODE = "26.13.1";
+const NODE_VERSION = /^\d+\.\d+\.\d+$/;
+
 const WATCHED = /(?:^|:)(?:dev|start|serve|preview|studio|storybook|watch)(?::|$)/;
 const GB = 1024 ** 3;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "timeoutMinutes"]);
+const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "start", "timeoutMinutes", "node"]);
 const OVERRIDE_KEYS = new Set(["memoryGb", "cpus", "watch", "local"]);
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -98,7 +109,11 @@ export function parseRemoteProject(raw: unknown, source: string, mode: "strict" 
       case "timeoutMinutes": out.timeoutMinutes = positive(value, key, source, 7 * 24 * 60); break;
       case "include": case "outputs": case "setupInputs": out[key] = strings(value, key, source, relativeGlob); break;
       case "env": out.env = strings(value, key, source, (name) => ENV_NAME.test(name)); break;
-      case "setup": case "provision": out[key] = strings(value, key, source); break;
+      case "setup": case "provision": case "start": out[key] = strings(value, key, source); break;
+      case "node":
+        if (typeof value !== "string" || !NODE_VERSION.test(value)) throw new Error(`${source}.node must be an exact version such as "${BOX_NODE}"`);
+        out.node = value;
+        break;
       case "commands": {
         if (!isRecord(value)) throw new Error(`${source}.commands must map script names to overrides`);
         out.commands = {};
@@ -144,6 +159,8 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
     setup: merged.setup ?? DEFAULTS.setup,
     setupInputs: merged.setupInputs ?? DEFAULTS.setupInputs,
     provision: merged.provision ?? [],
+    start: merged.start ?? [],
+    node: merged.node ?? BOX_NODE,
   };
 }
 
