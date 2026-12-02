@@ -118,27 +118,19 @@ function collectSpecDirs(specDir: string): string[] {
 }
 
 /**
- * Watch `spec/` without full-tree polling: combines a recursive directory watch with per-file `fs.watch`
- * handles (`kqueue` on macOS for instant in-place writes) and a tiny directory-mtime check on macOS
- * for newly created files when FSEvents is unavailable.
+ * Watch `spec/` without full-tree polling or Linux Node `recursive_watch`: combines per-directory
+ * non-recursive `fs.watch` handles with per-file `fs.watch` handles (`kqueue` on macOS for instant
+ * in-place writes) and a tiny directory-mtime check on macOS when FSEvents is unavailable.
  * @throws {never}
  */
 export function watchSpecTree(root: string, onChange: () => void): SpecTreeWatcher {
   const relSpecDir = specDirOf(root);
   const specDir = path.join(root, relSpecDir);
+  const dirWatchers = new Map<string, fs.FSWatcher>();
   const fileWatchers = new Map<string, { id: string; watcher: fs.FSWatcher }>();
   const dirMtimes = new Map<string, bigint>();
-  let dirWatcher: fs.FSWatcher | undefined;
   let dirCheckTimer: ReturnType<typeof setInterval> | undefined;
   let closed = false;
-
-  const snapshotDirMtimes = () => {
-    dirMtimes.clear();
-    for (const dir of collectSpecDirs(specDir)) {
-      const stat = fs.statSync(dir, { bigint: true, throwIfNoEntry: false });
-      if (stat?.isDirectory()) dirMtimes.set(dir, stat.mtimeNs);
-    }
-  };
 
   const notify = () => {
     if (closed) return;
@@ -146,23 +138,37 @@ export function watchSpecTree(root: string, onChange: () => void): SpecTreeWatch
     onChange();
   };
 
-  const attachDir = () => {
-    if (closed || dirWatcher || !fs.existsSync(specDir)) return;
-    try {
-      dirWatcher = fs.watch(specDir, { recursive: true, persistent: false }, notify);
-      dirWatcher.on("error", () => {
-        dirWatcher?.close();
-        dirWatcher = undefined;
-      });
-    } catch {
-      dirWatcher = undefined;
+  const syncDirs = () => {
+    const presentDirs = new Set<string>();
+    dirMtimes.clear();
+    for (const dir of collectSpecDirs(specDir)) {
+      const stat = fs.statSync(dir, { bigint: true, throwIfNoEntry: false });
+      if (!stat?.isDirectory()) continue;
+      presentDirs.add(dir);
+      dirMtimes.set(dir, stat.mtimeNs);
+      if (dirWatchers.has(dir)) continue;
+      try {
+        const watcher = fs.watch(dir, { recursive: false, persistent: false }, notify);
+        watcher.on("error", () => {
+          if (dirWatchers.get(dir) === watcher) dirWatchers.delete(dir);
+          watcher.close();
+        });
+        dirWatchers.set(dir, watcher);
+      } catch {
+        dirWatchers.delete(dir);
+      }
+    }
+    for (const [dir, watcher] of dirWatchers) {
+      if (!presentDirs.has(dir)) {
+        dirWatchers.delete(dir);
+        watcher.close();
+      }
     }
   };
 
   const sync = () => {
     if (closed) return;
-    attachDir();
-    snapshotDirMtimes();
+    syncDirs();
     const present = new Set<string>();
     let relFiles: string[];
     try {
@@ -221,8 +227,8 @@ export function watchSpecTree(root: string, onChange: () => void): SpecTreeWatch
         clearInterval(dirCheckTimer);
         dirCheckTimer = undefined;
       }
-      dirWatcher?.close();
-      dirWatcher = undefined;
+      for (const watcher of dirWatchers.values()) watcher.close();
+      dirWatchers.clear();
       for (const entry of fileWatchers.values()) entry.watcher.close();
       fileWatchers.clear();
       dirMtimes.clear();
@@ -402,13 +408,56 @@ function safePendingContracts(root: string): Pending[] {
 }
 
 const CITATIONS_WATCH_TTL_MS = 2000;
+const MAX_CITATION_WATCH_DIRS = 128;
+const SKIP_WATCH_DIRS = new Set([".git", ".studio", ".spec-cache", ".cache", ".vibe", "node_modules", "gen", "dist", "build"]);
+
+function collectCodeWatchDirs(root: string): string[] | undefined {
+  const seen = new Set<string>();
+  const walk = (dir: string): boolean => {
+    if (seen.has(dir)) return true;
+    if (seen.size >= MAX_CITATION_WATCH_DIRS) return false;
+    seen.add(dir);
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return true;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || SKIP_WATCH_DIRS.has(entry.name)) continue;
+      if (!walk(path.join(dir, entry.name))) return false;
+    }
+    return true;
+  };
+  for (const rel of codeDirs(root)) {
+    const pkgRoot = path.join(root, rel);
+    for (const sub of ["src", "test"]) {
+      const target = path.join(pkgRoot, sub);
+      if (fs.statSync(target, { throwIfNoEntry: false })?.isDirectory() && !walk(target)) return undefined;
+    }
+  }
+  for (const file of citationSourcePaths(root)) {
+    const dir = path.dirname(file);
+    if (!seen.has(dir)) {
+      if (seen.size >= MAX_CITATION_WATCH_DIRS) return undefined;
+      seen.add(dir);
+    }
+  }
+  return [...seen];
+}
 
 function attachCitationWatchers(root: string, markDirty: () => void): fs.FSWatcher[] | undefined {
-  const dirs = codeDirs(root).map((d) => path.join(root, d)).filter((d) => fs.existsSync(d));
+  const dirs = collectCodeWatchDirs(root);
+  if (!dirs || dirs.length === 0) return undefined;
   const watchers: fs.FSWatcher[] = [];
+  const onEvent = (_event: string, filename: string | Buffer | null) => {
+    const name = typeof filename === "string" ? filename : filename?.toString("utf8");
+    if (name && SKIP_WATCH_DIRS.has(name)) return;
+    markDirty();
+  };
   try {
     for (const dir of dirs) {
-      const w = fs.watch(dir, { recursive: true, persistent: false }, markDirty);
+      const w = fs.watch(dir, { recursive: false, persistent: false }, onEvent);
       w.on("error", markDirty);
       watchers.push(w);
     }
