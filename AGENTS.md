@@ -68,9 +68,11 @@ run on a remote box. Use them exactly as usual:
 - A dev server prints `[remote] http://localhost:PORT`; open that URL.
 - `[remote] ... reserved by N run(s)` and `reconnecting` mean the command is queued for
   memory or still running: wait, do not interrupt or rerun it.
-- Exit code 75 means the runner could not start or reach the command: wait a minute and
-  retry once, then report it. Never use `VIBESTACK_REMOTE=off` for builds, tests or
-  proofs; this machine cannot take them.
+- Exit code 75 means the runner could not start or reach the command, or that it
+  detached from it (`[remote] detached: ... keeps running on the box`): run the same
+  command again, which picks the run up where it is, then report it if it fails again.
+  A dropped connection never loses a check; the runner reconnects until it ends. Never
+  use `VIBESTACK_REMOTE=off` for builds, tests or proofs; this machine cannot take them.
 - `[remote] setup failed` means fix `remote.setup` in `vibestack.json`.
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
   `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
