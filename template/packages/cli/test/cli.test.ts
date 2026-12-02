@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
+import { text as readText } from "node:stream/consumers";
 import { buildTokenProject } from "vibestack/design/project";
 import { describe, expect, test, vi } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
@@ -457,8 +458,21 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds", async () => {
+  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds, while the app's own dev server, as pnpm dev starts it, tells its folder only to a request that names it by an address or localhost", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
+    const appDir = path.join(templateRoot, "apps/app");
+    const dev = await (await import("vite")).createServer({ root: appDir, configFile: path.join(appDir, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: await freePort(), strictPort: true, allowedHosts: true } });
+    try {
+      await dev.listen();
+      const devPort = (dev.httpServer?.address() as AddressInfo).port;
+      const folderFor = (host: string) => new Promise<string>((resolve, reject) => {
+        http.get({ host: "127.0.0.1", port: devPort, path: "/__vibestack/app-dir", headers: { host: `${host}:${String(devPort)}` } }, (response) => { void readText(response).then(resolve, reject); }).once("error", reject);
+      });
+      const answered = { localhost: await folderFor("localhost"), address: await folderFor("127.0.0.1"), rebound: await folderFor("rebind.example") };
+      expect({ ...answered, rebound: answered.rebound.includes(fs.realpathSync(appDir)) }).toEqual({ localhost: fs.realpathSync(appDir), address: fs.realpathSync(appDir), rebound: false });
+    } finally {
+      await dev.close();
+    }
     const devices = fakeDevices();
     const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
     await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
