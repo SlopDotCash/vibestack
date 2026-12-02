@@ -17,14 +17,14 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { depotEnv, depotPaths, gcDepot, openDepot, turboCache } from "./depot.ts";
+import { depotEnv, depotPaths, openDepot, turboCache, upkeep } from "./depot.ts";
 import {
   bootId, claimJob, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, openJournal, readJob, runs, runsDir, stopJob, stopWhy, superseded, sweepJobs, writeJob,
   type JobInfo, type Journal, type Lifetime, type StopReason, type StopWhy,
 } from "./job.ts";
 import { withLock as lockAt } from "./lock.ts";
 import { refused, type PackRemote } from "./packs.ts";
-import { ensureNode, prepare } from "./prepare.ts";
+import { ensureNode, prepare, restored } from "./prepare.ts";
 import { applyDelta, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
 import { around, pullPool, seedPool } from "./warm.ts";
 import {
@@ -840,6 +840,8 @@ async function serve(session: Session) {
     applyLive();
   };
 
+  if (run.stayOn) await restored({ cli: run.stayOn.argv[0]!, boot: bootId(), state: ROOT, say, stop: session.whenCancelled });
+  if (session.cancelled) return stop();
   await ensureRepo(run, bare);
   if (session.cancelled) return stop();
   if (!hasCommit(bare, run.state)) {
@@ -869,20 +871,20 @@ async function serve(session: Session) {
   const tools = depotEnv({ depot, repoKey: run.repoKey, nodeBin, path: PATH });
   const compileCache = process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache");
   const env: NodeJS.ProcessEnv = { ...process.env, NODE_COMPILE_CACHE: compileCache, ...tools, ...shared.turbo, ...systemChrome(), ...run.env, PATH: tools.PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
-  const initial = await pullPool({ depot, repoKey: run.repoKey, node: run.needs.node, packs: shared.packs, say });
+  const initial = await pullPool({ depot, repoKey: run.repoKey, node: run.needs.node, packs: shared.packs }, session.whenCancelled);
   if (session.cancelled) return stop();
   const seeded = seedPool(depotPaths(depot, run.repoKey).pool, wt, depot.store);
   // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
   const setupEnv = { ...env, CI: env.CI ?? "true" };
-  const setupCode = await prepare({
+  const unprepared = await prepare({
     run, worktree: wt, stateDir, depot, boot: bootId(), say, stopped: () => session.cancelled,
     shell: (command) => runShell(session, command, wt, setupEnv, limit),
     phase: (phase, detail) => send({ t: "phase", phase, detail }),
   });
   if (session.cancelled) return stop();
-  if (setupCode !== 0) {
-    say(`[remote] setup failed with exit ${setupCode}\n`);
-    send({ t: "exit", record: record("failed", setupCode) });
+  if (unprepared) {
+    say(`[remote] ${unprepared.phase} failed with exit ${unprepared.code}\n`);
+    send({ t: "exit", record: record("failed", unprepared.code) });
     return;
   }
   const setupMs = Date.now() - began;
@@ -989,7 +991,8 @@ async function serve(session: Session) {
   appendRunsLog(path.join(ROOT, "runs.jsonl"), { ...final, scoped });
   runBoxMaintenance(bare);
   send({ t: "exit", record: final });
-  lingering = Promise.allSettled([warming.shared, gcDepot(depot.root, Date.now())]);
+  const alone = () => fs.readdirSync(runsDir()).every((name) => name === runId || !isLive(name, readJob(name)));
+  lingering = Promise.allSettled([warming.shared, upkeep({ depot, repoKey: run.repoKey, home: HOME, state: ROOT, alone, env })]);
 }
 
 /** `box.ts status`: one JSON object about the box, for `vibestack remote status`. */

@@ -8,15 +8,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { jobKey as jobKeyOf } from "../client.ts";
-import { depotPaths, gcDepot, openDepot } from "../depot.ts";
+import { depotPaths, forgetOldState, gcDepot, openDepot, upkeep } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
+import { withLock, withLockBy } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
-import { emptyLedger, type Ledger } from "../packs.ts";
+import { emptyLedger, type Ledger, type PackRemote } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { providerFor } from "../provider.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
-import { around, harvest, ledgerAfter, seedPool } from "../warm.ts";
+import { around, harvest, ledgerAfter, pullPool, seedPool } from "../warm.ts";
 import { decodeFromBox, decodeToBox, encode, isJobKey, lineReader, type FromBox, type JobKey, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
 
 const dirs: string[] = [];
@@ -679,59 +680,115 @@ describe("run links", () => {
     const exit = await until(() => run.find("exit"), "the exit frame");
     run.send({ t: "bye" }, 2);
     await run.closed;
-    return { record: exit.frame.t === "exit" ? exit.frame.record : null, out: text(run.frames()), err: text(run.frames(), "err") };
+    const err = text(run.frames(), "err");
+    return {
+      record: exit.frame.t === "exit" ? exit.frame.record : null, out: text(run.frames()), err,
+      phases: run.frames().flatMap(({ frame }) => (frame.t === "phase" ? [`${frame.phase}: ${frame.detail}`] : [])),
+      warm: err.split("\n").filter((line) => line.startsWith("[remote] warm") || line.includes("shared spec results")),
+    };
   }
 
   const lines = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n") : []);
 
-  it("shares spec results between worktrees of a repository through the box's depot, from a failed run too, and takes a result a worktree made again", async () => {
-    const { home, request } = boxFor("true");
+  it("shares spec results between worktrees of a repository through the box's depot, from a failed run too and from a tool's own cache five directories down, never a test's scratch cache, takes a result a worktree made again, and says so in one line or none", async () => {
+    const studio = "tools/vibestack/vibestack/studio";
+    const { home, request } = boxFor("true", [], { [`${studio}/package.json`]: "{}\n" });
     const hex = "0123456789abcdef01234567";
     const simulate = `simulate-${hex}.json.zst`;
     const action = `action-${hex}.json.zst`;
-    const writes = `mkdir -p .spec-cache/formal apps/old/.spec-cache && echo s > .spec-cache/${simulate} && echo a > .spec-cache/formal/${action} && echo o > apps/old/.spec-cache/${action} && echo t > .spec-cache/${simulate}.tmp-1 && exit 1`;
+    const writes = `mkdir -p .spec-cache/formal apps/old/.spec-cache ${studio}/.spec-cache .cache/selftest/.spec-cache && echo s > .spec-cache/${simulate} && echo a > .spec-cache/formal/${action} && echo o > apps/old/.spec-cache/${action}`
+      + ` && echo d > ${studio}/.spec-cache/${action} && echo x > .cache/selftest/.spec-cache/${action} && echo t > .spec-cache/${simulate}.tmp-1 && exit 1`;
     const first = await finish(home, "spec-1", { ...request, argv: ["sh", "-c", writes] });
-    expect(first.record).toMatchObject({ exitCode: 1, warm: { seeded: 0, harvested: 3, store: "linked" } });
+    expect(first.record).toMatchObject({ exitCode: 1, warm: { seeded: 0, harvested: 4, store: "linked" } });
     const pool = path.join(home, ".vibestack-depot", "spec", "r");
-    const pooled = () => [".spec-cache", ".spec-cache~formal", "apps~old~.spec-cache"].map((slug) => fs.readdirSync(path.join(pool, slug)));
-    expect(pooled()).toEqual([[simulate], [action], [action]]);
+    const slugs = [".spec-cache", ".spec-cache~formal", "apps~old~.spec-cache", "tools~vibestack~vibestack~studio~.spec-cache"];
+    const pooled = () => slugs.map((slug) => fs.readdirSync(path.join(pool, slug)));
+    expect([pooled(), fs.readdirSync(pool).sort()]).toEqual([[[simulate], [action], [action], [action]], slugs]);
 
-    const again = `test -f .spec-cache/${simulate} && test -f .spec-cache/formal/${action} && test ! -e apps && echo recomputed > made && mv made .spec-cache/${simulate}`;
+    const again = `test -f .spec-cache/${simulate} && test -f .spec-cache/formal/${action} && test -f ${studio}/.spec-cache/${action} && test ! -e apps && test ! -e .cache && echo recomputed > made && mv made .spec-cache/${simulate}`;
     const second = await finish(home, "spec-2", { ...request, key: "k2", worktree: path.join(home, "wt2"), argv: ["sh", "-c", again] });
-    expect(second.record).toMatchObject({ exitCode: 0, warm: { seeded: 2, harvested: 1 } });
-    expect(second.err).toContain("[remote] warm: 2 spec results seeded, 1 new shared");
-    expect([pooled(), read(pool, `.spec-cache/${simulate}`)]).toEqual([[[simulate], [action], [action]], "recomputed\n"]);
+    expect(second.record).toMatchObject({ exitCode: 0, warm: { seeded: 3, harvested: 1 } });
+    expect([first.warm, second.warm]).toEqual([["[remote] warm: 0 spec results seeded, 4 new"], ["[remote] warm: 3 spec results seeded, 1 new"]]);
+    expect([pooled(), read(pool, `.spec-cache/${simulate}`), fs.existsSync(path.join(pool, "ledger.json"))]).toEqual([[[simulate], [action], [action], [action]], "recomputed\n", false]);
+    const third = await finish(home, "spec-3", { ...request, key: "k3", worktree: path.join(home, "wt3"), argv: ["true"] });
+    expect([third.record?.exitCode, third.warm]).toEqual([0, ["[remote] warm: 3 spec results seeded, 0 new"]]);
+    expect((await finish(home, "spec-4", { ...request, key: "k3", worktree: path.join(home, "wt3"), argv: ["true"] })).warm).toEqual([]);
   }, 300_000);
 
-  it("runs only the setup steps a worktree has not run, provision when its commands or a lockfile change, and start once per boot", async () => {
-    const { home, request, advance } = boxFor("true", [], { "a.txt": "a\n", "pnpm-lock.yaml": "v1\n", "src/a.ts": "1\n" });
+  it("runs only the setup steps a worktree has not run, then provision when its commands, a lockfile or a provision input changed, and start once per boot; says once per boot that provision was up to date; and names the list that failed", async () => {
+    const { home, request, advance, worktree } = boxFor("true", [], { "a.txt": "a\n", "pnpm-lock.yaml": "v1\n", "src/a.ts": "1\n", "tools/vibestack/doctor.ts": "dafny 4.11\n" });
     const log = path.join(home, "log");
     const says = (word: string) => `echo ${word} >> ${log}`;
     const install = `echo "A $(cat pnpm-lock.yaml)" >> ${log}; ! grep -q bad pnpm-lock.yaml`;
-    const needs = (setup: string[], provision: string): Requirements => ({ ...request.needs, setupInputs: ["pnpm-lock.yaml", "src/**"], setup, provision: [says(provision)], start: [says("S")] });
+    const needs = (setup: string[], provision: string[], start = [says("S")]): Requirements => ({ ...request.needs, setupInputs: ["pnpm-lock.yaml", "src/**"], setup, provision, start });
     const ran: string[] = [];
     let state = request.state;
-    const next = async (id: string, setup: string[], provision: string, expected: string[]) => {
-      const done = await finish(home, id, { ...request, state, needs: needs(setup, provision) });
+    const next = async (id: string, setup: string[], provision: string, expected: string[], start?: string[]) => {
+      const done = await finish(home, id, { ...request, state, needs: needs(setup, provision.includes(" ") ? [provision] : [says(provision)], start) });
       ran.push(...expected);
       expect({ id, log: lines(log) }).toEqual({ id, log: ran });
       return done;
     };
+    const anotherBoot = () => { for (const mark of ["started", "provisioned"]) fs.writeFileSync(path.join(home, ".vibestack", "state", "k", mark), "another boot"); };
     await next("setup-1", [install], "P1", ["A v1", "P1", "S"]);
-    await next("setup-2", [install, says("B")], "P2", ["P2", "B"]);
+    await next("setup-2", [install, says("B")], "P2", ["B", "P2"]);
     state = advance({ "src/a.ts": "2\n" });
     await next("setup-3", [install, says("B")], "P2", ["A v1", "B"]);
     state = advance({ "pnpm-lock.yaml": "v2\n" });
     await next("setup-4", [install, says("B")], "P2", ["A v2", "B", "P2"]);
-    fs.writeFileSync(path.join(home, ".vibestack", "state", "k", "started"), "another boot");
-    await next("setup-5", [install, says("B")], "P2", ["S"]);
+    state = advance({ "tools/vibestack/doctor.ts": "dafny 4.12\n" });
+    expect((await next("setup-5", [install, says("B")], "P2", ["P2"])).phases).toEqual([`provision: ${says("P2")}`]);
+    anotherBoot();
+    expect((await next("setup-6", [install, says("B")], "P2", ["S"])).phases).toEqual(["provision: up to date", `start: ${says("S")}`]);
+    expect((await next("setup-7", [install, says("B")], "P2", [])).phases).toEqual([]);
+    anotherBoot();
+    expect((await next("setup-8", [install, says("B")], "P2", [], [])).phases).toEqual([expect.stringMatching(/^provision: up to date; it does not run again after a restart, so what must .* belongs in remote\.start$/)]);
+    expect((await next("setup-9", [install, says("B")], "P2", [], [])).phases).toEqual([]);
+
     state = advance({ "pnpm-lock.yaml": "bad\n" });
-    const failed = await next("setup-6", [install, says("B")], "P2", ["A bad"]);
+    const failed = await next("setup-10", [install, says("B")], "P2", ["A bad"]);
     expect(failed.record).toMatchObject({ outcome: "failed", exitCode: 1 });
     expect(failed.err).toContain("[remote] setup failed with exit 1");
     state = advance({ "pnpm-lock.yaml": "v2\n" });
-    await next("setup-7", [install, says("B")], "P2", ["A v2", "B"]);
-  }, 600_000);
+    await next("setup-11", [install, says("B")], "P2", ["A v2", "B", "S"]);
+
+    const tools = `${says("T")}; test -f ${home}/network && touch tools-installed`;
+    const doctor = `test -f tools-installed && ${says("D")}`;
+    const cut = await next("setup-12", [install, says("B"), tools], doctor, ["T"]);
+    expect([cut.record?.exitCode, cut.err]).toEqual([1, expect.stringContaining("[remote] setup failed with exit 1")]);
+    fs.writeFileSync(path.join(home, "network"), "");
+    expect((await next("setup-13", [install, says("B"), tools], doctor, ["T", "D"])).record).toMatchObject({ outcome: "exited", exitCode: 0 });
+    expect(fs.existsSync(path.join(worktree, "tools-installed"))).toBe(true);
+    const unprovisioned = await next("setup-14", [install, says("B"), tools], "exit 7", []);
+    expect([unprovisioned.record?.exitCode, unprovisioned.err]).toEqual([7, expect.stringContaining("[remote] provision failed with exit 7")]);
+    const unstarted = await next("setup-15", [install, says("B"), tools], doctor, [], ["exit 9"]);
+    expect([unstarted.record?.exitCode, unstarted.err]).toEqual([9, expect.stringContaining("[remote] start failed with exit 9")]);
+  }, 900_000);
+
+  it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks once per boot", async () => {
+    const { home, request, worktree } = boxFor("echo ran");
+    const tools = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-boat-"));
+    dirs.push(tools);
+    const restoring = '{"sandbox":{"hydrated":false,"hydration":{"percent":43.5,"phase":"hydrating"}}}';
+    write(tools, "boat", `#!/bin/sh\necho "$*" >> "$HOME/boat-calls"\n[ "$1" = info ] || exit 0\nif [ -f "$HOME/restored" ]; then echo '{"sandbox":{"hydrated":true,"hydration":null}}'; else echo '${restoring}'; fi\n`);
+    fs.chmodSync(path.join(tools, "boat"), 0o755);
+    const env = { PATH: `${tools}:${process.env.PATH}` };
+    const stayOn = { argv: ["boat", "extend", "self"], everyMs: 60_000, idleMs: 60_000 };
+    const asked = () => lines(path.join(home, "boat-calls")).filter((call) => call === "info self --json").length;
+    const run = await startRun(home, "restore-1", { ...request, stayOn, job: jobKey("a") }, true, env);
+    await until(() => (text(run.frames(), "err").includes("[remote] the box's disk is still restoring (43%); waiting for it") ? true : undefined), "the box to say its disk is restoring");
+    await until(() => (asked() >= 2 ? true : undefined), "the box to ask again");
+    expect([fs.existsSync(worktree), run.find("synced"), run.find("need")]).toEqual([false, undefined, undefined]);
+    fs.writeFileSync(path.join(home, "restored"), "");
+    await until(() => run.find("exit"), "the exit frame");
+    run.send({ t: "bye" }, 2);
+    await run.closed;
+    expect(text(run.frames())).toBe("ran\n");
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
+    const before = asked();
+    expect((await finish(home, "restore-2", { ...request, stayOn, argv: ["sh", "-c", "echo again"] }, env)).out).toBe("again\n");
+    expect(asked()).toBe(before);
+  }, 300_000);
 
   it.skipIf(!hasXz)("installs the Node a project pins beside the box's, hands commands the depot's stores, and leaves an install command to install", async () => {
     const turbo = JSON.stringify({ remoteCache: { apiUrl: "https://cache.example" } });
@@ -830,6 +887,7 @@ describe("run links", () => {
       await until(() => (runsLeft(boxB.home).length === 0 ? true : undefined), "box B owner to exit");
       expect(second.out).toBe("hit\n");
       expect(second.record).toMatchObject({ exitCode: 0, warm: { seeded: 1, pulled: 1 } });
+      expect([first.warm, second.warm]).toEqual([["[remote] warm: 0 spec results seeded, 1 new"], [expect.stringMatching(/^\[remote\] warm: 1 spec results seeded, 0 new; pulled 1 pack\(s\) \(.* MB, 1 new results\)$/)]]);
     });
   }, 300_000);
 
@@ -1081,6 +1139,27 @@ describe("lock", () => {
     await Promise.all([closed(first), closed(holder("b", 600)), closed(holder("c", 600))]);
     expect(fs.readFileSync(log, "utf8")).toMatch(/^a in\na out\n(?:b in\nb out\nc in\nc out|c in\nc out\nb in\nb out)\n$/);
   }, 90_000);
+
+  it("takes over a lock another boot of the machine left though a process has its holder's pid, gives a caller with a deadline its turn back when a live holder keeps the lock, and fails on a path that can never be a lock", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const lock = path.join(dir, "lock");
+    const held = (boot?: string) => {
+      fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
+      if (boot !== undefined) fs.writeFileSync(path.join(lock, "boot"), boot);
+    };
+    held("the boot the image was saved on");
+    expect(await withLock(lock, () => "taken over")).toBe("taken over");
+    held();
+    const began = Date.now();
+    expect(await withLockBy(lock, began + 300, () => "ran", "missed")).toBe("missed");
+    expect([Date.now() - began < 5_000, fs.readdirSync(dir), fs.readFileSync(path.join(lock, "pid"), "utf8")]).toEqual([true, ["lock"], String(process.pid)]);
+    fs.rmSync(lock, { recursive: true });
+    expect(await withLockBy(lock, Date.now() + 300, () => "ran", "missed")).toBe("ran");
+    fs.writeFileSync(lock, "not a lock");
+    await expect(withLock(lock, () => "ran")).rejects.toThrow();
+  }, 60_000);
 });
 
 describe("providers", () => {
@@ -1190,7 +1269,7 @@ describe("depot", () => {
     expect(openDepot(path.join(box, "blocked"), worktree, path.join(box, "own"))).toEqual({ root: path.join(box, "blocked", ".vibestack-depot"), store: "linked" });
   });
 
-  it("forgets pool entries and Turbo artifacts nobody touched for long and the oldest past a cap, once a day, and again after a pass that was cut short", async () => {
+  it("forgets pool entries nobody touched and Turbo artifacts nobody hit for long, an artifact aged by the newest of its files, and the oldest past a cap, once a day, and again after a pass that was cut short", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-depot-"));
     dirs.push(root);
     const paths = depotPaths({ root, store: "linked" }, "r");
@@ -1207,12 +1286,13 @@ describe("depot", () => {
     put(paths.pool, ".spec-cache/action-bigger.json.zst", 3 * GB, ago(2));
     put(paths.pool, "ledger.json", 1, ago(40 * 24));
     put(paths.turbo, "old.tar.zst", 1, ago(40 * 24));
+    for (const [name, age] of [["f00d.tar.zst", ago(40 * 24)], ["f00d-meta.json", ago(40 * 24)], ["f00d-manifest.json", ago(0)], ["dead.tar.zst", ago(40 * 24)], ["dead-manifest.json", ago(15 * 24)]] as const) put(paths.turbo, name, 1, age);
     for (const [hours, name] of ["a", "b", "c"].entries()) put(paths.turbo, `${name}.tar.zst`, 3 * GB, ago(hours + 1));
     const left = () => [fs.readdirSync(path.join(paths.pool, ".spec-cache")), fs.readdirSync(paths.turbo), fs.existsSync(paths.ledger)];
     const before = left();
     expect([await gcDepot(root, Date.now(), 0), left()]).toEqual([{ freedBytes: 0, finished: false }, before]);
-    expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 2 + 6 * GB, finished: true });
-    expect(left()).toEqual([["action-big.json.zst", "action-new.json.zst"], ["a.tar.zst", "b.tar.zst"], true]);
+    expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 4 + 6 * GB, finished: true });
+    expect(left()).toEqual([["action-big.json.zst", "action-new.json.zst"], ["a.tar.zst", "b.tar.zst", "f00d-manifest.json", "f00d-meta.json", "f00d.tar.zst"], true]);
     expect(await gcDepot(root, Date.now())).toBeNull();
   });
 
@@ -1232,14 +1312,14 @@ describe("depot", () => {
     const seen = (dir: string) => { const stat = fs.statSync(path.join(dir, entry)); return { text: read(dir, entry), links: stat.nlink, at: stat.mtimeMs }; };
     const made = seen(one);
 
-    expect([await harvest(paths, one, "copied"), await harvest(paths, one, "copied")]).toEqual([1, 0]);
+    expect([await harvest(paths, one, "copied", "rw"), await harvest(paths, one, "copied", "rw")]).toEqual([1, 0]);
     expect([seen(paths.pool), fs.readdirSync(path.join(paths.pool, ".spec-cache"))]).toEqual([made, [path.basename(entry)]]);
     fs.mkdirSync(two);
     expect([seedPool(paths.pool, two, "copied"), seedPool(paths.pool, two, "copied")]).toEqual([1, 0]);
     expect([seen(two), fs.readdirSync(path.join(two, ".spec-cache"))]).toEqual([made, [path.basename(entry)]]);
 
     fs.utimesSync(path.join(two, entry), used, used);
-    expect([await harvest(paths, two, "copied"), seen(paths.pool).at]).toEqual([0, used.getTime()]);
+    expect([await harvest(paths, two, "copied", "rw"), seen(paths.pool).at]).toEqual([0, used.getTime()]);
     expect((JSON.parse(read(paths.pool, "ledger.json")) as Ledger).fresh).toEqual([`.spec-cache/${path.basename(entry)}`]);
   });
 
@@ -1257,15 +1337,129 @@ describe("depot", () => {
     exit();
     expect(await warming.report).toEqual({ seeded: 0, harvested: 1, pulled: 0, pulledBytes: 0, pushed: 0, pushedBytes: 0, rejected: 0, store: "linked" });
     await warming.shared;
-    expect(said).toEqual(["[remote] warm: 0 spec results seeded, 1 new shared\n"]);
+    expect(said).toEqual(["[remote] warm: 0 spec results seeded, 1 new\n"]);
   });
 
-  it("keeps the ledger an exchange returned, with the results harvested while it ran", () => {
-    const ref = (sha256: string) => ({ sha256, bytes: 1, entries: 1, at: "2026-12-01T00:00:00Z" });
-    const before: Ledger = { imported: { old: "2026-10-01T00:00:00Z", kept: "2026-12-01T00:00:00Z" }, published: [ref("a"), ref("b")], fresh: ["s/sent", "s/left"] };
-    const returned: Ledger = { imported: { kept: "2026-12-01T00:00:00Z", a: "2026-12-02T00:00:00Z" }, published: [ref("b"), ref("c")], fresh: ["s/left", "s/recalled"] };
-    const now: Ledger = { ...before, fresh: ["s/sent", "s/left", "s/harvested"] };
-    expect(ledgerAfter(before, returned, now)).toEqual({ imported: returned.imported, published: returned.published, fresh: ["s/left", "s/recalled", "s/harvested"] });
+  it("says in one line what the pool and the shared store did for a run, what went wrong once however many rounds it went wrong in, and nothing when nothing happened", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-around-"));
+    dirs.push(root);
+    const depot = { root: path.join(root, "depot"), store: "linked" } as const;
+    const worktree = path.join(root, "wt");
+    const rounds: string[] = [];
+    const refusing = http.createServer((req, res) => { rounds.push(req.url ?? ""); res.writeHead(401).end(); });
+    await new Promise<void>((resolve) => refusing.listen(0, "127.0.0.1", resolve));
+    const packs: PackRemote = { apiUrl: `http://127.0.0.1:${(refusing.address() as { port: number }).port}`, token: "t", mode: "rw" };
+    const during = async (shared: PackRemote | null, work: () => void) => {
+      let exit: () => void = () => undefined;
+      const said: string[] = [];
+      const before = rounds.length;
+      const warming = around({ depot, repoKey: "r", worktree, node: BOX_NODE, packs: shared, seeded: 0, say: (line) => said.push(line) }, { exited: new Promise<void>((resolve) => { exit = resolve; }) }, 1_000);
+      work();
+      if (shared) await until(() => (rounds.length - before >= 2 ? true : undefined), "two rounds with the store", 30_000);
+      exit();
+      await warming.report;
+      await warming.shared;
+      return said;
+    };
+    try {
+      expect(await during(null, () => undefined)).toEqual([]);
+      expect(await during(packs, () => write(worktree, ".spec-cache/action-0123456789abcdef01234567.json.zst", "result")))
+        .toEqual(["[remote] warm: 0 spec results seeded, 1 new; the cache turned this box's token away (HTTP 401)\n"]);
+      expect(await during(packs, () => undefined)).toEqual(["[remote] warm: the cache turned this box's token away (HTTP 401)\n"]);
+    } finally {
+      refusing.closeAllConnections();
+      await new Promise((resolve) => refusing.close(resolve));
+    }
+  }, 120_000);
+
+  it("lists a result for other boxes only while a run may publish, once however often it is made again, and learns which format a directory's cache.ts writes", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-fresh-"));
+    dirs.push(root);
+    const paths = depotPaths({ root: path.join(root, "depot"), store: "linked" }, "r");
+    const worktree = path.join(root, "wt");
+    const ledger = () => (fs.existsSync(paths.ledger) ? JSON.parse(read(paths.pool, "ledger.json")) as Ledger : null);
+    const entry = (hex: string) => `.spec-cache/action-${hex.repeat(24)}.json.zst`;
+    let clock = Date.now() - 60_000;
+    const make = (file: string, body: Buffer) => {
+      fs.mkdirSync(path.dirname(path.join(worktree, file)), { recursive: true });
+      fs.writeFileSync(path.join(worktree, `${file}.new`), body);
+      fs.renameSync(path.join(worktree, `${file}.new`), path.join(worktree, file));
+      const at = new Date(clock += 2000);
+      fs.utimesSync(path.join(worktree, file), at, at);
+    };
+    make(entry("a"), zstdCompressSync(JSON.stringify({ plain: 1 })));
+    expect([await harvest(paths, worktree, "linked", null), ledger()]).toEqual([1, null]);
+    make(entry("b"), zstdCompressSync(JSON.stringify({ plain: 2 })));
+    expect([await harvest(paths, worktree, "linked", "r"), ledger()]).toEqual([1, { ...emptyLedger, reads: { ".spec-cache": "plain" } }]);
+    const keyed = (value: number) => zstdCompressSync(`${JSON.stringify({ stage: "action", parts: {} })}\n${JSON.stringify({ keyed: value })}`);
+    make(entry("c"), keyed(1));
+    expect([await harvest(paths, worktree, "linked", "rw"), await harvest(paths, worktree, "linked", "rw")]).toEqual([1, 0]);
+    make(entry("c"), keyed(1234));
+    expect([await harvest(paths, worktree, "linked", "rw"), ledger()]).toEqual([1, { ...emptyLedger, fresh: [entry("c")], reads: { ".spec-cache": "keyed" } }]);
+  });
+
+  it("is done pulling from the shared store by its deadline though another run holds the exchange, and at once when the run is cancelled", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-pull-"));
+    dirs.push(root);
+    const depot = { root: path.join(root, "depot"), store: "linked" } as const;
+    const want = { depot, repoKey: "r", node: BOX_NODE, packs: { apiUrl: "http://127.0.0.1:9", token: "t", mode: "rw" } as const };
+    const nothing = { pulled: 0, pulledBytes: 0, pushed: 0, pushedBytes: 0, rejected: 0, landed: 0, merged: 0, trouble: null };
+    let release: () => void = () => undefined;
+    const other = withLock(`${depotPaths(depot, "r").ledger}.exchange`, () => new Promise<void>((resolve) => { release = resolve; }));
+    await until(() => (fs.existsSync(`${depotPaths(depot, "r").ledger}.exchange`) ? true : undefined), "the other run's exchange to begin");
+    const began = Date.now();
+    expect([await pullPool(want, new Promise(() => undefined), 300), Date.now() - began < 5_000]).toEqual([nothing, true]);
+    const cancelledAt = Date.now();
+    expect([await pullPool(want, Promise.resolve(), 8_000), Date.now() - cancelledAt < 4_000]).toEqual([nothing, true]);
+    await sleep(Math.max(0, cancelledAt + 8_500 - Date.now()));
+    release();
+    await other;
+  }, 60_000);
+
+  it("clears what a box upgraded from before the depot still holds, the old pnpm store only once no worktree was installed from it, and prunes the depot's store weekly, never while another job is live or where the store is copied", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-old-"));
+    dirs.push(home);
+    const state = path.join(home, ".vibestack");
+    const worktree = path.join(home, "wt");
+    const oldStore = path.join(home, ".local", "share", "pnpm", "store");
+    write(state, "state/k/owned", worktree);
+    for (const file of ["state/k/setup", "state/k/setup.json", "provisioned/r-0123456789abcdef"]) write(state, file, "x");
+    write(oldStore, "v10/files/00/a", "x");
+    write(home, ".local/share/pnpm/global-bin", "x");
+    write(worktree, "node_modules/.modules.yaml", `layoutVersion: 5\nstoreDir: ${home}/.vibestack-depot/pnpm-store/v10\n`);
+    write(worktree, "tools/vibestack/node_modules/.modules.yaml", `storeDir: ${oldStore}/v10\n`);
+    const held = () => ["state/k/setup", "state/k/setup.json", "state/k/owned", "provisioned"].filter((file) => fs.existsSync(path.join(state, file)))
+      .concat(fs.readdirSync(path.join(home, ".local", "share", "pnpm")));
+    forgetOldState(home, state);
+    expect(held()).toEqual(["state/k/setup.json", "state/k/owned", "global-bin", "store"]);
+    write(worktree, "tools/vibestack/node_modules/.modules.yaml", `storeDir: ${home}/.vibestack-depot/pnpm-store/v10\n`);
+    forgetOldState(home, state);
+    expect(held()).toEqual(["state/k/setup.json", "state/k/owned", "global-bin"]);
+
+    const depot = { root: path.join(home, ".vibestack-depot"), store: "linked" } as const;
+    write(depot.root, "pnpm-store/v10/files/00/a", "x");
+    write(home, "bin/pnpm", `#!/bin/sh\necho "$* in $npm_config_store_dir" >> ${home}/pnpm-calls\n`);
+    fs.chmodSync(path.join(home, "bin/pnpm"), 0o755);
+    const env = { ...process.env, PATH: `${home}/bin:${process.env.PATH}`, npm_config_store_dir: depotPaths(depot, "r").store };
+    const aWeekOn = () => { const at = new Date(Date.now() - 8 * 24 * 60 * 60_000); fs.utimesSync(path.join(depot.root, "pnpm-store-pruned"), at, at); };
+    const calls = () => (fs.existsSync(path.join(home, "pnpm-calls")) ? fs.readFileSync(path.join(home, "pnpm-calls"), "utf8").trim().split("\n") : []);
+    const pruned = async (changed: Partial<Parameters<typeof upkeep>[0]> = {}) => {
+      await upkeep({ depot, repoKey: "r", home, state, alone: () => true, env, ...changed });
+      return calls().length;
+    };
+    expect(await pruned()).toBe(0);
+    aWeekOn();
+    expect([await pruned({ alone: () => false }), await pruned({ depot: { ...depot, store: "copied" } })]).toEqual([0, 0]);
+    expect([await pruned(), await pruned()]).toEqual([1, 1]);
+    expect(calls()).toEqual([`store prune in ${depotPaths(depot, "r").store}`]);
+  }, 60_000);
+
+  it("keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran", () => {
+    const ref = (sha256: string) => ({ sha256, bytes: 1, entries: 1, at: "2026-12-01T00:00:00Z", format: "keyed" as const });
+    const before: Ledger = { box: "image", imported: { old: "2026-10-01T00:00:00Z", kept: "2026-12-01T00:00:00Z" }, published: [ref("a"), ref("b")], fresh: ["s/sent", "s/left"], reads: {} };
+    const returned: Ledger = { box: "bx_1", imported: { kept: "2026-12-01T00:00:00Z", a: "2026-12-02T00:00:00Z" }, published: [ref("b"), ref("c")], fresh: ["s/left", "s/recalled"], reads: {} };
+    const now: Ledger = { ...before, fresh: ["s/sent", "s/left", "s/harvested"], reads: { s: "plain" } };
+    expect(ledgerAfter(before, returned, now)).toEqual({ box: "bx_1", imported: returned.imported, published: returned.published, fresh: ["s/left", "s/recalled", "s/harvested"], reads: { s: "plain" } });
     expect(ledgerAfter(emptyLedger, emptyLedger, emptyLedger)).toEqual(emptyLedger);
   });
 

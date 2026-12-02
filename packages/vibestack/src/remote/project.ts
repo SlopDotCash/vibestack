@@ -30,8 +30,10 @@ export interface RemoteProject {
   /** Run in the box worktree before a command when `setupInputs` changed. */
   setup?: string[];
   setupInputs?: string[];
-  /** Run when this list or a lockfile among `setupInputs` changes, or a tool it installed is gone: what the box needs installed. */
+  /** Run when this list, a lockfile among `setupInputs` or a file among `provisionInputs` changes, or a tool it installed is gone: what the box needs installed. */
   provision?: string[];
+  /** Files beside the lockfiles that decide what `provision` installs, such as a vendored tool's own list of versions. */
+  provisionInputs?: string[];
   /** Run once per boot of the box in each worktree, after setup and provision: what a command needs running, such as a local database. */
   start?: string[];
   /** The most a command that is not watched may run, whoever is connected. */
@@ -60,6 +62,7 @@ export interface Requirements {
   readonly setup: readonly string[];
   readonly setupInputs: readonly string[];
   readonly provision: readonly string[];
+  readonly provisionInputs: readonly string[];
   readonly start: readonly string[];
   /** The exact Node version commands run with on the box: "26.13.1". */
   readonly node: string;
@@ -72,6 +75,8 @@ export const DEFAULTS = {
   outputs: ["gen/**", "**/gen/**"],
   setup: ["pnpm install --frozen-lockfile --prefer-offline"],
   setupInputs: ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", ".npmrc", "patches/**"],
+  /** A vendored vibestack names the Dafny its doctor installs in its own source, not in a lockfile. */
+  provisionInputs: ["**/vibestack/doctor.ts"],
   timeoutMinutes: 1440,
   stallMinutes: 45,
   detachHours: 12,
@@ -85,7 +90,7 @@ const WATCHED = /(?:^|:)(?:dev|start|serve|preview|studio|storybook|watch)(?::|$
 const GB = 1024 ** 3;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "start", "timeoutMinutes", "stallMinutes", "detachHours", "node"]);
+const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "provisionInputs", "start", "timeoutMinutes", "stallMinutes", "detachHours", "node"]);
 /** The numbers a project sets, for every command or for one, and the most each may be. */
 const LIMITS = { memoryGb: 4096, cpus: 512, timeoutMinutes: 7 * 24 * 60, stallMinutes: 7 * 24 * 60 } as const;
 const isLimit = (key: string): key is keyof typeof LIMITS => Object.hasOwn(LIMITS, key);
@@ -120,7 +125,7 @@ export function parseRemoteProject(raw: unknown, source: string, mode: "strict" 
     switch (key) {
       case "memoryGb": case "cpus": case "timeoutMinutes": case "stallMinutes": out[key] = positive(value, key, source, LIMITS[key]); break;
       case "detachHours": out.detachHours = positive(value, key, source, 7 * 24); break;
-      case "include": case "outputs": case "setupInputs": out[key] = strings(value, key, source, relativeGlob); break;
+      case "include": case "outputs": case "setupInputs": case "provisionInputs": out[key] = strings(value, key, source, relativeGlob); break;
       case "env": out.env = strings(value, key, source, (name) => ENV_NAME.test(name)); break;
       case "setup": case "provision": case "start": out[key] = strings(value, key, source); break;
       case "node":
@@ -176,6 +181,7 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
     setup: merged.setup ?? DEFAULTS.setup,
     setupInputs: merged.setupInputs ?? DEFAULTS.setupInputs,
     provision: merged.provision ?? [],
+    provisionInputs: merged.provisionInputs ?? DEFAULTS.provisionInputs,
     start: merged.start ?? [],
     node: merged.node ?? BOX_NODE,
   };
