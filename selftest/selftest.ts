@@ -3994,15 +3994,20 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
       assert.deepEqual([refused.status, refused.said.split("\n").sort(), fs.existsSync(path.join(refused.root, "gen/till.ts"))],
         [1, said.map((entry) => `${file}:${line(text, `pure val ${named}`)}${entry}`).sort(), false], refused.said);
     }
+    const same = till([reading, reading.replace("readRoute", "otherReadRoute")]);
+    const refused = await generating({ "spec/till.md": same });
+    assert.equal(refused.status, 1, refused.said);
+    assert.deepEqual(refused.said.split("\n").sort(), ["readRoute", "otherReadRoute"].map((name) =>
+      `spec/till.md:${line(same, `pure val ${name}`)}: ${name} breaks wfAllDistinct beside the project's other Endpoints, "${distinct}" ${rule(distinct)}: "/till"`).sort());
     const unasked = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Two endpoints differ\n\n${F}quint\npure def wfDiffer(a: Endpoint, b: Endpoint): Set[str] = Set()\n${F}\n`, "spec/till.md": till([taking]) });
-    assert.deepEqual([unasked.status, unasked.said], [1, `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}: wfDiffer: a \`wf\` rule takes one instance of a record type this kind declares, as in \`wfDiffer(x: Method)\`, and nothing else`]);
+    assert.deepEqual([unasked.status, unasked.said], [1, `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}: wfDiffer: a \`wf\` rule takes one instance of a record type this kind declares, as in \`wfDiffer(x: Endpoint)\`, and nothing else`]);
     // A rule in another shape than gen can ask, one after another.
     const shaped = async (rule: string) => {
       const ran = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Another rule\n\n${F}quint\n${rule}\n${F}\n`, "spec/till.md": till([taking]) });
       return [ran.status, ran.said];
     };
     const another = `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}`;
-    assert.deepEqual(await shaped("pure def wfAllOne(e: Endpoint): Set[str] = Set()"), [1, `${another}: wfAllOne: a \`wfAll\` rule takes the set of every instance of one record type this kind declares, as in \`wfAllOne(xs: Set[Method])\``]);
+    assert.deepEqual(await shaped("pure def wfAllOne(e: Set[Endpoint]): Set[str] = Set()"), [1, `${another}: wfAllOne: a \`wfAll\` rule takes the list of every instance of one record type this kind declares, as in \`wfAllOne(xs: List[Endpoint])\``]);
     assert.deepEqual(await shaped("pure def wfCount(e: Endpoint): int = 0"), [1, `${another}: wfCount: a \`wf\` rule returns the set of problems it finds, empty where there is none, or a bool`]);
     // An instance's name, or the interface named after it, is one a spec or the generated code already has.
     for (const [named, clash] of [["till", "Till"], ["apply", "apply"]] as const) {

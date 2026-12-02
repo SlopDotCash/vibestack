@@ -126,13 +126,13 @@ export async function holdingAll(memory: Memory, specs: Spec[], held: Held[]): P
   const inputs = [...holders, ...kindsUsed.map((kind) => kind.spec), ...holders.flatMap((spec) => spec.kinds.map((use) => specs.find((s) => s.name === use.module)!)),
     ...specs.filter((s) => s.name === "machine" && s.file.startsWith("std/"))].reduce((into, s) => modules(s, specs, into), {} as Record<string, Input>);
   for (const h of held) inputs[reflectFile(h.spec.name)] = { text: h.reflect, key: codeOf(h.reflect) };
-  /** Each rule asked of each set of instances in `asks`, by the module of the project's instances. */
+  /** Each rule asked of every declaration in `asks`, including instances with the same value. */
   const ask = async (asks: { kind: Kind; rule: KindRule; of: Evaluated[] }[]) => {
     const text = [
       `module ${ACROSS} {`,
       ...holders.map((spec, at) => `import ${reflectModule(spec.name)} as I${at} from "./${reflectFile(spec.name).replace(/\.qnt$/, "")}"`),
       ...kindsUsed.map((kind, at) => `import ${kind.spec.name} as K${at} from "./${kind.spec.name}"`),
-      ...asks.map(({ kind, rule, of }, at) => `pure val ${askedAs(at)} = K${kindsUsed.indexOf(kind)}::${rule.name}(Set(${of.map((e) => `I${holders.indexOf(e.spec)}::${e.instance.name}`).join(", ")}))`),
+      ...asks.map(({ kind, rule, of }, at) => `pure val ${askedAs(at)} = K${kindsUsed.indexOf(kind)}::${rule.name}(List(${of.map((e) => `I${holders.indexOf(e.spec)}::${e.instance.name}`).join(", ")}))`),
       `}`,
       ``,
     ].join("\n");
