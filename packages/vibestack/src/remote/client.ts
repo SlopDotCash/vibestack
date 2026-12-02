@@ -45,7 +45,7 @@ function runEnv(env: NodeJS.ProcessEnv, needs: Requirements): Record<string, str
     if (value !== undefined) out[name] = value;
   }
   if (process.stdout.isTTY && out.FORCE_COLOR === undefined && out.NO_COLOR === undefined) out.FORCE_COLOR = "1";
-  return out;
+  return { ...out, ...needs.envValues };
 }
 
 function githubToken(origin: string | null): Promise<string | null> {

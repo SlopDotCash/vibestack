@@ -404,7 +404,7 @@ async function doctor(cwd: string): Promise<number> {
   const layers = projectLayers(worktree);
   const needs = requirementsFor(layers, null);
   const largestNeed = boxRequirements(layers);
-  check(true, "project requirements", `${gb(needs.memoryBytes)} per run, ${gb(largestNeed.memoryBytes)} for the largest command, include ${needs.include.join(" ")}${needs.envNames.length ? `, env ${needs.envNames.join(" ")}` : ""}`);
+  check(true, "project requirements", `${gb(needs.memoryBytes)} per run, ${gb(largestNeed.memoryBytes)} for the largest command, include ${needs.include.join(" ")}${needs.envNames.length ? `, env ${needs.envNames.join(" ")}` : ""}${Object.keys(needs.envValues).length ? `, sets ${Object.keys(needs.envValues).join(" ")}` : ""}`);
   const config = providerConfig(machine, marker);
   if (config.kind === "boat") {
     const plan = await boatPlan();
