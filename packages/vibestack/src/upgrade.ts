@@ -5,7 +5,7 @@ import { choosesSignOff, loadConfig, type VibestackConfig, type VibestackMode } 
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
-import { GENERATED_AGENT_IGNORES, linkProjectAgents, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, type PackageAssets } from "./skill-links.ts";
+import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 
 export { linkProjectAgents as linkAgents };
@@ -114,14 +114,7 @@ function collectManagedAssets(assets: PackageAssets): Map<string, Buffer> {
   for (const dir of assets.skillsDirs) walkSkills(dir);
 
   if (fs.existsSync(assets.claudeSettings)) {
-    const parsed = JSON.parse(fs.readFileSync(assets.claudeSettings, "utf8")) as { permissions: { deny: string[]; ask: string[] } };
-    const filtered = {
-      permissions: {
-        ...parsed.permissions,
-        deny: parsed.permissions.deny.filter((rule) => !/\/(?:vibestack|packages\/studio|template|examples)\//.test(rule)),
-      },
-    };
-    managed.set(".agents/claude-settings.json", Buffer.from(JSON.stringify(filtered, null, 2) + "\n", "utf8"));
+    managed.set(".agents/claude-settings.json", Buffer.from(projectClaudeSettings(assets), "utf8"));
   }
 
   if (fs.existsSync(assets.specMd)) {
@@ -659,6 +652,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     }
   }
   if (updateGitignore(root, dryRun)) updated.push(".gitignore");
+  if (!dryRun && fs.lstatSync(path.join(root, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) updated.push(...linkAgentHooks(root, warn));
 
   if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
 
