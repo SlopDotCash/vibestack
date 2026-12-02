@@ -1464,9 +1464,15 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
       .toEqual({ outcome: "cancelled", stoppedAtItsWindow: true, late: false });
   }, 600_000);
 
-  it("wakes a box that answers but is shutting down and runs the command once it is back, and reports a box that stays down as unavailable, having run nothing on either", async () => {
-    const lingers = (home: string) => write(home, `linger/${os.userInfo().username}`, "");
-    const boxEnv = 'VS_LINGER_DIR="$BOX/linger" XDG_RUNTIME_DIR="$BOX/run"';
+  it("wakes a boat box that answers but is shutting down and runs the command once it is back, reports a box that stays down as unavailable, having run nothing on either, and runs on a VM over ssh that only looks like one", async () => {
+    // A boat sandbox whose user lingers, with a boat CLI that cannot say what state the sandbox is in.
+    const lingers = (home: string) => {
+      write(home, `linger/${os.userInfo().username}`, "");
+      write(home, "fakebin/boat", "#!/bin/sh\nexit 1\n");
+      fs.chmodSync(path.join(home, "fakebin", "boat"), 0o755);
+    };
+    const sshEnv = 'VS_LINGER_DIR="$BOX/linger" XDG_RUNTIME_DIR="$BOX/run"';
+    const boxEnv = `BOAT_ID=bx_test PATH="$BOX/fakebin:$PATH" ${sshEnv}`;
     const command = 'echo ran; echo once >> "$HOME/ran"';
     // Dropping the connection and asking for the box again brings it back up.
     const woken = laptopFor({}, { boxEnv, control: '[ "$2" != exit ] || { mkdir -p "$BOX/run" && : > "$BOX/run/bus"; }' });
@@ -1481,9 +1487,15 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect({ code: await refused.code, out: refused.said.out, ran: fs.existsSync(path.join(stuck.home, "ran")), runs: fs.existsSync(path.join(stuck.home, ".vibestack", "runs")) })
       .toEqual({ code: EXIT_UNAVAILABLE, out: "", ran: false, runs: false });
     expect(refused.said.err).toContain("[remote] no box available: the box is shutting down: its user services are gone");
+
+    // A VM over ssh whose user lingers with no user bus is not shutting down: it runs the command, unscoped.
+    const vm = laptopFor({}, { boxEnv: sshEnv });
+    lingers(vm.home);
+    const plain = vm.client(command);
+    expect({ code: await plain.code, out: plain.said.out, ran: read(vm.home, "ran") }).toEqual({ code: 0, out: "ran\n", ran: "once\n" });
   }, 300_000);
 
-  it("prepares a box once when two commands reach it unprepared at the same time", async () => {
+  it("prepares a box once when two commands reach it unprepared at the same time, and runs the same command started twice at once only once", async () => {
     const { home, client } = laptopFor({}, {
       prepared: false,
       before: 'case "$*" in "bash -s --"*) echo bootstrap >> "$BOX/bootstraps"; cat > /dev/null; sleep 2; echo ok; exit 0 ;; esac',

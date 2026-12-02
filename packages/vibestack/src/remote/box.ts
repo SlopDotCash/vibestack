@@ -879,15 +879,15 @@ const LINGER_DIR = process.env.VS_LINGER_DIR ?? "/var/lib/systemd/linger";
  * minutes, over an open connection and a new one, while its user manager no longer answers, so no scope
  * can start, and whatever is written there is lost at the next resume. Seen as: boat, asked from inside
  * the sandbox, says it is not running; later the user lingers, so its manager is up from boot to
- * shutdown, yet neither the manager's socket nor its bus is there.
+ * shutdown, yet neither the manager's socket nor its bus is there. A box over ssh is never taken for one:
+ * a VM whose user lingers without a bus runs unscoped.
  */
 function shuttingDown(): string | null {
-  if (process.env.BOAT_ID) {
-    const asked = spawnSync("boat", ["info", "self", "--json"], { encoding: "utf8", timeout: 10_000, env: { ...process.env, PATH, BOAT_NO_UPDATE: "1" } });
-    let state = "";
-    try { state = String((JSON.parse(asked.stdout) as { sandbox?: { state?: unknown } }).sandbox?.state ?? ""); } catch { /* boat could not say: believe the box */ }
-    if (state && !BOAT_ON.test(state)) return `the box is shutting down: boat reports it ${state}`;
-  }
+  if (!process.env.BOAT_ID) return null;
+  const asked = spawnSync("boat", ["info", "self", "--json"], { encoding: "utf8", timeout: 10_000, env: { ...process.env, PATH, BOAT_NO_UPDATE: "1" } });
+  let state = "";
+  try { state = String((JSON.parse(asked.stdout) as { sandbox?: { state?: unknown } }).sandbox?.state ?? ""); } catch { /* boat could not say: believe the box */ }
+  if (state && !BOAT_ON.test(state)) return `the box is shutting down: boat reports it ${state}`;
   const user = os.userInfo();
   if (!fs.existsSync(path.join(LINGER_DIR, user.username))) return null;
   const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${user.uid}`;
@@ -915,10 +915,11 @@ function canScope(): boolean {
       if (cached === "1" || cached === "0") return (scopes = cached === "1");
     } catch { /* probe below */ }
   }
-  scopes = fs.existsSync(path.join(LINGER_DIR, os.userInfo().username)) &&
-    spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+  const lingers = fs.existsSync(path.join(LINGER_DIR, os.userInfo().username));
+  scopes = lingers && spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
   if (scopes) spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${limit}`, "MemorySwapMax=0"], { stdio: "ignore", timeout: 10_000 });
-  if (cacheFile) {
+  // A lingering user whose scope failed may be on a box that is shutting down, or whose manager is not up yet: probe again next run.
+  if (cacheFile && (scopes || !lingers)) {
     try {
       fs.mkdirSync(ROOT, { recursive: true });
       for (const name of fs.readdirSync(ROOT)) {
