@@ -217,15 +217,26 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     ))
 
     // spec/index.md, "Story: Sign off": without sign-off the check records the review itself, and no sign-off is offered.
-    const unsigned = try scratch({ "spec/door.md": text, "vibestack.json": "{}" })
+    // Its specs are the tree the check reads, at the project's `spec.dir` and without what `spec.exclude` names: a change
+    // to an excluded file checks nothing, one to a read spec checks again (spec/index.md, "A change to the specs on disk
+    // is checked when no job runs and nothing is unpublished"), and a publish writes into that tree.
+    const unsigned = try scratch({ "requirements/door.md": text, "requirements/notes/idea.md": "# Idea\n", "vibestack.json": JSON.stringify({ spec: { dir: "requirements", exclude: ["notes"] } }) })
     const studio = try studioOn(unsigned)
     const recheck = (try studio.post("check", {})).status
     const recorded = try studio.settled()
     const refused = (try studio.post("accept", {})).status
-    const recordedLedger = try fs.exists(`${unsigned}/spec/lock.json`)
+    const recordedLedger = try fs.exists(`${unsigned}/requirements/lock.json`)
+    try fs.writeFileString(`${unsigned}/requirements/notes/idea.md`, "# Idea\n\nLater.\n")
+    try sleep("3 seconds")
+    const unread = try studio.settled()
+    try fs.writeFileString(`${unsigned}/requirements/door.md`, `${text}\nA door opens.\n`)
+    try until(studio.project, (p) => p.session.job === "Checking", (p) => p.session)
+    const reread = try studio.settled()
+    const publishedHere = (try studio.post("publish", { files: [{ file: "requirements/door.md", base: reread.specs[0].hash, text }], origins: [] })).status
     try check(() => assert.deepStrictEqual(
-      [recheck, recorded.signOff, recorded.session.verdict, recorded.review, recordedLedger, refused],
-      [200, false, "Green", [], true, 409],
+      [recheck, recorded.signOff, recorded.session.verdict, recorded.review, recordedLedger, refused,
+        unread.check!.finished === recorded.check!.finished, reread.check!.finished! > recorded.check!.finished!, reread.session.verdict, publishedHere],
+      [200, false, "Green", [], true, 409, true, true, "Green", 200],
     ))
   }) } }, 7 * 120_000)
 

@@ -6,8 +6,9 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { trusted } from "vibelang-runtime";
-import { loadConfig } from "../../vibestack/src/config.ts";
+import { isExcludedSpecPath, loadConfig } from "../../vibestack/src/config.ts";
 import type { Result } from "../../vibestack/src/pipeline.ts";
+import { escapeRegex } from "../../vibestack/src/run.ts";
 import { isStd, parseSpec, readSpecs, specFiles, specName } from "../../vibestack/src/parse.ts";
 import { citationLookup, ledgerFile, pending, pendingContracts, pendingKey, pendingSpecs, type Lock, type Pending, type ReviewSpec } from "../../vibestack/src/review.ts";
 import { appScript as scriptOfApp, citations, codeDirs, filesUnder, packageCode, packageScripts, projectRoot, servedAt, short, type Citation } from "../../vibestack/src/util.ts";
@@ -117,20 +118,38 @@ export { servedAt };
 /** `spec studio [<directory>]`'s project: the directory, which must hold a spec tree. A trusted call. */
 export const studioRoot = trusted(function studioRoot(cwd: string, directory: string): string {
   const root = projectRoot(directory, cwd);
-  if (!fs.statSync(path.join(root, "spec"), { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${root}: no spec/ directory; run \`spec init\` in the project first`);
+  const dir = specDirOf(root);
+  if (!fs.statSync(path.join(root, dir), { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${root}: no ${dir}/ directory; run \`spec init\` in the project first`);
   return root;
 }, [Error]);
+
+/**
+ * The directory of the spec tree the check reads, from the project root: `spec/`, or the project's `spec.dir`. Each owner's
+ * specs are in it (SPEC.md, "One spec tree"). A configuration that cannot be read is the check's to report. @throws {never}
+ */
+export function specDirOf(root: string): string {
+  try {
+    return loadConfig(root).spec.dir;
+  } catch {
+    return "spec";
+  }
+}
 
 /** Every Markdown spec in the tree, by its path from the project root. A trusted call. */
 export const specTexts = trusted(function specTexts(root: string): Record<string, string> {
   return Object.fromEntries(specFiles(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]));
 }, [Error]);
 
-/** What the files under spec/ are on disk, to tell when they change; without sign-off (`signsOff`) the review ledger is the check's own record, and left out. @throws {never} */
+/**
+ * What the files of the spec tree the check reads (`specDirOf`) are on disk, to tell when they change: those its `spec.exclude`
+ * names are not read, and without sign-off (`signsOff`) the review ledger is the check's own record; both are left out.
+ * @throws {never}
+ */
 export function specStamp(root: string): string | undefined {
   try {
+    const { spec } = loadConfig(root);
     const recorded = signsOff(root) ? undefined : path.relative(root, ledgerFile(root)).split(path.sep).join("/");
-    return short(filesUnder(root, "spec").filter((file) => file !== recorded).map((file) => {
+    return short(filesUnder(root, spec.dir).filter((file) => file !== recorded && !isExcludedSpecPath(file, spec)).map((file) => {
       const stat = fs.lstatSync(path.join(root, file), { bigint: true, throwIfNoEntry: false });
       return `${file} ${stat?.ino} ${stat?.ctimeNs} ${stat?.size}`;
     }).join("\n"));
@@ -474,15 +493,17 @@ export type Plan =
  * where each story and rule came from. A trusted call. */
 export const planPublish = trusted(function planPublish(root: string, body: Publish): Plan {
   // Nothing but a spec is written or deleted, whatever the page sends.
-  const outside = body.files.find((f) => typeof f.file !== "string" || !/^spec\/.+\.md$/.test(f.file));
-  if (outside) return { status: 400, body: { error: `${String(outside.file)}: a spec lives under spec/ and ends in .md` } };
+  const dir = specDirOf(root);
+  const inTree = new RegExp(`^${escapeRegex(dir)}/.+\\.md$`);
+  const outside = body.files.find((f) => typeof f.file !== "string" || !inTree.test(f.file));
+  if (outside) return { status: 400, body: { error: `${String(outside.file)}: a spec lives under ${dir}/ and ends in .md` } };
   const disk = specTexts(root);
   const conflicts = body.force ? [] : body.files.filter((f) => (f.file in disk ? short(disk[f.file]) : null) !== f.base).map((f) => f.file);
   if (conflicts.length) return { status: 409, body: { error: "changed on disk since you loaded it", conflicts } };
   const next = { ...disk };
   for (const f of body.files) {
     try {
-      specName(f.file);
+      specName(f.file, dir);
       let target = root;
       for (const segment of f.file.split("/")) {
         target = path.join(target, segment);

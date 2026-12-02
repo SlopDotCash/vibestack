@@ -12,7 +12,7 @@ import type { Event, Session } from "../gen/index.ts"
 import { promptFor } from "./doc.ts"
 import {
   PUBLIC, checkCommand, closePreview, createServer, finder, graphOfDraft, interactive, manifestFile, opener, ownedFiles, buildPage, appScript, servedAt, buildable, buildCommand, componentsOf,
-  planPublish, projectName, readTree, readManifest, servingFile, simulateModule, skillPath, specCommand, specStamp, stateFile, studioPreview, studioRoot, signsOff, verdictOf, type Check, type JobView, type ProjectTree, type Publish, type Snapshot,
+  planPublish, projectName, readTree, readManifest, servingFile, simulateModule, skillPath, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, signsOff, verdictOf, type Check, type JobView, type ProjectTree, type Publish, type Snapshot,
 } from "./project.ts"
 
 const DEEPLINK_LIMIT = 5000 // characters of a prompt a claude-cli:// link carries
@@ -403,8 +403,9 @@ effect function studio(project: Project, agents: Record<string, Agent>, tree: Pr
   // Changes to the specs reach every page, whoever made them, once they stop for a moment; when no job but a check runs
   // they are checked, a running check starting again, so gen/ follows them (spec/index.md, "A change to the specs on
   // disk is checked when no job runs and nothing is unpublished").
-  if (try files.exists(path.join(root, "spec"))) try Effect.forkIn(effect {
-    const reported = Stream.retry(files.watch(path.join(root, "spec"), { recursive: true }), Schedule.spaced("1 second"))
+  const specTree = path.join(root, specDirOf(root))
+  if (try files.exists(specTree)) try Effect.forkIn(effect {
+    const reported = Stream.retry(files.watch(specTree, { recursive: true }), Schedule.spaced("1 second"))
     const restamped = Stream.filter(Stream.tick("2 seconds"), () => specStamp(root) !== lastHeard)
     return Stream.runForEach(Stream.debounce(Stream.merge(reported, restamped), "300 millis"), () => lock.withPermits(1)(effect {
       const stamp = specStamp(root)
