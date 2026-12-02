@@ -633,7 +633,6 @@
       "inputs": [
         "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/SPEC.md",
-        "$TURBO_ROOT$/AGENTS.md",
         "$TURBO_ROOT$/.github/assets/**",
         "$TURBO_ROOT$/examples/order/spec/**",
         "$TURBO_ROOT$/examples/order/src/app.vibe",

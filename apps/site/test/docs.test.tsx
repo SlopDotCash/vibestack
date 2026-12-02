@@ -22,6 +22,13 @@ describe("a newcomer reads the docs on vibestack.fun", () => {
     expect(broken).toEqual([]);
   });
 
+  it("every page offers the concepts primer, and none publishes the agents' procedure", () => {
+    const primer = DOC_PAGES.find((page) => page.file === "README.md" && page.slug === "concepts");
+    const lacking = [...rendered].flatMap(([path, html]) => (primer && html.includes(`href="${primer.path}"`) ? [] : [path]));
+    expect({ primer: primer?.sections.map((section) => section.slug), lacking }).toEqual({ primer: ["what-each-check-tells-you"], lacking: [] });
+    expect([...rendered.keys()].filter((path) => path.startsWith("/docs/agents"))).toEqual([]);
+  });
+
   it("each figure stands under a heading the docs still have", () => {
     const placed = Object.keys(FIGURES).filter((key) =>
       DOC_PAGES.some((page) =>
