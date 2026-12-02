@@ -7598,6 +7598,7 @@ await win.close();
     fs.writeFileSync(obsoletePath, obsoleteBody);
     const manifestPath = path.join(brownfield, ".agents/.vibestack-manifest.json");
     const manifestBefore = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { version: string; files: Record<string, string> };
+    manifestBefore.version = "0.3.0";
     manifestBefore.files[obsoleteRel] = createHash("sha256").update(obsoleteBody).digest("hex");
     fs.writeFileSync(manifestPath, JSON.stringify(manifestBefore, null, 2) + "\n");
     fs.writeFileSync(path.join(brownfield, "spec/lock.json"), JSON.stringify({ version: 1, specs: { "spec/index.md": { "Always nonnegative": ["prose", "quint"] } }, contracts: {}, unproved: {} }));
