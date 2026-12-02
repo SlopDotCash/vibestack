@@ -1,14 +1,13 @@
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { X509Certificate } from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
-import https from "node:https";
 import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 import type { InlineConfig, Plugin, ViteDevServer } from "vite";
+import { EXPOSURE, accepts, answerAppDir, appDirAt, lanAddresses } from "vibestack/device";
 import type { CliContext, CommandResult } from "../runner.ts";
 import { findBin, readJsonRecord } from "../workspace.ts";
 
@@ -126,7 +125,6 @@ type Picked =
 
 const PORTS_TRIED = 20;
 const LAST_PORT = 65_535;
-const TCP_PROBE_MS = 250;
 const PROBE_MS = 2000;
 const BUILD_OUTPUT_BYTES = 16 * 1024 * 1024;
 const CLEANUP_MS = 10_000;
@@ -136,23 +134,11 @@ const CERTIFICATE_DAYS = 30;
 const CONSOLE_PORTS = { first: 5554, last: 5584 };
 const ANDROID_BOOTED = 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done';
 const IOS_BROWSER = "com.apple.mobilesafari";
-const APP_DIR_PATH = "__vibestack/app-dir";
-const EXPOSURE = "Anyone on this network can open this server and read the project's files through it while it runs.";
 const PLATFORMS: readonly Platform[] = ["ios", "android"];
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 const EVERY_ADDRESS = "0.0.0.0";
 const PLATFORM_NAMES: Readonly<Record<Platform, string>> = { ios: "iOS Simulator", android: "Android emulator" };
-const VIRTUAL_INTERFACE = /^(utun|tun|tap|ppp|docker|br-|bridge|virbr|veth|vmnet|vboxnet|tailscale|zt|wg|awdl|llw|anpi|ap\d)/i;
-const WIFI_INTERFACE = "en0";
 const LOCAL_NAMES: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-function lanAddresses(): string[] {
-  return Object.entries(os.networkInterfaces())
-    .flatMap(([name, entries]) => (entries ?? []).map((entry) => ({ ...entry, wifi: name === WIFI_INTERFACE, virtual: VIRTUAL_INTERFACE.test(name) || entry.address.startsWith("169.254.") })))
-    .filter((entry) => entry.family === "IPv4" && !entry.internal)
-    .sort((a, b) => Number(a.virtual) - Number(b.virtual) || Number(b.wifi) - Number(a.wifi))
-    .map((entry) => entry.address);
-}
 
 function answersLoopback(host: string): boolean {
   return host.startsWith("127.") || host === "0.0.0.0";
@@ -360,50 +346,9 @@ async function show(booted: Booted, ports: NonEmpty<number>, url: string): Promi
   return { platform: booted.platform, device: booted.device, name: booted.name, booted: booted.booted, url };
 }
 
-function accepts(host: string, port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = net.connect({ host, port, timeout: TCP_PROBE_MS });
-    const settle = (isOpen: boolean) => {
-      socket.destroy();
-      resolve(isOpen);
-    };
-    socket.once("connect", () => { settle(true); });
-    socket.once("error", () => { settle(false); });
-    socket.once("timeout", () => { settle(false); });
-  });
-}
-
-async function servesApp(baseUrl: string, root: string): Promise<boolean> {
-  const url = new URL(APP_DIR_PATH, baseUrl);
-  const answer = await new Promise<string | undefined>((resolve) => {
-    const read = (response: http.IncomingMessage) => {
-      if (response.statusCode === 200) resolve(text(response).catch(() => undefined));
-      else resolve(undefined);
-      response.resume();
-    };
-    const request = url.protocol === "https:" ? https.get(url, { agent: false, timeout: PROBE_MS, rejectUnauthorized: false }, read) : http.get(url, { agent: false, timeout: PROBE_MS }, read);
-    request.once("timeout", () => { request.destroy(); });
-    request.once("error", () => { resolve(undefined); });
-  });
-  return answer === root;
-}
-
-function answerAppDir(root: string): Plugin {
-  return {
-    name: "vibestack-device-app-dir",
-    configureServer(server) {
-      const at = `${server.config.base}${APP_DIR_PATH}`;
-      server.middlewares.use((req, res, next) => {
-        if (req.url === at) res.end(root);
-        else next();
-      });
-    },
-  };
-}
-
 async function portState(baseUrl: string, host: string, port: number, root: string): Promise<PortState> {
   if (!(await accepts(host, port))) return (await accepts("localhost", port)) ? "taken" : "free";
-  if (!(await servesApp(baseUrl, root))) return "taken";
+  if ((await appDirAt(baseUrl)) !== root) return "taken";
   if (!host.startsWith("127.")) return "ours";
   return (await Promise.all(lanAddresses().map((address) => accepts(address, port)))).some(Boolean) ? "exposed" : "ours";
 }
@@ -634,7 +579,7 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
       root,
       clearScreen: false,
       logLevel,
-      plugins: [answerAppDir(root)],
+      plugins: [answerAppDir()],
       server: { host: flags.host ?? (hosts.length === 0 ? "127.0.0.1" : true), port: chosen.port, strictPort: true, ...(secured === undefined ? {} : { https: secured }) },
     }, specDir, { sdk, ports, present: made });
   }
