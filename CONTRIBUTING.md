@@ -314,7 +314,7 @@ application in its nightly task graph. Other GitHub Actions jobs use the same st
 remaining checks runnable and is retried by verification. Generated stories,
 browser build artifacts, compiler declarations and successful test receipts
 are restored with their owning task. `check` is never skipped whole: its
-`driver:` programs run the real application in `traces` every time. Standalone examples install and check separately. The selftest keeps a complete passing run for each example
+`driver:` programs run the real application in `traces` every time. Standalone examples install and check separately, with `--frozen`, so an example whose committed `spec/lock.json` misses a review fails. The selftest keeps a complete passing run for each example
 under its own inputs and the shared toolchain and sources. After an edit to one example, the other examples
 can reuse their passing runs. Use `pnpm selftest:examples` to run every install and check directly.
 
@@ -488,7 +488,7 @@ configured scopes are in `knip.config.js`, `.madgerc`, `.jscpd.json` and
 
 | When | Runs |
 |---|---|
-| Pull request or push to `main` | `verify` runs build, types, tests, browser tests, all checks, ESLint, Stylelint, Knip, Madge, jscpd and the docs and examples self-tests with up to four concurrent Turbo tasks on the four-core hosted runner and `--continue=dependencies-successful`. In parallel, `selftest-a`, `selftest-b` and `selftest-rest` run the three tool self-test tasks. |
+| Pull request or push to `main` | `verify` runs build, types, tests and browser tests with up to four concurrent Turbo tasks on the four-core hosted runner and `--continue=dependencies-successful`; once they pass, every check with `--frozen`, so a pull request whose `spec/lock.json` misses a review fails instead of recording it in the runner's checkout, runs beside ESLint, Stylelint, Knip, Madge, jscpd and the docs and examples self-tests. If a task before them fails, the checks are skipped and the root tasks run after it, each where its own dependencies passed. In parallel, `selftest-a`, `selftest-b` and `selftest-rest` run the three tool self-test tasks. |
 | Nightly | Every check fresh under the fixed nightly profile; saved counterexamples become a pull request into the branch the run checked, or the default branch for a tag run. Beside it, the three `selftest:tools` tasks without the selftest's shared tool runs |
 | A `v*` tag (`release.yml`) | Version check across `packages/vibestack`, `packages/studio`, and `packages/create-vibestack`, `pnpm build`, the prerequisites and `pnpm selftest --only --concurrency=1` read from the shared cache, and versioned plus unversioned `.tgz` tarballs attached to a GitHub release |
 

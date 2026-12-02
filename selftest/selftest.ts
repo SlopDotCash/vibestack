@@ -196,7 +196,7 @@ function copyOfProject(file?: string, edit: (text: string) => string = (s) => s)
 }
 
 /** Check a project without sharing the selftest formal action store (for tests observing raw tool runs or cache files). */
-async function runIsolated(root: string, accept: false | "reviews" | "unproved" = false, log?: (result: Result) => void) {
+async function runIsolated(root: string, accept: false | "frozen" | "reviews" | "unproved" = false, log?: (result: Result) => void) {
   const { results, next } = await check(root, accept, log);
   const text = results.map(show).join("\n");
   return {
@@ -209,7 +209,7 @@ async function runIsolated(root: string, accept: false | "reviews" | "unproved" 
 }
 
 /** Check a project, sharing deterministic Quint/Dafny tool runs across selftest fixtures via STORE. */
-async function run(root: string, accept: false | "reviews" | "unproved" = false, log?: (result: Result) => void) {
+async function run(root: string, accept: false | "frozen" | "reviews" | "unproved" = false, log?: (result: Result) => void) {
   return withFormalCache(STORE, () => runIsolated(root, accept, log));
 }
 const failedStages = async (file: string, edit: (text: string) => string) => (await run(copyOfProject(file, edit))).failed;
@@ -911,11 +911,14 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.deepEqual((await run(copyOfProject("spec/index.md", (s) => unguarded(reworded(s))), "reviews")).failed, ["always", "review"]);
   });
 
-  test("without sign-off, a check that passes every other stage records reworded prose, and never a story without rules or an obligation that is simulated only", async () => {
+  test("without sign-off, a check that passes every other stage records reworded prose, and never a story without rules or an obligation that is simulated only; with --frozen it records nothing and fails instead", async () => {
     const withoutSignOff = (root: string) => { fs.writeFileSync(path.join(root, "vibestack.json"), "{}"); return root; };
     const ledger = (root: string) => read("spec/lock.json", root);
     const root = withoutSignOff(copyOfProject("spec/index.md", (s) => s.replace("Every unit costs the same", "Each unit has one price")));
     const before = ledger(root);
+    const frozen = await run(root, "frozen");
+    assert.deepEqual([frozen.failed, ledger(root), frozen.said("review", /^spec\/index\.md: 1 item\(s\) to reconcile, which a check with --frozen does not record: run `pnpm check` and commit spec\/lock\.json\n[\s\S]*Each unit has one price/)?.ok, /without --frozen/.test(frozen.next)],
+      [["review"], before, false, true], frozen.text + frozen.next);
     const recorded = await run(root);
     assert.deepEqual(recorded.failed, [], recorded.text);
     assert.match(recorded.said("review", /^spec\/index\.md: recorded as reconciled: /)?.detail ?? "", /recorded: prose changed\n[\s\S]*Each unit has one price/, recorded.text);
@@ -924,6 +927,20 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.equal(recorded.next, "all green");
     const again = await run(root);
     assert.deepEqual([again.failed, again.said("review", /^spec\/index\.md: prose and model reconciled/)?.ok, ledger(root)], [[], true, after], again.text);
+    const relaid = JSON.stringify(JSON.parse(after)) + "\n";
+    fs.writeFileSync(path.join(root, "spec/lock.json"), relaid);
+    const frozenCli = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "check", "--frozen");
+    assert.deepEqual([frozenCli.status, /✗ review +spec\/lock\.json: a check would rewrite it, which a check with --frozen does not record/.test(frozenCli.stdout), ledger(root)], [1, true, relaid], frozenCli.stdout + frozenCli.stderr);
+    fs.writeFileSync(path.join(root, "spec/lock.json"), after);
+    const current = await run(root, "frozen");
+    assert.deepEqual([current.failed, ledger(root)], [[], after], current.text);
+    const withGone = JSON.parse(after);
+    withGone.specs["spec/gone.md"] = withGone.specs["spec/index.md"];
+    const gone = JSON.stringify(withGone, null, 2) + "\n";
+    fs.writeFileSync(path.join(root, "spec/lock.json"), gone);
+    const removedFrozen = await run(root, "frozen");
+    assert.deepEqual([removedFrozen.failed, removedFrozen.said("review", /^1 removed spec\(s\) to reconcile, which a check with --frozen does not record: /)?.ok, ledger(root)], [["review"], false, gone], removedFrozen.text);
+    fs.writeFileSync(path.join(root, "spec/lock.json"), after);
     const misconfigured = await run(scratch({ "vibestack.json": JSON.stringify({ signOff: "yes" }), "spec/index.md": "" }));
     assert.deepEqual([misconfigured.failed, misconfigured.said("model", /^vibestack\.json: signOff must be true or false\n/)?.ok], [["model"], false], misconfigured.text);
     const accept = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "accept");
@@ -933,6 +950,9 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const [story, proof] = await Promise.all([run(unformalized), run(unproved)]);
     assert.deepEqual([story.failed, proof.failed], [["review"], ["proof", "review"]], story.text + proof.text);
     assert.deepEqual([ledger(unformalized), ledger(unproved)], [before, before]);
+    const storyFrozen = await run(unformalized, "frozen");
+    assert.deepEqual([storyFrozen.failed, storyFrozen.said("review", /^spec\/index\.md: \d+ item\(s\) to reconcile, every story needs rules and every rule a quint block before anything can be recorded\n/)?.ok,
+      storyFrozen.said("review", /a check would rewrite it|which a check with --frozen does not record/), ledger(unformalized)], [["review"], false, undefined, before], storyFrozen.text);
   });
 
   test("a rule with no formal half is flagged", async () => {
@@ -3280,7 +3300,7 @@ function eachCheck() {
 
     const fresh = scratch({ "package.json": '{"name":"fresh"}' });
     assert.deepEqual([...new Set(init(fresh).filter((file) => !/^\.[^/]+\/skills(?:\/|$)/.test(file)))].sort(), [
-      "SPEC.md", ".agents/.vibestack-manifest.json", ".agents/claude-settings.json", ".claude/settings.json", "AGENTS.md (Vibestack instructions)", "CLAUDE.md",
+      "SPEC.md", ".agents/.vibestack-manifest.json", ".agents/claude-settings.json", ".agents/hooks.json", ".codex/hooks.json", ".cursor/hooks.json", ".claude/settings.json", "AGENTS.md (Vibestack instructions)", "CLAUDE.md",
       "tsconfig.json", "vitest.config.ts", "spec/index.md", ".gitignore", "package.json scripts: check, gen, accept, new, studio, dev, build, test, postinstall",
       `package.json VibeLang toolchain: ${[...runtime, ...tooling].join(", ")} (run pnpm install)`, "package.json packageManager: pnpm@10.24.0", "package.json engines.node: >=26", 'package.json "type": "module"',
     ].sort());
@@ -4986,12 +5006,24 @@ await win.close();
     }
   });
 
-  test("init gives a project the repository's guard on what the tools write", () => {
+  test("init gives a project the repository's guard on what the tools write, and each agent's SessionStart hook beside the project's own", async () => {
     const json = (root: string, file: string) => JSON.parse(read(file, root));
-    const fresh = scratch({});
+    const mine = { type: "command", command: "echo mine" };
+    const fresh = scratch({ ".codex/hooks.json": JSON.stringify({ hooks: { SessionStart: [{ hooks: [mine] }] } }) });
     init(fresh);
-    const { permissions } = json(project, ".agents/claude-settings.json");
-    assert.deepEqual(json(fresh, ".claude/settings.json"), { permissions: { ...permissions, deny: permissions.deny.filter((rule: string) => !/\/(?:vibestack|packages\/studio|template|examples)\//.test(rule)) } });
+    const { permissions, hooks } = json(project, ".agents/claude-settings.json");
+    assert.deepEqual(json(fresh, ".claude/settings.json"), { permissions: { ...permissions, deny: permissions.deny.filter((rule: string) => !/\/(?:vibestack|packages\/studio|template|examples)\//.test(rule)) }, hooks });
+    for (const file of [".agents/hooks.json", ".cursor/hooks.json"]) assert.equal(read(file, fresh), read(file), file);
+    assert.deepEqual(json(fresh, ".codex/hooks.json"), { hooks: { SessionStart: [{ hooks: [mine] }, ...json(project, ".codex/hooks.json").hooks.SessionStart] } });
+    assert.deepEqual(init(fresh), [], "a second init leaves every hook file as it is");
+    const beside = { type: "command", command: "echo beside" };
+    const codex = json(fresh, ".codex/hooks.json");
+    codex.hooks.SessionStart[1].hooks.unshift(beside);
+    fs.writeFileSync(path.join(fresh, ".codex/hooks.json"), JSON.stringify(codex));
+    assert.deepEqual([init(fresh), json(fresh, ".codex/hooks.json")], [[], codex], "a command put in Vibestack's group stays, beside Vibestack's");
+    const { unlinkWorktreeHook } = await import("../packages/vibestack/src/skill-links.ts");
+    unlinkWorktreeHook(fresh, () => {});
+    assert.deepEqual([json(fresh, ".codex/hooks.json"), [".agents/hooks.json", ".cursor/hooks.json"].map((file) => fs.existsSync(path.join(fresh, file)))], [{ hooks: { SessionStart: [{ hooks: [mine] }, { hooks: [beside] }] } }, [false, false]], "uninstalling takes out Vibestack's command and nothing else");
     const own = scratch({ ".claude/settings.json": "{}\n" });
     assert.ok(!init(own).includes(".claude/settings.json"));
     assert.equal(read(".claude/settings.json", own), "{}\n");
@@ -6019,8 +6051,19 @@ assert.equal((await other).status, 0);
     const manifestBefore = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { version: string; files: Record<string, string> };
     manifestBefore.files[obsoleteRel] = createHash("sha256").update(obsoleteBody).digest("hex");
     fs.writeFileSync(manifestPath, JSON.stringify(manifestBefore, null, 2) + "\n");
+    fs.writeFileSync(path.join(brownfield, "spec/lock.json"), JSON.stringify({ version: 1, specs: { "spec/index.md": { "Always nonnegative": ["prose", "quint"] } }, contracts: {}, unproved: {} }));
     const upgradeRes = await runCli(cli, brownfield, "upgrade", "--dry-run", "--from", path.join(project, "packages/vibestack"));
     assert.equal(upgradeRes.status, 0, upgradeRes.stdout + upgradeRes.stderr);
+    assert.match(upgradeRes.stderr, /^note: signOff now defaults to false: this project records reviews .*set "signOff": true in its vibestack\.json/m, "a project with recorded reviews and no signOff hears that check now records them");
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifestBefore, version: "0.3.1" }, null, 2) + "\n");
+    const toldUpgrade = await runCli(cli, brownfield, "upgrade", "--dry-run", "--from", path.join(project, "packages/vibestack"));
+    assert.equal(toldUpgrade.status, 0, toldUpgrade.stdout + toldUpgrade.stderr);
+    assert.doesNotMatch(toldUpgrade.stderr, /signOff now defaults/, "a project already past 0.3.0 was told before and is not told again");
+    fs.writeFileSync(manifestPath, JSON.stringify(manifestBefore, null, 2) + "\n");
+    fs.writeFileSync(path.join(brownfield, "vibestack.json"), JSON.stringify({ mode: "typescript", spec: { exclude: ["models", "product"] }, signOff: false }));
+    const chosenUpgrade = await runCli(cli, brownfield, "upgrade", "--dry-run", "--from", path.join(project, "packages/vibestack"));
+    assert.equal(chosenUpgrade.status, 0, chosenUpgrade.stdout + chosenUpgrade.stderr);
+    assert.doesNotMatch(chosenUpgrade.stderr, /signOff now defaults/, "a project that chose signOff is not told");
     assert.equal(read(".agents/skills/sync/SKILL.md", brownfield), "Custom user edit\n");
     assert.match(upgradeRes.stdout, /removed \(1\):.*\.agents\/skills\/obsolete-skill\/SKILL\.md/, upgradeRes.stdout);
     assert.doesNotMatch(upgradeRes.stdout, /my-custom/, "consumer custom skills are never treated as managed upstream assets");
@@ -6040,6 +6083,13 @@ assert.equal((await other).status, 0);
     const localUpgrade = await runCli(cli, catalogWs, "upgrade", "--dry-run", "--from", path.join(project, "packages/vibestack"));
     assert.equal(localUpgrade.status, 0, localUpgrade.stdout + localUpgrade.stderr);
     assert.match(localUpgrade.stdout, /catalog\.vibestack removed/, localUpgrade.stdout);
+    assert.doesNotMatch(localUpgrade.stderr, /signOff now defaults/, "a project without recorded reviews is not told");
+    fs.mkdirSync(path.join(catalogWs, "apps/web/spec"), { recursive: true });
+    fs.writeFileSync(path.join(catalogWs, "apps/web/spec/lock.json"), JSON.stringify({ version: 1, specs: { "spec/index.md": { "Always nonnegative": ["prose", "quint"] } }, contracts: {}, unproved: {} }));
+    const memberUpgrade = await runCli(cli, catalogWs, "upgrade", "--dry-run", "--from", path.join(project, "packages/vibestack"));
+    assert.equal(memberUpgrade.status, 0, memberUpgrade.stdout + memberUpgrade.stderr);
+    assert.match(memberUpgrade.stderr, /^note: signOff now defaults to false: apps\/web records reviews in its spec lock\.json/m, "a workspace package that checks its own spec tree is told by name");
+    fs.rmSync(path.join(catalogWs, "apps/web/spec"), { recursive: true });
     assert.match(localUpgrade.stdout, /apps\/web\/package\.json devDependencies\.vibestack -> file:/, localUpgrade.stdout);
     const defaultUpgrade = await runCli(cli, catalogWs, "upgrade", "--dry-run");
     assert.equal(defaultUpgrade.status, 0, defaultUpgrade.stdout + defaultUpgrade.stderr);
@@ -6200,6 +6250,171 @@ assert.equal((await other).status, 0);
     for (const name of ["outer", "inner"]) for (const file of ["HEAD", "index", "logs/HEAD"]) attempt(() => fs.utimesSync(path.join(moved, ".git/worktrees", name, file), twoHoursAgo, twoHoursAgo));
     const nested = JSON.parse(await vibestack(moved, "clean", "--apply", "--json"));
     assert.deepEqual([nested.worktrees.find((w: { path: string }) => path.basename(w.path) === "outer")?.class, fs.readFileSync(path.join(inner, "draft"), "utf8")], ["holds", "unsaved\n"], "a merged worktree that another worktree sits inside stays");
+  });
+
+  test("the hook link installs registers each git worktree add with who made it, as a config hook on git 2.54 or later and else a script only where none is, leaves another tool's hook where it is and names the line for it, runs the Vibestack the main worktree installed and never one that is not there, never fails git, asks an agent's session for a missing purpose with a command that needs no install, and uninstalls for good", { skip: process.platform === "win32" }, () => {
+    const cli = path.join(project, "packages/vibestack/src/spec.ts");
+    const home = scratch({});
+    const repo = path.join(scratch({}), "repo");
+    const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|CODEX_|GEMINI|GROK_|CURSOR_|FACTORY_|DROID_|AI_AGENT|GIT_)/i.test(name)));
+    Object.assign(env, { HOME: home, GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" });
+    const run = (cwd: string, command: string, args: string[], extra: NodeJS.ProcessEnv = {}, input = "") => spawnSync(command, args, { cwd, env: { ...env, ...extra }, encoding: "utf8", input });
+    const git = (cwd: string, args: string[], extra?: NodeJS.ProcessEnv) => run(cwd, "git", args, extra).status;
+    const vibestack = (cwd: string, args: string[], extra?: NodeJS.ProcessEnv) => {
+      const r = run(cwd, process.execPath, [cli, ...args], extra);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      return r.stdout;
+    };
+    const links = path.join(project, "packages/vibestack/src/skill-links.ts");
+    const linksFrom = (module: string, call: string, extra?: NodeJS.ProcessEnv) => run(repo, process.execPath, ["--input-type=module", "-e", `const m = await import(${JSON.stringify(pathToFileURL(module).href)}); process.stdout.write(String(${call}))`], extra).stdout;
+    const link = (extra?: NodeJS.ProcessEnv, module = links) => linksFrom(module, "m.linkProjectAgents(process.cwd())", extra);
+    const doctorSays = (extra?: NodeJS.ProcessEnv) => linksFrom(links, "m.worktreeHookStatus(process.cwd())?.detail", extra);
+    const realGit = run(home, "sh", ["-c", "command -v git"]).stdout.trim();
+    const gitAs = (version: string): NodeJS.ProcessEnv => {
+      const bin = scratch({});
+      fs.writeFileSync(path.join(bin, "git"), `#!/bin/sh\n[ "$1" = version ] && { echo "git version ${version}"; exit 0; }\nexec '${realGit}' "$@"\n`, { mode: 0o755 });
+      return { PATH: `${bin}${path.delimiter}${env.PATH}` };
+    };
+    const [before254, from254] = [gitAs("2.50.1"), gitAs("2.54.0")];
+    const [major, minor] = (/(\d+)\.(\d+)/.exec(run(home, "git", ["version"]).stdout) ?? []).slice(1).map(Number);
+    const configHooks = major > 2 || (major === 2 && minor >= 54);
+    const registered = /each `git worktree add` is registered/;
+    fs.mkdirSync(repo);
+    git(repo, ["init", "-q", "-b", "main"]);
+    git(repo, ["commit", "-q", "--allow-empty", "-m", "init"]);
+    const hooks = path.join(repo, ".git/hooks");
+    const launcher = path.join(repo, ".git/vibestack-hook");
+    const hookFiles = () => fs.readdirSync(hooks).filter((name) => name.startsWith("post-checkout")).sort();
+    const installed = path.join(repo, "node_modules/vibestack");
+    fs.mkdirSync(installed, { recursive: true });
+    for (const part of ["bin", "package.json"]) fs.cpSync(path.join(project, "packages/vibestack", part), path.join(installed, part), { recursive: true });
+    fs.symlinkSync(path.join(project, "packages/vibestack/src"), path.join(installed, "src"));
+    const log = path.join(home, "foreign.log");
+    const foreign = (line = "") => `#!/bin/sh\necho "$3" >> '${log}'\n${line}exit 3\n`;
+    fs.writeFileSync(path.join(hooks, "post-checkout"), foreign(), { mode: 0o755 });
+    assert.match(vibestack(repo, ["link"]), /vibestack-hook \(worktree hook launcher\)/);
+    assert.match(vibestack(repo, ["link"]), /already up to date/, "linking again changes nothing");
+    const working = read(".git/vibestack-hook", repo);
+    assert.ok(working.includes(`entry='${fs.realpathSync(repo)}/node_modules/vibestack/bin/spec.js'`), `the launcher runs the Vibestack the main worktree installed: ${working}`);
+    assert.deepEqual([hookFiles(), read(".git/hooks/post-checkout", repo)], [["post-checkout"], foreign()], "another tool's hook stays where it is, as it is");
+    if (!configHooks) {
+      const line = /or add `(.+)` to it$/.exec(doctorSays())?.[1];
+      assert.ok(line, doctorSays());
+      fs.writeFileSync(path.join(hooks, "post-checkout"), foreign(`${line}\n`));
+    }
+    assert.match(doctorSays(), registered);
+
+    const at = (name: string) => path.join(repo, ".claude/worktrees", name);
+    assert.equal(git(repo, ["worktree", "add", "-q", "-b", "feat", at("feat")], { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-1" }), 3, "the other hook's status stands");
+    assert.equal(fs.readFileSync(log, "utf8"), "1\n", "the other hook runs");
+    git(repo, ["worktree", "add", "-q", "--detach", path.join(repo, "../plain")]);
+    git(repo, ["worktree", "add", "-q", "-b", "grok", path.join(repo, "../grok")], { GROK_SESSION_ID: "g-1" });
+    const registry = () => JSON.parse(fs.readFileSync(path.join(repo, ".worktrees.json"), "utf8")).worktrees as Record<string, { branch?: string; purpose?: string; createdAt: string; createdBy: { agent: string; session?: string } }>;
+    const entry = (name: string) => Object.entries(registry()).find(([where]) => path.basename(where) === name)?.[1];
+    const made = () => Object.fromEntries(Object.entries(registry()).map(([where, { createdBy }]) => [path.basename(where), createdBy]));
+    assert.deepEqual(made(), { feat: { agent: "claude", session: "s-1" }, plain: { agent: "unknown" }, grok: { agent: "grok", session: "g-1" } });
+    assert.ok(Object.values(registry()).every(({ createdAt }) => Date.now() - Date.parse(createdAt) < 600_000), "each is registered as it is made");
+
+    const start = (cwd: string, host: string, input = "{}") => run(cwd, launcher, ["worktrees", "hook", "session-start", "--host", host], {}, input).stdout;
+    const asked = /^This worktree, .*feat on branch feat, has no purpose .* record what it is for: (.+) "<purpose>"$/.exec(start(at("feat"), "claude"))?.[1];
+    assert.ok(asked && !fs.existsSync(path.join(at("feat"), "node_modules")), start(at("feat"), "claude"));
+    assert.match(JSON.parse(start(at("feat"), "antigravity")).injectSteps[0].systemMessage.systemMessage, /has no purpose/);
+    start(path.join(repo, "../plain"), "codex", JSON.stringify({ session_id: "c-1" }));
+    assert.deepEqual(made().plain, { agent: "codex", session: "c-1" }, "a session started in a worktree nobody claimed records its agent");
+    fs.mkdirSync(path.join(at("feat"), "deep"));
+    const noted = run(path.join(at("feat"), "deep"), "sh", ["-c", `${asked} "prove the hook"`]);
+    assert.equal(noted.status, 0, `the command the hook asks for runs anywhere in a worktree with no install: ${noted.stderr}`);
+    assert.equal(entry("feat")?.purpose, "prove the hook");
+    assert.deepEqual([start(at("feat"), "claude"), start(at("feat"), "cursor"), start(repo, "claude")], ["", "{}", ""], "nothing to say once a purpose is recorded, or in the main worktree");
+    git(repo, ["worktree", "remove", "--force", at("feat")]);
+    git(repo, ["worktree", "add", "-q", "-b", "again", at("feat")], { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-2" });
+    assert.deepEqual(entry("feat"), { branch: "again", createdAt: entry("feat")?.createdAt, createdBy: { agent: "claude", session: "s-2" } }, "a worktree made again at the same path keeps nothing of the one before");
+
+    const bundled = path.join(scratch({}), "bundle/skill-links.ts");
+    fs.mkdirSync(path.dirname(bundled));
+    fs.copyFileSync(links, bundled);
+    fs.rmSync(launcher);
+    link({}, bundled);
+    assert.equal(read(".git/vibestack-hook", repo), working, "a program that bundled the link writes the launcher for the installed Vibestack, never for itself");
+    fs.rmSync(installed, { recursive: true });
+    assert.match(doctorSays(), /vibestack-hook runs a Vibestack that is not there: run `vibestack link`/);
+    const lost = run(repo, "git", ["worktree", "add", "-q", "-b", "lost", at("lost")]);
+    assert.deepEqual([lost.status, lost.stderr, entry("lost")], [3, "", undefined], "a launcher whose Vibestack is gone fails nothing and says nothing");
+    link({}, bundled);
+    assert.equal(read(".git/vibestack-hook", repo), working, "and with no Vibestack to name, the bundle leaves the launcher as it is");
+    link();
+    assert.ok(read(".git/vibestack-hook", repo).includes(`entry='${cli}'`), "the package's own link names itself where none is installed");
+    assert.match(doctorSays(), registered);
+
+    assert.match(vibestack(repo, ["worktrees", "hook", "uninstall"]), /removed: .*vibestack-hook, vibestack\.worktreeHook=false/);
+    assert.deepEqual([hookFiles(), fs.existsSync(launcher)], [["post-checkout"], false]);
+    assert.match(vibestack(repo, ["link"]), /already up to date/, "a clone that uninstalled it gets no hook again");
+    assert.deepEqual([linksFrom(links, "m.linkAgentHooks(process.cwd(), () => {}).length"), fs.existsSync(path.join(repo, ".codex/hooks.json"))], ["0", false], "nor an agent's SessionStart hook from init or upgrade");
+    assert.match(doctorSays(), /^off \(vibestack\.worktreeHook=false\)/);
+    git(repo, ["config", "--unset", "vibestack.worktreeHook"]);
+    fs.rmSync(path.join(hooks, "post-checkout"));
+    link();
+    assert.match(doctorSays(), registered);
+    fs.writeFileSync(path.join(repo, ".worktrees.json"), "{");
+    assert.equal(git(repo, ["worktree", "add", "-q", "-b", "broken", at("broken")]), 0, "a registry it cannot read never fails git");
+    fs.rmSync(path.join(repo, ".worktrees.json"));
+
+    link(before254);
+    const script = read(".git/hooks/post-checkout", repo);
+    assert.deepEqual([hookFiles(), script.includes("# vibestack-worktrees-hook\n")], [["post-checkout"], true], "before git 2.54 the hook is a script, written where there is none");
+    assert.match(doctorSays(before254), registered);
+    const preCommit = `#!/bin/sh\n"$(dirname "$0")/post-checkout.legacy" "$@"\n`;
+    fs.renameSync(path.join(hooks, "post-checkout"), path.join(hooks, "post-checkout.legacy"));
+    fs.writeFileSync(path.join(hooks, "post-checkout"), preCommit, { mode: 0o755 });
+    assert.deepEqual([link(before254), doctorSays(before254).replace(registered, "registered")], ["", "registered"], "pre-commit runs the copy it keeps, so that one counts");
+    fs.writeFileSync(path.join(hooks, "post-checkout.legacy"), "#!/bin/sh\n# vibestack-worktrees-hook\nexit 0\n");
+    assert.match(doctorSays(before254), /^not installed: run `vibestack link`$/);
+    assert.equal(link(before254), "post-checkout.legacy (worktree hook)");
+    assert.deepEqual([hookFiles(), read(".git/hooks/post-checkout.legacy", repo), read(".git/hooks/post-checkout", repo)], [["post-checkout", "post-checkout.legacy"], script, preCommit], "an older copy is made current where it is, and no hook is moved");
+    fs.renameSync(path.join(hooks, "post-checkout.legacy"), path.join(hooks, "post-checkout.old"));
+    assert.deepEqual([link(before254), hookFiles()], ["", ["post-checkout", "post-checkout.old"]]);
+    assert.match(doctorSays(before254), /post-checkout is another tool's and git before 2\.54 runs no hook beside it: .*or add `.+` to it$/, "a backup no hook manager runs is not counted");
+    fs.renameSync(path.join(hooks, "post-checkout.old"), path.join(hooks, "post-checkout.legacy"));
+
+    git(repo, ["config", "--remove-section", "hook.vibestack-worktrees"]);
+    assert.equal(link(from254), "hook.vibestack-worktrees (worktree hook),post-checkout.legacy (removed: the config hook runs in its place)");
+    assert.deepEqual([link(from254), hookFiles(), read(".git/hooks/post-checkout", repo), doctorSays(from254).replace(registered, "registered")], ["", ["post-checkout"], preCommit, "registered"], "from git 2.54 the hook is a config hook beside any script, and Vibestack's own script goes");
+    const command = run(repo, "git", ["config", "--get", "hook.vibestack-worktrees.command"]).stdout.trim();
+    const asGit254 = (cwd: string, extra?: NodeJS.ProcessEnv) => run(cwd, "sh", ["-c", `${command} "$@"`, command, "0".repeat(40), "HEAD", "1"], extra);
+    const codex = { CODEX_THREAD_ID: "c-2" };
+    git(repo, ["worktree", "add", "-q", "-b", "config", at("config")], codex);
+    const fired = asGit254(at("config"), codex);
+    assert.deepEqual([fired.status, fired.stdout + fired.stderr, made().config], [0, "", { agent: "codex", session: "c-2" }], "the config hook's command, run as git 2.54 runs it, registers the worktree");
+    fs.rmSync(launcher);
+    const gone = asGit254(at("config"));
+    assert.deepEqual([gone.status, gone.stdout + gone.stderr], [0, ""], "and with no launcher it fails nothing");
+    link(from254);
+    assert.match(vibestack(repo, ["worktrees", "hook", "uninstall"], from254), /removed: hook\.vibestack-worktrees, vibestack-hook, vibestack\.worktreeHook=false/);
+    assert.equal(git(repo, ["config", "--get", "hook.vibestack-worktrees.command"]), 1);
+
+    git(repo, ["config", "--unset", "vibestack.worktreeHook"]);
+    const tracked = `#!/bin/sh\nexit 0\n`;
+    fs.mkdirSync(path.join(repo, ".githooks"));
+    fs.writeFileSync(path.join(repo, ".githooks/post-checkout"), tracked, { mode: 0o755 });
+    git(repo, ["add", ".githooks"]);
+    git(repo, ["commit", "-qm", "hooks"]);
+    git(repo, ["config", "core.hooksPath", ".githooks"]);
+    link(before254);
+    const untouched = () => [fs.readdirSync(path.join(repo, ".githooks")), read(".githooks/post-checkout", repo), run(repo, "git", ["status", "--porcelain", "--", ".githooks"]).stdout];
+    assert.deepEqual(untouched(), [["post-checkout"], tracked, ""], "a tracked hooks directory is never touched");
+    assert.match(run(repo, process.execPath, [cli, "doctor"], before254).stdout, /worktree hook\s+core\.hooksPath is .*\.githooks and git before 2\.54 runs no hook beside it/);
+    const line = /or add `(.+)` to .*\.githooks\/post-checkout$/.exec(doctorSays(before254))?.[1];
+    fs.writeFileSync(path.join(repo, ".githooks/post-checkout"), `${tracked}${line}\n`);
+    assert.match(doctorSays(before254), registered, "the line doctor names, once added, is the hook");
+    git(repo, ["checkout", "-q", "--", ".githooks"]);
+    fs.mkdirSync(path.join(repo, ".husky/_"), { recursive: true });
+    git(repo, ["config", "core.hooksPath", ".husky/_"]);
+    assert.match(doctorSays(before254), /or add `.+` to .*\.husky\/post-checkout$/, "husky's own hooks are beside the directory git runs");
+    fs.writeFileSync(path.join(repo, ".husky/post-checkout"), `${line}\n`);
+    assert.match(doctorSays(before254), registered);
+    git(repo, ["config", "core.hooksPath", ".githooks"]);
+    assert.equal(link(from254), "hook.vibestack-worktrees (worktree hook)");
+    assert.deepEqual([untouched(), doctorSays(from254).replace(registered, "registered")], [[["post-checkout"], tracked, ""], "registered"]);
   });
 
   test("custom spec.dir accept/check round-trip with citations, -- separator for --timings, LPT flag validation, and watch no-loop on owner gen/", async () => {

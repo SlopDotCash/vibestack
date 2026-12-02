@@ -464,7 +464,11 @@ records what moved once nothing else fails, and lists it, in full, under
 record. On, each item fails `review` until a person reads it and runs `pnpm
 accept`, which checks again before it records anything, running only what
 changed since the last check; without it,
-`pnpm accept` only says that the check records the review.
+`pnpm accept` only says that the check records the review. `check --frozen`,
+for CI to run, records nothing: every item a check would record, an obsolete
+proof exception it would drop, and any other change it would make to
+`spec/lock.json` fails `review` instead, so the ledger on the branch is the
+one its author's check wrote.
 
 | What | Recorded in, under | Fingerprint of |
 |---|---|---|

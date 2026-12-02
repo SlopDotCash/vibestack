@@ -19,7 +19,7 @@ import { cleanCommand, worktreesCommand } from "./worktrees.ts";
 import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExploreCommand, startPhaseTimings } from "./commands.ts";
 import { formatUpgradeResult, initProject, linkAgents, upgradeProject, type InitOptions } from "./upgrade.ts";
 import { readSpecs, badSpecName, specFiles, specName, isStd, located, type Spec } from "./parse.ts";
-import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, pendingSpecs, moved, showPending, showRecorded, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
+import { citationLookup, pending, pendingKey, pendingContracts, acceptAllReviews, changesLedger, reviewedLock, pendingSpecs, moved, showPending, showRecorded, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
 import { dafnyVersion, entry, recall, remembered, store, certifyInstallation, collectGarbage, explainMisses, isActionEntry, openCache, withStableInstallation, type Memory } from "./cache.ts";
 import { generated, keepLast, mirrorGen, publishGen, typecheckAll, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
 import { simulation, type Simulation } from "./simulate.ts";
@@ -56,8 +56,8 @@ const SOURCES_CHANGED = "sources changed while the check ran";
 /** Whether a check's review can be recorded: every stage but review passed, every story has rules and every rule has Quint. */
 export const acceptable = (results: Result[]) => results.every((r) => r.ok || r.stage === "review") && !results.some((r) => !r.ok && /story has no rules|not formalized/.test(r.detail));
 
-/** The one most useful thing to do after a check, given what it found and whether the project signs off with `accept`. */
-export function nextStep(results: Result[], { signOff }: { signOff: boolean }): string {
+/** The one most useful thing to do after a check, given what it found, whether the project signs off with `accept`, and whether the check was `--frozen`. */
+export function nextStep(results: Result[], { signOff, frozen = false }: { signOff: boolean; frozen?: boolean }): string {
   const first = results.find((r) => !r.ok && r.stage !== "review");
   const about = first?.where ? ` (${first.where})` : "";
   if (first) {
@@ -80,7 +80,8 @@ export function nextStep(results: Result[], { signOff }: { signOff: boolean }): 
   if (results.every((r) => r.ok)) return "all green";
   if (!acceptable(results)) return "write the rules and Quint the review items ask for, then run `pnpm check` again";
   if (results.some((r) => !r.ok && r.stage === "review" && r.summary.startsWith(SOURCES_CHANGED))) return "a file the check read changed while it ran: run `pnpm check` again once nothing is editing";
-  return signOff ? "read each review item above; when prose and Quint agree, the user runs `pnpm accept`" : "read each review item above, then run `pnpm check` again, which records it";
+  if (signOff) return "read each review item above; when prose and Quint agree, the user runs `pnpm accept`";
+  return frozen ? "the lock.json in this checkout does not hold the review above: run `pnpm check` without --frozen, which records it, and commit the lock.json it writes" : "read each review item above, then run `pnpm check` again, which records it";
 }
 
 /** Take the project's lock for one check, accept or gen at a time; returns what releases it. A lock left by a process that has ended is taken over. */
@@ -224,10 +225,11 @@ const checkRuns = globalThis as typeof globalThis & { [CHECK_RUN]?: number };
  * entry is keyed by the tools and all the inputs it was computed from, so only
  * what changed since the last check or accept runs again. Where the project's
  * `signOff` is false, every check records the review as "reviews" does, once
- * every other stage passes. Only one check or accept runs in a project at a
- * time; another is refused.
+ * every other stage passes, unless `accept` is "frozen": that check, the one CI
+ * runs, records nothing and fails wherever it would have changed the ledger.
+ * Only one check or accept runs in a project at a time; another is refused.
  */
-export async function check(root: string, accept: false | "reviews" | "unproved" = false, log?: (result: Result) => void, mode: TestProfile = "normal"): Promise<{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string> }> {
+export async function check(root: string, accept: false | "frozen" | "reviews" | "unproved" = false, log?: (result: Result) => void, mode: TestProfile = "normal"): Promise<{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string> }> {
   // The tests stage names the project that is checking: checking it again from its tests, or from an owner's, which are
   // below it, would wait on its lock or rewrite the gen/ those tests read.
   const fromTests = process.env.SPEC_TESTS ? path.relative(process.env.SPEC_TESTS, fs.realpathSync(root)) : undefined;
@@ -271,7 +273,7 @@ export async function check(root: string, accept: false | "reviews" | "unproved"
       fs.rmSync(loaded, { recursive: true, force: true });
       await checkLocked(root, accept, loaded, report, mode, wrote, confirmReported, phases?.start);
       confirmReported();
-      return { ok: results.every((r) => r.ok), results, next: nextStep(results, { signOff }), wrote };
+      return { ok: results.every((r) => r.ok), results, next: nextStep(results, { signOff, frozen: accept === "frozen" }), wrote };
     } finally {
       phases?.finish();
       fs.rmSync(loaded, { recursive: true, force: true });
@@ -287,7 +289,7 @@ export async function check(root: string, accept: false | "reviews" | "unproved"
 /**
  * The proof stage, run while the simulations and the typechecks do: what it reports, in order, and the proposed ledger if it passes.
  */
-async function proofStage(root: string, memory: Memory, specs: Spec[], models: Model[], srcFiles: SrcFile[], accepted: Record<string, Accepted | undefined>, accept: false | "reviews" | "unproved", stopped: AbortSignal): Promise<{ results: Result[]; ledger?: Record<string, Accepted> }> {
+async function proofStage(root: string, memory: Memory, specs: Spec[], models: Model[], srcFiles: SrcFile[], accepted: Record<string, Accepted | undefined>, accept: false | "frozen" | "reviews" | "unproved", stopped: AbortSignal): Promise<{ results: Result[]; ledger?: Record<string, Accepted> }> {
   const results: Result[] = [];
   const said = (ok: boolean, summary: string, detail = "", where?: string, rules: Result["rules"] = []) =>
     results.push({ ok, stage: "proof", summary, detail, ...(where ? { where } : {}), ...(rules.length ? { rules } : {}) });
@@ -535,7 +537,7 @@ function observePhases(root: string): { start: StartPhase; finish: () => void } 
   };
 }
 
-async function checkLocked(root: string, accept: false | "reviews" | "unproved", loaded: string, log: (result: Result) => void, mode: TestProfile, wrote: Map<string, string>, confirmReported: () => void, observe?: StartPhase) {
+async function checkLocked(root: string, accept: false | "frozen" | "reviews" | "unproved", loaded: string, log: (result: Result) => void, mode: TestProfile, wrote: Map<string, string>, confirmReported: () => void, observe?: StartPhase) {
   const generated = observe?.("generation");
   const { seed } = profile(mode);
   let allOk = true;
@@ -547,10 +549,12 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
    * reads them as a check does, since each is keyed by everything that decides it; only a nightly check recomputes.
    */
   const memory: Memory = { root, fresh: mode === "nightly", used: new Set() };
-  /** Whether this run records the review once everything else passes: `accept`'s sign-off, or any check where the project needs none. */
-  const records = accept === "reviews" || !config.signOff;
+  /** Whether this run, but for `--frozen`, records the review once everything else passes: `accept`'s sign-off, or any check where the project needs none. */
+  const recordable = accept === "reviews" || !config.signOff;
+  const frozen = accept === "frozen";
+  const records = recordable && !frozen;
   /** Whether this run reads the sources again before it writes the ledger, to refuse a record of files that changed under it. */
-  const guards = records || !!accept;
+  const guards = records || accept === "unproved";
   let specs: Spec[];
   let srcFiles: SrcFile[];
   const proofInputs = () => proofFiles(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]);
@@ -728,7 +732,7 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
   const review = (ok: boolean, summary: string, detail = "", where?: string, rules: Result["rules"] = []) =>
     report({ ok, stage: "review", summary, detail, ...(where ? { where } : {}), ...(rules.length ? { rules } : {}) });
   /** What a check records without a sign-off stays in its output, to be read in the diff; `accept` shows it before. */
-  const recorded = (detail: string) => (accept ? "" : detail);
+  const recorded = (detail: string) => (accept === "reviews" ? "" : detail);
   const moves = todos.some(({ todo }) => todo.length) || contractsToDo.length > 0 || removedSpecs.length > 0 || JSON.stringify(ledger ?? lock.unproved) !== JSON.stringify(lock.unproved);
   if (guards && (accept || moves)) {
     try {
@@ -756,9 +760,11 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
     if (recordExceptions || removed.length) report({ ok: true, stage: "proof", summary: `${path.relative(root, ledgerFile(root))}: ${added.length} added, ${removed.length} removed`,
       detail: [...added.map(line("+")), ...removed.map(line("-"))].join("\n") });
   }
-  const why = !records ? "then run `pnpm accept`" : !allOk ? "nothing was recorded: fix the stages above first" : "every story needs rules and every rule a quint block before anything can be recorded";
+  const ledgerPath = path.relative(root, ledgerFile(root));
+  const why = !recordable ? "then run `pnpm accept`" : !allOk ? "nothing was recorded: fix the stages above first"
+    : !formal ? "every story needs rules and every rule a quint block before anything can be recorded"
+    : `which a check with --frozen does not record: run \`pnpm check\` and commit ${ledgerPath}`;
   if (ledger && !record && accept !== "unproved") {
-    const ledgerPath = path.relative(root, ledgerFile(root));
     for (const [unit, was] of Object.entries(lock.unproved)) {
       const stillUnproved = new Set(ledger[unit]?.unproved);
       const obsolete = was.unproved.filter((x) => !stillUnproved.has(x));
@@ -785,6 +791,13 @@ async function checkLocked(root: string, accept: false | "reviews" | "unproved",
     if (record && todo.length) review(true, `${src}: recorded as reconciled: ${todo.map((t) => t.where).join("; ")}`, recorded(items(todo, "The contracts, in full", showRecorded)), src);
     else if (todo.length) review(false, `${src}: ${todo.length} contract(s) to reconcile, ${why}`, items(todo, "The contracts, in full"), src);
     else if (all) review(true, `${src}: the //@ contracts of all ${all} proved files reconciled`, "", src);
+  }
+  if (frozen && recordable && allOk && formal) {
+    const next = reviewedLock(root, specs, srcFiles, { ...lock, unproved: ledger ?? lock.unproved });
+    const differs = (now: Record<string, unknown>, was: Record<string, unknown>) =>
+      [...new Set([...Object.keys(now), ...Object.keys(was)])].filter((key) => JSON.stringify(now[key]) !== JSON.stringify(was[key]));
+    const entries = [...differs(next.specs, lock.specs), ...differs(next.contracts, lock.contracts), ...differs(next.unproved, lock.unproved)];
+    if (changesLedger(root, next)) review(false, `${ledgerPath}: a check would rewrite it, ${why}`, indent(entries.length ? entries.join("\n") : "the file is missing or laid out otherwise"), ledgerPath);
   }
   reviewed?.();
 }
@@ -875,13 +888,13 @@ function showMisses({ entries, misses, parts }: ReturnType<typeof explainMisses>
 
 /** Every command: what follows its name, and what it does. */
 const COMMANDS = [
-  ["check", "[<directory>] [--json] [--nightly] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --timings prints phase durations"],
+  ["check", "[<directory>] [--json] [--nightly] [--frozen] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --frozen records nothing and fails where the check would change spec/lock.json, as CI runs it; --timings prints phase durations"],
   ["watch", "[<directory>]", "write gen/ whenever spec/ changes, and check again whenever spec/, src/, test/ or tsconfig.json changes"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
   ["accept", "[<directory>] [unproved] [--timings]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
   ["init", "[<directory>] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
-  ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks (postinstall-safe)"],
+  ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe)"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
   ["doctor", "[<directory>] [--install-dafny]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, skills, and manifest"],
   ["cache why", "[<directory>] [--json]", "say which part of each key changed where a result was produced again"],
@@ -894,7 +907,7 @@ const COMMANDS = [
   ["stories", "gen [--watch] [--check]", "generate component stories"],
   ["tokens", "build|check|apply", "build, check or change design tokens"],
   ["tasks", "[<task>…]", "run the workspace's tasks through Turborepo and its cache"],
-  ["worktrees", "[--json] | add <name> --purpose <text> [--base <ref>] | note <path> <purpose>", "list this repository's worktrees with their class, size and purpose, or add one or record why it exists"],
+  ["worktrees", "[--json] | add <name> --purpose <text> [--base <ref>] | note <path> <purpose> | hook uninstall", "list this repository's worktrees with their class, size and purpose, add one, record why it exists, or remove the hooks that register them"],
   ["clean", "[--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]", "show what stale worktrees and agent leftovers take; --apply removes them"],
   ["remote", "<command>", "run this repository's builds, tests, checks and dev servers on remote boxes; `remote help` lists its commands"],
 ];
@@ -1270,7 +1283,7 @@ export async function main(argv = process.argv.slice(2)) {
       return;
     }
     const options: Record<string, string[]> = {
-      check: ["--json", "--nightly", "--timings"],
+      check: ["--json", "--nightly", "--frozen", "--timings"],
       gen: ["--if-valid"],
       accept: ["unproved", "--timings"],
       watch: [],
@@ -1301,10 +1314,10 @@ export async function main(argv = process.argv.slice(2)) {
       }
     } else if (command === "accept" && takes([], ["--timings"]) && !loadConfig(root).signOff) {
       console.log("sign-off is off for this project: `pnpm check` records the review once every other stage passes, so there is nothing to accept. Set \"signOff\": true in the project's configuration (vibestack.json, or \"vibestack\" in package.json) to sign off each review with `pnpm accept`.");
-    } else if ((command === "check" && args.every((arg) => ["--json", "--nightly", "--timings"].includes(arg))) || (command === "accept" && takes([], ["unproved"], ["--timings"], ["unproved", "--timings"], ["--timings", "unproved"]))) {
+    } else if ((command === "check" && args.every((arg) => options.check.includes(arg))) || (command === "accept" && takes([], ["unproved"], ["--timings"], ["unproved", "--timings"], ["--timings", "unproved"]))) {
       const json = args.includes("--json");
       const timings = args.includes("--timings");
-      const accept = command === "check" ? false : args.includes("unproved") ? "unproved" : "reviews";
+      const accept = command === "check" ? args.includes("--frozen") && "frozen" : args.includes("unproved") ? "unproved" : "reviews";
       const finishTimings = timings ? startPhaseTimings() : undefined;
       try {
         const { ok, results, next, wrote } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");
