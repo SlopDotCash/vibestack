@@ -572,14 +572,31 @@ const refValue = (cwd: string, ref: string) => {
   return out.status === 0 ? out.stdout.trim() : null;
 };
 
-/** Makes the box's repository for `run` when it has none; true when it did. */
+/**
+ * Makes the box's repository for `run` when it has none; true when this process did. It is made aside and
+ * renamed into place, so two first runs at once never both write its config, and none sees it half made.
+ */
 async function ensureRepo(bare: string): Promise<boolean> {
   if (fs.existsSync(path.join(bare, "HEAD"))) return false;
-  fs.mkdirSync(bare, { recursive: true });
-  await git(bare, ["init", "-q", "--bare"]);
-  await git(bare, ["config", "gc.auto", "0"]);
-  await git(bare, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
-  return true;
+  const init = async (dir: string) => {
+    await git(dir, ["init", "-q", "--bare"]);
+    await git(dir, ["config", "gc.auto", "0"]);
+    await git(dir, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
+  };
+  const aside = `${bare}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.new`;
+  fs.mkdirSync(aside, { recursive: true });
+  try {
+    await init(aside);
+    fs.renameSync(aside, bare);
+    return true;
+  } catch {
+    if (fs.existsSync(path.join(bare, "HEAD"))) return false;
+    // What an older agent left half made: finished in place, as it would have.
+    await init(bare);
+    return true;
+  } finally {
+    fs.rmSync(aside, { recursive: true, force: true });
+  }
 }
 
 /**

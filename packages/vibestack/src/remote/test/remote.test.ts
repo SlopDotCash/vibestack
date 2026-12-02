@@ -1455,7 +1455,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
       before: 'case "$*" in "bash -s --"*) echo bootstrap >> "$BOX/bootstraps"; cat > /dev/null; sleep 2; echo ok; exit 0 ;; esac',
     });
     const [one, two] = [client("echo one"), client("echo two")];
-    expect([await one.code, one.said.out, await two.code, two.said.out]).toEqual([0, "one\n", 0, "two\n"]);
+    expect([await one.code, one.said.out, (await one.code) === 0 ? "" : one.said.err, await two.code, two.said.out, (await two.code) === 0 ? "" : two.said.err]).toEqual([0, "one\n", "", 0, "two\n", ""]);
     expect(read(home, "bootstraps")).toBe("bootstrap\n");
   }, 300_000);
 
