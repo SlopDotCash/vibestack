@@ -120,8 +120,9 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   command (a script named `dev`, `start`, `serve`, `preview`, `studio`, `storybook` or
   `watch`, or one with `commands.<script>.watch`) has its ports forwarded and stops when
   you kill it. Any other command that never ends (`pnpm exec vite`, `vsr node server.js`)
-  keeps running on the box after you kill it, until it has been idle 10 minutes with no
-  client: stop it with `vsr cancel`.
+  keeps running on the box after you kill it: a server listening on a port until it has
+  written nothing for 10 minutes with no client, anything else until its stall window or
+  its timeout ends it. Stop it with `vsr cancel`.
 - `[remote] ... reserved by N run(s)` and `reconnecting` mean the command is queued for
   memory or still running: wait, do not interrupt or rerun it.
 - Exit code 75 is the runner's, never the command's. The `[remote]` line before it
