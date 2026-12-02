@@ -90,6 +90,8 @@ const TICK_MS = 10;
 const CHECK_MS = Math.min(5000, Math.max(50, LEASE_MS / 4));
 /** A check that comes this much later than due finds the box was suspended (a stop and resume that kept its memory), not idle. */
 const SUSPENDED_MS = 12 * CHECK_MS;
+/** A scoped command that fails within this long may never have started: the box went down under it. */
+const SCOPE_FAILS_MS = 10_000;
 /** Until the start frame arrives only the unconfirmed rule and the bound on preparing apply. */
 const STARTING: Lifetime = { kind: "result", ceilingMs: Infinity, stallMs: Infinity };
 
@@ -1371,6 +1373,8 @@ async function serve(session: Session) {
   await syncing;
   const warm = await warming.report;
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
+  // A box that went down between the last look and the spawn fails the scope at once: nothing ran, and the client wakes the box.
+  if (scoped && exitCode !== 0 && !session.cancelled && Date.now() - startedRun < SCOPE_FAILS_MS && down()) return;
   const written = readAccounting(accounting);
   const measured: ScopeMemory = { peak: Math.max(written.peak, polled.peak), oomKills: Math.max(written.oomKills, polled.oomKills) };
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
