@@ -302,7 +302,14 @@ pure def sometimesBuilding(s: Session): bool = s.job == Building
 ## Story: Preview the app
 
 > As a spec author, I want to run the application the specs describe beside
-> the studio, so that I see what I am building while I build it.
+> the studio, and open it on a phone, a simulator or an emulator, so that I
+> see what I am building while I build it, where it will be used.
+
+The studio finds the app wherever it answers on this computer, whoever
+started it, and shows how a device opens it: its address on this computer's
+network and a QR code of it while it answers there, and otherwise the
+project's commands that serve it to a phone or open it in a simulator or an
+emulator. The studio never puts the app on the network itself.
 
 ### The app can be started and stopped whenever, beside any job
 

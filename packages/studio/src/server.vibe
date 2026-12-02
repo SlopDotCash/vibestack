@@ -10,6 +10,7 @@ import { ChildProcess } from "effect/process"
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner"
 import { Machine, enabled, machine } from "../gen/index.effect.vibe"
 import type { Event, Session } from "../gen/index.ts"
+import { deviceView } from "./device.ts"
 import { promptFor } from "./doc.ts"
 import {
   PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, closePreview, closeTreeMeta, createServer, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
@@ -571,6 +572,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
     handle: effect (method: string, route: string, request: HttpServerRequest.HttpServerRequest, allowedOrigins: readonly string[]) => {
       if (route === "/api/events") return HttpServerResponse.stream(events, { contentType: "text/event-stream", headers: { "cache-control": "no-store", connection: "keep-alive" } })
       if (method === "GET" && route === "/api/project") return json(200, try snapshot())
+      if (method === "GET" && route === "/api/device") return json(200, try tryPromise({ try: () => deviceView(root, app.url), catch: (e) => new Refused({ status: 500, message: messageOf(e) }) }))
       if (method !== "POST") return try handleReadOnlyGet(tree, slot, method, route, allowedOrigins)
       if (route === "/api/prototypes/notes") {
         const body = try parseJsonBody(request, PROTO_NOTES_MAX_BYTES)

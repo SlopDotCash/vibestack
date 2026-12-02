@@ -79,8 +79,8 @@ effect function browse(url: string) {
   return { page, on: <A>(f: () => Promise<A>) => tryPromise(f) }
 }
 
-/** An app at its boundary: a development server that says where it serves, as Vite does, and answers every request. */
-const APP = `require("node:http").createServer((_, res) => res.end("door app")).listen(0, "127.0.0.1", function () { console.log("  Local: http://localhost:" + this.address().port + "/") })`
+/** An app at its boundary: a development server that says where it serves and which folder, as Vite with `vibestack/vite` does, and answers every other request. */
+const APP = `require("node:http").createServer((req, res) => res.end(req.url === "/__vibestack/app-dir" ? process.cwd() : "door app")).listen(0, "127.0.0.1", function () { console.log("  Local: http://localhost:" + this.address().port + "/") })`
 
 describe.concurrent("Studio through its server, its files and a browser", () => {
   it.live('a spec is published with its origins, checked, and synced by an agent (spec/index.md, "Story: Edit, then publish"; spec/index.md, "Story: Sync with an agent")', effect () => { provide services { try scoped(effect {
@@ -249,14 +249,23 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
   it.live('the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, "Story: Preview the app"; spec/index.md, "Story: Build the app"; spec/index.md, "Story: Check")', effect () => { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
     const root = try scratch({ "spec/index.md": "# Door\n", "app.js": APP, "package.json": JSON.stringify({
-      name: "door", scripts: { start: "node app.js", build: "node -e \"require('node:fs').writeFileSync('built.txt', 'door')\"" },
+      name: "door", scripts: { start: "node app.js", cli: "node -e 0", build: "node -e \"require('node:fs').writeFileSync('built.txt', 'door')\"" },
     }) })
-    const { send, post, project, settled } = try studioOn(root)
+    const { get, send, post, project, settled } = try studioOn(root)
     // spec/index.md, "The app can be started and stopped whenever, beside any job": the project's start script runs,
     // says where it serves, and keeps serving while a check runs.
     const startedApp = (try post("app", { start: true })).status
     const serving = try until(project, (p) => Boolean(p.app.url), (p) => p.app)
     const page = try send(HttpClientRequest.get(serving.app.url!))
+    // spec/index.md, "Story: Preview the app": the studio finds the app on this computer alone, and offers the project's
+    // commands that serve it to a phone or open it in a simulator or an emulator.
+    const device = (try get("/api/device")).body
+    const opens = (flags: string) => `pnpm cli device${flags} --app .`
+    try check(() => assert.deepStrictEqual(device, { local: serving.app.url, commands: [
+      { device: "phone", command: opens("") },
+      ...(device.commands.some((c: { device: string }) => c.device === "ios") ? [{ device: "ios", command: opens(" --ios --host 127.0.0.1") }] : []),
+      { device: "android", command: opens(" --android --host 127.0.0.1") },
+    ] }))
     const checkBeside = (try post("check", {})).status
     // spec/index.md, "Running the app changes nothing else"
     const beside = try project()
