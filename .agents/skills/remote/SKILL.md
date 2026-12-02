@@ -127,9 +127,10 @@ it runs:
   command (`pnpm install`, `pnpm add`) skips them unless `node_modules` came
   from another Node or store. Worktrees on a box share one pnpm store, one
   Turbo local cache and one per-repo spec pool in `<laptop home>/.vibestack-depot`
-  (plus cross-box spec packs when `boxToken` is set). After a repository's
-  first setup on boat, a template is saved in the background so new worktrees
-  start warm; `template` saves a fresh one.
+  (plus cross-box spec packs when `boxToken` is set). On boat, new worktrees
+  start from the repository's image, saved in the background after a green run
+  when it has fallen behind (at most every 6 hours); `template --refresh` saves
+  one now, and `status` and `doctor` show its age and the last save's failure.
 - **Dev servers.** Ports the command listens on are forwarded to `localhost`,
   on the same port when it is free here, else that port plus 1000 or any
   free one, and announced as
@@ -171,11 +172,11 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `no remote provider is configured`, `add a provider first` | `add boat` or `add ssh <host>` |
 | `not inside a git worktree` | run it inside one |
 | `no box available: box bootstrap failed: …` (exit 75) | retrying will not help: give the SSH box passwordless sudo, or git, curl and xz, and use x86_64 for Dafny |
-| `setup failed with exit N` | fix `remote.setup` |
+| `setup failed with exit N` (or `provision`, `start`) | fix that command in `remote.setup`, `provision` or `start` |
 | `out of memory: … hit its … limit` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) |
 | `out of memory: the box … is too small` | the plan or the command's limit must change: report it |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
-| `stopped: no CPU used and nothing written for N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
+| `stopped: nothing written and under N s of CPU used in N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
 | `the shared cache at … does not accept this machine's boxToken` | deploy the cache worker with `CACHE_BOX_TOKEN` set to that token |
 | `cannot run X in …` (exit 127 or 126) | the program is not on the box's PATH |
 | `kept your local edits to …` | yours stayed; compare with the box's copy it names |

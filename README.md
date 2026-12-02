@@ -338,8 +338,8 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   on the same port when it is free here, and printed as `[remote] http://localhost:PORT`.
   A check's, build's or test's servers are never forwarded.
 - **Secrets.** Ignored files matching `include` (default `.env`, `.env.*`, `.dev.vars`)
-  travel with the worktree (and so into a boat template saved from it, which stays
-  private to your account); variables named in `env` are copied from your shell, and an
+  travel with the worktree (and so into the repository's image saved from it, which
+  stays private to your account); variables named in `env` are copied from your shell, and an
   `env` entry `NAME=value` sets the variable for every command whatever your shell holds
   (`VITEST_MAX_WORKERS=2`).
   `~/.config/vibestack/turbo-cache.json` is copied to each box, so boxes share the
@@ -380,8 +380,10 @@ The project commits what it needs, never where it runs:
 a worktree runs only the commands it has not yet run against the current lockfile and
 `setupInputs` (files inside submodules included), so appending a command runs just that
 one. `provision` installs what the box needs: it runs when its commands change, when it
-has not run against the lockfiles among `setupInputs`, or when a tool it installed is
-gone, and not again because the box stopped and resumed. `start` runs once per boot of
+has not run against the lockfiles among `setupInputs` and the files among
+`provisionInputs` (default `**/vibestack/doctor.ts`, which decides what the Dafny install
+holds), or when a tool it installed is gone, and not again because the box stopped and
+resumed. `start` runs once per boot of
 the box in each worktree, after both: the commands that start what the project needs
 running, such as a local database, which no stop survives. An install command (`pnpm
 install`, `pnpm add`) is its own setup, and neither runs before it. Commands run on the
@@ -400,7 +402,7 @@ repository `vsr runs`, `vsr attach`, `vsr cancel` and `vsr pull` are the same as
 
 | Command | Does |
 |---|---|
-| `status` | the worktree's sandbox and plan, the box's memory, load and running commands; never starts a sandbox |
+| `status` | the worktree's sandbox, plan and image, the box's memory, load and running commands; never starts a sandbox |
 | `stats [--write]` | peak memory per command and suggested limits |
 | `doctor` | checks the client, plan, box and memory limits end to end |
 | `shell` | opens a shell in the worktree on its box |

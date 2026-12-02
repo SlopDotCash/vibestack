@@ -93,8 +93,8 @@ debugging one.
 - **What the project needs** goes in `vibestack.json` `remote`, never where it runs:
   `memoryGb`, `cpus`, `commands.<script>` (`memoryGb`, `cpus`, `watch`, `local`,
   `timeoutMinutes`, `stallMinutes`), `include`, `outputs`, `lazyOutputs`, `env` (a name
-  to copy from the shell, or `NAME=value`), `setup`, `setupInputs`, `provision`, `start`,
-  `node`, `timeoutMinutes`, `stallMinutes` and `detachHours`.
+  to copy from the shell, or `NAME=value`), `setup`, `setupInputs`, `provision`,
+  `provisionInputs`, `start`, `node`, `timeoutMinutes`, `stallMinutes` and `detachHours`.
   Unknown keys are ignored when commands run, so run `vibestack-remote doctor` after
   editing the block; it checks it only in an enabled repository.
 - **An agent that itself runs in a cloud container** (Codex cloud, Claude Code on the
@@ -130,11 +130,11 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
     after a tool timeout or a closed terminal ended the client): run the same command
     again, or `vsr attach`, as often as it takes, until it returns the command's own
     exit code; each time prints the run's last 400 lines. A long check under a short
-    tool timeout exits 75 many times; that is never a failure to report. Change no file in the worktree in between: the same
-    command on changed, added or deleted files (ignored files apart; a commit of the
-    same files changes nothing) is a new run that starts from the beginning and stops
-    the one in progress (`[remote] replaced run ...`), so write logs outside the
-    worktree. `vsr attach` follows the run whatever the files are now and prints all
+    tool timeout exits 75 many times; that is never a failure to report. Change no
+    file in the worktree in between: the same command on changed, added or deleted
+    files (ignored files apart; a commit of the same files changes nothing) is a new
+    run that starts from the beginning and stops the one in progress (`[remote]
+    replaced run ...`), so write logs outside the worktree. `vsr attach` follows the run whatever the files are now and prints all
     its output (`vsr attach --tail 200`: its last 200 lines).
     `vsr runs` lists the worktree's runs and `vsr cancel` stops one; neither starts or
     resumes a sandbox.
@@ -148,9 +148,9 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
 - `[remote] the box cannot keep itself on` means the box stays on only while a command is
   connected to it: after an exit 75, run the same command again at once, each time, until
   it ends.
-- `[remote] setup failed` means a command of `remote.setup`, `provision` or `start` in
-  `vibestack.json` failed: the `[remote] setup:`, `provision:` or `start:` line before
-  its output names the command to fix.
+- `[remote] setup failed`, `provision failed` or `start failed` means a command of
+  `remote.setup`, `provision` or `start` in `vibestack.json` failed: the `[remote]
+  setup:`, `provision:` or `start:` line before its output names the command to fix.
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
   `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
   is too small, the boat plan or the command's limit must change: report it.
