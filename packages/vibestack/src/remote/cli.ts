@@ -43,7 +43,7 @@ its box; files the command writes come back; ports are forwarded to localhost.
   runs                      this worktree's runs on its box: live ones and finished ones not yet collected
   attach [run] [--tail N]   follow a run to its end, files and exit code included (default: the newest
                             live one); --tail N starts from its last N output lines
-  cancel [run]              stop a run on the box (default: the newest live one), or drop a finished one
+  cancel [run]              stop a run on the box (default: the newest live one); naming a finished one drops it
   template                  boat: save this worktree's warmed sandbox as the repository's template
   stop | destroy            boat: stop or delete this worktree's sandbox
   gc [--yes]                boat: delete sandboxes whose local worktree is gone; --yes also
@@ -495,24 +495,25 @@ async function runs(cwd: string): Promise<number> {
   return 0;
 }
 
-/** The run `id` names, else the newest live run, else the newest one. */
-async function pickJob(worktree: Worktree, id: string | undefined) {
+/** The run `id` names, else the newest live run, else (to follow one, never to drop one) the newest finished run. */
+async function pickJob(worktree: Worktree, id: string | undefined, orFinished: boolean) {
   const jobs = await boxJobs(worktree);
-  const job = id ? jobs.find((candidate) => candidate.runId === id) : jobs.findLast((candidate) => candidate.phase !== "finished") ?? jobs.at(-1);
-  if (!job) throw new Error(id ? `the box has no run ${id} for this worktree; \`vibestack-remote runs\` lists them` : "the box has no runs for this worktree");
-  return job;
+  const job = id ? jobs.find((candidate) => candidate.runId === id) : jobs.findLast((candidate) => candidate.phase !== "finished") ?? (orFinished ? jobs.at(-1) : undefined);
+  if (job) return job;
+  if (id) throw new Error(`the box has no run ${id} for this worktree; \`vibestack-remote runs\` lists them`);
+  throw new Error(jobs.length ? "no run of this worktree is live; `vibestack-remote cancel <run>` drops a finished one" : "the box has no runs for this worktree");
 }
 
 async function attach(args: string[], cwd: string): Promise<number> {
   const worktree = requireWorktree(cwd);
   const tail = option(args, "--tail");
   if (tail !== undefined && !/^\d+$/.test(tail)) throw new Error("--tail takes a number of lines");
-  return attachJob(worktree, await pickJob(worktree, args[0]), tail === undefined ? undefined : Number(tail));
+  return attachJob(worktree, await pickJob(worktree, args[0], true), tail === undefined ? undefined : Number(tail));
 }
 
 async function cancel(args: string[], cwd: string): Promise<number> {
   const worktree = requireWorktree(cwd);
-  const job = await pickJob(worktree, args[0]);
+  const job = await pickJob(worktree, args[0], false);
   const stopped = await cancelJob(worktree, job.runId);
   console.log(stopped ? `${job.phase === "finished" ? "dropped" : "stopping"} ${job.runId} (${job.argv.join(" ")})` : `${job.runId} had already ended`);
   return 0;

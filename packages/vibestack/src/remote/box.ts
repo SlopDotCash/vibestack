@@ -198,7 +198,7 @@ class Session {
 
   /** Stops the job by its Lifetime, a cancel or a newer start, saying why. */
   stop(reason: StopReason | StopWhy) {
-    if (this.cancelled) return;
+    if (this.cancelled || this.servedAt !== null) return;
     this.discard ||= reason === "orphaned";
     this.say(`[remote] ${stopLine(reason, this.run)}\n`);
     this.cancel();
@@ -313,18 +313,22 @@ class Session {
       return;
     }
     if (this.cancelled) return;
-    this.sampleCpu();
+    this.sampleProgress();
     const clock = { startedAt: this.startedAt, lastClientAt: this.lastClientAt, lastProgressAt: this.lastProgressAt, confirmed: this.isConfirmed };
     const verdict = judge(clock, this.run?.needs.lifetime ?? STARTING, Date.now());
     if (verdict.kind === "stop") this.stop(verdict.reason);
   }
 
-  /** Progress is CPU time gained by any of the job's processes, or output (see send). */
-  private sampleCpu() {
+  /**
+   * Progress is CPU time gained by any of the job's processes, or output (see send).
+   * A job with no process yet waits on its client's push or on the box's memory:
+   * until it has one, a linked client is progress too.
+   */
+  private sampleProgress() {
     const table = processes();
     let cpu = 0;
     for (const sid of this.children) for (const p of members(sid, table).values()) cpu += p.cpu;
-    if (cpu !== this.cpu) this.lastProgressAt = Date.now();
+    if (cpu !== this.cpu || (this.children.size === 0 && this.link)) this.lastProgressAt = Date.now();
     this.cpu = cpu;
   }
 
@@ -339,8 +343,9 @@ class Session {
     if (this.servedAt !== null && (this.byeSeen || !this.link)) this.markReleased();
   }
 
+  /** Records the job for other processes, unless one of them has forgotten it (`vibestack-remote cancel` of a finished job). */
   private save() {
-    if (this.closed) return;
+    if (this.closed || !fs.existsSync(jobDir(this.runId))) return;
     const run = this.run;
     const info: JobInfo | null = run && this.starter
       ? { job: run.job, key: run.key, script: run.script, argv: run.argv, state: run.state, kind: run.needs.lifetime.kind, client: this.starter }

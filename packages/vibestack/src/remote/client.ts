@@ -429,7 +429,8 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
     if (name === "SIGTERM" && needs.lifetime.kind === "result" && welcomed) {
       leaving = "detach";
       toBox({ t: "detach" });
-      setTimeout(interrupt, 3000).unref();
+      if (link) setTimeout(interrupt, 3000).unref();
+      else interrupt();
       return;
     }
     leaving = "cancel";
@@ -486,7 +487,7 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   }
   let outcome: Attempt | null = null;
   for (;;) {
-    const end = await Promise.race([connect(), whenInterrupted.then(() => null)]);
+    const end = interrupted ? null : await Promise.race([connect(), whenInterrupted.then(() => null)]);
     const over = Boolean(ending.record || ending.fatal);
     if (end?.taken) { outcome = { kind: "left", message: `another client attached to run ${runId}; \`${label}\` keeps running there. Run the same command again to pick it up.` }; break; }
     if (leaving === "detach") { outcome = { kind: "left", message: `detached: \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.` }; break; }
@@ -501,7 +502,8 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
     if (!welcomed && Date.now() > outage + 20_000) { outcome = { kind: "unreachable", detail }; break; }
     // With the result here, an undelivered bye only leaves the job for a later run to collect.
     if (over && Date.now() > outage + 60_000) break;
-    if (reconnects === 0) {
+    if (over) debug("the link closed before bye; reconnecting to release the run");
+    else if (reconnects === 0) {
       note(welcomed ? `connection to the box dropped (${detail}); \`${label}\` keeps running there. Reconnecting` : `could not reach the box (${detail}); retrying`);
       toldAt = Date.now();
     } else if (Date.now() - toldAt >= 5 * 60_000) {
