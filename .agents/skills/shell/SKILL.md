@@ -158,7 +158,11 @@ A module that exports a component exports nothing else, or Fast Refresh reloads
 the whole page: the lint's `react-refresh/only-export-components` enforces it.
 In `src/main.tsx`, preserve `createRoot` on `import.meta.hot.data` and call
 `runtime.dispose()` inside `import.meta.hot.dispose` so HMR never duplicates
-roots or leaks Effect fibers, SSE streams, or locks. For native Capacitor
+roots or leaks Effect fibers, SSE streams, or locks. Call
+`import.meta.hot?.accept()` there too, written out in full, because Vite finds
+the call by its text: an edit that reaches the entry, as every `.vibe` edit
+does, reloads the page without it, and with it re-runs the entry, which
+rebuilds the runtime and remounts the app. For native Capacitor
 bridges: wrap `plugin.addListener(...)` + `Scope.addFinalizer(() => handle.remove())`
 inside `uninterruptible`, and cache `registerPlugin` proxies on `globalThis`
 (keyed with `Symbol.for(...)`) so HMR never double-registers plugins or drops
@@ -178,6 +182,11 @@ project's `pnpm cli device`:
 - `--ios` opens it in an iOS Simulator, and `--android` in an Android emulator
   or a phone over USB, booting one when none runs; `--target` names the device
   when several fit.
+- What a saved edit does was checked in an iOS Simulator and an Android
+  emulator, not on a phone: a `.tsx` edit or a design token is a hot update
+  that keeps what was typed; a `.vibe` edit is a hot update of `src/main.tsx`
+  that does not reload the page, and resets the state its components held
+  while the machine's stored state stays.
 - `--https` serves it with a self-signed certificate, for what a browser allows
   only on a secure page.
 - For Capacitor apps, use a **Dev Shell APK/IPA** in local dev: hash native

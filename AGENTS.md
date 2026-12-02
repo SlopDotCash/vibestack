@@ -66,9 +66,13 @@ The spec format, naming rules and everything the tools accept are in
   `gen/` when a spec is saved (`--https` serves it from a self-signed
   certificate, for what a browser allows only on a secure page; with no
   network it serves `127.0.0.1` alone). To see it on a device without a
-  phone, `pnpm cli device --json --host 127.0.0.1 --ios` opens it in the iOS
-  Simulator, where a saved edit reloads the page; `--android` runs
-  `adb reverse` and sends an Android emulator a VIEW intent for it.
+  phone, `pnpm cli device --json --host 127.0.0.1 --ios` opens it in Safari
+  in the iOS Simulator, and `--android` runs `adb reverse` and opens it in
+  Chrome in an Android emulator. That was checked in a simulator and an
+  emulator, never on a phone: there a saved `.tsx` edit or design token
+  reaches the page as a hot update that keeps what was typed, and a saved
+  `.vibe` edit as a hot update of `src/main.tsx` that does not reload the
+  page and resets the state its components held.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add
