@@ -183,6 +183,23 @@ export function App() {
           </div>
         </section>
 
+        <section className="pb-20">
+          <video
+            controls
+            playsInline
+            preload="none"
+            poster="/explainer.jpg"
+            aria-label="Vibestack explained in three minutes"
+            className={cn(
+              focusRing,
+              "aspect-video w-full rounded-xl border border-border bg-card shadow-lg",
+            )}
+          >
+            <source src="/explainer.mp4" type="video/mp4" />
+            <track kind="captions" src="/explainer.vtt" srcLang="en" label="English" />
+          </video>
+        </section>
+
         <section className="flex flex-col gap-4 pb-20">
           <StudioWindow spec={ORDER_SPEC} />
           <a
