@@ -108,6 +108,7 @@ const BOOT_MS = 300_000;
 const CERTIFICATE_DAYS = 30;
 const CONSOLE_PORTS = { first: 5554, last: 5584 };
 const ANDROID_BOOTED = 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done';
+const IOS_BROWSER = "com.apple.mobilesafari";
 const APP_DIR_PATH = "__vibestack/app-dir";
 const EXPOSURE = "Anyone on this network can open this server and read the project's files through it while it runs.";
 const PLATFORMS: readonly Platform[] = ["ios", "android"];
@@ -301,11 +302,16 @@ async function bootAvd(sdk: AndroidSdk, name: string): Promise<string> {
   return serial;
 }
 
+function unlockByLaunching(udid: string, app: string): Promise<string> {
+  return must("xcrun", ["simctl", "launch", udid, app]);
+}
+
 async function open(choice: Choice, ports: NonEmpty<number>, url: string): Promise<Opened> {
   if (choice.platform === "ios") {
     const { udid, name, booted } = choice.simulator;
     await must("xcrun", ["simctl", "bootstatus", udid, "-b"], BOOT_MS);
     await must("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid]);
+    await unlockByLaunching(udid, IOS_BROWSER);
     await must("xcrun", ["simctl", "openurl", udid, url]);
     return { platform: "ios", device: udid, name, booted: !booted, url };
   }

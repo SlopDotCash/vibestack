@@ -62,12 +62,13 @@ interface HmrMessage {
   readonly updates?: readonly { readonly path: string }[];
 }
 
-function nextHmrMessage(socket: WebSocket, matches: (message: HmrMessage) => boolean): Promise<void> {
+function nextHmrMessage(socket: WebSocket, matches: (message: HmrMessage) => boolean): Promise<HmrMessage> {
   return new Promise((resolve) => {
     const listen = (event: MessageEvent<string>) => {
-      if (!matches(parseJson(event.data) as HmrMessage)) return;
+      const message = parseJson(event.data) as HmrMessage;
+      if (!matches(message)) return;
       socket.removeEventListener("message", listen);
-      resolve();
+      resolve(message);
     };
     socket.addEventListener("message", listen);
   });
@@ -78,8 +79,8 @@ function scratchApp(): { readonly root: string; readonly app: string; readonly t
   const app = path.join(root, "apps/app");
   const design = path.join(root, "packages/design-system");
   const modules = path.join(templateRoot, "apps/app/node_modules");
-  for (const file of ["apps/app/package.json", "apps/app/vite.config.ts", "apps/app/src/main.css", "packages/design-system/package.json", "packages/design-system/tokens.json", "packages/design-system/design.md"]) {
-    fs.cpSync(path.join(templateRoot, file), path.join(root, file));
+  for (const file of ["tsconfig.base.json", "apps/app/package.json", "apps/app/tsconfig.json", "apps/app/vite.config.ts", "apps/app/src", "apps/app/gen", "packages/design-system/package.json", "packages/design-system/tokens.json", "packages/design-system/design.md"]) {
+    fs.cpSync(path.join(templateRoot, file), path.join(root, file), { recursive: true });
   }
   fs.symlinkSync(fs.realpathSync(path.join(templateRoot, "packages/design-system/node_modules")), path.join(design, "node_modules"));
   const installed = fs.readdirSync(modules).filter((name) => !name.startsWith("."))
@@ -500,6 +501,7 @@ describe("project CLI", () => {
         "emulator -list-avds",
         "xcrun simctl bootstatus NEW-PHONE -b",
         "open -a Simulator --args -CurrentDeviceUDID NEW-PHONE",
+        "xcrun simctl launch NEW-PHONE com.apple.mobilesafari",
         `xcrun simctl openurl NEW-PHONE ${local}`,
         `adb -s ${serial} wait-for-device shell while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done`,
         `adb -s ${serial} reverse tcp:${port} tcp:${port}`,
@@ -571,7 +573,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test("a design token edit restyles the served app without a restart, and a broken tokens.json shows as an error", async () => {
+  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update of its entry and not a reload, and a broken tokens.json shows as an error", async () => {
     const { root, app, tokens } = scratchApp();
     const { createServer } = await import("vite");
     const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
@@ -589,6 +591,12 @@ describe("project CLI", () => {
       fs.writeFileSync(tokens, `${JSON.stringify({ ...original, color: { ...original.color, light: { ...original.color.light, primary } } }, null, 2)}\n`);
       await restyled;
       expect(await stylesheet()).toContain(`--primary: ${primary};`);
+
+      const loaded = await Promise.all(["src/main.tsx", "src/App.tsx", "src/greeter.vibe"].map((module) => fetch(new URL(module, url))));
+      expect(loaded.map((response) => response.status)).toEqual([200, 200, 200]);
+      const rewired = nextHmrMessage(socket, (message) => message.type === "full-reload" || message.updates?.some((update) => update.path === "/src/main.tsx") === true);
+      fs.appendFileSync(path.join(app, "src/greeter.vibe"), "\n");
+      expect((await rewired).type).toBe("update");
 
       const refused = nextHmrMessage(socket, (message) => message.type === "error");
       fs.writeFileSync(tokens, "{");
