@@ -49,10 +49,19 @@ export function git(cwd: string, args: readonly string[], options: { env?: NodeJ
 const text = async (cwd: string, args: readonly string[], env?: NodeJS.ProcessEnv) => (await git(cwd, args, { env })).toString().trim();
 const NUL = "\0";
 
+/** Directories an untracked file is looked for in only when a glob names them: caches and build output, large and nobody's source. */
+const PRUNED = [".turbo", ".spec-cache", "dist", "gen"];
+
+/** Pure. The `git ls-files` flags that keep the walk for `include` out of node_modules and of every PRUNED directory no glob names. */
+export function pruneFlags(include: readonly string[]): string[] {
+  const named = (dir: string) => include.some((glob) => glob.split("/").some((part) => part !== "*" && part !== "**" && path.matchesGlob(dir, part)));
+  return ["-x", "node_modules", ...PRUNED.filter((dir) => !named(dir)).flatMap((dir) => ["-x", `${dir}/`])];
+}
+
 /**
  * Expands include globs over the files git sees: tracked, untracked and
  * ignored. Git does the walk, so it prunes by pattern prefix, never enters
- * node_modules, nested repositories, worktrees or submodules (which `git add`
+ * node_modules, a PRUNED directory no glob names, nested repositories, worktrees or submodules (which `git add`
  * would refuse; `submodules` adds their tracked files, for reading), and stays fast in a big worktree; `matchesGlob` then keeps
  * the glob semantics exact (git's `**` also matches dot directories).
  * Brace patterns are not expanded.
@@ -73,14 +82,14 @@ export function expandInclude(worktree: string, include: readonly string[], { su
     cwd: worktree, encoding: "buffer", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "pipe"],
   }).toString();
   // Files inside submodules are listed only when asked: a snapshot cannot add them, a digest must read them.
-  const listed = list(["-c", "-o", "-x", "node_modules"]) + (submodules && fs.existsSync(path.join(worktree, ".gitmodules")) ? NUL + list(["--recurse-submodules", "-c"]) : "");
+  const listed = list(["-c", "-o", ...pruneFlags(include)]) + (submodules && fs.existsSync(path.join(worktree, ".gitmodules")) ? NUL + list(["--recurse-submodules", "-c"]) : "");
   return filterExpanded(worktree, include, listed);
 }
 
 export async function expandIncludeAsync(worktree: string, include: readonly string[], { submodules = false } = {}): Promise<string[]> {
   if (include.length === 0) return [];
   const patterns = include.map((glob) => `:(glob)${glob}`);
-  const mainList = git(worktree, ["ls-files", "-z", "-c", "-o", "-x", "node_modules", "--", ...patterns]);
+  const mainList = git(worktree, ["ls-files", "-z", "-c", "-o", ...pruneFlags(include), "--", ...patterns]);
   const subList = submodules && fs.existsSync(path.join(worktree, ".gitmodules"))
     ? git(worktree, ["ls-files", "-z", "--recurse-submodules", "-c", "--", ...patterns])
     : Promise.resolve(Buffer.alloc(0));
