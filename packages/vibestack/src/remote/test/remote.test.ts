@@ -2441,7 +2441,7 @@ describe("depot", () => {
     await other;
   }, 60_000);
 
-  it("clears what a box upgraded from before the depot still holds, the old pnpm store only once no worktree was installed from it, and prunes the depot's store weekly, never while another job is live or where the store is copied", async () => {
+  it("clears what a box upgraded from before the depot still holds, the old pnpm store only on a sandbox and once no worktree was installed from it, and prunes the depot's store weekly, never while another job is live or where the store is copied", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-old-"));
     dirs.push(home);
     const state = path.join(home, ".vibestack");
@@ -2455,10 +2455,13 @@ describe("depot", () => {
     write(worktree, "tools/vibestack/node_modules/.modules.yaml", `storeDir: ${oldStore}/v10\n`);
     const held = () => ["state/k/setup", "state/k/setup.json", "state/k/owned", "provisioned"].filter((file) => fs.existsSync(path.join(state, file)))
       .concat(fs.readdirSync(path.join(home, ".local", "share", "pnpm")));
-    forgetOldState(home, state);
+    forgetOldState(home, state, true);
     expect(held()).toEqual(["state/k/setup.json", "state/k/owned", "global-bin", "store"]);
     write(worktree, "tools/vibestack/node_modules/.modules.yaml", `storeDir: ${home}/.vibestack-depot/pnpm-store/v10\n`);
-    forgetOldState(home, state);
+    // On a VM over ssh the store may be its user's own: it stays.
+    forgetOldState(home, state, false);
+    expect(held()).toEqual(["state/k/setup.json", "state/k/owned", "global-bin", "store"]);
+    forgetOldState(home, state, true);
     expect(held()).toEqual(["state/k/setup.json", "state/k/owned", "global-bin"]);
 
     const depot = { root: path.join(home, ".vibestack-depot"), store: "linked" } as const;

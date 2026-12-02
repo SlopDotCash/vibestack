@@ -267,16 +267,17 @@ function installedFrom(worktree: string, store: string): boolean {
 
 /**
  * Removes what a box upgraded from before the depot still holds and nothing reads, under the box user's `home` and
- * the agent's `state` directory (~/.vibestack): each worktree's `setup` digest, the `provisioned` markers, and the
- * pnpm store under ~/.local/share/pnpm once no worktree's node_modules was installed from it.
+ * the agent's `state` directory (~/.vibestack): each worktree's `setup` digest, the `provisioned` markers, and, on a
+ * sandbox the runner made (`ownHome`), the pnpm store under ~/.local/share/pnpm once no worktree's node_modules was
+ * installed from it. A VM reached over ssh may be one its user works on: that store may be theirs.
  */
-export function forgetOldState(home: string, state: string) {
+export function forgetOldState(home: string, state: string, ownHome = Boolean(process.env.BOAT_ID)) {
   let keys: string[];
   try { keys = fs.readdirSync(path.join(state, "state")); } catch { keys = []; }
   for (const key of keys) fs.rmSync(path.join(state, "state", key, "setup"), { force: true });
   fs.rmSync(path.join(state, "provisioned"), { recursive: true, force: true });
   const store = path.join(home, ".local", "share", "pnpm", "store");
-  if (!fs.existsSync(store)) return;
+  if (!ownHome || !fs.existsSync(store)) return;
   const worktrees = keys.flatMap((key) => { try { return [fs.readFileSync(path.join(state, "state", key, "owned"), "utf8")]; } catch { return []; } });
   if (!worktrees.some((worktree) => installedFrom(worktree, store))) fs.rmSync(store, { recursive: true, force: true });
 }
