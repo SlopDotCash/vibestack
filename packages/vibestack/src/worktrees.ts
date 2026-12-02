@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { isRecord } from "./config.ts";
 import { onPath, tryLock, writeWhole } from "./run.ts";
-import { AGENT_HOSTS, REGISTRY, unlinkWorktreeHook, WORKTREE_DIR, type AgentHost } from "./skill-links.ts";
+import { AGENT_HOSTS, noteCommand, REGISTRY, unlinkWorktreeHook, WORKTREE_DIR, type AgentHost } from "./skill-links.ts";
 
 /** Who can make a worktree: `gemini` stands for Antigravity and Gemini CLI, `cursor` for Cursor and Grok Build's Agents Window, `droid` for Factory. */
 const AGENTS = ["claude", "codex", "gemini", "grok", "cursor", "droid", "muse", "human", "unknown"] as const;
@@ -466,10 +466,10 @@ async function ensureIgnored({ main, common }: Place) {
 
 /**
  * Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a
- * worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, then drop the ones git no longer
- * lists. The file is written whole, and only when it changed.
+ * worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just
+ * adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed.
  */
-async function reconcile(place: Place, change: (registry: Registry, listed: Listed[]) => void = () => {}, waits = 1200): Promise<{ registry: Registry; listed: Listed[] }> {
+async function reconcile(place: Place, change: (registry: Registry, listed: Listed[], adopted: ReadonlySet<string>) => void = () => {}, waits = 1200): Promise<{ registry: Registry; listed: Listed[] }> {
   const file = path.join(place.main, REGISTRY);
   const lock = path.join(place.common, "vibestack-worktrees.lock");
   const pause = new Int32Array(new SharedArrayBuffer(4));
@@ -485,6 +485,7 @@ async function reconcile(place: Place, change: (registry: Registry, listed: List
     const listed = await list(place.main);
     const admins = adminDirs(place.common);
     const linked = listed.filter((w) => w.path !== place.main && !w.bare);
+    const adopted = new Set(linked.map((w) => w.path).filter((where) => !registry.worktrees[where]));
     for (const w of linked) {
       registry.worktrees[w.path] ??= {
         ...(w.branch ? { branch: w.branch } : {}),
@@ -492,7 +493,7 @@ async function reconcile(place: Place, change: (registry: Registry, listed: List
         createdBy: { agent: agentOfPath(w.path) },
       };
     }
-    change(registry, listed);
+    change(registry, listed, adopted);
     const known = new Set(linked.map((w) => w.path));
     for (const where of Object.keys(registry.worktrees)) if (!known.has(where)) delete registry.worktrees[where];
     const sorted: Registry = { version: 1, worktrees: Object.fromEntries(Object.entries(registry.worktrees).sort(([a], [b]) => a.localeCompare(b))) };
@@ -606,28 +607,30 @@ const HOSTS: Record<AgentHost, { agent: Agent; say: (text?: string) => string }>
 /** How many 25 ms waits a hook gives the registry's lock before it leaves the worktree to the next adoption. */
 const HOOK_WAITS = 40;
 
-/** The linked worktree of a repository that `cwd` is in, or nothing in a main worktree, a clone or outside git. */
-async function linkedWorktree(cwd: string): Promise<{ place: Place; where: (listed: Listed[]) => Listed | undefined } | undefined> {
+/** The linked worktree of a repository that `cwd` is in, with its own git directory, or nothing in a main worktree, a clone or outside git. */
+async function linkedWorktree(cwd: string): Promise<{ place: Place; gitDir: string; where: (listed: Listed[]) => Listed | undefined } | undefined> {
   const dirs = await git(cwd, ["rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-dir"]);
   const [gitDir, common] = dirs.out.trim().split("\n");
   if (!dirs.ok || gitDir === common) return undefined;
   const place = await repository(cwd);
-  return { place, where: (listed) => listed.find((w) => w.path !== place.main && real(w.path) === place.current) };
+  return { place, gitDir, where: (listed) => listed.find((w) => w.path !== place.main && real(w.path) === place.current) };
 }
 
 /**
  * `post-checkout <old> <new> <flag> [--tty]`: register a worktree `git worktree add` just made, with who made it. It is
- * the first word on a new worktree, so who made it replaces what adoption guessed from its path; `worktrees add` writes
- * its own entry after.
+ * the first word on a new worktree, so its entry replaces one adopted just now and whatever a worktree that was at the
+ * path before this one's git directory was made left. Git sends the same all-zero `<old>` on a checkout out of an unborn
+ * branch, so an entry made since stays as it is; `worktrees add` writes its own entry after.
  */
 async function postCheckout(cwd: string, [old = "", , flag, ...rest]: string[]) {
   const linked = /^0+$/.test(old) && flag === "1" ? await linkedWorktree(cwd) : undefined;
   if (!linked) return;
   const terminal = rest.includes("--tty") || process.stderr.isTTY;
-  await reconcile(linked.place, (registry, listed) => {
+  const born = Math.floor(fs.statSync(linked.gitDir).birthtimeMs);
+  await reconcile(linked.place, (registry, listed, adopted) => {
     const made = linked.where(listed);
-    const entry = made && registry.worktrees[made.path];
-    if (made && entry) entry.createdBy = madeBy(made.path, terminal);
+    if (!made || !(adopted.has(made.path) || Date.parse(registry.worktrees[made.path].createdAt) < born)) return;
+    registry.worktrees[made.path] = { ...(made.branch ? { branch: made.branch } : {}), createdAt: new Date().toISOString(), createdBy: madeBy(made.path, terminal) };
   }, HOOK_WAITS);
 }
 
@@ -661,7 +664,7 @@ async function sessionStart(host: AgentHost): Promise<string | undefined> {
     else if (entry.createdBy.agent === agent && !entry.createdBy.session && session) entry.createdBy.session = session;
     if (!entry.purpose) missing = here;
   }, HOOK_WAITS);
-  return missing && `This worktree, ${missing.path} on ${missing.branch ? `branch ${missing.branch}` : "a detached HEAD"}, has no purpose in ${REGISTRY}. Before anything else, record what it is for: pnpm exec vibestack worktrees note . "<purpose>"`;
+  return missing && `This worktree, ${missing.path} on ${missing.branch ? `branch ${missing.branch}` : "a detached HEAD"}, has no purpose in ${REGISTRY}. Before anything else, record what it is for: ${noteCommand(linked.place.common, missing.path)}`;
 }
 
 /** `vibestack worktrees hook <post-checkout|session-start|uninstall>`: what git's and the agents' hooks run, through the launcher `vibestack link` writes. A hook never fails its command. */
@@ -698,7 +701,9 @@ export async function worktreesCommand(cwd: string, args: string[]): Promise<num
   if (sub === "note") {
     if (rest.length !== 2) throw new Error("usage: vibestack worktrees note <path> <purpose>");
     const place = await repository(cwd);
-    const target = real(path.resolve(cwd, rest[0]));
+    const named = path.resolve(cwd, rest[0]);
+    const top = await git(named, ["rev-parse", "--show-toplevel"]);
+    const target = real(top.ok ? top.out.trim() : named);
     await reconcile(place, (registry, listed) => {
       const match = listed.find((w) => w.path !== place.main && real(w.path) === target);
       if (!match) throw new Error(`${rest[0]} is not a linked worktree of ${place.main}`);

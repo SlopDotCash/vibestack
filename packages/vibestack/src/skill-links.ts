@@ -138,31 +138,45 @@ export function projectClaudeSettings(assets: PackageAssets): string {
 }
 
 /** The line in the git hook that marks it as Vibestack's. */
-const HOOK_MARKER = "vibestack-worktrees-hook 1";
-/** The script in the git common directory that every hook calls: this clone's Node and Vibestack, baked in. */
+const HOOK_MARKER = "vibestack-worktrees-hook";
+/** This clone's Vibestack command, in its git common directory: the Node and the Vibestack entry that `link` found, baked in. */
 const LAUNCHER = "vibestack-hook";
-/** Where another tool's `post-checkout` goes when Vibestack's takes its place, run first by Vibestack's. */
-const CHAINED = "post-checkout.pre-vibestack";
-/** The config hook git 2.54 runs when `core.hooksPath` is outside the git directory. */
+/** The copy of a `post-checkout` that pre-commit's own hook runs, where it moves a hook it finds. */
+const PRE_COMMIT_COPY = "post-checkout.legacy";
+/** The config hook git 2.54 and later runs beside any hook script. */
 const CONFIG_HOOK = "hook.vibestack-worktrees";
+/** The per-clone setting that `vibestack worktrees hook uninstall` sets so that `link`, `init` and `upgrade` install no hook again. */
+const OPT_OUT = "vibestack.worktreeHook";
 
 const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
-const POST_CHECKOUT = `#!/bin/sh
-# ${HOOK_MARKER}
-status=0
-chained="$(dirname "$0")/${CHAINED}"
-if [ -x "$chained" ]; then "$chained" "$@" || status=$?; fi
-case "$1" in *[!0]*) exit $status ;; esac
-[ "$3" = 1 ] || exit $status
-[ -t 2 ] && tty=--tty || tty=
-launcher="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/${LAUNCHER}"
-[ -x "$launcher" ] && "$launcher" post-checkout "$1" "$2" "$3" $tty </dev/null >/dev/null 2>&1
-exit $status
-`;
+/** A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone. */
+const throughLauncher = (args: string) =>
+  `f="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/${LAUNCHER}"; [ -x "$f" ] && "$f" ${args} || true`;
 
-const sessionStartCommand = (host: AgentHost) =>
-  `f="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/${LAUNCHER}"; [ -x "$f" ] && "$f" session-start --host ${host} || true`;
+/** What git runs after a checkout: the hook script's one line, the config hook's command, to which git appends `"$@"`, and the line for another tool's hook. */
+const POST_CHECKOUT_LINE = throughLauncher(`worktrees hook post-checkout "$@"`);
+const POST_CHECKOUT = `#!/bin/sh\n# ${HOOK_MARKER}\n${POST_CHECKOUT_LINE}\n`;
+
+const sessionStartCommand = (host: AgentHost) => throughLauncher(`worktrees hook session-start --host ${host}`);
+
+/**
+ * The launcher: any `vibestack` command through this clone's Node and Vibestack. A `post-checkout` that made no worktree
+ * ends in the shell, and one that did runs silently and never fails git, whatever became of the Vibestack it names.
+ */
+const launcherText = (entry: string) => `#!/bin/sh
+node=${quote(process.execPath)}
+[ -x "$node" ] || node=node
+entry=${quote(entry)}
+if [ "$1 $2 $3" = "worktrees hook post-checkout" ]; then
+  case "$4" in *[!0]*) exit 0 ;; esac
+  [ "$6" = 1 ] || exit 0
+  [ -t 2 ] && tty=--tty || tty=
+  "$node" "$entry" "$@" $tty </dev/null >/dev/null 2>&1
+  exit 0
+fi
+exec "$node" "$entry" "$@"
+`;
 
 const commandHook = (command: string) => ({ hooks: [{ type: "command", command, timeout: 30 }] });
 
@@ -180,6 +194,31 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
 
+function git(cwd: string, args: string[]): string | undefined {
+  try { return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return undefined; }
+}
+
+const optedOut = (project: string) => git(project, ["config", "--local", "--type=bool", "--get", OPT_OUT]) === "false";
+
+const isOurHook = (hook: unknown) => isObject(hook) && typeof hook.command === "string" && hook.command.includes(LAUNCHER);
+
+/**
+ * Vibestack's command in a host's hook list made current in place, or with `fresh` undefined taken out, touching no other
+ * command: a group that held only Vibestack's goes with it, and the command is appended when the list lacks it.
+ */
+function placeOurHook(items: unknown[], fresh: Record<string, unknown> | undefined): unknown[] {
+  let placed = !fresh;
+  const once = (hook: unknown) => placed ? [] : (placed = true, [hook]);
+  const inner = fresh && Array.isArray(fresh.hooks) ? fresh.hooks[0] as unknown : fresh;
+  const kept = items.flatMap((item) => {
+    if (isOurHook(item)) return once(fresh);
+    if (!isObject(item) || !Array.isArray(item.hooks) || !item.hooks.some(isOurHook)) return [item];
+    const hooks = item.hooks.flatMap((hook) => isOurHook(hook) ? once(inner) : [hook]);
+    return hooks.length ? [{ ...item, hooks }] : [];
+  });
+  return placed ? kept : [...kept, fresh];
+}
+
 /** Put Vibestack's SessionStart entry in, or with `remove` take it out of, each agent's hook file; the files changed. */
 function editAgentHooks(project: string, warn: (message: string) => void, remove: boolean): string[] {
   const changed: string[] = [];
@@ -196,8 +235,7 @@ function editAgentHooks(project: string, warn: (message: string) => void, remove
       continue;
     }
     const before = JSON.stringify(json);
-    const kept = ((holder[event] ?? []) as unknown[]).filter((item) => !JSON.stringify(item).includes(LAUNCHER));
-    if (!remove) kept.push(entry(sessionStartCommand(host)));
+    const kept = placeOurHook((holder[event] ?? []) as unknown[], remove ? undefined : entry(sessionStartCommand(host)));
     if (kept.length) holder[event] = kept;
     else delete holder[event];
     if (Object.keys(holder).length) json[group] = holder;
@@ -213,12 +251,11 @@ function editAgentHooks(project: string, warn: (message: string) => void, remove
   return changed;
 }
 
-/** Give each agent that reads hooks from the project the SessionStart hook that records its session and asks for a worktree's purpose. */
-export const linkAgentHooks = (project: string, warn: (message: string) => void) => editAgentHooks(project, warn, false);
-
-function git(cwd: string, args: string[]): string | undefined {
-  try { return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return undefined; }
-}
+/**
+ * Give each agent that reads hooks from the project the SessionStart hook that records its session and asks for a
+ * worktree's purpose; nothing in a clone that opted out.
+ */
+export const linkAgentHooks = (project: string, warn: (message: string) => void) => optedOut(project) ? [] : editAgentHooks(project, warn, false);
 
 /** Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory. */
 function hookPlace(project: string) {
@@ -227,8 +264,12 @@ function hookPlace(project: string) {
   const relative = path.relative(common, hooks);
   return { inMain: gitDir === common, common, hooks, inside: !relative.startsWith("..") && !path.isAbsolute(relative), launcher: path.join(common, LAUNCHER) };
 }
+type HookPlace = NonNullable<ReturnType<typeof hookPlace>>;
 
-const configCommand = (launcher: string) => `${quote(launcher)} post-checkout`;
+/** The command that records a worktree's purpose through the clone's launcher, from its git common directory: it runs with nothing installed in the worktree. */
+export const noteCommand = (common: string, worktree: string) => `${quote(path.join(common, LAUNCHER))} worktrees note ${quote(worktree)} "<purpose>"`;
+
+const configHook = (project: string) => git(project, ["config", "--local", "--get", `${CONFIG_HOOK}.command`]);
 
 /** Whether this git runs hooks defined in config, which came in git 2.54. */
 function configHooks(project: string): boolean {
@@ -243,37 +284,80 @@ function writeExecutable(file: string, text: string): boolean {
   return true;
 }
 
-/** Whether a `post-checkout` in `hooks`, or a copy another hook manager runs from it, is Vibestack's current one. */
-const scriptInstalled = (hooks: string) => readText(path.join(hooks, "post-checkout")) === POST_CHECKOUT
-  || (fs.existsSync(hooks) && fs.readdirSync(hooks).some((name) => name.startsWith("post-checkout.") && name !== CHAINED && readText(path.join(hooks, name)) === POST_CHECKOUT));
+/** The Vibestack entry the clone's launcher runs, when that file is there. */
+function launcherEntry(launcher: string): string | undefined {
+  const quoted = /^entry=('(?:[^']|'\\'')*')$/m.exec(readText(launcher) ?? "")?.[1];
+  const entry = quoted?.slice(1, -1).replaceAll("'\\''", "'");
+  return entry && fs.existsSync(entry) ? entry : undefined;
+}
+
+/** The command-line entry of the Vibestack package this module is part of, or nothing when another program bundled the module. */
+function ownEntry(): string | undefined {
+  const entry = path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`);
+  const manifest = readText(path.join(import.meta.dirname, "../package.json"));
+  return fs.existsSync(entry) && manifest !== undefined && (JSON.parse(manifest) as { name?: unknown }).name === "vibestack" ? entry : undefined;
+}
 
 /**
- * Install the git `post-checkout` hook that records each `git worktree add` in the registry, whichever agent or person
- * runs it: the launcher, then the hook script in the hooks directory git runs, keeping another tool's hook and its exit
- * status, or a config hook when `core.hooksPath` is outside the git directory. Idempotent; nothing outside a git repository.
+ * The entry the launcher should run, always a file of the Vibestack package that is there: the `vibestack` the main
+ * worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the
+ * launcher runs nothing; else nothing, which keeps a working launcher.
+ */
+function launcherTarget(place: HookPlace): string | undefined {
+  const installed = path.join(path.dirname(place.common), "node_modules/vibestack/bin/spec.js");
+  if (path.basename(place.common) === ".git" && fs.existsSync(installed)) return installed;
+  return place.inMain || !launcherEntry(place.launcher) ? ownEntry() : undefined;
+}
+
+const marked = (file: string) => readText(file)?.includes(HOOK_MARKER) === true;
+
+/** The `post-checkout` git runs from a hooks directory inside the git directory, then the copy of one that pre-commit's hook runs. */
+const scripts = (place: HookPlace) => place.inside ? ["post-checkout", PRE_COMMIT_COPY].map((name) => path.join(place.hooks, name)) : [];
+
+/**
+ * The hook script that is Vibestack's to write: git's own where there is none or it is Vibestack's, else pre-commit's copy
+ * when that is Vibestack's. Another tool's hook, or one in a `core.hooksPath` outside the git directory, never is.
+ */
+function ownScript(place: HookPlace): string | undefined {
+  const [hook, copy] = scripts(place);
+  if (!hook) return undefined;
+  if (!fs.lstatSync(hook, { throwIfNoEntry: false }) || marked(hook)) return hook;
+  return marked(copy) ? copy : undefined;
+}
+
+/** The `post-checkout` a person edits where the script is not Vibestack's to write: husky keeps its own beside the `_` directory git runs. */
+const theirScript = (place: HookPlace) => path.join(place.hooks, path.basename(place.hooks) === "_" ? ".." : "", "post-checkout");
+
+function removeScripts(place: HookPlace): string[] {
+  const ours = scripts(place).filter(marked);
+  for (const file of ours) fs.rmSync(file);
+  return ours.map((file) => path.basename(file));
+}
+
+/**
+ * Install the git `post-checkout` hook that records each `git worktree add` in the registry, whichever agent or person runs
+ * it: the launcher, then on git 2.54 or later a config hook, which runs beside any hook script, and on older git the hook
+ * script, only where none is or in place of an older copy of Vibestack's own. Another tool's hook is never moved or
+ * changed. Idempotent; nothing outside a git repository or in a clone that opted out.
  */
 function linkWorktreeHook(project: string): string[] {
   const place = hookPlace(project);
-  if (!place) return [];
+  if (!place || optedOut(project)) return [];
   const changed: string[] = [];
-  const own = path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`);
-  const installed = path.join(path.dirname(place.common), "node_modules/vibestack", path.relative(path.resolve(import.meta.dirname, ".."), own));
-  const entry = path.basename(place.common) === ".git" && fs.existsSync(installed) ? installed : place.inMain || !fs.existsSync(place.launcher) ? own : undefined;
-  const launcher = entry && `#!/bin/sh\nnode=${quote(process.execPath)}\n[ -x "$node" ] || node=node\nexec "$node" ${quote(entry)} worktrees hook "$@"\n`;
-  if (launcher && writeExecutable(place.launcher, launcher)) changed.push(`${LAUNCHER} (worktree hook launcher)`);
-  if (place.inside) {
-    const hook = path.join(place.hooks, "post-checkout");
-    const current = readText(hook);
-    if (current !== POST_CHECKOUT && (current === undefined || current.includes(HOOK_MARKER) || !scriptInstalled(place.hooks))) {
-      fs.mkdirSync(place.hooks, { recursive: true });
-      if (current !== undefined && !current.includes(HOOK_MARKER)) fs.renameSync(hook, path.join(place.hooks, CHAINED));
-      writeExecutable(hook, POST_CHECKOUT);
-      changed.push("post-checkout (worktree hook)");
+  const entry = launcherTarget(place);
+  if (entry && writeExecutable(place.launcher, launcherText(entry))) changed.push(`${LAUNCHER} (worktree hook launcher)`);
+  if (configHooks(project)) {
+    if (configHook(project) !== POST_CHECKOUT_LINE) {
+      git(project, ["config", "--local", `${CONFIG_HOOK}.event`, "post-checkout"]);
+      git(project, ["config", "--local", `${CONFIG_HOOK}.command`, POST_CHECKOUT_LINE]);
+      changed.push(`${CONFIG_HOOK} (worktree hook)`);
     }
-  } else if (configHooks(project) && git(project, ["config", "--local", "--get", `${CONFIG_HOOK}.command`]) !== configCommand(place.launcher)) {
-    git(project, ["config", "--local", `${CONFIG_HOOK}.event`, "post-checkout"]);
-    git(project, ["config", "--local", `${CONFIG_HOOK}.command`, configCommand(place.launcher)]);
-    changed.push(`${CONFIG_HOOK} (worktree hook)`);
+    return [...changed, ...removeScripts(place).map((name) => `${name} (removed: the config hook runs in its place)`)];
+  }
+  const script = ownScript(place);
+  if (script) {
+    fs.mkdirSync(place.hooks, { recursive: true });
+    if (writeExecutable(script, POST_CHECKOUT)) changed.push(`${path.basename(script)} (worktree hook)`);
   }
   return changed;
 }
@@ -282,35 +366,40 @@ function linkWorktreeHook(project: string): string[] {
 export function worktreeHookStatus(project: string): { ok: boolean; detail: string } | undefined {
   const place = hookPlace(project);
   if (!place) return undefined;
-  const runs = fs.existsSync(place.launcher) && (place.inside
-    ? scriptInstalled(place.hooks)
-    : git(project, ["config", "--local", "--get", `${CONFIG_HOOK}.command`]) === configCommand(place.launcher) || Boolean(readText(path.join(place.hooks, "post-checkout"))?.includes(LAUNCHER)));
-  if (runs) return { ok: true, detail: "each `git worktree add` is registered" };
-  if (place.inside || configHooks(project)) return { ok: false, detail: "not installed: run `vibestack link`" };
+  if (optedOut(project)) return { ok: true, detail: `off (${OPT_OUT}=false): \`git config --local --unset ${OPT_OUT}\` and \`vibestack link\` turn it on` };
+  const registered = { ok: true, detail: "each `git worktree add` is registered" };
+  const absent = { ok: false, detail: "not installed: run `vibestack link`" };
+  if (!fs.existsSync(place.launcher)) return absent;
+  if (!launcherEntry(place.launcher)) return { ok: false, detail: `${place.launcher} runs a Vibestack that is not there: run \`vibestack link\`` };
+  if (configHooks(project)) return configHook(project) === POST_CHECKOUT_LINE ? registered : absent;
+  const script = ownScript(place);
+  if (script) return readText(script) === POST_CHECKOUT ? registered : absent;
+  const theirs = theirScript(place);
+  if (readText(theirs)?.includes(LAUNCHER)) return registered;
   return {
     ok: false,
-    detail: `core.hooksPath is ${place.hooks} and git before 2.54 cannot add a hook beside it: upgrade git and run \`vibestack link\`, or add \`"$(git rev-parse --path-format=absolute --git-common-dir)/${LAUNCHER}" post-checkout "$@" >/dev/null 2>&1\` to its post-checkout`,
+    detail: `${place.inside ? `${theirs} is another tool's` : `core.hooksPath is ${place.hooks}`} and git before 2.54 runs no hook beside it: upgrade git and run \`vibestack link\`, or add \`${POST_CHECKOUT_LINE}\` to ${place.inside ? "it" : theirs}`,
   };
 }
 
-/** Remove the worktree hook from this clone and Vibestack's SessionStart entries from the project's agent hook files, putting back a hook it had wrapped. */
+/** Remove the worktree hook from this clone and record that `link` installs it no more, then take Vibestack's SessionStart entries out of the project's agent hook files. */
 export function unlinkWorktreeHook(project: string, warn: (message: string) => void): string[] {
   const place = hookPlace(project);
-  if (!place) return [];
   const removed: string[] = [];
-  const hook = path.join(place.hooks, "post-checkout");
-  if (readText(hook)?.includes(HOOK_MARKER)) {
-    fs.rmSync(hook);
-    removed.push("post-checkout (worktree hook)");
-    if (fs.existsSync(path.join(place.hooks, CHAINED))) fs.renameSync(path.join(place.hooks, CHAINED), hook);
-  }
-  if (git(project, ["config", "--local", "--get", `${CONFIG_HOOK}.command`]) !== undefined) {
-    git(project, ["config", "--local", "--remove-section", CONFIG_HOOK]);
-    removed.push(CONFIG_HOOK);
-  }
-  if (fs.existsSync(place.launcher)) {
-    fs.rmSync(place.launcher);
-    removed.push(LAUNCHER);
+  if (place) {
+    removed.push(...removeScripts(place).map((name) => `${name} (worktree hook)`));
+    if (configHook(project) !== undefined) {
+      git(project, ["config", "--local", "--remove-section", CONFIG_HOOK]);
+      removed.push(CONFIG_HOOK);
+    }
+    if (fs.existsSync(place.launcher)) {
+      fs.rmSync(place.launcher);
+      removed.push(LAUNCHER);
+    }
+    if (!optedOut(project)) {
+      git(project, ["config", "--local", OPT_OUT, "false"]);
+      removed.push(`${OPT_OUT}=false (link installs it no more)`);
+    }
   }
   return [...removed, ...editAgentHooks(project, warn, true)];
 }
