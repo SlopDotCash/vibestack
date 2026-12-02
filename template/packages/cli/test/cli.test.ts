@@ -80,7 +80,7 @@ function scratchApp(): { readonly root: string; readonly app: string; readonly t
   const app = path.join(root, "apps/app");
   const design = path.join(root, "packages/design-system");
   const modules = path.join(templateRoot, "apps/app/node_modules");
-  for (const file of ["tsconfig.base.json", "apps/app/package.json", "apps/app/tsconfig.json", "apps/app/vite.config.ts", "apps/app/src", "apps/app/gen", "packages/design-system/package.json", "packages/design-system/tokens.json", "packages/design-system/design.md"]) {
+  for (const file of ["tsconfig.base.json", "apps/app/package.json", "apps/app/tsconfig.json", "apps/app/vite.config.ts", "apps/app/index.html", "apps/app/src", "apps/app/gen", "packages/design-system/package.json", "packages/design-system/tokens.json", "packages/design-system/design.md"]) {
     fs.cpSync(path.join(templateRoot, file), path.join(root, file), { recursive: true });
   }
   fs.symlinkSync(fs.realpathSync(path.join(templateRoot, "packages/design-system/node_modules")), path.join(design, "node_modules"));
@@ -667,7 +667,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update of its entry and not a reload, and a broken tokens.json shows as an error", async () => {
+  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update of its entry and not a reload, and a broken tokens.json shows as an error until it is fixed", async () => {
     const { root, app, tokens } = scratchApp();
     const { createServer } = await import("vite");
     const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
@@ -682,7 +682,8 @@ describe("project CLI", () => {
       await once(socket, "open");
       const restyled = nextHmrMessage(socket, (message) => message.updates?.some((update) => update.path === "/src/main.css") === true);
       const primary = "oklch(0.45 0.2 277)";
-      fs.writeFileSync(tokens, `${JSON.stringify({ ...original, color: { ...original.color, light: { ...original.color.light, primary } } }, null, 2)}\n`);
+      const edited = `${JSON.stringify({ ...original, color: { ...original.color, light: { ...original.color.light, primary } } }, null, 2)}\n`;
+      fs.writeFileSync(tokens, edited);
       await restyled;
       expect(await stylesheet()).toContain(`--primary: ${primary};`);
 
@@ -695,6 +696,9 @@ describe("project CLI", () => {
       const refused = nextHmrMessage(socket, (message) => message.type === "error");
       fs.writeFileSync(tokens, "{");
       await refused;
+      const restored = nextHmrMessage(socket, (message) => message.updates?.some((update) => update.path === "/src/main.css") === true);
+      fs.writeFileSync(tokens, edited);
+      await restored;
       socket.close();
       expect(await stylesheet()).toContain(`--primary: ${primary};`);
     } finally {
