@@ -35,7 +35,7 @@ async function runOnBox(script: string, memoryBytes: number) {
   execFileSync("git", ["init", "-q", "--bare", bare]);
   git("push", "-q", bare, "HEAD:refs/heads/main");
   const run: RunRequest = {
-    agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
+    agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null, packs: null,
     state: git("rev-parse", "HEAD"), head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
     needs: { ...requirementsFor([{ setup: [], include: [] }], null), memoryBytes },
   };

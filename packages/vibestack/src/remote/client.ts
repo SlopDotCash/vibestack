@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { agentDigest, agentFiles, AGENT_ENTRY } from "./agent.ts";
 import {
-  cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, readMarker, readProject, readState, withLocalLock, writeState,
+  cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, packRemote, readMarker, readProject, readState, withLocalLock, writeState,
   type MachineConfig, type Worktree,
 } from "./machine.ts";
 import { boxRequirements, requirementsFor, type RemoteProject, type Requirements } from "./project.ts";
@@ -283,7 +283,7 @@ async function attempt({ inv, box: firstBox, needs, snap, early, token, keepAliv
     agent, repoKey: worktree.repoKey, key: worktree.key, worktree: worktree.path,
     cwd: path.relative(worktree.path, inv.cwd).split(path.sep).join("/"),
     origin, originToken: token, state: snap.commit, head: snap.head, delivered: readState<string>("delivered", worktree.key) ?? null, argv: inv.argv, script: inv.script,
-    env: runEnv(inv.env, needs), needs,
+    env: runEnv(inv.env, needs), needs, packs: packRemote(loadMachine()),
   };
   const forwards = new Forwards(box, needs.watch || Boolean(process.env.VIBESTACK_REMOTE_DEBUG));
   /** Written by frame handlers; read after the run ends. */

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { defaultProvision } from "../client.ts";
+import { loadMachine, packRemote } from "../machine.ts";
 import { boxRequirements, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { writeFiles } from "./files.ts";
 
@@ -65,5 +66,31 @@ describe("default provision", () => {
       .toEqual(["node vibestack/spec.ts doctor --install-dafny", "pnpm exec playwright install --with-deps chromium", expect.stringContaining("quint_evaluator-$(uname -m)-unknown-linux-gnu")]);
     expect(defaultProvision(project("app", { "package.json": JSON.stringify({ devDependencies: { vibestack: "^1.0.0" } }) })))
       .toEqual(["pnpm exec vibestack doctor --install-dafny"]);
+  });
+});
+
+describe("shared spec results", () => {
+  it("are granted to boxes only with a box token, as remote.json's sharedCache.spec allows", () => {
+    const home = project("home", {});
+    const cache = (value: unknown) => writeFiles(home, { ".config/vibestack/turbo-cache.json": JSON.stringify(value) });
+    const apiUrl = "https://cache.example", writeToken = "w".repeat(64), boxToken = "b".repeat(64);
+    expect(packRemote({}, home)).toBeNull();
+    cache({ apiUrl, writeToken });
+    expect([{}, { sharedCache: { spec: "rw" as const } }].map((machine) => packRemote(machine, home))).toEqual([null, null]);
+    cache({ apiUrl, writeToken, boxToken });
+    expect((["rw", "r", "off", undefined] as const).map((spec) => packRemote(spec ? { sharedCache: { spec } } : {}, home)))
+      .toEqual([{ apiUrl, token: boxToken, mode: "rw" }, { apiUrl, token: boxToken, mode: "r" }, null, { apiUrl, token: boxToken, mode: "rw" }]);
+
+    const config = project("config", {});
+    const before = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = config;
+    try {
+      const machine = (body: unknown) => { writeFiles(config, { "vibestack/remote.json": JSON.stringify(body) }); return loadMachine().sharedCache; };
+      expect([machine({ sharedCache: { spec: "r" } }), machine({ sharedCache: { spec: "everything" } }), machine({ sharedCache: "rw" }), machine({})])
+        .toEqual([{ spec: "r" }, undefined, undefined, undefined]);
+    } finally {
+      if (before === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = before;
+    }
   });
 });

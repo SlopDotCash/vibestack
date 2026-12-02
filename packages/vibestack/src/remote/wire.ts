@@ -5,6 +5,7 @@
 // `hello` and `ack` (Link). A link's end only detaches; `bye`, or LEASE_MS
 // without a line from the client, ends the run. Shared by client.ts and box.ts.
 import { StringDecoder } from "node:string_decoder";
+import type { PackRemote } from "./packs.ts";
 import type { Requirements } from "./project.ts";
 
 export type Sha = string;
@@ -30,6 +31,8 @@ export interface RunRequest {
   readonly script: string | null;
   readonly env: Readonly<Record<string, string>>;
   readonly needs: Requirements;
+  /** The shared spec-result store, when this machine has one and allows boxes to use it. */
+  readonly packs: PackRemote | null;
 }
 
 export type Outcome = "exited" | "oom" | "cancelled" | "failed";

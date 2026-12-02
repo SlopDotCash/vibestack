@@ -232,7 +232,7 @@ describe("run links", () => {
     execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir });
     const state = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
     const request: RunRequest = {
-      agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
+      agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null, packs: null,
       state, head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
       needs: requirementsFor([{ setup, include: [] }], null),
     };

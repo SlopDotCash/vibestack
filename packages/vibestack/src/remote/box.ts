@@ -616,13 +616,15 @@ async function pruneRefs(bare: string, prefix: string, keep: number, current: st
 /**
  * The shared Turbo remote cache for every turbo run on the box, not only the
  * ones vibestack's task runner wraps (`turbo run dev` directly): the machine's
- * cache credentials, when the project's turbo.json names the same cache.
+ * cache credentials, when the project's turbo.json names the same cache. The
+ * box token, when the machine has one, so box artifacts stay in the box namespace.
  */
 function turboCache(wt: string): NodeJS.ProcessEnv {
   try {
-    const cache = JSON.parse(fs.readFileSync(path.join(HOME, ".config", "vibestack", "turbo-cache.json"), "utf8")) as { apiUrl?: unknown; writeToken?: unknown };
+    const cache = JSON.parse(fs.readFileSync(path.join(HOME, ".config", "vibestack", "turbo-cache.json"), "utf8")) as { apiUrl?: unknown; writeToken?: unknown; boxToken?: unknown };
     const declared = (JSON.parse(fs.readFileSync(path.join(wt, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl;
-    if (typeof cache.apiUrl === "string" && typeof cache.writeToken === "string" && declared === cache.apiUrl) return { TURBO_API: cache.apiUrl, TURBO_TOKEN: cache.writeToken };
+    const token = typeof cache.boxToken === "string" ? cache.boxToken : cache.writeToken;
+    if (typeof cache.apiUrl === "string" && typeof token === "string" && declared === cache.apiUrl) return { TURBO_API: cache.apiUrl, TURBO_TOKEN: token };
   } catch { /* no cache configured */ }
   return {};
 }
