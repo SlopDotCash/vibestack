@@ -154,7 +154,6 @@ export default {
       "ignoreBinaries": [
         "adb",
         "scutil",
-        "idevice_id",
         "openssl"
       ],
       "ignoreDependencies": [
