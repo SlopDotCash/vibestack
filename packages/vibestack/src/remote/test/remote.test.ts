@@ -2366,7 +2366,7 @@ describe("depot", () => {
     expect(said).toEqual(["[remote] warm: 0 spec results seeded, 1 new\n"]);
   });
 
-  it("says in one line what the pool and the shared store did for a run, what went wrong once however many rounds it went wrong in, and nothing when nothing happened", async () => {
+  it("says in one line what the pool and the shared store did for a run, what went wrong once however many rounds, of exchanges or of harvests, it went wrong in, and nothing when nothing happened", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-around-"));
     dirs.push(root);
     const depot = { root: path.join(root, "depot"), store: "linked" } as const;
@@ -2375,13 +2375,14 @@ describe("depot", () => {
     const refusing = http.createServer((req, res) => { rounds.push(req.url ?? ""); res.writeHead(401).end(); });
     await new Promise<void>((resolve) => refusing.listen(0, "127.0.0.1", resolve));
     const packs: PackRemote = { apiUrl: `http://127.0.0.1:${(refusing.address() as { port: number }).port}`, token: "t", mode: "rw" };
-    const during = async (shared: PackRemote | null, work: () => void) => {
+    const during = async (shared: PackRemote | null, work: () => void, roundsMs = 0) => {
       let exit: () => void = () => undefined;
       const said: string[] = [];
       const before = rounds.length;
       const warming = around({ depot, repoKey: "r", worktree, node: BOX_NODE, packs: shared, seeded: 0, say: (line) => said.push(line) }, { exited: new Promise<void>((resolve) => { exit = resolve; }) }, 1_000);
       work();
       if (shared) await until(() => (rounds.length - before >= 2 ? true : undefined), "two rounds with the store", 30_000);
+      await sleep(roundsMs);
       exit();
       await warming.report;
       await warming.shared;
@@ -2392,6 +2393,11 @@ describe("depot", () => {
       expect(await during(packs, () => write(worktree, ".spec-cache/action-0123456789abcdef01234567.json.zst", "result")))
         .toEqual(["[remote] warm: 0 spec results seeded, 1 new; the cache turned this box's token away (HTTP 401)\n"]);
       expect(await during(packs, () => undefined)).toEqual(["[remote] warm: the cache turned this box's token away (HTTP 401)\n"]);
+      // A pool it cannot write to: every harvest round fails, and the run hears it once.
+      const pool = path.join(depotPaths(depot, "r").pool, ".spec-cache");
+      fs.rmSync(pool, { recursive: true, force: true });
+      fs.writeFileSync(pool, "not a directory");
+      expect(await during(null, () => undefined, 3500)).toEqual([expect.stringMatching(/^\[remote\] warm: failed: [^\n]*\n$/)]);
     } finally {
       refusing.closeAllConnections();
       await new Promise((resolve) => refusing.close(resolve));
