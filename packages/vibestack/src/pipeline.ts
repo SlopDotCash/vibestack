@@ -288,6 +288,8 @@ export async function check(root: string, accept: false | "reviews" | "unproved"
 
 /**
  * The proof stage, run while the simulations and the typechecks do: what it reports, in order, and the proposed ledger if it passes.
+ * gen/proof is its own (units.ts, `mirrorGen`): a unit's directory begins the stage without the directories an earlier
+ * check's tools ran in, and ends it with its final Dafny and the lemmas left to prove, written only where they changed.
  */
 async function proofStage(root: string, memory: Memory, specs: Spec[], models: Model[], srcFiles: SrcFile[], accepted: Record<string, Accepted | undefined>, accept: false | "reviews" | "unproved", stopped: AbortSignal, preReadProofs?: ReadonlyMap<string, string>, specDir = loadConfig(root).spec.dir): Promise<{ results: Result[]; ledger?: Record<string, Accepted> }> {
   const results: Result[] = [];
@@ -315,6 +317,8 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
     let activeUnits = units.length;
     const dafnyCores = () => Math.min(4, Math.max(1, Math.floor(os.availableParallelism() / Math.max(1, activeUnits))));
     for (const u of units) {
+      const unitDir = path.join(root, proofPaths(u.unit).dir);
+      for (const earlierRun of fs.globSync("*/", { cwd: unitDir })) fs.rmSync(path.join(unitDir, earlierRun), { recursive: true, force: true });
       const proofText = preReadProofs && !isStd(u.proofFile)
         ? preReadProofs.get(u.proofFile)
         : (() => {
