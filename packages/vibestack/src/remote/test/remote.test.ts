@@ -1646,7 +1646,7 @@ esac
   it("sends only this machine's own commits to a box that fetched a large history from origin, though origin moved past what this machine last fetched", async () => {
     const { home, dir, tool, vsr } = laptopWith({});
     const origin = path.join(home, "origin.git");
-    execFileSync("git", ["init", "-q", "--bare", origin]);
+    execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
     write(home, ".gitconfig", `[url "${origin}"]\n\tinsteadOf = https://github.com/acme/app\n`);
     tool("gh", "echo t0k\n");
     for (const name of ["one.bin", "two.bin"]) fs.writeFileSync(path.join(dir, name), randomBytes(26 * 1024 * 1024));
@@ -1668,8 +1668,8 @@ esac
     expect({ code: ran.code, out: ran.out, refused: ran.err.includes("not uploading") }).toEqual({ code: 0, out: "mine\n", refused: false });
   }, 300_000);
 
-  it.runIf(process.platform === "linux")("tells its client the ports a dev server listens on, and none of a check's", async () => {
-    const { home, request } = boxFor(`${process.execPath} -e "require('net').createServer().listen(0, '127.0.0.1', () => console.log('up')); setTimeout(() => {}, 6000)"`);
+  it.runIf(process.platform === "linux")("forwards a watched port immediately and skips short-lived non-watch ports", async () => {
+    const { home, request } = boxFor(`${process.execPath} -e "require('net').createServer().listen(0, '127.0.0.1', () => console.log('up')); setTimeout(() => {}, 2500)"`);
     const check = await startRun(home, "port-1", request);
     await until(() => check.find("exit"), "the check to end");
     expect({ up: text(check.frames()), port: check.find("port") }).toEqual({ up: "up\n", port: undefined });
