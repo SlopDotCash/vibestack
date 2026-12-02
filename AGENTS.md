@@ -92,10 +92,10 @@ debugging one.
   `vibestack-remote doctor` checks it end to end and `disable` undoes it.
 - **What the project needs** goes in `vibestack.json` `remote`, never where it runs:
   `memoryGb`, `cpus`, `commands.<script>` (`memoryGb`, `cpus`, `watch`, `local`,
-  `timeoutMinutes`), `include`, `outputs`, `env`, `setup`, `setupInputs`,
-  `provision` and `timeoutMinutes`. Unknown keys are ignored when commands run, so
-  run `vibestack-remote doctor` after editing the block; it checks it only in an
-  enabled repository.
+  `timeoutMinutes`, `stallMinutes`), `include`, `outputs`, `env`, `setup`, `setupInputs`,
+  `provision`, `start`, `node`, `timeoutMinutes`, `stallMinutes` and `detachHours`.
+  Unknown keys are ignored when commands run, so run `vibestack-remote doctor` after
+  editing the block; it checks it only in an enabled repository.
 - **An agent that itself runs in a cloud container** (Codex cloud, Claude Code on the
   web, a devcontainer) has no shims, and a fresh container lacks what `pnpm check`
   needs. Install Node 26 and pnpm 10, run `pnpm install`, then
@@ -115,9 +115,14 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
 - A dev server prints `[remote] http://localhost:PORT`; open that URL.
 - `[remote] ... reserved by N run(s)` and `reconnecting` mean the command is queued for
   memory or still running: wait, do not interrupt or rerun it.
-- Exit code 75 means the runner could not start or reach the command: wait a minute and
-  retry once, then report it. Never use `VIBESTACK_REMOTE=off` for builds, tests or
-  proofs; this machine cannot take them.
+- Exit code 75 means the runner could not start or reach the command, or that it
+  detached from it (`[remote] detached: ... keeps running on the box`): run the same
+  command again, which picks the run up where it is, then report it if it fails again.
+  A dropped connection never loses a check; the runner reconnects until it ends. Never
+  use `VIBESTACK_REMOTE=off` for builds, tests or proofs; this machine cannot take them.
+- `[remote] the box cannot keep itself on` means the box stays on only while a command is
+  connected to it: after an exit 75, run the same command again at once, each time, until
+  it ends.
 - `[remote] setup failed` means fix `remote.setup` in `vibestack.json`.
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
   `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box

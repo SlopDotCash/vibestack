@@ -36,7 +36,8 @@ export default {
       "ignoreBinaries": [
         "alchemy",
         "boat",
-        "systemd-run"
+        "systemd-run",
+        "xz"
       ],
       "ignoreDependencies": [
         "@antithesishq/bombadil",

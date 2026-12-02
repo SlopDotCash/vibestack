@@ -22,7 +22,7 @@ the shims run the real binary. `vibestack-remote <command>` is the same as
 | A command prints `[remote]` lines or exits 75 | [Failures](#failures) |
 | Out of memory, or limits to tune | `stats`, then `stats --write` |
 | After `vibestack clean --apply` | `gc`; show the user what it lists as unrecorded, and run `gc --yes` only when they ask |
-| What is running, or what it costs | `status`; it never starts a sandbox |
+| What is running, or what it costs | `status` (never starts a sandbox), or `runs` / `attach [run] [--tail N]` / `cancel [run]` (`vsr runs`, `vsr attach`, `vsr cancel` in an enabled repo) |
 | Leaving remote | `disable` |
 
 `setup`, `add`, `enable` and `disable` change this machine or open a browser
@@ -44,8 +44,8 @@ and run them only when asked.
   the largest type the plan allows. Types, all x86_64 Ubuntu 24.04: `small`
   2 vCPU and 4 GB, `default` 4 and 8, `large` 8 and 16 (twice the `default`
   rate), `xlarge` 16 and 32. The $20 plan reaches `large`; `xlarge` needs the
-  $100 plan. A sandbox stops after 10 idle minutes unless `--idle-minutes`
-  says otherwise.
+  $100 plan. A sandbox stops after 30 idle minutes unless `--idle-minutes`
+  says otherwise; running jobs renew it on the box with `boat extend self`.
 - **`add ssh <host> [--name N] [--user U] [--port P] [--identity FILE] [--provider NAME]`**
   adds a box to the `pool` provider (or `--provider`) and probes its
   architecture, CPUs and memory. The box needs `apt-get` with passwordless
@@ -56,8 +56,10 @@ and run them only when asked.
 - **Machine config** is `~/.config/vibestack/remote.json` (mode 0600):
   `defaultProvider`, `providers`, `homeFiles` (copied to each box's home when
   they change; by default `.config/vibestack/turbo-cache.json`, which shares
-  the Turbo remote cache) and `onUnavailable`, `"fail"` (the default) or
-  `"local"` to run a command here when no box can.
+  the Turbo remote cache, stripping `writeToken` when `boxToken` is present so
+  boxes write only to the `box/` namespace), `sharedCache.spec` (`"rw"`, `"r"`
+  or `"off"`; default `"rw"` when `boxToken` is set) and `onUnavailable`,
+  `"fail"` (the default) or `"local"` to run a command here when no box can.
 
 ## Enable a repository
 
@@ -82,14 +84,18 @@ it runs:
 | Key | Default | Means |
 |---|---|---|
 | `memoryGb`, `cpus` | 6, 4 | each run's limit |
-| `commands.<script>` | | `memoryGb`, `cpus`, `watch`, `local`, `timeoutMinutes` for one script or subcommand; `"*"` matches any |
+| `commands.<script>` | | `memoryGb`, `cpus`, `watch`, `local`, `timeoutMinutes`, `stallMinutes` for one script or subcommand; `"*"` matches any |
 | `include` | `**/.env`, `**/.env.*`, `**/.dev.vars`, `**/.dev.vars.*` | ignored files that travel both ways: secrets |
 | `outputs` | `gen/**`, `**/gen/**` | ignored files that only come back |
 | `env` | none | variables copied from the invoking shell |
-| `setup` | `pnpm install --frozen-lockfile --prefer-offline` | runs when `setupInputs` change or `node_modules` is missing |
+| `setup` | `pnpm install --frozen-lockfile --prefer-offline` | runs step by step when `setupInputs`, Node or store change or `node_modules` is missing |
 | `setupInputs` | the lockfile, `pnpm-workspace.yaml`, `package.json`, `.npmrc`, `patches/**` | |
-| `provision` | Dafny, Playwright's Chromium and Quint's evaluator, as the project uses them | runs once per box boot |
-| `timeoutMinutes` | 360 | a run that is not watched stops after it |
+| `provision` | Dafny, Playwright's Chromium and Quint's evaluator, as the project uses them | installs box tools; runs when commands, lockfiles among `setupInputs` or tool homes change |
+| `start` | none | runs once per box boot in each worktree after setup and provision (e.g. a local database) |
+| `node` | `26.13.1` | exact Node version on the box, installed side by side |
+| `timeoutMinutes` | 1440 | a run that is not watched stops after it |
+| `stallMinutes` | 45 | a run that is not watched stops if its processes use no CPU and write nothing for this long |
+| `detachHours` | 12 | how long a watched dev server outlives a silent client |
 
 - Scripts named `dev`, `start`, `serve`, `preview`, `studio`, `storybook` or
   `watch` are watched: no timeout, live sync, a 2 GB reservation.
@@ -114,20 +120,27 @@ it runs:
   edited meanwhile keeps your version; the box's goes under
   `vibestack-remote/kept/<run>/` in the worktree's git dir. The box never
   pushes: commit and push here.
-- **Setup and provision.** Setup runs under the worktree's lock; provision
-  under one lock for the whole box, once per boot for each repository and
-  provision list, so it holds other worktrees' runs while it works. Both run
-  with `CI=true` and the run's memory limit; an install command skips setup. After a repository's
+- **Setup, provision and start.** Setup runs step by step under the worktree's
+  lock; provision runs under a box-wide lock when its commands, lockfiles or
+  tool homes change; `start` runs once per box boot in each worktree after
+  both. All three run with `CI=true` and the run's memory limit; an install
+  command (`pnpm install`, `pnpm add`) skips them unless `node_modules` came
+  from another Node or store. Worktrees on a box share one pnpm store, one
+  Turbo local cache and one per-repo spec pool in `<laptop home>/.vibestack-depot`
+  (plus cross-box spec packs when `boxToken` is set). After a repository's
   first setup on boat, a template is saved in the background so new worktrees
   start warm; `template` saves a fresh one.
 - **Dev servers.** Ports the command listens on are forwarded to `localhost`,
   on the same port when it is free here, else that port plus 1000 or any
   free one, and announced as
   `[remote] http://localhost:PORT`. Your edits reach the box while it runs.
-- **Like a local process.** Piped stdin reaches the command; Ctrl-C and
-  SIGTERM stop it. It survives a dropped connection and the client replays the
-  output it missed. When the client goes away the box stops the run within 4
-  minutes. A run that started and could not be reached again is never rerun.
+- **Like a local process, that survives you.** Piped stdin reaches the command
+  and Ctrl-C stops it. Each run is a box-side job with an on-disk journal that
+  outlives dropped SSH links and client timeouts: the client reconnects and
+  replays missed output once. SIGTERM or SIGHUP detaches a check, build or test
+  (exit 75); running the same command again on the same files (even after a
+  commit) reattaches or collects its result for up to 7 days. `runs`, `attach`
+  and `cancel` (or `vsr runs` / `attach` / `cancel`) inspect or control jobs.
 - **On the box** `VIBESTACK_REMOTE_SIDE=1` turns the shims off, the Turbo
   remote cache is shared, and the box's Chrome is passed as `CHROME` for
   Bombadil.
@@ -149,8 +162,10 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 
 | `[remote]` says | Do |
 |---|---|
+| `detached: … keeps running on the box` (exit 75) | run the same command again to reattach or collect its result (or `vsr attach`) |
+| `the box cannot keep itself on` | box self-renewals are failing; stay attached or reattach promptly after exit 75 |
 | `no box available: …` (exit 75) | wait a minute and retry once, then run `doctor` and report it |
-| `lost the box after the command started` (exit 75) | the runner never reruns it; wait a minute and retry once, then report it |
+| `the box no longer has this run` (exit 75) | run the command again |
 | `need … GB; … reserved by N run(s)`, `reconnecting` | it is queued or still running: wait, never interrupt or rerun it |
 | `no room after N min …` | it started with less memory than it asked for |
 | `no remote provider is configured`, `add a provider first` | `add boat` or `add ssh <host>` |
@@ -160,6 +175,8 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `out of memory: … hit its … limit` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) |
 | `out of memory: the box … is too small` | the plan or the command's limit must change: report it |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
+| `stopped: no CPU used and nothing written for N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
+| `the shared cache at … does not accept this machine's boxToken` | deploy the cache worker with `CACHE_BOX_TOKEN` set to that token |
 | `cannot run X in …` (exit 127 or 126) | the program is not on the box's PATH |
 | `kept your local edits to …` | yours stayed; compare with the box's copy it names |
 | `not sent (over 50 MB)`, `uncommitted changes in … are not sent` | commit, shrink or `include` what the box needs |

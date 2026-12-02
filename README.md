@@ -282,8 +282,10 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   $100 plan. `add ssh <host>` adds an always-on box you reach over SSH (a Hetzner
   dedicated server, exe.dev, any VM); worktrees stick to the box with the most free
   memory. Both kinds can be configured; `enable --provider <name>` picks one.
-- **Cost.** One sandbox per worktree, created by its first command and stopped 10
-  minutes after its last; the next command resumes it in seconds. `large` bills at
+- **Cost.** One sandbox per worktree, created by its first command and stopped 30
+  minutes after its last ends (the box keeps itself on while a command runs; if it prints
+  `[remote] the box cannot keep itself on`, only a connected client does, so stay attached
+  to a long run); the next command resumes it in seconds. `large` bills at
   twice the rate of `default` (4 vCPU, 8 GB), so keep `memoryGb` honest. The first
   setup in a repository saves a template automatically, so new worktrees start warm;
   `vibestack-remote template` saves a fresh one.
@@ -298,17 +300,35 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   `.git/vibestack-remote/kept/`. Dev servers also get your edits live. SSH compresses
   the traffic, which matters most on a slow link.
 - **Git stays local.** Commit and push as usual; the box never pushes.
-- **Like a local process.** Piped stdin reaches the command, and Ctrl-C and SIGTERM stop it.
-  The command runs detached from the SSH connection: when the connection drops it keeps
-  running, and the client reconnects and receives the output it missed, exactly once.
-  When the agent that ran it goes away, the box stops it within 4 minutes. A command
-  that started and could not be reached again is never rerun; it exits 75.
+- **Like a local process, that survives you.** Piped stdin reaches the command and Ctrl-C
+  stops it. The command runs on the box as a job, detached from the SSH connection and
+  from the client: when the connection drops it keeps running, and the client reconnects
+  for as long as it takes and receives the output it missed, exactly once. SIGTERM or
+  SIGHUP (an agent's tool timeout, a closed terminal) detaches a check, build or test: it
+  keeps running and the client exits 75. Running the same command again on the same files
+  picks it up, live or finished, with every line and its exit code, whether or not you
+  committed those files meanwhile; a finished run waits 7 days to be collected. A newer
+  start of the same command in the same directory on changed files stops an older one no
+  client is following and says which run it replaced; a run that was replaced or
+  cancelled is not kept, so asking for it again runs it. A dev server (`watch`) stops on
+  any signal, 12 hours (`detachHours`) after its client went silent, and when its script
+  is started again in that directory while no client follows it.
+- **Exit code.** Always the command's own. Files that could not be brought back are a
+  `[remote]` line, and the next run brings them.
 - **Ports.** Ports a command listens on are forwarded to `localhost` while it runs.
 - **Secrets.** Ignored files matching `include` (default `.env`, `.env.*`, `.dev.vars`)
   travel with the worktree (and so into a boat template saved from it, which stays
   private to your account); variables named in `env` are copied from your shell.
   `~/.config/vibestack/turbo-cache.json` is copied to each box, so boxes share the
-  Turbo remote cache with your machine and CI.
+  Turbo remote cache with your machine and CI. When it also has a `boxToken` (the
+  cache worker's optional `CACHE_BOX_TOKEN`), a box receives only the `apiUrl` and
+  that token, never the write token: what boxes write stays in a box namespace that
+  CI never reads, and boxes share their spec results with each other through it.
+  Set the worker's secret before adding `boxToken`: a box whose token the worker
+  does not accept says so in one `[remote]` line and runs without the remote Turbo
+  cache and without shared spec results. `"sharedCache": { "spec": "r" }` in
+  `~/.config/vibestack/remote.json` makes boxes only import spec results, and
+  `"off"` stops the sharing.
 - **Memory.** Every command runs in its own cgroup capped at its `memoryGb`; a box admits
   a command only when the limits of what already runs leave room, so one runaway proof
   cannot take down the others. The box is sized for the largest limit, so a small
@@ -326,17 +346,31 @@ The project commits what it needs, never where it runs:
     "include": ["**/.env", "**/.dev.vars"],
     "outputs": ["gen/**", "**/gen/**"],
     "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
-    "provision": ["pnpm exec vibestack doctor --install-dafny"]
+    "provision": ["pnpm exec vibestack doctor --install-dafny"],
+    "start": ["docker compose up -d"]
   }
 }
 ```
 
-`setup` (default: a frozen, offline-preferred pnpm install) runs on the box when the
-lockfile or `setupInputs` change, files inside submodules included; `provision` runs once
-per box boot. A command that is not watched stops after `timeoutMinutes` (default 360),
-set per command for a long cold check. `enable --config <file>`
+`setup` (default: a frozen, offline-preferred pnpm install) runs on the box step by step:
+a worktree runs only the commands it has not yet run against the current lockfile and
+`setupInputs` (files inside submodules included), so appending a command runs just that
+one. `provision` installs what the box needs: it runs when its commands change, when it
+has not run against the lockfiles among `setupInputs`, or when a tool it installed is
+gone, and not again because the box stopped and resumed. `start` runs once per boot of
+the box in each worktree, after both: the commands that start what the project needs
+running, such as a local database, which no stop survives. An install command (`pnpm
+install`, `pnpm add`) is its own setup, and neither runs before it. Commands run on the
+exact Node `node` names (default 26.13.1). The worktrees of a box share one pnpm store,
+one Turbo cache per repository and every spec result (`.spec-cache` entries) any of them
+computed, so a new worktree starts warm, and a template carries all three to new boxes:
+one saved by an older vibestack holds none, so save a fresh one with `vibestack-remote
+template` after updating. A command that is not watched stops after `timeoutMinutes`
+(default 1440), or when its processes used no CPU and wrote nothing for `stallMinutes`
+(default 45); `commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
-`vibestack.json` wins over it. The other `vibestack-remote` commands:
+`vibestack.json` wins over it. The other `vibestack-remote` commands (in an enabled
+repository `vsr runs`, `vsr attach` and `vsr cancel` are the same as the three here):
 
 | Command | Does |
 |---|---|
@@ -344,6 +378,9 @@ stores a file's `remote` block for branches that have none; a branch's own
 | `stats [--write]` | peak memory per command and suggested limits |
 | `doctor` | checks the client, plan, box and memory limits end to end |
 | `shell` | opens a shell in the worktree on its box |
+| `runs` | the worktree's runs on its box, live and not yet collected: id, age, state, command |
+| `attach [run] [--tail N]` | follows a run to its end, files and exit code included |
+| `cancel [run]` | stops a run on the box, the newest live one when none is named; naming a finished run drops it |
 | `template` | saves the warmed sandbox as the repository's template |
 | `stop`, `destroy` | stops or deletes the worktree's sandbox |
 | `gc [--yes]` | deletes sandboxes of removed worktrees; `--yes` also deletes `vs …` sandboxes this machine has no record of |

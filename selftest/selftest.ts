@@ -3814,6 +3814,10 @@ function eachCheck() {
       [{}, ["--", "--api=https://other-cache.example"], credentials.apiUrl, trusted],
     ];
     for (const [env, args, declared, expected] of cases) assert.deepEqual(cacheCredentials(env, args, declared, credentials), expected, JSON.stringify({ env, args, declared }));
+    const boxCopy = { apiUrl: credentials.apiUrl, boxToken: "test-only-box" };
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, boxCopy), { TURBO_API: credentials.apiUrl, TURBO_TOKEN: boxCopy.boxToken }, "a box's copy of the credentials holds a box token and no write token");
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { ...credentials, ...boxCopy }), trusted, "the machine that holds the write token publishes with it");
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl }), {}, "credentials without a token supply none");
     const root = scratch({});
     const names = ["first", "moved", "changed", "assemblies"];
     for (const name of names) {
@@ -3922,14 +3926,15 @@ function eachCheck() {
     assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
   });
 
-  test("the shared task cache restores artifacts and metadata and refuses unauthorized or oversized writes", async () => {
-    const reader = "reader-".padEnd(48, "r"), writer = "writer-".padEnd(48, "w");
+  test("the shared task cache restores artifacts and metadata, refuses unauthorized or oversized writes, and confines box writes to their own namespace", async () => {
+    const reader = "reader-".padEnd(48, "r"), writer = "writer-".padEnd(48, "w"), boxer = "boxer-".padEnd(48, "b");
     const cache = new Miniflare({ telemetry: { enabled: false }, cf: false, enableDevRegistry: false, logRequests: false, workers: [{ config: {
       name: "cache", compatibilityDate: "2026-11-13",
       manifest: { mainModule: "cache.mjs", modules: { "cache.mjs": { type: "esm", contents: stripTypeScriptTypes(read("packages/vibestack/src/remote-cache.ts")) } } },
       env: {
         CACHE_BUCKET: { type: "r2", name: "artifacts" },
         CACHE_READ_TOKEN: { type: "text", value: reader }, CACHE_WRITE_TOKEN: { type: "text", value: writer },
+        CACHE_BOX_TOKEN: { type: "text", value: boxer },
       },
     } }] });
     try {
@@ -3973,8 +3978,27 @@ function eachCheck() {
       });
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { [hash]: { size: payload.length, taskDurationMs: 42, tag: "c2lnbmF0dXJl" }, ["f".repeat(16)]: null });
+
+      assert.equal(await (await request("GET", hash, boxer)).text(), payload, "a box reads what CI wrote");
+      const boxed = "abcdef0123456789", forged = "forged by a box";
+      for (const [target, body] of [[boxed, "box bytes"], [hash, forged]] as const)
+        assert.equal((await request("PUT", target, boxer, body, { "Content-Length": String(body.length) })).status, 200);
+      assert.equal(await (await request("GET", hash)).text(), payload, "a box token can never overwrite a main-namespace key");
+      assert.equal(await (await request("GET", hash, writer)).text(), payload);
+      assert.equal(await (await request("GET", hash, boxer)).text(), forged, "a box reads its own namespace first");
+      assert.equal((await request("GET", boxed)).status, 404, "CI never reads what a box wrote");
+      response = await request("HEAD", boxed, boxer);
+      assert.equal(response.headers.get("content-length"), String("box bytes".length));
+      response = await cache.dispatchFetch("https://cache.test/v8/artifacts", {
+        method: "POST", headers: { Authorization: `Bearer ${boxer}` }, body: JSON.stringify({ hashes: [hash, boxed, "f".repeat(16)] }),
+      });
+      assert.deepEqual(await response.json(), { [hash]: { size: forged.length, taskDurationMs: 0 }, [boxed]: { size: "box bytes".length, taskDurationMs: 0 }, ["f".repeat(16)]: null });
+      response = await cache.dispatchFetch("https://cache.test/v8/artifacts", {
+        method: "POST", headers: { Authorization: `Bearer ${reader}` }, body: JSON.stringify({ hashes: [boxed] }),
+      });
+      assert.deepEqual(await response.json(), { [boxed]: null });
       const { CACHE_BUCKET: bucket } = await cache.getBindings<{ CACHE_BUCKET: { list(): Promise<{ objects: { key: string }[] }> } }>();
-      assert.deepEqual((await bucket.list()).objects.map((object) => object.key), [`lalalune/vibestack/${hash}`]);
+      assert.deepEqual((await bucket.list()).objects.map((object) => object.key).sort(), [`lalalune/vibestack/${hash}`, `lalalune/vibestack/box/${hash}`, `lalalune/vibestack/box/${boxed}`]);
     } finally {
       await cache.dispose();
     }
