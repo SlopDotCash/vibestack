@@ -158,15 +158,18 @@ jobs:
           for task in "${tasks[@]}"; do
             case $task in check) ;; //#*) rest+=("$task") ;; *) prepare+=("$task") ;; esac
           done
-          if ! run "${prepare[@]}" --continue=dependencies-successful; then
-            run "${rest[@]}" --continue=dependencies-successful
+          if (( ${#prepare[@]} )) && ! run "${prepare[@]}" --continue=dependencies-successful; then
+            (( ${#rest[@]} )) && run "${rest[@]}" --continue=dependencies-successful
             exit 1
           fi
           "${spec[@]}" tasks check --only --continue --summarize "${options[@]}" -- --frozen & checks=$!
-          run "${rest[@]}" --only --continue & others=$!
+          others=
+          if (( ${#rest[@]} )); then
+            run "${rest[@]}" --only --continue & others=$!
+          fi
           status=0
           wait $checks || status=1
-          wait $others || status=1
+          [[ -n $others ]] && { wait $others || status=1; }
           exit $status
       - id: publish-tool-selftest
         if: >-

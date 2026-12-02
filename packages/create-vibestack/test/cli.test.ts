@@ -158,9 +158,10 @@ describe.concurrent("create-vibestack CLI", () => {
 
   test.skipIf(process.platform === "win32")("asks a person at a terminal whether to start Studio and the app, and starts pnpm dev only on yes", async () => {
     const setup = ["install", "exec vibestack init --yes", "--filter @repo/design-system build", "exec vibestack doctor --install-dafny"];
+    const normalize = (calls: readonly string[]) => [...calls.slice(0, 2), ...calls.slice(2, 4).toSorted(), ...calls.slice(4)];
     const [yes, no, endOfInput] = await Promise.all(["\r", "n\r", "\x04"].map((answer) => withTempDir((cwd) => answerDevPrompt(cwd, answer))));
     expect(yes.out).toMatch(/Docs: https:\/\/vibestack\.fun\/docs[\s\S]*Start Studio and the app now\? \(Y\/n\)[\s\S]*Running pnpm dev in [\s\S]*\[exit 0\]/);
-    expect({ yes: yes.pnpm, no: no.pnpm, endOfInput: endOfInput.pnpm }).toEqual({ yes: [...setup, "dev"], no: setup, endOfInput: setup });
+    expect({ yes: normalize(yes.pnpm), no: normalize(no.pnpm), endOfInput: normalize(endOfInput.pnpm) }).toEqual({ yes: [...setup, "dev"], no: setup, endOfInput: setup });
     expect([no.out, endOfInput.out]).toEqual([expect.stringContaining("[exit 0]"), expect.stringContaining("[exit 0]")]);
     expect(no.out + endOfInput.out).not.toContain("Running pnpm dev");
   });

@@ -8,7 +8,6 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
-import { loadConfig } from "vibestack/config";
 import type { Plugin, ViteDevServer } from "vite";
 import { defineCommand, type CliContext, type CommandResult, type FlagSpecs, type FlagValues } from "../runner.ts";
 import { findBin, readJsonRecord } from "../workspace.ts";
@@ -103,6 +102,7 @@ type PortState = "ours" | "taken" | "free";
 
 const PORTS_TRIED = 20;
 const PROBE_MS = 2000;
+const CLEANUP_MS = 10_000;
 const STEP_MS = 60_000;
 const BOOT_MS = 300_000;
 const CERTIFICATE_DAYS = 30;
@@ -400,8 +400,7 @@ function buildDependencies(rootDir: string, name: string): string | undefined {
   return built.status === 0 ? undefined : (built.error?.message ?? `${built.stdout}${built.stderr}`);
 }
 
-function regenerateOnSave(server: ViteDevServer, rootDir: string, complain: (text: string) => void): { readonly dir: string; readonly stop: () => void } | undefined {
-  const { dir } = loadConfig(rootDir).spec;
+function regenerateOnSave(server: ViteDevServer, rootDir: string, dir: string, complain: (text: string) => void): { readonly dir: string; readonly stop: () => void } | undefined {
   const specs = path.join(rootDir, dir);
   const spec = findBin(rootDir, "spec");
   if (spec === undefined || !fs.existsSync(specs)) return undefined;
@@ -450,12 +449,12 @@ function keepForwarding({ sdk, ports, present }: Forwarding, complain: (text: st
   return async () => {
     tracker.kill();
     const removals = [...(await forwards)].flatMap((serial) => ports.map((port) => ["-s", serial, "reverse", "--remove", `tcp:${String(port)}`]));
-    return Promise.all(removals.map((removal) => execute(sdk.adb, removal, { timeout: PROBE_MS })));
+    return Promise.all(removals.map((removal) => execute(sdk.adb, removal, { timeout: CLEANUP_MS })));
   };
 }
 
-function serveUntilStopped(server: ViteDevServer, ctx: CliContext, forwarding: Forwarding | undefined): string | undefined {
-  const watching = regenerateOnSave(server, ctx.rootDir, ctx.io.writeErr);
+function serveUntilStopped(server: ViteDevServer, ctx: CliContext, specDir: string, forwarding: Forwarding | undefined): string | undefined {
+  const watching = regenerateOnSave(server, ctx.rootDir, specDir, ctx.io.writeErr);
   const forget = forwarding === undefined ? () => Promise.resolve() : keepForwarding(forwarding, ctx.io.writeErr);
   const stop = () => {
     process.off("SIGINT", stop);
@@ -612,7 +611,7 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   const found = usb ? await forwardAttached(sdk, ports, serialsIn((await execute(sdk.adb, ["devices"])).out, ["device"]), openedAndroid, ctx.io.writeErr) : new Set<string>();
   const present = new Set([...openedAndroid, ...found]);
   const [forwarded, ...moreForwarded] = [...present].map((serial): Forwarded => ({ serial, ports, url: local }));
-  const watched = chosen.reused ? undefined : serveUntilStopped(server, ctx, usb ? { sdk, ports, present } : undefined);
+  const watched = chosen.reused ? undefined : serveUntilStopped(server, ctx, (await import("vibestack/config")).loadConfig(ctx.rootDir).spec.dir, usb ? { sdk, ports, present } : undefined);
   const data: DeviceServer = {
     app,
     reused: chosen.reused,
