@@ -321,7 +321,12 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   travel with the worktree (and so into a boat template saved from it, which stays
   private to your account); variables named in `env` are copied from your shell.
   `~/.config/vibestack/turbo-cache.json` is copied to each box, so boxes share the
-  Turbo remote cache with your machine and CI.
+  Turbo remote cache with your machine and CI. When it also has a `boxToken` (the
+  cache worker's optional `CACHE_BOX_TOKEN`), boxes use that instead of the write
+  token: what they write stays in a box namespace that CI never reads, and boxes
+  share their spec results with each other through it. `"sharedCache": { "spec":
+  "r" }` in `~/.config/vibestack/remote.json` makes boxes only import them, and
+  `"off"` stops the sharing.
 - **Memory.** Every command runs in its own cgroup capped at its `memoryGb`; a box admits
   a command only when the limits of what already runs leave room, so one runaway proof
   cannot take down the others. The box is sized for the largest limit, so a small
