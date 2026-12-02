@@ -34,21 +34,12 @@ real example, and [Quickstart](#quickstart) starts a project.
 ## Concepts
 
 You need no background in formal methods: you write stories and read rules,
-and your agent writes the rest. These are the words you will meet.
+and your agent writes the rest. [How it works](#how-it-works) shows what a
+story, a rule and its Quint model are; these are the other words you will meet.
 
 - **State machine.** The app described as the states it can be in (an order
   is open, submitted or paid) and the events that move it between them
   (submit, pay), each allowed only when its condition holds.
-- **Story.** What a person wants from the app, in their own words: "As a
-  shopper, I want to pay off my order in one or more payments."
-- **Rule.** One sentence about the app that is either true or false: "A
-  payment never exceeds the balance." The rules under a story are what the
-  app promises; reading them is how you check that it promises what you meant.
-- **Quint model.** Each rule said again exactly, in
-  [Quint](https://quint-lang.org), a small language for state machines: the
-  state, the events, when each is allowed and what it changes. A program can
-  run it and cannot misread it, and `pnpm gen` writes the app's TypeScript
-  core from it.
 - **Simulation.** Running the model through many random sequences of events
   and testing every rule after each step. A broken rule comes back as a
   **counterexample**, the exact steps that break it. A simulation is fast and
@@ -61,22 +52,7 @@ and your agent writes the rest. These are the words you will meet.
   simulation, which is strong evidence but not a guarantee, and `pnpm check`
   fails until a person settles for that with `pnpm accept unproved`.
 
-### What each check tells you
-
-`pnpm check` runs these stages in order and names the one that failed, with
-the steps or the error that shows why; the
-[stage table](SPEC.md#stages-of-pnpm-check) has the detail.
-
-| Stage | A pass tells you |
-| --- | --- |
-| `model` | every spec reads as a valid Quint model |
-| `always`, `sometimes` | in simulation no rule broke, and every goal and every event was reached |
-| `replay` | the generated TypeScript does what the model does, step for step |
-| `types` | the hand-written code fits the generated core |
-| `proof` | the generated code keeps its rules in every state, or says which are simulated only |
-| `tests`, `traces` | the real app, with its storage, network and screens, walks the stories and agrees with the model |
-| `explore` | a bot clicking through every page found nothing broken |
-| `review` | which stories and rules changed, recorded for you to read |
+[What `pnpm check` runs](#what-pnpm-check-runs) says which stage checks each.
 
 ## How it works
 
@@ -190,11 +166,14 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 # in a scaffolded app: Studio + app dev servers, Studio opened in the browser
 pnpm dev
 
-# the app on an attached phone (USB or Wi-Fi) with hot reload, adb reverse, Bonjour .local and QR code
+# the app on a phone on the same Wi-Fi, or an Android phone over USB, with hot reload: scan the QR code it prints
 pnpm cli device
+# the same server in the iOS Simulator, or through adb reverse in an Android emulator, booted if none runs
+pnpm cli device --ios
+pnpm cli device --android
 ```
 
-Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
+Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. Started again while that Studio still answers, as by a second `pnpm dev`, it shows and opens that address and starts no second one. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and, with `signOff` on, sign off directly in the browser.
 
@@ -245,6 +224,14 @@ story, rule and contract stays a failing `review` item until a person reads it
 and runs `pnpm accept`. Obligations that are simulated only are recorded by
 `pnpm accept unproved` in either case.
 
+Run `pnpm check --frozen` in CI: it records nothing and fails, naming each
+item, wherever a check would have changed `spec/lock.json`, so a pull request
+cannot merge with a review its author's check never recorded. A project, or a
+workspace package that checks a spec tree of its own, that already has reviews
+in `spec/lock.json` and names no `signOff` is told once, by name, by the
+`vibestack upgrade` that takes it past 0.3.0, that the default is now `false`;
+set `"signOff": true` there to keep signing off each review.
+
 ## Commands
 
 `vibestack` and `spec` are identical binaries provided by the `vibestack` package.
@@ -255,16 +242,16 @@ and runs `pnpm accept`. Obligations that are simulated only are recorded by
 | `pnpm exec vibestack init [<dir>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository |
 | `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins |
 | `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint, Chromium, and stale worktrees, and installs Dafny 4.11 if missing |
-| `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`; adds one under `.worktrees/` on a branch of its own, or records why one exists |
+| `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes them and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
 | `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
-| `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--mode <auto\|usb\|wifi>] [--serial <id>] [--https] [--open-sim] [--no-watch-spec]` | In a scaffolded app: reuses a running app server (or builds deps + `//#gen`, watches `spec/`, and starts Vite with `vibestack/vite`), auto-runs and cleans up Android `adb reverse` (for Vite and local proxy ports, watching for USB replug), detects booted iOS Simulators (`--open-sim`) and physical iOS devices (Bonjour `.local`, `--https` for Secure Context), works offline with `--mode usb`, attaches to remote-box forwarded ports when local `vite` is absent, and prints URLs and a QR code. Over Wi-Fi, anyone on that network can read the project's files while it runs |
+| `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https]` | In a scaffolded app: serves the app on the local network with hot reload and prints its address, on macOS its Bonjour `.local` address too, and a QR code for a phone on the same Wi-Fi; with no network address it serves `127.0.0.1` alone. A server of the same app already on the network is reused, not started twice, and nothing is built; otherwise it builds what the app uses, with `//#gen`, and while it serves, a saved spec regenerates `gen/`. When `adb` is installed it runs `adb reverse`, for the app's port and the local ports its Vite config proxies to, on each attached Android device and each one attached later, and removes those forwards when it stops; with none attached it prints the command. `--ios` opens `http://localhost:<port>/` in an iOS Simulator (the booted one, else Simulator's current device, else the newest iPhone), booting it; `--android` runs `adb reverse` and sends a VIEW intent for that address to the attached emulator or USB phone, else boots the only AVD first; with several to choose from it names them and asks for `--target`. Both need `--host` on loopback, or no `--host`. It never stops a device. `--https` serves over HTTPS, for what a browser allows only on a secure page, with a self-signed certificate that `openssl` makes and `.cache/device-tls/` keeps; a browser warns before it opens the page. While it runs, anyone on that network can read the project's files through it; `--host 127.0.0.1` serves the simulators alone |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
-| `pnpm check [<dir>] [--json] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration |
+| `pnpm check [<dir>] [--json] [--frozen] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration; `--frozen`, for CI, records nothing and fails where the check would change `spec/lock.json` |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
 | `pnpm exec spec watch [<dir>]` | Writes `gen/` whenever the spec changes, then checks; a newer change to the spec stops that check and starts again |
 | `pnpm accept [<dir>] [unproved] [--timings]` | With `"signOff": true`, the user's sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json`; off, says the check records them. `unproved` records the obligations that are simulated only |
@@ -297,8 +284,10 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   $100 plan. `add ssh <host>` adds an always-on box you reach over SSH (a Hetzner
   dedicated server, exe.dev, any VM); worktrees stick to the box with the most free
   memory. Both kinds can be configured; `enable --provider <name>` picks one.
-- **Cost.** One sandbox per worktree, created by its first command and stopped 10
-  minutes after its last; the next command resumes it in seconds. `large` bills at
+- **Cost.** One sandbox per worktree, created by its first command and stopped 30
+  minutes after its last ends (the box keeps itself on while a command runs; if it prints
+  `[remote] the box cannot keep itself on`, only a connected client does, so stay attached
+  to a long run); the next command resumes it in seconds. `large` bills at
   twice the rate of `default` (4 vCPU, 8 GB), so keep `memoryGb` honest. The first
   setup in a repository saves a template automatically, so new worktrees start warm;
   `vibestack-remote template` saves a fresh one.
@@ -313,17 +302,35 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   `.git/vibestack-remote/kept/`. Dev servers also get your edits live. SSH compresses
   the traffic, which matters most on a slow link.
 - **Git stays local.** Commit and push as usual; the box never pushes.
-- **Like a local process.** Piped stdin reaches the command, and Ctrl-C and SIGTERM stop it.
-  The command runs detached from the SSH connection: when the connection drops it keeps
-  running, and the client reconnects and receives the output it missed, exactly once.
-  When the agent that ran it goes away, the box stops it within 4 minutes. A command
-  that started and could not be reached again is never rerun; it exits 75.
+- **Like a local process, that survives you.** Piped stdin reaches the command and Ctrl-C
+  stops it. The command runs on the box as a job, detached from the SSH connection and
+  from the client: when the connection drops it keeps running, and the client reconnects
+  for as long as it takes and receives the output it missed, exactly once. SIGTERM or
+  SIGHUP (an agent's tool timeout, a closed terminal) detaches a check, build or test: it
+  keeps running and the client exits 75. Running the same command again on the same files
+  picks it up, live or finished, with every line and its exit code, whether or not you
+  committed those files meanwhile; a finished run waits 7 days to be collected. A newer
+  start of the same command in the same directory on changed files stops an older one no
+  client is following and says which run it replaced; a run that was replaced or
+  cancelled is not kept, so asking for it again runs it. A dev server (`watch`) stops on
+  any signal, 12 hours (`detachHours`) after its client went silent, and when its script
+  is started again in that directory while no client follows it.
+- **Exit code.** Always the command's own. Files that could not be brought back are a
+  `[remote]` line, and the next run brings them.
 - **Ports.** Ports a command listens on are forwarded to `localhost` while it runs.
 - **Secrets.** Ignored files matching `include` (default `.env`, `.env.*`, `.dev.vars`)
   travel with the worktree (and so into a boat template saved from it, which stays
   private to your account); variables named in `env` are copied from your shell.
   `~/.config/vibestack/turbo-cache.json` is copied to each box, so boxes share the
-  Turbo remote cache with your machine and CI.
+  Turbo remote cache with your machine and CI. When it also has a `boxToken` (the
+  cache worker's optional `CACHE_BOX_TOKEN`), a box receives only the `apiUrl` and
+  that token, never the write token: what boxes write stays in a box namespace that
+  CI never reads, and boxes share their spec results with each other through it.
+  Set the worker's secret before adding `boxToken`: a box whose token the worker
+  does not accept says so in one `[remote]` line and runs without the remote Turbo
+  cache and without shared spec results. `"sharedCache": { "spec": "r" }` in
+  `~/.config/vibestack/remote.json` makes boxes only import spec results, and
+  `"off"` stops the sharing.
 - **Memory.** Every command runs in its own cgroup capped at its `memoryGb`; a box admits
   a command only when the limits of what already runs leave room, so one runaway proof
   cannot take down the others. The box is sized for the largest limit, so a small
@@ -341,17 +348,31 @@ The project commits what it needs, never where it runs:
     "include": ["**/.env", "**/.dev.vars"],
     "outputs": ["gen/**", "**/gen/**"],
     "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
-    "provision": ["pnpm exec vibestack doctor --install-dafny"]
+    "provision": ["pnpm exec vibestack doctor --install-dafny"],
+    "start": ["docker compose up -d"]
   }
 }
 ```
 
-`setup` (default: a frozen, offline-preferred pnpm install) runs on the box when the
-lockfile or `setupInputs` change, files inside submodules included; `provision` runs once
-per box boot. A command that is not watched stops after `timeoutMinutes` (default 360),
-set per command for a long cold check. `enable --config <file>`
+`setup` (default: a frozen, offline-preferred pnpm install) runs on the box step by step:
+a worktree runs only the commands it has not yet run against the current lockfile and
+`setupInputs` (files inside submodules included), so appending a command runs just that
+one. `provision` installs what the box needs: it runs when its commands change, when it
+has not run against the lockfiles among `setupInputs`, or when a tool it installed is
+gone, and not again because the box stopped and resumed. `start` runs once per boot of
+the box in each worktree, after both: the commands that start what the project needs
+running, such as a local database, which no stop survives. An install command (`pnpm
+install`, `pnpm add`) is its own setup, and neither runs before it. Commands run on the
+exact Node `node` names (default 26.13.1). The worktrees of a box share one pnpm store,
+one Turbo cache per repository and every spec result (`.spec-cache` entries) any of them
+computed, so a new worktree starts warm, and a template carries all three to new boxes:
+one saved by an older vibestack holds none, so save a fresh one with `vibestack-remote
+template` after updating. A command that is not watched stops after `timeoutMinutes`
+(default 1440), or when its processes used no CPU and wrote nothing for `stallMinutes`
+(default 45); `commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
-`vibestack.json` wins over it. The other `vibestack-remote` commands:
+`vibestack.json` wins over it. The other `vibestack-remote` commands (in an enabled
+repository `vsr runs`, `vsr attach` and `vsr cancel` are the same as the three here):
 
 | Command | Does |
 |---|---|
@@ -359,6 +380,9 @@ stores a file's `remote` block for branches that have none; a branch's own
 | `stats [--write]` | peak memory per command and suggested limits |
 | `doctor` | checks the client, plan, box and memory limits end to end |
 | `shell` | opens a shell in the worktree on its box |
+| `runs` | the worktree's runs on its box, live and not yet collected: id, age, state, command |
+| `attach [run] [--tail N]` | follows a run to its end, files and exit code included |
+| `cancel [run]` | stops a run on the box, the newest live one when none is named; naming a finished run drops it |
 | `template` | saves the warmed sandbox as the repository's template |
 | `stop`, `destroy` | stops or deletes the worktree's sandbox |
 | `gc [--yes]` | deletes sandboxes of removed worktrees; `--yes` also deletes `vs …` sandboxes this machine has no record of |

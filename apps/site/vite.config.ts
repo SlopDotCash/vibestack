@@ -62,6 +62,7 @@ const isPrerender = (module: unknown): module is Prerender =>
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), repositoryInputsListed],
+  build: { assetsDir: "assets/site" },
   environments: {
     ssr: {
       build: {

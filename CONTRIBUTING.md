@@ -72,6 +72,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/util.ts` | source discovery, package fingerprints and citations |
 | `packages/vibestack/src/testing/check.ts` | the `tests` stage and the rules it holds tests to |
 | `packages/vibestack/src/gen/vibe.ts` | `gen/<name>.effect.vibe`, read off the generated TypeScript |
+| `packages/vibestack/src/machine.ts` | `vibestack/machine`: what generated machines share when the program runs, the proof of an accepted event (`Accepted`, made by `prove`), receipts (`fileReceipt`, `fileDebt`) and senders (`Sender`, made by `authenticated`) |
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `packages/vibestack/src/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
 | `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Builds a prebuilt SPA (`dist/page/`) and a single bundled server (`dist/server.mjs`) with zero runtime dependencies; resolves Vite preview dynamically from the target project and delegates `check`/`accept` to the target project's `spec` |
@@ -165,7 +166,7 @@ See [SPEC.md, "One spec tree"](SPEC.md#one-spec-tree).
 | `spec/**/*.md` | TypeScript core, Quint harness and Dafny under `gen/` | `spec gen`, `spec check`; no |
 | Generated TypeScript | `gen/<name>.effect.vibe`; `gen/<name>.react.ts` (`useMachine`) in a package that depends on React; driver types in `gen/<name>.conformance.ts` over `gen/_conformance.ts` | `spec gen`; no |
 | A shell importing `apply`, with no driver | `test/drivers/<name>.ts`, a stub to fill in | `spec check`; yes, once filled in |
-| `src/**/*.schema.{ts,vibe}`, `src/**/*.contract.{ts,vibe}` | `.cache/generated/tests/` | `packages/vibestack/src/testing/generate.ts`, before each package test run on `project()`; no |
+| `src/**/*.schema.{ts,vibe}`, `src/**/*.contract.{ts,vibe}`, the `Schemas` of `gen/*.effect.vibe` | `.cache/generated/tests/` | `packages/vibestack/src/testing/generate.ts`, before each package test run on `project()`; no |
 | Component props and `*.meta.tsx` | Stories, catalog and interaction/accessibility tests in `generated/stories/` | `packages/vibestack/src/stories`; no |
 | `template/packages/design-system/tokens.json` | Theme CSS in `template/packages/design-system/generated/` | `packages/vibestack/src/design`; no |
 | `packages/vibestack/src/` | Packaged `vibestack` / `spec` CLI and typed subpath exports in `dist/` | `pnpm build`; no, included in the package |
@@ -315,7 +316,7 @@ application in its nightly task graph. Other GitHub Actions jobs use the same st
 remaining checks runnable and is retried by verification. Generated stories,
 browser build artifacts, compiler declarations and successful test receipts
 are restored with their owning task. `check` is never skipped whole: its
-`driver:` programs run the real application in `traces` every time. Standalone examples install and check separately. The selftest keeps a complete passing run for each example
+`driver:` programs run the real application in `traces` every time. Standalone examples install and check separately, with `--frozen`, so an example whose committed `spec/lock.json` misses a review fails. The selftest keeps a complete passing run for each example
 under its own inputs and the shared toolchain and sources. After an edit to one example, the other examples
 can reuse their passing runs. Use `pnpm selftest:examples` to run every install and check directly.
 
@@ -442,7 +443,7 @@ failing exploration found is saved and replayed instead
 | Journey/integration | A story through real services, including what a driver cannot see | `@effect/vitest` in `test/app.test.vibe`: reload from storage |
 | Component/browser | Story interactions and accessibility; browser-only behavior such as focus and storage | Component metadata `play`; `test/app.browser.test.tsx` in Chromium |
 | Exploratory/browser | The served page under random clicks, typing, scrolling and reloads: no uncaught error, console error or failed request, and the properties each rule gives the page, in every state reached | `test/bombadil.ts`, or nothing for Bombadil's defaults; `template/apps/app/test/bombadil.ts`, run by `explore` |
-| Property | What a schema or declared contract promises for generated values | Generated from `src/link.contract.ts` and other `*.schema.*` or `*.contract.*` files |
+| Property | What a schema or declared contract promises for generated values | Generated from `src/link.contract.ts` and other `*.schema.*` or `*.contract.*` files, and from the `Schemas` of each `gen/<name>.effect.vibe` |
 
 A generated test asserts its schema or contract, never a recorded result of
 its implementation. A schema without a derivable generator is reported; a
@@ -489,7 +490,7 @@ configured scopes are in `knip.config.js`, `.madgerc`, `.jscpd.json` and
 
 | When | Runs |
 |---|---|
-| Pull request or push to `main` | `verify` runs build, types, tests, browser tests, all checks, ESLint, Stylelint, Knip, Madge, jscpd and the docs and examples self-tests with up to four concurrent Turbo tasks on the four-core hosted runner and `--continue=dependencies-successful`. In parallel, `selftest-a`, `selftest-b` and `selftest-rest` run the three tool self-test tasks. |
+| Pull request or push to `main` | `verify` runs build, types, tests and browser tests with up to four concurrent Turbo tasks on the four-core hosted runner and `--continue=dependencies-successful`; once they pass, every check with `--frozen`, so a pull request whose `spec/lock.json` misses a review fails instead of recording it in the runner's checkout, runs beside ESLint, Stylelint, Knip, Madge, jscpd and the docs and examples self-tests. If a task before them fails, the checks are skipped and the root tasks run after it, each where its own dependencies passed. In parallel, `selftest-a`, `selftest-b` and `selftest-rest` run the three tool self-test tasks. |
 | Nightly | Every check fresh under the fixed nightly profile; saved counterexamples become a pull request into the branch the run checked, or the default branch for a tag run. Beside it, the three `selftest:tools` tasks without the selftest's shared tool runs |
 | A `v*` tag (`release.yml`) | Version check across `packages/vibestack`, `packages/studio`, and `packages/create-vibestack`, `pnpm build`, the prerequisites and `pnpm selftest --only --concurrency=1` read from the shared cache, and versioned plus unversioned `.tgz` tarballs attached to a GitHub release |
 
