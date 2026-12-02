@@ -165,8 +165,9 @@ class Forwards {
 
 /**
  * How a run ended for this client. `unreachable`: no link ever reached the
- * job, so the box ran nothing for it. `left`: this client left a job that goes
- * on. `gone`: the box no longer has the job.
+ * job, so the box ran nothing for it. `left`: this client left the job, which
+ * goes on or still waits for this worktree's files; the same command again
+ * picks it up. `gone`: the box no longer has the job.
  */
 type Attempt =
   /** `setUp`: the box ran setup for this run, so it is warm enough to save as a template. */
@@ -181,6 +182,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Git errors no retry can cure: the box no longer holds what was asked for. */
 const PERMANENT = /couldn't find remote ref|not our ref|no such remote ref/i;
+
+/** How long a transfer is retried while the box answers; an outage does not count. */
+const TRANSFER_MS = 180_000;
 
 /** Retries a transfer through an outage, every 3 s, until `deadline()`; always at least twice. */
 async function retrying<T>(task: () => Promise<T>, deadline: () => number): Promise<T> {
@@ -250,6 +254,43 @@ async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Extrac
   }
 }
 
+/**
+ * Live sync for dev servers: hands `onSnapshot` the worktree's files again and
+ * again while `linked()`, through `queue`, until the returned function is
+ * called. Polling is the floor (fseventsd drops events on a loaded Mac);
+ * fs.watch only speeds it up.
+ */
+function liveSync(worktree: Worktree, include: readonly string[], linked: () => boolean, queue: (task: () => Promise<void>) => void, onSnapshot: (next: Snapshot) => Promise<void>): () => void {
+  let busy = false;
+  let interval = 2000;
+  let poller: NodeJS.Timeout | null = null;
+  let watcher: fs.FSWatcher | null = null;
+  const tick = () => {
+    if (busy || !linked()) return;
+    busy = true;
+    queue(async () => {
+      const started = performance.now();
+      try {
+        await onSnapshot(await snapshot({ worktree: worktree.path, indexFile: indexFileOf(worktree) }, { include, maxFileBytes: MAX_FILE_BYTES }));
+      } finally {
+        interval = Math.max(2000, 3 * (performance.now() - started));
+        busy = false;
+      }
+    });
+  };
+  const schedule = () => { poller = setTimeout(() => { tick(); schedule(); }, interval); };
+  schedule();
+  try {
+    watcher = fs.watch(worktree.path, { recursive: true }, (_event, file) => {
+      if (!/(?:^|\/)(?:\.git|node_modules|\.turbo|\.cache)(?:\/|$)/.test(String(file ?? ""))) setTimeout(tick, 200);
+    });
+  } catch { /* polling alone */ }
+  return () => {
+    watcher?.close();
+    if (poller) clearTimeout(poller);
+  };
+}
+
 interface Session {
   readonly worktree: Worktree;
   readonly box: Box;
@@ -290,8 +331,11 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   let box = firstBox;
   const forwards = new Forwards(box, needs.watch || Boolean(process.env.VIBESTACK_REMOTE_DEBUG));
   /** Written by frame handlers; read after the run ends. */
-  const ending: { record: RunRecord | null; fatal: string | null; setUp: boolean } = { record: null, fatal: null, setUp: false };
-  let lastState = start?.snap.commit ?? null;
+  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; setUp: boolean } = { record: null, fatal: null, unsent: null, setUp: false };
+  const over = () => Boolean(ending.record || ending.fatal);
+  /** The box said its own renewals fail: only this client's heartbeat keeps it on. */
+  let onlyHeartbeat = false;
+  let lastTree = start?.snap.tree ?? null;
   let work = Promise.resolve();
   const queue = (task: () => Promise<void>) => { work = work.then(task).catch((error: unknown) => note(String((error as Error).message))); };
 
@@ -316,7 +360,17 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   };
   let byeSent = false;
   const bye = () => { if (!byeSent) { byeSent = true; toBox({ t: "bye" }); } };
-  const pushUntil = Date.now() + 180_000;
+  let leaving: "cancel" | "detach" | null = null;
+  let interrupted = false;
+  let interrupt: () => void = () => undefined;
+  const whenInterrupted = new Promise<void>((resolve) => {
+    interrupt = () => { interrupted = true; link?.kill(); resolve(); };
+  });
+  // Per outage: when it began, how many reconnects, when it was last reported and the box last re-acquired.
+  let outage: number | null = null;
+  let reconnects = 0;
+  let toldAt = 0;
+  let recoveredAt = 0;
 
   const onFrame = (frame: FromBox) => {
     if (frame.t !== "out" && frame.t !== "err") debug(`← ${frame.t}`);
@@ -331,14 +385,27 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
       case "need": if (attached && attached !== "preparing") break; queue(async () => {
         try {
           const sent = start && frame.state === start.snap.commit ? await start.early : null;
-          toBox({ t: "pushed", state: frame.state, ref: sent?.box === box ? sent.ref : await retrying(() => push(box, worktree, frame.state), () => pushUntil) });
+          // The time to send it counts from the box's request, and only while the box answers: an outage is waited out.
+          let until = Date.now() + TRANSFER_MS;
+          const deadline = () => {
+            if (outage !== null) until = Date.now() + TRANSFER_MS;
+            return leaving || interrupted ? 0 : until;
+          };
+          toBox({ t: "pushed", state: frame.state, ref: sent?.box === box ? sent.ref : await retrying(() => push(box, worktree, frame.state), deadline) });
         } catch (error) {
-          ending.fatal = `could not send the worktree to the box: ${(error as Error).message}`;
-          bye();
+          // The job waits on the box for these files; nothing of the user's has run. Leave it for the next start.
+          ending.unsent = (error as Error).message.split("\n")[0]!;
+          toBox({ t: "detach" });
+          if (link) setTimeout(interrupt, 3000).unref();
+          else interrupt();
         }
       }); break;
       case "port": queue(() => (frame.open ? forwards.add(frame.port) : forwards.remove(frame.port))); break;
       case "synced": break;
+      case "stay-on":
+        onlyHeartbeat = frame.by === "laptop";
+        note(onlyHeartbeat ? `the box cannot keep itself on (${frame.why}); it stays on only while a client is connected` : "the box keeps itself on again");
+        break;
       case "result": queue(() => fetchAndApply(() => box, worktree, frame, runId).catch((error: unknown) => {
         note(`the files \`${label}\` wrote could not be brought back (${(error as Error).message.split("\n")[0]}); the next run brings them`);
       })); break;
@@ -347,12 +414,6 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
       case "fatal": ending.fatal = frame.message; bye(); break;
     }
   };
-
-  // Per outage: when it began, how many reconnects, when it was last reported and the box last re-acquired.
-  let outage: number | null = null;
-  let reconnects = 0;
-  let toldAt = 0;
-  let recoveredAt = 0;
 
   const connect = () => new Promise<LinkEnd>((resolve) => {
     const fresh = start && !welcomed ? ` new ${start.start.job}` : "";
@@ -387,6 +448,11 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
           runId = message.run;
           return;
         case "ack":
+          // A fresh start runs as the job the box already has for its key, whichever of two starts the owner heard first.
+          if (start && !welcomed && message.run !== undefined && message.run !== runId) {
+            runId = message.run;
+            attached ??= "preparing";
+          }
           if (message.run !== runId) { gone = "unknown"; ssh.kill(); return; }
           outbox = outbox.filter((entry) => entry.n > message.n);
           if (linked) return;
@@ -412,22 +478,25 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   // Signals. SIGINT cancels: forward it and give the box 5 s to stop the run,
   // reconnecting for up to 20 s to deliver it. SIGTERM and SIGHUP (an agent's
   // tool timeout, a closed terminal) detach a result job, which goes on; they
-  // cancel a dev server. A second signal leaves now.
-  let leaving: "cancel" | "detach" | null = null;
-  let interrupted = false;
-  let interrupt: () => void = () => undefined;
-  const whenInterrupted = new Promise<void>((resolve) => {
-    interrupt = () => { interrupted = true; link?.kill(); resolve(); };
-  });
+  // cancel a dev server. A second signal leaves now. Before the box has
+  // acknowledged this client, a signal only leaves: the job may be another
+  // client's, and the box drops one that nobody acknowledged.
   const onSignal = (name: "SIGINT" | "SIGTERM") => {
     if (leaving) {
-      if (leaving === "cancel") bye();
+      if (leaving === "cancel" && welcomed) bye();
       if (link) setTimeout(interrupt, 1000).unref();
       else interrupt();
       return;
     }
-    if (name === "SIGTERM" && needs.lifetime.kind === "result" && welcomed) {
+    if (!welcomed) {
+      leaving = "cancel";
+      interrupt();
+      return;
+    }
+    if (name === "SIGTERM" && needs.lifetime.kind === "result") {
       leaving = "detach";
+      // With the result here, this client stays to bring its files and release the run.
+      if (over()) return;
       toBox({ t: "detach" });
       if (link) setTimeout(interrupt, 3000).unref();
       else interrupt();
@@ -446,38 +515,12 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   // Providers that stop idle boxes are told the box is busy until its files are here.
   const heartbeat = setInterval(() => { void keepAlive(box).catch(() => undefined); }, 60_000);
 
-  // Live sync for dev servers: local edits reach the box while it runs. Polling
-  // is the floor (fseventsd drops events on a loaded Mac); fs.watch only speeds it up.
-  let watcher: fs.FSWatcher | null = null;
-  let poller: NodeJS.Timeout | null = null;
-  if (needs.watch) {
-    let busy = false;
-    let interval = 2000;
-    const tick = () => {
-      if (busy || !link) return;
-      busy = true;
-      queue(async () => {
-        const started = performance.now();
-        try {
-          const next = await snapshot({ worktree: worktree.path, indexFile: indexFileOf(worktree) }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES });
-          if (next.commit === lastState) return;
-          debug(`live push ${next.commit.slice(0, 8)}`);
-          toBox({ t: "pushed", state: next.commit, ref: await push(box, worktree, next.commit) });
-          lastState = next.commit;
-        } finally {
-          interval = Math.max(2000, 3 * (performance.now() - started));
-          busy = false;
-        }
-      });
-    };
-    const schedule = () => { poller = setTimeout(() => { tick(); schedule(); }, interval); };
-    schedule();
-    try {
-      watcher = fs.watch(worktree.path, { recursive: true }, (_event, file) => {
-        if (!/(?:^|\/)(?:\.git|node_modules|\.turbo|\.cache)(?:\/|$)/.test(String(file ?? ""))) setTimeout(tick, 200);
-      });
-    } catch { /* polling alone */ }
-  }
+  const stopSync = needs.watch ? liveSync(worktree, needs.include, () => link !== null, queue, async (next) => {
+    if (next.tree === lastTree) return;
+    debug(`live push ${next.commit.slice(0, 8)}`);
+    toBox({ t: "pushed", state: next.commit, ref: await push(box, worktree, next.commit) });
+    lastTree = next.tree;
+  }) : () => undefined;
 
   if (start) toBox({ t: "start", run: start.start });
   if (input) {
@@ -488,10 +531,15 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   let outcome: Attempt | null = null;
   for (;;) {
     const end = interrupted ? null : await Promise.race([connect(), whenInterrupted.then(() => null)]);
-    const over = Boolean(ending.record || ending.fatal);
+    // With the run's end here, its exit code is this command's, whoever attaches or signals meanwhile.
+    if (over() && (interrupted || end?.gone || end?.taken || leaving === "detach" || (byeSent && end?.code === 0))) break;
+    if (ending.unsent) { outcome = { kind: "left", message: `could not send this worktree's files to the box (${ending.unsent}); \`${label}\` has not started. Run the same command again.` }; break; }
     if (end?.taken) { outcome = { kind: "left", message: `another client attached to run ${runId}; \`${label}\` keeps running there. Run the same command again to pick it up.` }; break; }
-    if (leaving === "detach") { outcome = { kind: "left", message: `detached: \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.` }; break; }
-    if (over && (interrupted || end?.gone || (byeSent && end?.code === 0))) break;
+    if (leaving === "detach") {
+      const warning = onlyHeartbeat ? " The box cannot keep itself on and may stop at its idle limit before the run ends: pick it up soon and stay attached." : "";
+      outcome = { kind: "left", message: `detached: \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.${warning}` };
+      break;
+    }
     // A cancelled run that never started, or whose box let it go, is done; nothing is rerun.
     if (leaving === "cancel" && (interrupted || !welcomed || end?.gone)) { outcome = { kind: "done", code: 130 }; break; }
     if (!end) continue;
@@ -501,8 +549,8 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
     outage ??= Date.now();
     if (!welcomed && Date.now() > outage + 20_000) { outcome = { kind: "unreachable", detail }; break; }
     // With the result here, an undelivered bye only leaves the job for a later run to collect.
-    if (over && Date.now() > outage + 60_000) break;
-    if (over) debug("the link closed before bye; reconnecting to release the run");
+    if (over() && Date.now() > outage + 60_000) break;
+    if (over()) debug("the link closed before bye; reconnecting to release the run");
     else if (reconnects === 0) {
       note(welcomed ? `connection to the box dropped (${detail}); \`${label}\` keeps running there. Reconnecting` : `could not reach the box (${detail}); retrying`);
       toldAt = Date.now();
@@ -519,8 +567,7 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   }
   if (input) input.sink = null;
 
-  watcher?.close();
-  if (poller) clearTimeout(poller);
+  stopSync();
   process.off("SIGINT", sigint);
   process.off("SIGTERM", sigterm);
   process.off("SIGHUP", sigterm);
