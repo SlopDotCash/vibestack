@@ -6,12 +6,13 @@
 // Layout on the box:
 //   ~/.vibestack/repos/<repoKey>.git     bare repository; every worktree of the repo shares its objects
 //   <same absolute path as the laptop>   the worktree (falls back to ~/vs/<key>)
-//   ~/.vibestack/state/<key>/            private snapshot index, setup record, start mark, owned path, lock
+//   ~/.vibestack/state/<key>/            private snapshot index, setup record, start mark, owned path, lock, the files it holds (at.json)
 //   <laptop home>/.vibestack-depot       stores every worktree shares (depot.ts; else ~/.vibestack/depot)
 //   ~/.vibestack/reservations/<run>.json memory admission
 //   ~/.vibestack/runs.jsonl              one RunRecord per run
 //   ~/.vibestack/runs/<run>.sock         the run owner's socket while the run lasts (.log: its stderr)
 //   ~/.vibestack/runs/<run>/             the job: its state and journal (job.ts)
+//   ~/.vibestack/stopped/<run>           why a job the box stopped and forgot is gone
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -19,8 +20,9 @@ import os from "node:os";
 import path from "node:path";
 import { depotEnv, depotPaths, gcDepot, openDepot, turboCache } from "./depot.ts";
 import {
-  bootId, claimJob, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, openJournal, readJob, runs, runsDir, stopJob, stopWhy, superseded, sweepJobs, writeJob,
-  type JobInfo, type Journal, type Lifetime, type StopReason, type StopWhy,
+  bootId, buryJob, claimJob, epitaph, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, LISTENER_MS, moveWorktree, openJournal, PREPARE_MS, readJob, replaces, runs, runsDir,
+  stallCpuMs, stopJob, stopWhy, superseded, sweepJobs, worktreeAt, writeJob,
+  type JobInfo, type Journal, type Lifetime, type Replacing, type StopReason, type StopWhy,
 } from "./job.ts";
 import { withLock as lockAt } from "./lock.ts";
 import { refused, type PackRemote } from "./packs.ts";
@@ -71,40 +73,76 @@ const killGroup = (sid: number, signal: NodeJS.Signals) => {
 const STALL_MS = 60_000;
 /** A linked client acknowledges every PING_MS: one silent for this long is gone, whatever its connection says. */
 const SILENT_MS = 8 * PING_MS;
-/** How long an owner whose command ended keeps the box on for its linked client to fetch the result. */
+/** How long an owner whose command ended keeps the box on for its linked clients to fetch the result. */
 const LINGER_MS = 15 * 60_000;
+/** A client whose link dropped without a word is expected back for this long: until then another client's bye does not forget the job. */
+const OWED_MS = 10 * 60_000;
 /** How long a start waits for the jobs it replaced to end, so their ports and memory are free. */
 const REPLACE_WAIT_MS = 30_000;
-/** Until the start frame arrives only the unconfirmed rule applies. */
+/** Linux counts a process's CPU time in ticks of 10 ms. */
+const TICK_MS = 10;
+/** Until the start frame arrives only the unconfirmed rule and the bound on preparing apply. */
 const STARTING: Lifetime = { kind: "result", ceilingMs: Infinity, stallMs: Infinity };
 
 const minutes = (ms: number) => Math.round(ms / 60_000);
 
 /** The vibestack.json key that sets `name` for this run's command, and the one for every command. */
-const settingOf = (run: RunRequest | null, name: "timeoutMinutes" | "stallMinutes") =>
+const settingOf = (run: RunRequest | null, name: "timeoutMinutes" | "stallMinutes" | "memoryGb") =>
   (run?.script ? `remote.commands.${run.script}.${name}, or remote.${name} for every command,` : `remote.${name}`);
 
 function stopLine(reason: StopReason | StopWhy, run: RunRequest | null): string {
   const lifetime = run?.needs.lifetime ?? STARTING;
+  const stallMs = lifetime.kind === "result" ? lifetime.stallMs : Infinity;
   switch (reason) {
     case "orphaned": return lifetime.kind === "service"
       ? `no client for ${Math.round(lifetime.orphanMs / 3_600_000)} h; stopping it (remote.detachHours in vibestack.json)`
       : `no client confirmed this run within ${Math.round(LEASE_MS / 1000)}s; stopping it`;
+    case "unclaimed": return `stopped before anything ran: it waited ${Math.round(LEASE_MS / 1000)}s for this worktree's files with no client connected`;
+    case "preparing": return `stopped: the box was still preparing after ${minutes(PREPARE_MS)} minutes (setup, provision, the waits for this worktree and for memory); the command had not started`;
     case "ceiling": return `timed out after ${lifetime.kind === "result" ? minutes(lifetime.ceilingMs) : "?"} minutes; a longer limit is ${settingOf(run, "timeoutMinutes")} in vibestack.json`;
-    case "stalled": return `stopped: no CPU used and nothing written for ${lifetime.kind === "result" ? minutes(lifetime.stallMs) : "?"} minutes; a longer wait is ${settingOf(run, "stallMinutes")} in vibestack.json`;
+    case "stalled": return `stopped: nothing written and under ${Math.round(stallCpuMs(stallMs) / 1000)} s of CPU used in ${minutes(stallMs)} minutes; a longer wait is ${settingOf(run, "stallMinutes")} in vibestack.json`;
+    case "listening": return `stopped: it listened on a port with no client connected and did nothing for ${minutes(Math.min(stallMs, LISTENER_MS))} minutes, as a server nobody can reach; `
+      + `a server that should outlive its client is ${run?.script ? `remote.commands.${run.script}.watch` : "a command with `watch`"} in vibestack.json`;
     case "cancelled": return "cancelled by `vibestack-remote cancel`";
     case "superseded": return `stopped: a newer start of \`${run?.argv.join(" ") ?? ""}\` in this worktree replaced it`;
+    case "moved": return "stopped: another command moved this worktree to other files on the box and no client followed this run; run it again";
   }
 }
 
+/** One ssh link of a client: where it is in the journal, and whether it takes what it is sent. */
+interface FollowerLink {
+  readonly socket: net.Socket;
+  /** The last journal frame handed to this link. */
+  cursor: number;
+  /** Until this link has caught up: show only the newest lines of the output written before it came. */
+  tail: number | undefined;
+  /** The link's buffer is full; writing resumes on 'drain'. */
+  draining: boolean;
+  lastDrain: number;
+}
+
+/** One client of a job, across its links. Several follow one job, each from its own place in the journal. */
+interface Follower {
+  readonly client: string;
+  /** The last frame of this client applied. */
+  heard: number;
+  /** It has acknowledged the job: only then do its signals and its bye count. */
+  confirmed: boolean;
+  /** It will not be back: it has the job's exit (`bye`), or it left the job to go on (`detach`). */
+  done: "bye" | "detach" | null;
+  link: FollowerLink | null;
+  /** When it was last heard from, or its link closed. */
+  lastSeenAt: number;
+}
+
 /**
- * One job, whichever client and ssh link currently carries it. A signal or a
+ * One job, whichever clients and ssh links currently carry it. A signal or a
  * cancel that arrives during seeding, setup or admission is never lost, and
  * nothing that runs the user's commands starts before a client has
- * acknowledged the job. Only a client that has acknowledged the job stops it:
- * one that joined another client's job and left before it heard so changes
- * nothing. Its frames go to the journal; the linked client reads them from its
- * cursor.
+ * acknowledged the job. Only a client that has acknowledged the job stops it,
+ * and only when no other client follows it: one that joined another client's
+ * job and left before it heard so changes nothing. Its frames go to the
+ * journal; each linked client reads them from its own cursor.
  */
 class Session {
   readonly runId: string;
@@ -114,8 +152,14 @@ class Session {
   cancelled = false;
   /** Nobody can want this job's result: it is forgotten when the owner leaves. */
   discard = false;
+  /** Why the box stopped a job it forgets: left for a client that comes back for it by its id. */
+  epitaph: string | null = null;
   /** Resolves when the box's last stay-on renewal for this job is over. */
   stayedOn: Promise<void> = Promise.resolve();
+  /** The job waits for a client to push this worktree's files. */
+  needsClient = false;
+  /** The command's processes listen on a TCP port: sampled while no client is linked. */
+  listening = false;
   pendingSignals: NodeJS.Signals[] = [];
   stdin: Buffer[] = [];
   stdinEnded = false;
@@ -126,7 +170,7 @@ class Session {
   readonly whenCancelled: Promise<void>;
   /** Resolves on a client's first acknowledgement. */
   readonly confirmed: Promise<void>;
-  /** Resolves when the job is over and no client still wants its owner: it said bye, left, or lingered too long. */
+  /** Resolves when the job is over and no client still wants its owner: each has the exit, left, or lingered too long. */
   readonly released: Promise<void>;
   private readonly tick: NodeJS.Timeout;
   private startWaiter: ((run: RunRequest | null) => void) | null = null;
@@ -135,28 +179,20 @@ class Session {
   private markReleased: () => void = () => undefined;
   private isConfirmed = false;
   private phase: "preparing" | "running" = "preparing";
+  private commandAt: number | null = null;
   private exitCode: number | null = null;
   private servedAt: number | null = null;
-  private byeSeen = false;
+  /** A client has taken the job's exit. */
+  private collected = false;
   private closed = false;
-  /** The client that started the job; the one whose link carries it now; the ones it replaced, which get `taken`. */
+  private movedTold = false;
+  /** The client that started the job: the one whose input the command reads. */
   private starter: string | null = null;
-  private client: string | null = null;
-  private readonly retired = new Set<string>();
-  /** The clients that have acknowledged the job, on any of their links. */
-  private readonly heardBy = new Set<string>();
-  /** The last frame of the current client applied. */
-  private heard = 0;
-  private link: net.Socket | null = null;
-  /** The last journal frame handed to the current link. */
-  private cursor = 0;
-  private tail: number | undefined;
-  /** The current link's buffer is full; writing resumes on 'drain'. */
-  private draining = false;
-  private lastDrain = performance.now();
-  private lastClientAt = Date.now();
+  private readonly followers = new Map<string, Follower>();
   private lastProgressAt = Date.now();
+  /** The CPU ticks the job's processes had used at the last sample, and those gained since its last progress. */
   private cpu = 0;
+  private cpuGained = 0;
 
   constructor(runId: string) {
     this.runId = runId;
@@ -170,43 +206,51 @@ class Session {
     this.save();
   }
 
+  /** A client's link carries the job now. */
+  get linked(): boolean { return [...this.followers.values()].some((follower) => follower.link); }
+
   send(frame: FromBox) {
     if (this.closed) return;
-    if (frame.t === "out" || frame.t === "err") this.lastProgressAt = Date.now();
     if (frame.t === "exit") this.exitCode = frame.record.exitCode;
     this.journal.append(frame);
-    this.pump();
+    for (const follower of this.followers.values()) this.pump(follower);
   }
 
+  /** A line of the runner's own: never the job's progress. */
   say(text: string) { this.send({ t: "err", data: Buffer.from(text).toString("base64") }); }
 
-  /** Takes a new connection from a relay; it carries the job once it says hello. */
+  /** What the job's own processes wrote, on either stream: with CPU time, its only progress. */
+  output(stream: "out" | "err", chunk: Buffer) {
+    this.progressed();
+    this.send({ t: stream, data: chunk.toString("base64") });
+  }
+
+  /** Takes a new connection from a relay; it carries the job for the client that says hello on it. */
   attach(socket: net.Socket) {
+    let follower: Follower | null = null;
     socket.on("error", () => undefined);
     // A relay never half-closes: its end means its client is gone, even while the job writes nothing.
     socket.on("end", () => socket.destroy());
-    socket.on("close", () => { if (this.link === socket) this.unlink(); });
+    socket.on("close", () => { if (follower?.link?.socket === socket) this.unlink(follower); });
     socket.on("data", lineReader((line) => {
       if (socket.destroyed) return;
       let message: ReturnType<typeof decodeToBox>;
       try { message = decodeToBox(line); } catch { socket.destroy(); return; }
+      if (!("frame" in message) && message.t === "hello") { follower = this.hello(socket, message); return; }
+      if (follower?.link?.socket !== socket) { socket.destroy(); return; }
+      follower.lastSeenAt = Date.now();
       if ("frame" in message) {
-        if (this.link !== socket) { socket.destroy(); return; }
-        this.lastClientAt = Date.now();
-        if (message.n <= this.heard) return;
-        if (message.n > this.heard + 1) { socket.destroy(); return; }
-        this.heard = message.n;
-        this.apply(message.frame);
+        if (message.n <= follower.heard) return;
+        if (message.n > follower.heard + 1) { socket.destroy(); return; }
+        follower.heard = message.n;
+        this.apply(follower, message.frame);
         return;
       }
-      if (message.t === "hello") { this.hello(socket, message); return; }
-      if (this.link !== socket) { socket.destroy(); return; }
-      this.lastClientAt = Date.now();
       if (message.t === "ack") {
+        follower.confirmed = true;
         this.isConfirmed = true;
-        if (this.client !== null) this.heardBy.add(this.client);
         this.markConfirmed();
-        socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
+        socket.write(encode({ t: "ack", n: follower.heard, run: this.runId }));
         return;
       }
       socket.destroy();
@@ -219,14 +263,34 @@ class Session {
   }
 
   /**
-   * Stops the job by its Lifetime, a cancel or a newer start, saying why. Only a check that ran
-   * into its ceiling or stalled is kept for the next client: it explains why there is no result.
+   * Stops the job by its Lifetime, a cancel or a newer start, saying why. A check stopped for what it did
+   * itself (too long, nothing, a server nobody reaches) is kept for the next client: that explains why there
+   * is no result. Any other is forgotten, and its line left for a client that comes back for it.
    */
   stop(reason: StopReason | StopWhy) {
     if (this.cancelled || this.servedAt !== null) return;
-    this.discard ||= this.phase === "preparing" || (reason !== "ceiling" && reason !== "stalled");
-    this.say(`[remote] ${stopLine(reason, this.run)}\n`);
+    const line = stopLine(reason, this.run);
+    if (reason !== "ceiling" && reason !== "stalled" && reason !== "preparing" && reason !== "listening") {
+      this.discard = true;
+      this.epitaph = line;
+    }
+    this.say(`[remote] ${line}\n`);
     this.cancel();
+  }
+
+  /** Another command moved the worktree to other files: a job no client follows is stopped, one that is followed says so once and goes on. */
+  moved() {
+    if (!this.linked) { this.stop("moved"); return; }
+    if (this.movedTold || this.cancelled || this.servedAt !== null) return;
+    this.movedTold = true;
+    this.say("[remote] another command moved this worktree to other files on the box: this run goes on, on a mix of both\n");
+  }
+
+  /** The box is shutting down under the job: every client is told so, in place of a result, and nothing is kept. */
+  down(detail: string) {
+    this.discard = true;
+    this.cancel();
+    for (const follower of this.followers.values()) follower.link?.socket.end(encode({ t: "down", detail }));
   }
 
   /** Stops whatever runs for this session; later steps see `cancelled` and do not start. */
@@ -246,14 +310,16 @@ class Session {
     for (const pgid of this.children) killGroup(pgid, name);
   }
 
-  /** The command runs: what `vibestack-remote runs` and an attaching client are told. */
+  /** The command runs: what `vibestack-remote runs` and an attaching client are told, and where its `timeoutMinutes` start. */
   running() {
     this.phase = "running";
+    this.commandAt = Date.now();
+    this.progressed();
     this.save();
   }
 
   /**
-   * The job is over on this side; the owner leaves once its client is done or gone, keeping a check's
+   * The job is over on this side; the owner leaves once its clients are done or gone, keeping a check's
    * result on disk. A dev server that ended leaves nothing to collect: the next start runs it.
    */
   finished() {
@@ -263,12 +329,12 @@ class Session {
     this.maybeRelease();
   }
 
-  /** Flushes the last frames to the current link, then closes it. */
+  /** Flushes the last frames to every link, then closes them. */
   close(): Promise<void> {
     clearInterval(this.tick);
     this.closed = true;
-    const link = this.link;
-    return link ? new Promise((resolve) => { link.end(resolve); setTimeout(resolve, 5000).unref(); }) : Promise.resolve();
+    const links = [...this.followers.values()].flatMap((follower) => (follower.link ? [follower.link.socket] : []));
+    return Promise.all(links.map((link) => new Promise<void>((resolve) => { link.end(resolve); setTimeout(resolve, 5000).unref(); }))).then(() => undefined);
   }
 
   /** Spawns in its own process group, tracked so cancel reaches it. */
@@ -290,29 +356,31 @@ class Session {
     return child;
   }
 
-  /** A client opens a link: its own reconnect resumes, a new client takes the job over, a replaced one is told so. */
-  private hello(socket: net.Socket, { seen, client, tail }: Extract<Link, { t: "hello" }>) {
-    if (this.retired.has(client)) { socket.end(encode({ t: "taken" })); return; }
-    if (this.link && this.link !== socket) this.link.destroy();
+  /**
+   * A client opens a link: its newer link retires its older one, and a client that did not start the job
+   * joins it beside the others, from the frame it saw last, or from the newest `tail` lines of what was written before it came.
+   */
+  private hello(socket: net.Socket, { seen, client, tail }: Extract<Link, { t: "hello" }>): Follower {
     this.starter ??= client;
-    if (this.client !== client) {
-      if (this.client !== null) this.retired.add(this.client);
-      this.client = client;
-      this.heard = 0;
+    const follower = this.followers.get(client) ?? { client, heard: 0, confirmed: false, done: null, link: null, lastSeenAt: Date.now() };
+    this.followers.set(client, follower);
+    if (follower.link && follower.link.socket !== socket) follower.link.socket.destroy();
+    const joined = client !== this.starter;
+    const cut = joined ? tail : undefined;
+    follower.link = { socket, cursor: seen, tail: cut, draining: false, lastDrain: performance.now() };
+    follower.lastSeenAt = Date.now();
+    if (follower.done === "detach") follower.done = null;
+    if (joined) {
+      const phase = this.servedAt === null ? this.phase : "finished";
+      socket.write(encode({ t: "attached", run: this.runId, startedAt: this.startedAt, phase, trimmed: cut !== undefined && this.journal.trims(seen, cut) }));
     }
-    this.link = socket;
-    this.cursor = seen;
-    this.tail = tail;
-    this.draining = false;
-    this.lastClientAt = Date.now();
-    this.lastDrain = performance.now();
-    if (client !== this.starter) socket.write(encode({ t: "attached", run: this.runId, startedAt: this.startedAt, phase: this.servedAt === null ? this.phase : "finished" }));
-    socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
+    socket.write(encode({ t: "ack", n: follower.heard, run: this.runId }));
     this.save();
-    this.pump();
+    this.pump(follower);
+    return follower;
   }
 
-  private apply(frame: ToBox) {
+  private apply(follower: Follower, frame: ToBox) {
     switch (frame.t) {
       case "start":
         if (this.run) break;
@@ -322,64 +390,105 @@ class Session {
         this.startWaiter?.(frame.run);
         break;
       case "pushed": this.onPushed(frame.state, frame.ref); break;
-      case "signal": if (this.heardByClient()) this.signal(frame.name); break;
-      // The command reads its input once: a client that joined the job would feed it a second copy.
-      case "stdin": if (this.client === this.starter) this.toChild(Buffer.from(frame.data, "base64")); break;
-      case "stdin-end": this.endStdin(); break;
-      case "detach": {
-        const link = this.link;
-        this.unlink();
-        link?.end();
+      case "signal":
+        if (!follower.confirmed) break;
+        if (this.followedBeside(follower)) this.leave(follower);
+        else this.signal(frame.name);
         break;
-      }
+      // The command reads its input once, from the client that started it: one that joined would feed it a second copy, or end it.
+      case "stdin": if (follower.client === this.starter) this.toChild(Buffer.from(frame.data, "base64")); break;
+      case "stdin-end": if (follower.client === this.starter) this.endStdin(); break;
+      case "detach":
+        follower.done = "detach";
+        follower.link?.socket.end();
+        break;
       case "bye":
-        if (!this.heardByClient()) break;
-        this.byeSeen = true;
-        this.discard = true;
-        this.cancel();
+        if (!follower.confirmed) break;
+        if (this.servedAt !== null) {
+          follower.done = "bye";
+          this.collected = true;
+          follower.link?.socket.end();
+        } else if (this.followedBeside(follower)) this.leave(follower);
+        else {
+          follower.done = "bye";
+          this.discard = true;
+          this.cancel();
+        }
         this.maybeRelease();
         break;
     }
   }
 
-  private heardByClient() { return this.client !== null && this.heardBy.has(this.client); }
+  /** How many other clients are linked to the job and mean to stay. */
+  private followedBeside(follower: Follower): number {
+    return [...this.followers.values()].filter((other) => other !== follower && other.link && other.done === null).length;
+  }
+
+  /** A client that cancels a job others follow only leaves it. */
+  private leave(follower: Follower) {
+    follower.done = "detach";
+    follower.link?.socket.end(encode({ t: "left", followers: this.followedBeside(follower) }));
+  }
 
   private check() {
-    if (this.link && this.draining && performance.now() - this.lastDrain > STALL_MS) this.link.destroy();
-    if (this.link && Date.now() - this.lastClientAt > SILENT_MS) this.link.destroy();
+    const now = Date.now();
+    for (const { link, lastSeenAt } of this.followers.values()) {
+      if (link && ((link.draining && performance.now() - link.lastDrain > STALL_MS) || now - lastSeenAt > SILENT_MS)) link.socket.destroy();
+    }
     if (this.servedAt !== null) {
-      if (Date.now() - this.servedAt > LINGER_MS) this.markReleased();
+      if (now - this.servedAt > LINGER_MS) this.markReleased();
       return;
     }
     if (this.cancelled) return;
     this.sampleProgress();
-    const clock = { startedAt: this.startedAt, lastClientAt: this.lastClientAt, lastProgressAt: this.lastProgressAt, confirmed: this.isConfirmed };
-    const verdict = judge(clock, this.run?.needs.lifetime ?? STARTING, Date.now());
+    const lifetime = this.run?.needs.lifetime ?? STARTING;
+    const verdict = judge({
+      startedAt: this.startedAt, commandAt: this.commandAt, lastProgressAt: this.lastProgressAt, confirmed: this.isConfirmed, linked: this.linked,
+      lastClientAt: Math.max(this.startedAt, ...[...this.followers.values()].map((follower) => follower.lastSeenAt)),
+      needsClient: this.needsClient, listening: this.listening,
+    }, lifetime, now);
     if (verdict.kind === "stop") this.stop(verdict.reason);
   }
 
+  private progressed() {
+    this.lastProgressAt = Date.now();
+    this.cpuGained = 0;
+  }
+
   /**
-   * Progress is CPU time gained by any of the job's processes, or output (see send).
-   * A job with no process yet waits on its client's push or on the box's memory:
-   * until it has one, a linked client is progress too.
+   * Progress is what the job's own processes write (see output) and the CPU time they use, once it adds up
+   * to `stallCpuMs` of the stall window: a hung process still ticks. A job with no process of its own waits
+   * on the box or on its client, which is not a stall.
    */
   private sampleProgress() {
+    const lifetime = this.run?.needs.lifetime ?? STARTING;
     const table = processes();
     let cpu = 0;
     for (const sid of this.children) for (const p of members(sid, table).values()) cpu += p.cpu;
-    if (cpu !== this.cpu || (this.children.size === 0 && this.link)) this.lastProgressAt = Date.now();
+    this.cpuGained += Math.max(0, cpu - this.cpu);
     this.cpu = cpu;
+    if (this.children.size === 0 || (lifetime.kind === "result" && this.cpuGained * TICK_MS >= stallCpuMs(lifetime.stallMs))) this.progressed();
   }
 
-  private unlink() {
-    this.link = null;
-    this.draining = false;
+  private unlink(follower: Follower) {
+    follower.link = null;
+    follower.lastSeenAt = Date.now();
     this.save();
     this.maybeRelease();
   }
 
+  /**
+   * The owner leaves a finished job once no linked client still waits for its exit. The job is forgotten
+   * when a client took the exit and no other is owed it: one linked, or one whose link dropped without a
+   * word less than OWED_MS ago, comes back for it and finds it on disk.
+   */
   private maybeRelease() {
-    if (this.servedAt !== null && (this.byeSeen || !this.link)) this.markReleased();
+    if (this.servedAt === null) return;
+    const followers = [...this.followers.values()];
+    if (followers.some((follower) => follower.link && follower.done !== "bye")) return;
+    const owed = followers.some((follower) => follower.confirmed && follower.done === null && Date.now() - follower.lastSeenAt < OWED_MS);
+    this.discard ||= this.collected && !owed;
+    this.markReleased();
   }
 
   /** Records the job for other processes, unless one of them has forgotten it (`vibestack-remote cancel` of a finished job). */
@@ -390,30 +499,29 @@ class Session {
       ? { job: run.job, key: run.key, cwd: run.cwd, script: run.script, argv: run.argv, tree: run.tree, kind: run.needs.lifetime.kind, client: this.starter }
       : null;
     writeJob(this.runId, this.servedAt === null
-      ? { s: "live", startedAt: this.startedAt, pid: process.pid, boot: bootId(), phase: this.phase, linked: this.link !== null, info }
+      ? { s: "live", startedAt: this.startedAt, pid: process.pid, boot: bootId(), phase: this.phase, linked: this.linked, info }
       : { s: "finished", startedAt: this.startedAt, at: this.servedAt, exitCode: this.exitCode, info });
   }
 
-  /** Hands the link the journal frames after its cursor, as fast as it takes them. */
-  private pump() {
-    const link = this.link;
-    if (!link || this.draining) return;
-    const tail = this.tail;
-    this.tail = undefined;
-    for (const entry of this.journal.read(this.cursor, tail)) {
-      this.cursor = entry.n;
-      if (!link.write(entry.line)) {
-        this.draining = true;
-        link.once("drain", () => {
-          if (this.link !== link) return;
-          this.draining = false;
-          this.lastDrain = performance.now();
-          this.pump();
+  /** Hands a client's link the journal frames after its cursor, as fast as it takes them. */
+  private pump(follower: Follower) {
+    const link = follower.link;
+    if (!link || link.draining) return;
+    for (const entry of this.journal.read(link.cursor, link.tail)) {
+      link.cursor = entry.n;
+      if (!link.socket.write(entry.line)) {
+        link.draining = true;
+        link.socket.once("drain", () => {
+          if (follower.link !== link) return;
+          link.draining = false;
+          link.lastDrain = performance.now();
+          this.pump(follower);
         });
         return;
       }
     }
-    this.lastDrain = performance.now();
+    link.tail = undefined;
+    link.lastDrain = performance.now();
   }
 
   private toChild(data: Buffer) {
@@ -528,7 +636,7 @@ function runShell(session: Session, command: string, cwd: string, env: NodeJS.Pr
     if (session.cancelled) { resolve(130); return; }
     const argv = canScope() ? inScope(limit, ["bash", "-c", command]) : ["bash", "-c", command];
     const child = session.spawnTracked(argv[0]!, argv.slice(1), { cwd, env, stdin: false });
-    const forward = (chunk: Buffer) => send({ t: "err", data: chunk.toString("base64") });
+    const forward = (chunk: Buffer) => session.output("err", chunk);
     child.stdout!.on("data", forward);
     child.stderr!.on("data", forward);
     child.on("error", () => resolve(127));
@@ -660,13 +768,41 @@ function listeningPorts(pids: readonly number[]): Set<number> {
 const SCOPE_WRAPPER = 'record="$1"; shift; "$@"; code=$?; cg="/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | head -n1)"; '
   + 'cat "$cg/memory.peak" > "$record.peak" 2>/dev/null; cat "$cg/memory.events" > "$record.events" 2>/dev/null; exit $code';
 
-function readAccounting(prefix: string): { peak: number; oomKills: number } {
-  const read = (suffix: string) => { try { return fs.readFileSync(prefix + suffix, "utf8"); } catch { return ""; } };
-  const peak = Number(read(".peak").trim()) || 0;
-  const oomKills = Number(read(".events").match(/^oom_kill (\d+)/m)?.[1] ?? 0);
-  fs.rmSync(prefix + ".peak", { force: true });
-  fs.rmSync(prefix + ".events", { force: true });
-  return { peak, oomKills };
+interface ScopeMemory { readonly peak: number; readonly oomKills: number }
+
+const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
+
+/** Pure. A cgroup's memory.peak and memory.events as numbers: the most it held, and the processes the kernel killed in it. */
+export const scopeMemory = (peak: string, events: string): ScopeMemory =>
+  ({ peak: Number(peak.trim()) || 0, oomKills: Number(events.match(/^oom_kill (\d+)/m)?.[1] ?? 0) });
+
+function readAccounting(prefix: string): ScopeMemory {
+  const measured = scopeMemory(readText(`${prefix}.peak`), readText(`${prefix}.events`));
+  fs.rmSync(`${prefix}.peak`, { force: true });
+  fs.rmSync(`${prefix}.events`, { force: true });
+  return measured;
+}
+
+/** The cgroup directory of a run's scope, once systemd has moved the command into it; null before then, and for a run without a scope. */
+function scopeDir(pid: number, runId: string): string | null {
+  const group = readText(`/proc/${pid}/cgroup`).match(/^0::(.*)$/m)?.[1];
+  return group?.endsWith(`vs-${runId}.scope`) ? path.join("/sys/fs/cgroup", group) : null;
+}
+
+/** Where systemd records the users whose manager outlives their sessions. */
+const LINGER_DIR = process.env.VS_LINGER_DIR ?? "/var/lib/systemd/linger";
+
+/**
+ * Why this box can run nothing now, or null. A boat sandbox that was stopped keeps answering ssh for
+ * minutes, over an open connection and a new one: its user manager is already gone, so no scope can
+ * start, and whatever is written there is lost at the next resume. Seen as: the user lingers, so its
+ * manager is up from boot to shutdown, yet neither the manager's socket nor its bus is there.
+ */
+function shuttingDown(): string | null {
+  const user = os.userInfo();
+  if (!fs.existsSync(path.join(LINGER_DIR, user.username))) return null;
+  const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${user.uid}`;
+  return fs.existsSync(path.join(runtime, "systemd", "private")) || fs.existsSync(path.join(runtime, "bus")) ? null : "the box is shutting down: its user services are gone";
 }
 
 const SLICE = "vs.slice";
@@ -690,7 +826,7 @@ function canScope(): boolean {
       if (cached === "1" || cached === "0") return (scopes = cached === "1");
     } catch { /* probe below */ }
   }
-  scopes = fs.existsSync(`/var/lib/systemd/linger/${os.userInfo().username}`) &&
+  scopes = fs.existsSync(path.join(LINGER_DIR, os.userInfo().username)) &&
     spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
   if (scopes) spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${limit}`, "MemorySwapMax=0"], { stdio: "ignore", timeout: 10_000 });
   if (cacheFile) {
@@ -704,6 +840,9 @@ function canScope(): boolean {
   }
   return scopes;
 }
+
+/** A check with no client is looked at for listening ports every this many polls of its monitor. */
+const LISTEN_POLLS = 5;
 
 const MAX_RUNS_LOG_BYTES = 5 * 1024 * 1024;
 const KEEP_RUNS_LOG_LINES = 5000;
@@ -821,9 +960,16 @@ async function serve(session: Session) {
   const record = (outcome: Outcome, exitCode: number, extra: Partial<RunRecord> = {}): RunRecord => ({
     runId, box: os.hostname(), worktree: run.worktree, script: run.script, argv: run.argv, outcome, exitCode,
     waitedMs: 0, setupMs: Date.now() - began, durationMs: 0, requestedBytes: run.needs.memoryBytes, limitBytes: limit,
-    peakBytes: 0, cgroupPeakBytes: 0, boxMemoryBytes: capacity(), endedAt: new Date().toISOString(), ...extra,
+    peakBytes: 0, cgroupPeakBytes: 0, oomKills: 0, boxMemoryBytes: capacity(), endedAt: new Date().toISOString(), ...extra,
   });
   const stop = () => send({ t: "exit", record: record("cancelled", 130) });
+  /** True when the box is shutting down: every client was told, and nothing more runs for this job. */
+  const down = () => {
+    const why = shuttingDown();
+    if (why) session.down(why);
+    return why !== null;
+  };
+  if (down()) return;
 
   // Pushed states: the one this run waits for, and later live edits.
   let awaited: { state: Sha; resolve: () => void } | null = null;
@@ -844,23 +990,44 @@ async function serve(session: Session) {
   if (session.cancelled) return stop();
   if (!hasCommit(bare, run.state)) {
     const arrived = new Promise<void>((resolve) => { awaited = { state: run.state, resolve }; });
+    session.needsClient = true;
     send({ t: "need", state: run.state, repo: `~/.vibestack/repos/${run.repoKey}.git` });
     await Promise.race([arrived, session.whenCancelled]);
+    session.needsClient = false;
     if (session.cancelled) return stop();
     if (!hasCommit(bare, run.state)) throw new Error("the client did not push the worktree state");
   }
   const wt = worktreeDir(run, stateDir);
   let current = run.state;
-  await withLock(stateDir, () => materialize(run, bare, wt, current));
+  const starting: Replacing = { key: run.key, cwd: run.cwd, script: run.script, argv: run.argv, tree: run.tree, kind: run.needs.lifetime.kind };
+  const startedAgo = (older: { readonly startedAt: number }) => `started ${minutes(Date.now() - older.startedAt)}m ago`;
+  /**
+   * Moves the worktree to a laptop state and records it, as one step under the worktree's lock. The checks that ran on
+   * other files with no client are stopped by it: says so, and resolves with them.
+   */
+  const moveTo = async (state: Sha) => {
+    const unfollowed = await withLock(stateDir, async () => {
+      await materialize(run, bare, wt, state);
+      return moveWorktree(run.key, { state, tree: (await git(bare, ["rev-parse", `${state}^{tree}`])).toString().trim(), delivered: run.delivered }, runId);
+    });
+    for (const older of unfollowed) {
+      say(replaces(starting, older.info)
+        ? `[remote] replaced run ${older.runId} (${startedAgo(older)})\n`
+        : `[remote] stopped run ${older.runId} (\`${older.info.argv.join(" ")}\`, ${startedAgo(older)}): this worktree has other files now, and no client followed it\n`);
+    }
+    return unfollowed;
+  };
+  const unfollowed = await moveTo(current);
   send({ t: "synced", state: current });
   // Setup and the command run the user's code: only for a client that has heard this run.
   await Promise.race([session.confirmed, session.whenCancelled]);
   if (session.cancelled) return stop();
-  const replaced = superseded(runId, { key: run.key, cwd: run.cwd, script: run.script, argv: run.argv, tree: run.tree, kind: run.needs.lifetime.kind })
-    .filter((older) => stopJob(older.runId, "superseded"));
-  for (const older of replaced) say(`[remote] replaced run ${older.runId} (started ${minutes(Date.now() - older.startedAt)}m ago)\n`);
-  for (const deadline = Date.now() + REPLACE_WAIT_MS; Date.now() < deadline && !session.cancelled && replaced.some((older) => isLive(older.runId, readJob(older.runId)));) await sleep(200);
+  const replaced = superseded(runId, starting).filter((older) => !unfollowed.some((gone) => gone.runId === older.runId) && stopJob(older.runId, older.why));
+  for (const older of replaced) say(`[remote] replaced run ${older.runId} (${startedAgo(older)})\n`);
+  const ending = [...unfollowed, ...replaced];
+  for (const deadline = Date.now() + REPLACE_WAIT_MS; Date.now() < deadline && !session.cancelled && ending.some((older) => isLive(older.runId, readJob(older.runId)));) await sleep(200);
   if (session.cancelled) return stop();
+  if (down()) return;
 
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
   const depot = openDepot(run.home, wt);
@@ -881,6 +1048,7 @@ async function serve(session: Session) {
   });
   if (session.cancelled) return stop();
   if (setupCode !== 0) {
+    if (down()) return;
     say(`[remote] setup failed with exit ${setupCode}\n`);
     send({ t: "exit", record: record("failed", setupCode) });
     return;
@@ -895,6 +1063,7 @@ async function serve(session: Session) {
   const reservationFile = path.join(reservations(), `${runId}.json`);
   if (session.cancelled) { fs.rmSync(reservationFile, { force: true }); return stop(); }
 
+  if (down()) { fs.rmSync(reservationFile, { force: true }); return; }
   const scoped = canScope();
   // In a scope, a small wrapper outlives the command so it can read the scope's
   // exact peak and OOM count before the scope disappears.
@@ -916,15 +1085,15 @@ async function serve(session: Session) {
   session.running();
   fs.writeFileSync(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, boot: bootId(), bytes: reserve, worktree: run.worktree, argv: run.argv, started: startedRun } satisfies Reservation));
   for (const name of session.pendingSignals.splice(0)) killGroup(pgid, name);
-  child.stdout!.on("data", (chunk: Buffer) => send({ t: "out", data: chunk.toString("base64") }));
-  child.stderr!.on("data", (chunk: Buffer) => send({ t: "err", data: chunk.toString("base64") }));
+  child.stdout!.on("data", (chunk: Buffer) => session.output("out", chunk));
+  child.stderr!.on("data", (chunk: Buffer) => session.output("err", chunk));
 
   let syncing = Promise.resolve();
   applyLive = () => {
     syncing = syncing.then(async () => {
       const next = live;
       if (!next || next.state === current || !hasCommit(bare, next.state)) return;
-      await withLock(stateDir, () => materialize(run, bare, wt, next.state));
+      await moveTo(next.state);
       current = next.state;
       await git(bare, ["update-ref", "-d", next.ref]).catch(() => undefined);
       send({ t: "synced", state: current });
@@ -934,16 +1103,33 @@ async function serve(session: Session) {
 
   let peak = 0;
   let open = new Set<number>();
+  // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
+  let scope: string | null = null;
+  let polled: ScopeMemory = { peak: 0, oomKills: 0 };
+  let polls = 0;
   const watchPorts = Boolean(run.needs.watch || run.env.VIBESTACK_REMOTE_PORTS);
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
     const group = [...members(pgid)];
     peak = Math.max(peak, group.reduce((sum, [, p]) => sum + p.rss, 0));
+    scope ??= scoped ? scopeDir(pgid, runId) : null;
+    if (scope) {
+      const now = scopeMemory(readText(path.join(scope, "memory.peak")), readText(path.join(scope, "memory.events")));
+      if (now.oomKills > polled.oomKills) {
+        say(`[remote] out of memory: the kernel killed a process of \`${run.argv.join(" ")}\` at the run's ${gb(limit)} GB limit (${now.oomKills} so far); what is left of it goes on. `
+          + `A higher limit is ${settingOf(run, "memoryGb")} in vibestack.json\n`);
+      }
+      polled = { peak: Math.max(polled.peak, now.peak), oomKills: Math.max(polled.oomKills, now.oomKills) };
+    }
+    const pids = () => group.map(([pid]) => pid);
     if (watchPorts) {
-      const ports = listeningPorts(group.map(([pid]) => pid));
+      const ports = listeningPorts(pids());
       for (const port of ports) if (!open.has(port)) send({ t: "port", port, open: true });
       for (const port of open) if (!ports.has(port)) send({ t: "port", port, open: false });
       open = ports;
+    } else if (polls++ % LISTEN_POLLS === 0) {
+      // A check that listens with no client may be a server nobody can reach (see judge): looked at only while nobody is linked.
+      session.listening = !session.linked && listeningPorts(pids()).size > 0;
     }
   }, pollMs);
 
@@ -966,17 +1152,22 @@ async function serve(session: Session) {
   await syncing;
   const warm = await warming.report;
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
-  const measured = readAccounting(accounting);
+  const written = readAccounting(accounting);
+  const measured: ScopeMemory = { peak: Math.max(written.peak, polled.peak), oomKills: Math.max(written.oomKills, polled.oomKills) };
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
 
-  // Outputs: what the box worktree now holds beyond the last synced state.
+  // Outputs: what the box worktree now holds beyond the laptop state it was last moved to. That state is the
+  // worktree's, not this job's: another command may have moved the worktree since this one started, and a
+  // result against this job's own state would report that move as this command's output.
   await withLock(stateDir, async () => {
     const result = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...run.needs.include, ...run.needs.outputs], maxFileBytes: MAX_FILE_BYTES });
-    // The laptop holds its pushed state plus the outputs it last applied, which it never sends back.
-    const delivered = run.delivered && hasCommit(bare, run.delivered) ? run.delivered : current;
-    const laptop = await withAdded(bare, current, delivered, (file) => run.needs.outputs.some((glob) => path.matchesGlob(file, glob)));
+    const at = worktreeAt(run.key) ?? { state: current, delivered: run.delivered };
+    // The laptop holds that state plus the outputs it last applied, which it never sends back.
+    const delivered = at.delivered && hasCommit(bare, at.delivered) ? at.delivered : at.state;
+    const laptop = await withAdded(bare, at.state, delivered, (file) => run.needs.outputs.some((glob) => path.matchesGlob(file, glob)));
     if (result.tree === laptop.tree) return;
-    const commit = laptop.commit === current ? result.commit : (await git(bare, ["commit-tree", result.tree, "-p", laptop.commit, "-m", "vibestack remote outputs"], { env: IDENTITY })).toString().trim();
+    // A child of its base, so a client that fetches the result has the base to check and to apply from.
+    const commit = (await git(bare, ["commit-tree", result.tree, "-p", laptop.commit, "-m", "vibestack remote outputs"], { env: IDENTITY })).toString().trim();
     const outRef = `refs/vs/${run.key}/out/${runId}`;
     await git(bare, ["update-ref", outRef, commit]);
     await pruneRefs(bare, `refs/vs/${run.key}/out/`, 20, outRef);
@@ -985,7 +1176,9 @@ async function serve(session: Session) {
     send({ t: "result", base: laptop.commit, result: commit, ref: outRef });
   });
 
-  const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, { waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, warm });
+  const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, {
+    waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, oomKills: measured.oomKills, warm,
+  });
   appendRunsLog(path.join(ROOT, "runs.jsonl"), { ...final, scoped });
   runBoxMaintenance(bare);
   send({ t: "exit", record: final });
@@ -1046,7 +1239,11 @@ async function own(runId: string) {
     send({ t: "fatal", message: error.message });
     job.finished();
   });
-  process.on("SIGUSR2", () => job.stop(stopWhy(runId)));
+  process.on("SIGUSR2", () => {
+    const why = stopWhy(runId);
+    if (why === "moved") job.moved();
+    else job.stop(why);
+  });
   sweepJobs();
   try {
     await serve(job);
@@ -1060,7 +1257,8 @@ async function own(runId: string) {
   await job.close();
   active = null;
   job.journal.close();
-  if (job.discard) forgetJob(runId);
+  if (job.discard && job.epitaph !== null) buryJob(runId, job.epitaph);
+  else if (job.discard) forgetJob(runId);
   fs.rmSync(socketOf(runId), { force: true });
   // The log goes last: while it is there, the owner still is, sharing results and renewing the box's stay-on for the last time.
   await Promise.all([lingering, job.stayedOn]);
@@ -1103,9 +1301,10 @@ function collect(runId: string, startedAt: number, info: JobInfo) {
       return;
     }
     if (message.t === "hello") {
-      if (message.client !== info.client) out(encode({ t: "attached", run: runId, startedAt, phase: "finished" }));
+      const tail = message.client === info.client ? undefined : message.tail;
+      if (message.client !== info.client) out(encode({ t: "attached", run: runId, startedAt, phase: "finished", trimmed: tail !== undefined && journal.trims(message.seen, tail) }));
       out(encode({ t: "ack", n: heard, run: runId }));
-      for (const entry of journal.read(message.seen, message.tail)) out(entry.line);
+      for (const entry of journal.read(message.seen, tail)) out(entry.line);
     } else if (message.t === "ack") out(encode({ t: "ack", n: heard, run: runId }));
   }));
 }
@@ -1117,6 +1316,11 @@ function collect(runId: string, startedAt: number, info: JobInfo) {
  * left is served from its journal.
  */
 async function relay(requested: string, fresh: boolean, key: JobKey | null) {
+  const down = shuttingDown();
+  if (down) {
+    process.stdout.write(encode({ t: "down", detail: down }), () => process.exit(0));
+    return;
+  }
   const found = fresh ? join(requested, key) : requested;
   const runId = found ?? requested;
   let socket = await connectTo(socketOf(runId));
@@ -1142,7 +1346,8 @@ async function relay(requested: string, fresh: boolean, key: JobKey | null) {
   if (!socket) {
     const state = readJob(runId);
     if (state?.s === "finished" && state.info) return collect(runId, state.startedAt, state.info);
-    process.stdout.write(encode({ t: "gone", why: state ? "restarted" : "unknown" }));
+    const stopped = epitaph(runId);
+    process.stdout.write(encode(stopped === null ? { t: "gone", why: state ? "restarted" : "unknown" } : { t: "gone", why: "stopped", detail: stopped }));
     process.exit(0);
   }
   socket.on("error", () => process.exit(0));
