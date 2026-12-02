@@ -53,6 +53,9 @@ function githubToken(origin: string | null): Promise<string | null> {
   return new Promise((resolve) => execFile("gh", ["auth", "token"], { timeout: 10_000 }, (error, stdout) => resolve(error ? null : stdout.trim() || null)));
 }
 
+/** The repository's origin as https, for the box to fetch from and for keys. */
+const originOf = (worktree: Worktree) => (worktree.origin ? normalizeOrigin(worktree.origin)?.https ?? null : null);
+
 // ------------------------------------------------------------- box agent
 
 /** What a box holds, keyed by its name: a boat sandbox keeps its disk across a stop, not its address. */
@@ -215,6 +218,29 @@ async function pushEarly(box: Box, worktree: Worktree, sha: string): Promise<{ b
   return { box, ref: await push(box, worktree, sha, `refs/vs/${worktree.key}/early`) };
 }
 
+/** The most history this machine uploads, unasked, to a box that holds none of the repository. */
+const HISTORY_BYTES = 50 * 1024 * 1024;
+
+/** Pure. Whether an upload of `bytes` of history is refused: only to a box that shares none of it, past the limit, and not when the user asked for it. */
+export const refusesUpload = (bytes: number, boxHasHistory: boolean, env: NodeJS.ProcessEnv): boolean =>
+  !boxHasHistory && bytes > HISTORY_BYTES && !/^(?:1|true|yes)$/.test(env.VSR_UPLOAD_HISTORY ?? "");
+
+/**
+ * Why `sha` is not pushed to a box, or null when it may be: a box that holds none of this repository's
+ * commits (it could not fetch origin) would take the whole history over this machine's link.
+ */
+async function historyRefusal(box: Box, worktree: Worktree, sha: string): Promise<string | null> {
+  const theirs = (await git(worktree.path, ["ls-remote", repoUrl(box.ssh, worktree.repoKey)], { env: gitEnv(box) })).toString().split("\n").flatMap((line) => line.split("\t")[0] || []);
+  const known = theirs.length ? (await git(worktree.path, ["cat-file", "--batch-check=%(objecttype)"], { input: theirs.join("\n") + "\n" })).toString() : "";
+  const shared = /^commit$/m.test(known);
+  const bytes = shared ? 0 : Number((await git(worktree.path, ["rev-list", "--objects", "--disk-usage", sha])).toString().trim());
+  if (!refusesUpload(bytes, shared, process.env)) return null;
+  const origin = originOf(worktree);
+  return `not uploading ${(bytes / 1024 ** 2).toFixed(0)} MB of this repository's history to a box that holds none of it, and nothing has run. ` +
+    `${origin ? `The box fetches it from ${origin} itself when it can: \`gh auth login\` on this machine gives it a token for GitHub.` : "This repository has no origin the box could fetch it from."} ` +
+    "VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead.";
+}
+
 /** Contents this machine last received from a box, per path: a file still holding one was not edited here. */
 type Applied = Record<string, string>;
 
@@ -311,7 +337,8 @@ interface Session {
   readonly argv: readonly string[];
   /** A new run (which joins the job with its key if the box has one), or a job on the box to attach to. */
   readonly target:
-    | { readonly start: RunRequest; readonly snap: Snapshot; readonly early: Promise<{ box: Box; ref: string } | null> }
+    /** `seeded`: a run of this repository has finished on this box, so the box holds its history. */
+    | { readonly start: RunRequest; readonly snap: Snapshot; readonly early: Promise<{ box: Box; ref: string } | null>; readonly seeded: boolean }
     | { readonly attach: string; readonly tail: number | undefined };
   readonly keepAlive: (box: Box) => Promise<void>;
   readonly recover: (box: Box) => Promise<Box>;
@@ -393,9 +420,17 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, ke
         note(frame.phase === "setup" || frame.phase === "provision" || frame.phase === "start" ? `${frame.phase}: ${frame.detail}` : frame.detail);
         break;
       // A job that was past this when joined replays its old request; the box holds that state.
+      case "ask-token": if (attached && attached !== "preparing") break; queue(async () => toBox({ t: "token", token: await githubToken(originOf(worktree)) })); break;
       case "need": if (attached && attached !== "preparing") break; queue(async () => {
         try {
           const sent = start && frame.state === start.snap.commit ? await start.early : null;
+          // Nothing of the user's has run and nothing will: the job is dropped, not left waiting for these files.
+          ending.refused = sent || start?.seeded ? null : await historyRefusal(box, worktree, frame.state);
+          if (ending.refused) {
+            bye();
+            setTimeout(interrupt, 5000).unref();
+            return;
+          }
           // The time to send it counts from the box's request, and only while the box answers: an outage is waited out.
           let until = Date.now() + TRANSFER_MS;
           const deadline = () => {
@@ -542,6 +577,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, ke
   let outcome: Attempt | null = null;
   for (;;) {
     const end = interrupted ? null : await Promise.race([connect(), whenInterrupted.then(() => null)]);
+    if (ending.refused) { outcome = { kind: "left", message: ending.refused }; break; }
     // With the run's end here, its exit code is this command's, whoever attaches or signals meanwhile.
     if (over() && (interrupted || end?.gone || end?.taken || leaving === "detach" || (byeSent && end?.code === 0))) break;
     if (ending.unsent) { outcome = { kind: "left", message: `could not send this worktree's files to the box (${ending.unsent}); \`${label}\` has not started. Run the same command again.` }; break; }
@@ -664,6 +700,20 @@ export function defaultProvision(root: string): string[] {
   ];
 }
 
+/** A box that has finished a run of a repository, and the upstream commits its runs were based on: the box holds those. */
+interface Seeded { readonly at: string; readonly upstreams?: readonly string[] }
+
+/**
+ * The newest commit of HEAD's history that origin has, as far as this clone's remote-tracking branches
+ * say; null when they say nothing. A box fetches it, and everything before it, from origin itself.
+ */
+async function upstreamOf(worktree: Worktree): Promise<string | null> {
+  const listed = await git(worktree.path, ["rev-list", "--boundary", "HEAD", "--not", "--remotes=origin"]).then((out) => out.toString().trim(), () => null);
+  if (listed === null) return null;
+  if (listed === "") return (await git(worktree.path, ["rev-parse", "--verify", "-q", "HEAD"]).then((out) => out.toString().trim(), () => "")) || null;
+  return listed.split("\n").find((line) => line.startsWith("-"))?.slice(1) ?? null;
+}
+
 /** Says which submodules hold changes the box will not see: it checks out their committed state. */
 async function noteSubmodules(worktree: Worktree) {
   if (!exists(worktree.path, ".gitmodules")) return;
@@ -699,9 +749,10 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const needs = layers.some((layer) => layer.provision) ? named : { ...named, provision: defaultProvision(inv.worktree.path) };
   const indexFile = indexFileOf(inv.worktree);
   // `needs.include` only: outputs are never sent, they only come back.
-  const [snap, acquired] = await Promise.all([
+  const [snap, acquired, upstream] = await Promise.all([
     snapshot({ worktree: inv.worktree.path, indexFile }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES }),
     acquireBox(inv.worktree).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: error as Error })),
+    upstreamOf(inv.worktree),
     noteSubmodules(inv.worktree).catch(() => undefined),
   ]);
   debug(`snapshot ${snap.commit.slice(0, 8)}, box ${acquired.ok ? acquired.value.box.name : "none"}`);
@@ -709,13 +760,12 @@ export async function runRemote(inv: Invocation): Promise<number> {
   if (!acquired.ok) return unavailable(inv, acquired.error.message);
   let { box } = acquired.value;
   const { provider, want, machine } = acquired.value;
-  // The token is only for the box's first fetch of this repository's history.
   const seededKey = digest(`${box.name} ${inv.worktree.repoKey}`);
-  const seeded = Boolean(readState("seeded", seededKey));
+  const seeded = readState<Seeded>("seeded", seededKey);
   const files = agentFiles();
   const agent = agentDigest(files);
-  // Only into a repository the box already holds: an unseeded one would take the whole history over this link.
-  const early = seeded ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
+  // Only into a repository that holds what origin has of this history: a box without it fetches origin first, so those commits never cross this link.
+  const early = seeded && (upstream === null || seeded.upstreams?.includes(upstream)) ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
   void provider.keepAlive(box, want).catch(() => undefined);
   try {
     await installAgent(box, machine, false, files, agent);
@@ -724,7 +774,6 @@ export async function runRemote(inv: Invocation): Promise<number> {
     try { await installAgent(box, machine, true, files, agent); } catch { return unavailable(inv, (error as Error).message); }
   }
   debug("agent ready");
-  const token = seeded ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
   // stdin: piped input reaches the command; a terminal's stays here.
   const input: Input | null = process.stdin.isTTY ? null : { chunks: [], ended: false, sink: null };
   if (input) {
@@ -734,19 +783,19 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const env = runEnv(inv.env, needs);
   const request: RunRequest = {
     agent, repoKey: inv.worktree.repoKey, key: inv.worktree.key, worktree: inv.worktree.path, home: os.homedir(), cwd: cwdOf(inv),
-    origin: inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null, originToken: token, state: snap.commit, tree: snap.tree, head: snap.head,
+    origin: originOf(inv.worktree), upstream, state: snap.commit, tree: snap.tree, head: snap.head,
     delivered: readState<string>("delivered", inv.worktree.key) ?? null, argv: inv.argv, script: inv.script, env, needs,
     job: jobKey(inv, snap, env), stayOn: provider.stayOn(), packs: packRemote(machine),
   };
   try {
     for (let tries = 0; tries < 2; tries++) {
       const result = await attempt({
-        worktree: inv.worktree, agent, box, needs, argv: inv.argv, target: { start: request, snap, early }, input,
+        worktree: inv.worktree, agent, box, needs, argv: inv.argv, target: { start: request, snap, early, seeded: seeded !== null }, input,
         keepAlive: (current) => provider.keepAlive(current, want),
         recover: async (failed) => (box = await provider.recover(want, failed)),
       });
       if (result.kind === "done") {
-        writeState("seeded", seededKey, { at: new Date().toISOString() });
+        writeState("seeded", seededKey, { at: new Date().toISOString(), upstreams: [...(seeded?.upstreams ?? []).filter((known) => known !== upstream).slice(-19), ...(upstream ? [upstream] : [])] } satisfies Seeded);
         if (result.code === 0 && result.setUp && !templated(provider, inv.worktree.repoKey)) saveTemplateLater(inv.worktree);
         return result.code;
       }

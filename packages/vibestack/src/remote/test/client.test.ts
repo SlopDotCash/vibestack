@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultProvision, jobKey, type Invocation } from "../client.ts";
+import { defaultProvision, jobKey, refusesUpload, type Invocation } from "../client.ts";
 import { boxHomeFiles, loadMachine, packRemote } from "../machine.ts";
 import { boxRequirements, isOutput, parseRemoteProject, requirementsFor, returnsToLaptop, route, scriptOf, type Requirements } from "../project.ts";
 import { writeFiles } from "./files.ts";
@@ -61,6 +61,16 @@ describe("env", () => {
     });
     expect(requirementsFor([], null)).toMatchObject({ envNames: [], envValues: {} });
     for (const bad of ["NOT VALID", "1ST=x", "=x", ""]) expect(() => parseRemoteProject({ env: [bad] }, "x", "strict")).toThrow(/env/);
+  });
+});
+
+describe("history", () => {
+  it("is never uploaded past 50 MB to a box that holds none of it, unless VSR_UPLOAD_HISTORY=1 asks", () => {
+    const MB = 1024 ** 2;
+    expect([
+      refusesUpload(51 * MB, false, {}), refusesUpload(50 * MB, false, {}), refusesUpload(900 * MB, true, {}),
+      refusesUpload(900 * MB, false, { VSR_UPLOAD_HISTORY: "1" }), refusesUpload(900 * MB, false, { VSR_UPLOAD_HISTORY: "0" }),
+    ]).toEqual([true, false, false, false, true]);
   });
 });
 

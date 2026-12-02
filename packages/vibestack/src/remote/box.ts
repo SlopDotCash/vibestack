@@ -75,6 +75,8 @@ const SILENT_MS = 8 * PING_MS;
 const LINGER_MS = 15 * 60_000;
 /** How long a start waits for the jobs it replaced to end, so their ports and memory are free. */
 const REPLACE_WAIT_MS = 30_000;
+/** How long a fetch from origin waits for its client's token before it goes without one. */
+const TOKEN_WAIT_MS = 30_000;
 /** Until the start frame arrives only the unconfirmed rule applies. */
 const STARTING: Lifetime = { kind: "result", ceilingMs: Infinity, stallMs: Infinity };
 
@@ -122,6 +124,9 @@ class Session {
   child: ChildProcess | null = null;
   readonly children = new Set<number>();
   onPushed: (state: Sha, ref: string) => void = () => undefined;
+  /** The client's token for this job's fetches from origin, once it has sent one; kept in this process only. */
+  originToken: string | null = null;
+  private onToken: (token: string | null) => void = () => undefined;
   /** Resolves when the run is cancelled, for racing against waits. */
   readonly whenCancelled: Promise<void>;
   /** Resolves on a client's first acknowledgement. */
@@ -211,6 +216,13 @@ class Session {
       }
       socket.destroy();
     }));
+  }
+
+  /** Asks the client for a token to fetch origin with; null when it has none, or says nothing for TOKEN_WAIT_MS. */
+  askToken(): Promise<string | null> {
+    const answered = new Promise<string | null>((resolve) => { this.onToken = resolve; });
+    this.send({ t: "ask-token" });
+    return Promise.race([answered, this.whenCancelled.then(() => null), sleep(TOKEN_WAIT_MS).then(() => null)]);
   }
 
   firstRun(): Promise<RunRequest | null> {
@@ -326,6 +338,10 @@ class Session {
       // The command reads its input once: a client that joined the job would feed it a second copy.
       case "stdin": if (this.client === this.starter) this.toChild(Buffer.from(frame.data, "base64")); break;
       case "stdin-end": this.endStdin(); break;
+      case "token":
+        this.originToken = frame.token;
+        this.onToken(frame.token);
+        break;
       case "detach": {
         const link = this.link;
         this.unlink();
@@ -440,20 +456,30 @@ const refValue = (cwd: string, ref: string) => {
   return out.status === 0 ? out.stdout.trim() : null;
 };
 
-async function ensureRepo(run: RunRequest, bare: string) {
-  if (fs.existsSync(path.join(bare, "HEAD"))) return;
+/** Makes the box's repository for `run` when it has none; true when it did. */
+async function ensureRepo(bare: string): Promise<boolean> {
+  if (fs.existsSync(path.join(bare, "HEAD"))) return false;
   fs.mkdirSync(bare, { recursive: true });
   await git(bare, ["init", "-q", "--bare"]);
   await git(bare, ["config", "gc.auto", "0"]);
   await git(bare, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
+  return true;
+}
+
+/**
+ * Fetches origin's branches into the box's repository with a token the client sends for it, so history
+ * that origin has reaches the box from origin and never over the laptop's link.
+ */
+async function fetchOrigin(session: Session, run: RunRequest, bare: string) {
   if (!run.origin || !/^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._/-]+$/.test(run.origin)) return;
   send({ t: "phase", phase: "seeding", detail: `fetching history from ${run.origin}` });
+  const token = await session.askToken();
   try {
     await git(bare, ["fetch", "-q", "--no-tags", run.origin, "+refs/heads/*:refs/remotes/origin/*"], {
-      env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) },
+      env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(token) },
     });
   } catch (error) {
-    say(`[remote] could not fetch ${run.origin} (${(error as Error).message.split("\n")[0]}); the first sync uploads history instead\n`);
+    say(`[remote] could not fetch ${run.origin} (${(error as Error).message.split("\n")[0]}); this machine uploads what the box lacks instead\n`);
   }
 }
 
@@ -500,7 +526,7 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
     await git(wt, ["reset", "-q", run.head]);
     if (fs.existsSync(path.join(wt, ".gitmodules"))) {
       send({ t: "phase", phase: "worktree", detail: "updating submodules" });
-      const update = (depth: string[]) => git(wt, ["submodule", "update", "--init", "--recursive", ...depth], { env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(run) } });
+      const update = (depth: string[]) => git(wt, ["submodule", "update", "--init", "--recursive", ...depth], { env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(active?.originToken ?? null) } });
       const failure = await update(["--depth", "1"]).then(() => null, () => update([]).then(() => null, (error: unknown) => error as Error));
       if (failure) {
         const lines = failure.message.split("\n").filter((line) => line.trim());
@@ -512,12 +538,12 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
   }
 }
 
-/** Lets git fetch with the run's GitHub token (first runs only); the token stays in this process's environment. */
-function askpassEnv(run: RunRequest): Record<string, string> {
-  if (!run.originToken) return {};
+/** Lets git fetch with the client's GitHub token, when it sent one; the token stays in this process's environment. */
+function askpassEnv(token: string | null): Record<string, string> {
+  if (!token) return {};
   const askpass = path.join(ROOT, "askpass.sh");
   fs.writeFileSync(askpass, "#!/bin/sh\ncase \"$1\" in Username*) echo x-access-token ;; *) echo \"$VS_GIT_TOKEN\" ;; esac\n", { mode: 0o700 });
-  return { GIT_ASKPASS: askpass, VS_GIT_TOKEN: run.originToken };
+  return { GIT_ASKPASS: askpass, VS_GIT_TOKEN: token };
 }
 
 // ------------------------------------------------------------- setup
@@ -840,7 +866,9 @@ async function serve(session: Session) {
     applyLive();
   };
 
-  await ensureRepo(run, bare);
+  const created = await ensureRepo(bare);
+  // A new repository, or one without the commits the laptop got from origin, gets them from origin before the laptop is asked for anything.
+  if (!hasCommit(bare, run.state) && (created || (run.upstream !== null && !hasCommit(bare, run.upstream)))) await fetchOrigin(session, run, bare);
   if (session.cancelled) return stop();
   if (!hasCommit(bare, run.state)) {
     const arrived = new Promise<void>((resolve) => { awaited = { state: run.state, resolve }; });

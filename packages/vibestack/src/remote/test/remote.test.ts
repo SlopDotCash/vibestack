@@ -283,6 +283,9 @@ describe("wire", () => {
     expect(decodeFromBox(encode({ t: "port", port: 5173, open: true }, 1))).toEqual({ n: 1, frame: { t: "port", port: 5173, open: true } });
     expect(decodeToBox(encode({ t: "bye" }, 9))).toEqual({ n: 9, frame: { t: "bye" } });
     expect(decodeToBox(encode({ t: "detach" }, 4))).toEqual({ n: 4, frame: { t: "detach" } });
+    expect(decodeFromBox(encode({ t: "ask-token" }, 2))).toEqual({ n: 2, frame: { t: "ask-token" } });
+    expect([decodeToBox(encode({ t: "token", token: "t0k" }, 2)), decodeToBox(encode({ t: "token", token: null }, 3))]).toEqual([{ n: 2, frame: { t: "token", token: "t0k" } }, { n: 3, frame: { t: "token", token: null } }]);
+    expect(() => decodeToBox(JSON.stringify({ n: 2, t: "token", token: 7 }))).toThrow();
     expect(decodeToBox(encode({ t: "hello", seen: 4, client: "c1" }))).toEqual({ t: "hello", seen: 4, client: "c1" });
     expect(decodeToBox(encode({ t: "hello", seen: 0, client: "c1", tail: 200 }))).toEqual({ t: "hello", seen: 0, client: "c1", tail: 200 });
     expect(decodeFromBox(encode({ t: "ack", n: 2, run: "r1" }))).toEqual({ t: "ack", n: 2, run: "r1" });
@@ -292,13 +295,14 @@ describe("wire", () => {
     expect(decodeFromBox(encode({ t: "stay-on", by: "laptop", why: "exit 1" }, 7))).toEqual({ n: 7, frame: { t: "stay-on", by: "laptop", why: "exit 1" } });
     expect(() => decodeFromBox(encode({ t: "stay-on", by: "nobody" as "self", why: "" }, 7))).toThrow();
     const run: RunRequest = {
-      agent: "a", repoKey: "r", key: "k", worktree: "/w", home: "/h", cwd: "", origin: null, originToken: null, state: sha, tree: sha, head: null, delivered: null,
+      agent: "a", repoKey: "r", key: "k", worktree: "/w", home: "/h", cwd: "", origin: null, upstream: null, state: sha, tree: sha, head: null, delivered: null,
       argv: ["pnpm", "check"], script: "check", env: {}, needs: requirementsFor([], "check"), job: jobKey("ab"), stayOn: { argv: ["boat", "extend"], everyMs: 600_000, idleMs: 1_800_000 }, packs: null,
     };
     expect(decodeToBox(encode({ t: "start", run }, 1))).toEqual({ n: 1, frame: { t: "start", run } });
     const start = (changed: Record<string, unknown>) => JSON.stringify({ n: 1, t: "start", run: { ...run, ...changed } });
     expect(() => decodeToBox(start({ job: "short" }))).toThrow();
     expect(() => decodeToBox(start({ tree: "short" }))).toThrow();
+    expect(() => decodeToBox(start({ upstream: "short" }))).toThrow();
     expect(() => decodeToBox(start({ home: 42 }))).toThrow();
     expect(() => decodeToBox(start({ packs: { apiUrl: "https://x", token: "t", mode: "off" } }))).toThrow();
     expect(() => decodeToBox(start({ stayOn: { argv: [], everyMs: 1, idleMs: 1 } }))).toThrow();
@@ -332,7 +336,7 @@ describe("run links", () => {
     execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir });
     const state = git(dir, "rev-parse", "HEAD");
     const request: RunRequest = {
-      agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), home, cwd: "", origin: null, originToken: null, packs: null,
+      agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), home, cwd: "", origin: null, upstream: null, packs: null,
       state, tree: git(dir, "rev-parse", "HEAD^{tree}"), head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
       needs: { ...requirementsFor([{ setup, include: [] }], null), node: process.versions.node }, job: jobKey("0"), stayOn: null,
     };
