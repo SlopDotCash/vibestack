@@ -175,7 +175,9 @@ project's `pnpm cli device`:
   when a spec in the project's spec directory is saved.
 - It prints the app's address and a QR code for a phone on the same Wi-Fi, and
   on macOS the Bonjour `.local` address. With no network address it serves
-  `127.0.0.1` alone, and `--host 127.0.0.1` keeps it off the network.
+  `127.0.0.1` alone, and `--host 127.0.0.1` keeps it off the network: it
+  does not reuse a server that answers on the network. Saving the Vite config restarts
+  the server on the same port.
 - It runs `adb reverse` on each attached Android device, and on each one
   attached later, for the app's port and the local ports `server.proxy`
   targets, and removes those forwards when it stops.
@@ -187,8 +189,9 @@ project's `pnpm cli device`:
   that keeps what was typed; a `.vibe` edit is a hot update of `src/main.tsx`
   that does not reload the page, and resets the state its components held
   while the machine's stored state stays.
-- `--https` serves it with a self-signed certificate, for what a browser allows
-  only on a secure page.
+- `--https` serves it with a self-signed certificate, for what a phone's
+  browser allows only on a secure page; `--ios` and `--android` refuse it,
+  since `localhost` is already secure.
 - For Capacitor apps, use a **Dev Shell APK/IPA** in local dev: hash native
   inputs (`android/`/`ios/`, manifests, native deps) and rebuild native binaries
   only when those change; point debug-only `server.url` at

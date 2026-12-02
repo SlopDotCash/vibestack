@@ -64,11 +64,13 @@ The spec format, naming rules and everything the tools accept are in
   `pnpm cli device` prints the app's address and a QR code for the same
   Wi-Fi, runs `adb reverse` for each attached Android device, and regenerates
   `gen/` when a spec is saved (`--https` serves it from a self-signed
-  certificate, for what a browser allows only on a secure page; with no
-  network it serves `127.0.0.1` alone). To see it on a device without a
-  phone, `pnpm cli device --json --host 127.0.0.1 --ios` opens it in Safari
-  in the iOS Simulator, and `--android` runs `adb reverse` and opens it in
-  Chrome in an Android emulator. That was checked in a simulator and an
+  certificate, for what a phone's browser allows only on a secure page, and
+  is refused with `--ios` or `--android`; with no network it serves
+  `127.0.0.1` alone). To see it on a device without a phone,
+  `pnpm cli device --json --host 127.0.0.1 --ios` opens it in Safari in the
+  iOS Simulator, on a server that answers this computer alone, and
+  `--android` runs `adb reverse` and opens it in Chrome in an Android
+  emulator. That was checked in a simulator and an
   emulator, never on a phone: there a saved `.tsx` edit or design token
   reaches the page as a hot update that keeps what was typed, and a saved
   `.vibe` edit as a hot update of `src/main.tsx` that does not reload the
