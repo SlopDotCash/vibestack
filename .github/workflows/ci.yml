@@ -152,7 +152,14 @@ jobs:
             options+=(--only)
           fi
           if [[ -f packages/vibestack/src/spec.ts ]]; then spec=(node packages/vibestack/src/spec.ts); else spec=(pnpm exec spec); fi
-          "${spec[@]}" tasks "${tasks[@]}" --continue=dependencies-successful --summarize "${options[@]}"
+          others=()
+          for task in "${tasks[@]}"; do [[ $task == check ]] || others+=("$task"); done
+          status=0
+          "${spec[@]}" tasks "${others[@]}" --continue=dependencies-successful --summarize "${options[@]}" || status=$?
+          if (( ${#others[@]} < ${#tasks[@]} )); then
+            "${spec[@]}" tasks check --only --continue --summarize "${options[@]}" -- --frozen || status=$?
+          fi
+          exit $status
       - id: publish-tool-selftest
         if: >-
           github.event_name == 'push' && steps.tool-selftest-cache.outputs.key != '' &&
