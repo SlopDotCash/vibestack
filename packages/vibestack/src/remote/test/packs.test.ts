@@ -427,15 +427,23 @@ describe("packs", () => {
     expect(reader.ledger).toMatchObject({ fresh: [], published: [] });
   });
 
-  it("the cache worker serves the read and write tokens whatever the box secret holds, and a box hears once whether its token is taken", async () => {
+  it("the cache worker serves the read and write tokens whatever the box secret holds, and a box whose token it refuses stops asking", async () => {
     const status = async (token: string, CACHE_BOX_TOKEN: string | undefined) =>
       (await worker(new Request("https://cache.test/v8/artifacts/status", { headers: { Authorization: `Bearer ${token}` } }), { ...cache.env!, CACHE_BOX_TOKEN })).status;
     const secrets = [TOKENS.box, undefined, "", "too-short", `${TOKENS.box}\n`, TOKENS.read, TOKENS.write];
     expect(await Promise.all(secrets.map(async (secret) => [await status(TOKENS.read, secret), await status(TOKENS.write, secret), await status(TOKENS.box, secret)])))
       .toEqual([[200, 200, 200], ...secrets.slice(1).map(() => [200, 200, 401])]);
 
+    const unknown = "unknown-".padEnd(48, "u");
     expect(await refused({ apiUrl: cache.url, token: TOKENS.box })).toBe(false);
-    expect(await refused({ apiUrl: cache.url, token: "unknown-".padEnd(48, "u") })).toBe(true);
+    expect(await refused({ apiUrl: cache.url, token: unknown })).toBe(true);
+    const pool = temp(), lines: string[] = [];
+    const fresh = computed(pool, ".spec-cache", 1);
+    const before = cache.log.length;
+    const result = await exchange({ apiUrl: cache.url, token: unknown, mode: "rw" }, { key: "repo", platformClass: CLASS, pool }, { ...emptyLedger, fresh }, (line) => lines.push(line));
+    expect(result).toMatchObject({ pushed: 0, ledger: { fresh } });
+    expect(cache.log.slice(before)).toHaveLength(1);
+    expect(lines).toEqual(["[remote] shared spec results: the cache turned this box's token away (HTTP 401)\n"]);
     cache.intercept = () => 503;
     expect(await refused({ apiUrl: cache.url, token: TOKENS.box })).toBe(false);
     expect(await refused({ apiUrl: "http://127.0.0.1:9", token: TOKENS.box })).toBe(false);

@@ -213,7 +213,7 @@ interface Round {
 interface Reply { readonly status: number; readonly body: Buffer }
 
 const over = (round: Round) => {
-  if (Date.now() >= round.deadline) round.halted ??= "stopped at its deadline";
+  if (Date.now() >= round.deadline) round.halted ??= "stopped at its deadline, the next round goes on";
   return round.halted !== null;
 };
 const pause = (round: Round, ms: number) => sleep(Math.max(0, Math.min(ms, round.deadline - Date.now())));
@@ -493,7 +493,7 @@ export async function exchange(
     merged > 0 ? `merged ${merged} small packs into one` : "",
     rejected > 0 ? `${rejected} rejected` : "",
     round.failures.length > 0 ? `${round.failures.length} request(s) failed (${round.failures[0]}); the next round retries` : "",
-    round.halted !== null ? `${round.halted}; the next round goes on` : "",
+    round.halted ?? "",
   ].filter(Boolean);
   if (parts.length > 0) say(`[remote] shared spec results: ${parts.join("; ")}\n`);
   return { ledger: { imported, published, fresh }, pulled, pulledBytes, pushed, pushedBytes, rejected };
