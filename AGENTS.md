@@ -73,6 +73,9 @@ run on a remote box. Use them exactly as usual:
   command again, which picks the run up where it is, then report it if it fails again.
   A dropped connection never loses a check; the runner reconnects until it ends. Never
   use `VIBESTACK_REMOTE=off` for builds, tests or proofs; this machine cannot take them.
+- `[remote] the box cannot keep itself on` means the box stays on only while a command is
+  connected to it: after an exit 75, run the same command again at once, each time, until
+  it ends.
 - `[remote] setup failed` means fix `remote.setup` in `vibestack.json`.
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
   `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
