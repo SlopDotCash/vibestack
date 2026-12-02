@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { ImageFacts } from "./image.ts";
 import { withLock } from "./lock.ts";
 import type { PackRemote } from "./packs.ts";
 import { parseRemoteProject, type RemoteProject } from "./project.ts";
@@ -28,7 +29,8 @@ export type BoatType = "small" | "default" | "large" | "xlarge";
 export type SpecSharing = PackRemote["mode"] | "off";
 export type ProviderConfig =
   | { kind: "ssh"; boxes: PoolBox[] }
-  | { kind: "boat"; idleMinutes?: number; maxType?: BoatType; templates?: Record<string, string> };
+  /** `templates`: each repository's image by repoKey; a bare name is one saved before images had facts. */
+  | { kind: "boat"; idleMinutes?: number; maxType?: BoatType; templates?: Record<string, string | ImageFacts> };
 
 export interface MachineConfig {
   defaultProvider: string;

@@ -7,7 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { agentDigest, agentFiles } from "./agent.ts";
 import { BOAT_TYPES, boatPlan, findKey, jsonValues, type BoatPlan } from "./boat.ts";
-import { acquireBox, attachJob, boxJobs, cancelJob, note, projectLayers, runLocal, runRemote, saveTemplateOnce } from "./client.ts";
+import { acquireBox, attachJob, boxJobs, cancelJob, note, projectLayers, runLocal, runRemote, sealBox } from "./client.ts";
+import { describeImage, saveImage } from "./image.ts";
 import {
   cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readState, saveMachine, writeMarker,
   type BoatType, type MachineConfig, type ProviderConfig, type RepoMarker, type Worktree,
@@ -36,7 +37,7 @@ its box; files the command writes come back; ports are forwarded to localhost.
                             run this repository's commands remotely (all its worktrees);
                             --config stores FILE's remote block for branches without one
   disable                   run this repository's commands locally again
-  status                    this worktree's box and plan; never starts a sandbox
+  status                    this worktree's box, plan and image; never starts a sandbox
   stats [--write]           peak memory per command; --write records limits in vibestack.json
   doctor                    check the client, shims, provider and box end to end
   shell                     open a shell in this worktree on its box
@@ -45,7 +46,8 @@ its box; files the command writes come back; ports are forwarded to localhost.
                             live one); --tail N starts from its last N output lines
   cancel [run]              stop a run on the box (default: the newest live one); naming a finished one drops it
                             (in an enabled repository also \`vsr runs\`, \`vsr attach\` and \`vsr cancel\`)
-  template                  boat: save this worktree's warmed sandbox as the repository's template
+  template --refresh        boat: save this worktree's sandbox as the repository's image now. New sandboxes
+                            start from the image; it is saved by itself after a green run when it is behind
   stop | destroy            boat: stop or delete this worktree's sandbox
   gc [--yes]                boat: delete sandboxes whose local worktree is gone; --yes also
                             deletes "vs ..." sandboxes this machine has no record of
@@ -266,6 +268,9 @@ async function status(cwd: string): Promise<number> {
   let out: { code: number; stdout: string; stderr: string };
   if (providerConfig(loadMachine(), marker).kind === "boat") {
     console.log(`plan      ${planLine(await boatPlan())}`);
+    const image = describeImage(providerFor(loadMachine(), marker).name, worktree);
+    console.log(`image     ${image.line}`);
+    if (image.failure) console.log(`          ${image.failure}`);
     const known = readState<{ id: string; type?: BoatType }>("boat", worktree.key);
     if (!known) { console.log("sandbox   no sandbox yet (created on the first command)"); return 0; }
     const info = jsonValues(boatSync(["info", known.id, "--json"]).stdout)[0];
@@ -412,6 +417,8 @@ async function doctor(cwd: string): Promise<number> {
     const top = largestBoat(plan.available, config.maxType);
     const fits = top !== null && largestNeed.memoryBytes <= top.memoryGb * GB * FIT;
     check(fits, "largest box", `${top ? `${top.type} (${top.memoryGb} GB)` : "none available"} for a largest need of ${gb(largestNeed.memoryBytes)}${fits ? "" : `; lower remote.commands memoryGb to ${top ? Math.floor(top.memoryGb * FIT) : 0} or move to a bigger boat plan`}`);
+    const image = describeImage(providerFor(machine, marker).name, worktree);
+    check(image.failure === null, "image for new sandboxes", image.failure ? `${image.failure}; \`vibestack-remote template --refresh\` saves now. In use: ${image.line}` : image.line);
   }
   let acquired;
   try { acquired = await acquireBox(worktree); } catch (error) { check(false, "box", (error as Error).message); return 1; }
@@ -441,12 +448,13 @@ async function boatAction(action: "stop" | "destroy" | "template", cwd: string, 
   const machine = loadMachine();
   const provider = providerFor(machine, readMarker(worktree));
   if (action === "template") {
-    const code = await runRemote({ argv: ["true"], script: null, worktree, cwd: worktree.path, env: process.env });
-    if (code !== 0) return code;
-    const { box } = await acquireBox(worktree);
-    // --if-missing: the background save after a repository's first setup.
-    const name = args.includes("--if-missing") ? await saveTemplateOnce(provider, box, worktree) : await provider.saveTemplate(box, worktree);
-    console.log(name ? `saved template ${name}; new worktrees of this repository start from it` : `${provider.name} boxes stay warm; no template needed`);
+    // --if-stale: the detached save after a green run.
+    const saved = await saveImage({ provider, worktree, seal: () => sealBox(worktree), force: !args.includes("--if-stale") });
+    if (saved.kind === "busy") console.log(`not saved: ${saved.jobs} run${saved.jobs === 1 ? " is" : "s are"} still writing on the box; save again when ${saved.jobs === 1 ? "it ends" : "they end"}`);
+    else if (saved.kind === "fresh") console.log(`image ${saved.image.name} is up to date with this worktree's box`);
+    else {
+      console.log(`saved image ${saved.image.name} in ${Math.round(saved.snapshotMs / 1000)}s (${saved.image.specResults} spec results, Node ${saved.image.node})${saved.replaced ? `, replacing ${saved.replaced}` : ""}; new worktrees of this repository start from it`);
+    }
     return 0;
   }
   const known = readState<{ id: string }>("boat", worktree.key);

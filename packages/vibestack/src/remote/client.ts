@@ -6,9 +6,11 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { isAdopted, isSealed, type BoxFacts, type Sealed } from "./adopt.ts";
 import { agentDigest, agentFiles, AGENT_ENTRY } from "./agent.ts";
+import { afterRun } from "./image.ts";
 import {
-  boxHomeFiles, cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, packRemote, readMarker, readProject, readState, withLocalLock, writeState,
+  boxHomeFiles, cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, packRemote, readMarker, readProject, readState, writeState,
   type MachineConfig, type Worktree,
 } from "./machine.ts";
 import type { JobListing } from "./job.ts";
@@ -58,8 +60,17 @@ function githubToken(origin: string | null): Promise<string | null> {
 /** What a box holds, keyed by its name: a boat sandbox keeps its disk across a stop, not its address. */
 interface BoxInstall { agent: string; homeFiles: string }
 
-/** Bootstrap the box (once) and upload this agent and the machine's home files. */
-async function installAgent(box: Box, machine: MachineConfig, force: boolean, files = agentFiles(), agent = agentDigest(files)) {
+const agentCommand = (agent: string, args: readonly string[]) => `.vibestack/node/bin/node .vibestack/agent/${agent}/${AGENT_ENTRY} ${shellQuote(args)}`;
+
+/** The worktree a box of this provider keeps when it turns out to be a copy of an image; null where no box is one. */
+const keptBy = (provider: Provider, worktree: Worktree) => (provider.images ? worktree.key : null);
+
+/**
+ * Bootstrap the box (once) and upload this agent and the machine's home files. With `keep`, a box
+ * that woke as a copy of the repository's image then drops what was the saved box's alone, before
+ * anything runs on it.
+ */
+async function installAgent(box: Box, machine: MachineConfig, force: boolean, keep: string | null, files = agentFiles(), agent = agentDigest(files)) {
   const homeFiles = boxHomeFiles(machine);
   const homeDigest = digest(homeFiles.map(([file, bytes]) => file + bytes.toString("utf8")).join("\0"));
   const known = readState<BoxInstall>("box", digest(box.name));
@@ -76,6 +87,12 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean, fi
     const home = await tarFiles(homeFiles.map(([file, bytes]) => [bytes, file]));
     const copied = await sshRun(box.ssh, "umask 077 && tar -x -C ~", { input: home });
     if (copied.code !== 0) throw new Error(`copying home files failed: ${copied.stderr.trim()}`);
+  }
+  if (keep !== null) {
+    const adopted = await sshRun(box.ssh, agentCommand(agent, ["adopt", box.name, keep]), { timeoutMs: 10 * 60_000 });
+    const found: unknown = adopted.code === 0 ? JSON.parse(adopted.stdout.toString()) : null;
+    if (!isAdopted(found)) throw new Error(`the box could not adopt its image: ${adopted.stderr.trim().split("\n").at(-1) || `exit ${adopted.code}`}`);
+    if (found.from !== null) note(`box ${box.name} started as a copy of ${found.from}: kept its depot, repositories and tools, removed ${found.removed.length} worktree${found.removed.length === 1 ? "" : "s"} and its runs`);
   }
   writeState("box", digest(box.name), { agent, homeFiles: homeDigest } satisfies BoxInstall);
 }
@@ -168,8 +185,8 @@ class Forwards {
  * picks it up. `gone`: the box no longer has the job.
  */
 type Attempt =
-  /** `setUp`: the box ran setup for this run, so it is warm enough to save as a template. */
-  | { kind: "done"; code: number; setUp?: boolean }
+  /** `facts`: what the box held when the command ended. */
+  | { kind: "done"; code: number; facts?: BoxFacts }
   | { kind: "no-agent" }
   | { kind: "unreachable"; detail: string }
   | { kind: "left"; message: string }
@@ -343,7 +360,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, ke
   let box = firstBox;
   const forwards = new Forwards(box, needs.watch || Boolean(process.env.VIBESTACK_REMOTE_DEBUG));
   /** Written by frame handlers; read after the run ends. */
-  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; setUp: boolean } = { record: null, fatal: null, unsent: null, setUp: false };
+  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null } = { record: null, fatal: null, unsent: null };
   const over = () => Boolean(ending.record || ending.fatal);
   /** The box said its own renewals fail: only this client's heartbeat keeps it on. */
   let onlyHeartbeat = false;
@@ -390,7 +407,6 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, ke
       case "out": process.stdout.write(Buffer.from(frame.data, "base64")); break;
       case "err": process.stderr.write(Buffer.from(frame.data, "base64")); break;
       case "phase":
-        if (frame.phase === "setup") ending.setUp = true;
         note(frame.phase === "setup" || frame.phase === "provision" || frame.phase === "start" ? `${frame.phase}: ${frame.detail}` : frame.detail);
         break;
       // A job that was past this when joined replays its old request; the box holds that state.
@@ -587,11 +603,11 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, ke
   clearInterval(heartbeat);
   await forwards.closeAll();
   if (outcome) return outcome;
-  const { record, fatal, setUp } = ending;
+  const { record, fatal } = ending;
   if (record) {
     appendRun(record, box, worktree);
     explain(record);
-    return { kind: "done", code: record.exitCode, setUp };
+    return { kind: "done", code: record.exitCode, ...(record.facts ? { facts: record.facts } : {}) };
   }
   note(`box error: ${fatal}`);
   return { kind: "done", code: 1 };
@@ -675,25 +691,6 @@ async function noteSubmodules(worktree: Worktree) {
   if (changed) note(`uncommitted changes in ${changed.split("\n").join(", ")} are not sent to the box`);
 }
 
-/** Whether this repository needs no template from this provider: it has one, or the provider keeps boxes warm itself. */
-const templated = (provider: Provider, repoKey: string) => {
-  const entry = loadMachine().providers[provider.name];
-  return entry?.kind !== "boat" || Boolean(entry.templates?.[repoKey]);
-};
-
-/** Saves a box that ran setup as the repository's boat template, once per repository, so new worktrees start with it done. */
-export function saveTemplateOnce(provider: Provider, box: Box, worktree: Worktree): Promise<string | null> {
-  if (templated(provider, worktree.repoKey)) return Promise.resolve(null);
-  return withLocalLock(`template-${worktree.repoKey}`, async () => (templated(provider, worktree.repoKey) ? null : provider.saveTemplate(box, worktree)));
-}
-
-/** Saves the template in a detached process: snapshotting takes minutes and the agent waits on this command's exit. */
-function saveTemplateLater(worktree: Worktree) {
-  const cli = path.join(import.meta.dirname, import.meta.filename.endsWith(".js") ? "cli.js" : "cli.ts");
-  spawn(process.execPath, [cli, "template", "--if-missing"], { cwd: worktree.path, detached: true, stdio: "ignore" }).unref();
-  note("saving a boat template in the background so new worktrees start warm");
-}
-
 export async function runRemote(inv: Invocation): Promise<number> {
   const layers = projectLayers(inv.worktree);
   const named = requirementsFor(layers, inv.script);
@@ -719,10 +716,10 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const early = seeded ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
   void provider.keepAlive(box, want).catch(() => undefined);
   try {
-    await installAgent(box, machine, false, files, agent);
+    await installAgent(box, machine, false, keptBy(provider, inv.worktree), files, agent);
   } catch (error) {
     box = await provider.recover(want, box).catch(() => box);
-    try { await installAgent(box, machine, true, files, agent); } catch { return unavailable(inv, (error as Error).message); }
+    try { await installAgent(box, machine, true, keptBy(provider, inv.worktree), files, agent); } catch { return unavailable(inv, (error as Error).message); }
   }
   debug("agent ready");
   const token = seeded ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
@@ -748,12 +745,17 @@ export async function runRemote(inv: Invocation): Promise<number> {
       });
       if (result.kind === "done") {
         writeState("seeded", seededKey, { at: new Date().toISOString() });
-        if (result.code === 0 && result.setUp && !templated(provider, inv.worktree.repoKey)) saveTemplateLater(inv.worktree);
+        // The image is this runner's own business: whatever goes wrong with it, the command's exit code stands.
+        try {
+          if (result.code === 0 && result.facts) afterRun({ provider, worktree: inv.worktree, facts: result.facts, say: note });
+        } catch (error) {
+          note(`the repository's image was not checked: ${(error as Error).message.split("\n")[0]}`);
+        }
         return result.code;
       }
       if (result.kind === "unreachable") return unavailable(inv, result.detail);
       if (result.kind !== "no-agent") return leave(result);
-      await installAgent(box, machine, true, files, agent).catch((error: unknown) => note((error as Error).message));
+      await installAgent(box, machine, true, keptBy(provider, inv.worktree), files, agent).catch((error: unknown) => note((error as Error).message));
     }
     return unavailable(inv, "the box agent did not start");
   } finally {
@@ -781,10 +783,10 @@ export function jobKey(inv: Invocation, snap: Pick<Snapshot, "tree">, env: Reado
 }
 
 /** Runs `box.ts <args>` on this worktree's box, installing the agent first when the box lacks this version. */
-async function onBox(worktree: Worktree, args: readonly string[]) {
+async function onBox(worktree: Worktree, args: readonly string[] | ((box: Box) => readonly string[]), timeoutMs = 60_000) {
   const acquired = await acquireBox(worktree);
-  await installAgent(acquired.box, acquired.machine, false);
-  const result = await sshRun(acquired.box.ssh, `.vibestack/node/bin/node .vibestack/agent/${agentDigest(agentFiles())}/${AGENT_ENTRY} ${shellQuote(args)}`, { timeoutMs: 60_000 });
+  await installAgent(acquired.box, acquired.machine, false, keptBy(acquired.provider, worktree));
+  const result = await sshRun(acquired.box.ssh, agentCommand(agentDigest(agentFiles()), typeof args === "function" ? args(acquired.box) : args), { timeoutMs });
   if (result.code !== 0) throw new Error(`the box agent failed: ${result.stderr.trim().split("\n").at(-1) ?? `exit ${result.code}`}`);
   return { ...acquired, stdout: result.stdout.toString() };
 }
@@ -805,12 +807,21 @@ export async function cancelJob(worktree: Worktree, runId: string): Promise<bool
   return (JSON.parse((await onBox(worktree, ["cancel", runId])).stdout) as { stopped?: unknown }).stopped === true;
 }
 
+/** Settles this worktree's box for a snapshot (`box.ts seal`): what the snapshot will hold, or how many runs keep the box from being saved now. */
+export async function sealBox(worktree: Worktree): Promise<{ box: Box; sealed: Sealed }> {
+  const { node } = requirementsFor(projectLayers(worktree), null);
+  const { box, stdout } = await onBox(worktree, (target) => ["seal", target.name, worktree.repoKey, worktree.key, node, os.homedir()], 10 * 60_000);
+  const sealed: unknown = JSON.parse(stdout);
+  if (!isSealed(sealed)) throw new Error("the box sealed itself in a form this client does not read");
+  return { box, sealed };
+}
+
 /** `vibestack-remote attach`: follows a job to its end as the command that started it would, files and exit code included. */
 export async function attachJob(worktree: Worktree, job: JobListing, tail: number | undefined): Promise<number> {
   const acquired = await acquireBox(worktree);
   let { box } = acquired;
   const { provider, want, machine } = acquired;
-  await installAgent(box, machine, false);
+  await installAgent(box, machine, false, keptBy(provider, worktree));
   const result = await attempt({
     worktree, agent: agentDigest(agentFiles()), box, needs: requirementsFor(projectLayers(worktree), job.script), argv: job.argv, target: { attach: job.runId, tail }, input: null,
     keepAlive: (current) => provider.keepAlive(current, want),

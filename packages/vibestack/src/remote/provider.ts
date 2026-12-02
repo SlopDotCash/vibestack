@@ -50,7 +50,7 @@ function poolProvider(name: string, config: Extract<ProviderConfig, { kind: "ssh
     },
     stop: () => Promise.reject(new Error("ssh boxes are always on; stop them with your hosting provider")),
     destroy: () => Promise.reject(new Error("ssh boxes are not created by vibestack; remove them from ~/.config/vibestack/remote.json")),
-    saveTemplate: () => Promise.resolve(null),
+    images: null,
   };
 }
 
