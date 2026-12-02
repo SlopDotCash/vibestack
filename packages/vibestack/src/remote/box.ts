@@ -1561,6 +1561,14 @@ const answer = (result: Promise<unknown>) => result.then(
   (error: unknown) => { process.stderr.write(`${(error as Error).message}\n`); process.exit(1); },
 );
 
+/**
+ * A one-shot command that writes what a snapshot or the next run keeps (adopt, seal): refused on a box that is
+ * shutting down, where it would be lost at the next resume, so the client wakes the box (or saves later) instead.
+ */
+const unlessDown = (work: () => Promise<unknown>) => {
+  const down = shuttingDown();
+  return answer(down ? Promise.reject(new Error(down)) : work());
+};
 
 if (import.meta.main) {
   const [command, id, flag, key] = process.argv.slice(2);
@@ -1569,8 +1577,8 @@ if (import.meta.main) {
   else if (command === "jobs" && named) process.stdout.write(JSON.stringify(jobsOf(id)) + "\n");
   else if (command === "cancel" && named) process.stdout.write(JSON.stringify({ stopped: stopJob(id, "cancelled") }) + "\n");
   else if (command === "pull" && named && flag !== undefined && NAME.test(flag)) void pull(id, flag);
-  else if (command === "adopt" && named && flag !== undefined && NAME.test(flag)) void answer(adoptImage(id, flag));
-  else if (command === "seal" && sealRequest(process.argv.slice(3))) void answer(seal(sealRequest(process.argv.slice(3))!));
+  else if (command === "adopt" && named && flag !== undefined && NAME.test(flag)) void unlessDown(() => adoptImage(id, flag));
+  else if (command === "seal" && sealRequest(process.argv.slice(3))) void unlessDown(() => seal(sealRequest(process.argv.slice(3))!));
   else if (command === "own" && named) void own(id);
   else if (command === "run" && named && (flag === undefined || flag === "new") && (key === undefined || isJobKey(key))) void relay(id, flag === "new", key ?? null);
   else {

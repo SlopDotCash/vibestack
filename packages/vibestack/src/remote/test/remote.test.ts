@@ -788,6 +788,13 @@ describe("run links", () => {
       ledger: { imported: { [pack2.sha256]: expect.stringMatching(/^20/) as string }, published: [], fresh: [`.spec-cache/${entry}`] },
     }, "bx-d"]);
 
+    // On a box boat has stopped, which still answers ssh, neither runs: what they wrote would be gone at the next resume.
+    write(home, "bin/boat", `#!/bin/sh\necho '{"sandbox":{"state":"stopped"}}'\n`);
+    fs.chmodSync(path.join(home, "bin", "boat"), 0o755);
+    const onStopped = (...args: string[]) => spawnSync(process.execPath, [BOX, ...args], { env: { ...process.env, HOME: home, BOAT_ID: "bx-d", PATH: `${path.join(home, "bin")}:${process.env.PATH}` }, encoding: "utf8" });
+    expect([onStopped("seal", "bx-d", "r", "k2", process.versions.node, home), onStopped("adopt", "bx-e", "k2")].map(({ status, stdout, stderr }) => ({ status, stdout, stderr })))
+      .toEqual([0, 1].map(() => ({ status: 1, stdout: "", stderr: "the box is shutting down: boat reports it stopped\n" })));
+    expect(read(home, ".vibestack/box")).toBe("bx-d");
   }, 300_000);
 
   it("brings outputs back once, and a run's outputs survive the pruning of older runs", async () => {
