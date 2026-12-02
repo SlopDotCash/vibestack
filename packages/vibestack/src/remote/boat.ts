@@ -49,6 +49,9 @@ export function parseBoatLimits(value: unknown): BoatPlan {
 }
 
 const PLAN_TTL_MS = 3_600_000;
+/** How long `boat info` may fail for a sandbox `boat new` just made, and how often it is asked meanwhile. */
+const NEW_INFO_MS = 60_000;
+const NEW_INFO_POLL_MS = 2000;
 /** How long a saved snapshot may take to become one new sandboxes can start from. */
 const SNAPSHOT_READY_MS = 30 * 60_000;
 let planMemo: { at: number; plan: Promise<BoatPlan> } | undefined;
@@ -175,6 +178,16 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
   /** The type this project wants, capped by `maxType` and by what the plan allows. */
   const wantedType = async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(config.maxType ?? "xlarge", (await boatPlan()).available)[0]!);
 
+  /** `boat info` of a sandbox `boat new` just made, which boat may not answer for at first. */
+  async function infoOfNew(id: string): Promise<unknown> {
+    for (let waited = 0; ; waited += NEW_INFO_POLL_MS) {
+      try { return await info(id); } catch (error) {
+        if (waited >= NEW_INFO_MS) throw error;
+      }
+      await sleep(NEW_INFO_POLL_MS);
+    }
+  }
+
   /** Only when boat itself says the sandbox is deleted or failed for good, never on a transient error. */
   async function gone(id: string): Promise<boolean> {
     const result = await runBoat(["info", id, "--json"], { quiet: true });
@@ -191,7 +204,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
    * for it, since another command may be using it.
    */
   async function wake(want: BoxWant, id: string, justCreated = false): Promise<Sandbox> {
-    const [initial, wanted] = await Promise.all([info(id), wantedType(want)]);
+    const [initial, wanted] = await Promise.all([justCreated ? infoOfNew(id) : info(id), wantedType(want)]);
     let current = initial;
     let pollMs = 500;
     for (let waited = 0; /ing$/i.test(stateOf(current)) && !/running/i.test(stateOf(current)) && waited < 180_000;) {
@@ -316,12 +329,12 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       const known = readState<Sandbox>("boat", want.worktree.key);
       if (!known) return { kind: "none" };
       if (resume) {
-        if (known.host && (await sshControl(boxOf(known).ssh, "check"))) return { kind: "box", box: boxOf(known) };
+        if (known.host && (await sshControl(boxOf(known).ssh, "check")) && (await on(known))) return { kind: "box", box: boxOf(known) };
         return withLocalLock(`boat-${want.worktree.key}`, async () => ({ kind: "box", box: boxOf(await wake(want, known.id)) }));
       }
       const state = await info(known.id).then(stateOf, async (error: unknown) => { if (await gone(known.id)) return null; throw error; });
       if (state === null) return { kind: "none" };
-      return known.host && /running|ready|idle|provisioned/i.test(state) ? { kind: "box", box: boxOf(known) } : { kind: "stopped", name: known.id };
+      return known.host && BOAT_ON.test(state) ? { kind: "box", box: boxOf(known) } : { kind: "stopped", name: known.id };
     },
     async recover(want, failed) {
       await sshControl(failed.ssh, "exit");

@@ -1451,7 +1451,8 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
   /**
    * A laptop home, a worktree with `remote` in its vibestack.json, and the home of a box named `box` that is
    * already prepared, for the real client: its `ssh` runs the box's side on this machine under the box's home,
-   * and answers a connection check only while `boat-state` in the laptop home, if there is one, says running.
+   * and answers a connection check only while `boat-state` in the laptop home, if there is one, says running, or
+   * always once `zombie` is there, as a sandbox boat stopped does for minutes.
    */
   function laptopWith(remote: Record<string, unknown>, files: Record<string, string> = {}, machine: Record<string, unknown> = POOL, box = "b") {
     const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
@@ -1468,7 +1469,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     const tool = (name: string, body: string) => { write(laptop, `bin/${name}`, `#!/bin/sh\n${body}`); fs.chmodSync(path.join(laptop, "bin", name), 0o755); };
     tool("ssh", `while [ $# -gt 0 ]; do
   case "$1" in
-    -O) [ ! -f "$HOME/boat-state" ] || grep -q running "$HOME/boat-state"; exit $? ;;
+    -O) [ ! -f "$HOME/boat-state" ] || [ -f "$HOME/zombie" ] || grep -q running "$HOME/boat-state"; exit $? ;;
     -o|-p|-i|-L) shift 2 ;;
     -*) shift ;;
     *) break ;;
@@ -1545,6 +1546,7 @@ esac
     expect((await vsr(["cancel", "--help"])).out).toContain("usage: vibestack-remote <command>");
     expect(calls()).toEqual(["info", "info"]);
 
+    write(laptop, "zombie", "");
     expect(await vsr(["attach"])).toMatchObject({ code: 1, err: expect.stringContaining("the box has no runs for this worktree") });
     expect(calls()).toContain("resume");
     expect(calls()).not.toContain("new");
@@ -2108,8 +2110,12 @@ case "$1" in
     fi
     n=$(($(cat "$state/n" 2>/dev/null || echo 0) + 1))
     echo $n > "$state/n"
+    touch "$state/new-bx_$n"
     echo "{\\"event\\":\\"ready\\",\\"id\\":\\"bx_$n\\"}" ;;
-  info) echo "{\\"sandbox\\":{\\"id\\":\\"$2\\",\\"state\\":\\"running\\",\\"type\\":\\"large\\",\\"ip\\":\\"127.0.0.1\\"}}" ;;
+  info)
+    # As boat does at times, the first question about a sandbox it has just made fails.
+    if [ -f "$state/new-$2" ]; then rm -f "$state/new-$2"; echo '{"error":"sandbox not found"}'; exit 1; fi
+    echo "{\\"sandbox\\":{\\"id\\":\\"$2\\",\\"state\\":\\"running\\",\\"type\\":\\"large\\",\\"ip\\":\\"127.0.0.1\\"}}" ;;
   snapshot)
     if [ "$2" = rm ]; then rm -f "$state/snaps/$3.tar" "$state/snaps/$3.depot"
     else tar -cf "$state/snaps/$3.depot" -C "${depot}" . && { tar -cf "$state/snaps/$3.tar" -C "${home}" . 2>/dev/null || true; } && touch "$state/snaps/$3.pending"
