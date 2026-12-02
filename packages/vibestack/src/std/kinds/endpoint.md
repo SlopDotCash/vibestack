@@ -41,6 +41,6 @@ pure def wfSenderAdmitted(e: Endpoint): Set[(str, str)] =
 ### No two endpoints of the project share a method and a path
 
 ```quint
-pure def wfAllDistinct(es: Set[Endpoint]): Set[str] =
-  es.filter(a => es.exists(b => a != b and a.method == b.method and a.path == b.path)).map(a => a.path)
+pure def wfAllDistinct(es: List[Endpoint]): Set[str] =
+  es.indices().filter(i => es.indices().exists(j => i != j and es.nth(i).method == es.nth(j).method and es.nth(i).path == es.nth(j).path)).map(i => es.nth(i).path)
 ```

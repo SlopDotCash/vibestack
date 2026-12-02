@@ -344,7 +344,7 @@ A kind's rules are named as the other rules are, by what they do:
 | Rule | Is |
 |---|---|
 | `pure def wf<Rule>(x: K): Set[…]` | what is wrong with one instance, as a set of problems; empty where there is none. A `bool` is allowed, `true` where it holds |
-| `pure def wfAll<Rule>(xs: Set[K]): Set[…]` | what is wrong with every instance of `K` in the project taken together, such as two routes with one path in two specs |
+| `pure def wfAll<Rule>(xs: List[K]): Set[…]` | what is wrong with every instance declaration of `K` in the project taken together, including declarations with equal values |
 | `pure def derived<Name>(x: K): T` | a field gen adds to each instance, `name`, computed from it |
 
 `std/machine.md` says what a machine is to a kind. An instance names its own
