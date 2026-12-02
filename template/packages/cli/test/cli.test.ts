@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
+import { text as readText } from "node:stream/consumers";
 import { buildTokenProject } from "vibestack/design/project";
 import { describe, expect, test, vi } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
@@ -62,7 +63,7 @@ interface HmrMessage {
   readonly type: string;
   readonly event?: string;
   readonly data?: { readonly css?: string };
-  readonly updates?: readonly { readonly path: string }[];
+  readonly updates?: readonly { readonly path: string; readonly acceptedPath?: string }[];
 }
 
 function nextHmrMessage(socket: WebSocket, matches: (message: HmrMessage) => boolean): Promise<HmrMessage> {
@@ -457,8 +458,22 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds", async () => {
+  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds, while the app's own dev server, as pnpm dev starts it, tells its folder only to a request from this computer that names it by an address or localhost and that no page sent", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
+    const appDir = path.join(templateRoot, "apps/app");
+    const dev = await (await import("vite")).createServer({ root: appDir, configFile: path.join(appDir, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: await freePort(), strictPort: true, allowedHosts: true } });
+    try {
+      await dev.listen();
+      const devPort = (dev.httpServer?.address() as AddressInfo).port;
+      const folderFor = (host: string, headers: http.OutgoingHttpHeaders = {}) => new Promise<string>((resolve, reject) => {
+        http.get({ host: "127.0.0.1", port: devPort, path: "/__vibestack/app-dir", headers: { host: `${host}:${String(devPort)}`, ...headers } }, (response) => { void readText(response).then(resolve, reject); }).once("error", reject);
+      });
+      const answered = { localhost: await folderFor("localhost"), address: await folderFor("127.0.0.1"), rebound: await folderFor("rebind.example"), page: await folderFor("localhost", { origin: "http://localhost:1" }), fetched: await folderFor("localhost", { "sec-fetch-site": "same-site" }) };
+      const told = (answer: string) => answer.includes(fs.realpathSync(appDir));
+      expect({ ...answered, rebound: told(answered.rebound), page: told(answered.page), fetched: told(answered.fetched) }).toEqual({ localhost: fs.realpathSync(appDir), address: fs.realpathSync(appDir), rebound: false, page: false, fetched: false });
+    } finally {
+      await dev.close();
+    }
     const devices = fakeDevices();
     const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
     await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
@@ -669,7 +684,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update of its entry and not a reload, and a broken tokens.json shows as an error until it is fixed", async () => {
+  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the page does not reload, and a broken tokens.json shows as an error until it is fixed", async () => {
     const { root, app, tokens } = scratchApp();
     const { createServer } = await import("vite");
     const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
@@ -709,7 +724,8 @@ describe("project CLI", () => {
       expect(loaded.map((response) => response.status)).toEqual([200, 200, 200]);
       const rewired = nextHmrMessage(socket, (message) => message.type === "full-reload" || message.updates?.some((update) => update.path === "/src/main.tsx") === true);
       fs.appendFileSync(path.join(app, "src/greeter.vibe"), "\n");
-      expect((await rewired).type).toBe("update");
+      expect((await rewired).updates?.filter((update) => update.path.endsWith(".tsx")).map((update) => `${update.path} takes ${update.acceptedPath ?? ""}`).sort())
+        .toEqual(["/src/App.tsx takes /src/App.tsx", "/src/main.tsx takes /src/greeter.vibe"]);
 
       const refused = nextHmrMessage(socket, (message) => message.type === "error");
       fs.writeFileSync(tokens, "{");

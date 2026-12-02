@@ -400,6 +400,9 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
+      uqr:
+        specifier: 'catalog:'
+        version: 0.1.3
       vibelang:
         specifier: 0.0.13
         version: 0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3)

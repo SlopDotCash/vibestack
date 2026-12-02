@@ -93,6 +93,8 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/gen/types.ts` | everything decided by a type |
 | `packages/vibestack/src/gen/print.ts` | expressions |
 | `packages/vibestack/src/gen/classify.ts` | which definition is a transition, a guard or a rule |
+| `packages/vibestack/src/gen/admits.ts` | who each transition's guard can admit, read off its conditions on the sender; the subsets a predicate on a sum names |
+| `packages/vibestack/src/gen/kinds.ts`, `packages/vibestack/src/kinds.ts` | kinds and instances: what a kind declares, the Quint that asks its rules of a spec's instances beside `reflected`, and running it (SPEC.md, "Kinds and instances") |
 | `packages/vibestack/src/gen/secrecy.ts` | where a secret may go |
 | `packages/vibestack/src/gen/typescript.ts`, `packages/vibestack/src/gen/harness.ts` | `gen/<name>.ts`, and the Quint module `gen/<name>.run.qnt` that simulation runs |
 | `selftest/selftest.ts`, `selftest/fixtures/` | the tool selftest and the specs it uses besides the order example |

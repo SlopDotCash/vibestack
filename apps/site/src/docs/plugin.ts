@@ -394,7 +394,7 @@ function compileDocs(watch: (file: string) => void) {
       label: "App",
       caption: "The app's own code keeps the orders and sends every event through the generated machine, so it can only do what the rules allow.",
       file: "src/app.vibe",
-      text: excerptLines(orderShell, "src/app.vibe", "effect dispatch(", "return [order"),
+      text: excerptLines(orderShell, "src/app.vibe", "effect function send<", "return [order"),
     },
     {
       id: "check",
