@@ -6,7 +6,8 @@
 // replaces is kept, so a worse one can be undone by recording it again, until
 // the next save removes it. Laptop side.
 //
-//   remote.json providers.<name>.templates.<repoKey>   ImageFacts; a bare name was saved before images had facts
+//   remote.json providers.<name>.templates.<repoKey>       snapshot name, including for older clients
+//   remote.json providers.<name>.templateFacts.<repoKey>   ImageFacts for that named snapshot
 //   <cache>/image/<provider>.<repoKey>.json            SaveState: the last save and how it ended
 //   <cache>/facts/<worktreeKey>.json                   BoxFacts of the worktree's box after its last green run
 import { spawn } from "node:child_process";
@@ -92,7 +93,10 @@ export function saveDue(image: ImageFacts | null, box: BoxFacts, now: number, ho
 /** The repository's image as remote.json records it; null when it has none. */
 export function imageOf(machine: MachineConfig, provider: string, repoKey: string): ImageFacts | null {
   const entry = machine.providers[provider];
-  const saved: unknown = entry?.kind === "boat" ? entry.templates?.[repoKey] : undefined;
+  if (entry?.kind !== "boat") return null;
+  const template: unknown = entry.templates?.[repoKey];
+  const facts: unknown = entry.templateFacts?.[repoKey];
+  const saved = typeof template === "string" && isRecord(facts) && facts.name === template ? facts : template;
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   if (typeof saved === "string" && saved) return { name: saved, savedAt: "", setup: "", provision: "", node: "", specResults: 0, depot: "" };
   if (!isRecord(saved) || typeof saved.name !== "string" || !saved.name) return null;
@@ -108,8 +112,13 @@ export function recordImage(provider: string, repoKey: string, image: ImageFacts
     const machine = loadMachine();
     const entry = machine.providers[provider];
     if (entry?.kind !== "boat" || (only !== undefined && imageOf(machine, provider, repoKey)?.name !== only)) return Promise.resolve();
-    const others = Object.fromEntries(Object.entries(entry.templates ?? {}).filter(([repo]) => repo !== repoKey));
-    entry.templates = image ? { ...others, [repoKey]: image } : others;
+    const templates = Object.keys(entry.templates ?? {}).flatMap((repo) => {
+      const previous = repo === repoKey ? null : imageOf(machine, provider, repo);
+      return previous ? [[repo, previous] as const] : [];
+    });
+    if (image) templates.push([repoKey, image]);
+    entry.templates = Object.fromEntries(templates.map(([repo, saved]) => [repo, saved.name]));
+    entry.templateFacts = Object.fromEntries(templates.filter(([, saved]) => saved.savedAt));
     saveMachine(machine);
     return Promise.resolve();
   });

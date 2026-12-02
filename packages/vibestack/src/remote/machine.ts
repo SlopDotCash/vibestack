@@ -35,8 +35,13 @@ export const BOAT_TYPES: readonly { type: BoatType; memoryGb: number; cpus: numb
 ];
 export type ProviderConfig =
   | { kind: "ssh"; boxes: PoolBox[] }
-  /** `templates`: each repository's image by repoKey; a bare name is one saved before images had facts. */
-  | { kind: "boat"; idleMinutes?: number; maxType?: BoatType; templates?: Record<string, string | ImageFacts> };
+  | {
+    kind: "boat";
+    idleMinutes?: number;
+    maxType?: BoatType;
+    templates?: Record<string, string | ImageFacts>;
+    templateFacts?: Record<string, ImageFacts>;
+  };
 
 export interface MachineConfig {
   defaultProvider: string;

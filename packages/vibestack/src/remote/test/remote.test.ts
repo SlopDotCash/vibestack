@@ -2056,8 +2056,9 @@ describe("images", () => {
     dirs.push(laptop);
     vi.stubEnv("XDG_CONFIG_HOME", path.join(laptop, "config"));
     vi.stubEnv("XDG_CACHE_HOME", path.join(laptop, "cache"));
-    const configure = (templates: Record<string, unknown>) => write(laptop, "config/vibestack/remote.json", JSON.stringify({ defaultProvider: "boat", providers: { boat: { kind: "boat", idleMinutes: 20, templates } } }));
-    configure({ other: "vs-other" });
+    const configure = (templates: Record<string, string | ImageFacts>, templateFacts?: Record<string, ImageFacts>) => write(laptop, "config/vibestack/remote.json", JSON.stringify({ defaultProvider: "boat", providers: { boat: { kind: "boat", idleMinutes: 20, templates, templateFacts } } }));
+    const other = image({ name: "vs-other" });
+    configure({ other });
     const worktree = { path: "/w", gitDir: "/w/.git", commonDir: "/w/.git", repoKey: "r", key: "k", origin: null };
     const held: BoxFacts = { ...box, depot: path.join(os.homedir(), ".vibestack-depot") };
     const more: BoxFacts = { ...held, specResults: held.specResults + 600 };
@@ -2107,8 +2108,10 @@ describe("images", () => {
       failing = false;
       const first = imageName("r", clock);
       expect(await save(held)).toMatchObject({ kind: "saved", replaced: null, image: { name: first } });
-      expect([recorded(), stored, imageOf(loadMachine(), "boat", "other")?.name, describeImage("boat", worktree, clock).failure])
-        .toEqual([{ name: first, savedAt: new Date(clock).toISOString(), ...held }, [first], "vs-other", null]);
+      const firstImage = { name: first, savedAt: new Date(clock).toISOString(), ...held };
+      expect(loadMachine().providers.boat).toMatchObject({ templates: { r: first, other: other.name }, templateFacts: { r: firstImage, other } });
+      expect([recorded(), stored, imageOf(loadMachine(), "boat", "other"), describeImage("boat", worktree, clock).failure])
+        .toEqual([firstImage, [first], other, null]);
       clock += 2 * HOUR;
       expect([greenRun(held), greenRun(more), describeImage("boat", worktree, clock).line]).toEqual([quiet, quiet, expect.stringContaining("saved 2h ago; behind (this box holds 600 more spec results)")]);
       clock += 4 * HOUR + MINUTE;
@@ -2129,7 +2132,7 @@ describe("images", () => {
       expect([await save(null, true), greenRun({ ...more, node: "27.0.0" })]).toEqual([{ kind: "busy", jobs: 2 }, quiet]);
 
       // An image saved before images had facts is replaced after the next green run, and kept beside the new one.
-      configure({ r: "vs-r" });
+      configure({ r: "vs-r" }, { r: firstImage });
       stored.splice(0, stored.length, "vs-r");
       clock += 11 * MINUTE;
       expect(greenRun(more)).toEqual({ started: 1, said: [expect.stringContaining("(it was saved by an older vibestack)")] });
@@ -2215,10 +2218,8 @@ esac
       child.stderr.on("data", (chunk: Buffer) => { err += chunk.toString(); });
       return { code: await new Promise<number | null>((resolve) => child.on("close", resolve)), out, err };
     };
-    const recorded = () => {
-      const [saved] = Object.values((JSON.parse(fs.readFileSync(config, "utf8")) as { providers: { boat: { templates?: Record<string, ImageFacts> } } }).providers.boat.templates ?? {});
-      return saved;
-    };
+    const boatConfig = () => (JSON.parse(fs.readFileSync(config, "utf8")) as { providers: { boat: { templates?: Record<string, string>; templateFacts?: Record<string, ImageFacts> } } }).providers.boat;
+    const recorded = () => Object.values(boatConfig().templateFacts ?? {})[0];
     const boatCalls = () => read(laptop, "boat/calls").split("\n");
     const worktreeAt = (name: string) => { git(dir, "worktree", "add", "-q", "--detach", path.join(laptop, name)); return path.join(laptop, name); };
     const entry = "simulate-0123456789abcdef01234567.json.zst";
@@ -2227,6 +2228,7 @@ esac
     expect(first).toMatchObject({ code: 0, err: expect.stringContaining("saving this box as the repository's image in the background (it has none yet)") as string });
     const saved = await until(recorded, "the image to be recorded");
     expect(saved).toEqual({ name: expect.stringMatching(/^vs-.+-[0-9a-z]+$/) as string, savedAt: expect.any(String) as string, setup: "", provision: "", node: process.versions.node, specResults: 1, depot });
+    expect(Object.values(boatConfig().templates ?? {})).toEqual([saved.name]);
     // Recorded once boat lists it ready, not when `boat snapshot` returns.
     const calls = boatCalls();
     expect(calls.slice(calls.indexOf(`snapshot bx_1 ${saved.name}`)).filter((call) => call.startsWith("snapshots ")).length).toBe(2);
@@ -2240,7 +2242,7 @@ esac
     for (const file of fs.readdirSync(path.join(laptop, "boat", "snaps"))) fs.rmSync(path.join(laptop, "boat", "snaps", file));
     const third = await client(worktreeAt("w3"), `test ! -e .spec-cache/${entry} && echo cold`);
     expect(third).toMatchObject({ code: 0, out: "cold\n", err: expect.stringContaining(`the image ${saved.name} no longer exists (saved snapshot not found); starting without one`) as string });
-    expect(recorded()).toBeUndefined();
+    expect([recorded(), boatConfig().templates]).toEqual([undefined, {}]);
   }, 300_000);
 });
 
