@@ -149,25 +149,33 @@ export async function snapshot(repo: Repo, options: SnapshotOptions): Promise<Sn
   }
 }
 
-/** `base` plus the files `from` adds to it that `keep` accepts, as a commit on `base`; `base` itself when there are none. */
-export async function withAdded(repo: string, base: Sha, from: Sha, keep: (file: string) => boolean): Promise<{ readonly commit: Sha; readonly tree: Sha }> {
+/**
+ * `base`'s tree with `from`'s side at each path where they differ and `take` accepts the difference, and the
+ * differences it took and left. `base` and `from` are commits or trees of `repo`.
+ */
+export async function overlay(repo: string, base: Sha, from: Sha, take: (delta: PathDelta) => boolean): Promise<{ readonly tree: Sha; readonly taken: readonly PathDelta[]; readonly left: readonly PathDelta[] }> {
   const tree = await text(repo, ["rev-parse", `${base}^{tree}`]);
-  const raw = (await git(repo, ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--diff-filter=A", base, from])).toString().split(NUL);
-  const entries: string[] = [];
-  for (let i = 0; i + 1 < raw.length; i += 2) {
-    const [, mode, , blob] = raw[i]!.split(" ");
-    if (keep(raw[i + 1]!)) entries.push(`${mode} ${blob}\t${raw[i + 1]}`);
-  }
-  if (!entries.length) return { commit: base, tree };
+  const delta = await diffTrees(repo, base, from);
+  const taken: PathDelta[] = [];
+  const left: PathDelta[] = [];
+  for (const d of delta) (take(d) ? taken : left).push(d);
+  if (!taken.length) return { tree, taken, left };
   const env = { GIT_INDEX_FILE: path.join(repo, `index.${process.pid}.${Math.random().toString(36).slice(2, 8)}`) };
   try {
-    await git(repo, ["read-tree", base], { env });
+    await git(repo, ["read-tree", tree], { env });
+    const entries = taken.map(({ path: file, target }) => `${target?.mode ?? "0"} ${target?.blob ?? "0".repeat(tree.length)}\t${file}`);
     await git(repo, ["update-index", "-z", "--index-info"], { env, input: entries.join(NUL) + NUL });
-    const added = await text(repo, ["write-tree"], env);
-    return { commit: await text(repo, ["commit-tree", added, "-p", base, "-m", "vibestack remote outputs"], { ...env, ...IDENTITY }), tree: added };
+    return { tree: await text(repo, ["write-tree"], env), taken, left };
   } finally {
     fs.rmSync(env.GIT_INDEX_FILE, { force: true });
   }
+}
+
+/** `base` plus the files `from` adds to it that `keep` accepts, as a commit on `base`; `base` itself when there are none. */
+export async function withAdded(repo: string, base: Sha, from: Sha, keep: (file: string) => boolean): Promise<{ readonly commit: Sha; readonly tree: Sha }> {
+  const { tree, taken } = await overlay(repo, base, from, (d) => d.base === null && keep(d.path));
+  if (!taken.length) return { commit: base, tree };
+  return { commit: await text(repo, ["commit-tree", tree, "-p", base, "-m", "vibestack remote outputs"], IDENTITY), tree };
 }
 
 export interface Entry { readonly blob: Sha; readonly mode: string }

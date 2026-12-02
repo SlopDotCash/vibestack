@@ -26,10 +26,15 @@ export interface BoxWant {
 
 export interface BoxStatus { readonly name: string; readonly state: string; readonly detail: string }
 
+/** The box a worktree already has: reachable, stopped by its provider (`name`), or none yet. */
+export type Existing = { readonly kind: "box"; readonly box: Box } | { readonly kind: "stopped"; readonly name: string } | { readonly kind: "none" };
+
 export interface Provider {
   readonly name: string;
   /** Idempotent: creates, resumes or selects; resolves once sshd answers. */
   acquire(want: BoxWant): Promise<Box>;
+  /** The box this worktree already has. Never creates one, and resumes a stopped one only when `resume`. */
+  existing(want: BoxWant, resume: boolean): Promise<Existing>;
   /** Called when a connection to a previously acquired box fails. */
   recover(want: BoxWant, failed: Box): Promise<Box>;
   /** Called at run start and while a run lasts; providers that auto-stop extend their timer. */

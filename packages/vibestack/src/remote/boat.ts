@@ -256,6 +256,17 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
         return boxOf(await create(want));
       });
     },
+    async existing(want, resume) {
+      const known = readState<Sandbox>("boat", want.worktree.key);
+      if (!known) return { kind: "none" };
+      if (resume) {
+        if (known.host && (await sshControl(boxOf(known).ssh, "check"))) return { kind: "box", box: boxOf(known) };
+        return withLocalLock(`boat-${want.worktree.key}`, async () => ({ kind: "box", box: boxOf(await wake(want, known.id)) }));
+      }
+      const state = await info(known.id).then(stateOf, async (error: unknown) => { if (await gone(known.id)) return null; throw error; });
+      if (state === null) return { kind: "none" };
+      return known.host && /running|ready|idle|provisioned/i.test(state) ? { kind: "box", box: boxOf(known) } : { kind: "stopped", name: known.id };
+    },
     async recover(want, failed) {
       await sshControl(failed.ssh, "exit");
       return withLocalLock(`boat-${want.worktree.key}`, async () => boxOf(await wake(want, failed.name)));

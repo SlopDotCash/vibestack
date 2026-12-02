@@ -1,4 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -271,6 +272,7 @@ describe("project", () => {
     expect(route("vsr", ["runs"], needs)).toEqual({ where: "runner", command: "runs", args: [] });
     expect(route("vsr", ["attach", "r8k2f1", "--tail", "200"], needs)).toEqual({ where: "runner", command: "attach", args: ["r8k2f1", "--tail", "200"] });
     expect(route("vsr", ["cancel"], needs)).toEqual({ where: "runner", command: "cancel", args: [] });
+    expect(route("vsr", ["pull", "gen/traces/**"], needs)).toEqual({ where: "runner", command: "pull", args: ["gen/traces/**"] });
     expect(route("vsr", ["runsomething"], needs)).toEqual({ where: "remote", argv: ["runsomething"], script: "runsomething" });
     expect(route("pnpm", ["runs"], needs)).toEqual({ where: "remote", argv: ["pnpm", "runs"], script: "runs" });
   });
@@ -677,14 +679,84 @@ describe("run links", () => {
     expect(outs).toContain(next!.ref);
   }, 300_000);
 
-  /** Runs `request` to its exit as `runId`, says bye, and returns its record, output and [remote] lines. */
+  /** Runs `request` to its exit as `runId`, says bye, and returns its record, output, [remote] lines and the files it offers the laptop. */
   async function finish(home: string, runId: string, request: RunRequest, env: NodeJS.ProcessEnv = {}) {
     const run = await startRun(home, runId, { ...request, job: jobKey(digest(runId, 32)) }, true, env);
     const exit = await until(() => run.find("exit"), "the exit frame");
     run.send({ t: "bye" }, 2);
     await run.closed;
-    return { record: exit.frame.t === "exit" ? exit.frame.record : null, out: text(run.frames()), err: text(run.frames(), "err") };
+    const result = run.find("result")?.frame;
+    return { record: exit.frame.t === "exit" ? exit.frame.record : null, out: text(run.frames()), err: text(run.frames(), "err"), result: result?.t === "result" ? result : null };
   }
+
+  it("leaves lazy outputs on the box, says once what stayed and how to pull it, and hands over on a pull only the ones asked for", async () => {
+    const { home, bare, request } = boxFor("true", [], { ".gitignore": "gen/\n" });
+    const run = (runId: string, script: string, delivered: string | null) => finish(home, runId, { ...request, delivered, argv: ["sh", "-c", script] });
+    const changed = (base: string, result: string) => git(bare, "diff", "--name-only", base, result).split("\n").filter(Boolean);
+    const stayed = (err: string) => err.split("\n").filter((line) => line.includes("stayed on the box"));
+
+    const first = await run("lazy-1", "mkdir -p gen/traces/t && echo model > gen/model.ts && echo one > gen/traces/t/1.json && echo two > gen/traces/t/2.json", null);
+    expect(first.result && changed(first.result.base, first.result.result)).toEqual(["gen/model.ts"]);
+    expect(stayed(first.err)).toEqual(["[remote] 2 files (1 kB) matching gen/traces/** stayed on the box; `vsr pull` brings them all back, `vsr pull '<glob>'` the ones it matches"]);
+
+    const second = await run("lazy-2", "true", first.result!.result);
+    expect({ result: second.result, stayed: stayed(second.err) }).toEqual({ result: null, stayed: [] });
+
+    const third = await run("lazy-3", "echo three > gen/traces/t/3.json && echo again > gen/model.ts", first.result!.result);
+    expect(third.result && changed(third.result.base, third.result.result)).toEqual(["gen/model.ts"]);
+    expect(stayed(third.err)).toEqual([expect.stringContaining("[remote] 3 files (1 kB) matching gen/traces/** stayed on the box")]);
+
+    const pull = (...globs: string[]) => {
+      const out = JSON.parse(execFileSync(process.execPath, [BOX, "pull", "r", "k"], { env: { ...process.env, HOME: home }, input: JSON.stringify({ globs, needs: request.needs }), encoding: "utf8" })) as { base?: string; result?: string; ref?: string; files: number };
+      return { files: out.files, names: out.base && out.result ? changed(out.base, out.result) : [], ref: out.ref };
+    };
+    expect(pull("gen/traces/t/1*")).toMatchObject({ files: 1, names: ["gen/traces/t/1.json"] });
+    const all = pull();
+    expect(all).toMatchObject({ files: 3, names: ["gen/traces/t/1.json", "gen/traces/t/2.json", "gen/traces/t/3.json"] });
+    expect(git(bare, "show", `${all.ref}:gen/traces/t/3.json`)).toBe("three");
+    expect(pull("gen/model.ts", "a.txt")).toEqual({ files: 0, names: [], ref: undefined });
+  }, 300_000);
+
+  it("fetches what origin has from origin, with a token it asks its client for, before it asks the laptop for anything, and not again once it holds it", async () => {
+    const { dir, home, bare, request } = boxFor("true");
+    const origin = path.join(home, "origin.git");
+    execFileSync("git", ["init", "-q", "--bare", origin]);
+    write(home, ".gitconfig", `[url "${origin}"]\n\tinsteadOf = https://example.test/acme/app\n`);
+    const commit = (file: string) => { write(dir, file, file); git(dir, "add", "-A"); git(dir, "commit", "-qm", file); return git(dir, "rev-parse", "HEAD"); };
+    const has = (sha: string) => spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: bare }).status === 0;
+    // A teammate's commit, which the laptop pulled from origin, then the laptop's own work on top.
+    const upstream = commit("theirs.txt");
+    git(dir, "push", "-q", origin, "HEAD:refs/heads/main");
+    const start = (runId: string, state: string) => startRun(home, runId, {
+      ...request, origin: "https://example.test/acme/app", upstream, state, tree: git(dir, "rev-parse", `${state}^{tree}`), job: jobKey(digest(runId, 32)),
+    });
+    const pushed = (run: Awaited<ReturnType<typeof start>>, state: string, n: number) => {
+      git(dir, "push", "-q", bare, `${state}:refs/vs/k/incoming/${n}`);
+      run.send({ t: "pushed", state, ref: `refs/vs/k/incoming/${n}` }, n);
+    };
+
+    const mine = commit("mine.txt");
+    const first = await start("origin-1", mine);
+    await until(() => first.find("ask-token"), "the box to ask for a token");
+    expect({ asked: first.frames().map((line) => line.frame.t).filter((t) => t === "need" || t === "ask-token"), has: has(upstream) }).toEqual({ asked: ["ask-token"], has: false });
+    first.send({ t: "token", token: "t0k" }, 2);
+    await until(() => first.find("need"), "the box to ask the laptop for its own commit");
+    expect({ upstream: has(upstream), mine: has(mine) }).toEqual({ upstream: true, mine: false });
+    pushed(first, mine, 3);
+    const exit = await until(() => first.find("exit"), "the exit frame");
+    expect(exit.frame.t === "exit" && exit.frame.record.exitCode).toBe(0);
+    first.send({ t: "bye" }, 4);
+    await first.closed;
+
+    const next = commit("more.txt");
+    const second = await start("origin-2", next);
+    await until(() => second.find("need"), "the box to ask the laptop for its next commit");
+    expect(second.find("ask-token")).toBeUndefined();
+    pushed(second, next, 2);
+    await until(() => second.find("exit"), "the exit frame");
+    second.send({ t: "bye" }, 3);
+    await second.closed;
+  }, 300_000);
 
   const lines = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n") : []);
 
@@ -916,6 +988,142 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
     const third = client("true");
     expect({ code: await third.code, out: third.said.out }).toEqual({ code: 0, out: "" });
     expect(read(dir, "gen/out.txt")).toBe("made\n");
+  }, 300_000);
+
+  const POOL = { defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] };
+
+  /**
+   * A laptop home, a worktree with `remote` in its vibestack.json, and the home of a box named `box` that is
+   * already prepared, for the real client: its `ssh` runs the box's side on this machine under the box's home,
+   * and answers a connection check only while `boat-state` in the laptop home, if there is one, says running.
+   */
+  function laptopFor(remote: Record<string, unknown>, files: Record<string, string> = {}, machine: Record<string, unknown> = POOL, box = "b") {
+    const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
+    const home = fs.mkdtempSync("/tmp/vsb-");
+    dirs.push(laptop, home);
+    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], node: process.versions.node, ...remote } }), ...files });
+    write(dir, ".git/vibestack-remote.json", "{}");
+    write(laptop, ".config/vibestack/remote.json", JSON.stringify(machine));
+    const agent = agentDigest(agentFiles());
+    fs.mkdirSync(path.join(home, ".vibestack", "node", "bin"), { recursive: true });
+    fs.symlinkSync(process.execPath, path.join(home, ".vibestack", "node", "bin", "node"));
+    for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
+    write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest(box)}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
+    const tool = (name: string, body: string) => { write(laptop, `bin/${name}`, `#!/bin/sh\n${body}`); fs.chmodSync(path.join(laptop, "bin", name), 0o755); };
+    tool("ssh", `while [ $# -gt 0 ]; do
+  case "$1" in
+    -O) [ ! -f "$HOME/boat-state" ] || grep -q running "$HOME/boat-state"; exit $? ;;
+    -o|-p|-i|-L) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+shift
+cd "${home}" && HOME="${home}" exec sh -c "$*"
+`);
+    const cli = async (args: readonly string[], env: NodeJS.ProcessEnv = {}) => {
+      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), ...args], {
+        cwd: dir, stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", VSR_UPLOAD_HISTORY: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}`, ...env },
+      });
+      const said = { out: "", err: "" };
+      child.stdout.on("data", (chunk: Buffer) => { said.out += chunk.toString(); });
+      child.stderr.on("data", (chunk: Buffer) => { said.err += chunk.toString(); });
+      return { code: await new Promise<number | null>((resolve) => child.on("close", resolve)), ...said };
+    };
+    return { laptop, home, dir, tool, cli, vsr: (args: readonly string[], env: NodeJS.ProcessEnv = {}) => cli(["exec", "vsr", ...args], env) };
+  }
+
+  it("sets what remote.env sets over the shell's, leaves lazy outputs on the box until vsr pull brings them, never over a file edited here, and asks GitHub for a token only when the box fetches origin", async () => {
+    const { laptop, home, dir, tool, vsr } = laptopFor({ env: ["PINNED=from the project", "PASSED"] }, { ".gitignore": "gen/\n" });
+    // The box fetches github.com/acme/app from a repository beside it; this machine only reads the URL and its own record of origin's branch.
+    const origin = path.join(home, "origin.git");
+    execFileSync("git", ["init", "-q", "--bare", origin]);
+    git(dir, "push", "-q", origin, "HEAD:refs/heads/main");
+    git(dir, "remote", "add", "origin", "https://github.com/acme/app.git");
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    write(home, ".gitconfig", `[url "${origin}"]\n\tinsteadOf = https://github.com/acme/app\n`);
+    tool("gh", 'echo "$*" >> "$HOME/gh-calls"\necho t0k\n');
+    const here = (file: string) => (fs.existsSync(path.join(dir, file)) ? read(dir, file) : null);
+
+    const first = await vsr(["sh", "-c", 'echo "$PINNED, $PASSED"; mkdir -p gen/traces; echo model > gen/model.ts; echo trace > gen/traces/t.json'], { PINNED: "from the shell", PASSED: "from the shell" });
+    expect({ code: first.code, out: first.out }).toEqual({ code: 0, out: "from the project, from the shell\n" });
+    expect(first.err).toContain("1 file (1 kB) matching gen/traces/** stayed on the box; `vsr pull` brings them all back");
+    expect({ model: here("gen/model.ts"), trace: here("gen/traces/t.json"), gh: read(laptop, "gh-calls") }).toEqual({ model: "model\n", trace: null, gh: "auth token\n" });
+
+    const pulled = await vsr(["pull", "gen/traces/**"]);
+    expect({ code: pulled.code, trace: here("gen/traces/t.json") }).toEqual({ code: 0, trace: "trace\n" });
+
+    write(dir, "gen/traces/t.json", "mine\n");
+    const second = await vsr(["sh", "-c", "echo newer > gen/traces/t.json; echo other > gen/traces/u.json"]);
+    expect(second.err).toContain("2 files (1 kB) matching gen/traces/** stayed on the box");
+    const again = await vsr(["pull"]);
+    expect(again.err).toMatch(/kept your local edits to gen\/traces\/t\.json; the box's versions are in /);
+    expect({ code: again.code, mine: here("gen/traces/t.json"), other: here("gen/traces/u.json"), gh: read(laptop, "gh-calls") }).toEqual({ code: 0, mine: "mine\n", other: "other\n", gh: "auth token\n" });
+
+    const none = await vsr(["pull", "coverage/**"]);
+    expect({ code: none.code, err: none.err }).toEqual({ code: 1, err: expect.stringContaining("nothing on the box matches coverage/** among the files it keeps for this worktree") });
+  }, 300_000);
+
+  it("answers runs and cancel from what this machine knows when the worktree has no sandbox or a stopped one, resumes one only to attach, and never creates one", async () => {
+    const { laptop, dir, tool, cli, vsr } = laptopFor({}, {}, { defaultProvider: "boat", providers: { boat: { kind: "boat" } }, homeFiles: [] }, "bx_test");
+    tool("boat", `echo "$*" >> "$HOME/boat-calls"
+case "$1" in
+  info) printf '{"sandbox":{"id":"bx_test","state":"%s","type":"default","sshEndpoint":"box.test:22"}}\\n' "$(cat "$HOME/boat-state")" ;;
+  resume) echo running > "$HOME/boat-state"; echo '{}' ;;
+  limits) echo '{}' ;;
+esac
+`);
+    const calls = () => (fs.existsSync(path.join(laptop, "boat-calls")) ? read(laptop, "boat-calls").trim().split("\n").map((line) => line.split(" ")[0]) : []);
+
+    expect(await vsr(["runs"])).toMatchObject({ code: 0, out: "this worktree has no sandbox yet: nothing of it runs or waits on a box\n" });
+    expect(await vsr(["cancel"])).toMatchObject({ code: 0, out: "this worktree has no sandbox yet: nothing of it runs or waits on a box; there is nothing to cancel\n" });
+    expect(await vsr(["attach"])).toMatchObject({ code: 1, err: expect.stringContaining("this worktree has no sandbox yet") });
+    expect(await vsr(["pull"])).toMatchObject({ code: 1, err: expect.stringContaining("this worktree has no sandbox yet") });
+    expect(calls()).toEqual([]);
+
+    write(laptop, path.join(".cache", "vibestack", "remote", "boat", `${findWorktree(dir)!.key}.json`), JSON.stringify({ id: "bx_test", worktree: dir, host: "box.test", port: 22, extendedAt: 0, type: "default" }));
+    write(laptop, "boat-state", "stopped\n");
+    expect(await vsr(["runs"])).toMatchObject({ code: 0, out: "sandbox bx_test is stopped: nothing runs there, and finished runs wait on its disk (`vibestack-remote attach` resumes it and collects the newest)\n" });
+    expect(await vsr(["cancel"])).toMatchObject({ code: 0, out: "sandbox bx_test is stopped: nothing runs there, and finished runs wait on its disk; there is nothing to cancel\n" });
+    expect((await vsr(["cancel", "--help"])).out).toContain("usage: vibestack-remote <command>");
+    expect(calls()).toEqual(["info", "info"]);
+
+    expect(await vsr(["attach"])).toMatchObject({ code: 1, err: expect.stringContaining("the box has no runs for this worktree") });
+    expect(calls()).toContain("resume");
+    expect(calls()).not.toContain("new");
+    expect(await vsr(["runs"])).toMatchObject({ code: 0, out: "no runs on the box for this worktree\n" });
+
+    fs.rmSync(path.join(dir, ".git", "vibestack-remote.json"));
+    expect(await cli(["runs"])).toMatchObject({ code: 1, err: expect.stringContaining("remote is not enabled for this repository") });
+  }, 300_000);
+
+  it("refuses to upload a large history to a box that holds none of it, running nothing, until VSR_UPLOAD_HISTORY=1 asks for it", async () => {
+    const { home, dir, vsr } = laptopFor({});
+    for (const name of ["one.bin", "two.bin"]) fs.writeFileSync(path.join(dir, name), randomBytes(26 * 1024 * 1024));
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "52 MB that no origin holds");
+
+    const refused = await vsr(["sh", "-c", "echo ran"]);
+    expect({ code: refused.code, out: refused.out }).toEqual({ code: EXIT_UNAVAILABLE, out: "" });
+    expect(refused.err).toMatch(/not uploading 5\d MB of this repository's history to a box that holds none of it, and nothing has run\. This repository has no origin the box could fetch it from\. VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead\./);
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the refused job to be dropped");
+    expect(fs.existsSync(path.join(home, "vs"))).toBe(false);
+
+    expect(await vsr(["sh", "-c", "echo ran"], { VSR_UPLOAD_HISTORY: "1" })).toMatchObject({ code: 0, out: "ran\n" });
+  }, 300_000);
+
+  it.runIf(process.platform === "linux")("tells its client the ports a dev server listens on, and none of a check's", async () => {
+    const { home, request } = boxFor(`${process.execPath} -e "require('net').createServer().listen(0, '127.0.0.1', () => console.log('up')); setTimeout(() => {}, 6000)"`);
+    const check = await startRun(home, "port-1", request);
+    await until(() => check.find("exit"), "the check to end");
+    expect({ up: text(check.frames()), port: check.find("port") }).toEqual({ up: "up\n", port: undefined });
+    check.send({ t: "bye" }, 2);
+    await check.closed;
+    const dev = await startRun(home, "port-2", { ...request, job: jobKey("2"), needs: { ...request.needs, watch: true, lifetime: { kind: "service", orphanMs: 60_000 } } });
+    expect((await until(() => dev.find("port"), "the dev server's port")).frame).toMatchObject({ t: "port", open: true });
+    dev.send({ t: "bye" }, 2);
+    await dev.closed;
   }, 300_000);
 });
 

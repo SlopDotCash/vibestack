@@ -244,8 +244,14 @@ async function historyRefusal(box: Box, worktree: Worktree, sha: string): Promis
 /** Contents this machine last received from a box, per path: a file still holding one was not edited here. */
 type Applied = Record<string, string>;
 
-/** Fetches a run's outputs (retrying through an outage, from whichever box holds the run) and applies them once. */
-async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Extract<FromBox, { t: "result" }>, runId: string) {
+/** What the box offers this worktree: the commits `base` and `result` under `ref`, whose difference is the files to bring. */
+type Offer = Pick<Extract<FromBox, { t: "result" }>, "base" | "result" | "ref">;
+
+/**
+ * Fetches a run's outputs (retrying through an outage, from whichever box holds the run) and applies them once.
+ * `delivers`: the offer is a run's result, which the box from then on takes this worktree to hold; a pull is not.
+ */
+async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Offer, runId: string, delivers = true) {
   const local = `refs/vibestack-remote/${worktree.key}/${runId}`;
   const until = Date.now() + 180_000;
   await retrying(() => git(worktree.path, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", repoUrl(boxOf().ssh, worktree.repoKey), `+${frame.ref}:${local}`], { env: gitEnv(boxOf()) }), () => until);
@@ -260,7 +266,7 @@ async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Extrac
     const names = Object.keys(applied);
     for (const name of names.slice(0, Math.max(0, names.length - 20_000))) delete applied[name];
     writeState("applied", worktree.key, applied);
-    writeState("delivered", worktree.key, frame.result);
+    if (delivers) writeState("delivered", worktree.key, frame.result);
     const changed = steps.filter((step) => step.kind === "write" || step.kind === "delete");
     if (changed.length) note(`${changed.length} file${changed.length === 1 ? "" : "s"} updated from the box${changed.length <= 5 ? `: ${changed.map((s) => s.path).join(", ")}` : ""}`);
     if (keptContent.size) {
@@ -828,22 +834,45 @@ export function jobKey(inv: Invocation, snap: Pick<Snapshot, "tree">, env: Reado
   return key;
 }
 
-/** Runs `box.ts <args>` on this worktree's box, installing the agent first when the box lacks this version. */
-async function onBox(worktree: Worktree, args: readonly string[]) {
-  const acquired = await acquireBox(worktree);
-  await installAgent(acquired.box, acquired.machine, false);
-  const result = await sshRun(acquired.box.ssh, `.vibestack/node/bin/node .vibestack/agent/${agentDigest(agentFiles())}/${AGENT_ENTRY} ${shellQuote(args)}`, { timeoutMs: 60_000 });
+/** Why a question about a worktree's box has no box to ask: the worktree has none yet, or its sandbox is stopped. */
+export class NoBox extends Error {
+  readonly why: "none" | "stopped";
+  constructor(why: "none" | "stopped", name?: string) {
+    super(why === "none" ? "this worktree has no sandbox yet: nothing of it runs or waits on a box" : `sandbox ${name} is stopped: nothing runs there, and finished runs wait on its disk`);
+    this.why = why;
+  }
+}
+
+/**
+ * The box this worktree already has, for a question about its runs or files. Never creates a sandbox,
+ * and resumes a stopped one only when `resume`: otherwise it throws NoBox, which is the answer.
+ */
+async function existingBox(worktree: Worktree, resume: boolean) {
+  const machine = loadMachine();
+  const marker = readMarker(worktree);
+  const provider = providerFor(machine, marker);
+  const want: BoxWant = { worktree, ...boxRequirements(projectLayers(worktree)), pinned: marker?.box ?? null };
+  const found = await provider.existing(want, resume);
+  if (found.kind !== "box") throw new NoBox(found.kind, found.kind === "stopped" ? found.name : undefined);
+  return { box: found.box, provider, want, machine };
+}
+
+/** Runs `box.ts <args>` on the box this worktree already has, installing the agent first when the box lacks this version. */
+async function onBox(worktree: Worktree, args: readonly string[], options: { resume?: boolean; input?: string; timeoutMs?: number } = {}) {
+  const found = await existingBox(worktree, options.resume ?? false);
+  await installAgent(found.box, found.machine, false);
+  const result = await sshRun(found.box.ssh, `.vibestack/node/bin/node .vibestack/agent/${agentDigest(agentFiles())}/${AGENT_ENTRY} ${shellQuote(args)}`, { input: options.input, timeoutMs: options.timeoutMs ?? 60_000 });
   if (result.code !== 0) throw new Error(`the box agent failed: ${result.stderr.trim().split("\n").at(-1) ?? `exit ${result.code}`}`);
-  return { ...acquired, stdout: result.stdout.toString() };
+  return { ...found, stdout: result.stdout.toString() };
 }
 
 const isJobListing = (value: unknown): value is JobListing => typeof value === "object" && value !== null &&
   typeof (value as JobListing).runId === "string" && Array.isArray((value as JobListing).argv) && typeof (value as JobListing).startedAt === "number" &&
   ["preparing", "running", "finished"].includes((value as JobListing).phase);
 
-/** This worktree's jobs on its box: the live ones and the finished ones no client collected, oldest first. */
-export async function boxJobs(worktree: Worktree): Promise<JobListing[]> {
-  const listed: unknown = JSON.parse((await onBox(worktree, ["jobs", worktree.key])).stdout);
+/** This worktree's jobs on its box: the live ones and the finished ones no client collected, oldest first. `resume`: wake a stopped sandbox to ask. */
+export async function boxJobs(worktree: Worktree, resume = false): Promise<JobListing[]> {
+  const listed: unknown = JSON.parse((await onBox(worktree, ["jobs", worktree.key], { resume })).stdout);
   if (!Array.isArray(listed) || !listed.every(isJobListing)) throw new Error("the box listed its jobs in a form this client does not read");
   return listed;
 }
@@ -855,7 +884,7 @@ export async function cancelJob(worktree: Worktree, runId: string): Promise<bool
 
 /** `vibestack-remote attach`: follows a job to its end as the command that started it would, files and exit code included. */
 export async function attachJob(worktree: Worktree, job: JobListing, tail: number | undefined): Promise<number> {
-  const acquired = await acquireBox(worktree);
+  const acquired = await existingBox(worktree, true);
   let { box } = acquired;
   const { provider, want, machine } = acquired;
   await installAgent(box, machine, false);
@@ -868,6 +897,26 @@ export async function attachJob(worktree: Worktree, job: JobListing, tail: numbe
   if (result.kind === "left" || result.kind === "gone") return leave(result);
   note(result.kind === "unreachable" ? `could not reach the box: ${result.detail}` : "the box agent did not start");
   return EXIT_UNAVAILABLE;
+}
+
+const isOffer = (value: unknown): value is Offer & { files: number; bytes: number } => typeof value === "object" && value !== null &&
+  (["base", "result", "ref"] as const).every((key) => typeof (value as Offer)[key] === "string") && typeof (value as { files?: unknown }).files === "number";
+
+/**
+ * `vsr pull [glob...]`: brings back the lazy outputs this worktree's box holds now, all of them or the ones
+ * the globs match, resuming a stopped sandbox for it. A file edited here keeps this machine's version.
+ */
+export async function pullOutputs(worktree: Worktree, globs: readonly string[]): Promise<number> {
+  const needs = requirementsFor(projectLayers(worktree), null);
+  const { box, stdout } = await onBox(worktree, ["pull", worktree.repoKey, worktree.key], { resume: true, input: JSON.stringify({ globs, needs }), timeoutMs: 600_000 });
+  const offer: unknown = JSON.parse(stdout);
+  if (!isOffer(offer)) {
+    note(`nothing on the box matches${globs.length ? ` ${globs.join(" ")} among` : ""} the files it keeps for this worktree (remote.lazyOutputs: ${needs.lazyOutputs.join(", ")})`);
+    return 1;
+  }
+  note(`pulling ${offer.files} file${offer.files === 1 ? "" : "s"} (${(offer.bytes / 1024 ** 2).toFixed(1)} MB on the box)`);
+  await fetchAndApply(() => box, worktree, offer, `pull-${Date.now().toString(36)}`, false);
+  return 0;
 }
 
 async function unavailable(inv: Invocation, why: string): Promise<number> {

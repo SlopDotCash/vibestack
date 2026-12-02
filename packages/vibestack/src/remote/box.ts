@@ -25,7 +25,8 @@ import {
 import { withLock as lockAt } from "./lock.ts";
 import { refused, type PackRemote } from "./packs.ts";
 import { ensureNode, prepare } from "./prepare.ts";
-import { applyDelta, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
+import { isOutput, returnsToLaptop, type Requirements } from "./project.ts";
+import { applyDelta, git, IDENTITY, overlay, snapshot, withAdded, type PathDelta } from "./tree.ts";
 import { around, pullPool, seedPool } from "./warm.ts";
 import {
   decodeToBox, encode, isJobKey, LEASE_MS, lineReader, PING_MS, type FromBox, type JobKey, type Link, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox,
@@ -832,6 +833,52 @@ function systemChrome(): NodeJS.ProcessEnv {
   return chrome ? { CHROME: chrome } : {};
 }
 
+// ------------------------------------------------------------- lazy outputs
+
+const size = (bytes: number) => (bytes >= 1024 ** 3 ? `${gb(bytes)} GB` : bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} kB`);
+const bytesOf = (wt: string, files: readonly PathDelta[]) => files.reduce((sum, file) => sum + (fs.lstatSync(path.join(wt, file.path), { throwIfNoEntry: false })?.size ?? 0), 0);
+
+/**
+ * Says in one line what a run left on the box (`left`: the lazy outputs that differ from what the laptop holds)
+ * and how to get it, when that changed since the worktree's last run said so.
+ */
+async function sayStayed(needs: Requirements, bare: string, wt: string, stateDir: string, left: readonly PathDelta[]) {
+  const stayed = left.filter((file) => file.target !== null);
+  const mark = path.join(stateDir, "stayed");
+  const now = stayed.length ? (await git(bare, ["hash-object", "--stdin"], { input: stayed.map((file) => `${file.target!.blob} ${file.path}`).join("\n") })).toString().trim() : "";
+  if (now === fs.readFileSync(mark, { encoding: "utf8", flag: "a+" })) return;
+  fs.writeFileSync(mark, now);
+  if (!stayed.length) return;
+  const globs = new Set(stayed.map((file) => needs.lazyOutputs.find((glob) => path.matchesGlob(file.path, glob))));
+  say(`[remote] ${stayed.length} file${stayed.length === 1 ? "" : "s"} (${size(bytesOf(wt, stayed))}) matching ${[...globs].join(", ")} stayed on the box; \`vsr pull\` brings them all back, \`vsr pull '<glob>'\` the ones it matches\n`);
+}
+
+/**
+ * `box.ts pull <repoKey> <worktreeKey>`, with `{ globs, needs }` on stdin: commits the lazy outputs the worktree
+ * holds now (those matching `globs`, when there are any) on an empty commit and prints the pair for the client to fetch.
+ */
+async function pull(repoKey: string, key: string) {
+  const { globs, needs } = JSON.parse(fs.readFileSync(0, "utf8")) as { globs: readonly string[]; needs: Requirements };
+  const bare = path.join(ROOT, "repos", `${repoKey}.git`);
+  const stateDir = path.join(ROOT, "state", key);
+  const owned = path.join(stateDir, "owned");
+  const wt = fs.existsSync(owned) ? fs.readFileSync(owned, "utf8") : "";
+  if (!wt || !fs.existsSync(path.join(wt, ".git"))) { process.stdout.write(JSON.stringify({ files: 0 }) + "\n"); return; }
+  await withLock(stateDir, async () => {
+    const held = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...needs.include, ...needs.outputs], maxFileBytes: MAX_FILE_BYTES });
+    const empty = (await git(bare, ["mktree"], { input: "" })).toString().trim();
+    const asked = await overlay(bare, empty, held.commit, (d) => !returnsToLaptop(needs, d.path) && (!globs.length || globs.some((glob) => path.matchesGlob(d.path, glob))));
+    if (!asked.taken.length) { process.stdout.write(JSON.stringify({ files: 0 }) + "\n"); return; }
+    const commit = async (tree: Sha, parents: readonly Sha[]) => (await git(bare, ["commit-tree", tree, ...parents.flatMap((parent) => ["-p", parent]), "-m", "vibestack remote pull"], { env: IDENTITY })).toString().trim();
+    const base = await commit(empty, []);
+    const result = await commit(asked.tree, [base]);
+    const ref = `refs/vs/${key}/pull/${Date.now().toString(36)}-${process.pid}`;
+    await git(bare, ["update-ref", ref, result]);
+    await pruneRefs(bare, `refs/vs/${key}/pull/`, 3, ref);
+    process.stdout.write(JSON.stringify({ base, result, ref, files: asked.taken.length, bytes: bytesOf(wt, asked.taken) }) + "\n");
+  });
+}
+
 // ------------------------------------------------------------- serve
 
 async function serve(session: Session) {
@@ -1003,9 +1050,11 @@ async function serve(session: Session) {
     const result = await snapshot({ worktree: wt, indexFile: path.join(stateDir, "index") }, { include: [...run.needs.include, ...run.needs.outputs], maxFileBytes: MAX_FILE_BYTES });
     // The laptop holds its pushed state plus the outputs it last applied, which it never sends back.
     const delivered = run.delivered && hasCommit(bare, run.delivered) ? run.delivered : current;
-    const laptop = await withAdded(bare, current, delivered, (file) => run.needs.outputs.some((glob) => path.matchesGlob(file, glob)));
-    if (result.tree === laptop.tree) return;
-    const commit = laptop.commit === current ? result.commit : (await git(bare, ["commit-tree", result.tree, "-p", laptop.commit, "-m", "vibestack remote outputs"], { env: IDENTITY })).toString().trim();
+    const laptop = await withAdded(bare, current, delivered, (file) => isOutput(run.needs, file) && returnsToLaptop(run.needs, file));
+    const back = await overlay(bare, laptop.commit, result.commit, (d) => returnsToLaptop(run.needs, d.path));
+    await sayStayed(run.needs, bare, wt, stateDir, back.left);
+    if (!back.taken.length) return;
+    const commit = laptop.commit === current && !back.left.length ? result.commit : (await git(bare, ["commit-tree", back.tree, "-p", laptop.commit, "-m", "vibestack remote outputs"], { env: IDENTITY })).toString().trim();
     const outRef = `refs/vs/${run.key}/out/${runId}`;
     await git(bare, ["update-ref", outRef, commit]);
     await pruneRefs(bare, `refs/vs/${run.key}/out/`, 20, outRef);
@@ -1189,10 +1238,11 @@ if (import.meta.main) {
   if (command === "status") status();
   else if (command === "jobs" && named) process.stdout.write(JSON.stringify(jobsOf(id)) + "\n");
   else if (command === "cancel" && named) process.stdout.write(JSON.stringify({ stopped: stopJob(id, "cancelled") }) + "\n");
+  else if (command === "pull" && named && flag !== undefined && NAME.test(flag)) void pull(id, flag);
   else if (command === "own" && named) void own(id);
   else if (command === "run" && named && (flag === undefined || flag === "new") && (key === undefined || isJobKey(key))) void relay(id, flag === "new", key ?? null);
   else {
-    process.stderr.write("usage: box.ts status | jobs <worktreeKey> | cancel <runId> | run <runId> [new [jobKey]] | own <runId>\n");
+    process.stderr.write("usage: box.ts status | jobs <worktreeKey> | cancel <runId> | pull <repoKey> <worktreeKey> | run <runId> [new [jobKey]] | own <runId>\n");
     process.exit(2);
   }
 }
