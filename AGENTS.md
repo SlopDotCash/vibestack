@@ -36,7 +36,7 @@ The spec format, naming rules and everything the tools accept are in
   or use your agent's own command; never `/tmp` or a scratch directory. In
   any worktree you did not make with `add`, record its purpose before
   anything else, with the command your agent's SessionStart hook prints or,
-  where it prints none, from the worktree's root
+  where it prints none,
   `"$(git rev-parse --path-format=absolute --git-common-dir)/vibestack-hook" worktrees note . "<purpose>"`:
   neither needs an install there. After a
   merge and at the end of a session run `pnpm exec vibestack clean` and

@@ -21,7 +21,11 @@ records the worktree's branch, creation time and maker: the agent its
 environment names, else the agent whose directory it is in (`~/.codex`,
 `~/.gemini/antigravity`, `~/.grok`, `~/.cursor`, `<main>/.claude/worktrees`), else
 `human` at a terminal, else `unknown`. A worktree made again at a path an
-old one had gets a fresh entry. The hook never fails git and stays silent.
+old one had gets a fresh entry, and no later checkout changes an entry: git
+reports a checkout out of an unborn branch (`git switch --orphan`, or the
+first one after `git worktree add --orphan`) as it does a new worktree, and
+the entry made since the worktree's own git directory stays. The hook never
+fails git and stays silent.
 `git worktree add --no-checkout` runs no hook; the next `vibestack worktrees`
 adopts that worktree instead.
 
@@ -30,18 +34,26 @@ What `link` installs, all in the clone's git directory and never committed:
 - `.git/vibestack-hook`, the launcher: this clone's `vibestack`, with its
   Node and the Vibestack the main worktree installed baked in, so it runs in
   a worktree with no `node_modules`. Every hook reaches it through one line
-  that does nothing where it is missing, and a checkout that made no
+  that does nothing where it is missing, a hook's call does nothing where
+  the Vibestack it names or Node is gone, and a checkout that made no
   worktree ends before Node starts. `link` never writes one that names a
-  missing file, even from a program that bundled it, and `vibestack doctor`
-  warns when the Vibestack it names is gone, as after `node_modules` is
-  deleted: `pnpm install` puts it back.
+  missing file, even from a program that bundled it, nor one for an
+  installed Vibestack from before the hook, which it runs once to see.
+  `vibestack doctor` warns when the Vibestack it names is gone, as after
+  `node_modules` is deleted (`pnpm install` puts it back), and when that
+  Vibestack has no hook, as when a worktree upgraded before the main
+  worktree did: upgrade or rebuild it there and run `vibestack link`.
 - On git 2.54 or later, the config hook `hook.vibestack-worktrees`, which
   runs beside any `post-checkout` script and touches none.
 - On older git, `.git/hooks/post-checkout`, only where there is none, or in
   place of an older copy of Vibestack's own (also in pre-commit's
-  `post-checkout.legacy`, which pre-commit runs). Another tool's hook is
-  never moved or changed, since husky v4, Git LFS and dispatchers read
-  their own name. With one there, or a `core.hooksPath` outside `.git` (a
+  `post-checkout.legacy`, while pre-commit's hook is in front to run it).
+  Lines you add to that script stay: `link`, a newer git and `uninstall`
+  change or remove only the marker comment and the line that runs the
+  launcher, and delete the file only when a shebang is all that is left.
+  Another tool's hook is never moved or changed, since husky v4, Git LFS
+  and dispatchers read their own name. With one there, or a
+  `core.hooksPath` outside `.git` (a
   tracked `.githooks/`, husky's `.husky/_`), `vibestack doctor` warns and
   names the one line to add and the file to add it to (for husky,
   `.husky/post-checkout`); the line is safe to commit, as it does nothing in
@@ -86,7 +98,7 @@ turn it back on.
 | When | Run |
 |---|---|
 | Before parallel work | `vibestack worktrees`, to reuse a worktree that fits; else `vibestack worktrees add <name> --purpose "<what it is for>"` |
-| Working in a worktree you did not make with `add` | Straight away, the `note` command the SessionStart hook prints, or `"$(git rev-parse --path-format=absolute --git-common-dir)/vibestack-hook" worktrees note . "<what it is for>"`, which needs no install |
+| Working in a worktree you did not make with `add` | Straight away, the `note` command the SessionStart hook prints, or `"$(git rev-parse --path-format=absolute --git-common-dir)/vibestack-hook" worktrees note . "<what it is for>"` from anywhere inside it, which needs no install |
 | After a pull request merges | `git fetch --prune`, then `vibestack clean` and `vibestack clean --apply` |
 | At the end of a session | `vibestack clean`, and say in your report what it can reclaim |
 | The disk is filling up | `vibestack clean --idle --orphans --machine`; read every line before adding `--apply` |
