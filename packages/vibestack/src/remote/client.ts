@@ -6,7 +6,9 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { isAdopted, isSealed, type BoxFacts, type Sealed } from "./adopt.ts";
 import { agentDigest, agentFiles, AGENT_ENTRY, bootstrapDigest } from "./agent.ts";
+import { afterRun } from "./image.ts";
 import {
   boxHomeFiles, cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, packRemote, readMarker, readProject, readState, runLocal, withLocalLock, writeState,
   type MachineConfig, type Worktree,
@@ -61,11 +63,18 @@ const originOf = (worktree: Worktree) => (worktree.origin ? normalizeOrigin(work
 /** What a box holds, keyed by its name: a boat sandbox keeps its disk across a stop, not its address. */
 interface BoxInstall { bootstrap?: string; agent: string; homeFiles: string }
 
+const agentCommand = (agent: string, args: readonly string[]) => `.vibestack/node/bin/node .vibestack/agent/${agent}/${AGENT_ENTRY} ${shellQuote(args)}`;
+
+/** The worktree a box of this provider keeps when it turns out to be a copy of an image; null where no box is one. */
+const keptBy = (provider: Provider, worktree: Worktree) => (provider.images ? worktree.key : null);
+
 /**
  * Bootstrap the box (once) and upload this agent and the machine's home files. One command at a time
  * prepares a box: two bootstraps at once would both move its Node aside, taking it from a run that uses it.
+ * With `keep`, a box that woke as a copy of the repository's image then drops what was the saved box's
+ * alone, before anything runs on it.
  */
-async function installAgent(box: Box, machine: MachineConfig, force: boolean, files = agentFiles(), agent = agentDigest(files)) {
+async function installAgent(box: Box, machine: MachineConfig, force: boolean, keep: string | null, files = agentFiles(), agent = agentDigest(files)) {
   const homeFiles = boxHomeFiles(machine);
   const homeDigest = digest(homeFiles.map(([file, bytes]) => file + bytes.toString("utf8")).join("\0"));
   const bootDigest = digest(`${bootstrapDigest(files)}\0${BOX_NODE}`);
@@ -103,6 +112,12 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean, fi
       })());
     }
     await Promise.all(uploads);
+    if (keep !== null) {
+      const adopted = await sshRun(box.ssh, agentCommand(agent, ["adopt", box.name, keep]), { timeoutMs: 10 * 60_000 });
+      const found: unknown = adopted.code === 0 ? JSON.parse(adopted.stdout.toString()) : null;
+      if (!isAdopted(found)) throw new Error(`the box could not adopt its image: ${adopted.stderr.trim().split("\n").at(-1) || `exit ${adopted.code}`}`);
+      if (found.from !== null) note(`box ${box.name} started as a copy of ${found.from}: kept its depot, repositories and tools, removed ${found.removed.length} worktree${found.removed.length === 1 ? "" : "s"} and its runs`);
+    }
     writeState("box", digest(box.name), { bootstrap: bootDigest, agent, homeFiles: homeDigest } satisfies BoxInstall);
   });
 }
@@ -197,8 +212,8 @@ type Gone = Extract<Link, { t: "gone" }>;
  * again picks it up. `gone`: the box no longer has the job.
  */
 type Attempt =
-  /** `setUp`: the box ran setup for this run, so it is warm enough to save as a template. */
-  | { kind: "done"; code: number; setUp?: boolean }
+  /** `facts`: what the box held when the command ended. */
+  | { kind: "done"; code: number; facts?: BoxFacts }
   | { kind: "no-agent" }
   | { kind: "unreachable"; detail: string }
   | { kind: "down"; detail: string }
@@ -411,6 +426,31 @@ const STDIN_OVERFLOW = "piped stdin exceeded 8 MiB before the box agent started;
 /** How one ssh link ended: `gone`, `left` and `down` are the box's own last word on it. */
 interface LinkEnd { readonly code: number; readonly stderr: string; readonly gone: Gone | null; readonly left: number | null; readonly down: string | null; readonly sawLine: boolean }
 
+/** Hands piped stdin to the box: what was read before the run started, then each chunk as it comes. */
+function feedInput(input: Input, toBox: (frame: ToBox) => void) {
+  for (const chunk of input.chunks) toBox({ t: "stdin", data: chunk.toString("base64") });
+  if (input.ended) toBox({ t: "stdin-end" });
+  input.sink = toBox;
+  if (!input.ended) process.stdin.resume();
+}
+
+/** The box has the input sent so far: a retried attempt need not send it again. */
+function accepted(input: Input) {
+  input.accepted = true;
+  input.chunks.length = 0;
+  input.bufferedBytes = 0;
+}
+
+/** Brings a run's result back, and says why when it did not. */
+async function bringBack(boxOf: () => Box, worktree: Worktree, frame: Offer, runId: string, sent: Sent, label: string) {
+  try {
+    if (await fetchAndApply(boxOf, worktree, frame, runId, sent)) return;
+    note(`the files \`${label}\` wrote are not brought back: the box ran it on other files than this worktree has. Nothing here was changed; the next run brings what it generated`);
+  } catch (error) {
+    note(`the files \`${label}\` wrote could not be brought back (${(error as Error).message.split("\n")[0]}); the next run brings them`);
+  }
+}
+
 /** How much of a job's earlier output a command that joins it shows; `vibestack-remote attach` shows all of it. */
 const JOIN_TAIL = 400;
 
@@ -432,7 +472,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   let box = firstBox;
   const forwards = new Forwards(box);
   /** Written by frame handlers; read after the run ends. */
-  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; refused: string | null; setUp: boolean } = { record: null, fatal: null, unsent: null, refused: null, setUp: false };
+  const ending: { record: RunRecord | null; fatal: string | null; unsent: string | null; refused: string | null } = { record: null, fatal: null, unsent: null, refused: null };
   const over = () => Boolean(ending.record || ending.fatal);
   /** The box said its own renewals fail: only this client's heartbeat keeps it on. */
   let onlyHeartbeat = false;
@@ -481,7 +521,6 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
       case "out": process.stdout.write(Buffer.from(frame.data, "base64")); break;
       case "err": process.stderr.write(Buffer.from(frame.data, "base64")); break;
       case "phase":
-        if (frame.phase === "setup") ending.setUp = true;
         note(frame.phase === "setup" || frame.phase === "provision" || frame.phase === "start" ? `${frame.phase}: ${frame.detail}` : frame.detail);
         break;
       // A job that was past this when joined replays its old request; the box holds that state.
@@ -517,11 +556,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
         onlyHeartbeat = frame.by === "laptop";
         note(onlyHeartbeat ? `the box cannot keep itself on (${frame.why}); it stays on only while a client is connected` : "the box keeps itself on again");
         break;
-      case "result": queue(() => fetchAndApply(() => box, worktree, frame, runId, { tree: lastTree, needs }).then((applied) => {
-        if (!applied) note(`the files \`${label}\` wrote are not brought back: the box ran it on other files than this worktree has. Nothing here was changed; the next run brings what it generated`);
-      }, (error: unknown) => {
-        note(`the files \`${label}\` wrote could not be brought back (${(error as Error).message.split("\n")[0]}); the next run brings them`);
-      })); break;
+      case "result": queue(() => bringBack(() => box, worktree, frame, runId, { tree: lastTree, needs }, label)); break;
       // The box keeps the job until this side has its files: bye only after the fetch queued before it.
       case "exit": ending.record = frame.record; queue(() => { bye(); return Promise.resolve(); }); break;
       case "fatal": ending.fatal = frame.message; bye(); break;
@@ -579,23 +614,13 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
           writeLink(encode({ t: "ack", n: seen }));
           ping = setInterval(() => { acked = seen; writeLink(encode({ t: "ack", n: seen })); }, PING_MS);
           if (welcomed) { note("reconnected; the command kept running on the box"); queue(() => forwards.reopen(box)); }
-          else if (input) {
-            input.accepted = true;
-            input.chunks.length = 0;
-            input.bufferedBytes = 0;
-          }
+          else if (input) accepted(input);
           welcomed = true;
           outage = null;
           reconnects = 0;
           return;
       }
-    }, {
-      onOverflow: () => {
-        ending.fatal = "remote frame exceeded 16 MiB limit";
-        bye();
-        ssh.kill();
-      },
-    }));
+    }, { onOverflow: () => { ending.fatal = "remote frame exceeded 16 MiB limit"; bye(); ssh.kill(); } }));
     ssh.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
     ssh.on("close", (code) => {
       if (ping) clearInterval(ping);
@@ -656,12 +681,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   let outcome: Attempt | null = input?.overflowed ? { kind: "unreachable", detail: STDIN_OVERFLOW } : null;
   if (!outcome) {
     if (start) toBox({ t: "start", run: start.start });
-    if (input) {
-      for (const chunk of input.chunks) toBox({ t: "stdin", data: chunk.toString("base64") });
-      if (input.ended) toBox({ t: "stdin-end" });
-      input.sink = toBox;
-      if (!input.ended) process.stdin.resume();
-    }
+    if (input) feedInput(input, toBox);
   }
   while (!outcome) {
     const end = interrupted ? null : await Promise.race([connect(), whenInterrupted.then(() => null)]);
@@ -716,11 +736,11 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   clearInterval(heartbeat);
   await forwards.closeAll();
   if (outcome) return outcome;
-  const { record, fatal, setUp } = ending;
+  const { record, fatal } = ending;
   if (record) {
     await appendRun(record, box, worktree);
     explain(record);
-    return { kind: "done", code: record.exitCode, setUp };
+    return { kind: "done", code: record.exitCode, ...(record.facts ? { facts: record.facts } : {}) };
   }
   note(`box error: ${fatal}`);
   return { kind: "done", code: 1 };
@@ -821,25 +841,6 @@ async function noteSubmodules(worktree: Worktree) {
   if (changed) note(`uncommitted changes in ${changed.split("\n").join(", ")} are not sent to the box`);
 }
 
-/** Whether this repository needs no template from this provider: it has one, or the provider keeps boxes warm itself. */
-const templated = (provider: Provider, repoKey: string) => {
-  const entry = loadMachine().providers[provider.name];
-  return entry?.kind !== "boat" || Boolean(entry.templates?.[repoKey]);
-};
-
-/** Saves a box that ran setup as the repository's boat template, once per repository, so new worktrees start with it done. */
-export function saveTemplateOnce(provider: Provider, box: Box, worktree: Worktree): Promise<string | null> {
-  if (templated(provider, worktree.repoKey)) return Promise.resolve(null);
-  return withLocalLock(`template-${worktree.repoKey}`, async () => (templated(provider, worktree.repoKey) ? null : provider.saveTemplate(box, worktree)));
-}
-
-/** Saves the template in a detached process: snapshotting takes minutes and the agent waits on this command's exit. */
-function saveTemplateLater(worktree: Worktree) {
-  const cli = path.join(import.meta.dirname, import.meta.filename.endsWith(".js") ? "cli.js" : "cli.ts");
-  spawn(process.execPath, [cli, "template", "--if-missing"], { cwd: worktree.path, detached: true, stdio: "ignore" }).unref();
-  note("saving a boat template in the background so new worktrees start warm");
-}
-
 export async function runRemote(inv: Invocation): Promise<number> {
   const layers = projectLayers(inv.worktree);
   const named = requirementsFor(layers, inv.script);
@@ -865,10 +866,10 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const early = seeded && (upstream === null || seeded.upstreams?.includes(upstream)) ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
   void provider.keepAlive(box, want).catch(() => undefined);
   try {
-    await installAgent(box, machine, false, files, agent);
+    await installAgent(box, machine, false, keptBy(provider, inv.worktree), files, agent);
   } catch (error) {
     box = await provider.recover(want, box).catch(() => box);
-    try { await installAgent(box, machine, true, files, agent); } catch { return unavailable(inv, (error as Error).message); }
+    try { await installAgent(box, machine, true, keptBy(provider, inv.worktree), files, agent); } catch { return unavailable(inv, (error as Error).message); }
   }
   debug("agent ready");
   // stdin: piped input reaches the command; a terminal's stays here.
@@ -913,7 +914,12 @@ export async function runRemote(inv: Invocation): Promise<number> {
       });
       if (result.kind === "done") {
         writeState("seeded", seededKey, { at: new Date().toISOString(), upstreams: [...(seeded?.upstreams ?? []).filter((known) => known !== upstream).slice(-19), ...(upstream ? [upstream] : [])] } satisfies Seeded);
-        if (result.code === 0 && result.setUp && !templated(provider, inv.worktree.repoKey)) saveTemplateLater(inv.worktree);
+        // The image is this runner's own business: whatever goes wrong with it, the command's exit code stands.
+        try {
+          if (result.code === 0 && result.facts) afterRun({ provider, worktree: inv.worktree, facts: result.facts, say: note });
+        } catch (error) {
+          note(`the repository's image was not checked: ${(error as Error).message.split("\n")[0]}`);
+        }
         return result.code;
       }
       if (result.kind === "unreachable") return unavailable(inv, result.detail);
@@ -923,7 +929,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
       tried.add(result.kind);
       try {
         if (result.kind === "down") box = await wake(provider, want, box, result.detail);
-        await installAgent(box, machine, result.kind === "no-agent", files, agent);
+        await installAgent(box, machine, result.kind === "no-agent", keptBy(provider, inv.worktree), files, agent);
       } catch (error) {
         if (result.kind === "down") return unavailable(inv, (error as Error).message);
         note((error as Error).message);
@@ -990,11 +996,14 @@ async function existingBox(worktree: Worktree, resume: boolean) {
   return { box: found.box, provider, want, machine };
 }
 
-/** Runs `box.ts <args>` on the box this worktree already has, installing the agent first when the box lacks this version. */
-async function onBox(worktree: Worktree, args: readonly string[], options: { resume?: boolean; input?: string; timeoutMs?: number } = {}) {
+/**
+ * Runs `box.ts <args>` on the box this worktree already has, installing the agent first when the box lacks
+ * this version. `args` may be made from the box, which a command that names it needs.
+ */
+async function onBox(worktree: Worktree, args: readonly string[] | ((box: Box) => readonly string[]), options: { resume?: boolean; input?: string; timeoutMs?: number } = {}) {
   const found = await existingBox(worktree, options.resume ?? false);
-  await installAgent(found.box, found.machine, false);
-  const result = await sshRun(found.box.ssh, `.vibestack/node/bin/node .vibestack/agent/${agentDigest(agentFiles())}/${AGENT_ENTRY} ${shellQuote(args)}`, { input: options.input, timeoutMs: options.timeoutMs ?? 60_000 });
+  await installAgent(found.box, found.machine, false, keptBy(found.provider, worktree));
+  const result = await sshRun(found.box.ssh, agentCommand(agentDigest(agentFiles()), typeof args === "function" ? args(found.box) : args), { input: options.input, timeoutMs: options.timeoutMs ?? 60_000 });
   if (result.code !== 0) throw new Error(`the box agent failed: ${result.stderr.trim().split("\n").at(-1) ?? `exit ${result.code}`}`);
   return { ...found, stdout: result.stdout.toString() };
 }
@@ -1016,6 +1025,18 @@ export async function cancelJob(worktree: Worktree, runId: string): Promise<bool
 }
 
 /**
+ * Settles this worktree's box for a snapshot (`box.ts seal`): what the snapshot will hold, or how many runs keep
+ * the box from being saved now. Resumes a stopped sandbox, and never creates one: an image is of a box that ran.
+ */
+export async function sealBox(worktree: Worktree): Promise<{ box: Box; sealed: Sealed }> {
+  const { node } = requirementsFor(projectLayers(worktree), null);
+  const { box, stdout } = await onBox(worktree, (target) => ["seal", target.name, worktree.repoKey, worktree.key, node, os.homedir()], { resume: true, timeoutMs: 10 * 60_000 });
+  const sealed: unknown = JSON.parse(stdout);
+  if (!isSealed(sealed)) throw new Error("the box sealed itself in a form this client does not read");
+  return { box, sealed };
+}
+
+/**
  * `vibestack-remote attach`: follows a job to its end as the command that started it would, exit code included.
  * Its files come back when this worktree still has the files the job runs on.
  */
@@ -1027,7 +1048,7 @@ export async function attachJob(worktree: Worktree, job: JobListing, tail: numbe
   ]);
   let { box } = acquired;
   const { provider, want, machine } = acquired;
-  await installAgent(box, machine, false);
+  await installAgent(box, machine, false, keptBy(provider, worktree));
   const follow = () => attempt({
     worktree, agent: agentDigest(agentFiles()), box, needs, argv: job.argv, target: { attach: job.runId, tail }, snap, input: null,
     keepAlive: (current) => provider.keepAlive(current, want),

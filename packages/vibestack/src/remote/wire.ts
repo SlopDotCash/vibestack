@@ -7,6 +7,7 @@
 // end, or `detach`, only leaves the job; `bye` ends it for a client that has
 // its exit, and stops a job no other client follows. Shared by client.ts and box.ts.
 import { StringDecoder } from "node:string_decoder";
+import type { BoxFacts } from "./adopt.ts";
 import type { Lifetime, StayedOnBy } from "./job.ts";
 import type { PackRemote } from "./packs.ts";
 import type { Requirements } from "./project.ts";
@@ -80,6 +81,8 @@ export interface RunRecord {
   readonly endedAt: string;
   /** What the depot's spec pool did for a run that started its command. */
   readonly warm?: WarmReport;
+  /** What the box holds after a run that started its command: what an image saved from it now would carry. */
+  readonly facts?: BoxFacts;
 }
 
 export type ToBox =

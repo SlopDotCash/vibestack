@@ -13,12 +13,14 @@
 //   ~/.vibestack/runs/<run>.sock         the run owner's socket while the run lasts (.log: its stderr)
 //   ~/.vibestack/runs/<run>/             the job: its state and journal (job.ts)
 //   ~/.vibestack/stopped/<run>           why a job the box stopped and forgot is gone
+//   ~/.vibestack/box                     the name this box's client calls it (adopt.ts)
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import { flushCompileCache } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { adoptImage, boxFacts, seal, sealRequest } from "./adopt.ts";
 import { depotEnv, depotPaths, openDepot, turboCache, upkeep } from "./depot.ts";
 import {
   BOAT_ON, bootId, buryJob, claimJob, collected, epitaph, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, LISTENER_MS, moveWorktree, openJournal, OWED_MS, PREPARE_MS, readJob, replaces, runs, runsDir,
@@ -1362,6 +1364,7 @@ async function serve(session: Session) {
 
   const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, {
     waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, oomKills: measured.oomKills, warm,
+    facts: boxFacts({ stateDir, depot, repoKey: run.repoKey, node: run.needs.node }),
   });
   await appendRunsLog(path.join(ROOT, "runs.jsonl"), { ...final, scoped });
   await runBoxMaintenance(bare, runId);
@@ -1552,6 +1555,13 @@ async function relay(requested: string, fresh: boolean, key: JobKey | null) {
   socket.pipe(process.stdout);
 }
 
+/** Prints what a one-shot command found as one JSON line; a failure is its message and exit 1. */
+const answer = (result: Promise<unknown>) => result.then(
+  (value) => { process.stdout.write(JSON.stringify(value) + "\n"); },
+  (error: unknown) => { process.stderr.write(`${(error as Error).message}\n`); process.exit(1); },
+);
+
+
 if (import.meta.main) {
   const [command, id, flag, key] = process.argv.slice(2);
   const named = id !== undefined && NAME.test(id);
@@ -1559,10 +1569,12 @@ if (import.meta.main) {
   else if (command === "jobs" && named) process.stdout.write(JSON.stringify(jobsOf(id)) + "\n");
   else if (command === "cancel" && named) process.stdout.write(JSON.stringify({ stopped: stopJob(id, "cancelled") }) + "\n");
   else if (command === "pull" && named && flag !== undefined && NAME.test(flag)) void pull(id, flag);
+  else if (command === "adopt" && named && flag !== undefined && NAME.test(flag)) void answer(adoptImage(id, flag));
+  else if (command === "seal" && sealRequest(process.argv.slice(3))) void answer(seal(sealRequest(process.argv.slice(3))!));
   else if (command === "own" && named) void own(id);
   else if (command === "run" && named && (flag === undefined || flag === "new") && (key === undefined || isJobKey(key))) void relay(id, flag === "new", key ?? null);
   else {
-    process.stderr.write("usage: box.ts status | jobs <worktreeKey> | cancel <runId> | pull <repoKey> <worktreeKey> | run <runId> [new [jobKey]] | own <runId>\n");
+    process.stderr.write("usage: box.ts status | jobs <worktreeKey> | cancel <runId> | pull <repoKey> <worktreeKey> | run <runId> [new [jobKey]] | own <runId> | adopt <boxName> <worktreeKey> | seal <boxName> <repoKey> <worktreeKey> <node> <home>\n");
     process.exit(2);
   }
 }

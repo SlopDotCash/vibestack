@@ -1,13 +1,14 @@
-// boat.dev: one sandbox per worktree, created from the repository's template
-// snapshot when there is one, kept on by its own jobs (`boat extend self`),
+// boat.dev: one sandbox per worktree, created from the repository's image (a
+// saved snapshot) when there is one, kept on by its own jobs (`boat extend self`),
 // stopped by boat's TTL once idle and resumed on the next command. Wraps the
 // `boat` CLI, which owns login and keys.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { imageOf, recordImage } from "./image.ts";
 import { BOAT_ON } from "./job.ts";
-import { BOAT_TYPES, cacheDir, ensureDir, loadMachine, readState, saveMachine, withLocalLock, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
+import { BOAT_TYPES, cacheDir, ensureDir, loadMachine, readState, withLocalLock, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
 import { sshControl, sshRun, type Box, type BoxWant, type Provider, type SshTarget } from "./ssh.ts";
 
 export { BOAT_TYPES };
@@ -48,6 +49,8 @@ export function parseBoatLimits(value: unknown): BoatPlan {
 }
 
 const PLAN_TTL_MS = 3_600_000;
+/** How long a saved snapshot may take to become one new sandboxes can start from. */
+const SNAPSHOT_READY_MS = 30 * 60_000;
 let planMemo: { at: number; plan: Promise<BoatPlan> } | undefined;
 
 /** `boat limits --json`, cached for an hour in memory and in the cache dir: it costs a round trip on a slow link. */
@@ -228,16 +231,46 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     });
   }
 
+  /** The account's saved snapshots by name, with boat's status for each: "ready" once new sandboxes can start from it. */
+  async function savedSnapshots(): Promise<Map<string, string>> {
+    const listed = findKey(jsonValues(await boat(["snapshots", "--limit", "1", "--json"], { quiet: true }))[0], "named");
+    return new Map((Array.isArray(listed) ? listed as unknown[] : []).flatMap((saved) => {
+      const snapshot = findKey(saved, "name");
+      return typeof snapshot === "string" ? [[snapshot, String(findKey(saved, "status") ?? "")] as const] : [];
+    }));
+  }
+
+  /** Saves the sandbox under `snapshot` and waits until new sandboxes can start from it, so an image is recorded only once it is usable. */
+  async function saveSnapshot(box: Box, snapshot: string) {
+    await boat(["snapshot", box.name, snapshot], { quiet: true });
+    for (let waited = 0; ; waited += 5000) {
+      const status = (await savedSnapshots()).get(snapshot);
+      if (status === "ready") return;
+      if (status !== undefined && /fail|error|delet/i.test(status)) throw new Error(`boat snapshot ${snapshot}: ${status}`);
+      if (waited >= SNAPSHOT_READY_MS) throw new Error(`boat snapshot ${snapshot} was not ready after ${SNAPSHOT_READY_MS / 60_000} minutes (${status ?? "not listed"})`);
+      await sleep(5000);
+    }
+  }
+
   async function create(want: BoxWant): Promise<Sandbox> {
-    const entry = loadMachine().providers[name];
-    const template = entry?.kind === "boat" ? entry.templates?.[want.worktree.repoKey] : undefined;
+    let image = imageOf(loadMachine(), name, want.worktree.repoKey)?.name;
     const label = `vs ${path.basename(want.worktree.path)} ${want.worktree.key.slice(-10)}`;
     // Plans refuse some sizes (xlarge needs $100/month, trials stop at default): step down until boat accepts one.
     const types = boatTypesToTry(boatTypeFor(want.memoryBytes, want.cpus, config.maxType), (await boatPlan()).available);
     for (const type of types) {
       const spec = BOAT_TYPES[rank(type)]!;
-      note(`creating boat sandbox (${type}: ${spec.cpus} vCPU, ${spec.memoryGb} GB${spec.rate ? `, ${spec.rate}x rate` : ""}${template ? `, from ${template}` : ""})`);
-      const result = await runBoat(["new", "--type", type, "--name", label, "--ttl", String(ttlSeconds), ...(template ? ["--from", template] : []), "--json"], { quiet: true });
+      const make = (from: string | undefined) => {
+        note(`creating boat sandbox (${type}: ${spec.cpus} vCPU, ${spec.memoryGb} GB${spec.rate ? `, ${spec.rate}x rate` : ""}${from ? `, from ${from}` : ""})`);
+        return runBoat(["new", "--type", type, "--name", label, "--ttl", String(ttlSeconds), ...(from ? ["--from", from] : []), "--json"], { quiet: true });
+      };
+      let result = await make(image);
+      // An image another machine replaced, or someone removed: a plain sandbox works, and the next green run saves a new image.
+      if (result.code !== 0 && image && !(await savedSnapshots().catch(() => new Map([[image, ""]]))).has(image)) {
+        note(`the image ${image} no longer exists (${failure(result)}); starting without one`);
+        await recordImage(name, want.worktree.repoKey, null, image);
+        image = undefined;
+        result = await make(image);
+      }
       if (result.code !== 0) {
         if (type !== types.at(-1)) { note(`boat refused ${type}: ${failure(result)}`); continue; }
         throw new Error(`boat new: ${failure(result)}`);
@@ -313,18 +346,10 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     },
     async stop(id) { await boat(["stop", id, "--yes"]); },
     async destroy(id) { await boat(["delete", id, "--yes"]); },
-    async saveTemplate(box, worktree) {
-      const template = `vs-${worktree.repoKey}`.slice(0, 60);
-      await boat(["snapshot", box.name, template]);
-      await withLocalLock("machine-config", () => {
-        const machine = loadMachine();
-        const entry = machine.providers[name];
-        if (entry?.kind === "boat") {
-          entry.templates = { ...entry.templates, [worktree.repoKey]: template };
-          saveMachine(machine);
-        }
-      });
-      return template;
+    images: {
+      save: saveSnapshot,
+      async remove(snapshot) { await boat(["snapshot", "rm", snapshot], { quiet: true }); },
+      async list() { return [...(await savedSnapshots()).keys()]; },
     },
   };
 }

@@ -6,13 +6,15 @@ import os from "node:os";
 import path from "node:path";
 import { zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { OLDER_IMAGE, type BoxFacts } from "../adopt.ts";
 import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, forgetOldState, gcDepot, openDepot, upkeep } from "../depot.ts";
+import { afterRun, debt, describeImage, imageName, imageOf, saveDue, saveImage, type ImageDebt, type ImageFacts } from "../image.ts";
 import { bootId, judge, keepOn, openJournal, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { withLock, withLockBy } from "../lock.ts";
-import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
+import { digest, EXIT_UNAVAILABLE, findWorktree, loadMachine, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger, type PackRemote } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
@@ -710,6 +712,82 @@ describe("run links", () => {
     expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "failed", exitCode: 127 });
     first.send({ t: "bye" }, 2);
     await first.closed;
+  }, 300_000);
+
+  /** One of the box agent's one-shot commands (`adopt`, `seal`), as the client runs them over ssh. */
+  const onBox = (home: string, ...args: string[]): unknown =>
+    JSON.parse(execFileSync(process.execPath, [BOX, ...args], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
+
+  it("says after each run what the box holds, seals it only when nothing is still writing, and has a box that woke as a copy of it keep the depot, the repository and the provision record while it drops the other worktree, every run and the saved box's claims on the ledger, also when it was stopped midway", async () => {
+    const entry = "simulate-0123456789abcdef01234567.json.zst";
+    const { home, bare, request, worktree } = boxFor(`mkdir -p .spec-cache && echo s > .spec-cache/${entry}; ${GATE}`, ["touch setup-ran"]);
+    const seal = (key: string) => onBox(home, "seal", "bx-a", "r", key, process.versions.node, home);
+    const adopt = (name: string) => onBox(home, "adopt", name, "k2");
+    const depot = path.join(home, ".vibestack-depot");
+    const refs = () => git(bare, "for-each-ref", "--format=%(refname)", "refs/vs/").split("\n").map((ref) => ref.split("/")[2]);
+    expect(onBox(home, "adopt", "bx-a", "k")).toEqual({ from: null, removed: [] });
+
+    const first = await startRun(home, "img-1", request);
+    await until(() => (fs.existsSync(path.join(worktree, ".spec-cache", entry)) ? true : undefined), "the check to write its result");
+    expect(seal("k")).toEqual({ facts: null, busy: 1 });
+    fs.writeFileSync(path.join(worktree, "go"), "");
+    const exit = await until(() => first.find("exit"), "the exit frame");
+    // Its client never collects it: the result waits on the saved box, and would in a copy.
+    first.child.kill("SIGKILL");
+    await until(() => (owned(home, "img-1") ? undefined : true), "the check's owner to leave");
+    const second = await finish(home, "img-2", { ...request, key: "k2", worktree: path.join(home, "wt2"), argv: ["sh", "-c", `test -f .spec-cache/${entry}`] });
+    const facts = { setup: expect.stringMatching(/^[0-9a-f]{24}$/) as string, provision: "", node: process.versions.node, specResults: 1, depot };
+    expect([exit.frame.t === "exit" && exit.frame.record.facts, second.record]).toEqual([facts, expect.objectContaining({ exitCode: 0, facts })]);
+    expect(seal("k2")).toEqual({ busy: 0, facts: second.record!.facts });
+
+    const pack = { sha256: "c".repeat(64), bytes: 9, entries: 1, at: "2026-11-30T00:00:00.000Z" };
+    write(depot, "spec/r/ledger.json", JSON.stringify({ imported: { ["d".repeat(64)]: "2026-11-29T00:00:00.000Z" }, published: [pack], fresh: [`.spec-cache/${entry}`], box: "bx-a" }));
+    write(depot, "provisioned/r.json", JSON.stringify({ commands: "c", locks: ["l"], tools: [".quint/x", "dpkg 1 2"], at: "2026-11-30T00:00:00.000Z" }));
+    expect([fs.readdirSync(path.join(home, ".vibestack", "state")).sort(), runsLeft(home).includes("img-1"), [...new Set(refs())].sort()]).toEqual([["k", "k2"], true, ["k", "k2"]]);
+
+    expect(adopt("bx-b")).toEqual({ from: "bx-a", removed: [worktree] });
+    const left = () => ({
+      state: fs.readdirSync(path.join(home, ".vibestack", "state")), worktrees: [fs.existsSync(worktree), read(path.join(home, "wt2"), `.spec-cache/${entry}`)],
+      runs: runsLeft(home), refs: [...new Set(refs())], pool: fs.readdirSync(path.join(depot, "spec", "r", ".spec-cache")), provisioned: fs.existsSync(path.join(depot, "provisioned", "r.json")),
+      ledger: JSON.parse(read(depot, "spec/r/ledger.json")) as Record<string, unknown>,
+    });
+    const adopted = {
+      state: ["k2"], worktrees: [false, "s\n"], runs: [], refs: ["k2"], pool: [entry], provisioned: true,
+      ledger: { imported: { ["d".repeat(64)]: "2026-11-29T00:00:00.000Z", [pack.sha256]: expect.stringMatching(/^20/) as string }, published: [], fresh: [], box: "bx-a" },
+    };
+    expect(left()).toEqual(adopted);
+    expect([adopt("bx-b"), seal("k2")]).toEqual([{ from: null, removed: [] }, { busy: 0, facts: { ...second.record!.facts, provision: expect.stringMatching(/^[0-9a-f]{24}$/) as string } }]);
+
+    // Stopped before it recorded its name: what the saved box left is still there, and the next call finishes.
+    write(home, ".vibestack/box", "bx-a");
+    write(home, "vs/k3/a.txt", "a\n");
+    write(home, ".vibestack/state/k3/owned", path.join(home, "vs", "k3"));
+    write(home, ".vibestack/runs/old-1/job.json", JSON.stringify({ s: "finished", startedAt: 1, at: 2, exitCode: 0, info: { job: jobKey("9"), key: "k2", cwd: "", script: null, argv: ["true"], tree: request.tree, kind: "result", client: "c" } } satisfies JobState));
+    write(home, `.vibestack/runs/by-job/${jobKey("9")}`, "old-1");
+    expect([adopt("bx-b"), left(), read(home, ".vibestack/box")]).toEqual([{ from: "bx-a", removed: [path.join(home, "vs", "k3")] }, adopted, "bx-b"]);
+
+    // A box that never recorded a name and holds only its own worktree is no copy: it keeps everything.
+    fs.rmSync(path.join(home, ".vibestack", "box"));
+    expect([adopt("bx-c"), left(), read(home, ".vibestack/box")]).toEqual([{ from: null, removed: [] }, adopted, "bx-c"]);
+
+    // A copy of an image saved before boxes recorded their names, which then served its own worktree for a while: the
+    // other worktree, its runs and the saved box's packs go; this worktree's runs and the results it has yet to publish stay.
+    fs.rmSync(path.join(home, ".vibestack", "box"));
+    write(home, "vs/k4/a.txt", "a\n");
+    write(home, ".vibestack/state/k4/owned", path.join(home, "vs", "k4"));
+    const finished = (runId: string, seed: string, key: string) => {
+      write(home, `.vibestack/runs/${runId}/job.json`, JSON.stringify({ s: "finished", startedAt: 1, at: 2, exitCode: 0, info: { job: jobKey(seed), key, cwd: "", script: null, argv: ["true"], tree: request.tree, kind: "result", client: "c" } } satisfies JobState));
+      write(home, `.vibestack/runs/by-job/${jobKey(seed)}`, runId);
+    };
+    finished("own-1", "a", "k2");
+    finished("old-2", "b", "k4");
+    const pack2 = { ...pack, sha256: "e".repeat(64) };
+    write(depot, "spec/r/ledger.json", JSON.stringify({ imported: {}, published: [pack2], fresh: [`.spec-cache/${entry}`] }));
+    expect([adopt("bx-d"), left(), read(home, ".vibestack/box")]).toEqual([{ from: OLDER_IMAGE, removed: [path.join(home, "vs", "k4")] }, {
+      ...adopted, runs: ["own-1", jobKey("a")],
+      ledger: { imported: { [pack2.sha256]: expect.stringMatching(/^20/) as string }, published: [], fresh: [`.spec-cache/${entry}`] },
+    }, "bx-d"]);
+
   }, 300_000);
 
   it("brings outputs back once, and a run's outputs survive the pruning of older runs", async () => {
@@ -1844,6 +1922,240 @@ echo '{"sandbox":{"id":"bx_1","state":"'$state'","type":"large","sshEndpoint":"b
     expect(normalizeOrigin("https://x-access-token:abc@github.com/a/b.git")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
     expect(normalizeOrigin("ssh://git@github.com/a/b")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
   });
+});
+
+describe("images", () => {
+  const MINUTE = 60_000, HOUR = 60 * MINUTE;
+  const now = Date.parse("2026-12-02T12:00:00.000Z");
+  const box: BoxFacts = { setup: "s1", provision: "p1", node: "26.13.1", specResults: 2000, depot: "/Users/me/.vibestack-depot" };
+  const image = (changed: Partial<ImageFacts> = {}): ImageFacts => ({ name: "vs-r-1", savedAt: new Date(now - HOUR).toISOString(), ...box, ...changed });
+
+  it("calls an image stale when there is none, when it has no facts, when Node, setup or provision differ, when the box holds 500 more spec results or a fifth more, and after three days", () => {
+    const fresh: ImageDebt = { kind: "fresh" };
+    const stale = (why: Extract<ImageDebt, { kind: "stale" }>["why"]): ImageDebt => ({ kind: "stale", why });
+    const table: [ImageFacts | null, BoxFacts, ImageDebt][] = [
+      [null, box, stale("none")],
+      [image({ savedAt: "", setup: "", provision: "", node: "", specResults: 0 }), box, stale("unknown")],
+      [image(), box, fresh],
+      [image({ node: "26.12.0" }), box, stale("node")],
+      [image({ setup: "s0" }), box, stale("setup")],
+      [image({ provision: "p0" }), box, stale("provision")],
+      [image({ specResults: 9500 }), { ...box, specResults: 10_000 }, stale("spec")],
+      [image({ specResults: 9501 }), { ...box, specResults: 10_000 }, fresh],
+      [image({ specResults: 100 }), { ...box, specResults: 121 }, stale("spec")],
+      [image({ specResults: 100 }), { ...box, specResults: 120 }, fresh],
+      [image({ specResults: 0 }), { ...box, specResults: 0 }, fresh],
+      [image({ specResults: 3000 }), box, fresh],
+      [image({ savedAt: new Date(now - 72 * HOUR).toISOString() }), box, fresh],
+      [image({ savedAt: new Date(now - 72 * HOUR - 1).toISOString() }), box, stale("age")],
+    ];
+    expect(table.map(([saved, held]) => debt(saved, held, now))).toEqual(table.map(([, , due]) => due));
+  });
+
+  it("saves a stale image at most every six hours, and never replaces an image whose depot new boxes can use by one from a box that keeps its depot elsewhere", () => {
+    const elsewhere = "/home/user/.vibestack/depot";
+    const old = (hours: number, changed: Partial<ImageFacts> = {}) => image({ setup: "s0", savedAt: new Date(now - hours * HOUR).toISOString(), ...changed });
+    const table: [ImageFacts | null, BoxFacts, string | null][] = [
+      [null, box, "none"],
+      [null, { ...box, depot: elsewhere }, "none"],
+      [image(), box, null],
+      [image({ savedAt: "" }), box, "unknown"],
+      [old(5.9), box, null],
+      [old(6), box, "setup"],
+      [old(80, { setup: box.setup }), box, "age"],
+      [old(6), { ...box, depot: elsewhere }, null],
+      [old(6, { depot: elsewhere }), box, "setup"],
+      [old(6, { depot: elsewhere }), { ...box, depot: elsewhere }, "setup"],
+    ];
+    expect(table.map(([saved, held]) => saveDue(saved, held, now, "/Users/me"))).toEqual(table.map(([, , why]) => why));
+  });
+
+  it("starts a save after a green run when the image is behind, not within an hour of one that started or failed nor within six hours of one that worked; says a failed save once and keeps the image before it; removes an image only once its replacement is recorded", async () => {
+    const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"));
+    dirs.push(laptop);
+    vi.stubEnv("XDG_CONFIG_HOME", path.join(laptop, "config"));
+    vi.stubEnv("XDG_CACHE_HOME", path.join(laptop, "cache"));
+    const configure = (templates: Record<string, unknown>) => write(laptop, "config/vibestack/remote.json", JSON.stringify({ defaultProvider: "boat", providers: { boat: { kind: "boat", idleMinutes: 20, templates } } }));
+    configure({ other: "vs-other" });
+    const worktree = { path: "/w", gitDir: "/w/.git", commonDir: "/w/.git", repoKey: "r", key: "k", origin: null };
+    const held: BoxFacts = { ...box, depot: path.join(os.homedir(), ".vibestack-depot") };
+    const more: BoxFacts = { ...held, specResults: held.specResults + 600 };
+    const stored: string[] = [];
+    const calls: string[] = [];
+    let failing = false;
+    const provider = {
+      name: "boat",
+      images: {
+        save: (_box: unknown, name: string) => {
+          if (failing) return Promise.reject(new Error("boat snapshot: all 10 saved snapshots are in use\nsee boat billing"));
+          stored.push(name);
+          calls.push(`save ${name}`);
+          return Promise.resolve();
+        },
+        remove: (name: string) => { stored.splice(stored.indexOf(name), 1); calls.push(`remove ${name}`); return Promise.resolve(); },
+        list: () => Promise.resolve([...stored]),
+      },
+    };
+    let clock = now;
+    let started = 0;
+    const greenRun = (facts: BoxFacts) => {
+      const said: string[] = [];
+      const before = started;
+      afterRun({ provider, worktree, facts, say: (text) => said.push(text), now: clock, start: () => { started++; } });
+      return { started: started - before, said };
+    };
+    const target = { name: "bx_1", ssh: { host: "", port: null, user: null, identityFile: null, hostKeyAlias: null, knownHostsFile: null } };
+    const save = (facts: BoxFacts | null, force = false) => saveImage({
+      provider, worktree, force, now: () => clock, seal: () => Promise.resolve({ box: target, sealed: facts ? { facts, busy: 0 } : { facts: null, busy: 2 } }),
+    });
+    const recorded = () => imageOf(loadMachine(), "boat", "r");
+    const quiet = { started: 0, said: [] };
+    try {
+      expect(greenRun(held)).toEqual({ started: 1, said: [expect.stringContaining("saving this box as the repository's image in the background (it has none yet)")] });
+      clock += 10 * MINUTE;
+      expect(greenRun(held)).toEqual(quiet);
+      failing = true;
+      await expect(save(held)).rejects.toThrow(/all 10 saved snapshots/);
+      clock += 10 * MINUTE;
+      expect([recorded(), greenRun(held)]).toEqual([null, { started: 0, said: [expect.stringContaining("failed 10m ago: boat snapshot: all 10 saved snapshots are in use. New boxes start from nothing")] }]);
+      clock += 10 * MINUTE;
+      expect([greenRun(held), describeImage("boat", worktree, clock)]).toEqual([quiet, { line: expect.stringContaining("none yet") as string, failure: expect.stringContaining("failed 20m ago: boat snapshot: all 10") as string }]);
+      clock += 41 * MINUTE;
+      expect(greenRun(held).started).toBe(1);
+
+      failing = false;
+      const first = imageName("r", clock);
+      expect(await save(held)).toMatchObject({ kind: "saved", replaced: null, image: { name: first } });
+      expect([recorded(), stored, imageOf(loadMachine(), "boat", "other")?.name, describeImage("boat", worktree, clock).failure])
+        .toEqual([{ name: first, savedAt: new Date(clock).toISOString(), ...held }, [first], "vs-other", null]);
+      clock += 2 * HOUR;
+      expect([greenRun(held), greenRun(more), describeImage("boat", worktree, clock).line]).toEqual([quiet, quiet, expect.stringContaining("saved 2h ago; behind (this box holds 600 more spec results)")]);
+      clock += 4 * HOUR + MINUTE;
+      expect(greenRun(more)).toEqual({ started: 1, said: [expect.stringContaining("(this box holds 600 more spec results)")] });
+
+      failing = true;
+      await expect(save(more)).rejects.toThrow();
+      expect([recorded()?.name, stored]).toEqual([first, [first]]);
+      failing = false;
+      clock += 61 * MINUTE;
+      const second = imageName("r", clock);
+      expect(await save(more)).toMatchObject({ kind: "saved", replaced: first });
+      expect([recorded(), stored, calls.slice(-2)]).toEqual([{ name: second, savedAt: new Date(clock).toISOString(), ...more }, [second], [`save ${second}`, `remove ${first}`]]);
+      expect(await save(more)).toEqual({ kind: "fresh", image: recorded() });
+      clock += MINUTE;
+      expect([await save(more, true), stored]).toEqual([expect.objectContaining({ kind: "saved", replaced: second }), [imageName("r", clock)]]);
+      expect([await save(null, true), greenRun({ ...more, node: "27.0.0" })]).toEqual([{ kind: "busy", jobs: 2 }, quiet]);
+
+      // An image saved before images had facts is replaced after the next green run, and removed once the new one is recorded.
+      configure({ r: "vs-r" });
+      stored.splice(0, stored.length, "vs-r");
+      clock += 11 * MINUTE;
+      expect(greenRun(more)).toEqual({ started: 1, said: [expect.stringContaining("(it was saved by an older vibestack)")] });
+      expect([await save(more), stored, recorded()?.name]).toEqual([expect.objectContaining({ kind: "saved", replaced: "vs-r" }), [imageName("r", clock)], imageName("r", clock)]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  // The real client and box agent, with `boat` and `ssh` replaced by programs for which one directory (and the depot beside it) is every sandbox's disk: a snapshot archives it, and a sandbox made from one starts as that archive.
+  it("saves a box as the repository's image after its first green run; a new worktree's sandbox starts from it with the image's spec results and none of its worktrees; a sandbox whose image is gone starts without one and forgets it", async () => {
+    const laptop = fs.mkdtempSync("/tmp/vsl-");
+    const home = fs.mkdtempSync("/tmp/vsb-");
+    dirs.push(laptop, home);
+    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], provision: [], node: process.versions.node } }) });
+    write(dir, ".git/vibestack-remote.json", "{}");
+    const config = path.join(laptop, ".config", "vibestack", "remote.json");
+    write(laptop, ".config/vibestack/remote.json", JSON.stringify({ defaultProvider: "boat", providers: { boat: { kind: "boat" } }, homeFiles: [] }));
+    const depot = path.join(laptop, ".vibestack-depot");
+    const script = (name: string, body: string) => { write(laptop, `bin/${name}`, body); fs.chmodSync(path.join(laptop, "bin", name), 0o755); };
+    script("ssh", `#!/bin/sh
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -O) exit 0 ;;
+    -o|-p|-i|-L) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+shift
+case "$*" in "bash -s -- "*) cat > /dev/null; exit 0 ;; esac
+cd "${home}" && HOME="${home}" exec sh -c "$*"
+`);
+    script("boat", `#!/bin/sh
+state="${laptop}/boat"
+mkdir -p "$state/snaps"
+echo "$*" >> "$state/calls"
+empty() { mkdir -p "${depot}"; find "${home}" "${depot}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +; }
+case "$1" in
+  limits) echo '{"machineTypes":[{"type":"small","available":true},{"type":"default","available":true},{"type":"large","available":true}]}' ;;
+  new)
+    from=""
+    while [ $# -gt 0 ]; do [ "$1" = --from ] && from="$2"; shift; done
+    if [ -n "$from" ]; then
+      [ -f "$state/snaps/$from.tar" ] || { echo '{"error":"saved snapshot not found"}'; exit 1; }
+      empty
+      tar -xf "$state/snaps/$from.tar" -C "${home}" && tar -xf "$state/snaps/$from.depot" -C "${depot}"
+    else
+      empty
+      mkdir -p "${home}/.vibestack/node/bin" && ln -s "${process.execPath}" "${home}/.vibestack/node/bin/node"
+    fi
+    n=$(($(cat "$state/n" 2>/dev/null || echo 0) + 1))
+    echo $n > "$state/n"
+    echo "{\\"event\\":\\"ready\\",\\"id\\":\\"bx_$n\\"}" ;;
+  info) echo "{\\"sandbox\\":{\\"id\\":\\"$2\\",\\"state\\":\\"running\\",\\"type\\":\\"large\\",\\"ip\\":\\"127.0.0.1\\"}}" ;;
+  snapshot)
+    if [ "$2" = rm ]; then rm -f "$state/snaps/$3.tar" "$state/snaps/$3.depot"
+    else tar -cf "$state/snaps/$3.depot" -C "${depot}" . && { tar -cf "$state/snaps/$3.tar" -C "${home}" . 2>/dev/null || true; } && touch "$state/snaps/$3.pending"
+    fi ;;
+  snapshots)
+    printf '{"named":['
+    sep=""
+    for f in "$state"/snaps/*.tar; do
+      [ -f "$f" ] || continue
+      status=ready
+      if [ -f "\${f%.tar}.pending" ]; then status=pending; rm -f "\${f%.tar}.pending"; fi
+      printf '%s{"name":"%s","status":"%s"}' "$sep" "$(basename "$f" .tar)" "$status"; sep=","
+    done
+    echo ']}' ;;
+esac
+`);
+    const client = async (cwd: string, command: string) => {
+      const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), "exec", "vsr", "sh", "-c", command], {
+        cwd, stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}` },
+      });
+      let out = "", err = "";
+      child.stdout.on("data", (chunk: Buffer) => { out += chunk.toString(); });
+      child.stderr.on("data", (chunk: Buffer) => { err += chunk.toString(); });
+      return { code: await new Promise<number | null>((resolve) => child.on("close", resolve)), out, err };
+    };
+    const recorded = () => {
+      const [saved] = Object.values((JSON.parse(fs.readFileSync(config, "utf8")) as { providers: { boat: { templates?: Record<string, ImageFacts> } } }).providers.boat.templates ?? {});
+      return saved;
+    };
+    const boatCalls = () => read(laptop, "boat/calls").split("\n");
+    const worktreeAt = (name: string) => { git(dir, "worktree", "add", "-q", "--detach", path.join(laptop, name)); return path.join(laptop, name); };
+    const entry = "simulate-0123456789abcdef01234567.json.zst";
+
+    const first = await client(dir, `mkdir -p .spec-cache && echo r > .spec-cache/${entry}`);
+    expect(first).toMatchObject({ code: 0, err: expect.stringContaining("saving this box as the repository's image in the background (it has none yet)") as string });
+    const saved = await until(recorded, "the image to be recorded");
+    expect(saved).toEqual({ name: expect.stringMatching(/^vs-.+-[0-9a-z]+$/) as string, savedAt: expect.any(String) as string, setup: "", provision: "", node: process.versions.node, specResults: 1, depot });
+    // Recorded once boat lists it ready, not when `boat snapshot` returns.
+    const calls = boatCalls();
+    expect(calls.slice(calls.indexOf(`snapshot bx_1 ${saved.name}`)).filter((call) => call.startsWith("snapshots ")).length).toBe(2);
+
+    const second = await client(worktreeAt("w2"), `cat .spec-cache/${entry}`);
+    expect(second).toMatchObject({ code: 0, out: "r\n", err: expect.stringContaining("box bx_2 started as a copy of bx_1: kept its depot, repositories and tools, removed 1 worktree and its runs") as string });
+    expect(second.err).not.toContain("saving this box");
+    expect([boatCalls().some((call) => call.startsWith("new ") && call.includes(`--from ${saved.name}`)), fs.readdirSync(path.join(home, "vs")), fs.readdirSync(path.join(home, ".vibestack", "state"))])
+      .toEqual([true, [expect.stringMatching(/^w2-/)], [expect.stringMatching(/^w2-/)]]);
+
+    for (const file of fs.readdirSync(path.join(laptop, "boat", "snaps"))) fs.rmSync(path.join(laptop, "boat", "snaps", file));
+    const third = await client(worktreeAt("w3"), `test ! -e .spec-cache/${entry} && echo cold`);
+    expect(third).toMatchObject({ code: 0, out: "cold\n", err: expect.stringContaining(`the image ${saved.name} no longer exists (saved snapshot not found); starting without one`) as string });
+    expect(recorded()).toBeUndefined();
+  }, 300_000);
 });
 
 describe("depot", () => {
