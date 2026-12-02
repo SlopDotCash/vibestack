@@ -2902,14 +2902,14 @@ pure val amountValues = Set(0, 1)`;
       const signed = await run(counted, "reviews");
       assert.deepEqual(signed.failed, [], signed.text);
       assert.equal(fs.readFileSync(ran, "utf8").length, 1, "accept reuses the driver run the check remembered");
-      fs.writeFileSync(path.join(counted, "src/app.vibe"), read("src/app.vibe", counted).replace("{ type Order,", "{ type Event, type Order,").replace("const event = try decodeEvent(input)", "const event = input as Event"));
+      fs.writeFileSync(path.join(counted, "src/app.vibe"), read("src/app.vibe", counted).replace("try send(id, try decodeEvent(input), by)", "try send(id, input as Event, by)"));
       assert.deepEqual([await driverRuns(), await driverRuns()], [2, 3]);
     };
     const [oracle, unchecked, scaffolded] = await Promise.all([
       // Values of the generated module, imported or re-exported, would compare the spec with itself; its types are the contract.
       run(oracleRoot),
       // A book that takes its input on trust: the probes send each kind of event malformed.
-      run(copyOfProject("src/app.vibe", (s) => s.replace("{ type Order,", "{ type Event, type Order,").replace("const event = try decodeEvent(input)", "const event = input as Event"))),
+      run(copyOfProject("src/app.vibe", (s) => s.replace("try send(id, try decodeEvent(input), by)", "try send(id, input as Event, by)"))),
       run(missing),
       runWatchCase(),
       runCountedCase(),
