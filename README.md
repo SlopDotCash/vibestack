@@ -173,7 +173,7 @@ pnpm cli device --ios
 pnpm cli device --android
 ```
 
-`pnpm dev` keeps the app on `localhost`. Studio's App drawer finds the app where a dev server of the project answers on this computer (on Vite's ports 5173 to 5192, whoever started it, or where Studio started it) and shows how a device opens it: while it answers on the network, as under `pnpm cli device`, its address and a QR code; otherwise the `pnpm cli device` commands for a phone, the iOS Simulator and an Android emulator. While the app is on the network, the simulator commands reuse that server. Studio never puts the app on the network itself.
+`pnpm dev` keeps the app on `localhost`. Studio's App drawer finds the app where a dev server of the project answers on this computer (on Vite's ports 5173 to 5192, whoever started it, or where Studio started it), looking when the drawer opens, when Studio starts or stops the app, and when you ask it to look again, and shows how a device opens it: while it answers on the network, as under `pnpm cli device`, its address and a QR code; otherwise the `pnpm cli device` commands for a phone, the iOS Simulator and an Android emulator. While the app is on the network over http, the simulator commands reuse that server; over https they start one of their own on `127.0.0.1`. Studio never puts the app on the network itself.
 
 Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. Started again while that Studio still answers, as by a second `pnpm dev`, it shows and opens that address and starts no second one. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
 

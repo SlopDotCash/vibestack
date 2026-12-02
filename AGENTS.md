@@ -76,8 +76,9 @@ The spec format, naming rules and everything the tools accept are in
   update that `src/main.tsx` takes without running again, so the page
   neither reloads nor loses what was typed; that was checked in desktop
   Chromium, not yet in a simulator or emulator. Studio's App drawer shows
-  the same: the app's network address and QR code while it answers there,
-  else these commands; `pnpm dev` keeps the app on `localhost`. The drawer
+  the same: while the app answers on the network, its address, QR code, and
+  the simulator and emulator commands that reuse that server; otherwise these
+  `pnpm cli device` commands. `pnpm dev` keeps the app on `localhost`. The drawer
   was seen only in desktop Chromium: no device has opened the app from its
   QR code or its commands.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /

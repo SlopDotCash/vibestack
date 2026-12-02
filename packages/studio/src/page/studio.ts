@@ -181,19 +181,25 @@ export function setAllStoriesOpen(spec: Working, open: boolean) {
 export function setDrawer(open: boolean) {
   S.drawer = open;
   if (open) findDevice();
+  else S.device = undefined;
   redraw();
 }
 
 let deviceAsked = 0;
 
-/** Ask the server where a device opens the app now, keeping only the answer to the latest question. */
-function findDevice() {
+/** Ask the server where a device opens the app now, showing nothing of an earlier answer and keeping only the latest one. */
+export function findDevice() {
   const asked = ++deviceAsked;
+  S.device = undefined;
+  redraw();
   (api("device") as Promise<DeviceView>).then((device) => {
     if (asked !== deviceAsked) return;
     S.device = device;
     redraw();
-  }, (e: Error) => toast(e.message));
+  }, (e: Error) => {
+    if (asked !== deviceAsked) return;
+    toast(e.message);
+  });
 }
 
 export function setCmdOpen(open: boolean) {

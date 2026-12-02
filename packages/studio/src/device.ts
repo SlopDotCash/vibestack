@@ -1,6 +1,7 @@
 // spec/index.md, "Story: Preview the app"
 import fs from "node:fs";
 import path from "node:path";
+import { encode } from "uqr";
 import { EXPOSURE, accepts, appDirAt, lanAddresses } from "../../vibestack/src/device.ts";
 import { packageScripts } from "../../vibestack/src/util.ts";
 
@@ -14,9 +15,18 @@ export interface DeviceView {
   /** The app on this computer, when one of the project's apps answers here. */
   readonly local?: string;
   /** The app on this computer's networks, when it answers there: a phone on the same Wi-Fi opens the first. */
-  readonly network?: { readonly urls: NonEmpty<string>; readonly warning: string };
-  /** What serves the app to each device, when the project has `pnpm cli`: a phone's only while it is not on the network, and a simulator's on the server already there while it is. */
+  readonly network?: { readonly urls: NonEmpty<string>; readonly warning: string; readonly qr: QrCode };
+  /** What serves the app to each device, when the project has `pnpm cli` and an app it can name: a phone's only while it is not on the network, and a simulator's on the server already there while that one is served over http. */
   readonly commands: readonly DeviceCommand[];
+}
+
+/** The first network address as a QR code: its width in modules, and an SVG path that draws its dark ones. */
+export interface QrCode { readonly size: number; readonly modules: string }
+
+/** `text` as a QR code with a two-module border. */
+function qrCodeOf(text: string): QrCode {
+  const { data, size } = encode(text, { border: 2 });
+  return { size, modules: data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${String(x)} ${String(y)}h1v1h-1z`] : []))).join("") };
 }
 
 interface Served { readonly dir: string; readonly local: string; readonly network: readonly string[] }
@@ -25,6 +35,7 @@ const VITE_PORT = 5173;
 const PORTS_TRIED = 20;
 const DEFAULT_APP = "apps/app";
 
+const shellWord = (word: string) => (/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 const realDir = (dir: string) => { try { return fs.realpathSync(dir); } catch { return undefined; } };
 const inside = (root: string, dir: string) => { const relative = path.relative(root, dir); return !path.isAbsolute(relative) && relative.split(path.sep)[0] !== ".."; };
 
@@ -50,10 +61,11 @@ export async function deviceView(project: string, started?: string): Promise<Dev
   const shared = found.find((served) => served.network.length > 0);
   const app = found.find((served) => served.network.length === 0) ?? shared;
   const served = shared ?? app;
-  const named = served === undefined ? DEFAULT_APP : path.relative(root, served.dir) || ".";
-  const chosen = named === DEFAULT_APP ? "" : ` --app ${named}`;
-  const simulated = shared === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port ${new URL(shared.local).port}`;
-  const commands: DeviceCommand[] = packageScripts(root).cli === undefined ? [] : [
+  const named = served === undefined ? (fs.existsSync(path.join(root, DEFAULT_APP, "package.json")) ? DEFAULT_APP : undefined) : path.relative(root, served.dir) || ".";
+  const reusable = shared !== undefined && new URL(shared.local).protocol === "http:";
+  const chosen = named === undefined || named === DEFAULT_APP ? "" : ` --app ${shellWord(named)}`;
+  const simulated = reusable ? `${chosen} --port ${new URL(shared.local).port}` : ` --host 127.0.0.1${chosen}`;
+  const commands: DeviceCommand[] = named === undefined || packageScripts(root).cli === undefined ? [] : [
     ...(shared === undefined ? [{ device: "phone" as const, command: `pnpm cli device${chosen}` }] : []),
     ...(process.platform === "darwin" ? [{ device: "ios" as const, command: `pnpm cli device --ios${simulated}` }] : []),
     { device: "android", command: `pnpm cli device --android${simulated}` },
@@ -61,7 +73,7 @@ export async function deviceView(project: string, started?: string): Promise<Dev
   const [first, ...more] = shared?.network ?? [];
   return {
     ...(app === undefined ? {} : { local: app.local }),
-    ...(first === undefined ? {} : { network: { urls: [first, ...more], warning: EXPOSURE } }),
+    ...(first === undefined ? {} : { network: { urls: [first, ...more], warning: EXPOSURE, qr: qrCodeOf(first) } }),
     commands,
   };
 }
