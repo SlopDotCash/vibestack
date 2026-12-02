@@ -339,7 +339,8 @@ The project commits what it needs, never where it runs:
     "include": ["**/.env", "**/.dev.vars"],
     "outputs": ["gen/**", "**/gen/**"],
     "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
-    "provision": ["pnpm exec vibestack doctor --install-dafny"]
+    "provision": ["pnpm exec vibestack doctor --install-dafny"],
+    "start": ["pnpm db:up"]
   }
 }
 ```
@@ -347,11 +348,17 @@ The project commits what it needs, never where it runs:
 `setup` (default: a frozen, offline-preferred pnpm install) runs on the box step by step:
 a worktree runs only the commands it has not yet run against the current lockfile and
 `setupInputs` (files inside submodules included), so appending a command runs just that
-one. `provision` runs when its commands change, when it has not run against those setup
-inputs, or when a tool it installed is gone; otherwise the box prints `provision: up to
-date`. Commands run on the exact Node `node` names (default 26.13.1). The worktrees of a
-box share one pnpm store, one Turbo cache per repository and every spec result
-(`.spec-cache` entries) any of them computed, so a new worktree starts warm. A command that is not watched stops after `timeoutMinutes` (default 360),
+one. `provision` installs what the box needs: it runs when its commands change, when it
+has not run against the lockfiles among `setupInputs`, or when a tool it installed is
+gone, and not again because the box stopped and resumed. `start` runs once per boot of
+the box in each worktree, after both: the commands that start what the project needs
+running, such as a local database, which no stop survives. An install command (`pnpm
+install`, `pnpm add`) is its own setup, and neither runs before it. Commands run on the
+exact Node `node` names (default 26.13.1). The worktrees of a box share one pnpm store,
+one Turbo cache per repository and every spec result (`.spec-cache` entries) any of them
+computed, so a new worktree starts warm, and a template carries all three to new boxes:
+one saved by an older vibestack holds none, so save a fresh one with `vibestack-remote
+template` after updating. A command that is not watched stops after `timeoutMinutes` (default 360),
 set per command for a long cold check. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
 `vibestack.json` wins over it. The other `vibestack-remote` commands:

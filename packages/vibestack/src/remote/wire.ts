@@ -88,7 +88,7 @@ export const PING_MS = 15_000;
 /** A run whose client has said nothing for this long is cancelled. */
 export const LEASE_MS = Number(process.env.VS_LEASE_MS ?? 240_000);
 
-export type Phase = "seeding" | "worktree" | "setup" | "provision" | "waiting";
+export type Phase = "seeding" | "worktree" | "setup" | "provision" | "start" | "waiting";
 
 export type FromBox =
   | { readonly t: "need"; readonly state: Sha; readonly repo: string }
@@ -145,7 +145,7 @@ function toBox(frame: Record<string, unknown>): ToBox {
   throw new Error(`unexpected frame from client: ${String(frame.t)}`);
 }
 
-const PHASES = new Set<string>(["seeding", "worktree", "setup", "provision", "waiting"]);
+const PHASES = new Set<string>(["seeding", "worktree", "setup", "provision", "start", "waiting"]);
 
 function fromBox(frame: Record<string, unknown>): FromBox {
   switch (frame.t) {

@@ -6,7 +6,7 @@
 // Layout on the box:
 //   ~/.vibestack/repos/<repoKey>.git     bare repository; every worktree of the repo shares its objects
 //   <same absolute path as the laptop>   the worktree (falls back to ~/vs/<key>)
-//   ~/.vibestack/state/<key>/            private snapshot index, setup record, owned path, lock
+//   ~/.vibestack/state/<key>/            private snapshot index, setup record, start mark, owned path, lock
 //   <laptop home>/.vibestack-depot       stores every worktree shares (depot.ts; else ~/.vibestack/depot)
 //   ~/.vibestack/reservations/<run>.json memory admission
 //   ~/.vibestack/runs.jsonl              one RunRecord per run
@@ -394,7 +394,7 @@ function askpassEnv(run: RunRequest): Record<string, string> {
 
 // ------------------------------------------------------------- setup
 
-/** Setup and provision commands get the run's limit, so an install cannot take the box down either. */
+/** Setup, provision and start commands get the run's limit, so an install cannot take the box down either. */
 function runShell(session: Session, command: string, cwd: string, env: NodeJS.ProcessEnv, limit: number): Promise<number> {
   return new Promise((resolve) => {
     if (session.cancelled) { resolve(130); return; }
@@ -649,7 +649,7 @@ async function serve(session: Session) {
   // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
   const setupEnv = { ...env, CI: env.CI ?? "true" };
   const setupCode = await prepare({
-    run, worktree: wt, stateDir, depot, say, stopped: () => session.cancelled,
+    run, worktree: wt, stateDir, depot, boot: bootId(), say, stopped: () => session.cancelled,
     shell: (command) => runShell(session, command, wt, setupEnv, limit),
     phase: (phase, detail) => send({ t: "phase", phase, detail }),
   });

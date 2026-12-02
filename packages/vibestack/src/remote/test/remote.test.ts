@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
 import { findWorktree, normalizeOrigin } from "../machine.ts";
-import { planSetup, provisionDue, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
+import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { around, harvest, ledgerAfter, seedPool } from "../warm.ts";
@@ -46,6 +46,30 @@ async function until<T>(read: () => T | undefined, what: string, ms = 120_000): 
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
     await sleep(25);
   }
+}
+
+const BOOTSTRAP = path.join(import.meta.dirname, "..", "bootstrap.sh");
+const FAKE_NODE = "9.9.9";
+const hasXz = spawnSync("xz", ["--version"]).status === 0;
+
+/**
+ * A directory to put first on PATH, standing in for the network and root: its
+ * `curl` answers any download with an archive of Node FAKE_NODE, whose `node`
+ * prints its version and runs shell scripts and whose `npm install` leaves a
+ * `pnpm` that makes node_modules; `sudo` refuses. curl and pnpm record their
+ * calls under $HOME.
+ */
+function fakeToolchain(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-tools-"));
+  dirs.push(dir);
+  const script = (file: string, body: string) => { write(dir, file, body); fs.chmodSync(path.join(dir, file), 0o755); };
+  const pnpm = `#!/bin/sh\necho "$*" >> "$HOME/pnpm-calls"\ncase "$1" in -v) echo 10.0.0 ;; install) mkdir -p node_modules ;; esac\n`;
+  script(`dist/node-v${FAKE_NODE}/bin/node`, `#!/bin/bash\nif [ "$1" = -v ]; then echo v${FAKE_NODE}; else exec /bin/bash "$@"; fi\n`);
+  script(`dist/node-v${FAKE_NODE}/bin/npm`, `#!/usr/bin/env node\nprintf '%s' '${pnpm}' > "$(dirname "$0")/pnpm" && chmod 755 "$(dirname "$0")/pnpm"\n`);
+  execFileSync("tar", ["-cJf", path.join(dir, "node.tar.xz"), "-C", path.join(dir, "dist"), `node-v${FAKE_NODE}`]);
+  script("bin/curl", `#!/bin/sh\n{ readlink "$HOME/.vibestack/node" || echo none; } >> "$HOME/curl-calls"\ncat "${path.join(dir, "node.tar.xz")}"\n`);
+  script("bin/sudo", "#!/bin/sh\nexit 1\n");
+  return path.join(dir, "bin");
 }
 
 describe("snapshot", () => {
@@ -166,7 +190,7 @@ describe("project", () => {
     expect(() => parseRemoteProject({ env: ["NOT VALID"] }, "x", "strict")).toThrow(/env/);
     expect(() => parseRemoteProject({ include: ["../secrets"] }, "x", "strict")).toThrow(/include/);
     expect(() => parseRemoteProject({ node: "26" }, "x", "strict")).toThrow(/node must be an exact version/);
-    expect(parseRemoteProject({ node: "26.14.0" }, "x", "strict")).toEqual({ node: "26.14.0" });
+    expect(parseRemoteProject({ node: "26.14.0", start: ["db up"] }, "x", "strict")).toEqual({ node: "26.14.0", start: ["db up"] });
   });
 
   it("derives per-command requirements, later layers winning", () => {
@@ -369,6 +393,8 @@ describe("run links", () => {
     return { record: exit.frame.t === "exit" ? exit.frame.record : null, out: text(run.frames()), err: text(run.frames(), "err") };
   }
 
+  const lines = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n") : []);
+
   it("shares spec results between worktrees of a repository through the box's depot, from a failed run too, and takes a result a worktree made again", async () => {
     const { home, request } = boxFor("true");
     const hex = "0123456789abcdef01234567";
@@ -388,17 +414,62 @@ describe("run links", () => {
     expect([pooled(), read(pool, `.spec-cache/${simulate}`)]).toEqual([[[simulate], [action], [action]], "recomputed\n"]);
   }, 300_000);
 
-  it("runs only the setup steps a worktree has not run, and provision only when it is due", async () => {
-    const { home, request } = boxFor("true");
-    const marks = path.join(home, "marks");
-    const provisioned = path.join(home, "provisioned");
-    const withSetup = (setup: string[]): RunRequest => ({ ...request, needs: { ...request.needs, setup, provision: [`echo p >> ${provisioned}`] } });
-    await finish(home, "setup-1", withSetup([`echo a >> ${marks}`]));
-    const second = await finish(home, "setup-2", withSetup([`echo a >> ${marks}`, `echo b >> ${marks}`]));
-    expect(second.record).toMatchObject({ exitCode: 0 });
-    expect([fs.readFileSync(marks, "utf8"), fs.readFileSync(provisioned, "utf8")]).toEqual(["a\nb\n", "p\n"]);
-    expect(second.err).toContain("[remote] provision: up to date");
-  }, 300_000);
+  it("runs only the setup steps a worktree has not run, provision when its commands or a lockfile change, and start once per boot", async () => {
+    const { home, request, advance } = boxFor("true", [], { "a.txt": "a\n", "pnpm-lock.yaml": "v1\n", "src/a.ts": "1\n" });
+    const log = path.join(home, "log");
+    const says = (word: string) => `echo ${word} >> ${log}`;
+    const install = `echo "A $(cat pnpm-lock.yaml)" >> ${log}; ! grep -q bad pnpm-lock.yaml`;
+    const needs = (setup: string[], provision: string): Requirements => ({ ...request.needs, setupInputs: ["pnpm-lock.yaml", "src/**"], setup, provision: [says(provision)], start: [says("S")] });
+    const ran: string[] = [];
+    let state = request.state;
+    const next = async (id: string, setup: string[], provision: string, expected: string[]) => {
+      const done = await finish(home, id, { ...request, state, needs: needs(setup, provision) });
+      ran.push(...expected);
+      expect({ id, log: lines(log) }).toEqual({ id, log: ran });
+      return done;
+    };
+    await next("setup-1", [install], "P1", ["A v1", "P1", "S"]);
+    await next("setup-2", [install, says("B")], "P2", ["P2", "B"]);
+    state = advance({ "src/a.ts": "2\n" });
+    await next("setup-3", [install, says("B")], "P2", ["A v1", "B"]);
+    state = advance({ "pnpm-lock.yaml": "v2\n" });
+    await next("setup-4", [install, says("B")], "P2", ["A v2", "B", "P2"]);
+    fs.writeFileSync(path.join(home, ".vibestack", "state", "k", "started"), "another boot");
+    await next("setup-5", [install, says("B")], "P2", ["S"]);
+    state = advance({ "pnpm-lock.yaml": "bad\n" });
+    const failed = await next("setup-6", [install, says("B")], "P2", ["A bad"]);
+    expect(failed.record).toMatchObject({ outcome: "failed", exitCode: 1 });
+    expect(failed.err).toContain("[remote] setup failed with exit 1");
+    state = advance({ "pnpm-lock.yaml": "v2\n" });
+    await next("setup-7", [install, says("B")], "P2", ["A v2", "B"]);
+  }, 600_000);
+
+  it.skipIf(!hasXz)("installs the Node a project pins beside the box's, hands commands the depot's stores, and leaves an install command to install", async () => {
+    const turbo = JSON.stringify({ remoteCache: { apiUrl: "https://cache.example" } });
+    const { home, request, advance } = boxFor("true", [], { "a.txt": "a\n", "package.json": "{}\n", "pnpm-lock.yaml": "v1\n", "tools/vibestack/turbo.json": turbo });
+    write(home, ".config/vibestack/turbo-cache.json", JSON.stringify({ apiUrl: "https://cache.example", writeToken: "write", boxToken: "box" }));
+    const env = { PATH: `${fakeToolchain()}:${process.env.PATH}` };
+    const log = path.join(home, "log");
+    const says = (word: string) => `echo ${word} >> ${log}`;
+    const needs: Requirements = { ...request.needs, node: FAKE_NODE, setup: [says("A")], provision: [says("P")], start: [says("S")] };
+    const install = { ...request, needs, argv: ["pnpm", "install"] };
+    const shows = "node -v; echo $npm_config_store_dir; echo $TURBO_CACHE_DIR; echo $TURBO_API $TURBO_TOKEN";
+
+    expect((await finish(home, "node-1", install, env)).record).toMatchObject({ exitCode: 0 });
+    expect([lines(log), lines(path.join(home, "pnpm-calls")), lines(path.join(home, "curl-calls"))]).toEqual([[], ["-v", "install"], ["none"]]);
+    await finish(home, "node-2", install, env);
+    expect(lines(log)).toEqual(["A"]);
+    const shown = await finish(home, "node-3", { ...request, needs, argv: ["sh", "-c", shows] }, env);
+    const depot = path.join(home, ".vibestack-depot");
+    expect(shown.out.split("\n")).toEqual([`v${FAKE_NODE}`, path.join(depot, "pnpm-store"), path.join(depot, "turbo", "r"), "https://cache.example box", ""]);
+    expect(lines(log)).toEqual(["A", "P", "S"]);
+    const state = advance({ "pnpm-lock.yaml": "v2\n" });
+    await finish(home, "node-4", { ...install, state }, env);
+    expect(lines(log)).toEqual(["A", "P", "S"]);
+    await finish(home, "node-5", { ...request, state, needs }, env);
+    expect(lines(log)).toEqual(["A", "P", "S", "A", "P"]);
+    expect([lines(path.join(home, "curl-calls")), fs.readdirSync(path.join(home, ".vibestack")).filter((name) => name.includes(".part-"))]).toEqual([["none"], []]);
+  }, 600_000);
 
   it("runs none of the user's commands for a client that never acknowledged the run", async () => {
     const { home, request, worktree } = boxFor("touch ran", ["touch setup-ran"]);
@@ -487,21 +558,30 @@ describe("depot", () => {
     }
   });
 
-  it("runs provision when its commands, the setup inputs it saw or its tools changed, never because a tool home grew", () => {
-    const done: ProvisionRecord = { commands: "c1", inputs: ["i1", "i0"], tools: [".quint/x", "dpkg 10 1"], at: "2026-12-01T00:00:00Z" };
+  it("runs provision when its commands, the lockfiles it saw or its tools changed, never because a tool home grew or a tool pruned its own cache", () => {
+    const done: ProvisionRecord = { commands: "c1", locks: ["l1", "l0"], tools: [".quint/x", "dpkg 10 1"], at: "2026-12-01T00:00:00Z" };
     const table: [ProvisionRecord | null, string, string, string[], boolean][] = [
-      [null, "c1", "i1", [], true],
-      [done, "c1", "i1", [".quint/x", "dpkg 10 1"], false],
-      [done, "c1", "i0", [".quint/x", "dpkg 10 1"], false],
-      [done, "c1", "i1", [".cache/vibestack/programs", ".quint/x", "dpkg 10 1"], false],
-      [done, "c2", "i1", [".quint/x", "dpkg 10 1"], true],
-      [done, "c1", "i2", [".quint/x", "dpkg 10 1"], true],
-      [done, "c1", "i1", ["dpkg 10 1"], true],
-      [done, "c1", "i1", [".quint/x", "dpkg 12 2"], true],
+      [null, "c1", "l1", [], true],
+      [done, "c1", "l1", [".quint/x", "dpkg 10 1"], false],
+      [done, "c1", "l0", [".quint/x", "dpkg 10 1"], false],
+      [done, "c1", "l1", [".cache/vibestack/programs", ".quint/x", "dpkg 10 1"], false],
+      [done, "c2", "l1", [".quint/x", "dpkg 10 1"], true],
+      [done, "c1", "l2", [".quint/x", "dpkg 10 1"], true],
+      [done, "c1", "l1", ["dpkg 10 1"], true],
+      [done, "c1", "l1", [".quint/x", "dpkg 12 2"], true],
     ];
-    for (const [recorded, commands, inputs, tools, due] of table) {
-      expect({ commands, inputs, tools, due: provisionDue(recorded, commands, inputs, tools) }).toEqual({ commands, inputs, tools, due });
+    for (const [recorded, commands, locks, tools, due] of table) {
+      expect({ commands, locks, tools, due: provisionDue(recorded, commands, locks, tools) }).toEqual({ commands, locks, tools, due });
     }
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-home-"));
+    dirs.push(home);
+    for (const file of [".cache/vibestack/installations/installed-0123456789abcdef01234567.json.zst", ".cache/vibestack/dafny/4.11.0/dafny/dafny", ".quint/rust-evaluator-1/quint_evaluator"]) write(home, file, "");
+    const homes = () => toolFingerprint(home).filter((tool) => !tool.startsWith("dpkg "));
+    const held = homes();
+    expect(held).toEqual([".cache/vibestack/dafny", ".cache/vibestack/dafny/4.11.0", ".cache/vibestack/installations", ".quint/rust-evaluator-1"]);
+    fs.rmSync(path.join(home, ".cache/vibestack/installations"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".cache/vibestack/installations"));
+    expect(homes()).toEqual(held);
   });
 
   it("keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own until one does", () => {
@@ -596,4 +676,26 @@ describe("depot", () => {
     expect(ledgerAfter(before, returned, now)).toEqual({ imported: returned.imported, published: returned.published, fresh: ["s/left", "s/recalled", "s/harvested"] });
     expect(ledgerAfter(emptyLedger, emptyLedger, emptyLedger)).toEqual(emptyLedger);
   });
+
+  it.skipIf(!hasXz)("moves a box to another Node without taking the running one away, and installs nothing twice", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-boot-"));
+    dirs.push(home);
+    const state = path.join(home, ".vibestack");
+    write(state, "node/bin/node", "#!/bin/sh\necho v9.9.8\n");
+    write(state, "node/bin/pnpm", "#!/bin/sh\n");
+    fs.chmodSync(path.join(state, "node/bin/node"), 0o755);
+    const env = { ...process.env, HOME: home, PATH: `${fakeToolchain()}:${process.env.PATH}` };
+    const bootstrap = () => spawnSync("bash", [BOOTSTRAP, `v${FAKE_NODE}`, home], { env, encoding: "utf8" });
+    const box = () => ({
+      runsOn: fs.readlinkSync(path.join(state, "node")),
+      whole: [`node-${FAKE_NODE}/bin/node`, `node-${FAKE_NODE}/bin/pnpm`, "node-9.9.8/bin/node"].every((file) => fs.existsSync(path.join(state, file))),
+      strays: fs.readdirSync(state).filter((name) => /\.(?:part|next|replaced)-/.test(name)),
+      downloads: fs.readFileSync(path.join(home, "curl-calls"), "utf8"),
+    });
+    const first = bootstrap();
+    expect({ status: first.status, out: first.stdout, stderr: first.status === 0 ? "" : first.stderr }).toEqual({ status: 0, out: "ok\n", stderr: "" });
+    const after = box();
+    expect(after).toEqual({ runsOn: `node-${FAKE_NODE}`, whole: true, strays: [], downloads: "node-9.9.8\n" });
+    expect([bootstrap().status, box()]).toEqual([0, after]);
+  }, 120_000);
 });

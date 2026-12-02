@@ -321,7 +321,7 @@ async function attempt({ inv, box: firstBox, needs, snap, early, token, keepAliv
       case "err": process.stderr.write(Buffer.from(frame.data, "base64")); break;
       case "phase":
         if (frame.phase === "setup") ending.setUp = true;
-        note(frame.phase === "setup" || frame.phase === "provision" ? `${frame.phase}: ${frame.detail}` : frame.detail);
+        note(frame.phase === "setup" || frame.phase === "provision" || frame.phase === "start" ? `${frame.phase}: ${frame.detail}` : frame.detail);
         break;
       case "need": queue(async () => {
         try {
