@@ -144,7 +144,8 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
     minute and run it once more; if it exits 75 again, report it with its `[remote]`
     lines (`vibestack-remote doctor` says what is wrong). `[remote] not uploading ... of
     this repository's history` is the user's to decide: report it without retrying.
-  A dropped connection never loses a check; the runner reconnects until it ends. Never
+  A dropped connection never loses a check: the runner reconnects, and after 30 minutes
+  without the box it detaches as above, the check still running. Never
   use `VIBESTACK_REMOTE=off` for builds, tests or proofs; this machine cannot take them.
 - `[remote] the box cannot keep itself on` means the box stays on only while a command is
   connected to it: after an exit 75, run the same command again at once, each time, until

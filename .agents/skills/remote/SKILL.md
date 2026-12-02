@@ -141,7 +141,8 @@ it runs:
   outlives dropped SSH links and client timeouts: the client reconnects and
   replays missed output once. SIGTERM or SIGHUP detaches a check, build or test
   (exit 75); running the same command again on the same files (even after a
-  commit) reattaches or collects its result for up to 7 days. `runs`, `attach`
+  commit) reattaches, or collects its result for up to 7 days until one command
+  has taken it; after that the same command runs anew. `runs`, `attach`
   and `cancel` (or `vsr runs` / `attach` / `cancel`) inspect or control jobs.
 - **On the box** `VIBESTACK_REMOTE_SIDE=1` turns the shims off, the Turbo
   remote cache is shared, and the box's Chrome is passed as `CHROME` for

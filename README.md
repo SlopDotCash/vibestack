@@ -314,12 +314,14 @@ pnpm dev                                  # runs on the box; prints [remote] htt
 - **Like a local process, that survives you.** Piped stdin reaches the command and Ctrl-C
   stops it. The command runs on the box as a job, detached from the SSH connection and
   from the client: when the connection drops it keeps running, and the client reconnects
-  for as long as it takes and receives the output it missed, exactly once. SIGTERM or
+  and receives the output it missed, exactly once; after 30 minutes without the box it
+  detaches (exit 75), the run still going. SIGTERM or
   SIGHUP (an agent's tool timeout, a closed terminal) detaches a check, build or test: it
   keeps running and the client exits 75. Running the same command again on the same files
   picks it up, live or finished, with the last 400 lines it wrote so far and its exit
   code, whether or not you committed those files meanwhile; a finished run waits 7 days
-  to be collected. `vsr attach` picks up the newest run whatever the files are now and
+  to be collected. Once one command has taken its exit, the same command runs anew: a
+  retry is never served a result it may already have had. `vsr attach` picks up the newest run whatever the files are now and
   shows all its output (`--tail N`: its last N lines). Several commands can follow one
   run, and each gets its exit code. A run whose box worktree another command moved to
   other files is never picked up: with no client following it, it stops and the same
