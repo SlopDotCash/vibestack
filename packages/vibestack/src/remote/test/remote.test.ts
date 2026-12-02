@@ -1495,8 +1495,8 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect({ code: await plain.code, out: plain.said.out, ran: read(vm.home, "ran") }).toEqual({ code: 0, out: "ran\n", ran: "once\n" });
   }, 300_000);
 
-  it("prepares a box once when two commands reach it unprepared at the same time, and runs the same command started twice at once only once", async () => {
-    const { home, client } = laptopFor({}, {
+  it("prepares a box once when two commands reach it unprepared at the same time, runs the same command started twice at once only once, and clears a git index lock a stopped box left", async () => {
+    const { home, dir, client, boxWorktree } = laptopFor({}, {
       prepared: false,
       before: 'case "$*" in "bash -s --"*) echo bootstrap >> "$BOX/bootstraps"; cat > /dev/null; sleep 2; echo ok; exit 0 ;; esac',
     });
@@ -1507,6 +1507,13 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     const twins = [client('echo ran >> "$HOME/twins"; echo twin'), client('echo ran >> "$HOME/twins"; echo twin')];
     expect(await Promise.all(twins.map(async (twin) => [await twin.code, twin.said.out]))).toEqual([[0, "twin\n"], [0, "twin\n"]]);
     expect(read(home, "twins")).toBe("ran\n");
+    // A box stopped in the middle of a git reset leaves the worktree's index.lock behind: once it is old, the next run clears it.
+    const lock = path.join(path.resolve(boxWorktree(), read(boxWorktree(), ".git").replace(/^gitdir:\s*/, "").trim()), "index.lock");
+    fs.writeFileSync(lock, "");
+    fs.utimesSync(lock, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+    git(dir, "commit", "-q", "--allow-empty", "-m", "moves HEAD, so the box resets its worktree");
+    const after = client("echo after");
+    expect([await after.code, after.said.out]).toEqual([0, "after\n"]);
   }, 300_000);
 
   const POOL = { defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] };

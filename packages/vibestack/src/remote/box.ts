@@ -658,6 +658,19 @@ function worktreeDir(run: RunRequest, stateDir: string): string {
 }
 
 /** Moves the box worktree to `state`, rewriting only the laptop's news. */
+/** A git index lock this old was left by a git that died, or by a box stopped in the middle of one. */
+const STALE_INDEX_LOCK_MS = 5 * 60_000;
+
+/** Removes the box worktree's index.lock when it is stale; called under the worktree's lock, so no git of the runner's holds it. */
+function clearStaleIndexLock(wt: string) {
+  try {
+    const dotGit = path.join(wt, ".git");
+    const gitDir = fs.statSync(dotGit).isFile() ? path.resolve(wt, fs.readFileSync(dotGit, "utf8").replace(/^gitdir:\s*/, "").trim()) : dotGit;
+    const lock = path.join(gitDir, "index.lock");
+    if (Date.now() - fs.statSync(lock).mtimeMs > STALE_INDEX_LOCK_MS) fs.rmSync(lock, { force: true });
+  } catch { /* no lock */ }
+}
+
 async function materialize(run: RunRequest, bare: string, wt: string, state: Sha) {
   const inRef = `refs/vs/${run.key}/in`;
   if (!fs.existsSync(path.join(wt, ".git"))) {
@@ -666,6 +679,7 @@ async function materialize(run: RunRequest, bare: string, wt: string, state: Sha
     fs.rmSync(wt, { recursive: true, force: true });
     await git(bare, ["worktree", "add", "-q", "--detach", "--force", wt, state]);
   } else {
+    clearStaleIndexLock(wt);
     const base = refValue(bare, inRef);
     // The laptop never sends outputs back, so their absence there is not a deletion.
     if (base) await applyDelta(wt, base, state, "target-wins", undefined, (file) => run.needs.outputs.some((glob) => path.matchesGlob(file, glob)));
