@@ -7,7 +7,6 @@ on:
       - "apps/site/**"
       - "README.md"
       - "SPEC.md"
-      - "AGENTS.md"
       - ".github/assets/**"
       - "examples/order/spec/**"
       - "examples/order/src/app.vibe"

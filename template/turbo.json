@@ -104,7 +104,7 @@
     },
     "@repo/cli#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/package.json", "$TURBO_ROOT$/spec/**/*.md", "$TURBO_ROOT$/apps/*/package.json", "$TURBO_ROOT$/packages/*/package.json"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/package.json", "$TURBO_ROOT$/spec/**/*.md", "$TURBO_ROOT$/apps/*/package.json", "$TURBO_ROOT$/packages/*/package.json", "$TURBO_ROOT$/apps/app/vite.config.ts", "$TURBO_ROOT$/apps/app/src/main.css", "$TURBO_ROOT$/packages/design-system/tokens.json", "$TURBO_ROOT$/packages/design-system/design.md"],
       "outputs": [".cache/test-result-*.json"]
     }
   }

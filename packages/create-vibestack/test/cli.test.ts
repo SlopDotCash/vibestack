@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -22,6 +22,30 @@ async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
 async function runNode(args: string[], cwd?: string): Promise<string> {
   const { stdout } = await execFileAsync(process.execPath, args, { cwd, encoding: "utf8" });
   return stdout;
+}
+
+function shellQuote(word: string): string {
+  return `'${word.replaceAll("'", "'\\''")}'`;
+}
+
+async function answerDevPrompt(cwd: string, answer: string): Promise<{ out: string; pnpm: string[] }> {
+  const bin = path.join(cwd, "bin");
+  const calls = path.join(cwd, "pnpm-calls");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "pnpm"), `#!/bin/sh\necho "$*" >> ${shellQuote(calls)}\n`, { mode: 0o755 });
+  const cli = `${shellQuote(process.execPath)} ${shellQuote(cliPath)} tty-app; echo "[exit $?]"`;
+  const terminal = process.platform === "darwin" ? `script -q /dev/null sh -c ${shellQuote(cli)}` : `script -qec ${shellQuote(cli)} /dev/null`;
+  const { CI: _ci, ...env } = process.env;
+  const child = spawn("sh", ["-c", `cat | ${terminal}`], { cwd, env: { ...env, PATH: `${bin}${path.delimiter}${env.PATH ?? ""}` } });
+  let out = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    const before = out;
+    out += chunk;
+    if (!before.includes("(Y/n)") && out.includes("(Y/n)")) child.stdin.write(answer);
+    if (!before.includes("[exit") && out.includes("[exit")) child.stdin.end();
+  });
+  await new Promise((resolve) => child.once("close", resolve));
+  return { out, pnpm: fs.readFileSync(calls, "utf8").trim().split("\n") };
 }
 
 function readJson(filePath: string): unknown {
@@ -131,6 +155,16 @@ describe.concurrent("create-vibestack CLI", () => {
       expect(runNode([cliPath, "app", "--dev", "--no-install"], cwd)).rejects.toThrow("--dev starts the project"),
     ]);
   }));
+
+  test.skipIf(process.platform === "win32")("asks a person at a terminal whether to start Studio and the app, and starts pnpm dev only on yes", async () => {
+    const setup = ["install", "exec vibestack init --yes", "--filter @repo/design-system build", "exec vibestack doctor --install-dafny"];
+    const normalize = (calls: readonly string[]) => [...calls.slice(0, 2), ...calls.slice(2, 4).toSorted(), ...calls.slice(4)];
+    const [yes, no, endOfInput] = await Promise.all(["\r", "n\r", "\x04"].map((answer) => withTempDir((cwd) => answerDevPrompt(cwd, answer))));
+    expect(yes.out).toMatch(/Docs: https:\/\/vibestack\.fun\/docs[\s\S]*Start Studio and the app now\? \(Y\/n\)[\s\S]*Running pnpm dev in [\s\S]*\[exit 0\]/);
+    expect({ yes: normalize(yes.pnpm), no: normalize(no.pnpm), endOfInput: normalize(endOfInput.pnpm) }).toEqual({ yes: [...setup, "dev"], no: setup, endOfInput: setup });
+    expect([no.out, endOfInput.out]).toEqual([expect.stringContaining("[exit 0]"), expect.stringContaining("[exit 0]")]);
+    expect(no.out + endOfInput.out).not.toContain("Running pnpm dev");
+  });
 
   test("help documents that default scaffolding runs install, init, and doctor", async () => {
     const out = await runNode([cliPath, "--help"]);

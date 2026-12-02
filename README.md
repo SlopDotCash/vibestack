@@ -32,21 +32,12 @@ real example, and [Quickstart](#quickstart) starts a project.
 ## Concepts
 
 You need no background in formal methods: you write stories and read rules,
-and your agent writes the rest. These are the words you will meet.
+and your agent writes the rest. [How it works](#how-it-works) shows what a
+story, a rule and its Quint model are; these are the other words you will meet.
 
 - **State machine.** The app described as the states it can be in (an order
   is open, submitted or paid) and the events that move it between them
   (submit, pay), each allowed only when its condition holds.
-- **Story.** What a person wants from the app, in their own words: "As a
-  shopper, I want to pay off my order in one or more payments."
-- **Rule.** One sentence about the app that is either true or false: "A
-  payment never exceeds the balance." The rules under a story are what the
-  app promises; reading them is how you check that it promises what you meant.
-- **Quint model.** Each rule said again exactly, in
-  [Quint](https://quint-lang.org), a small language for state machines: the
-  state, the events, when each is allowed and what it changes. A program can
-  run it and cannot misread it, and `pnpm gen` writes the app's TypeScript
-  core from it.
 - **Simulation.** Running the model through many random sequences of events
   and testing every rule after each step. A broken rule comes back as a
   **counterexample**, the exact steps that break it. A simulation is fast and
@@ -59,22 +50,7 @@ and your agent writes the rest. These are the words you will meet.
   simulation, which is strong evidence but not a guarantee, and `pnpm check`
   fails until a person settles for that with `pnpm accept unproved`.
 
-### What each check tells you
-
-`pnpm check` runs these stages in order and names the one that failed, with
-the steps or the error that shows why; the
-[stage table](SPEC.md#stages-of-pnpm-check) has the detail.
-
-| Stage | A pass tells you |
-| --- | --- |
-| `model` | every spec reads as a valid Quint model |
-| `always`, `sometimes` | in simulation no rule broke, and every goal and every event was reached |
-| `replay` | the generated TypeScript does what the model does, step for step |
-| `types` | the hand-written code fits the generated core |
-| `proof` | the generated code keeps its rules in every state, or says which are simulated only |
-| `tests`, `traces` | the real app, with its storage, network and screens, walks the stories and agrees with the model |
-| `explore` | a bot clicking through every page found nothing broken |
-| `review` | which stories and rules changed, recorded for you to read |
+[What `pnpm check` runs](#what-pnpm-check-runs) says which stage checks each.
 
 ## How it works
 
@@ -188,11 +164,14 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 # in a scaffolded app: Studio + app dev servers, Studio opened in the browser
 pnpm dev
 
-# the app on an attached phone (USB or Wi-Fi) with hot reload, adb reverse, Bonjour .local and QR code
+# the app on a phone on the same Wi-Fi, or an Android phone over USB, with hot reload: scan the QR code it prints
 pnpm cli device
+# the same server in the iOS Simulator, or through adb reverse in an Android emulator, booted if none runs
+pnpm cli device --ios
+pnpm cli device --android
 ```
 
-Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
+Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. Started again while that Studio still answers, as by a second `pnpm dev`, it shows and opens that address and starts no second one. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and, with `signOff` on, sign off directly in the browser.
 
@@ -243,6 +222,14 @@ story, rule and contract stays a failing `review` item until a person reads it
 and runs `pnpm accept`. Obligations that are simulated only are recorded by
 `pnpm accept unproved` in either case.
 
+Run `pnpm check --frozen` in CI: it records nothing and fails, naming each
+item, wherever a check would have changed `spec/lock.json`, so a pull request
+cannot merge with a review its author's check never recorded. A project, or a
+workspace package that checks a spec tree of its own, that already has reviews
+in `spec/lock.json` and names no `signOff` is told once, by name, by the
+`vibestack upgrade` that takes it past 0.3.0, that the default is now `false`;
+set `"signOff": true` there to keep signing off each review.
+
 ## Commands
 
 `vibestack` and `spec` are identical binaries provided by the `vibestack` package.
@@ -253,16 +240,16 @@ and runs `pnpm accept`. Obligations that are simulated only are recorded by
 | `pnpm exec vibestack init [<dir>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository |
 | `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins |
 | `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint, Chromium, and stale worktrees, and installs Dafny 4.11 if missing |
-| `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`; adds one under `.worktrees/` on a branch of its own, or records why one exists |
+| `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes them and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
 | `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
-| `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--mode <auto\|usb\|wifi>] [--serial <id>] [--https] [--open-sim] [--no-watch-spec]` | In a scaffolded app: reuses a running app server (or builds deps + `//#gen`, watches `spec/`, and starts Vite with `vibestack/vite`), auto-runs and cleans up Android `adb reverse` (for Vite and local proxy ports, watching for USB replug), detects booted iOS Simulators (`--open-sim`) and physical iOS devices (Bonjour `.local`, `--https` for Secure Context), works offline with `--mode usb`, attaches to remote-box forwarded ports when local `vite` is absent, and prints URLs and a QR code. Over Wi-Fi, anyone on that network can read the project's files while it runs |
+| `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https]` | In a scaffolded app: serves the app on the local network with hot reload and prints its address, on macOS its Bonjour `.local` address too, and a QR code for a phone on the same Wi-Fi; with no network address it serves `127.0.0.1` alone. A server of the same app already on the network is reused, not started twice, and nothing is built; otherwise it builds what the app uses, with `//#gen`, and while it serves, a saved spec regenerates `gen/`. When `adb` is installed it runs `adb reverse`, for the app's port and the local ports its Vite config proxies to, on each attached Android device and each one attached later, and removes those forwards when it stops; with none attached it prints the command. `--ios` opens `http://localhost:<port>/` in an iOS Simulator (the booted one, else Simulator's current device, else the newest iPhone), booting it; `--android` runs `adb reverse` and sends a VIEW intent for that address to the attached emulator or USB phone, else boots the only AVD first; with several to choose from it names them and asks for `--target`. Both need `--host` on loopback, or no `--host`. It never stops a device. `--https` serves over HTTPS, for what a browser allows only on a secure page, with a self-signed certificate that `openssl` makes and `.cache/device-tls/` keeps; a browser warns before it opens the page. While it runs, anyone on that network can read the project's files through it; `--host 127.0.0.1` serves the simulators alone |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
-| `pnpm check [<dir>] [--json] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration |
+| `pnpm check [<dir>] [--json] [--frozen] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration; `--frozen`, for CI, records nothing and fails where the check would change `spec/lock.json` |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
 | `pnpm exec spec watch [<dir>]` | Writes `gen/` whenever the spec changes, then checks; a newer change to the spec stops that check and starts again |
 | `pnpm accept [<dir>] [unproved] [--timings]` | With `"signOff": true`, the user's sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json`; off, says the check records them. `unproved` records the obligations that are simulated only |

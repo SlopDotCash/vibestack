@@ -4,7 +4,7 @@ const ROOT = "../../../../";
 
 const TEXTS = import.meta.glob<string>(
   [
-    "../../../../{README,SPEC,AGENTS}.md",
+    "../../../../{README,SPEC}.md",
     "../../../../examples/order/spec/{index.md,lock.json}",
     "../../../../examples/order/src/app.vibe",
     "../../../../examples/order/test/app.test.vibe",
