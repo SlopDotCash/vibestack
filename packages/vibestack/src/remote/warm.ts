@@ -149,6 +149,15 @@ function writtenFormat(dir: string, names: readonly string[]): EntryFormat | nul
   return null;
 }
 
+/** The pool's entries used within SPEC_KEEP_MS, as "<slug>/<name>". */
+function recentPool(pool: string, now: number): string[] {
+  let slugs: string[];
+  try { slugs = fs.readdirSync(pool).filter((slug) => dirOfSlug(slug) !== null); } catch { return []; }
+  return slugs.flatMap((slug) => entriesIn(path.join(pool, slug))
+    .filter((name) => now - (statOf(path.join(pool, slug, name))?.mtimeMs ?? 0) <= SPEC_KEEP_MS)
+    .map((name) => `${slug}/${name}`));
+}
+
 /**
  * Places the worktree's entries the pool lacks, and those the worktree made
  * again since (a newer file that is not the pool's own): the worktree's cache
@@ -156,8 +165,10 @@ function writtenFormat(dir: string, names: readonly string[]): EntryFormat | nul
  * SPEC_KEEP_MS stays out. With `sharing`, the ledger learns the format each
  * directory with such entries writes, and with "rw" the entries new to the
  * pool, and replacements of another size, once each, as fresh: without a
- * store to publish to nothing would ever take them off that list. Returns
- * how many were new.
+ * store to publish to nothing would ever take them off that list. A box with
+ * no ledger it can read (one upgraded from an older ledger, or sharing for the
+ * first time) lists the pool's recent entries too, once: harvests never find
+ * them new. Returns how many were new.
  */
 export async function harvest(paths: DepotPaths, worktree: string, store: Depot["store"], sharing: PackRemote["mode"] | null, now = Date.now()): Promise<number> {
   const fresh: string[] = [];
@@ -184,7 +195,8 @@ export async function harvest(paths: DepotPaths, worktree: string, store: Depot[
   }
   if (sharing) await updateLedger(paths.ledger, (ledger) => {
     const listed = new Set(ledger.fresh);
-    const news = sharing === "rw" ? fresh.filter((item) => !listed.has(item)) : [];
+    const offered = ledger === emptyLedger ? [...new Set([...fresh, ...recentPool(paths.pool, now)])] : fresh;
+    const news = sharing === "rw" ? offered.filter((item) => !listed.has(item)) : [];
     const learned = Object.entries(written).some(([slug, format]) => ledger.reads[slug] !== format);
     return news.length > 0 || learned ? { ...ledger, fresh: [...ledger.fresh, ...news], reads: { ...ledger.reads, ...written } } : ledger;
   });

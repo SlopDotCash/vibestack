@@ -2404,7 +2404,7 @@ describe("depot", () => {
     }
   }, 120_000);
 
-  it("lists a result for other boxes only while a run may publish, once however often it is made again, and learns which format a directory's cache.ts writes", async () => {
+  it("lists a result for other boxes only while a run may publish, once however often it is made again, the pool's recent ones once on a box upgraded from an older ledger, and learns which format a directory's cache.ts writes", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-fresh-"));
     dirs.push(root);
     const paths = depotPaths({ root: path.join(root, "depot"), store: "linked" }, "r");
@@ -2428,6 +2428,11 @@ describe("depot", () => {
     expect([await harvest(paths, worktree, "linked", "rw"), await harvest(paths, worktree, "linked", "rw")]).toEqual([1, 0]);
     make(entry("c"), keyed(1234));
     expect([await harvest(paths, worktree, "linked", "rw"), ledger()]).toEqual([1, { ...emptyLedger, fresh: [entry("c")], reads: { ".spec-cache": "keyed" } }]);
+    // A box upgraded from a ledger of an older format holds its pool already: it lists the pool's recent entries once.
+    fs.writeFileSync(paths.ledger, JSON.stringify({ imported: {}, published: [] }));
+    const listed = async () => [await harvest(paths, worktree, "linked", "rw"), [...(ledger()?.fresh ?? [])].sort()];
+    expect(await listed()).toEqual([0, [entry("a"), entry("b"), entry("c")]]);
+    expect(await listed()).toEqual([0, [entry("a"), entry("b"), entry("c")]]);
   });
 
   it("is done pulling from the shared store by its deadline though another run holds the exchange, and at once when the run is cancelled", async () => {
