@@ -17,7 +17,7 @@ function show(layer: typeof greeter) {
 let runtime = show(greeter);
 
 import.meta.hot?.accept("./greeter.vibe", (saved) => {
-  if (!Layer.isLayer(saved?.greeter)) return;
+  if (!Layer.isLayer(saved?.greeter)) return location.reload();
   void runtime.dispose();
   runtime = show(saved.greeter as typeof greeter);
 });
