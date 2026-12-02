@@ -1,7 +1,7 @@
 import { headingSlug, lex, plainText, toBlocks, type Block, type Inline, type MarkedToken, type Resolve } from "./markdown.ts";
 import { repositoryAssetUrl, repositoryFileUrl, repositoryText } from "./repository.ts";
 
-export type DocFile = "README.md" | "SPEC.md" | "AGENTS.md";
+export type DocFile = "README.md" | "SPEC.md";
 
 interface DocSource {
   readonly file: DocFile;
@@ -15,7 +15,6 @@ interface DocSource {
 const SOURCES: readonly DocSource[] = [
   { file: "README.md", markdown: repositoryText("README.md"), base: "/docs", group: "Guide", intro: "What it is", omit: ["repository", "contributing", "license"] },
   { file: "SPEC.md", markdown: repositoryText("SPEC.md"), base: "/docs/spec", group: "Spec format", intro: "Overview", omit: [] },
-  { file: "AGENTS.md", markdown: repositoryText("AGENTS.md"), base: "/docs/agents", group: "Agent procedure", intro: "Overview", omit: [] },
 ];
 
 export interface DocSection {

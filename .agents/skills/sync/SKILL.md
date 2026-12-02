@@ -16,6 +16,8 @@ Read AGENTS.md in full first, once per session.
    spec. Without sign-off (the project's `signOff` setting is off, the
    default) a check that passes everything else records those items and
    prints them as `✓ review … recorded as reconciled`; read them the same way.
+   Commit the `spec/lock.json` it writes: a CI that runs `pnpm check
+   --frozen` fails on each item the branch's ledger does not record.
    The last line, `next:`, names what to do first.
 2. Resolve what `next:` names, using the table below, by editing `spec/**/*.md`
    (and `src/`, the tests or a driver only when `types`, `tests` or `traces`
@@ -48,6 +50,7 @@ Give up and report after five rounds on the same failure.
 | `review` … **new contract** or **contract changed** | Read the `//@` lines printed under `src/`. Check they say what the code must do, and no less than the rules it serves. |
 | `review` … **obsolete simulated-only proof exception** | List the exception in your report. The obligation now proves or is gone, and the next recording of the review clears the exception: a green check, or the user's `pnpm accept` with `"signOff": true`. |
 | `review` ✓ … **recorded as reconciled** | Not a failure: without sign-off the check recorded what moved, printed under it. Do for each item what its status asks in this table, as if it had failed, and list what you changed in your report; the user reads the record in the diff. |
+| `review` … **which a check with --frozen does not record**, or **a check would rewrite it** | A `pnpm check --frozen` found what the branch's `spec/lock.json` does not hold. Run `pnpm check` where you work, do for each item what its status asks, and commit the `spec/lock.json` it writes. |
 | `review` … **sources changed while the check ran** | A file the check read was edited during the run, by a test, a watcher or you, so nothing was recorded. Run `pnpm check` again once nothing is editing. |
 | `review` … **cited by** `file:line` | The rule's meaning moved, and that test or shell line cites it. Read each again against the rule as it is now; change an assertion only where the rule now asks for something else, and name it in your report. |
 | `review` … **contract removed** | A `src/` file lost its last `//@` or was deleted. Check that nothing still relies on what it proved. |

@@ -37,10 +37,20 @@ The spec format, naming rules and everything the tools accept are in
 - **Just do it.** Use any available MCP tool within its permissions. Reversible
   work and authorized external actions (team chat, ticket updates, kicking off
   evals) proceed without asking for confirmation.
-- **Worktrees** → make one with `pnpm exec vibestack worktrees add <name>
-  --purpose <text>` or your agent's own command, never in `/tmp` or a scratch
-  directory; after a merge and at the end of a session run
-  `pnpm exec vibestack clean` and report what it can reclaim
+- **Worktrees** → every worktree is listed in the git-ignored
+  `.worktrees.json` at the main worktree's root, whoever makes it: the git
+  hook `vibestack link` installs records each `git worktree add` with the
+  agent that ran it, and `pnpm exec vibestack doctor` says if it is missing.
+  Before parallel work run `pnpm exec vibestack worktrees` and reuse one that
+  fits, or `pnpm exec vibestack worktrees add <name> --purpose "<what for>"`,
+  or use your agent's own command; never `/tmp` or a scratch directory. In
+  any worktree you did not make with `add`, record its purpose before
+  anything else, with the command your agent's SessionStart hook prints or,
+  where it prints none,
+  `"$(git rev-parse --path-format=absolute --git-common-dir)/vibestack-hook" worktrees note . "<purpose>"`:
+  neither needs an install there. After a
+  merge and at the end of a session run `pnpm exec vibestack clean` and
+  report what it can reclaim
   ([`worktrees` skill](.agents/skills/worktrees/SKILL.md)).
 - **Vibe Studio and review links** → during development in a project with a
   `spec/` tree, check `.studio/serving.json` (`curl -sf <url>`). At the start
@@ -50,12 +60,15 @@ The spec format, naming rules and everything the tools accept are in
   background task—proceeding directly without asking—and include Studio's
   review link in chat (`<studioUrl>&view=prototypes` whenever prototypes exist
   or changed, plus the app's `Local: http://…` URL when running,
-  http://localhost:5173 unless taken). For a phone over USB or Wi-Fi, a
-  scaffolded project's `pnpm cli device` auto-configures Android `adb reverse`
-  (and detects iOS Simulators / physical iOS over Bonjour `.local`), watches
-  `spec/`, and prints URLs and a QR code (`--mode usb` works offline on
-  `127.0.0.1`; `--https` enables Secure Context; `--open-sim` opens a booted
-  iOS Simulator).
+  http://localhost:5173 unless taken). For a phone, a scaffolded project's
+  `pnpm cli device` prints the app's address and a QR code for the same
+  Wi-Fi, runs `adb reverse` for each attached Android device, and regenerates
+  `gen/` when a spec is saved (`--https` serves it from a self-signed
+  certificate, for what a browser allows only on a secure page; with no
+  network it serves `127.0.0.1` alone). To see it on a device without a
+  phone, `pnpm cli device --json --host 127.0.0.1 --ios` opens it in the iOS
+  Simulator, where a saved edit reloads the page; `--android` runs
+  `adb reverse` and sends an Android emulator a VIEW intent for it.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add
@@ -64,10 +77,34 @@ The spec format, naming rules and everything the tools accept are in
   judgment, not a validation. Agreement is not the default, candor over
   sycophancy.
 
-## Remote boxes
+## Remote boxes (cloud containers)
 
-When a repository is enabled with `vibestack-remote enable`, `pnpm`, `npx` and `pnpx`
-run on a remote box. Use them exactly as usual:
+Heavy commands can run on a remote Linux box, a boat.dev sandbox per worktree or a
+VM you reach over SSH, while agents, git and commits stay on this machine. Read the
+[`remote` skill](.agents/skills/remote/SKILL.md) before setting up, configuring or
+debugging one.
+
+- **Setup** is the user's to run; propose it, since `add boat` opens a browser login.
+  Once per machine: `pnpm exec vibestack remote setup` installs `vibestack-remote` and
+  the `pnpm`, `npx`, `pnpx` and `vsr` shims in `~/.local/bin`, which must come first on
+  PATH; then `vibestack-remote add boat` or `vibestack-remote add ssh <host>`. Once per
+  repository: `vibestack-remote enable` covers every worktree and branch of it;
+  `vibestack-remote doctor` checks it end to end and `disable` undoes it.
+- **What the project needs** goes in `vibestack.json` `remote`, never where it runs:
+  `memoryGb`, `cpus`, `commands.<script>` (`memoryGb`, `cpus`, `watch`, `local`,
+  `timeoutMinutes`, `stallMinutes`), `include`, `outputs`, `env`, `setup`, `setupInputs`,
+  `provision`, `start`, `node`, `timeoutMinutes`, `stallMinutes` and `detachHours`.
+  Unknown keys are ignored when commands run, so run `vibestack-remote doctor` after
+  editing the block; it checks it only in an enabled repository.
+- **An agent that itself runs in a cloud container** (Codex cloud, Claude Code on the
+  web, a devcontainer) has no shims, and a fresh container lacks what `pnpm check`
+  needs. Install Node 26 and pnpm 10, run `pnpm install`, then
+  `pnpm exec vibestack doctor --install-dafny` (Dafny and Z3, x86_64 only),
+  `pnpm exec playwright install --with-deps chromium` when the lockfile has
+  Playwright, and a Java runtime for `quint verify`; `pnpm exec vibestack doctor`
+  confirms the rest (the [`remote` skill](.agents/skills/remote/SKILL.md#agents-running-in-a-cloud-container)).
+
+In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
 
 - Lines starting with `[remote]` come from the runner. Files the command writes come
   back when it exits; commit and push locally as usual.
@@ -90,13 +127,20 @@ run on a remote box. Use them exactly as usual:
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
   `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
   is too small, the boat plan or the command's limit must change: report it.
+- `[remote] timed out` means raise `remote.commands.<script>.timeoutMinutes`, or the
+  top-level `remote.timeoutMinutes` for every command.
+  `vibestack-remote status` shows the box without starting one, and `shell` opens the
+  worktree on it.
+- `vibestack clean` never deletes sandboxes: after `vibestack clean --apply`, run
+  `vibestack-remote gc`. The unrecorded sandboxes it lists may be another machine's
+  live ones: show them to the user, and run `gc --yes` or `destroy` only when asked.
 
 ## Loading skills
 
 The canonical skill files are committed in `.agents/skills/`, including
 `sync`, `shell`, `prove`, `design`, `make-a-prototype`, `alchemy`, `architect`,
 `bug-review`, `make-it-secure`, `make-it-faster`, `make-it-better`,
-`make-it-complete`, `worktrees` and the [principles](#principles).
+`make-it-complete`, `worktrees`, `remote` and the [principles](#principles).
 Edit them there. `pnpm install` (via `vibestack link`) and `vibestack init`
 create project-relative skill links for Claude, Cursor, Muse, Grokbot and the
 other supported agents, and `CLAUDE.md` links to `AGENTS.md`. Use
@@ -179,6 +223,7 @@ installed the tools has `README.md` in `node_modules/vibestack/`.
 | [`make-a-prototype` skill](.agents/skills/make-a-prototype/SKILL.md) | frontends and terminal UIs (TUIs): interactive HTML prototypes in `prototype/`, synced with specs and `prototype/.notes.json` feedback |
 | [`alchemy` skill](.agents/skills/alchemy/SKILL.md) | configuring `alchemy.run.ts`, running local `workerd` dev/tests (`pnpm dev:cf`, `pnpm test:deploy`), deploying to Cloudflare, or writing deployment CI workflows |
 | [`worktrees` skill](.agents/skills/worktrees/SKILL.md) | creating a worktree for parallel work, after a pull request merges, at the end of a session, and when the disk fills up |
+| [`remote` skill](.agents/skills/remote/SKILL.md) | setting up, configuring or debugging remote boxes: `vibestack-remote`, `vibestack.json` `remote`, `[remote]` lines and exit code 75, or an agent running in a cloud container |
 | [`bug-review` skill](.agents/skills/bug-review/SKILL.md) | finishing an app, feature or PR: parallel review for bugs, leaks, state/rendering issues, inefficiencies and smells past `pnpm check` |
 | [`make-it-secure` skill](.agents/skills/make-it-secure/SKILL.md) | before building a feature (Phase A threat and abuse modeling) and after building it (Phase B security and abuse audit of specs, shells, UI and deployments) |
 | [`make-it-faster` skill](.agents/skills/make-it-faster/SKILL.md) | after a major feature add or milestone: measured runtime, React rendering, Worker/DO, bundle size and build/check/test speedups |

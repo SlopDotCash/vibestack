@@ -151,19 +151,22 @@ inside `uninterruptible`, and cache `registerPlugin` proxies on `globalThis`
 (keyed with `Symbol.for(...)`) so HMR never double-registers plugins or drops
 native listeners.
 
-To run on an attached phone over USB or Wi-Fi with hot reload, use a scaffolded
+To run on a phone, a simulator or an emulator with hot reload, use a scaffolded
 project's `pnpm cli device`:
-- Reuses an already-running app server before building; otherwise runs `//#gen`
-  plus `^build`, watches `spec/` (`--no-watch-spec` to disable), and starts Vite.
-- `--mode auto` (default) sets up Android `adb reverse` (for Vite and local
-  `server.proxy` ports, tracking USB replug and removing mappings on exit),
-  detects booted iOS Simulators (`--open-sim` opens them) and physical iOS
-  devices over Bonjour `.local`, and serves LAN Wi-Fi (`--https` generates a
-  local self-signed cert for Secure Context on iOS/LAN).
-- `--mode usb` binds `127.0.0.1` only and works offline with zero LAN exposure.
-- On a thin `vibestack-remote` laptop without local `vite`, `pnpm cli device`
-  attaches to the forwarded `localhost` port from remote `pnpm dev` and applies
-  `adb reverse` locally.
+- It reuses a server of the same app that already answers and builds nothing;
+  otherwise it runs `//#gen` and `^build`, starts Vite, and regenerates `gen/`
+  when a spec in the project's spec directory is saved.
+- It prints the app's address and a QR code for a phone on the same Wi-Fi, and
+  on macOS the Bonjour `.local` address. With no network address it serves
+  `127.0.0.1` alone, and `--host 127.0.0.1` keeps it off the network.
+- It runs `adb reverse` on each attached Android device, and on each one
+  attached later, for the app's port and the local ports `server.proxy`
+  targets, and removes those forwards when it stops.
+- `--ios` opens it in an iOS Simulator, and `--android` in an Android emulator
+  or a phone over USB, booting one when none runs; `--target` names the device
+  when several fit.
+- `--https` serves it with a self-signed certificate, for what a browser allows
+  only on a secure page.
 - For Capacitor apps, use a **Dev Shell APK/IPA** in local dev: hash native
   inputs (`android/`/`ios/`, manifests, native deps) and rebuild native binaries
   only when those change; point debug-only `server.url` at
