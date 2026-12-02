@@ -368,7 +368,7 @@ stores a file's `remote` block for branches that have none; a branch's own
 | `shell` | opens a shell in the worktree on its box |
 | `runs` | the worktree's runs on its box, live and not yet collected: id, age, state, command |
 | `attach [run] [--tail N]` | follows a run to its end, files and exit code included |
-| `cancel [run]` | stops a run on the box, or drops a finished one |
+| `cancel [run]` | stops a run on the box, the newest live one when none is named; naming a finished run drops it |
 | `template` | saves the warmed sandbox as the repository's template |
 | `stop`, `destroy` | stops or deletes the worktree's sandbox |
 | `gc [--yes]` | deletes sandboxes of removed worktrees; `--yes` also deletes `vs …` sandboxes this machine has no record of |
