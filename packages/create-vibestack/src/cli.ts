@@ -16,6 +16,7 @@ const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
 const STUDIO_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack-studio.tgz`;
 const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
 const DOCS_URL = "https://vibestack.fun/docs";
+const EXPLAINER_URL = "https://vibestack.fun/explainer.mp4";
 const STUDIO_URL = "http://localhost:4321";
 const APP_URL = "http://localhost:5173";
 const THROUGH_SHELL = process.platform === "win32";
@@ -548,6 +549,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     says,
     "Studio is where you read and edit the stories, rules and state machines in spec/.",
     "pnpm check verifies the spec, code and tests, and records or asks for your sign-off.",
+    `Three-minute video: ${EXPLAINER_URL}`,
     `Docs: ${DOCS_URL}`,
     "",
   ];
