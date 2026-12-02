@@ -7,7 +7,8 @@ import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { findWorktree, normalizeOrigin } from "../machine.ts";
 import { parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
-import { decodeFromBox, decodeToBox, encode, lineReader, type FromBox, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
+import { judge, keepOn, openJournal, type JobClock, type Lifetime } from "../job.ts";
+import { decodeFromBox, decodeToBox, encode, isJobKey, lineReader, type FromBox, type JobKey, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
@@ -32,6 +33,12 @@ const write = (dir: string, file: string, body: string) => {
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
 const opts = { include: ["**/.env"], maxFileBytes: 1024 };
+/** A job key from a short hex seed, as a client's digest would be. */
+const jobKey = (seed: string): JobKey => {
+  const key = seed.padEnd(32, "0");
+  if (!isJobKey(key)) throw new Error(`not a job key: ${key}`);
+  return key;
+};
 
 describe("snapshot", () => {
   it("captures tracked edits, untracked files and included ignored files without touching the user's index", async () => {
@@ -193,13 +200,28 @@ describe("wire", () => {
     expect(decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" }, 3))).toEqual({ n: 3, frame: { t: "pushed", state: sha, ref: "refs/vs/k/incoming/1" } });
     expect(decodeFromBox(encode({ t: "port", port: 5173, open: true }, 1))).toEqual({ n: 1, frame: { t: "port", port: 5173, open: true } });
     expect(decodeToBox(encode({ t: "bye" }, 9))).toEqual({ n: 9, frame: { t: "bye" } });
-    expect(decodeToBox(encode({ t: "hello", seen: 4 }))).toEqual({ t: "hello", seen: 4 });
+    expect(decodeToBox(encode({ t: "detach" }, 4))).toEqual({ n: 4, frame: { t: "detach" } });
+    expect(decodeToBox(encode({ t: "hello", seen: 4, client: "c1" }))).toEqual({ t: "hello", seen: 4, client: "c1" });
+    expect(decodeToBox(encode({ t: "hello", seen: 0, client: "c1", tail: 200 }))).toEqual({ t: "hello", seen: 0, client: "c1", tail: 200 });
     expect(decodeFromBox(encode({ t: "ack", n: 2, run: "r1" }))).toEqual({ t: "ack", n: 2, run: "r1" });
-    expect(decodeFromBox(encode({ t: "gone" }))).toEqual({ t: "gone" });
+    expect(decodeFromBox(encode({ t: "attached", run: "r1", startedAt: 5, phase: "running" }))).toEqual({ t: "attached", run: "r1", startedAt: 5, phase: "running" });
+    expect(decodeFromBox(encode({ t: "taken" }))).toEqual({ t: "taken" });
+    expect(decodeFromBox(encode({ t: "gone", why: "restarted" }))).toEqual({ t: "gone", why: "restarted" });
+    const run: RunRequest = {
+      agent: "a", repoKey: "r", key: "k", worktree: "/w", cwd: "", origin: null, originToken: null, state: sha, head: null, delivered: null,
+      argv: ["pnpm", "check"], script: "check", env: {}, needs: requirementsFor([], "check"), job: jobKey("ab"), stayOn: { argv: ["boat", "extend"], everyMs: 600_000, idleMs: 1_800_000 },
+    };
+    expect(decodeToBox(encode({ t: "start", run }, 1))).toEqual({ n: 1, frame: { t: "start", run } });
+    const start = (changed: Record<string, unknown>) => JSON.stringify({ n: 1, t: "start", run: { ...run, ...changed } });
+    expect(() => decodeToBox(start({ job: "short" }))).toThrow();
+    expect(() => decodeToBox(start({ stayOn: { argv: [], everyMs: 1, idleMs: 1 } }))).toThrow();
+    expect(() => decodeToBox(start({ needs: { ...run.needs, lifetime: { kind: "service" } } }))).toThrow();
     expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/heads/main" }, 1))).toThrow();
     expect(() => decodeToBox(encode({ t: "stdin-end" }))).toThrow();
     expect(() => decodeToBox(encode({ t: "stdin-end" }, 0))).toThrow();
-    expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: -1 }))).toThrow();
+    expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: -1, client: "c1" }))).toThrow();
+    expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: 0 }))).toThrow();
+    expect(() => decodeFromBox(JSON.stringify({ t: "gone" }))).toThrow();
     expect(() => decodeFromBox(encode({ t: "phase", phase: "bogus" as "setup", detail: "" }, 1))).toThrow();
   });
 });
@@ -234,13 +256,14 @@ describe("run links", () => {
     const request: RunRequest = {
       agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
       state, head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
-      needs: requirementsFor([{ setup, include: [] }], null),
+      needs: requirementsFor([{ setup, include: [] }], null), job: jobKey("0"), stayOn: null,
     };
-    return { home, request, worktree: path.join(home, "wt") };
+    return { dir, home, bare, request, worktree: path.join(home, "wt") };
   }
 
-  function link(home: string, runId: string, fresh: boolean, acknowledge = true) {
-    const child = spawn(process.execPath, [BOX, "run", runId, ...(fresh ? ["new"] : [])], {
+  /** One ssh link as the client opens it: `client` names the client process, `key` the job a fresh start joins. */
+  function link(home: string, runId: string, fresh: boolean, { acknowledge = true, client = Math.random().toString(36).slice(2), key }: { acknowledge?: boolean; client?: string; key?: JobKey } = {}) {
+    const child = spawn(process.execPath, [BOX, "run", runId, ...(fresh ? ["new", ...(key ? [key] : [])] : [])], {
       env: { ...process.env, HOME: home, VS_LEASE_MS: "5000" }, stdio: ["pipe", "pipe", "pipe"],
     });
     const lines: (Numbered<FromBox> | Link)[] = [];
@@ -248,18 +271,19 @@ describe("run links", () => {
     // A test that kills the link may still have a ping in flight: that write fails, as a dropped ssh link's would.
     child.stdin.on("error", () => undefined);
     const send = (frame: ToBox | Link, n?: number) => { if (child.stdin.writable) child.stdin.write(encode(frame, n)); };
+    const hello = (seen: number) => send({ t: "hello", seen, client });
     const frames = () => lines.filter((line): line is Numbered<FromBox> => "frame" in line);
     // Like the client: acknowledge what arrived, often enough to keep the lease.
     const ping = setInterval(() => { if (acknowledge && lines.some(isAck)) send({ t: "ack", n: frames().at(-1)?.n ?? 0 }); }, 200);
     const closed = new Promise<void>((resolve) => child.on("close", () => { clearInterval(ping); resolve(); }));
     const find = <T extends FromBox["t"]>(t: T) => frames().find((line) => line.frame.t === t);
-    return { child, lines, send, frames, find, closed };
+    return { child, client, lines, send, hello, frames, find, closed };
   }
 
   /** A first link that starts `request` as `runId` and, like the client, acknowledges the run. */
   async function startRun(home: string, runId: string, request: RunRequest, acknowledge = true) {
-    const first = link(home, runId, true, acknowledge);
-    first.send({ t: "hello", seen: 0 });
+    const first = link(home, runId, true, { acknowledge, key: request.job });
+    first.hello(0);
     first.send({ t: "start", run: request }, 1);
     if (acknowledge) {
       await until(() => first.lines.find(isAck), "the box's ack");
@@ -268,13 +292,18 @@ describe("run links", () => {
     return first;
   }
 
-  const text = (frames: readonly Numbered<FromBox>[]) =>
-    frames.map(({ frame }) => (frame.t === "out" ? Buffer.from(frame.data, "base64").toString() : "")).join("");
+  const text = (frames: readonly Numbered<FromBox>[], t: "out" | "err" = "out") =>
+    frames.map(({ frame }) => (frame.t === t ? Buffer.from(frame.data, "base64").toString() : "")).join("");
   const records = (home: string): RunRecord[] => {
     const file = path.join(home, ".vibestack", "runs.jsonl");
     return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as RunRecord) : [];
   };
-  const runsLeft = (home: string) => fs.readdirSync(path.join(home, ".vibestack", "runs"));
+  /** What the box holds for runs: owner sockets and logs, job directories, and the job keys a start joins. */
+  const runsLeft = (home: string) => [
+    ...fs.readdirSync(path.join(home, ".vibestack", "runs")).filter((name) => name !== "by-job"),
+    ...(fs.existsSync(path.join(home, ".vibestack", "runs", "by-job")) ? fs.readdirSync(path.join(home, ".vibestack", "runs", "by-job")) : []),
+  ];
+  const owned = (home: string, runId: string) => fs.existsSync(path.join(home, ".vibestack", "runs", `${runId}.sock`));
 
   it("keeps a run going through a dropped link and replays exactly what the client missed", async () => {
     const { home, request, worktree } = boxFor("for i in 1 2 3 4 5 6; do echo $i; sleep 0.3; done; echo done > out.txt");
@@ -284,8 +313,8 @@ describe("run links", () => {
     await first.closed;
     const seen = first.frames().at(-1)!.n;
 
-    const second = link(home, "drop-1", false);
-    second.send({ t: "hello", seen });
+    const second = link(home, "drop-1", false, { client: first.client });
+    second.hello(seen);
     second.send({ t: "ack", n: seen });
     const exit = await until(() => second.find("exit"), "the exit frame");
     const replayed = second.frames().map((line) => line.n);
@@ -294,15 +323,50 @@ describe("run links", () => {
     expect(text([...first.frames(), ...second.frames()])).toBe("1\n2\n3\n4\n5\n6\n");
     expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ runId: "drop-1", outcome: "exited", exitCode: 0 });
     expect(second.find("result")).toBeDefined();
+    expect(second.lines.some((line) => !("frame" in line) && line.t === "attached")).toBe(false);
     expect(fs.readFileSync(path.join(worktree, "out.txt"), "utf8")).toBe("done\n");
     second.send({ t: "bye" }, 2);
     await second.closed;
-    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
   }, 300_000);
 
-  it("stops the run of a client that goes silent, after the lease", async () => {
+  it("keeps a check going past the lease for clients that died, and hands every line and the exit to the next start of the same command, after the owner left", async () => {
+    const { home, request, worktree } = boxFor("for i in 1 2 3 4 5 6 7 8; do echo $i; sleep 1; done; echo done > out.txt");
+    const job = { ...request, job: jobKey("1") };
+    const first = await startRun(home, "keep-1", job);
+    await until(() => (text(first.frames()).includes("2\n") ? true : undefined), "output 2");
+    first.child.kill("SIGKILL");
+
+    // The same command again, while the job runs: it joins the job instead of starting another.
+    const second = await startRun(home, "keep-2", job);
+    expect(await until(() => second.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached"), "attached"))
+      .toMatchObject({ run: "keep-1", phase: "running" });
+    await until(() => (text(second.frames()).includes("4\n") ? true : undefined), "output 4");
+    expect(text(second.frames())).toMatch(/^1\n2\n3\n4\n/);
+    second.child.kill("SIGKILL");
+
+    // Nobody is linked for longer than the lease: a check goes on, and its owner leaves once it ends.
+    const record = await until(() => records(home).find((r) => r.runId === "keep-1"), "the run's record");
+    expect(record).toMatchObject({ outcome: "exited", exitCode: 0 });
+    await until(() => (owned(home, "keep-1") ? undefined : true), "the owner to leave");
+    expect(fs.readFileSync(path.join(worktree, "out.txt"), "utf8")).toBe("done\n");
+
+    const third = await startRun(home, "keep-3", job);
+    const exit = await until(() => third.find("exit"), "the exit frame");
+    expect(third.lines.find((line) => !("frame" in line) && line.t === "attached")).toMatchObject({ run: "keep-1", phase: "finished" });
+    expect(text(third.frames())).toBe("1\n2\n3\n4\n5\n6\n7\n8\n");
+    expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ runId: "keep-1", outcome: "exited", exitCode: 0 });
+    expect(third.find("result")).toBeDefined();
+    third.send({ t: "bye" }, 2);
+    await third.closed;
+    expect(runsLeft(home)).toEqual([]);
+    expect(records(home).map((r) => r.runId)).toEqual(["keep-1"]);
+  }, 300_000);
+
+  it("stops a dev server whose client went silent for its orphan window, and forgets it", async () => {
     const { home, request, worktree } = boxFor("echo started; sleep 20; touch late");
-    const first = await startRun(home, "silent-1", request);
+    const lifetime: Lifetime = { kind: "service", orphanMs: 2000 };
+    const first = await startRun(home, "silent-1", { ...request, needs: { ...request.needs, watch: true, lifetime } });
     await until(() => (text(first.frames()).includes("started") ? true : undefined), "the command to start");
     first.child.kill("SIGKILL");
     const record = await until(() => records(home).find((r) => r.runId === "silent-1"), "the cancelled record");
@@ -310,9 +374,33 @@ describe("run links", () => {
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
     expect(fs.existsSync(path.join(worktree, "late"))).toBe(false);
     const again = link(home, "silent-1", false);
-    again.send({ t: "hello", seen: 0 });
+    again.hello(0);
     await again.closed;
-    expect(again.lines).toEqual([{ t: "gone" }]);
+    expect(again.lines).toEqual([{ t: "gone", why: "unknown" }]);
+  }, 300_000);
+
+  it("stops an older check of the same script when a start with newer files arrives, and keeps what it said for its client", async () => {
+    const { dir, home, bare, request } = boxFor("true");
+    write(dir, "a.txt", "b\n");
+    git(dir, "commit", "-qam", "next");
+    execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/next"], { cwd: dir });
+    const older = { ...request, script: "check", argv: ["sh", "-c", "echo started; sleep 60; touch late"], job: jobKey("2") };
+    const first = await startRun(home, "old-1", older);
+    await until(() => (text(first.frames()).includes("started") ? true : undefined), "the older check to start");
+    first.child.kill("SIGKILL");
+    await first.closed;
+
+    const newer = await startRun(home, "new-1", { ...older, state: git(dir, "rev-parse", "HEAD"), argv: ["sh", "-c", "echo newer"], job: jobKey("3") });
+    await until(() => newer.find("exit"), "the newer check's exit");
+    newer.send({ t: "bye" }, 2);
+    expect(await until(() => records(home).find((r) => r.runId === "old-1"), "the older record")).toMatchObject({ outcome: "cancelled", exitCode: 130 });
+
+    const collect = await startRun(home, "old-2", older);
+    await until(() => collect.find("exit"), "the older check's exit");
+    expect(text(collect.frames(), "err")).toContain("a newer start of `check` in this worktree replaced it");
+    collect.send({ t: "bye" }, 2);
+    await Promise.all([collect.closed, newer.closed]);
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "both jobs to be forgotten");
   }, 300_000);
 
   it("reports a command that cannot start as a failed run, and the box stays up", async () => {
@@ -328,7 +416,7 @@ describe("run links", () => {
     const { home, request } = boxFor("true");
     const bare = path.join(home, ".vibestack", "repos", "r.git");
     const finish = async (runId: string, script: string, delivered: string | null) => {
-      const run = await startRun(home, runId, { ...request, delivered, argv: ["sh", "-c", script] });
+      const run = await startRun(home, runId, { ...request, delivered, argv: ["sh", "-c", script], job: jobKey(runId.replace(/\D/g, "")) });
       await until(() => run.find("exit"), "the exit frame");
       run.send({ t: "bye" }, 2);
       await run.closed;
@@ -355,6 +443,78 @@ describe("run links", () => {
     expect(fs.existsSync(path.join(worktree, "setup-ran"))).toBe(false);
     expect(fs.existsSync(path.join(worktree, "ran"))).toBe(false);
   }, 300_000);
+});
+
+describe("jobs", () => {
+  const MIN = 60_000;
+  const result: Lifetime = { kind: "result", ceilingMs: 1440 * MIN, stallMs: 45 * MIN };
+  const service: Lifetime = { kind: "service", orphanMs: 12 * 60 * MIN };
+  /** A clock `age` after the job started, its client last heard `silent` ago, its last progress `idle` ago. */
+  const at = (age: number, silent: number, idle: number, confirmed = true): [JobClock, number] => [{ startedAt: 0, lastClientAt: age - silent, lastProgressAt: age - idle, confirmed }, age];
+
+  it("stops a job only by its lifetime: unconfirmed, ceiling and stall for checks, client silence for dev servers", () => {
+    const rows: [string, Lifetime, [JobClock, number], ReturnType<typeof judge>][] = [
+      ["unconfirmed within the lease", result, at(200_000, 200_000, 0, false), { kind: "go" }],
+      ["unconfirmed past the lease", result, at(241_000, 0, 0, false), { kind: "stop", reason: "orphaned" }],
+      ["unconfirmed dev server past the lease", service, at(241_000, 0, 0, false), { kind: "stop", reason: "orphaned" }],
+      ["check whose client is silent for a day", result, at(1000 * MIN, 999 * MIN, 0), { kind: "go" }],
+      ["check past its ceiling", result, at(1441 * MIN, 0, 0), { kind: "stop", reason: "ceiling" }],
+      ["check past its ceiling and stalled", result, at(1441 * MIN, 0, 50 * MIN), { kind: "stop", reason: "ceiling" }],
+      ["check with no progress for the stall window", result, at(100 * MIN, 0, 46 * MIN), { kind: "stop", reason: "stalled" }],
+      ["check with progress just inside the stall window", result, at(100 * MIN, 0, 44 * MIN), { kind: "go" }],
+      ["dev server with a silent client inside its window", service, at(700 * MIN, 600 * MIN, 600 * MIN), { kind: "go" }],
+      ["dev server with a silent client past its window", service, at(800 * MIN, 721 * MIN, 0), { kind: "stop", reason: "orphaned" }],
+      ["dev server running for days with a client", service, at(5000 * MIN, 0, 5000 * MIN), { kind: "go" }],
+    ];
+    expect(rows.map(([name, lifetime, [clock, now]]) => [name, judge(clock, lifetime, now)])).toEqual(rows.map(([name, , , verdict]) => [name, verdict]));
+  });
+
+  it("keeps every frame but output in its journal, and the first and newest output past its limit, across a reopen", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-journal-"));
+    dirs.push(dir);
+    const journal = openJournal(dir, 8192);
+    const out = (i: number): FromBox => ({ t: "out", data: Buffer.from(`line ${String(i).padStart(3, "0")} ${"x".repeat(80)}\n`).toString("base64") });
+    journal.append({ t: "phase", phase: "setup", detail: "install" });
+    for (let i = 0; i < 200; i++) {
+      journal.append(out(i));
+      if (i === 100) journal.append({ t: "synced", state: "a".repeat(40) });
+    }
+    expect(journal.append({ t: "exit", record: { exitCode: 0 } as RunRecord })).toBe(203);
+    journal.close();
+    const read = openJournal(dir, 8192);
+    const entries = [...read.read(0)];
+    const frames = entries.map(({ line }) => decodeFromBox(line) as Numbered<FromBox>);
+    const lines = frames.flatMap(({ frame }) => (frame.t === "out" ? [Buffer.from(frame.data, "base64").toString().slice(0, 8)] : []));
+    expect(frames.filter(({ frame }) => frame.t !== "out").map(({ n, frame }) => [n, frame.t])).toEqual([[1, "phase"], [103, "synced"], [203, "exit"]]);
+    expect(lines.slice(0, 2)).toEqual(["line 000", "line 001"]);
+    expect(lines.at(-1)).toBe("line 199");
+    expect(lines).not.toContain("line 120");
+    expect(entries.map(({ n }) => n)).toEqual([...entries.map(({ n }) => n)].sort((a, b) => a - b));
+    expect(entries.reduce((sum, { line }, i) => sum + (frames[i]!.frame.t === "out" ? Buffer.byteLength(line) : 0), 0)).toBeLessThanOrEqual(8192);
+    expect([...read.read(150)].every(({ n }) => n > 150)).toBe(true);
+    const tail = [...read.read(0, 3)].map(({ line }) => decodeFromBox(line) as Numbered<FromBox>);
+    expect(tail.flatMap(({ frame }) => (frame.t === "out" ? [Buffer.from(frame.data, "base64").toString().slice(0, 8)] : []))).toEqual(["line 197", "line 198", "line 199"]);
+    expect(read.append({ t: "fatal", message: "after" })).toBe(204);
+    read.close();
+  });
+
+  it("keeps a box on while its job lives and once more when it ends, and says when it cannot", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-stayon-"));
+    dirs.push(dir);
+    const ticks = path.join(dir, "ticks");
+    const count = () => (fs.existsSync(ticks) ? fs.readFileSync(ticks, "utf8").length : 0);
+    let end: () => void = () => undefined;
+    const ended = new Promise<void>((resolve) => { end = resolve; });
+    expect(await keepOn({ argv: ["sh", "-c", `printf x >> ${ticks}`], everyMs: 50, idleMs: 150 }, ended)).toBe("self");
+    for (let waited = 0; count() < 3 && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+    const before = count();
+    end();
+    for (let waited = 0; count() <= before && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+    const after = count();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(count()).toBe(after);
+    expect(await keepOn({ argv: ["false"], everyMs: 50, idleMs: 150 }, Promise.resolve())).toBe("laptop");
+  }, 120_000);
 });
 
 describe("lock", () => {

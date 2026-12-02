@@ -1,6 +1,7 @@
 // What a project needs from a box: the committed `remote` key of
 // vibestack.json. It never says where commands run; that is machine config.
 // Pure: parsing, defaults, per-command requirements and routing.
+import type { Lifetime } from "./job.ts";
 
 export interface CommandOverride {
   memoryGb?: number;
@@ -28,7 +29,12 @@ export interface RemoteProject {
   setupInputs?: string[];
   /** Run once per box per digest of this list, after setup. */
   provision?: string[];
+  /** The most a command that is not watched may run, whoever is connected. */
   timeoutMinutes?: number;
+  /** A command that is not watched, whose processes used no CPU and wrote nothing for this long, is stopped. */
+  stallMinutes?: number;
+  /** How long a watched command (a dev server) outlives a client that went silent. */
+  detachHours?: number;
 }
 
 export interface Requirements {
@@ -39,7 +45,8 @@ export interface Requirements {
   readonly cpus: number;
   readonly watch: boolean;
   readonly local: boolean;
-  readonly timeoutMs: number;
+  /** How the run ends when nobody ends it; `service` exactly when `watch`. */
+  readonly lifetime: Lifetime;
   readonly include: readonly string[];
   readonly outputs: readonly string[];
   readonly envNames: readonly string[];
@@ -55,14 +62,16 @@ export const DEFAULTS = {
   outputs: ["gen/**", "**/gen/**"],
   setup: ["pnpm install --frozen-lockfile --prefer-offline"],
   setupInputs: ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", ".npmrc", "patches/**"],
-  timeoutMinutes: 360,
+  timeoutMinutes: 1440,
+  stallMinutes: 45,
+  detachHours: 12,
 } as const;
 
 const WATCHED = /(?:^|:)(?:dev|start|serve|preview|studio|storybook|watch)(?::|$)/;
 const GB = 1024 ** 3;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "timeoutMinutes"]);
+const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "timeoutMinutes", "stallMinutes", "detachHours"]);
 const OVERRIDE_KEYS = new Set(["memoryGb", "cpus", "watch", "local"]);
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -95,7 +104,8 @@ export function parseRemoteProject(raw: unknown, source: string, mode: "strict" 
     switch (key) {
       case "memoryGb": out.memoryGb = positive(value, key, source, 4096); break;
       case "cpus": out.cpus = positive(value, key, source, 512); break;
-      case "timeoutMinutes": out.timeoutMinutes = positive(value, key, source, 7 * 24 * 60); break;
+      case "timeoutMinutes": case "stallMinutes": out[key] = positive(value, key, source, 7 * 24 * 60); break;
+      case "detachHours": out.detachHours = positive(value, key, source, 7 * 24); break;
       case "include": case "outputs": case "setupInputs": out[key] = strings(value, key, source, relativeGlob); break;
       case "env": out.env = strings(value, key, source, (name) => ENV_NAME.test(name)); break;
       case "setup": case "provision": out[key] = strings(value, key, source); break;
@@ -130,14 +140,17 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
   const overrides = layers.map((layer) => ({ ...layer.commands?.["*"], ...(script ? layer.commands?.[script] : undefined) }));
   const override: CommandOverride = Object.assign({}, ...overrides);
   const memoryBytes = Math.round((override.memoryGb ?? merged.memoryGb ?? DEFAULTS.memoryGb) * GB);
+  const watch = override.watch ?? (script !== null && WATCHED.test(script));
   return {
     memoryBytes,
     // Most runs peak well below their limit; reserving all of it would admit few at a time.
     reserveBytes: override.memoryGb === undefined ? Math.min(memoryBytes, 2 * GB) : memoryBytes,
     cpus: override.cpus ?? merged.cpus ?? DEFAULTS.cpus,
-    watch: override.watch ?? (script !== null && WATCHED.test(script)),
+    watch,
     local: override.local ?? false,
-    timeoutMs: (merged.timeoutMinutes ?? DEFAULTS.timeoutMinutes) * 60_000,
+    lifetime: watch
+      ? { kind: "service", orphanMs: (merged.detachHours ?? DEFAULTS.detachHours) * 3_600_000 }
+      : { kind: "result", ceilingMs: (merged.timeoutMinutes ?? DEFAULTS.timeoutMinutes) * 60_000, stallMs: (merged.stallMinutes ?? DEFAULTS.stallMinutes) * 60_000 },
     include: merged.include ?? DEFAULTS.include,
     outputs: merged.outputs ?? DEFAULTS.outputs,
     envNames: merged.env ?? [],

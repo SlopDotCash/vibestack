@@ -10,15 +10,22 @@
 //   ~/.vibestack/reservations/<run>.json memory admission
 //   ~/.vibestack/runs.jsonl              one RunRecord per run
 //   ~/.vibestack/runs/<run>.sock         the run owner's socket while the run lasts (.log: its stderr)
+//   ~/.vibestack/runs/<run>/             the job: its state and journal (job.ts)
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import {
+  alive, bootId, claimJob, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, openJournal, readJob, runsDir, stopJob, stopWhy, superseded, sweepJobs, writeJob,
+  type JobInfo, type Journal, type Lifetime, type StopReason, type StopWhy,
+} from "./job.ts";
 import { withLock as lockAt } from "./lock.ts";
 import { applyDelta, expandInclude, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
-import { decodeToBox, encode, LEASE_MS, lineReader, type FromBox, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox } from "./wire.ts";
+import {
+  decodeToBox, encode, isJobKey, LEASE_MS, lineReader, type FromBox, type JobKey, type Link, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox,
+} from "./wire.ts";
 
 const HOME = os.homedir();
 const ROOT = path.join(HOME, ".vibestack");
@@ -33,7 +40,6 @@ let active: Session | null = null;
 const send = (frame: FromBox): void => { active?.send(frame); };
 const say = (text: string): void => { active?.say(text); };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 /**
  * Everything a command started, by the session the box gave it: its session,
  * which spans the process groups task runners such as turbo give each task,
@@ -55,25 +61,43 @@ const killGroup = (sid: number, signal: NodeJS.Signals) => {
 
 // ------------------------------------------------------------- session
 
-/** A frame sent to the client and not yet acknowledged by it. */
-interface Unacked { readonly n: number; readonly line: string; readonly bytes: number; readonly droppable: boolean }
-
-/** Unacknowledged frames kept for a reattaching client; only output is ever dropped. */
-const RING_BYTES = 64 * 1024 * 1024;
 /** A link that takes no output for this long is stalled: drop it, the client reconnects and replays. */
 const STALL_MS = 60_000;
+/** How long an owner whose command ended keeps the box on for its linked client to fetch the result. */
+const LINGER_MS = 15 * 60_000;
+/** Until the start frame arrives only the unconfirmed rule applies. */
+const STARTING: Lifetime = { kind: "result", ceilingMs: Infinity, stallMs: Infinity };
+
+const minutes = (ms: number) => Math.round(ms / 60_000);
+
+function stopLine(reason: StopReason | StopWhy, run: RunRequest | null): string {
+  const lifetime = run?.needs.lifetime ?? STARTING;
+  switch (reason) {
+    case "orphaned": return lifetime.kind === "service"
+      ? `no client for ${Math.round(lifetime.orphanMs / 3_600_000)} h; stopping it (remote.detachHours in vibestack.json)`
+      : `no client confirmed this run within ${Math.round(LEASE_MS / 1000)}s; stopping it`;
+    case "ceiling": return `stopped after ${lifetime.kind === "result" ? minutes(lifetime.ceilingMs) : "?"} minutes; a longer limit is remote.timeoutMinutes in vibestack.json`;
+    case "stalled": return `stopped: no CPU used and nothing written for ${lifetime.kind === "result" ? minutes(lifetime.stallMs) : "?"} minutes; a longer wait is remote.stallMinutes in vibestack.json`;
+    case "cancelled": return "cancelled by `vibestack-remote cancel`";
+    case "superseded": return `stopped: a newer start of \`${run?.script ?? ""}\` in this worktree replaced it`;
+  }
+}
 
 /**
- * One run, whichever ssh link currently carries it. Everything the client can
- * say is handled from the first byte: a signal or a cancel that arrives during
- * seeding, setup or admission is never lost, and nothing that runs the user's
- * commands starts before the client has acknowledged this run.
+ * One job, whichever client and ssh link currently carries it. Everything a
+ * client can say is handled from the first byte: a signal or a cancel that
+ * arrives during seeding, setup or admission is never lost, and nothing that
+ * runs the user's commands starts before a client has acknowledged the job.
+ * Its frames go to the journal; the linked client reads them from its cursor.
  */
 class Session {
   readonly runId: string;
+  readonly startedAt = Date.now();
+  readonly journal: Journal;
+  run: RunRequest | null = null;
   cancelled = false;
-  /** The client went quiet for the whole lease. */
-  abandoned = false;
+  /** Nobody can want this job's result: it is forgotten when the owner leaves. */
+  discard = false;
   pendingSignals: NodeJS.Signals[] = [];
   stdin: Buffer[] = [];
   stdinEnded = false;
@@ -82,99 +106,83 @@ class Session {
   onPushed: (state: Sha, ref: string) => void = () => undefined;
   /** Resolves when the run is cancelled, for racing against waits. */
   readonly whenCancelled: Promise<void>;
-  /** Resolves on the client's first acknowledgement. */
+  /** Resolves on a client's first acknowledgement. */
   readonly confirmed: Promise<void>;
-  /** Resolves when the run is over and the client is done with it, or gone. */
+  /** Resolves when the job is over and no client still wants its owner: it said bye, left, or lingered too long. */
   readonly released: Promise<void>;
-  private readonly leaseMs: number;
-  private readonly lease: NodeJS.Timeout;
+  private readonly tick: NodeJS.Timeout;
   private startWaiter: ((run: RunRequest | null) => void) | null = null;
-  private start: RunRequest | null = null;
   private markCancelled: () => void = () => undefined;
   private markConfirmed: () => void = () => undefined;
   private markReleased: () => void = () => undefined;
-  private sent = 0;
+  private isConfirmed = false;
+  private phase: "preparing" | "running" = "preparing";
+  private exitCode: number | null = null;
+  private servedAt: number | null = null;
+  private byeSeen = false;
+  private closed = false;
+  /** The client that started the job; the one whose link carries it now; the ones it replaced, which get `taken`. */
+  private starter: string | null = null;
+  private client: string | null = null;
+  private readonly retired = new Set<string>();
+  /** The last frame of the current client applied. */
   private heard = 0;
-  private ring: Unacked[] = [];
-  private ringBytes = 0;
   private link: net.Socket | null = null;
-  /** The last ring frame handed to the current link. */
+  /** The last journal frame handed to the current link. */
   private cursor = 0;
+  private tail: number | undefined;
   /** The current link's buffer is full; writing resumes on 'drain'. */
   private draining = false;
-  private lastProgress = performance.now();
-  private lastHeard = performance.now();
-  private served = false;
-  private byeSeen = false;
+  private lastDrain = performance.now();
+  private lastClientAt = Date.now();
+  private lastProgressAt = Date.now();
+  private cpu = 0;
 
-  constructor(runId: string, leaseMs: number) {
+  constructor(runId: string) {
     this.runId = runId;
-    this.leaseMs = leaseMs;
+    this.journal = openJournal(jobDir(runId));
     this.whenCancelled = new Promise((resolve) => { this.markCancelled = resolve; });
     this.confirmed = new Promise((resolve) => { this.markConfirmed = resolve; });
     this.released = new Promise((resolve) => { this.markReleased = resolve; });
     // Checked after pending I/O: a tick delayed by a blocked loop must not
     // count the client's queued, unread lines as silence.
-    this.lease = setInterval(() => setImmediate(() => {
-      if (this.link && this.draining && performance.now() - this.lastProgress > STALL_MS) this.link.destroy();
-      if (performance.now() - this.lastHeard <= this.leaseMs || this.abandoned) return;
-      this.abandoned = true;
-      if (!this.served) this.say(`[remote] no word from the client for ${Math.round(this.leaseMs / 1000)}s; stopping the run\n`);
-      this.cancel();
-      this.maybeRelease();
-    }), Math.min(5000, Math.max(50, leaseMs / 4)));
+    this.tick = setInterval(() => setImmediate(() => this.check()), Math.min(5000, Math.max(50, LEASE_MS / 4)));
+    this.save();
   }
 
   send(frame: FromBox) {
-    const line = encode(frame, ++this.sent);
-    const bytes = Buffer.byteLength(line);
-    this.ring.push({ n: this.sent, line, bytes, droppable: frame.t === "out" || frame.t === "err" });
-    this.ringBytes += bytes;
-    if (this.ringBytes > RING_BYTES) {
-      const kept = this.ring.filter((entry) => {
-        if (!entry.droppable || this.ringBytes <= RING_BYTES * 0.75) return true;
-        this.ringBytes -= entry.bytes;
-        return false;
-      });
-      this.ring = kept;
-    }
+    if (frame.t === "out" || frame.t === "err") this.lastProgressAt = Date.now();
+    if (frame.t === "exit") this.exitCode = frame.record.exitCode;
+    this.journal.append(frame);
     this.pump();
   }
 
   say(text: string) { this.send({ t: "err", data: Buffer.from(text).toString("base64") }); }
 
-  /** Takes a new connection from a relay; it carries the run once it says hello. */
+  /** Takes a new connection from a relay; it carries the job once it says hello. */
   attach(socket: net.Socket) {
     socket.on("error", () => undefined);
-    socket.on("close", () => { if (this.link === socket) { this.link = null; this.draining = false; } });
+    // A relay never half-closes: its end means its client is gone, even while the job writes nothing.
+    socket.on("end", () => socket.destroy());
+    socket.on("close", () => { if (this.link === socket) this.unlink(); });
     socket.on("data", lineReader((line) => {
       if (socket.destroyed) return;
       let message: ReturnType<typeof decodeToBox>;
       try { message = decodeToBox(line); } catch { socket.destroy(); return; }
       if ("frame" in message) {
         if (this.link !== socket) { socket.destroy(); return; }
-        this.lastHeard = performance.now();
+        this.lastClientAt = Date.now();
         if (message.n <= this.heard) return;
         if (message.n > this.heard + 1) { socket.destroy(); return; }
         this.heard = message.n;
         this.apply(message.frame);
         return;
       }
-      if (message.t === "hello") {
-        if (this.link && this.link !== socket) this.link.destroy();
-        this.link = socket;
-        this.cursor = message.seen;
-        this.draining = false;
-        this.lastHeard = this.lastProgress = performance.now();
-        this.acknowledged(message.seen);
-        socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
-        this.pump();
-        return;
-      }
+      if (message.t === "hello") { this.hello(socket, message); return; }
       if (this.link !== socket) { socket.destroy(); return; }
-      this.lastHeard = performance.now();
+      this.lastClientAt = Date.now();
       if (message.t === "ack") {
-        this.acknowledged(message.n);
+        this.isConfirmed = true;
         this.markConfirmed();
         socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
         return;
@@ -184,8 +192,16 @@ class Session {
   }
 
   firstRun(): Promise<RunRequest | null> {
-    if (this.start || this.cancelled) return Promise.resolve(this.start);
+    if (this.run || this.cancelled) return Promise.resolve(this.run);
     return new Promise((resolve) => { this.startWaiter = resolve; });
+  }
+
+  /** Stops the job by its Lifetime, a cancel or a newer start, saying why. */
+  stop(reason: StopReason | StopWhy) {
+    if (this.cancelled) return;
+    this.discard ||= reason === "orphaned";
+    this.say(`[remote] ${stopLine(reason, this.run)}\n`);
+    this.cancel();
   }
 
   /** Stops whatever runs for this session; later steps see `cancelled` and do not start. */
@@ -205,15 +221,23 @@ class Session {
     for (const pgid of this.children) killGroup(pgid, name);
   }
 
-  /** The run is over on this side; release once the client is done or gone. */
+  /** The command runs: what `vibestack-remote runs` and an attaching client are told. */
+  running() {
+    this.phase = "running";
+    this.save();
+  }
+
+  /** The job is over on this side; the owner leaves once its client is done or gone, keeping the result on disk. */
   finished() {
-    this.served = true;
+    this.servedAt = Date.now();
+    this.save();
     this.maybeRelease();
   }
 
   /** Flushes the last frames to the current link, then closes it. */
   close(): Promise<void> {
-    clearInterval(this.lease);
+    clearInterval(this.tick);
+    this.closed = true;
     const link = this.link;
     return link ? new Promise((resolve) => { link.end(resolve); setTimeout(resolve, 5000).unref(); }) : Promise.resolve();
   }
@@ -237,50 +261,115 @@ class Session {
     return child;
   }
 
+  /** A client opens a link: its own reconnect resumes, a new client takes the job over, a replaced one is told so. */
+  private hello(socket: net.Socket, { seen, client, tail }: Extract<Link, { t: "hello" }>) {
+    if (this.retired.has(client)) { socket.end(encode({ t: "taken" })); return; }
+    if (this.link && this.link !== socket) this.link.destroy();
+    this.starter ??= client;
+    if (this.client !== client) {
+      if (this.client !== null) this.retired.add(this.client);
+      this.client = client;
+      this.heard = 0;
+    }
+    this.link = socket;
+    this.cursor = seen;
+    this.tail = tail;
+    this.draining = false;
+    this.lastClientAt = Date.now();
+    this.lastDrain = performance.now();
+    if (client !== this.starter) socket.write(encode({ t: "attached", run: this.runId, startedAt: this.startedAt, phase: this.servedAt === null ? this.phase : "finished" }));
+    socket.write(encode({ t: "ack", n: this.heard, run: this.runId }));
+    this.save();
+    this.pump();
+  }
+
   private apply(frame: ToBox) {
     switch (frame.t) {
-      case "start": this.start = frame.run; this.startWaiter?.(frame.run); break;
+      case "start":
+        if (this.run) break;
+        this.run = frame.run;
+        this.save();
+        if (frame.run.stayOn) void keepOn(frame.run.stayOn, this.released).then((how) => { if (how === "laptop") process.stderr.write("the box could not keep itself on; the client's heartbeat does\n"); });
+        this.startWaiter?.(frame.run);
+        break;
       case "pushed": this.onPushed(frame.state, frame.ref); break;
       case "signal": this.signal(frame.name); break;
       case "stdin": this.toChild(Buffer.from(frame.data, "base64")); break;
       case "stdin-end": this.endStdin(); break;
-      case "bye": this.byeSeen = true; this.cancel(); this.maybeRelease(); break;
+      case "detach": {
+        const link = this.link;
+        this.unlink();
+        link?.end();
+        break;
+      }
+      case "bye": this.byeSeen = true; this.discard = true; this.cancel(); this.maybeRelease(); break;
     }
+  }
+
+  private check() {
+    if (this.link && this.draining && performance.now() - this.lastDrain > STALL_MS) this.link.destroy();
+    if (this.servedAt !== null) {
+      if (Date.now() - this.servedAt > LINGER_MS) this.markReleased();
+      return;
+    }
+    if (this.cancelled) return;
+    this.sampleCpu();
+    const clock = { startedAt: this.startedAt, lastClientAt: this.lastClientAt, lastProgressAt: this.lastProgressAt, confirmed: this.isConfirmed };
+    const verdict = judge(clock, this.run?.needs.lifetime ?? STARTING, Date.now());
+    if (verdict.kind === "stop") this.stop(verdict.reason);
+  }
+
+  /** Progress is CPU time gained by any of the job's processes, or output (see send). */
+  private sampleCpu() {
+    const table = processes();
+    let cpu = 0;
+    for (const sid of this.children) for (const p of members(sid, table).values()) cpu += p.cpu;
+    if (cpu !== this.cpu) this.lastProgressAt = Date.now();
+    this.cpu = cpu;
+  }
+
+  private unlink() {
+    this.link = null;
+    this.draining = false;
+    this.save();
+    this.maybeRelease();
   }
 
   private maybeRelease() {
-    if (this.served && (this.byeSeen || this.abandoned)) this.markReleased();
+    if (this.servedAt !== null && (this.byeSeen || !this.link)) this.markReleased();
   }
 
-  private acknowledged(n: number) {
-    while (this.ring.length && this.ring[0]!.n <= n) this.ringBytes -= this.ring.shift()!.bytes;
+  private save() {
+    if (this.closed) return;
+    const run = this.run;
+    const info: JobInfo | null = run && this.starter
+      ? { job: run.job, key: run.key, script: run.script, argv: run.argv, state: run.state, kind: run.needs.lifetime.kind, client: this.starter }
+      : null;
+    writeJob(this.runId, this.servedAt === null
+      ? { s: "live", startedAt: this.startedAt, pid: process.pid, boot: bootId(), phase: this.phase, linked: this.link !== null, info }
+      : { s: "finished", startedAt: this.startedAt, at: this.servedAt, exitCode: this.exitCode, info });
   }
 
-  /** Hands the link the ring frames after its cursor, as fast as it takes them. */
+  /** Hands the link the journal frames after its cursor, as fast as it takes them. */
   private pump() {
     const link = this.link;
     if (!link || this.draining) return;
-    let i = 0;
-    for (let hi = this.ring.length; i < hi;) {
-      const mid = (i + hi) >> 1;
-      if (this.ring[mid]!.n <= this.cursor) i = mid + 1;
-      else hi = mid;
-    }
-    for (; i < this.ring.length; i++) {
-      const entry = this.ring[i]!;
+    const tail = this.tail;
+    this.tail = undefined;
+    for (const entry of this.journal.read(this.cursor, tail)) {
       this.cursor = entry.n;
       if (!link.write(entry.line)) {
         this.draining = true;
         link.once("drain", () => {
           if (this.link !== link) return;
           this.draining = false;
-          this.lastProgress = performance.now();
+          this.lastDrain = performance.now();
           this.pump();
         });
         return;
       }
     }
-    this.lastProgress = performance.now();
+    this.lastDrain = performance.now();
   }
 
   private toChild(data: Buffer) {
@@ -467,7 +556,6 @@ export function capacity(): number {
 
 interface Reservation { pid: number; group?: number; boot?: string; bytes: number; worktree: string; argv: readonly string[]; started: number }
 
-const bootId = () => { try { return fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim(); } catch { return ""; } };
 const reservations = () => path.join(ROOT, "reservations");
 
 function liveReservations(): Reservation[] {
@@ -526,7 +614,8 @@ async function admit(session: Session, runId: string, reservation: Reservation, 
 
 const PAGE = 4096;
 
-interface ProcessInfo { readonly ppid: number; readonly pgrp: number; readonly sid: number; readonly rss: number }
+/** `cpu`: clock ticks the process and its reaped children used. */
+interface ProcessInfo { readonly ppid: number; readonly pgrp: number; readonly sid: number; readonly rss: number; readonly cpu: number }
 
 /** Every process by pid. */
 function processes(): Map<number, ProcessInfo> {
@@ -538,7 +627,8 @@ function processes(): Map<number, ProcessInfo> {
     try {
       const stat = fs.readFileSync(`/proc/${name}/stat`, "utf8");
       const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-      out.set(Number(name), { ppid: Number(fields[1]), pgrp: Number(fields[2]), sid: Number(fields[3]), rss: Number(fields[21]) * PAGE });
+      const cpu = Number(fields[11]) + Number(fields[12]) + Number(fields[13]) + Number(fields[14]);
+      out.set(Number(name), { ppid: Number(fields[1]), pgrp: Number(fields[2]), sid: Number(fields[3]), rss: Number(fields[21]) * PAGE, cpu });
     } catch { /* exited */ }
   }
   return out;
@@ -697,6 +787,7 @@ async function serve(session: Session) {
   // Setup and the command run the user's code: only for a client that has heard this run.
   await Promise.race([session.confirmed, session.whenCancelled]);
   if (session.cancelled) return stop();
+  if (run.needs.lifetime.kind === "result") for (const older of superseded(run.key, run.script, run.state)) stopJob(older, "superseded");
 
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
   const env: NodeJS.ProcessEnv = { ...process.env, ...turboCache(wt), ...systemChrome(), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
@@ -735,6 +826,7 @@ async function serve(session: Session) {
     return;
   }
   const pgid = child.pid;
+  session.running();
   fs.writeFileSync(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, boot: bootId(), bytes: reserve, worktree: run.worktree, argv: run.argv, started: startedRun } satisfies Reservation));
   for (const name of session.pendingSignals.splice(0)) killGroup(pgid, name);
   child.stdout!.on("data", (chunk: Buffer) => send({ t: "out", data: chunk.toString("base64") }));
@@ -753,8 +845,6 @@ async function serve(session: Session) {
   };
   applyLive();
 
-  // Dev servers run as long as they are wanted; everything else has a backstop.
-  const timeout = run.needs.watch ? null : setTimeout(() => { say(`[remote] timed out after ${run.needs.timeoutMs / 60_000} minutes; a longer limit is remote.commands.${run.script ?? "<script>"}.timeoutMinutes in vibestack.json\n`); session.cancel(); }, run.needs.timeoutMs);
   let peak = 0;
   let open = new Set<number>();
   const monitor = setInterval(() => {
@@ -777,7 +867,6 @@ async function serve(session: Session) {
     });
   });
   clearInterval(monitor);
-  if (timeout) clearTimeout(timeout);
   // Whatever of the session ignored SIGTERM goes now, before its memory is released.
   for (let tries = 0; tries < 30 && members(pgid).size; tries++) await sleep(100);
   if (members(pgid).size) killGroup(pgid, "SIGKILL");
@@ -824,7 +913,6 @@ function status() {
   }) + "\n");
 }
 
-const runsDir = () => path.join(ROOT, "runs");
 const socketOf = (runId: string) => path.join(runsDir(), `${runId}.sock`);
 const logOf = (runId: string) => path.join(runsDir(), `${runId}.log`);
 
@@ -850,58 +938,112 @@ async function listen(server: net.Server, file: string): Promise<boolean> {
   return false;
 }
 
-/** `box.ts own <runId>`: owns one run from start to release, detached from every ssh link. */
+/** `box.ts own <runId>`: owns one job from start to release, detached from every ssh link and client. */
 async function own(runId: string) {
   fs.mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
-  const session = new Session(runId, LEASE_MS);
-  active = session;
-  const server = net.createServer({ allowHalfOpen: true }, (socket) => session.attach(socket));
-  process.on("uncaughtException", (error) => {
-    session.cancel();
-    send({ t: "fatal", message: error.message });
-    session.finished();
-  });
+  let session: Session | null = null;
+  const server = net.createServer({ allowHalfOpen: true }, (socket) => { if (session) session.attach(socket); else socket.destroy(); });
   if (!await listen(server, socketOf(runId))) process.exit(0);
+  const job = new Session(runId);
+  session = active = job;
+  process.on("uncaughtException", (error) => {
+    job.cancel();
+    send({ t: "fatal", message: error.message });
+    job.finished();
+  });
+  process.on("SIGUSR2", () => job.stop(stopWhy(runId)));
+  sweepJobs();
   try {
-    await serve(session);
+    await serve(job);
   } catch (error) {
-    session.cancel();
+    job.cancel();
     send({ t: "fatal", message: (error as Error).message });
   }
-  session.finished();
-  await session.released;
+  job.finished();
+  await job.released;
   server.close();
-  await session.close();
+  await job.close();
+  job.journal.close();
+  if (job.discard) forgetJob(runId);
   fs.rmSync(socketOf(runId), { force: true });
   fs.rmSync(logOf(runId), { force: true });
   process.exit(0);
 }
 
 /**
- * `box.ts run <runId> [new]`: what each ssh link runs. Relays bytes between
- * its stdio and the run owner, starting the owner when `new` and none exists.
+ * The job a fresh start runs as: the live or uncollected job with the same key
+ * when there is one, else `runId`, claimed for the key so that two starts at
+ * once make one job. Null: start `runId`'s owner.
  */
-async function relay(runId: string, fresh: boolean) {
+function join(runId: string, job: JobKey | null): string | null {
+  for (;;) {
+    const found = job && findJob(job);
+    if (found) return found.runId;
+    writeJob(runId, { s: "live", startedAt: Date.now(), pid: process.pid, boot: bootId(), phase: "preparing", linked: false, info: null });
+    if (!job || claimJob(job, runId)) return null;
+    forgetJob(runId);
+  }
+}
+
+/**
+ * Serves a finished job whose owner has left, from its journal: the client
+ * gets what it missed, then says bye (the job is forgotten) or leaves.
+ */
+function collect(runId: string, startedAt: number, info: JobInfo) {
+  const journal = openJournal(jobDir(runId));
+  let heard = 0;
+  const out = (line: string) => process.stdout.write(line);
+  process.stdout.on("error", () => process.exit(0));
+  process.stdin.on("end", () => process.exit(0));
+  process.stdin.on("data", lineReader((line) => {
+    let message: ReturnType<typeof decodeToBox>;
+    try { message = decodeToBox(line); } catch { process.exit(0); }
+    if ("frame" in message) {
+      heard = Math.max(heard, message.n);
+      if (message.frame.t === "bye") forgetJob(runId);
+      if (message.frame.t === "bye" || message.frame.t === "detach") process.stdout.end(() => process.exit(0));
+      return;
+    }
+    if (message.t === "hello") {
+      if (message.client !== info.client) out(encode({ t: "attached", run: runId, startedAt, phase: "finished" }));
+      out(encode({ t: "ack", n: heard, run: runId }));
+      for (const entry of journal.read(message.seen, message.tail)) out(entry.line);
+    } else if (message.t === "ack") out(encode({ t: "ack", n: heard, run: runId }));
+  }));
+}
+
+/**
+ * `box.ts run <runId> [new [jobKey]]`: what each ssh link runs. Relays bytes
+ * between its stdio and the job's owner. `new` starts the job, or joins the
+ * live or uncollected job with the same key; a finished job whose owner has
+ * left is served from its journal.
+ */
+async function relay(requested: string, fresh: boolean, key: JobKey | null) {
+  const found = fresh ? join(requested, key) : requested;
+  const runId = found ?? requested;
   let socket = await connectTo(socketOf(runId));
-  if (!socket && fresh) {
+  let exited = false;
+  if (!socket && found === null) {
     fs.mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
     const log = fs.openSync(logOf(runId), "a");
-    const owner = spawn(process.execPath, [import.meta.filename, "own", runId], { detached: true, cwd: HOME, stdio: ["ignore", "ignore", log] });
+    const owner = spawn(process.execPath, [import.meta.filename, "own", runId], { detached: true, cwd: HOME, env: { ...process.env, PATH }, stdio: ["ignore", "ignore", log] });
     owner.unref();
-    let exited = false;
     owner.on("exit", () => { exited = true; });
-    // A loaded box can take many seconds to start node; only an owner that died is a failure.
-    for (let tries = 0; tries < 600 && !socket && !exited; tries++) {
-      await sleep(100);
-      socket = await connectTo(socketOf(runId));
-    }
-    if (!socket) {
-      process.stderr.write(`the run owner did not start; see ${logOf(runId)}\n`);
-      process.exit(198);
-    }
+  }
+  // A loaded box can take many seconds to start node; only an owner that died is a failure.
+  for (let tries = 0; tries < 600 && !socket && !exited && (found === null || isLive(readJob(runId))); tries++) {
+    await sleep(100);
+    socket = await connectTo(socketOf(runId));
+  }
+  if (!socket && found === null) {
+    forgetJob(runId);
+    process.stderr.write(`the run owner did not start; see ${logOf(runId)}\n`);
+    process.exit(198);
   }
   if (!socket) {
-    process.stdout.write(encode({ t: "gone" }));
+    const state = readJob(runId);
+    if (state?.s === "finished" && state.info) return collect(runId, state.startedAt, state.info);
+    process.stdout.write(encode({ t: "gone", why: state ? "restarted" : "unknown" }));
     process.exit(0);
   }
   socket.on("error", () => process.exit(0));
@@ -914,11 +1056,15 @@ async function relay(runId: string, fresh: boolean) {
 }
 
 if (import.meta.main) {
-  const [command, runId, flag] = process.argv.slice(2);
+  const [command, id, flag, key] = process.argv.slice(2);
+  const named = id !== undefined && NAME.test(id);
   if (command === "status") status();
-  else if ((command === "run" || command === "own") && runId && NAME.test(runId)) void (command === "own" ? own(runId) : relay(runId, flag === "new"));
+  else if (command === "jobs" && named) process.stdout.write(JSON.stringify(jobsOf(id)) + "\n");
+  else if (command === "cancel" && named) process.stdout.write(JSON.stringify({ stopped: stopJob(id, "cancelled") }) + "\n");
+  else if (command === "own" && named) void own(id);
+  else if (command === "run" && named && (flag === undefined || flag === "new") && (key === undefined || isJobKey(key))) void relay(id, flag === "new", key ?? null);
   else {
-    process.stderr.write("usage: box.ts status | run <runId> [new] | own <runId>\n");
+    process.stderr.write("usage: box.ts status | jobs <worktreeKey> | cancel <runId> | run <runId> [new [jobKey]] | own <runId>\n");
     process.exit(2);
   }
 }
