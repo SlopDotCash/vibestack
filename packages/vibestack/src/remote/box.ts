@@ -86,6 +86,10 @@ const REPLACE_WAIT_MS = 30_000;
 const TOKEN_WAIT_MS = 30_000;
 /** Linux counts a process's CPU time in ticks of 10 ms. */
 const TICK_MS = 10;
+/** How often an owner judges its job. */
+const CHECK_MS = Math.min(5000, Math.max(50, LEASE_MS / 4));
+/** A check that comes this much later than due finds the box was suspended (a stop and resume that kept its memory), not idle. */
+const SUSPENDED_MS = 12 * CHECK_MS;
 /** Until the start frame arrives only the unconfirmed rule and the bound on preparing apply. */
 const STARTING: Lifetime = { kind: "result", ceilingMs: Infinity, stallMs: Infinity };
 
@@ -199,6 +203,9 @@ class Session {
   private starter: string | null = null;
   private readonly followers = new Map<string, Follower>();
   private lastProgressAt = Date.now();
+  private lastCheckAt = Date.now();
+  /** The time the box spent suspended since the job started: no client, command or clock of the job's ran in it. */
+  private suspendedMs = 0;
   /** The CPU ticks the job's processes had used at the last sample, and those gained since its last progress. */
   private cpu = 0;
   private cpuGained = 0;
@@ -211,7 +218,7 @@ class Session {
     this.released = new Promise((resolve) => { this.markReleased = resolve; });
     // Checked after pending I/O: a tick delayed by a blocked loop must not
     // count the client's queued, unread lines as silence.
-    this.tick = setInterval(() => setImmediate(() => this.check()), Math.min(5000, Math.max(50, LEASE_MS / 4)));
+    this.tick = setInterval(() => setImmediate(() => this.check()), CHECK_MS);
     this.save();
   }
 
@@ -453,6 +460,9 @@ class Session {
 
   private check() {
     const now = Date.now();
+    const late = now - this.lastCheckAt - CHECK_MS;
+    this.lastCheckAt = now;
+    if (late > SUSPENDED_MS) this.resumed(late);
     for (const { link, lastSeenAt } of this.followers.values()) {
       if (link && ((link.draining && performance.now() - link.lastDrain > STALL_MS) || now - lastSeenAt > SILENT_MS)) link.socket.destroy();
     }
@@ -464,11 +474,19 @@ class Session {
     this.sampleProgress();
     const lifetime = this.run?.needs.lifetime ?? STARTING;
     const verdict = judge({
-      startedAt: this.startedAt, commandAt: this.commandAt, lastProgressAt: this.lastProgressAt, confirmed: this.isConfirmed, linked: this.linked,
-      lastClientAt: Math.max(this.startedAt, ...[...this.followers.values()].map((follower) => follower.lastSeenAt)),
+      startedAt: this.startedAt + this.suspendedMs, commandAt: this.commandAt, lastProgressAt: this.lastProgressAt, confirmed: this.isConfirmed, linked: this.linked,
+      lastClientAt: Math.max(this.startedAt + this.suspendedMs, ...[...this.followers.values()].map((follower) => follower.lastSeenAt)),
       needsClient: this.needsClient, listening: this.listening,
     }, lifetime, now);
     if (verdict.kind === "stop") this.stop(verdict.reason);
+  }
+
+  /** The box was suspended for `ms`: the job's clocks skip that time, so the first check after a resume finds it neither idle, stalled nor over its ceiling for it. */
+  private resumed(ms: number) {
+    this.suspendedMs += ms;
+    if (this.commandAt !== null) this.commandAt += ms;
+    this.lastProgressAt += ms;
+    for (const follower of this.followers.values()) follower.lastSeenAt += ms;
   }
 
   private progressed() {
