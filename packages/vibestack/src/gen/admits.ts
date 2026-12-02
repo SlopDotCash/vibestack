@@ -34,7 +34,7 @@ const reads = (e: Json, params: ReadonlySet<string>): boolean =>
 function reading(funs: Json[], vals: Json[], variants: ReadonlySet<string>) {
   const defined = new Map(funs.map((d) => [d.name as string, d]));
   const constants = new Map(vals.map((d) => [d.name as string, d]));
-  const same = (a: Value, b: Value): boolean => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x) => b.some((y) => same(x, y))) : a === b);
+  const same = (a: Value, b: Value): boolean => (Array.isArray(a) && Array.isArray(b) ? a.every((x) => b.some((y) => same(x, y))) && b.every((y) => a.some((x) => same(x, y))) : a === b);
   const truth = (v: Value): boolean => (typeof v === "boolean" ? v : (() => { throw new Unread(); })());
   const members = (v: Value): Value[] => (Array.isArray(v) ? v : (() => { throw new Unread(); })());
   const evaluate = (e: Json, env: ReadonlyMap<string, Value>, depth = 0): Value => {
