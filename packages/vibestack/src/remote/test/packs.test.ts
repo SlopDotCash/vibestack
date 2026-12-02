@@ -411,6 +411,14 @@ describe("packs", () => {
     expect(await a.exchange()).toMatchObject({ pushed: 0 });
     expect(packRequests(before, "GET", [old])).toEqual([]);
     expect(a.ledger.published).toMatchObject([{ entries: 2 }]);
+
+    const kept = a.ledger.published[0]!;
+    a.ledger = { ...a.ledger, published: [{ ...kept, at: new Date(Date.now() - 31 * DAY_MS).toISOString() }] };
+    expect(await a.exchange()).toMatchObject({ pushed: 1 });
+    await a.exchange();
+    expect(a.ledger.published).toEqual([{ ...kept, at: expect.any(String) }]);
+    expect(Date.now() - Date.parse(a.ledger.published[0]!.at)).toBeLessThan(DAY_MS);
+    expect(listed(a.repo, 2)).toEqual([kept.sha256]);
   });
 
   it("a read-only box imports and never writes, and holds no list of results to publish", async () => {

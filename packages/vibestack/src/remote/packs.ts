@@ -14,8 +14,9 @@ export interface PackRemote { readonly apiUrl: string; readonly token: string; r
 export interface PackRef { readonly sha256: string; readonly bytes: number; readonly entries: number; readonly at: string }
 /**
  * Per repo, per box: packs settled (sha256 -> when: imported, refused, gone, or this box's own once merged or aged out),
- * packs this box published, and "<slug>/<name>" entries not yet published. exchange() returns the whole of `imported`
- * and `published`: a caller stores them as returned and merges only `fresh`.
+ * packs this box published, and "<slug>/<name>" entries not yet published. A published pack settled after its `at` is
+ * no longer this box's. exchange() returns the whole of `imported` and `published`: a caller stores them as returned
+ * and merges only `fresh`.
  */
 export interface Ledger { readonly imported: Readonly<Record<string, string>>; readonly published: readonly PackRef[]; readonly fresh: readonly string[] }
 export const emptyLedger: Ledger = { imported: {}, published: [], fresh: [] };
@@ -402,11 +403,12 @@ export async function exchange(
 ): Promise<Exchanged> {
   const own = slotOf(process.env.BOAT_ID || os.hostname());
   const round: Round = { remote, deadline: deadline ?? Infinity, failures: [], halted: null };
-  const now = Date.now(), stamp = new Date(now).toISOString();
+  const now = Date.now();
   const aged = (ref: PackRef) => now - Date.parse(ref.at) >= KEEP_MS;
   const imported: Record<string, string> = Object.fromEntries(Object.entries(ledger.imported).filter(([, at]) => now - Date.parse(at) < KEEP_MS));
-  const settle = (refs: readonly PackRef[]) => { for (const ref of refs) imported[ref.sha256] = stamp; };
-  const owned = new Map(ledger.published.filter((ref) => !(ref.sha256 in imported)).map((ref) => [ref.sha256, ref]));
+  const settle = (refs: readonly PackRef[]) => { for (const ref of refs) imported[ref.sha256] = new Date().toISOString(); };
+  const settledSince = (ref: PackRef) => Date.parse(imported[ref.sha256] ?? "") >= Date.parse(ref.at);
+  const owned = new Map(ledger.published.filter((ref) => !settledSince(ref)).map((ref) => [ref.sha256, ref]));
   let published = oldestFirst([...owned.values()]).filter((ref) => remote.mode === "rw" || !aged(ref));
   let fresh = remote.mode === "rw" ? [...new Set(ledger.fresh)] : [];
   const retired = new Set<string>();
