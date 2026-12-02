@@ -26,11 +26,11 @@ const ASKED = "eval_";
 /**
  * What a kind declares, read off its typed module. A rule's name says what it is: `wf…` and `wfAll…` return the
  * problems found, as a set, or whether there is none, as a bool; `derived…` returns a value. Each takes one instance,
- * or for `wfAll…` the set of them all.
+ * or for `wfAll…` the list of them all.
  */
 export function kindOf(spec: Spec, ir: Json): Kind {
   const declarations: Json[] = ir.modules.find((m: Json) => m.name === spec.name)?.declarations ?? [];
-  const types = declarations.filter((d) => d.kind === "typedef").map((d) => d.name as string);
+  const types = declarations.filter((d) => d.kind === "typedef" && d.type?.kind === "rec").map((d) => d.name as string);
   const rules = declarations.flatMap((d): KindRule[] => {
     const named = d.kind === "def" ? (d.name as string).match(/^(wfAll|wf|derived)[A-Z]/) : null;
     if (!named) return [];
@@ -39,9 +39,9 @@ export function kindOf(spec: Spec, ir: Json): Kind {
     const type = ir.types[d.id]?.type;
     const all = named[1] === "wfAll";
     const [taken] = type?.kind === "oper" && type.args.length === 1 ? type.args : [];
-    const of = all ? (taken?.kind === "set" ? taken.elem : undefined) : taken;
+    const of = all ? (taken?.kind === "list" ? taken.elem : undefined) : taken;
     if (of?.kind !== "const" || !types.includes(of.name)) {
-      return fail(all ? `${at}: a \`wfAll\` rule takes the set of every instance of one record type this kind declares, as in \`${d.name}(xs: Set[${types[0] ?? "Kind"}])\``
+      return fail(all ? `${at}: a \`wfAll\` rule takes the list of every instance of one record type this kind declares, as in \`${d.name}(xs: List[${types[0] ?? "Kind"}])\``
         : `${at}: a \`${named[1]}\` rule takes one instance of a record type this kind declares, as in \`${d.name}(x: ${types[0] ?? "Kind"})\`, and nothing else`);
     }
     if (named[1] !== "derived" && type.res.kind !== "set" && type.res.kind !== "bool") fail(`${at}: a \`${named[1]}\` rule returns the set of problems it finds, empty where there is none, or a bool`);
