@@ -10,6 +10,9 @@ export interface CommandOverride {
   watch?: boolean;
   /** Never run remotely. */
   local?: boolean;
+  /** This command's own `timeoutMinutes` and `stallMinutes`: a long cold check, a proof that thinks in silence. */
+  timeoutMinutes?: number;
+  stallMinutes?: number;
 }
 
 export interface RemoteProject {
@@ -72,7 +75,9 @@ const GB = 1024 ** 3;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const KEYS = new Set(["memoryGb", "cpus", "commands", "include", "outputs", "env", "setup", "setupInputs", "provision", "timeoutMinutes", "stallMinutes", "detachHours"]);
-const OVERRIDE_KEYS = new Set(["memoryGb", "cpus", "watch", "local"]);
+/** The numbers a project sets, for every command or for one, and the most each may be. */
+const LIMITS = { memoryGb: 4096, cpus: 512, timeoutMinutes: 7 * 24 * 60, stallMinutes: 7 * 24 * 60 } as const;
+const isLimit = (key: string): key is keyof typeof LIMITS => Object.hasOwn(LIMITS, key);
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function positive(value: unknown, field: string, source: string, max: number): number {
@@ -102,9 +107,7 @@ export function parseRemoteProject(raw: unknown, source: string, mode: "strict" 
       continue;
     }
     switch (key) {
-      case "memoryGb": out.memoryGb = positive(value, key, source, 4096); break;
-      case "cpus": out.cpus = positive(value, key, source, 512); break;
-      case "timeoutMinutes": case "stallMinutes": out[key] = positive(value, key, source, 7 * 24 * 60); break;
+      case "memoryGb": case "cpus": case "timeoutMinutes": case "stallMinutes": out[key] = positive(value, key, source, LIMITS[key]); break;
       case "detachHours": out.detachHours = positive(value, key, source, 7 * 24); break;
       case "include": case "outputs": case "setupInputs": out[key] = strings(value, key, source, relativeGlob); break;
       case "env": out.env = strings(value, key, source, (name) => ENV_NAME.test(name)); break;
@@ -116,14 +119,11 @@ export function parseRemoteProject(raw: unknown, source: string, mode: "strict" 
           if (!isRecord(override)) throw new Error(`${source}.commands.${name} must be an object`);
           const parsed: CommandOverride = {};
           for (const [field, item] of Object.entries(override)) {
-            if (!OVERRIDE_KEYS.has(field)) {
-              if (mode === "strict") throw new Error(`${source}.commands.${name}: unknown key "${field}"`);
-              continue;
-            }
             if (field === "watch" || field === "local") {
               if (typeof item !== "boolean") throw new Error(`${source}.commands.${name}.${field} must be true or false`);
               parsed[field] = item;
-            } else parsed[field as "memoryGb" | "cpus"] = positive(item, `commands.${name}.${field}`, source, field === "cpus" ? 512 : 4096);
+            } else if (isLimit(field)) parsed[field] = positive(item, `commands.${name}.${field}`, source, LIMITS[field]);
+            else if (mode === "strict") throw new Error(`${source}.commands.${name}: unknown key "${field}"`);
           }
           out.commands[name] = parsed;
         }
@@ -150,7 +150,11 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
     local: override.local ?? false,
     lifetime: watch
       ? { kind: "service", orphanMs: (merged.detachHours ?? DEFAULTS.detachHours) * 3_600_000 }
-      : { kind: "result", ceilingMs: (merged.timeoutMinutes ?? DEFAULTS.timeoutMinutes) * 60_000, stallMs: (merged.stallMinutes ?? DEFAULTS.stallMinutes) * 60_000 },
+      : {
+        kind: "result",
+        ceilingMs: (override.timeoutMinutes ?? merged.timeoutMinutes ?? DEFAULTS.timeoutMinutes) * 60_000,
+        stallMs: (override.stallMinutes ?? merged.stallMinutes ?? DEFAULTS.stallMinutes) * 60_000,
+      },
     include: merged.include ?? DEFAULTS.include,
     outputs: merged.outputs ?? DEFAULTS.outputs,
     envNames: merged.env ?? [],

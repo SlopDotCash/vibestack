@@ -2,9 +2,10 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { findWorktree, normalizeOrigin } from "../machine.ts";
+import { providerFor } from "../provider.ts";
 import { parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { judge, keepOn, openJournal, type JobClock, type Lifetime } from "../job.ts";
@@ -157,6 +158,11 @@ describe("project", () => {
     expect(parseRemoteProject({ memoryGB: 8, memoryGb: 4 }, "x", "lenient")).toEqual({ memoryGb: 4 });
     expect(() => parseRemoteProject({ env: ["NOT VALID"] }, "x", "strict")).toThrow(/env/);
     expect(() => parseRemoteProject({ include: ["../secrets"] }, "x", "strict")).toThrow(/include/);
+    const limits = { timeoutMinutes: 600, commands: { check: { timeoutMinutes: 2880, stallMinutes: 120 } } };
+    expect(parseRemoteProject(limits, "x", "strict")).toEqual(limits);
+    expect(parseRemoteProject({ commands: { check: { ...limits.commands.check, stallMinute: 1 } } }, "x", "lenient")).toEqual({ commands: limits.commands });
+    expect(() => parseRemoteProject({ commands: { check: { stallMinute: 1 } } }, "x", "strict")).toThrow(/unknown key "stallMinute"/);
+    expect(() => parseRemoteProject({ commands: { check: { timeoutMinutes: 0 } } }, "x", "strict")).toThrow(/commands\.check\.timeoutMinutes/);
   });
 
   it("derives per-command requirements, later layers winning", () => {
@@ -168,6 +174,18 @@ describe("project", () => {
     expect(requirementsFor(layers, "dev").watch).toBe(false);
     expect(requirementsFor(layers, "deploy").local).toBe(true);
     expect(requirementsFor([], null).setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline"]);
+  });
+
+  it("ends a check by its ceiling and stall window, a command's own before the project's, and a dev server by its client's silence", () => {
+    const MIN = 60_000;
+    const layers = [{ timeoutMinutes: 600, stallMinutes: 30 }, parseRemoteProject({ commands: { check: { timeoutMinutes: 2880, stallMinutes: 120 }, dev: { timeoutMinutes: 5 } } }, "x", "strict")];
+    expect(["test", "check", "dev"].map((script) => requirementsFor(layers, script).lifetime)).toEqual([
+      { kind: "result", ceilingMs: 600 * MIN, stallMs: 30 * MIN },
+      { kind: "result", ceilingMs: 2880 * MIN, stallMs: 120 * MIN },
+      { kind: "service", orphanMs: 12 * 60 * MIN },
+    ]);
+    expect(requirementsFor([], null).lifetime).toEqual({ kind: "result", ceilingMs: 1440 * MIN, stallMs: 45 * MIN });
+    expect(requirementsFor([{ detachHours: 2 }], "dev").lifetime).toEqual({ kind: "service", orphanMs: 120 * MIN });
   });
 
   it("routes pnpm bookkeeping locally and everything else to the box", () => {
@@ -330,33 +348,41 @@ describe("run links", () => {
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
   }, 300_000);
 
-  it("keeps a check going past the lease for clients that died, and hands every line and the exit to the next start of the same command, after the owner left", async () => {
-    const { home, request, worktree } = boxFor("for i in 1 2 3 4 5 6 7 8; do echo $i; sleep 1; done; echo done > out.txt");
+  it("keeps a check going with no client for longer than the lease, gives the next start of the same command every line once and the exit, and again from its journal after the owner left", async () => {
+    const { home, request, worktree } = boxFor("for i in 1 2 3; do echo $i; done; while [ ! -f go ]; do sleep 0.2; done; for i in 4 5 6; do echo $i; done; echo done > out.txt");
     const job = { ...request, job: jobKey("1") };
+    const attached = (run: ReturnType<typeof link>) => run.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached");
     const first = await startRun(home, "keep-1", job);
     await until(() => (text(first.frames()).includes("2\n") ? true : undefined), "output 2");
     first.child.kill("SIGKILL");
+    await first.closed;
+
+    // Nobody is linked for longer than the lease (5 s here): a check goes on.
+    await sleep(6500);
+    expect({ owned: owned(home, "keep-1"), records: records(home) }).toEqual({ owned: true, records: [] });
 
     // The same command again, while the job runs: it joins the job instead of starting another.
     const second = await startRun(home, "keep-2", job);
-    expect(await until(() => second.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached"), "attached"))
-      .toMatchObject({ run: "keep-1", phase: "running" });
-    await until(() => (text(second.frames()).includes("4\n") ? true : undefined), "output 4");
-    expect(text(second.frames())).toMatch(/^1\n2\n3\n4\n/);
-    second.child.kill("SIGKILL");
-
-    // Nobody is linked for longer than the lease: a check goes on, and its owner leaves once it ends.
-    const record = await until(() => records(home).find((r) => r.runId === "keep-1"), "the run's record");
-    expect(record).toMatchObject({ outcome: "exited", exitCode: 0 });
-    await until(() => (owned(home, "keep-1") ? undefined : true), "the owner to leave");
+    expect(await until(() => attached(second), "attached")).toMatchObject({ run: "keep-1", phase: "running" });
+    await until(() => (text(second.frames()).includes("3\n") ? true : undefined), "the output its first client saw");
+    fs.writeFileSync(path.join(worktree, "go"), "");
+    const live = await until(() => second.find("exit"), "the exit frame");
+    expect(text(second.frames())).toBe("1\n2\n3\n4\n5\n6\n");
+    expect(live.frame.t === "exit" && live.frame.record).toMatchObject({ runId: "keep-1", outcome: "exited", exitCode: 0 });
+    expect(second.find("result")).toBeDefined();
     expect(fs.readFileSync(path.join(worktree, "out.txt"), "utf8")).toBe("done\n");
+
+    // That client dies before it says bye: the owner leaves, the result waits on disk.
+    second.child.kill("SIGKILL");
+    await second.closed;
+    await until(() => (owned(home, "keep-1") ? undefined : true), "the owner to leave");
 
     const third = await startRun(home, "keep-3", job);
     const exit = await until(() => third.find("exit"), "the exit frame");
-    expect(third.lines.find((line) => !("frame" in line) && line.t === "attached")).toMatchObject({ run: "keep-1", phase: "finished" });
-    expect(text(third.frames())).toBe("1\n2\n3\n4\n5\n6\n7\n8\n");
+    expect(attached(third)).toMatchObject({ run: "keep-1", phase: "finished" });
+    expect(text(third.frames())).toBe("1\n2\n3\n4\n5\n6\n");
     expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ runId: "keep-1", outcome: "exited", exitCode: 0 });
-    expect(third.find("result")).toBeDefined();
+    expect(third.find("result")).toEqual(second.find("result"));
     third.send({ t: "bye" }, 2);
     await third.closed;
     expect(runsLeft(home)).toEqual([]);
@@ -401,6 +427,19 @@ describe("run links", () => {
     collect.send({ t: "bye" }, 2);
     await Promise.all([collect.closed, newer.closed]);
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "both jobs to be forgotten");
+  }, 300_000);
+
+  it("stops a check at its own timeoutMinutes from vibestack.json, shorter than the project's, and says which key lengthens it", async () => {
+    const { home, request, worktree } = boxFor("echo started; sleep 60; touch late");
+    const project = parseRemoteProject({ setup: [], include: [], timeoutMinutes: 600, commands: { check: { timeoutMinutes: 0.05 } } }, "vibestack.json: remote", "strict");
+    const run = await startRun(home, "limit-1", { ...request, script: "check", needs: requirementsFor([project], "check"), job: jobKey("4") });
+    const exit = await until(() => run.find("exit"), "the exit frame");
+    expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "cancelled", exitCode: 130 });
+    expect(text(run.frames(), "err")).toContain("a longer limit is remote.timeoutMinutes in vibestack.json");
+    run.send({ t: "bye" }, 2);
+    await run.closed;
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
+    expect(fs.existsSync(path.join(worktree, "late"))).toBe(false);
   }, 300_000);
 
   it("reports a command that cannot start as a failed run, and the box stays up", async () => {
@@ -505,7 +544,7 @@ describe("jobs", () => {
     const count = () => (fs.existsSync(ticks) ? fs.readFileSync(ticks, "utf8").length : 0);
     let end: () => void = () => undefined;
     const ended = new Promise<void>((resolve) => { end = resolve; });
-    expect(await keepOn({ argv: ["sh", "-c", `printf x >> ${ticks}`], everyMs: 50, idleMs: 150 }, ended)).toBe("self");
+    expect(await keepOn({ argv: ["sh", "-c", `printf "$BOAT_NO_UPDATE" >> ${ticks}`], everyMs: 50, idleMs: 150 }, ended)).toBe("self");
     for (let waited = 0; count() < 3 && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
     const before = count();
     end();
@@ -513,6 +552,7 @@ describe("jobs", () => {
     const after = count();
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(count()).toBe(after);
+    expect(fs.readFileSync(ticks, "utf8")).toMatch(/^1+$/);
     expect(await keepOn({ argv: ["false"], everyMs: 50, idleMs: 150 }, Promise.resolve())).toBe("laptop");
   }, 120_000);
 });
@@ -560,6 +600,19 @@ describe("providers", () => {
     expect(boatTypeFor(8 * 1024 ** 3, 4)).toBe("large");
     expect(boatTypeFor(16 * 1024 ** 3, 4)).toBe("xlarge");
     expect(boatTypeFor(64 * 1024 ** 3, 4, "large")).toBe("large");
+  });
+
+  it("has a boat box keep itself on for its idle time, renewed at a third of it, and leaves an ssh box alone", () => {
+    const cache = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"));
+    dirs.push(cache);
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    try {
+      expect(boatProvider("boat", { kind: "boat" }).stayOn()).toEqual({ argv: ["boat", "extend", "self", "--ttl", "1800"], everyMs: 600_000, idleMs: 1_800_000 });
+      expect(boatProvider("boat", { kind: "boat", idleMinutes: 12 }).stayOn()).toEqual({ argv: ["boat", "extend", "self", "--ttl", "720"], everyMs: 240_000, idleMs: 720_000 });
+      expect(providerFor({ defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [] } }, homeFiles: [], onUnavailable: "fail" }, null).stayOn()).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("reads boat's JSON and JSON-lines output", () => {

@@ -355,7 +355,8 @@ The project commits what it needs, never where it runs:
 `setup` (default: a frozen, offline-preferred pnpm install) runs on the box when the
 lockfile or `setupInputs` change, files inside submodules included; `provision` runs once
 per box boot. A command that is not watched stops after `timeoutMinutes` (default 1440),
-or when its processes used no CPU and wrote nothing for `stallMinutes` (default 45). `enable --config <file>`
+or when its processes used no CPU and wrote nothing for `stallMinutes` (default 45);
+`commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
 `vibestack.json` wins over it. The other `vibestack-remote` commands:
 

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultProvision } from "../client.ts";
+import { defaultProvision, jobKey, type Invocation } from "../client.ts";
 import { boxRequirements, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { writeFiles } from "./files.ts";
 
@@ -55,6 +55,26 @@ describe("command names", () => {
     const watch = (script: string) => requirementsFor([], script).watch;
     expect(["dev", "dev:web", "web:dev", "test:watch", "app:storybook:serve"].map(watch)).toEqual([true, true, true, true, true]);
     expect(["devtools", "build", "test", "prestart", "watcher"].map(watch)).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe("job key", () => {
+  it("is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs", () => {
+    const worktree = { path: "/w", gitDir: "/w/.git", commonDir: "/w/.git", repoKey: "r", key: "k", origin: null };
+    const inv: Invocation = { argv: ["pnpm", "check"], script: "check", worktree, cwd: "/w/apps/web", env: {} };
+    const snap = { commit: "a".repeat(40) };
+    const key = jobKey(inv, snap, { CI: "1", TERM: "xterm" });
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect(jobKey({ ...inv, env: { UNRELATED: "x" } }, { ...snap }, { TERM: "xterm", CI: "1" })).toBe(key);
+    const others = [
+      jobKey({ ...inv, worktree: { ...worktree, key: "other" } }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey({ ...inv, cwd: "/w" }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey({ ...inv, argv: ["pnpm", "check", "--fast"] }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey({ ...inv, script: null }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey(inv, { commit: "b".repeat(40) }, { CI: "1", TERM: "xterm" }),
+      jobKey(inv, snap, { CI: "1", TERM: "dumb" }),
+    ];
+    expect(new Set([key, ...others]).size).toBe(7);
   });
 });
 
