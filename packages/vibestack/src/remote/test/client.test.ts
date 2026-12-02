@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { defaultProvision, jobKey, type Invocation } from "../client.ts";
+import { boxHomeFiles, loadMachine, packRemote } from "../machine.ts";
 import { boxRequirements, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { writeFiles } from "./files.ts";
 
@@ -85,5 +86,37 @@ describe("default provision", () => {
       .toEqual(["node vibestack/spec.ts doctor --install-dafny", "pnpm exec playwright install --with-deps chromium", expect.stringContaining("quint_evaluator-$(uname -m)-unknown-linux-gnu")]);
     expect(defaultProvision(project("app", { "package.json": JSON.stringify({ devDependencies: { vibestack: "^1.0.0" } }) })))
       .toEqual(["pnpm exec vibestack doctor --install-dafny"]);
+  });
+});
+
+describe("shared spec results", () => {
+  it("are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token", () => {
+    const home = project("home", { ".npmrc": "registry=https://registry.example\n" });
+    const cache = (value: unknown) => writeFiles(home, { ".config/vibestack/turbo-cache.json": JSON.stringify(value) });
+    const apiUrl = "https://cache.example", writeToken = "w".repeat(64), boxToken = "b".repeat(64);
+    const sent = () => Object.fromEntries(boxHomeFiles({ homeFiles: [".config/vibestack/turbo-cache.json", ".npmrc", ".absent"] }, home).map(([file, bytes]) => [file, bytes.toString()]));
+    expect(packRemote({}, home)).toBeNull();
+    expect(sent()).toEqual({ ".npmrc": "registry=https://registry.example\n" });
+    cache({ apiUrl, writeToken });
+    expect([{}, { sharedCache: { spec: "rw" as const } }].map((machine) => packRemote(machine, home))).toEqual([null, null]);
+    expect(sent()).toEqual({ ".config/vibestack/turbo-cache.json": JSON.stringify({ apiUrl, writeToken }), ".npmrc": "registry=https://registry.example\n" });
+    writeFiles(home, { ".config/vibestack/turbo-cache.json": `{"apiUrl":"${apiUrl}","writeToken":"${writeToken}","boxToken":` });
+    expect(Object.keys(sent())).toEqual([".npmrc"]);
+    cache({ apiUrl, writeToken, boxToken, note: "kept on this machine" });
+    expect(JSON.parse(sent()[".config/vibestack/turbo-cache.json"]!)).toEqual({ apiUrl, boxToken });
+    expect((["rw", "r", "off", undefined] as const).map((spec) => packRemote(spec ? { sharedCache: { spec } } : {}, home)))
+      .toEqual([{ apiUrl, token: boxToken, mode: "rw" }, { apiUrl, token: boxToken, mode: "r" }, null, { apiUrl, token: boxToken, mode: "rw" }]);
+
+    const config = project("config", {});
+    const before = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = config;
+    try {
+      const machine = (body: unknown) => { writeFiles(config, { "vibestack/remote.json": JSON.stringify(body) }); return loadMachine().sharedCache; };
+      expect([machine({ sharedCache: { spec: "r" } }), machine({ sharedCache: { spec: "everything" } }), machine({ sharedCache: "rw" }), machine({})])
+        .toEqual([{ spec: "r" }, undefined, undefined, undefined]);
+    } finally {
+      if (before === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = before;
+    }
   });
 });

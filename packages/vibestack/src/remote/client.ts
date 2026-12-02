@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { agentDigest, agentFiles, AGENT_ENTRY } from "./agent.ts";
 import {
-  cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, readMarker, readProject, readState, withLocalLock, writeState,
+  boxHomeFiles, cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, packRemote, readMarker, readProject, readState, withLocalLock, writeState,
   type MachineConfig, type Worktree,
 } from "./machine.ts";
 import type { JobListing } from "./job.ts";
@@ -60,8 +60,8 @@ interface BoxInstall { agent: string; homeFiles: string }
 
 /** Bootstrap the box (once) and upload this agent and the machine's home files. */
 async function installAgent(box: Box, machine: MachineConfig, force: boolean, files = agentFiles(), agent = agentDigest(files)) {
-  const homeFiles = machine.homeFiles.filter((file) => fs.existsSync(path.join(os.homedir(), file)));
-  const homeDigest = digest(homeFiles.map((file) => file + fs.readFileSync(path.join(os.homedir(), file), "utf8")).join("\0"));
+  const homeFiles = boxHomeFiles(machine);
+  const homeDigest = digest(homeFiles.map(([file, bytes]) => file + bytes.toString("utf8")).join("\0"));
   const known = readState<BoxInstall>("box", digest(box.name));
   if (!force && known?.agent === agent && known.homeFiles === homeDigest) return;
   note(`preparing box ${box.name}`);
@@ -73,19 +73,20 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean, fi
   const upload = await sshRun(box.ssh, `mkdir -p ${target} && tar -x -C ${target}`, { input: tar });
   if (upload.code !== 0) throw new Error(`agent upload failed: ${upload.stderr.trim()}`);
   if (homeFiles.length) {
-    const home = await tarFiles(homeFiles.map((file) => [path.join(os.homedir(), file), file]));
+    const home = await tarFiles(homeFiles.map(([file, bytes]) => [bytes, file]));
     const copied = await sshRun(box.ssh, "umask 077 && tar -x -C ~", { input: home });
     if (copied.code !== 0) throw new Error(`copying home files failed: ${copied.stderr.trim()}`);
   }
   writeState("box", digest(box.name), { agent, homeFiles: homeDigest } satisfies BoxInstall);
 }
 
-/** A tar stream of [source, name-in-archive] pairs, built with the system tar. */
-function tarFiles(entries: readonly (readonly [string, string])[]): Promise<Buffer> {
+/** A tar stream of [source file or contents, name-in-archive] pairs, built with the system tar. */
+function tarFiles(entries: readonly (readonly [string | Buffer, string])[]): Promise<Buffer> {
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-"));
   for (const [source, name] of entries) {
     fs.mkdirSync(path.dirname(path.join(staging, name)), { recursive: true });
-    fs.copyFileSync(source, path.join(staging, name));
+    if (typeof source === "string") fs.copyFileSync(source, path.join(staging, name));
+    else fs.writeFileSync(path.join(staging, name), source, { mode: 0o600 });
   }
   return new Promise((resolve, reject) => {
     execFile("tar", ["-c", "-C", staging, "--no-xattrs", "."], { encoding: "buffer", maxBuffer: 1 << 28, env: { ...process.env, COPYFILE_DISABLE: "1" } }, (error, stdout) => {
@@ -736,7 +737,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
     agent, repoKey: inv.worktree.repoKey, key: inv.worktree.key, worktree: inv.worktree.path, home: os.homedir(), cwd: cwdOf(inv),
     origin: inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null, originToken: token, state: snap.commit, tree: snap.tree, head: snap.head,
     delivered: readState<string>("delivered", inv.worktree.key) ?? null, argv: inv.argv, script: inv.script, env, needs,
-    job: jobKey(inv, snap, env), stayOn: provider.stayOn(),
+    job: jobKey(inv, snap, env), stayOn: provider.stayOn(), packs: packRemote(machine),
   };
   try {
     for (let tries = 0; tries < 2; tries++) {

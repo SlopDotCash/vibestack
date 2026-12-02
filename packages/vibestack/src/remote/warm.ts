@@ -11,6 +11,8 @@ import { withLock } from "./lock.ts";
 import { emptyLedger, exchange, platformClass, type Ledger, type PackRef, type PackRemote } from "./packs.ts";
 
 const HARVEST_MS = 5 * 60_000;
+/** How long the first exchange before seeding may take: bounded so a slow cache never stalls a cold run. */
+const FIRST_SHARE_MS = 30_000;
 /** How long the exchange after a command may take: the owner waits for it, the exit code does not. */
 const LAST_SHARE_MS = 2 * 60_000;
 const SPEC_CACHE = ".spec-cache";
@@ -158,6 +160,14 @@ export function ledgerAfter(before: Ledger, returned: Ledger, now: Ledger): Ledg
   return { imported: returned.imported, published: returned.published, fresh: [...new Set([...returned.fresh, ...now.fresh.filter((item) => !known.has(item))])] };
 }
 
+export interface PackTotals {
+  readonly pulled: number;
+  readonly pulledBytes: number;
+  readonly pushed: number;
+  readonly pushedBytes: number;
+  readonly rejected: number;
+}
+
 export interface WarmWant {
   readonly depot: Depot;
   readonly repoKey: string;
@@ -167,6 +177,8 @@ export interface WarmWant {
   readonly packs: PackRemote | null;
   /** How many entries seedPool placed before the command. */
   readonly seeded: number;
+  /** What pullPool already exchanged before seedPool, if anything. */
+  readonly initial?: PackTotals;
   readonly say: (text: string) => void;
 }
 
@@ -175,6 +187,31 @@ export interface Warming {
   readonly report: Promise<WarmReport>;
   /** Resolves after the last exchange with other boxes, which starts when the command is over and never holds its exit code. */
   readonly shared: Promise<void>;
+}
+
+async function swapPacks(
+  paths: DepotPaths, repoKey: string, node: string, packs: PackRemote, say: (text: string) => void, ms: number,
+): Promise<PackTotals> {
+  return withLock(`${paths.ledger}.exchange`, async () => {
+    const before = readLedger(paths.ledger);
+    const result = await exchange(packs, { key: repoKey, platformClass: platformClass(node), pool: paths.pool }, before, say, Date.now() + ms);
+    await updateLedger(paths.ledger, (now) => ledgerAfter(before, result.ledger, now));
+    return { pulled: result.pulled, pulledBytes: result.pulledBytes, pushed: result.pushed, pushedBytes: result.pushedBytes, rejected: result.rejected };
+  });
+}
+
+/** One bounded exchange before seeding so a fresh box starts with other boxes' spec results. Never throws. */
+export async function pullPool(
+  want: Pick<WarmWant, "depot" | "repoKey" | "node" | "packs" | "say">, ms = FIRST_SHARE_MS,
+): Promise<PackTotals> {
+  const zero: PackTotals = { pulled: 0, pulledBytes: 0, pushed: 0, pushedBytes: 0, rejected: 0 };
+  if (!want.packs) return zero;
+  try {
+    return await swapPacks(depotPaths(want.depot, want.repoKey), want.repoKey, want.node, want.packs, want.say, ms);
+  } catch (error) {
+    want.say(`[remote] warm: ${(error as Error).message}\n`);
+    return zero;
+  }
 }
 
 /**
@@ -187,18 +224,23 @@ export interface Warming {
  */
 export function around(want: WarmWant, child: { readonly exited: Promise<unknown> }, everyMs = HARVEST_MS): Warming {
   const paths = depotPaths(want.depot, want.repoKey);
-  const totals = { harvested: 0, pulled: 0, pulledBytes: 0, pushed: 0, pushedBytes: 0, rejected: 0 };
+  const totals = {
+    harvested: 0,
+    pulled: want.initial?.pulled ?? 0,
+    pulledBytes: want.initial?.pulledBytes ?? 0,
+    pushed: want.initial?.pushed ?? 0,
+    pushedBytes: want.initial?.pushedBytes ?? 0,
+    rejected: want.initial?.rejected ?? 0,
+  };
   const failed = (error: unknown) => want.say(`[remote] warm: ${(error as Error).message}\n`);
-  const swap = (packs: PackRemote, ms: number) => withLock(`${paths.ledger}.exchange`, async () => {
-    const before = readLedger(paths.ledger);
-    const result = await exchange(packs, { key: want.repoKey, platformClass: platformClass(want.node), pool: paths.pool }, before, want.say, Date.now() + ms);
-    await updateLedger(paths.ledger, (now) => ledgerAfter(before, result.ledger, now));
+  const swap = async (packs: PackRemote, ms: number) => {
+    const result = await swapPacks(paths, want.repoKey, want.node, packs, want.say, ms);
     totals.pulled += result.pulled;
     totals.pulledBytes += result.pulledBytes;
     totals.pushed += result.pushed;
     totals.pushedBytes += result.pushedBytes;
     totals.rejected += result.rejected;
-  });
+  };
   let harvests = Promise.resolve();
   let exchanges = Promise.resolve();
   let over = false;

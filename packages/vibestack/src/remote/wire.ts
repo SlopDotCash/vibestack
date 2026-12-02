@@ -6,6 +6,7 @@
 // or `detach`, only leaves the job; `bye` ends it. Shared by client.ts and box.ts.
 import { StringDecoder } from "node:string_decoder";
 import type { Lifetime, StayedOnBy } from "./job.ts";
+import type { PackRemote } from "./packs.ts";
 import type { Requirements } from "./project.ts";
 import type { WarmReport } from "./warm.ts";
 
@@ -46,6 +47,8 @@ export interface RunRequest {
   readonly job: JobKey;
   /** Null: boxes of this provider never stop. */
   readonly stayOn: StayOn | null;
+  /** The shared spec-result store, when this machine has one and allows boxes to use it. */
+  readonly packs: PackRemote | null;
 }
 
 export type Outcome = "exited" | "oom" | "cancelled" | "failed";

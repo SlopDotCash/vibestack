@@ -17,15 +17,16 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { depotEnv, depotPaths, gcDepot, openDepot } from "./depot.ts";
+import { depotEnv, depotPaths, gcDepot, openDepot, turboCache } from "./depot.ts";
 import {
   bootId, claimJob, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, openJournal, readJob, runs, runsDir, stopJob, stopWhy, superseded, sweepJobs, writeJob,
   type JobInfo, type Journal, type Lifetime, type StopReason, type StopWhy,
 } from "./job.ts";
 import { withLock as lockAt } from "./lock.ts";
+import { refused, type PackRemote } from "./packs.ts";
 import { ensureNode, prepare } from "./prepare.ts";
 import { applyDelta, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
-import { around, seedPool } from "./warm.ts";
+import { around, pullPool, seedPool } from "./warm.ts";
 import {
   decodeToBox, encode, isJobKey, LEASE_MS, lineReader, PING_MS, type FromBox, type JobKey, type Link, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox,
 } from "./wire.ts";
@@ -763,6 +764,23 @@ async function pruneRefs(bare: string, prefix: string, keep: number, current: st
 }
 
 /**
+ * What a run uses of the machine's shared cache. `turbo`: the credentials for
+ * every turbo run on the box, not only the ones vibestack's task runner wraps
+ * (`turbo run dev` directly), when any turbo.json in the worktree names the
+ * same cache; the box token, when the machine has one, so box artifacts stay
+ * in the box namespace. `packs`: the shared spec results the client granted.
+ * A box token the cache worker turns away (asked once per run) is one line
+ * and neither, so nothing fails against it all run long.
+ */
+async function sharedCache(run: RunRequest, wt: string): Promise<{ turbo: NodeJS.ProcessEnv; packs: PackRemote | null }> {
+  const turbo = turboCache(wt, HOME);
+  const box = run.packs ?? (turbo?.role === "box" ? turbo : null);
+  const off = box !== null && await refused(box);
+  if (off) say(`[remote] the shared cache at ${box.apiUrl} does not accept this machine's boxToken: this run uses no remote Turbo cache and shares no spec results (deploy the cache worker with CACHE_BOX_TOKEN set to that token)\n`);
+  return { turbo: turbo && !(off && turbo.role === "box") ? { TURBO_API: turbo.apiUrl, TURBO_TOKEN: turbo.token } : {}, packs: off ? null : run.packs };
+}
+
+/**
  * Why a command cannot start (missing directory or program), checked before
  * spawning, so a scope wrapper's shell cannot turn it into an ordinary exit.
  */
@@ -845,9 +863,11 @@ async function serve(session: Session) {
 
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
   const depot = openDepot(run.home, wt);
-  const tools = depotEnv({ depot, repoKey: run.repoKey, worktree: wt, nodeBin: await ensureNode(run.needs.node), path: PATH });
+  const [shared, nodeBin] = await Promise.all([sharedCache(run, wt), ensureNode(run.needs.node)]);
+  const tools = depotEnv({ depot, repoKey: run.repoKey, nodeBin, path: PATH });
   const compileCache = process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache");
-  const env: NodeJS.ProcessEnv = { ...process.env, NODE_COMPILE_CACHE: compileCache, ...tools, ...systemChrome(), ...run.env, PATH: tools.PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
+  const env: NodeJS.ProcessEnv = { ...process.env, NODE_COMPILE_CACHE: compileCache, ...tools, ...shared.turbo, ...systemChrome(), ...run.env, PATH: tools.PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
+  const initial = await pullPool({ depot, repoKey: run.repoKey, node: run.needs.node, packs: shared.packs, say });
   const seeded = seedPool(depotPaths(depot, run.repoKey).pool, wt, depot.store);
   // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
   const setupEnv = { ...env, CI: env.CI ?? "true" };
@@ -925,7 +945,7 @@ async function serve(session: Session) {
   }, pollMs);
 
   let settled: () => void = () => undefined;
-  const warming = around({ depot, repoKey: run.repoKey, worktree: wt, node: run.needs.node, packs: null, seeded, say }, { exited: new Promise<void>((resolve) => { settled = resolve; }) });
+  const warming = around({ depot, repoKey: run.repoKey, worktree: wt, node: run.needs.node, packs: shared.packs, seeded, initial, say }, { exited: new Promise<void>((resolve) => { settled = resolve; }) });
   // The command is done when it exits; a background child it left holding
   // stdout gets two seconds, then the rest of the group is stopped.
   const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((resolve) => {

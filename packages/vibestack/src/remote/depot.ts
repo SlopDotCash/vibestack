@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { boxCache } from "./packs.ts";
+import { boxCache, type BoxCache } from "./packs.ts";
 
 const HOME = os.homedir();
 const ROOT = path.join(HOME, ".vibestack");
@@ -128,24 +128,23 @@ export function dirsUnder(root: string, depth: number): string[] {
  * tools/vibestack, not at the root. With the box token when the machine has
  * one, so what a box writes stays in the box namespace.
  */
-function turboCredentials(worktree: string): Record<string, string> {
-  const cache = boxCache(HOME);
-  if (!cache) return {};
+export function turboCache(worktree: string, home = HOME): BoxCache | null {
+  const cache = boxCache(home);
+  if (!cache) return null;
   const names = (dir: string) => {
     try {
       return (JSON.parse(fs.readFileSync(path.join(worktree, dir, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl === cache.apiUrl;
     } catch { return false; }
   };
-  return dirsUnder(worktree, 3).some(names) ? { TURBO_API: cache.apiUrl, TURBO_TOKEN: cache.token } : {};
+  return dirsUnder(worktree, 3).some(names) ? cache : null;
 }
 
-/** The environment every setup, provision and command of the worktree runs with: the depot's stores, the shared Turbo cache, and the pinned Node first on PATH. */
-export function depotEnv(want: { readonly depot: Depot; readonly repoKey: string; readonly worktree: string; readonly nodeBin: string; readonly path: string }): Record<string, string> & { PATH: string } {
+/** The environment every setup, provision and command of the worktree runs with: the depot's stores and the pinned Node first on PATH. */
+export function depotEnv(want: { readonly depot: Depot; readonly repoKey: string; readonly nodeBin: string; readonly path: string }): Record<string, string> & { PATH: string } {
   const paths = depotPaths(want.depot, want.repoKey);
   return {
     npm_config_store_dir: paths.store,
     TURBO_CACHE_DIR: paths.turbo,
-    ...turboCredentials(want.worktree),
     PATH: `${want.nodeBin}:${want.path}`,
   };
 }
