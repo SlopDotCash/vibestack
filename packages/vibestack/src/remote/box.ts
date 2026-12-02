@@ -17,6 +17,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { withLock as lockAt } from "./lock.ts";
+import { boxCache, refused, type PackRemote } from "./packs.ts";
 import { applyDelta, expandInclude, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
 import { decodeToBox, encode, LEASE_MS, lineReader, type FromBox, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox } from "./wire.ts";
 
@@ -614,19 +615,23 @@ async function pruneRefs(bare: string, prefix: string, keep: number, current: st
 }
 
 /**
- * The shared Turbo remote cache for every turbo run on the box, not only the
- * ones vibestack's task runner wraps (`turbo run dev` directly): the machine's
- * cache credentials, when the project's turbo.json names the same cache. The
- * box token, when the machine has one, so box artifacts stay in the box namespace.
+ * What a run uses of the machine's shared cache. `turbo`: the credentials for
+ * every turbo run on the box, not only the ones vibestack's task runner wraps
+ * (`turbo run dev` directly), when the project's turbo.json names the same
+ * cache; the box token, when the machine has one, so box artifacts stay in
+ * the box namespace. `packs`: the shared spec results the client granted.
+ * A box token the cache worker turns away (asked once per run) is one line
+ * and neither, so nothing fails against it all run long.
  */
-function turboCache(wt: string): NodeJS.ProcessEnv {
-  try {
-    const cache = JSON.parse(fs.readFileSync(path.join(HOME, ".config", "vibestack", "turbo-cache.json"), "utf8")) as { apiUrl?: unknown; writeToken?: unknown; boxToken?: unknown };
-    const declared = (JSON.parse(fs.readFileSync(path.join(wt, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl;
-    const token = typeof cache.boxToken === "string" ? cache.boxToken : cache.writeToken;
-    if (typeof cache.apiUrl === "string" && typeof token === "string" && declared === cache.apiUrl) return { TURBO_API: cache.apiUrl, TURBO_TOKEN: token };
-  } catch { /* no cache configured */ }
-  return {};
+async function sharedCache(run: RunRequest, wt: string): Promise<{ turbo: NodeJS.ProcessEnv; packs: PackRemote | null }> {
+  const cache = boxCache(HOME);
+  let declared: unknown;
+  try { declared = (JSON.parse(fs.readFileSync(path.join(wt, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl; } catch { /* no turbo.json */ }
+  const turbo = cache && declared === cache.apiUrl ? cache : null;
+  const box = run.packs ?? (turbo?.role === "box" ? turbo : null);
+  const off = box !== null && await refused(box);
+  if (off) say(`[remote] the shared cache at ${box.apiUrl} does not accept this machine's boxToken: this run uses no remote Turbo cache and shares no spec results (deploy the cache worker with CACHE_BOX_TOKEN set to that token)\n`);
+  return { turbo: turbo && !(off && turbo.role === "box") ? { TURBO_API: turbo.apiUrl, TURBO_TOKEN: turbo.token } : {}, packs: off ? null : run.packs };
 }
 
 /**
@@ -701,7 +706,8 @@ async function serve(session: Session) {
   if (session.cancelled) return stop();
 
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
-  const env: NodeJS.ProcessEnv = { ...process.env, ...turboCache(wt), ...systemChrome(), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
+  const shared = await sharedCache(run, wt);
+  const env: NodeJS.ProcessEnv = { ...process.env, ...shared.turbo, ...systemChrome(), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
   const setupCode = await setup(session, run, wt, stateDir, env, limit);
   if (session.cancelled) return stop();
   if (setupCode !== 0) {

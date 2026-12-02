@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -222,8 +223,8 @@ describe("run links", () => {
   const isAck = (line: Numbered<FromBox> | Link) => !("frame" in line) && line.t === "ack";
 
   /** A box home whose bare repository already holds the worktree's commit, and a request to run `script` there. */
-  function boxFor(script: string, setup: string[] = []) {
-    const dir = repo({ "a.txt": "a\n" });
+  function boxFor(script: string, setup: string[] = [], files: Record<string, string> = {}) {
+    const dir = repo({ "a.txt": "a\n", ...files });
     // Unix socket paths are short on macOS: keep the box home under /tmp.
     const home = fs.mkdtempSync("/tmp/vsb-");
     dirs.push(home);
@@ -241,7 +242,7 @@ describe("run links", () => {
 
   function link(home: string, runId: string, fresh: boolean, acknowledge = true) {
     const child = spawn(process.execPath, [BOX, "run", runId, ...(fresh ? ["new"] : [])], {
-      env: { ...process.env, HOME: home, VS_LEASE_MS: "5000" }, stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, HOME: home, VS_LEASE_MS: "5000", TURBO_API: undefined, TURBO_TOKEN: undefined }, stdio: ["pipe", "pipe", "pipe"],
     });
     const lines: (Numbered<FromBox> | Link)[] = [];
     child.stdout.on("data", lineReader((line) => lines.push(decodeFromBox(line))));
@@ -268,8 +269,8 @@ describe("run links", () => {
     return first;
   }
 
-  const text = (frames: readonly Numbered<FromBox>[]) =>
-    frames.map(({ frame }) => (frame.t === "out" ? Buffer.from(frame.data, "base64").toString() : "")).join("");
+  const text = (frames: readonly Numbered<FromBox>[], stream: "out" | "err" = "out") =>
+    frames.map(({ frame }) => (frame.t === stream ? Buffer.from(frame.data, "base64").toString() : "")).join("");
   const records = (home: string): RunRecord[] => {
     const file = path.join(home, ".vibestack", "runs.jsonl");
     return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as RunRecord) : [];
@@ -344,6 +345,36 @@ describe("run links", () => {
     const outs = execFileSync("git", ["for-each-ref", "--format=%(refname)", "refs/vs/k/out/"], { cwd: bare, encoding: "utf8" }).trim().split("\n");
     expect(outs).toHaveLength(20);
     expect(outs).toContain(next!.ref);
+  }, 300_000);
+
+  it("gives a run the box token even beside a write token, and no shared cache at all, said once, when the cache worker refuses it", async () => {
+    const tokens = { box: "boxer-".padEnd(48, "b"), write: "writer-".padEnd(48, "w") };
+    const asked: string[] = [];
+    let accepts = true;
+    const worker = http.createServer((req, res) => {
+      asked.push(`${req.method} ${req.url} ${req.headers.authorization}`);
+      res.writeHead(accepts ? 200 : 401).end("{}");
+    });
+    await new Promise<void>((resolve) => worker.listen(0, "127.0.0.1", resolve));
+    try {
+      const apiUrl = `http://127.0.0.1:${(worker.address() as { port: number }).port}`;
+      const { home, request } = boxFor('echo "token=${TURBO_TOKEN:-none} api=${TURBO_API:-none}"', [], { "turbo.json": JSON.stringify({ remoteCache: { apiUrl } }) });
+      write(home, ".config/vibestack/turbo-cache.json", JSON.stringify({ apiUrl, writeToken: tokens.write, boxToken: tokens.box }));
+      const finish = async (runId: string) => {
+        const run = await startRun(home, runId, { ...request, packs: { apiUrl, token: tokens.box, mode: "rw" } });
+        await until(() => run.find("exit"), "the exit frame");
+        run.send({ t: "bye" }, 2);
+        await run.closed;
+        return { out: text(run.frames()), said: text(run.frames(), "err").split("\n").filter((line) => line.includes("shared cache")) };
+      };
+      expect(await finish("cache-1")).toEqual({ out: `token=${tokens.box} api=${apiUrl}\n`, said: [] });
+      accepts = false;
+      expect(await finish("cache-2")).toEqual({ out: "token=none api=none\n", said: [expect.stringMatching(/^\[remote\] the shared cache at .* does not accept this machine's boxToken: this run uses no remote Turbo cache and shares no spec results/)] });
+      expect(asked).toEqual(Array(2).fill(`GET /v8/artifacts/status?slug=vibestack Bearer ${tokens.box}`));
+    } finally {
+      worker.closeAllConnections();
+      await new Promise((resolve) => worker.close(resolve));
+    }
   }, 300_000);
 
   it("runs none of the user's commands for a client that never acknowledged the run", async () => {

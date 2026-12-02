@@ -33,7 +33,7 @@ export type ProviderConfig =
 export interface MachineConfig {
   defaultProvider: string;
   providers: Record<string, ProviderConfig>;
-  /** Files under $HOME copied to the box's $HOME when they change (turbo cache credentials, .npmrc). */
+  /** Files under $HOME copied to the box's $HOME when they change (turbo cache credentials, .npmrc); see boxHomeFiles. */
   homeFiles: string[];
   /** What a shimmed command does when no box can run it. */
   onUnavailable: "fail" | "local";
@@ -158,6 +158,22 @@ export function loadMachine(): MachineConfig {
     onUnavailable: raw.onUnavailable === "local" ? "local" : "fail",
     ...spec === "rw" || spec === "r" || spec === "off" ? { sharedCache: { spec } } : {},
   };
+}
+
+/**
+ * The machine's home files as a box receives them, [name, contents]. A turbo-cache.json with a `boxToken` travels as
+ * its `apiUrl` and `boxToken` alone, so the write token never reaches a box; one that does not parse is not sent.
+ */
+export function boxHomeFiles(machine: Pick<MachineConfig, "homeFiles">, homeDir = home()): [string, Buffer][] {
+  return machine.homeFiles.flatMap((file): [string, Buffer][] => {
+    let bytes: Buffer;
+    try { bytes = fs.readFileSync(path.join(homeDir, file)); } catch { return []; }
+    if (path.normalize(file) !== TURBO_CACHE) return [[file, bytes]];
+    let cache: unknown;
+    try { cache = JSON.parse(bytes.toString("utf8")); } catch { return []; }
+    const { apiUrl, boxToken } = typeof cache === "object" && cache !== null ? cache as Record<string, unknown> : {};
+    return [[file, typeof boxToken === "string" ? Buffer.from(JSON.stringify({ apiUrl, boxToken }) + "\n") : bytes]];
+  });
 }
 
 /** The shared spec-result store a run's box may use: this machine's Turbo cache with its box token, as sharedCache.spec allows. */

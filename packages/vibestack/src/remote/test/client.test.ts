@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { defaultProvision } from "../client.ts";
-import { loadMachine, packRemote } from "../machine.ts";
+import { boxHomeFiles, loadMachine, packRemote } from "../machine.ts";
 import { boxRequirements, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { writeFiles } from "./files.ts";
 
@@ -70,14 +70,20 @@ describe("default provision", () => {
 });
 
 describe("shared spec results", () => {
-  it("are granted to boxes only with a box token, as remote.json's sharedCache.spec allows", () => {
-    const home = project("home", {});
+  it("are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token", () => {
+    const home = project("home", { ".npmrc": "registry=https://registry.example\n" });
     const cache = (value: unknown) => writeFiles(home, { ".config/vibestack/turbo-cache.json": JSON.stringify(value) });
     const apiUrl = "https://cache.example", writeToken = "w".repeat(64), boxToken = "b".repeat(64);
+    const sent = () => Object.fromEntries(boxHomeFiles({ homeFiles: [".config/vibestack/turbo-cache.json", ".npmrc", ".absent"] }, home).map(([file, bytes]) => [file, bytes.toString()]));
     expect(packRemote({}, home)).toBeNull();
+    expect(sent()).toEqual({ ".npmrc": "registry=https://registry.example\n" });
     cache({ apiUrl, writeToken });
     expect([{}, { sharedCache: { spec: "rw" as const } }].map((machine) => packRemote(machine, home))).toEqual([null, null]);
-    cache({ apiUrl, writeToken, boxToken });
+    expect(sent()).toEqual({ ".config/vibestack/turbo-cache.json": JSON.stringify({ apiUrl, writeToken }), ".npmrc": "registry=https://registry.example\n" });
+    writeFiles(home, { ".config/vibestack/turbo-cache.json": `{"apiUrl":"${apiUrl}","writeToken":"${writeToken}","boxToken":` });
+    expect(Object.keys(sent())).toEqual([".npmrc"]);
+    cache({ apiUrl, writeToken, boxToken, note: "kept on this machine" });
+    expect(JSON.parse(sent()[".config/vibestack/turbo-cache.json"]!)).toEqual({ apiUrl, boxToken });
     expect((["rw", "r", "off", undefined] as const).map((spec) => packRemote(spec ? { sharedCache: { spec } } : {}, home)))
       .toEqual([{ apiUrl, token: boxToken, mode: "rw" }, { apiUrl, token: boxToken, mode: "r" }, null, { apiUrl, token: boxToken, mode: "rw" }]);
 
