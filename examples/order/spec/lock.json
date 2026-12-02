@@ -25,7 +25,7 @@
       ],
       "An endpoint / No two endpoints of the project share a method and a path": [
         "e3b0c44298fc",
-        "4554d62f947c",
+        "c4d11dc5513c",
         "08c879ca0d1c"
       ]
     },
@@ -209,17 +209,17 @@
       "Story: Reach the shop over HTTP / An order can be read by anyone who has its address": [
         "e3b0c44298fc",
         "74647e4837ec",
-        "ec79e285b5ce"
+        "5528e71bef2c"
       ],
       "Story: Reach the shop over HTTP / Each thing a shopper does to an order has a route of its own, sent as the shopper": [
         "e3b0c44298fc",
         "516454bde916",
-        "bfddd29abdfb"
+        "745f0d985d5b"
       ],
       "Story: Reach the shop over HTTP / Holding an order and releasing it each have a route of their own, sent as staff": [
         "e3b0c44298fc",
         "83804323f02e",
-        "bfddd29abdfb"
+        "745f0d985d5b"
       ]
     }
   },
