@@ -526,13 +526,13 @@ export async function exchange(
           }
           let unplaced: string | null = null;
           for (const entry of fetched.entries) {
-            elsewhere.add(entry.name);
             const where = poolPath(entry.name);
             if (where && (ledger.reads[where.slug] ?? format) !== format) continue;
             await breathe();
             if (!where || !admit(where.name, entry.bytes, format)) { rejected++; continue; }
             try {
               if (place(repo.pool, incoming, where.slug, where.name, entry.bytes)) landed++;
+              elsewhere.add(entry.name);
             } catch (error) {
               if (CLEARS_UP.has((error as NodeJS.ErrnoException).code ?? "")) { unplaced = (error as Error).message; break; }
               rejected++;

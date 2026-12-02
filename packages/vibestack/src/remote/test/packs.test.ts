@@ -269,10 +269,13 @@ describe("packs", () => {
     expect(await mixed.exchange()).toMatchObject({ pulled: 2, landed: 0, rejected: 0 });
     expect(held(mixed.pool, [...keyed, ...plain])).toEqual([]);
 
-    const misfiled = pack([plainEntry()].map(({ name, bytes }) => ({ name: `.spec-cache/${name}`, bytes })));
+    const misfiledEntry = plainEntry();
+    const misfiled = pack([{ name: `.spec-cache/${misfiledEntry.name}`, bytes: misfiledEntry.bytes }]);
     await put(sha256(misfiled), misfiled);
     await put(slotKey(a.repo, CLASS, "keyed", 12), Buffer.from(JSON.stringify({ v: 1, packs: [{ sha256: sha256(misfiled), bytes: misfiled.length, entries: 1, at: new Date().toISOString() }] })));
-    expect(await cold.exchange()).toMatchObject({ pulled: 1, landed: 0, rejected: 1 });
+    const validKeyed = `.spec-cache/${misfiledEntry.name}`;
+    fs.writeFileSync(path.join(cold.pool, validKeyed), zstdCompressSync(why("action")));
+    expect(await cold.exchange([validKeyed])).toMatchObject({ pulled: 1, landed: 0, rejected: 1, pushed: 1, ledger: { fresh: [] } });
   });
 
   it("a box made from another's image owns none of its packs, and a box whose results another already published uploads only its own", async () => {
