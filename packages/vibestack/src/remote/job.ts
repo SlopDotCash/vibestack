@@ -289,34 +289,38 @@ export function writeJob(runId: string, state: JobState) {
 /** A live job whose owner is still running on this boot. */
 /**
  * A client that followed a job and left it, or lost its link, is expected back for this long: until then another
- * client taking the exit does not forget the job, and the same command run again still picks it up.
+ * client taking the exit does not forget the job, and such a client still collects it by its id.
  */
 export const OWED_MS = 10 * 60_000;
 
-/** A finished job whose exit a client took more than OWED_MS ago: nobody is owed it, and a start runs anew. */
+/** A finished job whose exit a client took more than OWED_MS ago: nobody is owed it any more. */
 const expired = (state: JobState, now: number) => state.s === "finished" && typeof state.collectedAt === "number" && now - state.collectedAt > OWED_MS;
 
 export const isLive = (runId: string, state: JobState | null): boolean => state?.s === "live" && state.boot === bootId() && runs(state.pid, runId);
 
 /**
  * Whether a job still stands for its key: the box worktree holds the files it started on and has held them
- * since. A job that has not moved the worktree to its files yet stands for them until it does.
+ * since. A job that has not moved the worktree to its files yet stands for them until it does, and so does a
+ * live one whose start frame has not arrived: the key it was claimed for names those files.
  */
 function onItsFiles(runId: string, state: JobState): boolean {
-  if (!state.info || fs.existsSync(movedMark(runId))) return false;
+  if (fs.existsSync(movedMark(runId))) return false;
+  if (!state.info) return state.s === "live";
   const at = worktreeAt(state.info.key);
   return at === null || at.tree === state.info.tree || (state.s === "live" && state.phase === "preparing" && !at.runs.includes(runId));
 }
 
 /**
  * The job a start with `job` joins: one that is live, or finished with a result no client has taken, on the
- * files the worktree holds now. Null: start a new job.
+ * files the worktree holds now. Null: start a new job. Once a client took the exit, a start runs anew: every
+ * retry is a new client, so one agent that detached and came back would otherwise be served the same result
+ * again; the clients still owed it collect it by its id.
  */
 export function findJob(job: JobKey): { readonly runId: string; readonly state: JobState } | null {
   let runId: string;
   try { runId = fs.readFileSync(byJob(job), "utf8"); } catch { return null; }
   const state = readJob(runId);
-  if (state && ((state.s === "finished" && !expired(state, Date.now())) || isLive(runId, state)) && onItsFiles(runId, state)) return { runId, state };
+  if (state && ((state.s === "finished" && (state.collectedAt ?? null) === null) || isLive(runId, state)) && onItsFiles(runId, state)) return { runId, state };
   forgetKey(job, runId);
   return null;
 }

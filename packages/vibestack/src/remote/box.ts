@@ -501,7 +501,7 @@ class Session {
   /**
    * The owner leaves a finished job once no linked client still waits for its exit. The job is forgotten
    * when a client took the exit and no other is owed it: one whose link dropped, or that detached, less than
-   * OWED_MS ago comes back for it, by its id or as the same command run again, and finds it on disk.
+   * OWED_MS ago comes back for it by its id and finds it on disk; the same command run again runs anew.
    */
   private maybeRelease() {
     if (this.servedAt === null) return;

@@ -519,15 +519,23 @@ describe("run links", () => {
     expect([runsLeft(home), kept]).toEqual([["keep-1", job.job], expect.objectContaining({ s: "finished", owed: 2, collectedAt: expect.any(Number) as number })]);
     expect(records(home).map((r) => r.runId)).toEqual(["keep-1"]);
 
-    // Once that wait is over nobody is owed it: the same command runs anew, and the old job is forgotten.
-    write(home, ".vibestack/runs/keep-1/job.json", JSON.stringify({ ...kept, collectedAt: Date.now() - OWED_MS - 1000 }));
+    // Once a client took the exit, the same command runs anew at once: a retry is a new client, and must not be served
+    // that result again. The old job stays for the clients owed it, by its id, until that wait is over.
     const fourth = await startRun(home, "keep-4", job);
     await until(() => (text(fourth.frames()).includes("3\n") ? true : undefined), "the new run to reach its gate");
     fs.writeFileSync(path.join(worktree, "go"), "");
     await until(() => fourth.find("exit"), "the new run's exit frame");
-    expect([attached(fourth), runsLeft(home).includes("keep-1"), records(home).map((r) => r.runId)]).toEqual([undefined, false, ["keep-1", "keep-4"]]);
+    expect([attached(fourth), runsLeft(home).includes("keep-1"), records(home).map((r) => r.runId)]).toEqual([undefined, true, ["keep-1", "keep-4"]]);
     fourth.send({ t: "bye" }, 2);
     await fourth.closed;
+    write(home, ".vibestack/runs/keep-1/job.json", JSON.stringify({ ...kept, collectedAt: Date.now() - OWED_MS - 1000 }));
+    const fifth = await startRun(home, "keep-5", job);
+    await until(() => (text(fifth.frames()).includes("3\n") ? true : undefined), "the fifth run to reach its gate");
+    fs.writeFileSync(path.join(worktree, "go"), "");
+    await until(() => fifth.find("exit"), "the fifth run's exit frame");
+    expect([attached(fifth), runsLeft(home).includes("keep-1")]).toEqual([undefined, false]);
+    fifth.send({ t: "bye" }, 2);
+    await fifth.closed;
   }, 300_000);
 
   it("stops a dev server whose client went silent for its orphan window, and forgets it", async () => {
@@ -1330,7 +1338,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect(whole.said.err).not.toContain("showing the last");
   }, 600_000);
 
-  it("lets several clients follow one check, each from its own place in its output: a client's newer link retires only its own older one, only the starter feeds and ends the command's input, a cancel by one of several only takes that one off, and the check is forgotten when the last of those that may come back for it has its exit, by its id or as the same command run again", async () => {
+  it("lets several clients follow one check, each from its own place in its output: a client's newer link retires only its own older one, only the starter feeds and ends the command's input, a cancel by one of several only takes that one off, and the check is forgotten when the last of those that may come back for it has its exit by its id, while the same command run again after a client took the exit runs anew", async () => {
     const { home, request } = boxFor("cat; echo closed; exit 4");
     const job = { ...request, job: jobKey("c1") };
     const stdin = (data: string): ToBox => ({ t: "stdin", data: Buffer.from(data).toString("base64") });
@@ -1376,13 +1384,21 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     await starterAgain.closed;
     await until(() => (owned(home, "multi-1") ? undefined : true), "the owner to leave");
 
-    // The check waits for the two that may come back. The detached one runs the same command again, and gets the exit from the journal.
+    // The check waits for the two that may come back. The same command run again after a client took the exit runs anew:
+    // a retry is a new client, and a result it is served again may be one it already had.
     const rerun = await startRun(home, "multi-5", job);
+    rerun.send({ t: "stdin-end" }, 2);
     const rerunExit = await until(() => rerun.find("exit"), "the rerun's exit frame");
-    expect([text(rerun.frames()), rerunExit.frame.t === "exit" && rerunExit.frame.record.exitCode, said(rerun)[0]])
-      .toEqual(["x\ny\nz\nclosed\n", 4, { t: "attached", run: "multi-1", startedAt: expect.any(Number) as number, phase: "finished", trimmed: false }]);
-    rerun.send({ t: "bye" }, 2);
+    expect([text(rerun.frames()), rerunExit.frame.t === "exit" && rerunExit.frame.record.exitCode, said(rerun)]).toEqual(["closed\n", 4, []]);
+    rerun.send({ t: "bye" }, 3);
     await rerun.closed;
+    // The detached one comes back by the run's id, as `vsr attach` does, and gets the exit from the journal.
+    const detacherAgain = link(home, "multi-1", false, { client: detacher.client });
+    detacherAgain.hello(detacher.frames().at(-1)?.n ?? 0);
+    const picked = await until(() => detacherAgain.find("exit"), "the detached client's exit frame");
+    expect(picked.frame.t === "exit" && picked.frame.record.exitCode).toBe(4);
+    detacherAgain.send({ t: "bye" }, 3);
+    await detacherAgain.closed;
     // The joiner comes back by the run's id for the rest and its exit: then it is forgotten.
     const joinerAgain = link(home, "multi-1", false, { client: joiner.client });
     joinerAgain.hello(joiner.frames().at(-1)!.n);
@@ -1391,7 +1407,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect(said(joiner)).toEqual([{ t: "attached", run: "multi-1", startedAt: expect.any(Number) as number, phase: "running", trimmed: false }]);
     joinerAgain.send({ t: "bye" }, 4);
     await joinerAgain.closed;
-    expect(runsLeft(home)).toEqual([]);
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "both jobs to be forgotten");
   }, 300_000);
 
   it("drops a job that waits for its client's files once no client has been there for the lease, and tells the client that comes back for it why", async () => {
@@ -1457,6 +1473,10 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     const [one, two] = [client("echo one"), client("echo two")];
     expect([await one.code, one.said.out, (await one.code) === 0 ? "" : one.said.err, await two.code, two.said.out, (await two.code) === 0 ? "" : two.said.err]).toEqual([0, "one\n", "", 0, "two\n", ""]);
     expect(read(home, "bootstraps")).toBe("bootstrap\n");
+    // The same command twice at once, on the same files, is one run: the second joins it before its start frame arrives.
+    const twins = [client('echo ran >> "$HOME/twins"; echo twin'), client('echo ran >> "$HOME/twins"; echo twin')];
+    expect(await Promise.all(twins.map(async (twin) => [await twin.code, twin.said.out]))).toEqual([[0, "twin\n"], [0, "twin\n"]]);
+    expect(read(home, "twins")).toBe("ran\n");
   }, 300_000);
 
   const POOL = { defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [{ name: "b", host: "box.test" }] } }, homeFiles: [] };
