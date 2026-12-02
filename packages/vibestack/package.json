@@ -148,10 +148,6 @@
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
     },
-    "./device": {
-      "types": "./dist/device.d.ts",
-      "default": "./dist/device.js"
-    },
     "./package.json": "./package.json"
   },
   "publishConfig": {

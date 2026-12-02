@@ -458,18 +458,19 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds, while the app's own dev server, as pnpm dev starts it, tells its folder only to a request that names it by an address or localhost", async () => {
+  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds, while the app's own dev server, as pnpm dev starts it, tells its folder only to a request from this computer that names it by an address or localhost and that no page sent", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
     const appDir = path.join(templateRoot, "apps/app");
     const dev = await (await import("vite")).createServer({ root: appDir, configFile: path.join(appDir, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: await freePort(), strictPort: true, allowedHosts: true } });
     try {
       await dev.listen();
       const devPort = (dev.httpServer?.address() as AddressInfo).port;
-      const folderFor = (host: string) => new Promise<string>((resolve, reject) => {
-        http.get({ host: "127.0.0.1", port: devPort, path: "/__vibestack/app-dir", headers: { host: `${host}:${String(devPort)}` } }, (response) => { void readText(response).then(resolve, reject); }).once("error", reject);
+      const folderFor = (host: string, headers: http.OutgoingHttpHeaders = {}) => new Promise<string>((resolve, reject) => {
+        http.get({ host: "127.0.0.1", port: devPort, path: "/__vibestack/app-dir", headers: { host: `${host}:${String(devPort)}`, ...headers } }, (response) => { void readText(response).then(resolve, reject); }).once("error", reject);
       });
-      const answered = { localhost: await folderFor("localhost"), address: await folderFor("127.0.0.1"), rebound: await folderFor("rebind.example") };
-      expect({ ...answered, rebound: answered.rebound.includes(fs.realpathSync(appDir)) }).toEqual({ localhost: fs.realpathSync(appDir), address: fs.realpathSync(appDir), rebound: false });
+      const answered = { localhost: await folderFor("localhost"), address: await folderFor("127.0.0.1"), rebound: await folderFor("rebind.example"), page: await folderFor("localhost", { origin: "http://localhost:1" }), fetched: await folderFor("localhost", { "sec-fetch-site": "same-site" }) };
+      const told = (answer: string) => answer.includes(fs.realpathSync(appDir));
+      expect({ ...answered, rebound: told(answered.rebound), page: told(answered.page), fetched: told(answered.fetched) }).toEqual({ localhost: fs.realpathSync(appDir), address: fs.realpathSync(appDir), rebound: false, page: false, fetched: false });
     } finally {
       await dev.close();
     }

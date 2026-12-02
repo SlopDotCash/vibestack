@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type { EnvironmentModuleNode, HmrContext, HotUpdateOptions, ModuleNode, Plugin, ResolvedConfig, UserConfig, ViteDevServer } from "vite";
 import { answerAppDir } from "./device.ts";
+
+export { EXPOSURE, accepts, answerAppDir, appDirAt, lanAddresses } from "./device.ts";
 import { syncDoc, themeCss, tokensCss } from "./design/generate.ts";
 import { buildTokenProject } from "./design/project.ts";
 import { parseTokens } from "./design/tokens.ts";

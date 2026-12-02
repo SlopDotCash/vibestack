@@ -60,10 +60,20 @@ function namesAnAddress(host: string | undefined): boolean {
   return name === "localhost" || net.isIP(name) !== 0;
 }
 
+function fromThisComputer(address: string | undefined): boolean {
+  const own = (address ?? "").replace(/^::ffff:/, "");
+  return own === "::1" || own.startsWith("127.") || Object.values(os.networkInterfaces()).some((entries) => (entries ?? []).some((entry) => entry.address === own));
+}
+
+function askedByABrowser(req: http.IncomingMessage): boolean {
+  const site = req.headers["sec-fetch-site"];
+  return req.headers.origin !== undefined || (site !== undefined && site !== "none");
+}
+
 /**
- * A development server's answer at `APP_DIR_PATH`, under its base or at its root: the folder it serves. Only a request
- * that names the server by an address or `localhost` is answered, so a page on another site cannot read it by
- * pointing its own name at this computer.
+ * A development server's answer at `APP_DIR_PATH`, under its base or at its root: the folder it serves. Only a program
+ * on this computer that names the server by an address or `localhost` is answered: never another computer, never a
+ * page, which sends its origin, and never a page on another site that points its own name at this computer.
  */
 export function answerAppDir(): Plugin {
   return {
@@ -73,8 +83,9 @@ export function answerAppDir(): Plugin {
       const root = fs.realpathSync(server.config.root);
       const paths = new Set([`/${APP_DIR_PATH}`, `${server.config.base}${APP_DIR_PATH}`]);
       server.middlewares.use((req, res, next) => {
-        if (paths.has(req.url ?? "") && namesAnAddress(req.headers.host)) res.end(root);
-        else next();
+        if (!paths.has(req.url ?? "")) return next();
+        if (!namesAnAddress(req.headers.host) || askedByABrowser(req) || !fromThisComputer(req.socket.remoteAddress)) return next();
+        res.end(root);
       });
     },
   };

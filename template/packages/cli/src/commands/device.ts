@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 import type { InlineConfig, Plugin, ViteDevServer } from "vite";
-import { EXPOSURE, accepts, answerAppDir, appDirAt, lanAddresses } from "vibestack/device";
+import { EXPOSURE, accepts, answerAppDir, appDirAt, lanAddresses } from "vibestack/vite";
 import type { CliContext, CommandResult } from "../runner.ts";
 import { findBin, readJsonRecord } from "../workspace.ts";
 
@@ -546,6 +546,7 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   const root = fs.realpathSync(appDir);
   const logLevel = ctx.json ? "warn" : "info";
   const config = await (await import("vite")).resolveConfig({ root, logLevel }, "serve");
+  const answering = answerAppDir();
   const protocol = flags.https || config.server.https ? "https" : "http";
   const url = (host: string, at: number) => `${protocol}://${host}:${String(at)}${config.base}`;
   const lastTried = Math.min(config.server.port + PORTS_TRIED - 1, LAST_PORT);
@@ -579,7 +580,7 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
       root,
       clearScreen: false,
       logLevel,
-      plugins: [answerAppDir()],
+      plugins: config.plugins.some((plugin) => plugin.name === answering.name) ? [] : [answering],
       server: { host: flags.host ?? (hosts.length === 0 ? "127.0.0.1" : true), port: chosen.port, strictPort: true, ...(secured === undefined ? {} : { https: secured }) },
     }, specDir, { sdk, ports, present: made });
   }
