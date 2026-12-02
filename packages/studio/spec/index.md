@@ -305,11 +305,14 @@ pure def sometimesBuilding(s: Session): bool = s.job == Building
 > the studio, and open it on a phone, a simulator or an emulator, so that I
 > see what I am building while I build it, where it will be used.
 
-The studio finds the app wherever it answers on this computer, whoever
-started it, and shows how a device opens it: its address on this computer's
-network and a QR code of it while it answers there, and otherwise the
-project's commands that serve it to a phone or open it in a simulator or an
-emulator. The studio never puts the app on the network itself.
+The studio finds the app where a development server of the project answers
+on this computer: on Vite's ports 5173 to 5192, whoever started it, or where
+the studio started it. It shows how a device opens it: its address on this
+computer's network and a QR code of it while it answers there, with the
+commands that open that same server in a simulator or an emulator, and
+otherwise the project's commands that serve it to a phone or open it in a
+simulator or an emulator. The studio never puts the app on the network
+itself.
 
 ### The app can be started and stopped whenever, beside any job
 

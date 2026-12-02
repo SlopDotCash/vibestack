@@ -184,9 +184,16 @@ export function setDrawer(open: boolean) {
   redraw();
 }
 
-/** Ask the server where a device opens the app now. */
+let deviceAsked = 0;
+
+/** Ask the server where a device opens the app now, keeping only the answer to the latest question. */
 function findDevice() {
-  (api("device") as Promise<DeviceView>).then((device) => { S.device = device; redraw(); }, (e: Error) => toast(e.message));
+  const asked = ++deviceAsked;
+  (api("device") as Promise<DeviceView>).then((device) => {
+    if (asked !== deviceAsked) return;
+    S.device = device;
+    redraw();
+  }, (e: Error) => toast(e.message));
 }
 
 export function setCmdOpen(open: boolean) {

@@ -15,7 +15,7 @@ export interface DeviceView {
   readonly local?: string;
   /** The app on this computer's networks, when it answers there: a phone on the same Wi-Fi opens the first. */
   readonly network?: { readonly urls: NonEmpty<string>; readonly warning: string };
-  /** What serves the app to each device, when the project has `pnpm cli`; a phone's only while it is not on the network. */
+  /** What serves the app to each device, when the project has `pnpm cli`: a phone's only while it is not on the network, and a simulator's on the server already there while it is. */
   readonly commands: readonly DeviceCommand[];
 }
 
@@ -49,12 +49,14 @@ export async function deviceView(project: string, started?: string): Promise<Dev
   const found = (await Promise.all(ports.map((port) => servedAt(root, port)))).filter((served) => served !== undefined);
   const shared = found.find((served) => served.network.length > 0);
   const app = found.find((served) => served.network.length === 0) ?? shared;
-  const named = app === undefined ? DEFAULT_APP : path.relative(root, app.dir) || ".";
+  const served = shared ?? app;
+  const named = served === undefined ? DEFAULT_APP : path.relative(root, served.dir) || ".";
   const chosen = named === DEFAULT_APP ? "" : ` --app ${named}`;
+  const simulated = shared === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port ${new URL(shared.local).port}`;
   const commands: DeviceCommand[] = packageScripts(root).cli === undefined ? [] : [
     ...(shared === undefined ? [{ device: "phone" as const, command: `pnpm cli device${chosen}` }] : []),
-    ...(process.platform === "darwin" ? [{ device: "ios" as const, command: `pnpm cli device --ios --host 127.0.0.1${chosen}` }] : []),
-    { device: "android", command: `pnpm cli device --android --host 127.0.0.1${chosen}` },
+    ...(process.platform === "darwin" ? [{ device: "ios" as const, command: `pnpm cli device --ios${simulated}` }] : []),
+    { device: "android", command: `pnpm cli device --android${simulated}` },
   ];
   const [first, ...more] = shared?.network ?? [];
   return {

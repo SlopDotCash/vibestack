@@ -9,6 +9,8 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import { chromium, type Browser } from "playwright"
 import { ChildProcess } from "effect/process"
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner"
+import { ExperimentalNodeProcess } from "vibelang-runtime/experimental/platform-node"
+import { EXPOSURE, accepts, lanAddresses } from "../../vibestack/src/device.ts"
 import { acceptReviews, readSpecs, type Result } from "../../vibestack/src/pipeline.ts"
 import { manifestOf, nodesOf } from "../src/doc.ts"
 import { NODE, REPO_ROOT, STUDIO_ROOT, TOOLS, type Snapshot } from "../src/project.ts"
@@ -17,7 +19,7 @@ import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts"
 import { serve, startStudio } from "../src/server.vibe"
 import { agents, scratch } from "./served.vibe"
 
-const services = Layer.merge(NodeServices.layer, NodeHttpClient.layerNodeHttp)
+const services = Layer.mergeAll(NodeServices.layer, NodeHttpClient.layerNodeHttp, ExperimentalNodeProcess.layer)
 const check = (f: () => void) => Effect.try(f)
 
 /** How a page talks to a studio at `url`: an answer's status and body. */
@@ -79,8 +81,11 @@ effect function browse(url: string) {
   return { page, on: <A>(f: () => Promise<A>) => tryPromise(f) }
 }
 
-/** An app at its boundary: a development server that says where it serves and which folder, as Vite with `vibestack/vite` does, and answers every other request. */
-const APP = `require("node:http").createServer((req, res) => res.end(req.url === "/__vibestack/app-dir" ? process.cwd() : "door app")).listen(0, "127.0.0.1", function () { console.log("  Local: http://localhost:" + this.address().port + "/") })`
+/**
+ * An app at its boundary: a development server that says where it serves and which folder, as Vite with `vibestack/vite`
+ * does, and answers every other request. It serves this computer alone on a free port, or the address and port it is given.
+ */
+const APP = `require("node:http").createServer((req, res) => res.end(req.url === "/__vibestack/app-dir" ? process.cwd() : "door app")).listen(Number(process.argv[3] ?? 0), process.argv[2] ?? "127.0.0.1", function () { console.log("  Local: http://localhost:" + this.address().port + "/") })`
 
 describe.concurrent("Studio through its server, its files and a browser", () => {
   it.live('a spec is published with its origins, checked, and synced by an agent (spec/index.md, "Story: Edit, then publish"; spec/index.md, "Story: Sync with an agent")', effect () => { provide services { try scoped(effect {
@@ -261,11 +266,33 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     // commands that serve it to a phone or open it in a simulator or an emulator.
     const device = (try get("/api/device")).body
     const opens = (flags: string) => `pnpm cli device${flags} --app .`
+    const onMac = (try (try Experimental.Process.Process).platform) === "darwin"
     try check(() => assert.deepStrictEqual(device, { local: serving.app.url, commands: [
       { device: "phone", command: opens("") },
-      ...(device.commands.some((c: { device: string }) => c.device === "ios") ? [{ device: "ios", command: opens(" --ios --host 127.0.0.1") }] : []),
+      ...(onMac ? [{ device: "ios", command: opens(" --ios --host 127.0.0.1") }] : []),
       { device: "android", command: opens(" --android --host 127.0.0.1") },
     ] }))
+    // spec/index.md, "Story: Preview the app": while an app of the project answers on this computer's networks, the
+    // studio shows its address there with the warning, and the commands that open that same server in a simulator or
+    // an emulator, and no phone's.
+    const [firstAddress] = try Effect.try(() => lanAddresses())
+    if (firstAddress !== undefined) {
+      try scoped(effect {
+        const port = try tryPromise(async () => {
+          for (const at of Array.from({ length: 20 }, (_, offset) => 5173 + offset)) if (!(await accepts("localhost", at))) return at
+          throw new Error("Vite's ports 5173 to 5192 are all taken")
+        })
+        const everywhere = try (try ChildProcessSpawner).spawn(ChildProcess.make(NODE, ["app.js", "0.0.0.0", String(port)], { cwd: root }))
+        try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(everywhere.stdout)), (l) => l.startsWith("  Local: ")))
+        const shared = (try get("/api/device")).body
+        const reuses = (flags: string) => `pnpm cli device${flags} --app . --port ${String(port)}`
+        try check(() => assert.deepStrictEqual({ ...shared, network: { ...shared.network, urls: shared.network?.urls.slice(0, 1) } }, {
+          local: serving.app.url,
+          network: { urls: [`http://${firstAddress}:${String(port)}/`], warning: EXPOSURE },
+          commands: [...(onMac ? [{ device: "ios", command: reuses(" --ios") }] : []), { device: "android", command: reuses(" --android") }],
+        }))
+      })
+    }
     const checkBeside = (try post("check", {})).status
     // spec/index.md, "Running the app changes nothing else"
     const beside = try project()
@@ -286,7 +313,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const stops = [(try post("check", {})).status, (try post("stop", {})).status, (try post("stop", {})).status]
     const halted = try project()
     try check(() => assert.deepStrictEqual([stops, halted.session.job, halted.session.verdict, halted.jobs.check!.status], [[200, 200, 409], "Idle", "Unknown", "stopped"]))
-  }) } })
+  }) } }, 120_000)
 
   // spec/index.md, "Story: Edit, then publish"; spec/outline.md, "Story: Group rules under stories"
   it.live("a rule is edited, a story added and both published from the page", () => effect { provide services { try scoped(effect {
