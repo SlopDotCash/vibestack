@@ -6952,7 +6952,7 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
     assert.deepEqual([await written("."), await written("apps/app")], [["gen/index.effect.test.ts", "gen/shared.effect.test.ts"], ["gen/app.effect.test.ts"]]);
   });
 
-  test("stored caches decoded frozen states per store and key, invalidates on external changes, and useMachine supports selectors and stable helpers", async () => {
+  test("stored caches decoded frozen states per store and key, invalidates on external changes, and useMachine supports selectors and stable helpers and keeps what it showed across a change of runtime", async () => {
     const manifest = JSON.stringify({ name: "cached-hooks", type: "module", dependencies: { react: "19" } });
     const root = scratch({
       "package.json": manifest,
@@ -7160,6 +7160,25 @@ await settle();
 assert.equal(remountNotes[0], undefined, "unmounting last subscriber clears stale seen snapshot");
 assert.equal(remountNotes.at(-1), "after-unmount");
 await act(async () => { rootEl2.unmount(); });
+const swapped = ManagedRuntime.make(machine({ count: 0, note: "swapped", tags: [] }));
+const swapShown = [];
+function Swapping({ given }) {
+  const { state, can } = useMachine(given);
+  swapShown.push({ note: state?.note, canInc: can({ type: "inc" }) });
+  return React.createElement("span", null, state?.note ?? "");
+}
+const rootEl3 = createRoot(container);
+await act(async () => { rootEl3.render(React.createElement(Swapping, { given: runtime })); });
+await settle();
+assert.equal(swapShown.at(-1).note, "after-unmount");
+const shownBeforeSwap = swapShown.length;
+await act(async () => { rootEl3.render(React.createElement(Swapping, { given: swapped })); });
+await settle();
+assert.deepEqual(swapShown[shownBeforeSwap], { note: "after-unmount", canInc: false }, "a component given another runtime keeps the last state it showed, and allows nothing, until that runtime's machine gives one");
+assert.deepEqual(swapShown.slice(shownBeforeSwap).filter(({ note }) => note === undefined), []);
+assert.deepEqual(swapShown.at(-1), { note: "swapped", canInc: true });
+await act(async () => { rootEl3.unmount(); });
+await swapped.dispose();
 await runtime.dispose();
 await win.close();
 `], root);

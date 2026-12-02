@@ -172,10 +172,14 @@ full, because Vite finds the call by its text. A saved `.vibe` edit then hands
 the callback the new module and the entry does not run again: build a new
 runtime from it, `dispose()` the old one so HMR never leaks Effect fibers, SSE
 streams or locks, and render the same `App` the entry imported, which React
-Refresh keeps up to date, so the app keeps what its components hold. An entry
-that accepts itself runs again instead, renders the `App` it imports anew
-before React Refresh knows it for the same component, and remounts it; one
-that accepts nothing reloads the page. For native Capacitor
+Refresh keeps up to date. Given the new runtime, `useMachine` keeps the last
+state each component showed until the new machine gives one, and `can` allows
+nothing until then, so nothing under a loading gate unmounts: the app keeps
+what its components hold, focus included. A saved module without the layer
+reloads the page, which then shows why. An entry that accepts itself runs
+again instead, renders the `App` it imports anew before React Refresh knows it
+for the same component, and remounts it; one that accepts nothing reloads the
+page. For native Capacitor
 bridges: wrap `plugin.addListener(...)` + `Scope.addFinalizer(() => handle.remove())`
 inside `uninterruptible`, and cache `registerPlugin` proxies on `globalThis`
 (keyed with `Symbol.for(...)`) so HMR never double-registers plugins or drops
@@ -201,7 +205,8 @@ project's `pnpm cli device`:
   emulator, not on a phone: a `.tsx` edit or a design token is a hot update
   that keeps what was typed. A `.vibe` edit is a hot update that `src/main.tsx`
   takes without running again, which neither reloads the page nor loses what
-  was typed; that was checked in desktop Chromium only.
+  was typed, focus or what a component holds; that was checked in desktop
+  Chromium only.
 - `--https` serves it with a self-signed certificate, for what a phone's
   browser allows only on a secure page; `--ios` and `--android` refuse it,
   since `localhost` is already secure.
