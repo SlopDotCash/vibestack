@@ -48,13 +48,13 @@ export default {
         "@vitest/browser-playwright",
         "happy-dom",
         "jscpd",
-        "jsdom",
         "lemmascript",
         "madge",
         "playwright",
         "vibelang-runtime",
         "vibelang-vite",
-        "vite"
+        "vite",
+        "vitest"
       ]
     },
     "packages/vibestack": {
@@ -62,6 +62,8 @@ export default {
         "scripts/build.mjs",
         "src/alchemy.ts",
         "src/spec.ts",
+        "src/lsc-worker.ts",
+        "src/conform-worker.ts",
         "src/skill-links.ts",
         "src/design/cli.ts",
         "src/stories/cli.ts",

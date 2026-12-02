@@ -9,10 +9,20 @@ import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 import type { InlineConfig, Plugin, ViteDevServer } from "vite";
-import { defineCommand, type CliContext, type CommandResult, type FlagSpecs, type FlagValues } from "../runner.ts";
+import type { CliContext, CommandResult } from "../runner.ts";
 import { findBin, readJsonRecord } from "../workspace.ts";
 
 type NonEmpty<T> = readonly [T, ...T[]];
+
+interface DeviceFlags {
+  readonly app: string | undefined;
+  readonly port: string | undefined;
+  readonly host: string | undefined;
+  readonly ios: boolean;
+  readonly android: boolean;
+  readonly target: string | undefined;
+  readonly https: boolean;
+}
 
 interface UsbForward {
   readonly command: string;
@@ -90,7 +100,7 @@ interface Shown {
 
 interface Owned {
   readonly stop: () => Promise<void>;
-  readonly track: (complain: (text: string) => void) => void;
+  readonly track: (complain: (msg: string) => void) => void;
   readonly watched: string | undefined;
 }
 
@@ -110,8 +120,15 @@ class Refusal extends Error {
 
 type PortState = "ours" | "exposed" | "taken" | "free";
 
+type Picked =
+  | { readonly kind: "chosen"; readonly port: number; readonly reused: boolean }
+  | { readonly kind: "none"; readonly states: readonly PortState[] };
+
 const PORTS_TRIED = 20;
+const LAST_PORT = 65_535;
+const TCP_PROBE_MS = 250;
 const PROBE_MS = 2000;
+const BUILD_OUTPUT_BYTES = 16 * 1024 * 1024;
 const CLEANUP_MS = 10_000;
 const STEP_MS = 60_000;
 const BOOT_MS = 300_000;
@@ -162,9 +179,9 @@ function androidSdk(): AndroidSdk {
   return { adb: tool("platform-tools", "adb"), emulator: tool("emulator", "emulator") };
 }
 
-function execute(file: string, args: readonly string[], options: { readonly timeout?: number; readonly signal?: AbortSignal } = {}): Promise<Ran> {
+function execute(file: string, args: readonly string[], options: { readonly cwd?: string; readonly maxBuffer?: number; readonly timeout?: number; readonly signal?: AbortSignal } = {}): Promise<Ran> {
   return new Promise((resolve) => {
-    execFile(file, args, { encoding: "utf8", timeout: options.timeout ?? STEP_MS, ...(options.signal ? { signal: options.signal } : {}) }, (error, out, err) => {
+    execFile(file, args, { encoding: "utf8", ...options, timeout: options.timeout ?? STEP_MS }, (error, out, err) => {
       resolve({ ok: error === null, out, err: err.trim() || (error?.message ?? "") });
     });
   });
@@ -176,8 +193,8 @@ async function must(file: string, args: readonly string[], timeout?: number): Pr
   return ran.out;
 }
 
-function lines(text: string): string[] {
-  return text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+function lines(content: string): string[] {
+  return content.split("\n").map((line) => line.trim()).filter((line) => line !== "");
 }
 
 function serialsIn(listing: string, states: readonly string[]): string[] {
@@ -188,7 +205,7 @@ function reverseArgs(serial: string, port: number): string[] {
   return ["-s", serial, "reverse", `tcp:${String(port)}`, `tcp:${String(port)}`];
 }
 
-async function forwardAttached(sdk: AndroidSdk, ports: NonEmpty<number>, serials: readonly string[], already: ReadonlySet<string>, complain: (text: string) => void): Promise<Set<string>> {
+async function forwardAttached(sdk: AndroidSdk, ports: NonEmpty<number>, serials: readonly string[], already: ReadonlySet<string>, complain: (msg: string) => void): Promise<Set<string>> {
   const forwarded = new Set<string>();
   for (const serial of serials) {
     const failed = already.has(serial) ? undefined : (await Promise.all(ports.map((port) => execute(sdk.adb, reverseArgs(serial, port))))).find((ran) => !ran.ok);
@@ -345,10 +362,10 @@ async function show(booted: Booted, ports: NonEmpty<number>, url: string): Promi
 
 function accepts(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
-    const socket = net.connect({ host, port, timeout: PROBE_MS });
-    const settle = (open: boolean) => {
+    const socket = net.connect({ host, port, timeout: TCP_PROBE_MS });
+    const settle = (isOpen: boolean) => {
       socket.destroy();
-      resolve(open);
+      resolve(isOpen);
     };
     socket.once("connect", () => { settle(true); });
     socket.once("error", () => { settle(false); });
@@ -391,6 +408,20 @@ async function portState(baseUrl: string, host: string, port: number, root: stri
   return (await Promise.all(lanAddresses().map((address) => accepts(address, port)))).some(Boolean) ? "exposed" : "ours";
 }
 
+function choosePort(candidates: readonly number[], state: (port: number) => Promise<PortState>): Promise<Picked> {
+  return new Promise((resolve) => {
+    const states = candidates.map(async (at) => {
+      const found = await state(at);
+      if (found === "ours") resolve({ kind: "chosen", port: at, reused: true });
+      return found;
+    });
+    void Promise.all(states).then((settled) => {
+      const free = candidates[settled.indexOf("free")];
+      resolve(free === undefined ? { kind: "none", states: settled } : { kind: "chosen", port: free, reused: false });
+    });
+  });
+}
+
 async function bonjourName(): Promise<string | undefined> {
   const named = process.platform === "darwin" ? (await execute("scutil", ["--get", "LocalHostName"], { timeout: PROBE_MS })).out.trim() : "";
   return named === "" ? undefined : `${named}.local`;
@@ -410,15 +441,15 @@ async function certificate(rootDir: string, names: readonly string[]): Promise<C
   return read();
 }
 
-function buildDependencies(rootDir: string, name: string): string | undefined {
+async function buildDependencies(rootDir: string, name: string): Promise<string | undefined> {
   const turbo = createRequire(path.join(rootDir, "package.json")).resolve("turbo/bin/turbo");
   const tasks = readJsonRecord(path.join(rootDir, "turbo.json"))?.tasks;
   const generated = typeof tasks === "object" && tasks !== null && "//#gen" in tasks ? ["//#gen"] : [];
-  const built = spawnSync(process.execPath, [turbo, "run", ...generated, "build", `--filter=${name}^...`, "--output-logs=errors-only"], { cwd: rootDir, encoding: "utf8" });
-  return built.status === 0 ? undefined : (built.error?.message ?? `${built.stdout}${built.stderr}`);
+  const built = await execute(process.execPath, [turbo, "run", ...generated, "build", `--filter=${name}^...`, "--output-logs=errors-only"], { cwd: rootDir, timeout: 0, maxBuffer: BUILD_OUTPUT_BYTES });
+  return built.ok ? undefined : `${built.out}${built.err}`.trim();
 }
 
-function regenerateOnSave(rootDir: string, dir: string, complain: (text: string) => void): { readonly dir: string; readonly plugin: Plugin; readonly stop: () => void } | undefined {
+function regenerateOnSave(rootDir: string, dir: string, complain: (msg: string) => void): { readonly dir: string; readonly plugin: Plugin; readonly stop: () => void } | undefined {
   const specs = path.join(rootDir, dir);
   const spec = findBin(rootDir, "spec");
   if (spec === undefined || !fs.existsSync(specs)) return undefined;
@@ -466,8 +497,7 @@ function unforward(sdk: AndroidSdk, ports: NonEmpty<number>, serials: Iterable<s
   }
 }
 
-function keepForwarding({ sdk, ports, present }: Forwarding, complain: (text: string) => void): () => void {
-  let current = present;
+function keepForwarding({ sdk, ports, present }: Forwarding, complain: (msg: string) => void): () => Promise<void> {
   let forwards = Promise.resolve(present);
   let stopped = false;
   let why = "";
@@ -479,16 +509,13 @@ function keepForwarding({ sdk, ports, present }: Forwarding, complain: (text: st
   });
   tracker.stdout.setEncoding("utf8").on("data", (chunk: string) => {
     for (const listing of listings(chunk)) {
-      forwards = forwards.then(async (already) => {
-        current = await forwardAttached(sdk, ports, serialsIn(listing, ["device"]), already, complain);
-        return current;
-      });
+      forwards = forwards.then((already) => (stopped ? already : forwardAttached(sdk, ports, serialsIn(listing, ["device"]), already, complain)));
     }
   });
   return () => {
     stopped = true;
     tracker.kill();
-    unforward(sdk, ports, current);
+    return forwards.then((last) => { unforward(sdk, ports, last); });
   };
 }
 
@@ -496,12 +523,12 @@ async function own(ctx: CliContext, inline: InlineConfig, specDir: string, forwa
   const generating = regenerateOnSave(ctx.rootDir, specDir, ctx.io.writeErr);
   const { createServer } = await import("vite");
   const server = await createServer({ ...inline, plugins: [...(inline.plugins ?? []), ...(generating === undefined ? [] : [generating.plugin])] });
-  let forget = () => { unforward(forwarding.sdk, forwarding.ports, forwarding.present); };
-  const stop = () => {
+  let forget: () => Promise<void> | void = () => { unforward(forwarding.sdk, forwarding.ports, forwarding.present); };
+  const stop = async () => {
     for (const signal of SIGNALS) process.off(signal, stopAndExit);
     generating?.stop();
-    forget();
-    return server.close();
+    await forget();
+    await server.close();
   };
   const stopAndExit = () => { void stop().finally(() => { process.exit(0); }); };
   try {
@@ -535,52 +562,6 @@ function formatDevice(server: DeviceServer, shown: Shown): readonly string[] {
     server.reused ? `Already serving on port ${String(server.port)}.` : "Serving until Ctrl+C.",
   ];
 }
-
-const deviceFlags = {
-  app: {
-    kind: "string",
-    short: "a",
-    description: "App package to serve (defaults to apps/app)",
-  },
-  port: {
-    kind: "string",
-    short: "p",
-    description: "Port to serve on, and no other (defaults to the app's Vite port, or the next free one)",
-  },
-  host: {
-    kind: "string",
-    description: "IPv4 address to serve on (defaults to every network address, Wi-Fi and Ethernet listed first)",
-  },
-  ios: {
-    kind: "boolean",
-    description: "Open the app in an iOS Simulator, booting one if none is",
-  },
-  android: {
-    kind: "boolean",
-    description: "Open the app in an Android emulator, or a phone attached over USB, booting the only AVD if none is attached",
-  },
-  target: {
-    kind: "string",
-    description: "The simulator's name or UDID, or the AVD's name or adb serial, to open with --ios or --android",
-  },
-  https: {
-    kind: "boolean",
-    description: "Serve over HTTPS with a self-signed certificate, for what a phone's browser allows only on a secure page",
-  },
-} as const satisfies FlagSpecs;
-
-type DeviceFlags = FlagValues<typeof deviceFlags>;
-
-export const deviceCommand = defineCommand({
-  name: "device",
-  summary: "Serve the app on the local network with hot reload, and print a QR code for a phone",
-  usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https] [--json]",
-  flags: deviceFlags,
-  run: ({ flags }, ctx) => serve(flags, ctx).catch((error: unknown) => {
-    if (error instanceof Refusal) return { ok: false, message: error.message, exitCode: error.exitCode };
-    throw error;
-  }),
-});
 
 async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult> {
   const app = flags.app ?? "apps/app";
@@ -622,16 +603,14 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   const config = await (await import("vite")).resolveConfig({ root, logLevel }, "serve");
   const protocol = flags.https || config.server.https ? "https" : "http";
   const url = (host: string, at: number) => `${protocol}://${host}:${String(at)}${config.base}`;
-  const candidates = port === undefined ? Array.from({ length: PORTS_TRIED }, (_, offset) => config.server.port + offset) : [port];
-  const states = await Promise.all(candidates.map((at) => portState(url(firstHost, at), firstHost, at, root)));
-  const ours = candidates[states.indexOf("ours")];
-  const free = candidates[states.indexOf("free")];
-  const chosen = ours !== undefined ? { port: ours, reused: true } : free === undefined ? undefined : { port: free, reused: false };
-  if (chosen === undefined) {
-    if (port !== undefined && states[0] === "exposed") {
+  const lastTried = Math.min(config.server.port + PORTS_TRIED - 1, LAST_PORT);
+  const candidates = port === undefined ? Array.from({ length: lastTried - config.server.port + 1 }, (_, offset) => config.server.port + offset) : [port];
+  const chosen = await choosePort(candidates, (at) => portState(url(firstHost, at), firstHost, at, root));
+  if (chosen.kind === "none") {
+    if (port !== undefined && chosen.states[0] === "exposed") {
       return { ok: false, message: `The server on port ${String(port)} serves this app on every network address, which --host ${firstHost} keeps it off: stop it, or pass a free --port.`, exitCode: 1 };
     }
-    const tried = port === undefined ? `ports ${String(config.server.port)} to ${String(config.server.port + PORTS_TRIED - 1)} are` : `port ${String(port)} is`;
+    const tried = port === undefined ? `ports ${String(config.server.port)} to ${String(lastTried)} are` : `port ${String(port)} is`;
     return { ok: false, message: `${tried} in use by another server: pass a free --port.`, exitCode: 1 };
   }
   const loopback = chosen.reused ? await accepts("127.0.0.1", chosen.port) : flags.host === undefined || answersLoopback(flags.host);
@@ -649,7 +628,7 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   if (!chosen.reused) {
     const secured = flags.https ? await certificate(ctx.rootDir, [...new Set(["localhost", "127.0.0.1", ...hosts, ...(bonjour === undefined ? [] : [bonjour])])]) : undefined;
     if (!ctx.json) ctx.io.writeErr(`Building what ${app} uses...\n`);
-    const failed = buildDependencies(ctx.rootDir, name);
+    const failed = await buildDependencies(ctx.rootDir, name);
     if (failed !== undefined) return { ok: false, message: `Building what ${app} uses failed:\n${failed}`, exitCode: 1 };
     owned = await own(ctx, {
       root,
@@ -684,4 +663,11 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
     await owned?.stop();
     throw error;
   }
+}
+
+export function runDevice({ flags }: { readonly flags: DeviceFlags; readonly positionals: readonly string[] }, ctx: CliContext): Promise<CommandResult> {
+  return serve(flags, ctx).catch((error: unknown) => {
+    if (error instanceof Refusal) return { ok: false, message: error.message, exitCode: error.exitCode };
+    throw error;
+  });
 }

@@ -38,7 +38,7 @@ export function Button({ variant, size, loading = false, asChild = false, type =
   return (
     <Comp aria-busy={loading || undefined} className={cn(buttonVariants({ variant, size }), className)} {...props} {...state}>
       {loading && <Spinner size="sm" aria-hidden />}
-      <Slottable>{children}</Slottable>
+      {asChild ? <Slottable>{children}</Slottable> : children}
     </Comp>
   );
 }

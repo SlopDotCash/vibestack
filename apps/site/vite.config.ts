@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import type { prerenderDocs } from "./src/docs/prerender.tsx";
+import { siteDocsPlugin } from "./src/docs/plugin.ts";
+import type { prerenderSite, RoutePreloads } from "./src/docs/prerender.tsx";
 
 const PRERENDER_DIR = "node_modules/.prerender";
 const SITE = import.meta.dirname;
@@ -37,6 +38,62 @@ function workspaceDirectories(): readonly string[] {
 
 let cachedInputs: readonly string[] | undefined;
 let cachedOwners: readonly string[] | undefined;
+const watchedRepoFiles = new Set<string>();
+
+interface BundledChunk {
+  readonly type: "chunk";
+  readonly fileName: string;
+  readonly facadeModuleId: string | null;
+  readonly imports: readonly string[];
+}
+
+function isBundledChunk(item: unknown): item is BundledChunk {
+  return (
+    typeof item === "object"
+    && item !== null
+    && "type" in item
+    && item.type === "chunk"
+    && "fileName" in item
+    && typeof item.fileName === "string"
+    && "imports" in item
+    && Array.isArray(item.imports)
+  );
+}
+
+function extractRoutePreloads(clientOutput: unknown): RoutePreloads {
+  const bundles = Array.isArray(clientOutput) ? clientOutput : [clientOutput];
+  const chunks: BundledChunk[] = [];
+  for (const bundle of bundles) {
+    if (isRecord(bundle) && Array.isArray(bundle.output)) {
+      for (const item of bundle.output) {
+        if (isBundledChunk(item)) chunks.push(item);
+      }
+    }
+  }
+  const collect = (predicate: (id: string) => boolean): string[] => {
+    const target = chunks.find((chunk) => chunk.facadeModuleId && predicate(chunk.facadeModuleId));
+    if (!target) return [];
+    const seen = new Set<string>();
+    const queue = [target.fileName];
+    while (queue.length > 0) {
+      const fileName = queue.shift();
+      if (!fileName || seen.has(fileName)) continue;
+      seen.add(fileName);
+      const found = chunks.find((chunk) => chunk.fileName === fileName);
+      if (found) queue.push(...found.imports);
+    }
+    return [...seen].map((fileName) => `/${fileName}`);
+  };
+  return {
+    home: collect((id) => id.endsWith("/src/App.tsx")),
+    docs: collect((id) => id.endsWith("/src/docs/DocsPage.tsx")),
+    docFiles: {
+      "README.md": collect((id) => id.endsWith("virtual:docs-file/README.md")),
+      "SPEC.md": collect((id) => id.endsWith("virtual:docs-file/SPEC.md")),
+    },
+    studioDoc: collect((id) => id.endsWith("/src/docs/StatesFigure.tsx")),
+  };
+}
 
 const repositoryInputsListed: Plugin = {
   name: "repository-inputs-listed",
@@ -44,7 +101,8 @@ const repositoryInputsListed: Plugin = {
   buildEnd() {
     const inputs = (cachedInputs ??= repositoryInputs());
     const owners = (cachedOwners ??= [SITE, ...workspaceDirectories()]);
-    const unlisted = [...this.getModuleIds()]
+    const allIds = [...new Set([...this.getModuleIds(), ...watchedRepoFiles])];
+    const unlisted = allIds
       .map((id) => id.replace(/\?.*$/, ""))
       .filter((file) => path.isAbsolute(file) && !file.split(path.sep).includes("node_modules") && !owners.some((owner) => file.startsWith(`${owner}${path.sep}`)))
       .map((file) => path.relative(REPOSITORY, file))
@@ -54,14 +112,14 @@ const repositoryInputsListed: Plugin = {
 };
 
 interface Prerender {
-  readonly prerenderDocs: typeof prerenderDocs;
+  readonly prerenderSite: typeof prerenderSite;
 }
 
 const isPrerender = (module: unknown): module is Prerender =>
-  typeof module === "object" && module !== null && "prerenderDocs" in module && typeof module.prerenderDocs === "function";
+  typeof module === "object" && module !== null && "prerenderSite" in module && typeof module.prerenderSite === "function";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), repositoryInputsListed],
+  plugins: [siteDocsPlugin(watchedRepoFiles), react(), tailwindcss(), repositoryInputsListed],
   build: { assetsDir: "assets/site" },
   environments: {
     ssr: {
@@ -76,13 +134,14 @@ export default defineConfig({
     async buildApp(builder) {
       const { client, ssr } = builder.environments;
       if (!client || !ssr) throw new Error("The site builds a client and a prerender environment");
-      await Promise.all([builder.build(client), builder.build(ssr)]);
+      const [clientOutput] = await Promise.all([builder.build(client), builder.build(ssr)]);
       const root = builder.config.root;
       const dist = path.resolve(root, client.config.build.outDir);
       const prerender: unknown = await import(pathToFileURL(path.resolve(root, PRERENDER_DIR, "prerender.js")).href);
-      if (!isPrerender(prerender)) throw new Error(`${PRERENDER_DIR}/prerender.js does not export prerenderDocs`);
+      if (!isPrerender(prerender)) throw new Error(`${PRERENDER_DIR}/prerender.js does not export prerenderSite`);
       const template = await readFile(path.join(dist, "index.html"), "utf8");
-      await Promise.all(prerender.prerenderDocs(template).map(async (page) => {
+      const preloads = extractRoutePreloads(clientOutput);
+      await Promise.all(prerender.prerenderSite(template, preloads).map(async (page) => {
         const file = path.join(dist, page.file);
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, page.html);

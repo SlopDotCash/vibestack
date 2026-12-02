@@ -1,4 +1,4 @@
-import "@repo/design-system/theme.css";
+import "./preview.css";
 
 /** The toolbar's theme switch sets the class the tokens' dark values hang on. */
 export default {
@@ -6,7 +6,8 @@ export default {
   initialGlobals: { theme: "light" },
   decorators: [
     (Story: () => unknown, context: { globals: { theme: string } }) => {
-      document.documentElement.className = context.globals.theme;
+      document.documentElement.classList.toggle("dark", context.globals.theme === "dark");
+      document.documentElement.classList.toggle("light", context.globals.theme === "light");
       return Story();
     },
   ],

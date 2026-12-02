@@ -1,5 +1,5 @@
 import { Button, cn, focusRing } from "@repo/ui";
-import { GITHUB_URL, type ThemeChoice } from "./studioData.ts";
+import { GITHUB_URL, type ThemeChoice } from "./links.ts";
 
 function VibestackLogo({ className }: { readonly className?: string }) {
   return (

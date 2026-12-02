@@ -60,6 +60,8 @@ async function hmrSocket(url: string): Promise<WebSocket> {
 
 interface HmrMessage {
   readonly type: string;
+  readonly event?: string;
+  readonly data?: { readonly css?: string };
   readonly updates?: readonly { readonly path: string }[];
 }
 
@@ -675,17 +677,33 @@ describe("project CLI", () => {
       await server.listen();
       const url = server.resolvedUrls?.local[0] ?? "";
       const stylesheet = async () => (await fetch(new URL("src/main.css", url))).text();
-      const original = JSON.parse(fs.readFileSync(tokens, "utf8")) as { readonly color: { readonly light: { readonly primary: string } } };
+      const original = JSON.parse(fs.readFileSync(tokens, "utf8")) as { readonly color: { readonly light: Readonly<Record<string, string>> & { readonly primary: string }; readonly dark: Readonly<Record<string, string>> } };
       expect(await stylesheet()).toContain(`--primary: ${original.color.light.primary};`);
 
       const socket = await hmrSocket(url);
       await once(socket, "open");
-      const restyled = nextHmrMessage(socket, (message) => message.updates?.some((update) => update.path === "/src/main.css") === true);
       const primary = "oklch(0.45 0.2 277)";
-      const edited = `${JSON.stringify({ ...original, color: { ...original.color, light: { ...original.color.light, primary } } }, null, 2)}\n`;
-      fs.writeFileSync(tokens, edited);
-      await restyled;
-      expect(await stylesheet()).toContain(`--primary: ${primary};`);
+      const fastRestyled = nextHmrMessage(
+        socket,
+        (message) => message.type === "custom" && message.event === "vibestack:tokens" && (message.data?.css?.includes(`--primary: ${primary};`) ?? false),
+      );
+      fs.writeFileSync(tokens, `${JSON.stringify({ ...original, color: { ...original.color, light: { ...original.color.light, primary } } }, null, 2)}\n`);
+      await fastRestyled;
+      await expect.poll(stylesheet, { timeout: 10_000 }).toContain(`--primary: ${primary};`);
+
+      const structuralRestyled = nextHmrMessage(socket, (message) => message.updates?.some((update) => update.path === "/src/main.css") === true);
+      const structural = `${JSON.stringify({
+        ...original,
+        color: {
+          ...original.color,
+          light: { ...original.color.light, primary, brand: "oklch(0.55 0.2 30)" },
+          dark: { ...original.color.dark, brand: "oklch(0.75 0.18 30)" },
+        },
+      }, null, 2)}\n`;
+      fs.writeFileSync(tokens, structural);
+      await structuralRestyled;
+      expect(await stylesheet()).toContain("--brand: oklch(0.55 0.2 30);");
+      expect(fs.readFileSync(path.join(path.dirname(tokens), "generated/theme.css"), "utf8")).toContain("--color-brand");
 
       const loaded = await Promise.all(["src/main.tsx", "src/App.tsx", "src/greeter.vibe"].map((module) => fetch(new URL(module, url))));
       expect(loaded.map((response) => response.status)).toEqual([200, 200, 200]);
@@ -697,10 +715,10 @@ describe("project CLI", () => {
       fs.writeFileSync(tokens, "{");
       await refused;
       const restored = nextHmrMessage(socket, (message) => message.updates?.some((update) => update.path === "/src/main.css") === true);
-      fs.writeFileSync(tokens, edited);
+      fs.writeFileSync(tokens, structural);
       await restored;
       socket.close();
-      expect(await stylesheet()).toContain(`--primary: ${primary};`);
+      expect(await stylesheet()).toContain("--brand: oklch(0.55 0.2 30);");
     } finally {
       await server.close();
       fs.rmSync(root, { recursive: true, force: true });

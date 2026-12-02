@@ -9,7 +9,6 @@
       "Edit(/gen/**)",
       "Edit(/apps/*/gen/**)",
       "Edit(/packages/*/gen/**)",
-      "Edit(/packages/studio/gen/**)",
       "Edit(/template/**/gen/**)",
       "Edit(/examples/*/gen/**)",
       "Edit(/**/spec/lock.json)",

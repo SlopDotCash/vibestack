@@ -10,13 +10,16 @@ interface HotState {
   root?: Root;
 }
 
-const root = (import.meta.hot?.data as HotState | undefined)?.root ?? createRoot(document.getElementById("root")!);
+const hotState = import.meta.hot?.data as HotState | undefined;
+const root = hotState?.root ?? createRoot(document.getElementById("root")!);
 const runtime = ManagedRuntime.make(Layer.provide(greeter, KeyValueStore.layerStorage(() => localStorage)));
 
 root.render(<StrictMode><App runtime={runtime} search={location.search} /></StrictMode>);
 
-import.meta.hot?.accept();
-import.meta.hot?.dispose((data: HotState) => {
-  data.root = root;
-  void runtime.dispose();
-});
+if (import.meta.hot) {
+  import.meta.hot.accept();
+  import.meta.hot.dispose((data: HotState) => {
+    data.root = root;
+    void runtime.dispose();
+  });
+}

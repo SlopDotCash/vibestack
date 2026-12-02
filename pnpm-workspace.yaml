@@ -34,7 +34,6 @@ catalog:
   eslint-plugin-react-refresh: ^0.5.8
   happy-dom: ^21.0.4
   jscpd: ^5.4.2
-  jsdom: ^31.0.1
   knip: ^6.45.1
   madge: ^8.0.0
   marked: 18.2.0
@@ -51,7 +50,7 @@ catalog:
   vibelang: 0.0.13
   vibelang-runtime: 0.0.13
   vibelang-vite: 0.0.13
-  vibestack: ^0.2.0
+  vibestack: ^0.3.0
   vite: 8.3.5
   vitest: 5.1.0
   # The component system: template/packages/ui, template/packages/design-system.
@@ -70,7 +69,11 @@ catalog:
   tailwind-merge: ^3.7.0
 
 overrides:
+  "@effect/platform-node": 4.1.1
   "@effect/platform-node-shared": 4.1.1
+  rolldown: ^1.2.19
+  typescript: ^6.0.3
+  workerd: 1.20261113.1
 
 # madge 8 declares TypeScript 5 as an optional peer; it reads TypeScript 6
 # projects through --ts-config all the same.

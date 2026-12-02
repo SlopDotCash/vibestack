@@ -59,7 +59,9 @@
         "^build"
       ],
       "outputs": [
-        ".vibe/declarations/**"
+        ".vibe/declarations/**",
+        ".cache/tsbuildinfo/*.tsbuildinfo",
+        "deploy/.cache/tsbuildinfo/*.tsbuildinfo"
       ]
     },
     "test": {
@@ -163,7 +165,9 @@
       "dependsOn": [
         "^build"
       ],
-      "outputs": []
+      "outputs": [
+        ".cache/tsbuildinfo/*.tsbuildinfo"
+      ]
     },
     "create-vibestack#test": {
       "dependsOn": [
@@ -198,6 +202,7 @@
         "template/package.json",
         "package.json",
         "packages/vibestack/src/spec.ts",
+        "packages/vibestack/src/gen-fast.ts",
         "packages/vibestack/src/parse.ts",
         "packages/vibestack/src/scan.ts",
         "packages/vibestack/src/units.ts",
@@ -213,6 +218,7 @@
         "packages/vibestack/src/toolchain.ts",
         "packages/vibestack/src/installed.ts",
         "packages/vibestack/src/simulator.ts",
+        "packages/vibestack/src/lsc-worker.ts",
         "packages/vibestack/src/simulate.ts",
         "packages/vibestack/src/conformance.ts",
         "packages/vibestack/src/conform.ts",
@@ -239,28 +245,13 @@
         "package.json",
         "tsconfig.json"
       ],
-      "outputs": []
-    },
-    "//#test": {
-      "dependsOn": [
-        "//#gen",
-        "^build"
-      ],
-      "inputs": [
-        "package.json",
-        "vitest.config.ts"
-      ],
       "outputs": [
-        ".cache/test-result-*.json"
-      ],
-      "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        ".cache/tsbuildinfo/*.tsbuildinfo"
       ]
     },
     "//#selftest:tools:a": {
       "dependsOn": [
-        "vibestack#build",
-        "vibestack#test"
+        "vibestack#build"
       ],
       "inputs": [
         "packages/vibestack/**",
@@ -286,8 +277,33 @@
     },
     "//#selftest:tools:b": {
       "dependsOn": [
-        "vibestack#build",
-        "vibestack#test"
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/**",
+        "examples/order/**",
+        "!selftest/selftests/{docs,examples}.ts",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "tsconfig.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:tools:c": {
+      "dependsOn": [
+        "vibestack#build"
       ],
       "inputs": [
         "packages/vibestack/**",
@@ -315,11 +331,7 @@
       "dependsOn": [
         "vibestack#build",
         "vibestack-studio#build",
-        "create-vibestack#build",
-        "vibestack#test",
-        "vibestack-studio#typecheck",
-        "vibestack-studio#test",
-        "vibestack-studio#test:browser"
+        "create-vibestack#build"
       ],
       "inputs": [
         ".gitignore",
@@ -371,28 +383,109 @@
       ],
       "outputs": []
     },
-    "//#selftest:examples": {
+    "//#selftest:examples:assistant": {
       "dependsOn": [
         "vibestack#build"
       ],
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
-        "examples/**",
+        "examples/assistant/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
         "!packages/vibestack/LICENSE",
         "!packages/vibestack/src/testing/test/**",
-    "!packages/vibestack/src/stories/test/**",
-    "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
-        "!{template,packages/studio,examples}/**/gen/**",
+        "!examples/**/gen/**",
         "package.json",
         ".cache/toolchain.json"
       ],
       "outputs": [
-        "examples/*/.spec-cache/tests-*.json.{gz,zst}"
+        "examples/assistant/.spec-cache/tests-*.json.{gz,zst}"
+      ],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:examples:dashboard": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/selftests/examples.ts",
+        "examples/dashboard/**",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [
+        "examples/dashboard/.spec-cache/tests-*.json.{gz,zst}"
+      ],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:examples:fullstack": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/selftests/examples.ts",
+        "examples/fullstack/**",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [
+        "examples/fullstack/.spec-cache/tests-*.json.{gz,zst}"
+      ],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:examples:order": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/selftests/examples.ts",
+        "examples/order/**",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [
+        "examples/order/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
         "VIBESTACK_QUINT_EVALUATOR"
@@ -402,7 +495,6 @@
       "dependsOn": [
         "vibestack#build",
         "//#typecheck",
-        "//#test",
         "@repo/app#build",
         "@repo/app#typecheck",
         "@repo/app#test",
@@ -496,6 +588,7 @@
         "!spec/**/*.proof.dfy",
         "package.json",
         "$TURBO_ROOT$/packages/vibestack/src/spec.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/gen-fast.ts",
         "$TURBO_ROOT$/packages/vibestack/src/parse.ts",
         "$TURBO_ROOT$/packages/vibestack/src/scan.ts",
         "$TURBO_ROOT$/packages/vibestack/src/units.ts",
@@ -511,6 +604,7 @@
         "$TURBO_ROOT$/packages/vibestack/src/toolchain.ts",
         "$TURBO_ROOT$/packages/vibestack/src/installed.ts",
         "$TURBO_ROOT$/packages/vibestack/src/simulator.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/lsc-worker.ts",
         "$TURBO_ROOT$/packages/vibestack/src/simulate.ts",
         "$TURBO_ROOT$/packages/vibestack/src/conformance.ts",
         "$TURBO_ROOT$/packages/vibestack/src/conform.ts",
@@ -552,7 +646,8 @@
         "vibestack#build"
       ],
       "outputs": [
-        ".vibe/declarations/**"
+        ".vibe/declarations/**",
+        ".cache/tsbuildinfo/*.tsbuildinfo"
       ]
     },
     "vibestack-studio#test": {
@@ -585,6 +680,56 @@
         "VIBESTACK_QUINT_EVALUATOR"
       ]
     },
+    "@repo/app#build": {
+      "dependsOn": [
+        "gen",
+        "//#gen",
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        {
+          "mode": "dependencyOutputs",
+          "from": [
+            "//#gen"
+          ],
+          "globs": [
+            "template/apps/app/gen/**"
+          ]
+        }
+      ],
+      "outputs": [
+        "dist/**",
+        "generated/**",
+        "storybook-static/**"
+      ]
+    },
+    "@repo/app#typecheck": {
+      "dependsOn": [
+        "gen",
+        "//#gen",
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/template/alchemy.run.ts"
+      ],
+      "outputs": [
+        ".vibe/declarations/**",
+        ".cache/tsbuildinfo/*.tsbuildinfo",
+        "deploy/.cache/tsbuildinfo/*.tsbuildinfo"
+      ]
+    },
+    "@repo/app#test:deploy": {
+      "dependsOn": [
+        "build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/template/alchemy.run.ts"
+      ],
+      "outputs": []
+    },
     "@repo/ui#build": {
       "dependsOn": [
         "^build"
@@ -605,7 +750,9 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.cache/toolchain.json"
       ],
-      "outputs": []
+      "outputs": [
+        ".cache/tsbuildinfo/*.tsbuildinfo"
+      ]
     },
     "@repo/design-system#build": {
       "dependsOn": [
@@ -620,7 +767,9 @@
       "dependsOn": [
         "^build"
       ],
-      "outputs": []
+      "outputs": [
+        ".cache/tsbuildinfo/*.tsbuildinfo"
+      ]
     },
     "@repo/cli#test": {
       "dependsOn": [
@@ -674,7 +823,10 @@
       "dependsOn": [
         "^build"
       ],
-      "outputs": []
+      "outputs": [
+        ".cache/tsbuildinfo/*.tsbuildinfo",
+        "deploy/.cache/tsbuildinfo/*.tsbuildinfo"
+      ]
     }
   },
   "remoteCache": {

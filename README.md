@@ -27,6 +27,8 @@ changed for you to read. [Concepts](#concepts) explains the words if formal
 methods are new to you, [How it works](#how-it-works) walks through it with a
 real example, and [Quickstart](#quickstart) starts a project.
 
+[![Watch Vibestack explained in three minutes](.github/assets/explainer.jpg)](https://vibestack.fun/explainer.mp4)
+
 [![Vibestack Studio](.github/assets/studio.png)](https://vibestack.fun)
 
 ## Concepts
