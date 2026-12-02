@@ -6,18 +6,21 @@
 // Layout on the box:
 //   ~/.vibestack/repos/<repoKey>.git     bare repository; every worktree of the repo shares its objects
 //   <same absolute path as the laptop>   the worktree (falls back to ~/vs/<key>)
-//   ~/.vibestack/state/<key>/            private snapshot index, setup digest, owned path, lock
+//   ~/.vibestack/state/<key>/            private snapshot index, setup record, owned path, lock
+//   <laptop home>/.vibestack-depot       stores every worktree shares (depot.ts; else ~/.vibestack/depot)
 //   ~/.vibestack/reservations/<run>.json memory admission
 //   ~/.vibestack/runs.jsonl              one RunRecord per run
 //   ~/.vibestack/runs/<run>.sock         the run owner's socket while the run lasts (.log: its stderr)
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { depotEnv, depotPaths, gcDepot, openDepot } from "./depot.ts";
 import { withLock as lockAt } from "./lock.ts";
-import { applyDelta, expandInclude, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
+import { ensureNode, prepare } from "./prepare.ts";
+import { applyDelta, git, IDENTITY, snapshot, withAdded } from "./tree.ts";
+import { around, seedPool } from "./warm.ts";
 import { decodeToBox, encode, LEASE_MS, lineReader, type FromBox, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox } from "./wire.ts";
 
 const HOME = os.homedir();
@@ -389,12 +392,6 @@ function askpassEnv(run: RunRequest): Record<string, string> {
 
 // ------------------------------------------------------------- setup
 
-function setupDigest(wt: string, commands: readonly string[], inputs: readonly string[]) {
-  const hash = createHash("sha256").update(commands.join("\n"));
-  for (const file of expandInclude(wt, inputs, { submodules: true })) hash.update(file).update(fs.readFileSync(path.join(wt, file)));
-  return hash.digest("hex").slice(0, 24);
-}
-
 /** Setup and provision commands get the run's limit, so an install cannot take the box down either. */
 function runShell(session: Session, command: string, cwd: string, env: NodeJS.ProcessEnv, limit: number): Promise<number> {
   return new Promise((resolve) => {
@@ -407,48 +404,6 @@ function runShell(session: Session, command: string, cwd: string, env: NodeJS.Pr
     child.on("error", () => resolve(127));
     child.on("close", (code) => resolve(code ?? 1));
   });
-}
-
-const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "") && ["install", "i", "add", "remove", "rm", "update", "up"].includes(argv[1] ?? "");
-
-/** Installs when the setup inputs changed. Under the worktree lock, so two first runs install once. */
-async function setup(session: Session, run: RunRequest, wt: string, stateDir: string, runEnv: NodeJS.ProcessEnv, limit: number): Promise<number> {
-  const { setup: commands, setupInputs, provision } = run.needs;
-  // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
-  const env = { ...runEnv, CI: runEnv.CI ?? "true" };
-  if (!isInstall(run.argv) && commands.length) {
-    const code = await withLock(stateDir, async () => {
-      const digestFile = path.join(stateDir, "setup");
-      const digest = setupDigest(wt, commands, setupInputs);
-      const installed = fs.existsSync(path.join(wt, "node_modules")) || !fs.existsSync(path.join(wt, "package.json"));
-      if (installed && fs.readFileSync(digestFile, { encoding: "utf8", flag: "a+" }).trim() === digest) return 0;
-      for (const command of commands) {
-        send({ t: "phase", phase: "setup", detail: command });
-        const status = await runShell(session, command, wt, env, limit);
-        if (status !== 0) return status;
-      }
-      fs.writeFileSync(digestFile, digest);
-      return 0;
-    });
-    if (code !== 0) return code;
-  }
-  if (provision.length) {
-    const marker = path.join(ROOT, "provisioned", `${run.repoKey}-${createHash("sha256").update(provision.join("\n")).digest("hex").slice(0, 16)}`);
-    // Once per boot: a boat sandbox resumed from its snapshot can lack what a
-    // provision installed (Dafny under ~/.cache), and the commands are idempotent.
-    return withLock(path.join(ROOT, "provisioned"), async () => {
-      const done = `boot ${bootId()}`;
-      if (fs.readFileSync(marker, { encoding: "utf8", flag: "a+" }).trim() === done) return 0;
-      for (const command of provision) {
-        send({ t: "phase", phase: "provision", detail: command });
-        const status = await runShell(session, command, wt, env, limit);
-        if (status !== 0) return status;
-      }
-      fs.writeFileSync(marker, done);
-      return 0;
-    });
-  }
-  return 0;
 }
 
 // ------------------------------------------------------------- memory
@@ -614,20 +569,6 @@ async function pruneRefs(bare: string, prefix: string, keep: number, current: st
 }
 
 /**
- * The shared Turbo remote cache for every turbo run on the box, not only the
- * ones vibestack's task runner wraps (`turbo run dev` directly): the machine's
- * cache credentials, when the project's turbo.json names the same cache.
- */
-function turboCache(wt: string): NodeJS.ProcessEnv {
-  try {
-    const cache = JSON.parse(fs.readFileSync(path.join(HOME, ".config", "vibestack", "turbo-cache.json"), "utf8")) as { apiUrl?: unknown; writeToken?: unknown };
-    const declared = (JSON.parse(fs.readFileSync(path.join(wt, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl;
-    if (typeof cache.apiUrl === "string" && typeof cache.writeToken === "string" && declared === cache.apiUrl) return { TURBO_API: cache.apiUrl, TURBO_TOKEN: cache.writeToken };
-  } catch { /* no cache configured */ }
-  return {};
-}
-
-/**
  * Why a command cannot start (missing directory or program), checked before
  * spawning, so a scope wrapper's shell cannot turn it into an ordinary exit.
  */
@@ -699,8 +640,17 @@ async function serve(session: Session) {
   if (session.cancelled) return stop();
 
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
-  const env: NodeJS.ProcessEnv = { ...process.env, ...turboCache(wt), ...systemChrome(), ...run.env, PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
-  const setupCode = await setup(session, run, wt, stateDir, env, limit);
+  const depot = openDepot(run.home, wt);
+  const tools = depotEnv({ depot, repoKey: run.repoKey, worktree: wt, nodeBin: await ensureNode(run.needs.node), path: PATH });
+  const env: NodeJS.ProcessEnv = { ...process.env, ...tools, ...systemChrome(), ...run.env, PATH: tools.PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
+  const seeded = seedPool(depotPaths(depot, run.repoKey).pool, wt);
+  // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
+  const setupEnv = { ...env, CI: env.CI ?? "true" };
+  const setupCode = await prepare({
+    run, worktree: wt, stateDir, depot, say, stopped: () => session.cancelled,
+    shell: (command) => runShell(session, command, wt, setupEnv, limit),
+    phase: (phase, detail) => send({ t: "phase", phase, detail }),
+  });
   if (session.cancelled) return stop();
   if (setupCode !== 0) {
     say(`[remote] setup failed with exit ${setupCode}\n`);
@@ -768,6 +718,8 @@ async function serve(session: Session) {
     }
   }, 1000);
 
+  let settled: () => void = () => undefined;
+  const warming = around({ depot, repoKey: run.repoKey, worktree: wt, node: run.needs.node, packs: null, seeded, say }, { exited: new Promise<void>((resolve) => { settled = resolve; }) });
   // The command is done when it exits; a background child it left holding
   // stdout gets two seconds, then the rest of the group is stopped.
   const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((resolve) => {
@@ -782,7 +734,9 @@ async function serve(session: Session) {
   for (let tries = 0; tries < 30 && members(pgid).size; tries++) await sleep(100);
   if (members(pgid).size) killGroup(pgid, "SIGKILL");
   fs.rmSync(reservationFile, { force: true });
+  settled();
   await syncing;
+  const warm = await warming;
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
   const measured = readAccounting(accounting);
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
@@ -803,9 +757,10 @@ async function serve(session: Session) {
     send({ t: "result", base: laptop.commit, result: commit, ref: outRef });
   });
 
-  const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, { waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak });
+  const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, { waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, warm });
   fs.appendFileSync(path.join(ROOT, "runs.jsonl"), JSON.stringify({ ...final, scoped }) + "\n");
   send({ t: "exit", record: final });
+  void gcDepot(depot.root, Date.now()).catch(() => undefined);
 }
 
 /** `box.ts status`: one JSON object about the box, for `vibestack remote status`. */

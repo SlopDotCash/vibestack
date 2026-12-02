@@ -238,9 +238,9 @@ describe("run links", () => {
     execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir });
     const state = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
     const request: RunRequest = {
-      agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), cwd: "", origin: null, originToken: null,
+      agent: "test", repoKey: "r", key: "k", worktree: path.join(home, "wt"), home, cwd: "", origin: null, originToken: null,
       state, head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
-      needs: requirementsFor([{ setup, include: [] }], null),
+      needs: { ...requirementsFor([{ setup, include: [] }], null), node: process.versions.node },
     };
     return { home, request, worktree: path.join(home, "wt") };
   }
@@ -274,8 +274,8 @@ describe("run links", () => {
     return first;
   }
 
-  const text = (frames: readonly Numbered<FromBox>[]) =>
-    frames.map(({ frame }) => (frame.t === "out" ? Buffer.from(frame.data, "base64").toString() : "")).join("");
+  const text = (frames: readonly Numbered<FromBox>[], t: "out" | "err" = "out") =>
+    frames.map(({ frame }) => (frame.t === t ? Buffer.from(frame.data, "base64").toString() : "")).join("");
   const records = (home: string): RunRecord[] => {
     const file = path.join(home, ".vibestack", "runs.jsonl");
     return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as RunRecord) : [];
@@ -350,6 +350,44 @@ describe("run links", () => {
     const outs = execFileSync("git", ["for-each-ref", "--format=%(refname)", "refs/vs/k/out/"], { cwd: bare, encoding: "utf8" }).trim().split("\n");
     expect(outs).toHaveLength(20);
     expect(outs).toContain(next!.ref);
+  }, 300_000);
+
+  /** Runs `request` to its exit as `runId`, says bye, and returns its record and [remote] lines. */
+  async function finish(home: string, runId: string, request: RunRequest) {
+    const run = await startRun(home, runId, request);
+    const exit = await until(() => run.find("exit"), "the exit frame");
+    run.send({ t: "bye" }, 2);
+    await run.closed;
+    return { record: exit.frame.t === "exit" ? exit.frame.record : null, err: text(run.frames(), "err") };
+  }
+
+  it("shares spec results between worktrees of a repository through the box's depot, from a failed run too", async () => {
+    const { home, request } = boxFor("true");
+    const hex = "0123456789abcdef01234567";
+    const simulate = `simulate-${hex}.json.zst`;
+    const action = `action-${hex}.json.zst`;
+    const writes = `mkdir -p .spec-cache/formal && echo s > .spec-cache/${simulate} && echo a > .spec-cache/formal/${action} && echo t > .spec-cache/${simulate}.tmp-1 && exit 1`;
+    const first = await finish(home, "spec-1", { ...request, argv: ["sh", "-c", writes] });
+    expect(first.record).toMatchObject({ exitCode: 1, warm: { seeded: 0, harvested: 2, store: "linked" } });
+    const pool = path.join(home, ".vibestack-depot", "spec", "r");
+    expect([fs.readdirSync(path.join(pool, ".spec-cache")), fs.readdirSync(path.join(pool, ".spec-cache~formal"))]).toEqual([[simulate], [action]]);
+
+    const other = { ...request, key: "k2", worktree: path.join(home, "wt2"), argv: ["sh", "-c", `test -f .spec-cache/${simulate} && test -f .spec-cache/formal/${action}`] };
+    const second = await finish(home, "spec-2", other);
+    expect(second.record).toMatchObject({ exitCode: 0, warm: { seeded: 2, harvested: 0 } });
+    expect(second.err).toContain("[remote] warm: 2 spec results seeded, 0 new shared");
+  }, 300_000);
+
+  it("runs only the setup steps a worktree has not run, and provision only when it is due", async () => {
+    const { home, request } = boxFor("true");
+    const marks = path.join(home, "marks");
+    const provisioned = path.join(home, "provisioned");
+    const withSetup = (setup: string[]): RunRequest => ({ ...request, needs: { ...request.needs, setup, provision: [`echo p >> ${provisioned}`] } });
+    await finish(home, "setup-1", withSetup([`echo a >> ${marks}`]));
+    const second = await finish(home, "setup-2", withSetup([`echo a >> ${marks}`, `echo b >> ${marks}`]));
+    expect(second.record).toMatchObject({ exitCode: 0 });
+    expect([fs.readFileSync(marks, "utf8"), fs.readFileSync(provisioned, "utf8")]).toEqual(["a\nb\n", "p\n"]);
+    expect(second.err).toContain("[remote] provision: up to date");
   }, 300_000);
 
   it("runs none of the user's commands for a client that never acknowledged the run", async () => {

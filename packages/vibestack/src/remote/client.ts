@@ -279,7 +279,7 @@ async function attempt({ inv, box: firstBox, needs, snap, early, token, keepAliv
   let box = firstBox;
   const origin = inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null;
   const request: RunRequest = {
-    agent, repoKey: worktree.repoKey, key: worktree.key, worktree: worktree.path,
+    agent, repoKey: worktree.repoKey, key: worktree.key, worktree: worktree.path, home: os.homedir(),
     cwd: path.relative(worktree.path, inv.cwd).split(path.sep).join("/"),
     origin, originToken: token, state: snap.commit, head: snap.head, delivered: readState<string>("delivered", worktree.key) ?? null, argv: inv.argv, script: inv.script,
     env: runEnv(inv.env, needs), needs,
