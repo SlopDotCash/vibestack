@@ -2,6 +2,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcessByStdio } from "node:c
 import { once } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
+import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -94,6 +95,28 @@ function scratchApp(): { readonly root: string; readonly app: string; readonly t
   return { root, app, tokens: path.join(design, "tokens.json") };
 }
 
+function scratchProject(proxied: number): { readonly root: string; readonly main: string } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "device-project-"));
+  const files: Readonly<Record<string, string>> = {
+    "package.json": JSON.stringify({ name: "scratch", private: true, type: "module", packageManager: "pnpm@10.24.0" }),
+    "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+    "turbo.json": JSON.stringify({ tasks: { build: {} } }),
+    "spec/index.md": "# Scratch\n",
+    "apps/app/package.json": JSON.stringify({ name: "@repo/app", private: true, type: "module" }),
+    "apps/app/index.html": "<!doctype html>\n<title>Scratch</title>\n",
+    "apps/app/vite.config.ts": `export default { server: { watch: { usePolling: true, interval: 50 }, proxy: { "/api": "http://localhost:${String(proxied)}" } } };\n`,
+  };
+  for (const [file, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), content);
+  }
+  fs.cpSync(path.join(templateRoot, "packages/cli/src"), path.join(root, "packages/cli/src"), { recursive: true });
+  fs.symlinkSync(fs.realpathSync(path.join(templateRoot, "packages/cli/node_modules")), path.join(root, "packages/cli/node_modules"));
+  fs.mkdirSync(path.join(root, "node_modules"));
+  fs.symlinkSync(path.dirname(path.dirname(createRequire(path.join(templateRoot, "package.json")).resolve("turbo/bin/turbo"))), path.join(root, "node_modules/turbo"));
+  return { root, main: path.join(root, "packages/cli/src/main.ts") };
+}
+
 interface FakeDevices {
   readonly dir: string;
   readonly env: NodeJS.ProcessEnv;
@@ -101,6 +124,7 @@ interface FakeDevices {
   readonly fail: (command: string, error: string) => void;
   readonly calls: () => readonly string[];
   readonly emulatorDies: (dies: boolean) => void;
+  readonly install: (file: string) => void;
   readonly remove: () => void;
 }
 
@@ -114,22 +138,24 @@ function fakeDevices(): FakeDevices {
     '[ -f "$answer" ] && cat "$answer"',
     '[ -f "$answer.fail" ] && { cat "$answer.fail" >&2; exit 1; }',
     'dies="$FAKE_DEVICES/emulator-dies"',
-    'case "$*" in "-avd "*) [ -f "$dies" ] && exit 1;; *wait-for-device*) [ -f "$dies" ] || exit 0;; *) exit 0;; esac',
+    'case "$*" in "-avd "*) [ -f "$dies" ] && exit 1;; *wait-for-device*) [ -f "$dies" ] || exit 0;; track-devices) ;; *) exit 0;; esac',
     'echo $$ >> "$FAKE_DEVICES/sleepers"',
-    "exec sleep 30",
+    "exec sleep 600",
   ].join("\n");
-  for (const tool of ["bin/xcrun", "bin/defaults", "bin/open", "sdk/platform-tools/adb", "sdk/emulator/emulator"]) {
-    fs.mkdirSync(path.dirname(path.join(dir, tool)), { recursive: true });
-    fs.writeFileSync(path.join(dir, tool), script, { mode: 0o755 });
-  }
+  const install = (file: string) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, script, { mode: 0o755 });
+  };
+  for (const tool of ["bin/xcrun", "bin/defaults", "bin/open", "sdk/platform-tools/adb", "sdk/emulator/emulator"]) install(path.join(dir, tool));
   fs.mkdirSync(path.join(dir, "answers"));
   return {
     dir,
     env: { ...process.env, PATH: `${path.join(dir, "bin")}${path.delimiter}${process.env.PATH ?? ""}`, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: "", FAKE_DEVICES: dir, TMPDIR: dir },
     answer: (command, output) => { fs.writeFileSync(path.join(dir, "answers", command.replaceAll("/", "_")), output); },
     fail: (command, error) => { fs.writeFileSync(path.join(dir, "answers", `${command.replaceAll("/", "_")}.fail`), error); },
-    calls: () => fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n"),
+    calls: () => (fs.existsSync(path.join(dir, "calls")) ? fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n") : []),
     emulatorDies: (dies) => { if (dies) fs.writeFileSync(path.join(dir, "emulator-dies"), ""); else fs.rmSync(path.join(dir, "emulator-dies")); },
+    install,
     remove: () => {
       const sleepers = fs.existsSync(path.join(dir, "sleepers")) ? fs.readFileSync(path.join(dir, "sleepers"), "utf8").trim().split("\n") : [];
       for (const pid of sleepers) {
@@ -431,12 +457,13 @@ describe("project CLI", () => {
 
   test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
+    const devices = fakeDevices();
     const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
     await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
     try {
-      const refused = spawnSync(process.execPath, deviceArgs(String((other.address() as AddressInfo).port)), { cwd: templateRoot, encoding: "utf8", timeout: 300_000 });
-      expect(refused.status).toBe(1);
-      expect(parseJson(refused.stdout)).toMatchObject({ ok: false, command: "device" });
+      const otherPort = String((other.address() as AddressInfo).port);
+      const refused = spawnSync(process.execPath, deviceArgs(otherPort), { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 });
+      expect({ status: refused.status, report: parseJson(refused.stdout), calls: devices.calls() }).toEqual({ status: 1, report: { ok: false, command: "device", error: `port ${otherPort} is in use by another server: pass a free --port.` }, calls: [] });
     } finally {
       await new Promise<void>((resolve) => { other.close(() => { resolve(); }); });
     }
@@ -445,7 +472,6 @@ describe("project CLI", () => {
     const args = deviceArgs(port);
     const local = `http://localhost:${port}/`;
     const forwardPhone = `adb -s PHONE-1 reverse tcp:${port} tcp:${port}`;
-    const devices = fakeDevices();
     const phones = "PHONE-1\tdevice\nPHONE-2\tunauthorized\n";
     devices.answer("adb devices", `List of devices attached\n${phones}\n`);
     devices.answer("adb track-devices", [phones, "", phones].map(trackedListing).join(""));
@@ -474,6 +500,8 @@ describe("project CLI", () => {
         expect(refused.status).toBe(2);
         expect((parseJson(refused.stdout) as { readonly error: string }).error).toContain(listed);
       }
+      const fresh = spawnSync(process.execPath, [mainPath, "device", "--host", "127.0.0.1", "--port", String(await freePort()), "--android"], { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 60_000 });
+      expect({ status: fresh.status, err: fresh.stderr }).toEqual({ status: 2, err: "error: Pass --target with the device to open (attached: none; AVDs: Pixel_API_35, Other_AVD).\n" });
 
       const earlier = devices.calls().length;
       devices.answer("xcrun simctl list devices available --json", simulatorList([]));
@@ -501,9 +529,9 @@ describe("project CLI", () => {
         "emulator -list-avds",
         "xcrun simctl bootstatus NEW-PHONE -b",
         "open -a Simulator --args -CurrentDeviceUDID NEW-PHONE",
+        `adb -s ${serial} wait-for-device shell while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done`,
         "xcrun simctl launch NEW-PHONE com.apple.mobilesafari",
         `xcrun simctl openurl NEW-PHONE ${local}`,
-        `adb -s ${serial} wait-for-device shell while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done`,
         `adb -s ${serial} reverse tcp:${port} tcp:${port}`,
         `adb -s ${serial} shell am start -a android.intent.action.VIEW -d ${local}`,
         "adb devices",
@@ -521,6 +549,7 @@ describe("project CLI", () => {
       const beforeRefusals = devices.calls().length;
       expect(refusal(run(["--ios", "--android", "--target", "Pixel_API_35"]))).toEqual({ status: 2, error: "--target names one device: pass it with --ios or with --android." });
       expect(refusal(run(["--ios"], [mainPath, "device", "--json", "--host", "192.0.2.1", "--port", port]))).toEqual({ status: 2, error: "--ios and --android open the app at localhost, which a server on --host 192.0.2.1 does not answer: pass --host 127.0.0.1, or no --host." });
+      expect(refusal(run(["--ios", "--https"]))).toEqual({ status: 2, error: "--ios and --android open localhost, which a browser already treats as secure: drop --https." });
       expect(devices.calls()).toHaveLength(beforeRefusals);
 
       devices.answer("defaults read com.apple.iphonesimulator CurrentDeviceUDID", "OLD-PHONE\n");
@@ -557,7 +586,7 @@ describe("project CLI", () => {
         const secured = { ok: true, data: { port: Number(securePort), urls: [`https://127.0.0.1:${securePort}/`] } };
         expect(await firstReport(secure)).toMatchObject({ ...secured, data: { ...secured.data, reused: false } });
         expect(parseJson(run([], secureArgs).stdout)).toMatchObject({ ...secured, data: { ...secured.data, reused: true } });
-        expect(refusal(run([], deviceArgs(securePort))).status).toBe(1);
+        expect(refusal(run([], deviceArgs(securePort)))).toEqual({ status: 1, error: `port ${securePort} is in use by another server: pass a free --port.` });
       } finally {
         secure.kill();
         await once(secure, "exit");
@@ -570,6 +599,71 @@ describe("project CLI", () => {
       vi.unstubAllEnvs();
       first.kill();
       devices.remove();
+    }
+  }, 600_000);
+
+  test("device in a project of its own builds it, forwards the ports its Vite config proxies to, regenerates gen/ when a spec is saved, keeps its port and that watch across a Vite restart, removes its forwards when opening fails or it is interrupted, shows the addresses of --host 0.0.0.0, and does not reuse that server for --host 127.0.0.1", async () => {
+    const devices = fakeDevices();
+    const proxied = await freePort();
+    const { root, main } = scratchProject(proxied);
+    devices.install(path.join(root, "node_modules/.bin/spec"));
+    devices.answer("adb devices", "List of devices attached\nemulator-5560\tdevice\n\n");
+    devices.answer("adb -s emulator-5560 emu avd name", "Scratch_AVD\r\nOK\r\n");
+    const device = (args: readonly string[]) => [main, "device", "--json", ...args];
+    const reverses = (from: number, at: string) => devices.calls().slice(from).filter((call) => call.startsWith("adb -s emulator-5560 reverse ") && (call.endsWith(`tcp:${at}`) || call.endsWith(`tcp:${String(proxied)}`))).sort();
+    const forwards = (at: string) => [`adb -s emulator-5560 reverse tcp:${at} tcp:${at}`, `adb -s emulator-5560 reverse tcp:${String(proxied)} tcp:${String(proxied)}`];
+    const removals = (at: string) => [`adb -s emulator-5560 reverse --remove tcp:${at}`, `adb -s emulator-5560 reverse --remove tcp:${String(proxied)}`];
+    const port = String(await freePort());
+    const local = `http://localhost:${port}/`;
+    const serving = spawn(process.execPath, device(["--host", "127.0.0.1", "--port", port, "--android"]), { cwd: root, env: devices.env, stdio: ["ignore", "pipe", "inherit"] });
+    try {
+      expect(await firstReport(serving)).toMatchObject({ ok: true, data: { reused: false, port: Number(port), opened: [{ platform: "android", device: "emulator-5560", name: "Scratch_AVD", booted: false, url: local }], forwarded: [{ serial: "emulator-5560", ports: [Number(port), proxied], url: local }] } });
+      expect(reverses(0, port)).toEqual(forwards(port).sort());
+
+      const generated = () => devices.calls().filter((call) => call === "spec gen --if-valid").length;
+      fs.writeFileSync(path.join(root, "spec/lock.json"), "{}\n");
+      fs.writeFileSync(path.join(root, "spec/index.md"), "# Scratch\n\nSaved.\n");
+      await vi.waitFor(() => { expect(generated()).toBe(1); }, { timeout: 30_000, interval: 100 });
+
+      const socket = await hmrSocket(local);
+      await once(socket, "open");
+      const restarted = once(socket, "close");
+      fs.appendFileSync(path.join(root, "apps/app/vite.config.ts"), "\n");
+      await restarted;
+      await vi.waitFor(async () => { expect((await fetch(local)).status).toBe(200); }, { timeout: 30_000, interval: 100 });
+      fs.writeFileSync(path.join(root, "spec/index.md"), "# Scratch\n\nSaved again.\n");
+      await vi.waitFor(() => { expect(generated()).toBe(2); }, { timeout: 30_000, interval: 100 });
+
+      const failing = String(await freePort());
+      const failingUrl = `http://localhost:${failing}/`;
+      devices.answer(`adb -s emulator-5560 shell am start -a android.intent.action.VIEW -d ${failingUrl}`, "Error: Activity not started\n");
+      const beforeFailing = devices.calls().length;
+      const failed = spawnSync(process.execPath, device(["--host", "127.0.0.1", "--port", failing, "--android"]), { cwd: root, encoding: "utf8", env: devices.env, timeout: 300_000 });
+      expect({ status: failed.status, report: parseJson(failed.stdout), reverses: reverses(beforeFailing, failing) }).toEqual({ status: 1, report: { ok: false, command: "device", error: `emulator-5560 could not open ${failingUrl}: Error: Activity not started` }, reverses: [...forwards(failing), ...removals(failing)].sort() });
+
+      const wide = String(await freePort());
+      const networked = Object.values(os.networkInterfaces()).flat().some((entry) => entry?.family === "IPv4" && !entry.internal);
+      const everywhere = spawn(process.execPath, device(["--host", "0.0.0.0", "--port", wide]), { cwd: root, env: devices.env, stdio: ["ignore", "pipe", "inherit"] });
+      try {
+        const report = await firstReport(everywhere) as { readonly data: { readonly urls: readonly string[] } };
+        expect(report.data.urls.filter((url) => url.includes("0.0.0.0"))).toEqual([]);
+        const narrowed = spawnSync(process.execPath, device(["--host", "127.0.0.1", "--port", wide]), { cwd: root, encoding: "utf8", env: devices.env, timeout: 300_000 });
+        expect({ status: narrowed.status, report: parseJson(narrowed.stdout) }).toMatchObject(networked
+          ? { status: 1, report: { ok: false, error: `The server on port ${wide} serves this app on every network address, which --host 127.0.0.1 keeps it off: stop it, or pass a free --port.` } }
+          : { status: 0, report: { ok: true, data: { reused: true } } });
+      } finally {
+        everywhere.kill();
+        await once(everywhere, "exit");
+      }
+
+      const beforeStop = devices.calls().length;
+      serving.kill("SIGINT");
+      expect(await once(serving, "exit")).toEqual([0, null]);
+      expect(reverses(beforeStop, port)).toEqual(removals(port).sort());
+    } finally {
+      serving.kill();
+      devices.remove();
+      fs.rmSync(root, { recursive: true, force: true });
     }
   }, 600_000);
 
