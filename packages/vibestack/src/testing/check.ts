@@ -7,7 +7,7 @@ import type * as TS from "typescript";
 import { withTestsTools } from "../cache.ts";
 import { loadConfig } from "../config.ts";
 import { InstallationChanged } from "../installed.ts";
-import { heading, isStd, type Spec } from "../parse.ts";
+import { heading, isKind, isStd, type Spec } from "../parse.ts";
 import { escapeRegex, exec, relativeTo } from "../run.ts";
 import { cachedFileCitations, fileDigest, fileDigestIfExists, fileStampText, indent, invalidateCheckInputs, isTestFile, manifest, missingCitations, owner, packageCode, packageManager, packageRunsFormalTools, packageScripts, readFileWithDigest, testInputs, testReceipt, tokenize, tsApi, writeWhole, type Citation, type Remember, type Reported } from "../util.ts";
 import type { TestProfile } from "./profile.ts";
@@ -557,7 +557,8 @@ function testRules(checking: string, dir: string, specs: Spec[], testFiles: read
     const scripts = packageScripts(root);
     const checked = new Set(dirCitations.filter((c) => c.at.startsWith(`${dir}test/`)).map((c) => c.spec));
     const belongs = specBelongsTo(checking, dir, specDir);
-    const unchecked = specs.filter((s) => s.stories.length && !isStd(s.file) && belongs(s.file) && !checked.has(s.file)
+    // A kind has no story of its own to test: what it asks is checked of its instances at gen.
+    const unchecked = specs.filter((s) => s.stories.length && !isStd(s.file) && !isKind(s) && belongs(s.file) && !checked.has(s.file)
       && !fs.existsSync(path.join(root, "test/drivers", `${s.name}.ts`)) && !fs.existsSync(path.join(root, "test/traces", `${s.name}.jsonl`)) && !(`driver:${s.name}` in scripts));
     if (unchecked.length) said.push([true, "tests", `note: no test or driver checks ${unchecked.map((s) => s.file).join(", ")}; a story that leaves the verified core needs a journey that cites it`]);
   }
