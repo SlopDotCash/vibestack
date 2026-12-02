@@ -178,8 +178,8 @@ export function BuildDrawer() {
   const review = snap.review.length;
   const steps = pipelineSteps();
   const copyPrompt = () => { navigator.clipboard.writeText(snap.prompt).then(() => toast("Sync prompt copied"), () => toast("Could not copy")); };
-  const appUrl = (snap.session.previewing ? snap.app.url : undefined) ?? S.device?.local;
-  const elsewhere = !snap.session.previewing && S.device?.local !== undefined;
+  const appUrl = (snap.session.previewing ? snap.app.url : undefined) ?? S.device?.local ?? S.device?.network?.urls[0];
+  const elsewhere = !snap.session.previewing && appUrl !== undefined;
 
   return (
     <aside aria-label="Build" className="fixed top-12 right-0 bottom-0 z-30 flex w-90 max-w-[92vw] flex-col gap-5 overflow-auto border-l border-border bg-card p-4 shadow-lg">

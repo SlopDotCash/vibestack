@@ -321,16 +321,16 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const [firstAddress] = try Effect.try(() => lanAddresses())
     const onMac = (try (try Experimental.Process.Process).platform) === "darwin"
     const spawner = try ChildProcessSpawner
-    effect function everywhere(protocol: "http" | "https") {
+    effect function onNetwork(protocol: "http" | "https", host = "0.0.0.0") {
       const port = try freeVitePort()
-      const app = try spawner.spawn(ChildProcess.make(NODE, ["app.js", "0.0.0.0", String(port), protocol], { cwd: root }))
+      const app = try spawner.spawn(ChildProcess.make(NODE, ["app.js", host, String(port), protocol], { cwd: root }))
       try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(app.stdout)), (l) => l.startsWith("  Local: ")))
       return { port, found: (try get("/api/device")).body }
     }
     const simulators = (flags: string) => [...(onMac ? [{ device: "ios", command: `pnpm cli device --ios${flags}` }] : []), { device: "android", command: `pnpm cli device --android${flags}` }]
 
     const plain = try scoped(effect {
-      const { port, found } = try everywhere("http")
+      const { port, found } = try onNetwork("http")
       const { page, on } = try browse(`${url}/?project=.`)
       try on(() => page.getByRole("button", { name: "App", exact: true }).click())
       const group = () => page.getByRole("group", { name: "On a device" })
@@ -349,8 +349,14 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       drawer: { link: plainUrl, qr: `QR code for ${plainUrl}`, commands: plainCommands.map(({ command }) => command) },
     }))
 
+    const networkOnly = try scoped(onNetwork("http", firstAddress))
+    try check(() => assert.deepStrictEqual(firstOnNetwork(networkOnly.found), {
+      network: { urls: [`http://${firstAddress}:${String(networkOnly.port)}/`], warning: EXPOSURE, drawn: true },
+      commands: simulators(" --host 127.0.0.1 --app ."),
+    }))
+
     const certified = try spawner.exitCode(ChildProcess.make("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "key.pem", "-out", "cert.pem", "-days", "1", "-subj", "/CN=localhost"], { cwd: root }))
-    const secure = try scoped(everywhere("https"))
+    const secure = try scoped(onNetwork("https"))
     try check(() => assert.deepStrictEqual({ certified, ...firstOnNetwork(secure.found) }, {
       certified: 0,
       local: `https://localhost:${String(secure.port)}/`,

@@ -29,7 +29,7 @@ function qrCodeOf(text: string): QrCode {
   return { size, modules: data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${String(x)} ${String(y)}h1v1h-1z`] : []))).join("") };
 }
 
-interface Served { readonly dir: string; readonly local: string; readonly network: readonly string[] }
+interface Served { readonly dir: string; readonly local?: string; readonly network: readonly string[]; readonly reusePort?: number }
 
 const VITE_PORT = 5173;
 const PORTS_TRIED = 20;
@@ -39,15 +39,25 @@ const shellWord = (word: string) => (/^[\w./-]+$/.test(word) ? word : `'${word.r
 const realDir = (dir: string) => { try { return fs.realpathSync(dir); } catch { return undefined; } };
 const inside = (root: string, dir: string) => { const relative = path.relative(root, dir); return !path.isAbsolute(relative) && relative.split(path.sep)[0] !== ".."; };
 
-async function servedAt(root: string, port: number): Promise<Served | undefined> {
-  if (!(await accepts("localhost", port))) return undefined;
+async function servedAt(root: string, port: number, addresses: readonly string[]): Promise<Served | undefined> {
+  const reachable = (await Promise.all(["localhost", ...addresses].map(async (host) => (await accepts(host, port)) ? [host] : []))).flat();
   for (const protocol of ["http", "https"]) {
     const at = (host: string) => `${protocol}://${host}:${String(port)}/`;
-    const answered = await appDirAt(at("localhost"));
-    const dir = answered === undefined ? undefined : realDir(answered);
-    if (dir === undefined || !inside(root, dir)) continue;
-    const network = await Promise.all(lanAddresses().map(async (address) => ((await appDirAt(at(address))) === answered ? [at(address)] : [])));
-    return { dir, local: at("localhost"), network: network.flat() };
+    const folderAt = async (host: string) => {
+      const answered = await appDirAt(at(host));
+      return answered === undefined ? undefined : realDir(answered);
+    };
+    const endpoints = (await Promise.all(reachable.map(async (host) => {
+      const dir = await folderAt(host);
+      return dir === undefined || !inside(root, dir) ? [] : [{ host, dir }];
+    }))).flat();
+    const first = endpoints[0];
+    if (first === undefined) continue;
+    const { dir } = first;
+    const local = first.host === "localhost" ? at(first.host) : undefined;
+    const network = endpoints.filter((endpoint) => endpoint.dir === dir && endpoint.host !== "localhost").map(({ host }) => at(host));
+    const reuse = protocol === "http" && local !== undefined && addresses[0] !== undefined && network[0] === at(addresses[0]) && await folderAt("127.0.0.1") === dir;
+    return { dir, ...(local === undefined ? {} : { local }), network, ...(reuse ? { reusePort: port } : {}) };
   }
   return undefined;
 }
@@ -57,14 +67,14 @@ export async function deviceView(project: string, started?: string): Promise<Dev
   const root = realDir(project) ?? project;
   const tried = Array.from({ length: PORTS_TRIED }, (_, offset) => VITE_PORT + offset);
   const ports = [...new Set([...(started === undefined ? [] : [Number(new URL(started).port)]), ...tried])];
-  const found = (await Promise.all(ports.map((port) => servedAt(root, port)))).filter((served) => served !== undefined);
+  const addresses = lanAddresses();
+  const found = (await Promise.all(ports.map((port) => servedAt(root, port, addresses)))).filter((served) => served !== undefined);
   const shared = found.find((served) => served.network.length > 0);
-  const app = found.find((served) => served.network.length === 0) ?? shared;
+  const app = found.find((served) => served.network.length === 0 && (shared === undefined || served.dir === shared.dir)) ?? shared;
   const served = shared ?? app;
   const named = served === undefined ? (fs.existsSync(path.join(root, DEFAULT_APP, "package.json")) ? DEFAULT_APP : undefined) : path.relative(root, served.dir) || ".";
-  const reusable = shared !== undefined && new URL(shared.local).protocol === "http:";
   const chosen = named === undefined || named === DEFAULT_APP ? "" : ` --app ${shellWord(named)}`;
-  const simulated = reusable ? `${chosen} --port ${new URL(shared.local).port}` : ` --host 127.0.0.1${chosen}`;
+  const simulated = shared?.reusePort === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port ${String(shared.reusePort)}`;
   const commands: DeviceCommand[] = named === undefined || packageScripts(root).cli === undefined ? [] : [
     ...(shared === undefined ? [{ device: "phone" as const, command: `pnpm cli device${chosen}` }] : []),
     ...(process.platform === "darwin" ? [{ device: "ios" as const, command: `pnpm cli device --ios${simulated}` }] : []),
@@ -72,7 +82,7 @@ export async function deviceView(project: string, started?: string): Promise<Dev
   ];
   const [first, ...more] = shared?.network ?? [];
   return {
-    ...(app === undefined ? {} : { local: app.local }),
+    ...(app?.local === undefined ? {} : { local: app.local }),
     ...(first === undefined ? {} : { network: { urls: [first, ...more], warning: EXPOSURE, qr: qrCodeOf(first) } }),
     commands,
   };
