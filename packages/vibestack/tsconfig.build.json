@@ -38,6 +38,7 @@
     "src/chromium.ts",
     "src/config.ts",
     "src/doctor.ts",
-    "src/upgrade.ts"
+    "src/upgrade.ts",
+    "src/vite.ts"
   ]
 }

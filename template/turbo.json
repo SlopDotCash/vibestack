@@ -4,15 +4,16 @@
   "globalDependencies": [
     ".nvmrc",
     "pnpm-workspace.yaml",
-    "tsconfig.base.json",
-    ".cache/toolchain.json"
+    "tsconfig.base.json"
   ],
   "tasks": {
     "gen": {
+      "inputs": ["$TURBO_DEFAULT$", "!spec/**/*.proof.dfy", "$TURBO_ROOT$/.cache/toolchain.json"],
       "outputs": ["gen/**", "generated/**"]
     },
     "@repo/ui#gen": {
       "dependsOn": ["//#gen", "^build"],
+      "inputs": ["$TURBO_DEFAULT$"],
       "outputs": ["generated/**"]
     },
     "build": {
@@ -25,10 +26,12 @@
     },
     "test": {
       "dependsOn": ["gen", "//#gen", "^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain.json"],
       "outputs": [".cache/test-result-*.json"]
     },
     "test:browser": {
       "dependsOn": ["gen", "//#gen", "^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain.json"],
       "outputs": []
     },
     "test:deploy": {
@@ -47,7 +50,7 @@
     },
     "//#gen": {
       "env": ["!VITE_*"],
-      "inputs": ["spec/**", "!spec/lock.json", "apps/*/package.json", "apps/*/spec/**", "!apps/*/spec/lock.json", "packages/*/package.json", "packages/*/spec/**", "!packages/*/spec/lock.json", "package.json"],
+      "inputs": ["spec/**", "!spec/lock.json", "!spec/**/*.proof.dfy", "apps/*/package.json", "apps/*/spec/**", "!apps/*/spec/lock.json", "packages/*/package.json", "packages/*/spec/**", "!packages/*/spec/lock.json", "package.json", ".cache/toolchain.json"],
       "outputs": ["gen/**", "apps/*/gen/**", "packages/*/gen/**"]
     },
     "//#typecheck": {
@@ -57,7 +60,7 @@
     },
     "//#test": {
       "dependsOn": ["//#gen", "^build"],
-      "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store"],
+      "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", ".cache/toolchain.json"],
       "outputs": [".cache/test-result-*.json"]
     },
     "//#check": {

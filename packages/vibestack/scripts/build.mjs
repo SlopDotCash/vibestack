@@ -16,10 +16,8 @@ const assetsDir = path.join(pkgRoot, "assets");
 const tscBin = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 
 function filesEqual(a, b) {
-  if (!fs.existsSync(b)) return false;
-  const statA = fs.statSync(a);
-  const statB = fs.statSync(b);
-  if (!statB.isFile() || statA.size !== statB.size) return false;
+  const statB = fs.statSync(b, { throwIfNoEntry: false });
+  if (!statB?.isFile() || fs.statSync(a).size !== statB.size) return false;
   return fs.readFileSync(a).equals(fs.readFileSync(b));
 }
 

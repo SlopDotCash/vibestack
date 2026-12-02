@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { buildTokenProject } from "vibestack/design/project";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
 
 const templateRoot = path.resolve(import.meta.dirname, "../../..");
@@ -143,6 +143,10 @@ function fakeDevices(): FakeDevices {
   };
 }
 
+function trackedListing(listing: string): string {
+  return `${listing.length.toString(16).padStart(4, "0")}${listing}`;
+}
+
 function simulatorList(booted: readonly string[]): string {
   const device = (udid: string, name: string) => ({ udid, name, state: booted.includes(udid) ? "Booted" : "Shutdown", isAvailable: true });
   return JSON.stringify({
@@ -211,7 +215,7 @@ describe("project CLI", () => {
           {
             name: "device",
             summary: "Serve the app on the local network with hot reload, and print a QR code for a phone",
-            usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--json]",
+            usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https] [--json]",
             flags: {
               app: { kind: "string", short: "a", description: "App package to serve (defaults to apps/app)" },
               port: { kind: "string", short: "p", description: "Port to serve on, and no other (defaults to the app's Vite port, or the next free one)" },
@@ -219,6 +223,7 @@ describe("project CLI", () => {
               ios: { kind: "boolean", description: "Open the app in an iOS Simulator, booting one if none is" },
               android: { kind: "boolean", description: "Open the app in an Android emulator, or a phone attached over USB, booting the only AVD if none is attached" },
               target: { kind: "string", description: "The simulator's name or UDID, or the AVD's name or adb serial, to open with --ios or --android" },
+              https: { kind: "boolean", description: "Serve over HTTPS with a self-signed certificate, for what a phone's browser allows only on a secure page" },
             },
           },
         ],
@@ -423,7 +428,7 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app with its hot-reload socket, reuses that server, opens it in the iOS Simulator and an Android emulator it chooses, and refuses a port another project's server of the same app name holds", async () => {
+  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
     const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
     await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
@@ -437,11 +442,18 @@ describe("project CLI", () => {
 
     const port = String(await freePort());
     const args = deviceArgs(port);
-    const first = spawn(process.execPath, args, { cwd: templateRoot, stdio: ["ignore", "pipe", "inherit"] });
+    const local = `http://localhost:${port}/`;
+    const forwardPhone = `adb -s PHONE-1 reverse tcp:${port} tcp:${port}`;
     const devices = fakeDevices();
+    const phones = "PHONE-1\tdevice\nPHONE-2\tunauthorized\n";
+    devices.answer("adb devices", `List of devices attached\n${phones}\n`);
+    devices.answer("adb track-devices", [phones, "", phones].map(trackedListing).join(""));
+    const serving = (serveArgs: readonly string[]) => spawn(process.execPath, serveArgs, { cwd: templateRoot, env: devices.env, stdio: ["ignore", "pipe", "inherit"] });
+    const first = serving(args);
     try {
       const started = await firstReport(first) as { readonly data: { readonly urls: readonly [string, ...string[]] } };
-      expect(started).toMatchObject({ ok: true, command: "device", data: { app: "apps/app", reused: false, port: Number(port), urls: [`http://127.0.0.1:${port}/`] } });
+      expect(started).toMatchObject({ ok: true, command: "device", data: { app: "apps/app", reused: false, port: Number(port), urls: [`http://127.0.0.1:${port}/`], forwarded: [{ serial: "PHONE-1", ports: [Number(port)], url: local }] } });
+      expect(started).not.toHaveProperty("data.usb");
       const [url] = started.data.urls;
       expect((await fetch(url)).status).toBe(200);
       const socket = await hmrSocket(url);
@@ -449,10 +461,9 @@ describe("project CLI", () => {
       socket.close();
       expect(parseJson(message.data)).toEqual({ type: "connected" });
 
-      const again = parseJson(execFileSync(process.execPath, args, { cwd: templateRoot, encoding: "utf8", timeout: 300_000 }));
+      const again = parseJson(execFileSync(process.execPath, args, { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 }));
       expect(again).toEqual({ ...started, data: { ...started.data, reused: true } });
 
-      const local = `http://localhost:${port}/`;
       devices.answer("xcrun simctl list devices available --json", simulatorList(["AGENT-SIM", "NEW-PHONE"]));
       devices.answer("adb devices", "List of devices attached\n\n");
       devices.answer("emulator -list-avds", "INFO    | Storing crashdata in: /tmp/crash\nPixel_API_35\nOther_AVD\n");
@@ -476,6 +487,7 @@ describe("project CLI", () => {
             { platform: "ios", device: "NEW-PHONE", name: "iPhone 17 Pro", booted: true, url: local },
             { platform: "android", device: expect.stringMatching(/^emulator-\d+$/) as string, name: "Pixel_API_35", booted: true, url: local },
           ],
+          forwarded: [{ serial, ports: [Number(port)], url: local }],
         },
       });
       expect(opened).not.toHaveProperty("data.usb");
@@ -492,6 +504,7 @@ describe("project CLI", () => {
         `adb -s ${serial} wait-for-device shell while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done`,
         `adb -s ${serial} reverse tcp:${port} tcp:${port}`,
         `adb -s ${serial} shell am start -a android.intent.action.VIEW -d ${local}`,
+        "adb devices",
       ]);
 
       const booting = devices.calls().length;
@@ -527,10 +540,32 @@ describe("project CLI", () => {
       expect(refusal(run(["--android", "--target", "Pixel_API_35"]))).toEqual({ status: 1, error: "emulator-5560 did not say which AVD it runs, so Pixel_API_35 may be running there already: pass --target emulator-5560 to open it. error: connection refused" });
       expect(devices.calls().slice(unnamed).filter((call) => call.startsWith("emulator -avd"))).toEqual([]);
 
-      const human = run([], [mainPath, "device", "--app", "apps/app", "--host", "127.0.0.1", "--port", port]).stdout;
-      expect(human).toContain(`Android emulator: pnpm cli device --android --app apps/app --port ${port} --host 127.0.0.1`);
-      expect(human.includes(`iOS Simulator: pnpm cli device --ios --app apps/app --port ${port} --host 127.0.0.1`)).toBe(process.platform === "darwin");
+      const human = createRecorder();
+      const cwd = process.cwd();
+      for (const name of ["PATH", "ANDROID_HOME", "ANDROID_SDK_ROOT", "FAKE_DEVICES"]) vi.stubEnv(name, devices.env[name]);
+      expect(await runCli({ argv: ["device", "--app", "apps/app", "--host", "127.0.0.1", "--port", port], commands, rootDir: templateRoot, cwd: templateRoot, io: human.io })).toBe(0);
+      expect({ cwd: process.cwd(), built: human.err() }).toEqual({ cwd, built: "" });
+      expect(human.out()).toContain(`Android emulator: pnpm cli device --android --app apps/app --port ${port} --host 127.0.0.1`);
+      expect(human.out().includes(`iOS Simulator: pnpm cli device --ios --app apps/app --port ${port} --host 127.0.0.1`)).toBe(process.platform === "darwin");
+
+      const securePort = String(await freePort());
+      const secureArgs = [...deviceArgs(securePort), "--https"];
+      const secure = serving(secureArgs);
+      try {
+        const secured = { ok: true, data: { port: Number(securePort), urls: [`https://127.0.0.1:${securePort}/`] } };
+        expect(await firstReport(secure)).toMatchObject({ ...secured, data: { ...secured.data, reused: false } });
+        expect(parseJson(run([], secureArgs).stdout)).toMatchObject({ ...secured, data: { ...secured.data, reused: true } });
+        expect(refusal(run([], deviceArgs(securePort))).status).toBe(1);
+      } finally {
+        secure.kill();
+        await once(secure, "exit");
+      }
+
+      first.kill();
+      expect(await once(first, "exit")).toEqual([0, null]);
+      expect(devices.calls().filter((call) => call.includes("PHONE-") && call.endsWith(`tcp:${port}`))).toEqual([forwardPhone, forwardPhone, forwardPhone, `adb -s PHONE-1 reverse --remove tcp:${port}`]);
     } finally {
+      vi.unstubAllEnvs();
       first.kill();
       devices.remove();
     }

@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { loadConfig } from "../../vibestack/src/config.ts";
 import { specName } from "../../vibestack/src/parse.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
-import type { Citation } from "../../vibestack/src/util.ts";
+import { short, type Citation } from "../../vibestack/src/util.ts";
 import { itemsOf, outlineOf, ruleKey, storyKey } from "./markdown.ts";
 
 export type RuleRole =
@@ -984,13 +984,42 @@ function locateGenModule(root: string, moduleName: string): string | undefined {
   return undefined;
 }
 
-function locateSpecForModule(root: string, specDir: string, moduleName: string): { file: string; text: string } | undefined {
+const SIM_GRAPH_CACHE_LIMIT = 64;
+const simSpecGraphCache = new Map<string, { hash: string; graph: SpecModelGraph }>();
+const simModuleCache = new Map<string, { hash: string; mod: Record<string, unknown> }>();
+
+function cachedSpecGraphForModule(root: string, specDir: string, moduleName: string): SpecModelGraph | undefined {
   const rel = `${specDir}/${moduleName.replaceAll("__", "/")}`;
   for (const candidate of [`${rel}.md`, `${rel}/index.md`]) {
     const full = path.join(root, candidate);
-    if (fs.existsSync(full)) return { file: candidate, text: fs.readFileSync(full, "utf8") };
+    if (!fs.statSync(full, { throwIfNoEntry: false })?.isFile()) continue;
+    const text = fs.readFileSync(full, "utf8");
+    const key = `${specDir}\0${full}`;
+    const hash = short(text);
+    const hit = simSpecGraphCache.get(key);
+    if (hit && hit.hash === hash) return hit.graph;
+    const graph = graphOfSpec(candidate, specDir, text);
+    if (simSpecGraphCache.size >= SIM_GRAPH_CACHE_LIMIT) {
+      const oldest = simSpecGraphCache.keys().next().value;
+      if (oldest !== undefined) simSpecGraphCache.delete(oldest);
+    }
+    simSpecGraphCache.set(key, { hash, graph });
+    return graph;
   }
   return undefined;
+}
+
+async function loadGenModule(genFile: string): Promise<Record<string, unknown>> {
+  const hash = short(fs.readFileSync(genFile, "utf8"));
+  const hit = simModuleCache.get(genFile);
+  if (hit && hit.hash === hash) return hit.mod;
+  const mod = await import(`${pathToFileURL(genFile).href}?h=${hash}`) as Record<string, unknown>;
+  if (simModuleCache.size >= SIM_GRAPH_CACHE_LIMIT) {
+    const oldest = simModuleCache.keys().next().value;
+    if (oldest !== undefined) simModuleCache.delete(oldest);
+  }
+  simModuleCache.set(genFile, { hash, mod });
+  return mod;
 }
 
 function resolveActiveNode(graph: SpecModelGraph | undefined, state: unknown): string | undefined {
@@ -1051,14 +1080,11 @@ export async function simulateModule(
   const genFile = locateGenModule(root, moduleName);
   if (!genFile) return { available: false, module: moduleName };
   try {
-    const { mtimeNs } = fs.statSync(genFile, { bigint: true });
-    const mod = await import(`${pathToFileURL(genFile).href}?t=${mtimeNs}`) as Record<string, unknown>;
+    const mod = await loadGenModule(genFile);
     if (mod.initial === undefined || typeof mod.step !== "function" || typeof mod.enabled !== "function") {
       return { available: false, module: moduleName, error: "module has no state machine" };
     }
-    const specDir = specDirOf(root);
-    const specDoc = locateSpecForModule(root, specDir, moduleName);
-    const graph = specDoc ? graphOfSpec(specDoc.file, specDir, specDoc.text) : undefined;
+    const graph = cachedSpecGraphForModule(root, specDirOf(root), moduleName);
     const stepFn = mod.step as (s: unknown, e: unknown, by?: unknown) => unknown;
     const enabledFn = mod.enabled as (s: unknown, e: unknown, by?: unknown) => boolean;
     const invFn = typeof mod.inv === "function" ? (mod.inv as (s: unknown) => boolean) : undefined;

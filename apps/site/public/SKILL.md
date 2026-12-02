@@ -118,7 +118,7 @@ Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongsid
 | `pnpm exec vibestack cache why [--json]` | Says which part of each cache key changed where `check` produced a result again |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
 | `pnpm dev` | Starts Vibestack Studio and every workspace app dev server together, on `localhost` |
-| `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code for a phone on the same Wi-Fi; anyone on that network can read the project's files through it while it runs. `--ios` opens it in the iOS Simulator and `--android` sends an Android emulator a VIEW intent for it through `adb reverse`, booting one when none runs |
+| `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code for a phone on the same Wi-Fi; anyone on that network can read the project's files through it while it runs. `--ios` opens it in the iOS Simulator and `--android` sends an Android emulator a VIEW intent for it through `adb reverse`, booting one when none runs; an Android phone attached over USB reaches it at `localhost` without a flag, and `--https` serves it with a self-signed certificate |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via Alchemy (`pnpm cli deploy`) |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |

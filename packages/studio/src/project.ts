@@ -11,7 +11,7 @@ import type { Result } from "../../vibestack/src/pipeline.ts";
 import { escapeRegex } from "../../vibestack/src/run.ts";
 import { isStd, parseSpec, readSpecs, specFiles, specName } from "../../vibestack/src/parse.ts";
 import { citationLookup, ledgerFile, pending, pendingContracts, pendingKey, pendingSpecs, type Lock, type Pending, type ReviewSpec } from "../../vibestack/src/review.ts";
-import { appScript as scriptOfApp, citations, codeDirs, filesUnder, packageCode, packageScripts, projectRoot, servedAt, short, type Citation } from "../../vibestack/src/util.ts";
+import { appScript as scriptOfApp, citations, codeDirs, filesUnder, packageCode, packageScripts, projectRoot, servedAt, short, writeWhole, type Citation } from "../../vibestack/src/util.ts";
 import type { Session, Verdict } from "../gen/index.ts";
 import type { Outline } from "../gen/outline.ts";
 import { manifestOf, nodesOf, type Ids, type Manifest } from "./doc.ts";
@@ -92,6 +92,8 @@ export const stateFile = (root: string) => path.join(root, ".studio", "state.jso
 export const manifestFile = (root: string) => path.join(root, ".studio", "manifest.json");
 /** Where a running `spec studio` says it serves. @throws {never} */
 export const servingFile = (root: string) => path.join(root, ".studio", "serving.json");
+/** Atomically write `.studio/serving.json`. A trusted call. */
+export const writeServingFile = trusted((root: string, text: string) => writeWhole(servingFile(root), text), [Error]);
 
 /**
  * The script that runs the project's app (spec/index.md, "The app can be started and stopped whenever, beside any job"):
@@ -242,6 +244,19 @@ function safePendingContracts(root: string): Pending[] {
   }
 }
 
+function ensureTreeMeta(tree: ProjectTree): NonNullable<ProjectTree["meta"]> {
+  const { root } = tree;
+  const componentsStamp = stampPaths(catalogPaths(root));
+  const citationsStamp = stampPaths(citationSourcePaths(root));
+  if (tree.meta && tree.meta.componentsStamp === componentsStamp && tree.meta.citationsStamp === citationsStamp) {
+    return tree.meta;
+  }
+  const components = (() => { try { return componentsOf(root); } catch { return undefined; } })();
+  const allCitations = (() => { try { return citations(root); } catch { return []; } })();
+  tree.meta = { componentsStamp, citationsStamp, components, citations: allCitations };
+  return tree.meta;
+}
+
 /**
  * The specs as the page shows them, and everything `accept` would record (the `review` stage), or the
  * `problem` that keeps the specs from being read as one tree. A trusted call.
@@ -250,18 +265,7 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
   const { root } = tree;
   const texts = specTexts(root);
   const entries = Object.entries(texts).sort(([a], [b]) => specOrder(a, b));
-  const componentsStamp = stampPaths(catalogPaths(root));
-  const citationsStamp = stampPaths(citationSourcePaths(root));
-  let components: ComponentIndex | undefined;
-  let allCitations: Citation[];
-  if (tree.meta && tree.meta.componentsStamp === componentsStamp && tree.meta.citationsStamp === citationsStamp) {
-    components = tree.meta.components;
-    allCitations = tree.meta.citations;
-  } else {
-    components = (() => { try { return componentsOf(root); } catch { return undefined; } })();
-    allCitations = (() => { try { return citations(root); } catch { return []; } })();
-    tree.meta = { componentsStamp, citationsStamp, components, citations: allCitations };
-  }
+  const { componentsStamp, citationsStamp, components, citations: allCitations } = ensureTreeMeta(tree);
   const graphKey = short(`${entries.map(([f, t]) => `${f}\0${t}`).join("\0")}\0${componentsStamp}\0${citationsStamp}`);
   let specs: SpecView[];
   let graphs: Record<string, SpecModelGraph>;
@@ -296,10 +300,9 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
 }, [Error]);
 
 /** Build a live SpecModelGraph for an unsaved spec draft with project component and test backlinks. A trusted call. */
-export const graphOfDraft = trusted(function graphOfDraft(root: string, file: string, text: string): SpecModelGraph {
-  const components = (() => { try { return componentsOf(root); } catch { return undefined; } })();
-  const allCitations = (() => { try { return citations(root); } catch { return []; } })();
-  return graphOfSpec(file, specDirOf(root), text, components, allCitations);
+export const graphOfDraft = trusted(function graphOfDraft(tree: ProjectTree, file: string, text: string): SpecModelGraph {
+  const { components, citations: allCitations } = ensureTreeMeta(tree);
+  return graphOfSpec(file, specDirOf(tree.root), text, components, allCitations);
 }, [Error]);
 
 /** Start or reuse the embedded Vite preview server for `root`, or return `{ url: null, mode: "none" }`. */
@@ -331,6 +334,10 @@ function pageIsFresh(studio: string): boolean {
   const inputs = [
     path.join(studio, "src", "page"),
     path.join(studio, "src", "markdown.ts"),
+    path.join(studio, "src", "doc.ts"),
+    path.join(studio, "src", "graph.ts"),
+    path.join(studio, "src", "prototype-types.ts"),
+    path.join(studio, "package.json"),
     path.join(studio, "gen", "index.ts"),
     path.join(studio, "gen", "outline.ts"),
     path.join(studio, "gen", "components.ts"),
@@ -340,7 +347,7 @@ function pageIsFresh(studio: string): boolean {
     path.join(studio, "pack-page.ts"),
     path.join(TOOLS, "scan.ts"),
     path.join(TOOLS, "design"),
-    ...(uiEntry ? [path.dirname(uiEntry)] : []),
+    ...(uiEntry ? [path.dirname(uiEntry), path.resolve(path.dirname(uiEntry), "..", "styles.css")] : []),
     ...(tokensEntry ? [tokensEntry] : []),
   ].filter((f) => fs.existsSync(f));
   return inputs.every((f) => (fs.statSync(f).isDirectory() ? newest(f) : fs.statSync(f).mtimeMs) <= built);

@@ -88,5 +88,10 @@ export default vibestackConfig({
       ignores: ["packages/studio/src/page/**"],
       rules: { "no-restricted-imports": ["error", noReact] },
     },
+    ...(Array.isArray(refresh.configs.vite) ? refresh.configs.vite : [refresh.configs.vite]).map((entry) => ({
+      ...entry,
+      files: ["packages/studio/src/page/**/*.tsx"],
+      ignores: ["**/test/**"],
+    })),
   ],
 })

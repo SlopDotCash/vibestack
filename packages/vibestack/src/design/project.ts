@@ -25,8 +25,8 @@ export function buildTokenProject(directory: string, tokens = loadTokens(directo
   const outputs: [string, string][] = [
     [join(generated, "tokens.css"), tokensCss(tokens)],
     [join(generated, "theme.css"), themeCss(tokens)],
-    [design, syncDoc(read(design), tokens)],
   ]
+  if (existsSync(design)) outputs.push([design, syncDoc(read(design), tokens)])
   return outputs.filter(([file, text]) => writeTextIfChanged(file, text)).map(([file]) => file)
 }
 

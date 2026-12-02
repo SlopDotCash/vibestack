@@ -252,7 +252,7 @@ function copyDirectory(srcDir: string, destDir: string, options: { readonly skip
     if (entry.isDirectory()) {
       copyDirectory(srcPath, destPath, options);
     } else if (entry.isFile()) {
-      fs.copyFileSync(srcPath, destPath);
+      fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE);
       const mode = fs.statSync(srcPath).mode;
       if ((mode & 0o111) !== 0) {
         fs.chmodSync(destPath, mode);
@@ -412,7 +412,15 @@ function runPnpm(args: readonly string[], cwd: string): number {
   return result.status ?? 1;
 }
 
-function installAndSetup(targetDir: string): void {
+function runPnpmAsync(args: readonly string[], cwd: string): Promise<number> {
+  const child = spawn(...pnpm(args), { cwd, stdio: "inherit", shell: THROUGH_SHELL });
+  return new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code, signal) => resolve(code ?? (signal ? 1 : 0)));
+  });
+}
+
+async function installAndSetup(targetDir: string): Promise<void> {
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
   const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
 
@@ -426,14 +434,14 @@ function installAndSetup(targetDir: string): void {
     throw new Error(`pnpm exec vibestack init --yes exited with status ${initStatus}.`);
   }
 
-  if (fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"))) {
-    const tokensStatus = runPnpm(["--filter", "@repo/design-system", "build"], targetDir);
-    if (tokensStatus !== 0) {
-      throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
-    }
+  const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
+  const [tokensStatus] = await Promise.all([
+    hasTokens ? runPnpmAsync(["--filter", "@repo/design-system", "build"], targetDir) : Promise.resolve(0),
+    runPnpmAsync(["exec", "vibestack", "doctor", "--install-dafny"], targetDir),
+  ]);
+  if (tokensStatus !== 0) {
+    throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
   }
-
-  runPnpm(["exec", "vibestack", "doctor", "--install-dafny"], targetDir);
 }
 
 type DevServes = "studio-and-app" | "studio" | "app" | "none";
@@ -548,7 +556,7 @@ async function main(): Promise<void> {
       await populateTarget(command.source, packageRoot, pkgVersion, command.targetDir);
       applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
       if (command.install) {
-        installAndSetup(command.targetDir);
+        await installAndSetup(command.targetDir);
       }
       const serves = devServes(command.targetDir);
       printNextSteps(command, serves);

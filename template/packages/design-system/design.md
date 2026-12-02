@@ -71,6 +71,10 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `breakpoint.md` | 48rem |
 | `breakpoint.lg` | 64rem |
 | `breakpoint.xl` | 80rem |
+| `safe.top` | max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px)) |
+| `safe.bottom` | max(env(safe-area-inset-bottom, 0px), var(--native-inset-bottom, 0px)) |
+| `safe.left` | max(env(safe-area-inset-left, 0px), var(--native-inset-left, 0px)) |
+| `safe.right` | max(env(safe-area-inset-right, 0px), var(--native-inset-right, 0px)) |
 | `duration.fast` | 100ms |
 | `duration.base` | 150ms |
 | `duration.slow` | 300ms |
