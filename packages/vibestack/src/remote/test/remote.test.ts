@@ -160,6 +160,9 @@ describe("project", () => {
     expect(requirementsFor(layers, "dev:web").watch).toBe(true);
     expect(requirementsFor(layers, "dev").watch).toBe(false);
     expect(requirementsFor(layers, "deploy").local).toBe(true);
+    const timed = [parseRemoteProject({ timeoutMinutes: 30, commands: { check: { timeoutMinutes: 720 } } }, "x", "strict")];
+    expect([requirementsFor(timed, "check").timeoutMs, requirementsFor(timed, "test").timeoutMs, requirementsFor([], null).timeoutMs]).toEqual([720 * 60_000, 30 * 60_000, 360 * 60_000]);
+    expect(() => parseRemoteProject({ commands: { check: { timeoutMinutes: 0 } } }, "x", "strict")).toThrow(/commands\.check\.timeoutMinutes/);
     expect(requirementsFor([], null).setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline"]);
   });
 

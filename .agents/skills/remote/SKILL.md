@@ -18,15 +18,16 @@ the shims run the real binary. `vibestack-remote <command>` is the same as
 |---|---|
 | New machine | `setup`, then `add boat` or `add ssh <host>` |
 | New repository | `enable`, then `doctor` |
-| After editing `vibestack.json` `remote` | `doctor`: nothing else reads the block strictly, so a typo is silently ignored |
+| After editing `vibestack.json` `remote` | `doctor`, in an enabled repository: commands ignore unknown keys, and `doctor` checks only the `vibestack.json` block |
 | A command prints `[remote]` lines or exits 75 | [Failures](#failures) |
 | Out of memory, or limits to tune | `stats`, then `stats --write` |
-| After `vibestack clean --apply` | `gc`; `gc --yes` once you have read what it lists |
+| After `vibestack clean --apply` | `gc`; show the user what it lists as unrecorded, and run `gc --yes` only when they ask |
 | What is running, or what it costs | `status`; it never starts a sandbox |
 | Leaving remote | `disable` |
 
 `setup`, `add`, `enable` and `disable` change this machine or open a browser
-login: propose them to the user and run them only when asked.
+login, and `gc --yes` and `destroy` delete sandboxes: propose them to the user
+and run them only when asked.
 
 ## Set up a machine
 
@@ -66,7 +67,8 @@ login: propose them to the user and run them only when asked.
   `--config` stores FILE's `remote` block for branches that have none; a
   branch's own block wins over it.
 - **`doctor`** checks end to end: the shim first on PATH, the client current,
-  a provider, the repository enabled, the `remote` block parsed strictly, the
+  a provider, the repository enabled (it stops at the first of these two that
+  fails), the `vibestack.json` `remote` block parsed strictly, the
   project's needs (and on boat whether the largest fits the plan), then SSH,
   architecture, toolchain, memory limits and a `gh` token.
 - **`disable`** removes the marker; commands run here again.
@@ -74,12 +76,13 @@ login: propose them to the user and run them only when asked.
 ## Configure what the project needs
 
 The project commits what it needs in `vibestack.json` `remote` (or
-`package.json` `vibestack.remote`), never where it runs:
+`package.json` `vibestack.remote`, which `doctor` does not check), never where
+it runs:
 
 | Key | Default | Means |
 |---|---|---|
 | `memoryGb`, `cpus` | 6, 4 | each run's limit |
-| `commands.<script>` | | `memoryGb`, `cpus`, `watch`, `local` for one script or subcommand; `"*"` matches any |
+| `commands.<script>` | | `memoryGb`, `cpus`, `watch`, `local`, `timeoutMinutes` for one script or subcommand; `"*"` matches any |
 | `include` | `**/.env`, `**/.env.*`, `**/.dev.vars`, `**/.dev.vars.*` | ignored files that travel both ways: secrets |
 | `outputs` | `gen/**`, `**/gen/**` | ignored files that only come back |
 | `env` | none | variables copied from the invoking shell |
@@ -88,8 +91,6 @@ The project commits what it needs in `vibestack.json` `remote` (or
 | `provision` | Dafny, Playwright's Chromium and Quint's evaluator, as the project uses them | runs once per box boot |
 | `timeoutMinutes` | 360 | a run that is not watched stops after it |
 
-- `timeoutMinutes` is top-level only: `commands.<script>` takes nothing else
-  than the four keys above.
 - Scripts named `dev`, `start`, `serve`, `preview`, `studio`, `storybook` or
   `watch` are watched: no timeout, live sync, a 2 GB reservation.
 - A run reserves at most 2 GB to be admitted unless its command names its own
@@ -113,8 +114,10 @@ The project commits what it needs in `vibestack.json` `remote` (or
   edited meanwhile keeps your version; the box's goes under
   `vibestack-remote/kept/<run>/` in the worktree's git dir. The box never
   pushes: commit and push here.
-- **Setup and provision** run under the worktree's lock with `CI=true` and the
-  run's memory limit; an install command skips setup. After a repository's
+- **Setup and provision.** Setup runs under the worktree's lock; provision
+  under one lock for the whole box, once per boot for each repository and
+  provision list, so it holds other worktrees' runs while it works. Both run
+  with `CI=true` and the run's memory limit; an install command skips setup. After a repository's
   first setup on boat, a template is saved in the background so new worktrees
   start warm; `template` saves a fresh one.
 - **Dev servers.** Ports the command listens on are forwarded to `localhost`,
@@ -152,11 +155,11 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `no room after N min …` | it started with less memory than it asked for |
 | `no remote provider is configured`, `add a provider first` | `add boat` or `add ssh <host>` |
 | `not inside a git worktree` | run it inside one |
-| `box bootstrap failed`, `cannot create <home>` | the SSH box lacks passwordless sudo, packages or x86_64 |
+| `no box available: box bootstrap failed: …` (exit 75) | retrying will not help: give the SSH box passwordless sudo, or git, curl and xz, and use x86_64 for Dafny |
 | `setup failed with exit N` | fix `remote.setup` |
 | `out of memory: … hit its … limit` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) |
 | `out of memory: the box … is too small` | the plan or the command's limit must change: report it |
-| `timed out after N minutes` | raise the top-level `remote.timeoutMinutes`, whatever key the message names |
+| `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
 | `cannot run X in …` (exit 127 or 126) | the program is not on the box's PATH |
 | `kept your local edits to …` | yours stayed; compare with the box's copy it names |
 | `not sent (over 50 MB)`, `uncommitted changes in … are not sent` | commit, shrink or `include` what the box needs |
@@ -176,8 +179,10 @@ or proofs; it is for making the local install that `worktrees`, `clean` and
   the current worktree's.
 - `vibestack clean` removes worktrees, never sandboxes. After
   `vibestack clean --apply`, run `gc`: it deletes the sandboxes whose
-  worktree is gone, and lists `vs …` sandboxes this machine has no record of,
-  which `gc --yes` deletes.
+  worktree is gone, and lists as unrecorded the `vs …` sandboxes this machine
+  has no record of. Those may be live sandboxes of the user's other machine,
+  with a run in progress, so `gc --yes`, which deletes them, is the user's
+  call.
 
 ## Where state lives
 
@@ -195,6 +200,20 @@ or proofs; it is for making the local install that `worktrees`, `clean` and
 
 The remote runner serves agents on a laptop. An agent that itself runs in a
 cloud container (Codex cloud, Claude Code on the web, a devcontainer) has no
-shims and no marker, so nothing here applies: install Node 26 and pnpm 10,
-which switches itself to the version `packageManager` pins, then run
-`pnpm install` and work as on a laptop.
+shims and no marker, so the rest of this skill does not apply, and a fresh
+container lacks what `pnpm check`'s proof, browser and explore stages need.
+Set it up as a box is provisioned (`defaultProvision` in
+`packages/vibestack/src/remote/client.ts`) and as CI does
+(`.github/actions/setup/action.yml`):
+
+1. Node 26, and pnpm 10, which switches itself to the version
+   `packageManager` pins; then `pnpm install`.
+2. Dafny and its Z3: `pnpm exec vibestack doctor --install-dafny`, or
+   `node packages/vibestack/src/spec.ts doctor --install-dafny` in the
+   vibestack checkout. Dafny needs x86_64.
+3. Chromium, when the lockfile has Playwright:
+   `pnpm exec playwright install --with-deps chromium`.
+4. A Java runtime for `quint verify`; Quint's evaluator downloads itself on
+   the first check.
+5. `pnpm exec vibestack doctor` confirms Node, pnpm, Dafny, Z3, Quint and
+   Chromium.
