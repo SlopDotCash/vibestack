@@ -97,9 +97,19 @@ const RENEW_MS = 4 * 60_000;
 
 const KEY = path.join(os.homedir(), ".ssh", "ascii_box_ed25519");
 
+/** How long a boat command may take before it is given up: creating, resuming or saving a sandbox moves a disk; the rest only ask. */
+const boatTimeoutMs = (command: string | undefined) => (command === "new" || command === "resume" || command === "snapshot" ? 30 * 60_000 : 3 * 60_000);
+
 function runBoat(args: readonly string[], options: { quiet?: boolean } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn("boat", [...args], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, BOAT_NO_UPDATE: "1" } });
+    const timeoutMs = boatTimeoutMs(args[0]);
+    const late = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve({ code: 124, stdout, stderr: `boat ${args[0] ?? ""} did not answer in ${Math.round(timeoutMs / 60_000)} minutes` });
+    }, timeoutMs);
+    late.unref();
+    child.on("close", () => clearTimeout(late));
     let stdout = "", stderr = "";
     child.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
     child.stderr.on("data", (chunk: Buffer) => {
