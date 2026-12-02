@@ -52,16 +52,18 @@ const NUL = "\0";
  * Expands include globs over the files git sees: tracked, untracked and
  * ignored. Git does the walk, so it prunes by pattern prefix, never enters
  * node_modules, nested repositories, worktrees or submodules (which `git add`
- * would refuse), and stays fast in a big worktree; `matchesGlob` then keeps
+ * would refuse; `submodules` adds their tracked files, for reading), and stays fast in a big worktree; `matchesGlob` then keeps
  * the glob semantics exact (git's `**` also matches dot directories).
  * Brace patterns are not expanded.
  */
-export function expandInclude(worktree: string, include: readonly string[]): string[] {
+export function expandInclude(worktree: string, include: readonly string[], { submodules = false } = {}): string[] {
   if (include.length === 0) return [];
-  const listed = execFileSync("git", ["ls-files", "-z", "-c", "-o", "-x", "node_modules", "--", ...include.map((glob) => `:(glob)${glob}`)], {
+  const list = (flags: readonly string[]) => execFileSync("git", ["ls-files", "-z", ...flags, "--", ...include.map((glob) => `:(glob)${glob}`)], {
     cwd: worktree, encoding: "buffer", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "pipe"],
-  });
-  const found = new Set(listed.toString().split(NUL).filter((file) =>
+  }).toString();
+  // Files inside submodules are listed only when asked: a snapshot cannot add them, a digest must read them.
+  const listed = list(["-c", "-o", "-x", "node_modules"]) + (submodules && fs.existsSync(path.join(worktree, ".gitmodules")) ? NUL + list(["--recurse-submodules", "-c"]) : "");
+  const found = new Set(listed.split(NUL).filter((file) =>
     file && !file.endsWith("/") && !file.split("/").some((part) => part === "node_modules" || part === ".git")
     && include.some((glob) => path.matchesGlob(file, glob))));
   return [...found].filter((file) => {
