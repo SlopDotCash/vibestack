@@ -211,6 +211,15 @@ describe("project", () => {
     expect(route("pnpm", ["--filter", "cli", "run", "cli", "device"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["cli", "status"], needs)).toEqual({ where: "remote", argv: ["pnpm", "cli", "status"], script: "cli" });
   });
+
+  it("has vsr answer runs, attach and cancel about this worktree's runs itself, and run anything else on the box", () => {
+    const needs = (script: string | null): Requirements => requirementsFor([], script);
+    expect(route("vsr", ["runs"], needs)).toEqual({ where: "runner", command: "runs", args: [] });
+    expect(route("vsr", ["attach", "r8k2f1", "--tail", "200"], needs)).toEqual({ where: "runner", command: "attach", args: ["r8k2f1", "--tail", "200"] });
+    expect(route("vsr", ["cancel"], needs)).toEqual({ where: "runner", command: "cancel", args: [] });
+    expect(route("vsr", ["runsomething"], needs)).toEqual({ where: "remote", argv: ["runsomething"], script: "runsomething" });
+    expect(route("pnpm", ["runs"], needs)).toEqual({ where: "remote", argv: ["pnpm", "runs"], script: "runs" });
+  });
 });
 
 describe("wire", () => {

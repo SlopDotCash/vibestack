@@ -44,6 +44,7 @@ its box; files the command writes come back; ports are forwarded to localhost.
   attach [run] [--tail N]   follow a run to its end, files and exit code included (default: the newest
                             live one); --tail N starts from its last N output lines
   cancel [run]              stop a run on the box (default: the newest live one); naming a finished one drops it
+                            (in an enabled repository also \`vsr runs\`, \`vsr attach\` and \`vsr cancel\`)
   template                  boat: save this worktree's warmed sandbox as the repository's template
   stop | destroy            boat: stop or delete this worktree's sandbox
   gc [--yes]                boat: delete sandboxes whose local worktree is gone; --yes also
@@ -87,10 +88,11 @@ async function exec(tool: Tool, args: string[], cwd: string): Promise<number> {
   const worktree = findWorktree(cwd);
   const off = /^(?:off|0|false|no)$/.test(process.env.VIBESTACK_REMOTE ?? "") || Boolean(process.env.VIBESTACK_REMOTE_SIDE);
   const local = () => (tool === "vsr" ? runLocal(args, cwd) : runLocal([tool === "pnpx" ? "pnpx" : tool, ...args], cwd));
-  if (!worktree || off || !readMarker(worktree)) return local();
+  if (!worktree || !readMarker(worktree)) return local();
   const layers = projectLayers(worktree);
   const decision = route(tool, args, (script) => requirementsFor(layers, script));
-  if (decision.where === "local") return local();
+  if (decision.where === "runner") return main([decision.command, ...decision.args], cwd);
+  if (off || decision.where === "local") return local();
   return runRemote({ argv: decision.argv, script: decision.script, worktree, cwd, env: process.env });
 }
 

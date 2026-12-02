@@ -178,8 +178,14 @@ export function boxRequirements(layers: readonly RemoteProject[]): { memoryBytes
 export const SHIMMED = ["pnpm", "npx", "pnpx", "vsr"] as const;
 export type Tool = (typeof SHIMMED)[number];
 
+/** What `vsr` answers itself, about this worktree's runs on its box, instead of running a program of that name there. */
+export const RUNNER_COMMANDS = ["runs", "attach", "cancel"] as const;
+export type RunnerCommand = (typeof RUNNER_COMMANDS)[number];
+const isRunnerCommand = (name: string | undefined): name is RunnerCommand => RUNNER_COMMANDS.some((command) => command === name);
+
 export type Route =
   | { readonly where: "local" }
+  | { readonly where: "runner"; readonly command: RunnerCommand; readonly args: readonly string[] }
   | { readonly where: "remote"; readonly argv: readonly string[]; readonly script: string | null };
 
 /** pnpm's own bookkeeping: cheap, about this machine, or interactive. */
@@ -231,6 +237,7 @@ export function route(tool: Tool, args: readonly string[], needsFor: (script: st
     if (LOCAL_SCRIPTS.has(`${script.name} ${pnpmSubcommand(args.slice(script.index + 1)).name}`)) return { where: "local" };
   }
   if (tool === "vsr" && args.length === 0) return { where: "local" };
+  if (tool === "vsr" && isRunnerCommand(args[0])) return { where: "runner", command: args[0], args: args.slice(1) };
   // Managing remote runs (`pnpm exec vibestack remote enable`) and this machine's checkouts (`worktrees`, `clean`) always happens here.
   if (args.some((arg, i) => /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/.test(arg) && LOCAL_COMMANDS.has(args[i + 1] ?? ""))) return { where: "local" };
   const script = scriptOf(tool, args);

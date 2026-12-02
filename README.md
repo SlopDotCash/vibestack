@@ -358,7 +358,8 @@ per box boot. A command that is not watched stops after `timeoutMinutes` (defaul
 or when its processes used no CPU and wrote nothing for `stallMinutes` (default 45);
 `commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
-`vibestack.json` wins over it. The other `vibestack-remote` commands:
+`vibestack.json` wins over it. The other `vibestack-remote` commands (in an enabled
+repository `vsr runs`, `vsr attach` and `vsr cancel` are the same as the three here):
 
 | Command | Does |
 |---|---|
