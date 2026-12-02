@@ -219,8 +219,10 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     // spec/index.md, "Story: Sign off": without sign-off the check records the review itself, and no sign-off is offered.
     // Its specs are the tree the check reads, at the project's `spec.dir` and without what `spec.exclude` names: a change
     // to an excluded file checks nothing, one to a read spec checks again (spec/index.md, "A change to the specs on disk
-    // is checked when no job runs and nothing is unpublished"), and a publish writes into that tree.
-    const unsigned = try scratch({ "requirements/door.md": text, "requirements/notes/idea.md": "# Idea\n", "vibestack.json": JSON.stringify({ spec: { dir: "requirements", exclude: ["notes"] } }) })
+    // is checked when no job runs and nothing is unpublished"), a spec's model is named from that tree and previewed, and a
+    // publish writes into it.
+    const model = try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`)
+    const unsigned = try scratch({ "requirements/door.md": model, "requirements/notes/idea.md": "# Idea\n", "vibestack.json": JSON.stringify({ spec: { dir: "requirements", exclude: ["notes"] } }) })
     const studio = try studioOn(unsigned)
     const recheck = (try studio.post("check", {})).status
     const recorded = try studio.settled()
@@ -229,14 +231,17 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try fs.writeFileString(`${unsigned}/requirements/notes/idea.md`, "# Idea\n\nLater.\n")
     try sleep("3 seconds")
     const unread = try studio.settled()
-    try fs.writeFileString(`${unsigned}/requirements/door.md`, `${text}\nA door opens.\n`)
+    try fs.writeFileString(`${unsigned}/requirements/door.md`, `${model}\nA door opens.\n`)
     try until(studio.project, (p) => p.session.job === "Checking", (p) => p.session)
     const reread = try studio.settled()
-    const publishedHere = (try studio.post("publish", { files: [{ file: "requirements/door.md", base: reread.specs[0].hash, text }], origins: [] })).status
+    const door = reread.specs[0]
+    const previewed = (try studio.post("sim", { module: door.module })).body
+    const publishedHere = (try studio.post("publish", { files: [{ file: door.file, base: door.hash, text: model }], origins: (try Effect.try(() => nodesOf(door.file, model))).map((n) => [n.id, n.id]) })).status
     try check(() => assert.deepStrictEqual(
       [recheck, recorded.signOff, recorded.session.verdict, recorded.review, recordedLedger, refused,
-        unread.check!.finished === recorded.check!.finished, reread.check!.finished! > recorded.check!.finished!, reread.session.verdict, publishedHere],
-      [200, false, "Green", [], true, 409, true, true, "Green", 200],
+        unread.check!.finished === recorded.check!.finished, reread.check!.finished! > recorded.check!.finished!, reread.session.verdict,
+        door.module, reread.graphs[door.file].module, [previewed.available, previewed.activeNode], publishedHere],
+      [200, false, "Green", [], true, 409, true, true, "Green", "door", "door", [true, "Closed"], 200],
     ))
   }) } }, 7 * 120_000)
 

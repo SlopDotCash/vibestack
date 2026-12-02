@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadConfig } from "../../vibestack/src/config.ts";
 import { specName } from "../../vibestack/src/parse.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
 import type { Citation } from "../../vibestack/src/util.ts";
@@ -153,9 +154,21 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
 const normSpec = (s: string) => s.replace(/^\.\//, "");
 
-function safeModuleName(file: string): string {
+/**
+ * The directory of the spec tree the check reads, from the project root: `spec/`, or the project's `spec.dir`. Each owner's
+ * specs are in it (SPEC.md, "One spec tree"). A configuration that cannot be read is the check's to report. @throws {never}
+ */
+export function specDirOf(root: string): string {
   try {
-    return specName(file);
+    return loadConfig(root).spec.dir;
+  } catch {
+    return "spec";
+  }
+}
+
+function safeModuleName(file: string, specDir: string): string {
+  try {
+    return specName(file, specDir);
   } catch {
     return path.posix.basename(file, ".md").replace(/[^A-Za-z0-9_]/g, "_") || "spec";
   }
@@ -866,11 +879,12 @@ function enrichMeta(
 /** Statically parse a spec's Markdown and Quint blocks into a SpecModelGraph without throwing on drafts. */
 export function graphOfSpec(
   file: string,
+  specDir: string,
   text: string,
   components?: ComponentIndex,
   allCitations?: Citation[],
 ): SpecModelGraph {
-  const module = safeModuleName(file);
+  const module = safeModuleName(file, specDir);
   const { outline, parsed } = parseSpecMarkdown(file, text);
   const initialVal = parsed.vals.find((v) => v.name === "initial");
   const initialParsed = initialVal ? parseQuintValue(initialVal.body) : undefined;
@@ -970,8 +984,8 @@ function locateGenModule(root: string, moduleName: string): string | undefined {
   return undefined;
 }
 
-function locateSpecForModule(root: string, moduleName: string): { file: string; text: string } | undefined {
-  const rel = `spec/${moduleName.replaceAll("__", "/")}`;
+function locateSpecForModule(root: string, specDir: string, moduleName: string): { file: string; text: string } | undefined {
+  const rel = `${specDir}/${moduleName.replaceAll("__", "/")}`;
   for (const candidate of [`${rel}.md`, `${rel}/index.md`]) {
     const full = path.join(root, candidate);
     if (fs.existsSync(full)) return { file: candidate, text: fs.readFileSync(full, "utf8") };
@@ -1037,13 +1051,14 @@ export async function simulateModule(
   const genFile = locateGenModule(root, moduleName);
   if (!genFile) return { available: false, module: moduleName };
   try {
-    const stat = fs.statSync(genFile);
-    const mod = await import(`${pathToFileURL(genFile).href}?t=${stat.mtimeMs}`) as Record<string, unknown>;
+    const { mtimeNs } = fs.statSync(genFile, { bigint: true });
+    const mod = await import(`${pathToFileURL(genFile).href}?t=${mtimeNs}`) as Record<string, unknown>;
     if (mod.initial === undefined || typeof mod.step !== "function" || typeof mod.enabled !== "function") {
       return { available: false, module: moduleName, error: "module has no state machine" };
     }
-    const specDoc = locateSpecForModule(root, moduleName);
-    const graph = specDoc ? graphOfSpec(specDoc.file, specDoc.text) : undefined;
+    const specDir = specDirOf(root);
+    const specDoc = locateSpecForModule(root, specDir, moduleName);
+    const graph = specDoc ? graphOfSpec(specDoc.file, specDir, specDoc.text) : undefined;
     const stepFn = mod.step as (s: unknown, e: unknown, by?: unknown) => unknown;
     const enabledFn = mod.enabled as (s: unknown, e: unknown, by?: unknown) => boolean;
     const invFn = typeof mod.inv === "function" ? (mod.inv as (s: unknown) => boolean) : undefined;

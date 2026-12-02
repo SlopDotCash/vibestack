@@ -15,7 +15,7 @@ import { appScript as scriptOfApp, citations, codeDirs, filesUnder, packageCode,
 import type { Session, Verdict } from "../gen/index.ts";
 import type { Outline } from "../gen/outline.ts";
 import { manifestOf, nodesOf, type Ids, type Manifest } from "./doc.ts";
-import { graphOfSpec, simulateModule, type SpecModelGraph } from "./graph.ts";
+import { graphOfSpec, simulateModule, specDirOf, type SpecModelGraph } from "./graph.ts";
 import { outlineOf, specOrder } from "./markdown.ts";
 import { closePreview, ensurePreview, type PreviewInfo } from "./preview.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
@@ -122,18 +122,6 @@ export const studioRoot = trusted(function studioRoot(cwd: string, directory: st
   if (!fs.statSync(path.join(root, dir), { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${root}: no ${dir}/ directory; run \`spec init\` in the project first`);
   return root;
 }, [Error]);
-
-/**
- * The directory of the spec tree the check reads, from the project root: `spec/`, or the project's `spec.dir`. Each owner's
- * specs are in it (SPEC.md, "One spec tree"). A configuration that cannot be read is the check's to report. @throws {never}
- */
-export function specDirOf(root: string): string {
-  try {
-    return loadConfig(root).spec.dir;
-  } catch {
-    return "spec";
-  }
-}
 
 /** Every Markdown spec in the tree, by its path from the project root. A trusted call. */
 export const specTexts = trusted(function specTexts(root: string): Record<string, string> {
@@ -281,10 +269,11 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
     specs = tree.graphCache.specs;
     graphs = tree.graphCache.graphs;
   } else {
+    const specDir = specDirOf(root);
     specs = entries
-      .map(([file, text]) => ({ file, module: specName(file), hash: short(text), text, outline: outlineOf(file, text) }));
+      .map(([file, text]) => ({ file, module: specName(file, specDir), hash: short(text), text, outline: outlineOf(file, text) }));
     graphs = Object.fromEntries(
-      specs.map((s) => [s.file, graphOfSpec(s.file, s.text, components, allCitations)]),
+      specs.map((s) => [s.file, graphOfSpec(s.file, specDir, s.text, components, allCitations)]),
     );
     tree.graphCache = { key: graphKey, specs, graphs };
   }
@@ -310,7 +299,7 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
 export const graphOfDraft = trusted(function graphOfDraft(root: string, file: string, text: string): SpecModelGraph {
   const components = (() => { try { return componentsOf(root); } catch { return undefined; } })();
   const allCitations = (() => { try { return citations(root); } catch { return []; } })();
-  return graphOfSpec(file, text, components, allCitations);
+  return graphOfSpec(file, specDirOf(root), text, components, allCitations);
 }, [Error]);
 
 /** Start or reuse the embedded Vite preview server for `root`, or return `{ url: null, mode: "none" }`. */
@@ -320,7 +309,7 @@ export async function studioPreview(root: string, allowedOrigins: readonly strin
   return ensurePreview(root, components, allowedOrigins);
 }
 
-export { closePreview, simulateModule };
+export { closePreview, simulateModule, specDirOf };
 
 let pageBuild: Promise<unknown> | undefined;
 
