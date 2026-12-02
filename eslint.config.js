@@ -71,7 +71,7 @@ const untyped = ["*.{js,ts}", "template/*.{js,ts}", "**/alchemy.run.ts", "**/dep
 const tsx = ["apps/**/*.{ts,tsx}", "template/packages/ui/**/*.{ts,tsx}", "template/apps/**/*.{ts,tsx}", "packages/studio/src/page/**/*.{ts,tsx}"]
 const own = ["apps/**", "template/apps/**", "template/packages/**"]
 const commented = {
-  "template/apps/app/src/App.tsx": 5,
+  "template/apps/app/src/App.tsx": 4,
   "template/apps/app/src/greeter.vibe": 5,
   "template/apps/app/src/greeting.ts": 1,
   "template/apps/app/src/link.contract.ts": 2,
@@ -90,7 +90,6 @@ const commented = {
   "template/packages/ui/vite.config.ts": 1,
   "template/packages/ui/vitest.config.ts": 1,
 }
-const scheduled = { "template/apps/app/src/App.tsx": 2 }
 const loose = Object.fromEntries(["no-explicit-any", "no-unsafe-argument", "no-unsafe-assignment", "no-unsafe-call", "no-unsafe-member-access", "no-unsafe-return"].map((rule) => [`@typescript-eslint/${rule}`, "off"]))
 
 export default vibestackConfig({
@@ -102,7 +101,6 @@ export default vibestackConfig({
   untyped,
   ignores: ["!packages/vibestack/src/gen/", "**/test/fixture/", "packages/vibestack/assets/", "packages/create-vibestack/template/", "examples/", "selftest/fixtures/"],
   commented,
-  scheduled,
   plugins: {
     js,
     tseslint,

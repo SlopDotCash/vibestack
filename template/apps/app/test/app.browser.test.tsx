@@ -7,10 +7,10 @@ import { page, userEvent } from "vitest/browser";
 import { runModel } from "vibestack/testing";
 import * as greeterModel from "../gen/app.ts";
 import type { Machine } from "../gen/app.effect.vibe";
-import { useMachine } from "../gen/app.react.ts";
-import { App } from "../src/App.tsx";
-import { greeter } from "../src/greeter.vibe";
-import { linkTo } from "../src/link.ts";
+import { ready, useMachine } from "../gen/app.react.ts";
+import { App, type AppProps } from "../src/App.tsx";
+import { greeter, linked } from "../src/greeter.vibe";
+import { linkTo, nameIn } from "../src/link.ts";
 
 const opened: { container: HTMLDivElement; root: Root; runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> }[] = [];
 function SharedGreeting({ runtime }: Pick<(typeof opened)[number], "runtime">) {
@@ -19,9 +19,9 @@ function SharedGreeting({ runtime }: Pick<(typeof opened)[number], "runtime">) {
   return <output aria-label="Shared greetings">{state.count}</output>;
 }
 
-function OpenedApp({ runtime, search }: Pick<(typeof opened)[number], "runtime"> & { search: string }) {
+function OpenedApp({ runtime, greeted }: AppProps) {
   const { state } = useMachine(runtime);
-  return <><App runtime={runtime} search={search} />{state && <SharedGreeting runtime={runtime} />}</>;
+  return <><App runtime={runtime} greeted={greeted} />{state && <SharedGreeting runtime={runtime} />}</>;
 }
 
 const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -42,7 +42,10 @@ async function open(search = "") {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   opened.push({ container, root, runtime });
-  await act(() => Promise.resolve(root.render(<OpenedApp runtime={runtime} search={search} />)));
+  const carried = nameIn(search);
+  const greeted = carried ? await runtime.runPromiseExit(linked({ type: "greet", name: carried })) : undefined;
+  await ready(runtime);
+  await act(() => Promise.resolve(root.render(<OpenedApp runtime={runtime} greeted={greeted} />)));
 }
 
 async function cleanup() {

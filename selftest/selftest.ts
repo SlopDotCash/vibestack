@@ -6952,7 +6952,7 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
     assert.deepEqual([await written("."), await written("apps/app")], [["gen/index.effect.test.ts", "gen/shared.effect.test.ts"], ["gen/app.effect.test.ts"]]);
   });
 
-  test("stored caches decoded frozen states per store and key, invalidates on external changes, and useMachine supports selectors and stable helpers and keeps what it showed across a change of runtime", async () => {
+  test("stored caches decoded frozen states per store and key, invalidates on external changes, and useMachine supports selectors and stable helpers and shows a runtime it is handed from the state ready kept, else from none", async () => {
     const manifest = JSON.stringify({ name: "cached-hooks", type: "module", dependencies: { react: "19" } });
     const root = scratch({
       "package.json": manifest,
@@ -6988,7 +6988,7 @@ import { Window } from "happy-dom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Machine, machine, stored } from "./gen/board.effect.vibe";
-import { useMachine, useMachineSelector } from "./gen/board.react.ts";
+import { ready, useMachine, useMachineSelector } from "./gen/board.react.ts";
 
 const backing = new Map();
 let sets = 0;
@@ -7160,7 +7160,8 @@ await settle();
 assert.equal(remountNotes[0], undefined, "unmounting last subscriber clears stale seen snapshot");
 assert.equal(remountNotes.at(-1), "after-unmount");
 await act(async () => { rootEl2.unmount(); });
-const swapped = ManagedRuntime.make(machine({ count: 0, note: "swapped", tags: [] }));
+const readied = ManagedRuntime.make(machine({ count: 0, note: "readied", tags: [] }));
+const unreadied = ManagedRuntime.make(machine({ count: 3, note: "unreadied", tags: [] }));
 const swapShown = [];
 function Swapping({ given }) {
   const { state, can } = useMachine(given);
@@ -7171,14 +7172,21 @@ const rootEl3 = createRoot(container);
 await act(async () => { rootEl3.render(React.createElement(Swapping, { given: runtime })); });
 await settle();
 assert.equal(swapShown.at(-1).note, "after-unmount");
-const shownBeforeSwap = swapShown.length;
-await act(async () => { rootEl3.render(React.createElement(Swapping, { given: swapped })); });
+await ready(readied);
+const shownBeforeReadied = swapShown.length;
+await act(async () => { rootEl3.render(React.createElement(Swapping, { given: readied })); });
 await settle();
-assert.deepEqual(swapShown[shownBeforeSwap], { note: "after-unmount", canInc: false }, "a component given another runtime keeps the last state it showed, and allows nothing, until that runtime's machine gives one");
-assert.deepEqual(swapShown.slice(shownBeforeSwap).filter(({ note }) => note === undefined), []);
-assert.deepEqual(swapShown.at(-1), { note: "swapped", canInc: true });
+assert.deepEqual(swapShown[shownBeforeReadied], { note: "readied", canInc: true }, "a component handed a runtime that ready kept a state for shows that state, and can answers from it, from its first render");
+assert.deepEqual(swapShown.slice(shownBeforeReadied).filter(({ note }) => note !== "readied"), []);
+const shownBeforeUnreadied = swapShown.length;
+await act(async () => { rootEl3.render(React.createElement(Swapping, { given: unreadied })); });
+await settle();
+assert.deepEqual(swapShown[shownBeforeUnreadied], { note: undefined, canInc: false }, "a component handed a runtime that nothing readied shows no state, never the one it showed before, until that runtime's machine gives one");
+assert.deepEqual(swapShown.slice(shownBeforeUnreadied).filter(({ note }) => note === "readied"), []);
+assert.deepEqual(swapShown.at(-1), { note: "unreadied", canInc: false });
 await act(async () => { rootEl3.unmount(); });
-await swapped.dispose();
+await readied.dispose();
+await unreadied.dispose();
 await runtime.dispose();
 await win.close();
 `], root);
