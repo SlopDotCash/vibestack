@@ -1356,7 +1356,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect(whole.said.err).not.toContain("showing the last");
   }, 600_000);
 
-  it("lets several clients follow one check, each from its own place in its output: a client's newer link retires only its own older one, only the starter feeds and ends the command's input, a cancel by one of several only takes that one off, and the check is forgotten when the last of those that may come back for it has its exit by its id, while the same command run again after a client took the exit runs anew", async () => {
+  it("lets several clients follow one check, a second start that came before the first one's start frame among them, each from its own place in its output: a client's newer link retires only its own older one, only the starter feeds and ends the command's input, a cancel by one of several only takes that one off, and the check is forgotten when the last of those that may come back for it has its exit by its id, while the same command run again after a client took the exit runs anew", async () => {
     const { home, request } = boxFor("cat; echo closed; exit 4");
     const job = { ...request, job: jobKey("c1") };
     const stdin = (data: string): ToBox => ({ t: "stdin", data: Buffer.from(data).toString("base64") });
@@ -1364,10 +1364,16 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     const taken = (run: ReturnType<typeof link>, n: number) => until(() => run.lines.find((line) => !("frame" in line) && line.t === "ack" && line.n === n), `the box to take frame ${n}`);
     const shown = (run: ReturnType<typeof link>, out: string, what: string) => until(() => (text(run.frames()) === out ? true : undefined), what);
 
-    const starter = await startRun(home, "multi-1", job);
+    // Two starts of the check at once: the second comes while the first has claimed the job and sent no start frame yet, and joins it.
+    const joiner = link(home, "multi-1", true, { key: job.job });
+    await until(() => (fs.existsSync(path.join(home, ".vibestack", "runs", "by-job", job.job)) ? true : undefined), "the first start to claim the job");
+    const starter = await startRun(home, "multi-2", job);
     starter.send(stdin("x\n"), 2);
     await shown(starter, "x\n", "the starter's first line");
-    const joiner = await startRun(home, "multi-2", job);
+    joiner.hello(0);
+    joiner.send({ t: "start", run: job }, 1);
+    await until(() => joiner.lines.find(isAck), "the box's ack of the joiner");
+    joiner.send({ t: "ack", n: 0 });
     await shown(joiner, "x\n", "the joiner to be shown what the starter saw");
     // What the joiner sends as input, and its end of input, are not the command's.
     joiner.send(stdin("not the command's\n"), 2);
@@ -1495,7 +1501,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect({ code: await plain.code, out: plain.said.out, ran: read(vm.home, "ran") }).toEqual({ code: 0, out: "ran\n", ran: "once\n" });
   }, 300_000);
 
-  it("prepares a box once when two commands reach it unprepared at the same time, runs the same command started twice at once only once, and clears a git index lock a stopped box left", async () => {
+  it("prepares a box once when two commands reach it unprepared at the same time, and clears a git index lock a stopped box left", async () => {
     const { home, dir, client, boxWorktree } = laptopFor({}, {
       prepared: false,
       before: 'case "$*" in "bash -s --"*) echo bootstrap >> "$BOX/bootstraps"; cat > /dev/null; sleep 2; echo ok; exit 0 ;; esac',
@@ -1503,10 +1509,6 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     const [one, two] = [client("echo one"), client("echo two")];
     expect([await one.code, one.said.out, (await one.code) === 0 ? "" : one.said.err, await two.code, two.said.out, (await two.code) === 0 ? "" : two.said.err]).toEqual([0, "one\n", "", 0, "two\n", ""]);
     expect(read(home, "bootstraps")).toBe("bootstrap\n");
-    // The same command twice at once, on the same files, is one run: the second joins it before its start frame arrives.
-    const twins = [client('echo ran >> "$HOME/twins"; echo twin'), client('echo ran >> "$HOME/twins"; echo twin')];
-    expect(await Promise.all(twins.map(async (twin) => [await twin.code, twin.said.out]))).toEqual([[0, "twin\n"], [0, "twin\n"]]);
-    expect(read(home, "twins")).toBe("ran\n");
     // A box stopped in the middle of a git reset leaves the worktree's index.lock behind: once it is old, the next run clears it.
     const lock = path.join(path.resolve(boxWorktree(), read(boxWorktree(), ".git").replace(/^gitdir:\s*/, "").trim()), "index.lock");
     fs.writeFileSync(lock, "");
