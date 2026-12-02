@@ -860,7 +860,7 @@ describe("lock", () => {
     }
   }, 60_000);
 
-  it("never takes over a live holder's lock, however long it holds it", async () => {
+  it("never takes over a live holder's lock, however long it holds it or its holder waited for it", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
     dirs.push(dir);
     const log = path.join(dir, "log");
@@ -871,8 +871,9 @@ describe("lock", () => {
     const closed = (child: ReturnType<typeof spawn>) => new Promise((resolve) => child.on("close", resolve));
     const first = holder("a", 2000);
     for (let waited = 0; !fs.existsSync(log) && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
-    await Promise.all([closed(first), closed(holder("b", 0))]);
-    expect(fs.readFileSync(log, "utf8")).toBe("a in\na out\nb in\nb out\n");
+    // Two wait for longer than the stale time: the one that takes the lock next holds it as taken now, not as old as its wait.
+    await Promise.all([closed(first), closed(holder("b", 600)), closed(holder("c", 600))]);
+    expect(fs.readFileSync(log, "utf8")).toMatch(/^a in\na out\n(?:b in\nb out\nc in\nc out|c in\nc out\nb in\nb out)\n$/);
   }, 90_000);
 });
 

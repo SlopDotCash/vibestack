@@ -1,10 +1,19 @@
 import { execFileSync, spawn, spawnSync, type ChildProcessByStdio } from "node:child_process";
 import { once } from "node:events";
+import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { describe, expect, test } from "vitest";
+import {
+  buildAdbReverseArgs,
+  extractProxyPorts,
+  formatBonjourUrl,
+  parseAdbDevices,
+  parseDevicectlDevices,
+  parseSimctlBooted,
+} from "../src/commands/device.ts";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
 
 const templateRoot = path.resolve(import.meta.dirname, "../../..");
@@ -104,12 +113,17 @@ describe("project CLI", () => {
           },
           {
             name: "device",
-            summary: "Serve the app on the local network with hot reload, and print a QR code for a phone",
-            usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--json]",
+            summary: "Serve the app over USB and local Wi-Fi with hot reload, and print URLs and a QR code",
+            usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--mode <auto|usb|wifi>] [--serial <id>] [--https] [--open-sim] [--no-watch-spec] [--json]",
             flags: {
               app: { kind: "string", short: "a", description: "App package to serve (defaults to apps/app)" },
               port: { kind: "string", short: "p", description: "Port to serve on, and no other (defaults to the app's Vite port, or the next free one)" },
               host: { kind: "string", description: "IPv4 address to serve on (defaults to every network address, Wi-Fi and Ethernet listed first)" },
+              mode: { kind: "string", description: "Connection mode: auto (USB + Wi-Fi), usb (loopback only, works offline), or wifi (LAN only)" },
+              serial: { kind: "string", description: "Target Android adb serial or iOS device UDID" },
+              https: { kind: "boolean", description: "Serve over local self-signed HTTPS for iOS/LAN Secure Context" },
+              "open-sim": { kind: "boolean", description: "Open the app URL in a booted iOS Simulator" },
+              "no-watch-spec": { kind: "boolean", description: "Disable watching spec/ to regenerate gen/ on save" },
             },
           },
         ],
@@ -342,11 +356,118 @@ describe("project CLI", () => {
       expect(parseJson(message.data)).toEqual({ type: "connected" });
 
       const again = parseJson(execFileSync(process.execPath, args, { cwd: templateRoot, encoding: "utf8", timeout: 300_000 }));
-      expect(again).toEqual({ ...started, data: { ...started.data, reused: true } });
+      expect(again).toEqual({ ...started, data: { ...started.data, reused: true, specWatch: false } });
     } finally {
       first.kill();
     }
   }, 600_000);
+
+  test("device parses Android USB devices, adb reverse args, proxy ports, Bonjour URLs, iOS devices, and validates --mode", async () => {
+    const badMode = createRecorder();
+    expect(await runCli({
+      argv: ["device", "--mode", "bluetooth", "--json"],
+      commands,
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: badMode.io,
+    })).toBe(2);
+    expect(parseJson(badMode.out())).toMatchObject({ ok: false, command: "device" });
+
+    const blankSerial = createRecorder();
+    expect(await runCli({
+      argv: ["device", "--serial=", "--json"],
+      commands,
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: blankSerial.io,
+    })).toBe(2);
+
+    expect(parseAdbDevices([
+      "List of devices attached",
+      "R5CX123456A device usb:1-1 product:panther model:Pixel_7 device:panther transport_id:1",
+      "emulator-5554 offline transport_id:2",
+      "ABCD9999 unauthorized usb:1-2",
+      "",
+    ].join("\n"))).toEqual([
+      { serial: "R5CX123456A", state: "device", model: "Pixel 7" },
+      { serial: "emulator-5554", state: "offline" },
+      { serial: "ABCD9999", state: "unauthorized" },
+    ]);
+
+    expect(buildAdbReverseArgs("R5CX123456A", 5173)).toEqual(["-s", "R5CX123456A", "reverse", "tcp:5173", "tcp:5173"]);
+    expect(buildAdbReverseArgs("R5CX123456A", 5173, true)).toEqual(["-s", "R5CX123456A", "reverse", "--remove", "tcp:5173"]);
+
+    expect(extractProxyPorts({
+      "/api": "http://127.0.0.1:3000",
+      "/ws": { target: "ws://localhost:8787", ws: true },
+      "/ext": "https://example.com:8443",
+    })).toEqual([3000, 8787]);
+
+    expect(formatBonjourUrl("https", "Shaws-MacBook-Pro.local", 5173, "/")).toBe("https://Shaws-MacBook-Pro.local:5173/");
+    expect(formatBonjourUrl("http", "dev-mac", 4173, "/app")).toBe("http://dev-mac.local:4173/app/");
+
+    expect(parseSimctlBooted(JSON.stringify({
+      devices: {
+        "com.apple.CoreSimulator.SimRuntime.iOS-18-0": [
+          { udid: "SIM-1", name: "iPhone 16 Pro", state: "Booted" },
+          { udid: "SIM-2", name: "iPhone 15", state: "Shutdown" },
+        ],
+      },
+    }), "http://localhost:5173/")).toEqual([{ udid: "SIM-1", name: "iPhone 16 Pro", url: "http://localhost:5173/" }]);
+
+    expect(parseDevicectlDevices(JSON.stringify({
+      result: {
+        devices: [
+          {
+            identifier: "ID-1",
+            hardwareProperties: { udid: "UDID-1", platform: "iOS" },
+            deviceProperties: { name: "Test iPhone" },
+            connectionProperties: { tunnelState: "connected" },
+          },
+          {
+            identifier: "ID-2",
+            hardwareProperties: { udid: "UDID-2", platform: "iOS" },
+            deviceProperties: { name: "Offline iPhone" },
+            connectionProperties: { tunnelState: "unavailable" },
+          },
+        ],
+      },
+    }), "http://dev-mac.local:5173/")).toEqual([{ udid: "UDID-1", name: "Test iPhone", url: "http://dev-mac.local:5173/" }]);
+
+    const appDirReal = fs.realpathSync(path.resolve(templateRoot, "apps/app"));
+    const cwdBefore = process.cwd();
+    const fakeApp = http.createServer((req, res) => {
+      if (req.url === "/__vibestack/app-dir") res.end(appDirReal);
+      else res.end("ok");
+    });
+    await new Promise<void>((resolve) => { fakeApp.listen(0, "127.0.0.1", resolve); });
+    try {
+      const fakePort = (fakeApp.address() as AddressInfo).port;
+      const reused = createRecorder();
+      const code = await runCli({
+        argv: ["device", "--mode", "usb", "--port", String(fakePort), "--json"],
+        commands,
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: reused.io,
+      });
+      expect(code).toBe(0);
+      expect(process.cwd()).toBe(cwdBefore);
+      expect(parseJson(reused.out())).toMatchObject({
+        ok: true,
+        command: "device",
+        data: {
+          app: "apps/app",
+          mode: "usb",
+          reused: true,
+          port: fakePort,
+          urls: [`http://127.0.0.1:${String(fakePort)}/`],
+        },
+      });
+    } finally {
+      await new Promise<void>((resolve) => { fakeApp.close(() => { resolve(); }); });
+    }
+  });
 
   test("deploy validates conflicting flags and verifies explicit endpoints", async () => {
     const conflict = createRecorder();

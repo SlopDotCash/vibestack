@@ -299,10 +299,10 @@ export type Replacing = Pick<JobInfo, "key" | "cwd" | "script" | "argv" | "tree"
 const sameArgv = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((arg, i) => arg === b[i]);
 
 /**
- * Pure. Whether the start `next` replaces the live job `job`, which has no linked client. Both are of one
- * worktree, directory and kind. A check replaces the same command on other files: its result would describe
- * files that have changed. A dev server replaces every server of its script, whatever its files and
- * arguments: the ports and memory an abandoned one holds are the new one's.
+ * Pure. Whether the start `next` replaces the live job `job`, which has no linked client: never unless
+ * both are of one worktree, directory and kind. A check replaces the same command on other files: its
+ * result would describe files that have changed. A dev server replaces every server of its script, whatever
+ * its files and arguments: the ports and memory an abandoned one holds are the new one's.
  */
 export function replaces(next: Replacing, job: Replacing): boolean {
   if (job.key !== next.key || job.cwd !== next.cwd || job.kind !== next.kind) return false;

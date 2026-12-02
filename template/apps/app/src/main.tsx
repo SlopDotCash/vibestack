@@ -1,11 +1,25 @@
 import { Layer, ManagedRuntime } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { App } from "./App.tsx";
 import { greeter } from "./greeter.vibe";
 import "./main.css";
 
+interface HotState {
+  root?: Root;
+}
+
+const hot = import.meta.hot;
+const hotState = hot?.data as HotState | undefined;
+const root = hotState?.root ?? createRoot(document.getElementById("root")!);
 const runtime = ManagedRuntime.make(Layer.provide(greeter, KeyValueStore.layerStorage(() => localStorage)));
 
-createRoot(document.getElementById("root")!).render(<StrictMode><App runtime={runtime} search={location.search} /></StrictMode>);
+root.render(<StrictMode><App runtime={runtime} search={location.search} /></StrictMode>);
+
+if (hot) {
+  hot.dispose((data: HotState) => {
+    data.root = root;
+    void runtime.dispose();
+  });
+}

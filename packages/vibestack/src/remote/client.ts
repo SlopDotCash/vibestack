@@ -60,9 +60,7 @@ function githubToken(origin: string | null): Promise<string | null> {
 interface BoxInstall { agent: string; homeFiles: string }
 
 /** Bootstrap the box (once) and upload this agent and the machine's home files. */
-async function installAgent(box: Box, machine: MachineConfig, force: boolean) {
-  const files = agentFiles();
-  const agent = agentDigest(files);
+async function installAgent(box: Box, machine: MachineConfig, force: boolean, files = agentFiles(), agent = agentDigest(files)) {
   const homeFiles = machine.homeFiles.filter((file) => fs.existsSync(path.join(os.homedir(), file)));
   const homeDigest = digest(homeFiles.map((file) => file + fs.readFileSync(path.join(os.homedir(), file), "utf8")).join("\0"));
   const known = readState<BoxInstall>("box", digest(box.name));
@@ -241,11 +239,21 @@ async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Extrac
     const changed = steps.filter((step) => step.kind === "write" || step.kind === "delete");
     if (changed.length) note(`${changed.length} file${changed.length === 1 ? "" : "s"} updated from the box${changed.length <= 5 ? `: ${changed.map((s) => s.path).join(", ")}` : ""}`);
     if (keptContent.size) {
-      const dir = path.join(worktree.gitDir, "vibestack-remote", "kept", runId);
+      const keptRoot = path.join(worktree.gitDir, "vibestack-remote", "kept");
+      const dir = path.join(keptRoot, runId);
       for (const [file, body] of keptContent) {
         fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
         fs.writeFileSync(path.join(dir, file), body);
       }
+      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      try {
+        for (const entry of fs.readdirSync(keptRoot)) {
+          if (entry === runId) continue;
+          const full = path.join(keptRoot, entry);
+          const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+          if (stat && stat.mtimeMs < cutoff) fs.rmSync(full, { recursive: true, force: true });
+        }
+      } catch { /* best-effort kept pruning */ }
       note(`kept your local edits to ${[...keptContent.keys()].join(", ")}; the box's versions are in ${dir}`);
     }
   } finally {
@@ -264,6 +272,7 @@ function liveSync(worktree: Worktree, include: readonly string[], linked: () => 
   let busy = false;
   let interval = 2000;
   let poller: NodeJS.Timeout | null = null;
+  let debounce: NodeJS.Timeout | null = null;
   let watcher: fs.FSWatcher | null = null;
   const tick = () => {
     if (busy || !linked()) return;
@@ -282,17 +291,21 @@ function liveSync(worktree: Worktree, include: readonly string[], linked: () => 
   schedule();
   try {
     watcher = fs.watch(worktree.path, { recursive: true }, (_event, file) => {
-      if (!/(?:^|\/)(?:\.git|node_modules|\.turbo|\.cache)(?:\/|$)/.test(String(file ?? ""))) setTimeout(tick, 200);
+      if (/(?:^|\/)(?:\.git|node_modules|\.turbo|\.cache)(?:\/|$)/.test(String(file ?? ""))) return;
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => { debounce = null; tick(); }, 200);
     });
   } catch { /* polling alone */ }
   return () => {
     watcher?.close();
+    if (debounce) clearTimeout(debounce);
     if (poller) clearTimeout(poller);
   };
 }
 
 interface Session {
   readonly worktree: Worktree;
+  readonly agent: string;
   readonly box: Box;
   readonly needs: Requirements;
   /** The command, for the lines this side prints. */
@@ -321,8 +334,7 @@ const ago = (since: number) => `${Math.max(0, Math.round((Date.now() - since) / 
  * outlives every link and this client: this side reconnects through any
  * outage, and leaves the job only on a signal or once it has the result.
  */
-async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive, recover, input }: Session): Promise<Attempt> {
-  const agent = agentDigest(agentFiles());
+async function attempt({ worktree, agent, box: firstBox, needs, argv, target, keepAlive, recover, input }: Session): Promise<Attempt> {
   const start = "start" in target ? target : null;
   const tail = "attach" in target ? target.tail : undefined;
   const client = randomBytes(8).toString("hex");
@@ -417,7 +429,7 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
 
   const connect = () => new Promise<LinkEnd>((resolve) => {
     const fresh = start && !welcomed ? ` new ${start.start.job}` : "";
-    const remote = `d=.vibestack/agent/${agent}; test -f $d/${AGENT_ENTRY} && test -x .vibestack/node/bin/node && exec .vibestack/node/bin/node $d/${AGENT_ENTRY} run ${runId}${fresh} || exit 199`;
+    const remote = `d=.vibestack/agent/${agent}; test -f $d/${AGENT_ENTRY} && test -x .vibestack/node/bin/node && NODE_COMPILE_CACHE="$HOME/.vibestack/node-compile-cache" exec .vibestack/node/bin/node $d/${AGENT_ENTRY} run ${runId}${fresh} || exit 199`;
     const ssh = spawn("ssh", [...sshOptions(box.ssh), destination(box.ssh), remote], { stdio: ["pipe", "pipe", "pipe"] });
     ssh.stdin.on("error", () => undefined);
     link = ssh;
@@ -585,9 +597,20 @@ async function attempt({ worktree, box: firstBox, needs, argv, target, keepAlive
   return { kind: "done", code: 1 };
 }
 
+const MAX_LOCAL_RUNS_LOG_BYTES = 5 * 1024 * 1024;
+const KEEP_LOCAL_RUNS_LOG_LINES = 5000;
 function appendRun(record: RunRecord, box: Box, worktree: Worktree) {
+  const file = path.join(ensureDir(cacheDir()), "runs.jsonl");
   const line = JSON.stringify({ ...record, box: box.name, repo: worktree.repoKey }) + "\n";
-  fs.appendFileSync(path.join(ensureDir(cacheDir()), "runs.jsonl"), line);
+  fs.appendFileSync(file, line);
+  try {
+    if (fs.statSync(file).size <= MAX_LOCAL_RUNS_LOG_BYTES) return;
+    const lines = fs.readFileSync(file, "utf8").trimEnd().split("\n");
+    const kept = lines.slice(-KEEP_LOCAL_RUNS_LOG_LINES).join("\n") + "\n";
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, kept);
+    fs.renameSync(tmp, file);
+  } catch { /* best-effort rotation */ }
 }
 
 function explain(record: RunRecord) {
@@ -690,14 +713,16 @@ export async function runRemote(inv: Invocation): Promise<number> {
   // The token is only for the box's first fetch of this repository's history.
   const seededKey = digest(`${box.name} ${inv.worktree.repoKey}`);
   const seeded = Boolean(readState("seeded", seededKey));
+  const files = agentFiles();
+  const agent = agentDigest(files);
   // Only into a repository the box already holds: an unseeded one would take the whole history over this link.
   const early = seeded ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
-  await provider.keepAlive(box, want).catch(() => undefined);
+  void provider.keepAlive(box, want).catch(() => undefined);
   try {
-    await installAgent(box, machine, false);
+    await installAgent(box, machine, false, files, agent);
   } catch (error) {
     box = await provider.recover(want, box).catch(() => box);
-    try { await installAgent(box, machine, true); } catch { return unavailable(inv, (error as Error).message); }
+    try { await installAgent(box, machine, true, files, agent); } catch { return unavailable(inv, (error as Error).message); }
   }
   debug("agent ready");
   const token = seeded ? null : await githubToken(inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null);
@@ -709,7 +734,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
   }
   const env = runEnv(inv.env, needs);
   const request: RunRequest = {
-    agent: agentDigest(agentFiles()), repoKey: inv.worktree.repoKey, key: inv.worktree.key, worktree: inv.worktree.path, cwd: cwdOf(inv),
+    agent, repoKey: inv.worktree.repoKey, key: inv.worktree.key, worktree: inv.worktree.path, cwd: cwdOf(inv),
     origin: inv.worktree.origin ? normalizeOrigin(inv.worktree.origin)?.https ?? null : null, originToken: token, state: snap.commit, tree: snap.tree, head: snap.head,
     delivered: readState<string>("delivered", inv.worktree.key) ?? null, argv: inv.argv, script: inv.script, env, needs,
     job: jobKey(inv, snap, env), stayOn: provider.stayOn(),
@@ -717,7 +742,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
   try {
     for (let tries = 0; tries < 2; tries++) {
       const result = await attempt({
-        worktree: inv.worktree, box, needs, argv: inv.argv, target: { start: request, snap, early }, input,
+        worktree: inv.worktree, agent, box, needs, argv: inv.argv, target: { start: request, snap, early }, input,
         keepAlive: (current) => provider.keepAlive(current, want),
         recover: async (failed) => (box = await provider.recover(want, failed)),
       });
@@ -728,7 +753,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
       }
       if (result.kind === "unreachable") return unavailable(inv, result.detail);
       if (result.kind !== "no-agent") return leave(result);
-      await installAgent(box, machine, true).catch((error: unknown) => note((error as Error).message));
+      await installAgent(box, machine, true, files, agent).catch((error: unknown) => note((error as Error).message));
     }
     return unavailable(inv, "the box agent did not start");
   } finally {
@@ -787,7 +812,7 @@ export async function attachJob(worktree: Worktree, job: JobListing, tail: numbe
   const { provider, want, machine } = acquired;
   await installAgent(box, machine, false);
   const result = await attempt({
-    worktree, box, needs: requirementsFor(projectLayers(worktree), job.script), argv: job.argv, target: { attach: job.runId, tail }, input: null,
+    worktree, agent: agentDigest(agentFiles()), box, needs: requirementsFor(projectLayers(worktree), job.script), argv: job.argv, target: { attach: job.runId, tail }, input: null,
     keepAlive: (current) => provider.keepAlive(current, want),
     recover: async (failed) => (box = await provider.recover(want, failed)),
   });

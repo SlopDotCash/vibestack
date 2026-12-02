@@ -188,7 +188,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 # in a scaffolded app: Studio + app dev servers, Studio opened in the browser
 pnpm dev
 
-# the app on a phone on the same Wi-Fi, with hot reload: scan the QR code it prints
+# the app on an attached phone (USB or Wi-Fi) with hot reload, adb reverse, Bonjour .local and QR code
 pnpm cli device
 ```
 
@@ -258,7 +258,7 @@ and runs `pnpm accept`. Obligations that are simulated only are recorded by
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
 | `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
-| `pnpm cli device [--app <path>] [--port <number>] [--host <address>]` | In a scaffolded app: serves the app on the local network with hot reload, prints its address and a QR code for a phone on the same Wi-Fi and, when `adb` is installed, the `adb reverse` command for Android over USB; a server of the same app already on the network is reused, not started twice. While it runs, anyone on that network can read the project's files through it |
+| `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--mode <auto\|usb\|wifi>] [--serial <id>] [--https] [--open-sim] [--no-watch-spec]` | In a scaffolded app: reuses a running app server (or builds deps + `//#gen`, watches `spec/`, and starts Vite with `vibestack/vite`), auto-runs and cleans up Android `adb reverse` (for Vite and local proxy ports, watching for USB replug), detects booted iOS Simulators (`--open-sim`) and physical iOS devices (Bonjour `.local`, `--https` for Secure Context), works offline with `--mode usb`, attaches to remote-box forwarded ports when local `vite` is absent, and prints URLs and a QR code. Over Wi-Fi, anyone on that network can read the project's files while it runs |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
