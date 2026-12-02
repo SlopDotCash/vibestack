@@ -11,14 +11,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { boxCache } from "./packs.ts";
 
 const HOME = os.homedir();
 const ROOT = path.join(HOME, ".vibestack");
 const DAY_MS = 24 * 60 * 60_000;
-const SPEC_KEEP_MS = 30 * DAY_MS;
+/** A spec result nobody used for this long leaves the pool, and is not taken back from a worktree that still holds it. */
+export const SPEC_KEEP_MS = 30 * DAY_MS;
 const TURBO_KEEP_MS = 14 * DAY_MS;
 const SPEC_CAP_BYTES = 4 * 1024 ** 3;
 const TURBO_CAP_BYTES = 8 * 1024 ** 3;
+const GC_MS = 60_000;
+const GC_CLAIM_MS = 10 * 60_000;
 const SAFE_HOME = /^\/[A-Za-z0-9._/-]+$/;
 
 export interface Depot {
@@ -81,8 +85,9 @@ function readProbe(file: string): Probe | null {
 /**
  * The depot for a worktree: `<home>/.vibestack-depot` (the laptop's home, which
  * boxes mirror) when a hard link from it reaches the worktree's directory, else
- * `<state>/depot`. Probed once per box, laptop home and device; the answer is
- * kept in `<state>/depot.json`.
+ * `<state>/depot`. A probe that reached it is kept in `<state>/depot.json` per
+ * laptop home and device; one that did not is asked again by the next run, so
+ * a passing failure never leaves a box copying for good.
  */
 export function openDepot(home: string, worktree: string, state = ROOT): Depot {
   const parent = path.dirname(worktree);
@@ -94,8 +99,10 @@ export function openDepot(home: string, worktree: string, state = ROOT): Depot {
   const fallback = path.join(state, "depot");
   const root = wanted && links(wanted, parent) ? wanted : fallback;
   const store = root === wanted || links(fallback, parent) ? "linked" : "copied";
-  fs.mkdirSync(state, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ home, device, root, store } satisfies Probe));
+  if (root === wanted) {
+    fs.mkdirSync(state, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ home, device, root, store } satisfies Probe));
+  }
   return { root, store };
 }
 
@@ -118,19 +125,18 @@ export function dirsUnder(root: string, depth: number): string[] {
 /**
  * The machine's shared Turbo remote cache, when any turbo.json in the worktree
  * (three levels deep, outside node_modules) names it: thenetwork's lives in
- * tools/vibestack, not at the root.
+ * tools/vibestack, not at the root. With the box token when the machine has
+ * one, so what a box writes stays in the box namespace.
  */
 function turboCredentials(worktree: string): Record<string, string> {
-  let cache: { apiUrl?: unknown; writeToken?: unknown };
-  try { cache = JSON.parse(fs.readFileSync(path.join(HOME, ".config", "vibestack", "turbo-cache.json"), "utf8")) as typeof cache; } catch { return {}; }
-  const { apiUrl, writeToken } = cache;
-  if (typeof apiUrl !== "string" || typeof writeToken !== "string") return {};
+  const cache = boxCache(HOME);
+  if (!cache) return {};
   const names = (dir: string) => {
     try {
-      return (JSON.parse(fs.readFileSync(path.join(worktree, dir, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl === apiUrl;
+      return (JSON.parse(fs.readFileSync(path.join(worktree, dir, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl === cache.apiUrl;
     } catch { return false; }
   };
-  return dirsUnder(worktree, 3).some(names) ? { TURBO_API: apiUrl, TURBO_TOKEN: writeToken } : {};
+  return dirsUnder(worktree, 3).some(names) ? { TURBO_API: cache.apiUrl, TURBO_TOKEN: cache.token } : {};
 }
 
 /** The environment every setup, provision and command of the worktree runs with: the depot's stores, the shared Turbo cache, and the pinned Node first on PATH. */
@@ -161,35 +167,53 @@ async function filesIn(dir: string): Promise<Aged[]> {
   return nested.flat();
 }
 
-/** Removes the files `owned` accepts that were untouched for `keepMs`, then the oldest until the rest fit in `capBytes`. */
-async function trim(dir: string, now: number, keepMs: number, capBytes: number, owned: (file: string) => boolean): Promise<number> {
+/** Removes the files `owned` accepts that were untouched for `keepMs`, then the oldest until the rest fit in `capBytes`. False when `until` passed first. */
+async function trim(dir: string, now: number, until: number, keepMs: number, capBytes: number, owned: (file: string) => boolean): Promise<{ freed: number; finished: boolean }> {
   const files = (await filesIn(dir)).filter((f) => owned(f.file)).sort((a, b) => b.mtimeMs - a.mtimeMs);
   let kept = 0;
   let freed = 0;
   for (const f of files) {
     if (now - f.mtimeMs <= keepMs && kept + f.bytes <= capBytes) { kept += f.bytes; continue; }
+    if (Date.now() > until) return { freed, finished: false };
     try { await fs.promises.rm(f.file, { force: true }); freed += f.bytes; } catch { /* gone */ }
   }
-  return freed;
+  return { freed, finished: true };
 }
 
+const younger = (file: string, now: number, ms: number) => { try { return now - fs.statSync(file).mtimeMs < ms; } catch { return false; } };
+
 /**
- * At most once a day: spec pool entries untouched for 30 days and Turbo
- * artifacts untouched for 14 days go, then the oldest of each repository's
- * share until it fits its cap. Null when it ran within the last day.
+ * At most once a day, by one process at a time: spec pool entries untouched for
+ * 30 days and Turbo artifacts untouched for 14 days go, then the oldest of each
+ * repository's share until it fits its cap. Stops at `until`; the day counts
+ * from a pass that finished, so one cut short is taken up by the next run.
+ * Null when a pass finished within the last day or another is under way.
  */
-export async function gcDepot(root: string, now: number): Promise<{ freedBytes: number } | null> {
+export async function gcDepot(root: string, now: number, until = now + GC_MS): Promise<{ freedBytes: number; finished: boolean } | null> {
   const stamp = path.join(root, "gc-at");
-  try { if (now - fs.statSync(stamp).mtimeMs < DAY_MS) return null; } catch { /* never ran */ }
+  const claim = path.join(root, "gc-claim");
+  if (younger(stamp, now, DAY_MS) || younger(claim, now, GC_CLAIM_MS)) return null;
   fs.mkdirSync(root, { recursive: true });
-  fs.writeFileSync(stamp, "");
-  const repos = async (kind: string) => { try { return await fs.promises.readdir(path.join(root, kind)); } catch { return []; } };
-  let freedBytes = 0;
-  for (const repo of await repos("spec")) {
-    const pool = path.join(root, "spec", repo);
-    const entry = (file: string) => path.dirname(path.dirname(file)) === pool && dirOfSlug(path.basename(path.dirname(file))) !== null;
-    freedBytes += await trim(pool, now, SPEC_KEEP_MS, SPEC_CAP_BYTES, entry);
+  fs.writeFileSync(claim, "");
+  try {
+    const repos = async (kind: string) => { try { return await fs.promises.readdir(path.join(root, kind)); } catch { return []; } };
+    const shares = [
+      ...(await repos("spec")).map((repo) => {
+        const pool = path.join(root, "spec", repo);
+        const entry = (file: string) => path.dirname(path.dirname(file)) === pool && dirOfSlug(path.basename(path.dirname(file))) !== null;
+        return { dir: pool, keepMs: SPEC_KEEP_MS, capBytes: SPEC_CAP_BYTES, owned: entry };
+      }),
+      ...(await repos("turbo")).map((repo) => ({ dir: path.join(root, "turbo", repo), keepMs: TURBO_KEEP_MS, capBytes: TURBO_CAP_BYTES, owned: () => true })),
+    ];
+    let freedBytes = 0;
+    for (const share of shares) {
+      const { freed, finished } = await trim(share.dir, now, until, share.keepMs, share.capBytes, share.owned);
+      freedBytes += freed;
+      if (!finished) return { freedBytes, finished };
+    }
+    fs.writeFileSync(stamp, "");
+    return { freedBytes, finished: true };
+  } finally {
+    fs.rmSync(claim, { force: true });
   }
-  for (const repo of await repos("turbo")) freedBytes += await trim(path.join(root, "turbo", repo), now, TURBO_KEEP_MS, TURBO_CAP_BYTES, () => true);
-  return { freedBytes };
 }

@@ -4,15 +4,15 @@
 // `.spec-cache` (and its subdirectories) outside node_modules. Entry files are
 // named by what decides them and written whole by rename, so one inode can sit
 // in many directories; only names that look like entries ever move. Runs on the box.
-import { createHash } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { depotPaths, dirOfSlug, dirsUnder, slugOf, type Depot, type DepotPaths } from "./depot.ts";
+import { depotPaths, dirOfSlug, dirsUnder, slugOf, SPEC_KEEP_MS, type Depot, type DepotPaths } from "./depot.ts";
 import { withLock } from "./lock.ts";
-import { emptyLedger, exchange, type Ledger, type PackRef, type PackRemote } from "./packs.ts";
+import { emptyLedger, exchange, platformClass, type Ledger, type PackRef, type PackRemote } from "./packs.ts";
 
 const HARVEST_MS = 5 * 60_000;
+/** How long the exchange after a command may take: the owner waits for it, the exit code does not. */
+const LAST_SHARE_MS = 2 * 60_000;
 const SPEC_CACHE = ".spec-cache";
 const SPEC_DEPTH = 4;
 const SPEC_SUBDIR_DEPTH = 3;
@@ -33,29 +33,60 @@ export interface WarmReport {
 
 const entriesIn = (dir: string) => { try { return fs.readdirSync(dir).filter((name) => ENTRY_FILE.test(name)); } catch { return []; } };
 const namesIn = (dir: string) => { try { return new Set(fs.readdirSync(dir)); } catch { return new Set<string>(); } };
+const statOf = (file: string) => fs.statSync(file, { throwIfNoEntry: false }) ?? null;
+const giveTimes = (file: string, of: fs.Stats) => { try { fs.utimesSync(file, of.atimeMs / 1000, of.mtimeMs / 1000); } catch { /* gone meanwhile */ } };
 
-/** Puts `from` at `to`: a hard link, or a copy across devices. False when `to` was already there or `from` vanished. */
-function place(from: string, to: string): boolean {
+/**
+ * Puts `from` at `to` whole, never in part: a hard link, or a copy with the
+ * same times where the depot is on another device, made under another name
+ * and renamed when it copies or replaces. False when it could not, or when
+ * `to` was there and `how.replace` is off.
+ */
+function place(from: string, to: string, how: { readonly store: Depot["store"]; readonly replace: boolean }): boolean {
+  const crossDevice = (error: unknown) => (error as NodeJS.ErrnoException).code === "EXDEV";
+  const staged = `${to}.${process.pid}.part`;
   try {
-    fs.linkSync(from, to);
+    let copy = how.store === "copied";
+    if (!copy && !how.replace) {
+      try { fs.linkSync(from, to); return true; } catch (error) { if (!crossDevice(error)) return false; }
+      copy = true;
+    }
+    if (!how.replace && fs.existsSync(to)) return false;
+    fs.rmSync(staged, { force: true });
+    if (!copy) {
+      try { fs.linkSync(from, staged); } catch (error) { if (!crossDevice(error)) return false; copy = true; }
+    }
+    if (copy) {
+      const made = fs.statSync(from);
+      fs.copyFileSync(from, staged);
+      giveTimes(staged, made);
+    }
+    fs.renameSync(staged, to);
     return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EXDEV") return false;
-    try { fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL); return true; } catch { return false; }
+  } catch {
+    return false;
+  } finally {
+    fs.rmSync(staged, { force: true });
   }
 }
 
-/** Links each pool entry a worktree's spec cache directories lack, creating the directories a new worktree has not made yet. Returns how many it placed. */
-export function seedPool(pool: string, worktree: string): number {
+/**
+ * Places each pool entry a worktree's spec cache directories lack, creating a
+ * `.spec-cache` a new worktree has not made yet wherever the directory that
+ * holds it exists: a package this branch lacks gets none. Returns how many it placed.
+ */
+export function seedPool(pool: string, worktree: string, store: Depot["store"]): number {
   let seeded = 0;
   for (const slug of namesIn(pool)) {
     const dir = dirOfSlug(slug);
     const names = dir ? entriesIn(path.join(pool, slug)) : [];
     if (!dir || names.length === 0) continue;
+    const parts = dir.split("/");
+    if (!statOf(path.join(worktree, ...parts.slice(0, parts.indexOf(SPEC_CACHE))))?.isDirectory()) continue;
     const to = path.join(worktree, dir);
     try { fs.mkdirSync(to, { recursive: true }); } catch { continue; }
     const have = namesIn(to);
-    for (const name of names) if (!have.has(name) && place(path.join(pool, slug, name), path.join(to, name))) seeded++;
+    for (const name of names) if (!have.has(name) && place(path.join(pool, slug, name), path.join(to, name), { store, replace: false })) seeded++;
   }
   return seeded;
 }
@@ -92,8 +123,14 @@ function updateLedger(file: string, change: (ledger: Ledger) => Ledger): Promise
   });
 }
 
-/** Links the worktree's entries the pool lacks into it and records them as fresh in the ledger. Returns how many were new. */
-export async function harvest(paths: DepotPaths, worktree: string): Promise<number> {
+/**
+ * Places the worktree's entries the pool lacks, and those the worktree made
+ * again since (a newer file that is not the pool's own): the worktree's cache
+ * deletes a copy it cannot read and recomputes it. Entries new to the pool,
+ * and replacements of another size, are recorded as fresh in the ledger; an
+ * entry unused for SPEC_KEEP_MS stays out. Returns how many were fresh.
+ */
+export async function harvest(paths: DepotPaths, worktree: string, store: Depot["store"], now = Date.now()): Promise<number> {
   const fresh: string[] = [];
   for (const dir of specDirs(worktree)) {
     const names = entriesIn(path.join(worktree, dir));
@@ -102,18 +139,23 @@ export async function harvest(paths: DepotPaths, worktree: string): Promise<numb
     const to = path.join(paths.pool, slug);
     fs.mkdirSync(to, { recursive: true });
     const have = namesIn(to);
-    for (const name of names) if (!have.has(name) && place(path.join(worktree, dir, name), path.join(to, name))) fresh.push(`${slug}/${name}`);
+    for (const name of names) {
+      const from = path.join(worktree, dir, name);
+      const made = statOf(from);
+      const held = made && have.has(name) ? statOf(path.join(to, name)) : null;
+      if (!made || (held ? Math.floor(made.mtimeMs) <= Math.floor(held.mtimeMs) || (made.dev === held.dev && made.ino === held.ino) : now - made.mtimeMs > SPEC_KEEP_MS)) continue;
+      if (held && store === "copied" && made.size === held.size) giveTimes(path.join(to, name), made);
+      else if (place(from, path.join(to, name), { store, replace: held !== null }) && made.size !== held?.size) fresh.push(`${slug}/${name}`);
+    }
   }
   if (fresh.length) await updateLedger(paths.ledger, (ledger) => ({ ...ledger, fresh: [...ledger.fresh, ...fresh] }));
   return fresh.length;
 }
 
-/** Boxes share packs only with boxes that compute the same keys: same OS release, architecture and Node. */
-function platformClass(node: string): string {
-  let release = "";
-  try { release = fs.readFileSync("/etc/os-release", "utf8"); } catch { /* not Linux */ }
-  const field = (name: string) => release.match(new RegExp(`^${name}="?([^"\\n]*)"?$`, "m"))?.[1] ?? "";
-  return createHash("sha256").update([field("ID") || os.platform(), field("VERSION_ID"), os.arch(), node].join("\0")).digest("hex").slice(0, 16);
+/** Pure. The ledger after one exchange: what the exchange returned, whole, plus the entries harvested while it ran. */
+export function ledgerAfter(before: Ledger, returned: Ledger, now: Ledger): Ledger {
+  const known = new Set(before.fresh);
+  return { imported: returned.imported, published: returned.published, fresh: [...new Set([...returned.fresh, ...now.fresh.filter((item) => !known.has(item))])] };
 }
 
 export interface WarmWant {
@@ -128,44 +170,53 @@ export interface WarmWant {
   readonly say: (text: string) => void;
 }
 
+export interface Warming {
+  /** Resolves once the command is over and what it computed is in the pool, with what the pool did until then. */
+  readonly report: Promise<WarmReport>;
+  /** Resolves after the last exchange with other boxes, which starts when the command is over and never holds its exit code. */
+  readonly shared: Promise<void>;
+}
+
 /**
- * Runs for as long as `child` does: every HARVEST_MS, and once after it exits
+ * Runs for as long as `child` does: every `everyMs`, and once after it exits
  * whatever its exit code, harvests the worktree into the pool and, with a
- * PackRemote, exchanges packs. A failed round is one line; the report is
- * printed as one line after the run.
+ * PackRemote, exchanges packs. Harvests never wait for an exchange; exchanges
+ * of one repository take turns across the box's runs, each cut off after
+ * `everyMs`, the last after LAST_SHARE_MS. A failed round is one line; the
+ * report is printed as one line after the run.
  */
-export async function around(want: WarmWant, child: { readonly exited: Promise<unknown> }): Promise<WarmReport> {
+export function around(want: WarmWant, child: { readonly exited: Promise<unknown> }, everyMs = HARVEST_MS): Warming {
   const paths = depotPaths(want.depot, want.repoKey);
   const totals = { harvested: 0, pulled: 0, pulledBytes: 0, pushed: 0, pushedBytes: 0, rejected: 0 };
-  const share = async (packs: PackRemote) => {
+  const failed = (error: unknown) => want.say(`[remote] warm: ${(error as Error).message}\n`);
+  const swap = (packs: PackRemote, ms: number) => withLock(`${paths.ledger}.exchange`, async () => {
     const before = readLedger(paths.ledger);
-    const result = await exchange(packs, { key: want.repoKey, platformClass: platformClass(want.node), pool: paths.pool }, before, (line) => want.say(`${line}\n`));
-    const left = new Set(result.ledger.fresh);
-    const sent = new Set(before.fresh.filter((item) => !left.has(item)));
-    await updateLedger(paths.ledger, (now) => ({
-      imported: { ...now.imported, ...result.ledger.imported },
-      published: [...now.published, ...result.ledger.published.filter((ref) => !now.published.some((known) => known.sha256 === ref.sha256))],
-      fresh: now.fresh.filter((item) => !sent.has(item)),
-    }));
+    const result = await exchange(packs, { key: want.repoKey, platformClass: platformClass(want.node), pool: paths.pool }, before, want.say, Date.now() + ms);
+    await updateLedger(paths.ledger, (now) => ledgerAfter(before, result.ledger, now));
     totals.pulled += result.pulled;
     totals.pulledBytes += result.pulledBytes;
     totals.pushed += result.pushed;
     totals.pushedBytes += result.pushedBytes;
     totals.rejected += result.rejected;
+  });
+  let harvests = Promise.resolve();
+  let exchanges = Promise.resolve();
+  let over = false;
+  const gather = () => (harvests = harvests.then(async () => { totals.harvested += await harvest(paths, want.worktree, want.depot.store); }).catch(failed));
+  const share = (ms: number) => {
+    const { packs } = want;
+    return packs ? (exchanges = exchanges.then(() => swap(packs, ms)).catch(failed)) : exchanges;
   };
-  let rounds = Promise.resolve();
-  const round = () => {
-    rounds = rounds.then(async () => {
-      totals.harvested += await harvest(paths, want.worktree);
-      if (want.packs) await share(want.packs);
-    }).catch((error: unknown) => want.say(`[remote] warm: ${(error as Error).message}\n`));
-  };
-  const timer = setInterval(round, HARVEST_MS);
-  await child.exited.catch(() => undefined);
-  clearInterval(timer);
-  round();
-  await rounds;
-  const report: WarmReport = { seeded: want.seeded, ...totals, store: want.depot.store };
-  if (report.seeded || report.harvested || report.pulled) want.say(`[remote] warm: ${report.seeded} spec results seeded, ${report.harvested} new shared\n`);
-  return report;
+  const timer = setInterval(() => { void gather().then(() => (over ? undefined : share(everyMs))); }, everyMs);
+  const gathered = child.exited.catch(() => undefined).then(() => {
+    over = true;
+    clearInterval(timer);
+    return gather();
+  });
+  const report = gathered.then((): WarmReport => {
+    const done: WarmReport = { seeded: want.seeded, ...totals, store: want.depot.store };
+    if (done.seeded || done.harvested || done.pulled) want.say(`[remote] warm: ${done.seeded} spec results seeded, ${done.harvested} new shared\n`);
+    return done;
+  });
+  return { report, shared: gathered.then(() => share(LAST_SHARE_MS)) };
 }

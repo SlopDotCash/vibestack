@@ -33,6 +33,8 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
 
 /** The run this process owns; frames go through it to whichever link is attached. */
 let active: Session | null = null;
+/** What a finished run still does for later ones (sharing spec results, trimming the depot); the owner outlives its client by this. */
+let lingering: Promise<unknown> = Promise.resolve();
 const send = (frame: FromBox): void => { active?.send(frame); };
 const say = (text: string): void => { active?.say(text); };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -643,7 +645,7 @@ async function serve(session: Session) {
   const depot = openDepot(run.home, wt);
   const tools = depotEnv({ depot, repoKey: run.repoKey, worktree: wt, nodeBin: await ensureNode(run.needs.node), path: PATH });
   const env: NodeJS.ProcessEnv = { ...process.env, ...tools, ...systemChrome(), ...run.env, PATH: tools.PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
-  const seeded = seedPool(depotPaths(depot, run.repoKey).pool, wt);
+  const seeded = seedPool(depotPaths(depot, run.repoKey).pool, wt, depot.store);
   // No terminal here: installers must not stop to ask (pnpm's "remove node_modules?").
   const setupEnv = { ...env, CI: env.CI ?? "true" };
   const setupCode = await prepare({
@@ -736,7 +738,7 @@ async function serve(session: Session) {
   fs.rmSync(reservationFile, { force: true });
   settled();
   await syncing;
-  const warm = await warming;
+  const warm = await warming.report;
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
   const measured = readAccounting(accounting);
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
@@ -760,7 +762,7 @@ async function serve(session: Session) {
   const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, { waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, warm });
   fs.appendFileSync(path.join(ROOT, "runs.jsonl"), JSON.stringify({ ...final, scoped }) + "\n");
   send({ t: "exit", record: final });
-  void gcDepot(depot.root, Date.now()).catch(() => undefined);
+  lingering = Promise.allSettled([warming.shared, gcDepot(depot.root, Date.now())]);
 }
 
 /** `box.ts status`: one JSON object about the box, for `vibestack remote status`. */
@@ -829,6 +831,7 @@ async function own(runId: string) {
   await session.close();
   fs.rmSync(socketOf(runId), { force: true });
   fs.rmSync(logOf(runId), { force: true });
+  await lingering;
   process.exit(0);
 }
 

@@ -5,10 +5,12 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { addressOf, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
+import { emptyLedger, type Ledger } from "../packs.ts";
 import { findWorktree, normalizeOrigin } from "../machine.ts";
 import { planSetup, provisionDue, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
+import { around, harvest, ledgerAfter, seedPool } from "../warm.ts";
 import { decodeFromBox, decodeToBox, encode, lineReader, type FromBox, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
 
 const dirs: string[] = [];
@@ -34,6 +36,17 @@ const write = (dir: string, file: string, body: string) => {
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
 const opts = { include: ["**/.env"], maxFileBytes: 1024 };
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function until<T>(read: () => T | undefined, what: string, ms = 120_000): Promise<T> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const value = read();
+    if (value !== undefined) return value;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await sleep(25);
+  }
+}
 
 describe("snapshot", () => {
   it("captures tracked edits, untracked files and included ignored files without touching the user's index", async () => {
@@ -213,23 +226,12 @@ describe("wire", () => {
 // A real box agent on this machine: `box.ts run` relays, a detached `box.ts own` runs.
 describe("run links", () => {
   const BOX = path.join(import.meta.dirname, "..", "box.ts");
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  async function until<T>(read: () => T | undefined, what: string, ms = 120_000): Promise<T> {
-    const deadline = Date.now() + ms;
-    for (;;) {
-      const value = read();
-      if (value !== undefined) return value;
-      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-      await sleep(25);
-    }
-  }
 
   const isAck = (line: Numbered<FromBox> | Link) => !("frame" in line) && line.t === "ack";
 
-  /** A box home whose bare repository already holds the worktree's commit, and a request to run `script` there. */
-  function boxFor(script: string, setup: string[] = []) {
-    const dir = repo({ "a.txt": "a\n" });
+  /** A box home whose bare repository already holds the worktree's commit, a request to run `script` there, and `advance` to commit more files and get their state. */
+  function boxFor(script: string, setup: string[] = [], files: Record<string, string> = { "a.txt": "a\n" }) {
+    const dir = repo(files);
     // Unix socket paths are short on macOS: keep the box home under /tmp.
     const home = fs.mkdtempSync("/tmp/vsb-");
     dirs.push(home);
@@ -242,12 +244,18 @@ describe("run links", () => {
       state, head: null, delivered: null, argv: ["sh", "-c", script], script: null, env: {},
       needs: { ...requirementsFor([{ setup, include: [] }], null), node: process.versions.node },
     };
-    return { home, request, worktree: path.join(home, "wt") };
+    const advance = (changed: Record<string, string>) => {
+      for (const [file, body] of Object.entries(changed)) write(dir, file, body);
+      execFileSync("git", ["commit", "-q", "-a", "-m", "next"], { cwd: dir });
+      execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir });
+      return git(dir, "rev-parse", "HEAD");
+    };
+    return { home, request, worktree: path.join(home, "wt"), advance };
   }
 
-  function link(home: string, runId: string, fresh: boolean, acknowledge = true) {
+  function link(home: string, runId: string, fresh: boolean, acknowledge = true, env: NodeJS.ProcessEnv = {}) {
     const child = spawn(process.execPath, [BOX, "run", runId, ...(fresh ? ["new"] : [])], {
-      env: { ...process.env, HOME: home, VS_LEASE_MS: "5000" }, stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, HOME: home, VS_LEASE_MS: "5000", ...env }, stdio: ["pipe", "pipe", "pipe"],
     });
     const lines: (Numbered<FromBox> | Link)[] = [];
     child.stdout.on("data", lineReader((line) => lines.push(decodeFromBox(line))));
@@ -263,8 +271,8 @@ describe("run links", () => {
   }
 
   /** A first link that starts `request` as `runId` and, like the client, acknowledges the run. */
-  async function startRun(home: string, runId: string, request: RunRequest, acknowledge = true) {
-    const first = link(home, runId, true, acknowledge);
+  async function startRun(home: string, runId: string, request: RunRequest, acknowledge = true, env: NodeJS.ProcessEnv = {}) {
+    const first = link(home, runId, true, acknowledge, env);
     first.send({ t: "hello", seen: 0 });
     first.send({ t: "start", run: request }, 1);
     if (acknowledge) {
@@ -352,30 +360,32 @@ describe("run links", () => {
     expect(outs).toContain(next!.ref);
   }, 300_000);
 
-  /** Runs `request` to its exit as `runId`, says bye, and returns its record and [remote] lines. */
-  async function finish(home: string, runId: string, request: RunRequest) {
-    const run = await startRun(home, runId, request);
+  /** Runs `request` to its exit as `runId`, says bye, and returns its record, output and [remote] lines. */
+  async function finish(home: string, runId: string, request: RunRequest, env: NodeJS.ProcessEnv = {}) {
+    const run = await startRun(home, runId, request, true, env);
     const exit = await until(() => run.find("exit"), "the exit frame");
     run.send({ t: "bye" }, 2);
     await run.closed;
-    return { record: exit.frame.t === "exit" ? exit.frame.record : null, err: text(run.frames(), "err") };
+    return { record: exit.frame.t === "exit" ? exit.frame.record : null, out: text(run.frames()), err: text(run.frames(), "err") };
   }
 
-  it("shares spec results between worktrees of a repository through the box's depot, from a failed run too", async () => {
+  it("shares spec results between worktrees of a repository through the box's depot, from a failed run too, and takes a result a worktree made again", async () => {
     const { home, request } = boxFor("true");
     const hex = "0123456789abcdef01234567";
     const simulate = `simulate-${hex}.json.zst`;
     const action = `action-${hex}.json.zst`;
-    const writes = `mkdir -p .spec-cache/formal && echo s > .spec-cache/${simulate} && echo a > .spec-cache/formal/${action} && echo t > .spec-cache/${simulate}.tmp-1 && exit 1`;
+    const writes = `mkdir -p .spec-cache/formal apps/old/.spec-cache && echo s > .spec-cache/${simulate} && echo a > .spec-cache/formal/${action} && echo o > apps/old/.spec-cache/${action} && echo t > .spec-cache/${simulate}.tmp-1 && exit 1`;
     const first = await finish(home, "spec-1", { ...request, argv: ["sh", "-c", writes] });
-    expect(first.record).toMatchObject({ exitCode: 1, warm: { seeded: 0, harvested: 2, store: "linked" } });
+    expect(first.record).toMatchObject({ exitCode: 1, warm: { seeded: 0, harvested: 3, store: "linked" } });
     const pool = path.join(home, ".vibestack-depot", "spec", "r");
-    expect([fs.readdirSync(path.join(pool, ".spec-cache")), fs.readdirSync(path.join(pool, ".spec-cache~formal"))]).toEqual([[simulate], [action]]);
+    const pooled = () => [".spec-cache", ".spec-cache~formal", "apps~old~.spec-cache"].map((slug) => fs.readdirSync(path.join(pool, slug)));
+    expect(pooled()).toEqual([[simulate], [action], [action]]);
 
-    const other = { ...request, key: "k2", worktree: path.join(home, "wt2"), argv: ["sh", "-c", `test -f .spec-cache/${simulate} && test -f .spec-cache/formal/${action}`] };
-    const second = await finish(home, "spec-2", other);
-    expect(second.record).toMatchObject({ exitCode: 0, warm: { seeded: 2, harvested: 0 } });
-    expect(second.err).toContain("[remote] warm: 2 spec results seeded, 0 new shared");
+    const again = `test -f .spec-cache/${simulate} && test -f .spec-cache/formal/${action} && test ! -e apps && echo recomputed > made && mv made .spec-cache/${simulate}`;
+    const second = await finish(home, "spec-2", { ...request, key: "k2", worktree: path.join(home, "wt2"), argv: ["sh", "-c", again] });
+    expect(second.record).toMatchObject({ exitCode: 0, warm: { seeded: 2, harvested: 1 } });
+    expect(second.err).toContain("[remote] warm: 2 spec results seeded, 1 new shared");
+    expect([pooled(), read(pool, `.spec-cache/${simulate}`)]).toEqual([[[simulate], [action], [action]], "recomputed\n"]);
   }, 300_000);
 
   it("runs only the setup steps a worktree has not run, and provision only when it is due", async () => {
@@ -494,7 +504,7 @@ describe("depot", () => {
     }
   });
 
-  it("keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own", () => {
+  it("keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own until one does", () => {
     const box = fs.mkdtempSync("/tmp/vsd-");
     dirs.push(box);
     const home = path.join(box, "Users", "me");
@@ -504,18 +514,86 @@ describe("depot", () => {
     write(box, "blocked", "");
     expect(openDepot(path.join(box, "blocked"), worktree, path.join(box, "own"))).toEqual({ root: path.join(box, "own", "depot"), store: "linked" });
     expect(fs.readdirSync(path.dirname(worktree))).toEqual(["wt"]);
+    fs.rmSync(path.join(box, "blocked"));
+    expect(openDepot(path.join(box, "blocked"), worktree, path.join(box, "own"))).toEqual({ root: path.join(box, "blocked", ".vibestack-depot"), store: "linked" });
   });
 
-  it("forgets pool entries and Turbo artifacts nobody touched for long, at most once a day", async () => {
+  it("forgets pool entries and Turbo artifacts nobody touched for long and the oldest past a cap, once a day, and again after a pass that was cut short", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-depot-"));
     dirs.push(root);
     const paths = depotPaths({ root, store: "linked" }, "r");
-    const old = new Date(Date.now() - 40 * 24 * 60 * 60_000);
-    for (const file of [".spec-cache/action-old.json.zst", ".spec-cache/action-new.json.zst", "ledger.json"]) write(paths.pool, file, "x");
-    write(paths.turbo, "old.tar.zst", "x");
-    for (const file of [path.join(paths.pool, ".spec-cache/action-old.json.zst"), path.join(paths.pool, "ledger.json"), path.join(paths.turbo, "old.tar.zst")]) fs.utimesSync(file, old, old);
-    expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 2 });
-    expect([fs.readdirSync(path.join(paths.pool, ".spec-cache")), fs.readdirSync(paths.turbo), fs.existsSync(paths.ledger)]).toEqual([["action-new.json.zst"], [], true]);
+    const GB = 1024 ** 3;
+    const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000);
+    const put = (dir: string, file: string, bytes: number, age: Date) => {
+      write(dir, file, "x");
+      fs.truncateSync(path.join(dir, file), bytes);
+      fs.utimesSync(path.join(dir, file), age, age);
+    };
+    put(paths.pool, ".spec-cache/action-old.json.zst", 1, ago(40 * 24));
+    put(paths.pool, ".spec-cache/action-new.json.zst", 1, ago(0));
+    put(paths.pool, ".spec-cache/action-big.json.zst", 3 * GB, ago(1));
+    put(paths.pool, ".spec-cache/action-bigger.json.zst", 3 * GB, ago(2));
+    put(paths.pool, "ledger.json", 1, ago(40 * 24));
+    put(paths.turbo, "old.tar.zst", 1, ago(40 * 24));
+    for (const [hours, name] of ["a", "b", "c"].entries()) put(paths.turbo, `${name}.tar.zst`, 3 * GB, ago(hours + 1));
+    const left = () => [fs.readdirSync(path.join(paths.pool, ".spec-cache")), fs.readdirSync(paths.turbo), fs.existsSync(paths.ledger)];
+    const before = left();
+    expect([await gcDepot(root, Date.now(), 0), left()]).toEqual([{ freedBytes: 0, finished: false }, before]);
+    expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 2 + 6 * GB, finished: true });
+    expect(left()).toEqual([["action-big.json.zst", "action-new.json.zst"], ["a.tar.zst", "b.tar.zst"], true]);
     expect(await gcDepot(root, Date.now())).toBeNull();
+  });
+
+  it("copies spec results where the depot is on another device, whole and with their times, and takes none back that it forgot", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-copied-"));
+    dirs.push(root);
+    const paths = depotPaths({ root: path.join(root, "depot"), store: "copied" }, "r");
+    const entry = ".spec-cache/action-0123456789abcdef01234567.json.zst";
+    const forgotten = ".spec-cache/action-fedcba9876543210fedcba98.json.zst";
+    const [one, two] = [path.join(root, "wt1"), path.join(root, "wt2")];
+    write(one, entry, "result");
+    write(one, forgotten, "old");
+    const wholeSecond = (ms: number) => new Date(Math.floor(ms / 1000) * 1000);
+    const [longAgo, justNow, used] = [wholeSecond(Date.now() - 40 * 24 * 60 * 60_000), wholeSecond(Date.now() - 5000), wholeSecond(Date.now() + 60_000)];
+    fs.utimesSync(path.join(one, forgotten), longAgo, longAgo);
+    fs.utimesSync(path.join(one, entry), justNow, justNow);
+    const seen = (dir: string) => { const stat = fs.statSync(path.join(dir, entry)); return { text: read(dir, entry), links: stat.nlink, at: stat.mtimeMs }; };
+    const made = seen(one);
+
+    expect([await harvest(paths, one, "copied"), await harvest(paths, one, "copied")]).toEqual([1, 0]);
+    expect([seen(paths.pool), fs.readdirSync(path.join(paths.pool, ".spec-cache"))]).toEqual([made, [path.basename(entry)]]);
+    fs.mkdirSync(two);
+    expect([seedPool(paths.pool, two, "copied"), seedPool(paths.pool, two, "copied")]).toEqual([1, 0]);
+    expect([seen(two), fs.readdirSync(path.join(two, ".spec-cache"))]).toEqual([made, [path.basename(entry)]]);
+
+    fs.utimesSync(path.join(two, entry), used, used);
+    expect([await harvest(paths, two, "copied"), seen(paths.pool).at]).toEqual([0, used.getTime()]);
+    expect((JSON.parse(read(paths.pool, "ledger.json")) as Ledger).fresh).toEqual([`.spec-cache/${path.basename(entry)}`]);
+  });
+
+  it("shares what a command has computed while it still runs, so a run that is killed later loses none of it", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-around-"));
+    dirs.push(root);
+    const depot = { root: path.join(root, "depot"), store: "linked" } as const;
+    const worktree = path.join(root, "wt");
+    const entry = "action-0123456789abcdef01234567.json.zst";
+    let exit: () => void = () => undefined;
+    const said: string[] = [];
+    const warming = around({ depot, repoKey: "r", worktree, node: BOX_NODE, packs: null, seeded: 0, say: (line) => said.push(line) }, { exited: new Promise<void>((resolve) => { exit = resolve; }) }, 20);
+    write(worktree, `.spec-cache/${entry}`, "result");
+    await until(() => (fs.existsSync(path.join(depotPaths(depot, "r").pool, ".spec-cache", entry)) ? true : undefined), "the entry to reach the pool", 30_000);
+    exit();
+    expect(await warming.report).toEqual({ seeded: 0, harvested: 1, pulled: 0, pulledBytes: 0, pushed: 0, pushedBytes: 0, rejected: 0, store: "linked" });
+    await warming.shared;
+    expect(said).toEqual(["[remote] warm: 0 spec results seeded, 1 new shared\n"]);
+  });
+
+  it("keeps the ledger an exchange returned, with the results harvested while it ran", () => {
+    const ref = (sha256: string) => ({ sha256, bytes: 1, entries: 1, at: "2026-12-01T00:00:00Z" });
+    const before: Ledger = { imported: { old: "2026-10-01T00:00:00Z", kept: "2026-12-01T00:00:00Z" }, published: [ref("a"), ref("b")], fresh: ["s/sent", "s/left"] };
+    const returned: Ledger = { imported: { kept: "2026-12-01T00:00:00Z", a: "2026-12-02T00:00:00Z" }, published: [ref("b"), ref("c")], fresh: ["s/left", "s/recalled"] };
+    const now: Ledger = { ...before, fresh: ["s/sent", "s/left", "s/harvested"] };
+    expect(ledgerAfter(before, returned, now)).toEqual({ imported: returned.imported, published: returned.published, fresh: ["s/left", "s/recalled", "s/harvested"] });
+    expect(ledgerAfter(emptyLedger, emptyLedger, emptyLedger)).toEqual(emptyLedger);
   });
 });
