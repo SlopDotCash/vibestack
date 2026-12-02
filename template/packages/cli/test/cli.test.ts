@@ -62,7 +62,7 @@ interface HmrMessage {
   readonly type: string;
   readonly event?: string;
   readonly data?: { readonly css?: string };
-  readonly updates?: readonly { readonly path: string }[];
+  readonly updates?: readonly { readonly path: string; readonly acceptedPath?: string }[];
 }
 
 function nextHmrMessage(socket: WebSocket, matches: (message: HmrMessage) => boolean): Promise<HmrMessage> {
@@ -669,7 +669,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update of its entry and not a reload, and a broken tokens.json shows as an error until it is fixed", async () => {
+  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the app keeps what its components hold and the page does not reload, and a broken tokens.json shows as an error until it is fixed", async () => {
     const { root, app, tokens } = scratchApp();
     const { createServer } = await import("vite");
     const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
@@ -709,7 +709,8 @@ describe("project CLI", () => {
       expect(loaded.map((response) => response.status)).toEqual([200, 200, 200]);
       const rewired = nextHmrMessage(socket, (message) => message.type === "full-reload" || message.updates?.some((update) => update.path === "/src/main.tsx") === true);
       fs.appendFileSync(path.join(app, "src/greeter.vibe"), "\n");
-      expect((await rewired).type).toBe("update");
+      expect((await rewired).updates?.filter((update) => update.path.endsWith(".tsx")).map((update) => `${update.path} takes ${update.acceptedPath ?? ""}`).sort())
+        .toEqual(["/src/App.tsx takes /src/App.tsx", "/src/main.tsx takes /src/greeter.vibe"]);
 
       const refused = nextHmrMessage(socket, (message) => message.type === "error");
       fs.writeFileSync(tokens, "{");

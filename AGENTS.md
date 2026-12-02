@@ -72,9 +72,10 @@ The spec format, naming rules and everything the tools accept are in
   `--android` runs `adb reverse` and opens it in Chrome in an Android
   emulator. That was checked in a simulator and an
   emulator, never on a phone: there a saved `.tsx` edit or design token
-  reaches the page as a hot update that keeps what was typed, and a saved
-  `.vibe` edit as a hot update of `src/main.tsx` that does not reload the
-  page and resets the state its components held.
+  reaches the page as a hot update that keeps what was typed. A saved
+  `.vibe` edit reaches it as a hot update that `src/main.tsx` takes without
+  running again, so the page neither reloads nor loses what was typed; that
+  was checked in desktop Chromium, not yet in a simulator or emulator.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add
