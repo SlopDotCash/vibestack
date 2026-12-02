@@ -102,7 +102,7 @@ execFileSync(
 
 const distFiles = collectFiles(stageDist);
 distFiles.set(path.join("proof", "lib.dfy"), path.join(srcDir, "proof/lib.dfy"));
-distFiles.set("conformance.ts", path.join(srcDir, "conformance.ts"));
+for (const source of ["conformance.ts", "machine.ts"]) distFiles.set(source, path.join(srcDir, source));
 for (const asset of ["bootstrap.sh", "shim.sh"]) distFiles.set(path.join("remote", asset), path.join(srcDir, "remote", asset));
 for (const [rel, srcPath] of collectFiles(path.join(srcDir, "std"))) {
   distFiles.set(path.join("std", rel), srcPath);
