@@ -482,6 +482,13 @@ function runPnpmAsync(args: readonly string[], cwd: string): Promise<number> {
   });
 }
 
+/** Make the project a git repository, unless it is already inside one or there is no git, so the install's `vibestack link` gives it the worktree hook. */
+function initRepository(targetDir: string): void {
+  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: targetDir, stdio: "ignore" });
+  if (inside.error || inside.status === 0) return;
+  spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" });
+}
+
 async function installAndSetup(targetDir: string): Promise<void> {
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
   const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
@@ -623,6 +630,7 @@ async function main(): Promise<void> {
       validateTargetDir(command.targetDir);
       await populateTarget(command.source, packageRoot, pkgVersion, command.targetDir);
       applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
+      initRepository(command.targetDir);
       if (command.install) {
         await installAndSetup(command.targetDir);
       }

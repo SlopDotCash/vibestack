@@ -91,6 +91,7 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(fs.existsSync(path.join(target, "apps/app/.gitignore"))).toBe(true);
     expect(fs.existsSync(path.join(target, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(target, "packages/cli/src/main.ts"))).toBe(true);
+    expect(fs.statSync(path.join(target, ".git")).isDirectory()).toBe(true);
     const [cliStatus, cliHelp] = await Promise.all([
       runNode([path.join(target, "packages/cli/src/main.ts"), "status", "--json"], target),
       runNode([path.join(target, "packages/cli/src/main.ts"), "--help"], target),
@@ -134,6 +135,7 @@ describe.concurrent("create-vibestack CLI", () => {
   }));
 
   test("scaffolds an example from monorepo sibling and pins vibestack version", () => withTempDir(async (cwd) => {
+    await execFileAsync("git", ["init", "--quiet"], { cwd });
     await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
@@ -142,6 +144,7 @@ describe.concurrent("create-vibestack CLI", () => {
     });
     expect(fs.existsSync(path.join(target, "pnpm-lock.yaml"))).toBe(false);
     expect(fs.existsSync(path.join(target, "spec/index.md"))).toBe(true);
+    expect(fs.existsSync(path.join(target, ".git"))).toBe(false);
   }));
 
   test("refuses non-empty target directory and unknown options", () => withTempDir(async (cwd) => {

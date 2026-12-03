@@ -8,6 +8,9 @@ Create a new [Vibestack](https://github.com/lalalune/vibestack) project from the
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
 ```
 
+It runs `git init` in the new project unless the project is already inside a git repository, so the install's
+`vibestack link` gives it the hook that registers each `git worktree add`.
+
 ### Options
 
 | Flag | Description |
