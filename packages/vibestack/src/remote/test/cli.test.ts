@@ -48,8 +48,11 @@ describe("withShellBlock", () => {
       fs.writeFileSync(path.join(home, ".zshenv"), once);
       fs.writeFileSync(path.join(home, ".bash_profile"), once);
       const env = { HOME: home, PATH: "/usr/bin:/bin" };
+      // zsh is checked where it is installed (macOS, this repository's agents); bash everywhere, CI included.
+      const shells = [["zsh", "-c"], ["zsh", "-lc"], ["bash", "-lc"]].filter(([shell]) => spawnSync("sh", ["-c", `command -v ${shell}`]).status === 0);
+      expect(shells.map(([shell]) => shell)).toContain("bash");
       const said = (shell: string, flag: string) => spawnSync(shell, [flag, `export PATH="${nvm}:$PATH"; pnpm run x`], { env, encoding: "utf8" }).stdout.trim();
-      expect([said("zsh", "-c"), said("zsh", "-lc"), said("bash", "-lc")]).toEqual(["shim run x", "shim run x", "shim run x"]);
+      expect(shells.map(([shell, flag]) => said(shell!, flag!))).toEqual(shells.map(() => "shim run x"));
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
