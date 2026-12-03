@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { depotPaths, type Depot } from "./depot.ts";
 import { withLock } from "./lock.ts";
+import { pnpmSubcommand } from "./project.ts";
 import { expandInclude } from "./tree.ts";
 import type { RunRequest } from "./wire.ts";
 
@@ -27,6 +28,8 @@ const RETRY_MS = 20_000;
 /** Lockfile digests a provision record remembers, so worktrees on different lockfiles do not reprovision each other. */
 const PROVISION_LOCKS = 32;
 const LOCKFILE = /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/;
+/** Besides the lockfiles, what decides what an install installs: manifests, workspace and registry settings, hooks and patches. */
+const INSTALL_INPUT = /(?:^|\/)(?:package\.json|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\.cjs|\.yarnrc\.yml)$|(?:^|\/)patches\//;
 const BOOTSTRAP = path.join(import.meta.dirname, "bootstrap.sh");
 const RESTORE_WAIT_MS = 10 * 60_000;
 const RESTORE_POLL_MS = 3_000;
@@ -196,27 +199,38 @@ export async function restored(
 }
 
 /**
- * Digests of names and contents, files inside submodules included: `setup` of the setup inputs, `provision` of the
- * lockfiles among them and of the provision inputs, which decide what provision installs.
+ * Digests of names and contents, files inside submodules included: `setup` of the setup inputs, `install` of the
+ * ones among them that decide what a package install installs, and `provision` of the lockfiles among them and of
+ * the provision inputs, which decide what provision installs.
  */
-function inputDigests(worktree: string, setupInputs: readonly string[], provisionInputs: readonly string[]): { readonly setup: string; readonly provision: string } {
+function inputDigests(worktree: string, setupInputs: readonly string[], provisionInputs: readonly string[]): { readonly setup: string; readonly install: string; readonly provision: string } {
   const setup = createHash("sha256");
+  const install = createHash("sha256");
   const provision = createHash("sha256");
   const add = (hash: ReturnType<typeof createHash>, file: string, body: Buffer) => hash.update(file).update("\0").update(body).update("\0");
   const among = (file: string, globs: readonly string[]) => globs.some((glob) => path.matchesGlob(file, glob));
   for (const file of expandInclude(worktree, [...setupInputs, ...provisionInputs], { submodules: true })) {
     const body = fs.readFileSync(path.join(worktree, file));
     if (among(file, setupInputs)) add(setup, file, body);
+    if ((LOCKFILE.test(file) || INSTALL_INPUT.test(file)) && among(file, setupInputs)) add(install, file, body);
     if ((LOCKFILE.test(file) && among(file, setupInputs)) || among(file, provisionInputs)) add(provision, file, body);
   }
-  return { setup: setup.digest("hex").slice(0, 24), provision: provision.digest("hex").slice(0, 24) };
+  return { setup: setup.digest("hex").slice(0, 24), install: install.digest("hex").slice(0, 24), provision: provision.digest("hex").slice(0, 24) };
+}
+
+/** A setup step that only installs packages (`pnpm --dir tools install --frozen-lockfile`): it runs again when what it installs changes, not on every edit of a setup input. */
+function installsPackages(command: string): boolean {
+  if (/[;&|<>`$()]/.test(command)) return false;
+  const [tool, ...args] = command.trim().split(/\s+/);
+  if (tool === "pnpm") return ["install", "i"].includes(pnpmSubcommand(args).name ?? "");
+  return (tool === "npm" && ["ci", "install", "i"].includes(args[0] ?? "")) || (tool === "yarn" && (args.length === 0 || args[0] === "install"));
 }
 
 const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "") && ["install", "i", "add", "remove", "rm", "update", "up"].includes(argv[1] ?? "");
 
 export type PreparePhase = "setup" | "provision" | "start";
 /** The command list that stopped a run before its command, and its exit code. */
-export interface PrepareFailure { readonly phase: PreparePhase; readonly code: number }
+export interface PrepareFailure { readonly phase: PreparePhase; readonly command: string; readonly code: number }
 
 export interface PrepareWant {
   readonly run: RunRequest;
@@ -254,7 +268,7 @@ export async function prepare(want: PrepareWant): Promise<PrepareFailure | null>
   return withLock(path.join(stateDir, "lock"), async () => {
     await withLock(paths.storeLock, () => undefined);
     const digests = inputDigests(worktree, needs.setupInputs, needs.provisionInputs);
-    const wanted: SetupRecord = { epoch: digest(needs.node, paths.store), steps: needs.setup.map((command) => ({ command, inputs: digests.setup })) };
+    const wanted: SetupRecord = { epoch: digest(needs.node, paths.store), steps: needs.setup.map((command) => ({ command, inputs: installsPackages(command) ? digests.install : digests.setup })) };
     const installed = fs.existsSync(path.join(worktree, "node_modules")) || !fs.existsSync(path.join(worktree, "package.json"));
     const recorded = readJson(file, parseSetup);
     const plan = planSetup(recorded, wanted, installed);
@@ -263,7 +277,7 @@ export async function prepare(want: PrepareWant): Promise<PrepareFailure | null>
       for (const [i, step] of plan.run.entries()) {
         want.phase("setup", step.command);
         const code = await want.shell(step.command);
-        if (code !== 0) return { phase: "setup", code };
+        if (code !== 0) return { phase: "setup", command: step.command, code };
         writeJson(file, { epoch: wanted.epoch, steps: wanted.steps.slice(0, plan.keep + i + 1) } satisfies SetupRecord);
       }
       return null;
@@ -291,7 +305,7 @@ async function provisionIfDue(want: PrepareWant, inputs: string): Promise<Prepar
       for (const command of provision) {
         want.phase("provision", command);
         const code = await patiently(want, "provision", command);
-        if (code !== 0) return { phase: "provision", code };
+        if (code !== 0) return { phase: "provision", command, code };
       }
       const earlier = recorded?.commands === commands ? recorded.locks.filter((seen) => seen !== inputs) : [];
       writeJson(file, { commands, locks: [inputs, ...earlier].slice(0, PROVISION_LOCKS), tools: toolFingerprint(cache), at: new Date().toISOString() } satisfies ProvisionRecord);
@@ -313,7 +327,7 @@ async function startIfDue(want: PrepareWant): Promise<PrepareFailure | null> {
   for (const command of start) {
     want.phase("start", command);
     const code = await patiently(want, "start", command);
-    if (code !== 0) return { phase: "start", code };
+    if (code !== 0) return { phase: "start", command, code };
   }
   fs.writeFileSync(file, mark);
   return null;

@@ -1312,7 +1312,7 @@ async function serve(session: Session) {
     const outOfMemory = sliceOomKills() > killedBefore;
     say(outOfMemory
       ? `[remote] ${unprepared.phase} ran out of memory at its ${gb(setupLimit)} GB limit (exit ${unprepared.code}); raise remote.memoryGb, or the memoryGb of the project's largest command, in vibestack.json\n`
-      : `[remote] ${unprepared.phase} failed with exit ${unprepared.code}\n`);
+      : `[remote] ${unprepared.phase} failed with exit ${unprepared.code}: \`${unprepared.command}\`, a command of remote.${unprepared.phase} in vibestack.json, whose output is above\n`);
     send({ t: "exit", record: record("failed", unprepared.code) });
     return;
   }

@@ -317,8 +317,12 @@ describe("project", () => {
     expect(route("pnpm", ["cli", "status"], needs)).toEqual({ where: "remote", argv: ["pnpm", "cli", "status"], script: "cli" });
   });
 
-  it("has vsr answer runs, attach and cancel about this worktree's runs itself, and run anything else on the box", () => {
+  it("has vsr answer status, help, runs, attach and cancel about this worktree's box and runs itself, and run anything else on the box", () => {
     const needs = (script: string | null): Requirements => requirementsFor([], script);
+    expect([[], ["--help"], ["-h"], ["help"], ["status"]].map((args) => route("vsr", args, needs))).toEqual([
+      { where: "runner", command: "help", args: [] }, { where: "runner", command: "help", args: [] }, { where: "runner", command: "help", args: [] },
+      { where: "runner", command: "help", args: [] }, { where: "runner", command: "status", args: [] },
+    ]);
     expect(route("vsr", ["runs"], needs)).toEqual({ where: "runner", command: "runs", args: [] });
     expect(route("vsr", ["attach", "r8k2f1", "--tail", "200"], needs)).toEqual({ where: "runner", command: "attach", args: ["r8k2f1", "--tail", "200"] });
     expect(route("vsr", ["cancel"], needs)).toEqual({ where: "runner", command: "cancel", args: [] });
@@ -1049,8 +1053,9 @@ describe("run links", () => {
     const needs = (setup: string[], provision: string[], start = [says("S")]): Requirements => ({ ...request.needs, setupInputs: ["pnpm-lock.yaml", "src/**"], setup, provision, start });
     const ran: string[] = [];
     let state = request.state;
+    let env: NodeJS.ProcessEnv = {};
     const next = async (id: string, setup: string[], provision: string, expected: string[], start?: string[]) => {
-      const done = await finish(home, id, { ...request, state, needs: needs(setup, provision.includes(" ") ? [provision] : [says(provision)], start) });
+      const done = await finish(home, id, { ...request, state, needs: needs(setup, provision.includes(" ") ? [provision] : [says(provision)], start) }, env);
       ran.push(...expected);
       expect({ id, log: lines(log) }).toEqual({ id, log: ran });
       return done;
@@ -1074,7 +1079,7 @@ describe("run links", () => {
     state = advance({ "pnpm-lock.yaml": "bad\n" });
     const failed = await next("setup-10", [install, says("B")], "P2", ["A bad"]);
     expect(failed.record).toMatchObject({ outcome: "failed", exitCode: 1 });
-    expect(failed.err).toContain("[remote] setup failed with exit 1");
+    expect(failed.err).toContain(`[remote] setup failed with exit 1: \`${install}\``);
     state = advance({ "pnpm-lock.yaml": "v2\n" });
     await next("setup-11", [install, says("B")], "P2", ["A v2", "B", "S"]);
 
@@ -1086,15 +1091,28 @@ describe("run links", () => {
     expect((await next("setup-13", [install, says("B"), tools], doctor, ["T", "D"])).record).toMatchObject({ outcome: "exited", exitCode: 0 });
     expect(fs.existsSync(path.join(worktree, "tools-installed"))).toBe(true);
     const unprovisioned = await next("setup-14", [install, says("B"), tools], "exit 7", []);
-    expect([unprovisioned.record?.exitCode, unprovisioned.err]).toEqual([7, expect.stringContaining("[remote] provision failed with exit 7")]);
+    expect([unprovisioned.record?.exitCode, unprovisioned.err]).toEqual([7, expect.stringContaining("[remote] provision failed with exit 7: `exit 7`")]);
     const unstarted = await next("setup-15", [install, says("B"), tools], doctor, [], ["exit 9"]);
-    expect([unstarted.record?.exitCode, unstarted.err]).toEqual([9, expect.stringContaining("[remote] start failed with exit 9")]);
+    expect([unstarted.record?.exitCode, unstarted.err]).toEqual([9, expect.stringContaining("[remote] start failed with exit 9: `exit 9`")]);
 
     const dafny = `mkdir -p "\${XDG_CACHE_HOME:-$HOME/.cache}/vibestack/dafny/4.11" && ${says("D")}`;
     await next("setup-16", [install, says("B"), tools], dafny, ["D"]);
     fs.rmSync(path.join(home, ".cache"), { recursive: true, force: true });
     anotherBoot();
     expect((await next("setup-17", [install, says("B"), tools], dafny, ["S"])).phases).toEqual(["provision: up to date", `start: ${says("S")}`]);
+
+    // A step that only installs packages runs again when what it installs changes, not on every edit of a setup input.
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-pnpm-"));
+    dirs.push(bin);
+    write(bin, "pnpm", `#!/bin/sh\necho "I $*" >> ${log}\n`);
+    fs.chmodSync(path.join(bin, "pnpm"), 0o755);
+    env = { PATH: `${bin}:${process.env.PATH}` };
+    const pnpmInstall = "pnpm --dir . install --frozen-lockfile";
+    await next("setup-18", [pnpmInstall, says("B")], dafny, ["I --dir . install --frozen-lockfile", "B"]);
+    state = advance({ "src/a.ts": "3\n" });
+    await next("setup-19", [pnpmInstall, says("B")], dafny, ["B"]);
+    state = advance({ "pnpm-lock.yaml": "v3\n" });
+    await next("setup-20", [pnpmInstall, says("B")], dafny, ["I --dir . install --frozen-lockfile", "B", "D"]);
   }, 900_000);
 
   it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot, once with whether the box is shutting down", async () => {
