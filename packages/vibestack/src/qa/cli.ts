@@ -26,9 +26,9 @@ export const QA_USAGE = `usage: vibestack qa <command> [options]
 
 Story-driven cached QA engine keyed to spec/**/*.md stories.
 
-  plan [--changed] [--base <ref>] [--story <query>] [--all] [--branch <name>] [--json]
+  plan [--changed] [--base <ref>] [--story <query>] [--all] [--branch <name>] [--summary] [--json]
       Show per-story QA cache status (cached, stale, failed, new, uncovered) and
-      which stories/tests would run.
+      which stories/tests would run. Use --summary for compact output without the full stories array.
 
   run [--changed] [--base <ref>] [--story <query>] [--all] [--no-cache] [--branch <name>] [--json]
       Execute Vitest only on test files linked to selected non-cached stories,
@@ -38,7 +38,7 @@ Story-driven cached QA engine keyed to spec/**/*.md stories.
   record --story <id-or-query> --status <pass|fail> [--evidence <path>] [--note <text>] [--branch <name>] [--json]
       Record an exploratory or visual QA receipt keyed to the story's current fingerprint.
 
-  status [--branch <name>] [--json]
+  status [--branch <name>] [--summary] [--json]
       Show story coverage and cache hit/stale/failed/new/uncovered breakdown.
 
   clean [--json]
@@ -46,6 +46,7 @@ Story-driven cached QA engine keyed to spec/**/*.md stories.
 
 interface ParsedFlags {
   json: boolean;
+  summary: boolean;
   changed?: boolean;
   all: boolean;
   noCache: boolean;
@@ -59,7 +60,7 @@ interface ParsedFlags {
 }
 
 function parseFlags(args: readonly string[]): ParsedFlags {
-  const out: ParsedFlags = { json: false, all: false, noCache: false, positionals: [] };
+  const out: ParsedFlags = { json: false, summary: false, all: false, noCache: false, positionals: [] };
   const takeValue = (flag: string, index: number): [string, number] => {
     const value = args[index + 1];
     if (value === undefined || value.startsWith("--")) {
@@ -75,6 +76,7 @@ function parseFlags(args: readonly string[]): ParsedFlags {
       break;
     }
     if (arg === "--json") out.json = true;
+    else if (arg === "--summary") out.summary = true;
     else if (arg === "--changed") out.changed = true;
     else if (arg === "--all") out.all = true;
     else if (arg === "--no-cache") out.noCache = true;
@@ -226,8 +228,8 @@ function summarizeStoryForJson(entry: QaPlanEntry) {
   };
 }
 
-function serializePlan(plan: QaPlan) {
-  return {
+function serializePlan(plan: QaPlan, compact = false) {
+  const base = {
     root: plan.root,
     branch: plan.branch,
     defaultBranch: plan.defaultBranch,
@@ -235,19 +237,30 @@ function serializePlan(plan: QaPlan) {
     unmappedChangedFiles: plan.unmappedChangedFiles,
     summary: plan.summary,
     selectedTestFiles: plan.selectedTestFiles,
+  };
+  if (compact) {
+    return {
+      ...base,
+      selectedStoryIds: plan.selectedStories.map((entry) => entry.story.id),
+    };
+  }
+  return {
+    ...base,
     stories: plan.stories.map(summarizeStoryForJson),
   };
 }
 
-function formatPlanText(plan: QaPlan, title: string): string {
+function formatPlanText(plan: QaPlan, title: string, compact = false): string {
   const { summary } = plan;
   const lines = [
     `${title} (branch: ${plan.branch})`,
     `  stories: ${summary.total} total | ${summary.cached} cached | ${summary.stale} stale | ${summary.failed} failed | ${summary.new} new | ${summary.uncovered} uncovered`,
   ];
-  for (const entry of plan.stories) {
-    const marker = entry.selected ? "*" : " ";
-    lines.push(`  ${marker} [${entry.status.padEnd(9)}] ${entry.story.id} — ${entry.reason}`);
+  if (!compact) {
+    for (const entry of plan.stories) {
+      const marker = entry.selected ? "*" : " ";
+      lines.push(`  ${marker} [${entry.status.padEnd(9)}] ${entry.story.id} — ${entry.reason}`);
+    }
   }
   if (plan.selectedTestFiles.length) {
     lines.push(`  selected tests (${plan.selectedTestFiles.length}): ${plan.selectedTestFiles.join(", ")}`);
@@ -312,9 +325,9 @@ export async function runQaCommand(
         branch: flags.branch,
       });
       if (flags.json) {
-        out(`${JSON.stringify({ ok: true, ...serializePlan(plan) }, null, 2)}\n`);
+        out(`${JSON.stringify({ ok: true, ...serializePlan(plan, flags.summary) }, null, 2)}\n`);
       } else {
-        out(formatPlanText(plan, "qa plan"));
+        out(formatPlanText(plan, "qa plan", flags.summary));
       }
       return 0;
     }
@@ -326,12 +339,12 @@ export async function runQaCommand(
       const payload = {
         ok: true,
         coverage: { covered, uncovered, total: plan.stories.length },
-        ...serializePlan(plan),
+        ...serializePlan(plan, flags.summary),
       };
       if (flags.json) {
         out(`${JSON.stringify(payload, null, 2)}\n`);
       } else {
-        out(formatPlanText(plan, `qa status (${covered}/${plan.stories.length} stories covered)`));
+        out(formatPlanText(plan, `qa status (${covered}/${plan.stories.length} stories covered)`, flags.summary));
       }
       return 0;
     }

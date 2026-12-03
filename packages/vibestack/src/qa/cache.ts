@@ -34,6 +34,43 @@ export interface QaReceiptStore {
   branches: Record<string, Record<string, QaReceipt>>;
 }
 
+/** Per-call memoization state shared across stories in `planQa` (zero behavioral change). */
+export interface QaFingerprintMemo {
+  readonly root?: string;
+  readonly specs?: readonly Spec[];
+  readonly specsByFile: Map<string, Spec>;
+  readonly ownerRulesBySpec: Map<string, Map<string, Spec["rules"][number]>>;
+  readonly fileExists: Map<string, boolean>;
+  readonly realPaths: Map<string, string | null>;
+  readonly directImports: Map<string, readonly string[]>;
+  readonly closures: Map<string, { files: readonly string[]; codeChunk: string }>;
+  readonly fileDigests: Map<string, string>;
+  readonly emulators: Map<string, {
+    files: readonly string[];
+    chunk: string;
+  }>;
+}
+
+/** Create a fresh per-call memoization context for fingerprinting many stories against one snapshot. */
+export function createQaFingerprintMemo(specs?: readonly Spec[], root?: string): QaFingerprintMemo {
+  const specsByFile = new Map<string, Spec>();
+  if (specs) {
+    for (const spec of specs) specsByFile.set(spec.file, spec);
+  }
+  return {
+    ...(root ? { root: fs.realpathSync(path.resolve(root)) } : {}),
+    specs,
+    specsByFile,
+    ownerRulesBySpec: new Map(),
+    fileExists: new Map(),
+    realPaths: new Map(),
+    directImports: new Map(),
+    closures: new Map(),
+    fileDigests: new Map(),
+    emulators: new Map(),
+  };
+}
+
 export interface StoryFingerprintOptions {
   /** Maximum local relative import hops from citing files (default: 4). */
   maxImportDepth?: number;
@@ -41,6 +78,8 @@ export interface StoryFingerprintOptions {
   emulatorManifest?: string;
   /** Optional pre-parsed specs to avoid reparsing when planning many stories. */
   specs?: readonly Spec[];
+  /** Optional per-call memoization cache shared across stories in a single `planQa` pass. */
+  memo?: QaFingerprintMemo;
 }
 
 export interface StoryFingerprintResult {
@@ -127,7 +166,7 @@ const IMPORT_SUFFIXES = [
   "/index.vibe",
 ];
 
-const RELATIVE_FROM_IMPORT_RE = /\b(?:import|export)\s+(?:type\s+)?[^;"']*?\s+from\s+(["'])(\.\.?\/[^"'\r\n]+)\1/g;
+const RELATIVE_FROM_IMPORT_RE = /\b(?:import|export)\s+(?:type\s+)?[^;"'=(]*?\s+from\s+(["'])(\.\.?\/[^"'\r\n]+)\1/g;
 const RELATIVE_SIDE_EFFECT_IMPORT_RE = /\bimport\s+(["'])(\.\.?\/[^"'\r\n]+)\1/g;
 const RELATIVE_CALL_IMPORT_RE = /\b(?:import|require)\s*\(\s*(["'])(\.\.?\/[^"'\r\n]+)\1/g;
 const SCANNABLE_CODE_FILE = /\.(?:[cm]?[jt]sx?|vibex?)$/;
@@ -180,10 +219,18 @@ function gitRun(cwd: string, args: string[]): string | undefined {
   return res.stdout;
 }
 
-/** Current git branch name, or `"default"` when outside a git repo or detached without a branch name. */
+function envBranchFallback(): string {
+  const candidate =
+    process.env.VIBESTACK_REMOTE_BRANCH?.trim()
+    || process.env.GITHUB_HEAD_REF?.trim()
+    || process.env.GITHUB_REF_NAME?.trim();
+  return candidate || "default";
+}
+
+/** Current git branch name, falling back to remote/CI env vars or `"default"` when outside a git repo or detached. */
 export function getCurrentBranch(root: string): string {
   const gitTop = findGitTopLevel(root);
-  if (!gitTop) return "default";
+  if (!gitTop) return envBranchFallback();
   const gitDir = resolveGitDir(gitTop);
   if (gitDir) {
     const headFile = path.join(gitDir, "HEAD");
@@ -191,12 +238,12 @@ export function getCurrentBranch(root: string): string {
       try {
         const head = fs.readFileSync(headFile, "utf8").trim();
         if (head.startsWith("ref: refs/heads/")) return head.slice("ref: refs/heads/".length);
-        return "default";
+        return envBranchFallback();
       } catch { /* fall through to git CLI */ }
     }
   }
   const out = gitRun(gitTop, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim();
-  if (!out || out === "HEAD") return "default";
+  if (!out || out === "HEAD") return envBranchFallback();
   return out;
 }
 
@@ -281,12 +328,41 @@ export function getChangedFiles(root: string, baseRef?: string): string[] {
   return [...changed].sort();
 }
 
-function resolveLocalImport(root: string, fromAbs: string, specifier: string): string | undefined {
+function isFileMemo(filePath: string, memo: QaFingerprintMemo): boolean {
+  const cached = memo.fileExists.get(filePath);
+  if (cached !== undefined) return cached;
+  const result = isFile(filePath);
+  memo.fileExists.set(filePath, result);
+  return result;
+}
+
+function realPathMemo(filePath: string, memo: QaFingerprintMemo): string | null {
+  const cached = memo.realPaths.get(filePath);
+  if (cached !== undefined) return cached;
+  let result: string | null;
+  try {
+    result = fs.realpathSync(filePath);
+  } catch {
+    result = null;
+  }
+  memo.realPaths.set(filePath, result);
+  return result;
+}
+
+function fileDigestMemo(absPath: string, memo: QaFingerprintMemo): string {
+  const cached = memo.fileDigests.get(absPath);
+  if (cached !== undefined) return cached;
+  const digest = fileDigestIfExists(absPath);
+  memo.fileDigests.set(absPath, digest);
+  return digest;
+}
+
+function resolveLocalImport(root: string, fromAbs: string, specifier: string, memo: QaFingerprintMemo): string | undefined {
   const cleanSpec = specifier.split(/[?#]/, 1)[0];
   const candidateBase = path.resolve(path.dirname(fromAbs), cleanSpec);
   const tryCandidates: string[] = [];
 
-  if (isFile(candidateBase)) {
+  if (isFileMemo(candidateBase, memo)) {
     tryCandidates.push(candidateBase);
   } else {
     const jsSwap = /\.([cm]?)js(x?)$/.exec(candidateBase);
@@ -308,13 +384,9 @@ function resolveLocalImport(root: string, fromAbs: string, specifier: string): s
   }
 
   for (const candidate of tryCandidates) {
-    if (!isFile(candidate)) continue;
-    let real: string;
-    try {
-      real = fs.realpathSync(candidate);
-    } catch {
-      continue;
-    }
+    if (!isFileMemo(candidate, memo)) continue;
+    const real = realPathMemo(candidate, memo);
+    if (real === null) continue;
     const rel = toPosix(path.relative(root, real));
     if (!rel || rel.startsWith("../") || path.isAbsolute(rel)) continue;
     if (rel.includes("/node_modules/") || rel.startsWith("node_modules/")) continue;
@@ -325,47 +397,97 @@ function resolveLocalImport(root: string, fromAbs: string, specifier: string): s
   return undefined;
 }
 
-function collectImportClosure(root: string, seedFiles: readonly string[], maxDepth: number): string[] {
+function directImportsOf(root: string, file: string, memo: QaFingerprintMemo): readonly string[] {
+  const cached = memo.directImports.get(file);
+  if (cached !== undefined) return cached;
+  if (!SCANNABLE_CODE_FILE.test(file)) {
+    memo.directImports.set(file, []);
+    return [];
+  }
+  const abs = path.join(root, file);
+  if (!isFileMemo(abs, memo)) {
+    memo.directImports.set(file, []);
+    return [];
+  }
+  let buf: Buffer;
+  try {
+    buf = fs.readFileSync(abs);
+  } catch {
+    memo.directImports.set(file, []);
+    return [];
+  }
+  if (!memo.fileDigests.has(abs)) {
+    memo.fileDigests.set(abs, createHash("sha256").update(buf).digest("hex"));
+  }
+  const text = buf.toString("utf8");
+  const found = new Set<string>();
+  for (const pattern of [RELATIVE_FROM_IMPORT_RE, RELATIVE_SIDE_EFFECT_IMPORT_RE, RELATIVE_CALL_IMPORT_RE]) {
+    pattern.lastIndex = 0;
+    for (const match of text.matchAll(pattern)) {
+      const target = resolveLocalImport(root, abs, match[2], memo);
+      if (target) found.add(target);
+    }
+  }
+  const result = [...found];
+  memo.directImports.set(file, result);
+  return result;
+}
+
+function collectImportClosure(
+  root: string,
+  seedFiles: readonly string[],
+  maxDepth: number,
+  memo: QaFingerprintMemo,
+): { files: readonly string[]; codeChunk: string } {
+  const canonicalSeeds = [...new Set(seedFiles.map((raw) => raw.replaceAll("\\", "/")))].sort();
+  const seedKey = `${maxDepth}\0${canonicalSeeds.join("\0")}`;
+  const cached = memo.closures.get(seedKey);
+  if (cached !== undefined) return cached;
+
   const visited = new Set<string>();
   const queue: { file: string; depth: number }[] = [];
 
-  for (const raw of seedFiles) {
-    const file = raw.replaceAll("\\", "/");
-    if (visited.has(file)) continue;
+  for (const file of canonicalSeeds) {
     visited.add(file);
     queue.push({ file, depth: 0 });
   }
 
   for (let i = 0; i < queue.length; i++) {
     const { file, depth } = queue[i];
-    if (depth >= maxDepth || !SCANNABLE_CODE_FILE.test(file)) continue;
-    const abs = path.join(root, file);
-    if (!isFile(abs)) continue;
-    let text: string;
-    try {
-      text = fs.readFileSync(abs, "utf8");
-    } catch {
-      continue;
-    }
-    for (const pattern of [RELATIVE_FROM_IMPORT_RE, RELATIVE_SIDE_EFFECT_IMPORT_RE, RELATIVE_CALL_IMPORT_RE]) {
-      pattern.lastIndex = 0;
-      for (const match of text.matchAll(pattern)) {
-        const target = resolveLocalImport(root, abs, match[2]);
-        if (target && !visited.has(target)) {
-          visited.add(target);
-          queue.push({ file: target, depth: depth + 1 });
-        }
+    if (depth >= maxDepth) continue;
+    for (const target of directImportsOf(root, file, memo)) {
+      if (!visited.has(target)) {
+        visited.add(target);
+        queue.push({ file: target, depth: depth + 1 });
       }
     }
   }
 
-  return [...visited].sort();
+  const files = [...visited].sort();
+  let codeChunk = "";
+  for (const file of files) {
+    codeChunk += `\0CODE\0${file}\0${fileDigestMemo(path.join(root, file), memo)}`;
+  }
+  const entry = { files, codeChunk };
+  memo.closures.set(seedKey, entry);
+  return entry;
 }
 
-function collectEmulatorFiles(root: string, manifestRelPath: string): string[] {
+function collectEmulatorFilesWithChunk(
+  root: string,
+  manifestRelPath: string,
+  memo: QaFingerprintMemo,
+): { files: readonly string[]; chunk: string } {
   const normalized = manifestRelPath.replaceAll("\\", "/");
+  const cached = memo.emulators.get(normalized);
+  if (cached !== undefined) return cached;
+
   const absManifest = path.join(root, normalized);
-  if (!isFile(absManifest)) return [];
+  if (!isFileMemo(absManifest, memo)) {
+    const empty = { files: [] as readonly string[], chunk: "" };
+    memo.emulators.set(normalized, empty);
+    return empty;
+  }
 
   const files = new Set<string>([normalized]);
   try {
@@ -395,7 +517,14 @@ function collectEmulatorFiles(root: string, manifestRelPath: string): string[] {
     // Still hash the raw manifest bytes even if malformed so fixing it invalidates cache.
   }
 
-  return [...files].sort();
+  const sorted = [...files].sort();
+  let chunk = "";
+  for (const file of sorted) {
+    chunk += `\0EMULATOR\0${file}\0${fileDigestMemo(path.join(root, file), memo)}`;
+  }
+  const computed = { files: sorted, chunk };
+  memo.emulators.set(normalized, computed);
+  return computed;
 }
 
 /**
@@ -410,13 +539,18 @@ export function computeStoryFingerprint(
   story: QaStory,
   options: StoryFingerprintOptions = {},
 ): StoryFingerprintResult {
-  const resolvedRoot = fs.realpathSync(path.resolve(root));
+  const resolvedRoot = options.memo?.root ?? fs.realpathSync(path.resolve(root));
   const maxDepth = options.maxImportDepth ?? 4;
   const manifestPath = options.emulatorManifest ?? DEFAULT_EMULATOR_MANIFEST;
+  const specs = options.specs ?? options.memo?.specs ?? (specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : []);
+  const memo = options.memo ?? createQaFingerprintMemo(specs, resolvedRoot);
+  if (memo.specsByFile.size === 0 && specs.length > 0) {
+    for (const spec of specs) memo.specsByFile.set(spec.file, spec);
+  }
 
   const seedFiles = [...story.srcFiles, ...story.testFiles, ...story.qaFiles];
-  const closureFiles = collectImportClosure(resolvedRoot, seedFiles, maxDepth);
-  const emulatorFiles = collectEmulatorFiles(resolvedRoot, manifestPath);
+  const closure = collectImportClosure(resolvedRoot, seedFiles, maxDepth, memo);
+  const emulatorData = collectEmulatorFilesWithChunk(resolvedRoot, manifestPath, memo);
 
   const hash = createHash("sha256");
   hash.update(JSON.stringify(["vibestack-qa-v1", QA_SCHEMA_VERSION, story.id, story.spec, story.title]));
@@ -431,12 +565,17 @@ export function computeStoryFingerprint(
 
   // Include rules from shared sections (e.g. `## Domain`) that this story's rules rely on,
   // without pulling in unrelated sibling stories in the same spec file.
-  const specs = options.specs ?? (specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : []);
-  const ownerSpec = specs.find((s) => s.file === story.spec);
+  const ownerSpec = memo.specsByFile.get(story.spec);
   if (ownerSpec && sortedRules.length) {
+    let ownerRulesByKey = memo.ownerRulesBySpec.get(story.spec);
+    if (!ownerRulesByKey) {
+      ownerRulesByKey = new Map(ownerSpec.rules.map((r) => [r.key, r]));
+      memo.ownerRulesBySpec.set(story.spec, ownerRulesByKey);
+    }
     const depMap = new Map<string, string>();
     for (const rule of sortedRules) {
-      for (const dep of dependencies(ownerSpec, rule, specs)) {
+      const canonicalRule = ownerRulesByKey.get(rule.key) ?? rule;
+      for (const dep of dependencies(ownerSpec, canonicalRule, specs)) {
         const key = `${dep.spec.file}\0${dep.rule.key}`;
         if (!depMap.has(key)) depMap.set(key, dep.rule.code.replace(/\r\n/g, "\n").trim());
       }
@@ -450,19 +589,14 @@ export function computeStoryFingerprint(
   for (const importedSpec of story.importedSpecs) {
     const abs = located(resolvedRoot, importedSpec);
     hash.update("\0IMPORT_SPEC\0");
-    hash.update(`${importedSpec}\0${fileDigestIfExists(abs)}`);
+    hash.update(`${importedSpec}\0${fileDigestMemo(abs, memo)}`);
   }
 
-  for (const file of closureFiles) {
-    hash.update("\0CODE\0");
-    hash.update(`${file}\0${fileDigestIfExists(path.join(resolvedRoot, file))}`);
-  }
+  if (closure.codeChunk) hash.update(closure.codeChunk);
+  if (emulatorData.chunk) hash.update(emulatorData.chunk);
 
-  for (const file of emulatorFiles) {
-    hash.update("\0EMULATOR\0");
-    hash.update(`${file}\0${fileDigestIfExists(path.join(resolvedRoot, file))}`);
-  }
-
+  const closureFiles = [...closure.files];
+  const emulatorFiles = [...emulatorData.files];
   const trackedSet = new Set<string>([
     story.spec,
     ...story.importedSpecs.filter((f) => !f.startsWith("std/")),
@@ -566,8 +700,9 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
   const resolvedRoot = fs.realpathSync(path.resolve(root));
   const branch = options.branch?.trim() || getCurrentBranch(resolvedRoot);
   const store = readQaReceipts(resolvedRoot);
-  const allStories = discoverStories(resolvedRoot);
   const specs = specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : [];
+  const allStories = discoverStories(resolvedRoot, { specs });
+  const memo = createQaFingerprintMemo(specs, resolvedRoot);
   const changedFiles = getChangedFiles(resolvedRoot, options.base);
   const changedSet = new Set(changedFiles);
 
@@ -586,6 +721,7 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
       maxImportDepth: options.maxImportDepth,
       emulatorManifest: options.emulatorManifest,
       specs,
+      memo,
     });
     for (const file of fp.trackedFiles) allTrackedFiles.add(file);
 

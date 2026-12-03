@@ -380,9 +380,25 @@ function inferServiceFromSdk(specifier: string): string | undefined {
   return undefined;
 }
 
+const SKIP_FIXTURE_FILE_RE = /\.(?:meta|stories)\.[mc]?[tj]sx?$/i;
+
+function isReservedRfc2606Host(lowerHost: string): boolean {
+  return (
+    lowerHost === "invalid" ||
+    lowerHost.endsWith(".invalid") ||
+    lowerHost === "example" ||
+    lowerHost.endsWith(".example") ||
+    lowerHost === "test" ||
+    lowerHost.endsWith(".test") ||
+    lowerHost === "localhost" ||
+    lowerHost.endsWith(".localhost") ||
+    lowerHost.endsWith(".local")
+  );
+}
+
 function inferServiceFromHost(hostname: string, pathname: string): string | undefined {
   const lower = hostname.toLowerCase();
-  if (IGNORED_URL_HOSTS.has(lower) || lower.endsWith(".local") || lower.endsWith(".localhost")) return undefined;
+  if (IGNORED_URL_HOSTS.has(lower) || isReservedRfc2606Host(lower)) return undefined;
   if (lower === "maps.googleapis.com" || (lower.endsWith("googleapis.com") && pathname.includes("/maps"))) {
     return "google-maps";
   }
@@ -431,7 +447,12 @@ function walkSourceFiles(root: string, relDir: string, out: string[]): void {
     if (entry.isDirectory()) {
       if (entry.name === "test" || entry.name === "tests" || entry.name === "__tests__") continue;
       walkSourceFiles(root, childRel, out);
-    } else if (entry.isFile() && SOURCE_FILE_RE.test(entry.name) && !entry.name.endsWith(".d.ts")) {
+    } else if (
+      entry.isFile() &&
+      SOURCE_FILE_RE.test(entry.name) &&
+      !entry.name.endsWith(".d.ts") &&
+      !SKIP_FIXTURE_FILE_RE.test(entry.name)
+    ) {
       out.push(childRel);
     }
   }

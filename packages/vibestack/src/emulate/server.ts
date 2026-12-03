@@ -3,6 +3,7 @@ import fs from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import type { Duplex } from "node:stream";
 
 /** Header checked first for request-scoped namespace isolation. */
 export const NAMESPACE_HEADER = "x-vibestack-namespace";
@@ -123,6 +124,8 @@ export interface EmulatorServerConfig<S> {
   readonly serializeState?: (state: S) => unknown;
   readonly deserializeState?: (raw: unknown, namespace: string) => S;
   readonly defaultFaultBody?: (fault: FaultRule) => unknown;
+  /** Optional per-route override for CORS `access-control-allow-headers` on `OPTIONS` preflight requests. */
+  readonly preflightHeaders?: (pathname: string) => string | undefined;
   readonly onReset?: (
     params: Readonly<Record<string, unknown>>,
     ctx: EmulatorContext<S>,
@@ -135,6 +138,13 @@ export interface EmulatorServerConfig<S> {
   readonly onRequest: (
     req: ParsedRequest,
     res: ServerResponse,
+    ctx: EmulatorContext<S>,
+  ) => Promise<void> | void;
+  /** Optional HTTP `upgrade` handler (e.g. WebSocket voice/realtime emulators sharing the HTTP/control/fault plane). */
+  readonly onUpgrade?: (
+    req: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
     ctx: EmulatorContext<S>,
   ) => Promise<void> | void;
 }
@@ -1026,14 +1036,21 @@ export async function createEmulatorServer<S>(config: EmulatorServerConfig<S>): 
     requests,
   });
 
+  const upgradeSockets = new Set<Duplex>();
+
   const server = http.createServer((incoming, outgoing) => {
     void (async () => {
       if ((incoming.method ?? "GET").toUpperCase() === "OPTIONS") {
+        const pathname = new URL(incoming.url ?? "/", "http://127.0.0.1").pathname;
+        const customAllowed = config.preflightHeaders?.(pathname);
         const requested = incoming.headers["access-control-request-headers"];
-        const headers =
-          typeof requested === "string" && requested.trim() !== ""
-            ? { ...CORS_HEADERS, "access-control-allow-headers": requested }
-            : CORS_HEADERS;
+        const allowHeaders =
+          typeof customAllowed === "string" && customAllowed.trim() !== ""
+            ? customAllowed
+            : typeof requested === "string" && requested.trim() !== ""
+              ? requested
+              : undefined;
+        const headers = allowHeaders ? { ...CORS_HEADERS, "access-control-allow-headers": allowHeaders } : CORS_HEADERS;
         outgoing.writeHead(204, headers);
         outgoing.end();
         return;
@@ -1072,6 +1089,30 @@ export async function createEmulatorServer<S>(config: EmulatorServerConfig<S>): 
     });
   });
 
+  if (config.onUpgrade) {
+    const handleUpgrade = config.onUpgrade;
+    server.on("upgrade", (incoming, socket, head) => {
+      if (stopped || socket.destroyed) {
+        socket.destroy();
+        return;
+      }
+      upgradeSockets.add(socket);
+      const cleanup = (): void => {
+        upgradeSockets.delete(socket);
+      };
+      socket.once("close", cleanup);
+      socket.once("error", cleanup);
+      const headers = normalizeHeaders(incoming.headers);
+      const cookies = parseCookies(ownGet(headers, "cookie"));
+      const { namespace } = resolveNamespace(headers, cookies, defaultNamespace);
+      const ctx = makeContext(namespace);
+      void Promise.resolve(handleUpgrade(incoming, socket, head, ctx)).catch(() => {
+        cleanup();
+        if (!socket.destroyed) socket.destroy();
+      });
+    });
+  }
+
   const requestedPort = config.options?.port ?? 0;
   const host = config.options?.host ?? "127.0.0.1";
   await new Promise<void>((resolve, reject) => {
@@ -1099,6 +1140,10 @@ export async function createEmulatorServer<S>(config: EmulatorServerConfig<S>): 
       for (const cancel of [...pendingTimers]) cancel();
       pendingTimers.clear();
       sse.closeAll();
+      for (const socket of [...upgradeSockets]) {
+        if (!socket.destroyed) socket.destroy();
+      }
+      upgradeSockets.clear();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
         server.closeAllConnections();

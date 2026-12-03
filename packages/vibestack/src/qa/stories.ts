@@ -125,15 +125,19 @@ function indexCitations(rows: readonly Citation[]): Map<string, Set<string>> {
   return byTarget;
 }
 
+export interface DiscoverStoriesOptions {
+  /** Optional pre-parsed specs to avoid reparsing `spec/**\/*.md` twice. */
+  specs?: readonly Spec[];
+}
+
 /**
  * Discover every `## Story:` heading across `spec/**\/*.md` and join it with all
  * citing source, test, and QA files across the root and monorepo workspace packages.
  */
-export function discoverStories(root: string): QaStory[] {
+export function discoverStories(root: string, options: DiscoverStoriesOptions = {}): QaStory[] {
   const resolvedRoot = fs.realpathSync(path.resolve(root));
-  if (!specFiles(resolvedRoot).length) return [];
-
-  const specs = readSpecs(resolvedRoot);
+  const specs = options.specs ?? (specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : []);
+  if (!specs.length) return [];
   const byName = new Map(specs.map((spec) => [spec.name, spec]));
   const dirs = discoverCodeDirs(resolvedRoot);
   const citedByTarget = indexCitations(citations(resolvedRoot, dirs));

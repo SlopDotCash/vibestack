@@ -6,6 +6,7 @@ interface QaFlags {
   readonly story: string | undefined;
   readonly all: boolean;
   readonly "no-cache": boolean;
+  readonly summary: boolean;
   readonly status: string | undefined;
   readonly evidence: string | undefined;
   readonly note: string | undefined;
@@ -28,6 +29,7 @@ function buildQaArgs(flags: QaFlags, positionals: readonly string[], json: boole
   if (flags.changed) args.push("--changed");
   if (flags.all) args.push("--all");
   if (flags["no-cache"]) args.push("--no-cache");
+  if (flags.summary) args.push("--summary");
   if (json) args.push("--json");
   return args;
 }

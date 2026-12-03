@@ -156,6 +156,10 @@ const qaCommand = defineLazyCommand({
       kind: "boolean",
       description: "Run selected story tests without reusing cached QA receipts",
     },
+    summary: {
+      kind: "boolean",
+      description: "Omit the full per-story list from qa plan or status output",
+    },
     status: {
       kind: "string",
       description: "Receipt status (pass or fail) for qa record",

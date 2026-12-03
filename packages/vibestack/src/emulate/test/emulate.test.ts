@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
@@ -1185,5 +1186,91 @@ describe("emulate/verifier-regressions", () => {
     );
     const auditRes = auditExternalServices(auditDir);
     expect(auditRes.uncovered.map((s) => s.service)).toEqual(["google-maps"]);
+  });
+
+  it("supports per-route preflightHeaders, onUpgrade WebSocket/socket handlers with namespace context, and filters RFC 2606 + meta/stories fixtures", async () => {
+    const srv = await createEmulatorServer<{ upgrades: string[] }>({
+      createInitial: () => ({ upgrades: [] }),
+      preflightHeaders: (pathname) => (pathname.startsWith("/slack/") ? "Authorization, X-Slack-Workspace" : undefined),
+      onRequest: (_req, res, ctx) => {
+        sendJson(res, 200, { namespace: ctx.namespace, upgrades: ctx.getState().upgrades });
+      },
+      onUpgrade: (req, socket, _head, ctx) => {
+        const cur = ctx.getState();
+        ctx.setState({ upgrades: [...cur.upgrades, req.url ?? "/"] });
+        socket.write(
+          `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nX-Ns: ${ctx.namespace}\r\n\r\n`,
+        );
+      },
+    });
+    runningServers.push(srv);
+
+    // 1. preflightHeaders overrides /slack/* and falls back elsewhere
+    const slackPreflight = await fetch(`${srv.origin}/slack/chat.postMessage`, {
+      method: "OPTIONS",
+      headers: { "access-control-request-headers": "X-Ignored" },
+    });
+    expect(slackPreflight.status).toBe(204);
+    expect(slackPreflight.headers.get("access-control-allow-headers")).toBe("Authorization, X-Slack-Workspace");
+
+    const otherPreflight = await fetch(`${srv.origin}/other`, {
+      method: "OPTIONS",
+      headers: { "access-control-request-headers": "X-Fallback-Header" },
+    });
+    expect(otherPreflight.status).toBe(204);
+    expect(otherPreflight.headers.get("access-control-allow-headers")).toBe("X-Fallback-Header");
+
+    // 2. onUpgrade resolves namespace, mutates state, and tears down open upgrade sockets on stop()
+    const rawResponse = await new Promise<string>((resolve, reject) => {
+      const sock = net.createConnection({ host: "127.0.0.1", port: srv.port }, () => {
+        sock.write(
+          [
+            "GET /ws/voice HTTP/1.1",
+            `Host: 127.0.0.1:${srv.port}`,
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            "X-Vibestack-Namespace: voice-ns",
+            "",
+            "",
+          ].join("\r\n"),
+        );
+      });
+      sock.once("data", (chunk) => {
+        resolve(chunk.toString("utf8"));
+      });
+      sock.once("error", reject);
+    });
+    expect(rawResponse).toContain("101 Switching Protocols");
+    expect(rawResponse).toContain("X-Ns: voice-ns");
+    expect(srv.getState("voice-ns")).toEqual({ upgrades: ["/ws/voice"] });
+    expect(srv.getState("default")).toEqual({ upgrades: [] });
+
+    // stop() must close open upgrade socket cleanly without hanging
+    await srv.stop();
+    runningServers.pop();
+
+    // 3. auditExternalServices ignores RFC 2606 TLDs and *.meta.ts(x) / *.stories.ts(x) fixtures
+    const filterDir = makeTempDir("vs-emu-rfc2606-");
+    fs.mkdirSync(path.join(filterDir, "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(filterDir, "src", "urls.ts"),
+      [
+        'export const a = "https://spec.invalid/docs";',
+        'export const b = "https://foo.example/api";',
+        'export const c = "https://bar.test/v1";',
+        'export const d = "https://sub.localhost/health";',
+        'export const real = "https://api.cerebras.ai/v1/chat/completions";',
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(filterDir, "src", "Card.meta.tsx"),
+      'export const fixtureUrl = "https://api.stripe.com/v1/charges";\n',
+    );
+    fs.writeFileSync(
+      path.join(filterDir, "src", "Card.stories.tsx"),
+      'export const storyUrl = "https://api.openai.com/v1/models";\n',
+    );
+    const filteredAudit = auditExternalServices(filterDir);
+    expect(filteredAudit.uncovered.map((s) => s.service)).toEqual(["cerebras"]);
   });
 });

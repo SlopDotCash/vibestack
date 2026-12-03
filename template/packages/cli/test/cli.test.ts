@@ -287,6 +287,7 @@ describe("project CLI", () => {
               story: { kind: "string", description: "Filter or select a story by id, slug, or title query" },
               all: { kind: "boolean", description: "Select every story regardless of changed files" },
               "no-cache": { kind: "boolean", description: "Run selected story tests without reusing cached QA receipts" },
+              summary: { kind: "boolean", description: "Omit the full per-story list from qa plan or status output" },
               status: { kind: "string", description: "Receipt status (pass or fail) for qa record" },
               evidence: { kind: "string", description: "Evidence bundle path for qa record" },
               note: { kind: "string", description: "Short note for qa record" },

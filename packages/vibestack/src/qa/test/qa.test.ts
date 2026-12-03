@@ -8,10 +8,12 @@ import {
   attachQaProbes,
   clearQaCache,
   computeStoryFingerprint,
+  createQaFingerprintMemo,
   defineStoryFlow,
   discoverStories,
   findStories,
   getChangedFiles,
+  getCurrentBranch,
   OVERFLOW_CHECK_SCRIPT,
   planQa,
   QA_RECEIPTS_FILE,
@@ -360,6 +362,28 @@ describe("qa caching and surgical invalidation", () => {
     const nonGit = makeProject({ "package.json": "{}" });
     expect(getChangedFiles(nonGit)).toEqual([]);
   });
+
+  it("produces bit-for-bit identical fingerprints with shared QaFingerprintMemo vs standalone calls", () => {
+    const root = makeTwoStoryProject();
+    writeFile(root, "emulators/billing.ts", "export const ok = true;\n");
+    writeFile(
+      root,
+      "emulators/manifest.json",
+      JSON.stringify({ version: 1, entries: [{ service: "billing", files: ["emulators/billing.ts"], status: "unverified" }] }),
+    );
+
+    const stories = discoverStories(root);
+    const memo = createQaFingerprintMemo();
+    for (const story of stories) {
+      const memoized = computeStoryFingerprint(root, story, { memo });
+      const fresh = computeStoryFingerprint(root, story);
+      expect(memoized).toEqual(fresh);
+    }
+    expect(memo.fileDigests.size).toBeGreaterThan(0);
+    expect(memo.directImports.size).toBeGreaterThan(0);
+    expect(memo.closures.size).toBeGreaterThan(0);
+    expect(memo.emulators.size).toBe(1);
+  });
 });
 
 describe("qa evidence probes, redaction, and story flow descriptors", () => {
@@ -634,5 +658,54 @@ describe("qa CLI commands", () => {
     const cleanJson = JSON.parse(cleanRes.stdout);
     expect(cleanJson.removed).toBe(true);
     expect(clearQaCache(root).removed).toBe(false);
+  });
+
+  it("supports --summary on plan and status and env branch fallback when .git/HEAD is absent", async () => {
+    const root = makeTwoStoryProject();
+    const prevRemote = process.env.VIBESTACK_REMOTE_BRANCH;
+    const prevHead = process.env.GITHUB_HEAD_REF;
+    const prevRef = process.env.GITHUB_REF_NAME;
+    try {
+      delete process.env.VIBESTACK_REMOTE_BRANCH;
+      delete process.env.GITHUB_HEAD_REF;
+      delete process.env.GITHUB_REF_NAME;
+      expect(getCurrentBranch(root)).toBe("default");
+
+      process.env.GITHUB_REF_NAME = "ci-ref-branch";
+      expect(getCurrentBranch(root)).toBe("ci-ref-branch");
+
+      process.env.GITHUB_HEAD_REF = "pr-head-branch";
+      expect(getCurrentBranch(root)).toBe("pr-head-branch");
+
+      process.env.VIBESTACK_REMOTE_BRANCH = "remote-box-branch";
+      expect(getCurrentBranch(root)).toBe("remote-box-branch");
+
+      const planSummary = await invoke(["plan", "--changed", "--summary", "--json"], root);
+      expect(planSummary.code).toBe(0);
+      const planJson = JSON.parse(planSummary.stdout);
+      expect(planJson.ok).toBe(true);
+      expect(planJson.branch).toBe("remote-box-branch");
+      expect(planJson.stories).toBeUndefined();
+      expect(planJson.summary).toMatchObject({ total: 3, new: 2, uncovered: 1, selected: 2 });
+      expect(planJson.selectedStoryIds).toHaveLength(2);
+      expect(planJson.selectedTestFiles).toEqual(["test/create.test.ts", "test/delete.test.ts"]);
+      expect(Array.isArray(planJson.unmappedChangedFiles)).toBe(true);
+
+      const statusSummary = await invoke(["status", "--summary", "--json"], root);
+      expect(statusSummary.code).toBe(0);
+      const statusJson = JSON.parse(statusSummary.stdout);
+      expect(statusJson.ok).toBe(true);
+      expect(statusJson.branch).toBe("remote-box-branch");
+      expect(statusJson.stories).toBeUndefined();
+      expect(statusJson.coverage).toEqual({ covered: 2, uncovered: 1, total: 3 });
+      expect(statusJson.selectedStoryIds).toHaveLength(3);
+    } finally {
+      if (prevRemote === undefined) delete process.env.VIBESTACK_REMOTE_BRANCH;
+      else process.env.VIBESTACK_REMOTE_BRANCH = prevRemote;
+      if (prevHead === undefined) delete process.env.GITHUB_HEAD_REF;
+      else process.env.GITHUB_HEAD_REF = prevHead;
+      if (prevRef === undefined) delete process.env.GITHUB_REF_NAME;
+      else process.env.GITHUB_REF_NAME = prevRef;
+    }
   });
 });
