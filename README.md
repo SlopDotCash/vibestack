@@ -484,6 +484,8 @@ pnpm exec vibestack doctor --install     # Dafny and Z3 (x86_64), Quint's evalua
 ```
 
 In the vibestack checkout the last line is `node packages/vibestack/src/spec.ts doctor --install`.
+Dafny publishes no Linux arm64 build, so on an arm64 host (a devcontainer on Apple Silicon)
+use an x64 image (`--platform linux/amd64`) or put Dafny 4.11 and its Z3 on PATH.
 The setup script is the phase with network access, and Codex cloud's agent phase has none by
 default, so nothing `pnpm check` needs is left to download later. It reaches the npm registry
 (or the one `.npmrc` names), `github.com` and `release-assets.githubusercontent.com` (Dafny,
