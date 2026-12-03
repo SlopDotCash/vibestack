@@ -1303,7 +1303,7 @@ const COMMANDS = [
   ["accept", "[<directory>] [unproved] [--timings]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
   ["init", "[<directory>] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
-  ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe)"],
+  ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe); a workspace root a release before 0.3.3 made gains the template's overrides it lacks, then one pnpm install"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
   ["doctor", "[<directory>] [--install-dafny | --install]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, skills, and manifest; install Dafny, or every tool check runs"],
   ["cache why", "[<directory>] [--json]", "say which part of each key changed where a result was produced again"],

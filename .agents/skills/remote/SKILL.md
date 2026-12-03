@@ -270,7 +270,9 @@ script:
    which need x86_64; Quint's evaluator, from its release rather than the
    GitHub API Quint's own first-run download asks, which limits the
    addresses containers share; and Chromium, with the system libraries it
-   cannot launch without, as root or with sudo.
+   cannot launch without, as root or with sudo: a sudo that asks for a
+   password asks on the terminal, and with no terminal `doctor` names the
+   `sudo` command to run.
 3. Each command the project commits in `vibestack.json` `remote.setup`,
    `provision` and `start`, and each `remote.env` variable as the
    environment's variable or secret: a box runs and sets these, and no box

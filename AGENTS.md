@@ -124,7 +124,8 @@ debugging one.
   environment's setup script, which has network access, before the agent starts:
   Node 26 and pnpm 10, `pnpm install` (which links `CLAUDE.md`, the skills and the
   hooks), `pnpm exec vibestack doctor --install` (Dafny and Z3 on x86_64, Quint's
-  evaluator, Chromium and its libraries), and what the project's `remote.setup`,
+  evaluator, Chromium and its libraries, as root or with sudo, or the `sudo` command
+  doctor names when sudo asks for a password with no terminal), and what the project's `remote.setup`,
   `provision`, `start` and `env` give a box; vibestack's README
   (`node_modules/vibestack/README.md` in a project that installed it), "Agents in a
   cloud container", has the script and the hosts it reaches. There, run `pnpm exec vibestack doctor`

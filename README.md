@@ -279,7 +279,7 @@ set `"signOff": true` there to keep signing off each review.
 | --- | --- |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant]` | Scaffolds a clean project from `template/` or a standalone example |
 | `pnpm exec vibestack init [<dir>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository |
-| `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins |
+| `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins, with Effect's own overrides at vibestack's Effect; a workspace root a release before 0.3.3 made gains the template's overrides it lacks, as it does from the `vibestack link` an older release's upgrade runs |
 | `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint and its evaluator, Chromium, and stale worktrees; `--install-dafny` installs Dafny 4.11 if missing, `--install` every tool `pnpm check` runs: Dafny and its Z3, Quint's evaluator from its release, and Chromium with the system libraries it needs. A `!` line is a tool still missing |
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes the merged and pruned ones (idle ones with `--idle`, orphans with `--orphans`, stale Vibestack cache entries with `--machine`, and never a worktree or orphan holding a nested repository's unpushed work) and relinks worktrees of a moved repository |
@@ -486,7 +486,8 @@ default, so nothing `pnpm check` needs is left to download later. It reaches the
 (or the one `.npmrc` names), `github.com` and `release-assets.githubusercontent.com` (Dafny,
 Quint's evaluator), `cdn.playwright.dev` and `playwright.download.prss.microsoft.com`
 (Chromium) and the distribution's package mirrors (Chromium's libraries, as root or with
-sudo). Add what the project's `remote.setup`, `provision` and `start` run on a box, and set
+sudo: a sudo that asks for a password asks on the terminal, and with no terminal `doctor`
+names the `sudo` command to run). Add what the project's `remote.setup`, `provision` and `start` run on a box, and set
 its `remote.env` variables as the environment's variables or secrets: no box runs them here.
 Java 17+ is needed only for the optional `quint verify`
 ([SPEC.md, "Checking harder"](SPEC.md#checking-harder)), never by `pnpm check`. A fresh
