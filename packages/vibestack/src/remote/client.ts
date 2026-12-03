@@ -593,6 +593,8 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
         if (message.n > seen + 1 && !trimmed) note("some output was dropped on the box while disconnected");
         seen = message.n;
         onFrame(message.frame);
+        // Told at once, so the box knows the exit was taken though this link or its bye may not last.
+        if (message.frame.t === "exit") { acked = seen; writeLink(encode({ t: "ack", n: seen })); }
         // Acknowledge by volume too, so the box's link buffer stays small.
         if (seen - acked >= 256) { acked = seen; writeLink(encode({ t: "ack", n: seen })); }
         return;

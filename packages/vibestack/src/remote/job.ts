@@ -221,8 +221,10 @@ function argvOf(pid: number): string[] {
 /** Whether `pid` is a process of the run `runId`: its owner, or the relay that starts it. Another process that got the pid later is not. */
 export const runs = (pid: number, runId: string) => argvOf(pid).includes(runId);
 
-/** A finished job waits this long for a client to collect it. */
+/** A finished job waits this long for a client to collect it by its id. */
 const KEEP_MS = 7 * 24 * 60 * 60_000;
+/** A finished job no client took is joined by a start of the same command on the same files for this long; later that start runs anew. */
+export const JOIN_FINISHED_MS = 60 * 60_000;
 
 /** What a job is, fixed by its start. `client` is the client that started it. */
 export interface JobInfo {
@@ -311,8 +313,8 @@ function onItsFiles(runId: string, state: JobState): boolean {
 }
 
 /**
- * The job a start with `job` joins: one that is live, or finished with a result no client has taken, on the
- * files the worktree holds now. Null: start a new job. Once a client took the exit, a start runs anew: every
+ * The job a start with `job` joins: one that is live, or finished within JOIN_FINISHED_MS with a result no client
+ * has taken, on the files the worktree holds now. Null: start a new job. Once a client took the exit, a start runs anew: every
  * retry is a new client, so one agent that detached and came back would otherwise be served the same result
  * again; the clients still owed it collect it by its id.
  */
@@ -320,7 +322,7 @@ export function findJob(job: JobKey): { readonly runId: string; readonly state: 
   let runId: string;
   try { runId = fs.readFileSync(byJob(job), "utf8"); } catch { return null; }
   const state = readJob(runId);
-  if (state && ((state.s === "finished" && (state.collectedAt ?? null) === null) || isLive(runId, state)) && onItsFiles(runId, state)) return { runId, state };
+  if (state && ((state.s === "finished" && (state.collectedAt ?? null) === null && Date.now() - state.at < JOIN_FINISHED_MS) || isLive(runId, state)) && onItsFiles(runId, state)) return { runId, state };
   forgetKey(job, runId);
   return null;
 }

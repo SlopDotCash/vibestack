@@ -12,7 +12,7 @@ import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../bo
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, forgetOldState, gcDepot, openDepot, upkeep } from "../depot.ts";
 import { afterRun, debt, describeImage, imageName, imageOf, recordImage, saveDue, saveImage, type ImageDebt, type ImageFacts } from "../image.ts";
-import { bootId, judge, keepOn, openJournal, OWED_MS, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
+import { bootId, JOIN_FINISHED_MS, judge, keepOn, openJournal, OWED_MS, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { withLock, withLockBy } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, loadMachine, normalizeOrigin, readState } from "../machine.ts";
 import { emptyLedger, type Ledger, type PackRemote } from "../packs.ts";
@@ -536,6 +536,38 @@ describe("run links", () => {
     expect([attached(fifth), runsLeft(home).includes("keep-1")]).toEqual([undefined, false]);
     fifth.send({ t: "bye" }, 2);
     await fifth.closed;
+  }, 300_000);
+
+  it("runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it", async () => {
+    const { home, request, worktree } = boxFor(`echo run; ${GATE}`);
+    const job = { ...request, job: jobKey("7") };
+    const attached = (run: ReturnType<typeof link>) => run.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached");
+    const gateThen = async (run: ReturnType<typeof link>) => {
+      await until(() => (text(run.frames()).includes("run\n") || run.find("exit") ? true : undefined), "the run to reach its gate");
+      fs.writeFileSync(path.join(worktree, "go"), "");
+      return until(() => run.find("exit"), "the exit frame");
+    };
+
+    const first = await startRun(home, "took-1", job);
+    await gateThen(first);
+    await until(() => (JSON.parse(read(home, ".vibestack/runs/took-1/job.json")) as JobState).s === "finished" || undefined, "the job to finish");
+    await sleep(500);
+    first.child.kill("SIGKILL");
+    await first.closed;
+    const second = await startRun(home, "took-2", job);
+    await gateThen(second);
+    expect(attached(second)).toBeUndefined();
+
+    second.send({ t: "detach" }, 2);
+    await second.closed;
+    await until(() => (owned(home, "took-2") ? undefined : true), "the owner to leave");
+    const left = JSON.parse(read(home, ".vibestack/runs/took-2/job.json")) as Extract<JobState, { s: "finished" }>;
+    write(home, ".vibestack/runs/took-2/job.json", JSON.stringify({ ...left, at: Date.now() - JOIN_FINISHED_MS - 1000 }));
+    const third = await startRun(home, "took-3", job);
+    await gateThen(third);
+    expect(attached(third)).toBeUndefined();
+    third.send({ t: "bye" }, 2);
+    await third.closed;
   }, 300_000);
 
   it("stops a dev server whose client went silent for its orphan window, and forgets it", async () => {

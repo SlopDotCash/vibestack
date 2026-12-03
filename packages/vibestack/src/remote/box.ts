@@ -144,6 +144,8 @@ interface Follower {
   link: FollowerLink | null;
   /** When it was last heard from, or its link closed. */
   lastSeenAt: number;
+  /** It acknowledged the exit frame: when its link closes without a detach, it took the exit, whether or not its bye came. */
+  tookExit?: boolean;
 }
 
 /**
@@ -198,6 +200,8 @@ class Session {
   private servedAt: number | null = null;
   /** When a client took the job's exit, and how many others may still come back for it. */
   private collectedAt: number | null = null;
+  /** The journal number of the exit frame, once it is written. */
+  private exitN: number | null = null;
   private owed = 0;
   private closed = false;
   private movedTold = false;
@@ -229,8 +233,11 @@ class Session {
 
   send(frame: FromBox) {
     if (this.closed) return;
-    if (frame.t === "exit") this.exitCode = frame.record.exitCode;
-    this.journal.append(frame);
+    const n = this.journal.append(frame);
+    if (frame.t === "exit") {
+      this.exitCode = frame.record.exitCode;
+      this.exitN = n;
+    }
     for (const follower of this.followers.values()) this.pump(follower);
   }
 
@@ -268,6 +275,7 @@ class Session {
         follower.confirmed = true;
         this.isConfirmed = true;
         this.markConfirmed();
+        if (this.exitN !== null && message.n >= this.exitN) follower.tookExit = true;
         socket.write(encode({ t: "ack", n: follower.heard, run: this.runId }));
         return;
       }
@@ -514,6 +522,10 @@ class Session {
   private unlink(follower: Follower) {
     follower.link = null;
     follower.lastSeenAt = Date.now();
+    if (follower.tookExit && follower.confirmed && follower.done === null) {
+      follower.done = "bye";
+      this.collectedAt ??= Date.now();
+    }
     this.save();
     this.maybeRelease();
   }
