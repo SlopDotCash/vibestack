@@ -34,8 +34,12 @@ and run them only when asked.
 - **`setup`** copies the client to `~/.local/share/vibestack/remote/<digest>`
   (a `current` link names the live one) and writes the shims and the
   `vibestack-remote` command to `~/.local/bin`, or `$VIBESTACK_BIN_DIR`. It
-  leaves a file there that is not its own alone. Put that directory first on
-  PATH in `~/.zshrc` and `~/.zprofile`. Run it from a vibestack checkout
+  leaves a file there that is not its own alone. It also writes a marked
+  block into `~/.zshenv` and `~/.bash_profile` (or `~/.profile`) that puts that
+  directory on PATH and makes `pnpm`, `npx`, `pnpx` and `vsr` shell functions
+  calling the shims, so a command that puts another Node's `bin` first
+  (`nvm use 26`, `export PATH=...`) still runs on the box; outside an enabled
+  repository a shim runs the next program of its name on PATH, as before. Run it from a vibestack checkout
   (`pnpm exec vibestack remote setup`) or anywhere once installed; the
   installed client reinstalls from the checkout it came from, so rerun it
   after updating vibestack. `doctor` says when the client is stale.
