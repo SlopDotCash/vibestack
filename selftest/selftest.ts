@@ -165,7 +165,9 @@ function copySources(from: string, to: string): void {
 }
 /** `root` with its own copy of the toolchain, and of node_modules only the packages and the executables `tools`. */
 function toolchain(root: string, ...tools: string[]): string {
-  copySources(path.join(project, "packages/vibestack/src"), path.join(root, "vibestack"));
+  const toolsDir = path.join(root, "vibestack");
+  copySources(path.join(project, "packages/vibestack/src"), toolsDir);
+  fs.writeFileSync(path.join(toolsDir, "package.json"), '{"type":"module"}\n');
   const modules = path.join(root, "node_modules");
   fs.mkdirSync(path.join(modules, ".bin"), { recursive: true });
   for (const entry of fs.readdirSync(nodeModules).filter((f) => f !== ".bin"))

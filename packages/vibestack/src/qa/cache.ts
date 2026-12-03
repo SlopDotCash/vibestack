@@ -5,7 +5,7 @@ import path from "node:path";
 import { located, readSpecs, specFiles, type Spec } from "../parse.ts";
 import { dependencies } from "../review.ts";
 import { writeWhole } from "../run.ts";
-import { fileDigestIfExists } from "../util.ts";
+import { fileDigestIfExists, findGitTopLevel } from "../util.ts";
 import { discoverStories, findStories, type QaStory } from "./stories.ts";
 
 export const QA_SCHEMA_VERSION = 1 as const;
@@ -142,17 +142,6 @@ function isFile(filePath: string): boolean {
     return fs.statSync(filePath).isFile();
   } catch {
     return false;
-  }
-}
-
-function findGitTopLevel(root: string): string | undefined {
-  let dir: string;
-  try { dir = fs.realpathSync(path.resolve(root)); } catch { dir = path.resolve(root); }
-  for (;;) {
-    if (fs.lstatSync(path.join(dir, ".git"), { throwIfNoEntry: false })) return dir;
-    const parent = path.dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
   }
 }
 

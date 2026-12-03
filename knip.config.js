@@ -75,6 +75,7 @@ export default {
         "src/config.ts",
         "src/vite.ts",
         "src/machine.ts",
+        "src/{emulate,qa}/index.ts",
         "src/testing/{index,vitest,generate}.ts",
         "src/stories/{meta,storybook}.ts",
         "src/design/{eslint,tokens,project}.ts",

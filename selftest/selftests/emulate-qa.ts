@@ -22,38 +22,27 @@ function writeFiles(root: string, files: Record<string, string>) {
   }
 }
 
+function startResponsesFixture(response: { id: string; output_text: string }) {
+  return createEmulatorServer({
+    createInitial: () => ({ calls: 0 }),
+    onRequest: (req, res, ctx) => {
+      if (req.method === "POST" && req.pathname === "/v1/responses") {
+        ctx.getState().calls += 1;
+        sendJson(res, 200, {
+          ...response,
+          usage: { total_tokens: 12 },
+        });
+        return;
+      }
+      sendJson(res, 404, { error: "not found" });
+    },
+  });
+}
+
 export async function verifyEmulateAndQaCli() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-emulate-qa-selftest-")));
-  const liveStub = await createEmulatorServer({
-    createInitial: () => ({ calls: 0 }),
-    onRequest: (req, res, ctx) => {
-      if (req.method === "POST" && req.pathname === "/v1/responses") {
-        ctx.getState().calls += 1;
-        sendJson(res, 200, {
-          id: "resp_live_001",
-          output_text: "hello from live api",
-          usage: { total_tokens: 12 },
-        });
-        return;
-      }
-      sendJson(res, 404, { error: "not found" });
-    },
-  });
-  const localEmulator = await createEmulatorServer({
-    createInitial: () => ({ calls: 0 }),
-    onRequest: (req, res, ctx) => {
-      if (req.method === "POST" && req.pathname === "/v1/responses") {
-        ctx.getState().calls += 1;
-        sendJson(res, 200, {
-          id: "resp_emu_001",
-          output_text: "hello from emulator",
-          usage: { total_tokens: 12 },
-        });
-        return;
-      }
-      sendJson(res, 404, { error: "not found" });
-    },
-  });
+  const liveStub = await startResponsesFixture({ id: "resp_live_001", output_text: "hello from live api" });
+  const localEmulator = await startResponsesFixture({ id: "resp_emu_001", output_text: "hello from emulator" });
 
   try {
     writeFiles(root, {

@@ -202,17 +202,19 @@ export async function runEmulateCommand(
     return 0;
   }
 
-  const safeError = (error: unknown): string => redactStringSecrets(error instanceof Error ? error.message : String(error));
+  const fail = (error: unknown, json: boolean): number => {
+    const message = redactStringSecrets(error instanceof Error ? error.message : String(error));
+    if (json) out(JSON.stringify({ ok: false, error: message }));
+    else err(message);
+    return 1;
+  };
   const wantsJson = rest.includes("--json");
 
   let parsed: ParsedFlags;
   try {
     parsed = parseFlags(rest);
   } catch (error) {
-    const msg = safeError(error);
-    if (wantsJson) out(JSON.stringify({ ok: false, error: msg }));
-    else err(msg);
-    return 1;
+    return fail(error, wantsJson);
   }
 
   if (parsed.booleans.has("help")) {
@@ -223,8 +225,8 @@ export async function runEmulateCommand(
   const json = parsed.booleans.has("json");
   const manifestPath = getFlag(parsed, "manifest") ?? DEFAULT_MANIFEST_PATH;
 
-  if (subcommand === "audit") {
-    try {
+  try {
+    if (subcommand === "audit") {
       const audit = auditExternalServices(resolvedRoot, { manifestPath });
       if (json) {
         out(JSON.stringify(audit, null, 2));
@@ -247,16 +249,9 @@ export async function runEmulateCommand(
         }
       }
       return audit.ok ? 0 : 1;
-    } catch (error) {
-      const msg = safeError(error);
-      if (json) out(JSON.stringify({ ok: false, error: msg }));
-      else err(msg);
-      return 1;
     }
-  }
 
-  if (subcommand === "status") {
-    try {
+    if (subcommand === "status") {
       const strictVerified = parsed.booleans.has("strict-verified");
       const manifest = loadManifest(resolvedRoot, manifestPath);
       const status = resolveManifestStatus(resolvedRoot, manifest, manifestPath);
@@ -296,16 +291,9 @@ export async function runEmulateCommand(
         }
       }
       return ok ? 0 : 1;
-    } catch (error) {
-      const msg = safeError(error);
-      if (json) out(JSON.stringify({ ok: false, error: msg }));
-      else err(msg);
-      return 1;
     }
-  }
 
-  if (subcommand === "capture") {
-    try {
+    if (subcommand === "capture") {
       const service = getFlag(parsed, "service");
       const url = getFlag(parsed, "url");
       if (!service) throw new Error("capture requires --service <name>");
@@ -341,16 +329,9 @@ export async function runEmulateCommand(
         out(`  wrote redacted contract capture to ${result.outFile}`);
       }
       return 0;
-    } catch (error) {
-      const msg = safeError(error);
-      if (json) out(JSON.stringify({ ok: false, error: msg }));
-      else err(msg);
-      return 1;
     }
-  }
 
-  if (subcommand === "verify") {
-    try {
+    if (subcommand === "verify") {
       const service = getFlag(parsed, "service");
       const captureFlag = getFlag(parsed, "capture");
       const emulatorUrl = getFlag(parsed, "emulator-url");
@@ -441,12 +422,9 @@ export async function runEmulateCommand(
         }
       }
       return parity.ok ? 0 : 1;
-    } catch (error) {
-      const msg = safeError(error);
-      if (json) out(JSON.stringify({ ok: false, error: msg }));
-      else err(msg);
-      return 1;
     }
+  } catch (error) {
+    return fail(error, json);
   }
 
   err(`unknown emulate command: ${subcommand}\n\n${EMULATE_USAGE}`);
