@@ -4,7 +4,7 @@
 // to new boxes whole.
 //
 //   <depot>/pnpm-store/                     pnpm's store (npm_config_store_dir)
-//   <depot>/turbo/<repoKey>/                Turbo's local cache (TURBO_CACHE_DIR)
+//   <depot>/turbo/<repoKey>/                Turbo's local cache, as each worktree's .turbo/cache
 //   <depot>/spec/<repoKey>/<slug>/<entry>   spec results; <slug> is the cache directory's worktree path, "/" as "~"
 //   <depot>/spec/<repoKey>/ledger.json      what the pool shared with other boxes
 //   <depot>/provisioned/<repoKey>.json      what provision installed
@@ -156,12 +156,25 @@ export function turboCache(worktree: string, home = HOME): BoxCache | null {
   return dirsUnder(worktree, 3).some(names) ? cache : null;
 }
 
+/**
+ * Makes the worktree's .turbo/cache, where Turbo keeps its local cache unless told otherwise, the depot's for the
+ * repository, so every worktree of the box shares it and it outlives the worktree. A directory, not TURBO_CACHE_DIR:
+ * a variable would reach every turbo the commands start, scratch projects in tests included.
+ */
+export function linkTurboCache(worktree: string, target: string): void {
+  const link = path.join(worktree, ".turbo", "cache");
+  try { if (fs.readlinkSync(link) === target) return; } catch { /* not a link yet */ }
+  fs.mkdirSync(target, { recursive: true });
+  fs.rmSync(link, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(link), { recursive: true });
+  fs.symlinkSync(target, link);
+}
+
 /** The environment every setup, provision and command of the worktree runs with: the depot's stores and cache home, and the pinned Node first on PATH. */
 export function depotEnv(want: { readonly depot: Depot; readonly repoKey: string; readonly nodeBin: string; readonly path: string }): Record<string, string> & { PATH: string } {
   const paths = depotPaths(want.depot, want.repoKey);
   return {
     npm_config_store_dir: paths.store,
-    TURBO_CACHE_DIR: paths.turbo,
     XDG_CACHE_HOME: paths.cache,
     PATH: `${want.nodeBin}:${want.path}`,
   };
