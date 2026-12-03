@@ -123,7 +123,7 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   back when it exits; commit and push locally as usual. Traces (`gen/traces/**`, the
   default `remote.lazyOutputs`) stay on the box, and a `[remote] N files … stayed on the
   box` line says so: `vsr pull 'gen/traces/<name>/**'` brings back the ones you need to
-  read, `vsr pull` all of them.
+  read (globs relative to the current directory), `vsr pull` all of them.
 - There may be no local `node_modules`: run tools through pnpm (`pnpm exec vitest`), and
   prefix any other heavy command with `vsr` (`vsr node <script>`).
 - `pnpm exec vibestack worktrees`, `clean` and `remote` manage this machine and run
@@ -143,12 +143,15 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   - **The command keeps running** (`[remote] detached: ... keeps running on the box`,
     after a tool timeout or a closed terminal ended the client): run the same command
     again, or `vsr attach`, as often as it takes, until it returns the command's own
-    exit code; each time prints the run's last 400 lines. A long check under a short
+    exit code; each time prints the run's last 400 lines, for an hour after it ended
+    (`vsr attach` for 7 days). A long check under a short
     tool timeout exits 75 many times; that is never a failure to report. Change no
     file in the worktree in between: the same command on changed, added or deleted
     files (ignored files apart; a commit of the same files changes nothing) is a new
     run that starts from the beginning and stops the one in progress (`[remote]
-    replaced run ...`), so write logs outside the worktree. `vsr attach` follows the run whatever the files are now and prints all
+    replaced run ...`), so write logs outside the worktree. Another command on changed
+    files leaves it running on a mix of both, which it says, and its files do not come
+    back. `vsr attach` follows the run whatever the files are now and prints all
     its output (`vsr attach --tail 200`: its last 200 lines).
     `vsr runs` lists the worktree's runs and `vsr cancel` stops one; neither starts or
     resumes a sandbox.
@@ -158,7 +161,8 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
     lines (`vibestack-remote doctor` says what is wrong). `[remote] not uploading ... of
     this repository's history` is the user's to decide: report it without retrying.
   A dropped connection never loses a check: the runner reconnects, and after 30 minutes
-  without the box it detaches as above, the check still running. Never
+  awake without the box (a sleep of this machine does not count) it detaches as above,
+  the check still running. Never
   use `VIBESTACK_REMOTE=off` for builds, tests or proofs; this machine cannot take them.
 - `[remote] the box cannot keep itself on` means the box stays on only while a command is
   connected to it: after an exit 75, run the same command again at once, each time, until

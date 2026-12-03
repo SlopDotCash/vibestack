@@ -300,8 +300,8 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   multiplexed SSH connection; only new objects travel. Commits origin has never cross
   your link: a box that lacks them fetches them from GitHub itself, asking the client
   for your `gh` token for that fetch only (it is never stored), and your machine sends
-  only its own commits. It refuses to upload more than 50 MB of history to a box that
-  holds none of the repository (one that could not fetch origin), runs nothing and says
+  only its own commits. It refuses to upload more than 50 MB of history the box lacks
+  (one that could not fetch origin, or made from an old image), runs nothing and says
   why; `VSR_UPLOAD_HISTORY=1` before the command uploads it. The box rewrites only the
   files that changed, at the same absolute path as on your machine, so error paths are
   real local paths and mtime caches stay warm. Files the command writes (the lockfile,
@@ -310,24 +310,27 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   `.git/vibestack-remote/kept/`. Files matching `lazyOutputs` (by default
   `gen/traces/**`, often thousands of files) stay on the box, and one `[remote]` line says
   how many when that changed; `vsr pull` brings them all back, `vsr pull '<glob>'` the
-  ones you need, with the same rule for files you edited. Dev servers also get your edits
+  ones you need (globs relative to the current directory), with the same rule for files
+  you edited. Dev servers also get your edits
   live. SSH compresses the traffic, which matters most on a slow link.
 - **Git stays local.** Commit and push as usual; the box never pushes.
 - **Like a local process, that survives you.** Piped stdin reaches the command and Ctrl-C
   stops it. The command runs on the box as a job, detached from the SSH connection and
   from the client: when the connection drops it keeps running, and the client reconnects
-  and receives the output it missed, exactly once; after 30 minutes without the box it
-  detaches (exit 75), the run still going. SIGTERM or
+  and receives the output it missed, exactly once; after 30 minutes awake without the box
+  (a sleep of your machine does not count) it detaches (exit 75), the run still going.
+  Without a network it asks boat again for a minute before it gives up. SIGTERM or
   SIGHUP (an agent's tool timeout, a closed terminal) detaches a check, build or test: it
   keeps running and the client exits 75. Running the same command again on the same files
   picks it up, live or finished, with the last 400 lines it wrote so far and its exit
-  code, whether or not you committed those files meanwhile; a finished run waits 7 days
-  to be collected. Once one command has taken its exit, the same command runs anew: a
+  code, whether or not you committed those files meanwhile, for an hour after it ended;
+  later the same command runs anew, and `vsr attach` collects it for 7 days. Once one
+  command has taken its exit, the same command runs anew: a
   retry is never served a result it may already have had. `vsr attach` picks up the newest run whatever the files are now and
   shows all its output (`--tail N`: its last N lines). Several commands can follow one
   run, and each gets its exit code. A run whose box worktree another command moved to
-  other files is never picked up: with no client following it, it stops and the same
-  command runs anew; a followed one goes on, and its files are not brought back. A newer
+  other files is never picked up: it goes on, on a mix of both, says so, and its files
+  are not brought back; the same command run again replaces it. A newer
   start of the same command in the same directory on changed files (a new log or scratch
   file in the worktree counts) stops an older one no client is following and says which
   run it replaced; a run that was replaced or cancelled is not kept, so asking for it
