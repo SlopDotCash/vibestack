@@ -2631,6 +2631,7 @@ export const driver = {
     ] as const) await assert.rejects(conformanceCheck(domain, found, filing(bug), options), (error: unknown) => error instanceof ConformanceError && why.test(error.message), bug);
     await conformanceCheck(domain, found, filing("missing"), { ...options, receipts: {} });
     await assert.rejects(conformanceCheck(domain, found, { ...filing(), observeReceipts: undefined }, options), /conformance receipts needs a driver with observeReceipts/);
+    await assert.rejects(conformanceCheck(domain, found, filing(), { ...options, receipts: { ad: ["cash"] } as never }), /conformance receipts names "ad", which is not a transition of till/);
     const accepted = fileReceipt("till", "cash", prove("till", { n: 1 }, { type: "add", k: 1 }));
     assert.equal(departure(domain, found, [{ state: 0 }, { event: { type: "add", k: 1 }, state: 1, receipts: [accepted, fileDebt("till", "bell")] }]), undefined);
     assert.match(departure(domain, found, [{ state: 0 }, { event: { type: "add", k: 5 }, state: 0, receipts: [accepted] }])?.why ?? "", /for an event the spec refuses/);

@@ -845,9 +845,9 @@ a driver's `options.receipts` names the effects of a transition, as
 `{ hold: ["notice"] }`, every event of it the spec accepts files exactly
 those receipts, once each, so a mutating path that files none, or files one
 twice, departs too; the names of `options.receipts` are the spec's
-transitions, which the compiler holds them to. A debt is never compared with
-the spec, which does not model it, and what a receipt claims happened in the
-world, as an email sent, is the application's word.
+transitions, which the compiler and the check hold them to. A debt is never
+compared with the spec, which does not model it, and what a receipt claims
+happened in the world, as an email sent, is the application's word.
 
 ### Exploring the page
 

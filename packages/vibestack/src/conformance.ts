@@ -698,7 +698,7 @@ function validateSent<S, E>(oracle: Oracle<S, E>, found: Found<E>, sent: Sent<E>
  * first probe that fails.
  */
 export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E, V>, options: Options<S, V, E> = {}) {
-  const { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, keys, walks, steps, seed } = runner(oracle, found, driver, options);
+  const { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, filesOf, keys, walks, steps, seed } = runner(oracle, found, driver, options);
   const ranTraces = new Set<string>();
   const validatedCache = new Map<Sent<E>, { event: E; by: unknown } | string>();
   const validatedOf = (sent: Sent<E>) => {
@@ -736,7 +736,7 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     const why = await differ(trace, precomputed);
     if (why) await fail(`model path "${modelPath.description}"`, trace, why);
   }
-  const probes = driver.receive ? await probe(oracle, found, driver, keys[0], run, options.view, plan?.prefixForTransition, options.receipts, filed) : 0;
+  const probes = driver.receive ? await probe(oracle, found, driver, keys[0], run, options.view, plan?.prefixForTransition, filesOf, filed) : 0;
   const preparedWalkEvents = found.events.map((sent) => {
     const { by, ...event } = sent as Sent<E> & Record<string, unknown>;
     return { sent, event: event as E, by, parsed: validatedOf(sent) };
@@ -821,7 +821,7 @@ export async function replay<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, dri
 async function probe<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E, V>, key: string,
   run: (trace: Trace<E>) => Promise<Map<string, S> | string>, view: ((state: S) => V) | undefined,
   prefixForTransition: ReadonlyMap<string, { readonly prefix: readonly Sent<E>[]; readonly event: Sent<E> }> | undefined,
-  wanted: Readonly<Record<string, readonly string[] | undefined>> | undefined, filed: { count: number }) {
+  filesOf: (step: string) => readonly string[] | undefined, filed: { count: number }) {
   const prefixes: Sent<E>[][] = [[], ...found.journeys.flatMap((j) => j.events.map((_, i) => j.events.slice(0, i + 1)))];
   const after = (prefix: Sent<E>[]) => prefix.reduce<S>((s, { by, ...e }) => { const t = transition(oracle, found, s, e, by); return typeof t === "string" ? s : t.after; }, oracle.initial);
   let sent = 0;
@@ -851,7 +851,7 @@ async function probe<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Dri
       sent++;
       if (did !== (expected.allowed ? "accepted" : "refused")) throw new Error(`${at}: the application ${show(did)} it, where the spec ${expected.allowed ? "accepts" : "refuses"} it`);
       if (driver.observeReceipts) {
-        const receipts = await driver.observeReceipts(key), problem = receiptProblem(oracle, found, event as E, expected.allowed, receipts, wanted?.[type]);
+        const receipts = await driver.observeReceipts(key), problem = receiptProblem(oracle, found, event as E, expected.allowed, receipts, filesOf(type));
         if (problem) throw new Error(`${at}: ${problem}`);
         filed.count += (receipts as unknown[]).length;
       }
@@ -876,6 +876,12 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
   for (const [name, count] of Object.entries({ walks, steps, seed })) if (!Number.isSafeInteger(count) || count < 0) throw new Error(`conformance ${name} must be a nonnegative safe integer`);
   const wanted: Readonly<Record<string, readonly string[] | undefined>> | undefined = options.receipts;
   if (wanted && !driver.observeReceipts) throw new Error("conformance receipts needs a driver with observeReceipts");
+  for (const [step, effects] of Object.entries(wanted ?? {})) {
+    if (found.transitions && !found.transitions.includes(step)) throw new Error(`conformance receipts names ${show(step)}, which is not a transition of ${found.spec}`);
+    if (effects !== undefined && (!Array.isArray(effects) || effects.some((effect) => typeof effect !== "string"))) throw new Error(`conformance receipts of ${step} must be a list of effect names`);
+  }
+  /** The effects each accepted event of the transition `step` files, by `options.receipts`; an own name alone, so a transition named as one of Object's members has none. */
+  const filesOf = (step: string) => wanted && Object.hasOwn(wanted, step) ? wanted[step] : undefined;
   const seen = new Set<string>();
   const filed = { count: 0 };
   const outcomes = new Set<Outcome>();
@@ -916,7 +922,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
       }
       if (driver.observeReceipts) {
         const receipts = await driver.observeReceipts(key);
-        const problem = receiptProblem(oracle, found, event, allowed, receipts, wanted?.[eventTypeOf(event)]);
+        const problem = receiptProblem(oracle, found, event, allowed, receipts, filesOf(eventTypeOf(event)));
         if (problem) return `${at}: ${problem}`;
         filed.count += (receipts as unknown[]).length;
       }
@@ -949,7 +955,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
     throw new ConformanceError(`conformance to ${found.source}: ${what}, shrunk to ${trace.length} events:\n${lines(trace)}\n${why ?? await differ(trace)}`, trace, seed, what);
   };
 
-  return { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, keys, walks, steps, seed };
+  return { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, filesOf, keys, walks, steps, seed };
 }
 
 export type ComparisonShape = "scalar" | { set: ComparisonShape } | { list: ComparisonShape } | { map: ComparisonShape } | { fields: Record<string, ComparisonShape> } | { variants: Record<string, ComparisonShape> };
