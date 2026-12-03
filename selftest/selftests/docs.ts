@@ -81,7 +81,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       // gen/ and generated/ are written by the tools, so a fresh checkout has none; packages/vibestack/src/gen/ is the translator's source.
       const paths = code.flatMap((span) => [...span.matchAll(/(?<![\w./-])((?:vibestack|docs|packages|apps|template|examples|selftest|\.github|\.agents|\.claude)\/[\w./@-]*)(?![\w<*{…])/g)].map((m) => m[1].replace(/[.:]+$/, "")))
         .filter((file) => !fs.existsSync(path.join(project, file)) && !proposed.includes(file) && !vibestackExports.has(file) && !/^(?!packages\/vibestack\/src\/gen\/).*\/(gen|generated)(\/|$)/.test(file));
-      const commands = code.flatMap((span) => [...span.matchAll(/\bpnpm ([a-z][\w:-]*)/g)].map((m) => m[1])).filter((script) => !scripts.has(script)).map((script) => `pnpm ${script}`);
+      const commands = code.flatMap((span) => [...span.matchAll(/\bpnpm (?:run )?([a-z][\w:-]*)/g)].map((m) => m[1])).filter((script) => !scripts.has(script)).map((script) => `pnpm ${script}`);
       return [...links, ...paths, ...commands].map((what) => `${doc}: ${what}`);
     });
     assert.deepEqual([...new Set(lost)], []);

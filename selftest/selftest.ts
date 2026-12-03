@@ -7090,7 +7090,7 @@ function eachCheck() {
       const bin = scratch({});
       const calls = path.join(bin, "calls");
       fs.writeFileSync(path.join(bin, "pnpm"), `#!/bin/sh\necho "$*" >> ${quote(calls)}\n`, { mode: 0o755 });
-      const env = { ...process.env, PATH: [bin, path.dirname(process.execPath)].join(path.delimiter) };
+      const env: NodeJS.ProcessEnv = { ...process.env, PATH: [bin, path.dirname(process.execPath)].join(path.delimiter) };
       delete env.VIBESTACK_STUDIO_PATH;
       const where = scratch({});
       for (const command of ["studio", "create"]) {
