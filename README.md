@@ -407,7 +407,7 @@ nothing and used under 2% of one core for `stallMinutes` (default 45);
 `commands.<script>` sets either for one command. `enable --config <file>`
 stores a file's `remote` block for branches that have none; a branch's own
 `vibestack.json` wins over it. The other `vibestack-remote` commands (in an enabled
-repository `vsr runs`, `vsr attach`, `vsr cancel` and `vsr pull` are the same as the four here):
+repository `vsr status`, `vsr runs`, `vsr attach`, `vsr cancel` and `vsr pull` are the same as the five here):
 
 | Command | Does |
 |---|---|
