@@ -190,12 +190,13 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(cwd, "plain-ts-app", "vibestack.json"))).toEqual({ mode: "typescript" });
   }));
 
-  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and makes its first commit outside a repository with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
+  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and says the enclosing repository's CI must run the check, and makes its first commit outside a repository, copied or downloaded from GitHub, with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
     const out = await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
     expect(out).toContain(`\n  pnpm dlx --package=https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-studio-${pkgVersion}.tgz vibestack-studio\n`);
     expect(out).not.toMatch(/releases\/latest|pnpm cli device|git commit/);
+    expect(out).toContain(`\nThis project is inside the git repository at ${cwd}, and GitHub runs only the workflows in that repository's root .github/workflows, so the project's own .github/workflows/check.yml does not run: have that repository's CI run pnpm exec vibestack doctor --install and pnpm check --frozen in order-demo.\n`);
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
       name: "order-demo",
       devDependencies: { vibestack: `file:${path.join(cwd, "local-vibestack.tgz")}` },
@@ -219,14 +220,25 @@ describe.concurrent("create-vibestack CLI", () => {
       const { stdout: committedManifest } = await execFileAsync("git", ["show", "HEAD:package.json"], { cwd: installed, encoding: "utf8" });
       expect(fs.readFileSync(path.join(outside, "installed-package.json"), "utf8"), "the last install read the package.json init left, which the committed lockfile follows").toEqual(committedManifest);
       const fromTemplate = [".github/workflows/check.yml", ".nvmrc"];
-      const committedFromTemplate = await Promise.all(fromTemplate.map(async (file) => (await execFileAsync("git", ["show", `HEAD:${file}`], { cwd: installed, encoding: "utf8" })).stdout));
-      expect(committedFromTemplate).toEqual(fromTemplate.map((file) => fs.readFileSync(path.join(repoRoot, "template", file), "utf8")));
+      const committedFromTemplate = (dir: string) => Promise.all(fromTemplate.map(async (file) => (await execFileAsync("git", ["show", `HEAD:${file}`], { cwd: dir, encoding: "utf8" })).stdout));
+      const templateFiles = fromTemplate.map((file) => fs.readFileSync(path.join(repoRoot, "template", file), "utf8"));
+      expect(await committedFromTemplate(installed)).toEqual(templateFiles);
 
       await runNode([cliPath, "uninstalled-order", "--example", "order", "--no-install"], outside, { PATH });
       const uninstalled = path.join(outside, "uninstalled-order");
       await execFileAsync(path.join(outside, "bin", "pnpm"), ["install"], { cwd: uninstalled });
       const { stdout: pending } = await execFileAsync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: uninstalled, encoding: "utf8" });
       expect([fs.existsSync(path.join(uninstalled, "node_modules/.pnpm/effect/index.js")), pending, await commitsIn(uninstalled)]).toEqual([true, "", ["Create uninstalled-order with create-vibestack"]]);
+
+      const published = path.join(outside, "registry", "node_modules", "create-vibestack");
+      for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
+      const archive = path.join(outside, "vibestack.tar.gz");
+      await execFileAsync("git", ["archive", "--format=tar.gz", `--prefix=vibestack-${pkgVersion}/`, `--output=${archive}`, "HEAD", "examples/order"], { cwd: repoRoot });
+      const github = `data:text/javascript,${encodeURIComponent(`import fs from "node:fs";
+globalThis.fetch = async (url) => url === "https://github.com/lalalune/vibestack/archive/refs/tags/v${pkgVersion}.tar.gz" ? new Response(fs.readFileSync(${JSON.stringify(archive)})) : new Response(null, { status: 404 });`)}`;
+      await runNode(["--import", github, path.join(published, "dist", "cli.js"), "downloaded-order", "--example", "order", "--no-install"], outside);
+      const downloaded = path.join(outside, "downloaded-order");
+      expect([fs.existsSync(path.join(downloaded, "spec/index.md")), await committedFromTemplate(downloaded)]).toEqual([true, templateFiles]);
     });
   }), 120_000);
 

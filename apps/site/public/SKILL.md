@@ -50,7 +50,7 @@ pnpm exec vibestack doctor --install
 pnpm check
 ```
 
-   Commit the `spec/lock.json` it writes: the project's `.github/workflows/check.yml` runs `pnpm check --frozen` on each push and pull request, which records nothing and fails where a check would change it.
+   Commit the `spec/lock.json` it writes: where the project is its repository's root, its `.github/workflows/check.yml` runs `pnpm check --frozen` on each push and pull request (inside another repository, that repository's CI must run it in the project's directory), which records nothing and fails where a check would change it.
 
 8. Never edit `gen/`, `.spec-cache/`, `.studio/`, or `spec/lock.json`, and never weaken or delete a rule to pass checks.
 9. Show the user the app: `pnpm dev` serves Vibestack Studio and the app. While Studio serves, `.studio/serving.json` names its `url`. If that file is missing or its `url` does not answer (`curl -sf <url>`), start `pnpm dev` as a background task without asking (Claude Code's `run_in_background`, or your client's equivalent), as `AGENTS.md` says. Skip starting it for pure read-only questions and in a headless or remote environment without a browser, such as a cloud container, where you give no Studio address. Give the user Studio's address and the app's: the `Local: http://…` line `pnpm dev` prints, http://localhost:5173 unless that port was taken. Then summarize what the check recorded under `review`. Where the project sets `"signOff": true`, wait for their explicit confirmation before running `pnpm accept`.

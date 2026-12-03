@@ -11,7 +11,8 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 It needs Node 26 or later, and refuses an older Node before it writes anything. It runs `git init` in the new
 project unless the project is already inside a git repository, so the install's `vibestack link` gives it the hook
 that registers each `git worktree add`, and commits the new project once setup is done, so what changes next shows
-in `git diff`. Setup installs again after `vibestack init` when init adds to `package.json`, so the committed
+in `git diff`. Inside another repository the project's `.github/workflows/check.yml` does not run, since GitHub reads
+workflows only at a repository's root, and the next steps say that repository's CI must run the check there. Setup installs again after `vibestack init` when init adds to `package.json`, so the committed
 `pnpm-lock.yaml` is the one the project's `.github/workflows/check.yml` installs with `--frozen-lockfile`.
 
 ### Options
