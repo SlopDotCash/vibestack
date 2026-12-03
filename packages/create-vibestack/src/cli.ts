@@ -404,17 +404,25 @@ async function downloadExampleFromGitHub(name: ExampleName, version: string, tar
   }
 }
 
+/** The template's files every project takes, an example too: the workflow that runs `pnpm check --frozen` on each push and pull request, and the Node version it sets up. */
+const EVERY_PROJECT_FROM_TEMPLATE = [".github/workflows/check.yml", ".nvmrc"] as const;
+
 async function populateTarget(source: ProjectSource, packageRoot: string, pkgVersion: string, targetDir: string): Promise<void> {
+  const templateDir = resolveTemplateDir(packageRoot);
   if (source.kind === "template") {
-    await copyDirectory(resolveTemplateDir(packageRoot), targetDir, { skipLockfile: false });
+    await copyDirectory(templateDir, targetDir, { skipLockfile: false });
     return;
   }
   const localExampleDir = path.resolve(packageRoot, "..", "..", "examples", source.name);
   if (fs.existsSync(path.join(localExampleDir, "package.json"))) {
     await copyDirectory(localExampleDir, targetDir, { skipLockfile: true });
-    return;
+  } else {
+    await downloadExampleFromGitHub(source.name, pkgVersion, targetDir);
   }
-  await downloadExampleFromGitHub(source.name, pkgVersion, targetDir);
+  for (const file of EVERY_PROJECT_FROM_TEMPLATE) {
+    fs.mkdirSync(path.dirname(path.join(targetDir, file)), { recursive: true });
+    fs.copyFileSync(path.join(templateDir, file), path.join(targetDir, file));
+  }
 }
 
 function isCatalogAllowedVersion(spec: string): boolean {
@@ -496,11 +504,25 @@ function runPnpmAsync(args: readonly string[], cwd: string): Promise<number> {
   });
 }
 
-/** Make the project a git repository, unless it is already inside one or there is no git, so the install's `vibestack link` gives it the worktree hook; whether it made one. */
-function initRepository(targetDir: string): boolean {
-  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: targetDir, stdio: "ignore" });
-  if (inside.error || inside.status === 0) return false;
-  return spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status === 0;
+/** Where the new project's history lives: a repository create-vibestack made at its root, the repository it already sat inside, whose root GitHub reads workflows from, or none, where there is no git. */
+type Repository =
+  | { readonly kind: "made" }
+  | { readonly kind: "enclosing"; readonly root: string }
+  | { readonly kind: "none" };
+
+/** Make the project a git repository, unless it is already inside one or there is no git, so the install's `vibestack link` gives it the worktree hook. */
+function initRepository(targetDir: string): Repository {
+  const enclosing = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  if (enclosing.error) return { kind: "none" };
+  if (enclosing.status === 0) return { kind: "enclosing", root: enclosing.stdout.trim() };
+  return spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status === 0 ? { kind: "made" } : { kind: "none" };
+}
+
+/** What a project inside another repository must ask of that repository's CI, since GitHub runs only the workflows at a repository's root. */
+function enclosingRepositoryCi(targetDir: string, repository: Repository): readonly string[] {
+  if (repository.kind !== "enclosing") return [];
+  const project = path.relative(repository.root, fs.realpathSync(targetDir));
+  return [`This project is inside the git repository at ${repository.root}, and GitHub runs only the workflows in that repository's root .github/workflows, so the project's own .github/workflows/check.yml does not run: have that repository's CI run ${INSTALL_TOOLS_COMMAND} and pnpm check --frozen in ${shellWord(project)}.`];
 }
 
 /** Commit the new project, so what the agent and `pnpm check` change next shows in `git diff`. */
@@ -516,17 +538,23 @@ function commitProject(targetDir: string, projectName: string): void {
 
 async function installAndSetup(targetDir: string): Promise<void> {
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
-  const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
+  const installArgs = ["install", "--no-frozen-lockfile", ...(hasWorkspace ? [] : ["--ignore-workspace"])];
 
-  const installStatus = await runPnpmAsync(installArgs, targetDir);
-  if (installStatus !== 0) {
-    throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
-  }
+  const install = async (): Promise<void> => {
+    const installStatus = await runPnpmAsync(installArgs, targetDir);
+    if (installStatus !== 0) {
+      throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
+    }
+  };
+  const manifest = (): string => fs.readFileSync(path.join(targetDir, "package.json"), "utf8");
 
+  await install();
+  const installedManifest = manifest();
   const initStatus = await runPnpmAsync(INIT, targetDir);
   if (initStatus !== 0) {
     throw new Error(`${INIT_COMMAND} exited with status ${initStatus}.`);
   }
+  if (manifest() !== installedManifest) await install();
   const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
   const [tokensStatus, toolsStatus] = await Promise.all([
     hasTokens ? runPnpmAsync(["--filter", "@repo/design-system", "build"], targetDir) : Promise.resolve(0),
@@ -567,7 +595,10 @@ function shellWord(word: string): string {
   return /^[\w./:@+-]+$/.test(word) ? word : `"${word}"`;
 }
 
-function printNextSteps(command: CreateCommand, serves: DevServes): void {
+/** What commits the lockfile and agent files the steps after `--no-install` write onto the first commit create-vibestack made: the workflow's `pnpm install --frozen-lockfile` needs the lockfile, and the second `pnpm install` brings it in step with what init adds to package.json. */
+const COMMIT_INSTALL_COMMAND = 'git add --all && git commit -m "Install"';
+
+function printNextSteps(command: CreateCommand, serves: DevServes, repository: Repository): void {
   const { run, says } = SERVES[serves];
   const lines = [
     "",
@@ -575,10 +606,11 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     "",
     "Next steps:",
     `  cd ${shellWord(command.targetArg)}`,
-    ...(command.install ? [] : ["  pnpm install", `  ${INIT_COMMAND}`, `  ${INSTALL_TOOLS_COMMAND}`]),
+    ...(command.install ? [] : ["  pnpm install", `  ${INIT_COMMAND}`, "  pnpm install", `  ${INSTALL_TOOLS_COMMAND}`, ...(repository.kind === "made" ? [`  ${COMMIT_INSTALL_COMMAND}`] : [])]),
     `  ${run}`,
     "",
     says,
+    ...enclosingRepositoryCi(command.targetDir, repository),
     ...(fs.existsSync(path.join(command.targetDir, "packages/cli/src/commands/device.ts"))
       ? ["pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload."]
       : []),
@@ -661,9 +693,9 @@ async function main(): Promise<void> {
       if (command.install) {
         await installAndSetup(command.targetDir);
       }
-      if (repository) commitProject(command.targetDir, command.projectName);
+      if (repository.kind === "made") commitProject(command.targetDir, command.projectName);
       const serves = devServes(command.targetDir);
-      printNextSteps(command, serves);
+      printNextSteps(command, serves, repository);
       if (await wantsDev(command, serves)) {
         process.exitCode = await runDev(command.targetDir);
       }
