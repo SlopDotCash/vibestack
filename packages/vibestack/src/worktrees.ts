@@ -36,8 +36,11 @@ const LONG_LIVED = /^(main|master|develop|development|trunk|stable|releases?\/.+
 /** Reflog subjects of a commit made in a worktree, as opposed to a checkout, reset, pull or merge of the base. */
 const MADE_HERE = /^(commit|cherry-pick|revert|am)\b/;
 
-/** Reflog subjects that can carry a commit a nested repository made: a worktree's, and a merge or rebase, by hand or by pull; never a clone, fetch, checkout or reset. */
+/** Reflog subjects that can carry a commit a nested repository made: a worktree's, and a merge or rebase, by hand or by pull; never a clone, fetch, checkout or reset. A commit one names is never taken as received. */
 const MADE_IN_NESTED = new RegExp(`${MADE_HERE.source}|^(merge|rebase|pull)\\b`);
+
+/** Reflog subjects that move a ref to a commit received from elsewhere: a clone, a first pull, a fast-forward to a commit named by hash or pulled, and the upstream a pull rebases onto. */
+const RECEIVED = /^(clone: |initial pull$|merge [0-9a-f]{7,64}: Fast-forward$|pull\b.*(: Fast-forward| \(start\): checkout [0-9a-f]{7,64})$)/;
 
 type Integration = "ancestor" | "cherry" | "tree" | "pr";
 
@@ -302,21 +305,21 @@ async function repositoriesUnder(dir: string): Promise<string[]> {
   return [...(entries.some((e) => e.name === ".git") ? [dir] : []), ...below.flat()];
 }
 
-/** Whether a repository holds work found nowhere else: changes, a stash, or a commit made in it that a ref holds and no remote has, so a pinned or shallow checkout of someone's commit holds none; one git cannot read counts. */
+/** Whether a repository holds work found nowhere else: changes, a stash, or a commit no remote holds that nothing records as received (a clone, a fast-forward or rebase onto a fetched commit, the last fetch, a shallow boundary), so a pinned checkout of someone's commit holds none and a commit whose reflog is gone still counts; one git cannot read counts. */
 async function holdsWork(repo: string): Promise<boolean> {
-  const [status, stashes, reflog] = await Promise.all([
+  const [status, stashes, reflog, records] = await Promise.all([
     git(repo, ["status", "--porcelain", "--untracked-files=normal"]),
     git(repo, ["stash", "list"]),
     git(repo, ["log", "-g", "--format=%H %gs", "--all"]),
+    git(repo, ["rev-parse", "--git-path", "FETCH_HEAD", "--git-path", "shallow"]),
   ]);
-  if (!status.ok || !stashes.ok || !reflog.ok || status.out.trim() !== "" || stashes.out.trim() !== "") return true;
-  const made = new Set(reflog.out.split("\n").flatMap((line) => {
-    const space = line.indexOf(" ");
-    return MADE_IN_NESTED.test(line.slice(space + 1)) ? [line.slice(0, space)] : [];
-  }));
-  if (made.size === 0) return false;
-  const unpushed = await git(repo, ["rev-list", "--all", "--not", "--remotes"]);
-  return !unpushed.ok || unpushed.out.split("\n").some((commit) => made.has(commit));
+  if (!status.ok || !stashes.ok || !reflog.ok || !records.ok || status.out.trim() !== "" || stashes.out.trim() !== "") return true;
+  const entries = reflog.out.split("\n").filter(Boolean).map((line) => ({ commit: line.slice(0, line.indexOf(" ")), subject: line.slice(line.indexOf(" ") + 1) }));
+  const made = new Set(entries.filter(({ subject }) => MADE_IN_NESTED.test(subject) && !RECEIVED.test(subject)).map(({ commit }) => commit));
+  const recorded = await Promise.all(records.out.split("\n").filter(Boolean).map((file) => fs.promises.readFile(path.resolve(repo, file), "utf8").catch(() => "")));
+  const received = new Set([...entries.filter(({ subject }) => RECEIVED.test(subject)).map(({ commit }) => commit), ...recorded.flatMap((text) => text.match(/^[0-9a-f]{40,64}\b/gm) ?? [])].filter((commit) => !made.has(commit)));
+  const unaccounted = await git(repo, ["rev-list", "--max-count=1", "--ignore-missing", "--all", "--not", "--remotes", ...received]);
+  return !unaccounted.ok || unaccounted.out.trim() !== "";
 }
 
 /** The first git repository among a worktree's ignored files that holds work found nowhere else, which removing the worktree would delete. */
