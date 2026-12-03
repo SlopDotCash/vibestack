@@ -447,10 +447,18 @@ model, with why, which is a debt the program files as one (`fileDebt`).
   fields are its values exactly, with the fields its kind derives and, of its
   machine, its name alone; and `instances`, every instance of the spec by its
   type's name (`instances.Endpoint`). The Effect adapter exports each bound
-  for the kind's lowering, as `Bound<HoldRoute, Input, Event>` of
+  for the kind's lowering, as `Bound<HoldRoute, Input, Event, "index">` of
   `gen/_machine.ts`: the instance, the Schema of a type the spec names
-  `<Name>Input` (`HoldRouteInput`) where it declares one, and its machine's
-  events.
+  `<Name>Input` (`HoldRouteInput`) where it declares one, its machine's
+  events, and `receipt(effect, proof)` and `debt(effect)`, which are
+  `fileReceipt` and `fileDebt` of the package whose `gen/` exports it, for
+  that machine. A lowering in another package, which may not import that
+  package's runtime, files that package's receipts through them: it takes
+  the bound by its shape, never naming another package's `Receipt`, and the
+  receipts as what `receipt` and `debt` return, so that a receipt written as
+  a plain object, filed from another machine's proof or by another package's
+  runtime does not fit. `Bound<I, In, Ev>`, with any machine's name, still
+  takes the bounds of its own package.
 - **Review.** An instance relies on every rule of its kind, so a change to any
   of them re-opens the review of every instance of it, as `model changed
   through` it. A kind from `std/` is never reviewed itself.
@@ -751,7 +759,9 @@ package imports no other package for it and publishes it with its `gen/`:
   runtime is its own, so a proof or a sender made through one package's
   `gen/` does not fit another's types, and `fileReceipt` throws on another's
   proof. The lint refuses an import of a `_machine.ts` from any `gen/` but
-  the importing package's own (`machine/own`), under any spelling of it.
+  the importing package's own (`machine/own`), under any spelling of it. A
+  kind's lowering in another package files through the instance's `Bound`
+  ([Kinds and instances](#kinds-and-instances)).
 - **`Schemas.<Type>`** of the adapter is an Effect Schema for each type the
   spec declares and for `Event`, typed by the generated type: what the
   parsers accept of a value of that type, to decode, encode or generate one

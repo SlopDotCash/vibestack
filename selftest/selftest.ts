@@ -4075,7 +4075,7 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     const generated = read("gen/till.ts", valid.root);
     assert.match(generated, /^export const takeRoute: TakeRoute = \{"as":"Clerk","does":"take","machine":\{"spec":"till"\},"method":"Post","path":"\/take"\};$/m);
     assert.match(generated, /^export const instances: \{ readonly Endpoint: readonly \[TakeRoute, ReadRoute\] \} = \{ Endpoint: \[takeRoute, readRoute\] \};$/m);
-    assert.match(read("gen/till.effect.vibe", valid.root), /^export const takeRoute: adapter_runtime\.Bound<T\.TakeRoute, undefined, T\.Event> = /m);
+    assert.match(read("gen/till.effect.vibe", valid.root), /^export const takeRoute: adapter_runtime\.Bound<T\.TakeRoute, undefined, T\.Event, "till"> = /m);
     assert.deepEqual(fs.readdirSync(path.join(valid.root, "gen")).filter((f) => /reflect|kinds|machine/.test(f)).sort(), ["_machine.ts", "desk.reflect.qnt", "kinds__endpoint.qnt", "machine.qnt", "till.reflect.qnt"]);
     const broken: [string[], string, string[]][] = [
       [[route("takeRoute", "Post", "/take", "tak", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "tak"`, `: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("tak", "Clerk")`]],
@@ -4125,6 +4125,77 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     assert.deepEqual([stateful.status, stateful.said], [1, "spec/kinds/endpoint.md: a spec under kinds/ is a kind, which holds no machine of its own; move its `initial` and transitions to a spec outside kinds/"]);
     const shadowing = await generating({ "spec/machine.md": ruleSpec("pure val one = 1"), "spec/till.md": till([taking]) });
     assert.deepEqual([shadowing.status, shadowing.said], [1, "spec/machine.md: the module name machine is the tools' std/machine.md, which every kind imports; name this spec otherwise"]);
+  });
+
+  test("a kind's lowering in another package files the receipts and debts of the instance's own package through its Bound, and is refused a plain object, another machine's proof or another package's receipt", async () => {
+    const refused = [
+      `lower(takeRoute, () => [{ spec: "till", effect: "cash", step: "take", event: { type: "take" } }])`,
+      `lower(takeRoute, (bound) => [bound.receipt("cash", flip)])`,
+      `lower(takeRoute, () => [owed])`,
+    ];
+    const use = (marked: boolean) => [
+      citing("spec/till/index.md", "A till").trimEnd(),
+      `import { takeRoute } from "../gen/till.effect.vibe"`,
+      `import { flipped, lower, owed } from "../../desk/src/lower.vibe"`,
+      `export effect function refused() {`,
+      `  const flip = try flipped()`,
+      ...refused.flatMap((line) => [...marked ? ["  // @ts-expect-error"] : [], `  ${line}`]),
+      `}`,
+      ``,
+    ].join("\n");
+    const packages = (marked: boolean) => {
+      const root = scratch({
+        "package.json": PACKAGE["package.json"],
+        "tsconfig.json": JSON.stringify({ ...JSON.parse(PACKAGE["tsconfig.json"]), include: ["packages/*/src", "packages/*/gen/*.ts", "packages/*/gen/*.vibe"] }),
+        "spec/till/index.md": ruleSpec(`type Who = Clerk | Guest
+type Till = { taken: int }
+pure val initial: Till = { taken: 0 }
+pure def canTake(t: Till, amount: int, by: Who): bool = by == Clerk and amount > 0
+pure def take(t: Till, amount: int, by: Who): Till = { taken: t.taken + amount }
+import endpoint.* from "../kinds/endpoint"
+pure val takeRoute: Endpoint = { method: Post, path: "/take", does: "take", as: senderName(Clerk), machine: reflected }`, "A till"),
+        "spec/desk/index.md": ruleSpec("type Desk = { open: bool }\npure val initial: Desk = { open: false }\npure def flip(d: Desk): Desk = { open: not(d.open) }", "A desk"),
+        "packages/till/package.json": JSON.stringify({ type: "module" }),
+        "packages/till/src/till.auth.vibe": `${citing("spec/till/index.md", "A till")}import { type Sender, authenticated } from "../gen/_machine.ts"
+import type { Who } from "../gen/till.effect.vibe"
+export function signedIn<const By extends Who>(by: By): Sender<By> { return authenticated(by) }
+`,
+        "packages/till/src/use.vibe": use(marked),
+        "packages/till/src/filed.vibe": `${citing("spec/till/index.md", "A till")}import { Machine, machine, takeRoute } from "../gen/till.effect.vibe"
+import { lower } from "../../desk/src/lower.vibe"
+import { signedIn } from "./till.auth.vibe"
+export effect function filed() {
+  provide machine() {
+    const taken = try (try Machine).send({ type: "take", amount: 1 }, signedIn("Clerk"))
+    return lower(takeRoute, (bound) => [bound.receipt("cash", taken), bound.debt("bell")])
+  }
+}
+`,
+        "packages/desk/package.json": JSON.stringify({ type: "module" }),
+        "packages/desk/src/lower.vibe": `${citing("spec/desk/index.md", "A desk")}import { fileDebt } from "../gen/_machine.ts"
+import { Machine, machine } from "../gen/desk.effect.vibe"
+type Filed<B> = B extends { receipt(...args: never[]): infer R; debt(...args: never[]): infer D } ? R | D : never
+export function lower<B extends { readonly instance: { readonly does: string } }>(bound: B, handle: (bound: B) => readonly Filed<B>[]): readonly Filed<B>[] { return handle(bound) }
+export const owed = fileDebt("desk", "bell")
+export effect function flipped() {
+  provide machine() { return try (try Machine).send({ type: "flip" }) }
+}
+`,
+      });
+      fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
+      return root;
+    };
+    const [fits, unfit] = [packages(true), packages(false)];
+    for (const root of [fits, unfit]) {
+      const ran = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "gen");
+      assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    }
+    const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));
+    assert.ok(compiled.ok, compiled.out);
+    const ran = await exec(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", 'import { Effect } from "effect"; import { filed } from "./packages/till/src/filed.vibe"; process.stdout.write(JSON.stringify(await Effect.runPromise(filed())))'], fits);
+    assert.deepEqual(JSON.parse(ran.stdout), [{ spec: "till", effect: "cash", step: "take", event: { type: "take", amount: 1 } }, { spec: "till", effect: "bell", step: null, event: null }], ran.stderr);
+    const lines = [...stripVTControlCharacters(miscompiled.out).matchAll(/packages\/till\/src\/use\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g)].map((found) => Number(found[1] ?? found[2]));
+    assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 6 + at), miscompiled.out);
   });
 
   test("a change to any rule of a kind reopens the review of every instance of it", () => {

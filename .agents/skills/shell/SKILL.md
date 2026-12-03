@@ -145,6 +145,17 @@ export function route<I extends Endpoint, In, Ev extends { readonly type: string
 ): Route<I, Proof, Undecoded | Refused, Needs>
 ```
 
+A lowering in another package than the instance's, as a framework's that
+plugins use, cannot import the instance's `gen/_machine.ts` (`machine/own`).
+It takes the bound by its shape and the receipts its handlers return as
+what the bound's `receipt` and `debt` return, and files with them, never
+with `fileReceipt` or `fileDebt` of its own package:
+
+```vibe
+type Filed<B> = B extends { receipt(...args: never[]): infer R; debt(...args: never[]): infer D } ? R | D : never
+export function lower<B extends { readonly instance: Action }>(bound: B, handle: (bound: B) => readonly Filed<B>[]): Lowered
+```
+
 Code that serves every instance at once reads `instances` of
 `gen/<name>.ts`, `instances.Endpoint` for the routes, never a list of its own:
 a route the spec gains is then served, and one it loses is not.
