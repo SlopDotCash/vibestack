@@ -7255,7 +7255,6 @@ await settle();
 assert.equal(firstCan({ type: "inc" }), false);
 assert.equal(fullRenders.at(-1).canInc, false);
 await act(async () => { rootEl.unmount(); });
-// Out-of-band update while unmounted does not flash stale snapshot on remount.
 await runtime.runPromise(Machine.use((m) => m.send({ type: "rename", text: "after-unmount" })));
 const remountNotes = [];
 function Remounted() {
@@ -7266,8 +7265,7 @@ function Remounted() {
 const rootEl2 = createRoot(container);
 await act(async () => { rootEl2.render(React.createElement(Remounted)); });
 await settle();
-assert.equal(remountNotes[0], undefined, "unmounting last subscriber clears stale seen snapshot");
-assert.equal(remountNotes.at(-1), "after-unmount");
+assert.deepEqual([...new Set(remountNotes)], ["after-unmount"], "a component mounted again over a built runtime shows its machine's current state from its first render: never the state from before it unmounted, and never none");
 await act(async () => { rootEl2.unmount(); });
 const readied = ManagedRuntime.make(machine({ count: 0, note: "readied", tags: [] }));
 const unreadied = ManagedRuntime.make(machine({ count: 3, note: "unreadied", tags: [] }));

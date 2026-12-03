@@ -161,7 +161,8 @@ In a package that depends on `react`, `gen/<name>.react.ts` exports, for each
 state machine, `useMachine(runtime)` and `useMachine(runtime, select, equals?)`
 (plus `useMachineSelector(runtime, select, equals?)`) over a `ManagedRuntime`
 that provides `Machine`. `useMachine` returns `{ state, cause, can(event[, by]), send(event[, by]) }`:
-`state` is undefined until the machine has published one (or the selected slice
+`state` is undefined until the machine has published one, and a runtime already
+built gives its Machine's current state on the first render (or the selected slice
 when `select` is given, re-rendering only when `equals` says it changed),
 `cause` is what stopped it (such as a `stored` layer that could not read its
 key), `can` and `send` are cached per runtime (`can` checks `enabled`, and
