@@ -16,10 +16,15 @@ const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
 const STUDIO_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack-studio.tgz`;
 const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
 const DOCS_URL = "https://vibestack.fun/docs";
-const EXPLAINER_URL = "https://vibestack.fun/explainer.mp4";
+const EXPLAINER_URL = "https://vibestack.fun/#explainer";
 const STUDIO_URL = "http://localhost:4321";
 const APP_URL = "http://localhost:5173";
 const THROUGH_SHELL = process.platform === "win32";
+const MIN_NODE = 26;
+
+/** What installs the tools a first `pnpm check` runs beside the packages: Dafny and its Z3, Quint's evaluator and Chromium. */
+const INSTALL_TOOLS = ["exec", "vibestack", "doctor", "--install"] as const;
+const INSTALL_TOOLS_COMMAND = `pnpm ${INSTALL_TOOLS.join(" ")}`;
 
 function defaultVibestackSpec(version: string): string {
   return `${GITHUB_RELEASES_BASE}/download/v${version}/vibestack-${version}.tgz`;
@@ -75,7 +80,7 @@ const USAGE = [
   "Options:",
   "  --example <order|dashboard|fullstack|assistant>  Scaffold an official example",
   "  --mode <vibelang|typescript|specs-only>          Write vibestack.json with mode",
-  "  --no-install                                     Skip pnpm install, init, and doctor",
+  "  --no-install                                     Skip pnpm install, init, and doctor --install",
   "  --dev                                            Start pnpm dev (Studio and the app) when done",
   "  --no-dev                                         Do not offer to start pnpm dev",
   "  --vibestack-version <ver|path>                   Pin vibestack version or local path",
@@ -231,6 +236,12 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
     dev,
     vibestackVersion,
   };
+}
+
+/** Refuse before writing anything on a Node older than the project's tools need, since its install would fail half done. */
+function refuseOlderNode(version: string): void {
+  if (Number(version.split(".")[0]) >= MIN_NODE) return;
+  throw new Error(`Vibestack needs Node ${MIN_NODE} or later, and this is Node ${version}; nothing was written. Install Node ${MIN_NODE} (for example \`nvm install ${MIN_NODE}\`) and run create-vibestack again.`);
 }
 
 function validateTargetDir(targetDir: string): void {
@@ -482,11 +493,22 @@ function runPnpmAsync(args: readonly string[], cwd: string): Promise<number> {
   });
 }
 
-/** Make the project a git repository, unless it is already inside one or there is no git, so the install's `vibestack link` gives it the worktree hook. */
-function initRepository(targetDir: string): void {
+/** Make the project a git repository, unless it is already inside one or there is no git, so the install's `vibestack link` gives it the worktree hook; whether it made one. */
+function initRepository(targetDir: string): boolean {
   const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: targetDir, stdio: "ignore" });
-  if (inside.error || inside.status === 0) return;
-  spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" });
+  if (inside.error || inside.status === 0) return false;
+  return spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status === 0;
+}
+
+/** Commit the new project, so what the agent and `pnpm check` change next shows in `git diff`. */
+function commitProject(targetDir: string, projectName: string): void {
+  const git = (args: readonly string[]) => spawnSync("git", args, { cwd: targetDir, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
+  const failed = [["add", "--all"], ["commit", "--quiet", "--message", `Create ${projectName} with create-vibestack`]]
+    .map((args) => git(args))
+    .find((result) => result.status !== 0);
+  if (failed) {
+    process.stderr.write(`\nWarning: git could not make the project's first commit: ${failed.stderr.trim()}\nMake it with: git add --all && git commit\n`);
+  }
 }
 
 async function installAndSetup(targetDir: string): Promise<void> {
@@ -503,18 +525,15 @@ async function installAndSetup(targetDir: string): Promise<void> {
     throw new Error(`pnpm exec vibestack init --yes exited with status ${initStatus}.`);
   }
   const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
-  const [tokensStatus, doctorStatus] = await Promise.all([
+  const [tokensStatus, toolsStatus] = await Promise.all([
     hasTokens ? runPnpmAsync(["--filter", "@repo/design-system", "build"], targetDir) : Promise.resolve(0),
-    runPnpmAsync(["exec", "vibestack", "doctor", "--install-dafny"], targetDir),
+    runPnpmAsync(INSTALL_TOOLS, targetDir),
   ]);
   if (tokensStatus !== 0) {
     throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
   }
-  if (doctorStatus !== 0) {
-    process.stderr.write(
-      `\nWarning: pnpm exec vibestack doctor --install-dafny exited with status ${doctorStatus}.\n`
-      + "Retry later with: pnpm exec vibestack doctor --install-dafny\n",
-    );
+  if (toolsStatus !== 0) {
+    process.stderr.write(`\nWarning: ${INSTALL_TOOLS_COMMAND} exited with status ${toolsStatus}.\nRetry later with: ${INSTALL_TOOLS_COMMAND}\n`);
   }
 }
 
@@ -550,7 +569,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     "",
     "Next steps:",
     `  cd ${shellWord(command.targetArg)}`,
-    ...(command.install ? [] : ["  pnpm install"]),
+    ...(command.install ? [] : ["  pnpm install", `  ${INSTALL_TOOLS_COMMAND}`]),
     `  ${run}`,
     "",
     says,
@@ -627,13 +646,15 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     case "create": {
+      refuseOlderNode(process.versions.node);
       validateTargetDir(command.targetDir);
       await populateTarget(command.source, packageRoot, pkgVersion, command.targetDir);
       applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
-      initRepository(command.targetDir);
+      const repository = initRepository(command.targetDir);
       if (command.install) {
         await installAndSetup(command.targetDir);
       }
+      if (repository) commitProject(command.targetDir, command.projectName);
       const serves = devServes(command.targetDir);
       printNextSteps(command, serves);
       if (await wantsDev(command, serves)) {

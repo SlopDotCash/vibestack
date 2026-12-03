@@ -19,24 +19,39 @@ async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
+const gitIdentity = {
+  GIT_CONFIG_GLOBAL: os.devNull,
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "Newcomer",
+  GIT_AUTHOR_EMAIL: "newcomer@example.com",
+  GIT_COMMITTER_NAME: "Newcomer",
+  GIT_COMMITTER_EMAIL: "newcomer@example.com",
+};
+
 async function runNode(args: string[], cwd?: string): Promise<string> {
-  const { stdout } = await execFileAsync(process.execPath, args, { cwd, encoding: "utf8" });
+  const { stdout } = await execFileAsync(process.execPath, args, { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity } });
   return stdout;
+}
+
+async function commitsIn(dir: string): Promise<string[]> {
+  const { stdout } = await execFileAsync("git", ["log", "--format=%s"], { cwd: dir, encoding: "utf8", env: { ...process.env, ...gitIdentity } });
+  return stdout.trim().split("\n");
 }
 
 function shellQuote(word: string): string {
   return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
-async function answerDevPrompt(cwd: string, answer: string): Promise<{ out: string; pnpm: string[] }> {
+async function answerDevPrompt(cwd: string, answer: string): Promise<{ out: string; pnpm: string[]; commits: string[] }> {
   const bin = path.join(cwd, "bin");
   const calls = path.join(cwd, "pnpm-calls");
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "pnpm"), `#!/bin/sh\necho "$*" >> ${shellQuote(calls)}\n`, { mode: 0o755 });
+  const record = `if [ "$1" = install ] && [ -d .git ]; then echo "install, in a git repository" >> ${shellQuote(calls)}; else echo "$*" >> ${shellQuote(calls)}; fi`;
+  fs.writeFileSync(path.join(bin, "pnpm"), `#!/bin/sh\n${record}\n`, { mode: 0o755 });
   const cli = `${shellQuote(process.execPath)} ${shellQuote(cliPath)} tty-app; echo "[exit $?]"`;
   const terminal = process.platform === "darwin" ? `script -q /dev/null sh -c ${shellQuote(cli)}` : `script -qec ${shellQuote(cli)} /dev/null`;
   const { CI: _ci, ...env } = process.env;
-  const child = spawn("sh", ["-c", `cat | ${terminal}`], { cwd, env: { ...env, PATH: `${bin}${path.delimiter}${env.PATH ?? ""}` } });
+  const child = spawn("sh", ["-c", `cat | ${terminal}`], { cwd, env: { ...env, ...gitIdentity, PATH: `${bin}${path.delimiter}${env.PATH ?? ""}` } });
   let out = "";
   child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
     const before = out;
@@ -45,7 +60,7 @@ async function answerDevPrompt(cwd: string, answer: string): Promise<{ out: stri
     if (!before.includes("[exit") && out.includes("[exit")) child.stdin.end();
   });
   await new Promise((resolve) => child.once("close", resolve));
-  return { out, pnpm: fs.readFileSync(calls, "utf8").trim().split("\n") };
+  return { out, pnpm: fs.readFileSync(calls, "utf8").trim().split("\n"), commits: await commitsIn(path.join(cwd, "tty-app")) };
 }
 
 function readJson(filePath: string): unknown {
@@ -91,7 +106,7 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(fs.existsSync(path.join(target, "apps/app/.gitignore"))).toBe(true);
     expect(fs.existsSync(path.join(target, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(target, "packages/cli/src/main.ts"))).toBe(true);
-    expect(fs.statSync(path.join(target, ".git")).isDirectory()).toBe(true);
+    expect(await commitsIn(target)).toEqual(["Create my-cool-app with create-vibestack"]);
     const [cliStatus, cliHelp] = await Promise.all([
       runNode([path.join(target, "packages/cli/src/main.ts"), "status", "--json"], target),
       runNode([path.join(target, "packages/cli/src/main.ts"), "--help"], target),
@@ -108,9 +123,10 @@ describe.concurrent("create-vibestack CLI", () => {
       },
     });
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
-    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm dev\n");
+    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack doctor --install\n  pnpm dev\n");
     expect(out).toContain("pnpm dev serves Studio on http://localhost:4321 and the app on http://localhost:5173");
     expect(out).toContain("https://vibestack.fun/docs");
+    expect(out).toContain("Three-minute video: https://vibestack.fun/#explainer");
   }));
 
   test("defaults vibestack dependency to the matching GitHub Release tarball URL", () => withTempDir(async (cwd) => {
@@ -160,17 +176,24 @@ describe.concurrent("create-vibestack CLI", () => {
   }));
 
   test.skipIf(process.platform === "win32")("asks a person at a terminal whether to start Studio and the app, and starts pnpm dev only on yes", async () => {
-    const setup = ["install", "exec vibestack init --yes", "--filter @repo/design-system build", "exec vibestack doctor --install-dafny"];
+    const setup = ["install, in a git repository", "exec vibestack init --yes", "--filter @repo/design-system build", "exec vibestack doctor --install"];
     const normalize = (calls: readonly string[]) => [...calls.slice(0, 2), ...calls.slice(2, 4).toSorted(), ...calls.slice(4)];
     const [yes, no, endOfInput] = await Promise.all(["\r", "n\r", "\x04"].map((answer) => withTempDir((cwd) => answerDevPrompt(cwd, answer))));
     expect(yes.out).toMatch(/Docs: https:\/\/vibestack\.fun\/docs[\s\S]*Start Studio and the app now\? \(Y\/n\)[\s\S]*Running pnpm dev in [\s\S]*\[exit 0\]/);
     expect({ yes: normalize(yes.pnpm), no: normalize(no.pnpm), endOfInput: normalize(endOfInput.pnpm) }).toEqual({ yes: [...setup, "dev"], no: setup, endOfInput: setup });
     expect([no.out, endOfInput.out]).toEqual([expect.stringContaining("[exit 0]"), expect.stringContaining("[exit 0]")]);
+    expect([yes.commits, no.commits]).toEqual([["Create tty-app with create-vibestack"], ["Create tty-app with create-vibestack"]]);
     expect(no.out + endOfInput.out).not.toContain("Running pnpm dev");
   });
 
   test("help documents that default scaffolding runs install, init, and doctor", async () => {
     const out = await runNode([cliPath, "--help"]);
-    expect(out).toContain("Skip pnpm install, init, and doctor");
+    expect(out).toContain("Skip pnpm install, init, and doctor --install");
   });
+
+  test("refuses a Node older than 26 before writing anything, and says how to get Node 26", () => withTempDir(async (cwd) => {
+    const olderNode = `data:text/javascript,Object.defineProperty(process,"versions",{value:{...process.versions,node:"24.15.0"}})`;
+    await expect(runNode(["--import", olderNode, cliPath, "old-node-app", "--no-install"], cwd)).rejects.toThrow("this is Node 24.15.0; nothing was written. Install Node 26 (for example `nvm install 26`)");
+    expect(fs.readdirSync(cwd)).toEqual([]);
+  }));
 });
