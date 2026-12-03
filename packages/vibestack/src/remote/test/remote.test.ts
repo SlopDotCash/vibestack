@@ -1721,12 +1721,12 @@ esac
     expect(await vsr(["sh", "-c", "echo ran"], { VSR_UPLOAD_HISTORY: "1" })).toMatchObject({ code: 0, out: "ran\n" });
   }, 300_000);
 
-  it("sends only this machine's own commits to a box that fetched a large history from origin, though origin moved past what this machine last fetched", async () => {
-    const { home, dir, tool, vsr } = laptopWith({});
+  it("sends only this machine's own commits to a box that fetched a large history from origin, though origin moved past what this machine last fetched, and has the box fetch what origin gained since", async () => {
+    const { laptop, home, dir, tool, vsr } = laptopWith({});
     const origin = path.join(home, "origin.git");
     execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
     write(home, ".gitconfig", `[url "${origin}"]\n\tinsteadOf = https://github.com/acme/app\n`);
-    tool("gh", "echo t0k\n");
+    tool("gh", 'echo "$*" >> "$HOME/gh-calls"\necho t0k\n');
     for (const name of ["one.bin", "two.bin"]) fs.writeFileSync(path.join(dir, name), randomBytes(26 * 1024 * 1024));
     git(dir, "add", "-A");
     git(dir, "commit", "-qm", "52 MB that origin holds");
@@ -1744,6 +1744,17 @@ esac
 
     const ran = await vsr(["sh", "-c", "cat mine.txt"]);
     expect({ code: ran.code, out: ran.out, refused: ran.err.includes("not uploading") }).toEqual({ code: 0, out: "mine\n", refused: false });
+
+    // The teammate pushes again and this machine takes it, which the box has never seen: the box fetches it from origin, and is not sent it early from here.
+    write(teammate, "later.txt", "later\n");
+    git(teammate, "add", "-A");
+    git(teammate, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a commit after the box fetched origin");
+    git(teammate, "push", "-q", "origin", "HEAD:main");
+    git(dir, "fetch", "-q", origin, "+refs/heads/main:refs/remotes/origin/main");
+    git(dir, "merge", "-q", "--ff-only", "origin/main");
+    const asked = lines(path.join(laptop, "gh-calls")).length;
+    const again = await vsr(["sh", "-c", "cat later.txt"]);
+    expect({ code: again.code, out: again.out, asked: lines(path.join(laptop, "gh-calls")).length - asked }).toEqual({ code: 0, out: "later\n", asked: 1 });
   }, 300_000);
 
   it.runIf(process.platform === "linux")("forwards a watched port immediately and skips short-lived non-watch ports", async () => {
