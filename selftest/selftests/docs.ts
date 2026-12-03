@@ -252,7 +252,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       return copy;
     };
     const [child, tasks, baseExampleKeys] = await Promise.all([
-      exec(turbo, ["run", "@repo/kit#test", "--only", "--env-mode=strict", "--cache=local:rw", "--output-logs=full"], root,
+      exec(turbo, ["run", "@repo/kit#test", "--only", "--env-mode=strict", "--cache=local:rw", "--cache-dir=.turbo/cache", "--output-logs=full"], root,
         { ...process.env, QUINT_HOME: evaluatorHome, TURBO_TELEMETRY_DISABLED: "1" }),
       planIn(root),
       exampleCheckKeys(root, turbo),
