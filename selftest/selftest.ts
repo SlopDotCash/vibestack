@@ -3873,7 +3873,7 @@ function eachCheckC() {
       `const made: SecretCard = "4111"`,
       `const told = card as string`,
       `const digits = card.length`,
-      `const spelled: () => string = card.toString`,
+      `const spelled = (): string => card.toString()`,
       `const encoded: string = Schema.encodeSync(Schemas.SecretCard)(card)`,
       `const shown: Effect = { tag: "Shown", text: card }`,
     ];
