@@ -257,6 +257,8 @@ describe("project", () => {
     expect(requirementsFor(layers, "check").memoryBytes).toBe(24 * 1024 ** 3);
     expect(requirementsFor(layers, "check").lifetime).toMatchObject({ kind: "result", ceilingMs: 180 * 60_000 });
     expect(requirementsFor(layers, "test").memoryBytes).toBe(8 * 1024 ** 3);
+    // Setup serves every command, so it runs under the largest command's limit; a local command's does not count.
+    expect([requirementsFor(layers, "test").setupMemoryBytes, requirementsFor([{ memoryGb: 2, commands: { deploy: { local: true, memoryGb: 64 } } }], null).setupMemoryBytes]).toEqual([24 * 1024 ** 3, 2 * 1024 ** 3]);
     expect(requirementsFor(layers, "test").lifetime).toMatchObject({ kind: "result", ceilingMs: 90 * 60_000 });
     expect(requirementsFor(layers, null).lifetime).toMatchObject({ kind: "result", ceilingMs: 90 * 60_000 });
     expect(requirementsFor([{ timeoutMinutes: 60 }], null).lifetime).toMatchObject({ kind: "result", ceilingMs: 60 * 60_000 });

@@ -193,6 +193,7 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `not inside a git worktree` | run it inside one |
 | `no box available: box bootstrap failed: …` (exit 75) | retrying will not help: give the SSH box passwordless sudo, or git, curl and xz, and use x86_64 for Dafny |
 | `setup failed with exit N` (or `provision`, `start`) | fix that command in `remote.setup`, `provision` or `start` |
+| `setup ran out of memory at its N GB limit` (or `provision`, `start`) | they run under the project's largest command's `memoryGb`: raise `remote.memoryGb` or that command's |
 | `out of memory: … hit its … limit` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) |
 | `out of memory: the box … is too small` | the plan or the command's limit must change: report it |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
