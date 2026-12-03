@@ -4127,18 +4127,21 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     assert.deepEqual([shadowing.status, shadowing.said], [1, "spec/machine.md: the module name machine is the tools' std/machine.md, which every kind imports; name this spec otherwise"]);
   });
 
-  test("a kind's lowering in another package files the receipts and debts of the instance's own package through its Bound, and is refused a plain object, another machine's proof or another package's receipt", async () => {
+  test("a kind's lowering in another package files the receipts and debts of the instance's own package through its Bound, and is refused a plain object, the proof of another machine of its package or of another package, or another package's receipt", async () => {
     const refused = [
       `lower(takeRoute, () => [{ spec: "till", effect: "cash", step: "take", event: { type: "take" } }])`,
       `lower(takeRoute, (bound) => [bound.receipt("cash", flip)])`,
+      `lower(takeRoute, (bound) => [bound.receipt("cash", pull)])`,
       `lower(takeRoute, () => [owed])`,
     ];
     const use = (marked: boolean) => [
       citing("spec/till/index.md", "A till").trimEnd(),
       `import { takeRoute } from "../gen/till.effect.vibe"`,
       `import { flipped, lower, owed } from "../../desk/src/lower.vibe"`,
+      `import { pulled } from "./filed.vibe"`,
       `export effect function refused() {`,
       `  const flip = try flipped()`,
+      `  const pull = try pulled()`,
       ...refused.flatMap((line) => [...marked ? ["  // @ts-expect-error"] : [], `  ${line}`]),
       `}`,
       ``,
@@ -4154,6 +4157,7 @@ pure def canTake(t: Till, amount: int, by: Who): bool = by == Clerk and amount >
 pure def take(t: Till, amount: int, by: Who): Till = { taken: t.taken + amount }
 import endpoint.* from "../kinds/endpoint"
 pure val takeRoute: Endpoint = { method: Post, path: "/take", does: "take", as: senderName(Clerk), machine: reflected }`, "A till"),
+        "spec/till/drawer.md": ruleSpec("type Drawer = { open: bool }\npure val initial: Drawer = { open: false }\npure def pull(d: Drawer): Drawer = { open: true }", "A drawer"),
         "spec/desk/index.md": ruleSpec("type Desk = { open: bool }\npure val initial: Desk = { open: false }\npure def flip(d: Desk): Desk = { open: not(d.open) }", "A desk"),
         "packages/till/package.json": JSON.stringify({ type: "module" }),
         "packages/till/src/till.auth.vibe": `${citing("spec/till/index.md", "A till")}import { type Sender, authenticated } from "../gen/_machine.ts"
@@ -4162,8 +4166,12 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
 `,
         "packages/till/src/use.vibe": use(marked),
         "packages/till/src/filed.vibe": `${citing("spec/till/index.md", "A till")}import { Machine, machine, takeRoute } from "../gen/till.effect.vibe"
+import { Machine as Drawer, machine as drawer } from "../gen/till__drawer.effect.vibe"
 import { lower } from "../../desk/src/lower.vibe"
 import { signedIn } from "./till.auth.vibe"
+export effect function pulled() {
+  provide drawer() { return try (try Drawer).send({ type: "pull" }) }
+}
 export effect function filed() {
   provide machine() {
     const taken = try (try Machine).send({ type: "take", amount: 1 }, signedIn("Clerk"))
@@ -4195,7 +4203,7 @@ export effect function flipped() {
     const ran = await exec(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", 'import { Effect } from "effect"; import { filed } from "./packages/till/src/filed.vibe"; process.stdout.write(JSON.stringify(await Effect.runPromise(filed())))'], fits);
     assert.deepEqual(JSON.parse(ran.stdout), [{ spec: "till", effect: "cash", step: "take", event: { type: "take", amount: 1 } }, { spec: "till", effect: "bell", step: null, event: null }], ran.stderr);
     const lines = [...stripVTControlCharacters(miscompiled.out).matchAll(/packages\/till\/src\/use\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g)].map((found) => Number(found[1] ?? found[2]));
-    assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 6 + at), miscompiled.out);
+    assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 8 + at), miscompiled.out);
   });
 
   test("a change to any rule of a kind reopens the review of every instance of it", () => {
