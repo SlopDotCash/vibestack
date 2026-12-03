@@ -9,6 +9,15 @@ const execFileAsync = promisify(execFile);
 const pkgDir = path.resolve(import.meta.dirname, "..");
 const cliPath = path.join(pkgDir, "dist", "cli.js");
 const pkgVersion = (JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { version: string }).version;
+const repoRoot = path.resolve(pkgDir, "..", "..");
+
+/** pnpm 10's own commands and their aliases, which `pnpm <name>` runs in place of a script of that name; `test` and `start` run the script. */
+const PNPM_OWN_COMMANDS = new Set([
+  "add", "approve-builds", "audit", "bin", "c", "cache", "cat-file", "cat-index", "config", "create", "dedupe", "deploy", "dlx", "doctor",
+  "env", "exec", "fetch", "find-hash", "help", "i", "ignored-builds", "import", "init", "install", "install-test", "it", "licenses", "link",
+  "list", "ln", "ls", "outdated", "pack", "patch", "patch-commit", "patch-remove", "prune", "publish", "rb", "rebuild", "recursive", "remove",
+  "rm", "root", "self-update", "server", "setup", "store", "un", "uninstall", "unlink", "up", "update", "upgrade", "why",
+]);
 
 async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-test-")));
@@ -101,6 +110,9 @@ describe.concurrent("create-vibestack CLI", () => {
     });
     expect(readme).toContain("# my-cool-app");
     expect(readme).not.toContain("my-vibestack-app");
+    const { scripts } = readJson(path.join(target, "package.json")) as { scripts: Record<string, string> };
+    const shadowed = [...readme.matchAll(/\bpnpm ([a-z][\w:-]*)/g)].map(([, name]) => name).filter((name) => name !== undefined && name in scripts && PNPM_OWN_COMMANDS.has(name));
+    expect(shadowed, "a README command that pnpm runs as its own command, never the script of that name").toEqual([]);
     expect(fs.existsSync(path.join(target, ".gitignore"))).toBe(true);
     expect(fs.existsSync(path.join(target, "_gitignore"))).toBe(false);
     expect(fs.existsSync(path.join(target, "apps/app/.gitignore"))).toBe(true);
@@ -125,9 +137,25 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
     expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack doctor --install\n  pnpm dev\n");
     expect(out).toContain("pnpm dev serves Studio on http://localhost:4321 and the app on http://localhost:5173");
+    expect(out).toContain("pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload.");
     expect(out).toContain("https://vibestack.fun/docs");
     expect(out).toContain("Three-minute video: https://vibestack.fun/#explainer");
   }));
+
+  test.skipIf(process.platform === "win32")("compiles a scaffold's root, outside any repository, against no package but those it declares", () => withTempDir(async (cwd) => {
+    await runNode([cliPath, "declared-app", "--no-install"], cwd);
+    const target = path.join(cwd, "declared-app");
+    const { devDependencies } = readJson(path.join(target, "package.json")) as { devDependencies: Record<string, string> };
+    for (const name of Object.keys(devDependencies)) {
+      const installed = path.join(repoRoot, "node_modules", name);
+      if (!fs.existsSync(installed)) continue;
+      fs.mkdirSync(path.dirname(path.join(target, "node_modules", name)), { recursive: true });
+      fs.symlinkSync(installed, path.join(target, "node_modules", name), "dir");
+    }
+    await runNode([path.join(repoRoot, "packages/vibestack/src/spec.ts"), "gen"], target);
+    const typecheck = execFileAsync(path.join(repoRoot, "node_modules/.bin/vibelang"), ["--noEmit", "-p", "tsconfig.json"], { cwd: target, encoding: "utf8" });
+    expect(await typecheck.then(() => "", (error: { stdout: string }) => error.stdout)).toBe("");
+  }), 180_000);
 
   test("defaults vibestack dependency to the matching GitHub Release tarball URL", () => withTempDir(async (cwd) => {
     await runNode([cliPath, "release-app", "--no-install"], cwd);
@@ -152,8 +180,10 @@ describe.concurrent("create-vibestack CLI", () => {
 
   test("scaffolds an example from monorepo sibling and pins vibestack version", () => withTempDir(async (cwd) => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
-    await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
+    const out = await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
+    expect(out).toContain(`\n  pnpm dlx --package=https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-studio-${pkgVersion}.tgz vibestack-studio\n`);
+    expect(out).not.toMatch(/releases\/latest|pnpm cli device/);
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
       name: "order-demo",
       devDependencies: { vibestack: `file:${path.join(cwd, "local-vibestack.tgz")}` },

@@ -4,11 +4,11 @@ Built with [Vibestack](https://github.com/lalalune/vibestack) ([docs](https://vi
 
 ## Getting started
 
-Requires Node 26+ and pnpm 10+. `pnpm check` also runs Dafny 4.11, Quint's evaluator and Chromium: `pnpm doctor --install` checks them and installs what is missing.
+Requires Node 26+ and pnpm 10+. `pnpm check` also runs Dafny 4.11, Quint's evaluator and Chromium: `pnpm exec vibestack doctor --install` checks them and installs what is missing.
 
 ```sh
 pnpm install
-pnpm doctor --install
+pnpm exec vibestack doctor --install
 pnpm dev
 ```
 
@@ -22,7 +22,7 @@ pnpm dev
 | `pnpm start` | Runs the app alone; Studio's app preview runs it |
 | `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code: open it on a phone on the same Wi-Fi. Anyone on that network can read the project's files through it while it runs. `--ios` opens it at `localhost` in the iOS Simulator, and `--android` sends an Android emulator (or a phone over USB) a VIEW intent for it through `adb reverse`, booting one when none runs; run it again with either flag while it serves to open that device on the same server, and add `--host 127.0.0.1` to keep it off the network, which starts a server of its own when the running one serves the network. In a simulator and an emulator, which is where this was checked, a saved `.tsx` edit or design token changes the page in place and keeps what was typed. A saved `.vibe` edit changes it without a reload and keeps what was typed too, which was checked in desktop Chromium only. An Android phone attached over USB reaches it at `localhost` through `adb reverse` without a flag, a saved spec regenerates `gen/` while it serves, and `--https` serves it with a self-signed certificate, for what a phone's browser allows only on a secure page; `--ios` and `--android` refuse it, since `localhost` is already secure |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
-| `pnpm deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy` |
+| `pnpm run deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy`; it needs `run`, since `deploy` is also a command of pnpm's own |
 | `pnpm test:deploy` | Verifies the built app inside offline local `workerd` |
 | `pnpm studio` | Runs Vibestack Studio alone |
 | `pnpm cli <command>` | Runs project CLI subcommands (`pnpm cli --help` lists commands; pass `--json` for structured output) |
@@ -32,8 +32,8 @@ pnpm dev
 | `pnpm new <name>` | Scaffolds a new spec area |
 | `pnpm quick` | Fast local check: typecheck, unit tests, and lint |
 | `pnpm verify` | Full build, typecheck, tests, browser tests, `check`, and lint |
-| `pnpm upgrade` | Upgrades Vibestack and refreshes managed agent skills |
-| `pnpm doctor` | Checks Node, pnpm, Dafny, Quint, Chromium, and skill links |
+| `pnpm exec vibestack upgrade` | Upgrades Vibestack and refreshes managed agent skills |
+| `pnpm exec vibestack doctor` | Checks Node, pnpm, Dafny, Quint, Chromium, and skill links; `--install` installs what is missing |
 
 ## Layout
 

@@ -13,7 +13,6 @@ const execFileAsync = promisify(execFile);
 const EXAMPLES = ["order", "dashboard", "fullstack", "assistant"] as const;
 const MODES = ["vibelang", "typescript", "specs-only"] as const;
 const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
-const STUDIO_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack-studio.tgz`;
 const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
 const DOCS_URL = "https://vibestack.fun/docs";
 const EXPLAINER_URL = "https://vibestack.fun/#explainer";
@@ -26,8 +25,8 @@ const MIN_NODE = 26;
 const INSTALL_TOOLS = ["exec", "vibestack", "doctor", "--install"] as const;
 const INSTALL_TOOLS_COMMAND = `pnpm ${INSTALL_TOOLS.join(" ")}`;
 
-function defaultVibestackSpec(version: string): string {
-  return `${GITHUB_RELEASES_BASE}/download/v${version}/vibestack-${version}.tgz`;
+function releaseTarball(pkg: "vibestack" | "vibestack-studio", version: string): string {
+  return `${GITHUB_RELEASES_BASE}/download/v${version}/${pkg}-${version}.tgz`;
 }
 
 type ExampleName = (typeof EXAMPLES)[number];
@@ -165,7 +164,7 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
   let mode: ProjectMode | undefined;
   let install = true;
   let dev: DevStart = "ask";
-  let vibestackVersion = defaultVibestackSpec(defaultVersion);
+  let vibestackVersion = releaseTarball("vibestack", defaultVersion);
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -548,7 +547,9 @@ function devServes(targetDir: string): DevServes {
   return /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio";
 }
 
-const STUDIO_ALONE = `pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`;
+const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+const PACKAGE_VERSION = readPackageVersion(PACKAGE_ROOT);
+const STUDIO_ALONE = `pnpm dlx --package=${releaseTarball("vibestack-studio", PACKAGE_VERSION)} vibestack-studio`;
 
 const SERVES: Record<DevServes, { readonly run: string; readonly says: string; readonly starts: string }> = {
   "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).`, starts: "Studio and the app" },
@@ -573,6 +574,9 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     `  ${run}`,
     "",
     says,
+    ...(fs.existsSync(path.join(command.targetDir, "packages/cli/src/commands/device.ts"))
+      ? ["pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload."]
+      : []),
     "Studio is where you read and edit the stories, rules and state machines in spec/.",
     "pnpm check verifies the spec, code and tests, and records or asks for your sign-off.",
     `Three-minute video: ${EXPLAINER_URL}`,
@@ -630,16 +634,14 @@ function runDev(targetDir: string): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  const packageRoot = path.resolve(import.meta.dirname, "..");
-  const pkgVersion = readPackageVersion(packageRoot);
-  const command = parseArgs(process.argv.slice(2), process.cwd(), pkgVersion);
+  const command = parseArgs(process.argv.slice(2), process.cwd(), PACKAGE_VERSION);
 
   switch (command.kind) {
     case "help":
       process.stdout.write(USAGE);
       return;
     case "version":
-      process.stdout.write(`${pkgVersion}\n`);
+      process.stdout.write(`${PACKAGE_VERSION}\n`);
       return;
     case "error":
       process.stderr.write(`Error: ${command.message}\n\n${USAGE}`);
@@ -648,7 +650,7 @@ async function main(): Promise<void> {
     case "create": {
       refuseOlderNode(process.versions.node);
       validateTargetDir(command.targetDir);
-      await populateTarget(command.source, packageRoot, pkgVersion, command.targetDir);
+      await populateTarget(command.source, PACKAGE_ROOT, PACKAGE_VERSION, command.targetDir);
       applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
       const repository = initRepository(command.targetDir);
       if (command.install) {
