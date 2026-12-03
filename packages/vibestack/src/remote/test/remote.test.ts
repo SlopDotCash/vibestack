@@ -1738,7 +1738,7 @@ esac
 
     const refused = await vsr(["sh", "-c", "echo ran"]);
     expect({ code: refused.code, out: refused.out }).toEqual({ code: EXIT_UNAVAILABLE, out: "" });
-    expect(refused.err).toMatch(/not uploading 5\d MB of this repository's history that the box lacks, and nothing has run\. This repository has no origin the box could fetch it from\. VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead\./);
+    expect(refused.err).toMatch(/not uploading 5\d MB to the box, and nothing has run: 5\d MB of history the box lacks, and this repository has no origin the box could fetch it from\. VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead\./);
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the refused job to be dropped");
     expect(fs.existsSync(path.join(home, "vs"))).toBe(false);
 
@@ -1749,6 +1749,13 @@ esac
     const again = await vsr(["sh", "-c", "echo ran"]);
     expect({ code: again.code, out: again.out, refused: /not uploading 5\d MB/.test(again.err) }).toEqual({ code: EXIT_UNAVAILABLE, out: "", refused: true });
     expect(await vsr(["sh", "-c", "echo ran"], { VSR_UPLOAD_HISTORY: "1" })).toMatchObject({ code: 0, out: "ran\n" });
+
+    // Untracked build output is not history: the refusal says where it is and that .gitignore is the remedy.
+    fs.mkdirSync(path.join(dir, "artifacts"));
+    for (const name of ["one.bin", "two.bin"]) fs.writeFileSync(path.join(dir, "artifacts", name), randomBytes(26 * 1024 * 1024));
+    const untracked = await vsr(["sh", "-c", "echo ran"]);
+    expect({ code: untracked.code, out: untracked.out }).toEqual({ code: EXIT_UNAVAILABLE, out: "" });
+    expect(untracked.err).toMatch(/not uploading \d+ MB to the box, and nothing has run: \d+ MB of this worktree's untracked files, most under artifacts\/: ignore build outputs in \.gitignore\./);
   }, 300_000);
 
   it("sends only this machine's own commits to a box that fetched a large history from origin, though origin moved past what this machine last fetched, and has the box fetch what origin gained since", async () => {

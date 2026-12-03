@@ -203,7 +203,7 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `kept your local edits to …` | yours stayed; compare with the box's copy it names |
 | `not sent (over 50 MB)`, `uncommitted changes in … are not sent` | commit, shrink or `include` what the box needs |
 | `could not fetch …; this machine uploads what the box lacks instead` | `gh auth login` lets the box fetch it from GitHub next time |
-| `not uploading N MB of this repository's history that the box lacks` (exit 75) | the user's to decide: report it; `VSR_UPLOAD_HISTORY=1` before the command uploads it |
+| `not uploading N MB to the box` (exit 75) | it names the part: untracked files (most under one directory: build output that belongs in `.gitignore`) or history the box lacks; the user's to decide: report it; `VSR_UPLOAD_HISTORY=1` before the command uploads it |
 | `N files … stayed on the box` | `vsr pull '<glob>'` brings back the ones you need to read |
 | `another command moved this worktree to other files on the box` | that run goes on, on a mix of both, and its files are not brought back: run it again for a verdict on the files you have |
 | `cannot reach boat (…); trying again for a minute` | this machine has no network yet; it retries by itself |
