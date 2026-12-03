@@ -72,7 +72,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/util.ts` | source discovery, package fingerprints and citations |
 | `packages/vibestack/src/testing/check.ts` | the `tests` stage and the rules it holds tests to |
 | `packages/vibestack/src/gen/vibe.ts` | `gen/<name>.effect.vibe`, read off the generated TypeScript |
-| `packages/vibestack/src/machine.ts` | `gen/_machine.ts`, a copy in each package's `gen/`: what its generated machines share when the program runs, the proof of an accepted event (`Accepted`, made by `prove`), receipts (`fileReceipt`, `fileDebt`), senders (`Sender`, made by `authenticated`) and the brand of a secret (`Secret`, made and read by generated code alone) |
+| `packages/vibestack/src/machine.ts` | `gen/_machine.ts`, a copy in each package's `gen/`: what its generated machines share when the program runs, the proof of an accepted event (`Accepted`, made by `prove`), receipts (`fileReceipt`, `fileDebt`), senders (`Sender`, made by `authenticated`), the brand of a secret (`Secret`, made and read by generated code alone) and that of a checked value (`Checked`, given by a spec predicate `valid…`) |
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `packages/vibestack/src/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
 | `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Builds a prebuilt SPA (`dist/page/`) and a single bundled server (`dist/server.mjs`) with zero runtime dependencies; resolves Vite preview dynamically from the target project and delegates `check`/`accept` to the target project's `spec` |
@@ -93,7 +93,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/gen/types.ts` | everything decided by a type |
 | `packages/vibestack/src/gen/print.ts` | expressions |
 | `packages/vibestack/src/gen/classify.ts` | which definition is a transition, a guard or a rule |
-| `packages/vibestack/src/gen/admits.ts` | who each transition's guard can admit, read off its conditions on the sender; the subsets a predicate on a sum names |
+| `packages/vibestack/src/gen/admits.ts` | who each transition's guard can admit, read off its conditions on the sender; the subsets a predicate on a sum names, and the checks a predicate `valid…` names |
 | `packages/vibestack/src/gen/kinds.ts`, `packages/vibestack/src/kinds.ts` | kinds and instances: what a kind declares, the Quint that asks its rules of a spec's instances beside `reflected`, and running it (SPEC.md, "Kinds and instances") |
 | `packages/vibestack/src/gen/secrecy.ts` | where a secret may go, and where `gen/<name>.ts`, in which a secret is a brand, reveals or conceals one |
 | `packages/vibestack/src/gen/typescript.ts`, `packages/vibestack/src/gen/harness.ts` | `gen/<name>.ts`, and the Quint module `gen/<name>.run.qnt` that simulation runs |
