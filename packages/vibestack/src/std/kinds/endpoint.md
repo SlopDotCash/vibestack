@@ -10,17 +10,17 @@ instance against the rules below before it generates anything (SPEC.md,
 
 ### An endpoint is a method and a path that drives one step as one sender
 
-`does` names the step the route sends and `as` who sends it. A route that only
-reads drives no step and has no sender: both are empty. So is the sender of a
-route whose machine names none.
+`does` names the step the route sends and `as` who sends it. A GET only reads:
+it drives no step and has no sender, both empty. A POST, PUT, PATCH or DELETE
+drives a step, and its sender is empty only where its machine names none.
 
 ```quint
 import machine.* from "../machine"
-type Method = Get | Post
+type Method = Get | Post | Put | Patch | Delete
 type Endpoint = { method: Method, path: str, does: str, as: str, machine: MachineRef }
 ```
 
-### A POST drives a step of its machine, and a GET drives none
+### A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none
 
 ```quint
 pure def wfDrives(e: Endpoint): Set[str] =
