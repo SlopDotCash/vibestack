@@ -94,6 +94,15 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(declared.filter((name) => !skill.includes(`\`${name}\``)), []);
   });
 
+  test("the published SKILL.md starts pnpm dev as AGENTS.md does, in the background without asking, and both call Studio Vibestack Studio", () => {
+    const says = (file: string) => {
+      const text = read(file).replace(/\s+/g, " ");
+      return { startsUnasked: /start `pnpm dev`[^.]*? as a background task[^.]*? without asking/.test(text), asksFirst: /ask[^.]*? whether to start `pnpm dev`/.test(text), vibeStudio: text.includes("Vibe Studio") };
+    };
+    const agreed = { startsUnasked: true, asksFirst: false, vibeStudio: false };
+    assert.deepEqual({ agents: says("AGENTS.md"), skill: says("apps/site/public/SKILL.md") }, { agents: agreed, skill: agreed });
+  });
+
   test("each example pins Effect, VibeLang, Vite and Vitest where the tools do", () => {
     const pins = (dir: string) => Object.entries({ ...manifest(dir).dependencies, ...manifest(dir).devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
     const root = Object.fromEntries(pins(""));
