@@ -338,7 +338,8 @@ inside a template, a record or a list if it must: it is never kept
 elsewhere, returned (by `return` or `Effect.succeed…`), exported, thrown or
 `yield*`ed in a `new` error, nor given, even through another call, to
 `console`, `Console`, `Effect.log…`, `Effect.fail…`, `Effect.die…`,
-`Effect.annotate…`, `String`, `JSON.stringify` or an `…Error`. A function
+`Effect.annotate…`, `String`, `JSON.stringify` or an `…Error`, under a
+`const` of another name too. A function
 the module declares, with `function` or as a `const`, is followed into:
 what it returns of its argument is held as the argument was.
 It is imported under its own name, and passed bare only as an argument, a

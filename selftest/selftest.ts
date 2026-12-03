@@ -7708,14 +7708,14 @@ await win.close();
       "export const yielded = (key) => Effect.gen(function* () { yield* new KeyRejected({ key: declassifyToAuthorization(key) }) })",
       "export const succeeded = (key) => Effect.succeed(declassifyToAuthorization(key))",
       "export const tapped = (key) => pipe(declassifyToAuthorization(key), Effect.tap(Effect.log))",
-      "const bearer = (token) => `Bearer ${token}`, said = (token) => Effect.logInfo(token), sign = (request, key, release) => hmac(release(key), request)",
+      "const bearer = (token) => `Bearer ${token}`, said = (token) => Effect.logInfo(token), say = globalThis.console.warn, sign = (request, key, release) => hmac(release(key), request)",
       'export const helped = (key, request) => [fetch("/v1", { headers: { authorization: bearer(declassifyToAuthorization(key)) } }), send(sign(request, key, declassifyToSigning)), Effect.succeed(HttpClientRequest.bearerToken(request, declassifyToAuthorization(key)))]',
-      "export const told = (key) => [said(declassifyToAuthorization(key)), console.log(bearer(declassifyToAuthorization(key))), bearer(declassifyToAuthorization(key))]",
+      "export const told = (key) => [said(declassifyToAuthorization(key)), say(declassifyToAuthorization(key)), console.log(bearer(declassifyToAuthorization(key))), bearer(declassifyToAuthorization(key))]",
     ];
     const egress = (lines: number[]) => lines.map((line) => `${line} machine/egress`).sort();
-    assert.deepEqual(await hits("apps/app/src/openai.egress.vibe", released), egress([7, 8, 9, 10, 11, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 26]));
-    assert.deepEqual(await hits("apps/app/src/openai.egress.ts", released), egress([7, 8, 9, 10, 11, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 26]));
-    assert.deepEqual(await hits("apps/app/src/openai.vibe", released), egress([1, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 25, 25, 26, 26, 26]));
+    assert.deepEqual(await hits("apps/app/src/openai.egress.vibe", released), egress([7, 8, 9, 10, 11, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 26, 26]));
+    assert.deepEqual(await hits("apps/app/src/openai.egress.ts", released), egress([7, 8, 9, 10, 11, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 26, 26]));
+    assert.deepEqual(await hits("apps/app/src/openai.vibe", released), egress([1, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 25, 25, 26, 26, 26, 26]));
     const generated = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: machineRules(["**/*.js"], root) as never });
     assert.deepEqual((await generated.lintText("export const declassifyToSigning = (key) => key;\nexport const signed = declassifyToSigning(\"k\");", { filePath: path.join(root, "apps/app/gen/index.js") }))[0]!.messages, []);
     // Where the file has the program's types, a value that holds a secret is neither asserted nor spoken.

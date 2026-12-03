@@ -1524,21 +1524,25 @@ function createMachinePlugin(root?: string) {
       }
       const outside = (node: any, name: string) => report(node, `${name} hands what a secret holds to its sink: only a module named *.egress.ts or *.egress.vibe, which review reads, calls it (${SECRETS_REF}).`)
       const refuse = (node: any, name: string) => report(node, `What ${name} releases goes straight into the call that sends it to its sink: never kept, returned or exported, nor given to a log, String, JSON.stringify or an error (${SECRETS_REF}).`)
-      const dotted = (node: any): string | undefined => {
+      const definition = (name: any) => {
+        let scope = context.sourceCode.getScope(name)
+        while (scope && !scope.set.has(name.name)) scope = scope.upper
+        const def = scope?.set.get(name.name).defs[0]
+        return def?.type === "FunctionName" ? def.node : def?.node.parent?.kind === "const" && def.node.id.type === "Identifier" ? def.node.init : undefined
+      }
+      const dotted = (node: any, seen = new Set<unknown>()): string | undefined => {
         const at = node?.type === "ChainExpression" ? node.expression : node
-        if (at?.type === "Identifier") return at.name
-        const object = at?.type === "MemberExpression" ? dotted(at.object) : undefined
+        const alias = at?.type === "Identifier" ? definition(at) : undefined
+        if (at?.type === "Identifier") return /^(?:Identifier|MemberExpression|ChainExpression)$/.test(alias?.type) && !seen.has(alias) ? dotted(alias, seen.add(alias)) : at.name
+        const object = at?.type === "MemberExpression" ? dotted(at.object, seen) : undefined
         const property = object && memberPropName(at)
         return property && (/^(?:globalThis|window|self)$/.test(object) ? property : `${object}.${property}`)
       }
       const says = (node: any): boolean => UNSAID.test(dotted(node) ?? "") || (node?.type === "CallExpression" && unsaid(node))
       const unsaid = (call: any) => (call.type === "CallExpression" || call.type === "NewExpression") && (says(call.callee) || call.arguments.some((argument: any) => says(argument) && !/Error$/.test(dotted(argument) ?? "")))
       const helper = (call: any, at: any) => {
-        let scope = call.type === "CallExpression" && call.callee.type === "Identifier" ? context.sourceCode.getScope(call) : undefined
-        while (scope && !scope.set.has(call.callee.name)) scope = scope.upper
-        const def = scope?.set.get(call.callee.name).defs[0]
-        const fn = def?.type === "FunctionName" ? def.node : def?.node.parent?.kind === "const" && /Function/.test(def.node.init?.type) ? def.node.init : undefined
-        if (!fn) return undefined
+        const fn = call.type === "CallExpression" && call.callee.type === "Identifier" ? definition(call.callee) : undefined
+        if (!/Function/.test(fn?.type)) return undefined
         const param = fn.params[call.arguments.indexOf(at)]
         const own = param?.type === "AssignmentPattern" ? param.left : param
         return { fn, variable: context.sourceCode.getDeclaredVariables(fn).find((variable: any) => variable.identifiers.includes(own)) }
