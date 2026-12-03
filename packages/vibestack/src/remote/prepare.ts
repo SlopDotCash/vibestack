@@ -29,13 +29,13 @@ const RETRY_MS = 20_000;
 const PROVISION_LOCKS = 32;
 const LOCKFILE = /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/;
 /** Besides the lockfiles, what decides what an install installs: manifests, workspace and registry settings, hooks and patches. */
-const INSTALL_INPUT = /(?:^|\/)(?:package\.json|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\.cjs|\.yarnrc\.yml)$|(?:^|\/)patches\//;
+const INSTALL_INPUT = /(?:^|\/)(?:package\.json5?|package\.yaml|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\.c?m?js|\.yarnrc(?:\.yml)?)$|(?:^|\/)patches\//;
 const BOOTSTRAP = path.join(import.meta.dirname, "bootstrap.sh");
 const RESTORE_WAIT_MS = 10 * 60_000;
 const RESTORE_POLL_MS = 3_000;
 const RESTORE_SAY_MS = 60_000;
-/** Questions to boat in a row that may go unanswered before the restore wait gives up asking. */
-const RESTORE_UNANSWERED = 5;
+/** Questions to boat in a row that may go unanswered (several runs asking at once) before the restore wait gives up asking. */
+const RESTORE_UNANSWERED = 3;
 
 const digest = (...parts: readonly string[]) => createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -149,17 +149,18 @@ function uptimeSeconds(): number | null {
 }
 
 /**
- * What `<cli> info self --json` says of this box's disk: whether boat is still copying it in and how far it is; null
- * when it cannot be asked. `known`: the answer this process got from boat moments ago, if any, asked instead.
+ * What `<cli> info self --json` says of this box's disk: whether boat is still copying it in and how far it is, done
+ * when its answer says nothing of that (a box not made from a snapshot, an older boat), and null when it did not
+ * answer. `known`: the answer this process got from boat moments ago, if any, asked instead.
  */
 async function restoring(cli = "boat", known: string | null = null): Promise<{ readonly done: boolean; readonly percent: number | null } | null> {
   const info = known !== null ? { ok: true, stdout: known } : await run(cli, ["info", "self", "--json"], { ...process.env, BOAT_NO_UPDATE: "1" }, 30_000);
   if (!info.ok) return null;
   try {
     const { sandbox } = JSON.parse(info.stdout) as { sandbox?: { hydrated?: unknown; hydration?: { percent?: unknown } | null } };
-    if (typeof sandbox?.hydrated !== "boolean") return null;
+    if (typeof sandbox?.hydrated !== "boolean") return { done: true, percent: null };
     return { done: sandbox.hydrated, percent: typeof sandbox.hydration?.percent === "number" ? Math.floor(sandbox.hydration.percent) : null };
-  } catch { return null; }
+  } catch { return { done: true, percent: null }; }
 }
 
 /**
@@ -168,8 +169,8 @@ async function restoring(cli = "boat", known: string | null = null): Promise<{ r
  * install again what is on its way, and a check would see its tools replaced
  * under it. Asked through the CLI that keeps the box on, on every run: a
  * resume can keep the boot while the disk is copied in again. Says so each
- * minute it waits; gives up after `waitMs`, when `stop` resolves, or when the
- * CLI cannot say.
+ * minute it waits; gives up after `waitMs`, when `stop` resolves, when the CLI
+ * cannot say, or when it leaves `RESTORE_UNANSWERED` questions in a row unanswered.
  */
 export async function restored(
   want: { readonly cli: string; readonly say: (text: string) => void; readonly stop: Promise<unknown>; readonly known?: string | null },
@@ -183,7 +184,6 @@ export async function restored(
   for (let saidAt = -Infinity; !stopped; await Promise.race([sleep(pollMs), want.stop])) {
     const disk = await restoring(want.cli, known);
     known = null;
-    // One unanswered question (several runs asking boat at once) is not "restored": only a few in a row are.
     if (!disk) { if (++unanswered >= RESTORE_UNANSWERED) return; continue; }
     unanswered = 0;
     if (disk.done) return;
@@ -218,7 +218,11 @@ function inputDigests(worktree: string, setupInputs: readonly string[], provisio
   return { setup: setup.digest("hex").slice(0, 24), install: install.digest("hex").slice(0, 24), provision: provision.digest("hex").slice(0, 24) };
 }
 
-/** A setup step that only installs packages (`pnpm --dir tools install --frozen-lockfile`): it runs again when what it installs changes, not on every edit of a setup input. */
+/**
+ * A setup step that only installs packages (`pnpm --dir tools install --frozen-lockfile`). Followed by a step that
+ * does more, it runs again when what it installs changes, not on every edit of a setup input: the steps after it
+ * answer for the rest, so what an install's lifecycle scripts make from other inputs belongs in such a step.
+ */
 function installsPackages(command: string): boolean {
   if (/[;&|<>`$()]/.test(command)) return false;
   const [tool, ...args] = command.trim().split(/\s+/);
@@ -268,7 +272,9 @@ export async function prepare(want: PrepareWant): Promise<PrepareFailure | null>
   return withLock(path.join(stateDir, "lock"), async () => {
     await withLock(paths.storeLock, () => undefined);
     const digests = inputDigests(worktree, needs.setupInputs, needs.provisionInputs);
-    const wanted: SetupRecord = { epoch: digest(needs.node, paths.store), steps: needs.setup.map((command) => ({ command, inputs: installsPackages(command) ? digests.install : digests.setup })) };
+    const later = (i: number) => needs.setup.slice(i + 1).some((command) => !installsPackages(command));
+    const steps = needs.setup.map((command, i) => ({ command, inputs: installsPackages(command) && later(i) ? digests.install : digests.setup }));
+    const wanted: SetupRecord = { epoch: digest(needs.node, paths.store), steps };
     const installed = fs.existsSync(path.join(worktree, "node_modules")) || !fs.existsSync(path.join(worktree, "package.json"));
     const recorded = readJson(file, parseSetup);
     const plan = planSetup(recorded, wanted, installed);

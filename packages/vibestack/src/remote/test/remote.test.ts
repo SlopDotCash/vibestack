@@ -1113,6 +1113,10 @@ describe("run links", () => {
     await next("setup-19", [pnpmInstall, says("B")], dafny, ["B"]);
     state = advance({ "pnpm-lock.yaml": "v3\n" });
     await next("setup-20", [pnpmInstall, says("B")], dafny, ["I --dir . install --frozen-lockfile", "B", "D"]);
+    // With no step after it to answer for the other inputs, the install itself does.
+    await next("setup-21", [pnpmInstall], dafny, ["I --dir . install --frozen-lockfile"]);
+    state = advance({ "src/a.ts": "4\n" });
+    await next("setup-22", [pnpmInstall], dafny, ["I --dir . install --frozen-lockfile"]);
   }, 900_000);
 
   it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot, once with whether the box is shutting down", async () => {

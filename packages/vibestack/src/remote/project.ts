@@ -271,13 +271,19 @@ function pnpmScript(args: readonly string[]): { name: string | null; index: numb
 }
 
 /** `env` options that take a value. */
-const ENV_VALUE_FLAGS = new Set(["-u", "--unset", "-C", "--chdir"]);
+const ENV_VALUE_FLAGS = new Set(["-u", "--unset", "-C", "--chdir", "-P", "-a", "--argv0"]);
 
-/** The command line `env [options] [NAME=value]... command...` runs. */
+/** The command line `env [options] [NAME=value]... command...` runs; `-S "a b"` splits its value into words of it. */
 function afterEnv(args: readonly string[]): readonly string[] {
-  let i = 0;
-  while (i < args.length && (args[i]!.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(args[i]!))) i += ENV_VALUE_FLAGS.has(args[i]!) ? 2 : 1;
-  return args.slice(i);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "-S" || arg === "--split-string") return afterEnv([...(args[i + 1] ?? "").split(/\s+/).filter(Boolean), ...args.slice(i + 2)]);
+    if (arg.startsWith("--split-string=")) return afterEnv([...arg.slice(15).split(/\s+/).filter(Boolean), ...args.slice(i + 1)]);
+    if (ENV_VALUE_FLAGS.has(arg)) i++;
+    else if (arg === "--") return args.slice(i + 1);
+    else if (!arg.startsWith("-") && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg)) return args.slice(i);
+  }
+  return [];
 }
 
 /** The name of a program's command line, through `env` and into the shimmed tools it runs: `env -u X pnpm verify` is `verify`. */
