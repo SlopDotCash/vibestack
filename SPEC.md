@@ -397,7 +397,7 @@ and gen checks every instance against its kind before it generates anything.
 
 | Where | What | Example |
 |---|---|---|
-| `spec/kinds/<kind>.md`, or the tools' `std/kinds/<kind>.md` | the kind: a library spec with a record type and its rules | `packages/vibestack/src/std/kinds/endpoint.md` in the vibestack repository |
+| `spec/kinds/<kind>.md`, or the tools' `std/kinds/<kind>.md` | the kind: a library spec with a record type and its rules | `packages/vibestack/src/std/kinds/endpoint.md` in the vibestack repository: a route's method (`Get`, `Post`, `Put`, `Patch` or `Delete`) and path, where a `Get` drives no step and has no sender, and each other method drives one |
 | the spec of the machine it binds, under a rule of its own | the instance: `pure val <name>: <Type> = { …, machine: reflected }`, after `import <kind>.* from "./kinds/<kind>"` | `holdRoute` in `examples/order/spec/index.md` |
 | `src/kinds/<kind>.vibe` | the kind's lowering: the one function that turns an instance into what the program runs | `route()` in `examples/order/src/kinds/endpoint.vibe` |
 
@@ -435,7 +435,7 @@ model, with why, which is a debt the program files as one (`fileDebt`).
   rule of every instance, then every `wfAll` rule on the project's instances.
   A problem fails the `model` stage at the instance's line, with the rule, its
   heading and its line in the kind:
-  `spec/index.md:339: holdRoute breaks wfSenderAdmitted, "An endpoint's sender is one its step's guard admits, or none where its machine names no sender" (std/kinds/endpoint.md:31): ("hold", "Shopper")`.
+  `spec/index.md:339: holdRoute breaks wfSenderAdmitted, "An endpoint's sender is one its step's guard admits, or none where it is a GET or its machine names no sender" (std/kinds/endpoint.md:31): ("hold", "Shopper")`.
   Nothing of that spec is then written, and its last modules stay.
 - **A guard the table cannot read is refused.** An instance that names a step
   whose guard says something of `by` together with the state or another

@@ -4041,7 +4041,7 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
     assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 12 + at), miscompiled.out);
   });
 
-  test("an instance that breaks a rule of its kind fails where it is declared, with the rule: a step its machine has not, a sender the step's guard refuses, a path another spec's instance has, a read that drives a step; so does one that names a step whose guard says of the sender what no table holds, and a rule no instance can be asked", async () => {
+  test("an instance that breaks a rule of its kind fails where it is declared, with the rule: a step its machine has not, a sender the step's guard refuses, a path another spec's instance has, a read that drives a step or is sent as someone, a write that drives none, a method the kind has not; so does one that names a step whose guard says of the sender what no table holds, and a rule no instance can be asked", async () => {
     const kind = read("packages/vibestack/src/std/kinds/endpoint.md");
     const route = (name: string, method: string, at: string, does: string, as: string) => `pure val ${name}: Endpoint = { method: ${method}, path: "${at}", does: "${does}", as: ${as}, machine: reflected }`;
     const till = (routes: string[]) => ruleSpec(`type Who = Clerk | Guest
@@ -4062,6 +4062,7 @@ import endpoint.* from "./kinds/endpoint"
 ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     const taking = route("takeRoute", "Post", "/take", "take", "senderName(Clerk)");
     const reading = route("readRoute", "Get", "/till", "", '""');
+    const replacing = route("replaceRoute", "Put", "/take", "take", "senderName(Clerk)");
     const generating = async (files: Record<string, string>) => {
       const root = scratch({ "package.json": PACKAGE["package.json"], ...files });
       const ran = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "gen");
@@ -4069,21 +4070,24 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     };
     const line = (text: string, has: string) => text.split("\n").findIndex((entry) => entry.includes(has)) + 1;
     const rule = (name: string) => `(std/kinds/endpoint.md:${line(kind, `### ${name}`)})`;
-    const [drives, admitted, distinct] = ["A POST drives a step of its machine, and a GET drives none", "An endpoint's sender is one its step's guard admits, or none where its machine names no sender", "No two endpoints of the project share a method and a path"];
-    const valid = await generating({ "spec/till.md": till([taking, reading]), "spec/desk.md": desk("/flip") });
+    const [drives, admitted, distinct] = ["A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none", "An endpoint's sender is one its step's guard admits, or none where it is a GET or its machine names no sender", "No two endpoints of the project share a method and a path"];
+    const valid = await generating({ "spec/till.md": till([taking, reading, replacing]), "spec/desk.md": desk("/flip") });
     assert.equal(valid.status, 0, valid.said);
     const generated = read("gen/till.ts", valid.root);
     assert.match(generated, /^export const takeRoute: TakeRoute = \{"as":"Clerk","does":"take","machine":\{"spec":"till"\},"method":"Post","path":"\/take"\};$/m);
-    assert.match(generated, /^export const instances: \{ readonly Endpoint: readonly \[TakeRoute, ReadRoute\] \} = \{ Endpoint: \[takeRoute, readRoute\] \};$/m);
+    assert.match(generated, /^export const instances: \{ readonly Endpoint: readonly \[TakeRoute, ReadRoute, ReplaceRoute\] \} = \{ Endpoint: \[takeRoute, readRoute, replaceRoute\] \};$/m);
+    assert.match(generated, /^export const replaceRoute: ReplaceRoute = \{"as":"Clerk","does":"take","machine":\{"spec":"till"\},"method":"Put","path":"\/take"\};$/m);
     assert.match(read("gen/till.effect.vibe", valid.root), /^export const takeRoute: adapter_runtime\.Bound<T\.TakeRoute, undefined, T\.Event, "till"> = /m);
     assert.deepEqual(fs.readdirSync(path.join(valid.root, "gen")).filter((f) => /reflect|kinds|machine/.test(f)).sort(), ["_machine.ts", "desk.reflect.qnt", "kinds__endpoint.qnt", "machine.qnt", "till.reflect.qnt"]);
     const broken: [string[], string, string[]][] = [
       [[route("takeRoute", "Post", "/take", "tak", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "tak"`, `: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("tak", "Clerk")`]],
       [[route("takeRoute", "Post", "/take", "take", "senderName(Guest)")], "takeRoute", [`: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("take", "Guest")`]],
       [[route("takeRoute", "Post", "/flip", "take", "senderName(Clerk)")], "flipRoute", [`: flipRoute breaks wfAllDistinct beside the project's other Endpoints, "${distinct}" ${rule(distinct)}: "/flip"`]],
-      [[route("takeRoute", "Get", "/take", "take", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "take"`]],
+      [[route("takeRoute", "Get", "/take", "take", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "take"`, `: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("take", "Clerk")`]],
+      [[taking, route("readRoute", "Get", "/till", "", "senderName(Clerk)")], "readRoute", [`: readRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("", "Clerk")`]],
       [[taking, route("peekRoute", "Post", "/peek", "peek", "senderName(Clerk)")], "peekRoute", [": peekRoute names the step peek, whose guard canPeek says something of `by` together with the state or another parameter, so who it admits cannot be listed and no rule can be checked against it: write what depends on `by` alone as a conjunct of its own"]],
-      [[route("takeRoute", "Put", "/take", "take", "senderName(Clerk)")], "takeRoute", ["  [QNT404] Name 'Put' not found"]],
+      [[route("dropRoute", "Delete", "/take", "", '""')], "dropRoute", [`: dropRoute breaks wfDrives, "${drives}" ${rule(drives)}: ""`, `: dropRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("", "")`]],
+      [[route("takeRoute", "Head", "/take", "take", "senderName(Clerk)")], "takeRoute", ["  [QNT404] Name 'Head' not found"]],
     ];
     // `gen` stops at the first spec that is not valid: of two specs whose routes share a path, that is the desk's.
     for (const [routes, named, said] of broken) {
@@ -4210,9 +4214,9 @@ export effect function flipped() {
     // A project's own kind of a name wins over the one the tools ship, as a project's own spec does.
     const root = copyOfProject("spec/kinds/endpoint.md", () => read("packages/vibestack/src/std/kinds/endpoint.md").replace('if (e.does == "") Set() else Set(e.does)', "Set()"));
     const reopened = pendingItems(root);
-    assert.ok(reopened.includes("An endpoint / A POST drives a step of its machine, and a GET drives none: new"), reopened.join("\n"));
+    assert.ok(reopened.includes("An endpoint / A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none: new"), reopened.join("\n"));
     for (const instance of ["An order can be read by anyone who has its address", "Holding an order and releasing it each have a route of their own, sent as staff"])
-      assert.ok(reopened.some((item) => item.startsWith(`Story: Reach the shop over HTTP / ${instance}: model changed through `) && item.includes("(spec/kinds/endpoint.md: An endpoint / A POST drives a step of its machine, and a GET drives none)")), reopened.join("\n"));
+      assert.ok(reopened.some((item) => item.startsWith(`Story: Reach the shop over HTTP / ${instance}: model changed through `) && item.includes("(spec/kinds/endpoint.md: An endpoint / A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none)")), reopened.join("\n"));
   });
 
   test("a machine that binds a name of its Effect adapter is refused, and a library, which has no such names, may bind it", async () => {
