@@ -5,7 +5,6 @@ import fs from "node:fs";
 import type { Socket } from "node:net";
 import os, { availableParallelism } from "node:os";
 import path from "node:path";
-import { vibestackCommand } from "./skill-links.ts";
 import type { Job, Said } from "./simulator.ts";
 
 // --- running tools -------------------------------------------------------------
@@ -1146,7 +1145,7 @@ export function startGroup(command: string, cwd: string, env?: NodeJS.ProcessEnv
 }
 
 /** What the proof stage needs installed. */
-export const NEEDS_DAFNY = `the proof stage needs Dafny 4.11 on PATH or installed via \`${vibestackCommand("doctor --install-dafny")}\`: https://github.com/dafny-lang/dafny/releases`;
+export const NEEDS_DAFNY = "the proof stage needs Dafny 4.11 on PATH or installed via `pnpm exec vibestack doctor --install-dafny`: https://github.com/dafny-lang/dafny/releases";
 
 /** Run a tool from the toolchain, or Dafny, and return whether it succeeded and all it wrote. */
 export async function run(cmd: string, args: string[], cwd: string, input?: string): Promise<{ ok: boolean; out: string; status: number; stderr: string }> {
