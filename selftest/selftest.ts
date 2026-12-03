@@ -2585,6 +2585,63 @@ export const driver = {
       { reset() {}, dispatch: () => "accepted", observe: () => 0 }, { walks: 1, steps: 2 });
   });
 
+  test("traces compare each receipt the application files with the event the spec accepted, and the receipts a driver says each accepted step files", async () => {
+    const root = oneRule("till", "A till", "pure val initial: int = 0\npure def canAdd(n: int, k: int): bool = k > 0 and n + k <= 4\npure def add(n: int, k: int): int = n + k\npure def alwaysWithin(n: int): bool = 0 <= n and n <= 4");
+    const spec = parseSpec(root, "spec/till.md");
+    const model = await gen(root, spec);
+    const domain = await import(path.join(root, "gen/till.ts"));
+    const { fileDebt, fileReceipt, prove } = await import(path.join(root, "gen/_machine.ts"));
+    const simulated = [{ state: 0 }, { event: { type: "add", k: 1 }, state: 1 }, { event: { type: "add", k: 2 }, state: 3 }, { event: { type: "add", k: 2 }, state: 3 }];
+    const found = conformanceFound(model, spec, [simulated], []);
+    type Bug = "refused" | "stale" | "other" | "missing" | "twice" | "unlisted";
+    const filing = (bug?: Bug) => {
+      const tills = new Map<string, number>(), filed = new Map<string, unknown>();
+      let last: object | undefined;
+      const dispatch = (key: string, event: { type: "add"; k: number }) => {
+        const n = tills.get(key) ?? 0;
+        if (!domain.enabled(n, event)) {
+          filed.set(key, bug === "refused" && last ? [fileReceipt("till", "cash", last)] : []);
+          return "refused" as const;
+        }
+        tills.set(key, n + event.k);
+        const proof = prove(bug === "other" ? "hall" : "till", { n: n + event.k }, event), held = bug === "stale" && last ? last : proof;
+        last = proof;
+        const cash = bug === "other" ? fileReceipt("hall", "cash", proof) : fileReceipt("till", "cash", held);
+        filed.set(key, bug === "unlisted" ? undefined : [...bug === "missing" ? [] : [cash], ...bug === "twice" ? [cash] : [], fileDebt("till", "bell")]);
+        return "accepted" as const;
+      };
+      return {
+        reset: () => { tills.clear(); filed.clear(); last = undefined; },
+        dispatch,
+        receive: (key: string, raw: unknown) => { const event = domain.parseEvent(raw); return event ? dispatch(key, event) : (filed.set(key, []), "refused" as const); },
+        observe: (key: string) => tills.get(key) ?? 0,
+        observeReceipts: (key: string) => filed.get(key) as never,
+      };
+    };
+    const options = { keys: ["a"], walks: 4, steps: 6, receipts: { add: ["cash"] } };
+    const good = await conformanceCheck(domain, found, filing(), options);
+    assert.ok((good.receipts ?? 0) > 0 && good.probes > 0, JSON.stringify(good));
+    for (const [bug, why] of [
+      ["refused", /the application filed a receipt of cash for an event the spec refuses/],
+      ["stale", /the application filed a receipt of cash for \{"type":"add","k":\d\}, not for the event the spec accepted/],
+      ["other", /the application filed a receipt of cash for hall, not for till/],
+      ["missing", /the application filed receipts of \[\], where each add the spec accepts files \["cash"\]/],
+      ["twice", /the application filed receipts of \["cash","cash"\], where each add the spec accepts files \["cash"\]/],
+      ["unlisted", /the application's receipts are undefined, not a list/],
+    ] as const) await assert.rejects(conformanceCheck(domain, found, filing(bug), options), (error: unknown) => error instanceof ConformanceError && why.test(error.message), bug);
+    await conformanceCheck(domain, found, filing("missing"), { ...options, receipts: {} });
+    await assert.rejects(conformanceCheck(domain, found, { ...filing(), observeReceipts: undefined }, options), /conformance receipts needs a driver with observeReceipts/);
+    await assert.rejects(conformanceCheck(domain, found, filing(), { ...options, receipts: { ad: ["cash"] } as never }), /conformance receipts names "ad", which is not a transition of till/);
+    const accepted = fileReceipt("till", "cash", prove("till", { n: 1 }, { type: "add", k: 1 }));
+    assert.equal(departure(domain, found, [{ state: 0 }, { event: { type: "add", k: 1 }, state: 1, receipts: [accepted, fileDebt("till", "bell")] }]), undefined);
+    assert.match(departure(domain, found, [{ state: 0 }, { event: { type: "add", k: 5 }, state: 0, receipts: [accepted] }])?.why ?? "", /for an event the spec refuses/);
+    assert.match(departure(domain, found, [{ state: 0 }, { event: { type: "add", k: 2 }, state: 2, receipts: [accepted] }])?.why ?? "", /not for the event the spec accepted/);
+    assert.match(departure(domain, found, [{ state: 0, receipts: [] }])?.why ?? "", /a start line has no sender, emitted effects or receipts/);
+    fs.writeFileSync(path.join(root, "options.ts"), 'import type { Options } from "./gen/till.conformance.ts";\nexport const listed: Options = { receipts: { add: ["cash"] } };\n// @ts-expect-error\nexport const misspelt: Options = { receipts: { ad: ["cash"] } };\n');
+    const typed = await tool("vibelang", ["--noEmit", "--strict", "--target", "es2023", "--allowImportingTsExtensions", "options.ts"], root);
+    assert.ok(typed.ok, typed.out);
+  });
+
   test("a concrete witness uses the original guards and rules and supplies its steps to replay", async () => {
     const runJourneyGroup = async () => {
       const modelSource = `pure val initial: int = 0

@@ -778,6 +778,10 @@ package imports no other package for it and publishes it with its `gen/`:
   carried, read by the names `request`, `req`, `body`, `payload`, `params`,
   `query`, `headers`, `form` and `input` and by `.json()`, `.formData()` and
   `.text()` (`machine/requests`).
+- **Traces compare receipts.** A driver that reports the receipts its shell
+  filed has each compared with the event the spec accepted, and, where its
+  options say so, every accepted event of a transition made to file its
+  receipts ([Receipts in traces](#receipts-in-traces)).
 - **A proof or a sender belongs to its package.** Each package's copy of the
   runtime is its own, so a proof or a sender made through one package's
   `gen/` does not fit another's types, and `fileReceipt` throws on another's
@@ -804,8 +808,8 @@ spec, in the package whose code it is, with the events the simulator found.
 | | Is | Runs |
 |---|---|---|
 | `test/drivers/<name>.ts` | exports `driver` and, if it chooses, `options`, typed by `gen/<name>.conformance.ts`; imports `gen/` as types only | in a Node of its own that runs VibeLang: the saved counterexamples, a journey to each `sometimes` rule, deterministic model-based paths covering reachable modes and accepted/refused transitions, malformed inputs, then random walks |
-| `test/traces/<name>.jsonl` | recorded lines: `{state}` starts, `{event, by?, state?, out?}` steps; at least one state observed | compared line by line |
-| `driver:<name>` script | a program, in any language, that answers each `{}` (reset) or `{event, by?}` line with one `{state, out?}` line | on deterministic model-based paths and the simulated traces |
+| `test/traces/<name>.jsonl` | recorded lines: `{state}` starts, `{event, by?, state?, out?, receipts?}` steps; at least one state observed | compared line by line |
+| `driver:<name>` script | a program, in any language, that answers each `{}` (reset) or `{event, by?}` line with one `{state, out?, receipts?}` line | on deterministic model-based paths and the simulated traces |
 
 `<name>` is the module's name in the root's `gen/`, and the paths are the
 package's own: an owner of `spec/app/cart.md` writes
@@ -817,7 +821,9 @@ Run conformance standalone with `pnpm exec spec conformance [<module>] [--nightl
 
 A `Driver` has `reset`, `dispatch` (sends an event through the
 application's own entry point and returns `"accepted"` or `"refused"`),
-`observe` and, for a spec that emits effects, `observeOutput`. With
+`observe`, for a spec that emits effects, `observeOutput`, and, for a
+shell that files receipts, `observeReceipts` (the receipts it filed for the
+event it was last sent, [below](#receipts-in-traces)). With
 `receive(key, raw, by?)`, which sends an untrusted value through the
 decoding `dispatch` skips, the check also sends each kind of event with an
 unknown type, a field of `1.5` or `2^53`, or a field missing, each of which
@@ -827,7 +833,9 @@ are `view` (what of the state `observe` shows), `keys` (the entities walks
 interleave), `walks` (at most this many; `0` for a slow driver, which still runs
 the journeys and deterministic model-based paths), `steps`, `paths` (`"transitions"`
 by default, `"shortest"`, `"simple"`, or `false` to skip generated model paths) and
-`stateKey` (an optional state abstraction for path planning).
+`stateKey` (an optional state abstraction for path planning) and `receipts`
+(for a transition, the effects whose receipts each event of it the spec
+accepts files, [below](#receipts-in-traces)).
 The walks use the fixed normal or nightly profile
 ([budgets](CONTRIBUTING.md#seeds-and-budgets)). The passing summary reports how
 many transitions the real application accepted and refused.
@@ -843,6 +851,27 @@ many transitions the real application accepted and refused.
   state itself, and `check` writes a `test/drivers/<name>.ts` that fails
   until its `reset`, `dispatch` and `observe` are filled in. It never
   replaces a driver. A shell on the generated `machine()` needs none.
+
+#### Receipts in traces
+
+A receipt says an effect happened for an event the machine accepted, and
+carries that event ([Proofs, receipts and
+senders](#proofs-receipts-and-senders)); `traces` compares the receipts the
+application files with what the spec did with each event it was sent. A
+driver's `observeReceipts(key)` returns what `fileReceipt` and `fileDebt`
+made for the last `dispatch` or `receive` for `key`, and a recorded line or
+a `driver:` program's answer may carry them as `receipts`. Each must be of
+the machine checked, and either a debt or the receipt of the event just
+sent, which the spec accepted: a receipt for an event the spec refuses, from
+the proof of an earlier event unlike this one (a receipt carries the event,
+not when it was sent), or of another machine departs from the spec. Where
+a driver's `options.receipts` names the effects of a transition, as
+`{ hold: ["notice"] }`, every event of it the spec accepts files exactly
+those receipts, once each, so a mutating path that files none, or files one
+twice, departs too; the names of `options.receipts` are the spec's
+transitions, which the compiler and the check hold them to. A debt is never
+compared with the spec, which does not model it, and what a receipt claims
+happened in the world, as an email sent, is the application's word.
 
 ### Exploring the page
 

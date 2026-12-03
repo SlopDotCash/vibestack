@@ -65,6 +65,10 @@ whole, a key for a header or a signer, leaves the same way through a
 `fileReceipt("<name>", "notice", sent)`, or `fileDebt("<name>", "email")` for
 an effect the spec does not model
 ([SPEC.md, "Proofs, receipts and senders"](../../../SPEC.md#proofs-receipts-and-senders)).
+A driver whose `observeReceipts` returns what the shell filed has `traces`
+compare them with the events the spec accepted, and its `options.receipts`
+names the effects each accepted event of a transition must file
+([SPEC.md, "Receipts in traces"](../../../SPEC.md#receipts-in-traces)).
 
 A shell, `src/app.vibe`, and its test, `test/app.test.vibe`, on the order
 example's spec. `answer` needs a `Machine`, which the caller provides;
