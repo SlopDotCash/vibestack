@@ -1286,10 +1286,10 @@ async function serve(session: Session) {
 
   if (run.needs.memoryBytes > limit) say(`[remote] ${run.script ?? run.argv[0]} asks for ${gb(run.needs.memoryBytes)} GB but this box has ${gb(capacity())} GB; running with a ${gb(limit)} GB limit\n`);
   const depot = openDepot(run.home, wt);
-  linkTurboCache(wt, depotPaths(depot, run.repoKey).turbo);
+  const turboLinked = linkTurboCache(wt, depotPaths(depot, run.repoKey).turbo);
   const [shared, nodeBin] = await Promise.all([sharedCache(run, wt), ensureNode(run.needs.node)]);
   if (session.cancelled) return stop();
-  const tools = depotEnv({ depot, repoKey: run.repoKey, nodeBin, path: PATH });
+  const tools = depotEnv({ depot, repoKey: run.repoKey, nodeBin, path: PATH, turboLinked });
   const compileCache = process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache");
   const env: NodeJS.ProcessEnv = { ...process.env, NODE_COMPILE_CACHE: compileCache, ...tools, ...shared.turbo, ...systemChrome(), ...run.env, PATH: tools.PATH, VIBESTACK_REMOTE_SIDE: "1", VIBESTACK_REMOTE_RUN: runId };
   const initial = await pullPool({ depot, repoKey: run.repoKey, node: run.needs.node, packs: shared.packs }, session.whenCancelled);

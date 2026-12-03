@@ -1164,7 +1164,7 @@ describe("run links", () => {
 
   it.skipIf(!hasXz)("installs the Node a project pins beside the box's, hands commands the depot's stores, and leaves an install command to install", async () => {
     const turbo = JSON.stringify({ remoteCache: { apiUrl: "https://cache.example" } });
-    const { home, request, advance } = boxFor("true", [], { "a.txt": "a\n", "package.json": "{}\n", "pnpm-lock.yaml": "v1\n", "tools/vibestack/turbo.json": turbo });
+    const { home, request, advance } = boxFor("true", [], { "a.txt": "a\n", ".gitignore": ".turbo/\n", "package.json": "{}\n", "pnpm-lock.yaml": "v1\n", "tools/vibestack/turbo.json": turbo });
     write(home, ".config/vibestack/turbo-cache.json", JSON.stringify({ apiUrl: "https://cache.example", writeToken: "write", boxToken: "box" }));
     const env = { PATH: `${fakeToolchain()}:${process.env.PATH}` };
     const log = path.join(home, "log");
