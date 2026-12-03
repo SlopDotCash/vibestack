@@ -256,31 +256,39 @@ async function push(box: Box, worktree: Worktree, sha: string, ref = `refs/vs/${
  * Sends the snapshot while the agent installs, so a box that already has the
  * repository rarely asks for it. One ref per worktree keeps the box's refs
  * bounded; a push that loses a race for it only means the box asks again.
+ * Only what this machine knows the box holds is left out, and a push past
+ * the history limit waits for the box to ask, which measures it exactly.
  */
-async function pushEarly(box: Box, worktree: Worktree, sha: string): Promise<{ box: Box; ref: string } | null> {
-  if (readState<string[]>("pushed", pushedKey(box, worktree))?.includes(sha)) return null;
+async function pushEarly(box: Box, worktree: Worktree, sha: string, upstream: string | null): Promise<{ box: Box; ref: string } | null> {
+  const pushed = readState<string[]>("pushed", pushedKey(box, worktree)) ?? [];
+  if (pushed.includes(sha) || refusesUpload(await uploadBytes(worktree, sha, [...pushed, ...(upstream ? [upstream] : [])]), process.env)) return null;
   return { box, ref: await push(box, worktree, sha, `refs/vs/${worktree.key}/early`) };
 }
 
-/** The most history this machine uploads, unasked, to a box that holds none of the repository. */
+/** The most history this machine uploads unasked. */
 const HISTORY_BYTES = 50 * 1024 * 1024;
 
-/** Pure. Whether an upload of `bytes` of history is refused: only to a box that shares none of it, past the limit, and not when the user asked for it. */
-export const refusesUpload = (bytes: number, boxHasHistory: boolean, env: NodeJS.ProcessEnv): boolean =>
-  !boxHasHistory && bytes > HISTORY_BYTES && !/^(?:1|true|yes)$/.test(env.VSR_UPLOAD_HISTORY ?? "");
+/** Pure. Whether an upload of `bytes` of history the box lacks is refused: past the limit, and not when the user asked for it. */
+export const refusesUpload = (bytes: number, env: NodeJS.ProcessEnv): boolean =>
+  bytes > HISTORY_BYTES && !/^(?:1|true|yes)$/.test(env.VSR_UPLOAD_HISTORY ?? "");
+
+/** What a push of `sha` takes on disk beyond the commits of `held` this clone has: the history a box holding `held` lacks. */
+async function uploadBytes(worktree: Worktree, sha: string, held: readonly string[]): Promise<number> {
+  const types = held.length ? (await git(worktree.path, ["cat-file", "--batch-check=%(objecttype)"], { input: held.join("\n") + "\n" })).toString().split("\n") : [];
+  const known = held.filter((_, i) => types[i] === "commit");
+  return Number((await git(worktree.path, ["rev-list", "--objects", "--disk-usage", "--stdin"], { input: [sha, ...(known.length ? ["--not", ...known] : [])].join("\n") + "\n" })).toString().trim());
+}
 
 /**
- * Why `sha` is not pushed to a box, or null when it may be: a box that holds none of this repository's
- * commits (it could not fetch origin) would take the whole history over this machine's link.
+ * Why `sha` is not pushed to a box, or null when it may be: the history the box lacks is past the limit, as
+ * for a box that could not fetch origin, or one made from an old image whose origin it cannot reach.
  */
 async function historyRefusal(box: Box, worktree: Worktree, sha: string): Promise<string | null> {
   const theirs = (await git(worktree.path, ["ls-remote", repoUrl(box.ssh, worktree.repoKey)], { env: gitEnv(box) })).toString().split("\n").flatMap((line) => line.split("\t")[0] || []);
-  const known = theirs.length ? (await git(worktree.path, ["cat-file", "--batch-check=%(objecttype)"], { input: theirs.join("\n") + "\n" })).toString() : "";
-  const shared = /^commit$/m.test(known);
-  const bytes = shared ? 0 : Number((await git(worktree.path, ["rev-list", "--objects", "--disk-usage", sha])).toString().trim());
-  if (!refusesUpload(bytes, shared, process.env)) return null;
+  const bytes = await uploadBytes(worktree, sha, theirs);
+  if (!refusesUpload(bytes, process.env)) return null;
   const origin = originOf(worktree);
-  return `not uploading ${(bytes / 1024 ** 2).toFixed(0)} MB of this repository's history to a box that holds none of it, and nothing has run. ` +
+  return `not uploading ${(bytes / 1024 ** 2).toFixed(0)} MB of this repository's history that the box lacks, and nothing has run. ` +
     `${origin ? `The box fetches it from ${origin} itself when it can: \`gh auth login\` on this machine gives it a token for GitHub.` : "This repository has no origin the box could fetch it from."} ` +
     "VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead.";
 }
@@ -409,8 +417,7 @@ interface Session {
   readonly argv: readonly string[];
   /** A new run (which joins the job with its key if the box has one), or a job on the box to attach to. */
   readonly target:
-    /** `seeded`: a run of this repository has finished on this box, so the box holds its history. */
-    | { readonly start: RunRequest; readonly early: Promise<{ box: Box; ref: string } | null>; readonly seeded: boolean }
+    | { readonly start: RunRequest; readonly early: Promise<{ box: Box; ref: string } | null> }
     | { readonly attach: string; readonly tail: number | undefined };
   /** The worktree's files as this client sees them: what it sends a new run, and what any result must be based on. */
   readonly snap: Snapshot;
@@ -532,7 +539,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
         try {
           const sent = start && frame.state === snap.commit ? await start.early : null;
           // Nothing of the user's has run and nothing will: the job is dropped, not left waiting for these files.
-          ending.refused = sent || start?.seeded ? null : await historyRefusal(box, worktree, frame.state);
+          ending.refused = sent ? null : await historyRefusal(box, worktree, frame.state);
           if (ending.refused) {
             bye();
             setTimeout(interrupt, 5000).unref();
@@ -872,7 +879,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
   const files = agentFiles();
   const agent = agentDigest(files);
   // Only into a repository that holds what origin has of this history: a box without it fetches origin first, so those commits never cross this link.
-  const early = seeded && (upstream === null || seeded.upstreams?.includes(upstream)) ? pushEarly(box, inv.worktree, snap.commit).catch(() => null) : Promise.resolve(null);
+  const early = seeded && (upstream === null || seeded.upstreams?.includes(upstream)) ? pushEarly(box, inv.worktree, snap.commit, upstream).catch(() => null) : Promise.resolve(null);
   void provider.keepAlive(box, want).catch(() => undefined);
   try {
     await installAgent(box, machine, false, keptBy(provider, inv.worktree), files, agent);
@@ -917,7 +924,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
     const tried = new Set<Attempt["kind"]>();
     for (;;) {
       const result = await attempt({
-        worktree: inv.worktree, agent, box, needs, argv: inv.argv, target: { start: request, early, seeded: seeded !== null }, snap, input,
+        worktree: inv.worktree, agent, box, needs, argv: inv.argv, target: { start: request, early }, snap, input,
         keepAlive: (current) => provider.keepAlive(current, want),
         recover: async (failed) => (box = await provider.recover(want, failed)),
       });

@@ -65,12 +65,12 @@ describe("env", () => {
 });
 
 describe("history", () => {
-  it("is never uploaded past 50 MB to a box that holds none of it, unless VSR_UPLOAD_HISTORY=1 asks", () => {
+  it("is never uploaded past 50 MB of what the box lacks, unless VSR_UPLOAD_HISTORY=1 asks", () => {
     const MB = 1024 ** 2;
     expect([
-      refusesUpload(51 * MB, false, {}), refusesUpload(50 * MB, false, {}), refusesUpload(900 * MB, true, {}),
-      refusesUpload(900 * MB, false, { VSR_UPLOAD_HISTORY: "1" }), refusesUpload(900 * MB, false, { VSR_UPLOAD_HISTORY: "0" }),
-    ]).toEqual([true, false, false, false, true]);
+      refusesUpload(51 * MB, {}), refusesUpload(50 * MB, {}),
+      refusesUpload(900 * MB, { VSR_UPLOAD_HISTORY: "1" }), refusesUpload(900 * MB, { VSR_UPLOAD_HISTORY: "0" }),
+    ]).toEqual([true, false, false, true]);
   });
 });
 

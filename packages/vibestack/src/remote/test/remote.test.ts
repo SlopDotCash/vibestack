@@ -1628,18 +1628,27 @@ esac
     expect(await cli(["runs"])).toMatchObject({ code: 1, err: expect.stringContaining("remote is not enabled for this repository") });
   }, 300_000);
 
-  it("refuses to upload a large history to a box that holds none of it, running nothing, until VSR_UPLOAD_HISTORY=1 asks for it", async () => {
+  it("refuses to upload a large history the box lacks, running nothing, until VSR_UPLOAD_HISTORY=1 asks for it, also to a box that holds the history before it", async () => {
     const { home, dir, vsr } = laptopWith({});
-    for (const name of ["one.bin", "two.bin"]) fs.writeFileSync(path.join(dir, name), randomBytes(26 * 1024 * 1024));
-    git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "52 MB that no origin holds");
+    const commitLarge = (message: string) => {
+      for (const name of ["one.bin", "two.bin"]) fs.writeFileSync(path.join(dir, name), randomBytes(26 * 1024 * 1024));
+      git(dir, "add", "-A");
+      git(dir, "commit", "-qm", message);
+    };
+    commitLarge("52 MB that no origin holds");
 
     const refused = await vsr(["sh", "-c", "echo ran"]);
     expect({ code: refused.code, out: refused.out }).toEqual({ code: EXIT_UNAVAILABLE, out: "" });
-    expect(refused.err).toMatch(/not uploading 5\d MB of this repository's history to a box that holds none of it, and nothing has run\. This repository has no origin the box could fetch it from\. VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead\./);
+    expect(refused.err).toMatch(/not uploading 5\d MB of this repository's history that the box lacks, and nothing has run\. This repository has no origin the box could fetch it from\. VSR_UPLOAD_HISTORY=1 before the command uploads it over this link instead\./);
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the refused job to be dropped");
     expect(fs.existsSync(path.join(home, "vs"))).toBe(false);
 
+    expect(await vsr(["sh", "-c", "echo ran"], { VSR_UPLOAD_HISTORY: "1" })).toMatchObject({ code: 0, out: "ran\n" });
+    expect(await vsr(["sh", "-c", "echo small"])).toMatchObject({ code: 0, out: "small\n" });
+
+    commitLarge("52 MB more on top of what the box holds");
+    const again = await vsr(["sh", "-c", "echo ran"]);
+    expect({ code: again.code, out: again.out, refused: /not uploading 5\d MB/.test(again.err) }).toEqual({ code: EXIT_UNAVAILABLE, out: "", refused: true });
     expect(await vsr(["sh", "-c", "echo ran"], { VSR_UPLOAD_HISTORY: "1" })).toMatchObject({ code: 0, out: "ran\n" });
   }, 300_000);
 
