@@ -944,11 +944,21 @@ const LINGER_DIR = process.env.VS_LINGER_DIR ?? "/var/lib/systemd/linger";
  * shutdown, yet neither the manager's socket nor its bus is there. A box over ssh is never taken for one:
  * a VM whose user lingers without a bus runs unscoped.
  */
+/** The last `boat info self --json` this process got, and when: asked again only after SELF_INFO_MS. */
+let selfInfo: { readonly at: number; readonly stdout: string } | null = null;
+const SELF_INFO_MS = 5000;
+const freshSelfInfo = () => (selfInfo && Date.now() - selfInfo.at < SELF_INFO_MS ? selfInfo.stdout : null);
+
 function shuttingDown(): string | null {
   if (!process.env.BOAT_ID) return null;
-  const asked = spawnSync("boat", ["info", "self", "--json"], { encoding: "utf8", timeout: 10_000, env: { ...process.env, PATH, BOAT_NO_UPDATE: "1" } });
+  let stdout = freshSelfInfo();
+  if (stdout === null) {
+    const asked = spawnSync("boat", ["info", "self", "--json"], { encoding: "utf8", timeout: 10_000, env: { ...process.env, PATH, BOAT_NO_UPDATE: "1" } });
+    stdout = asked.status === 0 ? asked.stdout : "";
+    if (stdout) selfInfo = { at: Date.now(), stdout };
+  }
   let state = "";
-  try { state = String((JSON.parse(asked.stdout) as { sandbox?: { state?: unknown } }).sandbox?.state ?? ""); } catch { /* boat could not say: believe the box */ }
+  try { state = String((JSON.parse(stdout) as { sandbox?: { state?: unknown } }).sandbox?.state ?? ""); } catch { /* boat could not say: believe the box */ }
   if (state && !BOAT_ON.test(state)) return `the box is shutting down: boat reports it ${state}`;
   const user = os.userInfo();
   if (!fs.existsSync(path.join(LINGER_DIR, user.username))) return null;
@@ -1229,7 +1239,7 @@ async function serve(session: Session) {
     applyLive();
   };
 
-  if (run.stayOn) await restored({ cli: run.stayOn.argv[0]!, say, stop: session.whenCancelled });
+  if (run.stayOn) await restored({ cli: run.stayOn.argv[0]!, say, stop: session.whenCancelled, known: freshSelfInfo() });
   if (session.cancelled) return stop();
   const created = await ensureRepo(bare);
   // A new repository, or one without the commits the laptop got from origin, gets them from origin before the laptop is asked for anything.

@@ -1074,7 +1074,7 @@ describe("run links", () => {
     expect((await next("setup-17", [install, says("B"), tools], dafny, ["S"])).phases).toEqual(["provision: up to date", `start: ${says("S")}`]);
   }, 900_000);
 
-  it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot", async () => {
+  it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot, once with whether the box is shutting down", async () => {
     const { home, request, worktree } = boxFor("echo ran");
     const tools = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-boat-"));
     dirs.push(tools);
@@ -1104,6 +1104,15 @@ describe("run links", () => {
     again.send({ t: "bye" }, 2);
     await again.closed;
     expect(text(again.frames())).toBe("again\n");
+
+    // On a sandbox, whether it is shutting down and whether its disk is restored come from one answer of boat's in each process.
+    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the second owner to exit");
+    const before = asked();
+    const third = await startRun(home, "restore-3", { ...request, stayOn, argv: ["sh", "-c", "echo third"], job: jobKey("c") }, true, { ...env, BOAT_ID: "bx_test" });
+    await until(() => third.find("exit"), "the third exit frame");
+    third.send({ t: "bye" }, 2);
+    await third.closed;
+    expect([text(third.frames()), asked() - before]).toEqual(["third\n", 2]);
   }, 300_000);
 
   it.skipIf(!hasXz)("installs the Node a project pins beside the box's, hands commands the depot's stores, and leaves an install command to install", async () => {
