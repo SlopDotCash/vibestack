@@ -4,11 +4,11 @@ Built with [Vibestack](https://github.com/lalalune/vibestack) ([docs](https://vi
 
 ## Getting started
 
-Requires Node 26+, pnpm 10+, and Dafny 4.11 (`pnpm doctor --install-dafny` checks and installs Dafny automatically).
+Requires Node 26+ and pnpm 10+. `pnpm check` also runs Dafny 4.11, Quint's evaluator and Chromium: `pnpm doctor --install` checks them and installs what is missing.
 
 ```sh
 pnpm install
-pnpm doctor --install-dafny
+pnpm doctor --install
 pnpm dev
 ```
 
