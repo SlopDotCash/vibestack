@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { isRecord } from "./config.ts";
 import { onPath, tryLock, writeWhole } from "./run.ts";
-import { AGENT_HOSTS, noteCommand, REGISTRY, unlinkWorktreeHook, WORKTREE_DIR, type AgentHost } from "./skill-links.ts";
+import { AGENT_HOSTS, IN_REPO_WORKTREES, noteCommand, REGISTRY, unlinkWorktreeHook, WORKTREE_DIR, type AgentHost } from "./skill-links.ts";
 
 /** Who can make a worktree: `gemini` stands for Antigravity and Gemini CLI, `cursor` for Cursor and Grok Build's Agents Window, `droid` for Factory. */
 const AGENTS = ["claude", "codex", "gemini", "grok", "cursor", "droid", "muse", "human", "unknown"] as const;
@@ -341,7 +341,7 @@ const agentRoots = (main: string) => [
   path.join(os.homedir(), ".gemini", "antigravity", "worktrees"),
   path.join(os.homedir(), ".grok", "worktrees"),
   path.join(os.homedir(), ".cursor", "worktrees"),
-  path.join(main, ".claude", "worktrees"),
+  ...Object.values(IN_REPO_WORKTREES).map((dir) => path.join(main, dir)),
   path.join(main, WORKTREE_DIR),
 ];
 
@@ -460,7 +460,9 @@ function agentOfPath(worktree: string): Agent {
   for (const [dir, agent] of [[".codex", "codex"], [".gemini", "gemini"], [".grok", "grok"], [".cursor", "cursor"]] as const) {
     if (worktree.startsWith(path.join(home, dir) + path.sep)) return agent;
   }
-  if (worktree.includes(`${path.sep}.claude${path.sep}worktrees${path.sep}`)) return "claude";
+  for (const [agent, dir] of Object.entries(IN_REPO_WORKTREES)) {
+    if (worktree.includes(`${path.sep}${path.join(dir)}${path.sep}`) && isAgent(agent)) return agent;
+  }
   return "unknown";
 }
 
@@ -700,6 +702,8 @@ const HOSTS: Record<AgentHost, { agent: Agent; say: (text?: string) => string }>
   codex: { agent: "codex", say: (text) => text ?? "" },
   antigravity: { agent: "gemini", say: (text) => JSON.stringify(text ? { injectSteps: [{ systemMessage: { systemMessage: text } }] } : {}) },
   cursor: { agent: "cursor", say: (text) => JSON.stringify(text ? { additional_context: text } : {}) },
+  gemini: { agent: "gemini", say: (text) => JSON.stringify(text ? { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } } : {}) },
+  droid: { agent: "droid", say: (text) => text ?? "" },
 };
 
 /** How many 25 ms waits a hook gives the registry's lock before it leaves the worktree to the next adoption. */
@@ -743,14 +747,20 @@ function hookInput(): Record<string, unknown> {
   }
 }
 
-/** `session-start --host <host>`: record the session an agent starts in a linked worktree, and ask it for the worktree's purpose when none is recorded. */
+/**
+ * `session-start --host <host>`: record the session an agent starts in a linked worktree, and ask it for the worktree's
+ * purpose when none is recorded. Grok Build runs both Claude Code's and Cursor's project hooks and reads no SessionStart
+ * output, so only Cursor's, whose file is committed, records its session, and neither asks.
+ */
 async function sessionStart(host: AgentHost): Promise<string | undefined> {
+  const environment = agentOfEnvironment();
+  const grok = environment?.agent === "grok";
+  if (grok && host !== "cursor") return undefined;
   const input = hookInput();
   const first = (...values: unknown[]) => values.map((v) => Array.isArray(v) ? v[0] : v).find((v): v is string => typeof v === "string" && v !== "");
   const cwd = first(input.cwd, input.workspacePaths, input.workspace_roots) ?? process.cwd();
-  const environment = agentOfEnvironment();
-  const agent = environment?.agent === "grok" ? "grok" : HOSTS[host].agent;
-  const session = (agent === "grok" ? environment?.session : undefined) ?? first(input.session_id, input.sessionId, input.conversationId, input.conversation_id);
+  const agent = grok ? "grok" : HOSTS[host].agent;
+  const session = (grok ? environment.session : undefined) ?? first(input.session_id, input.sessionId, input.conversationId, input.conversation_id);
   const linked = await linkedWorktree(cwd);
   if (!linked) return undefined;
   let missing: Listed | undefined;
@@ -762,7 +772,7 @@ async function sessionStart(host: AgentHost): Promise<string | undefined> {
     else if (entry.createdBy.agent === agent && !entry.createdBy.session && session) entry.createdBy.session = session;
     if (!entry.purpose) missing = here;
   }, HOOK_WAITS);
-  return missing && `This worktree, ${missing.path} on ${missing.branch ? `branch ${missing.branch}` : "a detached HEAD"}, has no purpose in ${REGISTRY}. Before anything else, record what it is for: ${noteCommand(linked.place.common, missing.path)}`;
+  return !grok && missing ? `This worktree, ${missing.path} on ${missing.branch ? `branch ${missing.branch}` : "a detached HEAD"}, has no purpose in ${REGISTRY}. Before anything else, record what it is for: ${noteCommand(linked.place.common, missing.path)}` : undefined;
 }
 
 /** `vibestack worktrees hook <post-checkout|session-start|uninstall>`: what git's and the agents' hooks run, through the launcher `vibestack link` writes. A hook never fails its command. */

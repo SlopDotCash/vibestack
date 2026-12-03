@@ -355,6 +355,8 @@
         ".agents/**",
         ".codex/hooks.json",
         ".cursor/hooks.json",
+        ".gemini/settings.json",
+        ".factory/hooks.json",
         "AGENTS.md",
         "SPEC.md",
         "README.md",
