@@ -3924,7 +3924,7 @@ function eachCheckC() {
     leaks.forEach(([what, , message], i) => assert.equal(broken[i].said("model", message)?.ok, false, `${what}\n${broken[i].text}`));
   });
 
-  test("a secret the shell holds is a brand it cannot read, compare, return, pass or encode as what it holds, nor make from that: it enters through a decode and leaves through a declassify function, one that returns the secret itself as what it declares", async () => {
+  test("a secret the shell holds is a brand it cannot read, compare, return, pass or encode as what it holds, nor make from that: it enters through a decode and leaves through a declassify function, and a definition returns what it declares, plain or secret, whatever its body returns", async () => {
     const refused = [
       `const plain: string = card`,
       `const same = card === "4111"`,
@@ -3935,9 +3935,10 @@ function eachCheckC() {
       `const spelled = (): string => card.toString()`,
       `const encoded: string = Schema.encodeSync(Schemas.SecretCard)(card)`,
       `const shown: Effect = { tag: "Shown", text: card }`,
+      `const retyped: string = typedCard(typed)`,
     ];
     const shell = (marked: boolean) => [
-      `import { type Effect, type SecretCard, type Wallet, Schemas, declassifyNone, declassifyToPaymentPage, initial, parseState } from "../gen/card.effect.vibe"`,
+      `import { type Effect, type SecretCard, type Wallet, Schemas, declassifyNone, declassifyToPaymentPage, initial, parseState, typedCard } from "../gen/card.effect.vibe"`,
       `export effect function hold(typed: string, stored: unknown) {`,
       `  const card: SecretCard = try Schema.decodeUnknownEffect(Schemas.SecretCard)(typed)`,
       `  const wallet: Wallet = { ...(parseState(stored) ?? initial), card }`,
@@ -3948,13 +3949,14 @@ function eachCheckC() {
       `}`,
       ``,
     ].join("\n");
-    const outlet = "\n### The card leaves only for the payment page\n\n```quint\npure def declassifyToPaymentPage(c: SecretCard): str = c\n```\n";
+    const outlet = "\n### The card leaves only for the payment page, and a card typed in is secret\n\n```quint\npure def declassifyToPaymentPage(c: SecretCard): str = c\npure def typedCard(s: str): SecretCard = s\n```\n";
     const project = (marked: boolean) => scratch({ "package.json": PACKAGE["package.json"], "spec/card.md": read("selftest/fixtures/card.md") + outlet, "src/hold.vibe": shell(marked) });
     const [fits, unfit] = [project(true), project(false)];
     await Promise.all([fits, unfit].map(genAll));
     assert.match(read("gen/card.ts", fits), /^export type SecretCard = Secret<"card\.SecretCard", string>;$/m);
     assert.match(read("gen/card.ts", fits), /^export function declassifyNone\(c: SecretCard\): boolean \{$/m);
     assert.match(read("gen/card.ts", fits), /^export function declassifyToPaymentPage\(c: SecretCard\): string \{$/m);
+    assert.match(read("gen/card.ts", fits), /^export function typedCard\(s: string\): SecretCard \{$/m);
     const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));
     assert.ok(compiled.ok, compiled.out);
     const first = shell(false).split("\n").indexOf(`  ${refused[0]}`) + 1;
