@@ -31,6 +31,8 @@ const BOOTSTRAP = path.join(import.meta.dirname, "bootstrap.sh");
 const RESTORE_WAIT_MS = 10 * 60_000;
 const RESTORE_POLL_MS = 3_000;
 const RESTORE_SAY_MS = 60_000;
+/** Questions to boat in a row that may go unanswered before the restore wait gives up asking. */
+const RESTORE_UNANSWERED = 5;
 
 const digest = (...parts: readonly string[]) => createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -174,10 +176,14 @@ export async function restored(
   void want.stop.then(() => { stopped = true; });
   const began = Date.now();
   let known = want.known ?? null;
+  let unanswered = 0;
   for (let saidAt = -Infinity; !stopped; await Promise.race([sleep(pollMs), want.stop])) {
     const disk = await restoring(want.cli, known);
     known = null;
-    if (!disk || disk.done) return;
+    // One unanswered question (several runs asking boat at once) is not "restored": only a few in a row are.
+    if (!disk) { if (++unanswered >= RESTORE_UNANSWERED) return; continue; }
+    unanswered = 0;
+    if (disk.done) return;
     if (Date.now() - began >= waitMs) {
       want.say(`[remote] the box's disk is still restoring after ${Math.round(waitMs / 60_000)} minutes; starting anyway\n`);
       return;
@@ -225,6 +231,8 @@ export interface PrepareWant {
   readonly phase: (phase: PreparePhase, detail: string) => void;
   readonly say: (text: string) => void;
   readonly stopped: () => boolean;
+  /** Resolves once the box's disk is restored (or cannot be asked); a step that failed on a young box waits for it before trying again. */
+  readonly restored?: () => Promise<void>;
 }
 
 /**
@@ -318,8 +326,8 @@ async function patiently(want: PrepareWant, what: "provision" | "start", command
     if (code === 0 || retry === RETRIES || want.stopped()) return code;
     const uptime = uptimeSeconds();
     if (uptime === null || uptime >= YOUNG_S) return code;
-    want.say(`[remote] ${what} step failed with exit ${code} while the box started minutes ago; retrying in ${RETRY_MS / 1000}s\n`);
-    await sleep(RETRY_MS);
+    want.say(`[remote] ${what} step failed with exit ${code} while the box started minutes ago; retrying once its disk is restored and ${RETRY_MS / 1000}s have passed\n`);
+    await Promise.all([want.restored?.(), sleep(RETRY_MS)]);
     if (want.stopped()) return code;
   }
 }

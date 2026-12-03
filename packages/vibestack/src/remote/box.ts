@@ -1302,6 +1302,7 @@ async function serve(session: Session) {
   const killedBefore = sliceOomKills();
   const unprepared = await prepare({
     run, worktree: wt, stateDir, depot, boot: bootId(), say, stopped: () => session.cancelled,
+    restored: run.stayOn ? () => restored({ cli: run.stayOn!.argv[0]!, say, stop: session.whenCancelled }) : undefined,
     shell: (command) => runShell(session, command, wt, setupEnv, setupLimit),
     phase: (phase, detail) => send({ t: "phase", phase, detail }),
   });
