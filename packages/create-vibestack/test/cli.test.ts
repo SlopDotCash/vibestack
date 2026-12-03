@@ -18,6 +18,10 @@ const PNPM_OWN_COMMANDS = new Set([
   "list", "ln", "ls", "outdated", "pack", "patch", "patch-commit", "patch-remove", "prune", "publish", "rb", "rebuild", "recursive", "remove",
   "rm", "root", "self-update", "server", "setup", "store", "un", "uninstall", "unlink", "up", "update", "upgrade", "why",
 ]);
+/** pnpm's own commands a README names meaning pnpm's own. */
+const PNPM_COMMANDS_MEANT = new Set(["add", "dlx", "exec", "install", "run"]);
+/** Template scripts named after a pnpm command all the same: `deploy`, which the examples name too, run as `pnpm run deploy`. */
+const SCRIPTS_SHADOWED_ON_PURPOSE = new Set(["deploy"]);
 
 async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-test-")));
@@ -111,8 +115,9 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readme).toContain("# my-cool-app");
     expect(readme).not.toContain("my-vibestack-app");
     const { scripts } = readJson(path.join(target, "package.json")) as { scripts: Record<string, string> };
-    const shadowed = [...readme.matchAll(/\bpnpm ([a-z][\w:-]*)/g)].map(([, name]) => name).filter((name) => name !== undefined && name in scripts && PNPM_OWN_COMMANDS.has(name));
-    expect(shadowed, "a README command that pnpm runs as its own command, never the script of that name").toEqual([]);
+    const builtIns = [...readme.matchAll(/\bpnpm ([a-z][\w:-]*)/g)].flatMap(([, name]) => name ?? []).filter((name) => PNPM_OWN_COMMANDS.has(name) && !PNPM_COMMANDS_MEANT.has(name));
+    expect(builtIns, "a README command that pnpm runs as its own command, never a script of that name").toEqual([]);
+    expect(Object.keys(scripts).filter((name) => PNPM_OWN_COMMANDS.has(name) && !SCRIPTS_SHADOWED_ON_PURPOSE.has(name)), "a script `pnpm <name>` never runs, since pnpm runs its own command of that name").toEqual([]);
     expect(fs.existsSync(path.join(target, ".gitignore"))).toBe(true);
     expect(fs.existsSync(path.join(target, "_gitignore"))).toBe(false);
     expect(fs.existsSync(path.join(target, "apps/app/.gitignore"))).toBe(true);
@@ -154,7 +159,7 @@ describe.concurrent("create-vibestack CLI", () => {
     }
     await runNode([path.join(repoRoot, "packages/vibestack/src/spec.ts"), "gen"], target);
     const typecheck = execFileAsync(path.join(repoRoot, "node_modules/.bin/vibelang"), ["--noEmit", "-p", "tsconfig.json"], { cwd: target, encoding: "utf8" });
-    expect(await typecheck.then(() => "", (error: { stdout: string }) => error.stdout)).toBe("");
+    expect(await typecheck.then(() => ({ ok: true, out: "" }), (error: { stdout: string; stderr: string }) => ({ ok: false, out: `${error.stdout}${error.stderr}` }))).toEqual({ ok: true, out: "" });
   }), 180_000);
 
   test("defaults vibestack dependency to the matching GitHub Release tarball URL", () => withTempDir(async (cwd) => {
