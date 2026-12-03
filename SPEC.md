@@ -840,7 +840,8 @@ made for the last `dispatch` or `receive` for `key`, and a recorded line or
 a `driver:` program's answer may carry them as `receipts`. Each must be of
 the machine checked, and either a debt or the receipt of the event just
 sent, which the spec accepted: a receipt for an event the spec refuses, from
-an earlier event's proof, or of another machine departs from the spec. Where
+the proof of an earlier event unlike this one (a receipt carries the event,
+not when it was sent), or of another machine departs from the spec. Where
 a driver's `options.receipts` names the effects of a transition, as
 `{ hold: ["notice"] }`, every event of it the spec accepts files exactly
 those receipts, once each, so a mutating path that files none, or files one

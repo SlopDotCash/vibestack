@@ -844,14 +844,14 @@ async function probe<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Dri
     }])));
     for (const raw of [...malformed.filter((raw) => oracle.parseEvent(raw) === undefined), sly]) {
       const at = `conformance to ${found.source}: probe ${raw === sly ? `${show(event)} with an extra field and fields that change when read again` : show(raw)}, after ${prefix.length} events of a journey`;
-      const expected = raw === sly ? transition(oracle, found, state, event, by) : { allowed: false, after: state };
+      const expected = raw === sly ? transition(oracle, found, state, event, by) : { event: event as E, allowed: false, after: state };
       if (typeof expected === "string") throw new Error(`${at}: ${expected}`);
       let did: unknown;
       try { did = await driver.receive!(key, raw, by); } catch (error) { throw new Error(`${at}: the application failed: ${error instanceof Error ? error.message : show(error)}`, { cause: error }); }
       sent++;
       if (did !== (expected.allowed ? "accepted" : "refused")) throw new Error(`${at}: the application ${show(did)} it, where the spec ${expected.allowed ? "accepts" : "refuses"} it`);
       if (driver.observeReceipts) {
-        const receipts = await driver.observeReceipts(key), problem = receiptProblem(oracle, found, event as E, expected.allowed, receipts, filesOf(type));
+        const receipts = await driver.observeReceipts(key), problem = receiptProblem(oracle, found, expected.event, expected.allowed, receipts, filesOf(type));
         if (problem) throw new Error(`${at}: ${problem}`);
         filed.count += (receipts as unknown[]).length;
       }
