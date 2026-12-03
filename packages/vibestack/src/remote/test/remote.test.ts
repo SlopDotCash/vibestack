@@ -1544,6 +1544,8 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     const unpushed = { state: git(dir, "rev-parse", "HEAD"), tree: git(dir, "rev-parse", "HEAD^{tree}") };
     const first = await startRun(home, "need-1", { ...request, ...unpushed, job: jobKey("d1") });
     await until(() => first.find("need"), "the box to ask for the files");
+    // The box answers each ack the client sends: a second ack from it means it has heard the client confirm the run.
+    await until(() => (first.lines.filter(isAck).length >= 2 ? true : undefined), "the box to hear the client confirm the run");
     first.child.kill("SIGKILL");
     await first.closed;
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the box to drop the job", 60_000);
