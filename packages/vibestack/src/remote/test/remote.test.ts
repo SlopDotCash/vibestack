@@ -14,7 +14,7 @@ import { depotPaths, forgetOldState, gcDepot, openDepot, upkeep } from "../depot
 import { afterRun, debt, describeImage, imageName, imageOf, recordImage, saveDue, saveImage, type ImageDebt, type ImageFacts } from "../image.ts";
 import { bootId, judge, keepOn, openJournal, OWED_MS, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { withLock, withLockBy } from "../lock.ts";
-import { digest, EXIT_UNAVAILABLE, findWorktree, loadMachine, normalizeOrigin } from "../machine.ts";
+import { digest, EXIT_UNAVAILABLE, findWorktree, loadMachine, normalizeOrigin, readState } from "../machine.ts";
 import { emptyLedger, type Ledger, type PackRemote } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
@@ -1975,6 +1975,47 @@ echo '{"sandbox":{"id":"bx_1","state":"'$state'","type":"large","sshEndpoint":"b
       expect(calls("ssh").some((line) => line.includes("-O exit"))).toBe(true);
       renewed(2 * 60 * 60_000);
       expect([await acquire(), calls("boat")]).toEqual(["bx_1", ["info bx_1"]]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 120_000);
+
+  it("asks boat again for a minute while this machine has no network, adopts a sandbox a `boat new` that never answered made instead of making a smaller one beside it, and names what boat said", async () => {
+    const cache = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"));
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-bin-"));
+    dirs.push(cache, bin);
+    const script = (name: string, body: string) => { write(bin, name, `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(bin, name), 0o755); };
+    script("ssh", "exit 0");
+    // Offline for the first two questions; a `new` that is killed for taking too long, though its sandbox comes up.
+    script("boat", `echo "$1 $2" >> "${bin}/boat-calls"
+n=$(($(cat "${bin}/n" 2>/dev/null || echo 0) + 1)); echo $n > "${bin}/n"
+if [ $n -le 2 ] && [ ! -f "${bin}/online" ]; then echo '{"error":"could not reach the Boat API at https://boat.dev: tcp connect error","event":"error"}'; exit 1; fi
+case "$1" in
+  limits) echo '{"machineTypes":[{"type":"default","available":true},{"type":"large","available":true}]}' ;;
+  list) if [ -f "${bin}/made" ]; then echo '[{"id":"bx_9","name":"vs w2 k2","state":"running"}]'; else echo '[]'; fi ;;
+  new) : > "${bin}/made"; exit 124 ;;
+  info) echo '{"sandbox":{"id":"'$2'","state":"running","type":"large","sshEndpoint":"box.test:22"}}' ;;
+esac`);
+    const calls = () => fs.readFileSync(path.join(bin, "boat-calls"), "utf8").trim().split("\n");
+    const want = (name: string, key: string) => ({ worktree: { path: `/${name}`, gitDir: "/w/.git", commonDir: "/w/.git", repoKey: "r", key, origin: null }, memoryBytes: 10 * 1024 ** 3, cpus: 2, pinned: null });
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    vi.stubEnv("XDG_CONFIG_HOME", cache);
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+    try {
+      const provider = boatProvider("boat", { kind: "boat" });
+      write(cache, "vibestack/remote/boat/k1.json", JSON.stringify({ id: "bx_1", worktree: "/w", host: null, port: null, extendedAt: 0, type: "large" }));
+      expect((await provider.acquire(want("w", "k1"))).name).toBe("bx_1");
+      expect(calls().slice(0, 3)).toEqual(["info bx_1", "info bx_1", "info bx_1"]);
+
+      fs.writeFileSync(path.join(bin, "online"), "");
+      fs.rmSync(path.join(bin, "boat-calls"));
+      expect((await provider.acquire(want("w2", "k2"))).name).toBe("bx_9");
+      expect(calls().filter((call) => call.startsWith("new "))).toHaveLength(1);
+      expect(readState<{ id: string }>("boat", "k2")?.id).toBe("bx_9");
+
+      fs.rmSync(path.join(bin, "online"));
+      fs.writeFileSync(path.join(bin, "n"), "0");
+      await expect(provider.existing(want("w", "k1"), false)).rejects.toThrow(/^boat info: could not reach the Boat API/);
     } finally {
       vi.unstubAllEnvs();
     }
