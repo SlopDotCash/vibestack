@@ -739,6 +739,7 @@ describe("run links", () => {
     fs.rmSync(failing);
     await until(() => (told().length === 2 ? true : undefined), "the box to say it keeps itself on again");
     expect(told()).toEqual(["laptop", "self"]);
+    await until(() => run.find("synced"), "the worktree");
     fs.writeFileSync(path.join(worktree, "go"), "");
     await until(() => run.find("exit"), "the exit frame");
     run.send({ t: "bye" }, 2);
