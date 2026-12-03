@@ -34,9 +34,9 @@ agents keep running here. pnpm, npx and pnpx in an enabled repository run on
 its box; files the command writes come back; ports are forwarded to localhost.
 
   setup                     install the client and the pnpm/npx/pnpx/vsr shims in ~/.local/bin
-  add boat [--max-type T] [--idle-minutes N]
+  add boat [--max-type T] [--idle-minutes N] [--name N]
                             use boat.dev sandboxes (installs the CLI and logs in if needed)
-  add ssh <host> [--name N] [--user U] [--port P] [--identity FILE]
+  add ssh <host> [--name N] [--user U] [--port P] [--identity FILE] [--provider NAME]
                             add an always-on box you reach over SSH (Hetzner, exe.dev, any VM)
   enable [--provider NAME] [--box NAME] [--config FILE]
                             run this repository's commands remotely (all its worktrees);
