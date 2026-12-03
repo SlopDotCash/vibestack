@@ -36,6 +36,9 @@ const LONG_LIVED = /^(main|master|develop|development|trunk|stable|releases?\/.+
 /** Reflog subjects of a commit made in a worktree, as opposed to a checkout, reset, pull or merge of the base. */
 const MADE_HERE = /^(commit|cherry-pick|revert|am)\b/;
 
+/** Reflog subjects that can carry a commit a nested repository made: a worktree's, and a merge or rebase, by hand or by pull; never a clone, fetch, checkout or reset. */
+const MADE_IN_NESTED = new RegExp(`${MADE_HERE.source}|^(merge|rebase|pull)\\b`);
+
 type Integration = "ancestor" | "cherry" | "tree" | "pr";
 
 /** What `clean --apply` does with each class: remove it, remove it only with `--idle`, relink it, or keep it. */
@@ -45,7 +48,7 @@ const CLASSES = {
   moved: { does: "repair", why: "moved with its repository; `git worktree repair` relinks it" },
   locked: { does: "keep", why: "locked" },
   holds: { does: "keep", why: "another worktree is inside it, and removing it would delete that one's files" },
-  nested: { does: "keep", why: "a git repository among its ignored files has changes or commits no remote has" },
+  nested: { does: "keep", why: "a git repository among its ignored files has changes, a stash or commits made in it that no remote has" },
   offline: { does: "keep", why: "on a disk that is not there now" },
   prunable: { does: "remove", why: "its directory is gone" },
   stranded: { does: "keep", why: "its directory is gone, but its HEAD holds commits no branch, tag or remote has" },
@@ -299,13 +302,21 @@ async function repositoriesUnder(dir: string): Promise<string[]> {
   return [...(entries.some((e) => e.name === ".git") ? [dir] : []), ...below.flat()];
 }
 
-/** Whether a repository holds work found nowhere else: changes, or commits no remote has; one git cannot read counts. */
+/** Whether a repository holds work found nowhere else: changes, a stash, or a commit made in it that a ref holds and no remote has, so a pinned or shallow checkout of someone's commit holds none; one git cannot read counts. */
 async function holdsWork(repo: string): Promise<boolean> {
-  const [status, unpushed] = await Promise.all([
+  const [status, stashes, reflog] = await Promise.all([
     git(repo, ["status", "--porcelain", "--untracked-files=normal"]),
-    git(repo, ["rev-list", "--count", "--all", "--not", "--remotes"]),
+    git(repo, ["stash", "list"]),
+    git(repo, ["log", "-g", "--format=%H %gs", "--all"]),
   ]);
-  return !status.ok || status.out.trim() !== "" || !unpushed.ok || unpushed.out.trim() !== "0";
+  if (!status.ok || !stashes.ok || !reflog.ok || status.out.trim() !== "" || stashes.out.trim() !== "") return true;
+  const made = new Set(reflog.out.split("\n").flatMap((line) => {
+    const space = line.indexOf(" ");
+    return MADE_IN_NESTED.test(line.slice(space + 1)) ? [line.slice(0, space)] : [];
+  }));
+  if (made.size === 0) return false;
+  const unpushed = await git(repo, ["rev-list", "--all", "--not", "--remotes"]);
+  return !unpushed.ok || unpushed.out.split("\n").some((commit) => made.has(commit));
 }
 
 /** The first git repository among a worktree's ignored files that holds work found nowhere else, which removing the worktree would delete. */
