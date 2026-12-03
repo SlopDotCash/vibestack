@@ -375,6 +375,9 @@ function formatYamlScalar(value: string): string {
   return /[:\s#"'{}[\],&*?|>!%@`]/.test(value) ? JSON.stringify(value) : value;
 }
 
+/** The key a top-level line of pnpm-workspace.yaml opens a block of indented lines with, a comment after it allowed; none for a key written with its value. */
+const yamlBlockKey = (line: string) => /^([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line)?.[1];
+
 function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: string, nextValue: string | undefined): { text: string; changed: boolean; found: boolean } {
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
@@ -385,8 +388,8 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
   const keyPattern = new RegExp(`^(\\s+)(["']?${escaped}["']?):\\s*(.+?)\\s*$`);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^[A-Za-z0-9_-]+:\s*$/.test(line)) {
-      inSection = line.trim() === `${section}:`;
+    if (/^[^\s#]/.test(line)) {
+      inSection = yamlBlockKey(line) === section;
       continue;
     }
     if (!inSection || !line.startsWith(" ")) continue;
@@ -408,13 +411,17 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
   return { text: lines.join(eol), changed, found };
 }
 
-/** `content` with `pkg: value` under `section`, added at the section's end, or in a new section at the file's end, when the section names no `pkg`. */
-function addYamlPin(content: string, section: "overrides", pkg: string, value: string): string {
+/**
+ * `content` with `pkg: value` under `section`, added at the section's end, or in a new section at the file's end, when the
+ * section names no `pkg`; none when the section is there but not as a block of indented lines, as `overrides: {}` is.
+ */
+function addYamlPin(content: string, section: "overrides", pkg: string, value: string): string | undefined {
   if (replaceYamlPin(content, section, pkg, undefined).found) return content;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trimEnd() === `${section}:`);
+  const start = lines.findIndex((line) => yamlBlockKey(line) === section);
   const entry = (indent: string) => `${indent}${formatYamlScalar(pkg)}: ${formatYamlScalar(value)}`;
+  if (start < 0 && lines.some((line) => line.startsWith(`${section}:`))) return undefined;
   if (start < 0) return `${content.trimEnd()}${eol}${eol}${section}:${eol}${entry("  ")}${eol}`;
   let end = start + 1;
   while (end < lines.length && lines[end].startsWith(" ")) end++;
@@ -422,16 +429,10 @@ function addYamlPin(content: string, section: "overrides", pkg: string, value: s
   return lines.join(eol);
 }
 
-/**
- * The overrides of the starter template's pnpm-workspace.yaml, the one list of them: read from the repository's template
- * in development, and from the copy the package's build puts in its assets once installed.
- */
+/** The overrides of the starter template's pnpm-workspace.yaml, the one list of them. */
 function templateOverrides(assets: PackageAssets): (readonly [string, string])[] {
-  const pkgRoot = fs.realpathSync(assets.pkgRoot);
-  const inRepo = path.basename(path.dirname(pkgRoot)) === "packages" ? [path.resolve(pkgRoot, "../../template/pnpm-workspace.yaml")] : [];
-  const file = [...inRepo, path.join(pkgRoot, "assets", "pnpm-workspace.yaml")].find((candidate) => fs.existsSync(candidate));
-  if (!file) return [];
-  const block = takeYamlBlock(fs.readFileSync(file, "utf8").split(/\r?\n/), "overrides")?.body ?? [];
+  if (!fs.existsSync(assets.templateWorkspace)) throw new Error(`Vibestack ${assets.version} has no ${assets.templateWorkspace}, the template workspace whose overrides an upgrade gives a project: reinstall vibestack`);
+  const block = takeYamlBlock(fs.readFileSync(assets.templateWorkspace, "utf8").split(/\r?\n/), "overrides")?.body ?? [];
   return block.flatMap((line) => {
     const pin = /^\s+["']?([^"':\s]+)["']?:\s*["']?([^"'\s#]+)/.exec(line);
     return pin ? [[pin[1], pin[2]] as const] : [];
@@ -519,6 +520,9 @@ function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean): s
   return bumped;
 }
 
+/** An override released with Effect at its version, which an upgrade keeps at the Effect it pins; the others are the project's to move. */
+const followsEffect = (pkg: string) => pkg.startsWith("@effect/");
+
 function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean): string[] {
   const pins = toolchainPins(assets);
   const pinned: string[] = [];
@@ -535,12 +539,12 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
         pinned.push(`catalog.${pkg} -> ${pins[pkg]}`);
       }
     }
-    for (const [pkg, pin] of templateOverrides(assets)) {
-      const next = replaceYamlPin(raw, "overrides", pkg, pin);
+    for (const [pkg] of pins.effect ? templateOverrides(assets).filter(([pkg]) => followsEffect(pkg)) : []) {
+      const next = replaceYamlPin(raw, "overrides", pkg, pins.effect);
       if (next.changed) {
         raw = next.text;
         modified = true;
-        pinned.push(`overrides.${pkg} -> ${pin}`);
+        pinned.push(`overrides.${pkg} -> ${pins.effect}`);
       }
     }
     if (modified && !dryRun) writeWhole(wsFile, raw);
@@ -567,7 +571,7 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
 
 /** A top-level block of pnpm-workspace.yaml, taken out of `lines` with the blank line before it: where it stood and its indented lines. */
 function takeYamlBlock(lines: string[], key: string): { at: number; body: string[] } | undefined {
-  const start = lines.findIndex((line) => line.trimEnd() === `${key}:`);
+  const start = lines.findIndex((line) => yamlBlockKey(line) === key);
   if (start < 0) return undefined;
   let end = start + 1;
   while (end < lines.length && (/^\s/.test(lines[end]) || lines[end].trim() === "")) end++;
@@ -585,7 +589,7 @@ const yamlName = (line: string) => /^\s+(?:-\s+)?["']?([^"':\s]+)["']?/.exec(lin
 function builtDependencyLists(raw: string): string | undefined {
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
   const lines = raw.split(/\r?\n/);
-  if (!lines.some((line) => line.trimEnd() === "allowBuilds:")) return undefined;
+  if (!lines.some((line) => yamlBlockKey(line) === "allowBuilds")) return undefined;
   const listed = (key: string) => (takeYamlBlock(lines, key)?.body ?? []).flatMap((line) => yamlName(line) ?? []);
   const only = new Set(listed("onlyBuiltDependencies"));
   const ignored = new Set(listed("ignoredBuiltDependencies"));
@@ -601,12 +605,16 @@ function builtDependencyLists(raw: string): string | undefined {
   return lines.join(eol);
 }
 
+/** The last release whose workspace roots lack what `repairWorkspaceRoot` adds; a root a later one made or upgraded is never repaired. */
+const UNREPAIRED_THROUGH = [0, 3, 2];
+
 /**
  * What a workspace root made before 0.3.3 lacks, each change named: build permissions pnpm reads and, in VibeLang mode,
  * the template's overrides it names no pin for and `vibelang-runtime`, which the root's generated `.effect.vibe` code
- * imports. It only adds what is missing, so a second run changes nothing and a pin the root names stays.
+ * imports. It only adds what is missing, so a second run changes nothing and a pin the root names stays. Overrides
+ * written other than as a block of indented lines are left as they are, with a warning naming what they lack.
  */
-function repairWorkspaceRoot(root: string, assets: PackageAssets, mode: VibestackMode, dryRun: boolean): string[] {
+function repairWorkspaceRoot(root: string, assets: PackageAssets, mode: VibestackMode, dryRun: boolean, warn: (message: string) => void): string[] {
   const wsFile = path.join(root, "pnpm-workspace.yaml");
   const pkgFile = path.join(root, "package.json");
   if (!fs.existsSync(wsFile) || !fs.existsSync(pkgFile)) return [];
@@ -614,11 +622,14 @@ function repairWorkspaceRoot(root: string, assets: PackageAssets, mode: Vibestac
   const raw = fs.readFileSync(wsFile, "utf8");
   let text = builtDependencyLists(raw) ?? raw;
   if (text !== raw) repaired.push("pnpm-workspace.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies");
+  const unadded: string[] = [];
   for (const [pkg, pin] of mode === "vibelang" ? templateOverrides(assets) : []) {
     const next = addYamlPin(text, "overrides", pkg, pin);
-    if (next !== text) repaired.push(`pnpm-workspace.yaml overrides.${pkg} -> ${pin}`);
-    text = next;
+    if (next === undefined) unadded.push(`${pkg}: ${pin}`);
+    else if (next !== text) repaired.push(`pnpm-workspace.yaml overrides.${pkg} -> ${pin}`);
+    text = next ?? text;
   }
+  if (unadded.length) warn(`pnpm-workspace.yaml: overrides is not a block of indented lines, so it was left as it is; add ${unadded.join(", ")} to it`);
   if (text !== raw && !dryRun) writeWhole(wsFile, text);
   const json = JSON.parse(fs.readFileSync(pkgFile, "utf8")) as Record<string, any>;
   const gen = path.join(root, "gen");
@@ -692,7 +703,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun));
   }
   const config = loadConfig(root);
-  const repaired = repairWorkspaceRoot(root, resolvePackageAssets(localSourceDir), config.mode, dryRun);
+  const repaired = !prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH) ? repairWorkspaceRoot(root, resolvePackageAssets(localSourceDir), config.mode, dryRun, warn) : [];
 
   if (!dryRun && (bumped.length > 0 || repaired.length > 0)) {
     const installed = await exec("pnpm", ["install"], root);
@@ -799,14 +810,14 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 }
 
 /**
- * `vibestack link`: the agents' links, after repairing a workspace root that the Vibestack now installed has not upgraded,
- * which is where an older release's upgrade leaves it when it installs this one and pnpm runs the root's postinstall link.
+ * `vibestack link`: the agents' links, after repairing a workspace root that a release before 0.3.3 made or last upgraded,
+ * which is where such a release's upgrade leaves it when it installs this one and pnpm runs the root's postinstall link.
  * The install that follows a repair brings node_modules in step; the link it runs finds nothing left to repair.
  */
 export function linkAgents(root: string, warn: (message: string) => void): string[] {
   const assets = resolvePackageAssets();
   const manifest = readManifest(root);
-  const repaired = manifest && manifest.version !== assets.version ? repairWorkspaceRoot(root, assets, loadConfig(root).mode, false) : [];
+  const repaired = manifest && atMost(manifest.version, UNREPAIRED_THROUGH) ? repairWorkspaceRoot(root, assets, loadConfig(root).mode, false, warn) : [];
   if (repaired.length > 0) {
     warn(`Vibestack ${assets.version} repaired ${repaired.join(", ")}; running pnpm install`);
     const installed = spawnSync("pnpm", ["install"], { cwd: root, stdio: "inherit", shell: process.platform === "win32" });

@@ -188,7 +188,7 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(cwd, "plain-ts-app", "vibestack.json"))).toEqual({ mode: "typescript" });
   }));
 
-  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and makes its first commit outside a repository without node_modules", () => withTempDir(async (cwd) => {
+  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and makes its first commit outside a repository without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
     const out = await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
@@ -214,6 +214,12 @@ describe.concurrent("create-vibestack CLI", () => {
       expect(fs.existsSync(path.join(installed, "node_modules/.pnpm/effect/index.js"))).toBe(true);
       expect(committed.split("\n").filter((file) => file.split("/").includes("node_modules"))).toEqual([]);
       expect([committed.split("\n").includes("spec/index.md"), await commitsIn(installed)]).toEqual([true, ["Create installed-order with create-vibestack"]]);
+
+      await runNode([cliPath, "uninstalled-order", "--example", "order", "--no-install"], outside, { PATH });
+      const uninstalled = path.join(outside, "uninstalled-order");
+      await execFileAsync(path.join(outside, "bin", "pnpm"), ["install"], { cwd: uninstalled });
+      const { stdout: pending } = await execFileAsync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: uninstalled, encoding: "utf8" });
+      expect([fs.existsSync(path.join(uninstalled, "node_modules/.pnpm/effect/index.js")), pending, await commitsIn(uninstalled)]).toEqual([true, "", ["Create uninstalled-order with create-vibestack"]]);
     });
   }), 120_000);
 

@@ -26,6 +26,8 @@ export interface PackageAssets {
   agentsMd: string;
   specMd: string;
   claudeSettings: string;
+  /** The starter template's pnpm-workspace.yaml, whose overrides a workspace root an upgrade repairs gains. */
+  templateWorkspace: string;
   skillsDirs: string[];
   packageJson: Record<string, unknown>;
 }
@@ -63,6 +65,7 @@ export function resolvePackageAssets(basePkgDir = path.resolve(import.meta.dirna
     agentsMd: pickFile("AGENTS.md", "AGENTS.md"),
     specMd: pickFile("SPEC.md", "SPEC.md"),
     claudeSettings: pickFile("claude-settings.json", ".agents/claude-settings.json"),
+    templateWorkspace: pickFile("pnpm-workspace.yaml", "template/pnpm-workspace.yaml"),
     skillsDirs,
     packageJson: pkgJson,
   };
