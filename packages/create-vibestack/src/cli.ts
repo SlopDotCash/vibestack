@@ -24,6 +24,9 @@ const MIN_NODE = 26;
 /** What installs the tools a first `pnpm check` runs beside the packages: Dafny and its Z3, Quint's evaluator and Chromium. */
 const INSTALL_TOOLS = ["exec", "vibestack", "doctor", "--install"] as const;
 const INSTALL_TOOLS_COMMAND = `pnpm ${INSTALL_TOOLS.join(" ")}`;
+/** What writes the agent instructions, SPEC.md and the managed skills into a new project once its packages are installed. */
+const INIT = ["exec", "vibestack", "init", "--yes"] as const;
+const INIT_COMMAND = `pnpm ${INIT.join(" ")}`;
 
 function releaseTarball(pkg: "vibestack" | "vibestack-studio", version: string): string {
   return `${GITHUB_RELEASES_BASE}/download/v${version}/${pkg}-${version}.tgz`;
@@ -519,9 +522,9 @@ async function installAndSetup(targetDir: string): Promise<void> {
     throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
   }
 
-  const initStatus = await runPnpmAsync(["exec", "vibestack", "init", "--yes"], targetDir);
+  const initStatus = await runPnpmAsync(INIT, targetDir);
   if (initStatus !== 0) {
-    throw new Error(`pnpm exec vibestack init --yes exited with status ${initStatus}.`);
+    throw new Error(`${INIT_COMMAND} exited with status ${initStatus}.`);
   }
   const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
   const [tokensStatus, toolsStatus] = await Promise.all([
@@ -570,7 +573,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     "",
     "Next steps:",
     `  cd ${shellWord(command.targetArg)}`,
-    ...(command.install ? [] : ["  pnpm install", `  ${INSTALL_TOOLS_COMMAND}`]),
+    ...(command.install ? [] : ["  pnpm install", `  ${INIT_COMMAND}`, `  ${INSTALL_TOOLS_COMMAND}`]),
     `  ${run}`,
     "",
     says,
