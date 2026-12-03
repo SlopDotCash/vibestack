@@ -225,7 +225,10 @@ instead. `useMachine` never shows a runtime's state before that runtime has
 one: a component handed a runtime nothing readied reads `undefined` until its
 machine gives a state. Readied, nothing under a loading gate unmounts and `can`
 answers from the new state at once, so the app keeps what its components hold
-and focus stays where it was. Send what the page was opened with once, from
+and focus stays where it was. The machine's own state is the new layer's: it
+carries over only as far as that layer keeps it, as `stored` does in the
+browser's storage, and a layer that keeps nothing starts again from `initial`
+on each save. Send what the page was opened with once, from
 the entry on its first runtime, never from an effect that a new runtime runs
 again. A module that failed to evaluate reaches the callback as `undefined`:
 keep the page, since Vite has said why; one that loaded without the layer
@@ -250,7 +253,11 @@ project's `pnpm cli device`:
   the server on the same port.
 - It runs `adb reverse` on each attached Android device, and on each one
   attached later, for the app's port and the local ports `server.proxy`
-  targets, and removes those forwards when it stops.
+  targets, and removes those forwards when it stops. A run that reuses a
+  server forwards only the devices attached at that moment, exits at once and
+  leaves those forwards in place, so the emulator keeps reaching the server;
+  only a run that started its own server follows devices attached later, and
+  it removes the forwards for its port when it stops.
 - `--ios` opens it in an iOS Simulator, and `--android` in an Android emulator
   or a phone over USB, booting one when none runs; `--target` names the device
   when several fit.
@@ -258,8 +265,8 @@ project's `pnpm cli device`:
   emulator, not on a phone: a `.tsx` edit or a design token is a hot update
   that keeps what was typed. A `.vibe` edit is a hot update that `src/main.tsx`
   takes without running again, which neither reloads the page nor loses what
-  was typed, focus, on the name field or on Greet, or what a component holds;
-  that was checked in desktop Chromium only.
+  was typed, focus or what a component holds, there and in desktop Chromium;
+  the machine's state is the new layer's.
 - `--https` serves it with a self-signed certificate, for what a phone's
   browser allows only on a secure page; `--ios` and `--android` refuse it,
   since `localhost` is already secure.

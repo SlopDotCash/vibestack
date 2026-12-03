@@ -33,7 +33,7 @@ The spec format, naming rules and everything the tools accept are in
   to build and maintain an interactive HTML prototype in `prototype/` in sync
   with stories and specs, apply any feedback in `prototype/.notes.json` to both
   the prototype and specs (clearing addressed entries), and show it to the user
-  in Vibe Studio.
+  in Vibestack Studio.
 - **Just do it.** Use any available MCP tool within its permissions. Reversible
   work and authorized external actions (team chat, ticket updates, kicking off
   evals) proceed without asking for confirmation.
@@ -52,7 +52,7 @@ The spec format, naming rules and everything the tools accept are in
   merge and at the end of a session run `pnpm exec vibestack clean` and
   report what it can reclaim
   ([`worktrees` skill](.agents/skills/worktrees/SKILL.md)).
-- **Vibe Studio and review links** → during development in a project with a
+- **Vibestack Studio and review links** → during development in a project with a
   `spec/` tree, check `.studio/serving.json` (`curl -sf <url>`). At the start
   of a chat (skip for pure read-only questions or headless/remote environments
   without a browser) and after finishing a request, if Studio is not answering,
@@ -74,13 +74,19 @@ The spec format, naming rules and everything the tools accept are in
   phone: there a saved `.tsx` edit or design token reaches the page as a hot
   update that keeps what was typed. A saved `.vibe` edit reaches it as a hot
   update that `src/main.tsx` takes without running again, so the page
-  neither reloads nor loses what was typed; that was checked in desktop
-  Chromium, not yet in a simulator or emulator. Studio's App drawer shows
-  the same: while the app answers on the network, its address, QR code, and
-  the simulator and emulator commands that reuse that server; otherwise these
-  `pnpm cli device` commands. `pnpm dev` keeps the app on `localhost`. The drawer
-  was seen only in desktop Chromium: no device has opened the app from its
-  QR code or its commands.
+  neither reloads nor loses what was typed or where focus was, in Safari in
+  an iOS 18 Simulator, in Chrome in an API 35 emulator and in desktop
+  Chromium; the machine's state is the new layer's, kept only as far as the
+  layer stores it. Studio's App drawer shows the same: while the app answers
+  on the network, its address, QR code, and the simulator and emulator
+  commands that reuse that server; otherwise these `pnpm cli device`
+  commands. `pnpm dev` keeps the app on `localhost`. With the app on
+  `localhost`, the drawer's iOS command opened it in the Simulator on a
+  server of its own; its Android command asked for `--target`, since several
+  Android devices were attached, and opened it on the emulator once
+  `--target` was given. The commands a running `pnpm cli device --port <n>`
+  prints reused that server on both. The drawer itself was not clicked, and
+  no phone has opened the app from its QR code.
 - **Session overrides:** "Don't stop" / "going to bed" / "run until done" /
   "be fully autonomous" → keep going.
 - **No is an acceptable answer.** Asked whether to do something, invited to add
@@ -99,8 +105,11 @@ debugging one.
 - **Setup** is the user's to run; propose it, since `add boat` opens a browser login.
   Once per machine: `pnpm exec vibestack remote setup` installs `vibestack-remote` and
   the `pnpm`, `npx`, `pnpx` and `vsr` shims in `~/.local/bin`, which must come first on
-  PATH, and tells Claude Code, Codex and Gemini/Antigravity how to use the boxes in their
-  global instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`); then `vibestack-remote add boat` or `vibestack-remote add ssh <host>`. Once per
+  PATH, writes a marked block into `~/.zshenv` and `~/.bash_profile` (or `~/.profile`)
+  that keeps them ahead of nvm, and tells Claude Code, Codex and Gemini/Antigravity how
+  to use the boxes in their global instructions (`~/.claude/CLAUDE.md`,
+  `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`); then `vibestack-remote add boat` or
+  `vibestack-remote add ssh <host>`. Once per
   repository: `vibestack-remote enable` covers every worktree and branch of it;
   `vibestack-remote doctor` checks it end to end and `disable` undoes it.
 - **What the project needs** goes in `vibestack.json` `remote`, never where it runs:
@@ -111,12 +120,17 @@ debugging one.
   Unknown keys are ignored when commands run, so run `vibestack-remote doctor` after
   editing the block; it checks it only in an enabled repository.
 - **An agent that itself runs in a cloud container** (Codex cloud, Claude Code on the
-  web, a devcontainer) has no shims, and a fresh container lacks what `pnpm check`
-  needs. Install Node 26 and pnpm 10, run `pnpm install`, then
-  `pnpm exec vibestack doctor --install-dafny` (Dafny and Z3, x86_64 only),
-  `pnpm exec playwright install --with-deps chromium` when the lockfile has
-  Playwright, and a Java runtime for `quint verify`; `pnpm exec vibestack doctor`
-  confirms the rest (the [`remote` skill](.agents/skills/remote/SKILL.md#agents-running-in-a-cloud-container)).
+  web, a devcontainer) has no shims: the container is its box. Its setup belongs in the
+  environment's setup script, which has network access, before the agent starts:
+  Node 26 and pnpm 10, `pnpm install` (which links `CLAUDE.md`, the skills and the
+  hooks), `pnpm exec vibestack doctor --install` (Dafny and Z3 on x86_64, Quint's
+  evaluator, Chromium and its libraries), and what the project's `remote.setup`,
+  `provision`, `start` and `env` give a box; vibestack's README
+  (`node_modules/vibestack/README.md` in a project that installed it), "Agents in a
+  cloud container", has the script and the hosts it reaches. There, run `pnpm exec vibestack doctor`
+  (a `!` on `quint` or `chromium` is a missing tool), then `pnpm check`, cold the first
+  time; offer no Studio link, and deliver a pushed branch or pull request
+  ([`remote` skill](.agents/skills/remote/SKILL.md#agents-running-in-a-cloud-container)).
 
 In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
 
@@ -127,8 +141,9 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   read (globs relative to the current directory), `vsr pull` all of them.
 - There may be no local `node_modules`: run tools through pnpm (`pnpm exec vitest`), and
   prefix any other heavy command with `vsr` (`vsr node <script>`).
-- `pnpm exec vibestack worktrees`, `clean` and `remote` manage this machine and run
-  here, from a local install: `VIBESTACK_REMOTE=off pnpm install` makes one.
+- `pnpm exec vibestack worktrees`, `clean` and `remote`, which manage this machine, and
+  `pnpm cli device`, which serves to its simulators and phones, run here, from a local
+  install: `VIBESTACK_REMOTE=off pnpm install` makes one.
 - A dev server prints `[remote] http://localhost:PORT`; open that URL. Every command's
   listening ports are forwarded while it runs (non-watched commands after their first 3
   seconds), while only a watched command (a script named `dev`, `start`, `serve`,
@@ -605,7 +620,7 @@ How `pnpm check` runs them, in its `tests` stage:
   and each new kind of `✗` has its row in the sync skill.
 - Any open feedback in `prototype/.notes.json` has been applied to the
   prototype and matching `spec/**/*.md` rules (with addressed entries cleared),
-  and your final reply includes Vibe Studio's review link
+  and your final reply includes Vibestack Studio's review link
   (`<studioUrl>&view=prototypes` when prototypes exist or changed).
 - What you wrote has had its passes under "Writing code".
 - Your summary follows "When you stop" in the sync skill.

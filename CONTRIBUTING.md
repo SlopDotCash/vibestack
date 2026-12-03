@@ -64,7 +64,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 |---|---|
 | `packages/vibestack/src/spec.ts`, `packages/vibestack/src/pipeline.ts` | the `vibestack` / `spec` CLI, and the pipeline it runs |
 | `packages/vibestack/src/config.ts` | `vibestack.json` and `package.json#vibestack` configuration (`mode`, `spec.exclude`, `spec.owners`, `cacheDir`, `stages`, `signOff`) |
-| `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor [--install-dafny]`, `vibestack init`, `vibestack link`, and `vibestack upgrade` |
+| `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor [--install-dafny | --install]`, `vibestack init`, `vibestack link`, and `vibestack upgrade` |
 | `packages/vibestack/src/worktrees.ts` | `vibestack worktrees` and `vibestack clean`: the `.worktrees.json` registry, each worktree's class, and removal |
 | `packages/vibestack/src/parse.ts`, `packages/vibestack/src/review.ts` | literate specs and the review ledger |
 | `packages/vibestack/src/cache.ts`, `packages/vibestack/src/run.ts` | stage caches and bounded tool execution |
@@ -218,8 +218,11 @@ still running and the group of each process a tool started outside its own, as
 a browser is: no verifier, simulation or browser outlives it. A worker of the
 simulator also ends when the process that started it is killed, once the job it
 is in ends; one that ends in a job leaves that job unremembered and is replaced
-for the next. Once the jobs stop coming, as between the checks of `watch`, the
-two workers used last wait for the next and any other ends after ten seconds. A tool stopped
+for the next. Once the jobs stop coming, as while a check's later stages run,
+the two workers used last wait for the next and any other ends after ten
+seconds. None outlives the process of its check: `watch` and Studio run each
+round's check in a process of its own, so each round starts its workers again,
+at some 0.3 s of CPU each. A tool stopped
 for its time or its output is ended the same way. An unreached simulation goal
 or an event its guard never allows cancels the queued proofs started alongside
 the simulations. On systems with process groups, it also stops their running
