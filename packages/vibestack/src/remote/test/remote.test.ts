@@ -43,6 +43,15 @@ const write = (dir: string, file: string, body: string) => {
   fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
   fs.writeFileSync(path.join(dir, file), body);
 };
+
+/** A cache home and a directory of stand-in programs (`boat`, `ssh`) a test puts first on PATH. */
+function fakeTools() {
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"));
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-bin-"));
+  dirs.push(cache, bin);
+  const script = (name: string, body: string) => { write(bin, name, `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(bin, name), 0o755); };
+  return { cache, bin, script };
+}
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
 const opts = { include: ["**/.env"], maxFileBytes: 1024 };
@@ -2050,10 +2059,7 @@ describe("providers", () => {
   });
 
   it("believes an answer over ssh from a sandbox it renewed within its lifetime, asks boat about an older one, and resumes one boat has stopped though it still answers", async () => {
-    const cache = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"));
-    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-bin-"));
-    dirs.push(cache, bin);
-    const script = (name: string, body: string) => { write(bin, name, `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(bin, name), 0o755); };
+    const { cache, bin, script } = fakeTools();
     // A sandbox that answers ssh whatever its state, as a stopped one does for minutes, and a boat that resumes it when told to.
     script("ssh", `echo "$*" >> "${bin}/ssh-calls"`);
     script("boat", `echo "$1 $2" >> "${bin}/boat-calls"
@@ -2086,10 +2092,7 @@ echo '{"sandbox":{"id":"bx_1","state":"'$state'","type":"large","sshEndpoint":"b
   }, 120_000);
 
   it("asks boat again for a minute while this machine has no network, adopts a sandbox a `boat new` that never answered made instead of making a smaller one beside it, and names what boat said", async () => {
-    const cache = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"));
-    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-bin-"));
-    dirs.push(cache, bin);
-    const script = (name: string, body: string) => { write(bin, name, `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(bin, name), 0o755); };
+    const { cache, bin, script } = fakeTools();
     script("ssh", "exit 0");
     // Offline for the first two questions; a `new` that is killed for taking too long, though its sandbox comes up.
     script("boat", `echo "$1 $2" >> "${bin}/boat-calls"
