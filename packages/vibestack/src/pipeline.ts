@@ -1304,7 +1304,7 @@ const COMMANDS = [
   ["init", "[<directory>] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe)"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
-  ["doctor", "[<directory>] [--install-dafny]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, skills, and manifest"],
+  ["doctor", "[<directory>] [--install-dafny | --install]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, skills, and manifest; install Dafny, or every tool check runs"],
   ["cache why", "[<directory>] [--json]", "say which part of each key changed where a result was produced again"],
   ["conformance", "[<module>] [--nightly]", "run conformance drivers and traces for one or all modules"],
   ["explore", "[<directory>] [--nightly]", "run Bombadil page exploration"],
@@ -1715,7 +1715,7 @@ export async function main(argv = process.argv.slice(2)) {
       accept: ["unproved", "--timings"],
       watch: [],
       link: [],
-      doctor: ["--install-dafny"],
+      doctor: ["--install-dafny", "--install"],
       cache: ["why", "--json"],
       explore: ["--nightly"],
     };
@@ -1771,8 +1771,8 @@ export async function main(argv = process.argv.slice(2)) {
       const summary = await upgradeProject(root, upgradeOpts);
       console.log(formatUpgradeResult(summary));
       if (summary.doctor && !summary.doctor.ok) process.exitCode = 1;
-    } else if (command === "doctor" && args.every((arg) => arg === "--install-dafny")) {
-      const report = await doctor(root, { installDafny: args.includes("--install-dafny") });
+    } else if (command === "doctor" && takes([], ["--install-dafny"], ["--install"])) {
+      const report = await doctor(root, { install: args.includes("--install") ? "all" : args.includes("--install-dafny") ? "dafny" : "none" });
       console.log(formatDoctorReport(report));
       process.exitCode = report.ok ? 0 : 1;
     } else if (command === "cache" && args[0] === "why" && args.slice(1).every((arg) => arg === "--json")) {

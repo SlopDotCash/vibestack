@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { lasting } from "./installed.ts";
 import { stamp } from "./run.ts";
 
@@ -45,21 +46,24 @@ async function run(cwd: string, command: string, args: string[], stdout: NodeJS.
   if (result.stopped || result.status !== 0) throw new Error(result.stopped ?? `${command} ${args.join(" ")} exited ${result.status}`);
 }
 
+/** Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` look for, and the system libraries it fails to launch without. */
 export async function installChromium(mode: BrowserInstall, cwd = process.cwd()) {
+  const playwright = path.dirname(createRequire(import.meta.url).resolve("playwright/package.json"));
+  const cli = path.join(playwright, "cli.js");
   const flags = mode === "full" ? ["--no-shell"] : mode === "shell" ? ["--only-shell"] : [];
-  await run(cwd, "pnpm", ["exec", "playwright", "install", "chromium", ...flags]);
+  await run(cwd, process.execPath, [cli, "install", "chromium", ...flags]);
   const probe = () => run(cwd, process.execPath, ["--input-type=module", "-e", `
-    import { chromium } from "playwright";
+    const { chromium } = await import(process.argv[2]);
     async function check(options) {
       const browser = await chromium.launch({ timeout: 10_000, ...options });
       await browser.close();
     }
     if (process.argv[1] !== "shell") await check({ executablePath: chromium.executablePath() });
     if (process.argv[1] !== "full") await check({});
-  `, mode]);
+  `, mode, pathToFileURL(path.join(playwright, "index.mjs")).href]);
   try { await probe(); }
   catch {
-    await run(cwd, "pnpm", ["exec", "playwright", "install-deps", "chromium"]);
+    await run(cwd, process.execPath, [cli, "install-deps", "chromium"]);
     await probe();
   }
 }
