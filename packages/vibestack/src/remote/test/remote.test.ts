@@ -1671,6 +1671,13 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
 
     const none = await vsr(["pull", "coverage/**"]);
     expect({ code: none.code, err: none.err }).toEqual({ code: 1, err: expect.stringContaining("nothing on the box matches coverage/** among the files it keeps for this worktree") });
+
+    // Other worktrees of the repository hold hundreds of commits the box never saw: a fetch still agrees with it at once
+    // on what it holds, instead of offering every one of them first.
+    execFileSync("sh", ["-c", "git checkout -q -b elsewhere && for i in $(seq 300); do git commit -q --allow-empty -m \"elsewhere $i\"; done && git checkout -q -"], { cwd: dir });
+    await vsr(["sh", "-c", "echo latest > gen/traces/v.json"]);
+    expect((await vsr(["pull", "gen/traces/v.json"], { GIT_TRACE_PACKET: path.join(laptop, "packets") })).code).toBe(0);
+    expect(read(laptop, "packets").split("\n").filter((line) => / have [0-9a-f]{40}/.test(line)).length).toBeLessThan(40);
   }, 300_000);
 
   it("answers runs and cancel from what this machine knows when the worktree has no sandbox or a stopped one, resumes one only to attach, and never creates one", async () => {
