@@ -93,7 +93,7 @@ it runs:
 | `outputs` | `gen/**`, `**/gen/**` | ignored files that only come back |
 | `lazyOutputs` | `gen/traces/**`, `**/gen/traces/**` | ignored or generated files a run writes that stay on the box until `vsr pull` asks for them |
 | `env` | none | a variable name copied from the invoking shell, or `NAME=value`, which wins over the shell |
-| `setup` | `pnpm install --frozen-lockfile --prefer-offline` | runs step by step when `setupInputs`, Node or store change or `node_modules` is missing |
+| `setup` | `pnpm install --frozen-lockfile --prefer-offline` | runs step by step when `setupInputs`, Node or store change or `node_modules` is missing; a plain install step followed by another step runs only when what it installs changes (lockfiles, manifests, `.npmrc`, pnpmfile, patches) |
 | `setupInputs` | the lockfile, `pnpm-workspace.yaml`, `package.json`, `.npmrc`, `patches/**` | |
 | `provision` | Dafny, Playwright's Chromium and Quint's evaluator, as the project uses them | installs box tools; runs when commands, lockfiles among `setupInputs`, `provisionInputs` or tool homes change |
 | `provisionInputs` | `**/vibestack/doctor.ts` | files beside lockfiles that decide what `provision` installs |

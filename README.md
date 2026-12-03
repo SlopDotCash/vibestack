@@ -388,7 +388,9 @@ The project commits what it needs, never where it runs:
 `setup` (default: a frozen, offline-preferred pnpm install) runs on the box step by step:
 a worktree runs only the commands it has not yet run against the current lockfile and
 `setupInputs` (files inside submodules included), so appending a command runs just that
-one. `provision` installs what the box needs: it runs when its commands change, when it
+one. A plain install step (`pnpm install …`) followed by another step runs again only when
+what it installs changes: the lockfiles, manifests, `.npmrc`, pnpmfile and patches among
+`setupInputs`; the steps after it answer for the other inputs. `provision` installs what the box needs: it runs when its commands change, when it
 has not run against the lockfiles among `setupInputs` and the files among
 `provisionInputs` (default `**/vibestack/doctor.ts`, which decides what the Dafny install
 holds), or when a tool it installed is gone, and not again because the box stopped and
