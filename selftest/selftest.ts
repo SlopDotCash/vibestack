@@ -3939,6 +3939,8 @@ function eachCheckC() {
     await Promise.all([fits, unfit].map(genAll));
     assert.match(read("gen/terminal.ts", fits), /^export type ValidGeometry = Checked<"terminal\.validGeometry", Geometry>;$/m);
     assert.match(read("gen/terminal.ts", fits), /^export function validGeometry\(g: Geometry\): g is ValidGeometry \{$/m);
+    await generateTests(fits);
+    assert.deepEqual([...read(".cache/generated/tests/gen/terminal.effect.test.ts", fits).matchAll(/schemaTests\("(\w+)"/g)].map((found) => found[1]), ["Geometry", "Terminal", "Event"]);
     const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));
     assert.ok(compiled.ok, compiled.out);
     const first = shell(false).split("\n").indexOf(`  ${refused[0]}`) + 1;
