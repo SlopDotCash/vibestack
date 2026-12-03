@@ -99,7 +99,8 @@ debugging one.
 - **Setup** is the user's to run; propose it, since `add boat` opens a browser login.
   Once per machine: `pnpm exec vibestack remote setup` installs `vibestack-remote` and
   the `pnpm`, `npx`, `pnpx` and `vsr` shims in `~/.local/bin`, which must come first on
-  PATH; then `vibestack-remote add boat` or `vibestack-remote add ssh <host>`. Once per
+  PATH, and tells Claude Code, Codex and Gemini/Antigravity how to use the boxes in their
+  global instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`); then `vibestack-remote add boat` or `vibestack-remote add ssh <host>`. Once per
   repository: `vibestack-remote enable` covers every worktree and branch of it;
   `vibestack-remote doctor` checks it end to end and `disable` undoes it.
 - **What the project needs** goes in `vibestack.json` `remote`, never where it runs:

@@ -211,9 +211,11 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `ssh boxes are always on`, `ssh boxes are not created by vibestack` | `stop` and `destroy` are boat's; manage SSH boxes with their host |
 | `vibestack.json: remote …` | fix the block, then `doctor` |
 
-`VIBESTACK_REMOTE=off` runs one command here. Never use it for builds, tests
-or proofs; it is for making the local install that `worktrees`, `clean` and
-`remote` need (`VIBESTACK_REMOTE=off pnpm install`).
+`VIBESTACK_REMOTE=off` runs one command here, and what it starts: the shim puts
+`/vibestack-remote-off` on PATH, which task runners such as turbo pass on when they drop
+the variable (a `VIBESTACK_REMOTE` that is set wins over it: `VIBESTACK_REMOTE=on`). Never use it for builds, tests or proofs, nor write it into a prompt or
+brief for other agents; it is for making the local install that `worktrees`, `clean`
+and `remote` need (`VIBESTACK_REMOTE=off pnpm install`).
 
 ## Clean up and cost
 
