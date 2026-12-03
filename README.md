@@ -273,7 +273,8 @@ commands; nothing in Claude Code, Codex or Antigravity changes.
 ```sh
 node <vibestack checkout>/packages/vibestack/src/spec.ts remote setup
                                           # once per machine, from any directory: the client, the pnpm/npx/pnpx/vsr
-                                          # shims and vibestack-remote in ~/.local/bin; rerun after updating vibestack
+                                          # shims and vibestack-remote in ~/.local/bin, and a block in ~/.zshenv and
+                                          # ~/.bash_profile that keeps them in front of nvm; rerun after updating vibestack
 vibestack-remote add boat                 # boat.dev sandboxes: installs the CLI, logs in, records the largest box your plan allows
 vibestack-remote enable                   # once per repository: every worktree of it now runs remotely
 pnpm check                                # runs on the box; output, exit code and files it writes come back

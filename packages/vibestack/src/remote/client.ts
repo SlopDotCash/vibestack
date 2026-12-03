@@ -322,10 +322,22 @@ type Offer = Pick<Extract<FromBox, { t: "result" }>, "base" | "result" | "ref">;
  * client sent is not applied at all: nothing here changes, and the box keeps the outputs for the next run.
  * Resolves with whether it was applied.
  */
+/**
+ * Commits this machine holds that the box holds too: the snapshots it pushed there, what it was last delivered, and
+ * HEAD. A fetch offers only their history, so a repository whose other worktrees hold many commits the box never saw
+ * still agrees with the box in one round, instead of giving up and fetching nearly all of history.
+ */
+async function sharedTips(box: Box, worktree: Worktree): Promise<string[]> {
+  const known = [...(readState<string[]>("pushed", pushedKey(box, worktree)) ?? []).slice(-8), readState<string>("delivered", worktree.key), "HEAD"];
+  const held = await Promise.all(known.map(async (tip) => tip && (await git(worktree.path, ["rev-parse", "--verify", "-q", `${tip}^{commit}`]).then((out) => out.toString().trim(), () => ""))));
+  return [...new Set(held.filter((sha): sha is string => Boolean(sha)))].map((sha) => `--negotiation-tip=${sha}`);
+}
+
 async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Offer, runId: string, sent: Sent | null): Promise<boolean> {
   const local = `refs/vibestack-remote/${worktree.key}/${runId}`;
   const until = Date.now() + 180_000;
-  await retrying(() => git(worktree.path, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", repoUrl(boxOf().ssh, worktree.repoKey), `+${frame.ref}:${local}`], { env: gitEnv(boxOf()) }), () => until);
+  const tips = await sharedTips(boxOf(), worktree);
+  await retrying(() => git(worktree.path, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", ...tips, repoUrl(boxOf().ssh, worktree.repoKey), `+${frame.ref}:${local}`], { env: gitEnv(boxOf()) }), () => until);
   try {
     if (sent && !(await basedOn(worktree, frame.base, sent.tree, sent.needs))) return false;
     // What runs brought and what pulls brought are kept apart, so thousands of pulled traces never push out a record of a run's.
