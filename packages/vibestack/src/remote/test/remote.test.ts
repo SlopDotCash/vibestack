@@ -1572,7 +1572,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect({ code: await plain.code, out: plain.said.out, ran: read(vm.home, "ran") }).toEqual({ code: 0, out: "ran\n", ran: "once\n" });
   }, 300_000);
 
-  it("prepares a box once when two commands reach it unprepared at the same time, and clears a git index lock a stopped box left", async () => {
+  it("prepares a box once when two commands reach it unprepared at the same time, and clears the git index and ref locks a stopped box left", async () => {
     const { home, dir, client, boxWorktree } = laptopFor({}, {
       prepared: false,
       before: 'case "$*" in "bash -s --"*) echo bootstrap >> "$BOX/bootstraps"; cat > /dev/null; sleep 2; echo ok; exit 0 ;; esac',
@@ -1580,10 +1580,17 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     const [one, two] = [client("echo one"), client("echo two")];
     expect([await one.code, one.said.out, (await one.code) === 0 ? "" : one.said.err, await two.code, two.said.out, (await two.code) === 0 ? "" : two.said.err]).toEqual([0, "one\n", "", 0, "two\n", ""]);
     expect(read(home, "bootstraps")).toBe("bootstrap\n");
-    // A box stopped in the middle of a git reset leaves the worktree's index.lock behind: once it is old, the next run clears it.
-    const lock = path.join(path.resolve(boxWorktree(), read(boxWorktree(), ".git").replace(/^gitdir:\s*/, "").trim()), "index.lock");
-    fs.writeFileSync(lock, "");
-    fs.utimesSync(lock, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+    // A box stopped in the middle of a git reset or a ref update leaves the worktree's index.lock or a ref lock behind: once it is old, the next run clears it.
+    const bare = path.join(home, ".vibestack", "repos", fs.readdirSync(path.join(home, ".vibestack", "repos")).find((name) => name.endsWith(".git"))!);
+    const locks = [
+      path.join(path.resolve(boxWorktree(), read(boxWorktree(), ".git").replace(/^gitdir:\s*/, "").trim()), "index.lock"),
+      path.join(bare, "refs", "vs", path.basename(boxWorktree()), "in.lock"),
+      path.join(bare, "packed-refs.lock"),
+    ];
+    for (const lock of locks) {
+      fs.writeFileSync(lock, "");
+      fs.utimesSync(lock, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+    }
     git(dir, "commit", "-q", "--allow-empty", "-m", "moves HEAD, so the box resets its worktree");
     const after = client("echo after");
     expect([await after.code, after.said.out]).toEqual([0, "after\n"]);
@@ -1939,6 +1946,21 @@ describe("lock", () => {
     await Promise.all([closed(first), closed(holder("b", 600)), closed(holder("c", 600))]);
     expect(fs.readFileSync(log, "utf8")).toMatch(/^a in\na out\n(?:b in\nb out\nc in\nc out|c in\nc out\nb in\nb out)\n$/);
   }, 90_000);
+
+  it("never takes over a live holder's lock that looks old because the machine was suspended, while its holder touches it again", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const lock = path.join(dir, "lock");
+    const holder = spawn(process.execPath, ["--input-type=module", "-e",
+      `import fs from "node:fs"; import { withLock } from ${JSON.stringify(path.join(import.meta.dirname, "..", "lock.ts"))};
+      await withLock(${JSON.stringify(lock)}, async () => { fs.writeFileSync(${JSON.stringify(path.join(dir, "in"))}, ""); await new Promise((r) => setTimeout(r, 6000)); }, 2000);`,
+    ], { stdio: "ignore" });
+    for (let waited = 0; !fs.existsSync(path.join(dir, "in")) && waited < 60_000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+    const hourAgo = new Date(Date.now() - 3_600_000);
+    fs.utimesSync(lock, hourAgo, hourAgo);
+    expect(await withLockBy(lock, Date.now() + 3000, () => "ran", "missed", 2000)).toBe("missed");
+    await new Promise((resolve) => holder.on("close", resolve));
+  }, 60_000);
 
   it("recovers empty/zero pid locks and preserves a replacement holder's lock on release", async () => {
     for (const corruptPid of ["", "0", "nan"]) {

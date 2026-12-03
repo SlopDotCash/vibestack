@@ -678,29 +678,54 @@ function worktreeDir(run: RunRequest, stateDir: string): string {
   return chosen;
 }
 
-/** Moves the box worktree to `state`, rewriting only the laptop's news. */
-/** A git index lock this old was left by a git that died, or by a box stopped in the middle of one. */
-const STALE_INDEX_LOCK_MS = 5 * 60_000;
+/** A git lock this old, that no process has open, was left by a git that died, or by a box stopped in the middle of one. */
+const STALE_GIT_LOCK_MS = 5 * 60_000;
 
-/** Removes the box worktree's index.lock when it is stale; called under the worktree's lock, so no git of the runner's holds it. */
-function clearStaleIndexLock(wt: string) {
-  try {
-    const dotGit = path.join(wt, ".git");
-    const gitDir = fs.statSync(dotGit).isFile() ? path.resolve(wt, fs.readFileSync(dotGit, "utf8").replace(/^gitdir:\s*/, "").trim()) : dotGit;
-    const lock = path.join(gitDir, "index.lock");
-    if (Date.now() - fs.statSync(lock).mtimeMs > STALE_INDEX_LOCK_MS) fs.rmSync(lock, { force: true });
-  } catch { /* no lock */ }
+/** When this boot of the box began (epoch ms); 0 where the kernel does not say. */
+const bootedAt = () => Number(/^btime (\d+)$/m.exec(readText("/proc/stat"))?.[1] ?? 0) * 1000;
+
+/** Whether a process has `file` open; false where there is no /proc to ask. */
+function heldOpen(file: string): boolean {
+  let pids: string[];
+  try { pids = fs.readdirSync("/proc").filter((name) => /^\d+$/.test(name)); } catch { return false; }
+  return pids.some((pid) => {
+    try { return fs.readdirSync(`/proc/${pid}/fd`).some((fd) => fs.readlinkSync(`/proc/${pid}/fd/${fd}`) === file); } catch { return false; }
+  });
 }
 
+/**
+ * Removes the git locks a run of this worktree could trip on, when they are stale: the box worktree's index.lock,
+ * and the ref locks of its refs and packed-refs in the repository. A lock from before this boot is stale; a newer
+ * one only when it is old and no process has it open, as a git that a stop and resume kept alive still has.
+ * Called under the worktree's lock, so no git of the runner's for this worktree holds one.
+ */
+function clearStaleGitLocks(bare: string, wt: string, key: string) {
+  const locks: string[] = [path.join(bare, "packed-refs.lock")];
+  try {
+    const dotGit = path.join(wt, ".git");
+    locks.push(path.join(fs.statSync(dotGit).isFile() ? path.resolve(wt, fs.readFileSync(dotGit, "utf8").replace(/^gitdir:\s*/, "").trim()) : dotGit, "index.lock"));
+  } catch { /* no worktree yet */ }
+  try {
+    const refs = path.join(bare, "refs", "vs", key);
+    for (const name of fs.readdirSync(refs, { recursive: true, encoding: "utf8" })) if (name.endsWith(".lock")) locks.push(path.join(refs, name));
+  } catch { /* no refs yet */ }
+  const booted = bootedAt();
+  for (const lock of locks) {
+    const mtimeMs = fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs;
+    if (mtimeMs !== undefined && (mtimeMs < booted || (Date.now() - mtimeMs > STALE_GIT_LOCK_MS && !heldOpen(lock)))) fs.rmSync(lock, { force: true });
+  }
+}
+
+/** Moves the box worktree to `state`, rewriting only the laptop's news. */
 async function materialize(run: RunRequest, bare: string, wt: string, state: Sha) {
   const inRef = `refs/vs/${run.key}/in`;
+  clearStaleGitLocks(bare, wt, run.key);
   if (!fs.existsSync(path.join(wt, ".git"))) {
     send({ t: "phase", phase: "worktree", detail: `checking out ${wt}` });
     await git(bare, ["worktree", "prune"]);
     fs.rmSync(wt, { recursive: true, force: true });
     await git(bare, ["worktree", "add", "-q", "--detach", "--force", wt, state]);
   } else {
-    clearStaleIndexLock(wt);
     const base = refValue(bare, inRef);
     // The laptop never sends outputs back, so their absence there is not a deletion.
     if (base) await applyDelta(wt, base, state, "target-wins", undefined, (file) => run.needs.outputs.some((glob) => path.matchesGlob(file, glob)));
