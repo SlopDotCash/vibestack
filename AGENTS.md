@@ -158,8 +158,8 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   - **The command did not run, or its run is gone** (`no box available: ...`,
     `could not send this worktree's files`, `the box no longer has this run`): wait a
     minute and run it once more; if it exits 75 again, report it with its `[remote]`
-    lines (`vibestack-remote doctor` says what is wrong). `[remote] not uploading ... of
-    this repository's history` is the user's to decide: report it without retrying.
+    lines (`vibestack-remote doctor` says what is wrong). `[remote] not uploading ... to the
+    box` (untracked files or history over 50 MB) is the user's to decide: report it without retrying.
   A dropped connection never loses a check: the runner reconnects, and after 30 minutes
   awake without the box (a sleep of this machine does not count) it detaches as above,
   the check still running. Never
