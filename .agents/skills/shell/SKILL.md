@@ -57,7 +57,11 @@ returns no `Sender`: it reads the one a stored log recorded. Import `Sender`,
 `authenticated`, `fileReceipt` and `fileDebt` from the package's own
 `gen/_machine.ts` by relative path (`../gen/_machine.ts`), never from another
 package's. `examples/order/src/sign-in.auth.vibe` in the vibestack
-repository is the smallest such module. What `send` returns files a receipt:
+repository is the smallest such module. A secret the outside world takes
+whole, a key for a header or a signer, leaves the same way through a
+`declassifyTo<Sink>` function of the spec, called only in a module named
+`*.egress.vibe` that hands what it returns straight to that sink
+(SPEC.md, "Secrets"). What `send` returns files a receipt:
 `fileReceipt("<name>", "notice", sent)`, or `fileDebt("<name>", "email")` for
 an effect the spec does not model
 ([SPEC.md, "Proofs, receipts and senders"](../../../SPEC.md#proofs-receipts-and-senders)).

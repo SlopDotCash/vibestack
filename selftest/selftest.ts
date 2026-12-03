@@ -7605,7 +7605,7 @@ await win.close();
   });
 
   test("the lint keeps proofs to generated code and senders to the sign-in module, refuses a cast to either, refuses a sender parsed from what a request carried, and keeps each package to its own copy of the runtime", async () => {
-    const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig }] = await Promise.all([
+    const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig, machineRules }] = await Promise.all([
       import("eslint"),
       import("@eslint/js"),
       import("typescript-eslint"),
@@ -7687,6 +7687,41 @@ await win.close();
       "export const own = {} as ValidRange;",
     ]), ["3 machine/casts", "3 machine/casts", "4 machine/casts", "7 machine/casts", "9 machine/casts"]);
     assert.deepEqual(await hits("apps/app/src/checked.vibe", ['import type { ValidGeometry } from "../gen/terminal.effect.vibe"', "export const made = { cols: 80, rows: 24 } as ValidGeometry"]), ["2 machine/casts"]);
+    // What a declassifyTo… function releases is named only in an egress module, and goes there straight into its sink.
+    const released = [
+      'import { declassifyToAuthorization, declassifyToSigning, declassifyCardSaved } from "../gen/index.ts"',
+      'import * as Model from "../gen/index.ts"',
+      "export const authorize = (key, request) => HttpClientRequest.bearerToken(request, declassifyToAuthorization(key))",
+      'export const headed = (key) => fetch("/v1", { headers: { authorization: `Bearer ${declassifyToAuthorization(key)}` } })',
+      "export const signed = (key, body) => { const secret = Model.declassifyToSigning(key); return hmac(secret, body) }",
+      "export const handed = (key, request) => send(signing(request, key, declassifyToSigning))",
+      "export const logged = (key) => console.log(declassifyToAuthorization(key))",
+      'export const posted = (key) => fetch("/v1", { body: JSON.stringify({ key: declassifyToAuthorization(key) }) })',
+      "export const failed = (key) => { throw new Error(`bad key ${declassifyToAuthorization(key)}`) }",
+      "export const returned = (key) => `Bearer ${declassifyToAuthorization(key)}`",
+      "export const kept = (key) => { const token = declassifyToAuthorization(key); console.info(hash(token)); return token }",
+      "export const { declassifyToSigning: aliased } = Model",
+      "export const spoken = (key) => String(declassifyToAuthorization(key).slice(0, 4))",
+      "export const shown = (card) => console.log(declassifyCardSaved(card))",
+      "export const listed = (keys) => keys.map(declassifyToSigning)",
+      'export const named = Model["declassifyToSigning"]',
+      'import { declassifyToSigning as renamed } from "../gen/index.ts"',
+      "export const piped = (key) => pipe(declassifyToAuthorization(key), Effect.fail)",
+      "export const chained = (key) => globalThis.console?.log(declassifyToAuthorization(key))",
+      "export const spelled = Model[`declassifyToSigning`]",
+      "export const yielded = (key) => Effect.gen(function* () { yield* new KeyRejected({ key: declassifyToAuthorization(key) }) })",
+      "export const succeeded = (key) => Effect.succeed(declassifyToAuthorization(key))",
+      "export const tapped = (key) => pipe(declassifyToAuthorization(key), Effect.tap(Effect.log))",
+      "const bearer = (token) => `Bearer ${token}`, said = (token) => Effect.logInfo(token), say = globalThis.console.warn, sign = (request, key, release) => hmac(release(key), request)",
+      'export const helped = (key, request) => [fetch("/v1", { headers: { authorization: bearer(declassifyToAuthorization(key)) } }), send(sign(request, key, declassifyToSigning)), Effect.succeed(HttpClientRequest.bearerToken(request, declassifyToAuthorization(key)))]',
+      "export const told = (key) => [said(declassifyToAuthorization(key)), say(declassifyToAuthorization(key)), console.log(bearer(declassifyToAuthorization(key))), bearer(declassifyToAuthorization(key))]",
+    ];
+    const egress = (lines: number[]) => lines.map((line) => `${line} machine/egress`).sort();
+    assert.deepEqual(await hits("apps/app/src/openai.egress.vibe", released), egress([7, 8, 9, 10, 11, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 26, 26]));
+    assert.deepEqual(await hits("apps/app/src/openai.egress.ts", released), egress([7, 8, 9, 10, 11, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 26, 26]));
+    assert.deepEqual(await hits("apps/app/src/openai.vibe", released), egress([1, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 25, 25, 26, 26, 26, 26]));
+    const generated = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: machineRules(["**/*.js"], root) as never });
+    assert.deepEqual((await generated.lintText("export const declassifyToSigning = (key) => key;\nexport const signed = declassifyToSigning(\"k\");", { filePath: path.join(root, "apps/app/gen/index.js") }))[0]!.messages, []);
     // Where the file has the program's types, a value that holds a secret is neither asserted nor spoken.
     const typed = scratch({
       "package.json": JSON.stringify({ name: "secret-probe", type: "module" }),

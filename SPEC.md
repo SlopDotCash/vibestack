@@ -325,6 +325,27 @@ be public. `selftest/fixtures/card.md` in the vibestack repository is the
 example, and `examples/assistant` keeps a saved card out of speech
 this way.
 
+A secret the outside world must receive whole, such as a key for an
+`Authorization` header or a signer, goes out through a definition named
+`declassifyTo<Sink>`, which names that one sink:
+`pure def declassifyToAuthorization(k: SecretApiKey): str = k`. What it
+returns is public only to the model; the lint (`machine/egress`) holds it to
+a call in an egress module, and review reads that the call is its sink. Only
+a module named `*.egress.ts` or `*.egress.vibe`, which review reads as it
+reads a `*.auth.*` module, may name one, and there what it returns, directly
+or through a `const`, goes into the argument of the call that sends it,
+inside a template, a record or a list if it must: it is never kept
+elsewhere, returned (by `return` or `Effect.succeed…`), exported, thrown or
+`yield*`ed in a `new` error, nor given, even through another call, to
+`console`, `Console`, `Effect.log…`, `Effect.fail…`, `Effect.die…`,
+`Effect.annotate…`, `String`, `JSON.stringify` or an `…Error`, under a
+`const` of another name too. A function
+the module declares, with `function` or as a `const`, is followed into:
+what it returns of its argument is held as the argument was.
+It is imported under its own name, and passed bare only as an argument, a
+`release` function another function calls: what that call returns is held
+as the release itself is.
+
 In `gen/<name>.ts` a secret is a brand, `Secret<"<module>.<Type>", <what it
 holds>>` of `gen/_machine.ts`: `type SecretCard = Secret<"index.SecretCard",
 string>`. The program holds it, keeps it in a state and sends it in an
@@ -751,7 +772,9 @@ package imports no other package for it and publishes it with its `gen/`:
   (`machine/proofs`), an import of `authenticated` outside a `*.auth.*` module
   (`machine/senders`), an `as` to a proof, a receipt, a sender, a secret or a check
   (`machine/casts`, which also holds secrets to [Secrets](#secrets) and
-  checks to [Checked values](#checked-values)), and `parseSender` or `decodeSender` on what a request
+  checks to [Checked values](#checked-values)), a
+  `declassifyTo…` function outside a `*.egress.*` module or its result
+  anywhere but its sink (`machine/egress`, [Secrets](#secrets)), and `parseSender` or `decodeSender` on what a request
   carried, read by the names `request`, `req`, `body`, `payload`, `params`,
   `query`, `headers`, `form` and `input` and by `.json()`, `.formData()` and
   `.text()` (`machine/requests`).
