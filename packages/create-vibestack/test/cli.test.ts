@@ -41,8 +41,8 @@ const gitIdentity = {
   GIT_COMMITTER_EMAIL: "newcomer@example.com",
 };
 
-async function runNode(args: string[], cwd?: string): Promise<string> {
-  const { stdout } = await execFileAsync(process.execPath, args, { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity } });
+async function runNode(args: string[], cwd?: string, env: NodeJS.ProcessEnv = {}): Promise<string> {
+  const { stdout } = await execFileAsync(process.execPath, args, { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity, ...env } });
   return stdout;
 }
 
@@ -55,16 +55,21 @@ function shellQuote(word: string): string {
   return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
-async function answerDevPrompt(cwd: string, answer: string): Promise<{ out: string; pnpm: string[]; commits: string[] }> {
+/** A `pnpm` on PATH, ahead of the real one, that runs `script` in its place; the PATH that finds it. */
+function stubPnpm(cwd: string, script: string): string {
   const bin = path.join(cwd, "bin");
-  const calls = path.join(cwd, "pnpm-calls");
   fs.mkdirSync(bin);
-  const record = `if [ "$1" = install ] && [ -d .git ]; then echo "install, in a git repository" >> ${shellQuote(calls)}; else echo "$*" >> ${shellQuote(calls)}; fi`;
-  fs.writeFileSync(path.join(bin, "pnpm"), `#!/bin/sh\n${record}\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "pnpm"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  return `${bin}${path.delimiter}${process.env.PATH ?? ""}`;
+}
+
+async function answerDevPrompt(cwd: string, answer: string): Promise<{ out: string; pnpm: string[]; commits: string[] }> {
+  const calls = path.join(cwd, "pnpm-calls");
+  const PATH = stubPnpm(cwd, `if [ "$1" = install ] && [ -d .git ]; then echo "install, in a git repository" >> ${shellQuote(calls)}; else echo "$*" >> ${shellQuote(calls)}; fi`);
   const cli = `${shellQuote(process.execPath)} ${shellQuote(cliPath)} tty-app; echo "[exit $?]"`;
   const terminal = process.platform === "darwin" ? `script -q /dev/null sh -c ${shellQuote(cli)}` : `script -qec ${shellQuote(cli)} /dev/null`;
   const { CI: _ci, ...env } = process.env;
-  const child = spawn("sh", ["-c", `cat | ${terminal}`], { cwd, env: { ...env, ...gitIdentity, PATH: `${bin}${path.delimiter}${env.PATH ?? ""}` } });
+  const child = spawn("sh", ["-c", `cat | ${terminal}`], { cwd, env: { ...env, ...gitIdentity, PATH } });
   let out = "";
   child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
     const before = out;
@@ -183,7 +188,7 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(cwd, "plain-ts-app", "vibestack.json"))).toEqual({ mode: "typescript" });
   }));
 
-  test("scaffolds an example from monorepo sibling and pins vibestack version", () => withTempDir(async (cwd) => {
+  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and makes its first commit outside a repository without node_modules", () => withTempDir(async (cwd) => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
     const out = await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
@@ -196,7 +201,21 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(fs.existsSync(path.join(target, "pnpm-lock.yaml"))).toBe(false);
     expect(fs.existsSync(path.join(target, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(target, ".git"))).toBe(false);
-  }));
+
+    await withTempDir(async (outside) => {
+      const vibestack = path.join(repoRoot, "packages/vibestack/src/spec.ts");
+      const PATH = stubPnpm(outside, [
+        'if [ "$1" = install ]; then mkdir -p node_modules/.pnpm/effect && echo "export {};" > node_modules/.pnpm/effect/index.js; fi',
+        `if [ "$1 $2 $3" = "exec vibestack init" ]; then shift 2; exec ${shellQuote(process.execPath)} ${shellQuote(vibestack)} "$@"; fi`,
+      ].join("\n"));
+      await runNode([cliPath, "installed-order", "--example", "order", "--no-dev"], outside, { PATH });
+      const installed = path.join(outside, "installed-order");
+      const { stdout: committed } = await execFileAsync("git", ["ls-tree", "-r", "--name-only", "HEAD"], { cwd: installed, encoding: "utf8" });
+      expect(fs.existsSync(path.join(installed, "node_modules/.pnpm/effect/index.js"))).toBe(true);
+      expect(committed.split("\n").filter((file) => file.split("/").includes("node_modules"))).toEqual([]);
+      expect([committed.split("\n").includes("spec/index.md"), await commitsIn(installed)]).toEqual([true, ["Create installed-order with create-vibestack"]]);
+    });
+  }), 120_000);
 
   test("refuses non-empty target directory and unknown options", () => withTempDir(async (cwd) => {
     const existing = path.join(cwd, "taken");
@@ -229,6 +248,17 @@ describe.concurrent("create-vibestack CLI", () => {
   test("refuses a Node older than 26 before writing anything, and says how to get Node 26", () => withTempDir(async (cwd) => {
     const olderNode = `data:text/javascript,Object.defineProperty(process,"versions",{value:{...process.versions,node:"24.15.0"}})`;
     await expect(runNode(["--import", olderNode, cliPath, "old-node-app", "--no-install"], cwd)).rejects.toThrow("this is Node 24.15.0; nothing was written. Install Node 26 (for example `nvm install 26`)");
+    expect(fs.readdirSync(cwd)).toEqual([]);
+    const withoutDirname = `data:text/javascript,${encodeURIComponent(`import { registerHooks } from "node:module";
+Object.defineProperty(process, "versions", { value: { ...process.versions, node: "20.10.0" } });
+registerHooks({ load(url, context, next) {
+  const loaded = next(url, context);
+  if (!url.endsWith("/dist/cli.js")) return loaded;
+  const source = String(loaded.source);
+  const body = source.indexOf("\\n") + 1;
+  return { ...loaded, source: \`\${source.slice(0, body)}delete import.meta.dirname; delete import.meta.filename;\${source.slice(body)}\` };
+} });`)}`;
+    await expect(runNode(["--import", withoutDirname, cliPath, "dirnameless-app", "--no-install"], cwd)).rejects.toThrow("this is Node 20.10.0; nothing was written. Install Node 26");
     expect(fs.readdirSync(cwd)).toEqual([]);
   }));
 });

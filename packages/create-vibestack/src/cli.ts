@@ -6,6 +6,7 @@ import path from "node:path";
 import readline from "node:readline/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -550,7 +551,8 @@ function devServes(targetDir: string): DevServes {
   return /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio";
 }
 
-const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+/** The package's root, from `import.meta.url`, which a Node too old to run the tools still has, so the Node check can answer it. */
+const PACKAGE_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PACKAGE_VERSION = readPackageVersion(PACKAGE_ROOT);
 const STUDIO_ALONE = `pnpm dlx --package=${releaseTarball("vibestack-studio", PACKAGE_VERSION)} vibestack-studio`;
 

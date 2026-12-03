@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,8 +8,6 @@ import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
 import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
-
-export { linkProjectAgents as linkAgents };
 
 export const MANIFEST_PATH = ".agents/.vibestack-manifest.json";
 export const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
@@ -30,10 +29,14 @@ export function versionedReleaseTarballUrl(pkg: ReleasePackage, version: string)
  */
 async function latestReleaseVersion(): Promise<string> {
   const latest = `${GITHUB_RELEASES_BASE}/latest`;
-  const response = await fetch(latest, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(LATEST_RELEASE_TIMEOUT_MS) });
+  const nameIt = `name the release: ${vibestackCommand("upgrade <version>")}`;
+  const response = await fetch(latest, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(LATEST_RELEASE_TIMEOUT_MS) }).catch((error: unknown) => {
+    const why = error instanceof Error ? [error.message, error.cause instanceof Error ? error.cause.message : undefined].filter(Boolean).join(": ") : String(error);
+    throw new Error(`${latest} could not be reached (${why}); ${nameIt}`, { cause: error });
+  });
   const tag = /\/releases\/tag\/([^/?#]+)$/.exec(response.url)?.[1];
   if (!tag || !RELEASE_VERSION.test(tag)) {
-    throw new Error(`${latest} led to ${response.url || `status ${response.status}`}, not a release's tag; name the release: ${vibestackCommand("upgrade <version>")}`);
+    throw new Error(`${latest} led to ${response.url || `status ${response.status}`}, not a release's tag; ${nameIt}`);
   }
   return tag;
 }
@@ -45,11 +48,10 @@ export async function resolveReleaseSpec(version?: string): Promise<string> {
 
 const VIBELANG_DEPS = ["effect", "@effect/platform-node", "vibelang-runtime"] as const;
 const VIBELANG_DEV_DEPS = ["vibelang", "vibelang-vite", "vite", "vitest", "@effect/vitest", "@types/node", "@antithesishq/bombadil"] as const;
-/** Packages vibelang-runtime peers at its Effect version exactly, overridden to it so a fresh install meets every peer. */
-const EFFECT_PEER_OVERRIDES = ["@effect/platform-bun", "@effect/sql-d1"] as const;
 const ALIGNED_PINS = ["effect", "@effect/platform-node", "@effect/vitest", "@antithesishq/bombadil", "vibelang", "vibelang-runtime", "vibelang-vite", "vite", "vitest"] as const;
 
 export const GITIGNORE_ENTRIES = [
+  "node_modules/",
   ...TOOL_IGNORE_DIRS.map((dir) => `${dir}/`),
   "test/__traces__/",
   ...GENERATED_AGENT_IGNORES,
@@ -406,6 +408,36 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
   return { text: lines.join(eol), changed, found };
 }
 
+/** `content` with `pkg: value` under `section`, added at the section's end, or in a new section at the file's end, when the section names no `pkg`. */
+function addYamlPin(content: string, section: "overrides", pkg: string, value: string): string {
+  if (replaceYamlPin(content, section, pkg, undefined).found) return content;
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trimEnd() === `${section}:`);
+  const entry = (indent: string) => `${indent}${formatYamlScalar(pkg)}: ${formatYamlScalar(value)}`;
+  if (start < 0) return `${content.trimEnd()}${eol}${eol}${section}:${eol}${entry("  ")}${eol}`;
+  let end = start + 1;
+  while (end < lines.length && lines[end].startsWith(" ")) end++;
+  lines.splice(end, 0, entry(/^\s+/.exec(lines[start + 1] ?? "")?.[0] ?? "  "));
+  return lines.join(eol);
+}
+
+/**
+ * The overrides of the starter template's pnpm-workspace.yaml, the one list of them: read from the repository's template
+ * in development, and from the copy the package's build puts in its assets once installed.
+ */
+function templateOverrides(assets: PackageAssets): (readonly [string, string])[] {
+  const pkgRoot = fs.realpathSync(assets.pkgRoot);
+  const inRepo = path.basename(path.dirname(pkgRoot)) === "packages" ? [path.resolve(pkgRoot, "../../template/pnpm-workspace.yaml")] : [];
+  const file = [...inRepo, path.join(pkgRoot, "assets", "pnpm-workspace.yaml")].find((candidate) => fs.existsSync(candidate));
+  if (!file) return [];
+  const block = takeYamlBlock(fs.readFileSync(file, "utf8").split(/\r?\n/), "overrides")?.body ?? [];
+  return block.flatMap((line) => {
+    const pin = /^\s+["']?([^"':\s]+)["']?:\s*["']?([^"'\s#]+)/.exec(line);
+    return pin ? [[pin[1], pin[2]] as const] : [];
+  });
+}
+
 /** Each workspace package directly under apps/ or packages/, as a path from the root, in order. */
 function memberDirectories(root: string): string[] {
   return ["apps", "packages"].flatMap((container) => {
@@ -503,9 +535,7 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
         pinned.push(`catalog.${pkg} -> ${pins[pkg]}`);
       }
     }
-    const overrides = [["@effect/platform-node-shared", pins["@effect/platform-node"]], ...EFFECT_PEER_OVERRIDES.map((pkg) => [pkg, pins.effect] as const)] as const;
-    for (const [pkg, pin] of overrides) {
-      if (!pin) continue;
+    for (const [pkg, pin] of templateOverrides(assets)) {
       const next = replaceYamlPin(raw, "overrides", pkg, pin);
       if (next.changed) {
         raw = next.text;
@@ -573,7 +603,8 @@ function builtDependencyLists(raw: string): string | undefined {
 
 /**
  * What a workspace root made before 0.3.3 lacks, each change named: build permissions pnpm reads and, in VibeLang mode,
- * `vibelang-runtime`, which the root's generated `.effect.vibe` code imports.
+ * the template's overrides it names no pin for and `vibelang-runtime`, which the root's generated `.effect.vibe` code
+ * imports. It only adds what is missing, so a second run changes nothing and a pin the root names stays.
  */
 function repairWorkspaceRoot(root: string, assets: PackageAssets, mode: VibestackMode, dryRun: boolean): string[] {
   const wsFile = path.join(root, "pnpm-workspace.yaml");
@@ -581,11 +612,14 @@ function repairWorkspaceRoot(root: string, assets: PackageAssets, mode: Vibestac
   if (!fs.existsSync(wsFile) || !fs.existsSync(pkgFile)) return [];
   const repaired: string[] = [];
   const raw = fs.readFileSync(wsFile, "utf8");
-  const lists = builtDependencyLists(raw);
-  if (lists !== undefined) {
-    if (!dryRun) writeWhole(wsFile, lists);
-    repaired.push("pnpm-workspace.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies");
+  let text = builtDependencyLists(raw) ?? raw;
+  if (text !== raw) repaired.push("pnpm-workspace.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies");
+  for (const [pkg, pin] of mode === "vibelang" ? templateOverrides(assets) : []) {
+    const next = addYamlPin(text, "overrides", pkg, pin);
+    if (next !== text) repaired.push(`pnpm-workspace.yaml overrides.${pkg} -> ${pin}`);
+    text = next;
   }
+  if (text !== raw && !dryRun) writeWhole(wsFile, text);
   const json = JSON.parse(fs.readFileSync(pkgFile, "utf8")) as Record<string, any>;
   const gen = path.join(root, "gen");
   const generatesEffect = fs.existsSync(path.join(root, "spec")) || (fs.existsSync(gen) && fs.readdirSync(gen).some((file) => file.endsWith(".effect.vibe")));
@@ -657,8 +691,10 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   } else {
     bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun));
   }
+  const config = loadConfig(root);
+  const repaired = repairWorkspaceRoot(root, resolvePackageAssets(localSourceDir), config.mode, dryRun);
 
-  if (!dryRun && bumped.length > 0) {
+  if (!dryRun && (bumped.length > 0 || repaired.length > 0)) {
     const installed = await exec("pnpm", ["install"], root);
     if (installed.status !== 0 || installed.stopped) {
       throw new Error(`pnpm install failed: ${installed.stderr || installed.stdout || installed.stopped}`);
@@ -733,9 +769,8 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 
   if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
 
-  const config = loadConfig(root);
-  const pinned = [...config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [], ...repairWorkspaceRoot(root, assets, config.mode, dryRun)];
-  if (!dryRun && pinned.length > 0) {
+  const aligned = config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
+  if (!dryRun && aligned.length > 0) {
     const synced = await exec("pnpm", ["install"], root);
     if (synced.status !== 0 || synced.stopped) {
       warn(`pnpm install after catalog pin update exited ${synced.status}`);
@@ -757,10 +792,27 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     updated,
     removed,
     conflicts,
-    pinned,
+    pinned: [...repaired, ...aligned],
     linked,
     doctor: doctorReport,
   };
+}
+
+/**
+ * `vibestack link`: the agents' links, after repairing a workspace root that the Vibestack now installed has not upgraded,
+ * which is where an older release's upgrade leaves it when it installs this one and pnpm runs the root's postinstall link.
+ * The install that follows a repair brings node_modules in step; the link it runs finds nothing left to repair.
+ */
+export function linkAgents(root: string, warn: (message: string) => void): string[] {
+  const assets = resolvePackageAssets();
+  const manifest = readManifest(root);
+  const repaired = manifest && manifest.version !== assets.version ? repairWorkspaceRoot(root, assets, loadConfig(root).mode, false) : [];
+  if (repaired.length > 0) {
+    warn(`Vibestack ${assets.version} repaired ${repaired.join(", ")}; running pnpm install`);
+    const installed = spawnSync("pnpm", ["install"], { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
+    if (installed.status !== 0) warn(`pnpm install after that repair exited ${installed.status ?? installed.error?.message}: run pnpm install`);
+  }
+  return linkProjectAgents(root, warn);
 }
 
 export function formatUpgradeResult(result: UpgradeResult): string {
