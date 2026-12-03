@@ -266,7 +266,10 @@ export interface PrepareWant {
  * that waited for another's setup records the files that are there now. An
  * install command is its own setup: nothing runs before it but the setup of a
  * node_modules another Node or store made, which pnpm replaces only when told
- * it has no terminal. Resolves with the first command list that failed, or null.
+ * it has no terminal. A setup step after the first that does not install
+ * packages (a warm build) only warns when it fails: the command runs, says
+ * what is wrong in its own output, and the step runs again next time.
+ * Resolves with the first command list that failed, or null.
  */
 export async function prepare(want: PrepareWant): Promise<PrepareFailure | null> {
   const { run: request, worktree, stateDir, depot } = want;
@@ -287,7 +290,11 @@ export async function prepare(want: PrepareWant): Promise<PrepareFailure | null>
       for (const [i, step] of plan.run.entries()) {
         want.phase("setup", step.command);
         const code = await want.shell(step.command);
-        if (code !== 0) return { phase: "setup", command: step.command, code };
+        if (code !== 0 && (plan.keep + i === 0 || installsPackages(step.command))) return { phase: "setup", command: step.command, code };
+        if (code !== 0) {
+          want.say(`[remote] setup step \`${step.command}\` failed with exit ${code}; the command runs anyway, and this step runs again next time\n`);
+          return null;
+        }
         writeJson(file, { epoch: wanted.epoch, steps: wanted.steps.slice(0, plan.keep + i + 1) } satisfies SetupRecord);
       }
       return null;

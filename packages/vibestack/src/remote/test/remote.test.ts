@@ -1087,7 +1087,9 @@ describe("run links", () => {
     const tools = `${says("T")}; test -f ${home}/network && touch tools-installed`;
     const doctor = `test -f tools-installed && ${says("D")}`;
     const cut = await next("setup-12", [install, says("B"), tools], doctor, ["T"]);
-    expect([cut.record?.exitCode, cut.err]).toEqual([1, expect.stringContaining("[remote] setup failed with exit 1")]);
+    expect([cut.record?.exitCode, cut.err]).toEqual([1, expect.stringMatching(/\[remote\] setup step `[^`]*tools-installed` failed with exit 1; the command runs anyway[\s\S]*\[remote\] provision failed with exit 1/)]);
+    const warm = await next("setup-12b", [install, says("B"), tools], "P3", ["T", "P3"]);
+    expect([warm.record, warm.err]).toEqual([expect.objectContaining({ outcome: "exited", exitCode: 0 }), expect.stringContaining("[remote] setup step")]);
     fs.writeFileSync(path.join(home, "network"), "");
     expect((await next("setup-13", [install, says("B"), tools], doctor, ["T", "D"])).record).toMatchObject({ outcome: "exited", exitCode: 0 });
     expect(fs.existsSync(path.join(worktree, "tools-installed"))).toBe(true);

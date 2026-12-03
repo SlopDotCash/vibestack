@@ -9,6 +9,9 @@ case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
 export VIBESTACK_SHIM_DIR="$here"
 case "${VIBESTACK_REMOTE:-on}" in off|0|false|no) remote=0 ;; *) remote=1 ;; esac
 [ -n "${VIBESTACK_REMOTE_SIDE:-}" ] && remote=0
+# Turning remote runs off reaches what the command starts through PATH, which task runners (turbo) pass on
+# when they drop other variables: /vibestack-remote-off, a directory that does not exist, marks it.
+case ":$PATH:" in *:/vibestack-remote-off:*) remote=0 ;; *) [ "$remote" = 1 ] || { PATH=/vibestack-remote-off:$PATH; export PATH; } ;; esac
 if [ "$remote" = 1 ]; then
   # What `git rev-parse --git-common-dir` answers: .git, or a worktree's or
   # submodule's "gitdir:" file whose commondir points at the shared one.

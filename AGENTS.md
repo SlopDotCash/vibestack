@@ -99,7 +99,8 @@ debugging one.
 - **Setup** is the user's to run; propose it, since `add boat` opens a browser login.
   Once per machine: `pnpm exec vibestack remote setup` installs `vibestack-remote` and
   the `pnpm`, `npx`, `pnpx` and `vsr` shims in `~/.local/bin`, which must come first on
-  PATH; then `vibestack-remote add boat` or `vibestack-remote add ssh <host>`. Once per
+  PATH, and tells Claude Code, Codex and Gemini/Antigravity how to use the boxes in their
+  global instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`); then `vibestack-remote add boat` or `vibestack-remote add ssh <host>`. Once per
   repository: `vibestack-remote enable` covers every worktree and branch of it;
   `vibestack-remote doctor` checks it end to end and `disable` undoes it.
 - **What the project needs** goes in `vibestack.json` `remote`, never where it runs:
@@ -169,7 +170,9 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   it ends.
 - `[remote] setup failed`, `provision failed` or `start failed` means a command of
   `remote.setup`, `provision` or `start` in `vibestack.json` failed: the `[remote]
-  setup:`, `provision:` or `start:` line before its output names the command to fix.
+  setup:`, `provision:` or `start:` line before its output names the command to fix. A
+  setup step after the first that does not install packages only warns
+  (`[remote] setup step … failed …; the command runs anyway`) and runs again next time.
   `[remote] setup ran out of memory` means raise `remote.memoryGb` (setup, provision and
   start run under the project's largest command's limit).
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in

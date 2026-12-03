@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { BoatPlan } from "./boat.ts";
 import type { NoBox } from "./client.ts";
 import {
-  BOAT_TYPES, cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readProject, readState, runLocal, saveMachine, withLocalLock, writeMarker,
+  BOAT_TYPES, cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readProject, readState, remoteOff, runLocal, saveMachine, withLocalLock, writeMarker,
   type BoatType, type MachineConfig, type ProviderConfig, type RepoMarker, type Worktree,
 } from "./machine.ts";
 import { boxRequirements, parseRemoteProject, requirementsFor, route, SHIMMED, type RemoteProject, type Tool } from "./project.ts";
@@ -103,7 +103,7 @@ function requireWorktree(cwd: string): Worktree {
 const NEEDS_PROJECT = new Error("needs-project");
 
 async function exec(tool: Tool, args: string[], cwd: string): Promise<number> {
-  const off = /^(?:off|0|false|no)$/.test(process.env.VIBESTACK_REMOTE ?? "") || Boolean(process.env.VIBESTACK_REMOTE_SIDE);
+  const off = remoteOff();
   const local = () => (tool === "vsr" ? runLocal(args, cwd) : runLocal([tool === "pnpx" ? "pnpx" : tool, ...args], cwd));
   let builtin: ReturnType<typeof route> | null = null;
   try {
@@ -148,17 +148,59 @@ const SHELL_BLOCK_END = "# <<< vibestack remote <<<";
  * an enabled repository a shim runs the next program of its name on PATH, so nothing else changes. Replaces an
  * earlier block, so running it again changes nothing.
  */
+/** `text` with `block`, which starts with `start` and ends with `end`, in place of the one it holds, or after it. */
+function withBlock(text: string, start: string, end: string, block: string): string {
+  const at = text.indexOf(start);
+  const until = text.indexOf(end, at);
+  if (at >= 0 && until > at) return text.slice(0, at) + block + text.slice(until + end.length);
+  return `${text}${text && !text.endsWith("\n") ? "\n" : ""}${block}\n`;
+}
+
 export function withShellBlock(text: string, bin: string): string {
-  const block = [
+  return withBlock(text, SHELL_BLOCK_START, SHELL_BLOCK_END, [
     SHELL_BLOCK_START,
     `case ":$PATH:" in *":${bin}:"*) ;; *) PATH="${bin}:$PATH"; export PATH ;; esac`,
     `for __vs_tool in ${SHIMMED.join(" ")}; do [ -x "${bin}/$__vs_tool" ] && eval "$__vs_tool() { \\"${bin}/$__vs_tool\\" \\"\\$@\\"; }"; done; unset __vs_tool`,
     SHELL_BLOCK_END,
-  ].join("\n");
-  const start = text.indexOf(SHELL_BLOCK_START);
-  const end = text.indexOf(SHELL_BLOCK_END, start);
-  if (start >= 0 && end > start) return text.slice(0, start) + block + text.slice(end + SHELL_BLOCK_END.length);
-  return `${text}${text && !text.endsWith("\n") ? "\n" : ""}${block}\n`;
+  ].join("\n"));
+}
+
+const AGENT_BLOCK_START = "<!-- >>> vibestack remote >>> -->";
+const AGENT_BLOCK_END = "<!-- <<< vibestack remote <<< -->";
+/** What every agent on this machine is told, in its own global instructions, about repositories whose commands run on boxes. */
+export const AGENT_GUIDANCE = `${AGENT_BLOCK_START}
+## Remote boxes (vibestack-remote)
+
+In a repository where \`vibestack-remote status\` says \`remote    enabled\`, \`pnpm\`, \`npx\`, \`pnpx\` and \`vsr\`
+run installs, builds, tests, Quint and Dafny on a remote box, because this machine cannot take them.
+
+- Never set \`VIBESTACK_REMOTE=off\`, take \`~/.local/bin\` off PATH, \`unset -f pnpm\`, or call pnpm or a
+  \`node_modules/.bin\` tool by its path to build, test, check or prove here, and never write such a
+  workaround into a prompt, brief or note for other agents. Prepend to PATH; never replace it.
+- \`[remote]\` lines are the runner's. Exit 75 means the run goes on, or did not start: run the same
+  command again (or \`vsr attach\`) until it returns the command's own exit code.
+- \`[remote] setup step … failed\`, \`setup/provision/start failed\`, \`out of memory\` and \`timed out\` name
+  the command or limit to fix in the repository's remote config; report them rather than run here.
+  A box still starting or restoring its disk is slow once, not broken.
+- \`vsr status\`, \`vsr runs\`, \`vsr attach\`, \`vsr cancel\`, \`vsr pull\`; \`vsr <command>\` runs any other
+  command on the box. A dev server prints \`[remote] http://localhost:PORT\`: open that URL.
+- What needs this machine (a device, an emulator, a deploy) is marked \`local\` in that config and
+  runs here by itself.
+${AGENT_BLOCK_END}`;
+
+export const withAgentBlock = (text: string): string => withBlock(text, AGENT_BLOCK_START, AGENT_BLOCK_END, AGENT_GUIDANCE);
+
+/** Writes the guidance into the global instructions of each agent installed here (Claude Code, Codex, Gemini and Antigravity); says which it changed. */
+function routeAgents(): string[] {
+  const home = os.homedir();
+  const files = [[".claude", "CLAUDE.md"], [".codex", "AGENTS.md"], [".gemini", "GEMINI.md"]]
+    .filter(([dir]) => fs.existsSync(path.join(home, dir!))).map(([dir, name]) => path.join(home, dir!, name!));
+  return files.filter((file) => {
+    const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    const after = withAgentBlock(before);
+    if (after !== before) fs.writeFileSync(file, after);
+    return after !== before;
+  });
 }
 
 /** Writes the shim block into zsh's file for every shell and bash's login file; says which it changed. */
@@ -213,6 +255,8 @@ async function setup(): Promise<number> {
   }
   const routed = routeShells();
   if (routed.length) console.log(`pnpm, npx, pnpx and vsr now reach the shims in every shell: ${routed.map((file) => file.replace(os.homedir(), "~")).join(", ")}`);
+  const told = routeAgents();
+  if (told.length) console.log(`agents learn how to use the boxes from: ${told.map((file) => file.replace(os.homedir(), "~")).join(", ")}`);
   const resolved = spawnSync("sh", ["-lc", "command -v pnpm"], { encoding: "utf8" }).stdout.trim();
   console.log(`installed the client from ${source} in ${target}`);
   console.log(`shims: ${SHIMMED.map((tool) => path.join(binDir(), tool)).join(", ")}; manage with ${admin}`);
