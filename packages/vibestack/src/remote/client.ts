@@ -295,6 +295,8 @@ async function historyRefusal(box: Box, worktree: Worktree, sha: string): Promis
 
 /** Contents this machine last received from a box, per path: a file still holding one was not edited here. */
 type Applied = Record<string, string>;
+/** The most paths each record of what came from a box keeps, oldest dropped first. */
+const APPLIED_PATHS = 20_000;
 
 /**
  * Whether a result's `base` stands for the files this client sent (`tree`): the same files, plus only
@@ -326,16 +328,22 @@ async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Offer,
   await retrying(() => git(worktree.path, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", repoUrl(boxOf().ssh, worktree.repoKey), `+${frame.ref}:${local}`], { env: gitEnv(boxOf()) }), () => until);
   try {
     if (sent && !(await basedOn(worktree, frame.base, sent.tree, sent.needs))) return false;
-    const applied = readState<Applied>("applied", worktree.key) ?? {};
+    // What runs brought and what pulls brought are kept apart, so thousands of pulled traces never push out a record of a run's.
+    const records = { applied: readState<Applied>("applied", worktree.key) ?? {}, pulled: readState<Applied>("pulled", worktree.key) ?? {} };
+    const [mine, other] = sent ? [records.applied, records.pulled] : [records.pulled, records.applied];
     const { steps, keptContent } = await applyDelta(worktree.path, frame.base, frame.result, "keep-if-edited",
-      (file, entry) => entry !== null && applied[file] === entry.blob);
+      (file, entry) => entry !== null && (mine[file] ?? other[file]) === entry.blob);
     for (const step of steps) {
-      if (step.kind === "write") applied[step.path] = step.entry.blob;
-      else if (step.kind === "delete") delete applied[step.path];
+      if (step.kind !== "write" && step.kind !== "delete") continue;
+      delete other[step.path];
+      if (step.kind === "write") mine[step.path] = step.entry.blob;
+      else delete mine[step.path];
     }
-    const names = Object.keys(applied);
-    for (const name of names.slice(0, Math.max(0, names.length - 20_000))) delete applied[name];
-    writeState("applied", worktree.key, applied);
+    for (const [kind, record] of Object.entries(records)) {
+      const names = Object.keys(record);
+      for (const name of names.slice(0, Math.max(0, names.length - APPLIED_PATHS))) delete record[name];
+      writeState(kind, worktree.key, record);
+    }
     if (sent) writeState("delivered", worktree.key, frame.result);
     const changed = steps.filter((step) => step.kind === "write" || step.kind === "delete");
     if (changed.length) note(`${changed.length} file${changed.length === 1 ? "" : "s"} updated from the box${changed.length <= 5 ? `: ${changed.map((s) => s.path).join(", ")}` : ""}`);
@@ -355,7 +363,8 @@ async function fetchAndApply(boxOf: () => Box, worktree: Worktree, frame: Offer,
           if (stat && stat.mtimeMs < cutoff) fs.rmSync(full, { recursive: true, force: true });
         }
       } catch { /* best-effort kept pruning */ }
-      note(`kept your local edits to ${[...keptContent.keys()].join(", ")}; the box's versions are in ${dir}`);
+      const kept = [...keptContent.keys()];
+      note(`kept your local edits to ${kept.slice(0, 5).join(", ")}${kept.length > 5 ? ` and ${kept.length - 5} more` : ""}; the box's versions are in ${dir}`);
     }
     return true;
   } finally {
