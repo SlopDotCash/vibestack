@@ -329,7 +329,8 @@ holds>>` of `gen/_machine.ts`: `type SecretCard = Secret<"index.SecretCard",
 string>`. The program holds it, keeps it in a state and sends it in an
 event, but the compiler refuses to read it as what it holds: it is not a
 `string`, cannot be compared with one, returned or passed where one is
-wanted, and no `string` becomes one. Generated code alone makes one, from
+wanted, has no `toString` or `valueOf` of its own to call, and no `string`
+becomes one. Generated code alone makes one, from
 what `parseEvent`, `parseState` and the adapter's `decodeEvent`,
 `decodeState`, `receive` and `Schemas.<Type>` decoded, and alone reads one,
 inside the definitions the spec wrote: the `declassify…` functions return
@@ -338,10 +339,14 @@ what they read as public values, and a rule returns only `true` or `false`.
 into itself, never into a `string`, so the shell takes a secret in through
 it: `try Schema.decodeUnknownEffect(Schemas.SecretCard)(typed)`. The lint
 (`machine/casts`) refuses an `as`, or a type guard, that names a secret type
-outside `gen/`; where the file has the program's types, as a TypeScript
-module of `vibestackConfig` does, it also refuses an `as` of a value that
-holds a secret, and such a value in a template, beside a `+`, or given to
-`console`, `Console`, `Effect.log…` or `String`. Anything else that takes
+outside `gen/`, by its own name or by another the file gives it; where the
+file has the program's types, as a TypeScript module of `vibestackConfig`
+does, it also refuses an `as` of a value, or to a type, that holds a secret
+in a field or a list, and such a value in a template, beside a `+`, given to
+`console`, `Console`, `Effect.log…` or `String`, or made text by its
+`join`, `toString` or `toLocaleString`. A `.vibe` file has no such types:
+there the compiler refuses only what it refuses everywhere, and a secret in
+a template or beside a `+` is the shell's to keep out. Anything else that takes
 `unknown`, such as `JSON.stringify`, takes a secret as its text: keep the
 state that holds one where it belongs.
 
