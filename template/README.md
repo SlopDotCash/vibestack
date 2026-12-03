@@ -12,6 +12,8 @@ pnpm exec vibestack doctor --install
 pnpm dev
 ```
 
+`.github/workflows/check.yml` runs the same `pnpm exec vibestack doctor --install`, then `pnpm check --frozen`, on each push and pull request: it records nothing, and fails where a check would change `spec/lock.json`, so commit the `spec/lock.json` your own `pnpm check` writes.
+
 `pnpm dev` serves Vibestack Studio on http://localhost:4321 and the app on http://localhost:5173 (or the next free ports), and opens Studio in the browser. Studio is where you read and edit the stories, rules and state machines in `spec/`; `pnpm check` verifies the spec, code and tests, and records or asks for your sign-off.
 
 ## Commands

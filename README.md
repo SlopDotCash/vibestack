@@ -263,11 +263,14 @@ story, rule and contract stays a failing `review` item until a person reads it
 and runs `pnpm accept`. Obligations that are simulated only are recorded by
 `pnpm accept unproved` in either case.
 
-Run `pnpm check --frozen` in CI: it records nothing and fails, naming each
-item, wherever a check would have changed `spec/lock.json`, so a pull request
-cannot merge with a review its author's check never recorded. A project, or a
-workspace package that checks a spec tree of its own, that already has reviews
-in `spec/lock.json` and names no `signOff` is told once, by name, by the
+A project `create-vibestack` makes already runs `pnpm check --frozen` on each
+push and pull request, after `pnpm exec vibestack doctor --install`, from its
+copy of `template/.github/workflows/check.yml`: it records nothing and fails,
+naming each item, wherever a check would have changed `spec/lock.json`, so a
+pull request cannot merge with a review its author's check never recorded; run
+it in the CI of a project `vibestack init` adopted. A project, or a workspace
+package that checks a spec tree of its own, that already has reviews in
+`spec/lock.json` and names no `signOff` is told once, by name, by the
 `vibestack upgrade` that takes it past 0.3.0, that the default is now `false`;
 set `"signOff": true` there to keep signing off each review.
 

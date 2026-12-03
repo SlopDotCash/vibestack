@@ -96,7 +96,7 @@ function expectDirectVibestackPin(target: string, expectedSpec: string): void {
 }
 
 describe.concurrent("create-vibestack CLI", () => {
-  test("scaffolds the starter template with placeholders replaced and restores .gitignore", () => withTempDir(async (cwd) => {
+  test("scaffolds the starter template with placeholders replaced, restores .gitignore, and commits the workflow that runs pnpm check --frozen", () => withTempDir(async (cwd) => {
     const out = await runNode([cliPath, "My Cool App", "--no-install", "--vibestack-version", "0.2.0"], cwd);
     const target = path.join(cwd, "My Cool App");
     const workspace = fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8");
@@ -129,6 +129,8 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(fs.existsSync(path.join(target, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(target, "packages/cli/src/main.ts"))).toBe(true);
     expect(await commitsIn(target)).toEqual(["Create my-cool-app with create-vibestack"]);
+    const { stdout: workflow } = await execFileAsync("git", ["show", "HEAD:.github/workflows/check.yml"], { cwd: target, encoding: "utf8" });
+    expect(workflow).toMatch(/^ +- run: pnpm check --frozen$/m);
     const [cliStatus, cliHelp] = await Promise.all([
       runNode([path.join(target, "packages/cli/src/main.ts"), "status", "--json"], target),
       runNode([path.join(target, "packages/cli/src/main.ts"), "--help"], target),
