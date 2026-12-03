@@ -5,7 +5,7 @@ import { choosesSignOff, loadConfig, type VibestackConfig, type VibestackMode } 
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
-import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, type PackageAssets } from "./skill-links.ts";
+import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 
 export { linkProjectAgents as linkAgents };
@@ -16,25 +16,37 @@ const MIN_NODE = 26;
 
 export type ReleasePackage = "vibestack" | "vibestack-studio" | "create-vibestack";
 
-function latestReleaseTarballUrl(pkg: ReleasePackage): string {
-  return `${GITHUB_RELEASES_BASE}/latest/download/${pkg}.tgz`;
-}
+const RELEASE_VERSION = /^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const LATEST_RELEASE_TIMEOUT_MS = 30_000;
 
 export function versionedReleaseTarballUrl(pkg: ReleasePackage, version: string): string {
   const bare = version.startsWith("v") ? version.slice(1) : version;
   return `${GITHUB_RELEASES_BASE}/download/v${bare}/${pkg}-${bare}.tgz`;
 }
 
-export function resolveReleaseSpec(version?: string): string {
-  if (!version || version === "latest") return latestReleaseTarballUrl("vibestack");
-  if (/^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) {
-    return versionedReleaseTarballUrl("vibestack", version);
+/**
+ * The version of Vibestack's latest release, from the tag page `releases/latest` redirects to. A project is pinned to that
+ * release's own tarball, never to the latest URL, whose first download pnpm's lockfile keeps for every later upgrade.
+ */
+async function latestReleaseVersion(): Promise<string> {
+  const latest = `${GITHUB_RELEASES_BASE}/latest`;
+  const response = await fetch(latest, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(LATEST_RELEASE_TIMEOUT_MS) });
+  const tag = /\/releases\/tag\/([^/?#]+)$/.exec(response.url)?.[1];
+  if (!tag || !RELEASE_VERSION.test(tag)) {
+    throw new Error(`${latest} led to ${response.url || `status ${response.status}`}, not a release's tag; name the release: ${vibestackCommand("upgrade <version>")}`);
   }
-  return version;
+  return tag;
+}
+
+export async function resolveReleaseSpec(version?: string): Promise<string> {
+  const named = !version || version === "latest" ? await latestReleaseVersion() : version;
+  return RELEASE_VERSION.test(named) ? versionedReleaseTarballUrl("vibestack", named) : named;
 }
 
 const VIBELANG_DEPS = ["effect", "@effect/platform-node", "vibelang-runtime"] as const;
 const VIBELANG_DEV_DEPS = ["vibelang", "vibelang-vite", "vite", "vitest", "@effect/vitest", "@types/node", "@antithesishq/bombadil"] as const;
+/** Packages vibelang-runtime peers at its Effect version exactly, overridden to it so a fresh install meets every peer. */
+const EFFECT_PEER_OVERRIDES = ["@effect/platform-bun", "@effect/sql-d1"] as const;
 const ALIGNED_PINS = ["effect", "@effect/platform-node", "@effect/vitest", "@antithesishq/bombadil", "vibelang", "vibelang-runtime", "vibelang-vite", "vite", "vitest"] as const;
 
 export const GITIGNORE_ENTRIES = [
@@ -491,12 +503,14 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
         pinned.push(`catalog.${pkg} -> ${pins[pkg]}`);
       }
     }
-    if (pins["@effect/platform-node"]) {
-      const next = replaceYamlPin(raw, "overrides", "@effect/platform-node-shared", pins["@effect/platform-node"]);
+    const overrides = [["@effect/platform-node-shared", pins["@effect/platform-node"]], ...EFFECT_PEER_OVERRIDES.map((pkg) => [pkg, pins.effect] as const)] as const;
+    for (const [pkg, pin] of overrides) {
+      if (!pin) continue;
+      const next = replaceYamlPin(raw, "overrides", pkg, pin);
       if (next.changed) {
         raw = next.text;
         modified = true;
-        pinned.push(`overrides.@effect/platform-node-shared -> ${pins["@effect/platform-node"]}`);
+        pinned.push(`overrides.${pkg} -> ${pin}`);
       }
     }
     if (modified && !dryRun) writeWhole(wsFile, raw);
@@ -519,6 +533,69 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
     if (modified && !dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
   }
   return pinned;
+}
+
+/** A top-level block of pnpm-workspace.yaml, taken out of `lines` with the blank line before it: where it stood and its indented lines. */
+function takeYamlBlock(lines: string[], key: string): { at: number; body: string[] } | undefined {
+  const start = lines.findIndex((line) => line.trimEnd() === `${key}:`);
+  if (start < 0) return undefined;
+  let end = start + 1;
+  while (end < lines.length && (/^\s/.test(lines[end]) || lines[end].trim() === "")) end++;
+  while (end > start + 1 && lines[end - 1].trim() === "") end--;
+  const at = start > 0 && lines[start - 1].trim() === "" ? start - 1 : start;
+  return { at, body: lines.splice(at, end - at).slice(start - at + 1) };
+}
+
+const yamlName = (line: string) => /^\s+(?:-\s+)?["']?([^"':\s]+)["']?/.exec(line)?.[1];
+
+/**
+ * pnpm-workspace.yaml with an `allowBuilds:` map, which pnpm 10.24 ignores, rewritten as the lists it reads: a package allowed
+ * to build joins `onlyBuiltDependencies` and one refused joins `ignoredBuiltDependencies`, beside what those lists held.
+ */
+function builtDependencyLists(raw: string): string | undefined {
+  const eol = raw.includes("\r\n") ? "\r\n" : "\n";
+  const lines = raw.split(/\r?\n/);
+  if (!lines.some((line) => line.trimEnd() === "allowBuilds:")) return undefined;
+  const listed = (key: string) => (takeYamlBlock(lines, key)?.body ?? []).flatMap((line) => yamlName(line) ?? []);
+  const only = new Set(listed("onlyBuiltDependencies"));
+  const ignored = new Set(listed("ignoredBuiltDependencies"));
+  const allow = takeYamlBlock(lines, "allowBuilds")!;
+  for (const line of allow.body) {
+    const name = yamlName(line);
+    const allowed = /:\s*(true|false)\s*$/.exec(line)?.[1];
+    if (name && allowed) (allowed === "true" ? only : ignored).add(name);
+  }
+  const block = (key: string, names: Set<string>) => names.size ? ["", `${key}:`, ...[...names].sort().map((name) => `  - ${formatYamlScalar(name)}`)] : [];
+  const lists = [...block("onlyBuiltDependencies", only), ...block("ignoredBuiltDependencies", ignored)];
+  lines.splice(allow.at, 0, ...(allow.at === 0 ? lists.slice(1) : lists));
+  return lines.join(eol);
+}
+
+/**
+ * What a workspace root made before 0.3.3 lacks, each change named: build permissions pnpm reads and, in VibeLang mode,
+ * `vibelang-runtime`, which the root's generated `.effect.vibe` code imports.
+ */
+function repairWorkspaceRoot(root: string, assets: PackageAssets, mode: VibestackMode, dryRun: boolean): string[] {
+  const wsFile = path.join(root, "pnpm-workspace.yaml");
+  const pkgFile = path.join(root, "package.json");
+  if (!fs.existsSync(wsFile) || !fs.existsSync(pkgFile)) return [];
+  const repaired: string[] = [];
+  const raw = fs.readFileSync(wsFile, "utf8");
+  const lists = builtDependencyLists(raw);
+  if (lists !== undefined) {
+    if (!dryRun) writeWhole(wsFile, lists);
+    repaired.push("pnpm-workspace.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies");
+  }
+  const json = JSON.parse(fs.readFileSync(pkgFile, "utf8")) as Record<string, any>;
+  const gen = path.join(root, "gen");
+  const generatesEffect = fs.existsSync(path.join(root, "spec")) || (fs.existsSync(gen) && fs.readdirSync(gen).some((file) => file.endsWith(".effect.vibe")));
+  const pin = replaceYamlPin(raw, "catalog", "vibelang-runtime", undefined).found ? "catalog:" : toolchainPins(assets)["vibelang-runtime"];
+  if (mode === "vibelang" && generatesEffect && pin && !("vibelang-runtime" in { ...json.dependencies, ...json.devDependencies })) {
+    json.devDependencies = { ...json.devDependencies, "vibelang-runtime": pin };
+    if (!dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
+    repaired.push(`package.json devDependencies.vibelang-runtime -> ${pin}`);
+  }
+  return repaired;
 }
 
 /** The last release a project may come from without having been told that `signOff` defaults to false since 0.3.0. */
@@ -578,7 +655,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     localSourceDir = local.dir;
     bumped.push(...bumpVibestackSpec(root, local.spec, dryRun));
   } else {
-    bumped.push(...bumpVibestackSpec(root, resolveReleaseSpec(options.version), dryRun));
+    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun));
   }
 
   if (!dryRun && bumped.length > 0) {
@@ -657,7 +734,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
 
   const config = loadConfig(root);
-  const pinned = config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
+  const pinned = [...config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [], ...repairWorkspaceRoot(root, assets, config.mode, dryRun)];
   if (!dryRun && pinned.length > 0) {
     const synced = await exec("pnpm", ["install"], root);
     if (synced.status !== 0 || synced.stopped) {
