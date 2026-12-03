@@ -942,6 +942,21 @@ describe("run links", () => {
     await until(() => second.find("exit"), "the exit frame");
     second.send({ t: "bye" }, 3);
     await second.closed;
+
+    // An origin that never answers: cancelling the run ends the fetch and whatever it started.
+    write(home, ".gitconfig", `[url "ext::sleep 6071"]\n\tinsteadOf = https://example.test/acme/stalled\n[protocol "ext"]\n\tallow = always\n`);
+    const ahead = commit("ahead.txt");
+    const stalled = await startRun(home, "origin-3", { ...request, origin: "https://example.test/acme/stalled", upstream: ahead, state: ahead, tree: git(dir, "rev-parse", `${ahead}^{tree}`), job: jobKey(digest("origin-3", 32)) });
+    await until(() => stalled.find("ask-token"), "the box to ask for a token");
+    stalled.send({ t: "token", token: null }, 2);
+    const fetching = () => spawnSync("pgrep", ["-f", "sleep 6071"], { encoding: "utf8" }).stdout.trim();
+    await until(() => fetching() || undefined, "the fetch to start");
+    stalled.send({ t: "signal", name: "SIGINT" }, 3);
+    const cancelled = await until(() => stalled.find("exit"), "the cancelled run's exit");
+    expect([cancelled.frame.t === "exit" && cancelled.frame.record.outcome, stalled.find("need")]).toEqual(["cancelled", undefined]);
+    await until(() => (fetching() ? undefined : true), "the stalled fetch to end");
+    stalled.send({ t: "bye" }, 4);
+    await stalled.closed;
   }, 300_000);
 
   const lines = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n") : []);

@@ -619,6 +619,9 @@ async function ensureRepo(bare: string): Promise<boolean> {
   }
 }
 
+/** The longest a fetch of origin may take; a stalled one is ended sooner, by git, after a minute under 1 kB/s. */
+const FETCH_ORIGIN_MS = 20 * 60_000;
+
 /**
  * Fetches origin's branches into the box's repository with a token the client sends for it, so history
  * that origin has reaches the box from origin and never over the laptop's link.
@@ -627,12 +630,18 @@ async function fetchOrigin(session: Session, run: RunRequest, bare: string) {
   if (!run.origin || !/^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._/-]+$/.test(run.origin)) return;
   send({ t: "phase", phase: "seeding", detail: `fetching history from ${run.origin}` });
   const token = await session.askToken();
+  const cancel = new AbortController();
+  void session.whenCancelled.then(() => cancel.abort());
+  const started = Date.now();
   try {
     await git(bare, ["fetch", "-q", "--no-tags", run.origin, "+refs/heads/*:refs/remotes/origin/*"], {
-      env: { GIT_TERMINAL_PROMPT: "0", ...askpassEnv(token) },
+      env: { GIT_TERMINAL_PROMPT: "0", GIT_HTTP_LOW_SPEED_LIMIT: "1000", GIT_HTTP_LOW_SPEED_TIME: "60", ...askpassEnv(token) },
+      timeoutMs: FETCH_ORIGIN_MS, signal: cancel.signal,
     });
   } catch (error) {
-    say(`[remote] could not fetch ${run.origin} (${(error as Error).message.split("\n")[0]}); this machine uploads what the box lacks instead\n`);
+    if (session.cancelled) return;
+    const why = Date.now() - started >= FETCH_ORIGIN_MS ? `no end in ${FETCH_ORIGIN_MS / 60_000} minutes` : (error as Error).message.split("\n")[0];
+    say(`[remote] could not fetch ${run.origin} (${why}); this machine uploads what the box lacks instead\n`);
   }
 }
 
