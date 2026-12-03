@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Lexer, type MarkedToken, type Tokens } from "marked";
 import type { Plugin, ViteDevServer } from "vite";
-import { repositoryFileUrl } from "../links.ts";
+import { EXPLAINER_URL, repositoryFileUrl } from "../links.ts";
 import { plainText, slugOf, type Block, type Inline, type Resolve } from "./markdown.ts";
 
 const DOCS_ID = "virtual:docs-data";
@@ -131,8 +131,11 @@ function toBlocks(tokens: readonly MarkedToken[], resolve: Resolve): Block[] {
     switch (token.type) {
       case "heading":
         return [{ kind: "heading", depth: token.depth, slug: headingSlug(token), children: inlines(tokensOf(token.tokens), resolve) }];
-      case "paragraph":
+      case "paragraph": {
+        const [only, ...rest] = tokensOf(token.tokens);
+        if (only?.type === "link" && rest.length === 0 && decoded(only.href) === EXPLAINER_URL) return [{ kind: "explainer" }];
         return [{ kind: "paragraph", children: inlines(tokensOf(token.tokens), resolve) }];
+      }
       case "text":
         return [{ kind: "paragraph", children: inlines([token], resolve) }];
       case "code":

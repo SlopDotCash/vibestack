@@ -3,6 +3,7 @@ import { App } from "../App.tsx";
 import { DocsPage } from "./DocsPage.tsx";
 import { plainText } from "./markdown.ts";
 import { DOC_PAGES, type DocPage } from "./pages.ts";
+import type { RouteKind } from "../Site.tsx";
 import { StatesFigure } from "./StatesFigure.tsx";
 
 export interface PrerenderedPage {
@@ -45,7 +46,7 @@ function withPreloads(html: string, preloads: readonly string[] | undefined): st
   return html.replace("</head>", `${tags}\n  </head>`);
 }
 
-function withBody(html: string, route: "home" | "docs", body: string): string {
+function withBody(html: string, route: RouteKind | "not-found", body: string): string {
   const pattern = /<div id="root"><\/div>/;
   if (!pattern.test(html)) throw new Error('index.html has no <div id="root"></div> to prerender into');
   return html.replace(pattern, `<div id="root" data-route="${route}">${body}</div>`);
@@ -98,6 +99,15 @@ export function prerenderDocs(template: string, preloads?: RoutePreloads): reado
   });
 }
 
+export function prerenderNotFound(template: string, preloads?: readonly string[]): PrerenderedPage {
+  const titled = replaced(template, /(<title>)[^<]*(?=<\/title>)/, "Not found · Vibestack");
+  return {
+    path: "/404",
+    file: "404.html",
+    html: withBody(withPreloads(titled, preloads), "not-found", renderToString(<DocsPage pathname="/404" pages={DOC_PAGES} />)),
+  };
+}
+
 export function prerenderSite(template: string, preloads?: RoutePreloads): readonly PrerenderedPage[] {
-  return [prerenderHome(template, preloads?.home), ...prerenderDocs(template, preloads)];
+  return [prerenderHome(template, preloads?.home), ...prerenderDocs(template, preloads), prerenderNotFound(template, preloads?.docs)];
 }
