@@ -1,3 +1,4 @@
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -6,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { lasting } from "./installed.ts";
 import { stamp } from "./run.ts";
+import { vibestackCommand } from "./skill-links.ts";
 
 type BrowserInstall = "both" | "full" | "shell";
 
@@ -46,6 +48,37 @@ async function run(cwd: string, command: string, args: string[], stdout: NodeJS.
   if (result.stopped || result.status !== 0) throw new Error(result.stopped ?? `${command} ${args.join(" ")} exited ${result.status}`);
 }
 
+const shellWord = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
+
+/**
+ * Who runs `install-deps`, the arguments of Playwright's command that installs packages as root and otherwise through
+ * sudo: the check, when that needs no password; the check on this terminal, where sudo can ask for one; or the person,
+ * with the command named, when sudo can ask no one.
+ */
+export function depsInstaller(host: { linux: boolean; root: boolean; terminal: boolean; passwordlessSudo: () => boolean }, installDeps: string[]): { by: "check" } | { by: "terminal" } | { by: "person"; command: string } {
+  if (!host.linux || host.root || host.passwordlessSudo()) return { by: "check" };
+  return host.terminal ? { by: "terminal" } : { by: "person", command: ["sudo", ...installDeps].map(shellWord).join(" ") };
+}
+
+async function attached(cwd: string, command: string, args: string[]) {
+  const child = spawn(command, args, { cwd, stdio: "inherit" });
+  const status = await new Promise<number | null>((resolve, reject) => child.once("error", reject).once("close", resolve));
+  if (status !== 0) throw new Error(`${command} ${args.join(" ")} exited ${status}`);
+}
+
+async function installDeps(cwd: string, cli: string) {
+  const args = [cli, "install-deps", "chromium"];
+  const installer = depsInstaller({
+    linux: process.platform === "linux",
+    root: process.getuid?.() === 0,
+    terminal: process.stdin.isTTY === true,
+    passwordlessSudo: () => spawnSync("sudo", ["-n", "true"], { stdio: "ignore" }).status === 0,
+  }, [process.execPath, ...args]);
+  if (installer.by === "check") return run(cwd, process.execPath, args);
+  if (installer.by === "terminal") return attached(cwd, process.execPath, args);
+  throw new Error(`Chromium cannot launch without system libraries that need root, and sudo has no terminal to ask for a password on: run \`${installer.command}\`, then \`${vibestackCommand("doctor --install")}\``);
+}
+
 /** Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` look for, and the system libraries it fails to launch without. */
 export async function installChromium(mode: BrowserInstall, cwd = process.cwd()) {
   const playwright = path.dirname(createRequire(import.meta.url).resolve("playwright/package.json"));
@@ -63,7 +96,7 @@ export async function installChromium(mode: BrowserInstall, cwd = process.cwd())
   `, mode, pathToFileURL(path.join(playwright, "index.mjs")).href]);
   try { await probe(); }
   catch {
-    await run(cwd, process.execPath, [cli, "install-deps", "chromium"]);
+    await installDeps(cwd, cli);
     await probe();
   }
 }
