@@ -28,11 +28,11 @@ pure def wfDrives(e: Endpoint): Set[str] =
   else (if (e.machine.steps.contains(e.does)) Set() else Set(e.does))
 ```
 
-### An endpoint's sender is one its step's guard admits, or none where its machine names no sender
+### An endpoint's sender is one its step's guard admits, or none where it is a GET or its machine names no sender
 
 ```quint
 pure def wfSenderAdmitted(e: Endpoint): Set[(str, str)] =
-  if (e.method == Get) Set()
+  if (e.method == Get) (if (e.as == "") Set() else Set((e.does, e.as)))
   else if (e.machine.senders.size() == 0) (if (e.as == "") Set() else Set((e.does, e.as)))
   else if (e.machine.admits.contains((e.does, e.as))) Set()
   else Set((e.does, e.as))

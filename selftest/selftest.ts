@@ -4041,7 +4041,7 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
     assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => 12 + at), miscompiled.out);
   });
 
-  test("an instance that breaks a rule of its kind fails where it is declared, with the rule: a step its machine has not, a sender the step's guard refuses, a path another spec's instance has, a read that drives a step, a write that drives none, a method the kind has not; so does one that names a step whose guard says of the sender what no table holds, and a rule no instance can be asked", async () => {
+  test("an instance that breaks a rule of its kind fails where it is declared, with the rule: a step its machine has not, a sender the step's guard refuses, a path another spec's instance has, a read that drives a step or is sent as someone, a write that drives none, a method the kind has not; so does one that names a step whose guard says of the sender what no table holds, and a rule no instance can be asked", async () => {
     const kind = read("packages/vibestack/src/std/kinds/endpoint.md");
     const route = (name: string, method: string, at: string, does: string, as: string) => `pure val ${name}: Endpoint = { method: ${method}, path: "${at}", does: "${does}", as: ${as}, machine: reflected }`;
     const till = (routes: string[]) => ruleSpec(`type Who = Clerk | Guest
@@ -4070,7 +4070,7 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     };
     const line = (text: string, has: string) => text.split("\n").findIndex((entry) => entry.includes(has)) + 1;
     const rule = (name: string) => `(std/kinds/endpoint.md:${line(kind, `### ${name}`)})`;
-    const [drives, admitted, distinct] = ["A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none", "An endpoint's sender is one its step's guard admits, or none where its machine names no sender", "No two endpoints of the project share a method and a path"];
+    const [drives, admitted, distinct] = ["A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none", "An endpoint's sender is one its step's guard admits, or none where it is a GET or its machine names no sender", "No two endpoints of the project share a method and a path"];
     const valid = await generating({ "spec/till.md": till([taking, reading, replacing]), "spec/desk.md": desk("/flip") });
     assert.equal(valid.status, 0, valid.said);
     const generated = read("gen/till.ts", valid.root);
@@ -4083,7 +4083,8 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
       [[route("takeRoute", "Post", "/take", "tak", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "tak"`, `: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("tak", "Clerk")`]],
       [[route("takeRoute", "Post", "/take", "take", "senderName(Guest)")], "takeRoute", [`: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("take", "Guest")`]],
       [[route("takeRoute", "Post", "/flip", "take", "senderName(Clerk)")], "flipRoute", [`: flipRoute breaks wfAllDistinct beside the project's other Endpoints, "${distinct}" ${rule(distinct)}: "/flip"`]],
-      [[route("takeRoute", "Get", "/take", "take", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "take"`]],
+      [[route("takeRoute", "Get", "/take", "take", "senderName(Clerk)")], "takeRoute", [`: takeRoute breaks wfDrives, "${drives}" ${rule(drives)}: "take"`, `: takeRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("take", "Clerk")`]],
+      [[taking, route("readRoute", "Get", "/till", "", "senderName(Clerk)")], "readRoute", [`: readRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("", "Clerk")`]],
       [[taking, route("peekRoute", "Post", "/peek", "peek", "senderName(Clerk)")], "peekRoute", [": peekRoute names the step peek, whose guard canPeek says something of `by` together with the state or another parameter, so who it admits cannot be listed and no rule can be checked against it: write what depends on `by` alone as a conjunct of its own"]],
       [[route("dropRoute", "Delete", "/take", "", '""')], "dropRoute", [`: dropRoute breaks wfDrives, "${drives}" ${rule(drives)}: ""`, `: dropRoute breaks wfSenderAdmitted, "${admitted}" ${rule(admitted)}: ("", "")`]],
       [[route("takeRoute", "Head", "/take", "take", "senderName(Clerk)")], "takeRoute", ["  [QNT404] Name 'Head' not found"]],
