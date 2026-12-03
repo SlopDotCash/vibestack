@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { text as readText } from "node:stream/consumers";
+import { chromium } from "playwright";
 import { buildTokenProject } from "vibestack/design/project";
 import { describe, expect, test, vi } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
@@ -684,7 +685,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the page does not reload, and a broken tokens.json shows as an error until it is fixed", async () => {
+  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the page does not reload and keeps what was typed and where focus was while the machine's state comes from the new layer, and a broken tokens.json shows as an error until it is fixed", async () => {
     const { root, app, tokens } = scratchApp();
     const { createServer } = await import("vite");
     const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
@@ -722,10 +723,30 @@ describe("project CLI", () => {
 
       const loaded = await Promise.all(["src/main.tsx", "src/App.tsx", "src/greeter.vibe"].map((module) => fetch(new URL(module, url))));
       expect(loaded.map((response) => response.status)).toEqual([200, 200, 200]);
-      const rewired = nextHmrMessage(socket, (message) => message.type === "full-reload" || message.updates?.some((update) => update.path === "/src/main.tsx") === true);
-      fs.appendFileSync(path.join(app, "src/greeter.vibe"), "\n");
-      expect((await rewired).updates?.filter((update) => update.path.endsWith(".tsx")).map((update) => `${update.path} takes ${update.acceptedPath ?? ""}`).sort())
-        .toEqual(["/src/App.tsx takes /src/App.tsx", "/src/main.tsx takes /src/greeter.vibe"]);
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage();
+        await page.goto(url);
+        const named = page.getByLabel("Name");
+        const greetings = () => page.getByLabel("Greetings").textContent();
+        await named.fill("Ada");
+        await page.getByRole("button", { name: "Greet" }).click();
+        await expect.poll(greetings, { timeout: 10_000 }).toBe("1");
+        await named.fill("Grace");
+        await page.evaluate(() => Object.assign(window, { typedInto: document.activeElement }));
+        const greeter = path.join(app, "src/greeter.vibe");
+        const rewired = nextHmrMessage(socket, (message) => message.type === "full-reload" || message.updates?.some((update) => update.path === "/src/main.tsx") === true);
+        fs.writeFileSync(greeter, fs.readFileSync(greeter, "utf8").replace('stored("greeter")', 'stored("greeted")'));
+        expect((await rewired).updates?.filter((update) => update.path.endsWith(".tsx")).map((update) => `${update.path} takes ${update.acceptedPath ?? ""}`).sort())
+          .toEqual(["/src/App.tsx takes /src/App.tsx", "/src/main.tsx takes /src/greeter.vibe"]);
+        await expect.poll(greetings, { timeout: 10_000 }).toBe("0");
+        expect(await page.evaluate(() => {
+          const field = document.querySelector<HTMLInputElement>("input[aria-label=Name]");
+          return { kept: "typedInto" in window && window.typedInto === field, typed: field?.value, focused: document.activeElement === field };
+        })).toEqual({ kept: true, typed: "Grace", focused: true });
+      } finally {
+        await browser.close();
+      }
 
       const refused = nextHmrMessage(socket, (message) => message.type === "error");
       fs.writeFileSync(tokens, "{");
