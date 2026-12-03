@@ -11,7 +11,7 @@ import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, forgetOldState, gcDepot, openDepot, upkeep } from "../depot.ts";
-import { afterRun, debt, describeImage, imageName, imageOf, saveDue, saveImage, type ImageDebt, type ImageFacts } from "../image.ts";
+import { afterRun, debt, describeImage, imageName, imageOf, recordImage, saveDue, saveImage, type ImageDebt, type ImageFacts } from "../image.ts";
 import { bootId, judge, keepOn, openJournal, OWED_MS, PREPARE_MS, replaces, stallCpuMs, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { withLock, withLockBy } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, loadMachine, normalizeOrigin } from "../machine.ts";
@@ -2136,7 +2136,14 @@ describe("images", () => {
       stored.splice(0, stored.length, "vs-r");
       clock += 11 * MINUTE;
       expect(greenRun(more)).toEqual({ started: 1, said: [expect.stringContaining("(it was saved by an older vibestack)")] });
-      expect([await save(more), stored, recorded()?.name]).toEqual([expect.objectContaining({ kind: "saved", replaced: "vs-r" }), ["vs-r", imageName("r", clock)], imageName("r", clock)]);
+      const third = imageName("r", clock);
+      expect([await save(more), stored, recorded()?.name]).toEqual([expect.objectContaining({ kind: "saved", replaced: "vs-r" }), ["vs-r", third], third]);
+
+      // Undone by recording the kept image again: the next save removes the one the undo replaced, and keeps the undone one.
+      await recordImage("boat", "r", { ...more, name: "vs-r", savedAt: new Date(clock).toISOString() });
+      clock += 7 * HOUR;
+      const fourth = imageName("r", clock);
+      expect([await save(more, true), [...stored].sort()]).toEqual([expect.objectContaining({ kind: "saved", replaced: "vs-r" }), ["vs-r", fourth].sort()]);
     } finally {
       vi.unstubAllEnvs();
     }
