@@ -96,8 +96,11 @@ interface Repo {
   main: string;
   base?: string;
   worktrees: Worktree[];
-  orphans: string[];
+  orphans: Orphan[];
 }
+
+/** A checkout an agent left of a repository that is gone; `nested` names a repository inside it holding work found nowhere else, which keeps it. */
+interface Orphan { path: string; nested?: string; bytes?: number }
 
 /** One class per worktree, protections first. */
 function classify(w: Facts, now: number, idleDays: number): { class: Class; detail?: string } {
@@ -313,6 +316,15 @@ async function nestedWork(worktree: string): Promise<string | undefined> {
   return (await pool(repos, async (repo) => await holdsWork(repo) ? repo : undefined, GIT_INVENTORY_CONCURRENCY)).find(Boolean);
 }
 
+/** The first repository in an orphan holding work found nowhere else; a checkout of a repository that is gone, as the orphan's own are, holds none. */
+async function orphanWork(orphan: string): Promise<string | undefined> {
+  const repos = (await repositoriesUnder(orphan)).filter((repo) => {
+    const gitdir = gitdirOf(repo);
+    return !gitdir || !confirmedMissing(repositoryOf(gitdir));
+  });
+  return (await pool(repos, async (repo) => await holdsWork(repo) ? repo : undefined, GIT_INVENTORY_CONCURRENCY)).find(Boolean);
+}
+
 /** A repository as seen from inside it. */
 interface Place { main: string; common: string; current?: string }
 
@@ -445,12 +457,13 @@ async function inventory(cwd: string, options: { network: boolean; idleDays: num
   }, GIT_INVENTORY_CONCURRENCY);
   const worktrees = await pool(unsizedWorktrees, async (worktree): Promise<Worktree> =>
     options.sized(worktree) && !worktree.missing ? { ...worktree, bytes: await size(worktree.path) } : worktree, DU_CONCURRENCY);
-  let orphans: string[] = [];
+  let orphans: Orphan[] = [];
   if (options.orphans && links.length) {
     const claimed = new Set([...realPaths, ...worktrees.flatMap((w) => w.relink ? [real(w.relink)] : [])]);
     const tops = [...new Set(links.map((link) => link.top))].filter((top) => !within(main, top));
-    orphans = tops.filter((top) => links.filter((link) => link.top === top)
+    const gone = tops.filter((top) => links.filter((link) => link.top === top)
       .every(({ dir, gitdir }) => gitdir !== undefined && confirmedMissing(repositoryOf(gitdir)) && !claimed.has(real(dir))));
+    orphans = await pool(gone, async (top) => ({ path: top, nested: await orphanWork(top) }), GIT_INVENTORY_CONCURRENCY);
   }
   return { main, base, worktrees, orphans };
 }
@@ -883,21 +896,22 @@ export async function cleanCommand(cwd: string, args: string[]): Promise<number>
   const withMachine = Boolean(flags["--machine"]);
   const repo = await inventory(cwd, { network: true, idleDays: days, sized: (w) => fate(w, idle) === "remove", orphans: true });
   const [left, other, staleCache] = await Promise.all([
-    withOrphans || withMachine ? pool(repo.orphans, async (dir) => ({ path: dir, bytes: await size(dir) }), DU_CONCURRENCY) : repo.orphans.map((dir) => ({ path: dir, bytes: undefined })),
+    withOrphans || withMachine ? pool(repo.orphans, async (o) => ({ ...o, bytes: await size(o.path) }), DU_CONCURRENCY) : repo.orphans,
     withMachine ? machine() : [],
     withMachine ? staleVibestackCache() : [],
   ]);
   const doomed = repo.worktrees.filter((w) => fate(w, idle) === "remove");
+  const loose = withOrphans ? left.filter((o) => !o.nested) : [];
   const relinks = repo.worktrees.flatMap((w) => w.class === "moved" && w.relink ? [w.relink] : []);
   const reclaimable = doomed.reduce((sum, w) => sum + (w.bytes ?? 0), 0)
-    + (withOrphans ? left.reduce((sum, o) => sum + (o.bytes ?? 0), 0) : 0)
+    + loose.reduce((sum, o) => sum + (o.bytes ?? 0), 0)
     + (withMachine ? staleCache.reduce((sum, c) => sum + c.bytes, 0) : 0);
   const report = {
     repo: repo.main,
     base: repo.base,
     applied: Boolean(flags["--apply"]),
     worktrees: repo.worktrees.map((w) => ({ ...row(w), does: fate(w, idle) })),
-    orphans: left.map((o) => ({ ...o, removes: withOrphans })),
+    orphans: left.map((o) => ({ ...o, removes: loose.includes(o) })),
     machine: other,
     ...(withMachine ? { cacheCleanup: staleCache } : {}),
     reclaimable,
@@ -924,7 +938,7 @@ export async function cleanCommand(cwd: string, args: string[]): Promise<number>
     const tip = await git(repo.main, ["rev-parse", "--verify", "-q", `refs/heads/${w.branch}`]);
     if (tip.ok && tip.out.trim() === w.head) await git(repo.main, ["branch", "-D", w.branch]);
   }
-  for (const o of withOrphans ? left : []) {
+  for (const o of loose) {
     try { fs.rmSync(o.path, { recursive: true, force: true }); removed.push(o.path); } catch (e) { failed.push({ path: o.path, error: (e as Error).message }); }
   }
   for (const c of withMachine ? staleCache : []) {
@@ -948,8 +962,6 @@ export async function cleanCommand(cwd: string, args: string[]): Promise<number>
   return failed.length ? 1 : 0;
 }
 
-interface Orphan { path: string; bytes?: number }
-
 function describe(repo: Repo, doomed: Worktree[], left: Orphan[], other: MachineItem[], staleCache: CacheCleanupItem[], options: { idle: boolean; withOrphans: boolean; withMachine: boolean; reclaimable: number }): string {
   const now = Date.now();
   const lines: string[] = [`${tilde(repo.main)}, base ${repo.base ?? "(none found)"}`];
@@ -960,17 +972,20 @@ function describe(repo: Repo, doomed: Worktree[], left: Orphan[], other: Machine
   const kept = new Map<Class, number>();
   for (const w of repo.worktrees) if (!doomed.includes(w) && !named.includes(w.class) && w.class !== "main") kept.set(w.class, (kept.get(w.class) ?? 0) + 1);
   if (kept.size) lines.push("", `keeps: ${[...kept].map(([c, n]) => `${n} ${c}${c === "idle" ? " (--idle removes)" : ""}`).join(", ")}`);
-  if (left.length && left.every((o) => o.bytes !== undefined)) {
-    const total = left.reduce((sum, o) => sum + (o.bytes ?? 0), 0);
-    lines.push("", `orphans, ${formatBytes(total)}${options.withOrphans ? "" : " (--orphans removes)"}:`, table([["size", "path"], ...[...left].sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0)).map((o) => [formatBytes(o.bytes ?? 0), tilde(o.path)])]));
-  } else if (left.length) lines.push("", `${left.length} orphan checkouts under the agents' worktree directories, of repositories no longer at their paths (--orphans sizes and removes them)`);
+  const loose = left.filter((o) => !o.nested);
+  const held = left.flatMap((o) => o.nested ? [[tilde(o.path), tilde(o.nested)]] : []);
+  if (loose.length && loose.every((o) => o.bytes !== undefined)) {
+    const total = loose.reduce((sum, o) => sum + (o.bytes ?? 0), 0);
+    lines.push("", `orphans, ${formatBytes(total)}${options.withOrphans ? "" : " (--orphans removes)"}:`, table([["size", "path"], ...[...loose].sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0)).map((o) => [formatBytes(o.bytes ?? 0), tilde(o.path)])]));
+  } else if (loose.length) lines.push("", `${loose.length} orphan checkouts under the agents' worktree directories, of repositories no longer at their paths (--orphans sizes and removes them)`);
+  if (held.length) lines.push("", "orphans kept, a repository inside holds changes or commits no remote has:", table([["path", "repository"], ...held]));
   if (staleCache.length) {
     const total = staleCache.reduce((sum, c) => sum + c.bytes, 0);
     lines.push("", `stale Vibestack cache entries, ${formatBytes(total)} (--machine --apply removes):`, table([["size", "path", "why"], ...[...staleCache].sort((a, b) => b.bytes - a.bytes).map((c) => [formatBytes(c.bytes), tilde(c.path), c.reason])]));
   }
   if (other.length) lines.push("", "elsewhere on this machine (not removed):", table([["what", "size", "path", "frees it"], ...other.map((m) => [m.label, formatBytes(m.bytes), tilde(m.path), m.free])]));
   else if (!options.withMachine) lines.push("", "--machine also sizes transcripts, agent sessions, emulator and simulator images and caches");
-  const removable = doomed.length || (options.withOrphans && left.length) || (options.withMachine && staleCache.length);
+  const removable = doomed.length || (options.withOrphans && loose.length) || (options.withMachine && staleCache.length);
   lines.push("", removable ? `reclaimable ${formatBytes(options.reclaimable)}: run \`${vibestackCommand("clean --apply")}${options.idle ? " --idle" : ""}${options.withOrphans ? " --orphans" : ""}${options.withMachine && staleCache.length ? " --machine" : ""}\`` : "nothing to remove");
   return lines.join("\n");
 }
