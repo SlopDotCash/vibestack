@@ -23,7 +23,7 @@ import path from "node:path";
 import { adoptImage, boxFacts, seal, sealRequest } from "./adopt.ts";
 import { depotEnv, depotPaths, openDepot, turboCache, upkeep } from "./depot.ts";
 import {
-  BOAT_ON, bootId, buryJob, claimJob, collected, epitaph, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, LISTENER_MS, moveWorktree, openJournal, OWED_MS, PREPARE_MS, readJob, replaces, runs, runsDir,
+  BOAT_ON, bootId, buryJob, claimJob, collected, epitaph, findJob, forgetJob, isLive, jobDir, jobsOf, judge, keepOn, LISTENER_MS, moveWorktree, openJournal, OWED_MS, PREPARE_MS, readJob, runs, runsDir,
   stallCpuMs, stopJob, stopWhy, superseded, sweepJobs, worktreeAt, writeJob,
   type JobInfo, type Journal, type Lifetime, type Replacing, type StopReason, type StopWhy,
 } from "./job.ts";
@@ -101,7 +101,7 @@ const minutes = (ms: number) => Math.round(ms / 60_000);
 const settingOf = (run: RunRequest | null, name: "timeoutMinutes" | "stallMinutes" | "memoryGb") =>
   (run?.script ? `remote.commands.${run.script}.${name}, or remote.${name} for every command,` : `remote.${name}`);
 
-function stopLine(reason: StopReason | StopWhy, run: RunRequest | null): string {
+function stopLine(reason: StopReason | Exclude<StopWhy, "moved">, run: RunRequest | null): string {
   const lifetime = run?.needs.lifetime ?? STARTING;
   const stallMs = lifetime.kind === "result" ? lifetime.stallMs : Infinity;
   switch (reason) {
@@ -116,7 +116,6 @@ function stopLine(reason: StopReason | StopWhy, run: RunRequest | null): string 
       + `a server that should outlive its client is ${run?.script ? `remote.commands.${run.script}.watch` : "a command with `watch`"} in vibestack.json`;
     case "cancelled": return "cancelled by `vibestack-remote cancel`";
     case "superseded": return `stopped: a newer start of \`${run?.argv.join(" ") ?? ""}\` in this worktree replaced it`;
-    case "moved": return "stopped: another command moved this worktree to other files on the box and no client followed this run";
   }
 }
 
@@ -300,7 +299,7 @@ class Session {
    * itself (too long, nothing, a server nobody reaches) is kept for the next client: that explains why there
    * is no result. Any other is forgotten, and its line left for a client that comes back for it.
    */
-  stop(reason: StopReason | StopWhy) {
+  stop(reason: StopReason | Exclude<StopWhy, "moved">) {
     if (this.cancelled || this.servedAt !== null) return;
     const line = stopLine(reason, this.run);
     if (reason !== "ceiling" && reason !== "stalled" && reason !== "preparing" && reason !== "listening") {
@@ -311,12 +310,11 @@ class Session {
     this.cancel();
   }
 
-  /** Another command moved the worktree to other files: a job no client follows is stopped, one that is followed says so once and goes on. */
+  /** Another command moved the worktree to other files: the job says so once and goes on, followed or not. */
   moved() {
-    if (!this.linked) { this.stop("moved"); return; }
     if (this.movedTold || this.cancelled || this.servedAt !== null) return;
     this.movedTold = true;
-    this.say("[remote] another command moved this worktree to other files on the box: this run goes on, on a mix of both\n");
+    this.say("[remote] another command moved this worktree to other files on the box: this run goes on, on a mix of both, and the files it writes are not brought back\n");
   }
 
   /** The box is shutting down under the job: every client is told so, in place of a result, and nothing is kept. */
@@ -1264,31 +1262,19 @@ async function serve(session: Session) {
   let current = run.state;
   const starting: Replacing = { key: run.key, cwd: run.cwd, script: run.script, argv: run.argv, tree: run.tree, kind: run.needs.lifetime.kind };
   const startedAgo = (older: { readonly startedAt: number }) => `started ${minutes(Date.now() - older.startedAt)}m ago`;
-  /**
-   * Moves the worktree to a laptop state and records it, as one step under the worktree's lock. The checks that ran on
-   * other files with no client are stopped by it: says so, and resolves with them.
-   */
-  const moveTo = async (state: Sha) => {
-    const unfollowed = await withLock(stateDir, async () => {
-      await materialize(run, bare, wt, state);
-      return moveWorktree(run.key, { state, tree: (await git(bare, ["rev-parse", `${state}^{tree}`])).toString().trim(), delivered: run.delivered }, runId);
-    });
-    for (const older of unfollowed) {
-      say(replaces(starting, older.info)
-        ? `[remote] replaced run ${older.runId} (${startedAgo(older)})\n`
-        : `[remote] stopped run ${older.runId} (\`${older.info.argv.join(" ")}\`, ${startedAgo(older)}): this worktree has other files now, and no client followed it\n`);
-    }
-    return unfollowed;
-  };
-  const unfollowed = await moveTo(current);
+  /** Moves the worktree to a laptop state and records it, as one step under the worktree's lock; the checks that ran on other files are told. */
+  const moveTo = (state: Sha) => withLock(stateDir, async () => {
+    await materialize(run, bare, wt, state);
+    moveWorktree(run.key, { state, tree: (await git(bare, ["rev-parse", `${state}^{tree}`])).toString().trim(), delivered: run.delivered }, runId);
+  });
+  await moveTo(current);
   send({ t: "synced", state: current });
   // Setup and the command run the user's code: only for a client that has heard this run.
   await Promise.race([session.confirmed, session.whenCancelled]);
   if (session.cancelled) return stop();
-  const replaced = superseded(runId, starting).filter((older) => !unfollowed.some((gone) => gone.runId === older.runId) && stopJob(older.runId, older.why));
+  const replaced = superseded(runId, starting).filter((older) => stopJob(older.runId, "superseded"));
   for (const older of replaced) say(`[remote] replaced run ${older.runId} (${startedAgo(older)})\n`);
-  const ending = [...unfollowed, ...replaced];
-  for (const deadline = Date.now() + REPLACE_WAIT_MS; Date.now() < deadline && !session.cancelled && ending.some((older) => isLive(older.runId, readJob(older.runId)));) await sleep(200);
+  for (const deadline = Date.now() + REPLACE_WAIT_MS; Date.now() < deadline && !session.cancelled && replaced.some((older) => isLive(older.runId, readJob(older.runId)));) await sleep(200);
   if (session.cancelled) return stop();
   if (down()) return;
 

@@ -587,7 +587,7 @@ describe("run links", () => {
     expect(again.lines).toEqual([{ t: "gone", why: "stopped", detail: "no client for 0 h; stopping it (remote.detachHours in vibestack.json)" }]);
   }, 300_000);
 
-  it("replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files, stops it for any command on other files, and runs a replaced, cancelled or stopped check anew when it is asked for again", async () => {
+  it("replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again", async () => {
     const { dir, home, bare, request } = boxFor("true", [], { "sub/a.txt": "sub\n" });
     const pushed = (branch: string) => {
       execFileSync("git", ["push", "-q", bare, `HEAD:refs/heads/${branch}`], { cwd: dir });
@@ -636,20 +636,21 @@ describe("run links", () => {
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the cancelled check to be forgotten");
     expect(await quick("old-3", { job: jobKey("2") })).toMatchObject({ out: "a\n", joined: false });
 
-    // Any command that moves the worktree to other files ends a check nobody follows: its verdict would be about files it did not start on.
+    // Another command that moves the worktree to other files leaves a check nobody follows running, and tells it so: its verdict
+    // is about a mix of files, so no start joins it, and the same command, whatever the files, runs anew and replaces it.
     await abandoned("old-4");
     const mover = await quick("mover-1", { ...next, argv: ["sh", "-c", "echo other"], job: jobKey("5") });
-    expect(mover).toMatchObject({ out: "other\n", joined: false });
-    expect(mover.said).toMatch(/\[remote\] stopped run old-4 \(`sh -c .*`, started \d+m ago\): this worktree has other files now, and no client followed it/);
-    await until(() => (runsLeft(home).length === 0 ? true : undefined), "the stopped check to be forgotten");
+    expect([mover.out, mover.joined, /(?:replaced|stopped) run/.test(mover.said), owned(home, "old-4")]).toEqual(["other\n", false, false, true]);
     const back = link(home, "old-4", false);
     back.hello(0);
+    await until(() => (text(back.frames(), "err").includes("[remote] another command moved this worktree to other files on the box: this run goes on, on a mix of both") ? true : undefined), "the check to say it was moved");
+    back.child.kill("SIGKILL");
     await back.closed;
-    expect(back.lines).toEqual([{ t: "gone", why: "stopped", detail: "stopped: another command moved this worktree to other files on the box and no client followed this run" }]);
-    expect(await quick("old-5", { job: jobKey("2") })).toMatchObject({ out: "a\n", joined: false });
+    const old5 = await quick("old-5", { job: jobKey("2") });
+    expect([old5.out, old5.joined, old5.said]).toEqual(["a\n", false, expect.stringMatching(/\[remote\] replaced run old-4 \(started \d+m ago\)/)]);
     expect(records(home).map((r) => [r.runId, r.outcome])).toEqual([
       ["same-1", "exited"], ["sub-1", "exited"], ["other-1", "exited"], ["old-1", "cancelled"], ["new-1", "exited"], ["old-2", "cancelled"], ["old-3", "exited"],
-      ["old-4", "cancelled"], ["mover-1", "exited"], ["old-5", "exited"],
+      ["mover-1", "exited"], ["old-4", "cancelled"], ["old-5", "exited"],
     ]);
   }, 300_000);
 
@@ -1333,7 +1334,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     expect(read(dir, "gen/out.txt")).toBe("made\n");
   }, 300_000);
 
-  it("runs a detached check anew, on this worktree's files, once another command has moved the box's copy to other files, whether the check still ran or had finished, and never lands that move here as the check's output", async () => {
+  it("runs a detached check anew, on this worktree's files, once another command has moved the box's copy to other files, which leaves it running, whether the check still ran or had finished, and never lands that move here as the check's output", async () => {
     const { home, dir, client, boxWorktree } = laptopFor({ "src.txt": "baseline\n" });
     const work = "an hour of uncommitted work\n";
     const check = `echo checking; ${GATE}; echo "checked: $(cat src.txt)"`;
@@ -1368,7 +1369,7 @@ cd "${home}" && HOME="${home}" ${boxEnv} exec sh -c "$*"
     git(dir, "stash");
     const onBaseline = client("cat src.txt");
     expect({ code: await onBaseline.code, out: onBaseline.said.out }).toEqual({ code: 0, out: "baseline\n" });
-    expect(onBaseline.said.err).toContain(`stopped run ${first} (`);
+    expect(onBaseline.said.err).not.toContain(`stopped run ${first}`);
     git(dir, "stash", "pop");
     expect(await again(first)).toEqual(fresh);
     expect([read(dir, "src.txt"), git(dir, "stash", "list")]).toEqual([work, ""]);
