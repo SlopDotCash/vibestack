@@ -12,7 +12,7 @@ effect function reopened() {
 }
 
 layer(KeyValueStore.layerMemory)((it) => {
-  // spec/app/index.md, "Story: Say hello"
+  // spec/app/index.md, "Story: Say hello"; spec/app/tally.md, "Story: Count greetings"
   it.effect("Say hello, then open the page again", () => effect {
     provide greeter {
       try typed({ type: "greet", name: "Ada" })

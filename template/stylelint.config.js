@@ -2,6 +2,7 @@ export default {
   extends: ["stylelint-config-standard"],
   ignoreFiles: [
     ".claude/**",
+    ".muse/worktrees/**",
     ".worktrees/**",
     "**/node_modules/**",
     "**/gen/**",

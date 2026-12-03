@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Button, cn, focusRing } from "@repo/ui";
-import { SKILL_URL } from "./links.ts";
+import { ExplainerVideo } from "./ExplainerVideo.tsx";
+import { EXPLAINER_ID, SKILL_URL } from "./links.ts";
 import { SiteHeader } from "./SiteHeader.tsx";
 import { StackFooter } from "./StackFooter.tsx";
 import { StudioWindow } from "./StudioWindow.tsx";
@@ -221,21 +222,8 @@ export function App() {
           <HeroPromptPicker />
         </section>
 
-        <section className="pb-20">
-          <video
-            controls
-            playsInline
-            preload="none"
-            poster="/explainer.jpg"
-            aria-label="Vibestack explained in three minutes"
-            className={cn(
-              focusRing,
-              "aspect-video w-full rounded-xl border border-border bg-card shadow-lg",
-            )}
-          >
-            <source src="/explainer.mp4" type="video/mp4" />
-            <track kind="captions" src="/explainer.vtt" srcLang="en" label="English" />
-          </video>
+        <section id={EXPLAINER_ID} className="scroll-mt-6 pb-20">
+          <ExplainerVideo />
         </section>
 
         <section className="flex flex-col gap-4 pb-20">

@@ -79,7 +79,7 @@
       "outputs": [".cache/eslint"]
     },
     "//#lint:css": {
-      "inputs": ["**/*.css", "!.claude/**", "!.worktrees/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", "!{apps,packages}/**/gen/**", "stylelint.config.js", "package.json", "pnpm-workspace.yaml"],
+      "inputs": ["**/*.css", "!.claude/**", "!.muse/worktrees/**", "!.worktrees/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", "!{apps,packages}/**/gen/**", "stylelint.config.js", "package.json", "pnpm-workspace.yaml"],
       "outputs": [".cache/stylelint"]
     },
     "dev": {

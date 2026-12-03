@@ -126,6 +126,7 @@ function syncFromRepo() {
     [path.join(repoRoot, ".agents/claude-settings.json"), path.join(assetsDir, "claude-settings.json")],
     [path.join(repoRoot, "AGENTS.md"), path.join(assetsDir, "AGENTS.md")],
     [path.join(repoRoot, "SPEC.md"), path.join(assetsDir, "SPEC.md")],
+    [path.join(repoRoot, "template/pnpm-workspace.yaml"), path.join(assetsDir, "pnpm-workspace.yaml")],
     [path.join(repoRoot, "README.md"), path.join(pkgRoot, "README.md")],
     [path.join(repoRoot, "LICENSE"), path.join(pkgRoot, "LICENSE")],
   ]) {

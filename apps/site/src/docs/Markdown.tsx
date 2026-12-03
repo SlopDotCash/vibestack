@@ -1,5 +1,6 @@
 /* eslint-disable @eslint-react/no-array-index-key -- Markdown is parsed once and never reorders, so a node's position is its identity. */
 import { cn, focusRing } from "@repo/ui";
+import { ExplainerVideo } from "../ExplainerVideo.tsx";
 import type { Align, Block, Inline } from "./markdown.ts";
 
 const linkClass = cn(focusRing, "rounded-sm text-primary underline underline-offset-4 decoration-primary/40 hover:decoration-primary");
@@ -160,6 +161,8 @@ export function MarkdownBlock({ block }: { readonly block: Block }) {
       );
     case "rule":
       return <hr className="border-border" />;
+    case "explainer":
+      return <ExplainerVideo />;
     default: {
       const _exhaustive: never = block;
       return _exhaustive;

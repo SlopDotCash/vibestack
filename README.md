@@ -27,7 +27,7 @@ changed for you to read. [Concepts](#concepts) explains the words if formal
 methods are new to you, [How it works](#how-it-works) walks through it with a
 real example, and [Quickstart](#quickstart) starts a project.
 
-[![Watch Vibestack explained in three minutes](.github/assets/explainer.jpg)](https://vibestack.fun/explainer.mp4)
+[![Watch Vibestack explained in three minutes](.github/assets/explainer.jpg)](https://vibestack.fun/#explainer)
 
 [![Vibestack Studio](.github/assets/studio.png)](https://vibestack.fun)
 
@@ -130,13 +130,50 @@ For desktop app deeplinks (`codex://`, `claude://`, `grokbot://`, `cursor://`) o
 ```bash
 # New project (or scaffold an example: order | dashboard | fullstack | assistant)
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
-cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install-dafny, and offers to start this itself
+cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install (Dafny, Quint's evaluator, Chromium), and offers to start this itself
 
 # Launch Vibestack Studio on any project with spec/
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
 ```
 
-> Packages are distributed as `.tgz` tarballs on [GitHub Releases](https://github.com/lalalune/vibestack/releases) (the unscoped `vibestack` name on npm belongs to an unrelated package).
+> Packages are distributed as `.tgz` tarballs on [GitHub Releases](https://github.com/lalalune/vibestack/releases) (the unscoped `vibestack` name on npm belongs to an unrelated package). pnpm and npx keep what they first downloaded from a `latest` URL and may run it again after a newer release; to run a given release, name its tarball, as in `https://github.com/lalalune/vibestack/releases/download/v<version>/create-vibestack-<version>.tgz`. In a project, `pnpm dev` and `pnpm studio` run the Studio of the release its `vibestack` came from.
+
+### Your first change
+
+Ask your agent for a change in plain words. In the [order example](examples/order/spec/index.md)
+(`create-vibestack my-app --example order`), say you ask:
+
+```text
+A shopper can pay any amount toward a pending order.
+```
+
+Your agent changes the rule *A payment never exceeds the balance* and runs `pnpm check`. Taken
+literally, the request lets a payment run past what is due, which another rule, *The amount paid is
+never negative and never more than is due*, forbids. The check stops there and prints the steps that
+break it, a counterexample:
+
+```text
+✗ always    a reachable state breaks "Story: Check out / The amount paid is never negative and never more than is due" (spec/index.md:105), …
+      initial                        -> {"status":"Draft","units":0,"due":0,"paid":0}
+      addItem{"qty":1,"by":"Shopper"} -> units = 1, due = 5
+      submit{"by":"Shopper"}         -> status = "Pending"
+      pay{"amount":6,"by":"Shopper"} -> paid = 6
+      the last event is "Story: Check out / A payment never exceeds the balance" (spec/index.md:91); its guard canPay let it through
+```
+
+Either the request or the rule has to give way. Your agent keeps the rule and narrows the change to
+any amount up to the balance, and asks you first if you meant to allow paying more than is due. Once
+every stage passes, the check records the rule that moved in `spec/lock.json`:
+
+```text
+✓ review    spec/index.md: recorded as reconciled: Story: Check out / A payment never exceeds the balance
+    spec/index.md:91  Story: Check out / A payment never exceeds the balance
+      recorded: prose changed
+```
+
+Under that, its output prints the rule's prose and Quint in full; `git diff spec/` shows the same
+change. With [`"signOff": true`](#configuration) the check records nothing and waits instead, and
+Studio's **Review** button lists what waits for your `pnpm accept`.
 
 ## The stack
 
@@ -175,7 +212,7 @@ pnpm cli device --android
 
 `pnpm dev` keeps the app on `localhost`. Studio's App drawer finds the app where a dev server of the project answers on this computer (on Vite's ports 5173 to 5192, whoever started it, or where Studio started it), looking when the drawer opens, when Studio starts or stops the app, and when you ask it to look again, and shows how a device opens it: while it answers on the network, as under `pnpm cli device`, its address and a QR code; otherwise the `pnpm cli device` commands for a phone, the iOS Simulator and an Android emulator. While the app is on the network over http, the simulator commands reuse that server; over https they start one of their own on `127.0.0.1`. Studio never puts the app on the network itself.
 
-Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. Started again while that Studio still answers, as by a second `pnpm dev`, it shows and opens that address and starts no second one. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
+Studio prints its address (`studio: http://localhost:4321/…`, or the next free port) and, while it serves, names it in `.studio/serving.json`, where an agent finds it. Started again while that Studio still answers, as by a second `pnpm dev`, it shows and opens that address and starts no second one; the app's Vite server is not reused that way, so a second `pnpm dev` starts another on the next free port. `spec studio --open` opens the browser even when its output is not a terminal, as under `pnpm dev`.
 
 `vibestack-studio` is a standalone package with zero runtime npm dependencies and a prebuilt React UI. Inspect and edit **Stories**, live **Layout** previews, and interactive **States** graphs side by side, run checks, and, with `signOff` on, sign off directly in the browser.
 
@@ -188,7 +225,7 @@ Studio prints its address (`studio: http://localhost:4321/…`, or the next free
 ```bash
 pnpm add -D https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz
 pnpm exec vibestack init
-pnpm exec vibestack doctor --install-dafny
+pnpm exec vibestack doctor --install
 pnpm exec spec new
 pnpm check
 ```
@@ -242,16 +279,16 @@ set `"signOff": true` there to keep signing off each review.
 | --- | --- |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant]` | Scaffolds a clean project from `template/` or a standalone example |
 | `pnpm exec vibestack init [<dir>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository |
-| `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins |
-| `pnpm exec vibestack doctor [--install-dafny]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint, Chromium, and stale worktrees, and installs Dafny 4.11 if missing |
+| `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins, with Effect's own overrides at vibestack's Effect; a workspace root a release before 0.3.3 made gains the template's overrides it lacks, as it does from the `vibestack link` an older release's upgrade runs |
+| `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint and its evaluator, Chromium, and stale worktrees; `--install-dafny` installs Dafny 4.11 if missing, `--install` every tool `pnpm check` runs: Dafny and its Z3, Quint's evaluator from its release, and Chromium with the system libraries it needs. A `!` line is a tool still missing |
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
-| `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes them and relinks worktrees of a moved repository |
+| `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes the merged and pruned ones (idle ones with `--idle`, orphans with `--orphans`, stale Vibestack cache entries with `--machine`, and never a worktree or orphan holding a nested repository's unpushed work) and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
 | `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
-| `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https]` | In a scaffolded app: serves the app on the local network with hot reload and prints its address, on macOS its Bonjour `.local` address too, and a QR code for a phone on the same Wi-Fi; with no network address it serves `127.0.0.1` alone. A server of the same app already on the network is reused, not started twice, and nothing is built; otherwise it builds what the app uses, with `//#gen`, and while it serves, a saved spec regenerates `gen/`. When `adb` is installed it runs `adb reverse`, for the app's port and the local ports its Vite config proxies to, on each attached Android device and each one attached later, and removes those forwards when it stops; with none attached it prints the command. `--ios` opens `http://localhost:<port>/` in an iOS Simulator (the booted one, else Simulator's current device, else the newest iPhone), booting it; `--android` runs `adb reverse` and sends a VIEW intent for that address to the attached emulator or USB phone, else boots the only AVD first; with several to choose from it names them and asks for `--target`. Both need `--host` on loopback, `0.0.0.0` or no `--host`, and refuse `--https`, since a browser already treats `localhost` as secure. Devices boot before anything is built. It never stops a device. Checked in an iOS Simulator and an Android emulator, not on a phone: a saved `.tsx` edit or design token reaches the page as a hot update that keeps what was typed. A saved `.vibe` edit reaches it as a hot update that `src/main.tsx` takes without running again, which neither reloads the page nor loses what was typed; that was checked in desktop Chromium only. `--https` serves over HTTPS, for what a browser allows only on a secure page, with a self-signed certificate that `openssl` makes and `.cache/device-tls/` keeps; a browser warns before it opens the page. Saving the Vite config restarts the server on the same port, still regenerating `gen/`. While it runs, anyone on that network can read the project's files through it; `--host 127.0.0.1` serves the simulators alone, and does not reuse a server that answers on the network: it starts another on the next free port, or refuses the `--port` it was given; `--host 0.0.0.0` prints the network addresses it serves |
+| `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https]` | In a scaffolded app: serves the app on the local network with hot reload and prints its address, on macOS its Bonjour `.local` address too, and a QR code for a phone on the same Wi-Fi; with no network address it serves `127.0.0.1` alone. A server of the same app already on the network is reused, not started twice, and nothing is built; otherwise it builds what the app uses, with `//#gen`, and while it serves, a saved spec regenerates `gen/`. When `adb` is installed it runs `adb reverse`, for the app's port and the local ports its Vite config proxies to, on each attached Android device and each one attached later, and removes those forwards when it stops; with none attached it prints the command. A run that reuses a server forwards only the devices attached then and leaves those forwards in place, so the emulator keeps reaching it; a `pnpm cli device` run that started that server removes them when it stops. `--ios` opens `http://localhost:<port>/` in an iOS Simulator (the booted one, else Simulator's current device, else the newest iPhone), booting it; `--android` runs `adb reverse` and sends a VIEW intent for that address to the attached emulator or USB phone, else boots the only AVD first; with several to choose from it names them and asks for `--target`. Both need `--host` on loopback, `0.0.0.0` or no `--host`, and refuse `--https`, since a browser already treats `localhost` as secure. Devices boot before anything is built. It never stops a device. Checked in an iOS Simulator and an Android emulator, not on a phone: a saved `.tsx` edit or design token reaches the page as a hot update that keeps what was typed. A saved `.vibe` edit reaches it as a hot update that `src/main.tsx` takes without running again, which neither reloads the page nor loses what was typed or where focus was, there and in desktop Chromium; the machine's state is the new layer's, carried over only as far as that layer stores it, as `stored` does in the browser. `--https` serves over HTTPS, for what a browser allows only on a secure page, with a self-signed certificate that `openssl` makes and `.cache/device-tls/` keeps; a browser warns before it opens the page. Saving the Vite config restarts the server on the same port, still regenerating `gen/`. While it runs, anyone on that network can read the project's files through it; `--host 127.0.0.1` serves the simulators alone, and does not reuse a server that answers on the network: it starts another on the next free port, or refuses the `--port` it was given; `--host 0.0.0.0` prints the network addresses it serves |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
-| `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints |
+| `pnpm run deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints; it needs `run`, since `deploy` is also a command of pnpm's own |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check [<dir>] [--json] [--frozen] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, and exploration; `--frozen`, for CI, records nothing and fails where the check would change `spec/lock.json` |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
@@ -379,7 +416,7 @@ The project commits what it needs, never where it runs:
     "outputs": ["gen/**", "**/gen/**"],
     "lazyOutputs": ["gen/traces/**", "**/gen/traces/**"],
     "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "VITEST_MAX_WORKERS=2"],
-    "provision": ["pnpm exec vibestack doctor --install-dafny"],
+    "provision": ["pnpm exec vibestack doctor --install"],
     "start": ["docker compose up -d"]
   }
 }
@@ -392,8 +429,8 @@ one. A plain install step (`pnpm install …`) followed by another step runs aga
 what it installs changes: the lockfiles, manifests, `.npmrc`, pnpmfile and patches among
 `setupInputs`; the steps after it answer for the other inputs. `provision` installs what the box needs: it runs when its commands change, when it
 has not run against the lockfiles among `setupInputs` and the files among
-`provisionInputs` (default `**/vibestack/doctor.ts`, which decides what the Dafny install
-holds), or when a tool it installed is gone, and not again because the box stopped and
+`provisionInputs` (default `**/vibestack/src/doctor.ts`, which decides what
+`doctor --install` installs), or when a tool it installed is gone, and not again because the box stopped and
 resumed. `start` runs once per boot of
 the box in each worktree, after both: the commands that start what the project needs
 running, such as a local database, which no stop survives. An install command (`pnpm
@@ -426,6 +463,39 @@ repository `vsr status`, `vsr runs`, `vsr attach`, `vsr cancel` and `vsr pull` a
 | `gc [--yes]` | deletes sandboxes of removed worktrees; `--yes` also deletes `vs …` sandboxes this machine has no record of |
 
 `VIBESTACK_REMOTE=off` runs one command locally.
+
+### Agents in a cloud container
+
+An agent that itself runs in a cloud container (Claude Code on the web, Codex cloud, a
+devcontainer) has no shims: the container is its box. `CLAUDE.md`, `.claude/skills`, the
+other agents' skill links and the hooks are git-ignored links that `pnpm install` makes
+(`vibestack link`), so the container installs before the agent starts. Paste this as the
+environment's setup script (a devcontainer's `postCreateCommand`):
+
+```bash
+set -e
+nvm install 26 && nvm alias default 26   # or however the image installs Node 26
+npm install -g pnpm@10                   # it switches itself to the version packageManager pins
+pnpm install                             # also runs vibestack link: CLAUDE.md, the skill links, the hooks
+pnpm exec vibestack doctor --install     # Dafny and Z3 (x86_64), Quint's evaluator, Chromium and its libraries
+```
+
+In the vibestack checkout the last line is `node packages/vibestack/src/spec.ts doctor --install`.
+The setup script is the phase with network access, and Codex cloud's agent phase has none by
+default, so nothing `pnpm check` needs is left to download later. It reaches the npm registry
+(or the one `.npmrc` names), `github.com` and `release-assets.githubusercontent.com` (Dafny,
+Quint's evaluator), `cdn.playwright.dev` and `playwright.download.prss.microsoft.com`
+(Chromium) and the distribution's package mirrors (Chromium's libraries, as root or with
+sudo: a sudo that asks for a password asks on the terminal, and with no terminal `doctor`
+names the `sudo` command to run). Add what the project's `remote.setup`, `provision` and `start` run on a box, and set
+its `remote.env` variables as the environment's variables or secrets: no box runs them here.
+Java 17+ is needed only for the optional `quint verify`
+([SPEC.md, "Checking harder"](SPEC.md#checking-harder)), never by `pnpm check`. A fresh
+container has no Turbo or spec cache, so its first `pnpm check` runs everything. Where the
+agent's phase has network, a `~/.config/vibestack/turbo-cache.json` the setup script writes
+from a secret shares the Turbo remote cache; give it `apiUrl` and `boxToken` alone, as a box
+receives it, so the container writes only where CI never reads. The [`remote` skill](.agents/skills/remote/SKILL.md#agents-running-in-a-cloud-container)
+says how an agent develops there.
 
 ## Examples
 

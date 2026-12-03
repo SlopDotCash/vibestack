@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { FIGURES } from "../src/docs/figures.tsx";
 import { DOC_PAGES } from "../src/docs/pages.ts";
-import { prerenderDocs, prerenderHome } from "../src/docs/prerender.tsx";
+import { prerenderDocs, prerenderHome, prerenderNotFound } from "../src/docs/prerender.tsx";
 import { repositoryFileUrl } from "../src/links.ts";
 
 const template = readFileSync(path.resolve(import.meta.dirname, "../index.html"), "utf8");
@@ -57,6 +57,26 @@ describe("a newcomer reads the docs on vibestack.fun", () => {
   it("every diagram shows as a figure, never as its Mermaid source", () => {
     const raw = [...rendered].flatMap(([pagePath, html]) => (/<code>flowchart\b/.test(html) ? [pagePath] : []));
     expect(raw).toEqual([]);
+  });
+
+  it("plays the captioned explainer where the README links it, the home page's own player, and never links the bare video", () => {
+    const captioned = (html: string) => /<video\b[^>]*>[\s\S]*?<track kind="captions" src="\/explainer\.vtt"/.test(html);
+    const home = prerenderHome(template).html;
+    expect({
+      docs: captioned(rendered.get("/docs") ?? ""),
+      home: captioned(home) && ids(home).has("explainer"),
+      bare: [...rendered, ["/", home]].flatMap(([pagePath, html]) => (/href="[^"]*explainer\.mp4"/.test(html) ? [pagePath] : [])),
+    }).toEqual({ docs: true, home: true, bare: [] });
+  });
+
+  it("answers a path it has no page for with a not-found page the client renders afresh", () => {
+    const notFound = prerenderNotFound(template);
+    expect({
+      file: notFound.file,
+      title: /<title>([^<]*)<\/title>/.exec(notFound.html)?.[1],
+      route: /<div id="root" data-route="([^"]+)"/.exec(notFound.html)?.[1],
+      says: notFound.html.includes("Page not found"),
+    }).toEqual({ file: "404.html", title: "Not found · Vibestack", route: "not-found", says: true });
   });
 
   it("renders a single Docs nav per docs page", () => {

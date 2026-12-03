@@ -14,7 +14,7 @@ Website: https://vibestack.fun
 
 - **Node 26+**
 - **pnpm** (`corepack enable` or https://pnpm.io)
-- **Dafny 4.11** (checked and installed automatically by `pnpm exec vibestack doctor --install-dafny`)
+- **Dafny 4.11 and its Z3, Quint's evaluator and Chromium**, which `pnpm check` runs (Chromium for its `explore` stage and the browser tests): `pnpm exec vibestack doctor --install` checks them and installs what is missing
 
 ---
 
@@ -31,11 +31,11 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 > Packages are installed from [GitHub Releases](https://github.com/lalalune/vibestack/releases) `.tgz` tarballs — do not run `pnpm add -D vibestack` or `pnpm create vibestack` against npm (the unscoped `vibestack` npm name belongs to an unrelated package).
 
-3. Enter the project directory and make sure Dafny 4.11 is installed (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor`; `--install-dafny` downloads Dafny only if it is missing):
+3. Enter the project directory and make sure the tools `pnpm check` runs are installed (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor --install`, which downloads Dafny, Quint's evaluator and Chromium only where they are missing):
 
 ```bash
 cd <project-name>
-pnpm exec vibestack doctor --install-dafny
+pnpm exec vibestack doctor --install
 ```
 
 4. Read `AGENTS.md` and `SPEC.md` in full, and follow the skills in `.agents/skills/` (`sync`, `shell`, `prove`, `design`, `alchemy`).
@@ -51,7 +51,7 @@ pnpm check
 ```
 
 8. Never edit `gen/`, `.spec-cache/`, `.studio/`, or `spec/lock.json`, and never weaken or delete a rule to pass checks.
-9. Show the user the app: `pnpm dev` serves Vibestack Studio and the app. While Studio serves, `.studio/serving.json` names its `url`. If that file is missing or its `url` does not answer (`curl -sf <url>`), ask the user whether to start `pnpm dev`; on yes, run it as a background task (Claude Code's `run_in_background`, or your client's equivalent). Give the user Studio's address and the app's: the `Local: http://…` line `pnpm dev` prints, http://localhost:5173 unless that port was taken. Then summarize what the check recorded under `review`. Where the project sets `"signOff": true`, wait for their explicit confirmation before running `pnpm accept`.
+9. Show the user the app: `pnpm dev` serves Vibestack Studio and the app. While Studio serves, `.studio/serving.json` names its `url`. If that file is missing or its `url` does not answer (`curl -sf <url>`), start `pnpm dev` as a background task without asking (Claude Code's `run_in_background`, or your client's equivalent), as `AGENTS.md` says. Skip starting it for pure read-only questions and in a headless or remote environment without a browser, such as a cloud container, where you give no Studio address. Give the user Studio's address and the app's: the `Local: http://…` line `pnpm dev` prints, http://localhost:5173 unless that port was taken. Then summarize what the check recorded under `review`. Where the project sets `"signOff": true`, wait for their explicit confirmation before running `pnpm accept`.
 
 ---
 
@@ -64,7 +64,7 @@ pnpm check
 ```bash
 pnpm add -D https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz
 pnpm exec vibestack init
-pnpm exec vibestack doctor --install-dafny
+pnpm exec vibestack doctor --install
 ```
 
 Optional flags:
@@ -83,7 +83,7 @@ Preview or apply an upgrade to the latest release (updates unmodified managed sk
 ```bash
 pnpm exec vibestack upgrade --dry-run
 pnpm vibestack upgrade
-pnpm exec vibestack doctor --install-dafny
+pnpm exec vibestack doctor --install
 pnpm check
 ```
 
@@ -103,7 +103,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
 ```
 
-Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
+pnpm and npx keep what they first downloaded from a `latest` URL; to run a given release, name its tarball (`https://github.com/lalalune/vibestack/releases/download/v<version>/vibestack-studio-<version>.tgz`). Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio, from the release of the project's `vibestack`, alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
 
 ---
 
@@ -114,13 +114,13 @@ Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio alongsid
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant]` | Scaffolds a new Vibestack project or standalone example |
 | `pnpm add -D https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz && pnpm exec vibestack init` | Non-destructively adds Vibestack to an existing repository |
 | `pnpm vibestack upgrade` | Upgrades Vibestack, refreshes managed agent skills/docs, and aligns pins |
-| `pnpm exec vibestack doctor --install-dafny` | Checks Node 26+, pnpm, Dafny 4.11, Quint, Chromium, and installs Dafny 4.11 if missing |
+| `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint and its evaluator, Chromium, and stale worktrees; `--install-dafny` installs Dafny 4.11 if missing, `--install` every tool `pnpm check` runs: Dafny and its Z3, Quint's evaluator from its release, and Chromium with the system libraries it needs. A `!` line is a tool still missing |
 | `pnpm exec vibestack cache why [--json]` | Says which part of each cache key changed where `check` produced a result again |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
 | `pnpm dev` | Starts Vibestack Studio and every workspace app dev server together, on `localhost` |
-| `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code for a phone on the same Wi-Fi; anyone on that network can read the project's files through it while it runs. `--ios` opens it in the iOS Simulator and `--android` sends an Android emulator a VIEW intent for it through `adb reverse`, booting one when none runs; in a simulator and an emulator, where this was checked, a saved `.tsx` edit or design token is a hot update that keeps what was typed, and a saved `.vibe` edit a hot update that does not reload the page and keeps what was typed and what the app's components hold, which was checked in desktop Chromium only; an Android phone attached over USB reaches it at `localhost` without a flag, and `--https` serves it with a self-signed certificate for a phone; `--ios` and `--android` refuse it, since `localhost` is already secure |
+| `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code for a phone on the same Wi-Fi; anyone on that network can read the project's files through it while it runs. `--ios` opens it in the iOS Simulator and `--android` sends an Android emulator a VIEW intent for it through `adb reverse`, booting one when none runs; in a simulator and an emulator, where this was checked, a saved `.tsx` edit or design token is a hot update that keeps what was typed, and a saved `.vibe` edit a hot update that does not reload the page and keeps what was typed, where focus was and what the app's components hold, while the machine's state is the new layer's, kept as far as that layer stores it; an Android phone attached over USB reaches it at `localhost` without a flag, and `--https` serves it with a self-signed certificate for a phone; `--ios` and `--android` refuse it, since `localhost` is already secure |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
-| `pnpm deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via Alchemy (`pnpm cli deploy`) |
+| `pnpm run deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via Alchemy (`pnpm cli deploy`); it needs `run`, since `deploy` is also a command of pnpm's own |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
 | `pnpm check` | Generates core, simulates traces, runs Dafny/LemmaScript proofs, typechecks, runs tests, conformance, and Bombadil exploration |
 | `pnpm gen` | Regenerates `gen/` only |

@@ -1047,7 +1047,7 @@ describe("run links", () => {
   }, 300_000);
 
   it("runs only the setup steps a worktree has not run, then provision when its commands, a lockfile or a provision input changed, and start once per boot; says once per boot that provision was up to date, after a stop that dropped the box's ~/.cache too; and names the list that failed", async () => {
-    const { home, request, advance, worktree } = boxFor("true", [], { "a.txt": "a\n", "pnpm-lock.yaml": "v1\n", "src/a.ts": "1\n", "tools/vibestack/doctor.ts": "dafny 4.11\n" });
+    const { home, request, advance, worktree } = boxFor("true", [], { "a.txt": "a\n", "pnpm-lock.yaml": "v1\n", "src/a.ts": "1\n", "tools/vibestack/src/doctor.ts": "dafny 4.11\n" });
     const log = path.join(home, "log");
     const says = (word: string) => `echo ${word} >> ${log}`;
     const install = `echo "A $(cat pnpm-lock.yaml)" >> ${log}; ! grep -q bad pnpm-lock.yaml`;
@@ -1068,7 +1068,7 @@ describe("run links", () => {
     await next("setup-3", [install, says("B")], "P2", ["A v1", "B"]);
     state = advance({ "pnpm-lock.yaml": "v2\n" });
     await next("setup-4", [install, says("B")], "P2", ["A v2", "B", "P2"]);
-    state = advance({ "tools/vibestack/doctor.ts": "dafny 4.12\n" });
+    state = advance({ "tools/vibestack/src/doctor.ts": "dafny 4.12\n" });
     expect((await next("setup-5", [install, says("B")], "P2", ["P2"])).phases).toEqual([`provision: ${says("P2")}`]);
     anotherBoot();
     expect((await next("setup-6", [install, says("B")], "P2", ["S"])).phases).toEqual(["provision: up to date", `start: ${says("S")}`]);

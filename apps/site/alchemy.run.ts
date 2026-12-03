@@ -55,7 +55,7 @@ export default Alchemy.Stack(
       assets: {
         directory: assets.directory,
         hash: assets.hash,
-        notFoundHandling: "single-page-application",
+        notFoundHandling: "404-page",
       },
       workersDev: true,
       ...(bindDomain ? { domain: bindDomain } : {}),

@@ -81,7 +81,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       // gen/ and generated/ are written by the tools, so a fresh checkout has none; packages/vibestack/src/gen/ is the translator's source.
       const paths = code.flatMap((span) => [...span.matchAll(/(?<![\w./-])((?:vibestack|docs|packages|apps|template|examples|selftest|\.github|\.agents|\.claude)\/[\w./@-]*)(?![\w<*{…])/g)].map((m) => m[1].replace(/[.:]+$/, "")))
         .filter((file) => !fs.existsSync(path.join(project, file)) && !proposed.includes(file) && !vibestackExports.has(file) && !/^(?!packages\/vibestack\/src\/gen\/).*\/(gen|generated)(\/|$)/.test(file));
-      const commands = code.flatMap((span) => [...span.matchAll(/\bpnpm ([a-z][\w:-]*)/g)].map((m) => m[1])).filter((script) => !scripts.has(script)).map((script) => `pnpm ${script}`);
+      const commands = code.flatMap((span) => [...span.matchAll(/\bpnpm (?:run )?([a-z][\w:-]*)/g)].map((m) => m[1])).filter((script) => !scripts.has(script)).map((script) => `pnpm ${script}`);
       return [...links, ...paths, ...commands].map((what) => `${doc}: ${what}`);
     });
     assert.deepEqual([...new Set(lost)], []);
@@ -92,6 +92,22 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const declared = [...fs.readFileSync(LIB_FILE, "utf8").matchAll(/^\s*(?:ghost )?(?:lemma|function|predicate) (\w+)/gm)].map((m) => m[1]);
     assert.ok(declared.length > 30, "packages/vibestack/src/proof/lib.dfy declares its lemmas one to a line");
     assert.deepEqual(declared.filter((name) => !skill.includes(`\`${name}\``)), []);
+  });
+
+  test("the published SKILL.md starts pnpm dev as AGENTS.md does, in the background without asking and never for a read-only question or a headless environment, and no tracked document calls Studio Vibe Studio", async () => {
+    const says = (file: string) => {
+      const text = read(file).replace(/\s+/g, " ");
+      return {
+        startsUnasked: /start `pnpm dev`[^.]*? as a background task[^.]*? without asking/.test(text),
+        asksFirst: /ask[^.]*? whether to start `pnpm dev`/.test(text),
+        skipsHeadless: /skip[^.]*? read-only questions[^.]*? headless/i.test(text),
+      };
+    };
+    const agreed = { startsUnasked: true, asksFirst: false, skipsHeadless: true };
+    assert.deepEqual({ agents: says("AGENTS.md"), skill: says("apps/site/public/SKILL.md") }, { agents: agreed, skill: agreed });
+    const markdown = (await trackedEntries()).map((entry) => entry.file).filter((file) => file.endsWith(".md") && fs.existsSync(path.join(project, file)));
+    assert.ok(markdown.includes(".agents/skills/make-a-prototype/SKILL.md") && markdown.includes("template/README.md"));
+    assert.deepEqual(markdown.filter((file) => read(file).includes("Vibe Studio")), []);
   });
 
   test("each example pins Effect, VibeLang, Vite and Vitest where the tools do", () => {

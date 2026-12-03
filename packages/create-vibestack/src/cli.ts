@@ -6,6 +6,7 @@ import path from "node:path";
 import readline from "node:readline/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -13,16 +14,23 @@ const execFileAsync = promisify(execFile);
 const EXAMPLES = ["order", "dashboard", "fullstack", "assistant"] as const;
 const MODES = ["vibelang", "typescript", "specs-only"] as const;
 const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
-const STUDIO_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack-studio.tgz`;
 const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
 const DOCS_URL = "https://vibestack.fun/docs";
-const EXPLAINER_URL = "https://vibestack.fun/explainer.mp4";
+const EXPLAINER_URL = "https://vibestack.fun/#explainer";
 const STUDIO_URL = "http://localhost:4321";
 const APP_URL = "http://localhost:5173";
 const THROUGH_SHELL = process.platform === "win32";
+const MIN_NODE = 26;
 
-function defaultVibestackSpec(version: string): string {
-  return `${GITHUB_RELEASES_BASE}/download/v${version}/vibestack-${version}.tgz`;
+/** What installs the tools a first `pnpm check` runs beside the packages: Dafny and its Z3, Quint's evaluator and Chromium. */
+const INSTALL_TOOLS = ["exec", "vibestack", "doctor", "--install"] as const;
+const INSTALL_TOOLS_COMMAND = `pnpm ${INSTALL_TOOLS.join(" ")}`;
+/** What writes the agent instructions, SPEC.md and the managed skills into a new project once its packages are installed. */
+const INIT = ["exec", "vibestack", "init", "--yes"] as const;
+const INIT_COMMAND = `pnpm ${INIT.join(" ")}`;
+
+function releaseTarball(pkg: "vibestack" | "vibestack-studio", version: string): string {
+  return `${GITHUB_RELEASES_BASE}/download/v${version}/${pkg}-${version}.tgz`;
 }
 
 type ExampleName = (typeof EXAMPLES)[number];
@@ -75,7 +83,7 @@ const USAGE = [
   "Options:",
   "  --example <order|dashboard|fullstack|assistant>  Scaffold an official example",
   "  --mode <vibelang|typescript|specs-only>          Write vibestack.json with mode",
-  "  --no-install                                     Skip pnpm install, init, and doctor",
+  "  --no-install                                     Skip pnpm install, init, and doctor --install",
   "  --dev                                            Start pnpm dev (Studio and the app) when done",
   "  --no-dev                                         Do not offer to start pnpm dev",
   "  --vibestack-version <ver|path>                   Pin vibestack version or local path",
@@ -160,7 +168,7 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
   let mode: ProjectMode | undefined;
   let install = true;
   let dev: DevStart = "ask";
-  let vibestackVersion = defaultVibestackSpec(defaultVersion);
+  let vibestackVersion = releaseTarball("vibestack", defaultVersion);
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -231,6 +239,12 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
     dev,
     vibestackVersion,
   };
+}
+
+/** Refuse before writing anything on a Node older than the project's tools need, since its install would fail half done. */
+function refuseOlderNode(version: string): void {
+  if (Number(version.split(".")[0]) >= MIN_NODE) return;
+  throw new Error(`Vibestack needs Node ${MIN_NODE} or later, and this is Node ${version}; nothing was written. Install Node ${MIN_NODE} (for example \`nvm install ${MIN_NODE}\`) and run create-vibestack again.`);
 }
 
 function validateTargetDir(targetDir: string): void {
@@ -482,6 +496,24 @@ function runPnpmAsync(args: readonly string[], cwd: string): Promise<number> {
   });
 }
 
+/** Make the project a git repository, unless it is already inside one or there is no git, so the install's `vibestack link` gives it the worktree hook; whether it made one. */
+function initRepository(targetDir: string): boolean {
+  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: targetDir, stdio: "ignore" });
+  if (inside.error || inside.status === 0) return false;
+  return spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status === 0;
+}
+
+/** Commit the new project, so what the agent and `pnpm check` change next shows in `git diff`. */
+function commitProject(targetDir: string, projectName: string): void {
+  const git = (args: readonly string[]) => spawnSync("git", args, { cwd: targetDir, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
+  const failed = [["add", "--all"], ["commit", "--quiet", "--message", `Create ${projectName} with create-vibestack`]]
+    .map((args) => git(args))
+    .find((result) => result.status !== 0);
+  if (failed) {
+    process.stderr.write(`\nWarning: git could not make the project's first commit: ${failed.stderr.trim()}\nMake it with: git add --all && git commit\n`);
+  }
+}
+
 async function installAndSetup(targetDir: string): Promise<void> {
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
   const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
@@ -491,23 +523,20 @@ async function installAndSetup(targetDir: string): Promise<void> {
     throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
   }
 
-  const initStatus = await runPnpmAsync(["exec", "vibestack", "init", "--yes"], targetDir);
+  const initStatus = await runPnpmAsync(INIT, targetDir);
   if (initStatus !== 0) {
-    throw new Error(`pnpm exec vibestack init --yes exited with status ${initStatus}.`);
+    throw new Error(`${INIT_COMMAND} exited with status ${initStatus}.`);
   }
   const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
-  const [tokensStatus, doctorStatus] = await Promise.all([
+  const [tokensStatus, toolsStatus] = await Promise.all([
     hasTokens ? runPnpmAsync(["--filter", "@repo/design-system", "build"], targetDir) : Promise.resolve(0),
-    runPnpmAsync(["exec", "vibestack", "doctor", "--install-dafny"], targetDir),
+    runPnpmAsync(INSTALL_TOOLS, targetDir),
   ]);
   if (tokensStatus !== 0) {
     throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
   }
-  if (doctorStatus !== 0) {
-    process.stderr.write(
-      `\nWarning: pnpm exec vibestack doctor --install-dafny exited with status ${doctorStatus}.\n`
-      + "Retry later with: pnpm exec vibestack doctor --install-dafny\n",
-    );
+  if (toolsStatus !== 0) {
+    process.stderr.write(`\nWarning: ${INSTALL_TOOLS_COMMAND} exited with status ${toolsStatus}.\nRetry later with: ${INSTALL_TOOLS_COMMAND}\n`);
   }
 }
 
@@ -522,7 +551,10 @@ function devServes(targetDir: string): DevServes {
   return /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio";
 }
 
-const STUDIO_ALONE = `pnpm dlx --package=${STUDIO_LATEST_URL} vibestack-studio`;
+/** The package's root, from `import.meta.url`, which a Node too old to run the tools still has, so the Node check can answer it. */
+const PACKAGE_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const PACKAGE_VERSION = readPackageVersion(PACKAGE_ROOT);
+const STUDIO_ALONE = `pnpm dlx --package=${releaseTarball("vibestack-studio", PACKAGE_VERSION)} vibestack-studio`;
 
 const SERVES: Record<DevServes, { readonly run: string; readonly says: string; readonly starts: string }> = {
   "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).`, starts: "Studio and the app" },
@@ -543,10 +575,13 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     "",
     "Next steps:",
     `  cd ${shellWord(command.targetArg)}`,
-    ...(command.install ? [] : ["  pnpm install"]),
+    ...(command.install ? [] : ["  pnpm install", `  ${INIT_COMMAND}`, `  ${INSTALL_TOOLS_COMMAND}`]),
     `  ${run}`,
     "",
     says,
+    ...(fs.existsSync(path.join(command.targetDir, "packages/cli/src/commands/device.ts"))
+      ? ["pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload."]
+      : []),
     "Studio is where you read and edit the stories, rules and state machines in spec/.",
     "pnpm check verifies the spec, code and tests, and records or asks for your sign-off.",
     `Three-minute video: ${EXPLAINER_URL}`,
@@ -604,28 +639,29 @@ function runDev(targetDir: string): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  const packageRoot = path.resolve(import.meta.dirname, "..");
-  const pkgVersion = readPackageVersion(packageRoot);
-  const command = parseArgs(process.argv.slice(2), process.cwd(), pkgVersion);
+  const command = parseArgs(process.argv.slice(2), process.cwd(), PACKAGE_VERSION);
 
   switch (command.kind) {
     case "help":
       process.stdout.write(USAGE);
       return;
     case "version":
-      process.stdout.write(`${pkgVersion}\n`);
+      process.stdout.write(`${PACKAGE_VERSION}\n`);
       return;
     case "error":
       process.stderr.write(`Error: ${command.message}\n\n${USAGE}`);
       process.exitCode = 1;
       return;
     case "create": {
+      refuseOlderNode(process.versions.node);
       validateTargetDir(command.targetDir);
-      await populateTarget(command.source, packageRoot, pkgVersion, command.targetDir);
+      await populateTarget(command.source, PACKAGE_ROOT, PACKAGE_VERSION, command.targetDir);
       applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
+      const repository = initRepository(command.targetDir);
       if (command.install) {
         await installAndSetup(command.targetDir);
       }
+      if (repository) commitProject(command.targetDir, command.projectName);
       const serves = devServes(command.targetDir);
       printNextSteps(command, serves);
       if (await wantsDev(command, serves)) {

@@ -24,7 +24,7 @@ const SiteWorkerdStack = Alchemy.Stack(
       assets: {
         directory: assets.directory,
         hash: assets.hash,
-        notFoundHandling: "single-page-application",
+        notFoundHandling: "404-page",
       },
       workersDev: true,
     });
@@ -42,7 +42,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(SiteWorkerdStack));
 afterAll(destroy(SiteWorkerdStack));
 
-test("serves the landing page, SKILL.md, the docs routes and SPA fallback in local workerd", Effect.gen(function* () {
+test("serves the landing page, SKILL.md, the docs routes, and a 404 for a path it has no page for, in local workerd", Effect.gen(function* () {
   const outputs = yield* stack;
   expect(outputs?.url).toMatch(/^http:\/\/(?:localhost|127\.0\.0\.1):/);
   const url = outputs?.url;
@@ -50,7 +50,7 @@ test("serves the landing page, SKILL.md, the docs routes and SPA fallback in loc
   const receipt = yield* Effect.promise(() =>
     verifyDeploymentEndpoints(
       url,
-      [...SITE_PROBES, { path: "/unknown-spa-route", expectedStatus: 200, bodyIncludes: ["Vibestack"] }],
+      [...SITE_PROBES, { path: "/unknown-route", expectedStatus: 404, bodyIncludes: ["Page not found"] }],
       { assetHash: outputs.assetHash },
     ),
   );

@@ -23,7 +23,8 @@ declare module "virtual:docs-data" {
         readonly header: readonly (readonly Inline[])[];
         readonly rows: readonly (readonly (readonly Inline[])[])[];
       }
-    | { readonly kind: "rule" };
+    | { readonly kind: "rule" }
+    | { readonly kind: "explainer" };
 
   export interface DocSection {
     readonly slug: string;
