@@ -56,7 +56,10 @@ catalog:
 overrides:
   "@effect/platform-node-shared": 4.1.1
 
-allowBuilds:
-  esbuild: true
-  protobufjs: false
-  workerd: true
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+
+ignoredBuiltDependencies:
+  - dprint
+  - protobufjs
