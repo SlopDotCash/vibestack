@@ -140,6 +140,17 @@ describe("snapshot", () => {
     const snap = await snapshot({ worktree: dir, indexFile: path.join(dir, ".git", "vsr.index") }, opts);
     expect(git(dir, "ls-tree", "-r", "--name-only", snap.commit)).toBe("a.txt");
   });
+
+  it("leaves out untracked nested repositories, with commits or none yet, and keeps the files beside them", async () => {
+    const dir = repo({ "a.txt": "a\n" });
+    write(dir, "artifacts/empty/.keep", "");
+    execFileSync("git", ["init", "-q"], { cwd: path.join(dir, "artifacts/empty") });
+    const full = repo({ "inner.txt": "inner\n" });
+    fs.renameSync(full, path.join(dir, "artifacts/full"));
+    write(dir, "artifacts/notes.txt", "notes\n");
+    const snap = await snapshot({ worktree: dir, indexFile: path.join(dir, ".git", "vsr.index") }, opts);
+    expect(git(dir, "ls-tree", "-r", "--name-only", snap.commit).split("\n")).toEqual(["a.txt", "artifacts/notes.txt"]);
+  });
 });
 
 describe("planDelta", () => {
