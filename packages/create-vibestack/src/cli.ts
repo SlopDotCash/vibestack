@@ -404,17 +404,25 @@ async function downloadExampleFromGitHub(name: ExampleName, version: string, tar
   }
 }
 
+/** The template's files every project takes, an example too: the workflow that runs `pnpm check --frozen` on each push and pull request, and the Node version it sets up. */
+const EVERY_PROJECT_FROM_TEMPLATE = [".github/workflows/check.yml", ".nvmrc"] as const;
+
 async function populateTarget(source: ProjectSource, packageRoot: string, pkgVersion: string, targetDir: string): Promise<void> {
+  const templateDir = resolveTemplateDir(packageRoot);
   if (source.kind === "template") {
-    await copyDirectory(resolveTemplateDir(packageRoot), targetDir, { skipLockfile: false });
+    await copyDirectory(templateDir, targetDir, { skipLockfile: false });
     return;
   }
   const localExampleDir = path.resolve(packageRoot, "..", "..", "examples", source.name);
   if (fs.existsSync(path.join(localExampleDir, "package.json"))) {
     await copyDirectory(localExampleDir, targetDir, { skipLockfile: true });
-    return;
+  } else {
+    await downloadExampleFromGitHub(source.name, pkgVersion, targetDir);
   }
-  await downloadExampleFromGitHub(source.name, pkgVersion, targetDir);
+  for (const file of EVERY_PROJECT_FROM_TEMPLATE) {
+    fs.mkdirSync(path.dirname(path.join(targetDir, file)), { recursive: true });
+    fs.copyFileSync(path.join(templateDir, file), path.join(targetDir, file));
+  }
 }
 
 function isCatalogAllowedVersion(spec: string): boolean {
@@ -518,15 +526,21 @@ async function installAndSetup(targetDir: string): Promise<void> {
   const hasWorkspace = fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"));
   const installArgs = hasWorkspace ? ["install"] : ["install", "--ignore-workspace"];
 
-  const installStatus = await runPnpmAsync(installArgs, targetDir);
-  if (installStatus !== 0) {
-    throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
-  }
+  const install = async (): Promise<void> => {
+    const installStatus = await runPnpmAsync(installArgs, targetDir);
+    if (installStatus !== 0) {
+      throw new Error(`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`);
+    }
+  };
+  const manifest = (): string => fs.readFileSync(path.join(targetDir, "package.json"), "utf8");
 
+  await install();
+  const installedManifest = manifest();
   const initStatus = await runPnpmAsync(INIT, targetDir);
   if (initStatus !== 0) {
     throw new Error(`${INIT_COMMAND} exited with status ${initStatus}.`);
   }
+  if (manifest() !== installedManifest) await install();
   const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
   const [tokensStatus, toolsStatus] = await Promise.all([
     hasTokens ? runPnpmAsync(["--filter", "@repo/design-system", "build"], targetDir) : Promise.resolve(0),
@@ -567,7 +581,10 @@ function shellWord(word: string): string {
   return /^[\w./:@+-]+$/.test(word) ? word : `"${word}"`;
 }
 
-function printNextSteps(command: CreateCommand, serves: DevServes): void {
+/** What commits the lockfile and agent files the steps after `--no-install` write onto the first commit create-vibestack made: the workflow's `pnpm install --frozen-lockfile` needs the lockfile, and the second `pnpm install` brings it in step with what init adds to package.json. */
+const COMMIT_INSTALL_COMMAND = 'git add --all && git commit -m "Install"';
+
+function printNextSteps(command: CreateCommand, serves: DevServes, repository: boolean): void {
   const { run, says } = SERVES[serves];
   const lines = [
     "",
@@ -575,7 +592,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes): void {
     "",
     "Next steps:",
     `  cd ${shellWord(command.targetArg)}`,
-    ...(command.install ? [] : ["  pnpm install", `  ${INIT_COMMAND}`, `  ${INSTALL_TOOLS_COMMAND}`]),
+    ...(command.install ? [] : ["  pnpm install", `  ${INIT_COMMAND}`, "  pnpm install", `  ${INSTALL_TOOLS_COMMAND}`, ...(repository ? [`  ${COMMIT_INSTALL_COMMAND}`] : [])]),
     `  ${run}`,
     "",
     says,
@@ -663,7 +680,7 @@ async function main(): Promise<void> {
       }
       if (repository) commitProject(command.targetDir, command.projectName);
       const serves = devServes(command.targetDir);
-      printNextSteps(command, serves);
+      printNextSteps(command, serves, repository);
       if (await wantsDev(command, serves)) {
         process.exitCode = await runDev(command.targetDir);
       }

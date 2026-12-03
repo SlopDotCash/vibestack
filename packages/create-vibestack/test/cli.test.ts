@@ -147,7 +147,7 @@ describe.concurrent("create-vibestack CLI", () => {
       },
     });
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
-    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack init --yes\n  pnpm exec vibestack doctor --install\n  pnpm dev\n");
+    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack init --yes\n  pnpm install\n  pnpm exec vibestack doctor --install\n  git add --all && git commit -m \"Install\"\n  pnpm dev\n");
     expect(out).toContain("pnpm dev serves Studio on http://localhost:4321 and the app on http://localhost:5173");
     expect(out).toContain("pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload.");
     expect(out).toContain("https://vibestack.fun/docs");
@@ -190,12 +190,12 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(cwd, "plain-ts-app", "vibestack.json"))).toEqual({ mode: "typescript" });
   }));
 
-  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and makes its first commit outside a repository without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
+  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and makes its first commit outside a repository with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
     const out = await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
     expect(out).toContain(`\n  pnpm dlx --package=https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-studio-${pkgVersion}.tgz vibestack-studio\n`);
-    expect(out).not.toMatch(/releases\/latest|pnpm cli device/);
+    expect(out).not.toMatch(/releases\/latest|pnpm cli device|git commit/);
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
       name: "order-demo",
       devDependencies: { vibestack: `file:${path.join(cwd, "local-vibestack.tgz")}` },
@@ -207,7 +207,7 @@ describe.concurrent("create-vibestack CLI", () => {
     await withTempDir(async (outside) => {
       const vibestack = path.join(repoRoot, "packages/vibestack/src/spec.ts");
       const PATH = stubPnpm(outside, [
-        'if [ "$1" = install ]; then mkdir -p node_modules/.pnpm/effect && echo "export {};" > node_modules/.pnpm/effect/index.js; fi',
+        `if [ "$1" = install ]; then mkdir -p node_modules/.pnpm/effect && echo "export {};" > node_modules/.pnpm/effect/index.js && cp package.json ${shellQuote(path.join(outside, "installed-package.json"))}; fi`,
         `if [ "$1 $2 $3" = "exec vibestack init" ]; then shift 2; exec ${shellQuote(process.execPath)} ${shellQuote(vibestack)} "$@"; fi`,
       ].join("\n"));
       await runNode([cliPath, "installed-order", "--example", "order", "--no-dev"], outside, { PATH });
@@ -216,6 +216,11 @@ describe.concurrent("create-vibestack CLI", () => {
       expect(fs.existsSync(path.join(installed, "node_modules/.pnpm/effect/index.js"))).toBe(true);
       expect(committed.split("\n").filter((file) => file.split("/").includes("node_modules"))).toEqual([]);
       expect([committed.split("\n").includes("spec/index.md"), await commitsIn(installed)]).toEqual([true, ["Create installed-order with create-vibestack"]]);
+      const { stdout: committedManifest } = await execFileAsync("git", ["show", "HEAD:package.json"], { cwd: installed, encoding: "utf8" });
+      expect(fs.readFileSync(path.join(outside, "installed-package.json"), "utf8"), "the last install read the package.json init left, which the committed lockfile follows").toEqual(committedManifest);
+      const fromTemplate = [".github/workflows/check.yml", ".nvmrc"];
+      const committedFromTemplate = await Promise.all(fromTemplate.map(async (file) => (await execFileAsync("git", ["show", `HEAD:${file}`], { cwd: installed, encoding: "utf8" })).stdout));
+      expect(committedFromTemplate).toEqual(fromTemplate.map((file) => fs.readFileSync(path.join(repoRoot, "template", file), "utf8")));
 
       await runNode([cliPath, "uninstalled-order", "--example", "order", "--no-install"], outside, { PATH });
       const uninstalled = path.join(outside, "uninstalled-order");
