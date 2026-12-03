@@ -44,8 +44,6 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     return r?.kind === "rec" ? fields(r).find((x: Json) => x.fieldName === f)?.fieldType : undefined;
   };
   const elem = (t: Json | undefined): Json | undefined => { const r = t && resolve(t); return r?.kind === "list" || r?.kind === "set" ? r.elem : r?.kind === "fun" ? r.res : undefined; };
-  // Types as the spec declares them: an inferred type may have lost the name of a secret type to unification.
-  const result = (d: Json): Json => d.typeAnnotation?.res ?? sig(d).result;
   /** The declared type of a record value: the place it goes into, else the named type with its fields. */
   const declared = (e: Json, slot: Json | undefined) => slot ?? named(inferred(e.id) ?? { kind: "none" }, "rec")?.type ?? inferred(e.id);
 
@@ -109,7 +107,7 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     if (!memo.has(key)) {
       const d = byName.get(fn)!;
       const env = new Map<string, boolean>(d.expr.params.map((p: Json, i: number) => [p.name, args[i] || secret(p.typeAnnotation ?? sig(d).params[i].type)]));
-      memo.set(key, carries(d.expr.expr, env, where(fn), result(d)));
+      memo.set(key, carries(d.expr.expr, env, where(fn), sig(d).result));
     }
     return memo.get(key)!;
   };
@@ -119,8 +117,8 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
   }
   // Each definition on its own, its parameters as secret as their types say.
   for (const d of funs)
-    if (call(d.name, d.expr.params.map(() => false)) && !rules.has(d.name) && !DECLASSIFY.test(d.name) && !secret(result(d)))
-      found.add(`${where(d.name)}: what it returns depends on a secret, but its type ${name(result(d))} is not secret: give it a Secret type, or decide by something public`);
+    if (call(d.name, d.expr.params.map(() => false)) && !rules.has(d.name) && !DECLASSIFY.test(d.name) && !secret(sig(d).result))
+      found.add(`${where(d.name)}: what it returns depends on a secret, but its type ${name(sig(d).result)} is not secret: give it a Secret type, or decide by something public`);
   if (found.size) fail([...found].join("\n"));
 }
 
@@ -170,7 +168,7 @@ export function sealing({ funs, vals, sig, inferred, variants }: Omit<Flow, "whe
     if (own) return a.forEach((x, i) => visit(x, own.expr.params[i]?.typeAnnotation ?? sig(own).params[i]?.type));
     a.forEach((x) => visit(x));
   };
-  for (const d of funs) visit(d.expr.expr, d.typeAnnotation?.res ?? sig(d).result);
+  for (const d of funs) visit(d.expr.expr, sig(d).result);
   for (const v of vals) visit(v.expr, v.typeAnnotation ?? inferred(v.id));
   return { reveal, conceal };
 }

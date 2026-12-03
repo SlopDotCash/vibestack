@@ -258,7 +258,9 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     if (!known) {
       const t = typeOf(d.id);
       const params: Param[] = d.expr.params.map((p: Json, i: number) => ({ name: bind(p.name), type: t.args[i] }));
-      sigCache.set(d, known = { params, result: t.res });
+      // The result a definition declares is its type: Quint infers the type of what the body returns, which for
+      // `pure def declassifyToX(k: SecretKey): str = k` is the secret itself.
+      sigCache.set(d, known = { params, result: d.typeAnnotation?.res ?? t.res });
     }
     return known;
   };

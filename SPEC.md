@@ -356,7 +356,9 @@ becomes one. Generated code alone makes one, from
 what `parseEvent`, `parseState` and the adapter's `decodeEvent`,
 `decodeState`, `receive` and `Schemas.<Type>` decoded, and alone reads one,
 inside the definitions the spec wrote: the `declassify…` functions return
-what they read as public values, and a rule returns only `true` or `false`.
+what they read as public values, of the type each declares even where it
+returns the secret itself (`declassifyToAuthorization(k: SecretApiKey):
+string`), and a rule returns only `true` or `false`.
 `Schemas.SecretCard` decodes a `string` into the brand and encodes the brand
 into itself, never into a `string`, so the shell takes a secret in through
 it: `try Schema.decodeUnknownEffect(Schemas.SecretCard)(typed)`. The lint
