@@ -177,8 +177,10 @@ run installs, builds, tests, Quint and Dafny on a remote box, because this machi
 - Never set \`VIBESTACK_REMOTE=off\`, take \`~/.local/bin\` off PATH, \`unset -f pnpm\`, or call pnpm or a
   \`node_modules/.bin\` tool by its path to build, test, check or prove here, and never write such a
   workaround into a prompt, brief or note for other agents. Prepend to PATH; never replace it.
-- \`[remote]\` lines are the runner's. Exit 75 means the run goes on, or did not start: run the same
-  command again (or \`vsr attach\`) until it returns the command's own exit code.
+- \`[remote]\` lines are the runner's. Exit 75 after \`[remote] detached\` or \`reconnecting\` means the run
+  goes on: run the same command again (or \`vsr attach\`) until it returns the command's own exit code.
+  Exit 75 after \`no box available\` or another error means it did not run: wait a minute, retry once,
+  then report it with its \`[remote]\` lines (\`vibestack-remote doctor\` says what is wrong).
 - \`[remote] setup step … failed\`, \`setup/provision/start failed\`, \`out of memory\` and \`timed out\` name
   the command or limit to fix in the repository's remote config; report them rather than run here.
   A box still starting or restoring its disk is slow once, not broken.
@@ -190,16 +192,29 @@ ${AGENT_BLOCK_END}`;
 
 export const withAgentBlock = (text: string): string => withBlock(text, AGENT_BLOCK_START, AGENT_BLOCK_END, AGENT_GUIDANCE);
 
-/** Writes the guidance into the global instructions of each agent installed here (Claude Code, Codex, Gemini and Antigravity); says which it changed. */
-function routeAgents(): string[] {
+/** The global instruction file each agent installed here reads: Claude Code's, Codex's (its override when it has one) and Gemini's, which Antigravity shares. */
+function agentInstructions(): string[] {
   const home = os.homedir();
-  const files = [[".claude", "CLAUDE.md"], [".codex", "AGENTS.md"], [".gemini", "GEMINI.md"]]
-    .filter(([dir]) => fs.existsSync(path.join(home, dir!))).map(([dir, name]) => path.join(home, dir!, name!));
-  return files.filter((file) => {
-    const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-    const after = withAgentBlock(before);
-    if (after !== before) fs.writeFileSync(file, after);
-    return after !== before;
+  const codex = process.env.CODEX_HOME || path.join(home, ".codex");
+  return [
+    path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"), "CLAUDE.md"),
+    path.join(codex, fs.existsSync(path.join(codex, "AGENTS.override.md")) ? "AGENTS.override.md" : "AGENTS.md"),
+    path.join(home, ".gemini", "GEMINI.md"),
+  ].filter((file) => fs.existsSync(path.dirname(file)));
+}
+
+/** Writes the guidance into each agent's global instructions; says which it changed, and leaves any it cannot write as they are. */
+function routeAgents(): string[] {
+  return agentInstructions().filter((file) => {
+    try {
+      const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+      const after = withAgentBlock(before);
+      if (after !== before) fs.writeFileSync(file, after);
+      return after !== before;
+    } catch (error) {
+      console.log(`note: could not tell agents through ${file}: ${(error as Error).message}`);
+      return false;
+    }
   });
 }
 

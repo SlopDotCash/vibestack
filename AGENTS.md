@@ -170,9 +170,7 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   it ends.
 - `[remote] setup failed`, `provision failed` or `start failed` means a command of
   `remote.setup`, `provision` or `start` in `vibestack.json` failed: the `[remote]
-  setup:`, `provision:` or `start:` line before its output names the command to fix. A
-  setup step after the first that does not install packages only warns
-  (`[remote] setup step … failed …; the command runs anyway`) and runs again next time.
+  setup:`, `provision:` or `start:` line before its output names the command to fix.
   `[remote] setup ran out of memory` means raise `remote.memoryGb` (setup, provision and
   start run under the project's largest command's limit).
 - `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in

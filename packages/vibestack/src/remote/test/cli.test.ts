@@ -47,7 +47,9 @@ describe("the shim", () => {
       fs.writeFileSync(path.join(shims, "pnpm"), shim, { mode: 0o755 });
       fs.writeFileSync(path.join(real, "pnpm"), `#!/bin/sh\nif [ "$1" = outer ]; then exec env -u VIBESTACK_REMOTE pnpm inner; fi\necho here "$@"\n`, { mode: 0o755 });
       const pnpm = (env: Record<string, string>) => spawnSync(path.join(shims, "pnpm"), ["outer"], { cwd: repo, env: { HOME: home, PATH: `${shims}:${real}:/usr/bin:/bin`, ...env }, encoding: "utf8" }).stdout.trim();
-      expect([pnpm({ VIBESTACK_REMOTE: "off" }), pnpm({})]).toEqual(["here inner", "remote exec pnpm outer"]);
+      const marked = { PATH: `/vibestack-remote-off:${shims}:${real}:/usr/bin:/bin` };
+      expect([pnpm({ VIBESTACK_REMOTE: "off" }), pnpm({}), pnpm(marked), pnpm({ ...marked, VIBESTACK_REMOTE: "on" })])
+        .toEqual(["here inner", "remote exec pnpm outer", "here inner", "remote exec pnpm outer"]);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
