@@ -96,6 +96,14 @@
       "types": "./dist/alchemy.d.ts",
       "default": "./dist/alchemy.js"
     },
+    "./emulate": {
+      "types": "./dist/emulate/index.d.ts",
+      "default": "./dist/emulate/index.js"
+    },
+    "./qa": {
+      "types": "./dist/qa/index.d.ts",
+      "default": "./dist/qa/index.js"
+    },
     "./formal": {
       "types": "./dist/formal.d.ts",
       "default": "./dist/formal.js"

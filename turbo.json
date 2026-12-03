@@ -110,6 +110,8 @@
         "!src/testing/test/**",
         "!src/stories/test/**",
         "!src/design/test/**",
+        "!src/emulate/test/**",
+        "!src/qa/test/**",
         "$TURBO_ROOT$/.agents/skills/**",
         "$TURBO_ROOT$/.agents/claude-settings.json",
         "$TURBO_ROOT$/AGENTS.md",

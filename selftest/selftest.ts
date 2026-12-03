@@ -29,6 +29,7 @@ import { profile } from "../packages/vibestack/src/testing/profile.ts";
 import { generateTests } from "../packages/vibestack/src/testing/generate.ts";
 import { depsInstaller, installChromium } from "../packages/vibestack/src/chromium.ts";
 import { hostedCachedFixture, isolatedInstalls } from "./selftests/install.ts";
+import { verifyEmulateAndQaCli } from "./selftests/emulate-qa.ts";
 import { verifySimulatorParity } from "./selftests/examples.ts";
 import { PACKED, toolShards } from "./selftests/tools.ts";
 import { bigNumberInteger } from "../packages/vibestack/src/gen/types.ts";
@@ -8327,6 +8328,8 @@ await win.close();
     const exploreRes = await runCli(cli, brownfield, "explore");
     assert.equal(exploreRes.status, 0, exploreRes.stdout + exploreRes.stderr);
   });
+
+  test("vibestack emulate and qa CLI commands audit, capture, verify, plan, record, and invalidate cache", verifyEmulateAndQaCli);
 }
 
 const LANES = process.env.CI ? Math.min(4, os.availableParallelism()) : Math.max(4, Math.min(8, os.availableParallelism()));

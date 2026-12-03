@@ -257,6 +257,42 @@ describe("project CLI", () => {
               https: { kind: "boolean", description: "Serve over HTTPS with a self-signed certificate, for what a phone's browser allows only on a secure page" },
             },
           },
+          {
+            name: "emulate",
+            summary: "Audit external services, check emulator verification status, capture real API shapes, or verify parity",
+            usage: "pnpm cli emulate <audit|status|capture|verify> [options] [--json]",
+            flags: {
+              manifest: { kind: "string", description: "Path to emulator manifest (defaults to emulators/manifest.json)" },
+              "strict-verified": { kind: "boolean", description: "Fail status if any emulator is unverified or stale" },
+              service: { kind: "string", description: "Service name for capture or verify" },
+              url: { kind: "string", description: "Live API URL for capture" },
+              method: { kind: "string", description: "HTTP method for capture or verify" },
+              header: { kind: "string", description: "HTTP header in Key: Value format for capture or verify" },
+              body: { kind: "string", description: "JSON or text request body for capture or verify" },
+              out: { kind: "string", description: "Output file path for redacted capture" },
+              capture: { kind: "string", description: "Path to redacted real-API capture file for verify" },
+              "emulator-url": { kind: "string", description: "Local emulator URL for verify" },
+              path: { kind: "string", description: "Request path override on the emulator for verify" },
+              "allow-extra-keys": { kind: "boolean", description: "Allow extra keys in emulator responses during verify" },
+              "ignore-key": { kind: "string", description: "Response key to ignore during shape diffing" },
+            },
+          },
+          {
+            name: "qa",
+            summary: "Plan, run, record, or inspect cached story-driven QA over spec/**/*.md stories",
+            usage: "pnpm cli qa <plan|run|record|status|clean> [options] [--json]",
+            flags: {
+              changed: { kind: "boolean", description: "Scope QA to stories affected by uncommitted or branch changes" },
+              base: { kind: "string", description: "Base git ref for computing changed files" },
+              story: { kind: "string", description: "Filter or select a story by id, slug, or title query" },
+              all: { kind: "boolean", description: "Select every story regardless of changed files" },
+              "no-cache": { kind: "boolean", description: "Run selected story tests without reusing cached QA receipts" },
+              status: { kind: "string", description: "Receipt status (pass or fail) for qa record" },
+              evidence: { kind: "string", description: "Evidence bundle path for qa record" },
+              note: { kind: "string", description: "Short note for qa record" },
+              branch: { kind: "string", description: "Branch name override for QA receipts" },
+            },
+          },
         ],
       },
     });
@@ -817,5 +853,42 @@ describe("project CLI", () => {
     } finally {
       await new Promise<void>((resolve) => { server.close(() => { resolve(); }); });
     }
+  });
+
+  test("emulate and qa delegate to vibestack/emulate and vibestack/qa", async () => {
+    const emulateRes = createRecorder();
+    expect(await runCli({
+      argv: ["emulate", "status", "--json"],
+      commands,
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: emulateRes.io,
+    })).toBe(0);
+    expect(parseJson(emulateRes.out())).toMatchObject({
+      ok: true,
+      command: "emulate",
+      data: {
+        ok: true,
+        summary: { total: 0, verified: 0, unverified: 0, stale: 0 },
+      },
+    });
+
+    const qaRes = createRecorder();
+    expect(await runCli({
+      argv: ["qa", "plan", "--all", "--json"],
+      commands,
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: qaRes.io,
+    })).toBe(0);
+    const qaParsed = parseJson(qaRes.out()) as {
+      readonly ok: boolean;
+      readonly command: string;
+      readonly data: { readonly ok: boolean; readonly summary: { readonly total: number } };
+    };
+    expect(qaParsed.ok).toBe(true);
+    expect(qaParsed.command).toBe("qa");
+    expect(qaParsed.data.ok).toBe(true);
+    expect(qaParsed.data.summary.total).toBeGreaterThan(0);
   });
 });
