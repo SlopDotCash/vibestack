@@ -3910,6 +3910,7 @@ function eachCheckC() {
       "type Terminal = { shown: Geometry, resizes: int }",
       "pure def validGeometry(g: Geometry): bool = g.cols >= 1 and g.cols <= 500 and g.rows >= 1 and g.rows <= 200",
       "pure def validPort(p: int): bool = p > 1024 and p < 65536",
+      "pure def validTags(t: Set[str]): bool = t.size() <= 3",
       "pure val initial: Terminal = { shown: { cols: 80, rows: 24 }, resizes: 0 }",
       "pure def canResize(t: Terminal, wanted: Geometry): bool = validGeometry(wanted)",
       "pure def resize(t: Terminal, wanted: Geometry): Terminal = { shown: wanted, resizes: t.resizes + 1 }",
@@ -3939,6 +3940,7 @@ function eachCheckC() {
     await Promise.all([fits, unfit].map(genAll));
     assert.match(read("gen/terminal.ts", fits), /^export type ValidGeometry = Checked<"terminal\.validGeometry", Geometry>;$/m);
     assert.match(read("gen/terminal.ts", fits), /^export function validGeometry\(g: Geometry\): g is ValidGeometry \{$/m);
+    assert.match(read("gen/terminal.effect.vibe", fits), /^const adapter_schema_ValidTags: .* = \(adapter_codec\.mutable\(adapter_codec\.UniqueArray\(adapter_codec\.String\)\)\.check\(/m);
     await generateTests(fits);
     assert.deepEqual([...read(".cache/generated/tests/gen/terminal.effect.test.ts", fits).matchAll(/schemaTests\("(\w+)"/g)].map((found) => found[1]), ["Geometry", "Terminal", "Event"]);
     const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));

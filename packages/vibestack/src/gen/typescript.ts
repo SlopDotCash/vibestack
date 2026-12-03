@@ -53,7 +53,7 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
   if (!print.proof) out.push(...roles.subsets.map((s) => `${doc(s.predicate)}export type ${s.name} = Extract<${tsType(s.of)}, ${s.held.map((v) => JSON.stringify(v)).join(" | ")}>;`));
   // Only in the code Node runs: the values a predicate `valid<Name>` held of, which it narrows to as a type guard.
   const checked = (name: string) => (print.proof ? undefined : roles.checks.find((c) => c.predicate === name));
-  if (!print.proof) out.push(...roles.checks.map((c) => `${doc(c.predicate)}export type ${c.name} = Checked<${JSON.stringify(`${module}.${c.predicate}`)}, ${tsType(c.of)}>;`));
+  if (!print.proof) out.push(...roles.checks.map((c) => `${doc(c.predicate)}export type ${c.name} = Checked<${JSON.stringify(`${module}.${c.predicate}`)}, ${types.declared(c.of)}>;`));
   if (state) out.push(
     ``,
     `/** One variant per transition in the spec${sender ? `, without \`${SENDER}\`: who sent it is passed beside it` : ""}. */`,

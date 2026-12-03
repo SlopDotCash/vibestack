@@ -379,10 +379,13 @@ guard, that names such a type outside `gen/`, as a generated module or the
 runtime exports it or by another name the file gives it; where the file has
 the program's types, it also refuses one to a type that holds a check in a
 field. The predicate is checked when it runs, never proved of the program:
-what the brand adds is that no path to it skips the predicate. The values
-a predicate rarely holds of are seldom drawn at random, so the generated
-property tests draw none for its Schema, which is the type's own tested
-Schema and the predicate.
+what the brand adds is that no path to it skips the predicate, but for `any`
+and a merge TypeScript types as an intersection: `Object.assign({}, g, { cols: 0 })`,
+or a generic `<A, B>(a: A, b: B) => ({ ...a, ...b })`, keeps the brand of
+what it copied, as it keeps a proof's, and neither the compiler nor the lint
+sees it. The values a predicate rarely holds of are seldom drawn at random,
+so the generated property tests draw none for its Schema, which is the
+type's own tested Schema and the predicate.
 
 ### Kinds and instances
 
