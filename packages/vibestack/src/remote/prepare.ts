@@ -36,6 +36,7 @@ const RESTORE_POLL_MS = 3_000;
 const RESTORE_SAY_MS = 60_000;
 /** Questions to boat in a row that may go unanswered (several runs asking at once) before the restore wait gives up asking. */
 const RESTORE_UNANSWERED = 3;
+const RESTORE_ASK_AGAIN_MS = 1_000;
 
 const digest = (...parts: readonly string[]) => createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -119,8 +120,11 @@ const writeJson = (file: string, value: unknown) => {
   fs.renameSync(`${file}.${process.pid}`, file);
 };
 
-const run = (command: string, args: readonly string[], env?: NodeJS.ProcessEnv, timeout = 10 * 60_000) => new Promise<{ ok: boolean; stdout: string; stderr: string }>((resolve) => {
-  execFile(command, args, { env, timeout, maxBuffer: 1 << 24 }, (error, stdout, stderr) => resolve({ ok: !error, stdout, stderr }));
+const run = (command: string, args: readonly string[], env?: NodeJS.ProcessEnv, timeout = 10 * 60_000) => new Promise<{ ok: boolean; stdout: string; stderr: string; missing: boolean }>((resolve) => {
+  execFile(command, args, { env, timeout, maxBuffer: 1 << 24 }, (error, stdout, stderr) => {
+    const code = (error as { code?: unknown } | null)?.code;
+    resolve({ ok: !error, stdout, stderr, missing: code === "ENOENT" || code === 126 || code === 127 });
+  });
 });
 
 /**
@@ -150,12 +154,12 @@ function uptimeSeconds(): number | null {
 
 /**
  * What `<cli> info self --json` says of this box's disk: whether boat is still copying it in and how far it is, done
- * when its answer says nothing of that (a box not made from a snapshot, an older boat), and null when it did not
- * answer. `known`: the answer this process got from boat moments ago, if any, asked instead.
+ * when its answer says nothing of that (a box not made from a snapshot, an older boat) or it cannot ask (no such
+ * command), and null when it did not answer. `known`: the answer this process got from boat moments ago, if any, asked instead.
  */
 async function restoring(cli = "boat", known: string | null = null): Promise<{ readonly done: boolean; readonly percent: number | null } | null> {
-  const info = known !== null ? { ok: true, stdout: known } : await run(cli, ["info", "self", "--json"], { ...process.env, BOAT_NO_UPDATE: "1" }, 30_000);
-  if (!info.ok) return null;
+  const info = known !== null ? { ok: true, stdout: known, missing: false } : await run(cli, ["info", "self", "--json"], { ...process.env, BOAT_NO_UPDATE: "1" }, 30_000);
+  if (!info.ok) return info.missing ? { done: true, percent: null } : null;
   try {
     const { sandbox } = JSON.parse(info.stdout) as { sandbox?: { hydrated?: unknown; hydration?: { percent?: unknown } | null } };
     if (typeof sandbox?.hydrated !== "boolean") return { done: true, percent: null };
@@ -181,7 +185,7 @@ export async function restored(
   const began = Date.now();
   let known = want.known ?? null;
   let unanswered = 0;
-  for (let saidAt = -Infinity; !stopped; await Promise.race([sleep(pollMs), want.stop])) {
+  for (let saidAt = -Infinity; !stopped; await Promise.race([sleep(unanswered ? Math.min(pollMs, RESTORE_ASK_AGAIN_MS) : pollMs), want.stop])) {
     const disk = await restoring(want.cli, known);
     known = null;
     if (!disk) { if (++unanswered >= RESTORE_UNANSWERED) return; continue; }
