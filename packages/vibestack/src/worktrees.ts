@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { isRecord } from "./config.ts";
 import { onPath, tryLock, writeWhole } from "./run.ts";
-import { AGENT_HOSTS, IN_REPO_WORKTREES, noteCommand, REGISTRY, unlinkWorktreeHook, WORKTREE_DIR, type AgentHost } from "./skill-links.ts";
+import { AGENT_HOSTS, IN_REPO_WORKTREES, noteCommand, REGISTRY, unlinkWorktreeHook, vibestackCommand, WORKTREE_DIR, type AgentHost } from "./skill-links.ts";
 
 /** Who can make a worktree: `gemini` stands for Antigravity and Gemini CLI, `cursor` for Cursor and Grok Build's Agents Window, `droid` for Factory. */
 const AGENTS = ["claude", "codex", "gemini", "grok", "cursor", "droid", "muse", "human", "unknown"] as const;
@@ -489,7 +489,7 @@ function madeBy(where: string, terminal: boolean): Entry["createdBy"] {
 function parseRegistry(file: string): Registry {
   if (!fs.existsSync(file)) return { version: 1, worktrees: {} };
   let raw: unknown;
-  try { raw = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { throw new Error(`${file}: ${(e as Error).message}; fix or delete it, and \`vibestack worktrees\` adopts every worktree again`, { cause: e }); }
+  try { raw = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { throw new Error(`${file}: ${(e as Error).message}; fix or delete it, and \`${vibestackCommand("worktrees")}\` adopts every worktree again`, { cause: e }); }
   if (!isRecord(raw) || raw.version !== 1 || !isRecord(raw.worktrees)) throw new Error(`${file}: expected {"version":1,"worktrees":{…}}`);
   const worktrees: Record<string, Entry> = {};
   for (const [where, value] of Object.entries(raw.worktrees)) {
@@ -971,6 +971,6 @@ function describe(repo: Repo, doomed: Worktree[], left: Orphan[], other: Machine
   if (other.length) lines.push("", "elsewhere on this machine (not removed):", table([["what", "size", "path", "frees it"], ...other.map((m) => [m.label, formatBytes(m.bytes), tilde(m.path), m.free])]));
   else if (!options.withMachine) lines.push("", "--machine also sizes transcripts, agent sessions, emulator and simulator images and caches");
   const removable = doomed.length || (options.withOrphans && left.length) || (options.withMachine && staleCache.length);
-  lines.push("", removable ? `reclaimable ${formatBytes(options.reclaimable)}: run \`vibestack clean --apply${options.idle ? " --idle" : ""}${options.withOrphans ? " --orphans" : ""}${options.withMachine && staleCache.length ? " --machine" : ""}\`` : "nothing to remove");
+  lines.push("", removable ? `reclaimable ${formatBytes(options.reclaimable)}: run \`${vibestackCommand("clean --apply")}${options.idle ? " --idle" : ""}${options.withOrphans ? " --orphans" : ""}${options.withMachine && staleCache.length ? " --machine" : ""}\`` : "nothing to remove");
   return lines.join("\n");
 }

@@ -5,7 +5,7 @@ import path from "node:path";
 import { installChromium, resolveChromiumPath } from "./chromium.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
-import { GENERATED_AGENT_DIRECTORIES, worktreeHookStatus } from "./skill-links.ts";
+import { GENERATED_AGENT_DIRECTORIES, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
 import { readDafnyVersionFast, resolveSolver } from "./toolchain.ts";
 import { fileDigest } from "./util.ts";
 import { formatBytes, staleWorktrees } from "./worktrees.ts";
@@ -201,7 +201,7 @@ async function checkDafny(install: boolean): Promise<DoctorCheck> {
     return {
       name: "dafny",
       status: "fail",
-      detail: `Dafny 4.11 not found on PATH or in ${cachedDafnyDir()} (run \`vibestack doctor --install-dafny\`)`,
+      detail: `Dafny 4.11 not found on PATH or in ${cachedDafnyDir()} (run \`${vibestackCommand("doctor --install-dafny")}\`)`,
     };
   }
   const checked = await readDafnyVersionFast();
@@ -232,7 +232,7 @@ async function checkDafny(install: boolean): Promise<DoctorCheck> {
 async function checkSolver(): Promise<DoctorCheck> {
   const managed = (fs.existsSync(cachedDafnyDir()) ? fs.realpathSync(cachedDafnyDir()) : cachedDafnyDir()) + path.sep;
   return resolveSolver().then(
-    ({ path: chosen, version }) => ({ name: "z3", status: "ok", detail: `${version} (${chosen})${chosen.startsWith(managed) ? "" : `; \`vibestack doctor --install-dafny\` installs the Z3 bundled with Dafny ${DAFNY_VERSION}, which CI proves with`}` }),
+    ({ path: chosen, version }) => ({ name: "z3", status: "ok", detail: `${version} (${chosen})${chosen.startsWith(managed) ? "" : `; \`${vibestackCommand("doctor --install-dafny")}\` installs the Z3 bundled with Dafny ${DAFNY_VERSION}, which CI proves with`}` }),
     (error: Error) => ({ name: "z3", status: "fail", detail: error.message }));
 }
 
@@ -249,7 +249,7 @@ async function checkQuint(root: string, install: boolean): Promise<DoctorCheck> 
     }
   }
   if (!evaluatorIdentity(root)) {
-    return { name: "quint", status: "warn", detail: `CLI found (${quint}), Rust evaluator missing: run \`vibestack doctor --install\`, or the first check downloads it through GitHub's rate-limited API` };
+    return { name: "quint", status: "warn", detail: `CLI found (${quint}), Rust evaluator missing: run \`${vibestackCommand("doctor --install")}\`, or the first check downloads it through GitHub's rate-limited API` };
   }
   return { name: "quint", status: "ok", detail: `CLI and Rust evaluator ready (${quint})` };
 }
@@ -267,13 +267,13 @@ async function checkChromium(root: string, install: boolean): Promise<DoctorChec
     }
   }
   if (exe && fs.existsSync(exe)) return { name: "chromium", status: "ok", detail: exe };
-  return { name: "chromium", status: "warn", detail: "Chromium not installed (optional unless running browser tests/explore; run `vibestack doctor --install`)" };
+  return { name: "chromium", status: "warn", detail: `Chromium not installed (optional unless running browser tests/explore; run \`${vibestackCommand("doctor --install")}\`)` };
 }
 
 function checkSkillLinks(root: string): DoctorCheck {
   const canonical = path.join(root, ".agents/skills");
   if (!fs.existsSync(canonical)) {
-    return { name: "skills", status: "warn", detail: ".agents/skills not present (run `vibestack init`)" };
+    return { name: "skills", status: "warn", detail: `.agents/skills not present (run \`${vibestackCommand("init")}\`)` };
   }
   const missing: string[] = [];
   for (const agent of GENERATED_AGENT_DIRECTORIES) {
@@ -285,7 +285,7 @@ function checkSkillLinks(root: string): DoctorCheck {
     missing.push("CLAUDE.md");
   }
   if (missing.length) {
-    return { name: "skills", status: "warn", detail: `missing links: ${missing.join(", ")} (run \`vibestack link\`)` };
+    return { name: "skills", status: "warn", detail: `missing links: ${missing.join(", ")} (run \`${vibestackCommand("link")}\`)` };
   }
   return { name: "skills", status: "ok", detail: `all ${GENERATED_AGENT_DIRECTORIES.length} agent skill links present` };
 }
@@ -293,7 +293,7 @@ function checkSkillLinks(root: string): DoctorCheck {
 function checkManifest(root: string): DoctorCheck {
   const manifestFile = path.join(root, ".agents/.vibestack-manifest.json");
   if (!fs.existsSync(manifestFile)) {
-    return { name: "manifest", status: "warn", detail: ".agents/.vibestack-manifest.json not present (run `vibestack init` to track managed assets)" };
+    return { name: "manifest", status: "warn", detail: `.agents/.vibestack-manifest.json not present (run \`${vibestackCommand("init")}\` to track managed assets)` };
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(manifestFile, "utf8")) as { version?: string; files?: Record<string, string> };
@@ -369,7 +369,7 @@ async function checkWorktrees(root: string): Promise<DoctorCheck | undefined> {
   const stale = await staleWorktrees(root).catch(() => undefined);
   if (!stale) return undefined;
   return stale.count
-    ? { name: "worktrees", status: "warn", detail: `${stale.count} stale worktrees, ${formatBytes(stale.bytes)} reclaimable (run \`vibestack clean\`)` }
+    ? { name: "worktrees", status: "warn", detail: `${stale.count} stale worktrees, ${formatBytes(stale.bytes)} reclaimable (run \`${vibestackCommand("clean")}\`)` }
     : { name: "worktrees", status: "ok", detail: "none stale" };
 }
 

@@ -3,6 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const SKILL_ROOT = ".agents/skills";
+
+/** A Vibestack command as every hint names it: through pnpm, since a project's `vibestack` is a dependency's bin and not on PATH. */
+export function vibestackCommand(args: string): string {
+  return `pnpm exec vibestack ${args}`;
+}
+
 /** Where `vibestack worktrees add` puts a worktree, under the main worktree's root. */
 export const WORKTREE_DIR = ".worktrees";
 /** The worktree registry, at the main worktree's root and ignored by git. */
@@ -408,13 +414,13 @@ function linkWorktreeHook(project: string): string[] {
 export function worktreeHookStatus(project: string): { ok: boolean; detail: string } | undefined {
   const place = hookPlace(project);
   if (!place) return undefined;
-  if (optedOut(project)) return { ok: true, detail: `off (${OPT_OUT}=false): \`git config --local --unset ${OPT_OUT}\` and \`vibestack link\` turn it on` };
+  if (optedOut(project)) return { ok: true, detail: `off (${OPT_OUT}=false): \`git config --local --unset ${OPT_OUT}\` and \`${vibestackCommand("link")}\` turn it on` };
   const registered = { ok: true, detail: "each `git worktree add` is registered" };
-  const absent = { ok: false, detail: "not installed: run `vibestack link`" };
+  const absent = { ok: false, detail: `not installed: run \`${vibestackCommand("link")}\`` };
   if (!fs.existsSync(place.launcher)) return absent;
   const entry = launcherEntry(place.launcher);
-  if (!entry) return { ok: false, detail: `${place.launcher} runs a Vibestack that is not there: run \`vibestack link\`` };
-  if (!runsHook(entry)) return { ok: false, detail: `${place.launcher} runs a Vibestack without the worktree hook: upgrade or rebuild it in the main worktree and run \`vibestack link\`` };
+  if (!entry) return { ok: false, detail: `${place.launcher} runs a Vibestack that is not there: run \`${vibestackCommand("link")}\`` };
+  if (!runsHook(entry)) return { ok: false, detail: `${place.launcher} runs a Vibestack without the worktree hook: upgrade or rebuild it in the main worktree and run \`${vibestackCommand("link")}\`` };
   if (configHooks(project)) return configHook(project) === POST_CHECKOUT_LINE ? registered : absent;
   const script = ownScript(place);
   if (script) return readText(script) === scriptText(script) ? registered : absent;
@@ -422,7 +428,7 @@ export function worktreeHookStatus(project: string): { ok: boolean; detail: stri
   if (readText(theirs)?.includes(LAUNCHER)) return registered;
   return {
     ok: false,
-    detail: `${place.inside ? `${theirs} is another tool's` : `core.hooksPath is ${place.hooks}`} and git before 2.54 runs no hook beside it: upgrade git and run \`vibestack link\`, or add \`${POST_CHECKOUT_LINE}\` to ${place.inside ? "it" : theirs}`,
+    detail: `${place.inside ? `${theirs} is another tool's` : `core.hooksPath is ${place.hooks}`} and git before 2.54 runs no hook beside it: upgrade git and run \`${vibestackCommand("link")}\`, or add \`${POST_CHECKOUT_LINE}\` to ${place.inside ? "it" : theirs}`,
   };
 }
 
