@@ -567,7 +567,7 @@ async function reconcile(place: Place, change: (registry: Registry, listed: List
   }
 }
 
-/** What else fills a disk where agents work: reported with what frees it, never deleted. */
+/** What else fills a disk where agents work, reported with what frees it; `--machine --apply` deletes only stale Vibestack cache entries, never these. */
 interface MachineItem { label: string; path: string; bytes: number; free: string }
 
 interface CacheCleanupItem { label: string; path: string; bytes: number; reason: string }
@@ -619,6 +619,10 @@ async function machine(): Promise<MachineItem[]> {
     { label: "Codex sessions", path: path.join(home, ".codex", "sessions"), free: "find ~/.codex/sessions -type f -mtime +30 -delete" },
     { label: "Android emulator images", path: path.join(home, ".android", "avd"), free: "avdmanager list avd; avdmanager delete avd -n <name>" },
     { label: "Gradle caches", path: path.join(home, ".gradle", "caches"), free: "rm -rf ~/.gradle/caches (downloaded again by the next build)" },
+    ...(process.platform === "darwin" ? [
+      { label: "iOS Simulator devices", path: path.join(home, "Library", "Developer", "CoreSimulator", "Devices"), free: "xcrun simctl delete unavailable; xcrun simctl list devices, then xcrun simctl erase or delete <name>" },
+      { label: "Xcode DerivedData", path: path.join(home, "Library", "Developer", "Xcode", "DerivedData"), free: "rm -rf ~/Library/Developer/Xcode/DerivedData (rebuilt by the next build)" },
+    ] : []),
     ...(store ? [{ label: "pnpm store", path: store, free: "pnpm store prune" }] : []),
   ].filter((item) => fs.existsSync(item.path));
   return pool(items, async (item) => ({ ...item, bytes: await size(item.path) }), DU_CONCURRENCY);
@@ -965,7 +969,7 @@ function describe(repo: Repo, doomed: Worktree[], left: Orphan[], other: Machine
     lines.push("", `stale Vibestack cache entries, ${formatBytes(total)} (--machine --apply removes):`, table([["size", "path", "why"], ...[...staleCache].sort((a, b) => b.bytes - a.bytes).map((c) => [formatBytes(c.bytes), tilde(c.path), c.reason])]));
   }
   if (other.length) lines.push("", "elsewhere on this machine (not removed):", table([["what", "size", "path", "frees it"], ...other.map((m) => [m.label, formatBytes(m.bytes), tilde(m.path), m.free])]));
-  else if (!options.withMachine) lines.push("", "--machine also sizes transcripts, agent sessions, emulator images and caches");
+  else if (!options.withMachine) lines.push("", "--machine also sizes transcripts, agent sessions, emulator and simulator images and caches");
   const removable = doomed.length || (options.withOrphans && left.length) || (options.withMachine && staleCache.length);
   lines.push("", removable ? `reclaimable ${formatBytes(options.reclaimable)}: run \`vibestack clean --apply${options.idle ? " --idle" : ""}${options.withOrphans ? " --orphans" : ""}${options.withMachine && staleCache.length ? " --machine" : ""}\`` : "nothing to remove");
   return lines.join("\n");
