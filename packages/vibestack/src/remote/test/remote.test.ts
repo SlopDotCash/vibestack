@@ -1250,9 +1250,9 @@ describe("run links", () => {
       for (const file of agentFiles()) write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSync(file, "utf8"));
       write(laptop, path.join(".cache", "vibestack", "remote", "box", `${digest(box)}.json`), JSON.stringify({ agent, homeFiles: digest("") }));
     }
-    const startCli = (args: readonly string[], env: NodeJS.ProcessEnv = {}) => {
+    const startCli = (args: readonly string[], env: NodeJS.ProcessEnv = {}, cwd = dir) => {
       const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), ...args], {
-        cwd: dir, stdio: ["ignore", "pipe", "pipe"],
+        cwd, stdio: ["ignore", "pipe", "pipe"],
         env: { ...process.env, HOME: laptop, XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "", VIBESTACK_REMOTE: "", PATH: `${path.join(laptop, "bin")}:${process.env.PATH}`, ...env },
       });
       const said = { out: "", err: "" };
@@ -1625,11 +1625,11 @@ done
 shift
 cd "${home}" && HOME="${home}" exec sh -c "$*"
 `);
-    const cli = async (args: readonly string[], env: NodeJS.ProcessEnv = {}) => {
-      const run = startCli(args, { VSR_UPLOAD_HISTORY: "", ...env });
+    const cli = async (args: readonly string[], env: NodeJS.ProcessEnv = {}, cwd = dir) => {
+      const run = startCli(args, { VSR_UPLOAD_HISTORY: "", ...env }, cwd);
       return { code: await run.code, ...run.said };
     };
-    return { laptop, home, dir, tool, cli, vsr: (args: readonly string[], env: NodeJS.ProcessEnv = {}) => cli(["exec", "vsr", ...args], env) };
+    return { laptop, home, dir, tool, cli, vsr: (args: readonly string[], env: NodeJS.ProcessEnv = {}, cwd = dir) => cli(["exec", "vsr", ...args], env, cwd) };
   }
 
   it("sets what remote.env sets over the shell's, leaves lazy outputs on the box until vsr pull brings them, never over a file edited here, and asks GitHub for a token only when the box fetches origin", async () => {
@@ -1649,7 +1649,7 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
     expect(first.err).toContain("1 file (1 kB) matching gen/traces/** stayed on the box; `vsr pull` brings them all back");
     expect({ model: here("gen/model.ts"), trace: here("gen/traces/t.json"), gh: read(laptop, "gh-calls") }).toEqual({ model: "model\n", trace: null, gh: "auth token\n" });
 
-    const pulled = await vsr(["pull", "gen/traces/**"]);
+    const pulled = await vsr(["pull", "traces/**"], {}, path.join(dir, "gen"));
     expect({ code: pulled.code, trace: here("gen/traces/t.json") }).toEqual({ code: 0, trace: "trace\n" });
 
     write(dir, "gen/traces/t.json", "mine\n");
