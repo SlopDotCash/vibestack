@@ -464,7 +464,30 @@ const JOIN_TAIL = 400;
 /** How long a client keeps reconnecting to a run that keeps its box on before it leaves the run, which goes on, to a later command. */
 const GIVE_UP_MS = 30 * 60_000;
 
-const ago = (since: number) => `${Math.max(0, Math.round((Date.now() - since) / 60_000))}m`;
+const ago = (since: number, now = Date.now()) => `${Math.max(0, Math.round((now - since) / 60_000))}m`;
+/** Time this machine was awake: it stands still while the laptop sleeps, so an outage is never counted through a sleep. */
+const awake = () => performance.now();
+/** Failed reconnects since this machine last woke, at least, before a client gives up: Wi-Fi takes a while to come back. */
+const GIVE_UP_TRIES = 6;
+
+/** How long the box has been out of reach, in awake time, and how often it failed since this machine last woke. */
+export class Outage {
+  began: number | null = null;
+  private tries = 0;
+  private clocks = { wall: Date.now(), awake: awake() };
+
+  failed() {
+    const slept = Date.now() - this.clocks.wall - (awake() - this.clocks.awake) > 60_000;
+    this.clocks = { wall: Date.now(), awake: awake() };
+    this.tries = slept ? 1 : this.tries + 1;
+    this.began ??= awake();
+  }
+
+  over() { this.began = null; this.tries = 0; }
+  lasted(ms: number) { return this.began !== null && awake() > this.began + ms; }
+  hopeless() { return this.lasted(GIVE_UP_MS) && this.tries >= GIVE_UP_TRIES; }
+  get length() { return ago(this.began ?? awake(), awake()); }
+}
 
 /**
  * One run, over as many ssh links as it takes. Frames to the box are numbered
@@ -519,8 +542,8 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   const whenInterrupted = new Promise<void>((resolve) => {
     interrupt = () => { interrupted = true; link?.kill(); resolve(); };
   });
-  // Per outage: when it began, how many reconnects, when it was last reported and the box last re-acquired.
-  let outage: number | null = null;
+  // Per outage: how long and how many reconnects, when it was last reported and the box last re-acquired.
+  const outage = new Outage();
   let reconnects = 0;
   let toldAt = 0;
   let recoveredAt = 0;
@@ -548,7 +571,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
           // The time to send it counts from the box's request, and only while the box answers: an outage is waited out.
           let until = Date.now() + TRANSFER_MS;
           const deadline = () => {
-            if (outage !== null) until = Date.now() + TRANSFER_MS;
+            if (outage.began !== null) until = Date.now() + TRANSFER_MS;
             return leaving || interrupted ? 0 : until;
           };
           toBox({ t: "pushed", state: frame.state, ref: sent?.box === box ? sent.ref : await retrying(() => push(box, worktree, frame.state), deadline) });
@@ -628,7 +651,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
           if (welcomed) { note("reconnected; the command kept running on the box"); queue(() => forwards.reopen(box)); }
           else if (input) accepted(input);
           welcomed = true;
-          outage = null;
+          outage.over();
           reconnects = 0;
           return;
       }
@@ -719,17 +742,17 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
     if (end.gone) { outcome = { kind: "gone", gone: end.gone }; break; }
     if (!welcomed && end.code === 199 && !end.sawLine) { outcome = { kind: "no-agent" }; break; }
     const detail = end.stderr.trim().split("\n").at(-1) || `ssh exited ${end.code}`;
-    outage ??= Date.now();
-    if (!welcomed && Date.now() > outage + 20_000) { outcome = { kind: "unreachable", detail }; break; }
-    if (welcomed && !over() && !onlyHeartbeat && Date.now() > outage + GIVE_UP_MS) { outcome = { kind: "left", message: `detached: could not reach the box for ${ago(outage)} (${detail}); \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.` }; break; }
+    outage.failed();
+    if (!welcomed && outage.lasted(20_000)) { outcome = { kind: "unreachable", detail }; break; }
+    if (welcomed && !over() && !onlyHeartbeat && outage.hopeless()) { outcome = { kind: "left", message: `detached: could not reach the box for ${outage.length} (${detail}); \`${label}\` keeps running on the box (run ${runId}). Run the same command again to pick it up.` }; break; }
     // With the result here, an undelivered bye only leaves the job for a later run to collect.
-    if (over() && Date.now() > outage + 60_000) break;
+    if (over() && outage.lasted(60_000)) break;
     if (over()) debug("the link closed before bye; reconnecting to release the run");
     else if (reconnects === 0) {
       note(welcomed ? `connection to the box dropped (${detail}); \`${label}\` keeps running there. Reconnecting` : `could not reach the box (${detail}); retrying`);
       toldAt = Date.now();
     } else if (Date.now() - toldAt >= 5 * 60_000) {
-      note(`still disconnected after ${ago(outage)}; nothing is lost`);
+      note(`still disconnected after ${outage.length}; nothing is lost`);
       toldAt = Date.now();
     }
     await Promise.race([sleep(Math.min(10_000, 1000 * 2 ** reconnects++)), whenInterrupted]);
