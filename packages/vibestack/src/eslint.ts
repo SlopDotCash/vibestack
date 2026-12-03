@@ -1524,27 +1524,59 @@ function createMachinePlugin(root?: string) {
       }
       const outside = (node: any, name: string) => report(node, `${name} hands what a secret holds to its sink: only a module named *.egress.ts or *.egress.vibe, which review reads, calls it (${SECRETS_REF}).`)
       const refuse = (node: any, name: string) => report(node, `What ${name} releases goes straight into the call that sends it to its sink: never kept, returned or exported, nor given to a log, String, JSON.stringify or an error (${SECRETS_REF}).`)
-      const unsaid = (call: any) => (call.type === "CallExpression" || call.type === "NewExpression") && UNSAID.test(context.sourceCode.getText(call.callee))
-      const follow = (node: any, name: string, seen: Set<unknown>) => {
+      const dotted = (node: any): string | undefined => {
+        const at = node?.type === "ChainExpression" ? node.expression : node
+        if (at?.type === "Identifier") return at.name
+        const object = at?.type === "MemberExpression" ? dotted(at.object) : undefined
+        const property = object && memberPropName(at)
+        return property && (/^(?:globalThis|window|self)$/.test(object) ? property : `${object}.${property}`)
+      }
+      const says = (node: any): boolean => UNSAID.test(dotted(node) ?? "") || (node?.type === "CallExpression" && unsaid(node))
+      const unsaid = (call: any) => (call.type === "CallExpression" || call.type === "NewExpression") && (says(call.callee) || call.arguments.some((argument: any) => says(argument) && !/Error$/.test(dotted(argument) ?? "")))
+      const helper = (call: any, at: any) => {
+        let scope = call.type === "CallExpression" && call.callee.type === "Identifier" ? context.sourceCode.getScope(call) : undefined
+        while (scope && !scope.set.has(call.callee.name)) scope = scope.upper
+        const def = scope?.set.get(call.callee.name).defs[0]
+        const fn = def?.type === "FunctionName" ? def.node : def?.node.parent?.kind === "const" && /Function/.test(def.node.init?.type) ? def.node.init : undefined
+        if (!fn) return undefined
+        const param = fn.params[call.arguments.indexOf(at)]
+        const own = param?.type === "AssignmentPattern" ? param.left : param
+        return { fn, variable: context.sourceCode.getDeclaredVariables(fn).find((variable: any) => variable.identifiers.includes(own)) }
+      }
+      const inside = (call: any, at: any, name: string, seen: Set<unknown>, back: any, each: (reference: any, seen: Set<unknown>, back: any) => void) => {
+        const local = helper(call, at)
+        if (!local || seen.has(call)) return local
+        if (!local.variable) {
+          refuse(at, name)
+          return local
+        }
+        const within = new Set(seen).add(call)
+        for (const reference of local.variable.references) if (reference.isRead()) each(reference.identifier, within, { fn: local.fn, call, back })
+        return local
+      }
+      const follow = (node: any, name: string, seen: Set<unknown>, back?: any) => {
         for (let at = node; at.parent && !/Function/.test(at.type); at = at.parent)
-          if (at.parent.type === "ThrowStatement" || (unsaid(at.parent) && at.parent.arguments.includes(at))) return refuse(node, name)
+          if (at.parent.type === "ThrowStatement" || (at.parent.type === "YieldExpression" && at.parent.delegate && at.type === "NewExpression") || (unsaid(at.parent) && at.parent.arguments.includes(at))) return refuse(node, name)
         let at = node
         while (CARRIES.has(at.parent?.type) || (["CallExpression", "NewExpression"].includes(at.parent?.type) && at.parent.callee === at)) at = at.parent
         const into = at.parent
-        if ((into?.type === "CallExpression" || into?.type === "NewExpression") && into.arguments.includes(at)) return
+        if ((into?.type === "CallExpression" || into?.type === "NewExpression") && into.arguments.includes(at) && !/^Effect\.succeed\w*$/.test(dotted(into.callee) ?? "")) return void inside(into, at, name, seen, back, (reference, within, next) => follow(reference, name, within, next))
+        const fn = into?.type === "ReturnStatement" ? context.sourceCode.getAncestors(into).findLast((node: any) => /Function/.test(node.type)) : into?.body === at && into
+        if (back && fn === back.fn) return follow(back.call, name, seen, back.back)
         if (into?.type !== "VariableDeclarator" || into.init !== at || into.id.type !== "Identifier" || into.parent?.parent?.type === "ExportNamedDeclaration") return refuse(node, name)
         for (const variable of context.sourceCode.getDeclaredVariables(into)) {
           if (seen.has(variable)) continue
           seen.add(variable)
-          for (const reference of variable.references) if (reference.isRead()) follow(reference.identifier, name, seen)
+          for (const reference of variable.references) if (reference.isRead()) follow(reference.identifier, name, seen, back)
         }
       }
-      const released = (node: any, name: string) => {
+      const released = (node: any, name: string, seen = new Set<unknown>(), back?: any): unknown => {
         if (node.parent?.type === "ImportSpecifier") return node.parent.local.name === name || refuse(node.parent, name)
         const named = node.parent?.type === "MemberExpression" && node.parent.property === node ? node.parent : node
         const call = named.parent
-        if ((call?.type === "CallExpression" && call.callee === named) || (["CallExpression", "NewExpression"].includes(call?.type) && call.arguments.includes(named) && !unsaid(call))) follow(call, name, new Set())
-        else refuse(named, name)
+        if (call?.type === "CallExpression" && call.callee === named) return follow(call, name, seen, back)
+        if (!["CallExpression", "NewExpression"].includes(call?.type) || !call.arguments.includes(named) || unsaid(call)) return refuse(named, name)
+        if (!inside(call, named, name, seen, back, (reference, within, next) => released(reference, name, within, next))) follow(call, name, seen, back)
       }
       const visit = (node: any, name: unknown) => {
         if (typeof name === "string" && RELEASE.test(name)) (EGRESS.test(file) ? released : outside)(node, name)
@@ -1553,6 +1585,9 @@ function createMachinePlugin(root?: string) {
         Identifier: (node: any) => visit(node, node.name),
         Literal(node: any) {
           if ([node.parent?.key, node.parent?.property, node.parent?.imported, node.parent?.local].includes(node)) visit(node, node.value)
+        },
+        TemplateLiteral(node: any) {
+          if ([node.parent?.key, node.parent?.property].includes(node)) visit(node, extractStaticString(node))
         },
       }
     },

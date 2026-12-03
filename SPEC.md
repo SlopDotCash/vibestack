@@ -330,16 +330,20 @@ A secret the outside world must receive whole, such as a key for an
 `declassifyTo<Sink>`, which names that one sink:
 `pure def declassifyToAuthorization(k: SecretApiKey): str = k`. What it
 returns is public only to the model; the lint (`machine/egress`) holds it to
-its sink. Only a module named `*.egress.ts` or `*.egress.vibe`, which review
-reads as it reads a `*.auth.*` module, may name one, and there what it
-returns, directly or through a `const`, goes into the argument of the call
-that sends it, inside a template, a record or a list if it must: it is never
-kept elsewhere, returned, exported or thrown, nor given, even through
-another call, to `console`, `Console`, `Effect.log…`, `Effect.fail…`,
-`Effect.die…`, `Effect.annotate…`, `String`, `JSON.stringify` or an
-`…Error`. It is imported under its own name, and passed bare only as an
-argument, a `release` function another function calls: what that call
-returns is held as the release itself is.
+a call in an egress module, and review reads that the call is its sink. Only
+a module named `*.egress.ts` or `*.egress.vibe`, which review reads as it
+reads a `*.auth.*` module, may name one, and there what it returns, directly
+or through a `const`, goes into the argument of the call that sends it,
+inside a template, a record or a list if it must: it is never kept
+elsewhere, returned (by `return` or `Effect.succeed…`), exported, thrown or
+`yield*`ed in a `new` error, nor given, even through another call, to
+`console`, `Console`, `Effect.log…`, `Effect.fail…`, `Effect.die…`,
+`Effect.annotate…`, `String`, `JSON.stringify` or an `…Error`. A function
+the module declares, with `function` or as a `const`, is followed into:
+what it returns of its argument is held as the argument was.
+It is imported under its own name, and passed bare only as an argument, a
+`release` function another function calls: what that call returns is held
+as the release itself is.
 
 In `gen/<name>.ts` a secret is a brand, `Secret<"<module>.<Type>", <what it
 holds>>` of `gen/_machine.ts`: `type SecretCard = Secret<"index.SecretCard",
