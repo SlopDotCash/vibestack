@@ -16,7 +16,7 @@ const MIN_NODE = 26;
 
 export type ReleasePackage = "vibestack" | "vibestack-studio" | "create-vibestack";
 
-export function latestReleaseTarballUrl(pkg: ReleasePackage): string {
+function latestReleaseTarballUrl(pkg: ReleasePackage): string {
   return `${GITHUB_RELEASES_BASE}/latest/download/${pkg}.tgz`;
 }
 
