@@ -1102,7 +1102,7 @@ describe("run links", () => {
     const tools = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-boat-"));
     dirs.push(tools);
     const restoring = '{"sandbox":{"hydrated":false,"hydration":{"percent":43.5,"phase":"hydrating"}}}';
-    write(tools, "boat", `#!/bin/sh\necho "$*" >> "$HOME/boat-calls"\n[ "$1" = info ] || exit 0\nif [ -f "$HOME/restored" ]; then echo '{"sandbox":{"hydrated":true,"hydration":null}}'; else echo '${restoring}'; fi\n`);
+    write(tools, "boat", `#!/bin/sh\necho "$*" >> "$HOME/boat-calls"\n[ "$1" = info ] || exit 0\nn=$(cat "$HOME/unanswered" 2>/dev/null || echo 0); if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$HOME/unanswered"; exit 1; fi\nif [ -f "$HOME/restored" ]; then echo '{"sandbox":{"hydrated":true,"hydration":null}}'; else echo '${restoring}'; fi\n`);
     fs.chmodSync(path.join(tools, "boat"), 0o755);
     const env = { PATH: `${tools}:${process.env.PATH}` };
     const stayOn = { argv: ["boat", "extend", "self"], everyMs: 60_000, idleMs: 60_000 };
@@ -1117,11 +1117,12 @@ describe("run links", () => {
     await run.closed;
     expect(text(run.frames())).toBe("ran\n");
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit");
-    // A resume can keep the boot while boat copies the disk in again: the next run asks too, and waits again.
+    // A resume can keep the boot while boat copies the disk in again: the next run asks too, and waits again, even when boat, asked by several runs at once, leaves its first questions unanswered.
     fs.rmSync(path.join(home, "restored"));
+    fs.writeFileSync(path.join(home, "unanswered"), "2");
     const again = await startRun(home, "restore-2", { ...request, stayOn, argv: ["sh", "-c", "echo again"], job: jobKey("b") }, true, env);
     await until(() => (text(again.frames(), "err").includes("[remote] the box's disk is still restoring (43%); waiting for it") ? true : undefined), "the box to say its disk is restoring again");
-    expect(again.find("synced")).toBeUndefined();
+    expect([again.find("synced"), fs.readFileSync(path.join(home, "unanswered"), "utf8").trim()]).toEqual([undefined, "0"]);
     fs.writeFileSync(path.join(home, "restored"), "");
     await until(() => again.find("exit"), "the second exit frame");
     again.send({ t: "bye" }, 2);
@@ -2332,7 +2333,10 @@ describe("images", () => {
     const laptop = fs.mkdtempSync("/tmp/vsl-");
     const home = fs.mkdtempSync("/tmp/vsb-");
     dirs.push(laptop, home);
-    const dir = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], provision: [], node: process.versions.node } }) });
+    const made = repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], include: [], provision: [], node: process.versions.node } }) });
+    const dir = `${made}.My_App.JS`;
+    fs.renameSync(made, dir);
+    dirs.push(dir);
     write(dir, ".git/vibestack-remote.json", "{}");
     const config = path.join(laptop, ".config", "vibestack", "remote.json");
     write(laptop, ".config/vibestack/remote.json", JSON.stringify({ defaultProvider: "boat", providers: { boat: { kind: "boat" } }, homeFiles: [] }));
@@ -2379,6 +2383,7 @@ case "$1" in
     echo "{\\"sandbox\\":{\\"id\\":\\"$2\\",\\"state\\":\\"running\\",\\"type\\":\\"large\\",\\"ip\\":\\"127.0.0.1\\"}}" ;;
   snapshot)
     if [ "$2" = rm ]; then rm -f "$state/snaps/$3.tar" "$state/snaps/$3.depot"
+    elif ! printf '%s' "$3" | grep -Eq '^[a-z0-9][a-z0-9-]{0,62}$'; then echo '{"error":"Snapshot names are 1-63 lowercase letters, digits, or dashes, starting with a letter or digit."}'; exit 1
     else tar -cf "$state/snaps/$3.depot" -C "${depot}" . && { tar -cf "$state/snaps/$3.tar" -C "${home}" . 2>/dev/null || true; } && touch "$state/snaps/$3.pending"
     fi ;;
   snapshots)
