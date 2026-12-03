@@ -1,7 +1,7 @@
 // What the generated machines of a package share when its program runs: proof that an event was accepted, the
-// receipts filed from one, and who sent an event. Generation copies it into each package's gen/ as _machine.ts
-// (units.ts), which the package's adapters and its own code import from that gen/ alone, so a proof or a sender belongs
-// to the package that made it. Each is a type with a member, private or protected, of a class this module declares and
+// receipts filed from one, who sent an event, and the brand of a secret the program holds but cannot read. Generation
+// copies it into each package's gen/ as _machine.ts (units.ts), which the package's adapters and its own code import
+// from that gen/ alone, so a proof or a sender belongs to the package that made it. Each is a type with a member, private or protected, of a class this module declares and
 // exports as a type at most, so no other module can write one down, and a copy by a spread does not have it (a proof's
 // is protected, since a declaration file keeps the type of none that is private): a proof comes from `prove`, which
 // generated code alone imports; a receipt from `fileReceipt` or `fileDebt`; a sender from `authenticated`, which the
@@ -9,6 +9,17 @@
 // adds a field to a state.
 declare class Filed { private readonly filed: true }
 declare class SignedIn { private readonly signedIn: true }
+
+/**
+ * A value of the spec's secret type `Name` (a type named `Secret…`), held as a `Plain` the program cannot read: it is
+ * neither that `Plain` nor compared with one, and no value becomes one but through generated code, which makes it
+ * from what `parseEvent`, `parseState` or a Schema decoded. The spec's `declassify…` functions are the one way out.
+ */
+declare class Secret<Name extends string, Plain> { private readonly secret: { readonly name: Name; readonly plain: Plain } }
+export type { Secret };
+
+/** What generated code reads a secret as: what it holds. Any other type is itself. */
+export type Plain<T> = T extends Secret<string, infer P> ? P : T;
 
 /** An event of a machine: a transition's name and what it carries. */
 interface Sent { readonly type: string }
