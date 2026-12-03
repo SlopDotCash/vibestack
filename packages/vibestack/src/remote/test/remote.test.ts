@@ -867,10 +867,10 @@ describe("run links", () => {
     };
   }
 
-  it("leaves lazy outputs on the box, says once what stayed and how to pull it, and hands over on a pull only the ones asked for", async () => {
+  it("leaves lazy outputs on the box, says once what stayed and how to pull it, and hands over on a pull only the ones asked for, also of a lazy glob outside outputs, and takes traces that once came back and are lazy now as not on the laptop", async () => {
     const { home, bare, request } = boxFor("true", [], { ".gitignore": "gen/\ncoverage/\n" });
     const needs = { ...request.needs, lazyOutputs: [...request.needs.lazyOutputs, "coverage/**"] };
-    const run = (runId: string, script: string, delivered: string | null) => finish(home, runId, { ...request, needs, delivered, argv: ["sh", "-c", script] });
+    const run = (runId: string, script: string, delivered: string | null, own = needs) => finish(home, runId, { ...request, needs: own, delivered, argv: ["sh", "-c", script] });
     const changed = (base: string, result: string) => git(bare, "diff", "--name-only", base, result).split("\n").filter(Boolean);
     const stayed = (err: string) => err.split("\n").filter((line) => line.includes("stayed on the box"));
 
@@ -895,6 +895,12 @@ describe("run links", () => {
     expect(all).toMatchObject({ files: 4, names: ["coverage/report.json", "gen/traces/t/1.json", "gen/traces/t/2.json", "gen/traces/t/3.json"] });
     expect(git(bare, "show", `${all.ref}:gen/traces/t/3.json`)).toBe("three");
     expect(pull("gen/model.ts", "a.txt")).toEqual({ files: 0, names: [], ref: undefined });
+
+    const eager = await run("lazy-4", "echo eager > gen/model.ts", third.result!.result, { ...needs, lazyOutputs: ["coverage/**"] });
+    expect(eager.result && changed(eager.result.base, eager.result.result)).toEqual(["gen/model.ts", "gen/traces/t/1.json", "gen/traces/t/2.json", "gen/traces/t/3.json"]);
+    const lazyAgain = await run("lazy-5", "echo lazy > gen/model.ts", eager.result!.result);
+    expect(lazyAgain.result && git(bare, "ls-tree", "-r", "--name-only", lazyAgain.result.base).split("\n").filter((file) => file.startsWith("gen/traces/"))).toEqual([]);
+
   }, 300_000);
 
   it("fetches what origin has from origin, with a token it asks its client for, before it asks the laptop for anything, and not again once it holds it", async () => {
@@ -1564,7 +1570,7 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
   }
 
   it("sets what remote.env sets over the shell's, leaves lazy outputs on the box until vsr pull brings them, never over a file edited here, and asks GitHub for a token only when the box fetches origin", async () => {
-    const { laptop, home, dir, tool, vsr } = laptopWith({ env: ["PINNED=from the project", "PASSED"] }, { ".gitignore": "gen/\n" });
+    const { laptop, home, dir, tool, vsr } = laptopWith({ env: ["PINNED=from the project", "PASSED", "CI=project", "NODE_OPTIONS=--no-warnings"] }, { ".gitignore": "gen/\n" });
     // The box fetches github.com/acme/app from a repository beside it; this machine only reads the URL and its own record of origin's branch.
     const origin = path.join(home, "origin.git");
     execFileSync("git", ["init", "-q", "--bare", origin]);
@@ -1575,8 +1581,8 @@ cd "${home}" && HOME="${home}" exec sh -c "$*"
     tool("gh", 'echo "$*" >> "$HOME/gh-calls"\necho t0k\n');
     const here = (file: string) => (fs.existsSync(path.join(dir, file)) ? read(dir, file) : null);
 
-    const first = await vsr(["sh", "-c", 'echo "$PINNED, $PASSED"; mkdir -p gen/traces; echo model > gen/model.ts; echo trace > gen/traces/t.json'], { PINNED: "from the shell", PASSED: "from the shell" });
-    expect({ code: first.code, out: first.out }).toEqual({ code: 0, out: "from the project, from the shell\n" });
+    const first = await vsr(["sh", "-c", 'echo "$PINNED, $PASSED, $CI, $NODE_OPTIONS"; mkdir -p gen/traces; echo model > gen/model.ts; echo trace > gen/traces/t.json'], { PINNED: "from the shell", PASSED: "from the shell", CI: "shell", NODE_OPTIONS: "--trace-warnings" });
+    expect({ code: first.code, out: first.out }).toEqual({ code: 0, out: "from the project, from the shell, project, --no-warnings\n" });
     expect(first.err).toContain("1 file (1 kB) matching gen/traces/** stayed on the box; `vsr pull` brings them all back");
     expect({ model: here("gen/model.ts"), trace: here("gen/traces/t.json"), gh: read(laptop, "gh-calls") }).toEqual({ model: "model\n", trace: null, gh: "auth token\n" });
 
