@@ -45,6 +45,7 @@ const CLASSES = {
   moved: { does: "repair", why: "moved with its repository; `git worktree repair` relinks it" },
   locked: { does: "keep", why: "locked" },
   holds: { does: "keep", why: "another worktree is inside it, and removing it would delete that one's files" },
+  nested: { does: "keep", why: "a git repository among its ignored files has changes or commits no remote has" },
   offline: { does: "keep", why: "on a disk that is not there now" },
   prunable: { does: "remove", why: "its directory is gone" },
   stranded: { does: "keep", why: "its directory is gone, but its HEAD holds commits no branch, tag or remote has" },
@@ -70,6 +71,7 @@ interface Facts {
   current: boolean;
   locked?: string;
   holds?: string;
+  nested?: string;
   relink?: string;
   missing: boolean;
   offline: boolean;
@@ -104,6 +106,7 @@ function classify(w: Facts, now: number, idleDays: number): { class: Class; deta
   if (w.relink) return { class: "moved", detail: w.relink === w.path ? undefined : `now at ${tilde(w.relink)}` };
   if (w.locked !== undefined) return { class: "locked", detail: w.locked || undefined };
   if (w.holds) return { class: "holds", detail: tilde(w.holds) };
+  if (w.nested) return { class: "nested", detail: tilde(w.nested) };
   if (w.missing && w.offline) return { class: "offline" };
   if (w.missing && w.stranded) return { class: "stranded", detail: `\`git branch <name> ${w.head}\` keeps its ${w.stranded} commit${w.stranded === 1 ? "" : "s"}` };
   if (w.missing) return { class: "prunable" };
@@ -286,6 +289,30 @@ async function integration(main: string, head: string, base: string, baseTree: s
   return undefined;
 }
 
+/** The git repositories in or under `dir`, its symbolic links not followed. */
+async function repositoriesUnder(dir: string): Promise<string[]> {
+  const entries = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => []);
+  const below = await Promise.all(entries.filter((e) => e.isDirectory() && e.name !== ".git").map((e) => repositoriesUnder(path.join(dir, e.name))));
+  return [...(entries.some((e) => e.name === ".git") ? [dir] : []), ...below.flat()];
+}
+
+/** Whether a repository holds work found nowhere else: changes, or commits no remote has; one git cannot read counts. */
+async function holdsWork(repo: string): Promise<boolean> {
+  const [status, unpushed] = await Promise.all([
+    git(repo, ["status", "--porcelain", "--untracked-files=normal"]),
+    git(repo, ["rev-list", "--count", "--all", "--not", "--remotes"]),
+  ]);
+  return !status.ok || status.out.trim() !== "" || !unpushed.ok || unpushed.out.trim() !== "0";
+}
+
+/** The first git repository among a worktree's ignored files that holds work found nowhere else, which removing the worktree would delete. */
+async function nestedWork(worktree: string): Promise<string | undefined> {
+  const ignored = await git(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"]);
+  const dirs = ignored.ok ? ignored.out.split("\0").filter((entry) => entry.endsWith("/")).map((entry) => path.join(worktree, entry)) : [];
+  const repos = (await Promise.all(dirs.map(repositoriesUnder))).flat();
+  return (await pool(repos, async (repo) => await holdsWork(repo) ? repo : undefined, GIT_INVENTORY_CONCURRENCY)).find(Boolean);
+}
+
 /** A repository as seen from inside it. */
 interface Place { main: string; common: string; current?: string }
 
@@ -408,6 +435,10 @@ async function inventory(cwd: string, options: { network: boolean; idleDays: num
     let verdict = classify(facts, now, options.idleDays);
     if (head && base && UNPROTECTED.includes(verdict.class) && !facts.longLived && await worked(main, w.path, w.branch)) {
       facts.integrated = await integration(main, head, base, baseTree, getMerged);
+      verdict = classify(facts, now, options.idleDays);
+    }
+    if (!missing && (CLASSES[verdict.class].does === "remove" || verdict.class === "idle")) {
+      facts.nested = await nestedWork(w.path);
       verdict = classify(facts, now, options.idleDays);
     }
     return { ...facts, ...verdict, entry };
@@ -909,7 +940,7 @@ function describe(repo: Repo, doomed: Worktree[], left: Orphan[], other: Machine
   const now = Date.now();
   const lines: string[] = [`${tilde(repo.main)}, base ${repo.base ?? "(none found)"}`];
   const section = (title: string, worktrees: Worktree[]) => { if (worktrees.length) lines.push("", title, worktreeTable(worktrees, now)); };
-  const named: Class[] = ["moved", "stranded", "gone", "offline"];
+  const named: Class[] = ["moved", "stranded", "nested", "gone", "offline"];
   section("removes:", doomed);
   section("review (`--apply` relinks moved ones with `git worktree repair`):", repo.worktrees.filter((w) => named.includes(w.class)));
   const kept = new Map<Class, number>();
