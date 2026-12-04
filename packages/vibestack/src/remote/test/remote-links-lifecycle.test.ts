@@ -38,7 +38,10 @@ describe("run links: lifecycle", () => {
 
     const pid = await waitFor(failed, "a detached service in the first run", () => {
       const file = path.join(worktree, "service.pid");
-      if (fs.existsSync(file)) return Number(fs.readFileSync(file, "utf8")) || undefined;
+      const value = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
+      if (!value) return undefined;
+      expect(value).toMatch(/^[1-9]\d*$/);
+      return Number(value);
     });
     const cgroup = fs.readFileSync(`/proc/${pid}/cgroup`, "utf8").trim().replace(/^0::/, "");
     expect(cgroup.endsWith(`/vs-${failedId}.scope`)).toBe(true);
