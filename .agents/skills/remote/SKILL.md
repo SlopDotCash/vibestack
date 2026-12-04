@@ -177,7 +177,9 @@ it runs:
 ## Memory
 
 Each run gets a systemd user scope capped at its limit, so one runaway proof
-cannot take down the others. A run is admitted when what is already reserved
+cannot take down the others. When its command exits, the runner stops that
+scope, including detached services, before releasing the memory reservation.
+A run is admitted when what is already reserved
 leaves room; a run alone always starts, and after 10 minutes of waiting it
 starts with what is left, at least 1 GB. A command asking for more than the
 box has runs with the box's limit. `stats` suggests each command's p95 peak
