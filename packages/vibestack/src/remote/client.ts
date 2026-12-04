@@ -1013,7 +1013,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
         // The image is this runner's own business: whatever goes wrong with it, the command's exit code stands.
         try {
           if (result.code === 0 && result.facts) afterRun({ provider, worktree: inv.worktree, facts: result.facts, say: note });
-          if (provider.name === "boat") sweepLater();
+          if (loadMachine().providers[provider.name]?.kind === "boat") sweepLater();
         } catch (error) {
           note(`the repository's image was not checked: ${(error as Error).message.split("\n")[0]}`);
         }

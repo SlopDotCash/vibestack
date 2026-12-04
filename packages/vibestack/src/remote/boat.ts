@@ -411,6 +411,11 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     },
     async stop(id) { await boat(["stop", id, "--yes"]); },
     async destroy(id) { await boat(["delete", id, "--yes"]); },
+    async destroyIfStopped(id) {
+      if (!/^stopped$/i.test(stateOf(await info(id)))) return false;
+      await boat(["delete", id, "--yes"]);
+      return true;
+    },
     images: {
       save: saveSnapshot,
       async remove(snapshot) { await boat(["snapshot", "rm", snapshot], { quiet: true }); },

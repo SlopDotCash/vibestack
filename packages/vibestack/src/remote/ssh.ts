@@ -45,6 +45,8 @@ export interface Provider {
   list(): Promise<BoxStatus[]>;
   stop(name: string): Promise<void>;
   destroy(name: string): Promise<void>;
+  /** Deletes the box only if its provider still reports it stopped; says whether it did. */
+  destroyIfStopped?(name: string): Promise<boolean>;
   /** Null: this provider's boxes are always on and keep their own state, so none starts as a copy of another. */
   readonly images: ImageStore | null;
 }
