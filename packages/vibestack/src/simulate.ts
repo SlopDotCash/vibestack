@@ -70,8 +70,8 @@ function lookupFor(model: Model): ModelLookup {
 }
 
 /** A simulated trace; with opaque functions, from the step that settled their tables (gen/harness.ts), and empty if none did. */
-function readTrace(itf: string, model: Model, witness: boolean, refusal: boolean): Step[] {
-  const states = JSON.parse(itf).states.filter((st: any) => !model.opaques.length || st.settled);
+function readTraceObject(parsed: { states: any[] }, model: Model, witness: boolean, refusal: boolean): Step[] {
+  const states = parsed.states.filter((st: any) => !model.opaques.length || st.settled);
   const { transitions, evals, refusalEvals, laws } = lookupFor(model);
   const read = (type: any, raw: any) => {
     const decoded = model.decode(type, raw);
@@ -105,6 +105,10 @@ function readTrace(itf: string, model: Model, witness: boolean, refusal: boolean
       }])),
     };
   });
+}
+
+function readTrace(itf: string, model: Model, witness: boolean, refusal: boolean): Step[] {
+  return readTraceObject(JSON.parse(itf), model, witness, refusal);
 }
 
 /** Make the generated code's opaque functions answer as the trace's tables do (`opaque` in gen/typescript.ts); returns the domain. */
@@ -220,14 +224,23 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
     const derivedSeed = seedFor(seed, files[main].text, invariant, step, String(samples), String(steps), ...(shards === 1 ? [] : [`${k} of ${shards}`]));
     const args = ["--main", `${model.name}_run`, "--step", step, "--invariant", invariant,
       "--max-samples", String(Math.ceil(sampleLimit / shards)), "--max-steps", String(steps), "--mbt", "--seed", derivedSeed, "--n-threads", "1"];
-    const run = ["run", main, ...args, "--n-traces", String(Math.ceil(traces / shards)), "--out-itf", "{seq}.itf.json"];
+    const traceCount = Math.ceil(traces / shards);
+    const bundleFile = "traces.itf.bundle.json";
+    const simRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", traceCount > 1 ? bundleFile : "{seq}.itf.json"];
+    const cliRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", "{seq}.itf.json"];
     const where = shards === 1 ? dir : `${dir}/${k}`;
-    const evaluated = direct && await simulating(shardMemory.root, () => act(shardMemory, "simulator", run, where, direct));
-    const r = evaluated && (completed(evaluated) || evaluated.stopped) ? evaluated : await simulating(shardMemory.root, () => act(shardMemory, "quint", run, where, files));
+    const evaluated = direct && await simulating(shardMemory.root, () => act(shardMemory, "simulator", simRun, where, direct));
+    const r = evaluated && (completed(evaluated) || evaluated.stopped) ? evaluated : await simulating(shardMemory.root, () => act(shardMemory, "quint", cliRun, where, files));
     const again = `seed ${derivedSeed}; to simulate again: pnpm exec quint run ${reproduceIn}/${main} ${args.join(" ")}`;
     if (r.stopped && found?.signal.aborted && !memory.actionSignal?.aborted) return { broken: false, traces: [] as Step[][], again };
     const broken = violated(r);
     if (broken) found?.abort();
+    const bundled = r.files[bundleFile];
+    if (bundled !== undefined) {
+      const parsed = JSON.parse(bundled) as { states: any[] }[];
+      if ((!r.ok && !broken) || !Array.isArray(parsed) || !parsed.length) throw new Error(`quint run did not complete (${again}):\n${r.out.trim()}`);
+      return { broken, traces: parsed.map((obj) => readTraceObject(obj, model, witness, refusal)).filter((t) => t.length), again };
+    }
     // In the order Quint wrote them, so that the same simulation always gives the traces in the same order.
     const written = Object.keys(r.files).filter((f) => f.endsWith(".itf.json")).sort((x, y) => parseInt(x, 10) - parseInt(y, 10) || x.localeCompare(y));
     // Anything other than "held" or "violated", each with a trace, is Quint failing to run.
@@ -253,7 +266,7 @@ export async function search(harness: Harness, invariant: string, step = "step",
     }
   }
   let run!: Awaited<ReturnType<typeof simulate>>;
-  for (const { steps, budget } of searches) if ((run = await simulate(harness, invariant, 1, budget, step, false, steps, seed)).broken) break;
+  for (const { steps, budget } of searches) if ((run = await simulate(harness, invariant, 1, budget, step, true, steps, seed)).broken) break;
   return run;
 }
 const SEARCHED = `${WITNESS_SAMPLES} traces of ${STEPS} events and longer ones up to ${DEPTHS.at(-1)}`;
@@ -524,21 +537,49 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
       // can, supplies more traces to replay. Each witness search stops at its goal or at a broken rule, whichever
       // comes first (see the harness). All of them finish before anything is reported, failures included.
       // The usual starting states each get a whole bounded interval after them.
-      const sim = await simulate(harness, "inv", model.leadsTo.length ? LASSO_TRACES : REPLAYED, SAMPLES, "step", true, simulationSteps, seed);
-      if (broke([sim])) return { said, tested };
-      const tryGuide = (goal: string, invariant: string) => {
+      const tryGuide = (goal: string, invariant: string, target: Harness | undefined = guided) => {
         const path = model.witness?.paths.get(goal);
-        return guided && path && simulate(guided, invariant, 1, 1, witnessAction(goal), false, path.length + 1 + Number(!!model.opaques.length), seed);
+        return target && path && simulate(target, invariant, 1, 1, witnessAction(goal), false, path.length + 1 + Number(!!model.opaques.length), seed);
       };
-      const [probe, ...searches] = await allDone([
-        simulate(harness, "inv", REPLAYED, COMPARED_SAMPLES, "probe", true, STEPS, seed),
+      const startAux = (targetHarness: Harness, targetGuided: Harness | undefined) => [
+        simulate(targetHarness, "inv", REPLAYED, COMPARED_SAMPLES, "probe", true, STEPS, seed),
         ...model.sometimes.map(async (w) => {
           const invariant = `never_${w}`;
-          const run = await tryGuide(w, invariant);
+          const run = await tryGuide(w, invariant, targetGuided);
           if (run?.broken) return run;
-          return search(harness, invariant, "step", DEPTHS, WITNESS_SAMPLES, seed);
+          return search(targetHarness, invariant, "step", DEPTHS, WITNESS_SAMPLES, seed);
         }),
-      ]);
+      ];
+      let sim: Awaited<ReturnType<typeof simulate>>;
+      let probe: Awaited<ReturnType<typeof simulate>>;
+      let searches: Awaited<ReturnType<typeof simulate>>[];
+      if (evaluatorForCheck(memory.root)) {
+        const auxAbort = new AbortController();
+        const auxSignal = memory.actionSignal ? AbortSignal.any([memory.actionSignal, auxAbort.signal]) : auxAbort.signal;
+        const auxMemory: Memory = { ...memory, actionSignal: auxSignal };
+        const auxHarness: Harness = { ...harness, memory: auxMemory };
+        const auxGuided: Harness | undefined = guided ? { ...guided, memory: auxMemory } : undefined;
+        const simPromise = simulate(harness, "inv", model.leadsTo.length ? LASSO_TRACES : REPLAYED, SAMPLES, "step", true, simulationSteps, seed);
+        const auxPromises = startAux(auxHarness, auxGuided);
+        for (const p of auxPromises) void p.catch(() => {});
+        try {
+          sim = await simPromise;
+          if (broke([sim])) {
+            auxAbort.abort();
+            await Promise.allSettled(auxPromises);
+            return { said, tested };
+          }
+          [probe, ...searches] = await allDone(auxPromises);
+        } catch (error) {
+          auxAbort.abort();
+          await Promise.allSettled(auxPromises);
+          throw error;
+        }
+      } else {
+        sim = await simulate(harness, "inv", model.leadsTo.length ? LASSO_TRACES : REPLAYED, SAMPLES, "step", true, simulationSteps, seed);
+        if (broke([sim])) return { said, tested };
+        [probe, ...searches] = await allDone(startAux(harness, guided));
+      }
       const witnesses = model.sometimes.map((w, i) => ({ w, run: searches[i] }));
       const supplemental = [probe, ...searches.filter((run) => run.broken)];
       if (broke(supplemental)) return { said, tested };

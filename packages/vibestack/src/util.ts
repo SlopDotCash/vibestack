@@ -44,7 +44,7 @@ const sidecarSource = /^(.*?)(?:\.vibex?\.[^./]+\.d\.ts|\.d\.vibex?\.tsx?|\.d\.t
 const FILE_DIGEST_CACHE_LIMIT = 16_384;
 const NAMES_CACHE_LIMIT = 2_048;
 const CITATIONS_CACHE_LIMIT = 4_096;
-const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b|node:child_process|["']child_process["']|\bChildProcess\b)/;
+const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b)/;
 /** What a file is known to be while its stamp holds: its digest and lightweight boolean flags. */
 interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[] }
 const fileDigestCache = new Map<string, Stamped>();
@@ -845,7 +845,8 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
   const memo = currentCheckMemo();
   const memoKey = memo && !options?.fresh ? `${path.resolve(root)}\0${mode}\0${read}` : undefined;
   if (memoKey && memo!.testInputs.has(memoKey)) return memo!.testInputs.get(memoKey);
-  const needsEvaluator = read === "tests" || read === "driver";
+  const needsEvaluator = (read === "tests" || read === "driver")
+    && packageRunsFormalTools(root, read === "driver" ? "traces" : "tests");
   const evaluator = needsEvaluator ? evaluatorIdentity(root) : undefined;
   if (needsEvaluator && !evaluator) return undefined;
   const hash = createHash("sha256").update(JSON.stringify(["tests-v7", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
@@ -899,6 +900,94 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
 
 /** A successful complete Node test run, also restored by the Turbo test task. */
 export const testReceipt = (root: string, mode: TestProfile = "normal") => path.join(root, ".cache", `test-result-${mode}.json`);
+
+/** A successful sharded Node test run receipt for shard `index` of `count`. */
+export const testShardReceipt = (root: string, mode: TestProfile, index: number, count: number) =>
+  path.join(root, ".cache", `test-result-${mode}-shard-${index}-of-${count}.json`);
+
+/** True when either an unsharded test receipt or a complete 1..count set of sharded receipts matches `fingerprint`. */
+export function hasCompleteTestReceipt(root: string, mode: TestProfile, fingerprint: string): boolean {
+  try {
+    if (JSON.parse(fs.readFileSync(testReceipt(root, mode), "utf8")).fingerprint === fingerprint) return true;
+  } catch { /* check sharded receipts below */ }
+  const cacheDir = path.join(root, ".cache");
+  let files: string[];
+  try { files = fs.readdirSync(cacheDir); } catch { return false; }
+  const prefix = `test-result-${mode}-shard-`;
+  const shardPattern = new RegExp(`^${escapeRegex(prefix)}(\\d+)-of-(\\d+)\\.json$`);
+  const matchedByCount = new Map<number, Set<number>>();
+  for (const file of files) {
+    const m = shardPattern.exec(file);
+    if (!m) continue;
+    const index = Number(m[1]);
+    const count = Number(m[2]);
+    if (!Number.isInteger(index) || !Number.isInteger(count) || count < 1 || index < 1 || index > count) continue;
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(cacheDir, file), "utf8")) as {
+        fingerprint?: unknown;
+        shard?: { index?: unknown; count?: unknown };
+      };
+      if (data.fingerprint !== fingerprint || data.shard?.index !== index || data.shard?.count !== count) continue;
+      let seen = matchedByCount.get(count);
+      if (!seen) { seen = new Set(); matchedByCount.set(count, seen); }
+      seen.add(index);
+      if (seen.size === count) return true;
+    } catch { /* ignore unreadable shard receipt */ }
+  }
+  return false;
+}
+
+/** A successful typecheck receipt written by a standalone typecheck task (e.g. Turbo `typecheck`). */
+export const typecheckReceipt = (root: string, compiler: "vibelang" | "tsc" = "vibelang") =>
+  path.join(root, ".cache", `typecheck-result-${compiler}.json`);
+
+export function writeTypecheckReceipt(root: string, compiler: "vibelang" | "tsc" = "vibelang"): boolean {
+  const inputs = testInputs(root, "normal", "types");
+  if (inputs === undefined) return false;
+  const snapshot = configuredSnapshot(root);
+  const configured: [string, string][] = snapshot.files.map((file) => [path.relative(root, file), fileDigestIfExists(file)]);
+  writeWhole(typecheckReceipt(root, compiler), JSON.stringify({
+    format: "typecheck-receipt-v1",
+    compiler,
+    fingerprint: inputs,
+    configured,
+    safeSkip: snapshot.safeSkip,
+  }));
+  return true;
+}
+
+export function readValidTypecheckReceipt(
+  root: string,
+  compiler: "vibelang" | "tsc",
+  inputs: string,
+): { safeSkip: boolean; configuredFiles: string[] } | undefined {
+  try {
+    const raw = JSON.parse(fs.readFileSync(typecheckReceipt(root, compiler), "utf8")) as {
+      format?: unknown;
+      compiler?: unknown;
+      fingerprint?: unknown;
+      configured?: unknown;
+      safeSkip?: unknown;
+    };
+    if (raw.format !== "typecheck-receipt-v1" || raw.compiler !== compiler || raw.fingerprint !== inputs || !Array.isArray(raw.configured)) {
+      return undefined;
+    }
+    const saved: [string, string][] = [];
+    for (const item of raw.configured) {
+      if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== "string" || typeof item[1] !== "string") return undefined;
+      saved.push([item[0], item[1]]);
+    }
+    const snapshot = configuredSnapshot(root);
+    const current: [string, string][] = snapshot.files.map((file) => [path.relative(root, file), fileDigestIfExists(file)]);
+    if (saved.length !== current.length) return undefined;
+    for (let i = 0; i < saved.length; i++) {
+      if (saved[i]![0] !== current[i]![0] || saved[i]![1] !== current[i]![1]) return undefined;
+    }
+    return { safeSkip: snapshot.safeSkip && raw.safeSkip === true, configuredFiles: snapshot.files };
+  } catch {
+    return undefined;
+  }
+}
 
 const specDirContext = new AsyncLocalStorage<string>();
 export const withSpecDir = <T>(specDir: string, run: () => T): T => specDirContext.run(specDir, run);
