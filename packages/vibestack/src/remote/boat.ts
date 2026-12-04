@@ -406,6 +406,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
         name: String(findKey(item, "id") ?? "?"),
         state: String(findKey(item, "state") ?? "?"),
         detail: `${String(findKey(item, "name") ?? "")} ${String(findKey(item, "type") ?? findKey(item, "size") ?? "")}`.trim(),
+        ...(Date.parse(String(findKey(item, "stoppedAt") ?? "")) ? { stoppedAt: Date.parse(String(findKey(item, "stoppedAt"))) } : {}),
       }));
     },
     async stop(id) { await boat(["stop", id, "--yes"]); },

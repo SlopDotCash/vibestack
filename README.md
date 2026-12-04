@@ -466,7 +466,7 @@ repository `vsr status`, `vsr runs`, `vsr attach`, `vsr cancel` and `vsr pull` a
 | `pull [glob...]` | brings back the `lazyOutputs` the worktree's box holds, all or the ones the globs match; resumes a stopped sandbox |
 | `template --refresh` | saves the worktree's sandbox as the repository's image now; `status` and `doctor` show the image's age, whether it is behind and the last save's failure |
 | `stop`, `destroy` | stops or deletes the worktree's sandbox |
-| `gc [--yes]` | deletes sandboxes of removed worktrees; `--yes` also deletes `vs …` sandboxes this machine has no record of |
+| `gc [--yes] [--stopped]` | deletes sandboxes of removed worktrees and `vs …` sandboxes stopped longer than `deleteStoppedAfterHours` (boat provider setting, default 24; runs by itself every 6 hours after a command); `--stopped` only those; `--yes` also deletes `vs …` sandboxes this machine has no record of |
 
 `VIBESTACK_REMOTE=off` runs one command locally.
 
