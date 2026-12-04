@@ -180,7 +180,18 @@ export async function installQuintEvaluator({ version, file }: Pick<PinnedEvalua
   }
 }
 
+/** Another package manager's lock file, or a `packageManager` that is not pnpm, at the project's root: the stack has one package manager. */
+export function otherPackageManager(root: string): string | undefined {
+  const lock = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lock", "bun.lockb"].find((file) => fs.existsSync(path.join(root, file)));
+  if (lock) return `${lock} is another package manager's lock file: the stack uses pnpm alone; delete it and run pnpm install`;
+  let manager: unknown;
+  try { manager = (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { packageManager?: unknown }).packageManager; } catch { return undefined; }
+  return typeof manager === "string" && !manager.startsWith("pnpm@") ? `package.json names ${manager} as its packageManager: the stack uses pnpm alone` : undefined;
+}
+
 async function checkPnpm(root: string): Promise<DoctorCheck> {
+  const other = otherPackageManager(root);
+  if (other) return { name: "pnpm", status: "fail", detail: other };
   const pnpm = onPath("pnpm");
   if (!pnpm) return { name: "pnpm", status: "fail", detail: "pnpm not found on PATH" };
   const res = await exec(pnpm, ["--version"], root).catch(() => undefined);

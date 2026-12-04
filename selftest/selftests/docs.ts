@@ -102,6 +102,25 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(cited.filter(({ doc, heading }) => !headings(doc).has(heading)).map(({ file, doc, heading }) => `${file}: ${doc}, "${heading}"`), []);
   });
 
+  test("each skill says who it is and when to use it in frontmatter an agent can load: its directory's name, a description of at most 1024 characters, and no key the agents do not read", () => {
+    const KEYS = new Set(["name", "description", "disable-model-invocation", "paths"]);
+    const skills = fs.readdirSync(path.join(project, ".agents/skills"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    const wrong = skills.flatMap((name) => {
+      const text = read(`.agents/skills/${name}/SKILL.md`);
+      const front = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1];
+      if (!front) return [`${name}: no frontmatter`];
+      const fields = Object.fromEntries(front.split("\n").filter((line) => /^[a-z-]+:/.test(line)).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
+      return [
+        ...fields.name === name ? [] : [`${name}: name is ${fields.name}`],
+        ...fields.description && fields.description.length <= 1024 ? [] : [`${name}: description is missing or longer than 1024 characters`],
+        ...Object.keys(fields).filter((key) => !KEYS.has(key)).map((key) => `${name}: unknown key ${key}`),
+        ...fields["disable-model-invocation"] === undefined || /^(true|false)$/.test(fields["disable-model-invocation"]) ? [] : [`${name}: disable-model-invocation is not a boolean`],
+      ];
+    });
+    assert.ok(skills.includes("sync"));
+    assert.deepEqual(wrong, []);
+  });
+
   test("no Markdown document is added beside the spec trees, skills and fixtures: guidance goes in an existing document, a check or a tool's message", async () => {
     const documents = (await trackedEntries()).map((entry) => entry.file)
       .filter((file) => /\.mdx?$/.test(file) && !/(^|\/)spec\/|^\.agents\/skills\/|^selftest\/fixtures\/|^packages\/vibestack\/src\/std\//.test(file));

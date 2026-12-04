@@ -41,7 +41,7 @@ import { explore, explored, pageInputs } from "../packages/vibestack/src/explore
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
-import { checkAlchemy, installQuintEvaluator } from "../packages/vibestack/src/doctor.ts";
+import { checkAlchemy, installQuintEvaluator, otherPackageManager } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
@@ -6549,6 +6549,12 @@ pure def left(a: int, b: int): int = a % b`);
 
     const plainRoot = scratch({ "package.json": '{"name":"plain","private":true}\n' });
     assert.equal(checkAlchemy(plainRoot, {}), undefined);
+    assert.deepEqual([
+      otherPackageManager(plainRoot),
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"pnpm@10.24.0"}\n', "pnpm-lock.yaml": "" })),
+      otherPackageManager(scratch({ "package.json": "{}\n", "package-lock.json": "{}" }))?.split(":")[0],
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"yarn@4.0.0"}\n' }))?.split(":")[0],
+    ], [undefined, undefined, "package-lock.json is another package manager's lock file", "package.json names yarn@4.0.0 as its packageManager"], "doctor fails on a second package manager");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
