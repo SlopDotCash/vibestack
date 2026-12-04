@@ -499,27 +499,6 @@ import(${JSON.stringify(fixtureModule)}).then(({ explored }) => {
     assert.ok(!fs.existsSync(path.join(same, "gen/traces")), "ordinary check reused every simulation action");
     assert.ok(receipts.every((file) => fs.existsSync(path.join(cache, file))));
 
-    const changedSources = { ...sources, "spec/base.md": sources["spec/base.md"].replace("= 2", "= -1") };
-    const changed = scratch(changedSources);
-    const rejected = await prepare(changed);
-    assert.ok(rejected.results.some((row) => row.where === "spec/counter.md" && row.stage === "always" && !row.ok && row.detail.includes("initial")), JSON.stringify(rejected));
-    assert.ok(rejected.results.some((row) => row.where === "spec/other.md" && row.stage === "replay" && row.ok), JSON.stringify(rejected));
-    assert.equal(rejected.seedDirectory, undefined);
-    const partial = rejected.partialDirectory;
-    assert.ok(partial);
-    const partialNames = fs.readdirSync(partial);
-    assert.deepEqual([partialNames.filter(isActionEntry).length, partialNames.filter((name) => name.startsWith("simulate-")).length, partialNames.length], [4, 2, 6]);
-    assert.equal(fs.readdirSync(seedParent).length, 2);
-    fs.rmSync(changed, { recursive: true, force: true });
-
-    const mixed = scratch(changedSources);
-    fs.cpSync(partial, path.join(mixed, ".spec-cache"), { recursive: true });
-    const received = await runIsolated(mixed);
-    assert.deepEqual(received.results.filter(({ stage }) => ["always", "sometimes", "replay"].includes(stage)),
-      [...rejected.results].sort((a, b) => a.where!.localeCompare(b.where!)));
-    assert.ok(received.failed.includes("always"), received.text);
-    assert.ok(!fs.existsSync(path.join(mixed, "gen/traces")), "the ordinary check reused the mixed simulation receipts");
-
     const typecheck = names.find(isActionEntry);
     assert.ok(typecheck);
     const legacy = typecheck.replace(/\.zst$/, ".gz");
@@ -564,6 +543,37 @@ import(${JSON.stringify(fixtureModule)}).then(({ explored }) => {
     assert.ok(!fs.existsSync(path.join(compact, "gen/traces")), "the ordinary check reused the compact seed");
     assert.deepEqual(fallbackRes.results, warm.results);
     assert.ok(fs.existsSync(path.join(fallback, "gen/traces")), "the ordinary check recomputed a damaged result");
+  });
+
+  test("selected simulations reject broken rules and emit partial receipts that warm the ordinary check", async () => {
+    const cache = path.join(scratch({}), "formal-cache");
+    const seedParent = scratch({});
+    const sources = {
+      "spec/base.md": ruleSpec("pure val limit = -1"),
+      "spec/limit.md": ruleSpec('import base as B from "./base"\npure val top = B::limit'),
+      "spec/counter.md": ruleSpec('import limit as L from "./limit"\npure val initial: int = 0\npure def canInc(n: int): bool = n < L::top\npure def inc(n: int): int = n + 1\npure def alwaysBounded(n: int): bool = n <= L::top\npure def sometimesFull(n: int): bool = n == L::top'),
+      "spec/other.md": ruleSpec("pure val initial: int = 0\npure def bump(n: int): int = n + 1\npure def alwaysNonnegative(n: int): bool = n >= 0"),
+    };
+    const selected = ["other", "counter", "other"];
+    const changed = scratch(sources);
+    const rejected = await withFormalCache(cache, () => prepareSimulationReceipts(changed, readSpecs(changed), selected, seedParent));
+    assert.ok(rejected.results.some((row) => row.where === "spec/counter.md" && row.stage === "always" && !row.ok && row.detail.includes("initial")), JSON.stringify(rejected));
+    assert.ok(rejected.results.some((row) => row.where === "spec/other.md" && row.stage === "replay" && row.ok), JSON.stringify(rejected));
+    assert.equal(rejected.seedDirectory, undefined);
+    const partial = rejected.partialDirectory;
+    assert.ok(partial);
+    const partialNames = fs.readdirSync(partial);
+    assert.deepEqual([partialNames.filter(isActionEntry).length, partialNames.filter((name) => name.startsWith("simulate-")).length, partialNames.length], [4, 2, 6]);
+    assert.equal(fs.readdirSync(seedParent).length, 1);
+    fs.rmSync(changed, { recursive: true, force: true });
+
+    const mixed = scratch(sources);
+    fs.cpSync(partial, path.join(mixed, ".spec-cache"), { recursive: true });
+    const received = await runIsolated(mixed);
+    assert.deepEqual(received.results.filter(({ stage }) => ["always", "sometimes", "replay"].includes(stage)),
+      [...rejected.results].sort((a, b) => a.where!.localeCompare(b.where!)));
+    assert.ok(received.failed.includes("always"), received.text);
+    assert.ok(!fs.existsSync(path.join(mixed, "gen/traces")), "the ordinary check reused the mixed simulation receipts");
   });
 
   test("collection operations preserve structural equality, total lookups and exact integer results", async () => {
@@ -809,26 +819,14 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const root = copyOfProject("spec/index.md", unguarded);
     fs.writeFileSync(path.join(root, "spec/index.proof.dfy"), "lemma overlapsTheSimulation()\n  ensures true\n{\n}\n");
     fs.rmSync(path.join(root, "gen/proof"), { recursive: true, force: true });
-    const tiny = oneRule("counter", "The counter stays small", [
-      "pure val initial: int = 0",
-      "pure def inc(n: int): int = n + 1",
-      "pure def dec(n: int): int = n - 1",
-      "pure def alwaysSmall(n: int): bool = -2 <= n and n <= 2",
-    ].join("\n"));
-    const [first, tinyNormal] = await Promise.all([runIsolated(root), runIsolated(tiny)]);
+    const first = await runIsolated(root);
     assert.ok(fs.existsSync(path.join(root, "gen/traces")), "a simulation that ran leaves its traces until the next check");
     assert.deepEqual(first.results.filter((r) => r.stage === "proof" || r.stage === "types"), [], first.text);
     assert.match(read("gen/proof/index/index.dfy", root), /lemma overlapsTheSimulation/, "the proofs that ran beside the failing simulation finished before the check returned");
     assert.ok(fs.existsSync(path.join(root, "gen/proof/index.log")), first.text);
     fs.rmSync(path.join(root, ".spec-cache"), { recursive: true });
-    const [again, fuzzed] = await Promise.all([
-      runIsolated(root),
-      exec(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "check", "--json", "--nightly"], tiny),
-    ]);
-    const [remembered, repeated] = await Promise.all([
-      runIsolated(root),
-      exec(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "check", "--json", "--nightly"], tiny),
-    ]);
+    const again = await runIsolated(root);
+    const remembered = await runIsolated(root);
     const trace = first.said("always", /./);
     assert.equal(trace?.ok, false, first.text);
     assert.match(trace!.detail, /seed \d+; to simulate again: pnpm exec quint run gen\/index\.run\.qnt .* --seed \d+/);
@@ -837,7 +835,18 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.ok(!fs.existsSync(path.join(root, "gen/traces")), "a failing simulation is not run again for the same harness");
     assert.ok(first.said("skipped", /^types, proof, tests, traces and explore: /), first.text);
     assert.match(first.next, /^always \(spec\/index\.md\) is the first ✗/);
-    // The nightly profile is part of what is remembered and simulates a different, reproducible set of traces.
+  });
+
+  test("the nightly profile is remembered separately from normal and reproduces its own failing trace seed", async () => {
+    const tiny = oneRule("counter", "The counter stays small", [
+      "pure val initial: int = 0",
+      "pure def inc(n: int): int = n + 1",
+      "pure def dec(n: int): int = n - 1",
+      "pure def alwaysSmall(n: int): bool = -2 <= n and n <= 2",
+    ].join("\n"));
+    const tinyNormal = await runIsolated(tiny);
+    const fuzzed = await exec(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "check", "--json", "--nightly"], tiny);
+    const repeated = await exec(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "check", "--json", "--nightly"], tiny);
     const tinyTrace = tinyNormal.said("always", /./);
     assert.equal(tinyTrace?.ok, false, tinyNormal.text);
     const seeded = answer(fuzzed.stdout).results.find((r: Result) => r.stage === "always").detail;
@@ -1201,6 +1210,11 @@ pure def alwaysValid(n: int): bool = n <= 2`);
     // One Node floor: what the command refuses below and `init` writes is the major release .nvmrc pins and the root's `engines` names.
     assert.deepEqual([read(".nvmrc").trim().split(".")[0], JSON.parse(read("package.json")).engines.node], [String(NODE), `>=${NODE}`]);
   });
+
+}
+
+function eachCheckD() {
+  beforeEach(ensurePristine);
 
   test("a test that reaches only generated code, which the spec proves, is caught: a file that imports nothing else, and a test that reaches nothing else through the helpers it calls; two test files of one runner and language are a note", async () => {
     const root = copyOfProject("test/app.test.vibe", (s) => s.replace('from "../src/app.vibe"\n', '$&import { initial } from "../gen/index.effect.vibe"\n')
@@ -3183,6 +3197,11 @@ pure val amountValues = Set(0, 1)`;
   });
 
 // Each of these is a way a false obligation could be reported as proved.
+}
+
+function eachCheckE() {
+  beforeEach(ensurePristine);
+
   const bumpHeader = "lemma bump_ensures(c: C, k: int)\n  ensures (inv(c) ==> canBump(c, k) ==> alwaysNonNegative(bump(c, k)))\n  ensures (inv(c) ==> canBump(c, k) ==> alwaysBumpsNonNegative(bump(c, k)))\n{\n";
   const magic = (proof?: string) => fixtures(["magic"], (f) => { if (proof !== undefined) f["spec/magic.proof.dfy"] = proof; });
   test("a proof file reaches Std only by the tools' own Std.Collections.Seq, added where the unit uses it, and the tools' library only by its own", () => {
@@ -4176,44 +4195,44 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
       [[route("takeRoute", "Head", "/take", "take", "senderName(Clerk)")], "takeRoute", ["  [QNT404] Name 'Head' not found"]],
     ];
     // `gen` stops at the first spec that is not valid: of two specs whose routes share a path, that is the desk's.
-    for (const [routes, named, said] of broken) {
+    await Promise.all(broken.map(async ([routes, named, said]) => {
       const specs = { "spec/till.md": till(routes), "spec/desk.md": desk("/flip") };
       const [file, text] = Object.entries(specs).find(([, spec]) => spec.includes(`pure val ${named}`))!;
       const refused = await generating(specs);
       assert.deepEqual([refused.status, refused.said.split("\n").sort(), fs.existsSync(path.join(refused.root, "gen/till.ts"))],
         [1, said.map((entry) => `${file}:${line(text, `pure val ${named}`)}${entry}`).sort(), false], refused.said);
-    }
+    }));
     const same = till([reading, reading.replace("readRoute", "otherReadRoute")]);
-    const refused = await generating({ "spec/till.md": same });
+    const aliased = till([]).replace('import endpoint.* from "./kinds/endpoint"', 'import endpoint as E from "./kinds/endpoint"')
+      .replace("```\n", 'pure val takeRoute: E::Endpoint = { method: E::Post, path: List("/take").nthOr(0, ""), does: "take", as: senderName(Clerk), machine: reflected }\n```\n');
+    const shaped = async (ruleText: string) => {
+      const ran = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Another rule\n\n${F}quint\n${ruleText}\n${F}\n`, "spec/till.md": till([taking]) });
+      return [ran.status, ran.said];
+    };
+    const clashTexts = ([["till", "Till"], ["apply", "apply"]] as const).map(([named, clash]) => [named, clash, till([route(named, "Get", "/t", "", '""')])] as const);
+    const [refused, unasked, allOne, wfCount, clashResults, named, stateful, shadowing] = await Promise.all([
+      generating({ "spec/till.md": same }),
+      generating({ "spec/kinds/endpoint.md": `${kind}\n### Two endpoints differ\n\n${F}quint\npure def wfDiffer(a: Endpoint, b: Endpoint): Set[str] = Set()\n${F}\n`, "spec/till.md": till([taking]) }),
+      shaped("pure def wfAllOne(e: Set[Endpoint]): Set[str] = Set()"),
+      shaped("pure def wfCount(e: Endpoint): int = 0"),
+      Promise.all(clashTexts.map(async ([namedId, clash, text]) => [namedId, clash, text, await generating({ "spec/till.md": text })] as const)),
+      generating({ "spec/till.md": aliased }),
+      generating({ "spec/kinds/endpoint.md": `${kind}\n### A state\n\n${F}quint\npure val initial: Endpoint = { method: Get, path: "", does: "", as: "", machine: { spec: "", steps: Set(), senders: Set(), admits: Set() } }\npure def touch(e: Endpoint): Endpoint = e\n${F}\n`, "spec/till.md": till([taking]) }),
+      generating({ "spec/machine.md": ruleSpec("pure val one = 1"), "spec/till.md": till([taking]) }),
+    ]);
     assert.equal(refused.status, 1, refused.said);
     assert.deepEqual(refused.said.split("\n").sort(), ["readRoute", "otherReadRoute"].map((name) =>
       `spec/till.md:${line(same, `pure val ${name}`)}: ${name} breaks wfAllDistinct beside the project's other Endpoints, "${distinct}" ${rule(distinct)}: "/till"`).sort());
-    const unasked = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Two endpoints differ\n\n${F}quint\npure def wfDiffer(a: Endpoint, b: Endpoint): Set[str] = Set()\n${F}\n`, "spec/till.md": till([taking]) });
     assert.deepEqual([unasked.status, unasked.said], [1, `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}: wfDiffer: a \`wf\` rule takes one instance of a record type this kind declares, as in \`wfDiffer(x: Endpoint)\`, and nothing else`]);
-    // A rule in another shape than gen can ask, one after another.
-    const shaped = async (rule: string) => {
-      const ran = await generating({ "spec/kinds/endpoint.md": `${kind}\n### Another rule\n\n${F}quint\n${rule}\n${F}\n`, "spec/till.md": till([taking]) });
-      return [ran.status, ran.said];
-    };
     const another = `spec/kinds/endpoint.md:${line(kind, "### No two endpoints") + 7}`;
-    assert.deepEqual(await shaped("pure def wfAllOne(e: Set[Endpoint]): Set[str] = Set()"), [1, `${another}: wfAllOne: a \`wfAll\` rule takes the list of every instance of one record type this kind declares, as in \`wfAllOne(xs: List[Endpoint])\``]);
-    assert.deepEqual(await shaped("pure def wfCount(e: Endpoint): int = 0"), [1, `${another}: wfCount: a \`wf\` rule returns the set of problems it finds, empty where there is none, or a bool`]);
-    // An instance's name, or the interface named after it, is one a spec or the generated code already has.
-    for (const [named, clash] of [["till", "Till"], ["apply", "apply"]] as const) {
-      const text = till([route(named, "Get", "/t", "", '""')]);
-      const ran = await generating({ "spec/till.md": text });
-      assert.deepEqual([ran.status, ran.said], [1, `spec/till.md:${line(text, `pure val ${named}`)}: ${named}: \`${clash}\` is taken, by a field of the instance, a name of the spec or one the generated code uses, where gen writes the instance: name one of them otherwise`]);
+    assert.deepEqual(allOne, [1, `${another}: wfAllOne: a \`wfAll\` rule takes the list of every instance of one record type this kind declares, as in \`wfAllOne(xs: List[Endpoint])\``]);
+    assert.deepEqual(wfCount, [1, `${another}: wfCount: a \`wf\` rule returns the set of problems it finds, empty where there is none, or a bool`]);
+    for (const [namedId, clash, text, ran] of clashResults) {
+      assert.deepEqual([ran.status, ran.said], [1, `spec/till.md:${line(text, `pure val ${namedId}`)}: ${namedId}: \`${clash}\` is taken, by a field of the instance, a name of the spec or one the generated code uses, where gen writes the instance: name one of them otherwise`]);
     }
-    // A kind imported under a name reaches its rules as well, and an instance may use the operations a spec may.
-    const aliased = till([]).replace('import endpoint.* from "./kinds/endpoint"', 'import endpoint as E from "./kinds/endpoint"')
-      .replace("```\n", 'pure val takeRoute: E::Endpoint = { method: E::Post, path: List("/take").nthOr(0, ""), does: "take", as: senderName(Clerk), machine: reflected }\n```\n');
-    const named = await generating({ "spec/till.md": aliased });
     assert.equal(named.status, 0, named.said);
     assert.match(read("gen/till.ts", named.root), /^export const takeRoute: TakeRoute = \{"as":"Clerk","does":"take","machine":\{"spec":"till"\},"method":"Post","path":"\/take"\};$/m);
-    // A spec under kinds/ holds no machine, and a project's spec may not take the name of the tools' std/machine.md.
-    const stateful = await generating({ "spec/kinds/endpoint.md": `${kind}\n### A state\n\n${F}quint\npure val initial: Endpoint = { method: Get, path: "", does: "", as: "", machine: { spec: "", steps: Set(), senders: Set(), admits: Set() } }\npure def touch(e: Endpoint): Endpoint = e\n${F}\n`, "spec/till.md": till([taking]) });
     assert.deepEqual([stateful.status, stateful.said], [1, "spec/kinds/endpoint.md: a spec under kinds/ is a kind, which holds no machine of its own; move its `initial` and transitions to a spec outside kinds/"]);
-    const shadowing = await generating({ "spec/machine.md": ruleSpec("pure val one = 1"), "spec/till.md": till([taking]) });
     assert.deepEqual([shadowing.status, shadowing.said], [1, "spec/machine.md: the module name machine is the tools' std/machine.md, which every kind imports; name this spec otherwise"]);
   });
 
@@ -4563,6 +4582,11 @@ export effect function flipped() {
     const failed = await failedStages("spec/index.md", (s) => s.replace("o.status == Draft and qty > 0 and o.units + qty <= maxUnits", "o.status == Draft and qty > 0 // and o.units + qty <= maxUnits"));
     assert.ok(failed.includes("review"), failed.join());
   });
+
+}
+
+function eachCheckF() {
+  beforeEach(ensurePristine);
 
   test("a comment in the Quint is reviewed, but the model it annotates is not simulated again", async () => {
     const root = copyOfProject("spec/index.md", (s) => s.replace("pure val unitPrice = 5", "pure val unitPrice = 5 /* euros */ // per unit"));
@@ -8357,7 +8381,7 @@ await win.close();
 
 const LANES = process.env.CI ? Math.min(4, os.availableParallelism()) : Math.max(4, Math.min(8, os.availableParallelism()));
 const REST_LANES = Math.max(2, Math.floor(LANES / 2));
-const SHARDS = { [toolShards.a]: eachCheckA, [toolShards.b]: eachCheckB, [toolShards.c]: eachCheckC };
+const SHARDS = { [toolShards.a]: eachCheckA, [toolShards.b]: eachCheckB, [toolShards.c]: eachCheckC, [toolShards.d]: eachCheckD, [toolShards.e]: eachCheckE, [toolShards.f]: eachCheckF };
 describe("the tools", { concurrency: true }, () => {
   describe("the command line and what a failed proof leaves to start from", { concurrency: REST_LANES }, theCommandLine);
   describe("each check catches its own kind of mistake", { concurrency: REST_LANES }, eachCheck);

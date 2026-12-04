@@ -4,10 +4,34 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: static-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: static-cache-${{ runner.os }}-${{ runner.arch }}-
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm lint
+      - run: pnpm exec vibestack emulate status
+      - run: pnpm exec vibestack emulate audit
+      - run: pnpm exec vibestack qa status --summary
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -21,13 +45,35 @@ jobs:
         with:
           path: |
             ~/.cache/vibestack
-            ~/.cache/ms-playwright
             ~/.quint
-          key: vibestack-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: vibestack-tools-${{ runner.os }}-${{ runner.arch }}-
+          key: vibestack-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-workspace.yaml') }}
+          restore-keys: vibestack-formal-${{ runner.os }}-${{ runner.arch }}-
+      - id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-workspace.yaml') }}
+          restore-keys: playwright-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .spec-cache
+            .cache
+          key: spec-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: spec-cache-${{ runner.os }}-${{ runner.arch }}-
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vibestack ci cache pull
+        env:
+          TURBO_API: ${{ vars.TURBO_API }}
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: ${{ vars.TURBO_TEAM }}
       - run: pnpm exec vibestack doctor --install
+        env:
+          VIBESTACK_CHROMIUM_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
       - run: pnpm check --frozen
-      - run: pnpm exec vibestack emulate status
-      - run: pnpm exec vibestack emulate audit
-      - run: pnpm exec vibestack qa status --summary
+      - if: always()
+        run: pnpm exec vibestack ci cache push
+        env:
+          TURBO_API: ${{ vars.TURBO_API }}
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: ${{ vars.TURBO_TEAM }}

@@ -1,6 +1,9 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "globalPassThroughEnv": ["QUINT_HOME"],
+  "globalPassThroughEnv": [
+    "QUINT_HOME",
+    "CHROME"
+  ],
   "globalDependencies": [
     ".nvmrc",
     "pnpm-workspace.yaml",
@@ -112,6 +115,7 @@
         "!src/design/test/**",
         "!src/emulate/test/**",
         "!src/qa/test/**",
+        "!src/remote/test/**",
         "$TURBO_ROOT$/.agents/skills/**",
         "$TURBO_ROOT$/.agents/claude-settings.json",
         "$TURBO_ROOT$/AGENTS.md",
@@ -190,7 +194,9 @@
       "cache": false
     },
     "//#gen": {
-      "env": ["!VITE_*"],
+      "env": [
+        "!VITE_*"
+      ],
       "inputs": [
         "template/spec/**",
         "!template/spec/lock.json",
@@ -263,6 +269,12 @@
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
         "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/test/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -289,6 +301,12 @@
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
         "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/test/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -315,6 +333,108 @@
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
         "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "tsconfig.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:tools:d": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/**",
+        "examples/order/**",
+        "!selftest/selftests/{docs,examples}.ts",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "tsconfig.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:tools:e": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/**",
+        "examples/order/**",
+        "!selftest/selftests/{docs,examples}.ts",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "tsconfig.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:tools:f": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/**",
+        "examples/order/**",
+        "!selftest/selftests/{docs,examples}.ts",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/test/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -348,6 +468,12 @@
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
         "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/test/**",
         "!packages/create-vibestack/template/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
@@ -404,6 +530,7 @@
         "!packages/vibestack/src/design/test/**",
         "!packages/vibestack/src/emulate/test/**",
         "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -433,6 +560,7 @@
         "!packages/vibestack/src/design/test/**",
         "!packages/vibestack/src/emulate/test/**",
         "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -462,6 +590,7 @@
         "!packages/vibestack/src/design/test/**",
         "!packages/vibestack/src/emulate/test/**",
         "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -491,6 +620,7 @@
         "!packages/vibestack/src/design/test/**",
         "!packages/vibestack/src/emulate/test/**",
         "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -559,7 +689,13 @@
       "outputs": []
     },
     "//#analyze": {
-      "dependsOn": ["//#gen", "vibestack#build", "@repo/design-system#build", "@repo/ui#gen", "vibestack-studio#gen"],
+      "dependsOn": [
+        "//#gen",
+        "vibestack#build",
+        "@repo/design-system#build",
+        "@repo/ui#gen",
+        "vibestack-studio#gen"
+      ],
       "inputs": [
         "apps/**",
         "packages/**",
@@ -595,7 +731,9 @@
       "persistent": true
     },
     "vibestack-studio#gen": {
-      "env": ["!VITE_*"],
+      "env": [
+        "!VITE_*"
+      ],
       "inputs": [
         "spec/**",
         "!spec/lock.json",
@@ -627,7 +765,10 @@
         "$TURBO_ROOT$/packages/vibestack/src/testing/profile.ts",
         "$TURBO_ROOT$/.cache/toolchain.json"
       ],
-      "outputs": ["gen/**", "generated/**"]
+      "outputs": [
+        "gen/**",
+        "generated/**"
+      ]
     },
     "vibestack-studio#dev": {
       "dependsOn": [

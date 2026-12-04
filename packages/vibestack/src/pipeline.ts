@@ -28,7 +28,7 @@ import { simulation, type Simulation } from "./simulate.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { runTasks } from "./tasks.ts";
 import { tests } from "./testing/check.ts";
-import { sha, digest, indent, packageScripts, pruneSidecars, configuredSnapshot, watchStamp, testInputs, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile, type WatchedPath } from "./util.ts";
+import { sha, digest, indent, packageScripts, pruneSidecars, configuredSnapshot, watchStamp, testInputs, readValidTypecheckReceipt, writeTypecheckReceipt, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile, type WatchedPath } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 
 export { readSpecs, parseSpec, expandListHelpers, type Spec, type Rule, type Story } from "./parse.ts";
@@ -182,9 +182,8 @@ function writeSimulationSeed(parent: string, receipts: ReadonlyMap<string, Uint8
   }
 }
 
-async function precomputedSimulations(root: string, specs: Spec[], targets: readonly string[], capture = false): Promise<{ results: Result[]; captured?: CapturedSimulation }> {
+function selectSpecsWithImports(specs: readonly Spec[], targets: readonly string[]): { requested: Set<string>; selected: Map<string, Spec> } {
   const requested = new Set(targets);
-  if (!requested.size) return { results: [] };
   const byName = new Map(specs.map((spec) => [spec.name, spec]));
   const selected = new Map<string, Spec>();
   const include = (name: string) => {
@@ -195,47 +194,62 @@ async function precomputedSimulations(root: string, specs: Spec[], targets: read
     selected.set(name, spec);
   };
   for (const name of requested) include(name);
+  return { requested, selected };
+}
 
+async function withSelectedSpecs<T>(
+  root: string,
+  specs: readonly Spec[],
+  targets: readonly string[],
+  empty: T,
+  work: (requested: Set<string>, selected: Map<string, Spec>) => Promise<T>,
+): Promise<T> {
+  const { requested, selected } = selectSpecsWithImports(specs, targets);
+  if (!requested.size) return empty;
   const release = lockProject(root);
   try {
-    return await withStableInstallation(async () => {
-      const memory: Memory = { root, fresh: false, used: new Set() };
-      const receipts = capture ? { typechecks: new Map<string, Uint8Array>(), simulations: new Map<string, Uint8Array>() } : undefined;
-      const generation: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
-        if (isActionEntry(name)) receipts.typechecks.set(name, bytes);
-      } } : memory;
-      const simulators: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
-        if (name.startsWith("simulate-")) receipts.simulations.set(name, bytes);
-      } } : memory;
-      const loaded = fs.mkdtempSync(path.join(cacheDirectory(root), "precompute-"));
-      const started = new Map<string, Promise<Simulation>>();
-      const { seed } = profile("normal");
-      try {
-        fs.writeFileSync(path.join(loaded, "package.json"), '{"type":"module"}\n');
-        for await (const { spec, model, error } of generating(generation, [...selected.values()], root, new Map())) {
-          if (!model) throw error;
-          const file = path.join(loaded, `${spec.name}.ts`);
-          fs.writeFileSync(file, model.ts);
-          if (!requested.has(spec.name) || !canSimulate(model)) continue;
-          const domain = await import(pathToFileURL(file).href);
-          const result = simulation(simulators, spec, specs, model, domain, seed);
-          void result.catch(() => {});
-          started.set(spec.name, result);
-        }
-        const simulations = await allDone([...requested].map((name) => started.get(name)).filter((result) => result !== undefined));
-        certifyInstallation();
-        const results = simulations.flatMap(({ said }) => said);
-        if (!receipts) return { results };
-        const complete = receipts.typechecks.size === selected.size && receipts.simulations.size === started.size && results.every((row) => row.ok);
-        return { results, captured: { complete, receipts: new Map([...receipts.typechecks, ...receipts.simulations]) } };
-      } finally {
-        await Promise.allSettled(started.values());
-        fs.rmSync(loaded, { recursive: true, force: true });
-      }
-    });
+    return await withStableInstallation(() => work(requested, selected));
   } finally {
     release();
   }
+}
+
+async function precomputedSimulations(root: string, specs: Spec[], targets: readonly string[], capture = false): Promise<{ results: Result[]; captured?: CapturedSimulation }> {
+  return withSelectedSpecs(root, specs, targets, { results: [] }, async (requested, selected) => {
+    const memory: Memory = { root, fresh: false, used: new Set() };
+    const receipts = capture ? { typechecks: new Map<string, Uint8Array>(), simulations: new Map<string, Uint8Array>() } : undefined;
+    const generation: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
+      if (isActionEntry(name)) receipts.typechecks.set(name, bytes);
+    } } : memory;
+    const simulators: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
+      if (name.startsWith("simulate-")) receipts.simulations.set(name, bytes);
+    } } : memory;
+    const loaded = fs.mkdtempSync(path.join(cacheDirectory(root), "precompute-"));
+    const started = new Map<string, Promise<Simulation>>();
+    const { seed } = profile("normal");
+    try {
+      fs.writeFileSync(path.join(loaded, "package.json"), '{"type":"module"}\n');
+      for await (const { spec, model, error } of generating(generation, [...selected.values()], root, new Map())) {
+        if (!model) throw error;
+        const file = path.join(loaded, `${spec.name}.ts`);
+        fs.writeFileSync(file, model.ts);
+        if (!requested.has(spec.name) || !canSimulate(model)) continue;
+        const domain = await import(pathToFileURL(file).href);
+        const result = simulation(simulators, spec, specs, model, domain, seed);
+        void result.catch(() => {});
+        started.set(spec.name, result);
+      }
+      const simulations = await allDone([...requested].map((name) => started.get(name)).filter((result) => result !== undefined));
+      certifyInstallation();
+      const results = simulations.flatMap(({ said }) => said);
+      if (!receipts) return { results };
+      const complete = receipts.typechecks.size === selected.size && receipts.simulations.size === started.size && results.every((row) => row.ok);
+      return { results, captured: { complete, receipts: new Map([...receipts.typechecks, ...receipts.simulations]) } };
+    } finally {
+      await Promise.allSettled(started.values());
+      fs.rmSync(loaded, { recursive: true, force: true });
+    }
+  });
 }
 
 // One sequence even when an application loads more than one copy of the tools.
@@ -256,13 +270,46 @@ const checkRuns = globalThis as typeof globalThis & { [CHECK_RUN]?: number };
  * runs, records nothing and fails wherever it would have changed the ledger.
  * Only one check or accept runs in a project at a time; another is refused.
  */
-export async function check(root: string, accept: false | "frozen" | "reviews" | "unproved" = false, log?: (result: Result) => void, mode: TestProfile = "normal"): Promise<{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string> }> {
+/** Prepare the selected proofs and capture certified receipts for a trusted runner. */
+export async function prepareProofReceipts(root: string, specs: Spec[], targets: readonly string[], seedParent: string): Promise<SimulationPreparation> {
+  return withSelectedSpecs(root, specs, targets, { results: [] }, async (_requested, selected) => {
+    const captured = new Map<string, Uint8Array>();
+    const memory: Memory = {
+      root,
+      fresh: false,
+      used: new Set(),
+      captureReceipt: ({ name, bytes }) => {
+        if (name.startsWith("prove-") || isActionEntry(name)) captured.set(name, bytes);
+      },
+    };
+    const models: Model[] = [];
+    for await (const { model, error } of generating(memory, [...selected.values()], root, new Map())) {
+      if (!model) throw error;
+      if (!model.kind) models.push(model);
+    }
+    const targetModels = models.filter((model) => selected.has(model.name));
+    const lock = readReviewLock(root);
+    const proofs = await proofStage(root, memory, [...selected.values()], targetModels, [], lock.unproved, "frozen", new AbortController().signal);
+    certifyInstallation();
+    if (!captured.size) return { results: proofs.results };
+    const directory = writeSimulationSeed(seedParent, captured);
+    const complete = proofs.results.every((row) => row.ok);
+    return complete ? { results: proofs.results, seedDirectory: directory } : { results: proofs.results, partialDirectory: directory };
+  });
+}
+
+export interface CheckOptions {
+  skipTests?: boolean;
+}
+
+export async function check(root: string, accept: false | "frozen" | "reviews" | "unproved" = false, log?: (result: Result) => void, mode: TestProfile = "normal", checkOptions?: CheckOptions): Promise<{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string> }> {
   // The tests stage names the project that is checking: checking it again from its tests, or from an owner's, which are
   // below it, would wait on its lock or rewrite the gen/ those tests read.
   const fromTests = process.env.SPEC_TESTS ? path.relative(process.env.SPEC_TESTS, fs.realpathSync(root)) : undefined;
   if (fromTests !== undefined && fromTests.split(path.sep)[0] !== ".." && !path.isAbsolute(fromTests)) throw new Error("a test script cannot run spec check or accept: the check already runs the tests");
+  const skipTests = checkOptions?.skipTests === true;
   const wrote = new Map<string, string>();
-  if (accept === false && mode === "normal" && !checkPhases.hasSubscribers) {
+  if (accept === false && mode === "normal" && !skipTests && !checkPhases.hasSubscribers) {
     const fastHit = tryFastCheck(root);
     if (fastHit) {
       for (const r of fastHit.results) log?.(r);
@@ -308,11 +355,11 @@ export async function check(root: string, accept: false | "frozen" | "reviews" |
       installedProgram(root, "quint");
       fs.rmSync(loaded, { recursive: true, force: true });
       fs.mkdirSync(loaded, { recursive: true });
-      const manifestMeta = await checkLocked(root, accept, loaded, report, mode, wrote, confirmReported, phases?.start);
+      const manifestMeta = await checkLocked(root, accept, loaded, report, mode, wrote, confirmReported, phases?.start, skipTests);
       confirmReported();
       const ok = results.every((r) => r.ok);
       const next = nextStep(results, { signOff, frozen: accept === "frozen" });
-      if (ok && manifestMeta && (accept === false || accept === "frozen") && mode === "normal" && !wrote.size && !isUnsure()) {
+      if (ok && manifestMeta && !skipTests && (accept === false || accept === "frozen") && mode === "normal" && !wrote.size && !isUnsure()) {
         writeCheckManifest(root, manifestMeta.dirs, manifestMeta.specConfig, manifestMeta.workspaceDepDirs, results, next, checkStartedAtMs, manifestMeta.extraObservedFiles, manifestMeta.includeExplore);
       }
       return { ok, results, next, wrote };
@@ -588,6 +635,12 @@ async function typecheck(memory: Memory, root: string, dir: string, compiler: "v
     entry.shallow ? [path.relative(root, entry.path), watchStamp(entry.path, true), true] : [path.relative(root, entry.path), watchStamp(entry.path)]);
   const absOf = (entries: readonly [string, string][]) => entries.map(([rel]) => path.resolve(root, rel));
   const inputs = testInputs(at, "normal", "types");
+  if (!memory.fresh && inputs !== undefined) {
+    const receipt = readValidTypecheckReceipt(at, compiler, inputs);
+    if (receipt) {
+      return { ok: true, out: "", cacheable: receipt.safeSkip, extraFiles: receipt.configuredFiles };
+    }
+  }
   const kept = inputs === undefined ? undefined : await entry(root, "types", dir, { format: "types-v4", compiler, inputs });
   const passed = kept && recall<TypecheckCache>(memory, kept);
   if (passed && matches(passed.read)) {
@@ -616,6 +669,7 @@ async function typecheck(memory: Memory, root: string, dir: string, compiler: "v
       safeSkip: snapshot.safeSkip,
       watched: stamps(snapshot.watched),
     } satisfies TypecheckCache);
+    try { writeTypecheckReceipt(at, compiler, readFiles); } catch { /* optional receipt */ }
     cacheable = snapshot.safeSkip;
     extraFiles = [...readFiles, ...snapshot.files];
   }
@@ -813,7 +867,103 @@ function startTypesAndProof(
   return { typechecks, proving };
 }
 
-async function checkLocked(root: string, accept: false | "frozen" | "reviews" | "unproved", loaded: string, log: (result: Result) => void, mode: TestProfile, wrote: Map<string, string>, confirmReported: () => void, observe?: StartPhase): Promise<CheckManifestMeta | undefined> {
+interface PostProofContext {
+  root: string;
+  memory: Memory;
+  config: ResolvedVibestackConfig;
+  dirs: string[];
+  specs: Spec[];
+  scripts: Map<string, Record<string, string>>;
+  machines: Map<string, Machine>;
+  loadDomain: (name: string) => Promise<any>;
+  wrote: Map<string, string>;
+  mode: TestProfile;
+  skipTests: boolean;
+  observe?: StartPhase;
+  running: Promise<unknown>[];
+  domainsLoaded?: Promise<void>;
+  explorePromise?: Promise<Reported<"explore" | "skipped">[][]>;
+  exploreRemembered: Map<string, number>;
+  within: (dir: string, r: Result) => Result;
+  toResult: (r: Reported) => Result;
+  report: (r: Result) => void;
+  skip: (stages: string, why: string) => void;
+  onCitationDir: (rows: readonly Citation[]) => void;
+  onUnsafeManifest: () => void;
+}
+
+async function runPostProofStages(ctx: PostProofContext): Promise<void> {
+  const { root, memory, config, dirs, specs, scripts, machines, loadDomain, wrote, mode, skipTests, observe, running, domainsLoaded, explorePromise, exploreRemembered, within, toResult, report, skip, onCitationDir, onUnsafeManifest } = ctx;
+  const testsRemembered = new Set<string>();
+  const tracesRemembered = new Map<string, number>();
+  const testsPromise = config.stages.tests === "skip"
+    ? undefined
+    : (async () => {
+      const tested = observe?.("tests");
+      const maxWorkers = Math.max(1, Math.floor(os.availableParallelism() / Math.max(1, dirs.length * activePeerCount())));
+      try {
+        return await withSpecDir(config.spec.dir, () => allDone(dirs.map((dir) =>
+          tests(root, dir, specs, (key, ran, keep) => {
+            if (!key.startsWith("static-v1:")) testsRemembered.add(dir);
+            return remembered(memory, entry(root, "tests", dir, { inputs: key }), ran, keep);
+          }, mode, memory.fresh, config.stages.tests === "vitest", {
+            maxWorkers,
+            skipRun: skipTests,
+            onCitations: onCitationDir,
+          }))));
+      } finally {
+        tested?.();
+      }
+    })();
+  if (testsPromise) running.push(testsPromise.catch(() => {}));
+  const tracesPromise = (async () => {
+    const traced = observe?.("traces");
+    try {
+      await (domainsLoaded ?? loadConformanceDomains(root, dirs, scripts, machines, loadDomain));
+      return await allDone(dirs.map((dir) =>
+        conformance(path.join(root, dir), machines, scripts.get(dir)!, (key, ran, keep) => {
+          tracesRemembered.set(dir, (tracesRemembered.get(dir) ?? 0) + 1);
+          return remembered(memory, entry(root, "traces", dir, { inputs: key }), ran, keep && ((v) => {
+            const kept = keep(v);
+            if (!kept) onUnsafeManifest();
+            return kept;
+          }));
+        }, wrote, mode)));
+    } finally {
+      traced?.();
+    }
+  })();
+  running.push(tracesPromise.catch(() => {}));
+
+  if (!testsPromise) {
+    skip("tests", "disabled by vibestack config");
+  } else {
+    const allTestRows = await testsPromise;
+    for (let i = 0; i < dirs.length; i++) {
+      const ranSuite = allTestRows[i].some(([ok, , summary, , where]) => ok && summary === "pass" && where?.endsWith("run test"));
+      if (ranSuite && !testsRemembered.has(dirs[i])) onUnsafeManifest();
+      for (const r of allTestRows[i]) report(within(dirs[i], toResult(r)));
+    }
+  }
+  const allTraceRows = await tracesPromise;
+  for (let i = 0; i < dirs.length; i++) {
+    const driverRows = allTraceRows[i].filter(([ok, , , , where]) => ok && !!where?.startsWith("test/drivers/")).length;
+    if (driverRows > (tracesRemembered.get(dirs[i]) ?? 0)) onUnsafeManifest();
+    for (const r of allTraceRows[i]) report(within(dirs[i], toResult(r)));
+  }
+  if (!explorePromise) {
+    skip("explore", "disabled by vibestack config");
+  } else {
+    const allExploreRows = await explorePromise;
+    for (let i = 0; i < dirs.length; i++) {
+      const exploredPages = allExploreRows[i].filter(([ok, stage]) => ok && stage === "explore").length;
+      if (exploredPages > (exploreRemembered.get(dirs[i]) ?? 0)) onUnsafeManifest();
+      for (const r of allExploreRows[i]) report(within(dirs[i], toResult(r)));
+    }
+  }
+}
+
+async function checkLocked(root: string, accept: false | "frozen" | "reviews" | "unproved", loaded: string, log: (result: Result) => void, mode: TestProfile, wrote: Map<string, string>, confirmReported: () => void, observe?: StartPhase, skipTests = false): Promise<CheckManifestMeta | undefined> {
   const generated = observe?.("generation");
   const { seed } = profile(mode);
   let allOk = true;
@@ -918,6 +1068,7 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
   const collectedCitations: Citation[] = [];
   let citationDirs = 0;
   // None is left writing into gen/ when the check goes on or returns.
+  const exploreWork = new AbortController();
   const running: Promise<unknown>[] = simulations.map((s) => s.simulated);
   if (simulatedAll) {
     const end = simulatedAll;
@@ -964,77 +1115,43 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
           }
         }
       }
-      const proofs = await started.proving;
-      proofs.results.forEach(report);
-      ledger = proofs.ledger;
-      if (!allOk) skip("tests, traces and explore", restates);
-      else {
-        const exploreRemembered = new Map<string, number>();
-        const explored = config.stages.explore === "skip" ? undefined : observe?.("explore");
-        const explorePromise = config.stages.explore === "skip"
-          ? undefined
-          : allDone(dirs.map((dir) =>
+      const exploreRemembered = new Map<string, number>();
+      let explorePromise: Promise<Reported<"explore" | "skipped">[][]> | undefined;
+      let explored: EndPhase | undefined;
+      let domainsLoaded: Promise<void> | undefined;
+      if (allOk) {
+        if (config.stages.explore !== "skip") {
+          explored = observe?.("explore");
+          explorePromise = allDone(dirs.map((dir) =>
             explore(path.join(root, dir), (key, ran, keep) => {
               exploreRemembered.set(dir, (exploreRemembered.get(dir) ?? 0) + 1);
               return remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep);
-            }, mode, root)))
+            }, mode, root, exploreWork.signal)))
             .finally(() => explored?.());
-        if (explorePromise) running.push(explorePromise.catch(() => {}));
-        if (config.stages.tests === "skip") {
-          skip("tests", "disabled by vibestack config");
-        } else {
-          const tested = observe?.("tests");
-          const testsRemembered = new Set<string>();
-          const maxWorkers = Math.max(1, Math.floor(os.availableParallelism() / Math.max(1, dirs.length * activePeerCount())));
-          const allTestRows = await withSpecDir(config.spec.dir, () => allDone(dirs.map((dir) =>
-            tests(root, dir, specs, (key, ran, keep) => {
-              if (!key.startsWith("static-v1:")) testsRemembered.add(dir);
-              return remembered(memory, entry(root, "tests", dir, { inputs: key }), ran, keep);
-            }, mode, memory.fresh, config.stages.tests === "vitest", {
-              maxWorkers,
-              onCitations: (rows) => { citationDirs++; collectedCitations.push(...rows); },
-            }))));
-          for (let i = 0; i < dirs.length; i++) {
-            const ranSuite = allTestRows[i].some(([ok, , summary, , where]) => ok && summary === "pass" && where?.endsWith("run test"));
-            if (ranSuite && !testsRemembered.has(dirs[i])) manifestSafe = false;
-            for (const r of allTestRows[i]) report(within(dirs[i], result(r)));
-          }
-          tested?.();
+          running.push(explorePromise.catch(() => {}));
         }
-        const traced = observe?.("traces");
-        await loadConformanceDomains(root, dirs, scripts, machines, loadDomain);
-        const tracesRemembered = new Map<string, number>();
-        const allTraceRows = await allDone(dirs.map((dir) =>
-          conformance(path.join(root, dir), machines, scripts.get(dir)!, (key, ran, keep) => {
-            tracesRemembered.set(dir, (tracesRemembered.get(dir) ?? 0) + 1);
-            return remembered(memory, entry(root, "traces", dir, { inputs: key }), ran, keep && ((v) => {
-              const kept = keep(v);
-              if (!kept) manifestSafe = false;
-              return kept;
-            }));
-          }, wrote, mode)));
-        for (let i = 0; i < dirs.length; i++) {
-          const driverRows = allTraceRows[i].filter(([ok, , , , where]) => ok && !!where?.startsWith("test/drivers/")).length;
-          if (driverRows > (tracesRemembered.get(dirs[i]) ?? 0)) manifestSafe = false;
-          for (const r of allTraceRows[i]) report(within(dirs[i], result(r)));
-        }
-        traced?.();
-        if (!explorePromise) {
-          skip("explore", "disabled by vibestack config");
-        } else {
-          const allExploreRows = await explorePromise;
-          for (let i = 0; i < dirs.length; i++) {
-            const exploredPages = allExploreRows[i].filter(([ok, stage]) => ok && stage === "explore").length;
-            if (exploredPages > (exploreRemembered.get(dirs[i]) ?? 0)) manifestSafe = false;
-            for (const r of allExploreRows[i]) report(within(dirs[i], result(r)));
-          }
-        }
-        // Every stage ran, so every entry still in use was read or written.
-        fullRun = true;
-        if (memory.wrote || memory.fresh) collectGarbage(memory);
+        domainsLoaded = loadConformanceDomains(root, dirs, scripts, machines, loadDomain);
+        running.push(domainsLoaded.catch(() => {}));
+      }
+      const proofs = await started.proving;
+      proofs.results.forEach(report);
+      ledger = proofs.ledger;
+      if (!allOk) {
+        exploreWork.abort();
+        skip("tests, traces and explore", restates);
+      } else {
+        await runPostProofStages({
+          root, memory, config, dirs, specs, scripts, machines, loadDomain, wrote, mode, skipTests, observe, running,
+          domainsLoaded, explorePromise, exploreRemembered, within, toResult: result, report, skip,
+          onCitationDir: (rows) => { citationDirs++; collectedCitations.push(...rows); },
+          onUnsafeManifest: () => { manifestSafe = false; },
+        });
+        fullRun = !skipTests;
+        if (fullRun && (memory.wrote || memory.fresh)) collectGarbage(memory);
       }
     }
   } finally {
+    exploreWork.abort();
     await Promise.allSettled(running);
     if (!fullRun && memory.wrote) collectGarbage(memory, true);
   }
@@ -1297,7 +1414,7 @@ function showMisses({ entries, misses, parts }: ReturnType<typeof explainMisses>
 
 /** Every command: what follows its name, and what it does. */
 const COMMANDS = [
-  ["check", "[<directory>] [--json] [--nightly] [--frozen] [--timings]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --frozen records nothing and fails where the check would change spec/lock.json, as CI runs it; --timings prints phase durations"],
+  ["check", "[<directory>] [--json] [--nightly] [--frozen] [--timings] [--skip-tests]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --frozen records nothing and fails where the check would change spec/lock.json, as CI runs it; --timings prints phase durations; --skip-tests skips executing test scripts (static citation/rule checks still run)"],
   ["watch", "[<directory>]", "write gen/ whenever spec/ changes, and check again whenever spec/, src/, test/ or tsconfig.json changes"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
   ["accept", "[<directory>] [unproved] [--timings]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
@@ -1311,7 +1428,7 @@ const COMMANDS = [
   ["explore", "[<directory>] [--nightly]", "run Bombadil page exploration"],
   ["studio", "[<directory>] [--port <n>] [--open]", "open standalone Vibestack Studio; --open opens the browser where output is not a terminal"],
   ["create", "[<args>…]", "scaffold a new Vibestack project via create-vibestack"],
-  ["ci", "precompute-simulations|chromium [options]", "run CI helper commands"],
+  ["ci", "precompute-simulations|precompute-proofs|cache|typecheck-receipt|chromium [options]", "run CI helper commands"],
   ["tests", "[<directory>]", "generate tests from a package's declared contracts"],
   ["stories", "gen [--watch] [--check]", "generate component stories"],
   ["tokens", "build|check|apply", "build, check or change design tokens"],
@@ -1713,7 +1830,7 @@ export async function main(argv = process.argv.slice(2)) {
       return;
     }
     const options: Record<string, string[]> = {
-      check: ["--json", "--nightly", "--frozen", "--timings"],
+      check: ["--json", "--nightly", "--frozen", "--timings", "--skip-tests"],
       gen: ["--if-valid"],
       accept: ["unproved", "--timings"],
       watch: [],
@@ -1750,7 +1867,7 @@ export async function main(argv = process.argv.slice(2)) {
       const accept = command === "check" ? args.includes("--frozen") && "frozen" : args.includes("unproved") ? "unproved" : "reviews";
       let finishTimings: (() => string) | undefined = timings ? startPhaseTimings() : undefined;
       try {
-        const { ok, results, next, wrote } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal");
+        const { ok, results, next, wrote } = await check(root, accept, (r) => console.log(json ? JSON.stringify(r) : show(r)), args.includes("--nightly") ? "nightly" : "normal", { skipTests: args.includes("--skip-tests") });
         console.log(json ? JSON.stringify({ ok, results, next, wrote: Object.fromEntries([...wrote].map(([file, text]) => [path.relative(root, file), text])) }) : `\nnext: ${next}`);
         if (finishTimings) {
           const summary = finishTimings();
@@ -1794,7 +1911,7 @@ export async function main(argv = process.argv.slice(2)) {
     } else if (command === "clean") {
       process.exitCode = await cleanCommand(root, args);
     } else if (command === "ci") {
-      process.exitCode = await runCiCommand(root, args, prepareSimulationReceipts);
+      process.exitCode = await runCiCommand(root, args, prepareSimulationReceipts, prepareProofReceipts);
     } else if (command === "create") {
       launchCreate(root, args);
     } else if (command === "watch" && takes([])) {

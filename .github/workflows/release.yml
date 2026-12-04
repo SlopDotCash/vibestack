@@ -1,9 +1,8 @@
 name: release
 
 # A v* tag matching packages/{vibestack,studio,create-vibestack}/package.json builds all three
-# packages, runs the tools' self-test through the shared cache (or one task at a time where CI
-# has not warmed it), and attaches both versioned and unversioned latest .tgz tarballs to the
-# GitHub release (CONTRIBUTING.md, "Releasing").
+# packages, verifies tests and selftests through the shared remote cache in parallel, and
+# attaches both versioned and unversioned latest .tgz tarballs to the GitHub release.
 on:
   push:
     tags: ["v*"]
@@ -18,13 +17,14 @@ jobs:
     environment: turbo-cache-read
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_CACHE: local:rw,remote:r
+      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           install-chromium: both
+          ignore-scripts: "true"
       - name: Verify package versions match tag
         run: |
           tag="${GITHUB_REF_NAME#v}"
@@ -33,8 +33,8 @@ jobs:
             test "$ver" = "$tag" || { echo "::error::$pkg version $ver does not match tag $GITHUB_REF_NAME"; exit 1; }
           done
       - run: pnpm build
-      - run: pnpm all vibestack#test vibestack-studio#typecheck vibestack-studio#test vibestack-studio#test:browser --concurrency=1
-      - run: pnpm selftest --only --concurrency=1
+      - run: pnpm all vibestack#test vibestack-studio#typecheck vibestack-studio#test vibestack-studio#test:browser --concurrency=4
+      - run: pnpm selftest --only --concurrency=4
       - name: Pack release tarballs
         run: |
           tag="${GITHUB_REF_NAME#v}"
