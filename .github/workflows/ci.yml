@@ -33,6 +33,8 @@ jobs:
             tasks: build typecheck
           - name: verify-apps
             tasks: test test:browser check
+          - name: verify-tools
+            tasks: test test:browser
           - name: verify-static
             tasks: //#lint:js //#lint:css //#analyze //#selftest:docs
     environment: &cache-environment ${{ github.event_name == 'push' && 'turbo-cache-publish' || 'turbo-cache-read' }}
@@ -164,7 +166,12 @@ jobs:
           elif [[ $JOB == selftest-* || $JOB == examples-* ]]; then
             "${spec[@]}" tasks vibestack#build --log-order=stream
           fi
-          run() { "${spec[@]}" tasks "$@" --summarize "${options[@]}"; }
+          filter=()
+          case "$JOB" in
+            verify-apps) filter=(--filter='!vibestack') ;;
+            verify-tools) filter=(--filter=vibestack) ;;
+          esac
+          run() { "${spec[@]}" tasks "$@" --summarize "${options[@]}" "${filter[@]}"; }
           if [[ " ${tasks[*]} " != *" check "* ]]; then run "${tasks[@]}" --continue=dependencies-successful; exit; fi
           prepare=() rest=()
           for task in "${tasks[@]}"; do
