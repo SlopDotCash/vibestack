@@ -427,7 +427,9 @@ function shimNode(exe: string, text: string, observe: (file: string) => boolean)
   }
   if (!chosen) return undefined;
   const resolved = fs.realpathSync(chosen);
-  return resolved === fs.realpathSync(process.execPath) && observe(resolved) ? executableDigest(resolved) : undefined;
+  return resolved === fs.realpathSync(process.execPath) && observe(resolved)
+    ? `node@${process.versions.node.split(".")[0]}:${process.platform}:${process.arch}`
+    : undefined;
 }
 
 const PNPM_SHIM = [
@@ -1133,7 +1135,8 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
           const expected = graph.map(({ dir, name: pkgName }) => contents(dir, pkgName));
           const sourceFileKeys = new Set(files.keys());
           const sourceLinkKeys = new Set(links.keys());
-          const id = sha("view-v2", launcher.digest, JSON.stringify([roots, graph.map(({ version, dependencies }, index) => [version, expected[index], dependencies])]), `node@${process.versions.node}:${process.platform}:${process.arch}`);
+          const nodeMajor = process.versions.node.split(".")[0];
+          const id = sha("view-v2", launcher.digest, JSON.stringify([roots, graph.map(({ version, dependencies }, index) => [version, expected[index], dependencies])]), `node@${nodeMajor}:${process.platform}:${process.arch}`);
           const isolated = isolate(id, launcher.entry, expected, needsScript ? { source: scriptSource, prefix: toolScriptName(tool) } : undefined);
           const sourceFilesSnapshot: [string, string][] = [...files].filter(([f]) => sourceFileKeys.has(f));
           const sourceLinksSnapshot: [string, string][] = [...links].filter(([f]) => sourceLinkKeys.has(f));
@@ -1475,9 +1478,11 @@ async function toolchainId(root: string, stage: Stage, runsTools = true): Promis
   if (id) return id;
   toolchains.set(known, (id = (async (): Promise<Key> => {
     if (stage === "action") return {};
+    const nodeMajor = process.versions.node.split(".")[0];
+    const formalRuntime = `node@${nodeMajor}:${process.platform}:${process.arch}`;
     const node = `node@${process.versions.node}:${process.platform}:${process.arch}`;
-    if (stage === "prove") return { node, code: code(existingClosure(["prove", "lsc-worker"])), lsc: versions[0], verifier };
-    if (stage === "simulate") return { quint: versions[0], node, code: code(closure("simulate", "units")) };
+    if (stage === "prove") return { node: formalRuntime, code: code(existingClosure(["prove", "lsc-worker"])), lsc: versions[0], verifier };
+    if (stage === "simulate") return { quint: versions[0], node: formalRuntime, code: code(closure("simulate", "units")) };
     const compiler = await findVibelangBinary();
     const vibelang = compiler ? `${versions[stage === "types" || plain ? 1 : 2]}:${executableDigest(compiler)}` : "no vibelang";
     if (stage === "types") return { node, code: code(closure("run", "util")), typescript: versions[0], vibelang };
