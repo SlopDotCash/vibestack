@@ -304,7 +304,7 @@ async function run(input: string, o: { main: string; step: string; invariant: st
       const cwd = process.cwd();
       const description = `Created by Quint on ${new Date().toString()}`;
       const timestamp = Date.now();
-      const bundleMode = o.itf.endsWith(".bundle.json");
+      const bundleMode = o.itf.endsWith("bundle.itf.json");
       const bundledPayloads: unknown[] = [];
       for (let index = 0; index < bestTraces.length; index++) {
         const trace = bestTraces[index];

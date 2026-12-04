@@ -941,16 +941,18 @@ export function hasCompleteTestReceipt(root: string, mode: TestProfile, fingerpr
 export const typecheckReceipt = (root: string, compiler: "vibelang" | "tsc" = "vibelang") =>
   path.join(root, ".cache", `typecheck-result-${compiler}.json`);
 
-export function writeTypecheckReceipt(root: string, compiler: "vibelang" | "tsc" = "vibelang"): boolean {
+export function writeTypecheckReceipt(root: string, compiler: "vibelang" | "tsc" = "vibelang", readFiles?: readonly string[]): boolean {
   const inputs = testInputs(root, "normal", "types");
   if (inputs === undefined) return false;
   const snapshot = configuredSnapshot(root);
   const configured: [string, string][] = snapshot.files.map((file) => [path.relative(root, file), fileDigestIfExists(file)]);
+  const read: [string, string][] | undefined = readFiles?.map((file) => [path.relative(root, file), fileDigestIfExists(file)]);
   writeWhole(typecheckReceipt(root, compiler), JSON.stringify({
     format: "typecheck-receipt-v1",
     compiler,
     fingerprint: inputs,
     configured,
+    ...(read ? { read } : {}),
     safeSkip: snapshot.safeSkip,
   }));
   return true;
@@ -967,6 +969,7 @@ export function readValidTypecheckReceipt(
       compiler?: unknown;
       fingerprint?: unknown;
       configured?: unknown;
+      read?: unknown;
       safeSkip?: unknown;
     };
     if (raw.format !== "typecheck-receipt-v1" || raw.compiler !== compiler || raw.fingerprint !== inputs || !Array.isArray(raw.configured)) {
@@ -976,6 +979,13 @@ export function readValidTypecheckReceipt(
     for (const item of raw.configured) {
       if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== "string" || typeof item[1] !== "string") return undefined;
       saved.push([item[0], item[1]]);
+    }
+    if (raw.read !== undefined) {
+      if (!Array.isArray(raw.read)) return undefined;
+      for (const item of raw.read) {
+        if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== "string" || typeof item[1] !== "string") return undefined;
+        if (fileDigestIfExists(path.join(root, item[0])) !== item[1]) return undefined;
+      }
     }
     const snapshot = configuredSnapshot(root);
     const current: [string, string][] = snapshot.files.map((file) => [path.relative(root, file), fileDigestIfExists(file)]);

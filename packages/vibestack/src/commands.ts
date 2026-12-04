@@ -224,14 +224,14 @@ function specShardWeight(spec: Spec, weights?: Readonly<Record<string, number>>)
   return Math.max(1, spec.rules.length * 2 + spec.imports.length + Math.ceil(spec.qnt.split("\n").length / 40));
 }
 
-function assignSimulationShard(
+function assignWeightedShard(
   specs: readonly Spec[],
   shard: number,
   shards: number,
-  weights?: Readonly<Record<string, number>>,
+  weightFn: (spec: Spec) => number,
 ): { readonly modules: string[]; readonly estimatedWeight: number } {
   const bins = Array.from({ length: shards }, () => ({ weight: 0, specs: [] as Spec[] }));
-  const weightOf = new Map(specs.map((spec) => [spec, specShardWeight(spec, weights)]));
+  const weightOf = new Map(specs.map((spec) => [spec, weightFn(spec)]));
   const ordered = [...specs].sort(
     (a, b) => (weightOf.get(b)! - weightOf.get(a)!)
       || a.file.localeCompare(b.file, "en")
@@ -252,7 +252,7 @@ function assignSimulationShard(
   };
 }
 
-async function runCiPrecomputeSimulations(root: string, args: string[], prepareSimulationReceipts: SimulationPrepFn): Promise<number> {
+function parseShardCli(root: string, args: string[]): { shard: number; shards: number; weights?: Record<string, number>; listOnly: boolean; outParent: string; githubOutput?: string } {
   const shard = Number(readFlag(args, "--shard") ?? process.env.SHARD ?? "1");
   const shards = Number(readFlag(args, "--shards") ?? process.env.SHARDS ?? "1");
   if (!Number.isInteger(shard) || !Number.isInteger(shards) || shard < 1 || shards < 1 || shard > shards) {
@@ -261,15 +261,25 @@ async function runCiPrecomputeSimulations(root: string, args: string[], prepareS
   const weightsArg = readFlag(args, "--weights");
   const weights = weightsArg ? parseShardWeights(path.resolve(root, weightsArg)) : undefined;
   const listOnly = args.includes("--list");
-  const specs = readSpecs(root);
-  const assignment = assignSimulationShard(specs, shard, shards, weights);
-  if (listOnly) {
-    console.log(JSON.stringify({ shard, shards, totalSpecs: specs.length, estimatedWeight: assignment.estimatedWeight, modules: assignment.modules }));
-    return 0;
-  }
-
   const outParent = path.resolve(root, readFlag(args, "--out") ?? process.env.RUNNER_TEMP ?? os.tmpdir());
   const githubOutput = readFlag(args, "--github-output") ?? process.env.GITHUB_OUTPUT;
+  return { shard, shards, weights, listOnly, outParent, githubOutput };
+}
+
+const assignSimulationShard = (specs: readonly Spec[], shard: number, shards: number, weights?: Readonly<Record<string, number>>) =>
+  assignWeightedShard(specs, shard, shards, (spec) => specShardWeight(spec, weights));
+
+function printShardListing(shard: number, shards: number, totalSpecs: number, assignment: { readonly modules: string[]; readonly estimatedWeight: number }): number {
+  console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: assignment.estimatedWeight, modules: assignment.modules }));
+  return 0;
+}
+
+async function runCiPrecomputeSimulations(root: string, args: string[], prepareSimulationReceipts: SimulationPrepFn): Promise<number> {
+  const { shard, shards, weights, listOnly, outParent, githubOutput } = parseShardCli(root, args);
+  const specs = readSpecs(root);
+  const assignment = assignSimulationShard(specs, shard, shards, weights);
+  if (listOnly) return printShardListing(shard, shards, specs.length, assignment);
+
   const cacheDir = cacheDirectory(root);
   const aggregate = (name: string) => /^simulate-[a-f0-9]{24}\.json\.(?:zst|gz)$/.test(name);
   const listSimulations = () => fs.existsSync(cacheDir)
@@ -466,52 +476,14 @@ function proofShardWeight(spec: Spec, root: string, weights?: Readonly<Record<st
   return Math.max(1, spec.rules.length * 3 + Math.ceil(proofLines / 20) + spec.imports.length);
 }
 
-export function assignProofShard(
-  specs: readonly Spec[],
-  root: string,
-  shard: number,
-  shards: number,
-  weights?: Readonly<Record<string, number>>,
-): { readonly modules: string[]; readonly estimatedWeight: number } {
-  const bins = Array.from({ length: shards }, () => ({ weight: 0, specs: [] as Spec[] }));
-  const weightOf = new Map(specs.map((spec) => [spec, proofShardWeight(spec, root, weights)]));
-  const ordered = [...specs].sort(
-    (a, b) => (weightOf.get(b)! - weightOf.get(a)!)
-      || a.file.localeCompare(b.file, "en")
-      || a.name.localeCompare(b.name, "en"),
-  );
-  for (const spec of ordered) {
-    let target = bins[0]!;
-    for (let i = 1; i < bins.length; i++) {
-      if (bins[i]!.weight < target.weight) target = bins[i]!;
-    }
-    target.weight += weightOf.get(spec)!;
-    target.specs.push(spec);
-  }
-  const chosen = bins[shard - 1]!;
-  return {
-    modules: chosen.specs.map(({ name }) => name),
-    estimatedWeight: Number(chosen.weight.toFixed(2)),
-  };
-}
+export const assignProofShard = (specs: readonly Spec[], root: string, shard: number, shards: number, weights?: Readonly<Record<string, number>>) =>
+  assignWeightedShard(specs, shard, shards, (spec) => proofShardWeight(spec, root, weights));
 
 async function runCiPrecomputeProofs(root: string, args: string[], prepareProofReceipts: ProofPrepFn): Promise<number> {
-  const shard = Number(readFlag(args, "--shard") ?? process.env.SHARD ?? "1");
-  const shards = Number(readFlag(args, "--shards") ?? process.env.SHARDS ?? "1");
-  if (!Number.isInteger(shard) || !Number.isInteger(shards) || shard < 1 || shards < 1 || shard > shards) {
-    throw new Error(`invalid shard parameters: shard=${shard}, shards=${shards}`);
-  }
-  const weightsArg = readFlag(args, "--weights");
-  const weights = weightsArg ? parseShardWeights(path.resolve(root, weightsArg)) : undefined;
-  const listOnly = args.includes("--list");
+  const { shard, shards, weights, listOnly, outParent, githubOutput } = parseShardCli(root, args);
   const specs = readSpecs(root);
   const assignment = assignProofShard(specs, root, shard, shards, weights);
-  if (listOnly) {
-    console.log(JSON.stringify({ shard, shards, totalSpecs: specs.length, estimatedWeight: assignment.estimatedWeight, modules: assignment.modules }));
-    return 0;
-  }
-  const outParent = path.resolve(root, readFlag(args, "--out") ?? process.env.RUNNER_TEMP ?? os.tmpdir());
-  const githubOutput = readFlag(args, "--github-output") ?? process.env.GITHUB_OUTPUT;
+  if (listOnly) return printShardListing(shard, shards, specs.length, assignment);
   fs.mkdirSync(outParent, { recursive: true });
   const { results, seedDirectory, partialDirectory } = await prepareProofReceipts(root, specs, assignment.modules, outParent);
   const transfer = seedDirectory ?? partialDirectory ?? fs.mkdtempSync(path.join(outParent, "proof-delta-"));

@@ -182,9 +182,8 @@ function writeSimulationSeed(parent: string, receipts: ReadonlyMap<string, Uint8
   }
 }
 
-async function precomputedSimulations(root: string, specs: Spec[], targets: readonly string[], capture = false): Promise<{ results: Result[]; captured?: CapturedSimulation }> {
+function selectSpecsWithImports(specs: readonly Spec[], targets: readonly string[]): { requested: Set<string>; selected: Map<string, Spec> } {
   const requested = new Set(targets);
-  if (!requested.size) return { results: [] };
   const byName = new Map(specs.map((spec) => [spec.name, spec]));
   const selected = new Map<string, Spec>();
   const include = (name: string) => {
@@ -195,47 +194,62 @@ async function precomputedSimulations(root: string, specs: Spec[], targets: read
     selected.set(name, spec);
   };
   for (const name of requested) include(name);
+  return { requested, selected };
+}
 
+async function withSelectedSpecs<T>(
+  root: string,
+  specs: readonly Spec[],
+  targets: readonly string[],
+  empty: T,
+  work: (requested: Set<string>, selected: Map<string, Spec>) => Promise<T>,
+): Promise<T> {
+  const { requested, selected } = selectSpecsWithImports(specs, targets);
+  if (!requested.size) return empty;
   const release = lockProject(root);
   try {
-    return await withStableInstallation(async () => {
-      const memory: Memory = { root, fresh: false, used: new Set() };
-      const receipts = capture ? { typechecks: new Map<string, Uint8Array>(), simulations: new Map<string, Uint8Array>() } : undefined;
-      const generation: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
-        if (isActionEntry(name)) receipts.typechecks.set(name, bytes);
-      } } : memory;
-      const simulators: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
-        if (name.startsWith("simulate-")) receipts.simulations.set(name, bytes);
-      } } : memory;
-      const loaded = fs.mkdtempSync(path.join(cacheDirectory(root), "precompute-"));
-      const started = new Map<string, Promise<Simulation>>();
-      const { seed } = profile("normal");
-      try {
-        fs.writeFileSync(path.join(loaded, "package.json"), '{"type":"module"}\n');
-        for await (const { spec, model, error } of generating(generation, [...selected.values()], root, new Map())) {
-          if (!model) throw error;
-          const file = path.join(loaded, `${spec.name}.ts`);
-          fs.writeFileSync(file, model.ts);
-          if (!requested.has(spec.name) || !canSimulate(model)) continue;
-          const domain = await import(pathToFileURL(file).href);
-          const result = simulation(simulators, spec, specs, model, domain, seed);
-          void result.catch(() => {});
-          started.set(spec.name, result);
-        }
-        const simulations = await allDone([...requested].map((name) => started.get(name)).filter((result) => result !== undefined));
-        certifyInstallation();
-        const results = simulations.flatMap(({ said }) => said);
-        if (!receipts) return { results };
-        const complete = receipts.typechecks.size === selected.size && receipts.simulations.size === started.size && results.every((row) => row.ok);
-        return { results, captured: { complete, receipts: new Map([...receipts.typechecks, ...receipts.simulations]) } };
-      } finally {
-        await Promise.allSettled(started.values());
-        fs.rmSync(loaded, { recursive: true, force: true });
-      }
-    });
+    return await withStableInstallation(() => work(requested, selected));
   } finally {
     release();
   }
+}
+
+async function precomputedSimulations(root: string, specs: Spec[], targets: readonly string[], capture = false): Promise<{ results: Result[]; captured?: CapturedSimulation }> {
+  return withSelectedSpecs(root, specs, targets, { results: [] }, async (requested, selected) => {
+    const memory: Memory = { root, fresh: false, used: new Set() };
+    const receipts = capture ? { typechecks: new Map<string, Uint8Array>(), simulations: new Map<string, Uint8Array>() } : undefined;
+    const generation: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
+      if (isActionEntry(name)) receipts.typechecks.set(name, bytes);
+    } } : memory;
+    const simulators: Memory = receipts ? { ...memory, captureReceipt: ({ name, bytes }) => {
+      if (name.startsWith("simulate-")) receipts.simulations.set(name, bytes);
+    } } : memory;
+    const loaded = fs.mkdtempSync(path.join(cacheDirectory(root), "precompute-"));
+    const started = new Map<string, Promise<Simulation>>();
+    const { seed } = profile("normal");
+    try {
+      fs.writeFileSync(path.join(loaded, "package.json"), '{"type":"module"}\n');
+      for await (const { spec, model, error } of generating(generation, [...selected.values()], root, new Map())) {
+        if (!model) throw error;
+        const file = path.join(loaded, `${spec.name}.ts`);
+        fs.writeFileSync(file, model.ts);
+        if (!requested.has(spec.name) || !canSimulate(model)) continue;
+        const domain = await import(pathToFileURL(file).href);
+        const result = simulation(simulators, spec, specs, model, domain, seed);
+        void result.catch(() => {});
+        started.set(spec.name, result);
+      }
+      const simulations = await allDone([...requested].map((name) => started.get(name)).filter((result) => result !== undefined));
+      certifyInstallation();
+      const results = simulations.flatMap(({ said }) => said);
+      if (!receipts) return { results };
+      const complete = receipts.typechecks.size === selected.size && receipts.simulations.size === started.size && results.every((row) => row.ok);
+      return { results, captured: { complete, receipts: new Map([...receipts.typechecks, ...receipts.simulations]) } };
+    } finally {
+      await Promise.allSettled(started.values());
+      fs.rmSync(loaded, { recursive: true, force: true });
+    }
+  });
 }
 
 // One sequence even when an application loads more than one copy of the tools.
@@ -258,48 +272,30 @@ const checkRuns = globalThis as typeof globalThis & { [CHECK_RUN]?: number };
  */
 /** Prepare the selected proofs and capture certified receipts for a trusted runner. */
 export async function prepareProofReceipts(root: string, specs: Spec[], targets: readonly string[], seedParent: string): Promise<SimulationPreparation> {
-  const requested = new Set(targets);
-  if (!requested.size) return { results: [] };
-  const byName = new Map(specs.map((spec) => [spec.name, spec]));
-  const selected = new Map<string, Spec>();
-  const include = (name: string) => {
-    if (selected.has(name)) return;
-    const spec = byName.get(name);
-    if (!spec) throw new Error(`no spec has the module name "${name}"`);
-    for (const imported of [...spec.imports, ...spec.kinds.map((kind) => kind.module)]) include(imported);
-    selected.set(name, spec);
-  };
-  for (const name of requested) include(name);
-
-  const release = lockProject(root);
-  try {
-    return await withStableInstallation(async () => {
-      const captured = new Map<string, Uint8Array>();
-      const memory: Memory = {
-        root,
-        fresh: false,
-        used: new Set(),
-        captureReceipt: ({ name, bytes }) => {
-          if (name.startsWith("prove-") || isActionEntry(name)) captured.set(name, bytes);
-        },
-      };
-      const models: Model[] = [];
-      for await (const { model, error } of generating(memory, [...selected.values()], root, new Map())) {
-        if (!model) throw error;
-        if (!model.kind) models.push(model);
-      }
-      const targetModels = models.filter((model) => selected.has(model.name));
-      const lock = readReviewLock(root);
-      const proofs = await proofStage(root, memory, [...selected.values()], targetModels, [], lock.unproved, "frozen", new AbortController().signal);
-      certifyInstallation();
-      if (!captured.size) return { results: proofs.results };
-      const directory = writeSimulationSeed(seedParent, captured);
-      const complete = proofs.results.every((row) => row.ok);
-      return complete ? { results: proofs.results, seedDirectory: directory } : { results: proofs.results, partialDirectory: directory };
-    });
-  } finally {
-    release();
-  }
+  return withSelectedSpecs(root, specs, targets, { results: [] }, async (_requested, selected) => {
+    const captured = new Map<string, Uint8Array>();
+    const memory: Memory = {
+      root,
+      fresh: false,
+      used: new Set(),
+      captureReceipt: ({ name, bytes }) => {
+        if (name.startsWith("prove-") || isActionEntry(name)) captured.set(name, bytes);
+      },
+    };
+    const models: Model[] = [];
+    for await (const { model, error } of generating(memory, [...selected.values()], root, new Map())) {
+      if (!model) throw error;
+      if (!model.kind) models.push(model);
+    }
+    const targetModels = models.filter((model) => selected.has(model.name));
+    const lock = readReviewLock(root);
+    const proofs = await proofStage(root, memory, [...selected.values()], targetModels, [], lock.unproved, "frozen", new AbortController().signal);
+    certifyInstallation();
+    if (!captured.size) return { results: proofs.results };
+    const directory = writeSimulationSeed(seedParent, captured);
+    const complete = proofs.results.every((row) => row.ok);
+    return complete ? { results: proofs.results, seedDirectory: directory } : { results: proofs.results, partialDirectory: directory };
+  });
 }
 
 export interface CheckOptions {
@@ -673,7 +669,7 @@ async function typecheck(memory: Memory, root: string, dir: string, compiler: "v
       safeSkip: snapshot.safeSkip,
       watched: stamps(snapshot.watched),
     } satisfies TypecheckCache);
-    try { writeTypecheckReceipt(at, compiler); } catch { /* optional receipt */ }
+    try { writeTypecheckReceipt(at, compiler, readFiles); } catch { /* optional receipt */ }
     cacheable = snapshot.safeSkip;
     extraFiles = [...readFiles, ...snapshot.files];
   }

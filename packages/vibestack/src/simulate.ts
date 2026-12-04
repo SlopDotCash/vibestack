@@ -225,8 +225,8 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
     const args = ["--main", `${model.name}_run`, "--step", step, "--invariant", invariant,
       "--max-samples", String(Math.ceil(sampleLimit / shards)), "--max-steps", String(steps), "--mbt", "--seed", derivedSeed, "--n-threads", "1"];
     const traceCount = Math.ceil(traces / shards);
-    const bundleFile = "traces.itf.bundle.json";
-    const simRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", traceCount > 1 ? bundleFile : "{seq}.itf.json"];
+    const bundleFile = "bundle.itf.json";
+    const simRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", traceCount > 50 ? bundleFile : "{seq}.itf.json"];
     const cliRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", "{seq}.itf.json"];
     const where = shards === 1 ? dir : `${dir}/${k}`;
     const evaluated = direct && await simulating(shardMemory.root, () => act(shardMemory, "simulator", simRun, where, direct));
@@ -265,8 +265,9 @@ export async function search(harness: Harness, invariant: string, step = "step",
       if (run.broken) return run;
     }
   }
+  const splitSearch = process.env.VIBESTACK_SPLIT_SEARCH === "1";
   let run!: Awaited<ReturnType<typeof simulate>>;
-  for (const { steps, budget } of searches) if ((run = await simulate(harness, invariant, 1, budget, step, true, steps, seed)).broken) break;
+  for (const { steps, budget } of searches) if ((run = await simulate(harness, invariant, 1, budget, step, splitSearch, steps, seed)).broken) break;
   return run;
 }
 const SEARCHED = `${WITNESS_SAMPLES} traces of ${STEPS} events and longer ones up to ${DEPTHS.at(-1)}`;
@@ -471,6 +472,43 @@ async function inTurn<T>(go: (waited: boolean) => Promise<T>): Promise<T> {
  * rule at the line it is on now, so prose that moves the rules simulates nothing again. Only a simulator that could
  * not run is tried again.
  */
+async function runMainAndAuxSimulations(
+  memory: Memory,
+  harness: Harness,
+  guided: Harness | undefined,
+  runMain: () => ReturnType<typeof simulate>,
+  startAux: (targetHarness: Harness, targetGuided: Harness | undefined) => ReturnType<typeof simulate>[],
+  isBroken: (run: Awaited<ReturnType<typeof simulate>>) => boolean,
+): Promise<{ sim: Awaited<ReturnType<typeof simulate>>; probe?: Awaited<ReturnType<typeof simulate>>; searches?: Awaited<ReturnType<typeof simulate>>[] }> {
+  const overlapAux = process.env.VIBESTACK_OVERLAP_AUX === "1" || memory.fresh;
+  if (!overlapAux || !evaluatorForCheck(memory.root)) {
+    const sim = await runMain();
+    if (isBroken(sim)) return { sim };
+    const [probe, ...searches] = await allDone(startAux(harness, guided));
+    return { sim, probe, searches };
+  }
+  const auxAbort = new AbortController();
+  const auxSignal = memory.actionSignal ? AbortSignal.any([memory.actionSignal, auxAbort.signal]) : auxAbort.signal;
+  const auxMemory: Memory = { ...memory, actionSignal: auxSignal };
+  const simPromise = runMain();
+  const auxPromises = startAux({ ...harness, memory: auxMemory }, guided ? { ...guided, memory: auxMemory } : undefined);
+  for (const p of auxPromises) void p.catch(() => {});
+  try {
+    const sim = await simPromise;
+    if (isBroken(sim)) {
+      auxAbort.abort();
+      await Promise.allSettled(auxPromises);
+      return { sim };
+    }
+    const [probe, ...searches] = await allDone(auxPromises);
+    return { sim, probe, searches };
+  } catch (error) {
+    auxAbort.abort();
+    await Promise.allSettled(auxPromises);
+    throw error;
+  }
+}
+
 export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Model, domainOrLoad: any, seed: number): Promise<Simulation> {
   const citation = (rule: Rule) => `"${rule.key}" (${spec.file}:\0${rule.key}\0)`;
   const ruleByDef = new Map<string, Rule>();
@@ -550,36 +588,18 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
           return search(targetHarness, invariant, "step", DEPTHS, WITNESS_SAMPLES, seed);
         }),
       ];
-      let sim: Awaited<ReturnType<typeof simulate>>;
-      let probe: Awaited<ReturnType<typeof simulate>>;
-      let searches: Awaited<ReturnType<typeof simulate>>[];
-      if (evaluatorForCheck(memory.root)) {
-        const auxAbort = new AbortController();
-        const auxSignal = memory.actionSignal ? AbortSignal.any([memory.actionSignal, auxAbort.signal]) : auxAbort.signal;
-        const auxMemory: Memory = { ...memory, actionSignal: auxSignal };
-        const auxHarness: Harness = { ...harness, memory: auxMemory };
-        const auxGuided: Harness | undefined = guided ? { ...guided, memory: auxMemory } : undefined;
-        const simPromise = simulate(harness, "inv", model.leadsTo.length ? LASSO_TRACES : REPLAYED, SAMPLES, "step", true, simulationSteps, seed);
-        const auxPromises = startAux(auxHarness, auxGuided);
-        for (const p of auxPromises) void p.catch(() => {});
-        try {
-          sim = await simPromise;
-          if (broke([sim])) {
-            auxAbort.abort();
-            await Promise.allSettled(auxPromises);
-            return { said, tested };
-          }
-          [probe, ...searches] = await allDone(auxPromises);
-        } catch (error) {
-          auxAbort.abort();
-          await Promise.allSettled(auxPromises);
-          throw error;
-        }
-      } else {
-        sim = await simulate(harness, "inv", model.leadsTo.length ? LASSO_TRACES : REPLAYED, SAMPLES, "step", true, simulationSteps, seed);
-        if (broke([sim])) return { said, tested };
-        [probe, ...searches] = await allDone(startAux(harness, guided));
-      }
+      const initial = await runMainAndAuxSimulations(
+        memory,
+        harness,
+        guided,
+        () => simulate(harness, "inv", model.leadsTo.length ? LASSO_TRACES : REPLAYED, SAMPLES, "step", true, simulationSteps, seed),
+        startAux,
+        (run) => broke([run]),
+      );
+      const sim = initial.sim;
+      if (!initial.probe || !initial.searches) return { said, tested };
+      const probe = initial.probe;
+      const searches = initial.searches;
       const witnesses = model.sometimes.map((w, i) => ({ w, run: searches[i] }));
       const supplemental = [probe, ...searches.filter((run) => run.broken)];
       if (broke(supplemental)) return { said, tested };
