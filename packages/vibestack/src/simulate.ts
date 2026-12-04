@@ -226,7 +226,8 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
       "--max-samples", String(Math.ceil(sampleLimit / shards)), "--max-steps", String(steps), "--mbt", "--seed", derivedSeed, "--n-threads", "1"];
     const traceCount = Math.ceil(traces / shards);
     const bundleFile = "bundle.itf.json";
-    const simRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", traceCount > 50 ? bundleFile : "{seq}.itf.json"];
+    const useBundle = process.env.VIBESTACK_BUNDLE_ITF === "1" && traceCount > 1;
+    const simRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", useBundle ? bundleFile : "{seq}.itf.json"];
     const cliRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", "{seq}.itf.json"];
     const where = shards === 1 ? dir : `${dir}/${k}`;
     const evaluated = direct && await simulating(shardMemory.root, () => act(shardMemory, "simulator", simRun, where, direct));
