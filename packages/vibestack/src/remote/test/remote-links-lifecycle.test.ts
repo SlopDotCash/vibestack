@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { OLDER_IMAGE } from "../adopt.ts";
@@ -11,6 +12,53 @@ import { BOX, boxFor, finish, GATE, git, jobKey, link, onBox, owned, read, recor
 registerCleanup();
 
 describe("run links: lifecycle", () => {
+  const hasScopes = process.platform === "linux" && spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+  it.skipIf(!hasScopes)("empties a failed check's scope while a disconnected sibling run stays attachable", async ({ onTestFinished }) => {
+    const { home, request, worktree } = boxFor(`setsid sh -c 'trap "" TERM; echo $$ > service.pid; exec sleep 120' </dev/null >/dev/null 2>&1 & ${GATE}; kill -KILL "$$"`);
+    const failedId = `${path.basename(home)}-failed`;
+    const siblingId = `${path.basename(home)}-sibling`;
+    onTestFinished(() => {
+      for (const id of [failedId, siblingId]) {
+        spawnSync("systemctl", ["--user", "kill", "--signal=KILL", `vs-${id}.scope`], { stdio: "ignore", timeout: 5000 });
+      }
+    });
+    write(home, `linger/${os.userInfo().username}`, "");
+    const env = { VS_LINGER_DIR: path.join(home, "linger") };
+    const needs = { ...request.needs, memoryBytes: 128 * 1024 ** 2, reserveBytes: 128 * 1024 ** 2 };
+    const failed = await startRun(home, failedId, { ...request, needs }, true, env);
+    onTestFinished(() => { failed.child.kill(); });
+    const siblingJob = { ...request, needs, job: jobKey("1"), argv: ["sh", "-c", `echo ready; ${GATE.replace("! -f go", "! -f go-sibling")}; echo survived`] };
+    const sibling = await startRun(home, siblingId, siblingJob, true, env);
+    onTestFinished(() => { sibling.child.kill(); });
+
+    const pid = await until(() => {
+      const file = path.join(worktree, "service.pid");
+      if (fs.existsSync(file)) return Number(fs.readFileSync(file, "utf8")) || undefined;
+    }, "a detached service in the first run");
+    const cgroup = fs.readFileSync(`/proc/${pid}/cgroup`, "utf8").trim().replace(/^0::/, "");
+    expect(cgroup.endsWith(`/vs-${failedId}.scope`)).toBe(true);
+    await until(() => text(sibling.frames()).includes("ready\n") || undefined, "the sibling run");
+    sibling.send({ t: "detach" }, 2);
+    await sibling.closed;
+
+    write(worktree, "go", "");
+    const exit = await until(() => failed.find("exit"), "the failed check's exit");
+    expect(exit.frame.t === "exit" && exit.frame.record.exitCode).toBe(137);
+    const events = path.join("/sys/fs/cgroup", cgroup, "cgroup.events");
+    expect(fs.existsSync(events) ? fs.readFileSync(events, "utf8") : "populated 0\n").toContain("populated 0\n");
+
+    const attached = await startRun(home, `${siblingId}-attach`, siblingJob, true, env);
+    onTestFinished(() => { attached.child.kill(); });
+    expect(await until(() => attached.lines.find((line) => "t" in line && line.t === "attached"), "reattachment to the sibling")).toMatchObject({ run: siblingId, phase: "running" });
+    write(worktree, "go-sibling", "");
+    const result = await until(() => attached.find("exit"), "the sibling's exit");
+    expect(result.frame.t === "exit" && result.frame.record.exitCode).toBe(0);
+    expect(text(attached.frames())).toBe("ready\nsurvived\n");
+    attached.send({ t: "bye" }, 2);
+    failed.send({ t: "bye" }, 2);
+    await Promise.all([attached.closed, failed.closed]);
+  }, 60_000);
+
   it("keeps a run going through a dropped link and replays exactly what the client missed", async () => {
     const { home, request, worktree } = boxFor("for i in 1 2 3 4 5 6; do echo $i; sleep 0.3; done; echo done > out.txt");
     const first = await startRun(home, "drop-1", request);
