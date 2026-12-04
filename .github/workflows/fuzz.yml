@@ -25,7 +25,7 @@ jobs:
       pull-requests: write
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_CACHE: local:rw,remote:r
+      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v7
@@ -60,11 +60,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [a, b, c, rest]
+        shard: [a, b, c, d, e, f, rest]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           job: selftest-${{ matrix.shard }}
           cache-verification: "false"
+          ignore-scripts: "true"
+      - run: node packages/vibestack/src/spec.ts tasks vibestack#build ${{ matrix.shard == 'rest' && 'vibestack-studio#build create-vibestack#build' || '' }}
       - run: pnpm selftest:tools:${{ matrix.shard }}

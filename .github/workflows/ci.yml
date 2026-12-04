@@ -29,8 +29,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: verify
-            tasks: build typecheck test test:browser check //#lint:js //#lint:css //#analyze //#selftest:docs
+          - name: verify-core
+            tasks: build typecheck
+          - name: verify-apps
+            tasks: test test:browser check
+          - name: verify-static
+            tasks: //#lint:js //#lint:css //#analyze //#selftest:docs
     environment: &cache-environment ${{ github.event_name == 'push' && 'turbo-cache-publish' || 'turbo-cache-read' }}
     env: &cache-env
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -41,6 +45,7 @@ jobs:
         uses: ./.github/actions/setup
         with:
           job: ${{ matrix.name }}
+          ignore-scripts: "true"
       - id: tool-selftest-cache
         if: startsWith(matrix.name, 'selftest-') && (env.TURBO_CACHE == 'local:rw' || github.event_name == 'push')
         continue-on-error: true
@@ -88,11 +93,11 @@ jobs:
           rm -f ".turbo/cache/$HASH-manifest.json"
           mv "$archive" "$meta" .turbo/cache/
       - name: Materialize UI stories before tests
-        if: github.repository == 'lalalune/vibestack' && matrix.name == 'verify'
+        if: github.repository == 'lalalune/vibestack' && matrix.name == 'verify-apps'
         continue-on-error: true
         run: node packages/vibestack/src/spec.ts tasks '@repo/ui#gen'
       - id: simulations
-        if: matrix.name == 'verify' && github.repository != 'lalalune/vibestack'
+        if: matrix.name == 'verify-apps' && github.repository != 'lalalune/vibestack'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -129,7 +134,7 @@ jobs:
       - if: steps.simulations.outcome == 'failure' || steps.import-simulations.outcome == 'failure'
         run: echo "::warning::The shard receipts were not fully imported; the ordinary check will compute missing results."
       - id: restore-lint-cache
-        if: matrix.name == 'verify'
+        if: matrix.name == 'verify-static'
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -146,7 +151,7 @@ jobs:
         run: |
           read -ra tasks <<< "$TASKS"
           options=()
-          if [[ $JOB == verify ]]; then
+          if [[ $JOB == verify* ]]; then
             options+=(--log-order=stream --concurrency=4)
           elif [[ $JOB == examples-* ]]; then
             options+=(--log-order=stream --concurrency=3)
@@ -154,6 +159,11 @@ jobs:
             options+=(--only)
           fi
           if [[ -f packages/vibestack/src/spec.ts ]]; then spec=(node packages/vibestack/src/spec.ts); else spec=(pnpm exec spec); fi
+          if [[ $JOB == selftest-rest ]]; then
+            "${spec[@]}" tasks vibestack#build vibestack-studio#build create-vibestack#build --log-order=stream --concurrency=4
+          elif [[ $JOB == selftest-* || $JOB == examples-* ]]; then
+            "${spec[@]}" tasks vibestack#build --log-order=stream
+          fi
           run() { "${spec[@]}" tasks "$@" --summarize "${options[@]}"; }
           if [[ " ${tasks[*]} " != *" check "* ]]; then run "${tasks[@]}" --continue=dependencies-successful; exit; fi
           prepare=() rest=()
@@ -174,7 +184,7 @@ jobs:
           [[ -n $others ]] && { wait $others || status=1; }
           exit $status
       - if: >-
-          matrix.name == 'verify' && steps.verify-tasks.outcome == 'success' &&
+          matrix.name == 'verify-static' && steps.verify-tasks.outcome == 'success' &&
           github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         continue-on-error: true
         uses: actions/cache/save@v6
@@ -254,7 +264,7 @@ jobs:
           echo 'Skipping the spec cache upload after a full fixture replay.'
       - id: superseded-spec-cache
         if: >-
-          cancelled() && matrix.name == 'verify' && steps.verify-tasks.conclusion == 'cancelled' &&
+          cancelled() && (matrix.name == 'verify' || matrix.name == 'verify-apps') && steps.verify-tasks.conclusion == 'cancelled' &&
           steps.setup.outputs.spec-cache-key != '' &&
           github.event_name == 'push' && github.run_attempt == '1' &&
           github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -283,10 +293,40 @@ jobs:
           ' <<< "$pull" >/dev/null 2>&1 || exit 0
           echo 'skip=true' >> "$GITHUB_OUTPUT"
           echo "Skipping verification cache uploads for closed PR #$number."
-      - if: >-
+      - id: spec-cache-changed
+        if: >-
           always() && steps.setup.outputs.spec-cache-key != '' &&
           steps.superseded-spec-cache.outputs.skip != 'true' && steps.task-timings.outputs.skip-spec-cache != 'true' &&
           steps.closed-pr-cache.outputs.skip != 'true'
+        shell: bash
+        env:
+          JOB: ${{ matrix.name }}
+          INVENTORY: ${{ steps.setup.outputs.spec-cache-inventory }}
+        run: |
+          if [[ $JOB == selftest-* ]]; then
+            dirs=(.cache/selftest/.spec-cache)
+          elif [[ $JOB == examples-* ]]; then
+            shopt -s nullglob
+            dirs=(examples/*/.spec-cache)
+          else
+            shopt -s nullglob
+            dirs=(.spec-cache apps/*/.spec-cache packages/*/.spec-cache template/.spec-cache template/apps/*/.spec-cache template/packages/*/.spec-cache)
+          fi
+          current=$(mktemp)
+          existing=()
+          for d in "${dirs[@]}"; do [[ -d $d ]] && existing+=("$d"); done
+          if (( ${#existing[@]} )); then
+            find "${existing[@]}" -type f \( -name '*.json.zst' -o -name '*.json.gz' \) -printf '%p %s\n' | LC_ALL=C sort > "$current"
+          fi
+          if [[ -n $INVENTORY && -f $INVENTORY ]] && cmp -s "$INVENTORY" "$current"; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+            echo 'Skipping spec cache upload: no new spec cache entries were written.'
+          fi
+          rm -f "$current"
+      - if: >-
+          always() && steps.setup.outputs.spec-cache-key != '' &&
+          steps.superseded-spec-cache.outputs.skip != 'true' && steps.task-timings.outputs.skip-spec-cache != 'true' &&
+          steps.closed-pr-cache.outputs.skip != 'true' && steps.spec-cache-changed.outputs.skip != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.setup.outputs.spec-cache-path }}
@@ -589,6 +629,12 @@ jobs:
             tasks: //#selftest:tools:b
           - name: selftest-c
             tasks: //#selftest:tools:c
+          - name: selftest-d
+            tasks: //#selftest:tools:d
+          - name: selftest-e
+            tasks: //#selftest:tools:e
+          - name: selftest-f
+            tasks: //#selftest:tools:f
           - name: selftest-rest
             tasks: //#selftest:tools:rest
     environment: *cache-environment
