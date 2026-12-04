@@ -31,6 +31,7 @@ import {
   type QaResponseLike,
 } from "../index.ts";
 
+const cite = (specPath: string, title: string): string => `${specPath}, "${title}"`;
 const tempDirs: string[] = [];
 
 function makeProject(files: Record<string, string>): string {
@@ -107,18 +108,18 @@ function makeTwoStoryProject(): string {
     ].join("\n"),
     "src/helpers/format.ts": 'export const normalizeTitle = (s: string) => s.trim();\n',
     "src/create.ts": [
-      '// spec/index.md, "Story: Create item"',
+      `// ${cite("spec/index.md", "Story: Create item")}`,
       'import { normalizeTitle } from "./helpers/format.js";',
       "export const createItem = (title: string) => normalizeTitle(title);",
       "",
     ].join("\n"),
     "src/delete.ts": [
-      '// spec/index.md, "Deleted items are removed"',
+      `// ${cite("spec/index.md", "Deleted items are removed")}`,
       "export const deleteItem = (items: string[], id: string) => items.filter((item) => item !== id);",
       "",
     ].join("\n"),
     "test/create.test.ts": [
-      '// spec/index.md, "Story: Create item"',
+      `// ${cite("spec/index.md", "Story: Create item")}`,
       'import { describe, expect, it } from "vitest";',
       'import { createItem } from "../src/create.ts";',
       'describe("create item", () => {',
@@ -127,7 +128,7 @@ function makeTwoStoryProject(): string {
       "",
     ].join("\n"),
     "test/delete.test.ts": [
-      '// spec/index.md, "Story: Delete item"',
+      `// ${cite("spec/index.md", "Story: Delete item")}`,
       'import { describe, expect, it } from "vitest";',
       'import { deleteItem } from "../src/delete.ts";',
       'describe("delete item", () => {',
@@ -148,7 +149,7 @@ afterEach(() => {
 describe("qa stories discovery", () => {
   it("extracts Story headings from spec/**/*.md and maps citing src/test/qa files", () => {
     const root = makeTwoStoryProject();
-    writeFile(root, "qa/create.flow.ts", '// spec/index.md, "Story: Create item"\nexport const flow = true;\n');
+    writeFile(root, "qa/create.flow.ts", `// ${cite("spec/index.md", "Story: Create item")}\nexport const flow = true;\n`);
 
     const stories = discoverStories(root);
     expect(stories.map((s) => s.title)).toEqual([
@@ -158,7 +159,7 @@ describe("qa stories discovery", () => {
     ]);
 
     const createStory = stories[0];
-    expect(createStory.id).toBe('spec/index.md, "Story: Create item"');
+    expect(createStory.id).toBe(cite("spec/index.md", "Story: Create item"));
     expect(createStory.slug).toBe(slugifyStory("spec/index.md", "Story: Create item"));
     expect(createStory.rules.map((r) => r.key)).toEqual(["Story: Create item / Title must be non-empty"]);
     expect(createStory.srcFiles).toEqual(["src/create.ts"]);
@@ -194,8 +195,8 @@ describe("qa stories discovery", () => {
         "",
       ].join("\n"),
       "apps/app/package.json": JSON.stringify({ name: "@repo/app", type: "module" }, null, 2),
-      "apps/app/src/greet.ts": '// spec/app/index.md, "Story: Greet visitor"\nexport const greet = (n: string) => `Hi ${n}`;\n',
-      "apps/app/test/greet.test.ts": '// spec/app/index.md, "Story: Greet visitor"\nexport const ok = true;\n',
+      "apps/app/src/greet.ts": `// ${cite("spec/app/index.md", "Story: Greet visitor")}\n` + 'export const greet = (n: string) => `Hi ${n}`;\n',
+      "apps/app/test/greet.test.ts": `// ${cite("spec/app/index.md", "Story: Greet visitor")}\nexport const ok = true;\n`,
     });
 
     const stories = discoverStories(root);
@@ -245,7 +246,7 @@ describe("qa caching and surgical invalidation", () => {
     writeFile(
       root,
       "src/create.ts",
-      '// spec/index.md, "Story: Create item"\nimport { normalizeTitle } from "./helpers/format.js";\nexport const createItem = (title: string) => normalizeTitle(title).toUpperCase();\n',
+      `// ${cite("spec/index.md", "Story: Create item")}\nimport { normalizeTitle } from "./helpers/format.js";\nexport const createItem = (title: string) => normalizeTitle(title).toUpperCase();\n`,
     );
     const afterSrcEdit = planQa(root, { changed: true });
     expect(byTitle(afterSrcEdit, "Story: Create item").status).toBe("stale");
@@ -321,7 +322,7 @@ describe("qa caching and surgical invalidation", () => {
       root,
       "src/create.ts",
       [
-        '// spec/index.md, "Story: Create item"',
+        `// ${cite("spec/index.md", "Story: Create item")}`,
         'import { describe } from "vitest";',
         'import "./helpers/setup.ts";',
         'import { widget } from "./helpers/widget.js";',
@@ -482,7 +483,7 @@ describe("qa evidence probes, redaction, and story flow descriptors", () => {
       emit("response", failedRes);
 
       const bundle = await probes.collect({
-        storyId: 'spec/index.md, "Story: Create item"',
+        storyId: cite("spec/index.md", "Story: Create item"),
         checkOverflow: true,
         captureAriaSnapshot: true,
         emulatorOrigins: [origin],
@@ -540,16 +541,16 @@ describe("qa evidence probes, redaction, and story flow descriptors", () => {
     const flow = defineStoryFlow({
       id: "create-item",
       title: "Create item end to end",
-      stories: ['spec/index.md, "Story: Create item"'],
+      stories: [cite("spec/index.md", "Story: Create item")],
       run: () => {},
     });
     expect(flow.id).toBe("create-item");
-    expect(flow.stories).toEqual(['spec/index.md, "Story: Create item"']);
+    expect(flow.stories).toEqual([cite("spec/index.md", "Story: Create item")]);
 
     expect(() => defineStoryFlow({
       id: "",
       title: "bad",
-      stories: ['spec/index.md, "Story: Create item"'],
+      stories: [cite("spec/index.md", "Story: Create item")],
       run: () => {},
     })).toThrow(/flow\.id/);
   });
@@ -627,7 +628,7 @@ describe("qa CLI commands", () => {
       root,
       "test/create.test.ts",
       [
-        '// spec/index.md, "Story: Create item"',
+        `// ${cite("spec/index.md", "Story: Create item")}`,
         'import { describe, expect, it } from "vitest";',
         'import { createItem } from "../src/create.ts";',
         'describe("create item", () => {',
@@ -645,7 +646,7 @@ describe("qa CLI commands", () => {
     expect(fs.existsSync(failJson.evidence[0].summaryPath)).toBe(true);
     const receipts = readQaReceipts(root);
     const branch = Object.keys(receipts.branches)[0];
-    expect(receipts.branches[branch]['spec/index.md, "Story: Create item"'].status).toBe("fail");
+    expect(receipts.branches[branch][cite("spec/index.md", "Story: Create item")].status).toBe("fail");
 
     // --json errors emit structured { ok: false, error } to stdout
     const badFlag = await invoke(["plan", "--bogus", "--json"], root);
@@ -725,14 +726,14 @@ describe("qa CLI commands", () => {
     writeFile(
       root,
       "src/create.ts",
-      '// spec/index.md, "Story: Create item"\nimport { normalizeTitle } from "./helpers/format.js";\nexport const createItem = (title: string) => normalizeTitle(title).trim();\n',
+      `// ${cite("spec/index.md", "Story: Create item")}\nimport { normalizeTitle } from "./helpers/format.js";\nexport const createItem = (title: string) => normalizeTitle(title).trim();\n`,
     );
     const second = await invoke(["run", "--changed", "--summary", "--json"], root);
     expect(second.code).toBe(0);
     const secondJson = JSON.parse(second.stdout);
     expect(secondJson.ranTestFiles).toEqual(["test/create.test.ts"]);
     expect(secondJson.plan.stories).toBeUndefined();
-    expect(secondJson.plan.selectedStoryIds).toEqual(['spec/index.md, "Story: Create item"']);
+    expect(secondJson.plan.selectedStoryIds).toEqual([cite("spec/index.md", "Story: Create item")]);
 
     // Now BOTH stories are cached, while only src/create.ts is modified in git.
     // `--changed --no-cache` must re-run ONLY Create item, NOT untouched Delete item!
@@ -773,7 +774,7 @@ describe("qa CLI commands", () => {
         "",
       ].join("\n"),
       "test/widget.browser.test.ts": [
-        '// spec/index.md, "Story: Render widget"',
+        `// ${cite("spec/index.md", "Story: Render widget")}`,
         'import { expect, it } from "vitest";',
         'it("renders", () => { expect(true).toBe(true); });',
         "",
@@ -810,12 +811,12 @@ describe("qa CLI commands", () => {
       "test/flows.test.ts": [
         'import { describe, expect, it } from "vitest";',
         "",
-        '// spec/index.md, "Story: Alpha flow"',
+        `// ${cite("spec/index.md", "Story: Alpha flow")}`,
         'describe("alpha flow", () => {',
         '  it("passes alpha", () => { expect(1 + 1).toBe(2); });',
         "});",
         "",
-        '// spec/index.md, "Story: Beta flow"',
+        `// ${cite("spec/index.md", "Story: Beta flow")}`,
         'describe("beta flow", () => {',
         '  it("fails beta intentionally", () => { expect(1).toBe(2); });',
         "});",
@@ -906,7 +907,7 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     run(["add", "-A"]);
     run(["commit", "-m", "initial on develop"]);
     run(["checkout", "-b", "feat/work"]);
-    writeFile(root, "src/create.ts", '// spec/index.md, "Story: Create item"\nexport const createItem = (t: string) => t.trim();\n');
+    writeFile(root, "src/create.ts", `// ${cite("spec/index.md", "Story: Create item")}\nexport const createItem = (t: string) => t.trim();\n`);
     run(["add", "-A"]);
     run(["commit", "-m", "edit create"]);
 
@@ -945,8 +946,8 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
         type: "module",
         dependencies: { "@repo/shared": "workspace:*" },
       }, null, 2),
-      "apps/app/src/greet.ts": '// spec/app/index.md, "Story: Format greeting"\nimport { format } from "@repo/shared";\nexport const greet = (n: string) => format(n);\n',
-      "apps/app/test/greet.test.ts": '// spec/app/index.md, "Story: Format greeting"\nexport const ok = true;\n',
+      "apps/app/src/greet.ts": `// ${cite("spec/app/index.md", "Story: Format greeting")}\nimport { format } from "@repo/shared";\nexport const greet = (n: string) => format(n);\n`,
+      "apps/app/test/greet.test.ts": `// ${cite("spec/app/index.md", "Story: Format greeting")}\nexport const ok = true;\n`,
     });
 
     const plan1 = planQa(root, { all: true });

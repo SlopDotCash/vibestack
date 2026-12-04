@@ -8,7 +8,7 @@ export type StoryCoverage = "covered" | "uncovered";
 
 /** Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` headings. */
 export interface QaStory {
-  /** Exact Vibestack citation identifier: `spec/path.md, "Story: Title"`. */
+  /** Exact Vibestack citation identifier: `<spec-path>, "Story: Title"`. */
   id: string;
   /** Filesystem-safe deterministic slug unique within the project. */
   slug: string;
