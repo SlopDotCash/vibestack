@@ -207,21 +207,21 @@ describe("run links: outputs and setup", () => {
     expect((await next("setup-17", [install, says("B"), tools], dafny, ["S"])).phases).toEqual(["provision: up to date", `start: ${says("S")}`]);
 
     // A step that only installs packages runs again when what it installs changes, not on every edit of a setup input.
-    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-pnpm-"));
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-yarn-"));
     dirs.push(bin);
-    write(bin, "pnpm", `#!/bin/sh\necho "I $*" >> ${log}\n`);
-    fs.chmodSync(path.join(bin, "pnpm"), 0o755);
+    write(bin, "yarn", `#!/bin/sh\necho "I $*" >> ${log}\n`);
+    fs.chmodSync(path.join(bin, "yarn"), 0o755);
     env = { PATH: `${bin}:${process.env.PATH}` };
-    const pnpmInstall = "pnpm --dir . install --frozen-lockfile";
-    await next("setup-18", [pnpmInstall, says("B")], dafny, ["I --dir . install --frozen-lockfile", "B"]);
+    const yarnInstall = "yarn install --frozen-lockfile";
+    await next("setup-18", [yarnInstall, says("B")], dafny, ["I install --frozen-lockfile", "B"]);
     state = advance({ "src/a.ts": "3\n" });
-    await next("setup-19", [pnpmInstall, says("B")], dafny, ["B"]);
+    await next("setup-19", [yarnInstall, says("B")], dafny, ["B"]);
     state = advance({ "pnpm-lock.yaml": "v3\n" });
-    await next("setup-20", [pnpmInstall, says("B")], dafny, ["I --dir . install --frozen-lockfile", "B", "D"]);
+    await next("setup-20", [yarnInstall, says("B")], dafny, ["I install --frozen-lockfile", "B", "D"]);
     // With no step after it to answer for the other inputs, the install itself does.
-    await next("setup-21", [pnpmInstall], dafny, ["I --dir . install --frozen-lockfile"]);
+    await next("setup-21", [yarnInstall], dafny, ["I install --frozen-lockfile"]);
     state = advance({ "src/a.ts": "4\n" });
-    await next("setup-22", [pnpmInstall], dafny, ["I --dir . install --frozen-lockfile"]);
+    await next("setup-22", [yarnInstall], dafny, ["I install --frozen-lockfile"]);
   }, 900_000);
 
   it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot, once with whether the box is shutting down", async () => {
