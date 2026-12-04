@@ -1544,6 +1544,7 @@ describe("emulate/hardening", () => {
     const openRawWs = () =>
       new Promise<{ sock: net.Socket; handshake: string }>((resolve, reject) => {
         const sock = net.createConnection({ host: "127.0.0.1", port: srv.port }, () => {
+          sock.setNoDelay(true);
           sock.write(
             [
               "GET /ws HTTP/1.1",
@@ -1577,13 +1578,20 @@ describe("emulate/hardening", () => {
     const chunks: Buffer[] = [];
     sock.on("data", (d: Buffer) => chunks.push(d));
 
+    const waitUntil = async (predicate: () => boolean, timeoutMs = 2000): Promise<void> => {
+      const deadline = Date.now() + timeoutMs;
+      while (!predicate() && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    };
+
     // Send fragmented text message ("hel" + "lo") + ping + binary frame
     sock.write(makeMaskedClientFrame(0x1, Buffer.from("hel"), false));
     sock.write(makeMaskedClientFrame(0x0, Buffer.from("lo"), true));
     sock.write(makeMaskedClientFrame(0x9, Buffer.from("pi")));
     sock.write(makeMaskedClientFrame(0x2, Buffer.from([1, 2, 3]), true));
 
-    await new Promise((r) => setTimeout(r, 40));
+    await waitUntil(() => decodeServerFrames(Buffer.concat(chunks)).length >= 3);
     const serverFrames = decodeServerFrames(Buffer.concat(chunks));
     expect(receivedTexts).toEqual(["hello"]);
     expect(receivedBinaries).toEqual([Buffer.from([1, 2, 3])]);
@@ -1593,7 +1601,7 @@ describe("emulate/hardening", () => {
 
     // Oversized frame (> maxFrameBytes=64) triggers close 1009
     sock.write(makeMaskedClientFrame(0x1, Buffer.alloc(80, 0x61), true));
-    await new Promise((r) => setTimeout(r, 40));
+    await waitUntil(() => closeEvents.some((e) => e.code === 1009));
     expect(closeEvents.some((e) => e.code === 1009)).toBe(true);
     sock.destroy();
   });

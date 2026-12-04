@@ -569,6 +569,9 @@ export function acceptWebSocket(
       lines.push(`${hKey}: ${hVal}`);
     }
   }
+  if ("setNoDelay" in socket && typeof (socket as { setNoDelay?: (noDelay?: boolean) => unknown }).setNoDelay === "function") {
+    (socket as { setNoDelay: (noDelay?: boolean) => unknown }).setNoDelay(true);
+  }
   socket.write(`${lines.join("\r\n")}\r\n\r\n`);
 
   const maxFrameBytes = Math.max(1, options?.maxFrameBytes ?? DEFAULT_WS_MAX_FRAME_BYTES);
