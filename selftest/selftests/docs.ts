@@ -116,7 +116,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(within(EXAMPLES).flatMap((dir) => pins(dir).filter(([name, version]) => root[name] !== version).map(([name, version]) => `${dir}: ${name} ${version}, the tools ${root[name]}`)), []);
   });
 
-  test("each selftest task is cached by what its tests read: the documents by every file they can name, each example by its own and the tools, the rest by all but the other examples; no workspace task by the selftest; every test runs in exactly one task, a new one in the rest, and each task of verify in exactly one job of CI", async () => {
+  test("each selftest task is cached by what its tests read: the documents by every file they can name, each example by its own and the tools, the rest by all but the other examples; no workspace task by the selftest; every test runs in exactly one task, a new one in the rest, and each task of verify in exactly one job of CI, or two whose filters split its packages", async () => {
     const turbo = bin("turbo", project);
     const { scripts }: { scripts: Record<string, string> } = JSON.parse(read("package.json"));
     const listed = (script: string) => scripts[script].split(" ").slice(3);
@@ -191,8 +191,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       exampleDirs.map((name) => [name, [`selftest:examples:${name}`]]));
     assert.deepEqual(toolTitles.map((title) => [title, ranBy(toolSource, title)]),
       toolTitles.map((title) => [title, [inShards[title] ?? "selftest:tools:rest"]]));
-    const jobs = [...read(".github/workflows/ci.yml").matchAll(/^ +tasks: (.+)$/gm)].flatMap(([, tasks]) => tasks.split(" "));
-    assert.deepEqual(jobs.sort(), listed("verify").sort(), "CI's jobs run the tasks of pnpm verify between them, each once");
+    const jobs = [...read(".github/workflows/ci.yml").matchAll(/^ +tasks: (.+)$(?:\n +filter: '?([^'\n]+)'?$)?/gm)]
+      .flatMap(([, tasks, filter]) => tasks.split(" ").map((task) => ({ task, filter })));
+    const splitOnce = (filters: (string | undefined)[]) => filters.length === 1
+      || filters.length === 2 && filters.every(Boolean) && filters.some((filter) => filters.includes(`!${filter}`));
+    assert.deepEqual([...new Set(jobs.map(({ task }) => task))].sort(), listed("verify").sort(), "CI's jobs run the tasks of pnpm verify between them");
+    assert.deepEqual(jobs.filter(({ task }) => !splitOnce(jobs.filter((job) => job.task === task).map(({ filter }) => filter))), [],
+      "each task of verify runs in one job of CI, or in two whose filters split the packages between them");
     const release = read(".github/workflows/release.yml");
     assert.match(release, /^ +- run: pnpm selftest --only(?: --concurrency=\d+)?$/m);
     const releasePrerequisites = release.match(/^ +- run: pnpm all (.+?)(?: --concurrency=\d+)?$/m)?.[1].split(" ").sort();
