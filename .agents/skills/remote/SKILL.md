@@ -168,7 +168,9 @@ it runs:
   or control jobs.
 - **On the box** `VIBESTACK_REMOTE_SIDE=1` turns the shims off, the Turbo
   remote cache is shared, and the box's Chrome is passed as `CHROME` for
-  Bombadil.
+  Bombadil: a repository whose turbo.json is strict lists `CHROME` in
+  `globalPassThroughEnv`, or a page explore turbo starts there uses Playwright's
+  Chromium, which can time out loading the page (`doctor` says so).
 - **Inspect** with `status`, `shell` (a login shell in the worktree on its
   box) and `VIBESTACK_REMOTE_DEBUG=1`, which traces each phase.
 
