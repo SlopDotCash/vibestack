@@ -1,6 +1,6 @@
 import { existsSync, globSync, readFileSync, realpathSync } from "node:fs"
 import { createRequire } from "node:module"
-import { dirname, join, matchesGlob, posix, resolve, sep } from "node:path"
+import { dirname, join, matchesGlob, posix, relative, resolve, sep } from "node:path"
 import { designSystem } from "./design/eslint.ts"
 import { parseTokens } from "./design/tokens.ts"
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts"
@@ -1201,10 +1201,12 @@ const DEFAULT_IGNORES = [
 
 const STACK_REF = 'AGENTS.md, "The stack"'
 const WRITING_REF = 'AGENTS.md, "Writing code"'
-const BANNED_PACKAGES = ["redux", "react-redux", "zustand", "mobx", "jotai", "recoil", "valtio", "xstate", "vue", "svelte", "jest"]
-const BANNED_SCOPES = ["reduxjs", "angular", "xstate", "vue", "sveltejs", "jest"]
+const TESTS_REF = 'AGENTS.md, "Tests"'
+const BANNED_PACKAGES = ["redux", "react-redux", "zustand", "mobx", "jotai", "recoil", "valtio", "xstate", "vue", "svelte", "preact", "solid-js", "lit", "jest", "mocha", "ava"]
+const BANNED_SCOPES = ["reduxjs", "angular", "xstate", "vue", "sveltejs", "preact", "jest", "pulumi"]
 export const STACK_IMPORT_PATTERNS = [
   { regex: `^(?:@(?:${BANNED_SCOPES.join("|")})/|(?:${BANNED_PACKAGES.join("|")})(?:[/-]|$))`, message: `Not part of the stack: ${STACK_REF}.` },
+  { regex: "^@cloudflare/vite-plugin$", message: `Not part of the stack: deploy and run Workers locally with Alchemy (${STACK_REF}).` },
 ]
 
 const CITATION_RE = 'spec\\/\\S+\\.md, "(?:[^"]|"(?=[^\\s"\';),`])[^"]*")+"'
@@ -1316,7 +1318,31 @@ function createCodePlugin(root: string) {
       }
     },
   }
-  return { rules: { comments: commentsRule, effects: effectsRule } }
+  const snapshotMatchers = new Set(["toMatchSnapshot", "toMatchInlineSnapshot", "toMatchFileSnapshot", "toHaveScreenshot", "toMatchScreenshot"])
+  const testsRule = {
+    meta: { type: "problem" as const, schema: [] },
+    create(context: any) {
+      if (!/(^|[\\/])test[\\/]/.test(relative(root, context.filename))) return {}
+      return {
+        CallExpression(node: any) {
+          const callee = node.callee
+          if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.type !== "Identifier") return
+          if (snapshotMatchers.has(callee.property.name)) {
+            context.report({ node: callee.property, message: `No snapshots or screenshots: assert what a user can observe (${TESTS_REF}).` })
+          }
+          const specifier = node.arguments?.[0]
+          if (callee.object?.type === "Identifier" && callee.object.name === "vi" && /^(?:mock|doMock)$/.test(callee.property.name)
+            && specifier?.type === "Literal" && typeof specifier.value === "string" && /^\.\.?\//.test(specifier.value)) {
+            context.report({ node: specifier, message: `No mocks of your own code: run it, and fake only a service at its network boundary (${TESTS_REF}).` })
+          }
+        },
+        ImportDeclaration(node: any) {
+          if (node.source?.value === "node:test") context.report({ node: node.source, message: `Tests run on Vitest, not node:test (${STACK_REF}).` })
+        },
+      }
+    },
+  }
+  return { rules: { comments: commentsRule, effects: effectsRule, tests: testsRule } }
 }
 
 /** Whether an import names a copy of the machine runtime, under any extension it resolves by: the rules hold every spelling to them. */
@@ -1843,7 +1869,7 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
       )
       entries.push({ files: ownVibe, languageOptions: { parser: createGuardedParser(vibeParser) } })
     }
-    entries.push({ files: own, plugins: { code: codePlugin }, rules: { "no-console": "error", "code/comments": ["error", { left: commented }], "code/effects": ["error", { left: scheduled }] } })
+    entries.push({ files: own, plugins: { code: codePlugin }, rules: { "no-console": "error", "code/comments": ["error", { left: commented }], "code/effects": ["error", { left: scheduled }], "code/tests": "error" } })
     if (uiPackage) {
       entries.push({ files: [`${uiPackage}/src/components/**`], ignores: ["**/*.meta.tsx"], rules: { "code/comments": ["error", { jsdoc: true, left: commented }] } })
     }

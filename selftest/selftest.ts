@@ -646,6 +646,8 @@ pure def finish(entry: Entry): Entry = match entry {
     assert.match((explored(1, "", "Error: failed to locate chromium/chrome executable", true) as { why: string }).why, /^Bombadil found no Chromium/);
     assert.match((explored(1, "Test stopped after the browser stalled!", "", false) as { why: string }).why, /^the browser stalled/);
     assert.deepEqual(explored(1, "", "Error: reproduction and original test diverged!", true).kind, "diverged");
+    const overlay = ['00:00.000 Clicking <a> (x: 848.1, y: 269.8, content: "/w/node_modules/.pnpm/enhanced-resolve@5.27.0/node_modules/enhanced-resolve/lib/Resolver.js:1128:6")', "00:01.064 Reloading page", "Error: no actions available"].join("\n");
+    assert.match((explored(1, overlay, "", false) as { why: string }).why, /^the page showed a build error, not the app/);
     for (const output of ["Error: browser disconnected", "Test stopped after the browser stalled!", "Error: could not read trace"]) {
       assert.equal(explored(1, "", output, true).kind, "failed");
     }
@@ -7750,6 +7752,30 @@ await win.close();
 
   let sharedRepoEslint: Promise<ESLint> | undefined;
   const getRepoEslint = () => (sharedRepoEslint ??= import("eslint").then(({ ESLint }) => new ESLint({ cwd: project })));
+  test("the lint refuses, in a project's own tests, a snapshot, a screenshot, a mock of the project's own module and another runner, and anywhere a library the stack replaces", async () => {
+    const eslint = await getRepoEslint();
+    const found = async (file: string, lines: string[]) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => m.ruleId === "code/tests" || m.ruleId === "no-restricted-imports").map((m) => `${m.line} ${m.ruleId}`);
+    const probe = [
+      `import { expect, test, vi } from "vitest";`,
+      `import { run } from "node:test";`,
+      `vi.mock("../src/greeter.vibe");`,
+      `vi.mock("@effect/platform");`,
+      `expect(run).toMatchSnapshot();`,
+      `expect(run).toMatchInlineSnapshot();`,
+      `expect(run).toEqual({ count: 0 });`,
+    ];
+    assert.deepEqual(await found("template/apps/app/test/app.browser.test.tsx", probe), ["2 code/tests", "3 code/tests", "5 code/tests", "6 code/tests"]);
+    assert.deepEqual(await found("template/apps/app/src/App.tsx", probe), [], "outside test/ the same lines are other rules' business");
+    assert.deepEqual(await found("template/apps/app/src/App.tsx", [
+      `import { h } from "preact";`,
+      `import { cloudflare } from "@cloudflare/vite-plugin";`,
+      `import { html } from "lit";`,
+      `import * as aws from "@pulumi/aws";`,
+      `import { literal } from "literally";`,
+    ]), ["1 no-restricted-imports", "2 no-restricted-imports", "3 no-restricted-imports", "4 no-restricted-imports"]);
+  });
+
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {
     const { ESLint } = await import("eslint");
     const eslint = await getRepoEslint();
