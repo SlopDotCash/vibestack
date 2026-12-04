@@ -496,8 +496,7 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, opens it in the iOS Simulator and an Android emulator it chooses, serves it over HTTPS, and refuses a port another project's server of the same app name holds, while the app's own dev server, as pnpm dev starts it, tells its folder only to a request from this computer that names it by an address or localhost and that no page sent", async () => {
-    const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
+  test("the app's own dev server, as pnpm dev starts it, tells its folder only to a request from this computer that names it by an address or localhost and that no page sent", async () => {
     const appDir = path.join(templateRoot, "apps/app");
     const dev = await (await import("vite")).createServer({ root: appDir, configFile: path.join(appDir, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: await freePort(), strictPort: true, allowedHosts: true } });
     try {
@@ -512,17 +511,43 @@ describe("project CLI", () => {
     } finally {
       await dev.close();
     }
-    const devices = fakeDevices();
-    const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
-    await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
-    try {
-      const otherPort = String((other.address() as AddressInfo).port);
-      const refused = spawnSync(process.execPath, deviceArgs(otherPort), { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 });
-      expect({ status: refused.status, report: parseJson(refused.stdout), calls: devices.calls() }).toEqual({ status: 1, report: { ok: false, command: "device", error: `port ${otherPort} is in use by another server: pass a free --port.` }, calls: [] });
-    } finally {
-      await new Promise<void>((resolve) => { other.close(() => { resolve(); }); });
-    }
+  }, 120_000);
 
+  test("device refuses a port another project's server of the same app name holds and serves over HTTPS", async () => {
+    const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
+    const devices = fakeDevices();
+    try {
+      const other = http.createServer((_req, res) => { res.end(JSON.stringify({ name: "@repo/app" })); });
+      await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
+      try {
+        const otherPort = String((other.address() as AddressInfo).port);
+        const refused = spawnSync(process.execPath, deviceArgs(otherPort), { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 });
+        expect({ status: refused.status, report: parseJson(refused.stdout), calls: devices.calls() }).toEqual({ status: 1, report: { ok: false, command: "device", error: `port ${otherPort} is in use by another server: pass a free --port.` }, calls: [] });
+      } finally {
+        await new Promise<void>((resolve) => { other.close(() => { resolve(); }); });
+      }
+      const run = (extra: readonly string[], runArgs: readonly string[]) => spawnSync(process.execPath, [...runArgs, ...extra], { cwd: templateRoot, encoding: "utf8", env: devices.env, timeout: 300_000 });
+      const refusal = (ran: ReturnType<typeof run>) => ({ status: ran.status, error: (parseJson(ran.stdout) as { readonly error: string }).error });
+      const securePort = String(await freePort());
+      const secureArgs = [...deviceArgs(securePort), "--https"];
+      const secure = spawn(process.execPath, secureArgs, { cwd: templateRoot, env: devices.env, stdio: ["ignore", "pipe", "inherit"] });
+      try {
+        const secured = { ok: true, data: { port: Number(securePort), urls: [`https://127.0.0.1:${securePort}/`] } };
+        expect(await firstReport(secure)).toMatchObject({ ...secured, data: { ...secured.data, reused: false } });
+        expect(parseJson(run([], secureArgs).stdout)).toMatchObject({ ...secured, data: { ...secured.data, reused: true } });
+        expect(refusal(run([], deviceArgs(securePort)))).toEqual({ status: 1, error: `port ${securePort} is in use by another server: pass a free --port.` });
+      } finally {
+        secure.kill();
+        await once(secure, "exit");
+      }
+    } finally {
+      devices.remove();
+    }
+  }, 300_000);
+
+  test("device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, and opens it in the iOS Simulator and an Android emulator it chooses", async () => {
+    const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
+    const devices = fakeDevices();
     const port = String(await freePort());
     const args = deviceArgs(port);
     const local = `http://localhost:${port}/`;
@@ -633,19 +658,6 @@ describe("project CLI", () => {
       expect({ cwd: process.cwd(), built: human.err() }).toEqual({ cwd, built: "" });
       expect(human.out()).toContain(`Android emulator: pnpm cli device --android --app apps/app --port ${port} --host 127.0.0.1`);
       expect(human.out().includes(`iOS Simulator: pnpm cli device --ios --app apps/app --port ${port} --host 127.0.0.1`)).toBe(process.platform === "darwin");
-
-      const securePort = String(await freePort());
-      const secureArgs = [...deviceArgs(securePort), "--https"];
-      const secure = serving(secureArgs);
-      try {
-        const secured = { ok: true, data: { port: Number(securePort), urls: [`https://127.0.0.1:${securePort}/`] } };
-        expect(await firstReport(secure)).toMatchObject({ ...secured, data: { ...secured.data, reused: false } });
-        expect(parseJson(run([], secureArgs).stdout)).toMatchObject({ ...secured, data: { ...secured.data, reused: true } });
-        expect(refusal(run([], deviceArgs(securePort)))).toEqual({ status: 1, error: `port ${securePort} is in use by another server: pass a free --port.` });
-      } finally {
-        secure.kill();
-        await once(secure, "exit");
-      }
 
       first.kill();
       expect(await once(first, "exit")).toEqual([0, null]);
