@@ -94,6 +94,35 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(declared.filter((name) => !skill.includes(`\`${name}\``)), []);
   });
 
+  test("every section a message, rule or document cites by its heading exists, so a document can be shortened without orphaning what points at it", async () => {
+    const headings = (file: string) => new Set(read(file).split("\n").filter((line) => /^#{1,6} /.test(line)).map((line) => line.replace(/^#+ /, "").trim()));
+    const files = (await trackedEntries()).map((entry) => entry.file).filter((file) => /\.(?:[cm]?[jt]sx?|vibe|md|ya?ml)$/.test(file) && !file.startsWith("selftest/fixtures/") && fs.existsSync(path.join(project, file)));
+    const cited = files.flatMap((file) => [...read(file).replaceAll("\\`", "`").matchAll(/\b(AGENTS|SPEC|CONTRIBUTING|README)\.md, "([^"\n]+)"/g)].map(([, doc, heading]) => ({ file, doc: `${doc}.md`, heading })));
+    assert.ok(cited.some((citation) => citation.doc === "AGENTS.md"), "the lint and check messages cite AGENTS.md by its headings");
+    assert.deepEqual(cited.filter(({ doc, heading }) => !headings(doc).has(heading)).map(({ file, doc, heading }) => `${file}: ${doc}, "${heading}"`), []);
+  });
+
+  test("no Markdown document is added beside the spec trees, skills and fixtures: guidance goes in an existing document, a check or a tool's message", async () => {
+    const documents = (await trackedEntries()).map((entry) => entry.file)
+      .filter((file) => /\.mdx?$/.test(file) && !/(^|\/)spec\/|^\.agents\/skills\/|^selftest\/fixtures\/|^packages\/vibestack\/src\/std\//.test(file));
+    assert.deepEqual(documents.sort(), [
+      "AGENTS.md",
+      "CONTRIBUTING.md",
+      "README.md",
+      "SPEC.md",
+      "apps/site/public/SKILL.md",
+      "examples/assistant/README.md",
+      "examples/dashboard/README.md",
+      "examples/fullstack/README.md",
+      "examples/fullstack/design.md",
+      "examples/order/README.md",
+      "packages/create-vibestack/README.md",
+      "template/README.md",
+      "template/apps/app/README.md",
+      "template/packages/design-system/design.md",
+    ]);
+  });
+
   test("the published SKILL.md starts pnpm dev as AGENTS.md does, in the background without asking and never for a read-only question or a headless environment, and no tracked document calls Studio Vibe Studio", async () => {
     const says = (file: string) => {
       const text = read(file).replace(/\s+/g, " ");

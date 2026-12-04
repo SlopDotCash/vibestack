@@ -7715,6 +7715,39 @@ await win.close();
     assert.equal(read(".claude/settings.json", own), "{}\n");
   });
 
+  test("the agents' guard refuses an edit to what the tools own and a new Markdown document, asks before accept unproved, and lets everything else through", async () => {
+    const { decide } = await import("../packages/vibestack/src/guard.ts");
+    const root = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "gen/app.ts": "", "apps/app/package.json": "{}", "apps/app/gen/app.ts": "", "apps/app/src/gen/emit.ts": "", "spec/lock.json": "{}", "spec/index.md": "", "README.md": "" });
+    const verdict = (call: { tool?: string; filePath?: string; command?: string }) => decide({ tool: "Edit", cwd: root, ...call }).kind;
+    assert.deepEqual({
+      gen: verdict({ filePath: "apps/app/gen/app.ts" }),
+      rootGen: verdict({ filePath: path.join(root, "gen/app.ts") }),
+      sourceNamedGen: verdict({ filePath: "apps/app/src/gen/emit.ts" }),
+      lock: verdict({ tool: "Write", filePath: "spec/lock.json" }),
+      cache: verdict({ filePath: "apps/app/.spec-cache/x.json" }),
+      studio: verdict({ filePath: ".studio/serving.json" }),
+      lemmascript: verdict({ tool: "Write", filePath: "apps/app/lemmascript.json" }),
+      newDocument: verdict({ tool: "Write", filePath: "NOTES.md" }),
+      newSpec: verdict({ tool: "Write", filePath: "spec/app/reset.md" }),
+      newSkillReference: verdict({ tool: "Write", filePath: ".agents/skills/sync/references/x.md" }),
+      existingDocument: verdict({ tool: "Write", filePath: "README.md" }),
+      outsideTheProject: verdict({ tool: "Write", filePath: path.join(os.tmpdir(), "notes.md") }),
+      redirectToLock: verdict({ tool: "Bash", command: "echo {} > spec/lock.json" }),
+      sedInGen: verdict({ tool: "Bash", command: "sed -i '' s/a/b/ apps/app/gen/app.ts" }),
+      readGen: verdict({ tool: "Bash", command: "cat apps/app/gen/app.ts | tee /dev/null 2>&1" }),
+      unproved: verdict({ tool: "Bash", command: "pnpm exec vibestack accept unproved" }),
+      accept: verdict({ tool: "Bash", command: "pnpm accept" }),
+    }, {
+      gen: "deny", rootGen: "deny", sourceNamedGen: "allow", lock: "deny", cache: "deny", studio: "deny", lemmascript: "deny",
+      newDocument: "deny", newSpec: "allow", newSkillReference: "allow", existingDocument: "allow", outsideTheProject: "allow",
+      redirectToLock: "deny", sedInGen: "deny", readGen: "allow", unproved: "ask", accept: "allow",
+    });
+    const hook = (payload: string) => spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "worktrees", "hook", "pre-tool"], { cwd: root, input: payload, encoding: "utf8" });
+    const refused = hook(JSON.stringify({ tool_name: "Edit", tool_input: { file_path: path.join(root, "apps/app/gen/app.ts") }, cwd: root }));
+    assert.deepEqual([refused.status, JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision], [0, "deny"], refused.stderr);
+    assert.deepEqual([hook("{}").stdout, hook("not json").stdout, hook("not json").status], ["", "", 0], "a payload it cannot read lets the call through");
+  });
+
   let sharedRepoEslint: Promise<ESLint> | undefined;
   const getRepoEslint = () => (sharedRepoEslint ??= import("eslint").then(({ ESLint }) => new ESLint({ cwd: project })));
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {
