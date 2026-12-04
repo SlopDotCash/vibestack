@@ -29,3 +29,5 @@ jobs:
       - run: pnpm exec vibestack doctor --install
       - run: pnpm check --frozen
       - run: pnpm exec vibestack emulate status
+      - run: pnpm exec vibestack emulate audit
+      - run: pnpm exec vibestack qa status --summary

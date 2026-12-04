@@ -97,6 +97,7 @@ const emulateCommand = defineLazyCommand({
     },
     header: {
       kind: "string",
+      multiple: true,
       description: "HTTP header in Key: Value format for capture or verify",
     },
     body: {
@@ -125,6 +126,7 @@ const emulateCommand = defineLazyCommand({
     },
     "ignore-key": {
       kind: "string",
+      multiple: true,
       description: "Response key to ignore during shape diffing",
     },
   },
@@ -158,7 +160,7 @@ const qaCommand = defineLazyCommand({
     },
     summary: {
       kind: "boolean",
-      description: "Omit the full per-story list from qa plan or status output",
+      description: "Omit the full per-story list from qa plan, run, or status output",
     },
     status: {
       kind: "string",

@@ -37,6 +37,7 @@
     "src/design/tokens.ts",
     "src/design/project.ts",
     "src/design/cli.ts",
+    "src/redact.ts",
     "src/emulate/index.ts",
     "src/emulate/cli.ts",
     "src/qa/index.ts",

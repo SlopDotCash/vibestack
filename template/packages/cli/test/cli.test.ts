@@ -267,14 +267,14 @@ describe("project CLI", () => {
               service: { kind: "string", description: "Service name for capture or verify" },
               url: { kind: "string", description: "Live API URL for capture" },
               method: { kind: "string", description: "HTTP method for capture or verify" },
-              header: { kind: "string", description: "HTTP header in Key: Value format for capture or verify" },
+              header: { kind: "string", multiple: true, description: "HTTP header in Key: Value format for capture or verify" },
               body: { kind: "string", description: "JSON or text request body for capture or verify" },
               out: { kind: "string", description: "Output file path for redacted capture" },
               capture: { kind: "string", description: "Path to redacted real-API capture file for verify" },
               "emulator-url": { kind: "string", description: "Local emulator URL for verify" },
               path: { kind: "string", description: "Request path override on the emulator for verify" },
               "allow-extra-keys": { kind: "boolean", description: "Allow extra keys in emulator responses during verify" },
-              "ignore-key": { kind: "string", description: "Response key to ignore during shape diffing" },
+              "ignore-key": { kind: "string", multiple: true, description: "Response key to ignore during shape diffing" },
             },
           },
           {
@@ -287,7 +287,7 @@ describe("project CLI", () => {
               story: { kind: "string", description: "Filter or select a story by id, slug, or title query" },
               all: { kind: "boolean", description: "Select every story regardless of changed files" },
               "no-cache": { kind: "boolean", description: "Run selected story tests without reusing cached QA receipts" },
-              summary: { kind: "boolean", description: "Omit the full per-story list from qa plan or status output" },
+              summary: { kind: "boolean", description: "Omit the full per-story list from qa plan, run, or status output" },
               status: { kind: "string", description: "Receipt status (pass or fail) for qa record" },
               evidence: { kind: "string", description: "Evidence bundle path for qa record" },
               note: { kind: "string", description: "Short note for qa record" },
@@ -891,5 +891,111 @@ describe("project CLI", () => {
     expect(qaParsed.command).toBe("qa");
     expect(qaParsed.data.ok).toBe(true);
     expect(qaParsed.data.summary.total).toBeGreaterThan(0);
+
+    const qaSummaryRes = createRecorder();
+    expect(await runCli({
+      argv: ["qa", "plan", "--all", "--summary", "--json"],
+      commands,
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: qaSummaryRes.io,
+    })).toBe(0);
+    const qaSummaryParsed = parseJson(qaSummaryRes.out()) as {
+      readonly ok: boolean;
+      readonly data: { readonly stories?: unknown; readonly selectedStoryIds?: readonly string[] };
+    };
+    expect(qaSummaryParsed.ok).toBe(true);
+    expect(qaSummaryParsed.data.stories).toBeUndefined();
+    expect(Array.isArray(qaSummaryParsed.data.selectedStoryIds)).toBe(true);
+  });
+
+  test("preserves repeated multiple flags for --header and --ignore-key in emulate", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cli-emulate-multi-"));
+    const seenHeaders: Record<string, string | undefined>[] = [];
+    const liveServer = http.createServer((req, res) => {
+      seenHeaders.push({
+        a: typeof req.headers["x-first"] === "string" ? req.headers["x-first"] : undefined,
+        b: typeof req.headers["x-second"] === "string" ? req.headers["x-second"] : undefined,
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "live-1", volatileA: "one", volatileB: 1, stable: true }));
+    });
+    const emuServer = http.createServer((req, res) => {
+      seenHeaders.push({
+        a: typeof req.headers["x-first"] === "string" ? req.headers["x-first"] : undefined,
+        b: typeof req.headers["x-second"] === "string" ? req.headers["x-second"] : undefined,
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "emu-1", volatileA: 999, volatileB: "two", stable: true }));
+    });
+    await Promise.all([
+      new Promise<void>((resolve) => { liveServer.listen(0, "127.0.0.1", resolve); }),
+      new Promise<void>((resolve) => { emuServer.listen(0, "127.0.0.1", resolve); }),
+    ]);
+    try {
+      const livePort = (liveServer.address() as AddressInfo).port;
+      const emuPort = (emuServer.address() as AddressInfo).port;
+      const captureFile = "captures/multi.json";
+      const captureRec = createRecorder();
+      expect(await runCli({
+        argv: [
+          "emulate",
+          "capture",
+          "--service",
+          "demo",
+          "--url",
+          `http://127.0.0.1:${String(livePort)}/v1/check`,
+          "--header",
+          "X-First: alpha",
+          "--header",
+          "X-Second: beta",
+          "--out",
+          captureFile,
+          "--json",
+        ],
+        commands,
+        rootDir: tmpDir,
+        cwd: tmpDir,
+        io: captureRec.io,
+      })).toBe(0);
+      expect(seenHeaders[0]).toEqual({ a: "alpha", b: "beta" });
+
+      const verifyRec = createRecorder();
+      expect(await runCli({
+        argv: [
+          "emulate",
+          "verify",
+          "--service",
+          "demo",
+          "--capture",
+          captureFile,
+          "--emulator-url",
+          `http://127.0.0.1:${String(emuPort)}`,
+          "--path",
+          "/v1/check",
+          "--header",
+          "X-First: gamma",
+          "--header",
+          "X-Second: delta",
+          "--ignore-key",
+          "volatileA",
+          "--ignore-key",
+          "volatileB",
+          "--json",
+        ],
+        commands,
+        rootDir: tmpDir,
+        cwd: tmpDir,
+        io: verifyRec.io,
+      })).toBe(0);
+      expect(seenHeaders[1]).toEqual({ a: "gamma", b: "delta" });
+      expect(parseJson(verifyRec.out())).toMatchObject({ ok: true, command: "emulate", data: { ok: true } });
+    } finally {
+      await Promise.all([
+        new Promise<void>((resolve) => { liveServer.close(() => { resolve(); }); }),
+        new Promise<void>((resolve) => { emuServer.close(() => { resolve(); }); }),
+      ]);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
