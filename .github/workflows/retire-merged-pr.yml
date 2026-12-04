@@ -5,16 +5,35 @@ on:
     types: [closed]
     branches: [main]
 
-permissions: {}
+permissions:
+  actions: write
+  contents: read
 
 concurrency:
-  group: ${{ github.event.pull_request.number > 0 && github.run_attempt == '1' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-close-{0}-{1}', github.run_id, github.run_attempt) }}
-  cancel-in-progress: ${{ github.event.pull_request.number > 0 && github.run_attempt == '1' }}
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
-  merged-pr-retired:
-    name: Retire old PR verification
-    if: github.event.action != 'closed'
+  cleanup-pr-caches:
+    name: Cleanup closed PR caches
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - run: exit 1
+      - name: Delete GitHub Actions caches for closed PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ ! $PR_NUMBER =~ ^[1-9][0-9]*$ ]]; then
+            exit 0
+          fi
+          ref="refs/pull/${PR_NUMBER}/merge"
+          ids=$(gh api --paginate "repos/${REPO}/actions/caches?ref=${ref}&per_page=100" --jq '.actions_caches[].id' || true)
+          deleted=0
+          for id in $ids; do
+            if gh api -X DELETE "repos/${REPO}/actions/caches/${id}" >/dev/null 2>&1; then
+              deleted=$((deleted + 1))
+            fi
+          done
+          echo "Deleted ${deleted} cache entries for ${ref}."
