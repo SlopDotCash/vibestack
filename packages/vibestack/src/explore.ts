@@ -19,6 +19,8 @@ const SAVED = "test/__traces__/bombadil";
 const PLATFORMS = ["linux-x64", "linux-arm64", "darwin-arm64"];
 /** How long an app script may take to print the address it serves at: some build before they serve. */
 const SAYS_WHERE_WITHIN = 300_000;
+/** How long the address an app script printed may take to answer before its page is explored. */
+const ANSWERS_WITHIN = 60_000;
 
 export type Explored =
   | { kind: "held"; actions: number }
@@ -463,7 +465,35 @@ export function resolveViteServeCommand(root: string, script: string): string | 
   return rest ? `${quotedBin} ${rest}` : quotedBin;
 }
 
-/** Run the package's app script until it prints its address, explore what it serves there, and stop it. */
+/**
+ * `origin` at the loopback address that first answers it over HTTP, or nothing if none does within `ANSWERS_WITHIN` or
+ * before `ended`. `localhost` names both 127.0.0.1 and [::1], and Chrome tries [::1] first: a server listening on
+ * 127.0.0.1 alone is reached through `localhost` only while no other process holds its port on [::1].
+ */
+async function answering(origin: string, ended: Promise<unknown>, cancelled?: AbortSignal): Promise<string | undefined> {
+  const at = (host: string) => Object.assign(new URL(origin), { hostname: host }).href;
+  const addresses = new URL(origin).hostname === "localhost" ? ["127.0.0.1", "[::1]"].map(at) : [origin];
+  const done = new AbortController();
+  void ended.then(() => done.abort());
+  const signal = AbortSignal.any([done.signal, AbortSignal.timeout(ANSWERS_WITHIN), ...(cancelled ? [cancelled] : [])]);
+  const answers = async (address: string) => {
+    for (;;) {
+      try {
+        const response = await fetch(address, { redirect: "manual", signal });
+        await response.body?.cancel();
+        return address;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+  };
+  try { return await Promise.any(addresses.map(answers)); }
+  catch { return undefined; }
+  finally { done.abort(); }
+}
+
+/** Run the package's app script until it prints its address, explore what it serves there once it answers, and stop it. */
 async function served<T>(root: string, script: string, checking: string, explore: (origin: string) => Promise<T>, onFailed: (failed: Extract<Explored, { kind: "failed" }>) => T, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
   const command = `${packageManager(root).name} run ${script}`;
@@ -496,7 +526,10 @@ async function served<T>(root: string, script: string, checking: string, explore
     });
     if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
     if (!origin) return onFailed({ kind: "failed", why: `\`${command}\` printed no http://localhost address ${error ? `(${error.message})` : app.child.exitCode === null ? `within ${SAYS_WHERE_WITHIN / 1000} s` : "before it ended"}`, output: said.join("\n") });
-    return await explore(origin);
+    const answered = await answering(origin, app.closed, signal);
+    if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
+    if (!answered) return onFailed({ kind: "failed", why: `\`${command}\` printed ${origin}, and nothing answered there ${app.child.exitCode === null ? `within ${ANSWERS_WITHIN / 1000} s` : "before it ended"}`, output: said.join("\n") });
+    return await explore(answered);
   } finally {
     signal?.removeEventListener("abort", onAbort);
     for (const reader of readers) reader.close();
