@@ -9,6 +9,7 @@ import { EventEmitter, once } from "node:events";
 import fs from "node:fs";
 import { request as httpRequest } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, test as nodeTest, type TestContext, type TestOptions } from "node:test";
@@ -340,21 +341,26 @@ const notInductive = (s: string) => s.replace(/### Drafts and cancelled orders h
 
 function eachCheckA() {
   beforeEach(ensurePristine);
-  test("the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed", { skip: !["linux-x64", "linux-arm64", "darwin-arm64"].includes(`${process.platform}-${process.arch}`) }, async () => {
+  test("the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed, while another process holds the page's port on [::1]", { skip: !["linux-x64", "linux-arm64", "darwin-arm64"].includes(`${process.platform}-${process.arch}`) }, async () => {
     if (process.env.TURBO_HASH && hostedCachedFixture()) await installChromium("full");
     const remember: Parameters<typeof explore>[1] = (_fingerprint, run) => run();
     const page = (script: string) => `<!doctype html><html><head><title>Page</title></head><body><button>Go</button>${script}</body></html>`;
-    const server = 'import http from "node:http"; import fs from "node:fs";\nconst app = http.createServer((_, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(fs.readFileSync("index.html")); });\napp.listen(0, "127.0.0.1", () => console.log(`Local: http://localhost:${app.address().port}/`));\n';
+    const silentOnIpv6 = net.createServer((socket) => socket.unref());
+    const port = await new Promise<number>((resolve) => silentOnIpv6.once("error", () => resolve(0)).listen({ host: "::1", port: 0, ipv6Only: true }, () => resolve((silentOnIpv6.address() as net.AddressInfo).port)));
+    silentOnIpv6.unref();
+    const server = `import http from "node:http"; import fs from "node:fs";\nconst app = http.createServer((_, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(fs.readFileSync("index.html")); });\napp.listen(${port}, "127.0.0.1", () => console.log(\`Local: http://localhost:\${app.address().port}/\`));\n`;
     const manifest = (scripts: Record<string, string>) => JSON.stringify({ name: "page", private: true, type: "module", packageManager: "pnpm@10.24.0", scripts });
     assert.deepEqual(await explore(scratch({ "package.json": manifest({ start: "node server.js" }) }), remember), []);
-    const [unserved, studioOnly, silent] = await Promise.all([
+    const [unserved, studioOnly, silent, unanswered] = await Promise.all([
       explore(scratch({ "package.json": manifest({ build: "true" }), "index.html": page("") }), remember),
       explore(scratch({ "package.json": manifest({ dev: "turbo run dev //#studio" }), "index.html": page("") }), remember),
       explore(scratch({ "package.json": manifest({ start: "node -e \"console.log('starting')\"" }), "index.html": page(""), "src/main.ts": 'import "../../";' }), () => assert.fail("an enclosing import must exercise the server again")),
+      explore(scratch({ "package.json": manifest({ start: "node -e \"console.log('http://localhost:' + 1 + '/')\"" }), "index.html": page("") }), remember),
     ]);
     for (const found of [unserved, studioOnly]) assert.deepEqual(found.map(([ok, stage, summary]) => [ok, stage, summary]), [[false, "explore", "index.html is a page, and package.json has no start or dev script that serves it: add one that prints the address it serves at"]]);
     assert.deepEqual(silent.map(([ok, stage]) => [ok, stage]), [[false, "explore"]]);
     assert.match(silent[0][2], /`pnpm run start` printed no http:\/\/localhost address before it ended/);
+    assert.deepEqual(unanswered.map(([ok, stage, summary]) => [ok, stage, summary]), [[false, "explore", "index.html: `pnpm run start` printed http://localhost:1/, and nothing answered there before it ended"]]);
     const root = scratch({ "package.json": manifest({ start: "node server.js" }), "server.js": server, "index.html": page('<script>throw new Error("broken on load")</script>') });
     const saved = path.join(root, "test/__traces__/bombadil");
     const broken = await explore(root, remember);
@@ -413,6 +419,7 @@ import(${JSON.stringify(fixtureModule)}).then(({ explored }) => {
     assert.match(fixed[0][2], /the replay of test\/__traces__\/bombadil (breaks nothing now|no longer applies to the page), so it was removed/);
     assert.ok(!fs.existsSync(saved));
     assert.ok(!fs.existsSync(path.join(root, "test")), "an exploration leaves no test/ behind for the next check to give Vitest");
+    silentOnIpv6.close();
   });
 
   test("a deep witness is found in the short sweep before the full search", async () => {
