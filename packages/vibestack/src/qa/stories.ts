@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadConfig } from "../config.ts";
+import { readPnpmWorkspaceDirs } from "../emulate/registry.ts";
 import { heading, isKind, isStd, readSpecs, specFiles, type Rule, type Spec } from "../parse.ts";
 import { citations, codeDirs, isTestFile, owner, workspacePackages, type Citation } from "../util.ts";
+
+export { readPnpmWorkspaceDirs };
 
 export type StoryCoverage = "covered" | "uncovered";
 
@@ -76,86 +79,6 @@ function isRunnableTestPath(file: string, knownDirs?: readonly string[]): boolea
   const local = stripLeadingCodeDir(file, knownDirs);
   if (isTestFile(local)) return true;
   return TEST_FILE_PATTERN.test(local);
-}
-
-export function readPnpmWorkspaceDirs(root: string): string[] | undefined {
-  const wsFile = path.join(root, "pnpm-workspace.yaml");
-  if (!fs.existsSync(wsFile)) return undefined;
-  let content: string;
-  try {
-    content = fs.readFileSync(wsFile, "utf8");
-  } catch {
-    return undefined;
-  }
-  const includes: string[] = [];
-  const excludes: string[] = [];
-  let inPackages = false;
-  for (const rawLine of content.split(/\r?\n/)) {
-    const noComment = rawLine.replace(/#.*$/, "");
-    if (!noComment.trim()) continue;
-    if (/^\s*packages\s*:\s*$/.test(noComment)) {
-      inPackages = true;
-      continue;
-    }
-    if (inPackages) {
-      if (!/^\s/.test(noComment)) {
-        inPackages = false;
-        continue;
-      }
-      const itemMatch = /^\s*-\s*(.+?)\s*$/.exec(noComment);
-      if (!itemMatch) continue;
-      let val = itemMatch[1]!.trim();
-      if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) {
-        val = val.slice(1, -1);
-      }
-      val = val.trim().replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
-      if (!val) continue;
-      if (val.startsWith("!")) {
-        const neg = val.slice(1).trim().replace(/^\.\//, "").replace(/\/+$/, "");
-        if (neg) excludes.push(neg);
-      } else {
-        includes.push(val);
-      }
-    }
-  }
-  if (!includes.length) return undefined;
-
-  const expand = (pattern: string): string[] => {
-    try {
-      const out: string[] = [];
-      for (const found of fs.globSync(pattern, { cwd: root })) {
-        const norm = found.split(path.sep).join("/").replace(/\/+$/, "");
-        if (!norm || norm.split("/").some((seg) => seg === "node_modules" || seg === ".git")) continue;
-        if (fs.statSync(path.join(root, norm), { throwIfNoEntry: false })?.isDirectory()) {
-          out.push(norm);
-        }
-      }
-      return out;
-    } catch {
-      return [];
-    }
-  };
-
-  const excluded = new Set<string>();
-  for (const pat of excludes) {
-    for (const hit of expand(pat)) excluded.add(hit);
-  }
-  const isExcluded = (rel: string): boolean => {
-    if (excluded.has(rel)) return true;
-    for (const ex of excluded) {
-      if (rel.startsWith(`${ex}/`)) return true;
-    }
-    return false;
-  };
-
-  const dirs = new Set<string>();
-  for (const pat of includes) {
-    for (const hit of expand(pat)) {
-      if (isExcluded(hit)) continue;
-      dirs.add(hit);
-    }
-  }
-  return [...dirs].sort();
 }
 
 /** Collect root + spec-owner directories + workspace packages inside `root` without their own spec tree. */

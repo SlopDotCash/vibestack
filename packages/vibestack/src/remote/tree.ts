@@ -247,32 +247,28 @@ function isInsideRoot(realRoot: string, candidate: string): boolean {
   return candidate === realRoot || candidate.startsWith(realRoot + path.sep);
 }
 
-function hasSymlinkAncestor(root: string, relPath: string): boolean {
-  const parts = relPath.split("/");
-  let cur = root;
-  for (let i = 0; i < parts.length - 1; i++) {
-    cur = path.join(cur, parts[i]!);
-    let stat: fs.Stats;
-    try { stat = fs.lstatSync(cur); } catch { return false; }
-    if (stat.isSymbolicLink()) return true;
-    if (!stat.isDirectory()) return false;
-  }
-  return false;
-}
-
-function assertNoSymlinkAncestors(root: string, relPath: string): void {
+function inspectAncestors(root: string, relPath: string, throwOnError: boolean): "symlink" | "non-dir" | null {
   const parts = relPath.split("/");
   let cur = root;
   for (let i = 0; i < parts.length - 1; i++) {
     cur = path.join(cur, parts[i]!);
     let stat: fs.Stats;
     try { stat = fs.lstatSync(cur); } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT" || !throwOnError) return null;
       throw error;
     }
-    if (stat.isSymbolicLink()) throw new Error(`refusing to traverse symlink ancestor for ${JSON.stringify(relPath)}`);
-    if (!stat.isDirectory()) throw new Error(`refusing to traverse non-directory ancestor for ${JSON.stringify(relPath)}`);
+    if (stat.isSymbolicLink()) return "symlink";
+    if (!stat.isDirectory()) return "non-dir";
   }
+  return null;
+}
+
+const hasSymlinkAncestor = (root: string, relPath: string): boolean => inspectAncestors(root, relPath, false) === "symlink";
+
+function assertNoSymlinkAncestors(root: string, relPath: string): void {
+  const bad = inspectAncestors(root, relPath, true);
+  if (bad === "symlink") throw new Error(`refusing to traverse symlink ancestor for ${JSON.stringify(relPath)}`);
+  if (bad === "non-dir") throw new Error(`refusing to traverse non-directory ancestor for ${JSON.stringify(relPath)}`);
 }
 
 function ensureSafeParent(realRoot: string, root: string, full: string, relPath: string): void {

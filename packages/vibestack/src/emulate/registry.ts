@@ -562,6 +562,29 @@ function expandWorkspacePattern(root: string, pattern: string): string[] {
   return results.sort();
 }
 
+export function readPnpmWorkspaceDirs(root: string): string[] | undefined {
+  const ws = parsePnpmWorkspaceGlobs(root);
+  if (!ws) return undefined;
+  const excluded = new Set<string>();
+  for (const pat of ws.excludes) {
+    for (const expanded of expandWorkspacePattern(root, pat)) excluded.add(expanded);
+  }
+  const isExcluded = (pkgDir: string): boolean => {
+    if (excluded.has(pkgDir)) return true;
+    for (const ex of excluded) {
+      if (pkgDir.startsWith(`${ex}/`)) return true;
+    }
+    return false;
+  };
+  const dirs = new Set<string>();
+  for (const pat of ws.includes) {
+    for (const pkgDir of expandWorkspacePattern(root, pat)) {
+      if (!isExcluded(pkgDir)) dirs.add(pkgDir);
+    }
+  }
+  return [...dirs].sort();
+}
+
 function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] {
   const dirs = new Set<string>();
   const candidate = (rel: string): void => {
@@ -572,24 +595,10 @@ function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] 
   };
   candidate("src");
 
-  const ws = parsePnpmWorkspaceGlobs(root);
-  if (ws) {
-    const excluded = new Set<string>();
-    for (const pat of ws.excludes) {
-      for (const expanded of expandWorkspacePattern(root, pat)) excluded.add(expanded);
-    }
-    const isExcluded = (pkgDir: string): boolean => {
-      if (excluded.has(pkgDir)) return true;
-      for (const ex of excluded) {
-        if (pkgDir.startsWith(`${ex}/`)) return true;
-      }
-      return false;
-    };
-    for (const pat of ws.includes) {
-      for (const pkgDir of expandWorkspacePattern(root, pat)) {
-        if (isExcluded(pkgDir) || isIgnoredDir(pkgDir, ignoreDirs)) continue;
-        candidate(`${pkgDir}/src`);
-      }
+  const wsDirs = readPnpmWorkspaceDirs(root);
+  if (wsDirs) {
+    for (const pkgDir of wsDirs) {
+      if (!isIgnoredDir(pkgDir, ignoreDirs)) candidate(`${pkgDir}/src`);
     }
   } else {
     for (const group of ["apps", "packages"]) {
@@ -676,8 +685,7 @@ function stripCommentsPreservingLines(content: string): string[] {
       continue;
     }
 
-    if (state === "single" || state === "double") {
-      const delim = state === "single" ? "'" : '"';
+    if (state === "single" || state === "double" || state === "template") {
       if (ch === "\\" && i + 1 < content.length) {
         if (next === "\r" && content[i + 2] === "\n") {
           out += "\\\n";
@@ -688,47 +696,36 @@ function stripCommentsPreservingLines(content: string): string[] {
         }
         continue;
       }
-      if (ch === delim) {
-        out += ch;
-        state = "code";
-        canStartRegex = false;
-        continue;
-      }
-      if (ch === "\n") {
-        out += "\n";
-        state = "code";
-        canStartRegex = true;
-        continue;
-      }
-      if (ch !== "\r") out += ch;
-      continue;
-    }
-
-    if (state === "template") {
-      if (ch === "\\" && i + 1 < content.length) {
-        if (next === "\r" && content[i + 2] === "\n") {
-          out += "\\\n";
-          i += 2;
-        } else {
-          out += ch + next;
-          i += 1;
+      if (state === "template") {
+        if (ch === "`") {
+          out += ch;
+          state = "code";
+          canStartRegex = false;
+          continue;
         }
-        continue;
-      }
-      if (ch === "`") {
-        out += ch;
-        state = "code";
-        canStartRegex = false;
-        continue;
-      }
-      if (ch === "$" && next === "{") {
-        out += "${";
-        i += 1;
-        templateDepths.push(braceDepth);
-        braceDepth += 1;
-        state = "code";
-        canStartRegex = true;
-        continue;
+        if (ch === "$" && next === "{") {
+          out += "${";
+          i += 1;
+          templateDepths.push(braceDepth);
+          braceDepth += 1;
+          state = "code";
+          canStartRegex = true;
+          continue;
+        }
+      } else {
+        const delim = state === "single" ? "'" : '"';
+        if (ch === delim) {
+          out += ch;
+          state = "code";
+          canStartRegex = false;
+          continue;
+        }
+        if (ch === "\n") {
+          out += "\n";
+          state = "code";
+          canStartRegex = true;
+          continue;
+        }
       }
       if (ch !== "\r") out += ch;
       continue;

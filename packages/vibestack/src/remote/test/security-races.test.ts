@@ -198,19 +198,22 @@ describe("remote security and race fixes", () => {
         res.end();
         return;
       }
-      res.writeHead(404);
+      res.statusCode = 404;
       res.end();
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const addr = server.address();
-    const apiUrl = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
+    const port = await new Promise<number>((resolve) => {
+      server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port));
+    });
     try {
-      const pool = path.join(root, "packs-pool");
-      const did = await exchange({ apiUrl, token: "t", mode: "r" }, { key: "r", platformClass: "p", pool }, emptyLedger);
+      const did = await exchange(
+        { apiUrl: `http://127.0.0.1:${port}`, token: "t", mode: "r" },
+        { key: "r", platformClass: "p", pool: path.join(root, "packs-pool") },
+        emptyLedger,
+      );
       expect(did.trouble).toBeNull();
       expect(did.pulled).toBe(0);
     } finally {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      server.close();
     }
     expect(pack([]).length).toBe(7);
   });

@@ -744,6 +744,13 @@ function evaluateStoryRunOutcome(
       batch !== undefined
       && (batch.timedOut || batch.exitCode !== 0 || batch.reportSuccess === false)
       && (batch.timedOut || ![...batch.fileResults.values()].some((r) => !r.passed));
+    const recordBatchFailure = () => {
+      if (!batchUnattributedFailure) return;
+      storyPassed = false;
+      const tail = `${batch?.stderr ?? ""}\n${batch?.stdout ?? ""}`.trim().slice(-2000);
+      const prefix = `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile})`;
+      storyMessages.push(tail ? `${prefix}: ${tail}` : prefix);
+    };
 
     if (!fileRes) {
       storyPassed = false;
@@ -784,15 +791,7 @@ function evaluateStoryRunOutcome(
         storyPassed = false;
         storyMessages.push(...(fileRes.messages.length ? fileRes.messages : [`test file failed outside assertions (${testFile})`]));
       }
-      if (batchUnattributedFailure) {
-        storyPassed = false;
-        const tail = `${batch?.stderr ?? ""}\n${batch?.stdout ?? ""}`.trim().slice(-2000);
-        storyMessages.push(
-          tail
-            ? `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile}): ${tail}`
-            : `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile})`,
-        );
-      }
+      recordBatchFailure();
       continue;
     }
 
@@ -801,15 +800,7 @@ function evaluateStoryRunOutcome(
       storyPassed = false;
       storyMessages.push(...fileRes.messages);
     }
-    if (batchUnattributedFailure) {
-      storyPassed = false;
-      const tail = `${batch?.stderr ?? ""}\n${batch?.stdout ?? ""}`.trim().slice(-2000);
-      storyMessages.push(
-        tail
-          ? `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile}): ${tail}`
-          : `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile})`,
-      );
-    }
+    recordBatchFailure();
   }
 
   if (!storyPassed) {

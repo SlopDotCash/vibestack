@@ -556,16 +556,17 @@ describe("qa evidence probes, redaction, and story flow descriptors", () => {
   });
 });
 
+async function invoke(args: string[], root: string) {
+  let stdout = "";
+  let stderr = "";
+  const code = await runQaCommand(args, root, {
+    stdout: (s) => { stdout += s; },
+    stderr: (s) => { stderr += s; },
+  });
+  return { code, stdout, stderr };
+}
+
 describe("qa CLI commands", () => {
-  const invoke = async (args: string[], root: string) => {
-    let stdout = "";
-    let stderr = "";
-    const code = await runQaCommand(args, root, {
-      stdout: (s) => { stdout += s; },
-      stderr: (s) => { stderr += s; },
-    });
-    return { code, stdout, stderr };
-  };
 
   it("supports plan, status, record, clean, and cached run with --json", async () => {
     const root = makeTwoStoryProject();
@@ -1031,15 +1032,6 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
 });
 
 describe("qa audit hardening regressions", () => {
-  const invoke = async (args: string[], root: string) => {
-    let stdout = "";
-    let stderr = "";
-    const code = await runQaCommand(args, root, {
-      stdout: (s) => { stdout += s; },
-      stderr: (s) => { stderr += s; },
-    });
-    return { code, stdout, stderr };
-  };
 
   it("anchors leaf and describe surgical filters, parses AST blocks, and falls back on dynamic titles", async () => {
     const root = makeProject({
