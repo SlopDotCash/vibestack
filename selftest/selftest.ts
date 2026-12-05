@@ -230,7 +230,7 @@ async function until(ready: () => boolean | Promise<boolean>, why: () => string 
 let pristineDir: string | undefined;
 let pristineReady: Promise<void> | undefined;
 function getPristine(): string {
-  if (!pristineDir) pristineDir = shared(scratch(SIGN_OFF));
+  if (!pristineDir) pristineDir = testRoots.exit(() => shared(scratch(SIGN_OFF)));
   return pristineDir;
 }
 function ensurePristine(): Promise<void> {
