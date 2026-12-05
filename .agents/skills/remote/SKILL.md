@@ -114,6 +114,28 @@ it runs:
   `$XDG_CACHE_HOME/vibestack/memory/peaks.json`; a program alone always starts.
 - Numbers are positive and bounded, globs relative without `..`, `env`
   entries a valid variable name or `NAME=value`.
+- **Target-aware auto-presets (`packages/vibestack/src/remote/project.ts`):**
+  Before applying committed `vibestack.json` `remote` settings (which always
+  override), Vibestack inspects the repository's manifests and `spec.owners` to
+  layer deterministic non-secret presets (union-merged in hybrid repos):
+  - **Rust (`Cargo.toml` / `lang: "rust"`):** `cargo fetch --locked`,
+    `lazyOutputs: ["target/**", "**/target/**"]`, `sccache` provisioning,
+    `env: ["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]`, `memoryGb: 8`.
+  - **Python (`pyproject.toml` / `lang: "python"`):** `uv sync --frozen`,
+    `lazyOutputs: [".venv/**", "**/.venv/**", "**/__pycache__/**"]`, `uv`
+    provisioning, `memoryGb: 6`.
+  - **EVM / Foundry (`foundry.toml` / `lang: "solidity"`):**
+    `forge install --no-commit`, `lazyOutputs: ["out/**", "cache/**"]`,
+    `foundryup`/`halmos` provisioning, `memoryGb: 8`.
+  - **Solana (`Anchor.toml` / `lang: "solana"`):** `cargo fetch --locked`,
+    `lazyOutputs: ["target/**"]`, `memoryGb: 10`, `cpus: 4`.
+  - Run polyglot checks, QA, and emulator audits remotely with `vsr vibestack check`,
+    `vsr vibestack qa run --changed --json`, `vsr vibestack emulate audit --json`,
+    `vsr cargo …`, `vsr uv …`, or `vsr forge …`.
+- **Linux vs macOS boundary:** Remote boxes are Linux x86_64. `vibestack device`
+  and `pnpm cli device` always run locally, and macOS-only native builds
+  (Xcode, SwiftUI, `xcodebuild`, Capacitor iOS, iOS Simulator) stay local or run
+  on macOS CI runners (`native-macos` in `.github/workflows/fuzz.yml`).
 
 ## Develop on a box
 

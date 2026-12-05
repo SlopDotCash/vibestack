@@ -20,12 +20,14 @@ import { EMITTED, HELPERS, typescript } from "./gen/typescript.ts";
 import { fail, typeOfIn, typeWalks, type Json } from "./gen/types.ts";
 import path from "node:path";
 import type { ComparisonShape } from "./conformance.ts";
+import type { ModuleIR } from "./targets/types.ts";
 
 export interface Model extends Roles {
   name: string;
   /** The source in the project, or std/ for a spec shipped with the tools. */
   source: string;
   imports: string[]; // other specs this one imports, in order
+  readonly ir: ModuleIR;
   /**
    * The module as the prover reads it, under a prefix for proof bundles; `docs = false` omits spec comments for cache
    * keys. Its bundle supplies its imports and omits the runtime guards the proof takes as given (Scope.proof in gen/print.ts).
@@ -66,12 +68,41 @@ export interface Model extends Roles {
  * The model of a kind: what it declares, and nothing to generate, simulate or prove. Quint evaluates a kind's rules on
  * its instances, and no program runs them.
  */
-export const kindModel = (name: string, source: string, imports: string[], kind: Kind): Model => ({
-  name, source, imports, kind, stateType: undefined, transitions: [], always: [], sometimes: [], steps: [], leadsTo: [], laws: [], opaques: [], sender: undefined, output: undefined,
-  refines: undefined, admits: undefined, subsets: [], checks: [], fair: new Map(), within: new Map(), evals: [], uncompared: [], render: () => "", proofTypeOfConstant: () => undefined,
-  decode: (_type, value) => value, canon: (_type, value) => value, holdsSet: () => false, shape: undefined, outputShape: undefined,
-  exports: { types: [], values: [], variants: [], visible: [], samples: [] }, ts: "", harness: "", guardHarness: "", guideNames: [],
-});
+export const kindModel = (name: string, source: string, imports: string[], kind: Kind): Model => {
+  const emptyRoles: Roles = {
+    stateType: undefined, transitions: [], always: [], sometimes: [], steps: [], leadsTo: [], laws: [], opaques: [],
+    sender: undefined, output: undefined, refines: undefined, admits: undefined, subsets: [], checks: [],
+  };
+  const inferred = () => undefined;
+  const ir: ModuleIR = {
+    name,
+    source,
+    imports,
+    typeOnly: [],
+    links: [],
+    localTypedefs: [],
+    typedefs: [],
+    vals: [],
+    funs: [],
+    consts: [],
+    roles: emptyRoles,
+    types: typeWalks([], name),
+    inferred,
+    typeOf: typeOfIn(inferred),
+    sig: () => ({ params: [], result: { kind: "bool" } }),
+    origin: () => undefined,
+    variants: new Set(),
+    localNames: new Set(),
+    cameFrom: new Map(),
+    simulatorOnly: new Set(),
+  };
+  return {
+    name, source, imports, ir, kind, ...emptyRoles, fair: new Map(), within: new Map(), evals: [], uncompared: [],
+    render: () => "", proofTypeOfConstant: () => undefined,
+    decode: (_type, value) => value, canon: (_type, value) => value, holdsSet: () => false, shape: undefined, outputShape: undefined,
+    exports: { types: [], values: [], variants: [], visible: [], samples: [] }, ts: "", harness: "", guardHarness: "", guideNames: [],
+  };
+};
 
 /** Where a definition came from in the spec, for doc comments and diagnostics. */
 export interface Origin { rule: string; line: number }
@@ -380,8 +411,30 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     paths: new Map([...witnesses].map(([goal, steps]) => [goal, steps.map(({ transition }) => transition.name)])),
   } : undefined;
   const refusal = run.refusalHarness ? { harness: run.refusalHarness, guards: new Set(refusals.keys()) } : undefined;
+  const moduleIr: ModuleIR = {
+    name,
+    source,
+    imports,
+    typeOnly,
+    links,
+    localTypedefs,
+    typedefs,
+    vals,
+    funs,
+    consts,
+    roles,
+    types,
+    inferred,
+    typeOf,
+    sig,
+    origin,
+    variants,
+    localNames,
+    cameFrom,
+    simulatorOnly,
+  };
   return {
-    name, source, imports, ...roles, fair, within, evals: run.evals, uncompared: run.uncompared, harness: run.text, guardHarness: run.guardHarness, guideNames: guides.map((d) => d.name), witness, refusal,
+    name, source, imports, ir: moduleIr, ...roles, fair, within, evals: run.evals, uncompared: run.uncompared, harness: run.text, guardHarness: run.guardHarness, guideNames: guides.map((d) => d.name), witness, refusal,
     ts, render, proofTypeOfConstant, decode: types.decode, canon: types.canon, holdsSet: types.holdsSet,
     shape: roles.stateType ? types.comparison(roles.stateType) : undefined,
     outputShape: roles.output ? types.comparison(roles.output.out) : undefined,

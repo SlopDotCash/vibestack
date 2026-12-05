@@ -3,6 +3,7 @@
     "target": "es2023",
     "module": "nodenext",
     "strict": true,
+    "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true,

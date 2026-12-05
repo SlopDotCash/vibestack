@@ -121,7 +121,7 @@ export const project = ({ root, tests = TESTS, plugins = [] }: Project): ReturnT
           .map((file) => file.split(path.sep).join("/"))
           .filter((file) => !/(?:^|\/)test\/fixtures?\//.test(file))
           .sort();
-        if (fs.existsSync(path.join(root, GENERATED)) || sources.length > 0 || fs.globSync("gen/*.effect.vibe", { cwd: root }).length > 0)
+        if (fs.existsSync(path.join(root, GENERATED)) || sources.length > 0 || fs.globSync(["gen/*.effect.{ts,vibe}", "gen/*.store.ts"], { cwd: root }).length > 0)
           await (await import("./generate.ts")).main(root, sources);
       },
     };

@@ -217,17 +217,62 @@ in `spec/<name>/` and follows its imports and links to check references, and
 writes the same `gen/` artifact that whole-tree generation writes for that
 owner.
 
-Projects with non-formal directories under `spec/` or custom package paths
-configure them in `vibestack.json`
+Projects with non-formal directories under `spec/`, custom package paths,
+or multi-target owners configure them in `vibestack.json`
 ([README.md, "Configuration"](README.md#configuration)):
 
 - **`spec.exclude`**: subdirectories relative to `spec/` ignored by formal
   parsing, generation, simulation, proofs, and review. Markdown links pointing
   into an excluded directory are treated as informational prose links rather
   than broken formal references.
-- **`spec.owners`**: maps spec area names to package directories when a
-  package's directory differs from `apps/<name>` or `packages/<name>`. Merged
-  with `package.json#specOwners`.
+- **`spec.owners`**: maps spec area names to either a directory string
+  (for example `{ "assistant": "packages/plugin-assistant" }`, or `"."` for a
+  root-owned polyglot repository) or a polymorphic v2 owner target object
+  targeting the repository root (`"."`) or any repo-relative directory
+  (`crates/api`, `contracts`, `programs/vault`, `plugins/counter`, etc.):
+  ```json
+  {
+    "dir": "crates/api",
+    "lang": "rust",
+    "targets": ["rust", "ts"],
+    "runtime": "effect",
+    "faces": { "effect": true, "store": false, "react": true, "uniffi": false, "hypothesis": false, "proptest": true },
+    "stages": { "types": "cargo", "tests": "cargo", "explore": "skip", "verify": "none" },
+    "verify": "kani",
+    "drivers": { "api": { "command": "cargo run --bin driver", "timeoutMs": 15000, "cache": true } }
+  }
+  ```
+  `dir: "."` (or `"./"`) canonicalizes to the repository root (`""`), allowing
+  single-project Python or Rust repositories to configure root-owned faces and
+  drivers cleanly without a subdirectory.
+  Supported `lang` values are `"vibelang"`, `"ts"`, `"rust"`, `"python"`,
+  `"solidity"`, `"solana"`, `"swift"`, `"kotlin"`, and `"specs-only"` (auto-detected
+  from `Anchor.toml`, `foundry.toml`, `Cargo.toml`, `pyproject.toml`,
+  `Package.swift`, `build.gradle.kts`, or `package.json` when omitted).
+  `targets` allows one spec area to emit multiple language cores side by side.
+  `faces.proptest` (default `true` for Rust) enables auto-generated `proptest`
+  property tests in `gen/tests/properties.rs`, and `faces.hypothesis` enables
+  auto-generated Hypothesis property suites in `gen/test_properties.py`.
+  `runtime` selects `"effect"` (default) or `"plain"` for TypeScript owners.
+  `verify` enables target-native formal verifiers (`"none"`, `"kani"`,
+  `"verus"`, `"halmos"`, `"kontrol"`, `"crosshair"`, `"custom"`). Merged with
+  `package.json#specOwners`.
+- **`defaults`**, **`explore`**, **`studio`**, **`drivers`**, **`spec.dir`**,
+  **`mode`**, **`cacheDir`**, **`stages`**: set default
+  `lang`/`runtime`/`faces`/`stages`, configure non-Node Bombadil browser
+  exploration (`explore: { command, url, page, spec, readyPath }`), configure
+  Studio's `dev`/`build`/`check` commands for polyglot repos, register root
+  conformance drivers, or override the spec root, legacy mode (`"vibelang"`,
+  `"typescript"`, or `"specs-only"`), cache directory, or stage runners
+  (`types`, `tests`, `explore`, `verify`).
+- **Open-set targets and target version locking (`packages/create-vibestack`)**:
+  `create-vibestack --target <name>` resolves `npm:<pkg>` kits first, then any
+  dynamically discovered directory under `targets/<name>/` (with a manifest),
+  then built-in skeletons. Directory targets and `npm:<pkg>` kits keep their own
+  verified `vibestack` pin (from `package.json` or `pnpm-workspace.yaml`
+  `catalog.vibestack`) when `--vibestack-version` is omitted, and `--mode`
+  merges into an existing `vibestack.json` without clobbering `spec.owners` or
+  `defaults`.
 
 ### Opaque functions
 
@@ -378,8 +423,24 @@ machine as `reflected`, which gen writes for the spec that holds it.
   to one otherwise (`MachineRef`).
 - **A kind of the tools, or the project's own.** `import endpoint.* from
   "./kinds/endpoint"` takes `spec/kinds/endpoint.md` where the project has
-  one, else the tools' `std/kinds/endpoint.md`. A kind a second application
-  needs moves there; each application still writes its own lowering.
+  one, else the tools' `packages/vibestack/src/std/kinds/endpoint.md`. A kind a
+  second application needs moves there; each application still writes its own
+  lowering. Built-in kinds shipped under `packages/vibestack/src/std/` include:
+  - `packages/vibestack/src/std/kinds/endpoint.md` — HTTP routes (`Endpoint`),
+    checked for step existence and sender admission.
+  - `packages/vibestack/src/std/kinds/nativeBridge.md` — native bridge calls
+    (`NativeCall`, `Platform`, `Permission`), imported via
+    `import nativeBridge.* from "./kinds/nativeBridge"`, checking step
+    existence (`wfDrives`), sender admission (`wfSenderAdmitted`), non-empty
+    target platforms (`wfPlatformsNonEmpty`), and distinct `(plugin, method)`
+    pairs (`wfAllDistinct`) for Capacitor, Tauri, and UniFFI bridges.
+  - `packages/vibestack/src/std/everything/plugin.md` (`everything__plugin`) —
+    `everything.dev` plugin oRPC procedures and UI mounts (`EveryEndpoint`,
+    `EveryMount`, `AuthPolicy`), imported via
+    `import plugin.* from "./everything/plugin"` (demonstrated end to end in
+    `examples/everything-dev`), verifying step coverage (`wfEndpointDrives`),
+    Better Auth policy admission (`wfEndpointAuthAdmitted`), and unique
+    procedure/route paths (`wfAllProceduresDistinct`, `wfAllRoutesDistinct`).
 
 ### Refinement
 
@@ -391,15 +452,29 @@ repository):
 ```quint
 import lamp as L from "./lamp"
 pure def refinesL(s: Switch): L::Lamp = { mode: if (s.lit) L::On else L::Off, flips: s.presses }
+pure def refinesActionL(via: str): str = if (via == "press") "toggle" else ""
 ```
 
 - `refinesL(initial)` must be `L::initial`.
 - Every transition must either leave `refinesL` of the state unchanged, or be
-  the transition of `L` with the same name, allowed by its guard, on
-  `refinesL` of the state before.
-- Every reachable state then maps onto a reachable state of `L`, so
+  the transition of `L` with the same name (or the abstract transition returned
+  by the optional `refinesAction<Alias>(via: str): str`, where `""` denotes a
+  stutter step), allowed by its guard, on `refinesL` of the state before. That
+  transition's parameters are taken from this one's by name, as a guard's are.
+  A transition that `L` has no namesake or action mapping for must leave
+  `refinesL` unchanged.
+- Simulation checks both on every step, and each is an obligation of the
+  proof. Every reachable state then maps onto a reachable state of `L`, so
   every rule of `L` holds of `refinesL` of it, as far as `L`'s own unit
   proved it: the proof line lists what of `L` is simulated only.
+- **Lockstep equivalence and mutation checks:** `pnpm exec vibestack compare
+  <specA> <specB> [--equiv <expr|file>] [--no-sim] [--no-prove] [--json]`
+  checks lockstep V1-vs-V2 behavioral equivalence across two spec files or git
+  refs (`HEAD~1:spec/index.md`) via Quint product simulation and direct Dafny
+  proof. `pnpm exec vibestack mutate <spec> [--samples <n>] [--no-invariants]
+  [--json]` drops each top-level `and` conjunct of `can*` guards and `always*`
+  invariants one at a time to report load-bearing (`killed`) vs potentially
+  redundant (`survived`) conjuncts.
 
 ### Supported Quint
 
@@ -418,8 +493,19 @@ construction, spread update and field access, calls to your own definitions,
 and `val` bindings at the top of a definition.
 
 - **`==` and `includes` compare records, lists, maps and variants by structure.**
-- **Generated arithmetic refuses an integer result outside the safe range.**
-  It throws `RangeError` rather than returning a rounded JavaScript number.
+- **Numbers and bounded integer widths (`std/num.md`).** Plain Quint `int`
+  maps to JavaScript `number` (`SafeInt`, safe range `-(2^53 - 1)` to
+  `2^53 - 1`), and generated TypeScript arithmetic refuses results outside the
+  safe range with `RangeError`. For fixed-width or arbitrary-precision integers
+  across TypeScript, Rust, Python, Solidity, and Solana, import
+  `packages/vibestack/src/std/num.md` (`import num.* from "./num"`): `SafeInt`,
+  `I64`, `U64`, `I128`, `U128`, `I256`, `U256`, and `BigInt`, along with their
+  inclusive `MIN_*`/`MAX_*` bounds, range predicates (`isI64`, `isU64`, …,
+  `isU256`), and monotonicity laws. Any integer wider than 53 bits (`I64`,
+  `U64`, `I128`, `U128`, `I256`, `U256`, `BigInt`) uses `bigint` in TypeScript,
+  native fixed-width / `U256` types in Rust, `int` with bounds validation in
+  Python, and **exact base-10 decimal strings** on the JSON wire format so
+  cross-language drivers and `encodeState`/`parseState` never lose precision.
 - **`xs.nthOr(i, fallback)` and `m.getOr(k, fallback)` are total lookups.**
   `xs.removeAt(i)` removes one position, or leaves the list unchanged when
   the position is outside it.
@@ -429,7 +515,8 @@ and `val` bindings at the top of a definition.
   in the tracker example. For a map the form is exactly
   `if (m.keys().contains(k)) m.get(k) else 0`.
 - **`/` and `%` go towards zero**, as in Quint: `-7 / 2` is `-3` and `-7 % 2`
-  is `-1`. The generated TypeScript and the proofs agree.
+  is `-1`. The generated TypeScript, Rust, Python, and direct Dafny proofs
+  all agree.
 - **There are no loops and no recursion.** To repeat something until done,
   fold over a list that is long enough, as `ancestors` does in the tracker
   example. What needs a real loop is written by hand in `src/` and proved
@@ -437,9 +524,15 @@ and `val` bindings at the top of a definition.
 - **Use a set when duplicates are impossible in the real thing** and a list
   when they are not.
 - **A map is a lookup table.** It cannot be listed or iterated; keep a list of
-  keys beside it, or use a list of records with a key field. In the generated
-  state a string key carries a `$` in front, so that no key can collide with a
-  property every JavaScript object has.
+  keys beside it, or use a list of records with a key field. Generated TypeScript stores maps in `Object.create(null)` objects
+  and serializes raw string keys on the JSON wire (`$`-free, with
+  `Object.hasOwn` lookups), avoiding prototype collisions without mutating key
+  names across TypeScript, Rust, and Python. The generated Effect `stored`
+  machine reads states saved by 0.3.4 and earlier, whose string map keys
+  each carry one extra `$`. Its new writes identify the stored format.
+  For states saved by a custom adapter in the older format, pass the
+  parsed JSON to `parseLegacyState` when updating the storage reader.
+  `parseState` accepts the current wire format and preserves literal `$` keys.
 - **`every`, `some`, `includes` and `listMap` are not Quint.** They are
   rewritten into `foldl` before Quint reads the spec.
 - **The simulator tries small values**: integers −1…6, both booleans, three
@@ -548,12 +641,55 @@ you gave them and, for a state machine, `Event`, `parseEvent`, `parseState`,
 - Calling a transition directly (`pay(o, 5)`) is only meaningful when its
   guard holds. Application code goes through `apply`, or a `Machine` in memory
   (`machine()`), kept in a store (`stored(key)`) or kept by the shell
-  (`machineOver(load, keep)`), of the Effect adapter
-  `gen/<name>.effect.vibe`, which use `enabled` and `step`; a React component
-  goes through `useMachine` or `useMachineSelector` of `gen/<name>.react.ts`.
+  (`machineOver(load, keep)`), from the canonical Effect adapter
+  `gen/<name>.effect.ts` (with a thin `gen/<name>.effect.vibe` shim emitted for
+  `lang: "vibelang"` owners, and `gen/<name>.store.ts` with a zero-Effect
+  `useSyncExternalStore`-compatible store, `storeDriver`, and auto-generated
+  `describeStoreProperties` checks from `vibestack/testing/plain-properties`
+  for `runtime: "plain"` TS owners).
+  `gen/<name>.effect.ts` exports `Schemas`, Standard Schema v1 helpers,
+  `export namespace Machine { export type Shape = ... }`, and `/** @throws {never} */`
+  annotations so both plain TypeScript and VibeLang share one adapter. A React
+  component goes through `useMachine` or `useMachineSelector` of
+  `gen/<name>.react.ts`.
+- **Polyglot targets (Mode 1 & Mode 2) & built-in policy linting.** From the
+  same Quint IR spine (with direct Quint-to-Dafny proofs via
+  `packages/vibestack/src/gen/dafny.ts`), every polyglot owner also runs
+  Vibestack's built-in zero-dependency policy linter
+  (`packages/vibestack/src/lint-polyglot.ts`, enforcing `machine/senders`,
+  `machine/egress`, `machine/receipts`, `machine/casts`, `machine/requests`,
+  plus target safety rules without requiring `semgrep` or `dylint`) and
+  polyglot static test checks (citations, reach-past-`gen/`, driver oracle
+  isolation):
+  - **Mode 1 — Full Generated Core:** `lang: "rust"` emits a `#![no_std]` crate
+    under `gen/` (`Cargo.toml`, `src/lib.rs`, `src/_machine.rs`,
+    `src/_conformance.rs`, `src/_emulate.rs` when `emulators/manifest.json`
+    exists, `src/<name>.rs`, `src/<name>_machine.rs` with Tokio `AsyncMachine`
+    + compile-time `AdmittedBy`, `src/<name>_kinds.rs`, `tests/replay.rs`, and
+    `tests/properties.rs` when `faces.proptest` is enabled, plus optional
+    UniFFI exports) verified by policy lint, split strict `cargo clippy`,
+    `cargo nextest`/`test`, and `replay`; `lang: "python"` emits `gen/<name>.py`
+    (frozen dataclasses, `FrozenMap`, Pydantic v2 strict models, exact
+    truncating division), `gen/_machine.py`, `gen/<name>_machine.py`
+    (`AsyncMachine`/`StoredMachine`), `gen/<name>_kinds.py`
+    (`bind_fastapi_router`), `gen/_conformance.py` (JSONL v2 driver runner),
+    `gen/_emulate.py` (when `emulators/manifest.json` exists), and
+    `gen/test_properties.py` (Hypothesis properties when `faces.hypothesis` is
+    enabled) verified by Python AST policy lint, Pyright strict, Ruff, pytest,
+    and `replay`.
+  - **Mode 2 — Interfaces, IDL Parity & Native Verifiers:** `lang: "solidity"`
+    emits `<owner>/src/gen/I<Name>.sol` (rejecting unbounded Quint `int` in
+    favor of `std/num.md` fixed widths) and
+    `<owner>/test/gen/<Name>ConformanceBase.t.sol` for Foundry `forge build` /
+    `forge test` and optional Halmos symbolic checks; `lang: "solana"` emits
+    `<owner>/gen/<name>_spec_meta.json`, enforces Codama IDL ↔ Quint parity
+    (instructions, arg widths, `by` signer flags, accounts, errors, SDK
+    freshness), and integrates with Mollusk, Kani, and Trident.
 - `gen/` is rebuilt by `pnpm gen` and `pnpm check` (and by
   `pnpm install` in repositories whose `prepare` script runs `spec gen --install`
-  when every spec is valid).
+  when every spec is valid). For non-TS owners, `check` also
+  writes an ephemeral TypeScript oracle under `<cacheDir>/oracle/<module>.ts`
+  so `traces` conformance and Studio `/api/sim` work uniformly in every target.
 
 ### Proofs, receipts and senders
 
@@ -630,7 +766,7 @@ spec, in the package whose code it is, with the events the simulator found.
 |---|---|---|
 | `test/drivers/<name>.ts` | exports `driver` and, if it chooses, `options`, typed by `gen/<name>.conformance.ts`; imports `gen/` as types only | in a Node of its own that runs VibeLang: the saved counterexamples, a journey to each `sometimes` rule, deterministic model-based paths covering reachable modes and accepted/refused transitions, malformed inputs, then random walks |
 | `test/traces/<name>.jsonl` | recorded lines: `{state}` starts, `{event, by?, state?, out?, receipts?}` steps; at least one state observed | compared line by line |
-| `driver:<name>` script | a program, in any language, that answers each `{}` (reset) or `{event, by?}` line with one `{state, out?, receipts?}` line | on deterministic model-based paths and the simulated traces |
+| `vibestack.json` `drivers.<name>` or `driver:<name>` script | a program, in any language (`rust`, `python`, Anvil/`viem`, `revm`, `litesvm` + `@solana/kit`, etc.), speaking JSONL v2 (`{"op":"reset"}`, `{"op":"dispatch","event":...,"by"?:...}`, `{"op":"raw","raw":...}` -> `{"accepted":bool,"state":...,"out"?:...,"receipts"?:...}`) | on saved counterexamples, journeys, deterministic model-based paths, optional raw-input probes (`probeRaw`), and random walks; disagreements shrink and save to `test/counterexamples/<name>/`, and passing runs cache when `cache: true` |
 
 `<name>` is the module's name in the root's `gen/`, and the paths are the
 package's own: an owner of `spec/app/cart.md` writes
@@ -685,7 +821,17 @@ under `src/`.
   HTTP. A `localhost` address is explored at whichever of `127.0.0.1` and
   `[::1]` answers first, so another process on the same port does not take
   the page's place.
-- **In Chromium.** Playwright's Chromium, or the browser `CHROME` names.
+- **For non-Node owners.** Projects (such as pure Python FastAPI or Rust
+  Axum servers with no `package.json`) configure `explore` in `vibestack.json`
+  with `{ "command": "...", "url": "http://127.0.0.1:...", "page": "path/to/index.html", "spec": "tests/bombadil.ts", "readyPath": "/health" }`
+  (`command` prints its listening URL when `url` is omitted; `page` locates the
+  HTML entry for change hashing; `spec` locates the Bombadil property module;
+  `readyPath` polls readiness before launching Chromium). A page with neither a
+  start/dev script nor `explore.command`/`explore.url` fails.
+- **In Chromium.** Playwright's Chromium (`pnpm exec vibestack doctor
+  --install` installs it), or the browser `CHROME` names. Bombadil runs on Linux x64 and
+  arm64 and on Apple silicon; elsewhere the stage prints a `-` line and CI
+  explores the page.
 - **For a fixed time, from no seed.** The fixed profile's seconds, Chrome's
   start included ([budgets](CONTRIBUTING.md#seeds-and-budgets)). The
   actions are random, so two runs explore differently.

@@ -99,7 +99,7 @@ export default vibestackConfig({
   tsx,
   own,
   untyped,
-  ignores: ["!packages/vibestack/src/gen/", "**/test/fixture/", "**/test/fixtures/", "packages/vibestack/assets/", "packages/create-vibestack/template/", "examples/", "selftest/fixtures/"],
+  ignores: ["!packages/vibestack/src/gen/", "**/test/fixture/", "**/test/fixtures/", "packages/vibestack/assets/", "packages/create-vibestack/template/", "packages/create-vibestack/targets/", "examples/", "selftest/fixtures/"],
   commented,
   plugins: {
     js,

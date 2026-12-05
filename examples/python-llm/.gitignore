@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+gen/
+.cache/
+.spec-cache/
+.studio/
+.DS_Store
+test/__traces__/
+tests/__traces__/
+*.ckpt.json

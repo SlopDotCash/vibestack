@@ -69,6 +69,8 @@ function lookupFor(model: Model): ModelLookup {
   return found;
 }
 
+const stringify = (value: unknown) => JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+
 /** A simulated trace; with opaque functions, from the step that settled their tables (gen/harness.ts), and empty if none did. */
 function readTraceObject(parsed: { states: any[] }, model: Model, witness: boolean, refusal: boolean): Step[] {
   const states = parsed.states.filter((st: any) => !model.opaques.length || st.settled);
@@ -107,7 +109,7 @@ function readTraceObject(parsed: { states: any[] }, model: Model, witness: boole
   });
 }
 
-function readTrace(itf: string, model: Model, witness: boolean, refusal: boolean): Step[] {
+export function readTrace(itf: string, model: Model, witness: boolean, refusal: boolean): Step[] {
   return readTraceObject(JSON.parse(itf), model, witness, refusal);
 }
 
@@ -290,19 +292,19 @@ export function replay(domain: any, trace: Step[], model?: Model) {
     if (event) {
       // Who sent the event travels beside it, as the program passes it (gen/typescript.ts).
       const { [SENDER]: by, ...carried } = event as Record<string, unknown>;
-      if (!domain.enabled(s, carried, by)) throw differ(`on whether ${JSON.stringify(event)} is allowed in ${JSON.stringify(s)}`);
+      if (!domain.enabled(s, carried, by)) throw differ(`on whether ${stringify(event)} is allowed in ${stringify(s)}`);
       const next = domain.step(s, carried, by);
       // Where transitions output, `step` returns the state and the output (gen/classify.ts, `Roles.output`).
       [before, s, emitted] = model?.output ? [s, next.state, next.out] : [s, next, []];
-      if (model?.output && !isDeepStrictEqual(canon(model.output.out, emitted), out)) throw differ(`on what ${JSON.stringify(event)} outputs in ${JSON.stringify(before)}: TypeScript gives ${JSON.stringify(emitted)}, Quint gives ${JSON.stringify(out)}`);
+      if (model?.output && !isDeepStrictEqual(canon(model.output.out, emitted), out)) throw differ(`on what ${stringify(event)} outputs in ${stringify(before)}: TypeScript gives ${stringify(emitted)}, Quint gives ${stringify(out)}`);
     } else if (evaluated && evalsByName) {
       const v = evalsByName.get(evaluated.name)!;
       const args = v.params.map((p) => (p.from === "state" ? s : p.from === "prev" ? before : p.from === "emitted" ? emitted : evaluated.picks[p.name]));
       const got = canon(v.result, domain[v.name](...args));
-      if (!isDeepStrictEqual(got, evaluated.result)) throw differ(`on ${v.name}(${args.map((a) => JSON.stringify(a)).join(", ")}): TypeScript gives ${JSON.stringify(got)}, Quint gives ${JSON.stringify(evaluated.result)}`);
+      if (!isDeepStrictEqual(got, evaluated.result)) throw differ(`on ${v.name}(${args.map((a) => stringify(a)).join(", ")}): TypeScript gives ${stringify(got)}, Quint gives ${stringify(evaluated.result)}`);
     } else if (law && domain[law.name](...Object.values(law.args)) !== lawsHold)
-      throw differ(`on ${law.name}${JSON.stringify(law.args)}: Quint says ${lawsHold}`);
-    if (state !== undefined && !isDeepStrictEqual(canon(model?.stateType, s), state)) throw differ(`after ${JSON.stringify(event ?? "init")}: TypeScript reached ${JSON.stringify(s)}, Quint reached ${JSON.stringify(state)}`);
+      throw differ(`on ${law.name}${stringify(law.args)}: Quint says ${lawsHold}`);
+    if (state !== undefined && !isDeepStrictEqual(canon(model?.stateType, s), state)) throw differ(`after ${stringify(event ?? "init")}: TypeScript reached ${stringify(s)}, Quint reached ${stringify(state)}`);
   }
 }
 
@@ -312,9 +314,9 @@ function firstBreak(domain: any, model: Model, trace: Step[], cite: (def: string
   let before: unknown;
   for (const [i, { event, law, evaluated, state, out, refined, lawsHold }] of trace.entries()) {
     const found = (why: string) => ({ why, steps: i + 1 });
-    if (law && lawsHold === false) return found(`the law ${cite(law.name)} is false for ${JSON.stringify(law.args)}`);
+    if (law && lawsHold === false) return found(`the law ${cite(law.name)} is false for ${stringify(law.args)}`);
     if (evaluated?.result === false && lawsHold === false && model.laws.some((l) => l.name === evaluated.name))
-      return found(`the law ${cite(evaluated.name)} is false in state ${JSON.stringify(state)} with sampled parameters ${JSON.stringify(evaluated.picks)}`);
+      return found(`the law ${cite(evaluated.name)} is false in state ${stringify(state)} with sampled parameters ${stringify(evaluated.picks)}`);
     const always = model.always.filter((a) => !domain[a](state)).map(cite);
     if (always.length) return found(`a reachable state breaks ${always.join(", ")}`);
     if (refined === false) {
@@ -341,7 +343,7 @@ function firstBreak(domain: any, model: Model, trace: Step[], cite: (def: string
  */
 function lasso(domain: any, model: Model, trace: Step[]): { broken?: { rule: string; from: number; loop: number; end: number; within?: number }; loops: number } {
   standIn(domain, trace);
-  const keys = trace.map((s) => JSON.stringify(s.state));
+  const keys = trace.map((s) => stringify(s.state));
   const byRule = new Map(model.leadsTo.map((rule) => [rule, new Map<number, boolean>()]));
   const relates = (rule: string, i: number, j: number) => {
     const memo = byRule.get(rule)!;
@@ -418,7 +420,7 @@ const changes = (a: any, b: any, at = ""): string[] =>
   : b === undefined ? [`${at} removed`]
   : [a, b].every((x) => x && typeof x === "object" && !Array.isArray(x)) && a.tag === b.tag
     ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => changes(a[k], b[k], at ? `${at}.${k}` : k))
-    : [`${at || "state"} = ${JSON.stringify(b)}`];
+    : [`${at || "state"} = ${stringify(b)}`];
 
 /**
  * A trace as the initial state, then each event with only what it changed, and what it output if anything, with `marks`
@@ -427,8 +429,8 @@ const changes = (a: any, b: any, at = ""): string[] =>
 const showTrace = (trace: Step[], marks: [number, string][] = []) =>
   trace.map((s, at) => ({ ...s, at })).filter((s) => s.at === 0 || s.event || s.lawsHold === false).map(({ event, law, evaluated, state, out, lawsHold, at }, i, shown) => {
     const { type, ...args } = event ?? { type: "" };
-    const what = event ? type + (Object.keys(args).length ? JSON.stringify(args) : "") : law ? `${law.name}${JSON.stringify(law.args)}` : evaluated ? `${evaluated.name}${JSON.stringify(evaluated.picks)}` : "initial";
-    const result = (law || evaluated) && !event ? String(lawsHold) : i ? [...changes(shown[i - 1].state, state), ...(event && out?.length ? [`out ${JSON.stringify(out)}`] : [])].join(", ") || "no change" : JSON.stringify(state);
+    const what = event ? type + (Object.keys(args).length ? stringify(args) : "") : law ? `${law.name}${stringify(law.args)}` : evaluated ? `${evaluated.name}${stringify(evaluated.picks)}` : "initial";
+    const result = (law || evaluated) && !event ? String(lawsHold) : i ? [...changes(shown[i - 1].state, state), ...(event && out?.length ? [`out ${stringify(out)}`] : [])].join(", ") || "no change" : stringify(state);
     const mark = marks.filter(([m]) => m >= at && m < (shown[i + 1]?.at ?? Infinity)).map(([, text]) => text).join("; ");
     return `      ${what.padEnd(30)} -> ${result}${mark && `   <- ${mark}`}`;
   }).join("\n");

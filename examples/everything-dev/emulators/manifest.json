@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "service": "audit-webhook",
+      "kind": "http",
+      "provider": "vibestack-custom",
+      "baseUrlEnv": "AUDIT_WEBHOOK_BASE_URL",
+      "docsUrl": "https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/spec/counter/index.md",
+      "files": [
+        "emulators/webhook-emulator.mjs"
+      ],
+      "status": "unverified",
+      "contractHash": "0fe66e9618731b459b55ff35c3a1bbfbb2ccd247454f6c5282d8756f83eb722e",
+      "notes": "Stateful loopback HTTP emulator built with vibestack/emulate createEmulatorServer recording redacted counter audit webhook deliveries."
+    }
+  ]
+}

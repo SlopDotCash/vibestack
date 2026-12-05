@@ -8,9 +8,6 @@ import type { Plugin } from "vite";
 /** Where an app's development server answers with the folder it serves, so a tool tells it from another server. */
 export const APP_DIR_PATH = "__vibestack/app-dir";
 
-/** What serving the app on this computer's networks lets others do. */
-export const EXPOSURE = "Anyone on this network can open this server and read the project's files through it while it runs.";
-
 const VIRTUAL_INTERFACE = /^(utun|tun|tap|ppp|docker|br-|bridge|virbr|veth|vmnet|vboxnet|tailscale|zt|wg|awdl|llw|anpi|ap\d)/i;
 const WIFI_INTERFACE = "en0";
 const TCP_PROBE_MS = 250;
@@ -112,3 +109,27 @@ export function answerAppDir(): Plugin {
     },
   };
 }
+
+export {
+  EXPOSURE,
+  NativeDeviceError,
+  capacitorDepsHash,
+  detectNativeMode,
+  isLoopbackHost,
+  planCapacitorDev,
+  planTauriDev,
+  planUniffiDev,
+  runNativeDevice,
+  type CapacitorDevOptions,
+  type NativeCommandExecutor,
+  type NativeCommandStep,
+  type NativeDeviceErrorCode,
+  type NativeDevicePlan,
+  type NativeMode,
+  type NativePlatform,
+  type NativeRunOptions,
+  type NativeRunResult,
+  type NativeStepResult,
+  type TauriDevOptions,
+  type UniffiDevOptions,
+} from "./device-native.ts";

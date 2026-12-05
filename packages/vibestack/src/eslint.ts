@@ -1480,8 +1480,8 @@ function createMachinePlugin(root?: string) {
   const proofsRule = createMachineOnlyRule(canonicalRoot, "prove", (base, cwd, filename) => isPackageGenFile(base, cwd, filename), `Only generated code makes a proof: send or apply returns one for the event it accepted (${MACHINE_REF}).`)
   const sendersRule = createMachineOnlyRule(canonicalRoot, "authenticated", (base, cwd, filename) => {
     const file = relativePosixPath(base, cwd, filename) ?? toPosix(filename).split("/").pop()!
-    return /\.auth\.[cm]?[jt]sx?$|\.auth\.vibex?$/.test(file)
-  }, `Only the host's sign-in makes a sender: call authenticated in a module named *.auth.ts or *.auth.vibe (${MACHINE_REF}).`)
+    return /(?:^|\/)auth\.[cm]?[jt]sx?$|(?:^|\/)auth\.vibex?$|\.auth\.[cm]?[jt]sx?$|\.auth\.vibex?$/.test(file)
+  }, `Only the host's sign-in makes a sender: call authenticated in a module named auth.ts, auth.vibe, *.auth.ts or *.auth.vibe (${MACHINE_REF}).`)
   const castsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
@@ -1837,6 +1837,7 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
       "@typescript-eslint/no-unused-expressions": ["error", { allowShortCircuit: true, allowTernary: true }],
       "@typescript-eslint/no-floating-promises": ["error", { allowForKnownSafeCalls: [{ from: "package", package: "node:test", name: ["test", "describe", "it"] }] }],
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { arguments: false } }],
+      ...(tsPlugin?.configs?.recommendedTypeChecked ? { "@typescript-eslint/switch-exhaustiveness-check": "error" } : {}),
     },
   })
 

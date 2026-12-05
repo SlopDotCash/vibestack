@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { installChromium, prepareChromiumShell } from "./chromium.ts";
-import { cacheDirectory, loadConfig } from "./config.ts";
+import { cacheDirectory, loadConfig, ownerConfigFor } from "./config.ts";
 import { conformance, type Machine } from "./conform.ts";
 import { explore } from "./explore.ts";
 import { readSpecs } from "./parse.ts";
@@ -15,9 +15,10 @@ import { platformClass, type PackRemote } from "./remote/packs.ts";
 import { harvest, pullPool, seedPool } from "./remote/warm.ts";
 import { findBin, onPath, startAttached } from "./run.ts";
 import { simulation, type Simulation } from "./simulate.ts";
+import { getTarget } from "./targets/index.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
-import { holding } from "./kinds.ts";
-import { generated, instantiated, mirrorGen, typecheckAll } from "./units.ts";
+import { holding, type Held } from "./kinds.ts";
+import { emitTargetOwners, generated, instantiated, mirrorGen, publishGen, typecheckAll } from "./units.ts";
 import { resolvePackageAssets } from "./skill-links.ts";
 import { type ReleasePackage, versionedReleaseTarballUrl } from "./upgrade.ts";
 import { allDone, codeDirs, fileDigest, manifest, packageScripts, writeTypecheckReceipt, type Reported } from "./util.ts";
@@ -112,14 +113,21 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
     const loaded = fs.mkdtempSync(path.join(cache, "conformance-"));
     try {
       const models = new Map<string, Model>();
-      const typed = typecheckAll(memory, specs, root);
+      const heldMap = new Map<string, Held>();
+      const staged = new Map<string, string>();
+      const typed = typecheckAll(memory, specs, root, staged);
       const started: { model: Model; domain: any; simulated: Promise<Simulation> }[] = [];
       fs.writeFileSync(path.join(loaded, "package.json"), '{"type":"module"}\n');
       for (const spec of specs) {
         const ir = await typed.get(spec.name)!;
-        const generatedModel = generated(root, spec, ir, models);
+        const generatedModel = generated(root, spec, ir, models, staged);
         const kinds = new Map([...models.values()].flatMap((m) => (m.kind ? [[m.name, m.kind] as const] : [])));
-        const model = spec.instances.length ? instantiated(root, spec, generatedModel, await holding(memory, spec, specs, generatedModel, kinds)) : generatedModel;
+        let model = generatedModel;
+        if (spec.instances.length) {
+          const held = await holding(memory, spec, specs, generatedModel, kinds);
+          heldMap.set(spec.name, held);
+          model = instantiated(root, spec, generatedModel, held, staged);
+        }
         models.set(spec.name, model);
         const file = path.join(loaded, `${spec.name}.ts`);
         fs.writeFileSync(file, model.ts);
@@ -130,7 +138,9 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
         simulated.catch(() => {});
         started.push({ model, domain, simulated });
       }
-      mirrorGen(root, specs);
+      publishGen(root, staged, false);
+      mirrorGen(root, specs, undefined, staged, models);
+      await emitTargetOwners(root, specs, models, undefined, heldMap);
       const settled = await allDone(started.map((s) => s.simulated));
       for (let i = 0; i < started.length; i++) {
         const { model, domain } = started[i];
@@ -145,14 +155,24 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
         throw new Error(`no simulatable state machine named "${moduleName}" (available: ${known || "none"})`);
       }
       const wrote = new Map<string, string>();
-      attemptResults.push(...await mapCodeDirs(root, (dir) => conformance(
-        path.join(root, dir),
-        machines,
-        packageScripts(path.join(root, dir)),
-        (key, ran, keep) => remembered(memory, entry(root, "traces", dir, { inputs: key }), ran, keep),
-        wrote,
-        mode,
-      )));
+      attemptResults.push(...await mapCodeDirs(root, (dir) => {
+        const ownerCfg = ownerConfigFor(root, dir);
+        const backend = getTarget(ownerCfg.lang);
+        return conformance(
+          path.join(root, dir),
+          machines,
+          packageScripts(path.join(root, dir)),
+          (key, ran, keep) => remembered(memory, entry(root, "traces", dir, { inputs: key }), ran, keep),
+          wrote,
+          mode,
+          {
+            owner: ownerCfg,
+            inputFingerprint: backend?.inputFingerprint
+              ? (kind, m) => backend.inputFingerprint!(path.join(root, dir), kind, m)
+              : undefined,
+          },
+        );
+      }));
       return attemptResults;
     } finally {
       fs.rmSync(loaded, { recursive: true, force: true });
@@ -165,12 +185,17 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
 
 export async function runExploreCommand(root: string, mode: TestProfile = "normal", lockProject?: (root: string, cache?: string) => () => void): Promise<boolean> {
   const results = await runLockedCommand(root, mode, lockProject, (memory) =>
-    mapCodeDirs(root, (dir) => explore(
-      path.join(root, dir),
-      (key, ran, keep) => remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep),
-      mode,
-      root,
-    )));
+    mapCodeDirs(root, (dir) => {
+      const ownerCfg = ownerConfigFor(root, dir);
+      if (ownerCfg.stages.explore === "skip") return Promise.resolve([]);
+      return explore(
+        path.join(root, dir),
+        (key, ran, keep) => remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep),
+        mode,
+        root,
+        { owner: ownerCfg },
+      );
+    }));
 
   if (!results.length) {
     console.log("- explore   no explorable pages found");

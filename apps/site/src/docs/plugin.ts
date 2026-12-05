@@ -113,7 +113,17 @@ function inlines(tokens: readonly MarkedToken[], resolve: Resolve): Inline[] {
         return [{ kind: "break" }];
       case "html":
         return /^<br\s*\/?>$/i.test(token.text.trim()) ? [{ kind: "break" }] : [];
-      default:
+      case "blockquote":
+      case "checkbox":
+      case "code":
+      case "def":
+      case "heading":
+      case "hr":
+      case "list":
+      case "list_item":
+      case "paragraph":
+      case "space":
+      case "table":
         return [];
     }
   });
@@ -158,7 +168,19 @@ function toBlocks(tokens: readonly MarkedToken[], resolve: Resolve): Block[] {
         }];
       case "hr":
         return [{ kind: "rule" }];
-      default:
+      case "br":
+      case "checkbox":
+      case "codespan":
+      case "def":
+      case "del":
+      case "em":
+      case "escape":
+      case "html":
+      case "image":
+      case "link":
+      case "list_item":
+      case "space":
+      case "strong":
         return [];
     }
   });

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { detectOwnerLang, loadConfig } from "../../vibestack/src/config.ts";
 import { themeCss, tokensCss } from "../../vibestack/src/design/generate.ts";
 import { parseTokens, type Tokens } from "../../vibestack/src/design/tokens.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
@@ -211,18 +212,89 @@ function readProjectTokensCached(root: string): CachedTokens | undefined {
   }
 }
 
-function searchDirs(root: string, studioRoot: string): string[] {
-  const workspaceChildren = ["apps", "packages"].flatMap((group) => {
+function ownerDirsFor(root: string): string[] {
+  const dirs = new Set<string>();
+  for (const group of ["apps", "packages"]) {
     const dir = path.join(root, group);
-    if (!fs.existsSync(dir)) return [];
+    if (!fs.existsSync(dir)) continue;
     try {
-      return fs.readdirSync(dir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => path.join(dir, entry.name));
-    } catch {
-      return [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) dirs.add(path.join(dir, entry.name));
+      }
+    } catch { /* ignore */ }
+  }
+  try {
+    for (const rel of Object.values(loadConfig(root).spec.owners)) {
+      const full = path.join(root, rel);
+      if (fs.existsSync(full)) dirs.add(full);
     }
-  });
+  } catch { /* ignore */ }
+  return [...dirs];
+}
+
+export interface StudioOverrides {
+  readonly dev?: string;
+  readonly build?: string;
+  readonly check?: string;
+  readonly components?: boolean;
+}
+
+/** Read `vibestack.json#studio` (or `package.json#vibestack.studio`) overrides. @throws {never} */
+export function readStudioConfig(root: string): StudioOverrides {
+  const readFileJson = (file: string): unknown => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
+  const pick = (raw: unknown): StudioOverrides | undefined => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const studio = (raw as Record<string, unknown>).studio;
+    if (!studio || typeof studio !== "object" || Array.isArray(studio)) return undefined;
+    const rec = studio as Record<string, unknown>;
+    const out: { dev?: string; build?: string; check?: string; components?: boolean } = {};
+    for (const key of ["dev", "build", "check"] as const) {
+      if (typeof rec[key] === "string" && rec[key].trim()) out[key] = rec[key].trim();
+    }
+    if (typeof rec.components === "boolean") out.components = rec.components;
+    return out;
+  };
+  try {
+    const fromVs = pick(readFileJson(path.join(root, "vibestack.json")));
+    if (fromVs) return fromVs;
+  } catch { /* fall through */ }
+  try {
+    const pkg = readFileJson(path.join(root, "package.json")) as Record<string, unknown> | undefined;
+    const fromPkg = pick(pkg?.vibestack);
+    if (fromPkg) return fromPkg;
+  } catch { /* fall through */ }
+  return {};
+}
+
+/** Whether `root` should expose React/UI Components and embedded preview in Studio. @throws {never} */
+export function hasReactOwner(root: string): boolean {
+  const studio = readStudioConfig(root);
+  if (studio.components === false) return false;
+  if (studio.components === true) return true;
+  try {
+    const config = loadConfig(root);
+    const owners = Object.values(config.spec.ownerConfigs);
+    if (owners.length > 0) {
+      return owners.some((owner) =>
+        (owner.lang === "vibelang" || owner.lang === "ts" || owner.targets.includes("vibelang") || owner.targets.includes("ts"))
+        && owner.faces.react !== false,
+      );
+    }
+    if (config.rootOwner.faces.react === false) return false;
+    const isTsLike = config.rootOwner.lang === "vibelang"
+      || config.rootOwner.lang === "ts"
+      || config.rootOwner.targets.includes("vibelang")
+      || config.rootOwner.targets.includes("ts");
+    if (!isTsLike) return false;
+    if (!fs.existsSync(path.join(root, "package.json")) && detectOwnerLang(root) !== undefined) return false;
+    return true;
+  } catch {
+    return fs.existsSync(path.join(root, "package.json")) || detectOwnerLang(root) === undefined;
+  }
+}
+
+function searchDirs(root: string, studioRoot: string): string[] {
+  const workspaceChildren = ownerDirsFor(root);
   const repoRoot = path.resolve(studioRoot, "..", "..");
   return [...new Set([root, ...workspaceChildren, studioRoot, repoRoot])];
 }
@@ -815,7 +887,7 @@ async function startEmbeddedPreview(root: string, entry: PreviewEntry): Promise<
 
 /** Lazily start an embedded Vite/React preview server for `root`, or return `{ url: null, mode: "none" }`. */
 export function ensurePreview(root: string, components?: ComponentIndex, allowedOrigins: readonly string[] = []): Promise<PreviewInfo> {
-  if (!hasRunnableComponents(root, components)) return Promise.resolve({ url: null, mode: "none" });
+  if (!hasReactOwner(root) || !hasRunnableComponents(root, components)) return Promise.resolve({ url: null, mode: "none" });
   const existing = servers.get(root);
   if (existing) {
     let added = false;

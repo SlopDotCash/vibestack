@@ -29,6 +29,10 @@ jobs:
         with:
           install-chromium: both
           ignore-scripts: "true"
+          install-dafny: "true"
+          install-rust: "true"
+          install-python: "true"
+          install-foundry: "true"
       - name: Verify package versions match tag
         run: |
           tag="${GITHUB_REF_NAME#v}"

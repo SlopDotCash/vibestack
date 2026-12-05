@@ -28,6 +28,18 @@ inputs:
   node-version-file:
     description: Path to a Node version file; falls back to Node 26 when the file is absent.
     default: .nvmrc
+  install-rust:
+    description: Install Rust stable toolchain with clippy, sccache, and isolated cargo caches ("true" or "false").
+    default: "false"
+  install-python:
+    description: Install uv, Python 3.13, and the shared Python verification environment ("true" or "false").
+    default: "false"
+  install-foundry:
+    description: Install Foundry (forge/anvil/cast) with isolated ~/.foundry cache ("true" or "false").
+    default: "false"
+  install-solana:
+    description: Restore or install Solana / Anchor toolchain with isolated cache ("true" or "false").
+    default: "false"
 outputs:
   spec-cache-path:
     description: What the spec cache holds, for the step that saves it at the end of a job.
@@ -254,7 +266,7 @@ runs:
           echo "key=$key"
           echo "path<<EOF"
           if [[ $JOB == selftest-* ]]; then printf '%s\n' .cache/selftest/.spec-cache
-          elif [[ $JOB == examples-* ]]; then
+          elif [[ $JOB == examples-* || $JOB == target-rust || $JOB == target-python ]]; then
             printf '%s\n' 'examples/*/.spec-cache/*.json.zst' 'examples/*/.spec-cache/*.json.gz'
           else
             for cache in .spec-cache 'apps/*/.spec-cache' 'packages/*/.spec-cache' template/.spec-cache 'template/apps/*/.spec-cache' 'template/packages/*/.spec-cache'; do
@@ -606,3 +618,127 @@ runs:
             "${spec[@]}" ci chromium "$CHROMIUM_MODE"
             ;;
         esac
+    - name: Install Rust toolchain
+      if: inputs.install-rust == 'true'
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - id: restore-rust-cache
+      if: inputs.install-rust == 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          ~/.cache/sccache
+        key: ${{ steps.resolve-options.outputs.key-prefix }}rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', 'packages/vibestack/src/gen/rust.ts') }}
+        restore-keys: |
+          ${{ steps.resolve-options.outputs.key-prefix }}rust-v1-${{ runner.os }}-${{ runner.arch }}-
+    - name: Configure sccache for Rust
+      if: inputs.install-rust == 'true'
+      shell: bash
+      run: |
+        if command -v sccache >/dev/null 2>&1; then
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+          echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
+        fi
+        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+        rustc --version
+        cargo --version
+    - if: >-
+        inputs.install-rust == 'true' && steps.restore-rust-cache.outputs.cache-hit != 'true' &&
+        github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          ~/.cache/sccache
+        key: ${{ steps.resolve-options.outputs.key-prefix }}rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', 'packages/vibestack/src/gen/rust.ts') }}
+    - name: Install uv for Python
+      if: inputs.install-python == 'true'
+      uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: false
+    - id: restore-uv-cache
+      if: inputs.install-python == 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/uv
+        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', '.github/actions/setup/action.yml') }}
+        restore-keys: |
+          ${{ steps.resolve-options.outputs.key-prefix }}uv-v2-${{ runner.os }}-${{ runner.arch }}-
+    - name: Install Python verification environment
+      if: inputs.install-python == 'true'
+      shell: bash
+      run: |
+        python_env="$RUNNER_TEMP/vibestack-python"
+        uv venv --python 3.13 "$python_env"
+        uv pip install --python "$python_env/bin/python" \
+          'pydantic>=2.10,<3' 'hypothesis>=6.122,<7' 'PyYAML>=6,<7' \
+          'pytest>=8.3,<9' 'pytest-asyncio>=0.25,<2' 'pyright>=1.1.390,<2' 'ruff>=0.9,<1'
+        "$python_env/bin/python3" -c 'import hypothesis, pydantic, pytest, yaml'
+        "$python_env/bin/python3" --version
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        echo "$python_env/bin" >> "$GITHUB_PATH"
+    - if: >-
+        inputs.install-python == 'true' && steps.restore-uv-cache.outputs.cache-hit != 'true' &&
+        github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/uv
+        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', '.github/actions/setup/action.yml') }}
+    - id: restore-foundry-cache
+      if: inputs.install-foundry == 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.foundry
+        key: ${{ steps.resolve-options.outputs.key-prefix }}foundry-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/foundry.toml', 'packages/vibestack/src/targets/solidity.ts') }}
+        restore-keys: |
+          ${{ steps.resolve-options.outputs.key-prefix }}foundry-v1-${{ runner.os }}-${{ runner.arch }}-
+    - name: Install Foundry toolchain
+      if: inputs.install-foundry == 'true'
+      uses: foundry-rs/foundry-toolchain@v1
+    - if: >-
+        inputs.install-foundry == 'true' && steps.restore-foundry-cache.outputs.cache-hit != 'true' &&
+        github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.foundry
+        key: ${{ steps.resolve-options.outputs.key-prefix }}foundry-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/foundry.toml', 'packages/vibestack/src/targets/solidity.ts') }}
+    - id: restore-solana-cache
+      if: inputs.install-solana == 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.local/share/solana
+          ~/.avm
+        key: ${{ steps.resolve-options.outputs.key-prefix }}solana-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Anchor.toml', 'packages/vibestack/src/targets/solana.ts') }}
+        restore-keys: |
+          ${{ steps.resolve-options.outputs.key-prefix }}solana-v1-${{ runner.os }}-${{ runner.arch }}-
+    - name: Configure Solana toolchain path
+      if: inputs.install-solana == 'true'
+      shell: bash
+      run: |
+        for dir in "$HOME/.local/share/solana/install/active_release/bin" "$HOME/.avm/bin"; do
+          [ -d "$dir" ] && echo "$dir" >> "$GITHUB_PATH"
+        done
+    - if: >-
+        inputs.install-solana == 'true' && steps.restore-solana-cache.outputs.cache-hit != 'true' &&
+        github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.local/share/solana
+          ~/.avm
+        key: ${{ steps.resolve-options.outputs.key-prefix }}solana-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Anchor.toml', 'packages/vibestack/src/targets/solana.ts') }}

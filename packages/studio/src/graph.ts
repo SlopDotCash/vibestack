@@ -6,7 +6,7 @@ import { Worker } from "node:worker_threads";
 import { specName } from "../../vibestack/src/parse.ts";
 import { escapeRegex } from "../../vibestack/src/run.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
-import { short, type Citation } from "../../vibestack/src/util.ts";
+import { codeDirs, short, type Citation } from "../../vibestack/src/util.ts";
 import { itemsOf, outlineOf, ruleKey, storyKey } from "./markdown.ts";
 
 export type RuleRole =
@@ -1029,17 +1029,43 @@ export function graphOfSpec(
   };
 }
 
-function locateGenModule(root: string, moduleName: string): string | undefined {
+function safeContainedFile(realRoot: string, baseDir: string, candidate: string): string | undefined {
+  if (!fs.existsSync(baseDir) || !fs.existsSync(candidate)) return undefined;
+  let realBase: string;
+  let realCandidate: string;
+  try {
+    realBase = fs.realpathSync(baseDir);
+    realCandidate = fs.realpathSync(candidate);
+  } catch {
+    return undefined;
+  }
+  if (realBase !== realRoot && !realBase.startsWith(`${realRoot}${path.sep}`)) return undefined;
+  if (realCandidate !== realBase && !realCandidate.startsWith(`${realBase}${path.sep}`)) return undefined;
+  return fs.statSync(realCandidate, { throwIfNoEntry: false })?.isFile() ? realCandidate : undefined;
+}
+
+export function locateGenModule(root: string, moduleName: string): string | undefined {
   if (!/^[A-Za-z0-9_]+$/.test(moduleName)) return undefined;
-  const direct = path.join(root, "gen", `${moduleName}.ts`);
-  if (fs.existsSync(direct)) return direct;
-  for (const group of ["apps", "packages"]) {
-    const dir = path.join(root, group);
-    if (!fs.existsSync(dir)) continue;
-    for (const entry of fs.readdirSync(dir)) {
-      const candidate = path.join(dir, entry, "gen", `${moduleName}.ts`);
-      if (fs.existsSync(candidate)) return candidate;
-    }
+  let realRoot: string;
+  try { realRoot = fs.realpathSync(root); } catch { return undefined; }
+
+  let cacheDir = ".spec-cache";
+  try { cacheDir = loadConfig(root).cacheDir; } catch { /* fall back to default cacheDir */ }
+  const oracleDir = path.join(root, cacheDir, "oracle");
+  const fromOracle = safeContainedFile(realRoot, oracleDir, path.join(oracleDir, `${moduleName}.ts`));
+  if (fromOracle) return fromOracle;
+
+  const directDir = path.join(root, "gen");
+  const direct = safeContainedFile(realRoot, directDir, path.join(directDir, `${moduleName}.ts`));
+  if (direct) return direct;
+
+  let dirs: string[];
+  try { dirs = codeDirs(root); } catch { dirs = []; }
+  for (const dir of dirs) {
+    if (!dir) continue;
+    const ownerGenDir = path.join(root, dir, "gen");
+    const found = safeContainedFile(realRoot, ownerGenDir, path.join(ownerGenDir, `${moduleName}.ts`));
+    if (found) return found;
   }
   return undefined;
 }
@@ -1073,6 +1099,19 @@ const SIM_WORKER_CODE = `
 import { parentPort } from "node:worker_threads";
 
 const modules = new Map();
+
+function serializeWire(value) {
+  if (typeof value === "bigint") return value.toString();
+  if (Array.isArray(value)) return value.map(serializeWire);
+  if (value !== null && typeof value === "object") {
+    const out = Object.create(null);
+    for (const key of Object.keys(value)) {
+      out[key] = serializeWire(value[key]);
+    }
+    return out;
+  }
+  return value;
+}
 
 function sampleParamValue(param, state, transName) {
   const rec = state && typeof state === "object" && !Array.isArray(state) ? state : {};
@@ -1112,10 +1151,13 @@ parentPort.on("message", async (req) => {
       return;
     }
     const hasSender = typeof mod.parseSender === "function";
-    let state = req.hasState ? req.state : mod.initial;
+    const parsedReqState = req.hasState && typeof mod.parseState === "function" ? mod.parseState(req.state) : undefined;
+    let state = req.hasState ? (parsedReqState !== undefined ? parsedReqState : req.state) : mod.initial;
     if (req.hasEvent) {
+      const parsedReqEvent = typeof mod.parseEvent === "function" ? mod.parseEvent(req.event) : undefined;
+      const event = parsedReqEvent !== undefined ? parsedReqEvent : req.event;
       const by = req.by ?? (hasSender ? req.roles[0] : undefined);
-      const next = hasSender ? mod.step(state, req.event, by) : mod.step(state, req.event);
+      const next = hasSender ? mod.step(state, event, by) : mod.step(state, event);
       state = next && typeof next === "object" && !Array.isArray(next) && "state" in next && "out" in next ? next.state : next;
     }
     const inv = typeof mod.inv === "function" ? Boolean(mod.inv(state)) : undefined;
@@ -1153,11 +1195,18 @@ parentPort.on("message", async (req) => {
           if (allowed) break;
         }
       }
-      enabledEvents.push({ name: edge.name, allowed, ...(chosenSender ? { sender: chosenSender } : {}), sampleEvent });
+      enabledEvents.push({ name: edge.name, allowed, ...(chosenSender ? { sender: chosenSender } : {}), sampleEvent: serializeWire(sampleEvent) });
     }
     parentPort.postMessage({
       id: req.id,
-      result: { available: true, module: req.moduleName, state, initial: mod.initial, inv, enabledEvents },
+      result: {
+        available: true,
+        module: req.moduleName,
+        state: serializeWire(state),
+        initial: serializeWire(mod.initial),
+        inv,
+        enabledEvents,
+      },
     });
   } catch (e) {
     parentPort.postMessage({

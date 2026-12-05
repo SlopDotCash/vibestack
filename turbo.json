@@ -191,11 +191,16 @@
         "$TURBO_ROOT$/template/**",
         "!$TURBO_ROOT$/template/**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.studio,.lemmascript,_apalache-out,__traces__,generated,storybook-static,gen,.alchemy,.wrangler}/**",
         "!$TURBO_ROOT$/template/**/.DS_Store",
-        "!template/**"
+        "!template/**",
+        "$TURBO_ROOT$/targets/**",
+        "!$TURBO_ROOT$/targets/**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.studio,.lemmascript,_apalache-out,__traces__,generated,storybook-static,gen,.alchemy,.wrangler}/**",
+        "!$TURBO_ROOT$/targets/**/.DS_Store",
+        "!targets/**"
       ],
       "outputs": [
         "dist/**",
-        "template/**"
+        "template/**",
+        "targets/**"
       ]
     },
     "create-vibestack#typecheck": {
@@ -506,6 +511,7 @@
         "!packages/vibestack/src/qa/test/**",
         "!packages/vibestack/src/remote/test/**",
         "!packages/create-vibestack/template/**",
+        "!packages/create-vibestack/targets/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!{template,packages/studio,examples}/**/gen/**",
@@ -540,7 +546,8 @@
         "!packages/vibestack/README.md",
         "!packages/vibestack/LICENSE",
         "!packages/create-vibestack/template/**",
-        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!packages/create-vibestack/targets/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__,.venv,target,.pytest_cache,.ruff_cache,__pycache__}/**",
         "!{template,packages/studio,examples}/**/gen/**"
       ],
       "outputs": []
@@ -600,6 +607,35 @@
       ],
       "outputs": [
         "examples/dashboard/.spec-cache/tests-*.json.{gz,zst}"
+      ],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:examples:everything-dev": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/selftests/examples.ts",
+        "examples/everything-dev/**",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [
+        "examples/everything-dev/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
         "VIBESTACK_QUINT_EVALUATOR"
@@ -665,6 +701,193 @@
         "VIBESTACK_QUINT_EVALUATOR"
       ]
     },
+    "//#selftest:examples:python-llm": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/selftests/examples.ts",
+        "examples/python-llm/**",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__,.venv,.pytest_cache,.ruff_cache,__pycache__}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [
+        "examples/python-llm/.spec-cache/tests-*.json.{gz,zst}"
+      ],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:examples:rust-game": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/**",
+        "selftest/selftests/examples.ts",
+        "examples/rust-game/**",
+        "!packages/vibestack/assets/**",
+        "!packages/vibestack/README.md",
+        "!packages/vibestack/LICENSE",
+        "!packages/vibestack/src/testing/test/**",
+        "!packages/vibestack/src/stories/test/**",
+        "!packages/vibestack/src/design/test/**",
+        "!packages/vibestack/src/emulate/test/**",
+        "!packages/vibestack/src/qa/test/**",
+        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__,target}/**",
+        "!**/.DS_Store",
+        "!examples/**/gen/**",
+        "package.json",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [
+        "examples/rust-game/.spec-cache/tests-*.json.{gz,zst}"
+      ],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:targets:ts": {
+      "dependsOn": [
+        "create-vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/package.json",
+        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/src/*.ts",
+        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,effect-ts,store-ts,dafny,harness,react,vibe}.ts",
+        "packages/vibestack/src/targets/{index,types,ts}.ts",
+        "packages/vibestack/src/targets/test/{config,ts-faces,num-and-maps,conform-oracle,dafny-direct,doctor-upgrade}.test.ts",
+        "packages/vibestack/src/std/**",
+        "packages/vibestack/src/testing/**",
+        "packages/create-vibestack/package.json",
+        "packages/create-vibestack/vitest.config.ts",
+        "packages/create-vibestack/src/**",
+        "packages/create-vibestack/test/**",
+        "packages/studio/package.json",
+        "packages/studio/vitest.config.ts",
+        "packages/studio/src/{project,preview,device,graph}.ts",
+        "packages/studio/test/polyglot.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        ".cache/toolchain.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "//#selftest:targets:rust": {
+      "inputs": [
+        "packages/vibestack/package.json",
+        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/src/{config,gen,machine,parse,redact,run,scan,util}.ts",
+        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust}.ts",
+        "packages/vibestack/src/targets/{types,rust}.ts",
+        "packages/vibestack/src/targets/test/{rust-target,wire-roundtrip}.test.ts",
+        "packages/vibestack/src/std/num.md",
+        "packages/vibestack/src/qa/**",
+        "packages/vibestack/src/emulate/**",
+        "packages/vibestack/src/remote/{project.ts,test/presets.test.ts}",
+        "packages/vibestack/src/testing/**",
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "outputs": []
+    },
+    "//#selftest:targets:python": {
+      "inputs": [
+        "packages/vibestack/package.json",
+        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/src/{config,gen,machine,parse,redact,run,scan,util}.ts",
+        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,python}.ts",
+        "packages/vibestack/src/targets/{types,python}.ts",
+        "packages/vibestack/src/targets/test/{python-target,wire-roundtrip}.test.ts",
+        "packages/vibestack/src/std/num.md",
+        "packages/vibestack/src/qa/**",
+        "packages/vibestack/src/emulate/**",
+        "packages/vibestack/src/remote/{project.ts,test/presets.test.ts}",
+        "packages/vibestack/src/testing/**",
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "outputs": []
+    },
+    "//#selftest:targets:web3": {
+      "inputs": [
+        "packages/vibestack/package.json",
+        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/src/{config,gen,machine,parse,redact,run,scan,util}.ts",
+        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,solidity}.ts",
+        "packages/vibestack/src/targets/{types,solidity,solana,solana-idl}.ts",
+        "packages/vibestack/src/targets/test/{solidity,solana,num-and-maps}.test.ts",
+        "packages/vibestack/src/std/num.md",
+        "packages/vibestack/src/emulate/**",
+        "packages/vibestack/src/remote/{project.ts,test/presets.test.ts}",
+        "packages/vibestack/src/testing/**",
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "outputs": []
+    },
+    "//#selftest:targets:native": {
+      "dependsOn": [
+        "create-vibestack#build"
+      ],
+      "inputs": [
+        "packages/vibestack/package.json",
+        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/src/{config,device,device-native,kinds,parse,run,scan,util}.ts",
+        "packages/vibestack/src/gen/{types,print,classify,admits,kinds}.ts",
+        "packages/vibestack/src/std/{machine.md,kinds/nativeBridge.md}",
+        "packages/vibestack/src/targets/test/device-native.test.ts",
+        "packages/vibestack/src/qa/**",
+        "packages/vibestack/src/testing/**",
+        "packages/studio/package.json",
+        "packages/studio/vitest.config.ts",
+        "packages/studio/src/{project,preview,device}.ts",
+        "packages/studio/test/polyglot.test.ts",
+        "packages/create-vibestack/package.json",
+        "packages/create-vibestack/vitest.config.ts",
+        "packages/create-vibestack/src/**",
+        "packages/create-vibestack/test/targets.test.ts",
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "outputs": []
+    },
+    "//#selftest:diff-fuzz": {
+      "inputs": [
+        "packages/vibestack/package.json",
+        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/src/{config,gen,machine,parse,run,scan,util}.ts",
+        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust,python}.ts",
+        "packages/vibestack/src/targets/{index,types,ts,rust,python,solidity,solana,solana-idl}.ts",
+        "packages/vibestack/src/targets/test/differential.test.ts",
+        "packages/vibestack/src/std/num.md",
+        "packages/vibestack/src/testing/**",
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_DIFF_FUZZ_COUNT",
+        "VIBESTACK_DIFF_FUZZ_SEED",
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
     "//#check": {
       "dependsOn": [
         "vibestack#build",
@@ -689,6 +912,7 @@
         "selftest/**",
         "!packages/vibestack/assets/**",
         "!packages/create-vibestack/template/**",
+        "!packages/create-vibestack/targets/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**",
         "!**/.DS_Store",
         "!**/*.{md,dfy,qnt}",
@@ -708,6 +932,7 @@
         "!.muse/worktrees/**",
         "!.worktrees/**",
         "!packages/create-vibestack/template/**",
+        "!packages/create-vibestack/targets/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**",
         "!**/.DS_Store",
         "!{template,packages/studio}/**/gen/**",
@@ -734,6 +959,7 @@
         "selftest/**",
         "!packages/vibestack/assets/**",
         "!packages/create-vibestack/template/**",
+        "!packages/create-vibestack/targets/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**",
         "!**/.DS_Store",
         "!**/*.{md,dfy,qnt}",

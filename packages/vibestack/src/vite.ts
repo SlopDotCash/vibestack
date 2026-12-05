@@ -6,7 +6,33 @@ import path from "node:path";
 import type { EnvironmentModuleNode, HmrContext, HotUpdateOptions, ModuleNode, Plugin, ResolvedConfig, UserConfig, ViteDevServer } from "vite";
 import { answerAppDir } from "./device.ts";
 
-export { EXPOSURE, accepts, answerAppDir, appDirAt, lanAddresses } from "./device.ts";
+export {
+  EXPOSURE,
+  NativeDeviceError,
+  accepts,
+  answerAppDir,
+  appDirAt,
+  capacitorDepsHash,
+  detectNativeMode,
+  isLoopbackHost,
+  lanAddresses,
+  planCapacitorDev,
+  planTauriDev,
+  planUniffiDev,
+  runNativeDevice,
+  type CapacitorDevOptions,
+  type NativeCommandExecutor,
+  type NativeCommandStep,
+  type NativeDeviceErrorCode,
+  type NativeDevicePlan,
+  type NativeMode,
+  type NativePlatform,
+  type NativeRunOptions,
+  type NativeRunResult,
+  type NativeStepResult,
+  type TauriDevOptions,
+  type UniffiDevOptions,
+} from "./device.ts";
 import { syncDoc, themeCss, tokensCss } from "./design/generate.ts";
 import { buildTokenProject } from "./design/project.ts";
 import { parseTokens } from "./design/tokens.ts";

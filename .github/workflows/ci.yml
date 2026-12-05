@@ -1,6 +1,6 @@
 name: ci
 
-# The tool project runs its root checks alongside the three self-test jobs.
+# The tool project runs its root checks alongside fixture, example, and target jobs.
 # Consumer verification can precompute root simulations on four runners.
 on:
   pull_request:
@@ -19,10 +19,107 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      core: ${{ steps.filter.outputs.core }}
+      rust: ${{ steps.filter.outputs.rust }}
+      python: ${{ steps.filter.outputs.python }}
+      web3: ${{ steps.filter.outputs.web3 }}
+      native: ${{ steps.filter.outputs.native }}
+      studio: ${{ steps.filter.outputs.studio }}
+      create: ${{ steps.filter.outputs.create }}
+      docs_only: ${{ steps.filter.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+      - id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ $EVENT_NAME != pull_request || -z $BASE_SHA || -z $HEAD_SHA ]]; then
+            printf 'core=true\nrust=true\npython=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mapfile -t changed < <(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          if (( ${#changed[@]} == 0 )); then
+            printf 'core=true\nrust=true\npython=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          core=false rust=false python=false web3=false native=false studio=false create=false
+          docs_only=true
+          for file in "${changed[@]}"; do
+            if [[ $file != README.md && $file != SPEC.md && $file != AGENTS.md && $file != CONTRIBUTING.md && $file != LICENSE && $file != .agents/skills/*.md && $file != .agents/skills/*/*.md && $file != .agents/skills/*/*/*.md && $file != .github/assets/* ]]; then
+              docs_only=false
+            fi
+            case "$file" in
+              package.json|pnpm-lock.yaml|turbo.json|.github/*|packages/vibestack/package.json|packages/vibestack/src/std/num.md|packages/vibestack/src/std/machine.md|packages/vibestack/src/std/net.*|packages/vibestack/src/targets/index.ts|packages/vibestack/src/targets/types.ts|packages/vibestack/src/targets/ts.ts|packages/vibestack/src/gen/types.ts|packages/vibestack/src/gen/print.ts|packages/vibestack/src/gen/classify.ts|packages/vibestack/src/gen/admits.ts|packages/vibestack/src/gen/kinds.ts|packages/vibestack/src/gen/secrecy.ts|packages/vibestack/src/gen/typescript.ts|packages/vibestack/src/gen/effect-ts.ts|packages/vibestack/src/gen/store-ts.ts|packages/vibestack/src/gen/dafny.ts|packages/vibestack/src/gen/harness.ts|packages/vibestack/src/gen/react.ts|packages/vibestack/src/gen/vibe.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/*|packages/vibestack/src/*.ts)
+                core=true
+                ;;
+            esac
+            case "$file" in
+              packages/vibestack/src/gen/rust.ts|packages/vibestack/src/targets/rust.ts|packages/vibestack/src/targets/test/rust-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/create-vibestack/src/skeletons/rust.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/rust-game/*)
+                rust=true
+                ;;
+            esac
+            case "$file" in
+              packages/vibestack/src/gen/python.ts|packages/vibestack/src/targets/python.ts|packages/vibestack/src/targets/test/python-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/create-vibestack/src/skeletons/python.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/python-llm/*)
+                python=true
+                ;;
+            esac
+            case "$file" in
+              packages/vibestack/src/gen/solidity.ts|packages/vibestack/src/targets/solidity.ts|packages/vibestack/src/targets/solana.ts|packages/vibestack/src/targets/solana-idl.ts|packages/vibestack/src/targets/test/solidity.test.ts|packages/vibestack/src/targets/test/solana.test.ts|packages/vibestack/src/targets/test/num-and-maps.test.ts|packages/vibestack/src/std/num.md|packages/vibestack/src/redact.ts|packages/vibestack/src/emulate/*|packages/create-vibestack/src/skeletons/evm.ts|packages/create-vibestack/src/skeletons/solana.ts|packages/create-vibestack/src/modules/web3-addons.ts)
+                web3=true
+                ;;
+            esac
+            case "$file" in
+              packages/vibestack/src/device.ts|packages/vibestack/src/device-native.ts|packages/vibestack/src/std/kinds/nativeBridge.md|packages/vibestack/src/targets/test/device-native.test.ts|packages/create-vibestack/src/modules/capacitor.ts|packages/create-vibestack/src/skeletons/tauri.ts|packages/create-vibestack/src/skeletons/native-uniffi.ts|packages/studio/src/device.ts|template/packages/cli/src/commands/device.ts)
+                native=true
+                ;;
+            esac
+            case "$file" in
+              packages/studio/*) studio=true ;;
+            esac
+            case "$file" in
+              packages/create-vibestack/*|template/*|targets/*|packages/vibestack/src/std/everything/*|examples/everything-dev/*) create=true ;;
+            esac
+          done
+          {
+            echo "core=$core"
+            echo "rust=$rust"
+            echo "python=$python"
+            echo "web3=$web3"
+            echo "native=$native"
+            echo "studio=$studio"
+            echo "create=$create"
+            echo "docs_only=$docs_only"
+          } >> "$GITHUB_OUTPUT"
+
+  verify-docs:
+    name: verify-docs
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: verify-docs
+          verification: "false"
+      - run: pnpm selftest:docs
+      - run: pnpm lint:js
+
   verify:
     name: ${{ matrix.name }}
-    needs: vibestack-precompute-simulations
-    if: ${{ !cancelled() }}
+    needs: [changes, vibestack-precompute-simulations]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && (needs.vibestack-precompute-simulations.result == 'success' || needs.vibestack-precompute-simulations.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -57,6 +154,10 @@ jobs:
         with:
           job: ${{ matrix.name }}
           ignore-scripts: "true"
+          install-dafny: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || '' }}
+          install-rust: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || 'false' }}
+          install-python: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || 'false' }}
+          install-foundry: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || 'false' }}
       - id: tool-selftest-cache
         if: startsWith(matrix.name, 'selftest-') && (env.TURBO_CACHE == 'local:rw' || github.event_name == 'push')
         continue-on-error: true
@@ -424,7 +525,8 @@ jobs:
           include-hidden-files: true
 
   vibestack-precompute-simulations:
-    if: github.repository != 'lalalune/vibestack' && !endsWith(github.repository, '/vibestack')
+    needs: changes
+    if: ${{ github.repository != 'lalalune/vibestack' && !endsWith(github.repository, '/vibestack') && needs.changes.outputs.docs_only != 'true' }}
     name: simulate-${{ matrix.shard }}
     permissions:
       actions: read
@@ -624,6 +726,8 @@ jobs:
 
   vibestack-example-selftests:
     name: ${{ matrix.name }}
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -632,6 +736,8 @@ jobs:
         include:
           - name: examples-fullstack
             tasks: //#selftest:examples:fullstack
+          - name: examples-everything-dev
+            tasks: //#selftest:examples:everything-dev
           - name: examples-rest
             tasks: //#selftest:examples:dashboard //#selftest:examples:assistant //#selftest:examples:order
     environment: *cache-environment
@@ -640,6 +746,8 @@ jobs:
 
   vibestack-fixture-selftests:
     name: ${{ matrix.name }}
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -663,3 +771,115 @@ jobs:
     environment: *cache-environment
     env: *cache-env
     steps: *verification-steps
+
+  target-ts:
+    name: target-ts
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.create == 'true' || needs.changes.outputs.studio == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: *cache-environment
+    env: *cache-env
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: target-ts
+          install-chromium: "false"
+          install-dafny: "true"
+      - run: pnpm --filter create-vibestack build
+      - run: pnpm selftest:targets:ts
+
+  target-rust:
+    name: target-rust
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.native == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: *cache-environment
+    env: *cache-env
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: target-rust
+          verification: "true"
+          install-dafny: "true"
+          install-chromium: "full"
+          install-rust: "true"
+          install-python: "true"
+      - run: pnpm --filter vibestack build
+      - run: pnpm --filter create-vibestack build
+      - run: pnpm selftest:targets:rust
+      - run: pnpm selftest:targets:native
+      - run: pnpm selftest:examples:rust-game
+
+  target-python:
+    name: target-python
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.python == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: *cache-environment
+    env: *cache-env
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: target-python
+          verification: "true"
+          install-dafny: "true"
+          install-chromium: "full"
+          install-rust: "true"
+          install-python: "true"
+      - run: pnpm --filter vibestack build
+      - run: pnpm selftest:targets:python
+      - run: pnpm selftest:examples:python-llm
+
+  target-web3:
+    name: target-web3
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.web3 == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: *cache-environment
+    env: *cache-env
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: target-web3
+          verification: "false"
+          install-foundry: "true"
+      - run: pnpm selftest:targets:web3
+
+  diff-fuzz-pr:
+    name: diff-fuzz-pr
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.python == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: *cache-environment
+    env:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && (github.event_name == 'push' && 'local:rw,remote:rw' || 'local:rw,remote:r') || 'local:rw' }}
+      VIBESTACK_DIFF_FUZZ_COUNT: "500"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: diff-fuzz-pr
+          verification: "false"
+          install-rust: "true"
+          install-python: "true"
+      - run: pnpm selftest:diff-fuzz

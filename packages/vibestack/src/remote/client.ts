@@ -718,18 +718,18 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
         return;
       }
       switch (message.t) {
+        case "hello": return;
         case "gone": gone = message; return;
         case "left": left = message.followers; return;
         case "down": down = message.detail; return;
-        case "attached":
-          if (!attached) {
-            const shown = message.trimmed ? `; showing the last ${tail} lines of its output, \`vsr attach ${message.run}\` shows all of it` : "";
-            note(`attached to run ${message.run} (${message.phase}, started ${ago(message.startedAt)} ago)${shown}`);
-          }
+        case "attached": {
+          const shown = message.trimmed ? `; showing the last ${tail} lines of its output, \`vsr attach ${message.run}\` shows all of it` : "";
+          if (!attached) note(`attached to run ${message.run} (${message.phase}, started ${ago(message.startedAt)} ago)${shown}`);
           attached ??= message.phase;
           trimmed ||= message.trimmed;
           runId = message.run;
           return;
+        }
         case "ack":
           // A fresh start runs as the job the box already has for its key, whichever of two starts the owner heard first.
           if (start && !welcomed && message.run !== undefined && message.run !== runId) {

@@ -1,18 +1,113 @@
-// The React face of a generated state machine: gen/<name>.react.ts beside gen/<name>.effect.vibe, in a package that
-// depends on react (units.ts).
+// The React face of a generated state machine: gen/<name>.react.ts beside gen/<name>.effect.{ts,vibe} or gen/<name>.store.ts.
 import { SENDER } from "./classify.ts";
 
+function shallowEqualLines(): string[] {
+  return [
+    `export function shallowEqual<T>(a: T, b: T): boolean {`,
+    `  if (Object.is(a, b)) return true;`,
+    `  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return false;`,
+    `  if (Array.isArray(a) || Array.isArray(b)) {`,
+    `    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;`,
+    `    for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;`,
+    `    return true;`,
+    `  }`,
+    `  const keysA = Object.keys(a);`,
+    `  const keysB = Object.keys(b);`,
+    `  if (keysA.length !== keysB.length) return false;`,
+    `  for (let i = 0; i < keysA.length; i++) {`,
+    `    const k = keysA[i];`,
+    `    if (!Object.hasOwn(b, k) || !Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;`,
+    `  }`,
+    `  return true;`,
+    `}`,
+  ];
+}
+
+function plainReactHook(name: string, source: string): string {
+  return [
+    `// GENERATED from ${source} by vibestack/spec.ts. Do not edit: change the spec and run \`pnpm gen\`.`,
+    `// Zero-Effect React hooks for gen/${name}.store.ts.`,
+    `import { useCallback, useMemo, useSyncExternalStore } from "react";`,
+    `import type { PlainMachine } from "./${name}.store.ts";`,
+    ``,
+    `type State = ReturnType<PlainMachine["get"]>;`,
+    `type Selector<Selected> = (state: State) => Selected;`,
+    `type Equality<Selected> = (previous: Selected, next: Selected) => boolean;`,
+    `export interface PlainMachineResult<Selected> {`,
+    `  readonly state: Selected;`,
+    `  readonly can: PlainMachine["can"];`,
+    `  readonly send: PlainMachine["send"];`,
+    `}`,
+    ``,
+    ...shallowEqualLines(),
+    ``,
+    `export function useMachine(machine: PlainMachine): PlainMachineResult<State>;`,
+    `export function useMachine<Selected>(`,
+    `  machine: PlainMachine,`,
+    `  select: Selector<Selected>,`,
+    `  equals?: Equality<Selected>,`,
+    `): PlainMachineResult<Selected>;`,
+    `export function useMachine<Selected = State>(`,
+    `  machine: PlainMachine,`,
+    `  select?: Selector<Selected>,`,
+    `  equals: Equality<Selected> = Object.is,`,
+    `): PlainMachineResult<Selected> {`,
+    `  const memo = useMemo<{ hasMemo: boolean; snapshot: State | undefined; select: Selector<Selected> | undefined; state: Selected | undefined }>(`,
+    `    () => ({ hasMemo: false, snapshot: undefined, select: undefined, state: undefined }),`,
+    `    [machine],`,
+    `  );`,
+    `  const getSnapshot = useCallback<() => Selected>(() => {`,
+    `    const nextSnapshot = machine.get();`,
+    `    if (select === undefined) {`,
+    `      memo.hasMemo = false;`,
+    `      return nextSnapshot as unknown as Selected;`,
+    `    }`,
+    `    if (memo.hasMemo && Object.is(memo.snapshot, nextSnapshot) && Object.is(memo.select, select)) {`,
+    `      return memo.state as Selected;`,
+    `    }`,
+    `    const nextState = select(nextSnapshot);`,
+    `    if (memo.hasMemo && equals(memo.state as Selected, nextState)) {`,
+    `      memo.snapshot = nextSnapshot;`,
+    `      memo.select = select;`,
+    `      return memo.state as Selected;`,
+    `    }`,
+    `    memo.hasMemo = true;`,
+    `    memo.snapshot = nextSnapshot;`,
+    `    memo.select = select;`,
+    `    memo.state = nextState;`,
+    `    return nextState;`,
+    `  }, [machine, select, equals, memo]);`,
+    `  const state = useSyncExternalStore(machine.subscribe, getSnapshot, getSnapshot);`,
+    `  return useMemo(() => ({ state, can: machine.can, send: machine.send }), [state, machine]);`,
+    `}`,
+    ``,
+    `export function useMachineSelector<Selected>(`,
+    `  machine: PlainMachine,`,
+    `  select: Selector<Selected>,`,
+    `  equals: Equality<Selected> = Object.is,`,
+    `): Selected {`,
+    `  return useMachine(machine, select, equals).state;`,
+    `}`,
+    ``,
+  ].join("\n");
+}
+
 /**
- * `text` is gen/<name>.ts. A state machine gets `useMachine`, the one bridge from its `Machine` service to a
- * component: the state as the service publishes it, and `enabled` and `send` for what the component offers. A
- * library gets nothing.
+ * `text` is gen/<name>.ts. A state machine gets `useMachine` and `useMachineSelector` for React; a library gets nothing.
+ * For `runtime === "effect"`, imports from `./${name}.effect.vibe` when `lang === "vibelang"` and `./${name}.effect.ts` otherwise.
+ * For `runtime === "plain"`, emits zero-Effect hooks over `./${name}.store.ts`.
  */
-export function reactHook(name: string, source: string, text: string): string | undefined {
+export function reactHook(
+  name: string,
+  source: string,
+  text: string,
+  runtime: "effect" | "plain" = "effect",
+  lang: "ts" | "vibelang" = "ts",
+): string | undefined {
   const step = text.match(new RegExp(`^export function step\\(current: .+?, event: Event(, ${SENDER}: .+?)?\\): `, "m"));
   if (!step) return undefined;
-  // Asking whether a sender could send an event names the sender; sending it takes one the host's sign-in made and,
-  // where the module lists who each guard can admit, one of those for the event's transition. What a send returns is
-  // the proof that its event was accepted, as the Machine's own `send` returns it.
+  if (runtime === "plain") return plainReactHook(name, source);
+  const effectModule = lang === "vibelang" ? `./${name}.effect.vibe` : `./${name}.effect.ts`;
   const by = step[1] ? `, ${SENDER}: By` : "";
   const admitted = /^export const admits: /m.test(text);
   const signed = step[1] ? `, ${SENDER}: Sender<${admitted ? `(typeof admits)[Sending["type"]][number]` : "By"}>` : "";
@@ -20,11 +115,11 @@ export function reactHook(name: string, source: string, text: string): string | 
   const send = `<Sending extends Event>(event: Sending${signed})`;
   return [
     `// GENERATED from ${source} by vibestack/spec.ts. Do not edit: change the spec and run \`pnpm gen\`.`,
-    `// gen/${name}.effect.vibe for React: the state of its Machine for a component, and the events the rules allow.`,
+    `// gen/${name}.${lang === "vibelang" ? "effect.vibe" : "effect.ts"} for React: the state of its Machine for a component, and the events the rules allow.`,
     `import { Cause, Effect, Exit, type ManagedRuntime, Option, Stream } from "effect";`,
     `import { useCallback, useMemo, useSyncExternalStore } from "react";`,
     `import type { Proven${step[1] ? ", Sender" : ""} } from "./_machine.ts";`,
-    `import { type Event, type Rejected, ${admitted ? "type admits, " : ""}Machine, enabled, step } from "./${name}.effect.vibe";`,
+    `import { type Event, type Rejected, ${admitted ? "type admits, " : ""}Machine, enabled, step } from ${JSON.stringify(effectModule)};`,
     ``,
     `type State = Parameters<typeof enabled>[0];`,
     ...(step[1] ? [`type By = Parameters<typeof enabled>[2];`] : []),
@@ -139,23 +234,7 @@ export function reactHook(name: string, source: string, text: string): string | 
     `  storeFor(runtime).seed(Exit.isSuccess(first) ? { state: Option.getOrUndefined(first.value) } : { state: undefined, cause: first.cause });`,
     `}`,
     ``,
-    `export function shallowEqual<T>(a: T, b: T): boolean {`,
-    `  if (Object.is(a, b)) return true;`,
-    `  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return false;`,
-    `  if (Array.isArray(a) || Array.isArray(b)) {`,
-    `    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;`,
-    `    for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;`,
-    `    return true;`,
-    `  }`,
-    `  const keysA = Object.keys(a);`,
-    `  const keysB = Object.keys(b);`,
-    `  if (keysA.length !== keysB.length) return false;`,
-    `  for (let i = 0; i < keysA.length; i++) {`,
-    `    const k = keysA[i];`,
-    `    if (!Object.hasOwn(b, k) || !Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;`,
-    `  }`,
-    `  return true;`,
-    `}`,
+    ...shallowEqualLines(),
     ``,
     `/**`,
     ` * The Machine that \`runtime\` provides, shared by its components. \`state\` is undefined until the machine has`,

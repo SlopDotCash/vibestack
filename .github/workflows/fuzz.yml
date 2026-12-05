@@ -75,3 +75,78 @@ jobs:
           ignore-scripts: "true"
       - run: node packages/vibestack/src/spec.ts tasks vibestack#build ${{ matrix.shard == 'rest' && 'vibestack-studio#build create-vibestack#build' || '' }}
       - run: pnpm selftest:tools:${{ matrix.shard }}
+  diff-fuzz-nightly:
+    name: diff-fuzz-nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      VIBESTACK_DIFF_FUZZ_COUNT: "10000"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: diff-fuzz-nightly
+          verification: "false"
+          cache-verification: "false"
+          install-rust: "true"
+          install-python: "true"
+      - run: pnpm selftest:diff-fuzz
+  web3-deep-verify:
+    name: web3-deep-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      VIBESTACK_WEB3_DEEP_VERIFY: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: web3-deep-verify
+          verification: "false"
+          cache-verification: "false"
+          install-rust: "true"
+          install-python: "true"
+          install-foundry: "true"
+          install-solana: "true"
+      - name: Install Halmos for symbolic EVM checks
+        continue-on-error: true
+        run: command -v halmos >/dev/null 2>&1 || uv tool install halmos
+      - name: Check optional Web3 formal verifiers (Halmos / Kani / Trident)
+        run: |
+          for tool in forge anvil halmos cargo-kani trident; do
+            if command -v "$tool" >/dev/null 2>&1; then
+              echo "available: $tool"
+            else
+              echo "optional verifier absent: $tool"
+            fi
+          done
+      - run: pnpm selftest:targets:web3
+  native-macos:
+    name: native-macos
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: native-macos
+          verification: "false"
+          cache-verification: "false"
+          install-rust: "true"
+      - name: Verify macOS native toolchains (SwiftUI / UniFFI / Capacitor iOS)
+        run: |
+          swift --version
+          xcodebuild -version || true
+          rustc --version
+      - run: pnpm --filter create-vibestack build
+      - run: pnpm selftest:targets:native

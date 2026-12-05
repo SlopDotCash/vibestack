@@ -2,51 +2,191 @@ import fs from "node:fs";
 import path from "node:path";
 
 export type VibestackMode = "vibelang" | "typescript" | "specs-only";
-export type TypesStageMode = "vibelang" | "tsc" | "skip";
-export type TestsStageMode = "vitest" | "custom" | "skip";
+export type TargetLang = "vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin" | "specs-only";
+export type TsRuntime = "effect" | "plain";
+export type TypesStageMode = "auto" | "vibelang" | "tsc" | "cargo" | "pyright" | "forge" | "anchor" | "skip";
+export type TestsStageMode = "auto" | "vitest" | "cargo" | "pytest" | "forge" | "custom" | "skip";
 export type ExploreStageMode = "auto" | "skip";
+export type VerifyStageMode = "none" | "kani" | "verus" | "halmos" | "kontrol" | "crosshair" | "custom";
+
+export interface OwnerFacesConfig {
+  effect?: boolean;
+  store?: boolean;
+  react?: boolean;
+  uniffi?: boolean;
+  hypothesis?: boolean;
+  proptest?: boolean;
+}
+
+export interface OwnerExploreConfig {
+  command?: string;
+  url?: string;
+  page?: string;
+  spec?: string;
+  readyPath?: string;
+}
+
+export interface OwnerStagesConfig {
+  types?: TypesStageMode;
+  tests?: TestsStageMode;
+  explore?: ExploreStageMode;
+  verify?: VerifyStageMode;
+}
+
+export type VibestackStagesConfig = OwnerStagesConfig;
+
+export interface DriverConfig {
+  command: string;
+  timeoutMs?: number;
+  cache?: boolean;
+  keys?: string[];
+  probeRaw?: boolean;
+  cwd?: string;
+}
+
+export type OwnerDriverEntry = string | DriverConfig;
+
+export interface OwnerTargetConfig {
+  dir: string;
+  lang?: TargetLang;
+  targets?: TargetLang[];
+  runtime?: TsRuntime;
+  faces?: OwnerFacesConfig;
+  stages?: OwnerStagesConfig;
+  drivers?: Record<string, OwnerDriverEntry>;
+  explore?: OwnerExploreConfig;
+  verify?: VerifyStageMode;
+  testCommand?: string;
+  verifyCommand?: string;
+}
+
+export interface VibestackDefaultsConfig {
+  lang?: TargetLang;
+  runtime?: TsRuntime;
+  faces?: OwnerFacesConfig;
+  stages?: OwnerStagesConfig;
+}
+
+export interface VibestackStudioConfig {
+  dev?: string;
+  build?: string;
+  check?: string;
+}
 
 export interface VibestackSpecConfig {
   dir?: string;
   exclude?: string[];
-  owners?: Record<string, string>;
-}
-
-export interface VibestackStagesConfig {
-  types?: TypesStageMode;
-  tests?: TestsStageMode;
-  explore?: ExploreStageMode;
+  owners?: Record<string, string | OwnerTargetConfig>;
 }
 
 export interface VibestackConfig {
   mode?: VibestackMode;
+  defaults?: VibestackDefaultsConfig;
   spec?: VibestackSpecConfig;
   cacheDir?: string;
-  stages?: VibestackStagesConfig;
-  /** Whether a person signs off each review with `accept`; when false, a check that passes everything else records it. */
+  stages?: OwnerStagesConfig;
+  drivers?: Record<string, OwnerDriverEntry>;
+  explore?: OwnerExploreConfig;
+  studio?: VibestackStudioConfig;
   signOff?: boolean;
+  remote?: Record<string, unknown>;
+}
+
+export interface ResolvedDriverConfig {
+  command: string;
+  timeoutMs: number;
+  cache: boolean;
+  keys?: string[];
+  probeRaw: boolean;
+  cwd: string;
+}
+
+export interface ResolvedOwnerConfig {
+  area: string;
+  dir: string;
+  lang: TargetLang;
+  targets: TargetLang[];
+  runtime: TsRuntime;
+  faces: {
+    effect: boolean;
+    store: boolean;
+    react: boolean | "auto";
+    uniffi: boolean;
+    hypothesis: boolean;
+    proptest?: boolean;
+  };
+  stages: {
+    types: Exclude<TypesStageMode, "auto">;
+    tests: Exclude<TestsStageMode, "auto">;
+    explore: ExploreStageMode;
+    verify: VerifyStageMode;
+  };
+  drivers: Record<string, ResolvedDriverConfig>;
+  explore?: OwnerExploreConfig;
+  testCommand?: string;
+  verifyCommand?: string;
 }
 
 export interface ResolvedVibestackConfig {
   mode: VibestackMode;
+  defaults: {
+    lang: TargetLang;
+    runtime: TsRuntime;
+  };
   spec: {
     dir: string;
     exclude: string[];
     owners: Record<string, string>;
+    ownerConfigs: Record<string, ResolvedOwnerConfig>;
   };
+  rootOwner: ResolvedOwnerConfig;
   cacheDir: string;
   stages: {
     types: TypesStageMode;
     tests: TestsStageMode;
     explore: ExploreStageMode;
+    verify: VerifyStageMode;
   };
+  explore?: OwnerExploreConfig;
+  studio: VibestackStudioConfig;
   signOff: boolean;
 }
 
+export const OWNER_MANIFEST_FILES = [
+  "Anchor.toml",
+  "foundry.toml",
+  "Cargo.toml",
+  "pyproject.toml",
+  "Package.swift",
+  "build.gradle.kts",
+  "build.gradle",
+  "package.json",
+] as const;
+
 const MODES = new Set<string>(["vibelang", "typescript", "specs-only"]);
-const TYPES_MODES = new Set<string>(["vibelang", "tsc", "skip"]);
-const TESTS_MODES = new Set<string>(["vitest", "custom", "skip"]);
+const TARGET_LANGS = new Set<string>(["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"]);
+const TS_RUNTIMES = new Set<string>(["effect", "plain"]);
+const TYPES_MODES = new Set<string>(["auto", "vibelang", "tsc", "cargo", "pyright", "forge", "anchor", "skip"]);
+const TESTS_MODES = new Set<string>(["auto", "vitest", "cargo", "pytest", "forge", "custom", "skip"]);
 const EXPLORE_MODES = new Set<string>(["auto", "skip"]);
+const VERIFY_MODES = new Set<string>(["none", "kani", "verus", "halmos", "kontrol", "crosshair", "custom"]);
+
+const DEFAULT_DRIVER_TIMEOUT_MS = 10_000;
+const MAX_DRIVER_TIMEOUT_MS = 300_000;
+
+const SPEC_AREA = /^[a-z][A-Za-z0-9]*$/;
+const OWNER_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const RESERVED_OWNER_ROOTS = new Set([".git", "node_modules", "gen", ".spec-cache", ".cache", ".studio", ".turbo"]);
+
+export function detectOwnerLang(dir: string): TargetLang | undefined {
+  if (fs.existsSync(path.join(dir, "Anchor.toml"))) return "solana";
+  if (fs.existsSync(path.join(dir, "foundry.toml"))) return "solidity";
+  if (fs.existsSync(path.join(dir, "Cargo.toml"))) return "rust";
+  if (fs.existsSync(path.join(dir, "pyproject.toml"))) return "python";
+  if (fs.existsSync(path.join(dir, "Package.swift"))) return "swift";
+  if (fs.existsSync(path.join(dir, "build.gradle.kts")) || fs.existsSync(path.join(dir, "build.gradle"))) return "kotlin";
+  return undefined;
+}
 
 export function defineConfig(config: VibestackConfig): VibestackConfig {
   return config;
@@ -57,14 +197,40 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function normalizeRelativeDir(value: unknown, field: string, source: string): string {
-  if (typeof value !== "string" || !value.trim()) {
+  if (typeof value !== "string" || !value.trim() || value.includes("\0")) {
     throw new Error(`${source}: ${field} must be a non-empty relative path`);
   }
   const posix = value.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
-  if (!posix || posix === "." || posix.startsWith("/") || posix.split("/").includes("..")) {
+  const segments = posix.split("/");
+  if (!posix || posix.startsWith("/") || /^[A-Za-z]:/.test(posix) || segments.some((seg) => seg === "" || seg === "." || seg === "..")) {
     throw new Error(`${source}: ${field} must stay within the project root`);
   }
   return posix;
+}
+
+function normalizeDriverCwd(value: unknown, field: string, source: string): string {
+  if (typeof value !== "string" || !value.trim() || value.includes("\0")) {
+    throw new Error(`${source}: ${field} must be a relative path`);
+  }
+  const trimmed = value.trim().replaceAll("\\", "/");
+  if (trimmed === "." || trimmed === "./") return ".";
+  return normalizeRelativeDir(trimmed, field, source);
+}
+
+export function validateOwnerDir(value: unknown, field: string, source: string, specDir = "spec"): string {
+  if (typeof value === "string") {
+    const trimmed = value.trim().replaceAll("\\", "/");
+    if (trimmed === "." || trimmed === "./") return "";
+  }
+  const dir = normalizeRelativeDir(value, field, source);
+  const segments = dir.split("/");
+  if (segments.some((seg) => !OWNER_SEGMENT.test(seg))) {
+    throw new Error(`${source}: ${field} contains an invalid path segment: ${dir}`);
+  }
+  if (RESERVED_OWNER_ROOTS.has(segments[0]) || dir === specDir || dir.startsWith(`${specDir}/`) || specDir.startsWith(`${dir}/`)) {
+    throw new Error(`${source}: ${field} cannot point to reserved directory ${dir}`);
+  }
+  return dir;
 }
 
 function readJsonFile(file: string): unknown {
@@ -75,25 +241,209 @@ function readJsonFile(file: string): unknown {
   }
 }
 
-const SPEC_AREA = /^[a-z][A-Za-z0-9]*$/;
-const OWNER_DIR = /^(?:apps|packages)\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+function parseNonEmptyString(value: unknown, field: string, source: string): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`${source}: ${field} must be a non-empty string`);
+  }
+  return value.trim();
+}
 
-function parseOwnersRecord(value: unknown, field: string, source: string): Record<string, string> {
+function parseTargetLang(value: unknown, field: string, source: string): TargetLang {
+  if (typeof value !== "string" || !TARGET_LANGS.has(value)) {
+    throw new Error(`${source}: ${field} must be one of ${[...TARGET_LANGS].join(", ")}`);
+  }
+  return value as TargetLang;
+}
+
+function parseTsRuntime(value: unknown, field: string, source: string): TsRuntime {
+  if (typeof value !== "string" || !TS_RUNTIMES.has(value)) {
+    throw new Error(`${source}: ${field} must be "effect" or "plain"`);
+  }
+  return value as TsRuntime;
+}
+
+function parseFaces(raw: unknown, field: string, source: string): OwnerFacesConfig {
+  if (!isRecord(raw)) throw new Error(`${source}: ${field} must be an object`);
+  const faces: OwnerFacesConfig = {};
+  for (const key of ["effect", "store", "react", "uniffi", "hypothesis", "proptest"] as const) {
+    if (raw[key] !== undefined) {
+      if (typeof raw[key] !== "boolean") throw new Error(`${source}: ${field}.${key} must be true or false`);
+      faces[key] = raw[key];
+    }
+  }
+  return faces;
+}
+
+function parseExplore(raw: unknown, field: string, source: string): OwnerExploreConfig {
+  if (!isRecord(raw)) throw new Error(`${source}: ${field} must be an object`);
+  const explore: OwnerExploreConfig = {};
+  if (raw.command !== undefined) {
+    explore.command = parseNonEmptyString(raw.command, `${field}.command`, source);
+  }
+  if (raw.url !== undefined) {
+    const url = parseNonEmptyString(raw.url, `${field}.url`, source);
+    if (!/^https?:\/\/\S+$/.test(url)) {
+      throw new Error(`${source}: ${field}.url must be an http:// or https:// URL`);
+    }
+    explore.url = url;
+  }
+  if (raw.page !== undefined) {
+    const page = parseNonEmptyString(raw.page, `${field}.page`, source);
+    if (page.includes("\0") || page.split("/").includes("..")) {
+      throw new Error(`${source}: ${field}.page must stay within the owner directory`);
+    }
+    explore.page = page;
+  }
+  if (raw.spec !== undefined) {
+    explore.spec = normalizeRelativeDir(raw.spec, `${field}.spec`, source);
+  }
+  if (raw.readyPath !== undefined) {
+    const readyPath = parseNonEmptyString(raw.readyPath, `${field}.readyPath`, source);
+    if (!readyPath.startsWith("/") || readyPath.includes("\0")) {
+      throw new Error(`${source}: ${field}.readyPath must start with "/"`);
+    }
+    explore.readyPath = readyPath;
+  }
+  return explore;
+}
+
+function parseStages(raw: unknown, field: string, source: string): OwnerStagesConfig {
+  if (!isRecord(raw)) throw new Error(`${source}: ${field} must be an object`);
+  const stages: OwnerStagesConfig = {};
+  if (raw.types !== undefined) {
+    if (typeof raw.types !== "string" || !TYPES_MODES.has(raw.types)) {
+      throw new Error(`${source}: ${field}.types must be one of ${[...TYPES_MODES].join(", ")}`);
+    }
+    stages.types = raw.types as TypesStageMode;
+  }
+  if (raw.tests !== undefined) {
+    if (typeof raw.tests !== "string" || !TESTS_MODES.has(raw.tests)) {
+      throw new Error(`${source}: ${field}.tests must be one of ${[...TESTS_MODES].join(", ")}`);
+    }
+    stages.tests = raw.tests as TestsStageMode;
+  }
+  if (raw.explore !== undefined) {
+    if (typeof raw.explore !== "string" || !EXPLORE_MODES.has(raw.explore)) {
+      throw new Error(`${source}: ${field}.explore must be one of "auto" or "skip"`);
+    }
+    stages.explore = raw.explore as ExploreStageMode;
+  }
+  if (raw.verify !== undefined) {
+    if (typeof raw.verify !== "string" || !VERIFY_MODES.has(raw.verify)) {
+      throw new Error(`${source}: ${field}.verify must be one of ${[...VERIFY_MODES].join(", ")}`);
+    }
+    stages.verify = raw.verify as VerifyStageMode;
+  }
+  return stages;
+}
+
+function parseDrivers(raw: unknown, field: string, source: string): Record<string, OwnerDriverEntry> {
+  if (!isRecord(raw)) throw new Error(`${source}: ${field} must be an object`);
+  const drivers: Record<string, OwnerDriverEntry> = {};
+  for (const [name, entry] of Object.entries(raw)) {
+    const entryField = `${field}.${name}`;
+    if (typeof entry === "string") {
+      drivers[name] = parseNonEmptyString(entry, entryField, source);
+      continue;
+    }
+    if (!isRecord(entry)) {
+      throw new Error(`${source}: ${entryField} must be a command string or driver config object`);
+    }
+    const cfg: DriverConfig = {
+      command: parseNonEmptyString(entry.command, `${entryField}.command`, source),
+    };
+    if (entry.timeoutMs !== undefined) {
+      if (typeof entry.timeoutMs !== "number" || !Number.isFinite(entry.timeoutMs) || entry.timeoutMs <= 0 || entry.timeoutMs > MAX_DRIVER_TIMEOUT_MS) {
+        throw new Error(`${source}: ${entryField}.timeoutMs must be between 1 and ${MAX_DRIVER_TIMEOUT_MS}`);
+      }
+      cfg.timeoutMs = entry.timeoutMs;
+    }
+    if (entry.cache !== undefined) {
+      if (typeof entry.cache !== "boolean") throw new Error(`${source}: ${entryField}.cache must be true or false`);
+      cfg.cache = entry.cache;
+    }
+    if (entry.keys !== undefined) {
+      if (!Array.isArray(entry.keys) || !entry.keys.length || entry.keys.some((k) => typeof k !== "string" || !k.trim())) {
+        throw new Error(`${source}: ${entryField}.keys must be a non-empty array of strings`);
+      }
+      cfg.keys = entry.keys.map((k) => k.trim());
+    }
+    if (entry.probeRaw !== undefined) {
+      if (typeof entry.probeRaw !== "boolean") throw new Error(`${source}: ${entryField}.probeRaw must be true or false`);
+      cfg.probeRaw = entry.probeRaw;
+    }
+    if (entry.cwd !== undefined) {
+      cfg.cwd = normalizeDriverCwd(entry.cwd, `${entryField}.cwd`, source);
+    }
+    drivers[name] = cfg;
+  }
+  return drivers;
+}
+
+function assertNoOwnerOverlap(entries: readonly { area: string; dir: string; origin: string }[]): void {
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i];
+      const b = entries[j];
+      if (a.dir === b.dir) {
+        throw new Error(`${b.origin} assigns ${b.dir || "."} to more than one spec area`);
+      }
+      if (a.dir && b.dir && (a.dir.startsWith(`${b.dir}/`) || b.dir.startsWith(`${a.dir}/`))) {
+        throw new Error(`${b.origin}: overlapping owner directories "${a.dir}" and "${b.dir}"`);
+      }
+    }
+  }
+}
+
+function parseOwnersRecord(
+  value: unknown,
+  field: string,
+  source: string,
+  specDir: string,
+): Record<string, OwnerTargetConfig> {
   if (!isRecord(value)) {
     throw new Error(`${source}: ${field} must map spec areas to workspace directories`);
   }
-  const owners: Record<string, string> = {};
-  const claimed = new Set<string>();
-  for (const [area, dir] of Object.entries(value)) {
-    if (!SPEC_AREA.test(area) || typeof dir !== "string" || !OWNER_DIR.test(dir)) {
-      throw new Error(`${source}: ${field}.${area} must map a spec area to a workspace directory under apps/ or packages/`);
+  const owners: Record<string, OwnerTargetConfig> = {};
+  const declared: { area: string; dir: string; origin: string }[] = [];
+  for (const [area, entry] of Object.entries(value)) {
+    if (!SPEC_AREA.test(area)) {
+      throw new Error(`${source}: ${field}.${area} is not a valid spec area name`);
     }
-    if (claimed.has(dir)) {
-      throw new Error(`${source}: ${field} assigns ${dir} to more than one spec area`);
+    const entryField = `${field}.${area}`;
+    let parsed: OwnerTargetConfig;
+    if (typeof entry === "string") {
+      parsed = { dir: validateOwnerDir(entry, entryField, source, specDir) };
+    } else if (isRecord(entry)) {
+      const dir = validateOwnerDir(entry.dir, `${entryField}.dir`, source, specDir);
+      parsed = { dir };
+      if (entry.lang !== undefined) parsed.lang = parseTargetLang(entry.lang, `${entryField}.lang`, source);
+      if (entry.targets !== undefined) {
+        if (!Array.isArray(entry.targets) || !entry.targets.length) {
+          throw new Error(`${source}: ${entryField}.targets must be a non-empty array of target languages`);
+        }
+        parsed.targets = entry.targets.map((t, idx) => parseTargetLang(t, `${entryField}.targets[${idx}]`, source));
+      }
+      if (entry.runtime !== undefined) parsed.runtime = parseTsRuntime(entry.runtime, `${entryField}.runtime`, source);
+      if (entry.faces !== undefined) parsed.faces = parseFaces(entry.faces, `${entryField}.faces`, source);
+      if (entry.stages !== undefined) parsed.stages = parseStages(entry.stages, `${entryField}.stages`, source);
+      if (entry.drivers !== undefined) parsed.drivers = parseDrivers(entry.drivers, `${entryField}.drivers`, source);
+      if (entry.explore !== undefined) parsed.explore = parseExplore(entry.explore, `${entryField}.explore`, source);
+      if (entry.verify !== undefined) {
+        if (typeof entry.verify !== "string" || !VERIFY_MODES.has(entry.verify)) {
+          throw new Error(`${source}: ${entryField}.verify must be one of ${[...VERIFY_MODES].join(", ")}`);
+        }
+        parsed.verify = entry.verify as VerifyStageMode;
+      }
+      if (entry.testCommand !== undefined) parsed.testCommand = parseNonEmptyString(entry.testCommand, `${entryField}.testCommand`, source);
+      if (entry.verifyCommand !== undefined) parsed.verifyCommand = parseNonEmptyString(entry.verifyCommand, `${entryField}.verifyCommand`, source);
+    } else {
+      throw new Error(`${source}: ${entryField} must be a relative directory string or owner config object`);
     }
-    claimed.add(dir);
-    owners[area] = dir;
+    declared.push({ area, dir: parsed.dir, origin: `${source}: ${field}` });
+    owners[area] = parsed;
   }
+  assertNoOwnerOverlap(declared);
   return owners;
 }
 
@@ -106,6 +456,15 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
     }
     parsed.mode = raw.mode as VibestackMode;
   }
+  if (raw.defaults !== undefined) {
+    if (!isRecord(raw.defaults)) throw new Error(`${source}: defaults must be an object`);
+    const defaults: VibestackDefaultsConfig = {};
+    if (raw.defaults.lang !== undefined) defaults.lang = parseTargetLang(raw.defaults.lang, "defaults.lang", source);
+    if (raw.defaults.runtime !== undefined) defaults.runtime = parseTsRuntime(raw.defaults.runtime, "defaults.runtime", source);
+    if (raw.defaults.faces !== undefined) defaults.faces = parseFaces(raw.defaults.faces, "defaults.faces", source);
+    if (raw.defaults.stages !== undefined) defaults.stages = parseStages(raw.defaults.stages, "defaults.stages", source);
+    parsed.defaults = defaults;
+  }
   if (raw.cacheDir !== undefined) {
     parsed.cacheDir = normalizeRelativeDir(raw.cacheDir, "cacheDir", source);
   }
@@ -113,6 +472,7 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
     if (!isRecord(raw.spec)) throw new Error(`${source}: spec must be an object`);
     const spec: VibestackSpecConfig = {};
     if (raw.spec.dir !== undefined) spec.dir = normalizeRelativeDir(raw.spec.dir, "spec.dir", source);
+    const specDir = spec.dir ?? "spec";
     if (raw.spec.exclude !== undefined) {
       if (!Array.isArray(raw.spec.exclude) || raw.spec.exclude.some((entry) => typeof entry !== "string")) {
         throw new Error(`${source}: spec.exclude must be an array of relative paths`);
@@ -120,7 +480,7 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
       spec.exclude = raw.spec.exclude.map((entry, index) => normalizeRelativeDir(entry, `spec.exclude[${index}]`, source));
     }
     if (raw.spec.owners !== undefined) {
-      spec.owners = parseOwnersRecord(raw.spec.owners, "spec.owners", source);
+      spec.owners = parseOwnersRecord(raw.spec.owners, "spec.owners", source, specDir);
     }
     parsed.spec = spec;
   }
@@ -129,40 +489,186 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
     parsed.signOff = raw.signOff;
   }
   if (raw.stages !== undefined) {
-    if (!isRecord(raw.stages)) throw new Error(`${source}: stages must be an object`);
-    const stages: VibestackStagesConfig = {};
-    if (raw.stages.types !== undefined) {
-      if (typeof raw.stages.types !== "string" || !TYPES_MODES.has(raw.stages.types)) {
-        throw new Error(`${source}: stages.types must be one of "vibelang", "tsc", or "skip"`);
-      }
-      stages.types = raw.stages.types as TypesStageMode;
+    parsed.stages = parseStages(raw.stages, "stages", source);
+  }
+  if (raw.drivers !== undefined) {
+    parsed.drivers = parseDrivers(raw.drivers, "drivers", source);
+  }
+  if (raw.explore !== undefined) {
+    parsed.explore = parseExplore(raw.explore, "explore", source);
+  }
+  if (raw.studio !== undefined) {
+    if (!isRecord(raw.studio)) throw new Error(`${source}: studio must be an object`);
+    const studio: VibestackStudioConfig = {};
+    for (const key of ["dev", "build", "check"] as const) {
+      if (raw.studio[key] !== undefined) studio[key] = parseNonEmptyString(raw.studio[key], `studio.${key}`, source);
     }
-    if (raw.stages.tests !== undefined) {
-      if (typeof raw.stages.tests !== "string" || !TESTS_MODES.has(raw.stages.tests)) {
-        throw new Error(`${source}: stages.tests must be one of "vitest", "custom", or "skip"`);
-      }
-      stages.tests = raw.stages.tests as TestsStageMode;
-    }
-    if (raw.stages.explore !== undefined) {
-      if (typeof raw.stages.explore !== "string" || !EXPLORE_MODES.has(raw.stages.explore)) {
-        throw new Error(`${source}: stages.explore must be one of "auto" or "skip"`);
-      }
-      stages.explore = raw.stages.explore as ExploreStageMode;
-    }
-    parsed.stages = stages;
+    parsed.studio = studio;
+  }
+  if (raw.remote !== undefined) {
+    if (!isRecord(raw.remote)) throw new Error(`${source}: remote must be an object`);
+    parsed.remote = raw.remote;
   }
   return parsed;
 }
 
+function resolveDrivers(entries: Record<string, OwnerDriverEntry> | undefined): Record<string, ResolvedDriverConfig> {
+  if (!entries) return {};
+  const resolved: Record<string, ResolvedDriverConfig> = {};
+  for (const [name, entry] of Object.entries(entries)) {
+    if (typeof entry === "string") {
+      resolved[name] = {
+        command: entry,
+        timeoutMs: DEFAULT_DRIVER_TIMEOUT_MS,
+        cache: true,
+        probeRaw: false,
+        cwd: ".",
+      };
+    } else {
+      resolved[name] = {
+        command: entry.command,
+        timeoutMs: entry.timeoutMs ?? DEFAULT_DRIVER_TIMEOUT_MS,
+        cache: entry.cache ?? true,
+        ...(entry.keys ? { keys: [...entry.keys] } : {}),
+        probeRaw: entry.probeRaw ?? false,
+        cwd: entry.cwd ?? ".",
+      };
+    }
+  }
+  return resolved;
+}
+
+function pkgUsesVitest(dir: string): boolean {
+  const file = path.join(dir, "package.json");
+  if (!fs.existsSync(file)) return false;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
+    if (!isRecord(pkg)) return false;
+    if (isRecord(pkg.scripts) && typeof pkg.scripts.test === "string" && /\bvitest\b/.test(pkg.scripts.test)) return true;
+    if (isRecord(pkg.dependencies) && "vitest" in pkg.dependencies) return true;
+    if (isRecord(pkg.devDependencies) && "vitest" in pkg.devDependencies) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function defaultTypesFor(lang: TargetLang): Exclude<TypesStageMode, "auto"> {
+  switch (lang) {
+    case "vibelang": return "vibelang";
+    case "ts": return "tsc";
+    case "rust": return "cargo";
+    case "python": return "pyright";
+    case "solidity": return "forge";
+    case "solana": return "anchor";
+    case "swift":
+    case "kotlin":
+    case "specs-only": return "skip";
+  }
+}
+
+function defaultTestsFor(lang: TargetLang, absDir: string): Exclude<TestsStageMode, "auto"> {
+  switch (lang) {
+    case "vibelang": return "vitest";
+    case "ts": return pkgUsesVitest(absDir) ? "vitest" : "custom";
+    case "rust":
+    case "solana": return "cargo";
+    case "python": return "pytest";
+    case "solidity": return "forge";
+    case "swift":
+    case "kotlin": return "custom";
+    case "specs-only": return "skip";
+  }
+}
+
+function defaultExploreFor(lang: TargetLang, explore?: OwnerExploreConfig): ExploreStageMode {
+  if (explore?.command || explore?.url) return "auto";
+  return lang === "vibelang" || lang === "ts" ? "auto" : "skip";
+}
+
+function resolveOwnerConfig(
+  resolvedRoot: string,
+  area: string,
+  dir: string,
+  ownerCfg: Partial<OwnerTargetConfig> | undefined,
+  defaultLang: TargetLang,
+  defaultRuntime: TsRuntime,
+  defaultFaces: OwnerFacesConfig | undefined,
+  defaultStages: OwnerStagesConfig | undefined,
+  allowDetect: boolean,
+): ResolvedOwnerConfig {
+  const absDir = dir ? path.join(resolvedRoot, dir) : resolvedRoot;
+  const detected = allowDetect && defaultLang !== "specs-only" ? detectOwnerLang(absDir) : undefined;
+  const lang: TargetLang = ownerCfg?.lang ?? detected ?? defaultLang;
+  const targets = [...new Set<TargetLang>([lang, ...(ownerCfg?.targets ?? [])])];
+  const runtime: TsRuntime = ownerCfg?.runtime ?? defaultRuntime;
+
+  const isTsLike = lang === "vibelang" || lang === "ts";
+  const defaultEffect = lang === "vibelang" || (lang === "ts" && runtime === "effect");
+  const defaultStore = lang === "ts" && runtime === "plain";
+  const defaultReact: boolean | "auto" = isTsLike ? "auto" : false;
+
+  const faces = {
+    effect: ownerCfg?.faces?.effect ?? defaultFaces?.effect ?? defaultEffect,
+    store: ownerCfg?.faces?.store ?? defaultFaces?.store ?? defaultStore,
+    react: ownerCfg?.faces?.react ?? defaultFaces?.react ?? defaultReact,
+    uniffi: ownerCfg?.faces?.uniffi ?? defaultFaces?.uniffi ?? false,
+    hypothesis: ownerCfg?.faces?.hypothesis ?? defaultFaces?.hypothesis ?? (lang === "python"),
+    proptest: ownerCfg?.faces?.proptest ?? defaultFaces?.proptest ?? (lang === "rust"),
+  };
+
+  const explore = ownerCfg?.explore;
+  const rawTypes = ownerCfg?.stages?.types ?? defaultStages?.types ?? "auto";
+  const rawTests = ownerCfg?.stages?.tests ?? defaultStages?.tests ?? "auto";
+  const rawExplore = ownerCfg?.stages?.explore ?? defaultStages?.explore;
+  const rawVerify = ownerCfg?.stages?.verify ?? ownerCfg?.verify ?? defaultStages?.verify ?? "none";
+
+  const stages = {
+    types: rawTypes === "auto" ? defaultTypesFor(lang) : rawTypes,
+    tests: rawTests === "auto" ? defaultTestsFor(lang, absDir) : rawTests,
+    explore: rawExplore ?? defaultExploreFor(lang, explore),
+    verify: rawVerify,
+  };
+
+  return {
+    area,
+    dir,
+    lang,
+    targets,
+    runtime,
+    faces,
+    stages,
+    drivers: resolveDrivers(ownerCfg?.drivers),
+    ...(explore ? { explore: { ...explore } } : {}),
+    ...(ownerCfg?.testCommand ? { testCommand: ownerCfg.testCommand } : {}),
+    ...(ownerCfg?.verifyCommand ? { verifyCommand: ownerCfg.verifyCommand } : {}),
+  };
+}
+
 const CONFIG_CACHE_LIMIT = 64;
-const configCache = new Map<string, { stamp: string; config: ResolvedVibestackConfig; explicitSignOff: boolean }>();
+const configCache = new Map<string, {
+  stamp: string;
+  explicitSignOff: boolean;
+  ownerStamp: string;
+  defaultFaces?: OwnerFacesConfig;
+  defaultStages?: OwnerStagesConfig;
+  config: ResolvedVibestackConfig;
+}>();
 
 function statStamp(file: string): string {
   const s = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   return s ? `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}` : "";
 }
 
-/** The project's configuration as written, in vibestack.json or else under "vibestack" in package.json, before defaults. */
+function ownerStampsFor(resolvedRoot: string, owners: Record<string, string>): string {
+  const dirs = Object.values(owners);
+  if (!dirs.length) return "";
+  return dirs.sort().map((dir) => {
+    const abs = path.join(resolvedRoot, dir);
+    return `${dir}=${OWNER_MANIFEST_FILES.map((m) => statStamp(path.join(abs, m))).join(",")}`;
+  }).join("|");
+}
+
 function readProjectConfig(root: string): { pkgRecord: Record<string, unknown>; rawConfig: VibestackConfig; configSource: string } {
   const configFile = path.join(root, "vibestack.json");
   const packageFile = path.join(root, "package.json");
@@ -179,56 +685,153 @@ function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; expli
   const packageFile = path.join(resolvedRoot, "package.json");
   const stamp = `${statStamp(configFile)}|${statStamp(packageFile)}`;
   const cached = configCache.get(resolvedRoot);
-  if (cached && cached.stamp === stamp) return cached;
+  if (cached && cached.stamp === stamp && cached.ownerStamp === ownerStampsFor(resolvedRoot, cached.config.spec.owners)) {
+    return cached;
+  }
 
   const { pkgRecord, rawConfig, configSource } = readProjectConfig(resolvedRoot);
-
-  const pkgOwners = pkgRecord.specOwners !== undefined
-    ? parseOwnersRecord(pkgRecord.specOwners, "specOwners", "package.json")
-    : {};
-
-  const mode: VibestackMode = rawConfig.mode ?? "vibelang";
   const specDir = rawConfig.spec?.dir ?? "spec";
   const exclude = rawConfig.spec?.exclude ?? [];
-  const owners = { ...pkgOwners, ...(rawConfig.spec?.owners ?? {}) };
-  const claimed = new Set<string>();
-  for (const [area, dir] of Object.entries(owners)) {
-    if (claimed.has(dir)) {
-      const fromConfig = rawConfig.spec?.owners && Object.hasOwn(rawConfig.spec.owners, area);
-      throw new Error(`${fromConfig ? `${configSource}: spec.owners` : "package.json: specOwners"} assigns ${dir} to more than one spec area`);
+
+  const pkgOwners = pkgRecord.specOwners !== undefined
+    ? parseOwnersRecord(pkgRecord.specOwners, "specOwners", "package.json", specDir)
+    : {};
+
+  const configOwners: Record<string, OwnerTargetConfig> = {};
+  if (rawConfig.spec?.owners) {
+    for (const [area, entry] of Object.entries(rawConfig.spec.owners)) {
+      configOwners[area] = typeof entry === "string" ? { dir: entry } : entry;
     }
-    claimed.add(dir);
   }
+
+  const mergedOwners: Record<string, OwnerTargetConfig> = { ...pkgOwners, ...configOwners };
+  const overlapChecks = Object.entries(mergedOwners).map(([area, entry]) => ({
+    area,
+    dir: entry.dir,
+    origin: Object.hasOwn(configOwners, area) ? `${configSource}: spec.owners` : "package.json: specOwners",
+  }));
+  assertNoOwnerOverlap(overlapChecks);
+
+  const explicitDefaultLang = rawConfig.defaults?.lang;
+  const mode: VibestackMode = rawConfig.mode ?? (
+    explicitDefaultLang === undefined || explicitDefaultLang === "vibelang"
+      ? "vibelang"
+      : explicitDefaultLang === "specs-only"
+        ? "specs-only"
+        : "typescript"
+  );
+  const defaultLang: TargetLang = explicitDefaultLang ?? (
+    mode === "specs-only" ? "specs-only" : mode === "typescript" ? "ts" : "vibelang"
+  );
+  const defaultRuntime: TsRuntime = rawConfig.defaults?.runtime ?? "effect";
+  const defaultFaces = rawConfig.defaults?.faces;
+  const defaultStages: OwnerStagesConfig = {
+    ...(rawConfig.defaults?.stages ?? {}),
+    ...(rawConfig.stages ?? {}),
+  };
+
+  const explicitRootEntry = Object.entries(mergedOwners).find(([, entry]) => entry.dir === "");
+  const rootTarget: Partial<OwnerTargetConfig> = explicitRootEntry
+    ? {
+        ...explicitRootEntry[1],
+        drivers: { ...(rawConfig.drivers ?? {}), ...(explicitRootEntry[1].drivers ?? {}) },
+        explore: explicitRootEntry[1].explore ?? rawConfig.explore,
+      }
+    : {
+        drivers: rawConfig.drivers,
+        explore: rawConfig.explore,
+      };
+  const rootOwner = resolveOwnerConfig(
+    resolvedRoot,
+    explicitRootEntry ? explicitRootEntry[0] : "",
+    "",
+    rootTarget,
+    defaultLang,
+    defaultRuntime,
+    defaultFaces,
+    defaultStages,
+    Boolean(explicitRootEntry),
+  );
+
+  const owners: Record<string, string> = {};
+  const ownerConfigs: Record<string, ResolvedOwnerConfig> = {};
+  for (const [area, entry] of Object.entries(mergedOwners)) {
+    owners[area] = entry.dir;
+    ownerConfigs[area] = entry.dir === ""
+      ? rootOwner
+      : resolveOwnerConfig(
+          resolvedRoot,
+          area,
+          entry.dir,
+          entry,
+          defaultLang,
+          defaultRuntime,
+          defaultFaces,
+          defaultStages,
+          true,
+        );
+  }
+
   const cacheDir = rawConfig.cacheDir ?? ".spec-cache";
-
-  const defaultTypes: TypesStageMode = mode === "specs-only" ? "skip" : mode === "typescript" ? "tsc" : "vibelang";
-  const defaultTests: TestsStageMode = mode === "specs-only" ? "skip" : mode === "typescript" ? "custom" : "vitest";
-  const defaultExplore: ExploreStageMode = mode === "specs-only" ? "skip" : "auto";
-
   const resolved: ResolvedVibestackConfig = {
     mode,
-    spec: { dir: specDir, exclude, owners },
+    defaults: { lang: defaultLang, runtime: defaultRuntime },
+    spec: { dir: specDir, exclude, owners, ownerConfigs },
+    rootOwner,
     cacheDir,
     stages: {
-      types: rawConfig.stages?.types ?? defaultTypes,
-      tests: rawConfig.stages?.tests ?? defaultTests,
-      explore: rawConfig.stages?.explore ?? defaultExplore,
+      types: rootOwner.stages.types,
+      tests: rootOwner.stages.tests,
+      explore: rootOwner.stages.explore,
+      verify: rootOwner.stages.verify,
     },
+    ...(rootOwner.explore ? { explore: rootOwner.explore } : {}),
+    studio: { ...(rawConfig.studio ?? {}) },
     signOff: rawConfig.signOff ?? false,
   };
-  const entry = { stamp, config: resolved, explicitSignOff: rawConfig.signOff !== undefined };
   if (!configCache.has(resolvedRoot) && configCache.size >= CONFIG_CACHE_LIMIT) {
     configCache.delete(configCache.keys().next().value!);
   }
+  const entry = {
+    stamp,
+    explicitSignOff: rawConfig.signOff !== undefined,
+    ownerStamp: ownerStampsFor(resolvedRoot, owners),
+    defaultFaces,
+    defaultStages,
+    config: resolved,
+  };
   configCache.set(resolvedRoot, entry);
   return entry;
 }
 
-/** Whether the project chose `signOff` itself, rather than taking the default. */
+/** Whether the project chose sign-off rather than taking the default. */
 export const choosesSignOff = (root: string): boolean => loadConfigEntry(root).explicitSignOff;
 
 export function loadConfig(root: string): ResolvedVibestackConfig {
   return loadConfigEntry(root).config;
+}
+
+export function ownerConfigFor(root: string, dirPrefix: string): ResolvedOwnerConfig {
+  const resolvedRoot = path.resolve(root);
+  const config = loadConfig(resolvedRoot);
+  const rawNormalized = dirPrefix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
+  const normalized = rawNormalized === "." ? "" : rawNormalized;
+  if (!normalized) return config.rootOwner;
+  for (const ownerCfg of Object.values(config.spec.ownerConfigs)) {
+    if (ownerCfg.dir === normalized) return ownerCfg;
+  }
+  const cached = configCache.get(resolvedRoot);
+  return resolveOwnerConfig(
+    resolvedRoot,
+    path.posix.basename(normalized),
+    normalized,
+    undefined,
+    config.defaults.lang,
+    config.defaults.runtime,
+    cached?.defaultFaces,
+    cached?.defaultStages,
+    true,
+  );
 }
 
 export function isExcludedSpecPath(relPosixPath: string, specConfig: Pick<ResolvedVibestackConfig["spec"], "dir" | "exclude">): boolean {

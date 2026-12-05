@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "specs": {
+    "spec/tokenizer.md": {
+      "@document": [
+        "af8106ff2a45"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / Vocabulary, context, and sampling bounds": [
+        "feafff67604c",
+        "45b03e671b30"
+      ],
+      "## Story: Validate vocabulary and sampling parameters": [
+        "2af528bf8e4c"
+      ],
+      "Story: Validate vocabulary and sampling parameters / Vocabulary size stays within the allowed range": [
+        "e3b0c44298fc",
+        "f13bbfa8e368",
+        "51841c163ec5"
+      ],
+      "Story: Validate vocabulary and sampling parameters / Context window stays within the allowed range": [
+        "e3b0c44298fc",
+        "416801bca0bc",
+        "51841c163ec5"
+      ],
+      "Story: Validate vocabulary and sampling parameters / Sampling temperature in millidegrees stays within bounds": [
+        "e3b0c44298fc",
+        "28ec9c07255a",
+        "51841c163ec5"
+      ],
+      "Story: Validate vocabulary and sampling parameters / Top-k sampling stays within the maximum vocabulary size": [
+        "e3b0c44298fc",
+        "af695d46a781",
+        "51841c163ec5"
+      ],
+      "Story: Validate vocabulary and sampling parameters / Token IDs stay inside the active vocabulary": [
+        "e3b0c44298fc",
+        "e59b17d66a07"
+      ],
+      "Story: Validate vocabulary and sampling parameters / Merge count never crowds out reserved special tokens": [
+        "e3b0c44298fc",
+        "9bb0e8e36fc6",
+        "679496b32101"
+      ]
+    },
+    "spec/chat.md": {
+      "@document": [
+        "3d925dfe48a3"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / Chat phases, turns, effects, and initial state": [
+        "e3b0c44298fc",
+        "627b047bf79f"
+      ],
+      "## Story: Stream a bounded chat generation": [
+        "0aed53102c75"
+      ],
+      "Story: Stream a bounded chat generation / Starting generation appends the user prompt and arms the token budget": [
+        "e3b0c44298fc",
+        "7c422d02bd68",
+        "4d14bb19fab9"
+      ],
+      "Story: Stream a bounded chat generation / Streaming a token spends budget and completes on EOS or budget exhaustion": [
+        "e3b0c44298fc",
+        "78a36568fae1",
+        "cf1b90d1ae71"
+      ],
+      "Story: Stream a bounded chat generation / Conversation history never exceeds the turn cap": [
+        "e3b0c44298fc",
+        "0e2701b21293",
+        "4334a23146af"
+      ],
+      "Story: Stream a bounded chat generation / KV-cache length stays within the context window": [
+        "e3b0c44298fc",
+        "298ab2945365",
+        "197ba2622471"
+      ],
+      "Story: Stream a bounded chat generation / Generation budget stays within bounds and Generating always has budget left": [
+        "e3b0c44298fc",
+        "66247553ebd7",
+        "4d14bb19fab9"
+      ],
+      "Story: Stream a bounded chat generation / Every streamed token advances the generated token count by one": [
+        "e3b0c44298fc",
+        "dd391603dc1d",
+        "4334a23146af"
+      ],
+      "Story: Stream a bounded chat generation / Every generation eventually returns to Idle": [
+        "e3b0c44298fc",
+        "ef67ce25a2ef",
+        "4334a23146af"
+      ],
+      "Story: Stream a bounded chat generation / A generation can run and complete": [
+        "e3b0c44298fc",
+        "46e5bb0ac506",
+        "4334a23146af"
+      ],
+      "## Story: Cancel generation or reset the chat session": [
+        "777a6b513372"
+      ],
+      "Story: Cancel generation or reset the chat session / Cancelling an active stream returns immediately to Idle": [
+        "e3b0c44298fc",
+        "e86916076de0",
+        "4334a23146af"
+      ],
+      "Story: Cancel generation or reset the chat session / Resetting while idle clears history and KV cache": [
+        "e3b0c44298fc",
+        "6d7ddf80efa8",
+        "4334a23146af"
+      ],
+      "Story: Cancel generation or reset the chat session / Completion and cancellation counters are never negative": [
+        "e3b0c44298fc",
+        "851d83cdc7e6",
+        "4334a23146af"
+      ],
+      "Story: Cancel generation or reset the chat session / A stream can be cancelled and history can fill to capacity": [
+        "e3b0c44298fc",
+        "3cc1a06958b3",
+        "4334a23146af"
+      ]
+    },
+    "spec/index.md": {
+      "@document": [
+        "b419159109e5"
+      ]
+    },
+    "spec/model.md": {
+      "@document": [
+        "4cdb257ffa10"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / Actors, phases, effects, and telemetry secrecy": [
+        "8c657adf2e9f",
+        "3bd1ab977ce6"
+      ],
+      "Domain / Only whether a telemetry key is configured is exposed in public state": [
+        "e3b0c44298fc",
+        "d0392e4b3e6a",
+        "6fa2bf1361ec"
+      ],
+      "Domain / Telemetry egress may release the secret key to the telemetry endpoint": [
+        "e3b0c44298fc",
+        "9f7363880af4",
+        "6fa2bf1361ec"
+      ],
+      "## Story: Train the micro-transformer": [
+        "22b39ba914ed"
+      ],
+      "Story: Train the micro-transformer / Only a trainer or admin may start a training batch when idle": [
+        "fdf11d27aaaf",
+        "26ff7b81ddf7",
+        "6fa2bf1361ec"
+      ],
+      "Story: Train the micro-transformer / Each training step advances the step counter and queues telemetry": [
+        "f6c6637b7ccb",
+        "947e8be95655",
+        "6fa2bf1361ec"
+      ],
+      "Story: Train the micro-transformer / Vocabulary and context stay within tokenizer bounds": [
+        "e3b0c44298fc",
+        "ee0c5e0034ab",
+        "03acb3637971"
+      ],
+      "Story: Train the micro-transformer / Phase and step counters stay consistent": [
+        "e3b0c44298fc",
+        "1bc924e85eb0",
+        "6fa2bf1361ec"
+      ],
+      "Story: Train the micro-transformer / Reported losses stay within basis-point bounds": [
+        "e3b0c44298fc",
+        "3a08fbc04e6a",
+        "6fa2bf1361ec"
+      ],
+      "Story: Train the micro-transformer / Step count never decreases": [
+        "e3b0c44298fc",
+        "a14e26a230a0",
+        "6fa2bf1361ec"
+      ],
+      "Story: Train the micro-transformer / Best observed loss never increases": [
+        "e3b0c44298fc",
+        "8c40a3a69c1e",
+        "6fa2bf1361ec"
+      ],
+      "Story: Train the micro-transformer / Every training batch eventually reaches Ready": [
+        "e3b0c44298fc",
+        "217650579e5f",
+        "6fa2bf1361ec"
+      ],
+      "Story: Train the micro-transformer / The model can finish training": [
+        "e3b0c44298fc",
+        "8eaa920b6ae1",
+        "6fa2bf1361ec"
+      ],
+      "## Story: Save and load verified checkpoints": [
+        "eeb371eecc1b"
+      ],
+      "Story: Save and load verified checkpoints / A ready model can save a verified checkpoint": [
+        "e3b0c44298fc",
+        "fd6d94f9b22b",
+        "6fa2bf1361ec"
+      ],
+      "Story: Save and load verified checkpoints / Only an admin or trainer can reload an existing checkpoint when idle": [
+        "e3b0c44298fc",
+        "f2d1fc459f34",
+        "6fa2bf1361ec"
+      ],
+      "Story: Save and load verified checkpoints / Every saved checkpoint step is positive and never ahead of training": [
+        "e3b0c44298fc",
+        "6181f9313f54",
+        "6fa2bf1361ec"
+      ],
+      "Story: Save and load verified checkpoints / A checkpoint can be saved": [
+        "e3b0c44298fc",
+        "23a9630db338",
+        "6fa2bf1361ec"
+      ],
+      "## Story: Serve inference and deliver redacted telemetry": [
+        "f33849ee07e6"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / Only an admin configures the secret telemetry key": [
+        "e3b0c44298fc",
+        "9700ffa0e2f2",
+        "0e94644279ab"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / An admin or trainer acknowledges delivered telemetry in FIFO order": [
+        "e3b0c44298fc",
+        "51a0d6f50f6a",
+        "6fa2bf1361ec"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / A chatter or admin may run inference once the model is ready": [
+        "e3b0c44298fc",
+        "737ef1a19d64",
+        "6fa2bf1361ec"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / Queued telemetry contains only valid training step metrics": [
+        "e3b0c44298fc",
+        "4ac46507b516",
+        "6fa2bf1361ec"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / Delivery and inference counts are never negative": [
+        "e3b0c44298fc",
+        "709537cec8aa",
+        "6fa2bf1361ec"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / Telemetry queue preserves FIFO order across transitions": [
+        "e3b0c44298fc",
+        "373dcfd4d726",
+        "6fa2bf1361ec"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / Telemetry can be configured and delivered": [
+        "e3b0c44298fc",
+        "0a600178c36e",
+        "6fa2bf1361ec"
+      ],
+      "Story: Serve inference and deliver redacted telemetry / Inference can run on a ready model": [
+        "e3b0c44298fc",
+        "cb87914134cd",
+        "6fa2bf1361ec"
+      ],
+      "## Story: Expose HTTP endpoints with role enforcement": [
+        "c858abe98907"
+      ],
+      "Story: Expose HTTP endpoints with role enforcement / Read-only state and training SSE routes": [
+        "e3b0c44298fc",
+        "7896045d0a00",
+        "e5a159acca1d"
+      ],
+      "Story: Expose HTTP endpoints with role enforcement / Role-gated model mutation routes": [
+        "e3b0c44298fc",
+        "40e767b9f695",
+        "b20c8ffcc032"
+      ]
+    }
+  },
+  "contracts": {},
+  "unproved": {}
+}

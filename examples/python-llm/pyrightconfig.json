@@ -1,0 +1,11 @@
+{
+  "include": ["src", "tests", "emulators"],
+  "ignore": ["gen"],
+  "exclude": [".venv", "__pycache__", ".spec-cache"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "strict",
+  "extraPaths": ["src", "."],
+  "reportMissingTypeStubs": "none"
+}

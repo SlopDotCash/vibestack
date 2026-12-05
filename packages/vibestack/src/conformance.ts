@@ -973,7 +973,7 @@ function serializeCanonical(raw: unknown, shape: ComparisonShape, seen: Set<obje
   if (t === "number") return Number.isFinite(value) ? String(value) : "null";
   if (t === "boolean") return value ? "true" : "false";
   if (t === "undefined" || t === "function" || t === "symbol") return undefined;
-  if (t === "bigint") throw new TypeError("Do not know how to serialize a BigInt");
+  if (t === "bigint") return JSON.stringify(value.toString());
   if (seen.has(value as object)) throw new TypeError("Cannot canonically serialize a circular structure");
   seen.add(value as object);
   try {
@@ -1040,7 +1040,7 @@ export function canonical(value: unknown, shape: ComparisonShape): string {
   return result;
 }
 
-const show = (x: unknown) => JSON.stringify(x) ?? String(x);
+const show = (x: unknown) => JSON.stringify(x, (_k, v) => (typeof v === "bigint" ? v.toString() : v)) ?? String(x);
 
 /** A small seeded generator, so that a walk repeats exactly. */
 function rng(seed: number) {

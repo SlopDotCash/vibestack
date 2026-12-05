@@ -16,6 +16,7 @@ export default {
     "examples/**",
     "packages/vibestack/assets/**",
     "packages/create-vibestack/template/**",
+    "packages/create-vibestack/targets/**",
     "template/*.{js,ts}",
     "**/test/fixture/**",
     "**/test/fixtures/**"
@@ -77,7 +78,7 @@ export default {
         "src/vite.ts",
         "src/machine.ts",
         "src/{emulate,qa}/index.ts",
-        "src/testing/{index,vitest,generate}.ts",
+        "src/testing/{index,vitest,generate,plain-properties}.ts",
         "src/stories/{meta,storybook}.ts",
         "src/design/{eslint,tokens,project}.ts",
         "src/*/test/*.test.ts",
@@ -86,6 +87,10 @@ export default {
       "project": [
         "src/**/*.{ts,tsx,vibe,vibex}",
         "scripts/*.mjs"
+      ],
+      "ignoreBinaries": [
+        "ruff",
+        "semgrep"
       ],
       "ignoreDependencies": [
         "@antithesishq/bombadil",

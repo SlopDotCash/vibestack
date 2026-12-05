@@ -33,6 +33,7 @@
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:",
     "@alchemy.run/test": "catalog:",
+    "@antithesishq/bombadil": "catalog:",
     "@effect/vitest": "catalog:",
     "@eslint-react/eslint-plugin": "catalog:",
     "@eslint/js": "catalog:",
@@ -48,6 +49,7 @@
     "eslint-plugin-react-hooks": "catalog:",
     "eslint-plugin-react-refresh": "catalog:",
     "happy-dom": "catalog:",
+    "playwright": "catalog:",
     "stylelint": "catalog:",
     "stylelint-config-standard": "catalog:",
     "turbo": "catalog:",

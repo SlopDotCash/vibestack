@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "service": "leaderboard",
+      "kind": "http",
+      "provider": "vibestack-custom",
+      "baseUrlEnv": "LEADERBOARD_BASE_URL",
+      "files": [
+        "crates/vaultbound/src/leaderboard_emulate.rs"
+      ],
+      "status": "verified",
+      "contractHash": "d99d8c0436a714fde3ccd127675e2d2404762f75781e65fb46dfc2ff28441b0c",
+      "verifiedEndpoints": [
+        "POST /v1/scores",
+        "GET /v1/scores",
+        "DELETE /v1/scores"
+      ],
+      "notes": "Stateful loopback HTTP leaderboard service with X-Vibestack-Namespace isolation and bearer token check.",
+      "verifiedAt": "2026-12-05T06:46:03.729Z"
+    }
+  ]
+}

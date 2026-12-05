@@ -1,0 +1,27 @@
+{
+  "defaults": {
+    "lang": "rust",
+    "faces": {
+      "proptest": true
+    }
+  },
+  "drivers": {
+    "game": {
+      "command": "cargo run --quiet -p vaultbound --bin driver",
+      "probeRaw": true
+    }
+  },
+  "stages": {
+    "explore": "auto",
+    "verify": "none"
+  },
+  "explore": {
+    "command": "cargo run --quiet -p vaultbound --bin vaultbound -- serve --port 0",
+    "page": "crates/vaultbound/assets/index.html",
+    "spec": "test/bombadil.ts"
+  },
+  "studio": {
+    "dev": "cargo run -p vaultbound --bin vaultbound -- serve --port 5173",
+    "build": "cargo build --release"
+  }
+}

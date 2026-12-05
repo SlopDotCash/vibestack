@@ -1,0 +1,34 @@
+{
+  "name": "everything-dev-example",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "check": "spec check",
+    "gen": "spec gen",
+    "accept": "spec accept",
+    "studio": "spec studio --open",
+    "build:ui": "pnpm --filter @every/counter-ui build",
+    "build": "pnpm --filter @every/counter-ui build && pnpm --filter @every/counter-api build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @every/counter-api typecheck && pnpm --filter @every/counter-ui typecheck",
+    "lint": "eslint .",
+    "test": "pnpm --filter @every/counter-api test",
+    "dev": "pnpm --filter @every/counter-ui build && pnpm --filter @every/counter-api dev",
+    "postinstall": "vibestack link"
+  },
+  "devDependencies": {
+    "@antithesishq/bombadil": "0.7.10",
+    "@effect/vitest": "4.1.1",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "effect": "4.1.1",
+    "eslint": "^10.14.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vibestack": "file:../../packages/vibestack",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+gen/
+.cache/
+.spec-cache/
+.studio/
+.turbo/
+.vibestack-cap-dev.json
+.DS_Store

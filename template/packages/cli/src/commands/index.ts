@@ -34,7 +34,7 @@ const deployCommand = defineLazyCommand({
 const deviceCommand = defineLazyCommand({
   name: "device",
   summary: "Serve the app on the local network with hot reload, and print a QR code for a phone",
-  usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https] [--json]",
+  usage: "pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--capacitor] [--target <device>] [--https] [--json]",
   flags: {
     app: {
       kind: "string",
@@ -57,6 +57,10 @@ const deviceCommand = defineLazyCommand({
     android: {
       kind: "boolean",
       description: "Open the app in an Android emulator, or a phone attached over USB, booting the only AVD if none is attached",
+    },
+    capacitor: {
+      kind: "boolean",
+      description: "Launch via Capacitor native shell with an ephemeral dev server config (composable with --ios / --android)",
     },
     target: {
       kind: "string",

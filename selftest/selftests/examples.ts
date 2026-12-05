@@ -139,21 +139,47 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         context.diagnostic("Reused a complete standalone install and check for these inputs");
         return;
       }
-      const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-      const installArgs = ["install", "--frozen-lockfile", "--ignore-workspace", ...(storeDir ? ["--store-dir", storeDir] : [])];
-      const installed = await exec(pnpm, installArgs, example);
-      assert.equal(installed.status, 0, installed.stdout + installed.stderr);
-      const checked = await exec(pnpm, ["check", "--frozen"], example);
-      assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
+      const isNodeExample = fs.existsSync(path.join(example, "package.json"));
+      const specCli = path.join(project, "packages/vibestack/bin/spec.js");
+      const runVibestack = (args: string[]) => isNodeExample
+        ? exec(process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["exec", "vibestack", ...args], example)
+        : exec(process.execPath, [specCli, ...args], example);
+
+      if (isNodeExample) {
+        const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+        const hasOwnWorkspace = fs.existsSync(path.join(example, "pnpm-workspace.yaml"));
+        const installArgs = [
+          "install",
+          "--frozen-lockfile",
+          ...(hasOwnWorkspace ? [] : ["--ignore-workspace"]),
+          ...(storeDir ? ["--store-dir", storeDir] : []),
+        ];
+        const installed = await exec(pnpm, installArgs, example);
+        assert.equal(installed.status, 0, installed.stdout + installed.stderr);
+        const checked = await exec(pnpm, ["check", "--frozen"], example);
+        assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
+      } else {
+        if (fs.existsSync(path.join(example, "pyproject.toml"))) {
+          const uvSetup = await exec("uv", ["sync", "--dev"], example);
+          assert.equal(uvSetup.status, 0, uvSetup.stdout + uvSetup.stderr);
+        }
+        const checked = await exec(process.execPath, [specCli, "check", "--frozen"], example);
+        assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
+      }
       if (fs.existsSync(path.join(example, "emulators/manifest.json"))) {
-        const emuStatus = await exec(pnpm, ["exec", "vibestack", "emulate", "status", "--json"], example);
+        const emuStatus = await runVibestack(["emulate", "status", "--json"]);
         assert.equal(emuStatus.status, 0, `${emuStatus.stdout}${emuStatus.stderr}`);
         const parsed = JSON.parse(emuStatus.stdout) as { ok?: boolean; summary?: { stale?: number } };
         assert.equal(parsed.ok, true, `${name} emulate status: ${emuStatus.stdout}`);
         assert.equal(parsed.summary?.stale, 0, `${name} has stale emulators: ${emuStatus.stdout}`);
-        const emuAudit = await exec(pnpm, ["exec", "vibestack", "emulate", "audit", "--json"], example);
+        const emuAudit = await runVibestack(["emulate", "audit", "--json"]);
         assert.equal(emuAudit.status, 0, `${emuAudit.stdout}${emuAudit.stderr}`);
         assert.equal((JSON.parse(emuAudit.stdout) as { ok?: boolean }).ok, true, `${name} emulate audit: ${emuAudit.stdout}`);
+      }
+      if (!isNodeExample || fs.existsSync(path.join(example, "vibestack.json"))) {
+        const qa = await runVibestack(["qa", "run", "--json"]);
+        assert.equal(qa.status, 0, `${qa.stdout}${qa.stderr}`);
+        assert.equal((JSON.parse(qa.stdout) as { ok?: boolean }).ok, true, `${name} qa run: ${qa.stdout}`);
       }
       if (receipt && key) completed.push({ name, key, memory, receipt });
     });

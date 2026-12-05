@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vaultbound — Formally Verified 7x7 Dungeon Roguelike</title>
+  <style>
+    :root {
+      --bg: #0c0e13;
+      --surface: #151923;
+      --surface-alt: #1c2230;
+      --border: #2a3346;
+      --text: #e6ecf5;
+      --muted: #8b97ad;
+      --accent: #f5b942;
+      --danger: #ef5350;
+      --ok: #4caf87;
+      --info: #56b4e9;
+      --purple: #b388ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: radial-gradient(circle at top, #171d2b 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    main {
+      width: 100%;
+      max-width: 960px;
+      display: grid;
+      grid-template-columns: minmax(320px, 460px) 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      main { grid-template-columns: 1fr; }
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+    .subtitle { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .role-bar { display: flex; align-items: center; gap: 8px; }
+    .role-bar label { color: var(--muted); font-size: 0.82rem; }
+    select, button, input {
+      font-family: inherit;
+      font-size: 0.86rem;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+    }
+    button {
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+    }
+    button:hover:not(:disabled) {
+      background: #252e42;
+      border-color: var(--accent);
+    }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    canvas {
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0a0c10;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      justify-content: center;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.15rem; font-weight: 700; margin-top: 3px; }
+    .phase-Playing { color: var(--info); }
+    .phase-Won { color: var(--ok); }
+    .phase-Lost { color: var(--danger); }
+    .hp-bar {
+      width: 100%;
+      height: 10px;
+      background: #0b0e14;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--danger), var(--ok));
+      transition: width 0.16s ease;
+    }
+    .controls {
+      display: grid;
+      gap: 12px;
+    }
+    .dpad-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .dpad-title {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn-accent { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { border-color: var(--danger); color: #ff8a80; }
+    .log-list {
+      margin: 12px 0 0;
+      padding: 10px;
+      list-style: none;
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 0.78rem;
+      color: #c2cde0;
+    }
+    .log-list li { padding: 3px 0; border-bottom: 1px solid #161c28; }
+    .log-list li:last-child { border-bottom: none; }
+    .status-note {
+      margin-top: 10px;
+      min-height: 1.2em;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>VAULTBOUND</h1>
+        <div class="subtitle">7x7 Formally Verified Tactical Dungeon (Quint + Dafny + Rust + Axum)</div>
+      </div>
+      <div class="role-bar">
+        <label for="role-select">Role</label>
+        <select id="role-select" aria-label="Role">
+          <option value="Player" selected>Player</option>
+          <option value="Spectator">Spectator (Read-Only)</option>
+          <option value="Admin">Admin</option>
+        </select>
+        <span id="ws-badge" style="font-size:0.76rem;color:var(--muted);">WS: connecting</span>
+      </div>
+    </header>
+
+    <section class="panel board-wrap" aria-label="Dungeon board">
+      <canvas id="board" width="420" height="420"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#56b4e9"></i>Player (@)</span>
+        <span><i class="dot" style="background:#ef5350"></i>Guardian (G)</span>
+        <span><i class="dot" style="background:#f5b942"></i>Key (K)</span>
+        <span><i class="dot" style="background:#4caf87"></i>Potion (P)</span>
+        <span><i class="dot" style="background:#ffd54f"></i>Gold ($)</span>
+        <span><i class="dot" style="background:#b388ff"></i>Vault (V)</span>
+        <span><i class="dot" style="background:#d84315"></i>Trap (^)</span>
+        <span><i class="dot" style="background:#4a5568"></i>Wall (#)</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Game status and controls">
+      <div class="hud-grid">
+        <div class="stat">
+          <div class="stat-label">Phase</div>
+          <div class="stat-value phase-Playing" id="phase-val" data-testid="phase">Playing</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">HP</div>
+          <div class="stat-value" id="hp-val" data-testid="hp">10</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Turn</div>
+          <div class="stat-value" id="turn-val" data-testid="turn">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Keys</div>
+          <div class="stat-value" id="keys-val" data-testid="keys">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Potions / Gold</div>
+          <div class="stat-value" id="bag-val" data-testid="bag">0 / 0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Score</div>
+          <div class="stat-value" id="score-val" data-testid="score">0</div>
+        </div>
+      </div>
+
+      <div class="hp-bar" aria-label="Health bar">
+        <div class="hp-fill" id="hp-fill" style="width:100%"></div>
+      </div>
+
+      <div class="controls">
+        <div class="dpad-row">
+          <div>
+            <div class="dpad-title">Move (WASD / Arrows)</div>
+            <div class="dpad">
+              <div></div>
+              <button type="button" data-action="move" data-dir="Up" aria-label="Move Up">Up</button>
+              <div></div>
+              <button type="button" data-action="move" data-dir="Left" aria-label="Move Left">Left</button>
+              <button type="button" data-action="move" data-dir="Down" aria-label="Move Down">Down</button>
+              <button type="button" data-action="move" data-dir="Right" aria-label="Move Right">Right</button>
+            </div>
+          </div>
+          <div>
+            <div class="dpad-title">Attack (IJKL)</div>
+            <div class="dpad">
+              <div></div>
+              <button type="button" class="btn-danger" data-action="attack" data-dir="Up" aria-label="Attack Up">Atk U</button>
+              <div></div>
+              <button type="button" class="btn-danger" data-action="attack" data-dir="Left" aria-label="Attack Left">Atk L</button>
+              <button type="button" class="btn-danger" data-action="attack" data-dir="Down" aria-label="Attack Down">Atk D</button>
+              <button type="button" class="btn-danger" data-action="attack" data-dir="Right" aria-label="Attack Right">Atk R</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" id="btn-pickup" data-action="pickup" aria-label="Pickup Item">Pickup (E)</button>
+          <button type="button" id="btn-potion" data-action="potion" aria-label="Drink Potion">Potion (H)</button>
+          <button type="button" id="btn-unlock" class="btn-accent" data-action="unlock" aria-label="Unlock Vault">Unlock Vault (U)</button>
+          <button type="button" id="btn-reset" data-action="reset" aria-label="Admin Reset">Reset (Admin)</button>
+        </div>
+      </div>
+
+      <div class="status-note" id="status-note" role="status"></div>
+      <ul class="log-list" id="combat-log" aria-label="Combat log"></ul>
+    </section>
+  </main>
+
+  <script>
+    const GRID = 7;
+    const WALLS = new Set(["2,1","2,2","2,4","4,2","4,4","4,5"]);
+    const TRAPS = new Set(["3,3","5,1"]);
+    const VAULT = "6,6";
+
+    let currentState = null;
+    let currentLog = [];
+    const roleSelect = document.getElementById("role-select");
+    const statusNote = document.getElementById("status-note");
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+
+    function roleHeader() {
+      return { "Content-Type": "application/json", "x-vaultbound-role": roleSelect.value };
+    }
+
+    function phaseName(phase) {
+      if (typeof phase === "string") return phase;
+      if (phase && typeof phase === "object" && "tag" in phase) return phase.tag;
+      return "Playing";
+    }
+
+    function itemKindName(kind) {
+      if (typeof kind === "string") return kind;
+      if (kind && typeof kind === "object" && "tag" in kind) return kind.tag;
+      return "Gold";
+    }
+
+    function renderBoard(state) {
+      if (!ctx || !state) return;
+      const cell = canvas.width / GRID;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < GRID; y++) {
+        for (let x = 0; x < GRID; x++) {
+          const key = `${x},${y}`;
+          ctx.fillStyle = (x + y) % 2 === 0 ? "#121722" : "#151b28";
+          if (WALLS.has(key)) ctx.fillStyle = "#3c465c";
+          else if (TRAPS.has(key)) ctx.fillStyle = "#3b1d1a";
+          else if (key === VAULT) ctx.fillStyle = "#2b1f47";
+          ctx.fillRect(x * cell, y * cell, cell, cell);
+
+          ctx.strokeStyle = "#222b3d";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x * cell, y * cell, cell, cell);
+
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "bold 18px ui-monospace, monospace";
+          if (WALLS.has(key)) {
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillText("#", x * cell + cell / 2, y * cell + cell / 2);
+          } else if (TRAPS.has(key)) {
+            ctx.fillStyle = "#ff7043";
+            ctx.fillText("^", x * cell + cell / 2, y * cell + cell / 2);
+          } else if (key === VAULT) {
+            ctx.fillStyle = "#c7a4ff";
+            ctx.fillText("V", x * cell + cell / 2, y * cell + cell / 2);
+          }
+        }
+      }
+
+      for (const item of state.items || []) {
+        const kind = itemKindName(item.kind);
+        const cx = item.pos.x * cell + cell / 2;
+        const cy = item.pos.y * cell + cell / 2;
+        ctx.font = "bold 20px ui-monospace, monospace";
+        if (kind === "Key") {
+          ctx.fillStyle = "#f5b942";
+          ctx.fillText("K", cx, cy);
+        } else if (kind === "Potion") {
+          ctx.fillStyle = "#4caf87";
+          ctx.fillText("P", cx, cy);
+        } else {
+          ctx.fillStyle = "#ffd54f";
+          ctx.fillText("$", cx, cy);
+        }
+      }
+
+      for (const g of state.guardians || []) {
+        const cx = g.pos.x * cell + cell / 2;
+        const cy = g.pos.y * cell + cell / 2;
+        ctx.fillStyle = "#ef5350";
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0c0e13";
+        ctx.font = "bold 16px ui-monospace, monospace";
+        ctx.fillText(`G${g.hp}`, cx, cy);
+      }
+
+      const px = state.playerPos.x * cell + cell / 2;
+      const py = state.playerPos.y * cell + cell / 2;
+      ctx.fillStyle = "#56b4e9";
+      ctx.beginPath();
+      ctx.arc(px, py, cell * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0c0e13";
+      ctx.font = "bold 20px ui-monospace, monospace";
+      ctx.fillText("@", px, py);
+    }
+
+    function updateHud() {
+      if (!currentState) return;
+      const phase = phaseName(currentState.phase);
+      const phaseEl = document.getElementById("phase-val");
+      phaseEl.textContent = phase;
+      phaseEl.className = `stat-value phase-${phase}`;
+
+      document.getElementById("hp-val").textContent = String(currentState.hp);
+      document.getElementById("turn-val").textContent = String(currentState.turn);
+      document.getElementById("keys-val").textContent = String(currentState.keys);
+      document.getElementById("bag-val").textContent = `${currentState.potions} / ${currentState.gold}`;
+      document.getElementById("score-val").textContent = String(currentState.score);
+      const pct = currentState.maxHp > 0 ? Math.max(0, Math.min(100, (currentState.hp / currentState.maxHp) * 100)) : 0;
+      document.getElementById("hp-fill").style.width = `${pct}%`;
+
+      const isPlayer = roleSelect.value === "Player";
+      const isAdmin = roleSelect.value === "Admin";
+      const isPlaying = phase === "Playing";
+
+      document.querySelectorAll("button[data-action='move'], button[data-action='attack'], button[data-action='pickup'], button[data-action='potion'], button[data-action='unlock']").forEach((btn) => {
+        btn.disabled = !(isPlayer && isPlaying);
+      });
+      document.getElementById("btn-reset").disabled = !isAdmin;
+
+      const logEl = document.getElementById("combat-log");
+      logEl.innerHTML = "";
+      for (const entry of currentLog.slice().reverse()) {
+        const li = document.createElement("li");
+        li.textContent = entry;
+        logEl.appendChild(li);
+      }
+
+      renderBoard(currentState);
+    }
+
+    async function fetchState() {
+      const res = await fetch("/api/game", { headers: roleHeader() });
+      if (!res.ok) return;
+      const data = await res.json();
+      currentState = data.state;
+      currentLog = data.log || [];
+      updateHud();
+    }
+
+    async function sendAction(path, payload) {
+      try {
+        const res = await fetch(path, {
+          method: "POST",
+          headers: roleHeader(),
+          body: JSON.stringify(payload || {}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          statusNote.textContent = data.error || `Request refused (${res.status})`;
+          return;
+        }
+        statusNote.textContent = "";
+        if (data.state) {
+          currentState = data.state;
+          if (Array.isArray(data.log)) currentLog = data.log;
+          updateHud();
+        }
+      } catch (err) {
+        statusNote.textContent = "Network error communicating with Vaultbound server";
+      }
+    }
+
+    document.querySelectorAll("button[data-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const action = btn.dataset.action;
+        const dir = btn.dataset.dir;
+        if (action === "move") sendAction("/api/game/move", { dir });
+        else if (action === "attack") sendAction("/api/game/attack", { dir });
+        else if (action === "pickup") sendAction("/api/game/pickup", {});
+        else if (action === "potion") sendAction("/api/game/potion", {});
+        else if (action === "unlock") sendAction("/api/game/unlock", {});
+        else if (action === "reset") sendAction("/api/game/reset", {});
+      });
+    });
+
+    roleSelect.addEventListener("change", () => updateHud());
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+      const k = e.key.toLowerCase();
+      if (k === "w" || e.key === "ArrowUp") sendAction("/api/game/move", { dir: "Up" });
+      else if (k === "s" || e.key === "ArrowDown") sendAction("/api/game/move", { dir: "Down" });
+      else if (k === "a" || e.key === "ArrowLeft") sendAction("/api/game/move", { dir: "Left" });
+      else if (k === "d" || e.key === "ArrowRight") sendAction("/api/game/move", { dir: "Right" });
+      else if (k === "i") sendAction("/api/game/attack", { dir: "Up" });
+      else if (k === "k") sendAction("/api/game/attack", { dir: "Down" });
+      else if (k === "j") sendAction("/api/game/attack", { dir: "Left" });
+      else if (k === "l") sendAction("/api/game/attack", { dir: "Right" });
+      else if (k === "e") sendAction("/api/game/pickup", {});
+      else if (k === "h") sendAction("/api/game/potion", {});
+      else if (k === "u") sendAction("/api/game/unlock", {});
+    });
+
+    function connectWs() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      const badge = document.getElementById("ws-badge");
+      ws.addEventListener("open", () => { badge.textContent = "WS: live"; });
+      ws.addEventListener("message", (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg && msg.state) {
+            currentState = msg.state;
+            if (Array.isArray(msg.log)) currentLog = msg.log;
+            updateHud();
+          }
+        } catch { /* ignore malformed frame */ }
+      });
+      ws.addEventListener("close", () => { badge.textContent = "WS: closed"; });
+    }
+
+    fetchState();
+    connectWs();
+  </script>
+</body>
+</html>

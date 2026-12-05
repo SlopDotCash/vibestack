@@ -10,5 +10,6 @@ export default project({
     "src/remote/test/*.test.ts",
     "src/emulate/test/*.test.ts",
     "src/qa/test/*.test.ts",
+    "src/targets/test/*.test.ts",
   ],
 });
