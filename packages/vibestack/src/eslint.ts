@@ -1202,6 +1202,7 @@ const DEFAULT_IGNORES = [
 const STACK_REF = 'AGENTS.md, "The stack"'
 const WRITING_REF = 'AGENTS.md, "Writing code"'
 const TESTS_REF = 'AGENTS.md, "Tests"'
+const SECRET_NAME = /(?:SECRET|TOKEN|PASSWORD|PRIVATE|API_?KEY)/
 const BANNED_PACKAGES = ["redux", "react-redux", "zustand", "mobx", "jotai", "recoil", "valtio", "xstate", "vue", "svelte", "preact", "solid-js", "lit", "jest", "mocha", "ava"]
 const BANNED_SCOPES = ["reduxjs", "angular", "xstate", "vue", "sveltejs", "preact", "jest", "pulumi"]
 export const STACK_IMPORT_PATTERNS = [
@@ -1342,7 +1343,64 @@ function createCodePlugin(root: string) {
       }
     },
   }
-  return { rules: { comments: commentsRule, effects: effectsRule, tests: testsRule } }
+  const isEnv = (node: any): boolean => node?.type === "MemberExpression" && !node.computed && node.property?.name === "env"
+  const secretsRule = {
+    meta: { type: "problem" as const, schema: [] },
+    create(context: any) {
+      return {
+        MemberExpression(node: any) {
+          const name = node.computed ? undefined : node.property?.name
+          if (typeof name === "string" && /^VITE_/.test(name) && SECRET_NAME.test(name) && isEnv(node.object) && node.object.object?.type === "MetaProperty") {
+            context.report({ node: node.property, message: `A VITE_ variable is compiled into the page anyone can read: keep the secret on the server (${SECRETS_REF}).` })
+          }
+        },
+        LogicalExpression(node: any) {
+          const left = node.left
+          const name = left?.type === "MemberExpression" && !left.computed ? left.property?.name : undefined
+          const fallback = node.right
+          if ((node.operator === "??" || node.operator === "||") && typeof name === "string" && /(?:SECRET|PASSWORD|PRIVATE)/.test(name)
+            && (left.object?.type === "Identifier" ? left.object.name === "env" : isEnv(left.object))
+            && ((fallback?.type === "Literal" && typeof fallback.value === "string" && fallback.value !== "") || (fallback?.type === "TemplateLiteral" && fallback.quasis.some((q: any) => q.value.cooked))) ) {
+            context.report({ node: fallback, message: `No default for ${name}: a missing secret fails at startup instead of running with a known value (${SECRETS_REF}).` })
+          }
+        },
+      }
+    },
+  }
+  const named = (node: any, names: RegExp): boolean => node?.type === "Identifier" ? names.test(node.name)
+    : node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier" && /^(?:window|globalThis|self)$/.test(node.object.name) && names.test(node.property?.name)
+  const text = (node: any): string | undefined => node?.type === "Literal" && typeof node.value === "string" ? node.value
+    : node?.type === "TemplateLiteral" ? node.quasis.map((quasi: any) => quasi.value.cooked ?? "").join("") : undefined
+  const hazardsRule = {
+    meta: { type: "problem" as const, schema: [] },
+    create(context: any) {
+      return {
+        CallExpression(node: any) {
+          const callee = node.callee
+          if (callee?.type !== "MemberExpression" || callee.computed) return
+          const method = callee.property?.name
+          const [first, second, third] = node.arguments ?? []
+          if (method === "postMessage" && named(callee.object, /^(?:parent|opener|top)$/) && text(second) === "*") {
+            context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
+          }
+          if (method === "open" && named(callee.object, /^window$/) && (third === undefined || (text(third) !== undefined && !/noopener/.test(text(third)!)))) {
+            context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })
+          }
+          const sql = method === "prepare" || (method === "exec" && (callee.object?.type === "Identifier" ? callee.object.name === "sql" : callee.object?.property?.name === "sql"))
+          if (sql && first?.type === "TemplateLiteral" && first.expressions.length > 0) {
+            context.report({ node: first, message: "SQL built by interpolation runs what the value says: write ? placeholders and pass the values as bindings." })
+          }
+        },
+        ThrowStatement(node: any) {
+          const made = node.argument
+          if ((made?.type === "NewExpression" || made?.type === "CallExpression") && /\bnot (?:yet )?implemented\b/i.test(text(made.arguments?.[0]) ?? "")) {
+            context.report({ node, message: "A stub is left: implement it, or remove what calls it." })
+          }
+        },
+      }
+    },
+  }
+  return { rules: { comments: commentsRule, effects: effectsRule, tests: testsRule, secrets: secretsRule, hazards: hazardsRule } }
 }
 
 /** Whether an import names a copy of the machine runtime, under any extension it resolves by: the rules hold every spelling to them. */
@@ -1763,6 +1821,8 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
     "no-restricted-imports": ["error", { patterns: STACK_IMPORT_PATTERNS }],
     "no-regex-spaces": "off",
     "no-warning-comments": ["error", { terms: ["todo", "fixme", "legacy", "deprecated"], location: "anywhere" }],
+    "no-eval": "error",
+    "no-new-func": "error",
   }
   const generalEntry: FlatConfig = { files: CODE_FILES, rules: generalRules }
   if (plugins.boundaries) {
@@ -1804,10 +1864,15 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
     }))
   }
 
-  entries.push({
-    files: ["**/*.{schema,contract}.ts", "**/test/drivers/**", "**/*.vibe"],
-    rules: { "no-restricted-imports": ["error", { patterns: [...STACK_IMPORT_PATTERNS, { regex: "^react(?:-dom)?(?:/|$)", message: "Domain, contract, driver and shell code does not import React." }] }] },
-  })
+  const noReact = { regex: "^react(?:-dom)?(?:/|$)", message: "Domain, contract, driver and shell code does not import React." }
+  const noEmulator = { regex: "^vibestack/emulate(?:/|$)", message: `An emulator stands in for a service in tests and the project CLI; an application's src/ talks to the real service (${TESTS_REF}).` }
+  const shellFiles = ["**/*.{schema,contract}.ts", "**/test/drivers/**", "**/*.vibe"]
+  const appSource = ["apps/*/src/**", "**/apps/*/src/**"]
+  entries.push(
+    { files: shellFiles, rules: { "no-restricted-imports": ["error", { patterns: [...STACK_IMPORT_PATTERNS, noReact] }] } },
+    { files: appSource, ignores: shellFiles, rules: { "no-restricted-imports": ["error", { patterns: [...STACK_IMPORT_PATTERNS, noEmulator] }] } },
+    { files: appSource.flatMap((dir) => shellFiles.filter((glob) => !glob.includes("test/")).map((glob) => `${dir.slice(0, -2)}${glob}`)), rules: { "no-restricted-imports": ["error", { patterns: [...STACK_IMPORT_PATTERNS, noReact, noEmulator] }] } },
+  )
 
   if (plugins.react || plugins.reactHooks) {
     entries.push(...createReactEntries(plugins.react, plugins.reactHooks, untyped))
@@ -1869,7 +1934,7 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
       )
       entries.push({ files: ownVibe, languageOptions: { parser: createGuardedParser(vibeParser) } })
     }
-    entries.push({ files: own, plugins: { code: codePlugin }, rules: { "no-console": "error", "code/comments": ["error", { left: commented }], "code/effects": ["error", { left: scheduled }], "code/tests": "error" } })
+    entries.push({ files: own, plugins: { code: codePlugin }, rules: { "no-console": "error", "code/comments": ["error", { left: commented }], "code/effects": ["error", { left: scheduled }], "code/tests": "error", "code/secrets": "error", "code/hazards": "error" } })
     if (uiPackage) {
       entries.push({ files: [`${uiPackage}/src/components/**`], ignores: ["**/*.meta.tsx"], rules: { "code/comments": ["error", { jsdoc: true, left: commented }] } })
     }

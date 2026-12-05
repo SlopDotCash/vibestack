@@ -54,6 +54,9 @@ export const GITIGNORE_ENTRIES = [
   "node_modules/",
   ...TOOL_IGNORE_DIRS.map((dir) => `${dir}/`),
   "test/__traces__/",
+  ".env",
+  ".env.*",
+  "!.env.example",
   ...GENERATED_AGENT_IGNORES,
   `/${REGISTRY}*`,
 ];

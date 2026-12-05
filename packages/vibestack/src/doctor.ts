@@ -189,6 +189,42 @@ export function otherPackageManager(root: string): string | undefined {
   return typeof manager === "string" && !manager.startsWith("pnpm@") ? `package.json names ${manager} as its packageManager: the stack uses pnpm alone` : undefined;
 }
 
+/** Dependencies that replace a part of the stack, and what does that job in it. */
+const REPLACED = [
+  { name: /^(?:nx|lerna|@nx\/.+|@nrwl\/.+)$/, by: "Turborepo runs the tasks" },
+  { name: /^(?:jest|mocha|ava|@jest\/.+)$/, by: "Vitest runs the tests" },
+  { name: /^(?:@pulumi\/.+|cdktf|@cdktf\/.+|serverless)$/, by: "Alchemy deploys" },
+  { name: /^@cloudflare\/vite-plugin$/, by: "Alchemy runs Workers locally" },
+];
+/** The lowest major version of the stack's parts that a project may depend on. */
+const MAJORS: Record<string, number> = { tailwindcss: 4, alchemy: 2 };
+
+/** What in the project's package.json files replaces a part of the stack, or depends on an older major version of one. */
+export function stackProblems(root: string): string[] {
+  const workspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml")) ? fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8") : "";
+  const catalog = new Map([...(workspace.split(/^catalog:\s*$/m)[1]?.split(/^\S/m)[0] ?? "").matchAll(/^\s+["']?([^"'\s:]+)["']?:\s*["']?([^"'\s#]+)/gm)].map(([, name, version]) => [name!, version!]));
+  const manifests = ["package.json", ...["apps", "packages"].flatMap((dir) => fs.existsSync(path.join(root, dir)) ? fs.readdirSync(path.join(root, dir)).map((name) => path.join(dir, name, "package.json")) : [])];
+  return manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
+    let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
+    try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as typeof manifest; } catch { return []; }
+    const dependencies = Object.entries({ ...manifest.dependencies, ...manifest.devDependencies });
+    return [
+      ...dependencies.flatMap(([name]) => REPLACED.filter((part) => part.name.test(name)).map(({ by }) => `${file} depends on ${name}: ${by}`)),
+      ...dependencies.flatMap(([name, range]) => {
+        const version = range.startsWith("catalog:") ? catalog.get(name) : range;
+        const major = Number(/^\D*(\d+)/.exec(version ?? "")?.[1]);
+        return name in MAJORS && major < MAJORS[name]! ? [`${file} depends on ${name} ${version}: the stack uses version ${MAJORS[name]}`] : [];
+      }),
+      ...Object.entries(manifest.scripts ?? {}).filter(([, script]) => /\bwrangler\s+(?:deploy|publish)\b|\bterraform\s/.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
+    ];
+  });
+}
+
+function checkStack(root: string): DoctorCheck {
+  const problems = stackProblems(root);
+  return problems.length ? { name: "stack", status: "fail", detail: problems.join("; ") } : { name: "stack", status: "ok", detail: "no dependency replaces a part of the stack" };
+}
+
 async function checkPnpm(root: string): Promise<DoctorCheck> {
   const other = otherPackageManager(root);
   if (other) return { name: "pnpm", status: "fail", detail: other };
@@ -417,6 +453,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     solverCheck,
     quintCheck,
     chromiumCheck,
+    checkStack(root),
     checkSkillLinks(root),
     checkManifest(root),
     ...(alchemyCheck ? [alchemyCheck] : []),

@@ -69,6 +69,26 @@ export function shellWrites(command: string): string[] {
   });
 }
 
+/** The files a shell command line deletes: the operands of `rm`, `git rm` and `unlink`. */
+export function shellDeletes(command: string): string[] {
+  return command.split(/\|\||&&|[|;&\n]/).flatMap((segment) => {
+    const [verb, ...rest] = words(segment.trim());
+    const operands = verb === "git" && rest[0] === "rm" ? rest.slice(1) : verb === "rm" || verb === "unlink" ? rest : [];
+    return operands.filter((word) => !word.startsWith("-"));
+  });
+}
+
+/** Evidence a check recorded: a trace, a counterexample, a saved Bombadil run. */
+const EVIDENCE = /(?:^|[\\/])test[\\/](?:traces|counterexamples|__traces__)(?:[\\/]|$)/;
+const EVIDENCE_REASON = "Recorded traces, counterexamples and Bombadil runs are what a check found: fix the code or the rule instead, and change them only when the user asked or a check's message says to.";
+/** A test file or a directory of tests. */
+const TEST_FILE = /(?:^|[\\/])test(?:[\\/]|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|\.test\.vibe$/;
+const DELETE_TEST_REASON = "Deleting a test needs the user's word: say in your summary which test should go and why.";
+/** Where a temporary directory is: a worktree there disappears on reboot and outside every registry. */
+const TEMPORARY = /^(?:\/tmp|\/private\/(?:tmp|var\/folders)|\/var\/folders)(?:\/|$)/;
+const WORKTREE_ADD = /\bgit\s+(?:-C\s+\S+\s+)?worktree\s+add\b/;
+const REMOTE_OWNER = /\bvibestack-remote\s+(?:gc\b[^|;&]*--yes|destroy\b|setup\b|add\b|enable\b|disable\b)|\bvibestack\s+remote\s+setup\b/;
+
 const ACCEPT_UNPROVED = /\baccept\b[^|;&]*\bunproved\b/;
 
 /** The guard's decision on one tool call. */
@@ -80,12 +100,27 @@ export function decide(call: ToolCall): Verdict {
     if (/^(write|create|notebookedit)$/i.test(call.tool) && isNewDocument(file)) {
       return { kind: "deny", reason: "No new Markdown documents: put this in the spec, an existing document, a test or the tool's own output." };
     }
+    if (EVIDENCE.test(file) && fs.existsSync(file)) return { kind: "ask", reason: EVIDENCE_REASON };
   }
   if (call.command) {
     if (ACCEPT_UNPROVED.test(call.command)) return { kind: "ask", reason: "accept unproved lowers obligations from proved to simulated; run it only when the user asked." };
+    if (REMOTE_OWNER.test(call.command)) return { kind: "ask", reason: "Setting up remote boxes changes this machine, and gc --yes or destroy may delete another machine's live sandboxes: run it only when the user asked." };
+    const repository = projectOf(path.join(call.cwd, "-"));
+    const temporary = (target: string) => TEMPORARY.test(target) && !(repository && !path.relative(repository, target).startsWith(".."));
+    const temporaryWorktree = call.command.split(/\|\||&&|[|;&\n]/).some((segment) => WORKTREE_ADD.test(segment)
+      && words(segment.trim()).some((word) => /^\$\{?TMPDIR\b/.test(word) || (!word.startsWith("-") && temporary(path.resolve(call.cwd, word)))));
+    if (temporaryWorktree) return { kind: "deny", reason: "No worktree in a temporary directory: it vanishes on reboot and vibestack clean cannot find it. Put it in the repository's .worktrees/ (see the worktrees skill)." };
     for (const target of shellWrites(call.command)) {
       const owned = target && ownedReason(path.resolve(call.cwd, target));
       if (owned) return { kind: "deny", reason: `Not editable: ${owned}.` };
+      if (target && EVIDENCE.test(path.resolve(call.cwd, target))) return { kind: "ask", reason: EVIDENCE_REASON };
+    }
+    for (const target of shellDeletes(call.command)) {
+      const file = path.resolve(call.cwd, target);
+      if (EVIDENCE.test(file)) return { kind: "ask", reason: EVIDENCE_REASON };
+      const root = projectOf(file);
+      const inProject = root && path.relative(root, file);
+      if (inProject && !inProject.startsWith("..") && !inProject.split(path.sep).includes("node_modules") && TEST_FILE.test(inProject)) return { kind: "ask", reason: DELETE_TEST_REASON };
     }
   }
   return ALLOW;

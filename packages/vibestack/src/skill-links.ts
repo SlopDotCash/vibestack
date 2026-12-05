@@ -120,6 +120,11 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
       if (!availableDirectory(parent, warn)) continue;
       const destination = path.join(parent, "skills");
       if (fs.lstatSync(destination, { throwIfNoEntry: false })?.isDirectory()) {
+        for (const entry of fs.readdirSync(destination, { withFileTypes: true })) {
+          const link = path.join(destination, entry.name);
+          const target = entry.isSymbolicLink() ? path.resolve(destination, fs.readlinkSync(link)) : undefined;
+          if (target && path.dirname(target) === canonical && !fs.existsSync(target)) fs.unlinkSync(link);
+        }
         for (const name of skills) ensureLink(path.join(canonical, name), path.join(destination, name), "dir");
       } else ensureLink(canonical, destination, "dir");
       if (agent === ".claude" && fs.existsSync(settingsPath)) ensureLink(settingsPath, path.join(parent, "settings.json"), "file");
