@@ -1068,7 +1068,7 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
       if (!canSimulate(model)) continue;
       if (observe && !simulations.length) simulatedAll = observe("simulation");
       const simulated = simulation(memory, spec, specs, model, () => loadDomain(spec.name), seed).then((simulation) => {
-        if (simulation.said.some((result) => !result.ok)) proofWork.abort();
+        if (simulation.said.some((result) => !result.ok && result.stage === "sometimes")) proofWork.abort();
         return simulation;
       }, (error) => {
         proofWork.abort();
@@ -1104,6 +1104,7 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
     const end = simulatedAll;
     void Promise.allSettled(running).then(() => end(lastSimulation));
   }
+  let threw = false;
   try {
     // The typechecks and the proofs read only what generation wrote, so they run while the simulations do.
     // VibeLang's compiler checks `.vibe`, `.ts` and `.tsx` as one program.
@@ -1166,8 +1167,11 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
         if (fullRun && (memory.wrote || memory.fresh)) collectGarbage(memory);
       }
     }
+  } catch (error) {
+    threw = true;
+    throw error;
   } finally {
-    proofWork.abort();
+    if (threw) proofWork.abort();
     exploreWork.abort();
     await Promise.allSettled(running);
     if (!fullRun && memory.wrote) collectGarbage(memory, true);

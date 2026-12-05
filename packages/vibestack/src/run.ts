@@ -5,10 +5,10 @@ import fs from "node:fs";
 import type { Socket } from "node:net";
 import os, { availableParallelism } from "node:os";
 import path from "node:path";
-import { isPidAlive, lease, pidAlive, tryLock, writeWhole, type Lease } from "./memory.ts";
+import { isPidAlive, lease, tryLock, writeWhole, type Lease } from "./memory.ts";
 import type { Job, Said } from "./simulator.ts";
 
-export { isPidAlive, pidAlive, tryLock, writeWhole };
+export { isPidAlive, tryLock, writeWhole };
 
 // --- running tools -------------------------------------------------------------
 

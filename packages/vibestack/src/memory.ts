@@ -53,8 +53,6 @@ export function isPidAlive(pid: number): boolean {
   }
 }
 
-export const pidAlive = isPidAlive;
-
 /**
  * Take `file` as a lock held by this process, taking over one whose holder has ended; returns what releases it, or the
  * holder's process id when a running process holds it.

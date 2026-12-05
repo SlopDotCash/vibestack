@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { collectGarbage } from "../../cache.ts";
 import { dafnyFastStamps } from "../../gen-fast.ts";
 import { plain } from "../../gen/kinds.ts";
@@ -14,7 +14,6 @@ import {
   isPidAlive,
   limitedLevels,
   parseProcStatus,
-  pidAlive,
   sumOwed,
   treeRss,
   tryLock,
@@ -27,29 +26,22 @@ import { quoteCmdArg } from "../../run.ts";
 import { parseStamps } from "../../toolchain.ts";
 import { checkVerifiedSource } from "../../units.ts";
 
-const tempDirs: string[] = [];
-
-function makeTempDir(prefix = "vibestack-core-audit-"): string {
+function withTempDir<T>(prefix: string, run: (dir: string) => T): T {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
-  tempDirs.push(dir);
-  return dir;
+  try {
+    return run(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
-afterEach(() => {
-  while (tempDirs.length > 0) {
-    fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
-  }
-});
-
 describe("memory & process safety", () => {
-  it("rejects non-positive and non-integer PIDs in isPidAlive/pidAlive", () => {
+  it("rejects non-positive and non-integer PIDs in isPidAlive", () => {
     expect(isPidAlive(0)).toBe(false);
     expect(isPidAlive(-1)).toBe(false);
     expect(isPidAlive(Number.NaN)).toBe(false);
     expect(isPidAlive(1.5)).toBe(false);
     expect(isPidAlive(process.pid)).toBe(true);
-    expect(pidAlive(process.pid)).toBe(true);
-    expect(pidAlive(0)).toBe(false);
   });
 
   it("normalizes cgroup root trailing slash in limitedLevels", () => {
@@ -104,24 +96,25 @@ describe("memory & process safety", () => {
   });
 
   it("writes files atomically via writeWhole with mode and recovers stale/corrupt locks", () => {
-    const dir = makeTempDir("vibestack-lock-");
-    const target = path.join(dir, "nested", "data.json");
-    writeWhole(target, "hello", { mode: 0o600 });
-    expect(fs.readFileSync(target, "utf8")).toBe("hello");
-    if (process.platform !== "win32") {
-      expect(fs.statSync(target).mode & 0o777).toBe(0o600);
-    }
+    withTempDir("vibestack-lock-", (dir) => {
+      const target = path.join(dir, "nested", "data.json");
+      writeWhole(target, "hello", { mode: 0o600 });
+      expect(fs.readFileSync(target, "utf8")).toBe("hello");
+      if (process.platform !== "win32") {
+        expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+      }
 
-    const lockFile = path.join(dir, "test.lock");
-    fs.writeFileSync(lockFile, "not-a-pid\n");
-    expect(typeof tryLock(lockFile)).toBe("number");
-    const staleAt = new Date(Date.now() - 5_000);
-    fs.utimesSync(lockFile, staleAt, staleAt);
-    const held = tryLock(lockFile);
-    expect(typeof held).toBe("function");
-    expect(tryLock(lockFile)).toBe(process.pid);
-    (held as () => void)();
-    expect(fs.existsSync(lockFile)).toBe(false);
+      const lockFile = path.join(dir, "test.lock");
+      fs.writeFileSync(lockFile, "not-a-pid\n");
+      expect(typeof tryLock(lockFile)).toBe("number");
+      const staleAt = new Date(Date.now() - 5_000);
+      fs.utimesSync(lockFile, staleAt, staleAt);
+      const held = tryLock(lockFile);
+      expect(typeof held).toBe("function");
+      expect(tryLock(lockFile)).toBe(process.pid);
+      (held as () => void)();
+      expect(fs.existsSync(lockFile)).toBe(false);
+    });
   });
 });
 
@@ -281,57 +274,59 @@ describe("installed, toolchain, gen-fast, and cache fixes", () => {
   });
 
   it("preserves fresh transient .tmp/.seed files in collectGarbage and prunes stale ones", () => {
-    const root = makeTempDir("vibestack-gc-");
-    const cacheDir = path.join(root, ".spec-cache");
-    const sharedProofDir = path.join(root, "gen", "proof", ".shared");
-    fs.mkdirSync(cacheDir, { recursive: true });
-    fs.mkdirSync(sharedProofDir, { recursive: true });
+    withTempDir("vibestack-gc-", (root) => {
+      const cacheDir = path.join(root, ".spec-cache");
+      const sharedProofDir = path.join(root, "gen", "proof", ".shared");
+      fs.mkdirSync(cacheDir, { recursive: true });
+      fs.mkdirSync(sharedProofDir, { recursive: true });
 
-    const freshTmp = path.join(cacheDir, "prove-abc.json.zst.123.tmp");
-    const freshSeed = path.join(cacheDir, "prove-abc.json.zst.123.seed");
-    const staleTmp = path.join(cacheDir, "old.tmp");
-    const stray = path.join(cacheDir, "stray.json");
-    const staleDoo = path.join(sharedProofDir, "proof-lib-old.doo");
-    const freshDoo = path.join(sharedProofDir, "proof-lib-new.doo");
+      const freshTmp = path.join(cacheDir, "prove-abc.json.zst.123.tmp");
+      const freshSeed = path.join(cacheDir, "prove-abc.json.zst.123.seed");
+      const staleTmp = path.join(cacheDir, "old.tmp");
+      const stray = path.join(cacheDir, "stray.json");
+      const staleDoo = path.join(sharedProofDir, "proof-lib-old.doo");
+      const freshDoo = path.join(sharedProofDir, "proof-lib-new.doo");
 
-    for (const f of [freshTmp, freshSeed, staleTmp, stray, staleDoo, freshDoo]) fs.writeFileSync(f, "x");
-    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
-    const fortyDaysAgo = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
-    fs.utimesSync(staleTmp, fiveMinAgo, fiveMinAgo);
-    fs.utimesSync(staleDoo, fortyDaysAgo, fortyDaysAgo);
+      for (const f of [freshTmp, freshSeed, staleTmp, stray, staleDoo, freshDoo]) fs.writeFileSync(f, "x");
+      const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+      const fortyDaysAgo = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+      fs.utimesSync(staleTmp, fiveMinAgo, fiveMinAgo);
+      fs.utimesSync(staleDoo, fortyDaysAgo, fortyDaysAgo);
 
-    collectGarbage({ root, fresh: false, used: new Set() });
+      collectGarbage({ root, fresh: false, used: new Set() });
 
-    expect(fs.existsSync(freshTmp)).toBe(true);
-    expect(fs.existsSync(freshSeed)).toBe(true);
-    expect(fs.existsSync(staleTmp)).toBe(false);
-    expect(fs.existsSync(stray)).toBe(false);
-    expect(fs.existsSync(staleDoo)).toBe(false);
-    expect(fs.existsSync(freshDoo)).toBe(true);
+      expect(fs.existsSync(freshTmp)).toBe(true);
+      expect(fs.existsSync(freshSeed)).toBe(true);
+      expect(fs.existsSync(staleTmp)).toBe(false);
+      expect(fs.existsSync(stray)).toBe(false);
+      expect(fs.existsSync(staleDoo)).toBe(false);
+      expect(fs.existsSync(freshDoo)).toBe(true);
+    });
   });
 
   it("discovers versioned bundled Z3 in dafnyFastStamps", () => {
-    const xdg = makeTempDir("vibestack-dafny-");
-    const dir = path.join(xdg, "vibestack", "dafny", "4.11");
-    const dafnyExe = path.join(dir, process.platform === "win32" ? "dafny.exe" : "dafny");
-    const z3Dir = path.join(dir, "z3", "bin");
-    fs.mkdirSync(z3Dir, { recursive: true });
-    fs.writeFileSync(dafnyExe, "#!/bin/sh\n");
-    fs.chmodSync(dafnyExe, 0o755);
-    const z3Ver = path.join(z3Dir, process.platform === "win32" ? "z3-4.12.1.exe" : "z3-4.12.1");
-    fs.writeFileSync(z3Ver, "#!/bin/sh\n");
-    fs.chmodSync(z3Ver, 0o755);
+    withTempDir("vibestack-dafny-", (xdg) => {
+      const dir = path.join(xdg, "vibestack", "dafny", "4.11");
+      const dafnyExe = path.join(dir, process.platform === "win32" ? "dafny.exe" : "dafny");
+      const z3Dir = path.join(dir, "z3", "bin");
+      fs.mkdirSync(z3Dir, { recursive: true });
+      fs.writeFileSync(dafnyExe, "#!/bin/sh\n");
+      fs.chmodSync(dafnyExe, 0o755);
+      const z3Ver = path.join(z3Dir, process.platform === "win32" ? "z3-4.12.1.exe" : "z3-4.12.1");
+      fs.writeFileSync(z3Ver, "#!/bin/sh\n");
+      fs.chmodSync(z3Ver, 0o755);
 
-    const prevXdg = process.env.XDG_CACHE_HOME;
-    process.env.XDG_CACHE_HOME = xdg;
-    try {
-      const stamps = dafnyFastStamps(dir);
-      const z3Entry = stamps.find(([k]) => k === "dafny:z3");
-      expect(z3Entry?.[1]).toContain(z3Ver);
-    } finally {
-      if (prevXdg === undefined) delete process.env.XDG_CACHE_HOME;
-      else process.env.XDG_CACHE_HOME = prevXdg;
-    }
+      const prevXdg = process.env.XDG_CACHE_HOME;
+      process.env.XDG_CACHE_HOME = xdg;
+      try {
+        const stamps = dafnyFastStamps(dir);
+        const z3Entry = stamps.find(([k]) => k === "dafny:z3");
+        expect(z3Entry?.[1]).toContain(z3Ver);
+      } finally {
+        if (prevXdg === undefined) delete process.env.XDG_CACHE_HOME;
+        else process.env.XDG_CACHE_HOME = prevXdg;
+      }
+    });
   });
 });
 

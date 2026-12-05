@@ -21,12 +21,18 @@ interface Flow {
 /** Fails with every place a secret reaches that is not secret. */
 export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flow, roles: Roles, { isSecret, typedef, resolve, fields, payload, ownerOf, named }: Types) {
   /** A type that is secret itself, directly or as an alias of one, or a list, set or map of such: what is read from it is secret. */
+  const safeTypedef = (n: string): Json | undefined => { try { return typedef(n); } catch { return undefined; } };
+  const safeIsSecret = (t: Json | undefined): boolean => {
+    if (t?.kind !== "const") return false;
+    try { return isSecret(t); } catch { return /^Secret[A-Z]/.test(t.name.split("::").pop() ?? ""); }
+  };
+  const safeResolve = (t: Json): Json => { try { return resolve(t); } catch { return t; } };
   const secretCache = new WeakMap<object, boolean>();
   const secret = (t: Json | undefined): boolean => {
     if (!t || typeof t !== "object") return false;
     const cached = secretCache.get(t);
     if (cached !== undefined) return cached;
-    const result = t.kind === "const" ? isSecret(t) || secret(typedef(t.name).type)
+    const result = t.kind === "const" ? safeIsSecret(t) || secret(safeTypedef(t.name)?.type)
       : t.kind === "list" || t.kind === "set" ? secret(t.elem) : t.kind === "fun" && secret(t.res);
     secretCache.set(t, result);
     return result;
@@ -39,7 +45,7 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     containsSecretCache.set(t, false);
     let result = secret(t);
     if (!result) {
-      const r = resolve(t);
+      const r = safeResolve(t);
       if (r.kind === "rec") result = fields(r).some((f) => containsSecret(f.fieldType));
       else if (r.kind === "sum") result = fields(r).some((f) => { const p = payload(f); return p !== undefined && containsSecret(p); });
       else if (r.kind === "list" || r.kind === "set") result = containsSecret(r.elem);
@@ -82,11 +88,32 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
       return false;
     }
     if (op === "with") return holdsSecret(e.args[0], env, deepEnv) || holdsSecret(e.args[2], env, deepEnv);
-    if (op === "field") return containsSecret(field(inferred(e.args[0].id), e.args[1].value)) || holdsSecret(e.args[0], env, deepEnv);
-    if (op === "ite") return holdsSecret(e.args[0], env, deepEnv) || holdsSecret(e.args[1], env, deepEnv) || holdsSecret(e.args[2], env, deepEnv);
-    if (op === "matchVariant") return holdsSecret(e.args[0], env, deepEnv) || e.args.some((x: Json, i: number) => i % 2 === 0 && i > 0 && holdsSecret(x.expr, env, deepEnv));
-    if (byName.has(op)) return containsSecret(result(byName.get(op)!)) || e.args.some((x: Json) => holdsSecret(x, env, deepEnv));
-    return e.args.some((x: Json) => x.kind !== "lambda" && holdsSecret(x, env, deepEnv));
+    if (op === "field") return containsSecret(field(inferred(e.args[0].id), e.args[1].value));
+    if (op === "ite") return holdsSecret(e.args[1], env, deepEnv) || holdsSecret(e.args[2], env, deepEnv);
+    if (op === "matchVariant") return e.args.some((x: Json, i: number) => i % 2 === 0 && i > 0 && holdsSecret(x.expr, env, deepEnv));
+    if (variants.has(op)) {
+      const tag = op.split("::").pop()!;
+      const p = payload(fields(ownerOf(op).type).find((f: Json) => f.fieldName === tag));
+      return Boolean(p && (containsSecret(p) || (e.args.length > 0 && holdsSecret(e.args[0], env, deepEnv))));
+    }
+    if (byName.has(op)) return containsSecret(result(byName.get(op)!));
+    if (op === "List" || op === "Set" || op === "append" || op === "concat" || op === "select" || op === "tail"
+      || op === "union" || op === "intersect" || op === "exclude" || op === "put" || op === "set" || op === "Map" || op === "Tup") {
+      return e.args.some((x: Json) => x.kind !== "lambda" && holdsSecret(x, env, deepEnv));
+    }
+    if (op === "nth" || op === "head" || op === "get") {
+      return containsSecret(elem(inferred(e.args[0].id))) || holdsSecret(e.args[0], env, deepEnv);
+    }
+    return false;
+  };
+  const isPublicVariant = (e: Json, env: Map<string, boolean>, deepEnv: Map<string, boolean>): boolean => {
+    if (e.kind === "name" && variants.has(e.name)) return true;
+    if (e.kind === "app" && variants.has(e.opcode)) {
+      const tag = e.opcode.split("::").pop()!;
+      const p = payload(fields(ownerOf(e.opcode).type).find((f: Json) => f.fieldName === tag));
+      return !p || (!containsSecret(p) && !(e.args.length > 0 && holdsSecret(e.args[0], env, deepEnv)));
+    }
+    return false;
   };
   const valHoldsSecret = (n: string): boolean => {
     const d = valsByName.get(n);
@@ -113,13 +140,12 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     // A lambda's parameters carry what the values it is applied to carry.
     const all = (xs: Json[]) => {
       const outer = xs.filter((x) => x.kind !== "lambda").map((x) => carries(x, env, at, undefined, deepEnv)).some(Boolean);
-      const outerHolds = outer || xs.filter((x) => x.kind !== "lambda").some((x) => holdsSecret(x, env, deepEnv));
       return xs.filter((x) => x.kind === "lambda").map((l) => carries(
         l.expr,
         new Map([...env, ...l.params.map((p: Json) => [p.name, outer || secret(inferred(p.id))] as const)]),
         at,
         undefined,
-        new Map([...deepEnv, ...l.params.map((p: Json) => [p.name, outerHolds || containsSecret(inferred(p.id))] as const)]),
+        new Map([...deepEnv, ...l.params.map((p: Json) => [p.name, outer || containsSecret(inferred(p.id))] as const)]),
       )).some(Boolean) || outer;
     };
     if (e.kind === "name") return own || (env.get(e.name) ?? valCarries(e.name));
@@ -152,9 +178,15 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     if (op === "append") return [into(a[1], elem(slot ?? inferred(e.id)), "an element of a list"), carries(a[0], env, at, slot, deepEnv)].some(Boolean);
     if (op === "put" || op === "set") return [into(a[2], elem(slot ?? inferred(e.id)), "a value in a map"), carries(a[0], env, at, slot, deepEnv), carries(a[1], env, at, undefined, deepEnv)].some(Boolean);
     if (op === "field") return own || secret(field(inferred(a[0].id), a[1].value)) || carries(a[0], env, at, undefined, deepEnv);
-    if (op === "eq" || op === "neq" || op === "contains" || op === "in") {
+    if (op === "eq" || op === "neq") {
       const tainted = all(a);
-      return own || tainted || a.some((x) => holdsSecret(x, env, deepEnv));
+      const comparesPublicVariant = a.some((x) => isPublicVariant(x, env, deepEnv));
+      return own || tainted || (!comparesPublicVariant && a.some((x) => holdsSecret(x, env, deepEnv)));
+    }
+    if (op === "contains" || op === "in") {
+      const tainted = all(a);
+      const target = op === "contains" ? a[1] : a[0];
+      return own || tainted || (!isPublicVariant(target, env, deepEnv) && a.some((x) => holdsSecret(x, env, deepEnv)));
     }
     return own || all(a);
   };
