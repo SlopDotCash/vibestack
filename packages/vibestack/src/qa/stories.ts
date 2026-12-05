@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadConfig } from "../config.ts";
+import { readPnpmWorkspaceDirs } from "../emulate/registry.ts";
 import { heading, isKind, isStd, readSpecs, specFiles, type Rule, type Spec } from "../parse.ts";
 import { citations, codeDirs, isTestFile, owner, workspacePackages, type Citation } from "../util.ts";
+
+export { readPnpmWorkspaceDirs };
 
 export type StoryCoverage = "covered" | "uncovered";
 
@@ -58,7 +61,12 @@ export function slugifyStory(specFile: string, title: string): string {
   return [left, right].filter(Boolean).join("--") || "story";
 }
 
-function stripLeadingCodeDir(file: string): string {
+function stripLeadingCodeDir(file: string, knownDirs?: readonly string[]): string {
+  if (knownDirs?.length) {
+    for (const dir of knownDirs) {
+      if (dir && file.startsWith(dir)) return file.slice(dir.length);
+    }
+  }
   return file.replace(/^(?:(?:apps|packages)\/[^/]+\/)/, "");
 }
 
@@ -66,10 +74,10 @@ function isQaPath(file: string): boolean {
   return QA_FILE_PATTERN.test(file);
 }
 
-function isRunnableTestPath(file: string): boolean {
-  const local = stripLeadingCodeDir(file);
-  if (isTestFile(local)) return true;
+function isRunnableTestPath(file: string, knownDirs?: readonly string[]): boolean {
   if (/(?:^|\/)test\/drivers\//.test(file)) return false;
+  const local = stripLeadingCodeDir(file, knownDirs);
+  if (isTestFile(local)) return true;
   return TEST_FILE_PATTERN.test(local);
 }
 
@@ -79,15 +87,32 @@ export function discoverCodeDirs(root: string): string[] {
   const specDir = loadConfig(resolvedRoot).spec.dir;
   const dirs = new Set<string>(codeDirs(resolvedRoot));
 
+  const tryAddDir = (directory: string) => {
+    let real: string;
+    try {
+      real = fs.realpathSync(directory);
+    } catch {
+      return;
+    }
+    const rel = path.relative(resolvedRoot, real).split(path.sep).join("/");
+    if (!rel || rel === "." || rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return;
+    if (fs.existsSync(path.join(real, specDir))) return;
+    dirs.add(`${rel}/`);
+  };
+
   try {
     for (const { directory } of workspacePackages(resolvedRoot)) {
-      const rel = path.relative(resolvedRoot, directory).split(path.sep).join("/");
-      if (!rel || rel === "." || rel.startsWith("..") || path.isAbsolute(rel)) continue;
-      if (fs.existsSync(path.join(directory, specDir))) continue;
-      dirs.add(`${rel}/`);
+      tryAddDir(directory);
     }
   } catch {
     // Missing or unreadable workspace package manifests fall back to standard codeDirs.
+  }
+
+  for (const rel of readPnpmWorkspaceDirs(resolvedRoot) ?? []) {
+    const abs = path.join(resolvedRoot, rel);
+    if (fs.existsSync(path.join(abs, "package.json"))) {
+      tryAddDir(abs);
+    }
   }
 
   return [...dirs].sort();
@@ -141,7 +166,7 @@ export function extractStoriesFromSpecs(root: string, specs: readonly Spec[]): Q
   if (!specs.length) return [];
   const orderedSpecs = [...specs].sort((a, b) => a.file.localeCompare(b.file));
   const byName = new Map(orderedSpecs.map((spec) => [spec.name, spec]));
-  const usedSlugs = new Map<string, number>();
+  const emittedSlugs = new Set<string>();
   const stories: QaStorySpecBase[] = [];
 
   for (const spec of orderedSpecs) {
@@ -154,9 +179,13 @@ export function extractStoriesFromSpecs(root: string, specs: readonly Spec[]): Q
       const storyRules = spec.rules.filter((rule) => rule.story === story.title);
 
       const baseSlug = slugifyStory(spec.file, story.title);
-      const count = usedSlugs.get(baseSlug) ?? 0;
-      usedSlugs.set(baseSlug, count + 1);
-      const slug = count === 0 ? baseSlug : `${baseSlug}-${count + 1}`;
+      let slug = baseSlug;
+      if (emittedSlugs.has(slug)) {
+        let suffix = 2;
+        while (emittedSlugs.has(`${baseSlug}-${suffix}`)) suffix += 1;
+        slug = `${baseSlug}-${suffix}`;
+      }
+      emittedSlugs.add(slug);
 
       stories.push({
         id: `${spec.file}, "${story.title}"`,
@@ -180,8 +209,12 @@ export function extractStoriesFromSpecs(root: string, specs: readonly Spec[]): Q
 export function attachCitationsToStories(
   baseStories: readonly QaStorySpecBase[],
   rows: readonly Citation[],
+  knownCodeDirs?: readonly string[],
 ): QaStory[] {
   const citedByTarget = indexCitations(rows);
+  const sortedDirs = knownCodeDirs?.length
+    ? [...knownCodeDirs].filter(Boolean).sort((a, b) => b.length - a.length)
+    : undefined;
   return baseStories.map((story) => {
     const citingFiles = new Set<string>();
     const collect = (targetHeading: string) => {
@@ -197,7 +230,7 @@ export function attachCitationsToStories(
 
     for (const file of [...citingFiles].sort()) {
       const qa = isQaPath(file);
-      const test = isRunnableTestPath(file);
+      const test = isRunnableTestPath(file, sortedDirs);
       if (qa) qaFiles.push(file);
       if (test) testFiles.push(file);
       if (!qa && !test) srcFiles.push(file);
@@ -222,8 +255,9 @@ export function discoverStories(root: string, options: DiscoverStoriesOptions = 
   const specs = options.specs ?? (specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : []);
   if (!specs.length) return [];
   const baseStories = extractStoriesFromSpecs(resolvedRoot, specs);
-  const rows = options.citations ?? citations(resolvedRoot, discoverCodeDirs(resolvedRoot));
-  return attachCitationsToStories(baseStories, rows);
+  const dirs = discoverCodeDirs(resolvedRoot);
+  const rows = options.citations ?? citations(resolvedRoot, dirs);
+  return attachCitationsToStories(baseStories, rows, dirs);
 }
 
 /** Match stories by exact `id`, `slug`, `title`, or case-insensitive substring query. */

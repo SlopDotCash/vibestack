@@ -40,7 +40,8 @@ const entries = (route: unknown): string[] => typeof route === "string" ? [route
 /** Whether every entry of a workspace package, but its static assets, is JavaScript built into its `dist/`. */
 const built = (directory: string) => {
   const pkg = manifest(directory);
-  return entries(pkg.exports ?? [pkg.main ?? "index.js", pkg.module]).every((file) => /^(?:\.\/)?dist\/.*\.[cm]?js$|\.(?!(?:[cm]?[jt]sx?|vibex?)$)\w+$/.test(file));
+  const files = entries(pkg.exports ?? [pkg.main ?? "index.js", pkg.module]);
+  return files.length > 0 && files.every((file) => /^(?:\.\/)?dist\/.*\.[cm]?js$|\.(?!(?:[cm]?[jt]sx?|vibex?)$)\w+$/.test(file));
 };
 
 /**

@@ -14,10 +14,11 @@ import {
   type MachineConfig, type Worktree,
 } from "./machine.ts";
 import type { JobListing } from "./job.ts";
+import { appendJsonlRotated } from "./lock.ts";
 import { BOX_NODE, boxRequirements, isOutput, requirementsFor, returnsToLaptop, type RemoteProject, type Requirements } from "./project.ts";
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
-import { applyDelta, diffTrees, git, snapshot, type Snapshot } from "./tree.ts";
+import { applyDelta, diffTrees, git, safePath, snapshot, type Snapshot } from "./tree.ts";
 import { decodeFromBox, encode, isJobKey, lineReader, PING_MS, type FromBox, type JobKey, type JobPhase, type Link, type RunRecord, type RunRequest, type ToBox } from "./wire.ts";
 
 export interface Invocation {
@@ -125,10 +126,20 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean, ke
 /** A gzipped tar stream of [source file or contents, name-in-archive] pairs, built with the system tar. */
 function tarFiles(entries: readonly (readonly [string | Buffer, string])[]): Promise<Buffer> {
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-"));
-  for (const [source, name] of entries) {
-    fs.mkdirSync(path.dirname(path.join(staging, name)), { recursive: true });
-    if (typeof source === "string") fs.copyFileSync(source, path.join(staging, name));
-    else fs.writeFileSync(path.join(staging, name), source, { mode: 0o600 });
+  const resolvedStaging = path.resolve(staging);
+  try {
+    for (const [source, rawName] of entries) {
+      const name = rawName.replaceAll("\\", "/");
+      if (!safePath(name)) throw new Error(`refusing to pack unsafe path ${JSON.stringify(rawName)}`);
+      const dest = path.resolve(resolvedStaging, name);
+      if (!dest.startsWith(resolvedStaging + path.sep)) throw new Error(`refusing to pack path outside staging: ${JSON.stringify(rawName)}`);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      if (typeof source === "string") fs.copyFileSync(source, dest);
+      else fs.writeFileSync(dest, source, { mode: 0o600 });
+    }
+  } catch (error) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    return Promise.reject(error);
   }
   return new Promise((resolve, reject) => {
     execFile("tar", ["-cz", "-C", staging, "--no-xattrs", "."], { encoding: "buffer", maxBuffer: 1 << 28, env: { ...process.env, COPYFILE_DISABLE: "1" } }, (error, stdout) => {
@@ -529,6 +540,60 @@ export class Outage {
   get length() { return ago(this.began ?? awake(), awake()); }
 }
 
+const OUTBOX_HIGH_WATER = 8 * 1024 * 1024;
+const OUTBOX_LOW_WATER = 4 * 1024 * 1024;
+
+function createOutbox(getLink: () => ChildProcess | null, input: Input | null) {
+  let entries: { n: number; line: string; bytes: number }[] = [];
+  let outboxBytes = 0;
+  let linkPaused = false;
+  let stdinBackpressured = false;
+  let sentN = 0;
+  const updateStdinFlow = () => {
+    if (!input || input.ended) return;
+    const congested = linkPaused || outboxBytes >= OUTBOX_HIGH_WATER;
+    if (congested && !stdinBackpressured) {
+      stdinBackpressured = true;
+      process.stdin.pause();
+    } else if (!linkPaused && outboxBytes <= OUTBOX_LOW_WATER && stdinBackpressured) {
+      stdinBackpressured = false;
+      process.stdin.resume();
+    }
+  };
+  const writeLink = (line: string) => {
+    const activeLink = getLink();
+    if (!activeLink || activeLink.stdin!.destroyed || !activeLink.stdin!.writable) return;
+    if (!activeLink.stdin!.write(line) && !linkPaused) {
+      linkPaused = true;
+      updateStdinFlow();
+      activeLink.stdin!.once("drain", () => {
+        if (getLink() !== activeLink) return;
+        linkPaused = false;
+        updateStdinFlow();
+      });
+    }
+  };
+  return {
+    writeLink,
+    toBox(frame: ToBox) {
+      if (frame.t !== "stdin") debug(`→ ${frame.t}`);
+      const line = encode(frame, ++sentN);
+      const bytes = Buffer.byteLength(line);
+      entries.push({ n: sentN, line, bytes });
+      outboxBytes += bytes;
+      writeLink(line);
+      updateStdinFlow();
+    },
+    ack(n: number) {
+      entries = entries.filter((entry) => entry.n > n);
+      outboxBytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+      updateStdinFlow();
+    },
+    replay() { for (const entry of entries) writeLink(entry.line); },
+    linkClosed() { linkPaused = false; },
+  };
+}
+
 /**
  * One run, over as many ssh links as it takes. Frames to the box are numbered
  * and kept until it acknowledges them; a new link says which box frame it saw
@@ -553,9 +618,6 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   let work = Promise.resolve();
   const queue = (task: () => Promise<void>) => { work = work.then(task).catch((error: unknown) => note(String((error as Error).message))); };
 
-  let outbox: { n: number; line: string }[] = [];
-  let sentN = 0;
-  /** The last box frame handled. */
   let seen = 0;
   /** The box has acknowledged this run at least once. */
   let welcomed = false;
@@ -565,15 +627,8 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   let trimmed = false;
   let link: ChildProcess | null = null;
   let acked = 0;
-  const writeLink = (line: string) => {
-    if (link && !link.stdin!.destroyed && link.stdin!.writable) link.stdin!.write(line);
-  };
-  const toBox = (frame: ToBox) => {
-    if (frame.t !== "stdin") debug(`→ ${frame.t}`);
-    const line = encode(frame, ++sentN);
-    outbox.push({ n: sentN, line });
-    writeLink(line);
-  };
+  const sender = createOutbox(() => link, input);
+  const { writeLink, toBox } = sender;
   let byeSent = false;
   const bye = () => { if (!byeSent) { byeSent = true; toBox({ t: "bye" }); } };
   let leaving: "cancel" | "detach" | null = null;
@@ -646,7 +701,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
     let gone: Gone | null = null, left: number | null = null, down: string | null = null;
     let ping: NodeJS.Timeout | null = null;
     writeLink(encode(tail !== undefined && !welcomed ? { t: "hello", seen, client, tail } : { t: "hello", seen, client }));
-    for (const entry of outbox) writeLink(entry.line);
+    sender.replay();
     ssh.stdout.on("data", lineReader((line) => {
       let message: ReturnType<typeof decodeFromBox>;
       try { message = decodeFromBox(line); } catch { process.stderr.write(line + "\n"); return; }
@@ -682,7 +737,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
             attached ??= "preparing";
           }
           if (message.run !== runId) { gone = { t: "gone", why: "unknown" }; ssh.kill(); return; }
-          outbox = outbox.filter((entry) => entry.n > message.n);
+          sender.ack(message.n);
           if (linked) return;
           linked = true;
           acked = seen;
@@ -699,7 +754,7 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
     ssh.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
     ssh.on("close", (code) => {
       if (ping) clearInterval(ping);
-      if (link === ssh) link = null;
+      if (link === ssh) { link = null; sender.linkClosed(); }
       resolve({ code: code ?? 255, stderr, gone, left, down, sawLine });
     });
   });
@@ -822,23 +877,9 @@ async function attempt({ worktree, agent, box: firstBox, needs, argv, target, sn
   return { kind: "done", code: 1 };
 }
 
-const MAX_LOCAL_RUNS_LOG_BYTES = 5 * 1024 * 1024;
-const KEEP_LOCAL_RUNS_LOG_LINES = 5000;
 async function appendRun(record: RunRecord, box: Box, worktree: Worktree) {
   const file = path.join(ensureDir(cacheDir()), "runs.jsonl");
-  const line = JSON.stringify({ ...record, box: box.name, repo: worktree.repoKey }) + "\n";
-  fs.appendFileSync(file, line);
-  try {
-    if (fs.statSync(file).size <= MAX_LOCAL_RUNS_LOG_BYTES) return;
-    await withLocalLock("runs-log", () => {
-      if (fs.statSync(file).size <= MAX_LOCAL_RUNS_LOG_BYTES) return;
-      const lines = fs.readFileSync(file, "utf8").trimEnd().split("\n");
-      const kept = lines.slice(-KEEP_LOCAL_RUNS_LOG_LINES).join("\n") + "\n";
-      const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-      fs.writeFileSync(tmp, kept);
-      fs.renameSync(tmp, file);
-    });
-  } catch { /* best-effort rotation */ }
+  await appendJsonlRotated(file, { ...record, box: box.name, repo: worktree.repoKey }, path.join(cacheDir(), "locks", "runs-log"));
 }
 
 function explain(record: RunRecord) {
@@ -964,9 +1005,9 @@ export async function runRemote(inv: Invocation): Promise<number> {
   void provider.keepAlive(box, want).catch(() => undefined);
   try {
     await installAgent(box, machine, false, keptBy(provider, inv.worktree), files, agent);
-  } catch (error) {
+  } catch {
     box = await provider.recover(want, box).catch(() => box);
-    try { await installAgent(box, machine, true, keptBy(provider, inv.worktree), files, agent); } catch { return unavailable(inv, (error as Error).message); }
+    try { await installAgent(box, machine, true, keptBy(provider, inv.worktree), files, agent); } catch (retryError) { return unavailable(inv, (retryError as Error).message); }
   }
   debug("agent ready");
   // stdin: piped input reaches the command; a terminal's stays here.
@@ -1097,8 +1138,15 @@ async function existingBox(worktree: Worktree, resume: boolean) {
  */
 async function onBox(worktree: Worktree, args: readonly string[] | ((box: Box) => readonly string[]), options: { resume?: boolean; input?: string; timeoutMs?: number } = {}) {
   const found = await existingBox(worktree, options.resume ?? false);
-  await installAgent(found.box, found.machine, false, keptBy(found.provider, worktree));
-  const result = await sshRun(found.box.ssh, agentCommand(agentDigest(agentFiles()), typeof args === "function" ? args(found.box) : args), { input: options.input, timeoutMs: options.timeoutMs ?? 60_000 });
+  const files = agentFiles();
+  const agent = agentDigest(files);
+  const runOnce = () => sshRun(found.box.ssh, agentCommand(agent, typeof args === "function" ? args(found.box) : args), { input: options.input, timeoutMs: options.timeoutMs ?? 60_000 });
+  await installAgent(found.box, found.machine, false, keptBy(found.provider, worktree), files, agent);
+  let result = await runOnce();
+  if (result.code !== 0 && (result.code === 127 || /No such file or directory|Cannot find module|MODULE_NOT_FOUND/.test(result.stderr))) {
+    await installAgent(found.box, found.machine, true, keptBy(found.provider, worktree), files, agent);
+    result = await runOnce();
+  }
   if (result.code !== 0) throw new Error(`the box agent failed: ${result.stderr.trim().split("\n").at(-1) ?? `exit ${result.code}`}`);
   return { ...found, stdout: result.stdout.toString() };
 }
@@ -1150,8 +1198,11 @@ export async function attachJob(worktree: Worktree, job: JobListing, tail: numbe
     recover: async (failed) => (box = await provider.recover(want, failed)),
   });
   let result = await follow();
-  if (result.kind === "down") {
-    box = await wake(provider, want, box, result.detail);
+  const tried = new Set<Attempt["kind"]>();
+  while ((result.kind === "down" || result.kind === "no-agent") && !tried.has(result.kind)) {
+    tried.add(result.kind);
+    if (result.kind === "down") box = await wake(provider, want, box, result.detail);
+    await installAgent(box, machine, result.kind === "no-agent", keptBy(provider, worktree));
     result = await follow();
   }
   if (result.kind === "done") return result.code;

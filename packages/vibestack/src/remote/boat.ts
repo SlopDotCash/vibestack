@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { imageOf, recordImage } from "./image.ts";
 import { BOAT_ON } from "./job.ts";
+import { writeAtomically } from "./lock.ts";
 import { BOAT_TYPES, cacheDir, ensureDir, loadMachine, readState, withLocalLock, writeState, type BoatType, type ProviderConfig } from "./machine.ts";
 import { BOX_SHARE } from "./project.ts";
 import { sshControl, sshRun, type Box, type BoxWant, type Provider, type SshTarget } from "./ssh.ts";
@@ -70,9 +71,8 @@ export async function boatPlan(): Promise<BoatPlan> {
     const result = await runBoat(["limits", "--json"], { quiet: true });
     const plan = parseBoatLimits(result.code === 0 ? jsonValues(result.stdout)[0] : undefined);
     if (result.code === 0) {
-      const scratch = `${path.join(ensureDir(cacheDir()), "boat-limits.json")}.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
-      fs.writeFileSync(scratch, JSON.stringify({ at: Date.now(), plan }));
-      fs.renameSync(scratch, file);
+      ensureDir(cacheDir());
+      writeAtomically(file, JSON.stringify({ at: Date.now(), plan }));
     } else if (planMemo === entry) {
       planMemo = undefined;
     }
@@ -269,9 +269,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     return withLocalLock("boat-known-hosts", () => {
       if (!fs.existsSync(knownHosts)) return;
       const lines = fs.readFileSync(knownHosts, "utf8").split("\n").filter((line) => line && !line.startsWith(`${alias} `) && !line.startsWith(`${alias},`));
-      const scratch = `${knownHosts}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-      fs.writeFileSync(scratch, lines.length ? lines.join("\n") + "\n" : "", { mode: 0o600 });
-      fs.renameSync(scratch, knownHosts);
+      writeAtomically(knownHosts, lines.length ? lines.join("\n") + "\n" : "", { mode: 0o600 });
     });
   }
 

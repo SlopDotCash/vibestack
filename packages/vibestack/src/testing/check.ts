@@ -204,9 +204,10 @@ export async function tests(
       const ok = t.status === 0 && !t.stopped;
       // From the runner's list of failures, Vitest's or Node's, at most 200 lines of it; else the end of what it said.
       const stdout = relativeTo(checking, stripVTControlCharacters(t.stdout)), stderr = relativeTo(checking, stripVTControlCharacters(t.stderr));
-      const lines = `${stdout}${stderr}`.split("\n");
+      const joinOut = (a: string, b: string) => a && b && !a.endsWith("\n") ? `${a}\n${b}` : `${a}${b}`;
+      const lines = joinOut(stdout, stderr).split("\n");
       const first = lines.findIndex((l) => /✖ failing tests:|⎯.*Failed (?:Suites|Tests) \d+/.test(l));
-      const shown = first < 0 ? stdout.split("\n").slice(-80).join("\n") + stderr
+      const shown = first < 0 ? joinOut(stdout.split("\n").slice(-80).join("\n"), stderr)
         : [...lines.slice(first, first + 200), ...lines.length > first + 200 ? [`… ${lines.length - first - 200} more lines`] : []].join("\n");
       return [ok, "tests", ok ? "pass" : "fail", indent((shown + (t.stopped ? `\n${t.stopped}` : "")).trim()), `${manager.name} run test`];
     };
@@ -306,7 +307,7 @@ function readTests(text: string, file?: string, specDir = "spec"): { generated: 
     if (tokens[i].text === "import" && tokens[i + 1]?.text !== "(") {
       if (tokens[i + 1]?.text === "type") continue;
       let fromAt = -1;
-      for (let j = i + 1; j <= s.to; j++) if (tokens[j].text === "from") { fromAt = j; break; }
+      for (let j = i + 1; j <= s.to; j++) if (tokens[j].depth === 0 && tokens[j].text === "from" && /^["']/.test(tokens[j + 1]?.text ?? "")) { fromAt = j; break; }
       const module = tokens[fromAt < 0 ? i + 1 : fromAt + 1]?.text;
       if (!module) continue;
       if (/^["'](?:vitest|@effect\/vitest|node:test)["']$/.test(module)) {
@@ -341,7 +342,12 @@ function readTests(text: string, file?: string, specDir = "spec"): { generated: 
     while (tokens[j]?.text === "." && word(j + 1)) j += 2;
     if (tokens[j]?.text !== "(") return;
     let to = close(j);
-    while (tokens[to + 1]?.text === "(") to = close(to + 1);
+    if (to < 0) return;
+    while (tokens[to + 1]?.text === "(") {
+      const next = close(to + 1);
+      if (next < 0) break;
+      to = next;
+    }
     blocks.push({ from: i, to });
   });
   const firstBlockAtOrAfter = (from: number) => {
