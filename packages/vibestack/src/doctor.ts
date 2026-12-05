@@ -199,10 +199,46 @@ const REPLACED = [
 /** The lowest major version of the stack's parts that a project may depend on. */
 const MAJORS: Record<string, number> = { tailwindcss: 4, alchemy: 2 };
 
+/** The versions pnpm-workspace.yaml's catalogs give each dependency: "" for the default `catalog:`, a name for each of `catalogs:`. */
+function catalogs(workspace: string): Map<string, Map<string, string>> {
+  const found = new Map<string, Map<string, string>>();
+  let block: "catalog" | "catalogs" | undefined, current: Map<string, string> | undefined, depth = 0;
+  for (const raw of workspace.split(/\r?\n/)) {
+    const line = raw.replace(/\s+#.*$/, "");
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const indent = line.length - line.trimStart().length;
+    const entry = /^\s*["']?([^"'\s:]+(?:\/[^"'\s:]+)?)["']?\s*:\s*["']?([^"'\s]*)["']?\s*$/.exec(line);
+    if (indent === 0) {
+      block = line.startsWith("catalog:") ? "catalog" : line.startsWith("catalogs:") ? "catalogs" : undefined;
+      current = block === "catalog" ? found.set("", found.get("") ?? new Map()).get("") : undefined;
+      continue;
+    }
+    if (block === "catalogs" && entry && !entry[2]) { depth = indent; current = new Map(); found.set(entry[1]!, current); continue; }
+    if (current && entry?.[2] && (block === "catalog" || indent > depth)) current.set(entry[1]!, entry[2]);
+  }
+  return found;
+}
+
+/** The highest major version a dependency range allows; undefined when it is not a plain semver range or has no upper bound. */
+export function highestMajor(range: string): number | undefined {
+  const spec = range.replace(/^npm:(?:@[^/]+\/)?[^@]+@/, "");
+  if (/[:/]/.test(spec) || /^\s*(?:\*|x|latest|next)?\s*$/i.test(spec)) return undefined;
+  const majors = spec.split("||").map((branch) => {
+    const bounds = branch.trim();
+    if (/(?:^|\s)>=?\s*v?\d/.test(bounds) && !/</.test(bounds)) return Infinity;
+    const upper = /<(=?)\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(bounds);
+    if (upper) return Number(upper[2]) - (upper[1] === "" && !Number(upper[3] ?? 0) && !Number(upper[4] ?? 0) ? 1 : 0);
+    const major = /^[\^~=v\s<]*(\d+)/.exec(bounds.replace(/^>=?\s*v?\d[^\s]*\s*/, ""))?.[1];
+    return major === undefined ? Infinity : Number(major);
+  });
+  const highest = Math.max(...majors);
+  return Number.isFinite(highest) ? highest : undefined;
+}
+
 /** What in the project's package.json files replaces a part of the stack, or depends on an older major version of one. */
 export function stackProblems(root: string): string[] {
   const workspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml")) ? fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8") : "";
-  const catalog = new Map([...(workspace.split(/^catalog:\s*$/m)[1]?.split(/^\S/m)[0] ?? "").matchAll(/^\s+["']?([^"'\s:]+)["']?:\s*["']?([^"'\s#]+)/gm)].map(([, name, version]) => [name!, version!]));
+  const catalog = catalogs(workspace);
   const manifests = ["package.json", ...["apps", "packages"].flatMap((dir) => fs.existsSync(path.join(root, dir)) ? fs.readdirSync(path.join(root, dir)).map((name) => path.join(dir, name, "package.json")) : [])];
   return manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
     let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
@@ -211,9 +247,10 @@ export function stackProblems(root: string): string[] {
     return [
       ...dependencies.flatMap(([name]) => REPLACED.filter((part) => part.name.test(name)).map(({ by }) => `${file} depends on ${name}: ${by}`)),
       ...dependencies.flatMap(([name, range]) => {
-        const version = range.startsWith("catalog:") ? catalog.get(name) : range;
-        const major = Number(/^\D*(\d+)/.exec(version ?? "")?.[1]);
-        return name in MAJORS && major < MAJORS[name]! ? [`${file} depends on ${name} ${version}: the stack uses version ${MAJORS[name]}`] : [];
+        const named = /^catalog:(.*)$/.exec(range)?.[1];
+        const version = named === undefined ? range : catalog.get(named === "default" ? "" : named)?.get(name);
+        const major = version === undefined ? undefined : highestMajor(version);
+        return name in MAJORS && major !== undefined && major < MAJORS[name]! ? [`${file} depends on ${name} ${version}: the stack uses version ${MAJORS[name]}`] : [];
       }),
       ...Object.entries(manifest.scripts ?? {}).filter(([, script]) => /\bwrangler\s+(?:deploy|publish)\b|\bterraform\s/.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
     ];

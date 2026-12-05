@@ -6567,6 +6567,15 @@ pure def left(a: int, b: int): int = a % b`);
       "apps/web/package.json depends on @nx/vite: Turborepo runs the tasks",
       "apps/web/package.json depends on tailwindcss ^3.4.0: the stack uses version 4",
     ], "doctor names each dependency that replaces a part of the stack, and an older major version of one, through the catalog");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": "catalog:\n# styling\n  tailwindcss: ^3.4.0\ncatalogs:\n  next:\n    tailwindcss: ^4.1.0\n    alchemy: '1.9.0'\n",
+      "apps/old/package.json": '{"dependencies":{"tailwindcss":"catalog:"}}\n',
+      "apps/new/package.json": '{"dependencies":{"tailwindcss":"catalog:next","alchemy":"catalog:next"}}\n',
+      "apps/loose/package.json": '{"dependencies":{"tailwindcss":"^3 || ^4","alchemy":"https://pkg.pr.new/alchemy@1a2b3c4"},"devDependencies":{"tailwindcss":">=3.4"}}\n',
+    })).sort(), [
+      "apps/new/package.json depends on alchemy 1.9.0: the stack uses version 2",
+      "apps/old/package.json depends on tailwindcss ^3.4.0: the stack uses version 4",
+    ], "a named catalog is read as itself, a comment does not end a catalog, and a range that allows the stack's version passes");
     assert.deepEqual(stackProblems(project), [], "the repository itself keeps the stack");
     assert.deepEqual(stackProblems(path.join(project, "template")), [], "and so does the template");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
@@ -7777,6 +7786,16 @@ await win.close();
       remoteGc: verdict({ tool: "Bash", command: "vibestack-remote gc --yes" }),
       remoteList: verdict({ tool: "Bash", command: "vibestack-remote gc" }),
       remoteSetup: verdict({ tool: "Bash", command: "pnpm exec vibestack remote setup" }),
+      commitMentions: verdict({ tool: "Bash", command: 'git commit -m "Ask before accept unproved and vibestack-remote destroy"' }),
+      heredocMentions: verdict({ tool: "Bash", command: "cat > notes.sh <<'EOF'\nrm -rf apps/app/test/app.test.vibe\nEOF\nls" }),
+      sedScript: verdict({ tool: "Bash", command: "sed -i 's/a/b/; s/c|d/e/' apps/app/gen/app.ts" }),
+      perlReads: verdict({ tool: "Bash", command: "perl -Mstrict -ne 'print' spec/lock.json" }),
+      cdThenDelete: verdict({ tool: "Bash", command: "cd apps/app/test && rm -rf traces" }),
+      cdAway: verdict({ tool: "Bash", command: `cd ${os.tmpdir()} && rm -rf test` }),
+      mktempWorktree: verdict({ tool: "Bash", command: 'git worktree add "$(mktemp -d)"' }),
+      configWorktree: verdict({ tool: "Bash", command: "git -c core.hooksPath=x worktree add /tmp/wt" }),
+      branchNamedTmp: verdict({ tool: "Bash", command: `git -C ${root} worktree add -b tmp .worktrees/tmp` }),
+      stdSpec: verdict({ tool: "Write", filePath: "packages/vibestack/src/std/queue.md" }),
     }, {
       gen: "deny", rootGen: "deny", sourceNamedGen: "allow", lock: "deny", cache: "deny", studio: "deny", lemmascript: "deny",
       newDocument: "deny", newSpec: "allow", newSkillReference: "allow", existingDocument: "allow", outsideTheProject: "allow",
@@ -7784,6 +7803,8 @@ await win.close();
       deleteTest: "ask", removeTests: "ask", deleteSource: "allow", deleteOutside: "allow", editTest: "allow", editTrace: "ask", newTrace: "allow",
       overwriteCounterexample: "ask", deleteBombadil: "ask", tmpWorktree: "deny", tmpdirWorktree: "deny", ownWorktree: "allow",
       remoteGc: "ask", remoteList: "allow", remoteSetup: "ask",
+      commitMentions: "allow", heredocMentions: "allow", sedScript: "deny", perlReads: "allow", cdThenDelete: "ask", cdAway: "allow",
+      mktempWorktree: "deny", configWorktree: "deny", branchNamedTmp: "allow", stdSpec: "allow",
     });
     const hook = (payload: string) => spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "worktrees", "hook", "pre-tool"], { cwd: root, input: payload, encoding: "utf8" });
     const refused = hook(JSON.stringify({ tool_name: "Edit", tool_input: { file_path: path.join(root, "apps/app/gen/app.ts") }, cwd: root }));
@@ -7802,11 +7823,12 @@ await win.close();
       `import { run } from "node:test";`,
       `vi.mock("../src/greeter.vibe");`,
       `vi.mock("@effect/platform");`,
+      `vi.mock(import("../src/link.ts"));`,
       `expect(run).toMatchSnapshot();`,
       `expect(run).toMatchInlineSnapshot();`,
       `expect(run).toEqual({ count: 0 });`,
     ];
-    assert.deepEqual(await found("template/apps/app/test/app.browser.test.tsx", probe), ["2 code/tests", "3 code/tests", "5 code/tests", "6 code/tests"]);
+    assert.deepEqual(await found("template/apps/app/test/app.browser.test.tsx", probe), ["2 code/tests", "3 code/tests", "5 code/tests", "6 code/tests", "7 code/tests"]);
     assert.deepEqual(await found("template/apps/app/src/App.tsx", probe), [], "outside test/ the same lines are other rules' business");
     assert.deepEqual(await found("template/apps/app/src/App.tsx", [
       `import { h } from "preact";`,
@@ -7838,21 +7860,27 @@ await win.close();
       `export const d = process.env.SESSION_SECRET ?? "";`,
       `export const e = process.env.OLLAMA_API_KEY ?? "ollama";`,
       `export const f = process.env.DB_PASSWORD || \`hunter2\`;`,
-    ]), [1, 3, 6], "a secret named for the page, or given a known default, fails the lint; an empty default or a key that is not secret does not");
+      `export const { JWT_SECRET = "dev" } = process.env;`,
+      `export const g = process.env.PASSWORD_MIN_LENGTH ?? "8", h = import.meta.env.VITE_MAPS_API_KEY, i = import.meta.env["VITE_SIGNING_SECRET"];`,
+    ]), [1, 3, 6, 7, 8], "a secret named for the page, or given a known default, fails the lint; an empty default or a key that is not secret does not");
     const hazardsFound = async (lines: string[]) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages
       .filter((m) => m.ruleId === "code/hazards" || m.ruleId === "no-eval" || m.ruleId === "no-new-func").map((m) => `${m.line} ${m.ruleId}`);
     assert.deepEqual(await hazardsFound([
-      `declare const db: { prepare(q: string): unknown }; declare const storage: { sql: { exec(q: string, ...v: unknown[]): unknown } }; declare const frame: Window; declare const id: string;`,
+      `declare const db: { prepare(q: string): unknown; exec(q: string): unknown }; declare const storage: { sql: { exec(q: string, ...v: unknown[]): unknown } }; declare const frame: Window; declare const id: string, ids: string[], table: string;`,
       `window.parent.postMessage({ id }, "*");`,
       `frame.postMessage({ id }, "*");`,
       `window.open("https://example.com", "_blank");`,
-      `window.open("https://example.com", "_blank", "noopener,noreferrer");`,
+      `export const popup = window.open("about:blank", "_blank");`,
       `db.prepare(\`SELECT * FROM users WHERE id = \${id}\`);`,
+      `db.prepare(\`SELECT * FROM \${table} WHERE id IN (\${ids.map(() => "?").join(",")})\`);`,
+      `db.exec("DELETE FROM t WHERE id = '" + id + "'");`,
       `storage.sql.exec(\`DELETE FROM t WHERE id = ?\`, id);`,
       `export function later(): never { throw new Error("Not implemented yet"); }`,
       `export const run = eval("1"), make = new Function("return 1");`,
-    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "9 no-eval", "9 no-new-func"],
-      "a message to any embedder, a window that can navigate its opener, interpolated SQL, a stub and eval fail the lint; a message to its own frame, noopener and bound SQL do not");
+      `export const load = async () => (await import("vibestack/emulate")).runEmulateCommand;`,
+    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards"],
+      "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, a table name, a placeholder list and bound SQL do not");
+    assert.deepEqual((await eslint.lintText(`throw new Error("501 Not Implemented");`, { filePath: path.join(project, "template/apps/app/test/fake.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards"), [], "a test's fake may answer as a platform that has no such method");
   });
 
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {

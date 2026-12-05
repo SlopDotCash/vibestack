@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 /** A tool call an agent host is about to make, as its PreToolUse hook receives it. */
@@ -24,7 +25,7 @@ const OWNED = [
 ] as const;
 
 /** Where a new Markdown file may go: spec trees, skills, prototypes and fixtures are inputs, not documents. */
-const MARKDOWN_HOMES = new Set(["spec", "skills", "prototype", "fixtures", "node_modules"]);
+const MARKDOWN_HOMES = new Set(["spec", "std", "skills", "prototype", "fixtures", "node_modules"]);
 
 const ROOT_MARKERS = [".git", "pnpm-workspace.yaml"];
 
@@ -55,26 +56,121 @@ export function isNewDocument(file: string): boolean {
   return parts[0] !== ".." && !parts.slice(0, -1).some((part) => MARKDOWN_HOMES.has(part) || part.startsWith("."));
 }
 
-/** The words of one shell command, quotes taken off. */
-const words = (segment: string) => [...segment.matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)].map(([, single, double, bare]) => single ?? double ?? bare);
+/** One simple command of a shell line: its words with quotes taken off, where it runs, and the files its redirections write. */
+export interface Segment { words: string[]; dir: string; writes: string[] }
 
-/** The files a shell command line writes: redirect targets, and the operands of `tee`, `sed -i` and `perl -i`. */
-export function shellWrites(command: string): string[] {
-  return command.split(/\|\||&&|[|;&\n]/).flatMap((segment) => {
-    const redirected = [...segment.matchAll(/\d*>>?\s*('[^']*'|"[^"]*"|[^\s&|;]+)/g)].map(([, target]) => target.replace(/^['"]|['"]$/g, ""));
-    const [verb, ...rest] = words(segment.trim());
-    const inPlace = (verb === "sed" || verb === "perl") && rest.some((word) => /^-\w*i/.test(word));
-    const operands = verb === "tee" || inPlace ? rest.filter((word) => !word.startsWith("-")) : [];
-    return [...redirected, ...operands];
+/**
+ * The simple commands of a shell line, split only on operators outside quotes, with heredoc bodies left out, `$(…)`
+ * and backticks kept inside their word, and each command's directory after the `cd`s before it.
+ */
+export function segments(command: string, cwd: string): Segment[] {
+  const out: Segment[] = [];
+  let dir: string = cwd, words: string[] = [], writes: string[] = [], word = "", quoted = false, redirect = false, heredocs: string[] = [];
+  const endWord = () => {
+    if (word !== "" || quoted) {
+      if (redirect) { writes.push(word); redirect = false; } else words.push(word);
+    }
+    word = ""; quoted = false;
+  };
+  const endSegment = () => {
+    endWord();
+    if (words[0]?.startsWith("(")) words[0] = words[0].slice(1);
+    if (words.length || writes.length) out.push({ words, dir, writes });
+    if (words[0] === "cd") {
+      const target = words[1] === undefined ? os.homedir() : words[1].replace(/^~(?=$|\/)/, os.homedir());
+      if (!/[$`]/.test(target) && target !== "-") dir = path.resolve(dir, target);
+    }
+    words = []; writes = [];
+  };
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]!;
+    if (c === "\\" && i + 1 < command.length) { word += command[++i]; continue; }
+    if (c === "'" || c === '"') {
+      const close = command.indexOf(c, i + 1);
+      const body = command.slice(i + 1, close === -1 ? command.length : close);
+      word += c === '"' ? body.replace(/\\(["\\$`])/g, "$1") : body;
+      quoted = true;
+      i = close === -1 ? command.length : close;
+      continue;
+    }
+    if (c === "`" || (c === "$" && command[i + 1] === "(")) {
+      let depth = 0, j = i;
+      if (c === "`") j = command.indexOf("`", i + 1);
+      else for (; j < command.length; j++) { if (command[j] === "(") depth++; else if (command[j] === ")" && --depth === 0) break; }
+      word += command.slice(i, (j === -1 ? command.length : j) + 1);
+      i = j === -1 ? command.length : j;
+      continue;
+    }
+    if (c === "<" && command[i + 1] === "<" && command[i + 2] !== "<") {
+      endWord();
+      const tag = /^<<-?\s*(['"]?)([\w.-]+)\1/.exec(command.slice(i));
+      if (tag) { heredocs.push(tag[2]!); i += tag[0].length - 1; }
+      continue;
+    }
+    if (c === ">") {
+      if (/^\d+$/.test(word) || word === "&") word = "";
+      endWord();
+      if (command[i + 1] === ">") i++;
+      if (command[i + 1] === "&") { for (i++; /[\d-]/.test(command[i + 1] ?? ""); i++); continue; }
+      redirect = true;
+      continue;
+    }
+    if (c === "\n" || c === ";" || c === "|" || (c === "&" && command[i + 1] !== ">")) {
+      endSegment();
+      if (c === "&" && command[i + 1] === "&") i++;
+      if (c === "|" && (command[i + 1] === "|" || command[i + 1] === "&")) i++;
+      if (c === "\n" && heredocs.length) {
+        let at = i + 1;
+        for (const tag of heredocs) {
+          for (;;) {
+            const eol = command.indexOf("\n", at);
+            const line = command.slice(at, eol === -1 ? command.length : eol);
+            at = eol === -1 ? command.length : eol + 1;
+            if (line.replace(/^\t+/, "") === tag || eol === -1) break;
+          }
+        }
+        heredocs = [];
+        i = at - 1;
+      }
+      continue;
+    }
+    if (c === " " || c === "\t") { endWord(); continue; }
+    word += c;
+  }
+  endSegment();
+  return out;
+}
+
+/** A segment's command with a package runner taken off its front: `pnpm exec vibestack accept` is `vibestack accept`. */
+const command = (words: string[]) => {
+  let at = 0;
+  if (/^(?:pnpm|npx|pnpx|yarn|bunx)$/.test(words[at] ?? "")) at++;
+  if (/^(?:exec|dlx)$/.test(words[at] ?? "")) at++;
+  if (words[at] === "node" && /(?:^|\/)spec\.[jt]s$/.test(words[at + 1] ?? "")) return ["spec", ...words.slice(at + 2)];
+  return words.slice(at);
+};
+
+/** Whether a sed or perl option edits its files in place: `-i`, `-i.bak`, `-pi`, `--in-place`, not perl's `-M…`, `-I…` or `-e`. */
+const inPlace = (word: string) => /^--in-place(?:=|$)/.test(word) || /^-(?![MIe])[a-zA-Z]*i/.test(word);
+
+/** The files a shell command line writes: redirect targets, and the operands of `tee`, `sed -i` and `perl -i`, each resolved where it runs. */
+export function shellWrites(line: string, cwd: string): string[] {
+  return segments(line, cwd).flatMap(({ words: [verb, ...rest], dir, writes }) => {
+    const edits = verb === "tee" || ((verb === "sed" || verb === "perl") && rest.some(inPlace));
+    return [...writes, ...(edits ? rest.filter((word) => !word.startsWith("-")) : [])].filter(Boolean).map((target) => path.resolve(dir, target));
   });
 }
 
-/** The files a shell command line deletes: the operands of `rm`, `git rm` and `unlink`. */
-export function shellDeletes(command: string): string[] {
-  return command.split(/\|\||&&|[|;&\n]/).flatMap((segment) => {
-    const [verb, ...rest] = words(segment.trim());
-    const operands = verb === "git" && rest[0] === "rm" ? rest.slice(1) : verb === "rm" || verb === "unlink" ? rest : [];
-    return operands.filter((word) => !word.startsWith("-"));
+/** The files a shell command line deletes: the operands of `rm`, `git rm` and `unlink`, each resolved where it runs. */
+export function shellDeletes(line: string, cwd: string): string[] {
+  return segments(line, cwd).flatMap(({ words: [verb, ...rest], dir }) => {
+    let base = dir, args = rest;
+    if (verb === "git") {
+      for (; args[0]?.startsWith("-"); args = args.slice(args[0] === "-C" || args[0] === "-c" ? 2 : 1)) if (args[0] === "-C" && args[1]) base = path.resolve(base, args[1]);
+      if (args[0] !== "rm") return [];
+      args = args.slice(1);
+    } else if (verb !== "rm" && verb !== "unlink") return [];
+    return args.filter((word) => !word.startsWith("-")).map((target) => path.resolve(base, target));
   });
 }
 
@@ -86,10 +182,55 @@ const TEST_FILE = /(?:^|[\\/])test(?:[\\/]|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|\.t
 const DELETE_TEST_REASON = "Deleting a test needs the user's word: say in your summary which test should go and why.";
 /** Where a temporary directory is: a worktree there disappears on reboot and outside every registry. */
 const TEMPORARY = /^(?:\/tmp|\/private\/(?:tmp|var\/folders)|\/var\/folders)(?:\/|$)/;
-const WORKTREE_ADD = /\bgit\s+(?:-C\s+\S+\s+)?worktree\s+add\b/;
-const REMOTE_OWNER = /\bvibestack-remote\s+(?:gc\b[^|;&]*--yes|destroy\b|setup\b|add\b|enable\b|disable\b)|\bvibestack\s+remote\s+setup\b/;
+const TEMPORARY_WORD = /^(?:\$\{?TMPDIR\b|\$\(\s*mktemp\b|`\s*mktemp\b)/;
+const TEMPORARY_REASON = "No worktree in a temporary directory: it vanishes on reboot and vibestack clean cannot find it. Put it in the repository's .worktrees/ (see the worktrees skill).";
+const REMOTE_REASON = "Setting up remote boxes changes this machine, and gc --yes or destroy may delete another machine's live sandboxes: run it only when the user asked.";
+const UNPROVED_REASON = "accept unproved lowers obligations from proved to simulated; run it only when the user asked.";
 
-const ACCEPT_UNPROVED = /\baccept\b[^|;&]*\bunproved\b/;
+/** Where `git … worktree add` puts its worktree, and the directory git runs in; undefined when the segment adds none. */
+function worktreeTarget(words: string[], dir: string): { target: string; base: string } | undefined {
+  if (words[0] !== "git") return undefined;
+  let at = 1, base = dir;
+  for (; words[at]?.startsWith("-"); at++) {
+    if (words[at] === "-C" && words[at + 1]) base = path.resolve(base, words[++at]!);
+    else if (words[at] === "-c") at++;
+  }
+  if (words[at] !== "worktree" || words[at + 1] !== "add") return undefined;
+  for (at += 2; at < words.length; at++) {
+    if (/^(?:-b|-B|--reason)$/.test(words[at]!)) at++;
+    else if (!words[at]!.startsWith("-")) return { target: words[at]!, base };
+  }
+  return undefined;
+}
+
+/** The guard's decision on one shell command line. */
+function decideCommand(line: string, cwd: string): Verdict {
+  for (const { words, dir } of segments(line, cwd)) {
+    const [tool, ...args] = command(words);
+    if ((tool === "vibestack" || tool === "spec") && args[0] === "accept" && args.includes("unproved")) return { kind: "ask", reason: UNPROVED_REASON };
+    if ((tool === "vibestack-remote" && (/^(?:destroy|setup|add|enable|disable)$/.test(args[0] ?? "") || (args[0] === "gc" && args.includes("--yes"))))
+      || (tool === "vibestack" && args[0] === "remote" && args[1] === "setup")) return { kind: "ask", reason: REMOTE_REASON };
+    const worktree = worktreeTarget(words, dir);
+    if (worktree) {
+      const target = path.resolve(worktree.base, worktree.target);
+      const repository = projectOf(path.join(worktree.base, "-"));
+      const inside = repository !== undefined && !path.relative(repository, target).startsWith("..");
+      if (TEMPORARY_WORD.test(worktree.target) || (TEMPORARY.test(target) && !inside)) return { kind: "deny", reason: TEMPORARY_REASON };
+    }
+  }
+  for (const target of shellWrites(line, cwd)) {
+    const owned = ownedReason(target);
+    if (owned) return { kind: "deny", reason: `Not editable: ${owned}.` };
+    if (EVIDENCE.test(target)) return { kind: "ask", reason: EVIDENCE_REASON };
+  }
+  for (const file of shellDeletes(line, cwd)) {
+    if (EVIDENCE.test(file)) return { kind: "ask", reason: EVIDENCE_REASON };
+    const root = projectOf(file);
+    const inProject = root && path.relative(root, file);
+    if (inProject && !inProject.startsWith("..") && !inProject.split(path.sep).includes("node_modules") && TEST_FILE.test(inProject)) return { kind: "ask", reason: DELETE_TEST_REASON };
+  }
+  return ALLOW;
+}
 
 /** The guard's decision on one tool call. */
 export function decide(call: ToolCall): Verdict {
@@ -102,28 +243,7 @@ export function decide(call: ToolCall): Verdict {
     }
     if (EVIDENCE.test(file) && fs.existsSync(file)) return { kind: "ask", reason: EVIDENCE_REASON };
   }
-  if (call.command) {
-    if (ACCEPT_UNPROVED.test(call.command)) return { kind: "ask", reason: "accept unproved lowers obligations from proved to simulated; run it only when the user asked." };
-    if (REMOTE_OWNER.test(call.command)) return { kind: "ask", reason: "Setting up remote boxes changes this machine, and gc --yes or destroy may delete another machine's live sandboxes: run it only when the user asked." };
-    const repository = projectOf(path.join(call.cwd, "-"));
-    const temporary = (target: string) => TEMPORARY.test(target) && !(repository && !path.relative(repository, target).startsWith(".."));
-    const temporaryWorktree = call.command.split(/\|\||&&|[|;&\n]/).some((segment) => WORKTREE_ADD.test(segment)
-      && words(segment.trim()).some((word) => /^\$\{?TMPDIR\b/.test(word) || (!word.startsWith("-") && temporary(path.resolve(call.cwd, word)))));
-    if (temporaryWorktree) return { kind: "deny", reason: "No worktree in a temporary directory: it vanishes on reboot and vibestack clean cannot find it. Put it in the repository's .worktrees/ (see the worktrees skill)." };
-    for (const target of shellWrites(call.command)) {
-      const owned = target && ownedReason(path.resolve(call.cwd, target));
-      if (owned) return { kind: "deny", reason: `Not editable: ${owned}.` };
-      if (target && EVIDENCE.test(path.resolve(call.cwd, target))) return { kind: "ask", reason: EVIDENCE_REASON };
-    }
-    for (const target of shellDeletes(call.command)) {
-      const file = path.resolve(call.cwd, target);
-      if (EVIDENCE.test(file)) return { kind: "ask", reason: EVIDENCE_REASON };
-      const root = projectOf(file);
-      const inProject = root && path.relative(root, file);
-      if (inProject && !inProject.startsWith("..") && !inProject.split(path.sep).includes("node_modules") && TEST_FILE.test(inProject)) return { kind: "ask", reason: DELETE_TEST_REASON };
-    }
-  }
-  return ALLOW;
+  return call.command ? decideCommand(call.command, call.cwd) : ALLOW;
 }
 
 /** The tool call in a Claude Code or Factory Droid PreToolUse payload. */

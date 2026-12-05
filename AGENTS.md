@@ -4,7 +4,9 @@ Each application starts at `spec/index.md`: its stories, the rules each story
 needs, and their Quint model. `gen/` is derived from it. `pnpm check` detects;
 you translate: story → rule, rule → Quint, changed Quint → prose,
 counterexample → rule. After any change to `spec/` or `src/`, run `pnpm check`
-and fix the first `✗` it names until it says `next: all green`. A message that
+and fix the first `✗` it names until it says `next: all green`, or until all
+that is left is the user's: review items to sign off and obligations to accept
+unproved. A message that
 cites a section of [SPEC.md](SPEC.md) or of this file is telling you to read
 that section.
 
@@ -26,19 +28,23 @@ that section.
   touches the outside world (VibeLang `.vibe` for effects, React `.tsx` for
   what a person sees) or what Quint cannot express.
 - Run `pnpm accept` only when the user asks.
+- Never edit `gen/`, `.spec-cache/`, `.studio/` or `spec/lock.json`, and add no
+  Markdown documents: put what you learn in the spec, a test or an existing
+  document.
 - Fix the root cause, not the symptom.
 
-What the tools own, new Markdown files, deleted tests and recorded traces,
-comments, effect hooks, timers, secrets, the stack and test citations are
-checked by the lint, `pnpm check`, `vibestack doctor` and the agent hooks;
-their messages say what to do.
+Comments, effect hooks, timers, secrets, test citations and libraries outside
+the stack are checked by the lint and `pnpm check`; under Claude Code and
+Factory Droid a hook also guards what the tools own, new Markdown, deleted
+tests and recorded traces. Their messages say what to do.
 
 ## The stack
 
 Node 26 and pnpm; the spec and the code `gen/` derives from it; VibeLang on
 Effect 4 for effects; React with Vite for every interface; Tailwind CSS v4 on
-the project's design tokens; Alchemy v2 on Cloudflare; Vitest. The lint and
-`pnpm exec vibestack doctor` refuse what replaces any of them.
+the project's design tokens; Alchemy v2 on Cloudflare; Vitest. The lint refuses
+other state, UI and test libraries; `pnpm exec vibestack doctor` other package
+managers, task runners, deploy tools and older Tailwind or Alchemy.
 
 ## Writing code
 

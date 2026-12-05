@@ -1202,7 +1202,8 @@ const DEFAULT_IGNORES = [
 const STACK_REF = 'AGENTS.md, "The stack"'
 const WRITING_REF = 'AGENTS.md, "Writing code"'
 const TESTS_REF = 'AGENTS.md, "Tests"'
-const SECRET_NAME = /(?:SECRET|TOKEN|PASSWORD|PRIVATE|API_?KEY)/
+/** A variable that holds a credential: its name ends in SECRET, PASSWORD or PRIVATE_KEY (STRIPE_SECRET_KEY, DB_PASSWORD), not PASSWORD_MIN_LENGTH. */
+const SECRET_NAME = /(?:^|_)(?:SECRET|PASSWORD|PRIVATE_KEY)(?:_KEY)?$/
 const BANNED_PACKAGES = ["redux", "react-redux", "zustand", "mobx", "jotai", "recoil", "valtio", "xstate", "vue", "svelte", "preact", "solid-js", "lit", "jest", "mocha", "ava"]
 const BANNED_SCOPES = ["reduxjs", "angular", "xstate", "vue", "sveltejs", "preact", "jest", "pulumi"]
 export const STACK_IMPORT_PATTERNS = [
@@ -1331,9 +1332,10 @@ function createCodePlugin(root: string) {
           if (snapshotMatchers.has(callee.property.name)) {
             context.report({ node: callee.property, message: `No snapshots or screenshots: assert what a user can observe (${TESTS_REF}).` })
           }
-          const specifier = node.arguments?.[0]
+          const argument = node.arguments?.[0]
+          const specifier = argument?.type === "ImportExpression" ? argument.source : argument
           if (callee.object?.type === "Identifier" && callee.object.name === "vi" && /^(?:mock|doMock)$/.test(callee.property.name)
-            && specifier?.type === "Literal" && typeof specifier.value === "string" && /^\.\.?\//.test(specifier.value)) {
+            && specifier?.type === "Literal" && typeof specifier.value === "string" && /^(?:\.\.?)?\//.test(specifier.value)) {
             context.report({ node: specifier, message: `No mocks of your own code: run it, and fake only a service at its network boundary (${TESTS_REF}).` })
           }
         },
@@ -1344,24 +1346,32 @@ function createCodePlugin(root: string) {
     },
   }
   const isEnv = (node: any): boolean => node?.type === "MemberExpression" && !node.computed && node.property?.name === "env"
+  const envObject = (node: any): boolean => node?.type === "Identifier" ? node.name === "env" : isEnv(node)
   const secretsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
+      const noDefault = (name: string, fallback: any) => {
+        if ((fallback?.type === "Literal" && typeof fallback.value === "string" && fallback.value !== "") || (fallback?.type === "TemplateLiteral" && fallback.quasis.some((q: any) => q.value.cooked))) {
+          context.report({ node: fallback, message: `No default for ${name}: a missing secret fails at startup instead of running with a known value.` })
+        }
+      }
       return {
         MemberExpression(node: any) {
-          const name = node.computed ? undefined : node.property?.name
+          const name = node.computed ? (node.property?.type === "Literal" ? node.property.value : undefined) : node.property?.name
           if (typeof name === "string" && /^VITE_/.test(name) && SECRET_NAME.test(name) && isEnv(node.object) && node.object.object?.type === "MetaProperty") {
-            context.report({ node: node.property, message: `A VITE_ variable is compiled into the page anyone can read: keep the secret on the server (${SECRETS_REF}).` })
+            context.report({ node: node.property, message: "A VITE_ variable is compiled into the page anyone can read: keep the secret in the server's environment." })
           }
         },
         LogicalExpression(node: any) {
           const left = node.left
           const name = left?.type === "MemberExpression" && !left.computed ? left.property?.name : undefined
-          const fallback = node.right
-          if ((node.operator === "??" || node.operator === "||") && typeof name === "string" && /(?:SECRET|PASSWORD|PRIVATE)/.test(name)
-            && (left.object?.type === "Identifier" ? left.object.name === "env" : isEnv(left.object))
-            && ((fallback?.type === "Literal" && typeof fallback.value === "string" && fallback.value !== "") || (fallback?.type === "TemplateLiteral" && fallback.quasis.some((q: any) => q.value.cooked))) ) {
-            context.report({ node: fallback, message: `No default for ${name}: a missing secret fails at startup instead of running with a known value (${SECRETS_REF}).` })
+          if ((node.operator === "??" || node.operator === "||") && typeof name === "string" && SECRET_NAME.test(name) && envObject(left.object)) noDefault(name, node.right)
+        },
+        VariableDeclarator(node: any) {
+          if (node.id?.type !== "ObjectPattern" || !envObject(node.init)) return
+          for (const property of node.id.properties) {
+            const name = property.key?.type === "Identifier" ? property.key.name : property.key?.value
+            if (property.value?.type === "AssignmentPattern" && typeof name === "string" && SECRET_NAME.test(name)) noDefault(name, property.value.right)
           }
         },
       }
@@ -1371,10 +1381,30 @@ function createCodePlugin(root: string) {
     : node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier" && /^(?:window|globalThis|self)$/.test(node.object.name) && names.test(node.property?.name)
   const text = (node: any): string | undefined => node?.type === "Literal" && typeof node.value === "string" ? node.value
     : node?.type === "TemplateLiteral" ? node.quasis.map((quasi: any) => quasi.value.cooked ?? "").join("") : undefined
+  /** The SQL pieces of a template or a `+` chain: each value, with the SQL text written just before it. */
+  const sqlParts = (node: any): { before: string; value: any }[] | undefined => {
+    if (node?.type === "TemplateLiteral") return node.expressions.map((value: any, i: number) => ({ before: node.quasis[i]?.value.cooked ?? "", value }))
+    if (node?.type !== "BinaryExpression" || node.operator !== "+") return undefined
+    const flat: any[] = []
+    const walk = (n: any): void => { if (n?.type === "BinaryExpression" && n.operator === "+") { walk(n.left); walk(n.right) } else flat.push(n) }
+    walk(node)
+    let before = ""
+    return flat.flatMap((n) => { const literal = text(n); if (literal !== undefined && n.type === "Literal") { before += literal; return [] } const part = { before, value: n }; before = ""; return [part] })
+  }
+  /** Where an interpolated value lands as data: in quotes, after a comparison, in IN (…), VALUES (…) or a list. A table or column name lands elsewhere. */
+  const VALUE_POSITION = /(?:['"%]|[=<>]|\bLIKE|\bIN\s*\(|\bVALUES\s*\(|,)\s*$/i
+  const placeholders = (n: any) => n?.type === "CallExpression" && n.callee?.property?.name === "join"
   const hazardsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
+      const inTest = /(^|[\\/])test[\\/]/.test(relative(root, context.filename))
+      const appSource = /(^|[\\/])apps[\\/][^\\/]+[\\/]src[\\/]/.test(relative(root, context.filename))
       return {
+        ImportExpression(node: any) {
+          if (appSource && /^vibestack\/emulate(?:\/|$)/.test(text(node.source) ?? "")) {
+            context.report({ node: node.source, message: `An emulator stands in for a service in tests and the project CLI; an application's src/ talks to the real service (${TESTS_REF}).` })
+          }
+        },
         CallExpression(node: any) {
           const callee = node.callee
           if (callee?.type !== "MemberExpression" || callee.computed) return
@@ -1383,15 +1413,18 @@ function createCodePlugin(root: string) {
           if (method === "postMessage" && named(callee.object, /^(?:parent|opener|top)$/) && text(second) === "*") {
             context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
           }
-          if (method === "open" && named(callee.object, /^window$/) && (third === undefined || (text(third) !== undefined && !/noopener/.test(text(third)!)))) {
+          if (method === "open" && named(callee.object, /^window$/) && node.parent?.type === "ExpressionStatement" && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener/.test(text(third)!)))) {
             context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })
           }
-          const sql = method === "prepare" || (method === "exec" && (callee.object?.type === "Identifier" ? callee.object.name === "sql" : callee.object?.property?.name === "sql"))
-          if (sql && first?.type === "TemplateLiteral" && first.expressions.length > 0) {
-            context.report({ node: first, message: "SQL built by interpolation runs what the value says: write ? placeholders and pass the values as bindings." })
+          const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
+          const sql = method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? ""))
+          const injected = sql ? sqlParts(first)?.find(({ before, value }) => VALUE_POSITION.test(before) && !placeholders(value)) : undefined
+          if (injected) {
+            context.report({ node: injected.value, message: "SQL built by interpolation runs what the value says: write ? placeholders and pass the values as bindings." })
           }
         },
         ThrowStatement(node: any) {
+          if (inTest) return
           const made = node.argument
           if ((made?.type === "NewExpression" || made?.type === "CallExpression") && /\bnot (?:yet )?implemented\b/i.test(text(made.arguments?.[0]) ?? "")) {
             context.report({ node, message: "A stub is left: implement it, or remove what calls it." })
