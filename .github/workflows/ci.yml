@@ -154,6 +154,10 @@ jobs:
         with:
           job: ${{ matrix.name }}
           ignore-scripts: "true"
+          install-dafny: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || '' }}
+          install-rust: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || 'false' }}
+          install-python: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || 'false' }}
+          install-foundry: ${{ startsWith(matrix.name, 'verify-tools-') && 'true' || 'false' }}
       - id: tool-selftest-cache
         if: startsWith(matrix.name, 'selftest-') && (env.TURBO_CACHE == 'local:rw' || github.event_name == 'push')
         continue-on-error: true
@@ -783,7 +787,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           job: target-ts
-          verification: "false"
+          install-chromium: "false"
+          install-dafny: "true"
       - run: pnpm --filter create-vibestack build
       - run: pnpm selftest:targets:ts
 
@@ -806,6 +811,7 @@ jobs:
           install-dafny: "true"
           install-chromium: "full"
           install-rust: "true"
+          install-python: "true"
       - run: pnpm --filter vibestack build
       - run: pnpm --filter create-vibestack build
       - run: pnpm selftest:targets:rust
@@ -830,6 +836,7 @@ jobs:
           verification: "true"
           install-dafny: "true"
           install-chromium: "full"
+          install-rust: "true"
           install-python: "true"
       - run: pnpm --filter vibestack build
       - run: pnpm selftest:targets:python

@@ -32,7 +32,7 @@ inputs:
     description: Install Rust stable toolchain with clippy, sccache, and isolated cargo caches ("true" or "false").
     default: "false"
   install-python:
-    description: Install uv, Python toolchain, and isolated uv cache ("true" or "false").
+    description: Install uv, Python 3.13, and the shared Python verification environment ("true" or "false").
     default: "false"
   install-foundry:
     description: Install Foundry (forge/anvil/cast) with isolated ~/.foundry cache ("true" or "false").
@@ -669,32 +669,31 @@ runs:
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
-        path: |
-          ~/.cache/uv
-          ~/.local/share/uv/tools
-        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', 'packages/vibestack/src/gen/python.ts') }}
+        path: ~/.cache/uv
+        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', '.github/actions/setup/action.yml') }}
         restore-keys: |
-          ${{ steps.resolve-options.outputs.key-prefix }}uv-v1-${{ runner.os }}-${{ runner.arch }}-
-    - name: Install Python verification tools
+          ${{ steps.resolve-options.outputs.key-prefix }}uv-v2-${{ runner.os }}-${{ runner.arch }}-
+    - name: Install Python verification environment
       if: inputs.install-python == 'true'
       shell: bash
       run: |
-        for tool in pyright ruff pytest; do
-          command -v "$tool" >/dev/null 2>&1 || uv tool install "$tool"
-        done
+        python_env="$RUNNER_TEMP/vibestack-python"
+        uv venv --python 3.13 "$python_env"
+        uv pip install --python "$python_env/bin/python" \
+          'pydantic>=2.10,<3' 'hypothesis>=6.122,<7' 'PyYAML>=6,<7' \
+          'pytest>=8.3,<9' 'pytest-asyncio>=0.25,<2' 'pyright>=1.1.390,<2' 'ruff>=0.9,<1'
+        "$python_env/bin/python3" -c 'import hypothesis, pydantic, pytest, yaml'
+        "$python_env/bin/python3" --version
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-        python3 --version
-        uv --version
+        echo "$python_env/bin" >> "$GITHUB_PATH"
     - if: >-
         inputs.install-python == 'true' && steps.restore-uv-cache.outputs.cache-hit != 'true' &&
         github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
-        path: |
-          ~/.cache/uv
-          ~/.local/share/uv/tools
-        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', 'packages/vibestack/src/gen/python.ts') }}
+        path: ~/.cache/uv
+        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', '.github/actions/setup/action.yml') }}
     - id: restore-foundry-cache
       if: inputs.install-foundry == 'true'
       continue-on-error: true

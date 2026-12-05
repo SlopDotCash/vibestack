@@ -7,6 +7,8 @@ import { fail, numericBounds, typeWalks, type Json, type NumericKind, type Types
 import type { Model } from "../gen.ts";
 import type { EmitContext, EmitResult, EmittedFile, EvaluatedKindInstance, ModuleIR } from "../targets/types.ts";
 
+const ARITHMETIC_OPS = new Set(["iadd", "isub", "imul", "idiv", "imod", "iuminus"]);
+
 const PY_KEYWORDS = new Set([
   "False", "None", "True", "and", "as", "assert", "async", "await", "break",
   "class", "continue", "def", "del", "elif", "else", "except", "finally", "for",
@@ -874,6 +876,11 @@ function createPyPrinter(ctx: PyModuleContext): ExprPrinter {
 
   const ex = (e: Json, slot?: Json): string => {
     const rendered = withSlot(slot, () => printExpr(e));
+    const kind = types.numericKind(slot);
+    if ((kind === "int" || kind === "SafeInt") && e.kind === "app" && ARITHMETIC_OPS.has(e.opcode)) {
+      usedRuntime.add("_exact_safe_int");
+      return wrapSealed(e, `_exact_safe_int(${rendered})`, slot);
+    }
     return wrapSealed(e, rendered, slot);
   };
 
@@ -1131,7 +1138,11 @@ function encodeExpr(ctx: PyModuleContext, valVar: string, t0: Json): string {
     return `${fn}(${valVar})`;
   }
   const t = types.resolve(t0);
-  if (t.kind === "int" || t.kind === "bool" || t.kind === "str") return valVar;
+  if (t.kind === "int") {
+    ctx.usedRuntime.add("_exact_safe_int");
+    return `_exact_safe_int(${valVar})`;
+  }
+  if (t.kind === "bool" || t.kind === "str") return valVar;
   if (t.kind === "sum" && !types.tagged(t)) return valVar;
   if (t.kind === "list") return `[${encodeExpr(ctx, "_x", t.elem)} for _x in ${valVar}]`;
   if (t.kind === "set") {
