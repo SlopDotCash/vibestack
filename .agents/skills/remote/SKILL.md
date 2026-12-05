@@ -114,7 +114,7 @@ it runs:
   `$XDG_CACHE_HOME/vibestack/memory/peaks.json`; a program alone always starts.
 - Numbers are positive and bounded, globs relative without `..`, `env`
   entries a valid variable name or `NAME=value`.
-- **Target-aware auto-presets (`packages/vibestack/src/remote/project.ts`):**
+- **Target-aware auto-presets (`packages/vibestack/src/remote/presets.ts`):**
   Before applying committed `vibestack.json` `remote` settings (which always
   override), Vibestack inspects the repository's manifests and `spec.owners` to
   layer deterministic non-secret presets (union-merged in hybrid repos):

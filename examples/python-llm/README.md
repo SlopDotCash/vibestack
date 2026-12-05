@@ -12,7 +12,7 @@ Formally specified, Dafny-verified pure-Python micro-LLM showcasing the canonica
 ## Commands
 
 ```bash
-uv sync --dev
+uv sync --locked --dev
 vibestack check
 vibestack emulate audit --json
 vibestack qa run --json

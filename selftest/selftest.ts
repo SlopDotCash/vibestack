@@ -1825,10 +1825,12 @@ export effect function probe() {
     const booked = hall.step(hall.initial, { type: "book", row: 1, kind: "Adult" });
     assert.equal(hall.enabled(booked, { type: "book", row: 1, kind: "Adult" }), false);
     const parsed = hall.parseState(booked);
-    assert.deepEqual(parsed, { booked: [{ row: 1, kind: "Adult" }], byRow: { 1: 1 }, byKind: { Adult: 1 } });
+    const byRow = Object.assign(Object.create(null), { 1: 1 });
+    const byKind = Object.assign(Object.create(null), { Adult: 1 });
+    assert.deepEqual(parsed, { booked: [{ row: 1, kind: "Adult" }], byRow, byKind });
     parsed.byRow[1] = 2;
     parsed.byKind.Adult = 2;
-    assert.deepEqual([booked.byRow, booked.byKind], [{ 1: 1 }, { Adult: 1 }]);
+    assert.deepEqual([booked.byRow, booked.byKind], [byRow, byKind]);
     for (const x of [{ ...booked, byRow: { "01": 1 } }, { ...booked, byRow: { $1: 1 } }, { ...booked, byKind: { Senior: 1 } }])
       assert.equal(hall.parseState(x), undefined, JSON.stringify(x));
   });
@@ -1865,6 +1867,7 @@ export effect function probe() {
         takes(Schemas.Till, { taken: 1 }), takes(Schemas.Till, { taken: 1.5 }), takes(Schemas.Event, { type: "take", amount: 2 ** 53 }), takes(Schemas.Who, "Owner"),
         takes(Hall.Hall, { booked: [{ row: 1, kind: "Child" }], byRow: { "1": 2 }, byKind: { Child: 1 } }), takes(Hall.Hall, { booked: [], byRow: { one: 2 }, byKind: {} }), takes(Hall.Hall, { booked: [], byRow: {}, byKind: { Senior: 1 } }),
         takes(Hall.Desk, { seats: { "2": "Adult" }, names: { $ann: 1 } }), takes(Hall.Desk, { seats: {}, names: { ann: 1 } }),
+        takes(Hall.Desk, { seats: {}, names: { ann: "1" } }),
         takes(Parcel.Parcel, { tag: "Packed", weight: 1, labels: ["a", "b"] }), takes(Parcel.Parcel, { tag: "Packed", weight: 1, labels: ["a", "a"] }), takes(Parcel.Parcel, { tag: "Packed", labels: [] }),
       ],
     }
@@ -1884,7 +1887,7 @@ it.effect("a till", effect () => {
     ],
     states: [2, 2, 2, 2],
     copied: true,
-    taken: [true, false, false, false, true, false, false, true, false, true, false, false],
+    taken: [true, false, false, false, true, false, false, true, true, false, true, false, false],
   }))
 })
 `,
@@ -2224,7 +2227,7 @@ it.effect("a till", effect () => {
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "137b2b523084ccaa844335aa82c51ff0b26018c159dd3d2ae6197fd9387c3157" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "1a481c2e9ff15594341b981c635ed6bea58f8e27d1b70d028eb5f60996a83599" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 
@@ -3004,7 +3007,9 @@ pure val amountValues = Set(0, 1)`;
     assert.ok(configured.said("proof", unproved), configured.text);
     // Nor can the project's tsconfig.json add files, globals or options to the proof: each unit has its own.
     assert.ok(ownConfig.said("proof", unproved), ownConfig.text);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tsconfigured, "gen/proof/index/gen/tsconfig.json"), "utf8")).files, ["index.ts"]);
+    assert.ok(ownConfig.failed.includes("types"), ownConfig.text);
+    assert.match(read("gen/proof/index/index.dfy", tsconfigured), /lemma initialHolds/);
+    assert.ok(!fs.existsSync(path.join(tsconfigured, "gen/proof/index/gen")), "the spec proof is emitted directly from the model");
     // An annotation that asks the prover for trust is refused wherever it sits on the line.
     assert.ok(sneaky.said("proof", /`\/\/@ assume` is not allowed/), sneaky.text);
     // So is an import of anything but a generated module, however it is indented, or of a look-alike of one.
@@ -3017,13 +3022,15 @@ pure val amountValues = Set(0, 1)`;
     const root = fixtures(["door"], (files) => { files["spec/door.md"] = files["spec/door.md"].replace("d.opened - (0 - 1) > 0 and ", ""); });
     const first = await runIsolated(root);
     assert.ok(first.said("proof", /^door\.ts: 2 of 4 obligations not proved/), first.text);
-    const unit = read("gen/proof/door/gen/door.ts", root);
-    const provable = unit.replace(/(export function alwaysCountsOpenings\(d: Door\): boolean \{\n\s*return )[^;]+;/, "$1true;");
-    assert.notEqual(provable, unit);
-    fs.writeFileSync(path.join(root, "gen/proof/door/gen/door.ts"), provable);
+    const proofFile = "gen/proof/door/door.dfy";
+    const unit = read(proofFile, root);
+    const unrelated = "lemma Unrelated() ensures true {}\n";
+    assert.match(unit, /function alwaysCountsOpenings/);
+    fs.writeFileSync(path.join(root, proofFile), unrelated);
     fs.rmSync(path.join(root, ".spec-cache"), { recursive: true });
-    const forged = await runIsolated(root);
-    assert.deepEqual(forged.results, first.results, forged.text);
+    const rechecked = await runIsolated(root);
+    assert.deepEqual(rechecked.results, first.results, rechecked.text);
+    assert.equal(read(proofFile, root), unit);
   });
 
   test("one spec tree: the package a spec directory names gets its modules and their imports in its own gen/, and the root's check runs its types, tests, traces, proofs and contract review under its path; an area without a package, and a package with a spec/ of its own, get none of it", async () => {
@@ -3256,7 +3263,8 @@ pure val amountValues = Set(0, 1)`;
     assert.equal(failed.status, 1, failed.stdout + failed.stderr);
     assert.ok(result.results.some((r: Result) => r.stage === "types" && !r.ok), failed.stdout);
     assert.ok(result.results.some((r: Result) => r.stage === "proof" && r.ok), failed.stdout);
-    assert.deepEqual(["gen", "check", "verify"].map((run) => fs.existsSync(path.join(root, "gen/proof/highest", run))), [false, true, true], "an edit to the proof file generates nothing again, and checks and verifies the Dafny it changed");
+    assert.deepEqual(["gen", "check", "verify"].map((run) => fs.existsSync(path.join(root, "gen/proof/highest", run))), [false, false, true], "an edit to the proof file runs Dafny against the changed unit without LemmaScript");
+    assert.match(read("gen/proof/highest/verify/highest.dfy", root), /lemma RecheckedBesideTheFailedCompiler/);
     assert.ok(!fs.existsSync(path.join(root, ".spec-cache/lock")));
   });
 
@@ -5359,14 +5367,16 @@ export effect function flipped() {
     assert.deepEqual(stock.parseEvent({ type: "receive", sku: "a", get qty() { return reads++ ? 1000 : 2; }, extra: 1 }), { type: "receive", sku: "a", qty: 2 });
     assert.equal(stock.parseEvent({ type: "receive", sku: "a", qty: 1.5 }), undefined);
     // parseState admits exactly a value with the state's shape that keeps every rule, as a fresh copy.
-    const kept = { levels: { $a: 2 }, known: ["a"] };
+    const kept = { levels: { a: 2 }, known: ["a"] };
     const parsed = stock.parseState(kept);
-    assert.deepEqual(parsed, kept);
+    assert.deepEqual({ ...parsed, levels: { ...parsed.levels } }, kept);
     assert.ok(parsed !== kept && parsed.levels !== kept.levels, "a fresh copy");
+    assert.equal(Object.getPrototypeOf(parsed.levels), null);
     assert.equal(stock.level(parsed, "a"), 2);
+    assert.deepEqual(stock.parseLegacyState({ ...kept, levels: { $a: 2 } }), parsed);
     const refused = [
-      undefined, null, "state", [], { levels: { a: 2 }, known: ["a"] }, { levels: { $a: 1.5 }, known: ["a"] }, { levels: [], known: [] },
-      { ...kept, extra: 1 }, { levels: { $a: -1 }, known: ["a"] }, // the last has the right shape but breaks alwaysNoLevelIsNegative
+      undefined, null, "state", [], { levels: { a: 1.5 }, known: ["a"] }, { levels: [], known: [] },
+      { ...kept, extra: 1 }, { levels: { a: -1 }, known: ["a"] }, // the last has the right shape but breaks alwaysNoLevelIsNegative
     ];
     for (const x of refused) assert.equal(stock.parseState(x), undefined, JSON.stringify(x));
   });
@@ -7211,6 +7221,13 @@ function eachCheck() {
     assert.deepEqual(packedManifest.bin, { vibestack: "./dist/spec.js", spec: "./dist/spec.js" });
     assert.ok(fs.existsSync(path.join(installed, "dist/formal.d.ts")), "vibestack ships TypeScript declarations");
     assert.deepEqual(fs.readdirSync(installed, { recursive: true, encoding: "utf8" }).filter((file) => file.split(path.sep).includes("examples")), [], "an application's toolchain carries no example to check");
+
+    const { AGENT_ENTRY, agentFiles } = await import(pathToFileURL(path.join(installed, "dist/remote/agent.js")).href);
+    const box = scratch({});
+    for (const file of agentFiles()) fs.copyFileSync(file, path.join(box, path.basename(file)));
+    const agent = await exec(process.execPath, [path.join(box, AGENT_ENTRY), "jobs", "selftest"], box, { ...process.env, HOME: box, USERPROFILE: box });
+    assert.equal(agent.status, 0, agent.stderr);
+    assert.deepEqual(JSON.parse(agent.stdout), []);
 
     const studioManifest = JSON.parse(read("package.json", studioUnpacked));
     assert.equal(studioManifest.dependencies, undefined, "vibestack-studio has zero runtime dependencies");
