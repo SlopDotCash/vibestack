@@ -60,7 +60,16 @@ test("serves built SPA and falls back to index.html inside local workerd", Effec
           },
           bodyIncludes: ['id="root"'],
         },
-        { path: "/deep-link/greeting", expectedStatus: 200, bodyIncludes: ['id="root"'] },
+        {
+          path: "/deep-link/greeting",
+          expectedStatus: 200,
+          expectedHeaders: {
+            "x-content-type-options": "nosniff",
+            "x-frame-options": "DENY",
+            "cache-control": "must-revalidate",
+          },
+          bodyIncludes: ['id="root"'],
+        },
       ],
       { assetHash: outputs.assetHash },
     ),
