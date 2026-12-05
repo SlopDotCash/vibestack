@@ -237,8 +237,10 @@ or multi-target owners configure them in `vibestack.json`
     "targets": ["rust", "ts"],
     "runtime": "effect",
     "faces": { "effect": true, "store": false, "react": true, "uniffi": false, "hypothesis": false, "proptest": true },
-    "stages": { "types": "cargo", "tests": "cargo", "explore": "skip", "verify": "none" },
+    "stages": { "types": "cargo", "tests": "cargo", "explore": "skip", "verify": "none", "format": "auto" },
     "verify": "kani",
+    "testCommand": "cargo test --workspace",
+    "verifyCommand": "cargo kani --workspace",
     "drivers": { "api": { "command": "cargo run --bin driver", "timeoutMs": 15000, "cache": true } }
   }
   ```
@@ -253,10 +255,20 @@ or multi-target owners configure them in `vibestack.json`
   `faces.proptest` (default `true` for Rust) enables auto-generated `proptest`
   property tests in `gen/tests/properties.rs`, and `faces.hypothesis` enables
   auto-generated Hypothesis property suites in `gen/test_properties.py`.
-  `runtime` selects `"effect"` (default) or `"plain"` for TypeScript owners.
+  `runtime` selects `"effect"` (default) or `"plain"` for TypeScript owners
+  (emitting `gen/<m>.kinds.ts` whenever `everything__plugin` `EveryEndpoint` /
+  `EveryMount` instances are present).
+  `stages.types` supports `"auto"`, `"vibelang"`, `"tsc"`, `"cargo"` (single-pass
+  strict Clippy via `CLIPPY_CONF_DIR` + `cargo fmt --check`), `"pyright"`,
+  `"basedpyright"`, `"ty"`, `"mypy"` (with `PYTHONPYCACHEPREFIX` under
+  `.spec-cache/pycache`), `"forge"`, `"anchor"`, and `"skip"`; `stages.format`
+  controls formatting checks (`"auto"` or `"skip"`).
+  `testCommand` and `verifyCommand` configure custom per-owner test/verification
+  commands (`stages.tests: "custom"` / `stages.verify: "custom"`).
   `verify` enables target-native formal verifiers (`"none"`, `"kani"`,
-  `"verus"`, `"halmos"`, `"kontrol"`, `"crosshair"`, `"custom"`). Merged with
-  `package.json#specOwners`.
+  `"verus"`, `"halmos"`, `"kontrol"`, `"crosshair"`, `"custom"`). Cargo
+  workspace member crates (`crates/*`) are scanned automatically for spec
+  citations, driver isolation, and story QA. Merged with `package.json#specOwners`.
 - **`defaults`**, **`explore`**, **`studio`**, **`drivers`**, **`spec.dir`**,
   **`mode`**, **`cacheDir`**, **`stages`**: set default
   `lang`/`runtime`/`faces`/`stages`, configure non-Node Bombadil browser
@@ -264,7 +276,7 @@ or multi-target owners configure them in `vibestack.json`
   Studio's `dev`/`build`/`check` commands for polyglot repos, register root
   conformance drivers, or override the spec root, legacy mode (`"vibelang"`,
   `"typescript"`, or `"specs-only"`), cache directory, or stage runners
-  (`types`, `tests`, `explore`, `verify`).
+  (`types`, `tests`, `explore`, `verify`, `format`).
 - **Open-set targets and target version locking (`packages/create-vibestack`)**:
   `create-vibestack --target <name>` resolves `npm:<pkg>` kits first, then any
   dynamically discovered directory under `targets/<name>/` (with a manifest),
@@ -878,9 +890,13 @@ under `src/`.
 ## Checking harder
 
 Simulation is seeded from what it simulates and the fixed profile, so a run
-repeats exactly; exploring the page does not. `pnpm all check -- --nightly`
-uses the larger nightly profile, explores each page five times as long, and
-always checks afresh.
+repeats exactly; exploring the page does not. `vibestack check --nightly`
+(or `pnpm all check -- --nightly`, setting `VIBESTACK_NIGHTLY=1` for target
+runners and verifiers such as Halmos `--loop 4`, Kontrol `--max-depth 1000`,
+and Trident fuzzing) uses the larger nightly profile, explores each page five
+times as long, and always checks afresh. A
+failing `always` rule or an unreached `sometimes` goal prints its seed and the
+`pnpm exec quint run` command that replays it.
 
 To check a model exhaustively up to a depth with the Apalache model checker
 (needs Java 17+, downloads Apalache on first use):

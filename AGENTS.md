@@ -49,11 +49,12 @@ deploy tools, and older Tailwind or Alchemy.
 
 An owner that declares a different language or runtime in `vibestack.json`
 uses that target's toolchain. TypeScript owners use the generated Effect
-adapter or plain store. Rust owners use Cargo, split strict Clippy, and
-nextest or Cargo tests. Python owners use uv, strict Pyright and Ruff, and
-pytest. Solidity uses Foundry. Solana uses Codama and checks IDL parity.
-Native shells use Capacitor, Tauri, or UniFFI. The same spec defines the
-machine and rules for each target. See [SPEC.md](SPEC.md#one-spec-tree) for
+adapter or plain store. Rust owners use Cargo, single-pass strict Clippy (with
+`cargo fmt --check`), and nextest or Cargo tests. Python owners use uv,
+Pyright (`basedpyright`/`ty`/`mypy`), Ruff lint/format, and pytest. Solidity
+uses Foundry. Solana uses Codama and checks IDL parity. Native shells use
+Capacitor, Tauri, or UniFFI (Swift/Kotlin). The same spec defines the machine
+and rules for each target. See [SPEC.md](SPEC.md#one-spec-tree) for
 configuration and the reference projects under
 [examples/](README.md#repository).
 

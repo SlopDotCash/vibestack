@@ -13,6 +13,7 @@ import {
   computeOwnerFastStamps,
   computeOwnerFingerprint,
   findBinaryIn,
+  isFormatSkipped,
   probeToolVersion,
 } from "./shared.ts";
 import type {
@@ -377,8 +378,7 @@ async function typecheckSolidityOwner(req: TypecheckRequest): Promise<StageOutco
   const prep = await prepareFoundryStage(req.ownerDir, "types", "normal");
   if (!prep || "ok" in prep) return prep;
   const { forgeExe, fp, inputs } = prep;
-  const stagesExt = req.owner.stages as { readonly lint?: string; readonly format?: string };
-  const skipFormat = stagesExt.format === "skip" || stagesExt.lint === "skip";
+  const skipFormat = isFormatSkipped(req.owner.stages);
   const kept = inputs
     ? await entry(req.root, "types", req.dirPrefix, {
       format: "solidity-types-v3",
@@ -490,6 +490,29 @@ async function testSolidityOwner(req: TestRequest): Promise<StageOutcome | undef
   return { ok, summary, detail, cacheable: ok };
 }
 
+async function lookupSolidityVerifyCache(
+  req: VerifyRequest,
+  keyName: string,
+  format: string,
+  isNightly: boolean,
+  extra: Record<string, string>,
+): Promise<{ kept: Awaited<ReturnType<typeof entry>> | undefined; cached?: StageOutcome }> {
+  const fp = await fingerprintSolidity(req.ownerDir);
+  const inputs = solidityInputFingerprint(req.ownerDir, "tests", isNightly ? "nightly" : "normal");
+  const kept = inputs
+    ? await entry(req.root, "action", `${keyName}:${req.dirPrefix}`, {
+      format,
+      fp: JSON.stringify(fp),
+      inputs,
+      ...extra,
+    }, false)
+    : undefined;
+  const cachedSummary = kept ? recall<string>(req.memory, kept) : undefined;
+  return cachedSummary
+    ? { kept, cached: { ok: true, summary: `${cachedSummary} (cached)`, detail: "", cacheable: true } }
+    : { kept };
+}
+
 async function verifySolidityOwner(req: VerifyRequest): Promise<StageOutcome | undefined> {
   const verifyMode = req.owner.stages.verify;
   if (verifyMode !== "halmos" && verifyMode !== "kontrol") return undefined;
@@ -510,20 +533,14 @@ async function verifySolidityOwner(req: VerifyRequest): Promise<StageOutcome | u
         cacheable: false,
       };
     }
-    const fp = await fingerprintSolidity(req.ownerDir);
-    const inputs = solidityInputFingerprint(req.ownerDir, "tests", isNightly ? "nightly" : "normal");
-    const kept = inputs
-      ? await entry(req.root, "action", `solidity-verify-kontrol:${req.dirPrefix}`, {
-        format: "solidity-verify-kontrol-v1",
-        fp: JSON.stringify(fp),
-        inputs,
-        nightly: String(isNightly),
-      }, false)
-      : undefined;
-    const cachedSummary = kept ? recall<string>(req.memory, kept) : undefined;
-    if (cachedSummary) {
-      return { ok: true, summary: `${cachedSummary} (cached)`, detail: "", cacheable: true };
-    }
+    const { kept, cached } = await lookupSolidityVerifyCache(
+      req,
+      "solidity-verify-kontrol",
+      "solidity-verify-kontrol-v1",
+      isNightly,
+      { nightly: String(isNightly) },
+    );
+    if (cached) return cached;
     const args = isNightly ? ["prove", "--max-depth", "1000"] : ["prove"];
     const r = await exec(kontrolExe, args, req.ownerDir, process.env, undefined, req.memory.actionSignal);
     const output = `${r.stdout}\n${r.stderr}`.trim();
@@ -561,25 +578,14 @@ async function verifySolidityOwner(req: VerifyRequest): Promise<StageOutcome | u
   }
 
   const loopBound = isNightly ? "4" : "2";
-  const fp = await fingerprintSolidity(req.ownerDir);
-  const inputs = solidityInputFingerprint(req.ownerDir, "tests", isNightly ? "nightly" : "normal");
-  const kept = inputs
-    ? await entry(req.root, "action", `solidity-verify:${req.dirPrefix}`, {
-      format: "solidity-verify-halmos-v1",
-      fp: JSON.stringify(fp),
-      inputs,
-      loopBound,
-    }, false)
-    : undefined;
-  const cachedSummary = kept ? recall<string>(req.memory, kept) : undefined;
-  if (cachedSummary) {
-    return {
-      ok: true,
-      summary: `${cachedSummary} (cached)`,
-      detail: "",
-      cacheable: true,
-    };
-  }
+  const { kept, cached } = await lookupSolidityVerifyCache(
+    req,
+    "solidity-verify",
+    "solidity-verify-halmos-v1",
+    isNightly,
+    { loopBound },
+  );
+  if (cached) return cached;
 
   const r = await exec(
     halmosExe,

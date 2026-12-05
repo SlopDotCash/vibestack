@@ -2,13 +2,13 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { parseCommandString } from "../run.ts";
 import { DEFAULT_MANIFEST_PATH, type EmulatorEntry, loadManifest } from "./registry.ts";
 import { saveJsonAtomic } from "./server.ts";
 
 export const EMULATE_STATE_DIR = ".spec-cache/emulate";
 const DEFAULT_START_TIMEOUT_MS = 10_000;
 const DEFAULT_STOP_TIMEOUT_MS = 3_000;
-const ENV_ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
 
 export interface ParsedEmulatorCommand {
   readonly command: string;
@@ -94,60 +94,7 @@ function logFileFor(root: string, service: string): string {
 }
 
 export function parseEmulatorStartCommand(raw: string): ParsedEmulatorCommand | undefined {
-  const tokens: Array<{ readonly value: string; readonly quotedBeforeEq: boolean }> = [];
-  let current = "";
-  let quote: "'" | '"' | null = null;
-  let inToken = false;
-  let sawEq = false;
-  let quotedBeforeEq = false;
-
-  for (let i = 0; i < raw.length; i += 1) {
-    const ch = raw[i]!;
-    if (quote) {
-      if (ch === "\\" && quote === '"' && i + 1 < raw.length) {
-        current += raw[++i];
-      } else if (ch === quote) {
-        quote = null;
-      } else {
-        current += ch;
-      }
-    } else if (ch === "'" || ch === '"') {
-      if (!sawEq) quotedBeforeEq = true;
-      quote = ch;
-      inToken = true;
-    } else if (/\s/.test(ch)) {
-      if (inToken) {
-        tokens.push({ value: current, quotedBeforeEq });
-        current = "";
-        inToken = false;
-        sawEq = false;
-        quotedBeforeEq = false;
-      }
-    } else {
-      if (ch === "=") sawEq = true;
-      current += ch;
-      inToken = true;
-    }
-  }
-  if (inToken) tokens.push({ value: current, quotedBeforeEq });
-  if (tokens.length === 0) return undefined;
-
-  const env: Record<string, string> = {};
-  let idx = 0;
-  while (idx < tokens.length) {
-    const tok = tokens[idx]!;
-    if (tok.quotedBeforeEq) break;
-    const match = ENV_ASSIGN_RE.exec(tok.value);
-    if (!match) break;
-    env[match[1]!] = match[2]!;
-    idx += 1;
-  }
-  if (idx >= tokens.length) return undefined;
-  return {
-    command: tokens[idx]!.value,
-    args: tokens.slice(idx + 1).map((t) => t.value),
-    env,
-  };
+  return parseCommandString(raw);
 }
 
 export function isPidAlive(pid: number): boolean {

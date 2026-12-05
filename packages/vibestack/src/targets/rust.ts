@@ -7,15 +7,17 @@ import { emitRustOwner } from "../gen/rust.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import { digest } from "../util.ts";
+import { digest, readRawCargoPackageName } from "../util.ts";
 import {
   collectOwnerFiles,
   computeOwnerFastStamps,
   computeOwnerFingerprint,
   findBinaryIn,
   finishVerifyOutcome,
+  isFormatSkipped,
   probeToolVersion,
   runCargoCommand,
+  runGroupedReplayBatch,
   runVerifyTool,
 } from "./shared.ts";
 import type {
@@ -35,7 +37,7 @@ const RUST_IGNORE_DIRS = ["target"] as const;
 
 const SKIP_DIRS = new Set(["target", ".git", "node_modules", ".spec-cache", ".turbo"]);
 
-export const STRICT_CLIPPY_FLAGS = [
+const STRICT_CLIPPY_FLAGS = [
   "-D", "warnings",
   "-D", "clippy::unwrap_used",
   "-D", "clippy::expect_used",
@@ -72,28 +74,6 @@ export function isWorkspaceManifest(manifestPath: string): boolean {
   } catch {
     return false;
   }
-}
-
-export function readRawCargoPackageName(cargoTomlPath: string): string | undefined {
-  if (!fs.existsSync(cargoTomlPath)) return undefined;
-  try {
-    const text = fs.readFileSync(cargoTomlPath, "utf8");
-    let inPkg = false;
-    for (const rawLine of text.split(/\r?\n/)) {
-      const line = rawLine.replace(/#.*$/, "").trim();
-      if (!line) continue;
-      if (line.startsWith("[")) {
-        inPkg = /^\[package\]$/i.test(line);
-        continue;
-      }
-      if (!inPkg) continue;
-      const match = /^name\s*=\s*["']([^"']+)["']/.exec(line);
-      if (match) return match[1]!.trim();
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
 }
 
 function parseWorkspaceMemberDirs(ownerDir: string, manifestPath: string): string[] {
@@ -233,22 +213,6 @@ function wireJsonLine(value: unknown): string {
   return JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
 }
 
-function withSccacheEnv(env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv | undefined {
-  if (process.env.RUSTC_WRAPPER || env?.RUSTC_WRAPPER) return env;
-  const sccache = findRustBin("sccache");
-  if (!sccache) return env;
-  return { ...env, RUSTC_WRAPPER: sccache };
-}
-
-function runCargo(
-  args: string[],
-  cwd: string,
-  env?: NodeJS.ProcessEnv,
-  cancellation?: AbortSignal,
-): Promise<{ ok: boolean; output: string }> {
-  return runCargoCommand(args, cwd, withSccacheEnv(env), cancellation);
-}
-
 function toolVersion(cmd: string, args: string[], cwd: string): Promise<string | undefined> {
   return probeToolVersion(findRustBin(cmd), args, cwd);
 }
@@ -327,7 +291,7 @@ async function runRustReplayItems(items: readonly RustReplayItem[]): Promise<voi
     VIBESTACK_REPLAY_TRACES: tracePath,
     ...(first.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
   };
-  const r = await runCargo(resolved.args, first.ownerDir, env, first.memory.actionSignal);
+  const r = await runCargoCommand(resolved.args, first.ownerDir, env, first.memory.actionSignal);
   if (r.ok) {
     for (const item of items) {
       if (item.kept) store(item.req.memory, item.kept, true);
@@ -353,7 +317,7 @@ async function runRustReplayItems(items: readonly RustReplayItem[]): Promise<voi
       VIBESTACK_REPLAY_TRACES: singlePath,
       ...(item.req.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
     };
-    const sr = await runCargo(resolved.args, item.req.ownerDir, singleEnv, item.req.memory.actionSignal);
+    const sr = await runCargoCommand(resolved.args, item.req.ownerDir, singleEnv, item.req.memory.actionSignal);
     if (sr.ok) {
       if (item.kept) store(item.req.memory, item.kept, true);
       item.resolve({ ok: true, summary: item.okSummary, cacheable: true });
@@ -405,37 +369,7 @@ async function prepareRustReplayItem(req: ReplayRequest): Promise<
 }
 
 export async function replayRustBatch(reqs: readonly ReplayRequest[]): Promise<StageOutcome[]> {
-  if (reqs.length === 0) return [];
-  const outcomes = new Array<StageOutcome>(reqs.length);
-  const pendingByGroup = new Map<string, { idx: number; item: Omit<RustReplayItem, "resolve"> }[]>();
-  const prepared = await Promise.all(reqs.map((req) => prepareRustReplayItem(req)));
-  for (let i = 0; i < reqs.length; i += 1) {
-    const p = prepared[i]!;
-    if ("immediate" in p) {
-      outcomes[i] = p.immediate;
-    } else {
-      const req = reqs[i]!;
-      const key = `${path.resolve(req.ownerDir)}\0${Boolean(req.wireRoundtrip)}`;
-      const list = pendingByGroup.get(key) ?? [];
-      list.push({ idx: i, item: { req, ...p } });
-      pendingByGroup.set(key, list);
-    }
-  }
-  await Promise.all([...pendingByGroup.values()].map(async (group) => {
-    const batchItems: RustReplayItem[] = [];
-    const promises = group.map(({ idx, item }) => new Promise<void>((done) => {
-      batchItems.push({
-        ...item,
-        resolve: (outcome) => {
-          outcomes[idx] = outcome;
-          done();
-        },
-      });
-    }));
-    await runRustReplayItems(batchItems);
-    await Promise.all(promises);
-  }));
-  return outcomes;
+  return runGroupedReplayBatch(reqs, prepareRustReplayItem, runRustReplayItems);
 }
 
 async function replayRustOwner(req: ReplayRequest): Promise<StageOutcome> {
@@ -473,12 +407,119 @@ function resolveRustManifests(ownerDir: string) {
   };
 }
 
+export async function runStrictCargoClippy(opts: {
+  readonly targetFlags: readonly string[];
+  readonly ownerDir: string;
+  readonly clippyConfDir?: string;
+  readonly subject: string;
+  readonly testSubject: string;
+  readonly signal?: AbortSignal;
+}): Promise<StageOutcome | undefined> {
+  if (opts.clippyConfDir) {
+    const single = await runCargoCommand(
+      ["clippy", ...opts.targetFlags, "--all-targets", "--", ...STRICT_CLIPPY_FLAGS],
+      opts.ownerDir,
+      { CLIPPY_CONF_DIR: opts.clippyConfDir },
+      opts.signal,
+    );
+    if (!single.ok) {
+      return {
+        ok: false,
+        summary: `${opts.subject} failed strict cargo clippy (--all-targets)`,
+        detail: single.output,
+        cacheable: false,
+      };
+    }
+    return undefined;
+  }
+  const strictClippy = await runCargoCommand(
+    ["clippy", ...opts.targetFlags, "--lib", "--bins", "--", ...STRICT_CLIPPY_FLAGS],
+    opts.ownerDir,
+    undefined,
+    opts.signal,
+  );
+  if (!strictClippy.ok) {
+    return {
+      ok: false,
+      summary: `${opts.subject} failed strict cargo clippy (--lib --bins)`,
+      detail: strictClippy.output,
+      cacheable: false,
+    };
+  }
+  const testsClippy = await runCargoCommand(
+    ["clippy", ...opts.targetFlags, "--tests", "--", "-D", "warnings"],
+    opts.ownerDir,
+    undefined,
+    opts.signal,
+  );
+  if (!testsClippy.ok) {
+    return {
+      ok: false,
+      summary: `${opts.testSubject} failed cargo clippy (--tests)`,
+      detail: testsClippy.output,
+      cacheable: false,
+    };
+  }
+  return undefined;
+}
+
+export async function runKaniOrVerusVerify(opts: {
+  readonly mode: "kani" | "verus";
+  readonly req: VerifyRequest;
+  readonly kept: Awaited<ReturnType<typeof entry>> | undefined;
+  readonly allowMissingLocally: boolean;
+  readonly kaniArgs: string[];
+}): Promise<StageOutcome> {
+  const { mode, req, kept, allowMissingLocally, kaniArgs } = opts;
+  if (mode === "kani") {
+    if (!findRustBin("cargo-kani")) {
+      const strict = !allowMissingLocally || Boolean(process.env.CI);
+      return {
+        ok: !strict,
+        summary: strict
+          ? "cargo-kani is not installed"
+          : "Kani skipped (not installed; install with `cargo install --locked kani-verifier && cargo kani setup`)",
+        detail: "Install Kani with `cargo install --locked kani-verifier && cargo kani setup`, or set `stages.verify` to `\"none\"`.",
+        cacheable: false,
+      };
+    }
+    if (kept && recall<boolean>(req.memory, kept)) {
+      return { ok: true, summary: "Kani proofs verified (cached)", detail: "", cacheable: true };
+    }
+    const r = await runCargoCommand(kaniArgs, req.ownerDir, undefined, req.memory.actionSignal);
+    return finishVerifyOutcome(r.ok, r.output, "Kani proofs verified", "Kani verification failed", () => {
+      if (kept) store(req.memory, kept, true);
+    });
+  }
+
+  const verusExe = findRustBin("verus");
+  if (!verusExe) {
+    const strict = !allowMissingLocally || Boolean(process.env.CI);
+    return {
+      ok: !strict,
+      summary: strict ? "verus is not installed" : "Verus skipped (not installed)",
+      detail: "Install Verus and ensure `verus` is on PATH, or set `stages.verify` to `\"none\"`.",
+      cacheable: false,
+    };
+  }
+  const libRs = path.join(req.ownerDir, "src", "lib.rs");
+  const targetFile = fs.existsSync(libRs) ? libRs : path.join(req.ownerDir, "src", "main.rs");
+  if (!fs.existsSync(targetFile)) {
+    return { ok: false, summary: "no src/lib.rs or src/main.rs found for Verus verification", cacheable: false };
+  }
+  if (kept && recall<boolean>(req.memory, kept)) {
+    return { ok: true, summary: "Verus proofs verified (cached)", detail: "", cacheable: true };
+  }
+  return runVerifyTool(verusExe, [targetFile], req.ownerDir, "Verus proofs verified", "Verus verification failed", req.memory.actionSignal, () => {
+    if (kept) store(req.memory, kept, true);
+  });
+}
+
 async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome | undefined> {
   const { ownerManifest, genManifest, hasOwner, hasGen } = resolveRustManifests(req.ownerDir);
   if (!hasOwner && !hasGen) return undefined;
 
-  const stagesExt = req.owner.stages as { readonly lint?: string; readonly format?: string };
-  const skipFormat = stagesExt.format === "skip" || stagesExt.lint === "skip";
+  const skipFormat = isFormatSkipped(req.owner.stages);
   const fp = await fingerprintRust(req.ownerDir);
   const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
   const kept = inputs
@@ -507,59 +548,17 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
     : undefined;
   const clippyConfDir = ensureClippyConfDir(req.root, req.ownerDir);
 
-  const runClippy = async (): Promise<StageOutcome | undefined> => {
-    if (clippyConfDir) {
-      const single = await runCargo(
-        ["clippy", ...targetFlags, "--all-targets", "--", ...STRICT_CLIPPY_FLAGS],
-        req.ownerDir,
-        { CLIPPY_CONF_DIR: clippyConfDir },
-        req.memory.actionSignal,
-      );
-      if (!single.ok) {
-        return {
-          ok: false,
-          summary: "Rust crate failed strict cargo clippy (--all-targets)",
-          detail: single.output,
-          cacheable: false,
-        };
-      }
-      return undefined;
-    }
-    const strictClippy = await runCargo(
-      ["clippy", ...targetFlags, "--lib", "--bins", "--", ...STRICT_CLIPPY_FLAGS],
-      req.ownerDir,
-      undefined,
-      req.memory.actionSignal,
-    );
-    if (!strictClippy.ok) {
-      return {
-        ok: false,
-        summary: "Rust crate failed strict cargo clippy (--lib --bins)",
-        detail: strictClippy.output,
-        cacheable: false,
-      };
-    }
-    const testsClippy = await runCargo(
-      ["clippy", ...targetFlags, "--tests", "--", "-D", "warnings"],
-      req.ownerDir,
-      undefined,
-      req.memory.actionSignal,
-    );
-    if (!testsClippy.ok) {
-      return {
-        ok: false,
-        summary: "Rust tests failed cargo clippy (--tests)",
-        detail: testsClippy.output,
-        cacheable: false,
-      };
-    }
-    return undefined;
-  };
-
   const [policyFailure, fmtRes, clippyFailure] = await Promise.all([
     policyLintStageFailure(req.ownerDir, "rust"),
-    fmtArgs ? runCargo(fmtArgs, req.ownerDir, undefined, req.memory.actionSignal) : Promise.resolve(undefined),
-    runClippy(),
+    fmtArgs ? runCargoCommand(fmtArgs, req.ownerDir, undefined, req.memory.actionSignal) : Promise.resolve(undefined),
+    runStrictCargoClippy({
+      targetFlags,
+      ownerDir: req.ownerDir,
+      clippyConfDir,
+      subject: "Rust crate",
+      testSubject: "Rust tests",
+      signal: req.memory.actionSignal,
+    }),
   ]);
 
   if (policyFailure) return policyFailure;
@@ -617,14 +616,14 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
     if (!isNextest && !workspaceHasDoctests(req.ownerDir)) {
       args.push("--all-targets");
     }
-    const r = await runCargo(args, req.ownerDir, undefined, req.memory.actionSignal);
+    const r = await runCargoCommand(args, req.ownerDir, undefined, req.memory.actionSignal);
     if (!r.ok) {
       return { ok: false, summary: "Rust tests failed", detail: r.output, cacheable: false };
     }
   }
 
   if (hasGenProps && !genIncludedInWorkspace) {
-    const propRes = await runCargo(
+    const propRes = await runCargoCommand(
       [...subcmd, "--manifest-path", genManifest, "--test", "properties"],
       req.ownerDir,
       undefined,
@@ -657,47 +656,9 @@ async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undef
       inputs,
     }, false)
     : undefined;
-
-  if (mode === "kani") {
-    if (!findRustBin("cargo-kani")) {
-      return {
-        ok: false,
-        summary: "cargo-kani is not installed",
-        detail: "Install Kani with `cargo install --locked kani-verifier && cargo kani setup`, or set `stages.verify` to `\"none\"`.",
-        cacheable: false,
-      };
-    }
-    if (kept && recall<boolean>(req.memory, kept)) {
-      return { ok: true, summary: "Kani proofs verified (cached)", detail: "", cacheable: true };
-    }
-    const ownerManifest = path.join(req.ownerDir, "Cargo.toml");
-    const args = fs.existsSync(ownerManifest) && isWorkspaceManifest(ownerManifest) ? ["kani", "--workspace"] : ["kani"];
-    const r = await runCargo(args, req.ownerDir, undefined, req.memory.actionSignal);
-    return finishVerifyOutcome(r.ok, r.output, "Kani proofs verified", "Kani verification failed", () => {
-      if (kept) store(req.memory, kept, true);
-    });
-  }
-
-  const verusExe = findRustBin("verus");
-  if (!verusExe) {
-    return {
-      ok: false,
-      summary: "verus is not installed",
-      detail: "Install Verus and ensure `verus` is on PATH, or set `stages.verify` to `\"none\"`.",
-      cacheable: false,
-    };
-  }
-  const libRs = path.join(req.ownerDir, "src", "lib.rs");
-  const targetFile = fs.existsSync(libRs) ? libRs : path.join(req.ownerDir, "src", "main.rs");
-  if (!fs.existsSync(targetFile)) {
-    return { ok: false, summary: "no src/lib.rs or src/main.rs found for Verus verification", cacheable: false };
-  }
-  if (kept && recall<boolean>(req.memory, kept)) {
-    return { ok: true, summary: "Verus proofs verified (cached)", detail: "", cacheable: true };
-  }
-  return runVerifyTool(verusExe, [targetFile], req.ownerDir, "Verus proofs verified", "Verus verification failed", req.memory.actionSignal, () => {
-    if (kept) store(req.memory, kept, true);
-  });
+  const ownerManifest = path.join(req.ownerDir, "Cargo.toml");
+  const kaniArgs = fs.existsSync(ownerManifest) && isWorkspaceManifest(ownerManifest) ? ["kani", "--workspace"] : ["kani"];
+  return runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: false, kaniArgs });
 }
 
 export const rustTarget: TargetBackend = {

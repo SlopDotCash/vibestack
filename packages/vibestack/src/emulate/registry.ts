@@ -1555,12 +1555,11 @@ export function auditExternalServices(root: string, options?: AuditExternalServi
         URL_LITERAL_RE.lastIndex = 0;
         for (const match of line.matchAll(URL_LITERAL_RE)) {
           const rawUrl = match[1]!;
-          if (rawUrl.includes("${")) {
-            const prefix = rawUrl.split("${")[0]!;
-            if (!/^(?:https?|wss?|grpcs?):\/\/[^/]+/.test(prefix)) continue;
-          }
+          const schemeEnd = rawUrl.indexOf("://");
+          const authority = schemeEnd >= 0 ? rawUrl.slice(schemeEnd + 3).split(/[/?#]/, 1)[0] ?? "" : "";
+          if (!authority || /[{}$\\]/.test(authority)) continue;
           try {
-            const parsed = new URL(rawUrl.replace(/\$\{[^}]+\}/g, "placeholder"));
+            const parsed = new URL(rawUrl.replace(/\$\{[^}]+\}|\{[^}]*\}/g, "placeholder"));
             const service = inferServiceFromHost(parsed.hostname, parsed.pathname, ignoreHosts);
             if (service) {
               record({ kind: "url", service, value: rawUrl, file: relFile, line: lineNo });

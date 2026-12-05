@@ -5,7 +5,7 @@ import path from "node:path";
 import type { TargetLang } from "../config.ts";
 import { heading } from "../parse.ts";
 import { findBin, onPath } from "../run.ts";
-import { fileCitations, scanPythonTestDefs } from "../util.ts";
+import { fileCitations, readRawCargoPackageName, scanPythonTestDefs } from "../util.ts";
 import type { QaStory } from "./stories.ts";
 
 export type QaRunnerId = "vitest" | "cargo" | "pytest" | "foundry" | "swift" | "gradle";
@@ -832,13 +832,23 @@ function extractNextestBinaryTarget(rawName: string): { readonly binaryTarget?: 
   };
 }
 
-function parseCargoNextestJsonWithTargets(stdout: string): NextestParsedEvent[] {
-  const events: NextestParsedEvent[] = [];
+function parseJsonLines(stdout: string): Record<string, unknown>[] {
+  const records: Record<string, unknown>[] = [];
   for (const rawLine of stdout.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line.startsWith("{")) continue;
-    let evt: Record<string, unknown>;
-    try { evt = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+    try {
+      records.push(JSON.parse(line) as Record<string, unknown>);
+    } catch {
+      continue;
+    }
+  }
+  return records;
+}
+
+function parseCargoNextestJsonWithTargets(stdout: string): NextestParsedEvent[] {
+  const events: NextestParsedEvent[] = [];
+  for (const evt of parseJsonLines(stdout)) {
     if (evt.type !== "test") continue;
     const eventKind = evt.event;
     if (eventKind !== "ok" && eventKind !== "failed" && eventKind !== "ignored") continue;
@@ -865,22 +875,7 @@ function parseCargoNextestJsonWithTargets(stdout: string): NextestParsedEvent[] 
 
 /** Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file. */
 export function readCargoManifestPackageName(cargoTomlPath: string): string | undefined {
-  if (!fs.existsSync(cargoTomlPath)) return undefined;
-  let content: string;
-  try { content = fs.readFileSync(cargoTomlPath, "utf8"); } catch { return undefined; }
-  let inPackage = false;
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.replace(/#.*$/, "").trim();
-    if (!line) continue;
-    if (line.startsWith("[")) {
-      inPackage = line === "[package]";
-      continue;
-    }
-    if (!inPackage) continue;
-    const m = /^name\s*=\s*["']([^"']+)["']/.exec(line);
-    if (m?.[1]?.trim()) return m[1].trim();
-  }
-  return undefined;
+  return readRawCargoPackageName(cargoTomlPath);
 }
 
 interface CargoFileTarget {
@@ -944,11 +939,7 @@ interface CargoCompiledArtifact {
 /** Extract compiled test executables from `cargo test --no-run --message-format=json*` NDJSON stdout. */
 export function parseCargoArtifactExecutables(stdout: string): CargoCompiledArtifact[] {
   const artifacts: CargoCompiledArtifact[] = [];
-  for (const rawLine of stdout.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line.startsWith("{")) continue;
-    let evt: Record<string, unknown>;
-    try { evt = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+  for (const evt of parseJsonLines(stdout)) {
     if (evt.reason !== "compiler-artifact") continue;
     if (typeof evt.executable !== "string" || !evt.executable) continue;
     const profile = evt.profile as Record<string, unknown> | undefined;

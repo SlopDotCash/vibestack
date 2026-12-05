@@ -1,30 +1,25 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ownerConfigFor } from "../../config.ts";
 import { readSpecs } from "../../parse.ts";
+import { createTempTracker } from "../../targets/test/_helpers.ts";
 import { checkPolyglotTestFiles } from "../check.ts";
 
 const cite = (spec: string, heading: string): string => `${spec}, "${heading}"`;
-const dirsToClean: string[] = [];
+const temps = createTempTracker();
 
 function makeProject(files: Record<string, string>): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-testing-polyglot-"));
-  dirsToClean.push(dir);
+  const dir = temps.makeTempDir("vibestack-testing-polyglot-");
   for (const [rel, content] of Object.entries(files)) {
-    const target = path.join(dir, rel);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, content);
+    const filePath = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, content, "utf8");
   }
   return dir;
 }
 
-afterEach(() => {
-  for (const dir of dirsToClean.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(() => temps.cleanup());
 
 const SPEC_INDEX = [
   "# Vaultbound",

@@ -1,7 +1,5 @@
-import { everyKindsTs, parseGeneratedTs } from "./effect-ts.ts";
+import { parseGeneratedTs } from "./effect-ts.ts";
 import { fail } from "./types.ts";
-
-export { everyKindsTs };
 
 const STORE_OWN = [
   "Result",

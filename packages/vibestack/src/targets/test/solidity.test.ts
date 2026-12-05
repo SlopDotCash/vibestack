@@ -614,30 +614,23 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
       process.env.PATH = `${fakeBinDir}${path.delimiter}${prevPath}`;
       delete process.env.VIBESTACK_NIGHTLY;
 
-      const kontrolRes = await solidityTarget.verify?.({
+      const runNightlyVerify = (verify: "kontrol" | "halmos") => solidityTarget.verify?.({
         root,
         ownerDir: contractsDir,
         dirPrefix: "contracts",
-        owner: makeSolidityOwnerConfig({ stages: { types: "forge", tests: "forge", explore: "skip", verify: "kontrol" } }),
+        owner: makeSolidityOwnerConfig({ stages: { types: "forge", tests: "forge", explore: "skip", verify } }),
         specs: [],
         models: new Map(),
         memory: makeMemory(root),
         mode: "nightly",
       } as Parameters<NonNullable<typeof solidityTarget.verify>>[0]);
+
+      const kontrolRes = await runNightlyVerify("kontrol");
       expect(kontrolRes?.ok, kontrolRes?.detail).toBe(true);
       expect(kontrolRes?.summary).toContain("Kontrol");
       expect(fs.readFileSync(kontrolLog, "utf8")).toContain("prove --max-depth 1000");
 
-      const halmosNightly = await solidityTarget.verify?.({
-        root,
-        ownerDir: contractsDir,
-        dirPrefix: "contracts",
-        owner: makeSolidityOwnerConfig({ stages: { types: "forge", tests: "forge", explore: "skip", verify: "halmos" } }),
-        specs: [],
-        models: new Map(),
-        memory: makeMemory(root),
-        mode: "nightly",
-      } as Parameters<NonNullable<typeof solidityTarget.verify>>[0]);
+      const halmosNightly = await runNightlyVerify("halmos");
       expect(halmosNightly?.ok, halmosNightly?.detail).toBe(true);
       expect(fs.readFileSync(halmosLog, "utf8")).toContain("--loop 4");
     } finally {

@@ -399,6 +399,8 @@ describe("redact/polyglot & web3 secret redaction", () => {
         'HTTP_API = "http://api.stripe.com/v1/charges"',
         'WS_API = "ws://realtime.deepgram.com/v1/listen"',
         'GRPC_API = "grpc://payments.acme.io:443"',
+        'PATH_PARAM_API = "https://api.openai.com/v1/runs/{run_id}"',
+        'FMT_HOST = "http://{addr}/health"',
         'LOCAL_API = "http://127.0.0.1:8000/health"',
         'IPV6_LOCAL = "http://[::1]:8000/health"',
       ].join("\n"),
@@ -433,7 +435,8 @@ describe("redact/polyglot & web3 secret redaction", () => {
 
     const audit = auditExternalServices(root);
     expect(audit.covered.map((s) => s.service)).toContain("acme");
-    expect(audit.uncovered.map((s) => s.service)).toEqual(["deepgram", "stripe"]);
+    expect(audit.uncovered.map((s) => s.service)).toEqual(["deepgram", "openai", "stripe"]);
+    expect(audit.services.some((s) => s.service === "addr")).toBe(false);
     expect(audit.services.some((s) => s.service.includes("127"))).toBe(false);
     expect(audit.services.some((s) => s.service.includes("::1"))).toBe(false);
 

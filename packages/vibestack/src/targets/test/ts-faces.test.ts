@@ -604,20 +604,22 @@ export const meta = {
         ],
       } as unknown as Held;
 
+      const effectOwner = {
+        area: "",
+        dir: "",
+        lang: "ts" as const,
+        targets: ["ts" as const],
+        runtime: "effect" as const,
+        faces: { effect: true, store: false, react: false, uniffi: false, hypothesis: false },
+        stages: { types: "tsc" as const, tests: "vitest" as const, explore: "skip" as const, verify: "none" as const },
+        drivers: {},
+      };
+
       const emittedNoHeld = await tsTarget.emitOwner({
         root: dir,
         ownerDir: dir,
         namespace: "demo",
-        owner: {
-          area: "",
-          dir: "",
-          lang: "ts",
-          targets: ["ts"],
-          runtime: "effect",
-          faces: { effect: true, store: false, react: false, uniffi: false, hypothesis: false },
-          stages: { types: "tsc", tests: "vitest", explore: "skip", verify: "none" },
-          drivers: {},
-        },
+        owner: effectOwner,
         specs: [{ name: "ledger", file: "spec/ledger.md" } as never],
         models: new Map([["ledger", { name: "ledger", ts: LEDGER_TS, kind: false, stateType: true, transitions: [{}] } as never]]),
         needed: ["ledger"],
@@ -628,16 +630,7 @@ export const meta = {
         root: dir,
         ownerDir: dir,
         namespace: "demo",
-        owner: {
-          area: "",
-          dir: "",
-          lang: "ts",
-          targets: ["ts"],
-          runtime: "effect",
-          faces: { effect: true, store: false, react: false, uniffi: false, hypothesis: false },
-          stages: { types: "tsc", tests: "vitest", explore: "skip", verify: "none" },
-          drivers: {},
-        },
+        owner: effectOwner,
         specs: [{ name: "counter", file: "spec/counter/index.md" } as never],
         models: new Map([["counter", { name: "counter", ts: SHARED_TS, kind: false, stateType: undefined, transitions: [] } as never]]),
         needed: ["counter"],

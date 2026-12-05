@@ -2,10 +2,54 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cacheDirectory } from "../config.ts";
+import { cacheDirectory, type ResolvedOwnerConfig } from "../config.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { fileDigest } from "../util.ts";
+import type { ReplayRequest, StageOutcome } from "./types.ts";
+
+export function isFormatSkipped(stages: ResolvedOwnerConfig["stages"]): boolean {
+  return stages.format === "skip" || (stages as { readonly lint?: string }).lint === "skip";
+}
+
+export async function runGroupedReplayBatch<TPrep extends object>(
+  reqs: readonly ReplayRequest[],
+  prepare: (req: ReplayRequest) => Promise<{ readonly immediate: StageOutcome } | TPrep>,
+  runGroup: (items: readonly ({ readonly req: ReplayRequest; readonly resolve: (outcome: StageOutcome) => void } & TPrep)[]) => Promise<void>,
+): Promise<StageOutcome[]> {
+  if (reqs.length === 0) return [];
+  const outcomes = new Array<StageOutcome>(reqs.length);
+  const pendingByGroup = new Map<string, { idx: number; req: ReplayRequest; prep: TPrep }[]>();
+  const prepared = await Promise.all(reqs.map((req) => prepare(req)));
+  for (let i = 0; i < reqs.length; i += 1) {
+    const p = prepared[i]!;
+    if ("immediate" in p) {
+      outcomes[i] = p.immediate;
+    } else {
+      const req = reqs[i]!;
+      const key = `${path.resolve(req.ownerDir)}\0${Boolean(req.wireRoundtrip)}`;
+      const list = pendingByGroup.get(key) ?? [];
+      list.push({ idx: i, req, prep: p });
+      pendingByGroup.set(key, list);
+    }
+  }
+  await Promise.all([...pendingByGroup.values()].map(async (group) => {
+    const batchItems: ({ readonly req: ReplayRequest; readonly resolve: (outcome: StageOutcome) => void } & TPrep)[] = [];
+    const promises = group.map(({ idx, req, prep }) => new Promise<void>((done) => {
+      batchItems.push({
+        ...prep,
+        req,
+        resolve: (outcome) => {
+          outcomes[idx] = outcome;
+          done();
+        },
+      });
+    }));
+    await runGroup(batchItems);
+    await Promise.all(promises);
+  }));
+  return outcomes;
+}
 
 export function findBinaryIn(name: string, extraDirs: readonly string[] = []): string | undefined {
   const fromPath = onPath(name);
@@ -264,6 +308,13 @@ function isCargoNetworkFailure(output: string): boolean {
   return /failed to download|could not connect|network|failed to get `|spurious network|failed to query replaced source|Could not resolve host/i.test(output);
 }
 
+function withSccacheEnv(env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv | undefined {
+  if (process.env.RUSTC_WRAPPER || env?.RUSTC_WRAPPER) return env;
+  const sccache = findBinaryIn("sccache", [path.join(os.homedir(), ".cargo", "bin")]);
+  if (!sccache) return env;
+  return { ...env, RUSTC_WRAPPER: sccache };
+}
+
 export async function runCargoCommand(
   args: string[],
   cwd: string,
@@ -273,7 +324,8 @@ export async function runCargoCommand(
   const cargoExe = findBinaryIn("cargo", [path.join(os.homedir(), ".cargo", "bin")]);
   if (!cargoExe) return { ok: false, output: "cargo is not installed or not on PATH" };
   return withCargoLock(cwd, async () => {
-    const runEnv = env ? { ...process.env, ...env } : process.env;
+    const mergedEnv = withSccacheEnv(env);
+    const runEnv = mergedEnv ? { ...process.env, ...mergedEnv } : process.env;
     const first = await exec(cargoExe, args, cwd, runEnv, undefined, cancellation);
     const firstOut = `${first.stdout}\n${first.stderr}`.trim();
     if (first.status === 0 && !first.stopped) return { ok: true, output: firstOut };

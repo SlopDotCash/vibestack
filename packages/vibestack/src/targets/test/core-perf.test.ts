@@ -211,26 +211,11 @@ describe("single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoo
         "ios/package.json": JSON.stringify({ name: "ios-bridge", type: "module" }),
       });
 
-      const spec = {
-        name: "counter",
-        file: "spec/mobile/counter.md",
-        imports: [],
-        kinds: [],
-        instances: [],
-        rules: [],
-        stories: [],
-        qnt: "",
-        held: "",
-        tangled: "",
-        builtins: [],
-      } as unknown as Spec;
-      const model = {
-        name: "counter",
-        source: "spec/mobile/counter.md",
-        ts: "export const initial = { count: 0 };\n",
-        transitions: [],
-        exports: { types: [], values: [] },
-      } as unknown as Model;
+      const makeStubSpecAndModel = (name: string, file: string, tsCode: string) => ({
+        spec: { name, file, imports: [], kinds: [], instances: [], rules: [], stories: [], qnt: "", held: "", tangled: "", builtins: [] } as unknown as Spec,
+        model: { name, source: file, ts: tsCode, transitions: [], exports: { types: [], values: [] } } as unknown as Model,
+      });
+      const { spec, model } = makeStubSpecAndModel("counter", "spec/mobile/counter.md", "export const initial = { count: 0 };\n");
       const models = new Map<string, Model>([["counter", model]]);
       const heldEntry = { spec, reflect: "", ts: [], evaluated: [] } as unknown as Held;
       const heldMap = new Map<string, Held>([["counter", heldEntry]]);
@@ -432,26 +417,8 @@ describe("mirrorGen preservation, Cargo workspace packageCode, explore exclusion
         "crates/app/Cargo.toml": '[package]\nname = "app"\n',
         "crates/app/src/lib.rs": "pub fn run() {}\n",
       });
-      const spec = {
-        name: "game",
-        file: "spec/index.md",
-        imports: [],
-        kinds: [],
-        instances: [],
-        rules: [],
-        stories: [],
-        qnt: "",
-        held: "",
-        tangled: "",
-        builtins: [],
-      } as unknown as Spec;
-      const model = {
-        name: "game",
-        source: "spec/index.md",
-        ts: "export const initial = { n: 0 };\n",
-        transitions: [],
-        exports: { types: [], values: [] },
-      } as unknown as Model;
+      const spec = { name: "game", file: "spec/index.md", imports: [], kinds: [], instances: [], rules: [], stories: [], qnt: "", held: "", tangled: "", builtins: [] } as unknown as Spec;
+      const model = { name: "game", source: "spec/index.md", ts: "export const initial = { n: 0 };\n", transitions: [], exports: { types: [], values: [] } } as unknown as Model;
       const models = new Map<string, Model>([["game", model]]);
       const staged = stagedCounterGen(root, [["gen/game.qnt", "module game {}\n"]]);
 
@@ -670,35 +637,13 @@ console.log("pyright 1.1.400");
     });
     expect(testResults.some((r) => r.stage === "tests" && r.ok)).toBe(true);
 
-    const normalVerify: { ok: boolean; stage: string; summary: string }[] = [];
-    await runOwnerVerifyStages(
-      root,
-      ["ios/"],
-      ownerConfigs,
-      [],
-      new Map(),
-      memory,
-      (_d, r) => r,
-      (r) => normalVerify.push(r),
-      new Set(),
-      "normal",
-    );
-    expect(normalVerify.some((r) => r.stage === "proof" && !r.ok)).toBe(true);
-
-    const nightlyVerify: { ok: boolean; stage: string; summary: string }[] = [];
-    await runOwnerVerifyStages(
-      root,
-      ["ios/"],
-      ownerConfigs,
-      [],
-      new Map(),
-      memory,
-      (_d, r) => r,
-      (r) => nightlyVerify.push(r),
-      new Set(),
-      "nightly",
-    );
-    expect(nightlyVerify.some((r) => r.stage === "proof" && r.ok)).toBe(true);
+    const collectVerify = async (mode: "normal" | "nightly") => {
+      const results: { ok: boolean; stage: string; summary: string }[] = [];
+      await runOwnerVerifyStages(root, ["ios/"], ownerConfigs, [], new Map(), memory, (_d, r) => r, (r) => results.push(r), new Set(), mode);
+      return results;
+    };
+    expect((await collectVerify("normal")).some((r) => r.stage === "proof" && !r.ok)).toBe(true);
+    expect((await collectVerify("nightly")).some((r) => r.stage === "proof" && r.ok)).toBe(true);
 
     const priorSwift = getTarget("swift");
     let seenMode: string | undefined;

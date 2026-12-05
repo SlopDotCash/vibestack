@@ -49,33 +49,39 @@ describe("detectTargetPresets & remote layering", () => {
     expect(layers.some((layer) => layer.provision)).toBe(false);
   });
 
-  it("detects Rust preset with cargo fetch, target lazyOutputs, sccache, and 8 GB memory", () => {
+  it("detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory", () => {
     const root = makeTempDir("vs-preset-rust-");
     writeFiles(root, {
       "Cargo.toml": '[package]\nname = "vault"\nversion = "0.1.0"\n',
     });
 
-    const preset = detectTargetPresets(root);
-    expect(preset.setup).toEqual(["cargo fetch --locked"]);
-    expect(preset.setupInputs).toEqual(expect.arrayContaining(["Cargo.toml", "Cargo.lock", "**/Cargo.toml", "rust-toolchain.toml"]));
-    expect(preset.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "**/target/**", "gen/traces/**"]));
-    expect(preset.provision).toContain("which sccache || cargo install sccache --locked");
-    expect(preset.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
-    expect(preset.memoryGb).toBe(8);
+    const unlocked = detectTargetPresets(root);
+    expect(unlocked.setup).toEqual(["cargo fetch"]);
+    expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["Cargo.toml", "Cargo.lock", "**/Cargo.toml", "rust-toolchain.toml"]));
+    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "**/target/**", "gen/traces/**"]));
+    expect(unlocked.provision).toContain("which sccache || cargo install sccache --locked");
+    expect(unlocked.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
+    expect(unlocked.memoryGb).toBe(8);
+
+    writeFiles(root, { "Cargo.lock": "version = 4\n" });
+    expect(detectTargetPresets(root).setup).toEqual(["cargo fetch --locked"]);
   });
 
-  it("detects Python preset with uv sync and .venv lazyOutputs", () => {
+  it("detects Python preset with lockfile-aware uv sync and .venv lazyOutputs", () => {
     const root = makeTempDir("vs-preset-py-");
     writeFiles(root, {
       "pyproject.toml": '[project]\nname = "analytics"\nversion = "0.1.0"\n',
     });
 
-    const preset = detectTargetPresets(root);
-    expect(preset.setup).toEqual(["uv sync --frozen"]);
-    expect(preset.setupInputs).toEqual(expect.arrayContaining(["pyproject.toml", "uv.lock", ".python-version"]));
-    expect(preset.lazyOutputs).toEqual(expect.arrayContaining([".venv/**", "**/.venv/**", "**/__pycache__/**", "gen/traces/**"]));
-    expect(preset.provision).toContain("which uv || curl -LsSf https://astral.sh/uv/install.sh | sh");
-    expect(preset.memoryGb).toBe(6);
+    const unlocked = detectTargetPresets(root);
+    expect(unlocked.setup).toEqual(["uv sync"]);
+    expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["pyproject.toml", "uv.lock", ".python-version"]));
+    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining([".venv/**", "**/.venv/**", "**/__pycache__/**", "gen/traces/**"]));
+    expect(unlocked.provision).toContain("which uv || curl -LsSf https://astral.sh/uv/install.sh | sh");
+    expect(unlocked.memoryGb).toBe(6);
+
+    writeFiles(root, { "uv.lock": "version = 1\n" });
+    expect(detectTargetPresets(root).setup).toEqual(["uv sync --frozen"]);
   });
 
   it("detects Foundry preset with forge install and out/cache lazyOutputs", () => {
@@ -92,19 +98,22 @@ describe("detectTargetPresets & remote layering", () => {
     expect(preset.memoryGb).toBe(8);
   });
 
-  it("detects Solana preset with 10 GB memory and cargo fetch", () => {
+  it("detects Solana preset with 10 GB memory and lockfile-aware cargo fetch", () => {
     const root = makeTempDir("vs-preset-solana-");
     writeFiles(root, {
       "Anchor.toml": "[programs.localnet]\nvault = \"11111111111111111111111111111111\"\n",
       "Cargo.toml": "[workspace]\nmembers = [\"programs/*\"]\n",
     });
 
-    const preset = detectTargetPresets(root);
-    expect(preset.setup).toEqual(["cargo fetch --locked"]);
-    expect(preset.setupInputs).toEqual(expect.arrayContaining(["Anchor.toml", "Cargo.toml", "Cargo.lock"]));
-    expect(preset.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "gen/traces/**"]));
-    expect(preset.memoryGb).toBe(10);
-    expect(preset.cpus).toBe(4);
+    const unlocked = detectTargetPresets(root);
+    expect(unlocked.setup).toEqual(["cargo fetch"]);
+    expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["Anchor.toml", "Cargo.toml", "Cargo.lock"]));
+    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "gen/traces/**"]));
+    expect(unlocked.memoryGb).toBe(10);
+    expect(unlocked.cpus).toBe(4);
+
+    writeFiles(root, { "Cargo.lock": "version = 4\n" });
+    expect(detectTargetPresets(root).setup).toEqual(["cargo fetch --locked"]);
   });
 
   it("union-merges hybrid Rust + TS repositories without duplicating shared entries", () => {
@@ -124,13 +133,16 @@ describe("detectTargetPresets & remote layering", () => {
       "apps/web/package.json": JSON.stringify({ name: "web" }),
     });
 
-    const preset = detectTargetPresets(root);
-    expect(preset.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "cargo fetch --locked"]);
-    expect(preset.lazyOutputs?.filter((item) => item === "gen/traces/**")).toHaveLength(1);
-    expect(preset.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "gen/traces/**"]));
-    expect(preset.memoryGb).toBe(8);
-    expect(preset.cpus).toBe(4);
-    expect(preset.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
+    const unlocked = detectTargetPresets(root);
+    expect(unlocked.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "cargo fetch"]);
+    expect(unlocked.lazyOutputs?.filter((item) => item === "gen/traces/**")).toHaveLength(1);
+    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "gen/traces/**"]));
+    expect(unlocked.memoryGb).toBe(8);
+    expect(unlocked.cpus).toBe(4);
+    expect(unlocked.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
+
+    writeFiles(root, { "crates/api/Cargo.lock": "version = 4\n" });
+    expect(detectTargetPresets(root).setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "cargo fetch --locked"]);
   });
 
   it("applies automatic presets beneath marker fallback and checked-out project overrides", () => {

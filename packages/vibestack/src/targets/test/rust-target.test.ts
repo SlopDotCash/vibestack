@@ -227,22 +227,19 @@ pure def alwaysScoreNonNeg(v: Vault): bool = v.score >= 0
 \`\`\`
 `;
 
+async function emitOrderFixture(prefix: string, namespace: string) {
+  const root = makeTempDir(prefix);
+  const specs = readSpecs(root, { "spec/order.md": ORDER_SPEC_MD });
+  const orderSpec = specs.find((s) => s.name === "order")!;
+  const models = await compileSpecs(specs);
+  const owner = makeRustOwnerConfig();
+  const emitted = emitRustOwner({ root, ownerDir: root, namespace, owner, specs, models, needed: ["num", "order"] });
+  return { root, specs, orderSpec, models, owner, emitted };
+}
+
 describe("Mode-1 Rust native emitter & TargetBackend", () => {
   it("emits a #![no_std] #![forbid(unsafe_code)] crate passing cargo check, clippy, replay + wire roundtrip, and security/numeric tests", async () => {
-    const root = makeTempDir("vs-rust-order-");
-    const specs = readSpecs(root, { "spec/order.md": ORDER_SPEC_MD });
-    const orderSpec = specs.find((s) => s.name === "order")!;
-    const models = await compileSpecs(specs);
-    const owner = makeRustOwnerConfig();
-    const emitted = emitRustOwner({
-      root,
-      ownerDir: root,
-      namespace: "acme-orders",
-      owner,
-      specs,
-      models,
-      needed: ["num", "order"],
-    });
+    const { root, orderSpec, models, owner, emitted } = await emitOrderFixture("vs-rust-order-", "acme-orders");
 
     const paths = emitted.files.map((f) => f.path);
     expect(paths).toContain("Cargo.toml");
@@ -705,20 +702,7 @@ fn parity_runtime_and_conformance() {
   }, 90_000);
 
   it("enforces single-pass CLIPPY_CONF_DIR, cargo fmt --check, kind-scoped fingerprints, workspace-unified replay, and zero-clone codegen", async () => {
-    const root = makeTempDir("vs-rust-opt-");
-    const specs = readSpecs(root, { "spec/order.md": ORDER_SPEC_MD });
-    const orderSpec = specs.find((s) => s.name === "order")!;
-    const models = await compileSpecs(specs);
-    const owner = makeRustOwnerConfig();
-    const emitted = emitRustOwner({
-      root,
-      ownerDir: root,
-      namespace: "opt-orders",
-      owner,
-      specs,
-      models,
-      needed: ["num", "order"],
-    });
+    const { root, orderSpec, models, owner, emitted } = await emitOrderFixture("vs-rust-opt-", "opt-orders");
 
     const orderRs = emitted.files.find((f) => f.path === "src/order.rs")!.content;
     expect(orderRs).toContain("fn step_unchecked(");

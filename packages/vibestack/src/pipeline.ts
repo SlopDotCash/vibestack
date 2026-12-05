@@ -1081,19 +1081,7 @@ export async function runOwnerVerifyStages(
     const ownerCfg = ownerConfigs.get(dir)!;
     if (ownerCfg.stages.verify === "none") continue;
     const ownerDir = path.join(root, dir);
-    if (ownerCfg.stages.verify === "custom") {
-      if (!ownerCfg.verifyCommand) {
-        cacheSafe = false;
-        report(within(dir, {
-          ok: false,
-          stage: "proof",
-          summary: 'stages.verify is "custom" but verifyCommand is not configured',
-          detail: "",
-          where: "vibestack.json",
-        }));
-        continue;
-      }
-      const cmd = ownerCfg.verifyCommand;
+    const runAndReportCustomVerify = async (cmd: string) => {
       const inputs = customCommandInputs(ownerDir, cmd, mode);
       const outcome = await remembered(
         memory,
@@ -1108,6 +1096,20 @@ export async function runOwnerVerifyStages(
         detail: outcome.ok ? "" : indent(outcome.output),
         where: cmd,
       }));
+    };
+    if (ownerCfg.stages.verify === "custom") {
+      if (!ownerCfg.verifyCommand) {
+        cacheSafe = false;
+        report(within(dir, {
+          ok: false,
+          stage: "proof",
+          summary: 'stages.verify is "custom" but verifyCommand is not configured',
+          detail: "",
+          where: "vibestack.json",
+        }));
+        continue;
+      }
+      await runAndReportCustomVerify(ownerCfg.verifyCommand);
       continue;
     }
     let handledByBackend = false;
@@ -1138,21 +1140,7 @@ export async function runOwnerVerifyStages(
       }));
     }
     if (!handledByBackend && ownerCfg.verifyCommand) {
-      const cmd = ownerCfg.verifyCommand;
-      const inputs = customCommandInputs(ownerDir, cmd, mode);
-      const outcome = await remembered(
-        memory,
-        entry(root, "prove", dir, { inputs: `verify-custom:${inputs}` }),
-        () => runCustomShellCommand(cmd, ownerDir, mode),
-        (r) => r.ok,
-      );
-      report(within(dir, {
-        ok: outcome.ok,
-        stage: "proof",
-        summary: outcome.ok ? `custom verify (${cmd})` : `custom verify failed (${cmd})`,
-        detail: outcome.ok ? "" : indent(outcome.output),
-        where: cmd,
-      }));
+      await runAndReportCustomVerify(ownerCfg.verifyCommand);
     }
   }
   return cacheSafe;

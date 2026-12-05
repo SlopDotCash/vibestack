@@ -7,7 +7,7 @@ import { lintPolyglotOwner } from "../lint-polyglot.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { digest, fileDigestIfExists } from "../util.ts";
-import { probeToolVersion } from "./shared.ts";
+import { isFormatSkipped, probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
 import type {
   ReplayRequest,
   StageOutcome,
@@ -473,37 +473,7 @@ async function preparePythonReplayItem(req: ReplayRequest): Promise<
 }
 
 export async function replayPythonBatch(reqs: readonly ReplayRequest[]): Promise<StageOutcome[]> {
-  if (reqs.length === 0) return [];
-  const outcomes = new Array<StageOutcome>(reqs.length);
-  const pendingByGroup = new Map<string, { idx: number; item: Omit<PythonReplayItem, "resolve"> }[]>();
-  const prepared = await Promise.all(reqs.map((req) => preparePythonReplayItem(req)));
-  for (let i = 0; i < reqs.length; i += 1) {
-    const p = prepared[i]!;
-    if ("immediate" in p) {
-      outcomes[i] = p.immediate;
-    } else {
-      const req = reqs[i]!;
-      const key = `${path.resolve(req.ownerDir)}\0${Boolean(req.wireRoundtrip)}`;
-      const list = pendingByGroup.get(key) ?? [];
-      list.push({ idx: i, item: { req, ...p } });
-      pendingByGroup.set(key, list);
-    }
-  }
-  await Promise.all([...pendingByGroup.values()].map(async (group) => {
-    const batchItems: PythonReplayItem[] = [];
-    const promises = group.map(({ idx, item }) => new Promise<void>((done) => {
-      batchItems.push({
-        ...item,
-        resolve: (outcome) => {
-          outcomes[idx] = outcome;
-          done();
-        },
-      });
-    }));
-    await runPythonReplayItems(batchItems);
-    await Promise.all(promises);
-  }));
-  return outcomes;
+  return runGroupedReplayBatch(reqs, preparePythonReplayItem, runPythonReplayItems);
 }
 
 async function replayPythonOwner(req: ReplayRequest): Promise<StageOutcome> {
@@ -570,12 +540,11 @@ async function lookupPythonStageCache(
 }
 
 async function typecheckPythonOwner(req: TypecheckRequest): Promise<StageOutcome | undefined> {
-  const typesMode = req.owner.stages.types as string;
+  const typesMode = req.owner.stages.types;
   if (typesMode === "skip") return undefined;
 
-  const stagesExt = req.owner.stages as { readonly lint?: string; readonly format?: string };
-  const skipLint = stagesExt.lint === "skip";
-  const skipFormat = stagesExt.format === "skip" || stagesExt.lint === "skip";
+  const skipLint = (req.owner.stages as { readonly lint?: string }).lint === "skip";
+  const skipFormat = isFormatSkipped(req.owner.stages);
 
   const { kept, cached, fp } = await lookupPythonStageCache(
     req.root,

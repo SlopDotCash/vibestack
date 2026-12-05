@@ -11,7 +11,8 @@ import {
   ensureClippyConfDir,
   isWorkspaceManifest,
   resolveUserCargoFmtArgs,
-  STRICT_CLIPPY_FLAGS,
+  runKaniOrVerusVerify,
+  runStrictCargoClippy,
   workspaceHasDoctests,
 } from "./rust.ts";
 import {
@@ -19,7 +20,7 @@ import {
   computeOwnerFastStamps,
   computeOwnerFingerprint,
   findBinaryIn,
-  finishVerifyOutcome,
+  isFormatSkipped,
   probeToolVersion,
   runCargoCommand,
   runVerifyTool,
@@ -450,22 +451,6 @@ async function fingerprintSolidityOrSolanaToolVersions(ownerDir: string): Promis
   };
 }
 
-function withSccacheEnv(env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv | undefined {
-  if (process.env.RUSTC_WRAPPER || env?.RUSTC_WRAPPER) return env;
-  const sccache = findBinary("sccache");
-  if (!sccache) return env;
-  return { ...env, RUSTC_WRAPPER: sccache };
-}
-
-function runCargo(
-  args: string[],
-  cwd: string,
-  env?: NodeJS.ProcessEnv,
-  cancellation?: AbortSignal,
-): Promise<{ ok: boolean; output: string }> {
-  return runCargoCommand(args, cwd, withSccacheEnv(env), cancellation);
-}
-
 function runCodamaTypecheckParity(ownerDir: string): StageOutcome | undefined {
   const idlFiles = discoverIdlFiles(ownerDir);
   if (!idlFiles.length) return undefined;
@@ -518,8 +503,7 @@ async function typecheckSolanaOwner(req: TypecheckRequest): Promise<StageOutcome
   const hasManifest = SOLANA_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)));
   if (!hasManifest) return undefined;
 
-  const stagesExt = req.owner.stages as { readonly lint?: string; readonly format?: string };
-  const skipFormat = stagesExt.format === "skip" || stagesExt.lint === "skip";
+  const skipFormat = isFormatSkipped(req.owner.stages);
   const fp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
   const inputs = solanaInputFingerprint(req.ownerDir, "types", "normal");
   const kept = inputs
@@ -549,61 +533,20 @@ async function typecheckSolanaOwner(req: TypecheckRequest): Promise<StageOutcome
     : undefined;
   const clippyConfDir = hasCargo ? ensureClippyConfDir(req.root, req.ownerDir) : undefined;
 
-  const runClippy = async (): Promise<StageOutcome | undefined> => {
-    if (!hasCargo) return undefined;
-    if (clippyConfDir) {
-      const single = await runCargo(
-        ["clippy", ...targetFlags, "--all-targets", "--", ...STRICT_CLIPPY_FLAGS],
-        req.ownerDir,
-        { CLIPPY_CONF_DIR: clippyConfDir },
-        req.memory.actionSignal,
-      );
-      if (!single.ok) {
-        return {
-          ok: false,
-          summary: "Solana program failed strict cargo clippy (--all-targets)",
-          detail: single.output,
-          cacheable: false,
-        };
-      }
-      return undefined;
-    }
-    const strictClippy = await runCargo(
-      ["clippy", ...targetFlags, "--lib", "--bins", "--", ...STRICT_CLIPPY_FLAGS],
-      req.ownerDir,
-      undefined,
-      req.memory.actionSignal,
-    );
-    if (!strictClippy.ok) {
-      return {
-        ok: false,
-        summary: "Solana program failed strict cargo clippy (--lib --bins)",
-        detail: strictClippy.output,
-        cacheable: false,
-      };
-    }
-    const testsClippy = await runCargo(
-      ["clippy", ...targetFlags, "--tests", "--", "-D", "warnings"],
-      req.ownerDir,
-      undefined,
-      req.memory.actionSignal,
-    );
-    if (!testsClippy.ok) {
-      return {
-        ok: false,
-        summary: "Solana tests failed cargo clippy (--tests)",
-        detail: testsClippy.output,
-        cacheable: false,
-      };
-    }
-    return undefined;
-  };
-
   const [policyFailure, parityFailure, fmtRes, clippyFailure] = await Promise.all([
     policyLintStageFailure(req.ownerDir, "solana"),
     Promise.resolve(runCodamaTypecheckParity(req.ownerDir)),
-    fmtArgs ? runCargo(fmtArgs, req.ownerDir, undefined, req.memory.actionSignal) : Promise.resolve(undefined),
-    runClippy(),
+    fmtArgs ? runCargoCommand(fmtArgs, req.ownerDir, undefined, req.memory.actionSignal) : Promise.resolve(undefined),
+    hasCargo
+      ? runStrictCargoClippy({
+        targetFlags,
+        ownerDir: req.ownerDir,
+        clippyConfDir,
+        subject: "Solana program",
+        testSubject: "Solana tests",
+        signal: req.memory.actionSignal,
+      })
+      : Promise.resolve(undefined),
   ]);
 
   if (policyFailure) return policyFailure;
@@ -648,7 +591,7 @@ async function testSolanaOwner(req: TestRequest): Promise<StageOutcome | undefin
     args.push("--all-targets");
   }
 
-  const r = await runCargo(args, req.ownerDir, undefined, req.memory.actionSignal);
+  const r = await runCargoCommand(args, req.ownerDir, undefined, req.memory.actionSignal);
   if (r.ok && kept) store(req.memory, kept, true);
   return {
     ok: r.ok,
@@ -685,61 +628,11 @@ async function verifySolanaOwner(req: VerifyRequest): Promise<StageOutcome | und
   const fp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
   const inputs = solanaInputFingerprint(req.ownerDir, "types", isNightly ? "nightly" : "normal");
 
-  if (mode === "kani") {
-    if (!findBinary("cargo-kani")) {
-      const strict = Boolean(process.env.CI);
-      return {
-        ok: !strict,
-        summary: strict
-          ? "cargo-kani is not installed"
-          : "Kani skipped (not installed; install with `cargo install --locked kani-verifier && cargo kani setup`)",
-        detail: "Install Kani with `cargo install --locked kani-verifier && cargo kani setup`.",
-        cacheable: false,
-      };
-    }
+  if (mode === "kani" || mode === "verus") {
     const kept = inputs
-      ? await entry(req.root, "action", `solana-verify-kani:${req.dirPrefix}`, { format: "solana-verify-kani-v1", fp: JSON.stringify(fp), inputs }, false)
+      ? await entry(req.root, "action", `solana-verify-${mode}:${req.dirPrefix}`, { format: `solana-verify-${mode}-v1`, fp: JSON.stringify(fp), inputs }, false)
       : undefined;
-    if (kept && recall<boolean>(req.memory, kept)) {
-      return { ok: true, summary: "Kani proofs verified (cached)", detail: "", cacheable: true };
-    }
-    const r = await runCargo(["kani", "--workspace"], req.ownerDir, undefined, req.memory.actionSignal);
-    return finishVerifyOutcome(r.ok, r.output, "Kani proofs verified", "Kani verification failed", () => {
-      if (kept) store(req.memory, kept, true);
-    });
-  }
-
-  if (mode === "verus") {
-    const verusExe = findBinary("verus");
-    if (!verusExe) {
-      const strict = Boolean(process.env.CI);
-      return {
-        ok: !strict,
-        summary: strict ? "verus is not installed" : "Verus skipped (not installed)",
-        detail: "Install Verus and ensure `verus` is on PATH, or set `stages.verify` to `\"none\"`.",
-        cacheable: false,
-      };
-    }
-    const libRs = path.join(req.ownerDir, "src", "lib.rs");
-    const targetFile = fs.existsSync(libRs) ? libRs : path.join(req.ownerDir, "src", "main.rs");
-    if (!fs.existsSync(targetFile)) {
-      return { ok: false, summary: "no src/lib.rs or src/main.rs found for Verus verification", cacheable: false };
-    }
-    const kept = inputs
-      ? await entry(req.root, "action", `solana-verify-verus:${req.dirPrefix}`, { format: "solana-verify-verus-v1", fp: JSON.stringify(fp), inputs }, false)
-      : undefined;
-    if (kept && recall<boolean>(req.memory, kept)) {
-      return { ok: true, summary: "Verus proofs verified (cached)", detail: "", cacheable: true };
-    }
-    return runVerifyTool(
-      verusExe,
-      [targetFile],
-      req.ownerDir,
-      "Verus proofs verified",
-      "Verus verification failed",
-      req.memory.actionSignal,
-      () => { if (kept) store(req.memory, kept, true); },
-    );
+    return runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: true, kaniArgs: ["kani", "--workspace"] });
   }
 
   const hasTrident = fs.existsSync(path.join(req.ownerDir, "Trident.toml"))

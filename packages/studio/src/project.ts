@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { trusted } from "vibelang-runtime";
 import { isExcludedSpecPath, loadConfig } from "../../vibestack/src/config.ts";
 import type { Result } from "../../vibestack/src/pipeline.ts";
-import { escapeRegex, onPath } from "../../vibestack/src/run.ts";
+import { escapeRegex, onPath, parseCommandString, type ParsedCommand } from "../../vibestack/src/run.ts";
 import { vibestackCommand } from "../../vibestack/src/skill-links.ts";
 import { isStd, parseSpec, readSpecs, specFiles, specName } from "../../vibestack/src/parse.ts";
 import { citationLookup, ledgerFile, pending, pendingContracts, pendingKey, pendingSpecs, type Lock, type Pending, type ReviewSpec } from "../../vibestack/src/review.ts";
@@ -301,70 +301,7 @@ function parseTomlSectionName(file: string, section: string): string | undefined
   return undefined;
 }
 
-export interface ParsedCommand {
-  readonly command: string;
-  readonly args: string[];
-  readonly env: Record<string, string>;
-}
-
-const LEADING_ENV_ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
-
-/** Split a configured command string into `{ command, args, env }`, extracting leading `KEY=VALUE` assignments without invoking a shell. @throws {never} */
-export function parseCommandString(command: string): ParsedCommand | undefined {
-  const tokens: Array<{ readonly value: string; readonly quotedBeforeEq: boolean }> = [];
-  let current = "";
-  let quote: "'" | '"' | null = null;
-  let inToken = false;
-  let sawEq = false;
-  let quotedBeforeEq = false;
-  for (let i = 0; i < command.length; i++) {
-    const ch = command[i]!;
-    if (quote) {
-      if (ch === "\\" && quote === '"' && i + 1 < command.length) {
-        current += command[++i];
-      } else if (ch === quote) {
-        quote = null;
-      } else {
-        current += ch;
-      }
-    } else if (ch === "'" || ch === '"') {
-      if (!sawEq) quotedBeforeEq = true;
-      quote = ch;
-      inToken = true;
-    } else if (/\s/.test(ch)) {
-      if (inToken) {
-        tokens.push({ value: current, quotedBeforeEq });
-        current = "";
-        inToken = false;
-        sawEq = false;
-        quotedBeforeEq = false;
-      }
-    } else {
-      if (ch === "=") sawEq = true;
-      current += ch;
-      inToken = true;
-    }
-  }
-  if (inToken) tokens.push({ value: current, quotedBeforeEq });
-  if (tokens.length === 0) return undefined;
-
-  const env: Record<string, string> = {};
-  let idx = 0;
-  while (idx < tokens.length) {
-    const tok = tokens[idx]!;
-    if (tok.quotedBeforeEq) break;
-    const match = LEADING_ENV_ASSIGN_RE.exec(tok.value);
-    if (!match) break;
-    env[match[1]!] = match[2]!;
-    idx += 1;
-  }
-  if (idx >= tokens.length) return undefined;
-  return {
-    command: tokens[idx]!.value,
-    args: tokens.slice(idx + 1).map((t) => t.value),
-    env,
-  };
-}
+export { parseCommandString, type ParsedCommand };
 
 /** The project's name in `package.json`, `Cargo.toml`, `pyproject.toml`, `foundry.toml`, or its directory's. A trusted call. */
 export const projectName = trusted((root: string) => {

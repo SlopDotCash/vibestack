@@ -585,7 +585,7 @@ export async function runEmulateCommand(
       return await runVerifySubcommand(parsed, resolvedRoot, manifestPath, json, out, io?.fetchImpl);
     }
 
-    if (subcommand === "start") {
+    if (subcommand === "start" || subcommand === "stop") {
       const service = getFlag(parsed, "service") ?? parsed.positionals[0];
       const timeoutRaw = getFlag(parsed, "timeout");
       let timeoutMs: number | undefined;
@@ -596,34 +596,23 @@ export async function runEmulateCommand(
         }
         timeoutMs = parsedTimeout;
       }
-      const started = await startEmulators(resolvedRoot, {
-        service,
-        manifestPath,
-        timeoutMs,
-        fetchImpl: io?.fetchImpl,
-      });
-      if (json) {
-        out(JSON.stringify({ ok: true, started }, null, 2));
-      } else {
-        for (const proc of started) {
-          const verb = proc.alreadyRunning ? "Already running" : "Started";
-          const where = proc.url ? ` at ${proc.url}` : "";
-          out(`✓ ${verb} ${proc.service} (pid ${proc.pid}${where}) [${proc.baseUrlEnv}]`);
+      if (subcommand === "start") {
+        const started = await startEmulators(resolvedRoot, {
+          service,
+          manifestPath,
+          timeoutMs,
+          fetchImpl: io?.fetchImpl,
+        });
+        if (json) {
+          out(JSON.stringify({ ok: true, started }, null, 2));
+        } else {
+          for (const proc of started) {
+            const verb = proc.alreadyRunning ? "Already running" : "Started";
+            const where = proc.url ? ` at ${proc.url}` : "";
+            out(`✓ ${verb} ${proc.service} (pid ${proc.pid}${where}) [${proc.baseUrlEnv}]`);
+          }
         }
-      }
-      return 0;
-    }
-
-    if (subcommand === "stop") {
-      const service = getFlag(parsed, "service") ?? parsed.positionals[0];
-      const timeoutRaw = getFlag(parsed, "timeout");
-      let timeoutMs: number | undefined;
-      if (timeoutRaw !== undefined) {
-        const parsedTimeout = Number.parseInt(timeoutRaw, 10);
-        if (!Number.isFinite(parsedTimeout) || parsedTimeout <= 0) {
-          throw new CliUsageError(`--timeout must be a positive integer (got ${timeoutRaw})`);
-        }
-        timeoutMs = parsedTimeout;
+        return 0;
       }
       const stopped = await stopEmulators(resolvedRoot, { service, timeoutMs });
       if (json) {

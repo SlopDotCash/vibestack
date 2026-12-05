@@ -1466,8 +1466,8 @@ export function packageManager(root: string): { name: string; lock?: string } {
   return result;
 }
 
-/** Read `[package] name` from a Cargo.toml file, normalized to Rust's underscore crate identifier. */
-export function readCargoPackageName(cargoTomlPath: string): string | undefined {
+/** Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file. */
+export function readRawCargoPackageName(cargoTomlPath: string): string | undefined {
   if (!fs.existsSync(cargoTomlPath)) return undefined;
   try {
     const text = fs.readFileSync(cargoTomlPath, "utf8");
@@ -1481,10 +1481,15 @@ export function readCargoPackageName(cargoTomlPath: string): string | undefined 
       }
       if (!inPkg) continue;
       const match = /^name\s*=\s*["']([^"']+)["']/.exec(line);
-      if (match) return match[1]!.trim().replaceAll("-", "_");
+      if (match?.[1]?.trim()) return match[1].trim();
     }
   } catch { /* ignore unreadable Cargo.toml */ }
   return undefined;
+}
+
+/** Read `[package] name` from a Cargo.toml file, normalized to Rust's underscore crate identifier. */
+export function readCargoPackageName(cargoTomlPath: string): string | undefined {
+  return readRawCargoPackageName(cargoTomlPath)?.replaceAll("-", "_");
 }
 
 /** Scan Python `def test_*` functions with 1-based start and end line spans. */

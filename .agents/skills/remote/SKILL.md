@@ -118,16 +118,19 @@ it runs:
   Before applying committed `vibestack.json` `remote` settings (which always
   override), Vibestack inspects the repository's manifests and `spec.owners` to
   layer deterministic non-secret presets (union-merged in hybrid repos):
-  - **Rust (`Cargo.toml` / `lang: "rust"`):** `cargo fetch --locked`,
+  - **Rust (`Cargo.toml` / `lang: "rust"`):** `cargo fetch --locked` when
+    `Cargo.lock` exists (otherwise `cargo fetch`),
     `lazyOutputs: ["target/**", "**/target/**"]`, `sccache` provisioning,
     `env: ["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]`, `memoryGb: 8`.
-  - **Python (`pyproject.toml` / `lang: "python"`):** `uv sync --frozen`,
+  - **Python (`pyproject.toml` / `lang: "python"`):** `uv sync --frozen` when
+    `uv.lock` exists (otherwise `uv sync`),
     `lazyOutputs: [".venv/**", "**/.venv/**", "**/__pycache__/**"]`, `uv`
     provisioning, `memoryGb: 6`.
   - **EVM / Foundry (`foundry.toml` / `lang: "solidity"`):**
     `forge install --no-commit`, `lazyOutputs: ["out/**", "cache/**"]`,
     `foundryup`/`halmos` provisioning, `memoryGb: 8`.
-  - **Solana (`Anchor.toml` / `lang: "solana"`):** `cargo fetch --locked`,
+  - **Solana (`Anchor.toml` / `lang: "solana"`):** `cargo fetch --locked` when
+    `Cargo.lock` exists (otherwise `cargo fetch`),
     `lazyOutputs: ["target/**"]`, `memoryGb: 10`, `cpus: 4`.
   - Run polyglot checks, QA, and emulator audits remotely with `vsr vibestack check`,
     `vsr vibestack qa run --changed --json`, `vsr vibestack emulate audit --json`,
