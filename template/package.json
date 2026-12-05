@@ -12,7 +12,6 @@
     "dev:cf": "ALCHEMY_FAST_DISTILLED=1 alchemy dev",
     "studio": "spec studio --open",
     "cli": "node packages/cli/src/main.ts",
-    "build": "spec tasks build",
     "check": "spec check",
     "gen": "spec gen",
     "accept": "spec accept",
