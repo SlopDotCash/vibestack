@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { lasting } from "./installed.ts";
 import { stamp } from "./run.ts";
-import { vibestackCommand } from "./skill-links.ts";
+import { shellQuote, vibestackCommand } from "./skill-links.ts";
 
 type BrowserInstall = "both" | "full" | "shell";
 
@@ -50,8 +50,6 @@ async function run(cwd: string, command: string, args: string[], stdout: NodeJS.
   if (result.stopped || result.status !== 0) throw new Error(result.stopped ?? `${command} ${args.join(" ")} exited ${result.status}`);
 }
 
-const shellWord = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
-
 /**
  * Who runs `install-deps`, the arguments of Playwright's command that installs packages as root and otherwise through
  * sudo: the check, when that needs no password; the check on this terminal, where sudo can ask for one; or the person,
@@ -59,7 +57,7 @@ const shellWord = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${
  */
 export function depsInstaller(host: { linux: boolean; root: boolean; terminal: boolean; passwordlessSudo: () => boolean }, installDeps: string[]): { by: "check" } | { by: "terminal" } | { by: "person"; command: string } {
   if (!host.linux || host.root || host.passwordlessSudo()) return { by: "check" };
-  return host.terminal ? { by: "terminal" } : { by: "person", command: ["sudo", ...installDeps].map(shellWord).join(" ") };
+  return host.terminal ? { by: "terminal" } : { by: "person", command: ["sudo", ...installDeps].map(shellQuote).join(" ") };
 }
 
 async function attached(cwd: string, command: string, args: string[]) {
@@ -81,13 +79,26 @@ async function installDeps(cwd: string, cli: string) {
   throw new Error(`Chromium cannot launch without system libraries that need root, and sudo has no terminal to ask for a password on: run \`${installer.command}\`, then \`${vibestackCommand("doctor --install")}\``);
 }
 
-function chromiumVerificationFiles(mode: BrowserInstall, fullExecutable?: string): string[] | undefined {
+function playwrightBrowsersRoot(fullExecutable: string): { baseDir: string; revision?: string } | undefined {
+  for (let dir = path.dirname(fullExecutable); ; dir = path.dirname(dir)) {
+    const match = /^chromium-(\d+)$/.exec(path.basename(dir));
+    if (match) return { baseDir: path.dirname(dir), revision: match[1] };
+    const parent = path.dirname(dir);
+    if (parent === dir) return undefined;
+  }
+}
+
+export function chromiumVerificationFiles(mode: BrowserInstall, fullExecutable?: string): string[] | undefined {
   if (mode === "shell") {
     const browsersJson = findPlaywrightBrowsersJson();
     if (!browsersJson || !fs.existsSync(browsersJson)) return undefined;
-    const baseDir = fullExecutable ? path.dirname(path.dirname(path.dirname(fullExecutable))) : undefined;
+    const located = fullExecutable ? playwrightBrowsersRoot(fullExecutable) : undefined;
+    const baseDir = located?.baseDir ?? (fullExecutable ? path.dirname(path.dirname(path.dirname(fullExecutable))) : undefined);
     if (baseDir && fs.existsSync(baseDir)) {
-      const headlessDir = fs.readdirSync(baseDir).find((name) => name.startsWith("chromium_headless_shell-"));
+      const entries = fs.readdirSync(baseDir);
+      const preferred = located?.revision ? `chromium_headless_shell-${located.revision}` : undefined;
+      const headlessDir = (preferred && entries.includes(preferred) ? preferred : undefined)
+        ?? entries.filter((name) => name.startsWith("chromium_headless_shell-")).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
       if (headlessDir) {
         const shellRoot = path.join(baseDir, headlessDir);
         const candidates = [
@@ -97,6 +108,7 @@ function chromiumVerificationFiles(mode: BrowserInstall, fullExecutable?: string
           path.join(shellRoot, "chrome-headless-shell-mac-arm64", "chrome-headless-shell"),
           path.join(shellRoot, "chrome-headless-shell-mac-x64", "chrome-headless-shell"),
           path.join(shellRoot, "chrome-mac", "headless_shell"),
+          path.join(shellRoot, "chrome-headless-shell-win64", "chrome-headless-shell.exe"),
         ];
         const found = candidates.find((candidate) => fs.existsSync(candidate));
         if (found) return [found];

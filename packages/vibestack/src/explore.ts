@@ -11,7 +11,7 @@ import { currentCheckMemo } from "./installed.ts";
 import { bin, exec, findBin, startGroup } from "./run.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
-import { appScript, COLOUR, COUNTEREXAMPLES, dependencyFiles, DRIVERS, fileDigest, filesUnder, indent, isTestFile, lockSliceDigest, manifest, NAMES_PATHS, packageFiles, packageManager, readFileWithDigest, servedAt, TRACES, tsApi, workspacePackages, type Remember, type Reported } from "./util.ts";
+import { appScript, COLOUR, COUNTEREXAMPLES, dependencyFiles, DRIVERS, fileDigest, filesUnder, indent, isTestFile, lockSliceDigest, manifest, NAMES_PATHS, packageFiles, packageManager, quoteCommandBin, readFileWithDigest, servedAt, TRACES, tsApi, workspacePackages, type Remember, type Reported } from "./util.ts";
 
 const SPECIFICATION = "test/bombadil.ts";
 const SAVED = "test/__traces__/bombadil";
@@ -359,7 +359,7 @@ export function explored(status: number, stdout: string, stderr: string, replay:
   if (status === 0) return { kind: "failed", why: "Bombadil took no action: Chrome took the whole time to start, or the page never settled between actions", output: tail };
   const properties = lines.flatMap((l) => l.match(/^(\S+) was violated:$/)?.slice(1) ?? []);
   if (status === 2 && properties.length) {
-    const from = lines.findIndex((l) => / was violated:$/.test(l));
+    const from = lines.findIndex((l) => /^\S+ was violated:$/.test(l));
     const to = lines.findIndex((l, i) => i > from && /^(?:Test|Reproduction) finished/.test(l));
     const violations = lines.slice(from, to < 0 ? undefined : to).join("\n").trim();
     const last = actions.slice(-15);
@@ -387,6 +387,8 @@ async function bombadil(root: string, origin: string, how: { seconds: number } |
 }
 
 function newestMtimeIn(dir: string, limitMs: number): boolean {
+  const dirStat = fs.statSync(dir, { throwIfNoEntry: false });
+  if (dirStat && dirStat.mtimeMs > limitMs) return false;
   let entries: fs.Dirent[];
   try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return true; }
   for (const entry of entries) {
@@ -402,15 +404,32 @@ function newestMtimeIn(dir: string, limitMs: number): boolean {
   return true;
 }
 
+function viteConfigHasDevHooks(root: string): boolean {
+  for (const name of ["vite.config.ts", "vite.config.js", "vite.config.mts", "vite.config.mjs"]) {
+    const full = path.join(root, name);
+    try {
+      const text = fs.readFileSync(full, "utf8");
+      if (/\b(?:proxy|configureServer)\b/.test(text)) return true;
+    } catch { /* no config with this name */ }
+  }
+  return false;
+}
+
 export function isFreshDist(root: string): boolean {
   if (process.env.VIBESTACK_EXPLORE_DEV === "1") return false;
+  if (viteConfigHasDevHooks(root)) return false;
   const distIndex = path.join(root, "dist", "index.html");
   const distStat = fs.statSync(distIndex, { throwIfNoEntry: false });
   if (!distStat?.isFile()) return false;
   const distMtime = distStat.mtimeMs;
-  for (const name of ["index.html", "package.json", "vite.config.ts", "vite.config.js", "vite.config.mts", "vite.config.mjs"]) {
+  for (const name of ["index.html", "package.json", "tsconfig.json", "vite.config.ts", "vite.config.js", "vite.config.mts", "vite.config.mjs", ".env", ".env.local", ".env.development", ".env.production"]) {
     const stat = fs.statSync(path.join(root, name), { throwIfNoEntry: false });
     if (stat && stat.mtimeMs > distMtime) return false;
+  }
+  const { lock } = packageManager(root);
+  if (lock) {
+    const lockStat = fs.statSync(lock, { throwIfNoEntry: false });
+    if (lockStat && lockStat.mtimeMs > distMtime) return false;
   }
   for (const subdir of ["src", "gen", "public"]) {
     const full = path.join(root, subdir);
@@ -440,14 +459,6 @@ function nodeBinPath(root: string): string {
   return bins.length ? [...bins, ...(existing ? [existing] : [])].join(path.delimiter) : existing;
 }
 
-function quoteBin(viteBin: string): string | undefined {
-  if (process.platform === "win32") {
-    if (/["%&^]/.test(viteBin)) return undefined;
-    return /\s/.test(viteBin) ? `"${viteBin}"` : viteBin;
-  }
-  return /[^A-Za-z0-9_@%+=:,./-]/.test(viteBin) ? `'${viteBin.replaceAll("'", "'\\''")}'` : viteBin;
-}
-
 export function resolveViteServeCommand(root: string, script: string): string | undefined {
   const scripts = manifest(root).scripts;
   if (!scripts || scripts[`pre${script}`] !== undefined || scripts[`post${script}`] !== undefined) return undefined;
@@ -459,7 +470,7 @@ export function resolveViteServeCommand(root: string, script: string): string | 
   if (!match) return undefined;
   const viteBin = findBin("vite", root);
   if (!viteBin) return undefined;
-  const quotedBin = quoteBin(viteBin);
+  const quotedBin = quoteCommandBin(viteBin);
   if (!quotedBin) return undefined;
   const rest = match[1]?.trim() ?? "";
   const isPlainDev = !rest || (/^--(?:host|port|strictPort|open|clearScreen)\b/.test(rest) && !/(?:^|\s)(?:--config|-c|--mode|-m)(?:=|\s|$)/.test(rest));

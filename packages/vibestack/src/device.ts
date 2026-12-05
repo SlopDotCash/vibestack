@@ -3,7 +3,6 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import os from "node:os";
-import { text } from "node:stream/consumers";
 import type { Plugin } from "vite";
 
 /** Where an app's development server answers with the folder it serves, so a tool tells it from another server. */
@@ -16,6 +15,7 @@ const VIRTUAL_INTERFACE = /^(utun|tun|tap|ppp|docker|br-|bridge|virbr|veth|vmnet
 const WIFI_INTERFACE = "en0";
 const TCP_PROBE_MS = 250;
 const PROBE_MS = 2000;
+const MAX_APP_DIR_BYTES = 8 * 1024;
 
 /** This computer's IPv4 addresses on its networks, Wi-Fi first and virtual interfaces last. */
 export function lanAddresses(): string[] {
@@ -45,9 +45,31 @@ export function appDirAt(baseUrl: string): Promise<string | undefined> {
   const url = new URL(APP_DIR_PATH, baseUrl);
   return new Promise((resolve) => {
     const read = (response: http.IncomingMessage) => {
-      if (response.statusCode === 200) resolve(text(response).catch(() => undefined));
-      else resolve(undefined);
-      response.resume();
+      if (response.statusCode !== 200) {
+        response.resume();
+        resolve(undefined);
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let total = 0;
+      let done = false;
+      const finish = (value: string | undefined) => {
+        if (done) return;
+        done = true;
+        resolve(value);
+      };
+      response.on("data", (chunk: Buffer | string) => {
+        const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        total += buf.byteLength;
+        if (total > MAX_APP_DIR_BYTES) {
+          response.destroy();
+          finish(undefined);
+          return;
+        }
+        chunks.push(buf);
+      });
+      response.once("end", () => finish(Buffer.concat(chunks, total).toString("utf8")));
+      response.once("error", () => finish(undefined));
     };
     const request = url.protocol === "https:" ? https.get(url, { agent: false, timeout: PROBE_MS, rejectUnauthorized: false }, read) : http.get(url, { agent: false, timeout: PROBE_MS }, read);
     request.once("timeout", () => { request.destroy(); });

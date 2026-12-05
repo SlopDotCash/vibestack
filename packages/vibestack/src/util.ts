@@ -6,15 +6,24 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
-import { isExcludedSpecPath, loadConfig, type ResolvedVibestackConfig } from "./config.ts";
+import { isExcludedSpecPath, loadConfig, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
 import { escapeRegex, formatStamp, writeWhole } from "./run.ts";
 import { currentCheckMemo, evaluatorIdentity, invalidateCheckInputs, lasting } from "./installed.ts";
 import { heading, type Spec } from "./parse.ts";
 import type { Result } from "./pipeline.ts";
-import { REGISTRY } from "./skill-links.ts";
+import { REGISTRY, shellQuote } from "./skill-links.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 
-export { invalidateCheckInputs, writeWhole };
+export { invalidateCheckInputs, parsePnpmWorkspacePackages, shellQuote, workspaceGlobs, workspaceMemberDirs, writeWhole, type WorkspaceGlobs };
+
+/** Quote an executable path for a shell command on the current platform; undefined on Windows when it holds shell metacharacters. */
+export function quoteCommandBin(binPath: string): string | undefined {
+  if (process.platform === "win32") {
+    if (/["%&^]/.test(binPath)) return undefined;
+    return /\s/.test(binPath) ? `"${binPath}"` : binPath;
+  }
+  return shellQuote(binPath);
+}
 
 let tsModule: typeof TS | undefined;
 /** Load TypeScript lazily so commands that never touch it skip its startup cost. */
@@ -49,10 +58,25 @@ export async function pool<T, R>(items: readonly T[], work: (item: T) => Promise
   return results;
 }
 
-/** Files and symbolic links below a project directory, excluding directory entries. */
-export const filesUnder = (root: string, dir: string) => !fs.existsSync(path.join(root, dir)) ? []
-  : fs.readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() || e.isSymbolicLink())
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join("/")).sort();
+/** Regular files (including symlinks targeting regular files) below a project directory. */
+export function filesUnder(root: string, dir: string): string[] {
+  const base = path.join(root, dir);
+  if (!fs.existsSync(base)) return [];
+  const out: string[] = [];
+  const stack = [base];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    for (const e of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, e.name);
+      if (e.isDirectory()) {
+        stack.push(full);
+      } else if (e.isFile() || (e.isSymbolicLink() && fs.statSync(full, { throwIfNoEntry: false })?.isFile() === true)) {
+        out.push(path.relative(root, full).split(path.sep).join("/"));
+      }
+    }
+  }
+  return out.sort();
+}
 
 const sidecarSource = /^(.*?)(?:\.vibex?\.[^./]+\.d\.ts|\.d\.vibex?\.tsx?|\.d\.ts)$/;
 
@@ -266,13 +290,17 @@ export function pruneSidecars(dir: string) {
     const host: TS.ParseConfigHost = { ...ts.sys, readDirectory: () => [] };
     rootDirs = ts.parseJsonConfigFileContent(config, host, dir).options.rootDirs ?? [];
   }
+  const bases: string[] = [];
   for (const mirror of rootDirs) {
     const within = path.relative(sidecars, mirror);
     if (within.startsWith("..") || path.isAbsolute(within)) continue;
-    const base = path.resolve(dir, ...within.split(path.sep).filter(Boolean).map(() => ".."));
-    for (const file of existing) {
-      const stem = sidecarSource.exec(file)?.[1];
-      if (stem && ![".vibe", ".vibex"].some((ext) => fs.existsSync(path.join(base, stem + ext)))) fs.rmSync(path.join(sidecars, file), { force: true });
+    bases.push(path.resolve(dir, ...within.split(path.sep).filter(Boolean).map(() => "..")));
+  }
+  if (!bases.length) return;
+  for (const file of existing) {
+    const stem = sidecarSource.exec(file)?.[1];
+    if (stem && !bases.some((base) => [".vibe", ".vibex"].some((ext) => fs.existsSync(path.join(base, stem + ext))))) {
+      fs.rmSync(path.join(sidecars, file), { force: true });
     }
   }
 }
@@ -570,7 +598,7 @@ export function appScript(root: string): "start" | "dev" | undefined {
 /** A terminal colour code, which development servers print around their address. */
 export const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 /** The address a development server says it serves at, in a line it printed. @throws {never} */
-export const servedAt = (line: string) => line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+[^\s]*/)?.[0];
+export const servedAt = (line: string) => line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+[^\s]*/)?.[0]?.replace(/[.,;:)\]"'>]+$/, "");
 
 /** `run()`, or what it returned the last time for the same fingerprint, if `keep` kept it then (cache.ts). */
 export type Remember = <T>(fingerprint: string, run: () => Promise<T>, keep: (result: T) => boolean) => Promise<T>;
@@ -590,7 +618,7 @@ interface ParsedPnpmLock {
   sliceDigests: Map<string, string>;
 }
 
-const pnpmLockCache = new Map<string, ParsedPnpmLock | null>();
+const pnpmLockCache = new Map<string, { sha: string; parsed: ParsedPnpmLock | null }>();
 
 function unquoteYamlKey(raw: string): string {
   const trimmed = raw.trim();
@@ -621,7 +649,12 @@ function splitYamlEntry(trimmed: string): [key: string, rest: string] | undefine
 
 function parsePnpmLock(lockFile: string, lockSha: string): ParsedPnpmLock | null {
   const cached = pnpmLockCache.get(lockFile);
-  if (cached !== undefined && (cached === null ? false : cached.sha === lockSha)) return cached;
+  if (cached !== undefined && cached.sha === lockSha) return cached.parsed;
+  const cacheResult = (parsed: ParsedPnpmLock | null): ParsedPnpmLock | null => {
+    if (pnpmLockCache.size >= 8) pnpmLockCache.clear();
+    pnpmLockCache.set(lockFile, { sha: lockSha, parsed });
+    return parsed;
+  };
   const text = fs.readFileSync(lockFile, "utf8");
   const lines = text.split(/\r?\n/);
   let versionOk = false;
@@ -657,7 +690,7 @@ function parsePnpmLock(lockFile: string, lockSha: string): ParsedPnpmLock | null
     if (indentLen === 0) {
       flushBlock(i);
       const colon = line.indexOf(":");
-      if (colon <= 0) return null;
+      if (colon <= 0) return cacheResult(null);
       section = line.slice(0, colon);
       if (section === "lockfileVersion") {
         const ver = unquoteYamlKey(line.slice(colon + 1));
@@ -675,7 +708,7 @@ function parsePnpmLock(lockFile: string, lockSha: string): ParsedPnpmLock | null
     if (indentLen === 2) {
       flushBlock(i);
       const entry = splitYamlEntry(line.slice(2));
-      if (!entry || (entry[1] && entry[1] !== "{}")) return null;
+      if (!entry || (entry[1] && entry[1] !== "{}")) return cacheResult(null);
       currentKey = entry[0];
       blockStart = i;
       subSection = "";
@@ -686,14 +719,14 @@ function parsePnpmLock(lockFile: string, lockSha: string): ParsedPnpmLock | null
     if (section === "importers") {
       if (indentLen === 4) {
         const entry = splitYamlEntry(line.slice(4));
-        if (!entry) return null;
+        if (!entry) return cacheResult(null);
         const isDepGroup = entry[0] === "dependencies" || entry[0] === "devDependencies" || entry[0] === "optionalDependencies" || entry[0] === "peerDependencies";
-        if (isDepGroup && entry[1] && entry[1] !== "{}") return null;
+        if (isDepGroup && entry[1] && entry[1] !== "{}") return cacheResult(null);
         subSection = isDepGroup && !entry[1] ? entry[0] : "";
         importerPkg = undefined;
       } else if (indentLen === 6 && subSection) {
         const entry = splitYamlEntry(line.slice(6));
-        if (!entry || (entry[1] && entry[1] !== "{}")) return null;
+        if (!entry || (entry[1] && entry[1] !== "{}")) return cacheResult(null);
         importerPkg = entry[0];
       } else if (indentLen === 8 && importerPkg) {
         const trimmed = line.slice(8);
@@ -704,9 +737,9 @@ function parsePnpmLock(lockFile: string, lockSha: string): ParsedPnpmLock | null
     } else if (section === "snapshots") {
       if (indentLen === 4) {
         const entry = splitYamlEntry(line.slice(4));
-        if (!entry) return null;
+        if (!entry) return cacheResult(null);
         const isDepGroup = entry[0] === "dependencies" || entry[0] === "optionalDependencies";
-        if (isDepGroup && entry[1] && entry[1] !== "{}") return null;
+        if (isDepGroup && entry[1] && entry[1] !== "{}") return cacheResult(null);
         subSection = isDepGroup && !entry[1] ? entry[0] : "";
       } else if (indentLen === 6 && subSection) {
         const entry = splitYamlEntry(line.slice(6));
@@ -717,18 +750,15 @@ function parsePnpmLock(lockFile: string, lockSha: string): ParsedPnpmLock | null
     }
   }
   flushBlock(lines.length);
-  if (!versionOk || !importers.size || !snapshots.size) return null;
-  const parsed: ParsedPnpmLock = {
+  if (!versionOk || !importers.size || !snapshots.size) return cacheResult(null);
+  return cacheResult({
     sha: lockSha,
     headerDigest: digest(headerLines.join("\n")),
     importers,
     packages,
     snapshots,
     sliceDigests: new Map(),
-  };
-  if (pnpmLockCache.size >= 8) pnpmLockCache.clear();
-  pnpmLockCache.set(lockFile, parsed);
-  return parsed;
+  });
 }
 
 /**
@@ -796,7 +826,7 @@ export function lockSliceDigest(lockFile: string, workspaceDirs: readonly string
   for (let i = 0; i < importerQueue.length; i++) {
     const imp = importerQueue[i];
     for (const [pkg, ver] of parsed.importers.get(imp)!.deps) {
-      if (!enqueue(pkg, ver, imp)) return fullSha;
+      if (!enqueue(pkg, ver, imp)) return persistSlice(fullSha);
     }
   }
   const seenPkgs = new Set<string>();
@@ -805,10 +835,10 @@ export function lockSliceDigest(lockFile: string, workspaceDirs: readonly string
     const snap = parsed.snapshots.get(snapKey)!;
     const paren = snapKey.indexOf("(", 1);
     const baseKey = paren >= 0 ? snapKey.slice(0, paren) : snapKey;
-    if (!parsed.packages.has(baseKey)) return fullSha;
+    if (!parsed.packages.has(baseKey)) return persistSlice(fullSha);
     seenPkgs.add(baseKey);
     for (const [dep, ver] of snap.deps) {
-      if (!enqueue(dep, ver)) return fullSha;
+      if (!enqueue(dep, ver)) return persistSlice(fullSha);
     }
   }
   const hash = createHash("sha256").update("pnpm-lock-slice-v1\0").update(parsed.headerDigest);
@@ -1260,7 +1290,7 @@ export const SIMULATIONS = "gen/traces";
 
 /** A token of a script, and how many brackets it sits in. */
 interface Token { text: string; pos: number; start: number; depth: number; fresh: boolean }
-const JSX_FILE = /\.[cm]?[jt]sx$/i;
+const JSX_FILE = /\.(?:[cm]?[jt]sx|vibex)$/i;
 
 function hasLineBreak(text: string, from: number, to: number): boolean {
   for (let i = from; i < to; i++) {
@@ -1311,7 +1341,9 @@ export function tokenize(text: string, file?: string): Token[] | undefined {
   for (let kind = scanner.scan(); kind !== K.EndOfFileToken; kind = scanner.scan()) {
     // A slash after a value divides; anywhere else it starts a regular expression.
     const last = out.at(-1)?.text ?? "";
-    if ((kind === K.SlashToken || kind === K.SlashEqualsToken) && !(/[\w$)\]}'"`]$/.test(last) && !/^(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.test(last)))
+    const dividesAfter = (/[\w$)\]}'"`]$/.test(last) && !/^(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await|default)$/.test(last))
+      || last === "++" || last === "--";
+    if ((kind === K.SlashToken || kind === K.SlashEqualsToken) && !dividesAfter)
       kind = scanner.reScanSlashToken();
     if (kind === K.CloseBraceToken && open.at(-1)) kind = scanner.reScanTemplateToken(false);
     if (kind === K.CloseParenToken || kind === K.CloseBracketToken || kind === K.CloseBraceToken || kind === K.TemplateTail) {
@@ -1338,7 +1370,7 @@ export function packageManager(root: string): { name: string; lock?: string } {
     declared ??= pkg.packageManager?.split("@")[0];
     const lock = Object.keys(locks).find((f) => fs.existsSync(path.join(dir, f)));
     if (lock) { result = { name: declared ?? locks[lock], lock: path.join(dir, lock) }; break; }
-    if (pkg.workspaces || fs.existsSync(path.join(dir, ".git")) || path.dirname(dir) === dir) { result = { name: declared ?? "npm" }; break; }
+    if (pkg.workspaces || fs.existsSync(path.join(dir, "pnpm-workspace.yaml")) || fs.existsSync(path.join(dir, ".git")) || path.dirname(dir) === dir) { result = { name: declared ?? "npm" }; break; }
   }
   memo?.packageManagers.set(resolved, result);
   return result;

@@ -70,7 +70,8 @@ async function main(name: string, foundInput: string, mode: TestProfile) {
     fs.writeFileSync(path.join(root, file), `${JSON.stringify({ origin: error.origin, seed, trace: error.trace }, null, 2)}\n`);
     throw new Error(`${error.message}\nSeed: ${seed}\nSaved as ${file}, which is replayed first from now on.`, { cause: error });
   } finally {
-    await driver[Symbol.asyncDispose]?.();
+    if (typeof driver[Symbol.asyncDispose] === "function") await driver[Symbol.asyncDispose]();
+    else if (typeof driver[Symbol.dispose] === "function") driver[Symbol.dispose]();
   }
 }
 
@@ -78,5 +79,7 @@ if (import.meta.main) {
   const verdict = await main(process.argv[2], process.argv[3], process.argv[4] === "nightly" ? "nightly" : "normal")
     .then((summary) => ({ summary }), (error) => ({ problem: problemText(errorText(error)) }));
   if ("problem" in verdict) process.exitCode ||= 1;
-  process.stdout.write(`\n${JSON.stringify(verdict)}\n`, () => process.exit());
+  process.stderr.write("", () => {
+    process.stdout.write(`\n${JSON.stringify(verdict)}\n`, () => process.exit());
+  });
 }
