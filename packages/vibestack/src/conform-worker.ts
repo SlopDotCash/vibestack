@@ -64,12 +64,7 @@ async function main(name: string, foundInput: string, mode: TestProfile) {
       : "";
     return [parts.join(", "), cov].filter(Boolean).join(" ") || "driver comparisons";
   } catch (error) {
-    if (!(error instanceof ConformanceError) || error.origin === "replay") {
-      if (error instanceof Error && !(error instanceof ConformanceError) && !error.message.includes(`Seed: ${seed}`)) {
-        throw new Error(`${problemText(errorText(error))}\nSeed: ${seed}`, { cause: error });
-      }
-      throw error;
-    }
+    if (!(error instanceof ConformanceError) || error.origin === "replay") throw error;
     const file = `${saved}/${createHash("sha256").update(JSON.stringify(error.trace)).digest("hex").slice(0, 12)}.json`;
     fs.mkdirSync(path.join(root, saved), { recursive: true });
     fs.writeFileSync(path.join(root, file), `${JSON.stringify({ origin: error.origin, seed, trace: error.trace }, null, 2)}\n`);
