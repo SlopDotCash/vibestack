@@ -10,12 +10,12 @@ import { isAdopted, isSealed, type BoxFacts, type Sealed } from "./adopt.ts";
 import { agentDigest, agentFiles, AGENT_ENTRY, bootstrapDigest } from "./agent.ts";
 import { afterRun } from "./image.ts";
 import {
-  boxHomeFiles, cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, packRemote, readMarker, readProject, readState, runLocal, withLocalLock, writeState,
+  boxHomeFiles, cacheDir, digest, EXIT_UNAVAILABLE, ensureDir, loadMachine, normalizeOrigin, packRemote, readMarker, readProjectLayers, readState, runLocal, withLocalLock, writeState,
   type MachineConfig, type Worktree,
 } from "./machine.ts";
 import type { JobListing } from "./job.ts";
 import { appendJsonlRotated } from "./lock.ts";
-import { BOX_NODE, boxRequirements, isOutput, requirementsFor, returnsToLaptop, type RemoteProject, type Requirements } from "./project.ts";
+import { BOX_NODE, boxRequirements, isOutput, requirementsFor, returnsToLaptop, type Requirements } from "./project.ts";
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, diffTrees, git, safePath, snapshot, type Snapshot } from "./tree.ts";
@@ -34,11 +34,6 @@ const dim = (text: string) => (process.stderr.isTTY ? `\u001b[2m${text}\u001b[0m
 export const note = (text: string): void => { process.stderr.write(dim(`[remote] ${text}`) + "\n"); };
 /** VIBESTACK_REMOTE_DEBUG=1 traces frames and phases with milliseconds since start. */
 export const debug = process.env.VIBESTACK_REMOTE_DEBUG ? (text: string) => note(`+${Math.round(performance.now())}ms ${text}`) : () => undefined;
-
-export function projectLayers(worktree: Worktree): RemoteProject[] {
-  const marker = readMarker(worktree);
-  return [marker?.project, readProject(worktree.path)].filter((layer): layer is RemoteProject => Boolean(layer));
-}
 
 /** Environment the run inherits: the project's named variables and terminal hints from the shell, then the values the project sets itself. */
 function runEnv(env: NodeJS.ProcessEnv, needs: Requirements): Record<string, string> {
@@ -905,7 +900,7 @@ function boxContext(worktree: Worktree): { provider: Provider; want: BoxWant; ma
   const machine = loadMachine();
   const marker = readMarker(worktree);
   const provider = providerFor(machine, marker);
-  const want: BoxWant = { worktree, ...boxRequirements(projectLayers(worktree)), pinned: marker?.box ?? null };
+  const want: BoxWant = { worktree, ...boxRequirements(readProjectLayers(worktree)), pinned: marker?.box ?? null };
   return { provider, want, machine };
 }
 
@@ -980,7 +975,7 @@ function sweepLater() {
 }
 
 export async function runRemote(inv: Invocation): Promise<number> {
-  const layers = projectLayers(inv.worktree);
+  const layers = readProjectLayers(inv.worktree);
   const named = requirementsFor(layers, inv.script);
   const needs = layers.some((layer) => layer.provision) ? named : { ...named, provision: defaultProvision(inv.worktree.path) };
   const indexFile = indexFileOf(inv.worktree);
@@ -1172,7 +1167,7 @@ export async function cancelJob(worktree: Worktree, runId: string): Promise<bool
  * the box from being saved now. Resumes a stopped sandbox, and never creates one: an image is of a box that ran.
  */
 export async function sealBox(worktree: Worktree): Promise<{ box: Box; sealed: Sealed }> {
-  const { node } = requirementsFor(projectLayers(worktree), null);
+  const { node } = requirementsFor(readProjectLayers(worktree), null);
   const { box, stdout } = await onBox(worktree, (target) => ["seal", target.name, worktree.repoKey, worktree.key, node, os.homedir()], { resume: true, timeoutMs: 10 * 60_000 });
   const sealed: unknown = JSON.parse(stdout);
   if (!isSealed(sealed)) throw new Error("the box sealed itself in a form this client does not read");
@@ -1184,7 +1179,7 @@ export async function sealBox(worktree: Worktree): Promise<{ box: Box; sealed: S
  * Its files come back when this worktree still has the files the job runs on.
  */
 export async function attachJob(worktree: Worktree, job: JobListing, tail: number | undefined): Promise<number> {
-  const needs = requirementsFor(projectLayers(worktree), job.script);
+  const needs = requirementsFor(readProjectLayers(worktree), job.script);
   const [snap, acquired] = await Promise.all([
     snapshot({ worktree: worktree.path, indexFile: indexFileOf(worktree) }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES }),
     existingBox(worktree, true),
@@ -1219,7 +1214,7 @@ const isOffer = (value: unknown): value is Offer & { files: number; bytes: numbe
  * the globs match, resuming a stopped sandbox for it. A file edited here keeps this machine's version.
  */
 export async function pullOutputs(worktree: Worktree, globs: readonly string[]): Promise<number> {
-  const needs = requirementsFor(projectLayers(worktree), null);
+  const needs = requirementsFor(readProjectLayers(worktree), null);
   const { box, stdout } = await onBox(worktree, ["pull", worktree.repoKey, worktree.key], { resume: true, input: JSON.stringify({ globs, needs }), timeoutMs: 600_000 });
   const offer: unknown = JSON.parse(stdout);
   if (!isOffer(offer)) {

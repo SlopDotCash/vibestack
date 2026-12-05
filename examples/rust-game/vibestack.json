@@ -8,6 +8,7 @@
   "drivers": {
     "game": {
       "command": "cargo run --quiet -p vaultbound --bin driver",
+      "timeoutMs": 180000,
       "probeRaw": true
     }
   },

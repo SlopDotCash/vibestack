@@ -4,6 +4,7 @@ import path from "node:path";
 export type VibestackMode = "vibelang" | "typescript" | "specs-only";
 export type TargetLang = "vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin" | "specs-only";
 export type TsRuntime = "effect" | "plain";
+type OwnerRuntimeDefault = TsRuntime | "legacy-ts";
 export type TypesStageMode = "auto" | "vibelang" | "tsc" | "cargo" | "pyright" | "forge" | "anchor" | "skip";
 export type TestsStageMode = "auto" | "vitest" | "cargo" | "pytest" | "forge" | "custom" | "skip";
 export type ExploreStageMode = "auto" | "skip";
@@ -538,19 +539,25 @@ function resolveDrivers(entries: Record<string, OwnerDriverEntry> | undefined): 
   return resolved;
 }
 
-function pkgUsesVitest(dir: string): boolean {
-  const file = path.join(dir, "package.json");
-  if (!fs.existsSync(file)) return false;
+function ownerPackage(dir: string): Record<string, unknown> {
   try {
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
-    if (!isRecord(pkg)) return false;
-    if (isRecord(pkg.scripts) && typeof pkg.scripts.test === "string" && /\bvitest\b/.test(pkg.scripts.test)) return true;
-    if (isRecord(pkg.dependencies) && "vitest" in pkg.dependencies) return true;
-    if (isRecord(pkg.devDependencies) && "vitest" in pkg.devDependencies) return true;
-    return false;
+    const pkg: unknown = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+    return isRecord(pkg) ? pkg : {};
   } catch {
-    return false;
+    return {};
   }
+}
+
+function declaresEffect(pkg: Record<string, unknown>): boolean {
+  return [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies]
+    .some((deps) => isRecord(deps) && Object.hasOwn(deps, "effect"));
+}
+
+function pkgUsesVitest(dir: string): boolean {
+  const pkg = ownerPackage(dir);
+  if (isRecord(pkg.scripts) && typeof pkg.scripts.test === "string" && /\bvitest\b/.test(pkg.scripts.test)) return true;
+  if (isRecord(pkg.dependencies) && "vitest" in pkg.dependencies) return true;
+  return isRecord(pkg.devDependencies) && "vitest" in pkg.devDependencies;
 }
 
 function defaultTypesFor(lang: TargetLang): Exclude<TypesStageMode, "auto"> {
@@ -592,7 +599,7 @@ function resolveOwnerConfig(
   dir: string,
   ownerCfg: Partial<OwnerTargetConfig> | undefined,
   defaultLang: TargetLang,
-  defaultRuntime: TsRuntime,
+  defaultRuntime: OwnerRuntimeDefault,
   defaultFaces: OwnerFacesConfig | undefined,
   defaultStages: OwnerStagesConfig | undefined,
   allowDetect: boolean,
@@ -601,7 +608,12 @@ function resolveOwnerConfig(
   const detected = allowDetect && defaultLang !== "specs-only" ? detectOwnerLang(absDir) : undefined;
   const lang: TargetLang = ownerCfg?.lang ?? detected ?? defaultLang;
   const targets = [...new Set<TargetLang>([lang, ...(ownerCfg?.targets ?? [])])];
-  const runtime: TsRuntime = ownerCfg?.runtime ?? defaultRuntime;
+  const configuredRuntime = ownerCfg?.runtime ?? defaultRuntime;
+  const runtime = configuredRuntime !== "legacy-ts" ? configuredRuntime
+    : lang === "ts" && ownerCfg?.lang === undefined
+      && !(ownerCfg?.faces?.effect ?? defaultFaces?.effect) && !declaresEffect(ownerPackage(absDir))
+    ? "plain"
+    : "effect";
 
   const isTsLike = lang === "vibelang" || lang === "ts";
   const defaultEffect = lang === "vibelang" || (lang === "ts" && runtime === "effect");
@@ -650,6 +662,7 @@ const configCache = new Map<string, {
   stamp: string;
   explicitSignOff: boolean;
   ownerStamp: string;
+  defaultRuntime: OwnerRuntimeDefault;
   defaultFaces?: OwnerFacesConfig;
   defaultStages?: OwnerStagesConfig;
   config: ResolvedVibestackConfig;
@@ -723,7 +736,9 @@ function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; expli
   const defaultLang: TargetLang = explicitDefaultLang ?? (
     mode === "specs-only" ? "specs-only" : mode === "typescript" ? "ts" : "vibelang"
   );
-  const defaultRuntime: TsRuntime = rawConfig.defaults?.runtime ?? "effect";
+  const legacyTypeScript = rawConfig.mode === "typescript" && explicitDefaultLang === undefined;
+  const defaultRuntime: OwnerRuntimeDefault = rawConfig.defaults?.runtime
+    ?? (legacyTypeScript && !declaresEffect(pkgRecord) ? "legacy-ts" : "effect");
   const defaultFaces = rawConfig.defaults?.faces;
   const defaultStages: OwnerStagesConfig = {
     ...(rawConfig.defaults?.stages ?? {}),
@@ -775,7 +790,7 @@ function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; expli
   const cacheDir = rawConfig.cacheDir ?? ".spec-cache";
   const resolved: ResolvedVibestackConfig = {
     mode,
-    defaults: { lang: defaultLang, runtime: defaultRuntime },
+    defaults: { lang: defaultLang, runtime: defaultRuntime === "legacy-ts" ? "plain" : defaultRuntime },
     spec: { dir: specDir, exclude, owners, ownerConfigs },
     rootOwner,
     cacheDir,
@@ -796,6 +811,7 @@ function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; expli
     stamp,
     explicitSignOff: rawConfig.signOff !== undefined,
     ownerStamp: ownerStampsFor(resolvedRoot, owners),
+    defaultRuntime,
     defaultFaces,
     defaultStages,
     config: resolved,
@@ -827,7 +843,7 @@ export function ownerConfigFor(root: string, dirPrefix: string): ResolvedOwnerCo
     normalized,
     undefined,
     config.defaults.lang,
-    config.defaults.runtime,
+    cached?.defaultRuntime ?? config.defaults.runtime,
     cached?.defaultFaces,
     cached?.defaultStages,
     true,

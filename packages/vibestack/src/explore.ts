@@ -667,7 +667,18 @@ async function served<T>(root: string, launch: { command: string; script?: "star
     if (!origin) return onFailed({ kind: "failed", why: `\`${command}\` printed no http://localhost address ${error ? `(${error.message})` : app.child.exitCode === null ? `within ${SAYS_WHERE_WITHIN / 1000} s` : "before it ended"}: make it serve the page and print where`, output: said.join("\n") });
     const answered = await answering(origin, app.closed, signal, launch);
     if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
-    if (!answered) return onFailed({ kind: "failed", why: `\`${command}\` did not become ready at ${launch.readyPath ? new URL(launch.readyPath, origin).href : origin} ${app.child.exitCode === null ? `within ${(launch.url ? SAYS_WHERE_WITHIN : ANSWERS_WITHIN) / 1000} s` : "before it ended"}: serve the page at the address the script prints, and print it once it listens`, output: said.join("\n") });
+    if (!answered) {
+      const readiness = launch.url || launch.readyPath
+        ? `did not become ready at ${new URL(launch.readyPath ?? origin, origin).href}`
+        : `printed ${origin}, and nothing answered there`;
+      const until = app.child.exitCode === null
+        ? `within ${(launch.url ? SAYS_WHERE_WITHIN : ANSWERS_WITHIN) / 1000} s`
+        : "before it ended";
+      const hint = launch.url
+        ? "serve the page at the configured address and make its readiness endpoint respond"
+        : "serve the page at the address the script prints, and print it once it listens";
+      return onFailed({ kind: "failed", why: `\`${command}\` ${readiness} ${until}: ${hint}`, output: said.join("\n") });
+    }
     return await explore(answered);
   } finally {
     signal?.removeEventListener("abort", onAbort);

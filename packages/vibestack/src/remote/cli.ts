@@ -11,19 +11,14 @@ import type { NoBox } from "./client.ts";
 import { BOAT_ON } from "./job.ts";
 import { shellQuote, type BoxStatus } from "./ssh.ts";
 import {
-  BOAT_TYPES, cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readProject, readState, remoteOff, runLocal, saveMachine, withLocalLock, writeMarker, writeState,
+  BOAT_TYPES, cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readProjectLayers, readState, remoteOff, runLocal, saveMachine, withLocalLock, writeMarker, writeState,
   type BoatType, type MachineConfig, type ProviderConfig, type RepoMarker, type Worktree,
 } from "./machine.ts";
-import { BOX_SHARE, boxRequirements, parseRemoteProject, requirementsFor, route, SHIMMED, type RemoteProject, type Tool } from "./project.ts";
+import { BOX_SHARE, boxRequirements, parseRemoteProject, requirementsFor, route, SHIMMED, type Tool } from "./project.ts";
 import type { RunRecord } from "./wire.ts";
 
 const dim = (text: string) => (process.stderr.isTTY ? `\u001b[2m${text}\u001b[0m` : text);
 const note = (text: string): void => { process.stderr.write(dim(`[remote] ${text}`) + "\n"); };
-const readProjectLayers = (worktree: Worktree): RemoteProject[] => {
-  const marker = readMarker(worktree);
-  return [marker?.project, readProject(worktree.path)].filter((layer): layer is RemoteProject => Boolean(layer));
-};
-
 function probePnpmInLoginShell(): string {
   const loginShell = process.env.SHELL?.trim() || "sh";
   const primary = spawnSync(loginShell, ["-lc", "command -v pnpm"], { encoding: "utf8" });

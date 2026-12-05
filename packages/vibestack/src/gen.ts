@@ -365,6 +365,14 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     const module = cameFrom.get(reference);
     return module === undefined ? undefined : deps.get(module)!.proofTypeOfConstant(reference.split("::").pop()!);
   };
+  const importedDeclaredType = (reference: string): Json | undefined => {
+    const module = cameFrom.get(reference);
+    if (module === undefined) return undefined;
+    const ir = deps.get(module)!.ir;
+    const constant = ir.vals.find((value) => value.name === reference.split("::").pop());
+    const alias = links.find((link) => link.module === module)?.alias;
+    return constant && requalify(constant.typeAnnotation ?? ir.inferred(constant.id), alias);
+  };
   /** The module's TypeScript with its own top-level names under a prefix. */
   const render = (prefix: string, docs = true, proof = true): string => {
     const local = (n: string) => prefix + n;
@@ -372,7 +380,7 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     // A definition from another module is spelled <module>_<name>, however it was imported.
     const ref = (n: string) => (localNames.has(n) ? local(n) : cameFrom.has(n) ? `${cameFrom.get(n)}_${n.split("::").pop()}` : n);
     const scoped = !proof ? typeWalks(typedefs, name, prefix, true) : prefix === "" ? types : prefix === `${name}_` ? proofTypes : typeWalks(typedefs, name, prefix);
-    const print = printer({ types: scoped, inferred, importedConstantType, ref, helper, bind, variants, definitions: new Set([...localNames, ...cameFrom.keys()]), simulatorOnly, proof,
+    const print = printer({ types: scoped, inferred, importedConstantType, importedDeclaredType, ref, helper, bind, variants, definitions: new Set([...localNames, ...cameFrom.keys()]), simulatorOnly, proof,
       sealing: proof ? undefined : sealing({ funs, vals, sig, inferred, variants }, scoped) });
     return typescript({ header: proof ? bundleHeader : header, typedefs: localTypedefs, vals, funs, sig, typeOf, doc: docs ? doc : () => "", local, source, module: name }, roles, scoped, print, helper);
   };

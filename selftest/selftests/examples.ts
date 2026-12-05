@@ -160,7 +160,7 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
       } else {
         if (fs.existsSync(path.join(example, "pyproject.toml"))) {
-          const uvSetup = await exec("uv", ["sync", "--dev"], example);
+          const uvSetup = await exec("uv", ["sync", "--locked", "--dev"], example);
           assert.equal(uvSetup.status, 0, uvSetup.stdout + uvSetup.stderr);
         }
         const checked = await exec(process.execPath, [specCli, "check", "--frozen"], example);

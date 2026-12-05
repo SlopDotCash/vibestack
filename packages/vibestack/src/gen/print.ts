@@ -39,6 +39,7 @@ export interface Scope {
   inferred: (id: number) => Json | undefined;
   /** The declaring module's type for an imported constant, as it appears in a proof bundle. */
   importedConstantType: (name: string) => string | undefined;
+  importedDeclaredType?: (name: string) => Json | undefined;
   /** A reference to a definition, as TypeScript spells it. */
   ref: (name: string) => string;
   /** The name of a helper function the module carries for itself (HELPERS in typescript.ts). */
@@ -271,9 +272,17 @@ class ExprPrinter {
     return this.withSlot(slot, () => this.withIntMode("auto", () => this.ex(e, min)));
   }
 
+  importedFieldType(e: Json): Json | undefined {
+    if (e.kind === "name" && !this.locals.has(e.name)) return this.scope.importedDeclaredType?.(e.name);
+    if (e.kind !== "app" || e.opcode !== "field") return undefined;
+    const parent = this.importedFieldType(e.args[0]);
+    return parent && this.fieldTypeOf(this.scope.types.resolve(parent), e.args[1].value);
+  }
+
   declaredRec(e: Json, slot?: Json): Json | undefined {
     const { types, inferred } = this.scope;
-    if (slot && types.resolve(slot).kind === "rec") return types.resolve(slot);
+    const declared = slot ?? this.importedFieldType(e);
+    if (declared && types.resolve(declared).kind === "rec") return types.resolve(declared);
     const inf = inferred(e.id);
     if (!inf) return undefined;
     const d = types.named(inf, "rec");

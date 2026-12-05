@@ -62,12 +62,12 @@ describe("vibestack.json v1 backward compatibility", () => {
     expect(cfg.signOff).toBe(false);
   });
 
-  it("maps legacy mode: typescript to ts+effect with vitest/custom auto detection", () => {
+  it("uses the declared Effect dependency to choose a legacy TypeScript runtime", () => {
     const withVitest = makeProject({
       "package.json": JSON.stringify({
         name: "ts-vitest",
         scripts: { test: "vitest run" },
-        devDependencies: { vitest: "^5.1.0" },
+        devDependencies: { vitest: "^5.1.0", effect: "4.0.0-beta.90" },
       }),
       "vibestack.json": JSON.stringify({ mode: "typescript" }),
     });
@@ -88,9 +88,24 @@ describe("vibestack.json v1 backward compatibility", () => {
         name: "ts-custom",
         scripts: { test: "node -e 0" },
       }),
-      "vibestack.json": JSON.stringify({ mode: "typescript" }),
+      "vibestack.json": JSON.stringify({
+        mode: "typescript",
+        spec: {
+          owners: {
+            effect: "apps/effect",
+            modern: { dir: "apps/modern", lang: "ts" },
+            explicit: { dir: "apps/explicit", runtime: "effect" },
+          },
+        },
+      }),
+      "apps/effect/package.json": JSON.stringify({ name: "legacy-effect", peerDependencies: { effect: "*" } }),
     });
     const cfgCustom = loadConfig(customRunner);
+    expect(cfgCustom.defaults).toEqual({ lang: "ts", runtime: "plain" });
+    expect(cfgCustom.rootOwner.faces).toMatchObject({ effect: false, store: true });
+    expect(cfgCustom.spec.ownerConfigs.effect.runtime).toBe("effect");
+    expect(cfgCustom.spec.ownerConfigs.modern.runtime).toBe("effect");
+    expect(cfgCustom.spec.ownerConfigs.explicit.runtime).toBe("effect");
     expect(cfgCustom.stages).toEqual({
       types: "tsc",
       tests: "custom",

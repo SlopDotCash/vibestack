@@ -8,15 +8,9 @@ import { genManifestInputs, tryFastCheck, tryFastGen, writeCheckManifest, writeG
 import { loadConfig } from "../../config.ts";
 import { toolchainFingerprint } from "../../toolchain.ts";
 import type { TargetBackend } from "../../targets/types.ts";
-import {
-  detectTargetPresets,
-  mergePresetLayers,
-  parseRemoteProject,
-  requirementsFor,
-  resolveProjectLayers,
-  route,
-  type Requirements,
-} from "../project.ts";
+import { readProjectLayers } from "../machine.ts";
+import { detectTargetPresets, mergePresetLayers } from "../presets.ts";
+import { requirementsFor, route, type Requirements } from "../project.ts";
 
 const GB = 1024 ** 3;
 const tmpDirs: string[] = [];
@@ -43,6 +37,18 @@ afterEach(() => {
 });
 
 describe("detectTargetPresets & remote layering", () => {
+  it("keeps default resources, setup and implicit provisioning in Node projects", () => {
+    const root = makeTempDir("vs-preset-node-");
+    writeFiles(root, { "package.json": JSON.stringify({ dependencies: { vibestack: "0.3.4" } }) });
+
+    const layers = readProjectLayers({ path: root, commonDir: root });
+    const needs = requirementsFor(layers, "check");
+    expect(needs.memoryBytes).toBe(6 * GB);
+    expect(needs.cpus).toBe(4);
+    expect(needs.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline"]);
+    expect(layers.some((layer) => layer.provision)).toBe(false);
+  });
+
   it("detects Rust preset with cargo fetch, target lazyOutputs, sccache, and 8 GB memory", () => {
     const root = makeTempDir("vs-preset-rust-");
     writeFiles(root, {
@@ -127,24 +133,19 @@ describe("detectTargetPresets & remote layering", () => {
     expect(preset.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
   });
 
-  it("applies [presetLayer, committedRemoteConfig, localOverrides] override precedence", () => {
+  it("applies automatic presets beneath marker fallback and checked-out project overrides", () => {
     const root = makeTempDir("vs-preset-precedence-");
     writeFiles(root, {
       "Cargo.toml": '[package]\nname = "core"\nversion = "0.1.0"\n',
+      "vibestack-remote.json": JSON.stringify({ project: { memoryGb: 24, cpus: 8 } }),
+      "vibestack.json": JSON.stringify({ remote: { memoryGb: 16, setup: ["cargo fetch --offline"] } }),
     });
 
-    const committed = parseRemoteProject({ memoryGb: 16, setup: ["cargo fetch --offline"] }, "vibestack.json: remote", "strict");
-    const local = parseRemoteProject({ memoryGb: 24, cpus: 8 }, "marker: project", "strict");
-
-    const fromCommitted = requirementsFor(resolveProjectLayers(root, committed, null), "check");
-    expect(fromCommitted.memoryBytes).toBe(16 * GB);
-    expect(fromCommitted.setup).toEqual(["cargo fetch --offline"]);
-    expect(fromCommitted.envValues).toEqual({ RUSTC_WRAPPER: "sccache", CARGO_INCREMENTAL: "0" });
-
-    const fromLocal = requirementsFor(resolveProjectLayers(root, committed, local), "check");
-    expect(fromLocal.memoryBytes).toBe(24 * GB);
-    expect(fromLocal.cpus).toBe(8);
-    expect(fromLocal.setup).toEqual(["cargo fetch --offline"]);
+    const needs = requirementsFor(readProjectLayers({ path: root, commonDir: root }), "check");
+    expect(needs.memoryBytes).toBe(16 * GB);
+    expect(needs.cpus).toBe(8);
+    expect(needs.setup).toEqual(["cargo fetch --offline"]);
+    expect(needs.envValues).toEqual({ RUSTC_WRAPPER: "sccache", CARGO_INCREMENTAL: "0" });
   });
 
   it("routes polyglot tools through vsr remotely while keeping vibestack device local", () => {

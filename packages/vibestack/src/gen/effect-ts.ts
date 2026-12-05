@@ -356,7 +356,7 @@ export function schemaLines(
       `  return out;`,
       `};`,
       `const ${MAP_CODEC} = <V extends ${CODEC}.Top>(key: ${CODEC}.Record.Key, value: V): ${CODEC}.Codec<Record<string, V["Type"]>, Record<string, V["Encoded"]>> => {`,
-      `  const rec = ${CODEC}.Record(key, value);`,
+      `  const rec = ${CODEC}.Record(${CODEC}.String, value).check(${CODEC}.isPropertyNames(key));`,
       `  return rec.pipe(`,
       `    ${CODEC}.decodeTo(`,
       `      ${CODEC}.declare(`,
