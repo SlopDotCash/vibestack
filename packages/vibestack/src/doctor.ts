@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { checkChromiumReady, installChromium, resolveChromiumPath } from "./chromium.ts";
+import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolveChromiumPath } from "./chromium.ts";
+import { workspaceMemberDirs } from "./config.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
 import { GENERATED_AGENT_DIRECTORIES, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
@@ -151,31 +152,67 @@ const QUINT_EVALUATOR_ASSETS: Readonly<Record<string, string>> = {
  * Downloads the evaluator a Quint pins from its release, where Quint's own first-run downloader asks GitHub's API,
  * which limits the addresses cloud containers, boxes and CI runners share.
  */
-export async function installQuintEvaluator({ version, file }: Pick<PinnedEvaluator, "version" | "file">, download: typeof fetch = fetch): Promise<void> {
+export async function installQuintEvaluator(
+  { version, file, sha256: expectedSha256 }: Pick<PinnedEvaluator, "version" | "file"> & { sha256?: string },
+  download: typeof fetch = fetch,
+): Promise<void> {
   const asset = QUINT_EVALUATOR_ASSETS[`${process.platform}:${process.arch}`];
   if (!asset) throw new Error(`Quint publishes no evaluator for ${process.platform} ${process.arch}`);
   const url = `${QUINT_RELEASES}/evaluator/${version}/${asset}`;
-  const target = path.dirname(file);
+  const target = path.dirname(path.resolve(file));
   console.log(`downloading Quint's evaluator ${version}, which simulation runs, from ${url} into ${target}`);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const staging = fs.mkdtempSync(path.join(path.dirname(target), ".evaluator-install-"));
+  let backupDir: string | undefined;
   try {
     const response = await download(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`failed to download ${url}: HTTP ${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (expectedSha256) {
+      const actualHash = createHash("sha256").update(bytes).digest("hex");
+      if (actualHash !== expectedSha256.toLowerCase()) {
+        throw new Error(`checksum mismatch for ${asset}: expected ${expectedSha256}, got ${actualHash}`);
+      }
+    }
     const archive = path.join(staging, asset);
     const extracted = path.join(staging, "out");
-    fs.writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
+    fs.writeFileSync(archive, bytes);
+    if (!asset.endsWith(".zip")) {
+      const listing = await exec("tar", ["-tzf", archive], staging);
+      if (listing.status !== 0 || listing.stopped) {
+        throw new Error(`failed to inspect ${asset}: ${listing.stderr || listing.stdout || listing.stopped}`);
+      }
+      for (const entry of listing.stdout.split(/\r?\n/).filter(Boolean)) {
+        const normalized = entry.replaceAll("\\", "/");
+        if (normalized.startsWith("/") || normalized.split("/").includes("..")) {
+          throw new Error(`refusing to extract unsafe archive entry ${entry} from ${asset}`);
+        }
+      }
+    }
     fs.mkdirSync(extracted);
     const unpack = asset.endsWith(".zip")
       ? await exec("powershell", ["-NoProfile", "-Command", `Expand-Archive -Path ${psSingleQuote(archive)} -DestinationPath ${psSingleQuote(extracted)} -Force`], staging)
       : await exec("tar", ["-xzf", archive, "-C", extracted], staging);
     if (unpack.status !== 0 || unpack.stopped) throw new Error(`failed to extract ${asset}: ${unpack.stderr || unpack.stdout || unpack.stopped}`);
     const binary = path.join(extracted, path.basename(file));
-    if (!fs.existsSync(binary)) throw new Error(`${asset} did not contain ${path.basename(file)}`);
+    const binStat = fs.lstatSync(binary, { throwIfNoEntry: false });
+    if (!binStat?.isFile()) throw new Error(`${asset} did not contain regular file ${path.basename(file)}`);
     if (process.platform !== "win32") fs.chmodSync(binary, 0o755);
-    fs.rmSync(target, { recursive: true, force: true });
-    fs.renameSync(extracted, target);
+    if (fs.existsSync(target)) {
+      backupDir = `${target}.bak-${process.pid}-${Date.now()}`;
+      fs.renameSync(target, backupDir);
+    }
+    try {
+      fs.renameSync(extracted, target);
+    } catch (error) {
+      if (backupDir && fs.existsSync(backupDir) && !fs.existsSync(target)) {
+        fs.renameSync(backupDir, target);
+        backupDir = undefined;
+      }
+      throw error;
+    }
   } finally {
+    if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true });
     fs.rmSync(staging, { recursive: true, force: true });
   }
 }
@@ -239,7 +276,7 @@ export function highestMajor(range: string): number | undefined {
 export function stackProblems(root: string): string[] {
   const workspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml")) ? fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8") : "";
   const catalog = catalogs(workspace);
-  const manifests = ["package.json", ...["apps", "packages"].flatMap((dir) => fs.existsSync(path.join(root, dir)) ? fs.readdirSync(path.join(root, dir)).map((name) => path.join(dir, name, "package.json")) : [])];
+  const manifests = ["package.json", ...workspaceMemberDirs(root).map((dir) => path.join(dir, "package.json"))];
   return manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
     let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
     try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as typeof manifest; } catch { return []; }
@@ -291,7 +328,9 @@ async function checkDafny(install: boolean): Promise<DoctorCheck> {
   const checked = await readDafnyVersionFast();
   if (checked.problem) {
     const cachedDir = cachedDafnyDir();
-    if (install && !dafny.startsWith(cachedDir + path.sep)) {
+    const cachedReal = fs.existsSync(cachedDir) ? fs.realpathSync(cachedDir) : cachedDir;
+    const dafnyReal = fs.existsSync(dafny) ? fs.realpathSync(dafny) : dafny;
+    if (install && !dafnyReal.startsWith(cachedReal + path.sep)) {
       try {
         const installed = await installDafny();
         const active = findDafny();
@@ -339,7 +378,7 @@ async function checkQuint(root: string, install: boolean): Promise<DoctorCheck> 
 }
 
 async function checkChromium(root: string, install: boolean): Promise<DoctorCheck> {
-  const exe = await resolveChromiumPath();
+  let exe = await resolveChromiumPath();
   if (exe === undefined) {
     return { name: "chromium", status: "warn", detail: "Playwright not installed (optional unless running browser tests/explore)" };
   }
@@ -347,12 +386,19 @@ async function checkChromium(root: string, install: boolean): Promise<DoctorChec
     try {
       if (!exe || !fs.existsSync(exe) || !(await checkChromiumReady("both", root))) {
         await installChromium("both", root);
+        exe = await resolveChromiumPath();
       }
     } catch (error) {
       return { name: "chromium", status: "fail", detail: `install failed: ${(error as Error).message}` };
     }
   }
-  if (exe && fs.existsSync(exe)) return { name: "chromium", status: "ok", detail: exe };
+  if (exe && fs.existsSync(exe)) {
+    const bothFiles = chromiumVerificationFiles("both", exe);
+    if (!bothFiles) {
+      return { name: "chromium", status: "warn", detail: `Chromium found (${exe}), headless shell missing (run \`${vibestackCommand("doctor --install")}\`)` };
+    }
+    return { name: "chromium", status: "ok", detail: exe };
+  }
   return { name: "chromium", status: "warn", detail: `Chromium not installed (optional unless running browser tests/explore; run \`${vibestackCommand("doctor --install")}\`)` };
 }
 
@@ -388,10 +434,19 @@ function checkManifest(root: string): DoctorCheck {
     }
     const modified: string[] = [];
     const missing: string[] = [];
+    const resolvedRoot = path.resolve(root);
     for (const [rel, expectedHash] of Object.entries(parsed.files)) {
-      const full = path.join(root, rel);
-      if (!fs.existsSync(full)) {
+      const normalized = rel.replaceAll("\\", "/");
+      const full = path.resolve(resolvedRoot, rel);
+      const relative = path.relative(resolvedRoot, full);
+      if (!normalized || normalized.startsWith("/") || relative.startsWith("..") || path.isAbsolute(relative)) {
+        return { name: "manifest", status: "fail", detail: `.agents/.vibestack-manifest.json contains unsafe path "${rel}"` };
+      }
+      const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+      if (!stat) {
         missing.push(rel);
+      } else if (!stat.isFile()) {
+        modified.push(rel);
       } else {
         const currentHash = fileDigest(full);
         if (currentHash !== expectedHash) modified.push(rel);
@@ -425,6 +480,18 @@ function hasAlchemyProject(root: string): boolean {
   }
 }
 
+function hasCloudflareAlchemyProfile(profilePath: string): boolean {
+  if (!fs.existsSync(profilePath)) return false;
+  try {
+    const raw = fs.readFileSync(profilePath, "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return false;
+    return /"cloudflare"/i.test(raw);
+  } catch {
+    return false;
+  }
+}
+
 export function checkAlchemy(root: string, env: Readonly<Record<string, string | undefined>> = process.env): DoctorCheck | undefined {
   if (!hasAlchemyProject(root)) return undefined;
   const alchemyBin = findBin("alchemy", root) ?? onPath("alchemy");
@@ -437,7 +504,7 @@ export function checkAlchemy(root: string, env: Readonly<Record<string, string |
   }
   const hasEnvAuth = Boolean(env.CLOUDFLARE_API_TOKEN || (env.CLOUDFLARE_API_KEY && env.CLOUDFLARE_EMAIL));
   const profilePath = path.join(os.homedir(), ".alchemy", "profiles.json");
-  const hasProfile = fs.existsSync(profilePath);
+  const hasProfile = hasCloudflareAlchemyProfile(profilePath);
   if (hasEnvAuth) {
     return { name: "alchemy", status: "ok", detail: `CLI ready (${alchemyBin}), Cloudflare env auth detected` };
   }

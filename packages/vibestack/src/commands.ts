@@ -20,7 +20,7 @@ import { holding } from "./kinds.ts";
 import { generated, instantiated, mirrorGen, typecheckAll } from "./units.ts";
 import { resolvePackageAssets } from "./skill-links.ts";
 import { type ReleasePackage, versionedReleaseTarballUrl } from "./upgrade.ts";
-import { allDone, codeDirs, manifest, packageScripts, writeTypecheckReceipt, type Reported } from "./util.ts";
+import { allDone, codeDirs, fileDigest, manifest, packageScripts, writeTypecheckReceipt, type Reported } from "./util.ts";
 import type { Model } from "./gen.ts";
 import type { Spec } from "./parse.ts";
 
@@ -286,7 +286,6 @@ async function runCiPrecomputeSimulations(root: string, args: string[], prepareS
     ? fs.globSync("simulate-*.json.*", { cwd: cacheDir })
       .filter((name) => aggregate(name) && fs.lstatSync(path.join(cacheDir, name)).isFile())
     : [];
-  const fileDigest = (file: string) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
   const restored = new Map<string, string>();
   for (const name of listSimulations()) {
@@ -311,14 +310,24 @@ async function runCiPrecomputeSimulations(root: string, args: string[], prepareS
       if (!(process.env.RESTORED_KEY ?? "").startsWith(prefix)) {
         const key = `${prefix}${process.env.GITHUB_RUN_ID ?? "0"}-${process.env.GITHUB_RUN_ATTEMPT ?? "1"}`;
         const staged = path.join(outParent, "cached-simulation-receipts");
+        let stagedOk = false;
         try {
-          fs.rmSync(staged, { recursive: true, force: true });
-          fs.renameSync(checkpoint, staged);
-          if (path.basename(checkpoint) === "seed") fs.rmSync(path.dirname(checkpoint), { recursive: true, force: true });
+          if (path.resolve(checkpoint) !== path.resolve(staged)) {
+            fs.rmSync(staged, { recursive: true, force: true });
+            fs.renameSync(checkpoint, staged);
+            if (path.basename(checkpoint) === "seed") fs.rmSync(path.dirname(checkpoint), { recursive: true, force: true });
+          }
           transfer = staged;
-          fs.appendFileSync(githubOutput, `cache-key=${key}\ncache-prefix=${prefix}\n`);
+          stagedOk = true;
         } catch (error) {
           console.log(`::warning::Could not stage the simulation cache: ${(error as Error).message}`);
+        }
+        if (stagedOk) {
+          try {
+            fs.appendFileSync(githubOutput, `cache-key=${key}\ncache-prefix=${prefix}\n`);
+          } catch (error) {
+            console.log(`::warning::Could not write simulation cache outputs: ${(error as Error).message}`);
+          }
         }
       }
     }
@@ -441,8 +450,12 @@ async function runCiCache(root: string, args: string[]): Promise<number> {
   }
   const json = rest.includes("--json");
   const timeoutArg = readFlag(rest, "--timeout");
-  const timeoutMs = timeoutArg ? Math.max(1, Number(timeoutArg)) * 1000 : 120_000;
-  if (!Number.isFinite(timeoutMs)) throw new Error(`invalid --timeout: ${timeoutArg}`);
+  let timeoutMs = 120_000;
+  if (timeoutArg !== undefined) {
+    const parsedTimeout = Number(timeoutArg);
+    if (!Number.isFinite(parsedTimeout) || parsedTimeout <= 0) throw new Error(`invalid --timeout: ${timeoutArg}`);
+    timeoutMs = parsedTimeout * 1000;
+  }
   const { apiUrl, token, slug, repoKey } = resolveRemoteCacheConfig(root, rest);
   if (!apiUrl || !token) {
     const reason = !apiUrl ? "TURBO_API (or turbo.json remoteCache.apiUrl) is not configured" : "TURBO_TOKEN is not configured";
@@ -497,11 +510,16 @@ async function runCiPrecomputeProofs(root: string, args: string[], prepareProofR
 
 function runCiTypecheckReceipt(root: string, args: string[]): number {
   const compilerArg = readFlag(args, "--compiler");
-  const compiler: "vibelang" | "tsc" = compilerArg === "tsc" ? "tsc" : compilerArg === undefined || compilerArg === "vibelang"
-    ? (loadConfig(root).stages.types === "tsc" ? "tsc" : "vibelang")
-    : (() => { throw new Error(`spec ci typecheck-receipt: expected --compiler vibelang|tsc (got ${compilerArg})`); })();
   const targetArg = args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "--compiler");
   const dir = targetArg ? path.resolve(root, targetArg) : root;
+  let compiler: "vibelang" | "tsc";
+  if (compilerArg === "tsc" || compilerArg === "vibelang") {
+    compiler = compilerArg;
+  } else if (compilerArg === undefined) {
+    compiler = loadConfig(dir).stages.types === "tsc" ? "tsc" : "vibelang";
+  } else {
+    throw new Error(`spec ci typecheck-receipt: expected --compiler vibelang|tsc (got ${compilerArg})`);
+  }
   const wrote = writeTypecheckReceipt(dir, compiler);
   if (!wrote) {
     console.log(`ci typecheck-receipt: skipped (inputs not fingerprintable for ${dir})`);

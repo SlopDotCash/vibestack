@@ -216,18 +216,26 @@ async function drive(root: string, machine: Machine, command: string): Promise<s
   } finally { await program.end(); }
 }
 
+function stripScriptComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+}
+
 /**
  * The machines whose Effect adapter `apply` the package's `src/` imports: a shell that keeps the machine's state
  * itself, which only a driver compares with the spec. The generated `machine()` needs none: it is the spec's own.
  */
-function shelled(root: string): Set<string> {
+export function shelled(root: string): Set<string> {
   const names = new Set<string>();
   for (const file of filesUnder(root, "src").filter((f) => /\.(?:[mc]?tsx?|vibex?)$/.test(f))) {
     const found = cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => {
-      if (!bytes.includes(".effect.vibe")) return [];
+      if (!bytes.includes(".effect.")) return [];
+      const text = stripScriptComments(bytes.toString("utf8"));
       const out: string[] = [];
-      for (const [, imported, name] of bytes.toString("utf8").matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["'][^"']*\bgen\/(\w+)\.effect\.vibe["']/g)) {
+      for (const [, imported, name] of text.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["'][^"']*\bgen\/(\w+)\.effect\.(?:vibe|ts)["']/g)) {
         if (imported.split(",").some((part) => /^apply\b/.test(part.trim()))) out.push(name);
+      }
+      for (const [, alias, name] of text.matchAll(/\bimport\s*\*\s*as\s+(\w+)\s+from\s*["'][^"']*\bgen\/(\w+)\.effect\.(?:vibe|ts)["']/g)) {
+        if (new RegExp(`\\b${alias}\\.apply\\b`).test(text)) out.push(name);
       }
       return out;
     });
@@ -384,10 +392,15 @@ export async function conformance(root: string, machines: Map<string, Machine>, 
       } finally {
         wave.inFlight--;
         if (wave.inFlight === 0) {
-          invalidateCheckInputs(root);
-          wave.afterInputs = inputs === undefined ? undefined : testInputs(root, mode, "driver", { fresh: true });
-          if (activeWave === wave) activeWave = undefined;
-          wave.resolve();
+          try {
+            invalidateCheckInputs(root);
+            wave.afterInputs = inputs === undefined ? undefined : testInputs(root, mode, "driver", { fresh: true });
+          } catch {
+            wave.afterInputs = undefined;
+          } finally {
+            if (activeWave === wave) activeWave = undefined;
+            wave.resolve();
+          }
         }
       }
       await wave.done;

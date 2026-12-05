@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { choosesSignOff, loadConfig, type VibestackConfig, type VibestackMode } from "./config.ts";
+import { choosesSignOff, loadConfig, workspaceMemberDirs, type VibestackConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
@@ -323,7 +323,8 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
     }, null, 2) + "\n");
     addIfMissing("vitest.config.ts", () => VITEST_CONFIG);
   }
-  if (!fs.existsSync(path.join(root, "spec"))) addIfMissing("spec/index.md", () => "");
+  const specDir = loadConfig(root).spec.dir;
+  if (!fs.existsSync(path.join(root, specDir))) addIfMissing(`${specDir}/index.md`, () => "");
 
   const pkgFile = path.join(root, "package.json");
   const json: Record<string, any> = fs.existsSync(pkgFile) ? JSON.parse(fs.readFileSync(pkgFile, "utf8")) : {};
@@ -385,6 +386,7 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
   let inSection = false;
+  let sectionLine = -1;
   let changed = false;
   let found = false;
   const escaped = pkg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -393,6 +395,7 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
     const line = lines[i];
     if (/^[^\s#]/.test(line)) {
       inSection = yamlBlockKey(line) === section;
+      if (inSection) sectionLine = i;
       continue;
     }
     if (!inSection || !line.startsWith(" ")) continue;
@@ -402,6 +405,19 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
     if (nextValue === undefined) {
       lines.splice(i, 1);
       changed = true;
+      if (sectionLine >= 0) {
+        let hasRemainingEntry = false;
+        for (let j = sectionLine + 1; j < lines.length; j++) {
+          if (/^[^\s#]/.test(lines[j]!)) break;
+          if (/^\s+[^#\s]/.test(lines[j]!)) { hasRemainingEntry = true; break; }
+        }
+        if (!hasRemainingEntry) {
+          lines.splice(sectionLine, 1);
+          if (sectionLine > 0 && lines[sectionLine - 1]?.trim() === "" && (lines[sectionLine]?.trim() === "" || sectionLine === lines.length)) {
+            lines.splice(sectionLine - 1, 1);
+          }
+        }
+      }
     } else {
       const current = match[3].replace(/\s+#.*$/, "").replace(/^["']|["']$/g, "");
       if (current !== nextValue) {
@@ -442,15 +458,9 @@ function templateOverrides(assets: PackageAssets): (readonly [string, string])[]
   });
 }
 
-/** Each workspace package directly under apps/ or packages/, as a path from the root, in order. */
+/** Each workspace package directory as a path from the root, honoring pnpm-workspace.yaml / package.json workspaces. */
 function memberDirectories(root: string): string[] {
-  return ["apps", "packages"].flatMap((container) => {
-    const containerDir = path.join(root, container);
-    if (!fs.existsSync(containerDir)) return [];
-    return fs.readdirSync(containerDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(containerDir, entry.name, "package.json")))
-      .map((entry) => entry.name).sort((a, b) => a.localeCompare(b)).map((name) => `${container}/${name}`);
-  });
+  return workspaceMemberDirs(root);
 }
 
 function rewriteMemberVibestackSpecs(root: string, targetSpec: string, dryRun: boolean, bumped: string[]) {
@@ -690,6 +700,16 @@ function pruneEmptyDirs(root: string, startDir: string) {
   }
 }
 
+function resolveSafeManifestTarget(root: string, rel: string): string | undefined {
+  const normalized = rel.replaceAll("\\", "/");
+  if (!normalized || normalized.startsWith("/") || normalized.split("/").includes("..")) return undefined;
+  const resolvedRoot = path.resolve(root);
+  const target = path.resolve(resolvedRoot, rel);
+  const relative = path.relative(resolvedRoot, target);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
+  return target;
+}
+
 export async function upgradeProject(root: string, options: UpgradeOptions = {}): Promise<UpgradeResult> {
   const dryRun = Boolean(options.dryRun);
   const force = Boolean(options.force);
@@ -706,9 +726,19 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun));
   }
   const config = loadConfig(root);
-  const repaired = !prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH) ? repairWorkspaceRoot(root, resolvePackageAssets(localSourceDir), config.mode, dryRun, warn) : [];
+  const needsRepair = !prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH);
+  const wsFile = path.join(root, "pnpm-workspace.yaml");
+  const preRepaired: string[] = [];
+  if (needsRepair && fs.existsSync(wsFile)) {
+    const rawWs = fs.readFileSync(wsFile, "utf8");
+    const migrated = builtDependencyLists(rawWs);
+    if (migrated && migrated !== rawWs) {
+      if (!dryRun) writeWhole(wsFile, migrated);
+      preRepaired.push("pnpm-workspace.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies");
+    }
+  }
 
-  if (!dryRun && (bumped.length > 0 || repaired.length > 0)) {
+  if (!dryRun && (bumped.length > 0 || preRepaired.length > 0)) {
     const installed = await exec("pnpm", ["install"], root);
     if (installed.status !== 0 || installed.stopped) {
       throw new Error(`pnpm install failed: ${installed.stderr || installed.stdout || installed.stopped}`);
@@ -718,6 +748,8 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   const installedPkgDir = path.join(root, "node_modules", "vibestack");
   const assetBase = localSourceDir ?? (fs.existsSync(path.join(installedPkgDir, "package.json")) ? installedPkgDir : undefined);
   const assets = resolvePackageAssets(assetBase);
+  const postRepaired = needsRepair ? repairWorkspaceRoot(root, assets, config.mode, dryRun, warn) : [];
+  const repaired = [...preRepaired, ...postRepaired];
   const managed = collectManagedAssets(assets);
   const prevFiles = prevManifest?.files ?? {};
   const nextFiles: Record<string, string> = {};
@@ -728,13 +760,21 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   const conflicts: string[] = [];
 
   for (const [rel, content] of managed) {
-    const target = path.join(root, rel);
+    const target = resolveSafeManifestTarget(root, rel);
+    if (!target) continue;
     const nextHash = sha256(content);
     const prevHash = prevFiles[rel];
-    if (!fs.existsSync(target)) {
+    const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (!stat) {
       if (!dryRun) writeWhole(target, content);
       added.push(rel);
       nextFiles[rel] = nextHash;
+      continue;
+    }
+    if (!stat.isFile()) {
+      conflicts.push(rel);
+      if (prevHash) nextFiles[rel] = prevHash;
+      warn(`Preserved non-file ${rel} (expected a regular file)`);
       continue;
     }
     const currentHash = sha256(fs.readFileSync(target));
@@ -756,8 +796,19 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 
   for (const [rel, prevHash] of Object.entries(prevFiles)) {
     if (managed.has(rel)) continue;
-    const target = path.join(root, rel);
-    if (!fs.existsSync(target)) continue;
+    const target = resolveSafeManifestTarget(root, rel);
+    if (!target) {
+      warn(`Ignored unsafe manifest path ${rel}`);
+      continue;
+    }
+    const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (!stat) continue;
+    if (!stat.isFile()) {
+      conflicts.push(`${rel} (obsolete upstream, non-file preserved)`);
+      nextFiles[rel] = prevHash;
+      warn(`Preserved non-file ${rel}`);
+      continue;
+    }
     const currentHash = sha256(fs.readFileSync(target));
     if (currentHash === prevHash || force) {
       if (!dryRun) {
@@ -784,7 +835,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
 
   const aligned = config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
-  if (!dryRun && aligned.length > 0) {
+  if (!dryRun && (postRepaired.length > 0 || aligned.length > 0)) {
     const synced = await exec("pnpm", ["install"], root);
     if (synced.status !== 0 || synced.stopped) {
       warn(`pnpm install after catalog pin update exited ${synced.status}`);

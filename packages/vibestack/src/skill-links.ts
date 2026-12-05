@@ -1,6 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isRecord } from "./config.ts";
+
+/** Single-quote a word for POSIX shells when it contains anything outside safe filename/flag characters. */
+export const shellQuote = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 
 export const SKILL_ROOT = ".agents/skills";
 
@@ -136,8 +141,13 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
   if (fs.existsSync(agentsFile)) {
     const existing = fs.lstatSync(claudeFile, { throwIfNoEntry: false });
     if (!existing) {
-      fs.symlinkSync("AGENTS.md", claudeFile, "file");
-      linked.push("CLAUDE.md");
+      try {
+        fs.symlinkSync("AGENTS.md", claudeFile, "file");
+        linked.push("CLAUDE.md");
+      } catch (error) {
+        if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+        if (!pointsTo(claudeFile, agentsFile)) warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`);
+      }
     } else if (existing.isSymbolicLink() && !pointsTo(claudeFile, agentsFile)) {
       warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`);
     }
@@ -224,7 +234,7 @@ const preToolHook = () => ({ matcher: GUARDED_TOOLS, hooks: [{ type: "command", 
 export type AgentHost = keyof typeof AGENT_HOOKS;
 export const AGENT_HOSTS = Object.keys(AGENT_HOOKS) as AgentHost[];
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = isRecord;
 
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
 
@@ -320,9 +330,20 @@ function configHooks(project: string): boolean {
 }
 
 function writeExecutable(file: string, text: string): boolean {
-  if (readText(file) === text && (fs.statSync(file).mode & 0o111) !== 0) return false;
-  fs.writeFileSync(file, text, { mode: 0o755 });
-  fs.chmodSync(file, 0o755);
+  const current = readText(file);
+  const mode = current === text ? fs.statSync(file, { throwIfNoEntry: false })?.mode : undefined;
+  if (current === text && mode !== undefined && (mode & 0o111) !== 0) return false;
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`);
+  try {
+    fs.writeFileSync(tmp, text, { mode: 0o755 });
+    fs.chmodSync(tmp, 0o755);
+    fs.renameSync(tmp, file);
+  } catch (error) {
+    fs.rmSync(tmp, { force: true });
+    throw error;
+  }
   return true;
 }
 
@@ -441,7 +462,8 @@ export function worktreeHookStatus(project: string): { ok: boolean; detail: stri
   if (!fs.existsSync(place.launcher)) return absent;
   const entry = launcherEntry(place.launcher);
   if (!entry) return { ok: false, detail: `${place.launcher} runs a Vibestack that is not there: run \`${vibestackCommand("link")}\`` };
-  if (!runsHook(entry)) return { ok: false, detail: `${place.launcher} runs a Vibestack without the worktree hook: upgrade or rebuild it in the main worktree and run \`${vibestackCommand("link")}\`` };
+  const self = ownEntry();
+  if (entry !== self && !runsHook(entry)) return { ok: false, detail: `${place.launcher} runs a Vibestack without the worktree hook: upgrade or rebuild it in the main worktree and run \`${vibestackCommand("link")}\`` };
   if (configHooks(project)) return configHook(project) === POST_CHECKOUT_LINE ? registered : absent;
   const script = ownScript(place);
   if (script) return readText(script) === scriptText(script) ? registered : absent;

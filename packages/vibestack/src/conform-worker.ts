@@ -64,13 +64,19 @@ async function main(name: string, foundInput: string, mode: TestProfile) {
       : "";
     return [parts.join(", "), cov].filter(Boolean).join(" ") || "driver comparisons";
   } catch (error) {
-    if (!(error instanceof ConformanceError) || error.origin === "replay") throw error;
+    if (!(error instanceof ConformanceError) || error.origin === "replay") {
+      if (error instanceof Error && !(error instanceof ConformanceError) && !error.message.includes(`Seed: ${seed}`)) {
+        throw new Error(`${errorText(error) || "driver failed"}\nSeed: ${seed}`, { cause: error });
+      }
+      throw error;
+    }
     const file = `${saved}/${createHash("sha256").update(JSON.stringify(error.trace)).digest("hex").slice(0, 12)}.json`;
     fs.mkdirSync(path.join(root, saved), { recursive: true });
     fs.writeFileSync(path.join(root, file), `${JSON.stringify({ origin: error.origin, seed, trace: error.trace }, null, 2)}\n`);
     throw new Error(`${error.message}\nSeed: ${seed}\nSaved as ${file}, which is replayed first from now on.`, { cause: error });
   } finally {
-    await driver[Symbol.asyncDispose]?.();
+    if (typeof driver[Symbol.asyncDispose] === "function") await driver[Symbol.asyncDispose]();
+    else if (typeof driver[Symbol.dispose] === "function") driver[Symbol.dispose]();
   }
 }
 
@@ -78,5 +84,7 @@ if (import.meta.main) {
   const verdict = await main(process.argv[2], process.argv[3], process.argv[4] === "nightly" ? "nightly" : "normal")
     .then((summary) => ({ summary }), (error) => ({ problem: problemText(errorText(error)) }));
   if ("problem" in verdict) process.exitCode ||= 1;
-  process.stdout.write(`\n${JSON.stringify(verdict)}\n`, () => process.exit());
+  process.stderr.write("", () => {
+    process.stdout.write(`\n${JSON.stringify(verdict)}\n`, () => process.exit());
+  });
 }

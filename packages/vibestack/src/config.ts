@@ -60,8 +60,8 @@ function normalizeRelativeDir(value: unknown, field: string, source: string): st
   if (typeof value !== "string" || !value.trim()) {
     throw new Error(`${source}: ${field} must be a non-empty relative path`);
   }
-  const posix = value.trim().replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
-  if (!posix || posix.startsWith("/") || posix.split("/").includes("..")) {
+  const posix = value.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
+  if (!posix || posix === "." || posix.startsWith("/") || posix.split("/").includes("..")) {
     throw new Error(`${source}: ${field} must stay within the project root`);
   }
   return posix;
@@ -155,7 +155,7 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
 }
 
 const CONFIG_CACHE_LIMIT = 64;
-const configCache = new Map<string, { stamp: string; config: ResolvedVibestackConfig }>();
+const configCache = new Map<string, { stamp: string; config: ResolvedVibestackConfig; explicitSignOff: boolean }>();
 
 function statStamp(file: string): string {
   const s = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
@@ -173,16 +173,13 @@ function readProjectConfig(root: string): { pkgRecord: Record<string, unknown>; 
   return { pkgRecord, rawConfig: pkgRecord.vibestack === undefined ? {} : parseRawConfig(pkgRecord.vibestack, configSource), configSource };
 }
 
-/** Whether the project chose `signOff` itself, rather than taking the default. */
-export const choosesSignOff = (root: string): boolean => readProjectConfig(path.resolve(root)).rawConfig.signOff !== undefined;
-
-export function loadConfig(root: string): ResolvedVibestackConfig {
+function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; explicitSignOff: boolean } {
   const resolvedRoot = path.resolve(root);
   const configFile = path.join(resolvedRoot, "vibestack.json");
   const packageFile = path.join(resolvedRoot, "package.json");
   const stamp = `${statStamp(configFile)}|${statStamp(packageFile)}`;
   const cached = configCache.get(resolvedRoot);
-  if (cached && cached.stamp === stamp) return cached.config;
+  if (cached && cached.stamp === stamp) return cached;
 
   const { pkgRecord, rawConfig, configSource } = readProjectConfig(resolvedRoot);
 
@@ -219,11 +216,19 @@ export function loadConfig(root: string): ResolvedVibestackConfig {
     },
     signOff: rawConfig.signOff ?? false,
   };
+  const entry = { stamp, config: resolved, explicitSignOff: rawConfig.signOff !== undefined };
   if (!configCache.has(resolvedRoot) && configCache.size >= CONFIG_CACHE_LIMIT) {
     configCache.delete(configCache.keys().next().value!);
   }
-  configCache.set(resolvedRoot, { stamp, config: resolved });
-  return resolved;
+  configCache.set(resolvedRoot, entry);
+  return entry;
+}
+
+/** Whether the project chose `signOff` itself, rather than taking the default. */
+export const choosesSignOff = (root: string): boolean => loadConfigEntry(root).explicitSignOff;
+
+export function loadConfig(root: string): ResolvedVibestackConfig {
+  return loadConfigEntry(root).config;
 }
 
 export function isExcludedSpecPath(relPosixPath: string, specConfig: Pick<ResolvedVibestackConfig["spec"], "dir" | "exclude">): boolean {
@@ -242,4 +247,214 @@ export function isExcludedSpecPath(relPosixPath: string, specConfig: Pick<Resolv
 
 export function cacheDirectory(root: string): string {
   return path.join(root, loadConfig(root).cacheDir);
+}
+
+export interface WorkspaceGlobs {
+  readonly include: readonly string[];
+  readonly exclude: readonly string[];
+}
+
+function scanYamlUnquoted(text: string, onChar: (ch: string, index: number) => boolean | void): void {
+  let quote: "'" | '"' | undefined;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote === '"') {
+      if (ch === "\\") i++;
+      else if (ch === '"') quote = undefined;
+    } else if (quote === "'") {
+      if (ch === "'" && text[i + 1] === "'") i++;
+      else if (ch === "'") quote = undefined;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (onChar(ch, i) === true) {
+      return;
+    }
+  }
+}
+
+function stripYamlComment(line: string): string {
+  let cut = line.length;
+  scanYamlUnquoted(line, (ch, i) => {
+    if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]!))) {
+      cut = i;
+      return true;
+    }
+  });
+  return line.slice(0, cut);
+}
+
+function unquoteYamlScalar(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length >= 2) {
+    if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
+      return trimmed.slice(1, -1).replace(/''/g, "'");
+    }
+    if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+      return trimmed.slice(1, -1);
+    }
+  }
+  return trimmed;
+}
+
+function findFlowClose(flowBuffer: string): number {
+  let found = -1;
+  scanYamlUnquoted(flowBuffer, (ch, i) => {
+    if (i > 0 && ch === "]") {
+      found = i;
+      return true;
+    }
+  });
+  return found;
+}
+
+function splitYamlFlowItems(flowBody: string): string[] {
+  const items: string[] = [];
+  let start = 0;
+  scanYamlUnquoted(flowBody, (ch, i) => {
+    if (ch === ",") {
+      const piece = unquoteYamlScalar(flowBody.slice(start, i));
+      if (piece) items.push(piece);
+      start = i + 1;
+    }
+  });
+  const tail = unquoteYamlScalar(flowBody.slice(start));
+  if (tail) items.push(tail);
+  return items;
+}
+
+export function parsePnpmWorkspacePackages(yamlText: string): string[] | undefined {
+  const lines = yamlText.split(/\r?\n/);
+  const patterns: string[] = [];
+  let inPackages = false;
+  let inFlow = false;
+  let flowBuffer = "";
+
+  for (const rawLine of lines) {
+    const line = stripYamlComment(rawLine);
+    if (!inPackages) {
+      const header = /^packages\s*:(.*)$/.exec(line);
+      if (!header) continue;
+      inPackages = true;
+      const rest = header[1]!.trim();
+      if (rest.startsWith("[")) {
+        inFlow = true;
+        flowBuffer = rest;
+        const endIdx = findFlowClose(flowBuffer);
+        if (endIdx >= 0) return splitYamlFlowItems(flowBuffer.slice(1, endIdx));
+      }
+      continue;
+    }
+
+    if (inFlow) {
+      flowBuffer += ` ${line.trim()}`;
+      const endIdx = findFlowClose(flowBuffer);
+      if (endIdx >= 0) return splitYamlFlowItems(flowBuffer.slice(1, endIdx));
+      continue;
+    }
+
+    if (!line.trim()) continue;
+    if (/^\S/.test(line)) break;
+    const trimmed = line.trim();
+    if (trimmed.startsWith("[")) {
+      inFlow = true;
+      flowBuffer = trimmed;
+      const endIdx = findFlowClose(flowBuffer);
+      if (endIdx >= 0) return splitYamlFlowItems(flowBuffer.slice(1, endIdx));
+      continue;
+    }
+    const itemMatch = /^-\s*(.+)$/.exec(trimmed);
+    if (itemMatch) {
+      const scalar = unquoteYamlScalar(itemMatch[1]!);
+      if (scalar) patterns.push(scalar);
+    }
+  }
+
+  return inPackages ? patterns : undefined;
+}
+
+export function normalizeWorkspacePatterns(rawPatterns: readonly string[]): WorkspaceGlobs {
+  const include: string[] = [];
+  const exclude: string[] = [];
+  const seenInclude = new Set<string>();
+  const seenExclude = new Set<string>();
+
+  for (const raw of rawPatterns) {
+    let body = raw.trim().replace(/\\/g, "/");
+    const negated = body.startsWith("!");
+    if (negated) body = body.slice(1).trim();
+    while (body.startsWith("./")) body = body.slice(2);
+    body = body.replace(/\/+$/, "");
+    if (!body || body === ".") continue;
+    if (negated) {
+      if (!seenExclude.has(body)) {
+        seenExclude.add(body);
+        exclude.push(body);
+      }
+    } else if (!seenInclude.has(body)) {
+      seenInclude.add(body);
+      include.push(body);
+    }
+  }
+  return { include, exclude };
+}
+
+export function workspaceGlobs(root: string): WorkspaceGlobs {
+  const yamlPath = path.join(root, "pnpm-workspace.yaml");
+  if (fs.existsSync(yamlPath)) {
+    const parsed = parsePnpmWorkspacePackages(fs.readFileSync(yamlPath, "utf8"));
+    if (parsed !== undefined) return normalizeWorkspacePatterns(parsed);
+  }
+  const rootPkgPath = path.join(root, "package.json");
+  if (fs.existsSync(rootPkgPath)) {
+    try {
+      const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, "utf8")) as { workspaces?: unknown };
+      const raw = Array.isArray(rootPkg.workspaces)
+        ? rootPkg.workspaces
+        : rootPkg.workspaces && typeof rootPkg.workspaces === "object" && Array.isArray((rootPkg.workspaces as { packages?: unknown }).packages)
+          ? (rootPkg.workspaces as { packages: unknown[] }).packages
+          : [];
+      return normalizeWorkspacePatterns(raw.filter((item): item is string => typeof item === "string"));
+    } catch {
+      return { include: [], exclude: [] };
+    }
+  }
+  return { include: [], exclude: [] };
+}
+
+const WORKSPACE_SCAN_EXCLUDES = [
+  "**/node_modules/**",
+  "**/.git/**",
+  "**/dist/**",
+  "**/gen/**",
+  "**/.spec-cache/**",
+  "**/.cache/**",
+  "**/.turbo/**",
+  "**/.worktrees/**",
+  "**/test/fixtures/**",
+];
+
+export function workspaceMemberDirs(root: string): string[] {
+  const globs = workspaceGlobs(root);
+  if (globs.include.length === 0) {
+    return ["apps", "packages"].flatMap((container) => {
+      const containerDir = path.join(root, container);
+      if (!fs.existsSync(containerDir)) return [];
+      return fs.readdirSync(containerDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(containerDir, entry.name, "package.json")))
+        .map((entry) => `${container}/${entry.name}`)
+        .sort((a, b) => a.localeCompare(b));
+    });
+  }
+  const manifestPatterns = globs.include.map((pat) => `${pat}/package.json`);
+  const excludePatterns = [
+    ...WORKSPACE_SCAN_EXCLUDES,
+    "package.json",
+    ...globs.exclude.flatMap((pat) => [`${pat}/package.json`, `${pat}/**/package.json`]),
+  ];
+  const found = fs.globSync(manifestPatterns, { cwd: root, exclude: excludePatterns })
+    .map((rel) => rel.split(path.sep).join("/"))
+    .filter((rel) => rel.endsWith("/package.json"))
+    .map((rel) => rel.slice(0, -"/package.json".length))
+    .filter((dirRel) => !globs.exclude.some((pat) => path.matchesGlob(dirRel, pat)));
+  return [...new Set(found)].sort((a, b) => a.localeCompare(b));
 }
