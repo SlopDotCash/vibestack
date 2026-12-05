@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bootId, JOIN_FINISHED_MS, OWED_MS, type JobState, type Lifetime } from "../job.ts";
 import { type Link, type RunRequest } from "../wire.ts";
-import { boxFor, GATE, git, jobKey, link, owned, read, records, registerCleanup, runsLeft, sleep, startRun, text, until, write } from "./helpers.ts";
+import { BOX, boxFor, GATE, git, jobKey, link, owned, read, records, registerCleanup, runsLeft, sleep, startRun, text, until, write } from "./helpers.ts";
 
 registerCleanup();
 

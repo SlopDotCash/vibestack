@@ -200,8 +200,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         && new Set(shards).size === total && shards.every((s) => s!.endsWith(`/${total}`) && Number(s!.split("/")[0]) >= 1 && Number(s!.split("/")[0]) <= total);
     };
     const splitOnce = (entries: { filter: string | undefined; shard: string | undefined }[]) => {
-      const byFilter = Map.groupBy(entries, ({ filter }) => filter);
-      if (![...byFilter.values()].every((group) => validShards(group.map(({ shard }) => shard)))) return false;
+      const byFilter = new Map<string | undefined, (string | undefined)[]>();
+      for (const { filter, shard } of entries) {
+        const list = byFilter.get(filter) ?? [];
+        list.push(shard);
+        byFilter.set(filter, list);
+      }
+      if (![...byFilter.values()].every((group) => validShards(group))) return false;
       const filters = [...byFilter.keys()];
       return filters.length === 1
         || filters.length === 2 && filters.every(Boolean) && filters.some((filter) => filters.includes(`!${filter}`));

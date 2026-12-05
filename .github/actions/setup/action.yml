@@ -100,7 +100,7 @@ runs:
         dafny=false
         if [[ $INSTALL_DAFNY == true ]]; then
           dafny=true
-        elif [[ -z $INSTALL_DAFNY && $VERIFICATION == true && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static && $JOB != verify-app-tests && $JOB != verify-tools* ]]; then
+        elif [[ -z $INSTALL_DAFNY && $VERIFICATION == true && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static && $JOB != verify-tools* ]]; then
           dafny=true
         fi
         chromium=none
@@ -121,13 +121,8 @@ runs:
                 chromium=shell
                 playwright_set=shell
               elif [[ $JOB == verify-check ]]; then
-                if [[ $CACHE_VERIFICATION == true ]]; then
-                  chromium=full
-                  playwright_set=full
-                else
-                  chromium=both
-                  playwright_set=both
-                fi
+                chromium=both
+                playwright_set=both
               elif [[ $JOB == verify || $JOB == verify-apps ]]; then
                 chromium=verify
                 if [[ $CACHE_VERIFICATION == true ]]; then playwright_set=shell; else playwright_set=both; fi

@@ -3,8 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { OLDER_IMAGE } from "../adopt.ts";
+import { type JobState } from "../job.ts";
 import { parseRemoteProject, requirementsFor } from "../project.ts";
-import { boxFor, finish, GATE, git, jobKey, link, onBox, owned, read, registerCleanup, runsLeft, sleep, startRun, text, until, write } from "./helpers.ts";
+import { BOX, boxFor, finish, GATE, git, jobKey, type link, onBox, owned, read, registerCleanup, runsLeft, sleep, startRun, text, until, write } from "./helpers.ts";
 
 registerCleanup();
 
@@ -53,7 +54,7 @@ describe("run links: limits and images", () => {
     const suspend = async (run: ReturnType<typeof link>) => {
       await until(() => (text(run.frames()).includes("started") ? true : undefined), "the suspended check to start");
       spawnSync("pkill", ["-STOP", "-f", "suspend-1"]);
-      await sleep(5_000);
+      await sleep(12_000);
       spawnSync("pkill", ["-CONT", "-f", "suspend-1"]);
     };
     const [ceiling, stall, prepared, suspended] = await Promise.all([
@@ -62,7 +63,7 @@ describe("run links: limits and images", () => {
       stopped("stall-1", "for i in 1 2 3 4 5; do echo $i; sleep 0.6; done; sleep 60; touch late", { stallMinutes: 0.05 }),
       // Its setup alone takes longer than its timeoutMinutes, which count from the command's start.
       stopped("late-1", "echo ran", { timeoutMinutes: 0.08 }, ["sleep 6"]),
-      stopped("suspend-1", "echo started; for i in 1 2 3; do sleep 1; done; echo finished # suspend-1", { timeoutMinutes: 0.1 }, [], suspend),
+      stopped("suspend-1", "echo started; for i in 1 2 3 4; do sleep 1; done; echo finished # suspend-1", { timeoutMinutes: 0.18 }, [], suspend),
     ]);
     expect(suspended).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "started\nfinished\n" });
     expect(prepared).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "ran\n" });
