@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     xz-utils \
     zstd \
+    libatomic1 \
     libicu-dev \
     libnss3 \
     libnspr4 \

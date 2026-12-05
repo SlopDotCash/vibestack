@@ -180,7 +180,8 @@ export default {
         "alchemy",
         "effect",
         "tailwindcss",
-        "vibestack"
+        "vibestack",
+        "wrangler"
       ]
     },
     "template/apps/*": {

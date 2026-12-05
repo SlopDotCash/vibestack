@@ -50,7 +50,41 @@ outputs:
 runs:
   using: composite
   steps:
+    - id: preinstalled
+      shell: bash
+      env:
+        NODE_VERSION_FILE: ${{ inputs.node-version-file }}
+      run: |
+        has_node=false
+        if command -v node >/dev/null 2>&1; then
+          want_node=26
+          if [[ -n $NODE_VERSION_FILE && -f $NODE_VERSION_FILE ]]; then
+            want_node=$(tr -d '[:space:]v' < "$NODE_VERSION_FILE")
+          fi
+          cur_node=$(node -v 2>/dev/null | sed 's/^v//')
+          if [[ $cur_node == "$want_node" || ($want_node == 26 && $cur_node == 26.*) ]]; then
+            has_node=true
+          fi
+        fi
+        has_pnpm=false
+        if command -v pnpm >/dev/null 2>&1 && [[ -f package.json ]]; then
+          want_pnpm=$(sed -n 's/.*"packageManager"[[:space:]]*:[[:space:]]*"pnpm@\([^"]*\)".*/\1/p' package.json | head -n 1)
+          cur_pnpm=$(pnpm -v 2>/dev/null || true)
+          if [[ -n $want_pnpm && $cur_pnpm == "$want_pnpm" ]]; then
+            has_pnpm=true
+          fi
+        fi
+        has_dafny=false
+        if command -v dafny >/dev/null 2>&1 && dafny --version 2>/dev/null | grep -q '^4\.11\.0'; then
+          has_dafny=true
+        fi
+        {
+          echo "node=$has_node"
+          echo "pnpm=$has_pnpm"
+          echo "dafny=$has_dafny"
+        } >> "$GITHUB_OUTPUT"
     - id: setup-pnpm
+      if: steps.preinstalled.outputs.pnpm != 'true'
       uses: pnpm/action-setup@v6
     - id: resolve-options
       shell: bash
@@ -66,7 +100,7 @@ runs:
         dafny=false
         if [[ $INSTALL_DAFNY == true ]]; then
           dafny=true
-        elif [[ -z $INSTALL_DAFNY && $VERIFICATION == true && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static ]]; then
+        elif [[ -z $INSTALL_DAFNY && $VERIFICATION == true && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static && $JOB != verify-app-tests && $JOB != verify-tools* ]]; then
           dafny=true
         fi
         chromium=none
@@ -76,13 +110,24 @@ runs:
           true|both) chromium=both; playwright_set=both ;;
           full|shell) chromium=$INSTALL_CHROMIUM; playwright_set=$INSTALL_CHROMIUM ;;
           "")
-            if [[ $VERIFICATION == true && $JOB != selftest-b && $JOB != selftest-c && $JOB != selftest-d && $JOB != selftest-e && $JOB != selftest-f && $JOB != selftest-rest && $JOB != examples-rest && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static ]]; then
+            if [[ $VERIFICATION == true && $JOB != selftest-b && $JOB != selftest-c && $JOB != selftest-d && $JOB != selftest-e && $JOB != selftest-f && $JOB != selftest-rest && $JOB != examples-rest && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static && $JOB != verify-tools* ]]; then
               if [[ $JOB == selftest-a ]]; then
                 chromium=selftest-a
                 playwright_set=full
               elif [[ $JOB == examples-fullstack ]]; then
                 chromium=full
                 playwright_set=full
+              elif [[ $JOB == verify-app-tests ]]; then
+                chromium=shell
+                playwright_set=shell
+              elif [[ $JOB == verify-check ]]; then
+                if [[ $CACHE_VERIFICATION == true ]]; then
+                  chromium=full
+                  playwright_set=full
+                else
+                  chromium=both
+                  playwright_set=both
+                fi
               elif [[ $JOB == verify || $JOB == verify-apps ]]; then
                 chromium=verify
                 if [[ $CACHE_VERIFICATION == true ]]; then playwright_set=shell; else playwright_set=both; fi
@@ -98,22 +143,27 @@ runs:
         if [[ -n $NODE_VERSION_FILE && -f $NODE_VERSION_FILE ]]; then has_nvmrc=true; fi
         prefix=""
         if [[ -n $CACHE_KEY_PREFIX ]]; then prefix="${CACHE_KEY_PREFIX}-"; fi
+        needs_spec_cache=false
+        if [[ $VERIFICATION == true && $CACHE_VERIFICATION == true && $JOB != verify-core && $JOB != verify-static && $JOB != verify-app-tests && $JOB != verify-tools* ]]; then
+          needs_spec_cache=true
+        fi
         {
           echo "install-dafny=$dafny"
           echo "install-chromium=$chromium"
           echo "playwright-set=$playwright_set"
           echo "has-nvmrc=$has_nvmrc"
           echo "key-prefix=$prefix"
+          echo "needs-spec-cache=$needs_spec_cache"
         } >> "$GITHUB_OUTPUT"
     - id: restore-dafny
-      if: steps.resolve-options.outputs.install-dafny == 'true'
+      if: steps.resolve-options.outputs.install-dafny == 'true' && steps.preinstalled.outputs.dafny != 'true'
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
         path: ${{ runner.temp }}/dafny
         key: dafny-extracted-v1-${{ runner.os }}-${{ runner.arch }}-a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179
     - name: Install Dafny
-      if: steps.resolve-options.outputs.install-dafny == 'true'
+      if: steps.resolve-options.outputs.install-dafny == 'true' && steps.preinstalled.outputs.dafny != 'true'
       shell: bash
       run: |
         version=4.11.0
@@ -129,18 +179,18 @@ runs:
         fi
         "$dafny_dir/dafny" --version
         echo "$dafny_dir" >> "$GITHUB_PATH"
-    - if: steps.resolve-options.outputs.install-dafny == 'true' && (inputs.job == 'verify' || inputs.job == 'verify-apps') && steps.restore-dafny.outputs.cache-hit != 'true'
+    - if: steps.resolve-options.outputs.install-dafny == 'true' && steps.preinstalled.outputs.dafny != 'true' && (inputs.job == 'verify' || inputs.job == 'verify-check') && steps.restore-dafny.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
         path: ${{ runner.temp }}/dafny
         key: dafny-extracted-v1-${{ runner.os }}-${{ runner.arch }}-a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179
-    - if: steps.resolve-options.outputs.has-nvmrc == 'true'
+    - if: steps.preinstalled.outputs.node != 'true' && steps.resolve-options.outputs.has-nvmrc == 'true'
       uses: actions/setup-node@v7
       with:
         node-version-file: ${{ inputs.node-version-file }}
         package-manager-cache: false
-    - if: steps.resolve-options.outputs.has-nvmrc != 'true'
+    - if: steps.preinstalled.outputs.node != 'true' && steps.resolve-options.outputs.has-nvmrc != 'true'
       uses: actions/setup-node@v7
       with:
         node-version: "26"
@@ -150,12 +200,15 @@ runs:
       shell: bash
       env:
         PNPM_SETUP_DIR: ${{ steps.setup-pnpm.outputs.dest }}
+        PREINSTALLED_PNPM: ${{ steps.preinstalled.outputs.pnpm }}
         LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
         KEY_PREFIX: ${{ steps.resolve-options.outputs.key-prefix }}
       run: |
         store=$(pnpm store path --silent) || exit 0
-        [[ $PNPM_SETUP_DIR == /* && ${store#"$PNPM_SETUP_DIR"/node_modules/.bin/store/v} =~ ^[0-9]+$ && $LOCK_HASH =~ ^[a-f0-9]{64}$ ]] || exit 0
-        [[ $(realpath -m -- "$store") == "$store" ]] || exit 0
+        if [[ $PREINSTALLED_PNPM != true ]]; then
+          [[ $PNPM_SETUP_DIR == /* && ${store#"$PNPM_SETUP_DIR"/node_modules/.bin/store/v} =~ ^[0-9]+$ ]] || exit 0
+        fi
+        [[ $LOCK_HASH =~ ^[a-f0-9]{64}$ && $(realpath -m -- "$store") == "$store" ]] || exit 0
         arch=$(node -p 'process.arch')
         prefix="${KEY_PREFIX}node-cache-${RUNNER_OS}-${arch}-pnpm-"
         printf 'path=%s\nprefix=%s\nkey=%s%s\n' "$store" "$prefix" "$prefix" "$LOCK_HASH" >> "$GITHUB_OUTPUT"
@@ -176,13 +229,14 @@ runs:
     # Each entry is named by the tools and inputs that produced it. A selftest-* job holds the selftest's tool runs,
     # which no other job adds to, and any other job the spec caches of the projects, which no selftest-* job checks.
     - id: spec-cache
-      if: inputs.verification == 'true' && inputs.cache-verification == 'true'
+      if: steps.resolve-options.outputs.needs-spec-cache == 'true'
       shell: bash
       env:
         JOB: ${{ inputs.job }}
         KEY_PREFIX: ${{ steps.resolve-options.outputs.key-prefix }}
       run: |
         [[ $JOB != simulate-* ]] || JOB=verify
+        [[ $JOB != verify-check ]] || JOB=verify-apps
         lock='${{ hashFiles('.nvmrc', 'pnpm-lock.yaml') }}'
         named="${KEY_PREFIX}spec-${{ runner.os }}-${{ runner.arch }}-${JOB}-"
         prefix="${named}${lock}-"
@@ -436,8 +490,12 @@ runs:
         JS
         )
         echo "version=$version" >> "$GITHUB_OUTPUT"
+        quint_root="${QUINT_HOME:-$HOME/.quint}"
+        if [[ -x "$quint_root/rust-evaluator-$version/quint_evaluator" ]]; then
+          echo "preinstalled=true" >> "$GITHUB_OUTPUT"
+        fi
     - id: quint-cache
-      if: inputs.verification == 'true'
+      if: inputs.verification == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true'
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -460,7 +518,7 @@ runs:
                 (startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.lock-prefix) ||
                  startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.prior-lock-prefix)))) }}
       run: |
-        evaluator_dir="$HOME/.quint/rust-evaluator-$EVALUATOR_VERSION"
+        evaluator_dir="${QUINT_HOME:-$HOME/.quint}/rust-evaluator-$EVALUATOR_VERSION"
         if [ ! -x "$evaluator_dir/quint_evaluator" ]; then
           archive="$RUNNER_TEMP/quint_evaluator-$EVALUATOR_VERSION.tar.gz"
           curl --fail --location --retry 3 -o "$archive" "https://github.com/quint-co/quint/releases/download/evaluator/$EVALUATOR_VERSION/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz"
@@ -479,7 +537,7 @@ runs:
         fi
         "$evaluator_dir/quint_evaluator" --help
       shell: bash
-    - if: inputs.verification == 'true' && (inputs.job == 'verify' || inputs.job == 'verify-apps') && steps.quint-cache.outputs.cache-primary-key != '' && steps.quint-cache.outputs.cache-hit != 'true'
+    - if: inputs.verification == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true' && (inputs.job == 'verify' || inputs.job == 'verify-check') && steps.quint-cache.outputs.cache-primary-key != '' && steps.quint-cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -505,14 +563,19 @@ runs:
         JS
         ) || true
         echo "version=${ver:-unknown}" >> "$GITHUB_OUTPUT"
+        if [[ -n ${PLAYWRIGHT_BROWSERS_PATH:-} && -d $PLAYWRIGHT_BROWSERS_PATH ]]; then
+          if compgen -G "$PLAYWRIGHT_BROWSERS_PATH/chromium-*" >/dev/null && compgen -G "$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-*" >/dev/null; then
+            echo "preinstalled=true" >> "$GITHUB_OUTPUT"
+          fi
+        fi
     - id: playwright-cache
-      if: steps.resolve-options.outputs.playwright-set != 'none' && steps.playwright-version.outputs.version != 'unknown'
+      if: steps.resolve-options.outputs.playwright-set != 'none' && steps.playwright-version.outputs.version != 'unknown' && steps.playwright-version.outputs.preinstalled != 'true'
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-${{ steps.resolve-options.outputs.playwright-set }}
     - name: Install Chromium
-      if: steps.resolve-options.outputs.install-chromium != 'none'
+      if: steps.resolve-options.outputs.install-chromium != 'none' && steps.playwright-version.outputs.preinstalled != 'true'
       env:
         CHROMIUM_MODE: ${{ steps.resolve-options.outputs.install-chromium }}
         CACHE_VERIFICATION: ${{ inputs.cache-verification }}

@@ -31,12 +31,19 @@ jobs:
         include:
           - name: verify-core
             tasks: build typecheck
-          - name: verify-apps
-            tasks: test test:browser check
-            filter: '!vibestack'
-          - name: verify-tools
+          - name: verify-app-tests
             tasks: test test:browser
+            filter: '!vibestack'
+          - name: verify-check
+            tasks: check
+          - name: verify-tools-1
+            tasks: test
             filter: vibestack
+            shard: 1/2
+          - name: verify-tools-2
+            tasks: test
+            filter: vibestack
+            shard: 2/2
           - name: verify-static
             tasks: //#lint:js //#lint:css //#analyze //#selftest:docs
     environment: &cache-environment ${{ github.event_name == 'push' && 'turbo-cache-publish' || 'turbo-cache-read' }}
@@ -96,12 +103,8 @@ jobs:
           mkdir -p .turbo/cache
           rm -f ".turbo/cache/$HASH-manifest.json"
           mv "$archive" "$meta" .turbo/cache/
-      - name: Materialize UI stories before tests
-        if: github.repository == 'lalalune/vibestack' && matrix.name == 'verify-apps'
-        continue-on-error: true
-        run: node packages/vibestack/src/spec.ts tasks '@repo/ui#gen'
       - id: simulations
-        if: matrix.name == 'verify-apps' && github.repository != 'lalalune/vibestack'
+        if: matrix.name == 'verify-check' && github.repository != 'lalalune/vibestack'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -153,6 +156,7 @@ jobs:
           JOB: ${{ matrix.name }}
           TASKS: ${{ matrix.tasks }}
           FILTER: ${{ matrix.filter }}
+          SHARD: ${{ matrix.shard }}
         run: |
           read -ra tasks <<< "$TASKS"
           options=()
@@ -166,8 +170,14 @@ jobs:
           if [[ -f packages/vibestack/src/spec.ts ]]; then spec=(node packages/vibestack/src/spec.ts); else spec=(pnpm exec spec); fi
           if [[ $JOB == selftest-rest ]]; then
             "${spec[@]}" tasks vibestack#build vibestack-studio#build create-vibestack#build --log-order=stream --concurrency=4
+          elif [[ $JOB == verify-check ]]; then
+            "${spec[@]}" tasks build --log-order=stream --concurrency=4
           elif [[ $JOB == selftest-* || $JOB == examples-* ]]; then
             "${spec[@]}" tasks vibestack#build --log-order=stream
+          fi
+          if [[ -n $SHARD && $FILTER == vibestack && $TASKS == test ]]; then
+            "${spec[@]}" tasks "vibestack#test:${SHARD%%/*}" --summarize "${options[@]}" --continue=dependencies-successful
+            exit
           fi
           filter=()
           if [[ -n $FILTER ]]; then filter=(--filter="$FILTER"); fi
@@ -271,7 +281,7 @@ jobs:
           echo 'Skipping the spec cache upload after a full fixture replay.'
       - id: superseded-spec-cache
         if: >-
-          cancelled() && (matrix.name == 'verify' || matrix.name == 'verify-apps') && steps.verify-tasks.conclusion == 'cancelled' &&
+          cancelled() && (matrix.name == 'verify' || matrix.name == 'verify-check') && steps.verify-tasks.conclusion == 'cancelled' &&
           steps.setup.outputs.spec-cache-key != '' &&
           github.event_name == 'push' && github.run_attempt == '1' &&
           github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

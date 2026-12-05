@@ -68,7 +68,7 @@ jobs:
             (
               set -euo pipefail
               cd "examples/$ex"
-              pnpm install --frozen-lockfile --ignore-workspace
+              pnpm install --frozen-lockfile --ignore-workspace --prefer-offline
               pnpm gen
               pnpm build
               pnpm exec vitest run -c deploy/vitest.config.ts

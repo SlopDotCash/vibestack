@@ -36,6 +36,7 @@
     "typescript": "catalog:",
     "vibestack": "workspace:*",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "4.54.0"
   }
 }
