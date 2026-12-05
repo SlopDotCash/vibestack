@@ -31,7 +31,7 @@ this prose into tokens. To change the design, describe it, and have the change w
 - `pnpm exec spec tokens apply changes.json` refuses an unknown path, an invalid value or a
   pair below AA, and prints each token before and after.
 - The same with `--write` updates `tokens.json`, the CSS and the table.
-- `pnpm build` regenerates; `pnpm check` fails on invalid tokens, low contrast or a stale table.
+- `pnpm --filter @repo/design-system build` regenerates; `pnpm --filter @repo/design-system check` fails on invalid tokens, low contrast or a stale table.
 
 <!-- tokens:start -->
 | Color | Light | Dark |

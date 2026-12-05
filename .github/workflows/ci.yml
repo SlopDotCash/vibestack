@@ -32,7 +32,7 @@ jobs:
           - name: verify-core
             tasks: build typecheck
           - name: verify-app-tests
-            tasks: test test:browser
+            tasks: test test:browser @repo/app#test:deploy
             filter: '!vibestack'
           - name: verify-check
             tasks: check
@@ -104,7 +104,7 @@ jobs:
           rm -f ".turbo/cache/$HASH-manifest.json"
           mv "$archive" "$meta" .turbo/cache/
       - id: simulations
-        if: matrix.name == 'verify-check' && github.repository != 'lalalune/vibestack'
+        if: matrix.name == 'verify-check' && github.repository != 'lalalune/vibestack' && !endsWith(github.repository, '/vibestack')
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -148,9 +148,9 @@ jobs:
           path: |
             .cache/eslint
             .cache/knip
-          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
+          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: |
-            lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-
+            lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-
       - id: verify-tasks
         env:
           JOB: ${{ matrix.name }}
@@ -191,7 +191,9 @@ jobs:
             (( ${#rest[@]} )) && run "${rest[@]}" --continue=dependencies-successful
             exit 1
           fi
-          "${spec[@]}" tasks check --only --continue --summarize "${options[@]}" -- --frozen & checks=$!
+          check_args=(--frozen)
+          if [[ $JOB == verify-check ]]; then check_args+=(--skip-tests); fi
+          "${spec[@]}" tasks check --only --continue --summarize "${options[@]}" -- "${check_args[@]}" & checks=$!
           others=
           if (( ${#rest[@]} )); then
             run "${rest[@]}" --only --continue & others=$!
@@ -209,7 +211,7 @@ jobs:
           path: |
             .cache/eslint
             .cache/knip
-          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
+          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
       - id: publish-tool-selftest
         if: >-
           github.event_name == 'push' && steps.tool-selftest-cache.outputs.key != '' &&
@@ -422,7 +424,7 @@ jobs:
           include-hidden-files: true
 
   vibestack-precompute-simulations:
-    if: github.repository != 'lalalune/vibestack'
+    if: github.repository != 'lalalune/vibestack' && !endsWith(github.repository, '/vibestack')
     name: simulate-${{ matrix.shard }}
     permissions:
       actions: read
@@ -538,6 +540,10 @@ jobs:
                   if len(artifacts) == 1:
                       break
                   if artifacts or run["status"] == "completed":
+                      return
+                  with get(f'runs/{run["id"]}') as status_response:
+                      run = json.load(status_response)
+                  if run["status"] == "completed":
                       return
                   time.sleep(delay)
               else:

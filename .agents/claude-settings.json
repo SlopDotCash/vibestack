@@ -3,7 +3,6 @@
     "commit": "",
     "pr": ""
   },
-  "includeCoAuthoredBy": false,
   "permissions": {
     "deny": [
       "Edit(/gen/**)",
@@ -14,10 +13,20 @@
       "Edit(/**/spec/lock.json)",
       "Edit(/**/.spec-cache/**)",
       "Edit(/**/.studio/**)",
-      "Edit(/**/lemmascript.json)"
+      "Edit(/**/lemmascript.json)",
+      "Write(/gen/**)",
+      "Write(/apps/*/gen/**)",
+      "Write(/packages/*/gen/**)",
+      "Write(/template/**/gen/**)",
+      "Write(/examples/*/gen/**)",
+      "Write(/**/spec/lock.json)",
+      "Write(/**/.spec-cache/**)",
+      "Write(/**/.studio/**)",
+      "Write(/**/lemmascript.json)"
     ],
     "ask": [
       "Bash(pnpm accept:*)",
+      "Bash(pnpm run accept:*)",
       "Bash(pnpm exec spec accept:*)",
       "Bash(pnpm exec vibestack accept:*)",
       "Bash(npx vibestack accept:*)",

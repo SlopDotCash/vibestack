@@ -34,11 +34,13 @@ export const meta: ComponentMeta<ButtonProps> = {
     Loading: ({ canvasElement }: { canvasElement: HTMLElement }) => expect(within(canvasElement).getByRole("button").getAttribute("aria-busy")).toBe("true"),
     // A link has no `disabled`: it says so and leaves the tab order.
     "Disabled link": async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+      disabledLink.onClick.mockClear();
       const anchor = within(canvasElement).getByRole("link");
       await expect([anchor.getAttribute("aria-disabled"), anchor.tabIndex]).toEqual(["true", -1]);
       await refusesChild(anchor, disabledLink.onClick);
     },
     "Loading link": async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+      loadingLink.onClick.mockClear();
       const anchor = within(canvasElement).getByRole("link");
       await expect([anchor.getAttribute("aria-disabled"), anchor.getAttribute("aria-busy"), anchor.tabIndex]).toEqual(["true", "true", -1]);
       await refusesChild(anchor, loadingLink.onClick);

@@ -118,6 +118,7 @@
         "!src/remote/test/**",
         "$TURBO_ROOT$/.agents/skills/**",
         "$TURBO_ROOT$/.agents/claude-settings.json",
+        "$TURBO_ROOT$/template/pnpm-workspace.yaml",
         "$TURBO_ROOT$/AGENTS.md",
         "$TURBO_ROOT$/SPEC.md",
         "$TURBO_ROOT$/LICENSE"
@@ -218,7 +219,6 @@
         "build",
         "typecheck",
         "test",
-        "test:browser",
         "vibestack#build"
       ],
       "cache": false
@@ -252,6 +252,7 @@
         "packages/vibestack/src/cache.ts",
         "packages/vibestack/src/util.ts",
         "packages/vibestack/src/action.ts",
+        "packages/vibestack/src/memory.ts",
         "packages/vibestack/src/run.ts",
         "packages/vibestack/src/toolchain.ts",
         "packages/vibestack/src/installed.ts",
@@ -782,6 +783,7 @@
         "$TURBO_ROOT$/packages/vibestack/src/cache.ts",
         "$TURBO_ROOT$/packages/vibestack/src/util.ts",
         "$TURBO_ROOT$/packages/vibestack/src/action.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/memory.ts",
         "$TURBO_ROOT$/packages/vibestack/src/run.ts",
         "$TURBO_ROOT$/packages/vibestack/src/toolchain.ts",
         "$TURBO_ROOT$/packages/vibestack/src/installed.ts",
@@ -850,17 +852,6 @@
       "outputs": [
         ".cache/test-result-*.json"
       ],
-      "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
-      ]
-    },
-    "vibestack-studio#test:browser": {
-      "dependsOn": [
-        "gen",
-        "^build",
-        "vibestack#build"
-      ],
-      "outputs": [],
       "env": [
         "VIBESTACK_QUINT_EVALUATOR"
       ]
@@ -958,6 +949,7 @@
     },
     "@repo/cli#test": {
       "dependsOn": [
+        "//#gen",
         "^build"
       ],
       "inputs": [
@@ -966,8 +958,10 @@
         "$TURBO_ROOT$/template/spec/**/*.md",
         "$TURBO_ROOT$/template/apps/*/package.json",
         "$TURBO_ROOT$/template/packages/*/package.json",
+        "$TURBO_ROOT$/template/apps/app/tsconfig.json",
+        "$TURBO_ROOT$/template/apps/app/index.html",
         "$TURBO_ROOT$/template/apps/app/vite.config.ts",
-        "$TURBO_ROOT$/template/apps/app/src/main.css",
+        "$TURBO_ROOT$/template/apps/app/src/**",
         "$TURBO_ROOT$/template/packages/design-system/tokens.json",
         "$TURBO_ROOT$/template/packages/design-system/design.md"
       ],

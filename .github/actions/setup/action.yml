@@ -121,8 +121,8 @@ runs:
                 chromium=shell
                 playwright_set=shell
               elif [[ $JOB == verify-check ]]; then
-                chromium=both
-                playwright_set=both
+                chromium=full
+                playwright_set=full
               elif [[ $JOB == verify || $JOB == verify-apps ]]; then
                 chromium=verify
                 if [[ $CACHE_VERIFICATION == true ]]; then playwright_set=shell; else playwright_set=both; fi

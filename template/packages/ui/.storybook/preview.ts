@@ -4,11 +4,9 @@ import "./preview.css";
 export default {
   globalTypes: { theme: { toolbar: { icon: "contrast", items: ["light", "dark"], dynamicTitle: true } } },
   initialGlobals: { theme: "light" },
-  decorators: [
-    (Story: () => unknown, context: { globals: { theme: string } }) => {
-      document.documentElement.classList.toggle("dark", context.globals.theme === "dark");
-      document.documentElement.classList.toggle("light", context.globals.theme === "light");
-      return Story();
-    },
-  ],
+  beforeEach: (context: { globals?: { theme?: string } }) => {
+    const theme = context.globals?.theme ?? "light";
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.documentElement.classList.toggle("light", theme === "light");
+  },
 };

@@ -6,7 +6,7 @@ import boundaries from "eslint-plugin-boundaries"
 import tseslint from "typescript-eslint"
 import { STACK_IMPORT_PATTERNS, vibestackConfig } from "./packages/vibestack/src/eslint.ts"
 
-const VALUE_FLAGS = new Set(["-c", "--config", "--cache-location", "--cache-strategy", "--concurrency", "--max-warnings", "-f", "--format", "-o", "--output-file", "--ext", "--parser", "--parser-options", "--plugin", "--rule", "--env", "--global", "--ignore-pattern", "--resolve-plugins-relative-to", "--rulesdir", "--stats", "--flag"])
+const VALUE_FLAGS = new Set(["-c", "--config", "--cache-location", "--cache-strategy", "--concurrency", "--max-warnings", "-f", "--format", "-o", "--output-file", "--ext", "--parser", "--parser-options", "--plugin", "--rule", "--env", "--global", "--ignore-pattern", "--resolve-plugins-relative-to", "--rulesdir", "--stats", "--flag", "--report-unused-disable-directives-severity", "--report-unused-inline-configs"])
 const SCAN_EXCLUDES = ["**/node_modules/**", "**/.git/**", "**/dist/**", "**/gen/**", "**/generated/**", "**/.vibe/**", "**/.cache/**", "**/.spec-cache/**", "**/.turbo/**", "**/storybook-static/**", "**/test/fixture/**", "**/test/fixtures/**", "assets/**", "template/**", "fixtures/**"]
 
 function cliTargets() {
@@ -99,7 +99,7 @@ export default vibestackConfig({
   tsx,
   own,
   untyped,
-  ignores: ["!packages/vibestack/src/gen/", "**/test/fixture/", "packages/vibestack/assets/", "packages/create-vibestack/template/", "examples/", "selftest/fixtures/"],
+  ignores: ["!packages/vibestack/src/gen/", "**/test/fixture/", "**/test/fixtures/", "packages/vibestack/assets/", "packages/create-vibestack/template/", "examples/", "selftest/fixtures/"],
   commented,
   plugins: {
     js,

@@ -25,17 +25,29 @@ export function App({ runtime, greeted }: AppProps) {
   const [name, setName] = useState("");
   /** What the last event did: what the rules had the page say, or why it failed. */
   const [last, setLast] = useState(greeted);
+  const [announcementId, setAnnouncementId] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
   if (cause) return <Alert variant="destructive" className="m-6">Cannot read the saved greeter</Alert>;
   if (!state) return null;
 
   const submit = async () => {
-    const exit = await runtime.runPromiseExit(typed({ type: "greet", name }));
-    setLast(exit);
-    if (Exit.isFailure(exit)) return;
-    setName("");
-    nameRef.current?.focus();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const exit = await runtime.runPromiseExit(typed({ type: "greet", name }));
+      setLast(exit);
+      setAnnouncementId((id) => id + 1);
+      if (Exit.isFailure(exit)) return;
+      setName("");
+      nameRef.current?.focus();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -45,9 +57,11 @@ export function App({ runtime, greeted }: AppProps) {
       <output aria-label="Greetings" className="text-5xl font-semibold tabular-nums">{state.count}</output>
       <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <Input ref={nameRef} aria-label="Name" value={name} onChange={(event) => setName(event.target.value)} />
-        <Button type="submit" disabled={!can({ type: "greet", name }, "Typed")}>Greet</Button>
+        <Button type="submit" disabled={submitting || !can({ type: "greet", name }, "Typed")}>Greet</Button>
       </form>
-      <p role="status" className="sr-only">{last && Exit.isSuccess(last) && last.value.out.map((hello) => `Hello, ${hello.to}!`).join(" ")}</p>
+      <p role="status" className="sr-only">
+        {last && Exit.isSuccess(last) && <span key={announcementId}>{last.value.out.map((hello) => `Hello, ${hello.to}!`).join(" ")}</span>}
+      </p>
       {last && Exit.isFailure(last) && Cause.hasDies(last.cause) && <Alert variant="destructive">Not saved</Alert>}
     </main>
   );
