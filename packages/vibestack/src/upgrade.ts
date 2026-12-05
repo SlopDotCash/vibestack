@@ -727,16 +727,8 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   }
   const config = loadConfig(root);
   const needsRepair = !prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH);
-  const wsFile = path.join(root, "pnpm-workspace.yaml");
-  const preRepaired: string[] = [];
-  if (needsRepair && fs.existsSync(wsFile)) {
-    const rawWs = fs.readFileSync(wsFile, "utf8");
-    const migrated = builtDependencyLists(rawWs);
-    if (migrated && migrated !== rawWs) {
-      if (!dryRun) writeWhole(wsFile, migrated);
-      preRepaired.push("pnpm-workspace.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies");
-    }
-  }
+  const preAssets = resolvePackageAssets(localSourceDir);
+  const preRepaired = needsRepair ? repairWorkspaceRoot(root, preAssets, config.mode, dryRun, warn) : [];
 
   if (!dryRun && (bumped.length > 0 || preRepaired.length > 0)) {
     const installed = await exec("pnpm", ["install"], root);
@@ -748,7 +740,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   const installedPkgDir = path.join(root, "node_modules", "vibestack");
   const assetBase = localSourceDir ?? (fs.existsSync(path.join(installedPkgDir, "package.json")) ? installedPkgDir : undefined);
   const assets = resolvePackageAssets(assetBase);
-  const postRepaired = needsRepair ? repairWorkspaceRoot(root, assets, config.mode, dryRun, warn) : [];
+  const postRepaired = !dryRun && needsRepair ? repairWorkspaceRoot(root, assets, config.mode, false, warn) : [];
   const repaired = [...new Set([...preRepaired, ...postRepaired])];
   const managed = collectManagedAssets(assets);
   const prevFiles = prevManifest?.files ?? {};
