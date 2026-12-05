@@ -69,7 +69,7 @@ function solidityFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs
     root,
     collectSolidityFiles(ownerDir),
     clock,
-    ["forge", "anvil", "halmos"].map((name) => ({ name, path: findBinary(name, extraDirs) })),
+    ["forge", "anvil", "halmos", "kontrol"].map((name) => ({ name, path: findBinary(name, extraDirs) })),
   );
 }
 
@@ -83,12 +83,14 @@ function toolVersion(name: string, args: string[], cwd: string): Promise<string 
 
 async function fingerprintSolidity(ownerDir: string): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
-  const [forgeVer, halmosVer] = await Promise.all([
+  const [forgeVer, halmosVer, kontrolVer] = await Promise.all([
     toolVersion("forge", ["--version"], cwd),
     toolVersion("halmos", ["--version"], cwd),
+    toolVersion("kontrol", ["--version"], cwd),
   ]);
   const extra: Record<string, string> = {};
   if (halmosVer) extra.halmos = halmosVer;
+  if (kontrolVer) extra.kontrol = kontrolVer;
   for (const manifest of ["foundry.toml", "remappings.txt", ".gitmodules"]) {
     const full = path.join(ownerDir, manifest);
     if (fs.existsSync(full)) extra[manifest] = fileDigestIfExists(full);
@@ -364,12 +366,26 @@ async function prepareFoundryStage(
   };
 }
 
+function collectUserSolidityFiles(ownerDir: string): string[] {
+  return collectSolidityFiles(ownerDir)
+    .filter((abs) => abs.endsWith(".sol"))
+    .map((abs) => path.relative(ownerDir, abs).replaceAll(path.sep, "/"))
+    .filter((rel) => !/^(?:(?:src|test)\/)?gen\//.test(rel));
+}
+
 async function typecheckSolidityOwner(req: TypecheckRequest): Promise<StageOutcome | undefined> {
   const prep = await prepareFoundryStage(req.ownerDir, "types", "normal");
   if (!prep || "ok" in prep) return prep;
   const { forgeExe, fp, inputs } = prep;
+  const stagesExt = req.owner.stages as { readonly lint?: string; readonly format?: string };
+  const skipFormat = stagesExt.format === "skip" || stagesExt.lint === "skip";
   const kept = inputs
-    ? await entry(req.root, "types", req.dirPrefix, { format: "solidity-types-v2", fp: JSON.stringify(fp), inputs })
+    ? await entry(req.root, "types", req.dirPrefix, {
+      format: "solidity-types-v3",
+      fp: JSON.stringify(fp),
+      inputs,
+      skipFormat: String(skipFormat),
+    })
     : undefined;
   if (kept && recall<boolean>(req.memory, kept)) {
     const wagmi = checkWagmiAbiSync(req.root, req.ownerDir);
@@ -389,17 +405,34 @@ async function typecheckSolidityOwner(req: TypecheckRequest): Promise<StageOutco
     };
   }
 
-  const policyFailure = await policyLintStageFailure(req.ownerDir, "solidity");
+  const userSolFiles = !skipFormat ? collectUserSolidityFiles(req.ownerDir) : [];
+  const [policyFailure, fmtRes, built] = await Promise.all([
+    policyLintStageFailure(req.ownerDir, "solidity"),
+    userSolFiles.length
+      ? exec(forgeExe, ["fmt", "--check", ...userSolFiles], req.ownerDir, process.env, undefined, req.memory.actionSignal)
+      : Promise.resolve(undefined),
+    exec(
+      forgeExe,
+      ["build", "--deny-warnings", "--sizes", "--extra-output-files", "abi"],
+      req.ownerDir,
+      process.env,
+      undefined,
+      req.memory.actionSignal,
+    ),
+  ]);
+
   if (policyFailure) return policyFailure;
 
-  const built = await exec(
-    forgeExe,
-    ["build", "--deny-warnings", "--sizes", "--extra-output-files", "abi"],
-    req.ownerDir,
-    process.env,
-    undefined,
-    req.memory.actionSignal,
-  );
+  if (fmtRes && (fmtRes.status !== 0 || fmtRes.stopped)) {
+    const fmtOut = `${fmtRes.stdout}\n${fmtRes.stderr}`.trim();
+    return {
+      ok: false,
+      summary: "Solidity contracts failed forge fmt --check",
+      detail: fmtRes.stopped ? `${fmtRes.stopped}\n${fmtOut}`.trim() : fmtOut,
+      cacheable: false,
+    };
+  }
+
   const output = `${built.stdout}\n${built.stderr}`.trim();
   if (built.status !== 0 || built.stopped) {
     return {
@@ -458,7 +491,52 @@ async function testSolidityOwner(req: TestRequest): Promise<StageOutcome | undef
 }
 
 async function verifySolidityOwner(req: VerifyRequest): Promise<StageOutcome | undefined> {
-  if (req.owner.stages.verify !== "halmos") return undefined;
+  const verifyMode = req.owner.stages.verify;
+  if (verifyMode !== "halmos" && verifyMode !== "kontrol") return undefined;
+
+  const isNightly = (req as VerifyRequest & { readonly mode?: TestProfile }).mode === "nightly"
+    || process.env.VIBESTACK_NIGHTLY === "1";
+
+  if (verifyMode === "kontrol") {
+    const kontrolExe = findBinary("kontrol", foundryExtraDirs());
+    if (!kontrolExe) {
+      const strict = Boolean(process.env.CI);
+      return {
+        ok: !strict,
+        summary: strict
+          ? 'kontrol is not installed (required when verify is "kontrol" in CI)'
+          : "Kontrol skipped (not installed; install with `kup install kontrol`)",
+        detail: "Install Kontrol with `kup install kontrol` to run K-framework symbolic verification.",
+        cacheable: false,
+      };
+    }
+    const fp = await fingerprintSolidity(req.ownerDir);
+    const inputs = solidityInputFingerprint(req.ownerDir, "tests", isNightly ? "nightly" : "normal");
+    const kept = inputs
+      ? await entry(req.root, "action", `solidity-verify-kontrol:${req.dirPrefix}`, {
+        format: "solidity-verify-kontrol-v1",
+        fp: JSON.stringify(fp),
+        inputs,
+        nightly: String(isNightly),
+      }, false)
+      : undefined;
+    const cachedSummary = kept ? recall<string>(req.memory, kept) : undefined;
+    if (cachedSummary) {
+      return { ok: true, summary: `${cachedSummary} (cached)`, detail: "", cacheable: true };
+    }
+    const args = isNightly ? ["prove", "--max-depth", "1000"] : ["prove"];
+    const r = await exec(kontrolExe, args, req.ownerDir, process.env, undefined, req.memory.actionSignal);
+    const output = `${r.stdout}\n${r.stderr}`.trim();
+    const ok = r.status === 0 && !r.stopped;
+    const okSummary = `Kontrol proofs verified${isNightly ? " (nightly)" : ""}`;
+    if (ok && kept) store(req.memory, kept, okSummary);
+    return {
+      ok,
+      summary: ok ? okSummary : "Kontrol verification failed",
+      detail: ok ? "" : (r.stopped ? `${r.stopped}\n${output}`.trim() : output),
+      cacheable: ok,
+    };
+  }
 
   const halmosExe = findBinary("halmos", foundryExtraDirs());
   if (!halmosExe) {
@@ -482,9 +560,9 @@ async function verifySolidityOwner(req: VerifyRequest): Promise<StageOutcome | u
     };
   }
 
-  const loopBound = process.env.VIBESTACK_NIGHTLY === "1" ? "4" : "2";
+  const loopBound = isNightly ? "4" : "2";
   const fp = await fingerprintSolidity(req.ownerDir);
-  const inputs = solidityInputFingerprint(req.ownerDir, "tests", "normal");
+  const inputs = solidityInputFingerprint(req.ownerDir, "tests", isNightly ? "nightly" : "normal");
   const kept = inputs
     ? await entry(req.root, "action", `solidity-verify:${req.dirPrefix}`, {
       format: "solidity-verify-halmos-v1",

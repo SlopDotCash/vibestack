@@ -126,13 +126,50 @@ describe("lintPolyglotOwner (Python AST linter)", () => {
 
   it("passes cleanly on compliant Python owner", async () => {
     const dir = makeProject("vs-lint-py-ok-", {
+      "gen/order_machine.py": "class Machine: pass\n",
       "src/auth.py": "def sign_in(): return authenticated('Admin')\n",
       "src/egress.py": "def send(tok, sink): sink.send(declassify_to_api(tok))\n",
-      "src/app.py": "def add(a: int, b: int) -> int:\n    return a + b\n",
+      "src/app.py": [
+        "import yaml",
+        "from gen.order_machine import Machine",
+        "def add(a: int, b: int) -> int:",
+        "    return a + b",
+        "def parse_yaml(text: str):",
+        "    return yaml.load(text, Loader=yaml.SafeLoader)",
+      ].join("\n"),
     });
     const result = await lintPolyglotOwner(dir, "python");
     expect(result.ok).toBe(true);
     expect(result.issues).toEqual([]);
+  });
+
+  it("enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)", async () => {
+    const dir = makeProject("vs-lint-py-ext-", {
+      "gen/order_machine.py": "class Machine: pass\n",
+      "src/violations.py": [
+        "import ctypes",
+        "import marshal",
+        "import os",
+        "import yaml",
+        "from other_owner.gen.billing_machine import Machine as BillingMachine",
+        "from gen import foreign_machine",
+        "import remote_machine",
+        "os.system('echo hi')",
+        "yaml.load('a: 1')",
+        "marshal.loads(b'x')",
+        "ctypes.memmove(0, 0, 1)",
+        "ctypes.CDLL('libc.so.6')",
+      ].join("\n"),
+    });
+    const result = await lintPolyglotOwner(dir, "python");
+    expect(result.ok).toBe(false);
+    const ownIssues = result.issues.filter((i) => i.rule === "machine/own");
+    expect(ownIssues.length).toBe(3);
+    const safetyIssues = result.issues.filter((i) => i.rule === "python/safety");
+    expect(safetyIssues.some((i) => i.message.includes("os.system"))).toBe(true);
+    expect(safetyIssues.some((i) => i.message.includes("yaml.load"))).toBe(true);
+    expect(safetyIssues.some((i) => i.message.includes("marshal.load"))).toBe(true);
+    expect(safetyIssues.some((i) => i.message.includes("ctypes"))).toBe(true);
   });
 });
 

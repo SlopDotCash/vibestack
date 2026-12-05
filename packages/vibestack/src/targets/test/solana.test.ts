@@ -436,4 +436,100 @@ describe("Solana Codama IDL parity and TargetBackend", () => {
     expect(solanaTarget.fastStamps?.(root, ownerDir).length).toBeGreaterThan(0);
     expect(solanaTarget.inputFingerprint?.(ownerDir, "types", "normal")).toBeTruthy();
   });
+
+  it("enforces single-pass strict clippy, cargo fmt --check, and nightly Trident verification on Solana owners", async () => {
+    const root = makeTempDir("vs-solana-strict-");
+    const ownerDir = path.join(root, "programs", "vault");
+    fs.mkdirSync(path.join(ownerDir, "src"), { recursive: true });
+    fs.mkdirSync(path.join(ownerDir, "tests"), { recursive: true });
+    fs.writeFileSync(
+      path.join(ownerDir, "Cargo.toml"),
+      '[package]\nname = "sol-vault"\nversion = "0.1.0"\nedition = "2021"\n',
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(ownerDir, "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn add(a: u64, b: u64) -> Option<u64> {\n    a.checked_add(b)\n}\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(ownerDir, "tests", "unit.rs"),
+      "#[test]\nfn allows_unwrap_in_tests() {\n    assert_eq!(sol_vault::add(1, 2).unwrap(), 3);\n}\n",
+      "utf8",
+    );
+
+    const owner = makeSolanaOwnerConfig();
+    const tcOk = await solanaTarget.typecheck({
+      root,
+      ownerDir,
+      dirPrefix: "programs/vault",
+      owner,
+      memory: makeMemory(root),
+    });
+    expect(tcOk?.ok, tcOk?.detail).toBe(true);
+
+    // Strict clippy denies unwrap_used in src/lib.rs
+    fs.writeFileSync(
+      path.join(ownerDir, "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn bad(a: u64, b: u64) -> u64 {\n    a.checked_add(b).unwrap()\n}\n",
+      "utf8",
+    );
+    const tcStrictFail = await solanaTarget.typecheck({
+      root,
+      ownerDir,
+      dirPrefix: "programs/vault",
+      owner,
+      memory: makeMemory(root),
+    });
+    expect(tcStrictFail?.ok).toBe(false);
+    expect(tcStrictFail?.detail).toContain("unwrap_used");
+
+    // cargo fmt --check catches unformatted Rust
+    fs.writeFileSync(
+      path.join(ownerDir, "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\npub fn add(a:u64,b:u64)->Option<u64>{a.checked_add(b)}\n",
+      "utf8",
+    );
+    const tcFmtFail = await solanaTarget.typecheck({
+      root,
+      ownerDir,
+      dirPrefix: "programs/vault",
+      owner,
+      memory: makeMemory(root),
+    });
+    expect(tcFmtFail?.ok).toBe(false);
+    expect(tcFmtFail?.summary).toContain("cargo fmt");
+
+    // Nightly Trident verification via req.mode === "nightly"
+    fs.writeFileSync(path.join(ownerDir, "Trident.toml"), "[fuzz]\n", "utf8");
+    const fakeBin = path.join(root, "fake-bin");
+    fs.mkdirSync(fakeBin, { recursive: true });
+    const tridentLog = path.join(root, "trident-args.txt");
+    fs.writeFileSync(
+      path.join(fakeBin, "trident"),
+      `#!/bin/sh\nprintf '%s' "$*" > "${tridentLog}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    const prevPath = process.env.PATH ?? "";
+    const prevNightly = process.env.VIBESTACK_NIGHTLY;
+    try {
+      process.env.PATH = `${fakeBin}${path.delimiter}${prevPath}`;
+      delete process.env.VIBESTACK_NIGHTLY;
+      const tridentRes = await solanaTarget.verify?.({
+        root,
+        ownerDir,
+        dirPrefix: "programs/vault",
+        owner,
+        specs: [],
+        models: new Map(),
+        memory: makeMemory(root),
+        mode: "nightly",
+      } as Parameters<NonNullable<typeof solanaTarget.verify>>[0]);
+      expect(tridentRes?.ok, tridentRes?.detail).toBe(true);
+      expect(fs.readFileSync(tridentLog, "utf8")).toBe("fuzz run");
+    } finally {
+      process.env.PATH = prevPath;
+      if (prevNightly !== undefined) process.env.VIBESTACK_NIGHTLY = prevNightly;
+    }
+  }, 60_000);
 });

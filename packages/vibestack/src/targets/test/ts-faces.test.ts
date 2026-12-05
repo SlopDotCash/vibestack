@@ -5,12 +5,14 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ADAPTER, effectAdapterTs } from "../../gen/effect-ts.ts";
+import { ADAPTER, effectAdapterTs, everyKindsTs } from "../../gen/effect-ts.ts";
 import { effectAdapter, effectAdapterVibe } from "../../gen/vibe.ts";
 import { plainStoreTs } from "../../gen/store-ts.ts";
 import { reactHook } from "../../gen/react.ts";
+import type { Held } from "../../kinds.ts";
 import { generateTests } from "../../testing/generate.ts";
 import { isKind, readSpecs } from "../../parse.ts";
+import { tsTarget } from "../ts.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
 const MACHINE_SRC = path.join(REPO_ROOT, "packages/vibestack/src/machine.ts");
@@ -570,4 +572,110 @@ export const meta = {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("emits gen/<m>.kinds.ts with EVERY_ENDPOINTS, EVERY_MOUNTS, and compile-time exhaustive bindEveryEndpoints when held contains EveryEndpoint/EveryMount", async () => {
+    const dir = makeWorkspace("vibestack-every-kinds-");
+    try {
+      expect(everyKindsTs("ledger", "spec/ledger.md", undefined)).toBeUndefined();
+
+      const fakeHeld = {
+        spec: { name: "counter", file: "spec/counter/index.md" },
+        reflect: "",
+        ts: [],
+        evaluated: [
+          {
+            spec: { name: "counter", file: "spec/counter/index.md" },
+            instance: { name: "getEndpoint", type: "Plugin::EveryEndpoint", line: 10 },
+            kind: { spec: { name: "everything__plugin", file: "std/everything/plugin.md" }, types: ["EveryEndpoint", "EveryMount"], rules: [] },
+            value: { procedure: "counter.get", does: "", auth: { tag: "Public" }, machine: { spec: "counter" } },
+          },
+          {
+            spec: { name: "counter", file: "spec/counter/index.md" },
+            instance: { name: "incEndpoint", type: "Plugin::EveryEndpoint", line: 15 },
+            kind: { spec: { name: "everything__plugin", file: "std/everything/plugin.md" }, types: ["EveryEndpoint", "EveryMount"], rules: [] },
+            value: { procedure: "counter.increment", does: "increment", auth: { tag: "Role", value: "Member" }, machine: { spec: "counter" } },
+          },
+          {
+            spec: { name: "counter", file: "spec/counter/index.md" },
+            instance: { name: "counterMount", type: "Plugin::EveryMount", line: 20 },
+            kind: { spec: { name: "everything__plugin", file: "std/everything/plugin.md" }, types: ["EveryEndpoint", "EveryMount"], rules: [] },
+            value: { route: "/counter", plugin: "everything-dev", auth: { tag: "Authenticated" }, machine: { spec: "counter" } },
+          },
+        ],
+      } as unknown as Held;
+
+      const emittedNoHeld = await tsTarget.emitOwner({
+        root: dir,
+        ownerDir: dir,
+        namespace: "demo",
+        owner: {
+          area: "",
+          dir: "",
+          lang: "ts",
+          targets: ["ts"],
+          runtime: "effect",
+          faces: { effect: true, store: false, react: false, uniffi: false, hypothesis: false },
+          stages: { types: "tsc", tests: "vitest", explore: "skip", verify: "none" },
+          drivers: {},
+        },
+        specs: [{ name: "ledger", file: "spec/ledger.md" } as never],
+        models: new Map([["ledger", { name: "ledger", ts: LEDGER_TS, kind: false, stateType: true, transitions: [{}] } as never]]),
+        needed: ["ledger"],
+      });
+      expect(emittedNoHeld.files.some((f) => f.path.endsWith(".kinds.ts"))).toBe(false);
+
+      const emittedWithHeld = await tsTarget.emitOwner({
+        root: dir,
+        ownerDir: dir,
+        namespace: "demo",
+        owner: {
+          area: "",
+          dir: "",
+          lang: "ts",
+          targets: ["ts"],
+          runtime: "effect",
+          faces: { effect: true, store: false, react: false, uniffi: false, hypothesis: false },
+          stages: { types: "tsc", tests: "vitest", explore: "skip", verify: "none" },
+          drivers: {},
+        },
+        specs: [{ name: "counter", file: "spec/counter/index.md" } as never],
+        models: new Map([["counter", { name: "counter", ts: SHARED_TS, kind: false, stateType: undefined, transitions: [] } as never]]),
+        needed: ["counter"],
+        held: new Map([["counter", fakeHeld]]),
+      });
+      const kindsFile = emittedWithHeld.files.find((f) => f.path === "counter.kinds.ts");
+      expect(kindsFile).toBeDefined();
+
+      emitAndTypecheckGen(dir, {
+        "gen/counter.kinds.ts": kindsFile!.content,
+        "src/ok.ts": [
+          'import { assertEveryMounts, bindEveryEndpoints, EVERY_ENDPOINTS, EVERY_MOUNTS } from "../gen/counter.kinds.ts";',
+          "export const handlers = bindEveryEndpoints({",
+          '  "counter.get": () => 0,',
+          '  "counter.increment": () => 1,',
+          "});",
+          'export const mounts = assertEveryMounts([{ route: "/counter" as const }]);',
+          "export const count = EVERY_ENDPOINTS.length + EVERY_MOUNTS.length;",
+          "",
+        ].join("\n"),
+      });
+
+      const kindsMod = await import(pathToFileURL(path.join(dir, "gen/counter.kinds.ts")).href);
+      expect(kindsMod.EVERY_ENDPOINTS.map((e: { procedure: string }) => e.procedure)).toEqual(["counter.get", "counter.increment"]);
+      expect(kindsMod.EVERY_MOUNTS.map((m: { route: string }) => m.route)).toEqual(["/counter"]);
+      expect(() => kindsMod.bindEveryEndpoints({ "counter.get": () => 0 })).toThrow(/counter\.increment/);
+      expect(() => kindsMod.assertEveryMounts([])).toThrow(/\/counter/);
+
+      // Compile-time exhaustiveness check: missing procedure must fail tsc
+      fs.writeFileSync(
+        path.join(dir, "src/missing.ts"),
+        'import { bindEveryEndpoints } from "../gen/counter.kinds.ts";\nexport const bad = bindEveryEndpoints({ "counter.get": () => 0 });\n',
+      );
+      const tscMissing = spawnSync(TSC_BIN, ["--noEmit", "-p", path.join(dir, "tsconfig.json")], { encoding: "utf8" });
+      expect(tscMissing.status).not.toBe(0);
+      expect(`${tscMissing.stdout}\n${tscMissing.stderr}`).toContain("counter.increment");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

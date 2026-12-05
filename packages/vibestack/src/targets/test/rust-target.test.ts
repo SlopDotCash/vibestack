@@ -8,7 +8,7 @@ import type { Model } from "../../gen.ts";
 import { emitRustOwner } from "../../gen/rust.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
 import type { Step } from "../../simulate.ts";
-import { rustTarget } from "../rust.ts";
+import { ensureClippyConfDir, replayRustBatch, rustTarget } from "../rust.ts";
 import {
   compileSpecsWithQuint,
   createTempTracker,
@@ -702,5 +702,124 @@ fn parity_runtime_and_conformance() {
     const policyFail = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
     expect(policyFail?.ok).toBe(false);
     expect(policyFail?.detail).toContain("rust/unsafe");
+  }, 90_000);
+
+  it("enforces single-pass CLIPPY_CONF_DIR, cargo fmt --check, kind-scoped fingerprints, workspace-unified replay, and zero-clone codegen", async () => {
+    const root = makeTempDir("vs-rust-opt-");
+    const specs = readSpecs(root, { "spec/order.md": ORDER_SPEC_MD });
+    const orderSpec = specs.find((s) => s.name === "order")!;
+    const models = await compileSpecs(specs);
+    const owner = makeRustOwnerConfig();
+    const emitted = emitRustOwner({
+      root,
+      ownerDir: root,
+      namespace: "opt-orders",
+      owner,
+      specs,
+      models,
+      needed: ["num", "order"],
+    });
+
+    const orderRs = emitted.files.find((f) => f.path === "src/order.rs")!.content;
+    expect(orderRs).toContain("fn step_unchecked(");
+    expect(orderRs).toContain("crate::_machine::wire_de");
+    expect(orderRs).not.toContain("input.clone()");
+    const machineRs = emitted.files.find((f) => f.path === "src/order_machine.rs")!.content;
+    expect(machineRs).toContain("self.events.receiver_count() > 0");
+    const replayRs = emitted.files.find((f) => f.path === "tests/replay.rs")!.content;
+    expect(replayRs).toContain("core::mem::replace(&mut current");
+    expect(replayRs).not.toContain("let mut _before = current.clone();");
+
+    writeEmittedCrate(root, emitted.files);
+    fs.mkdirSync(path.join(root, "crates", "app", "src"), { recursive: true });
+    fs.mkdirSync(path.join(root, "crates", "app", "tests"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "Cargo.toml"),
+      '[workspace]\nmembers = ["gen", "crates/app"]\nresolver = "2"\n',
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "Cargo.toml"),
+      [
+        "[package]",
+        'name = "opt-app"',
+        'version = "0.1.0"',
+        'edition = "2021"',
+        "",
+        "[dependencies]",
+        'opt_orders_gen = { path = "../../gen" }',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn zero_total() -> i64 {\n    opt_orders_gen::order::initial().total\n}\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "tests", "smoke.rs"),
+      "#[test]\nfn allows_unwrap_in_tests() {\n    let v = opt_app::zero_total().checked_add(0).unwrap();\n    assert_eq!(v, 0);\n}\n",
+      "utf8",
+    );
+
+    const confDir = ensureClippyConfDir(root, root);
+    expect(confDir).toBeDefined();
+    const clippyToml = fs.readFileSync(path.join(confDir!, "clippy.toml"), "utf8");
+    expect(clippyToml).toContain("allow-unwrap-in-tests = true");
+    expect(clippyToml).toContain("allow-expect-in-tests = true");
+    expect(clippyToml).toContain("allow-panic-in-tests = true");
+    expect(clippyToml).toContain("allow-dbg-in-tests = true");
+
+    const tcPass = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
+    expect(tcPass?.ok, tcPass?.detail).toBe(true);
+
+    // Single-pass clippy still denies unwrap_used in src/ while allowing it in tests/
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn zero_total() -> i64 {\n    let t = opt_orders_gen::order::initial().total;\n    t.checked_add(0).unwrap()\n}\n",
+      "utf8",
+    );
+    const tcUnwrapFail = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
+    expect(tcUnwrapFail?.ok).toBe(false);
+    expect(tcUnwrapFail?.detail).toContain("unwrap_used");
+
+    // cargo fmt --check catches unformatted user code and can be skipped via stages.lint = "skip"
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\npub fn zero_total()->i64{opt_orders_gen::order::initial().total}\n",
+      "utf8",
+    );
+    const tcFmtFail = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
+    expect(tcFmtFail?.ok).toBe(false);
+    expect(tcFmtFail?.summary).toContain("cargo fmt");
+
+    const skipLintOwner = makeRustOwnerConfig({
+      stages: { ...owner.stages, lint: "skip" } as ResolvedOwnerConfig["stages"],
+    });
+    const tcSkipFmt = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner: skipLintOwner, memory: makeMemory(root) });
+    expect(tcSkipFmt?.ok, tcSkipFmt?.detail).toBe(true);
+
+    // Restore formatted code and verify kind-scoped fingerprints
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn zero_total() -> i64 {\n    opt_orders_gen::order::initial().total\n}\n",
+      "utf8",
+    );
+    const driverFp1 = rustTarget.inputFingerprint!(root, "driver", "normal");
+    const testsFp1 = rustTarget.inputFingerprint!(root, "tests", "normal");
+    fs.appendFileSync(path.join(root, "crates", "app", "tests", "smoke.rs"), "// test edit\n");
+    const driverFp2 = rustTarget.inputFingerprint!(root, "driver", "normal");
+    const testsFp2 = rustTarget.inputFingerprint!(root, "tests", "normal");
+    expect(driverFp2).toBe(driverFp1);
+    expect(testsFp2).not.toBe(testsFp1);
+
+    // Workspace-unified batched replay
+    const traces: Step[][] = [[{ state: initialOrderState() }]];
+    const batchOut = await replayRustBatch([
+      { root, ownerDir: root, owner, spec: orderSpec, model: models.get("order")!, traces, wireRoundtrip: true, memory: makeMemory(root) },
+    ]);
+    expect(batchOut).toHaveLength(1);
+    expect(batchOut[0]?.ok, batchOut[0]?.detail).toBe(true);
   }, 90_000);
 });

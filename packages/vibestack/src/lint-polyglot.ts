@@ -91,6 +91,14 @@ AUTH_FILE_RE = re.compile(r"(?:^|/)(?:auth|[^/]+[._]auth)\.py$")
 EGRESS_FILE_RE = re.compile(r"(?:^|/)(?:egress|[^/]+[._]egress)\.py$")
 TEST_FILE_RE = re.compile(r"(?:^|/)tests?/")
 SUBPROCESS_FUNCS = {"run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}
+OS_SHELL_FUNCS = {"system", "popen"}
+MARSHAL_FUNCS = {"load", "loads"}
+SAFE_YAML_LOADERS = {"SafeLoader", "CSafeLoader", "BaseLoader", "CBaseLoader"}
+CTYPES_UNSAFE_FUNCS = {
+    "memmove", "memset", "cast", "string_at", "wstring_at",
+    "CDLL", "PyDLL", "WinDLL", "OleDLL", "CFUNCTYPE",
+    "POINTER", "pointer", "addressof", "c_void_p",
+}
 LOG_METHODS = {"debug", "info", "warning", "warn", "error", "critical", "exception", "log"}
 ALLOW_RE = re.compile(r"#\s*vibestack-allow\s*:\s*([a-z0-9_/-]+)\s*--\s*(.+)$", re.IGNORECASE)
 WARN_COMMENT_RE = re.compile(r"\b(?:TODO|FIXME)\b")
@@ -272,7 +280,15 @@ def check_requests_scope(stmts, rel, issues):
                     walk_body(h.body)
     walk_body(stmts)
 
-def check_file(owner_dir, rel):
+def local_module_exists(owner_dir, parts):
+    rel_py = os.path.join(*parts) + ".py"
+    rel_init = os.path.join(*parts, "__init__.py")
+    for base in (owner_dir, os.path.join(owner_dir, "src")):
+        if os.path.isfile(os.path.join(base, rel_py)) or os.path.isfile(os.path.join(base, rel_init)):
+            return True
+    return False
+
+def check_file(owner_dir, rel, own_machines, local_pkgs):
     abs_path = os.path.join(owner_dir, rel)
     issues = []
     try:
@@ -311,11 +327,41 @@ def check_file(owner_dir, rel):
 
     pickle_names = set()
     subprocess_names = set()
+    os_shell_names = set()
+    marshal_names = set()
+    yaml_load_names = set()
+    ctypes_names = set()
+    ctypes_aliases = {"ctypes"}
+    yaml_aliases = {"yaml"}
+    os_aliases = {"os"}
+    marshal_aliases = {"marshal"}
     cast_names = {"cast"}
+
+    def check_machine_own_parts(parts, lineno, target_label):
+        if not parts:
+            return
+        if parts[0] == "gen" and len(parts) == 2 and parts[1].endswith("_machine"):
+            if own_machines and parts[1] not in own_machines:
+                issues.append({
+                    "rule": "machine/own",
+                    "file": rel,
+                    "line": lineno,
+                    "message": f"cannot import another owner's machine module '{target_label}'",
+                })
+            return
+        if parts[0] in local_pkgs and local_module_exists(owner_dir, parts):
+            return
+        issues.append({
+            "rule": "machine/own",
+            "file": rel,
+            "line": lineno,
+            "message": f"cannot import another owner's machine module '{target_label}'",
+        })
 
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             mod = node.module or ""
+            mod_parts = mod.split(".") if mod else []
             if mod == "pickle":
                 for alias in node.names:
                     if alias.name in {"load", "loads"}:
@@ -324,10 +370,34 @@ def check_file(owner_dir, rel):
                 for alias in node.names:
                     if alias.name in SUBPROCESS_FUNCS:
                         subprocess_names.add(alias.asname or alias.name)
+            elif mod == "os":
+                for alias in node.names:
+                    if alias.name in OS_SHELL_FUNCS:
+                        os_shell_names.add(alias.asname or alias.name)
+            elif mod == "marshal":
+                for alias in node.names:
+                    if alias.name in MARSHAL_FUNCS:
+                        marshal_names.add(alias.asname or alias.name)
+            elif mod == "yaml":
+                for alias in node.names:
+                    if alias.name == "load":
+                        yaml_load_names.add(alias.asname or alias.name)
+            elif mod == "ctypes":
+                for alias in node.names:
+                    if alias.name in CTYPES_UNSAFE_FUNCS:
+                        ctypes_names.add(alias.asname or alias.name)
             elif mod == "typing":
                 for alias in node.names:
                     if alias.name == "cast":
                         cast_names.add(alias.asname or alias.name)
+            if node.level == 0:
+                if any(p.endswith("_machine") for p in mod_parts):
+                    check_machine_own_parts(mod_parts, node.lineno, mod)
+                else:
+                    for alias in node.names:
+                        if alias.name.endswith("_machine"):
+                            full_parts = [*mod_parts, alias.name]
+                            check_machine_own_parts(full_parts, node.lineno, ".".join(full_parts))
             if is_test and (mod == "unittest.mock" or (mod == "unittest" and any(a.name == "mock" for a in node.names))):
                 if not has_allow(lines, node.lineno, "python/no-mock"):
                     issues.append({
@@ -338,6 +408,18 @@ def check_file(owner_dir, rel):
                     })
         elif isinstance(node, ast.Import):
             for alias in node.names:
+                bound = alias.asname or alias.name
+                if alias.name == "os":
+                    os_aliases.add(bound)
+                elif alias.name == "yaml":
+                    yaml_aliases.add(bound)
+                elif alias.name == "marshal":
+                    marshal_aliases.add(bound)
+                elif alias.name == "ctypes":
+                    ctypes_aliases.add(bound)
+                parts = alias.name.split(".")
+                if any(p.endswith("_machine") for p in parts):
+                    check_machine_own_parts(parts, node.lineno, alias.name)
                 if is_test and (alias.name == "unittest.mock" or alias.name.startswith("unittest.mock.")):
                     if not has_allow(lines, node.lineno, "python/no-mock"):
                         issues.append({
@@ -374,6 +456,7 @@ def check_file(owner_dir, rel):
         elif isinstance(node, ast.Call):
             fn = call_name(node.func)
             full = dotted_name(node.func) or ""
+            root_mod = full.split(".")[0] if "." in full else ""
 
             if fn in PROOF_CALLS:
                 issues.append({
@@ -441,6 +524,52 @@ def check_file(owner_dir, rel):
                     "message": "pickle.load/loads is forbidden",
                 })
 
+            if (root_mod in os_aliases and fn in OS_SHELL_FUNCS) or (isinstance(node.func, ast.Name) and node.func.id in os_shell_names):
+                issues.append({
+                    "rule": "python/safety",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": f"os.{fn}() shell execution is forbidden; use subprocess.run(..., shell=False)",
+                })
+
+            if (root_mod in marshal_aliases and fn in MARSHAL_FUNCS) or (isinstance(node.func, ast.Name) and node.func.id in marshal_names):
+                issues.append({
+                    "rule": "python/safety",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": "marshal.load/loads is forbidden",
+                })
+
+            is_yaml_load = (
+                (root_mod in yaml_aliases and fn == "load")
+                or (isinstance(node.func, ast.Name) and node.func.id in yaml_load_names)
+            )
+            if is_yaml_load:
+                loader_node = None
+                if len(node.args) >= 2:
+                    loader_node = node.args[1]
+                else:
+                    for kw in node.keywords:
+                        if kw.arg == "Loader":
+                            loader_node = kw.value
+                            break
+                loader_tail = (dotted_name(loader_node) or "").split(".")[-1] if loader_node is not None else ""
+                if loader_tail not in SAFE_YAML_LOADERS:
+                    issues.append({
+                        "rule": "python/safety",
+                        "file": rel,
+                        "line": node.lineno,
+                        "message": "yaml.load() without Loader=SafeLoader is forbidden; use yaml.safe_load() or Loader=yaml.SafeLoader",
+                    })
+
+            if (root_mod in ctypes_aliases and fn in CTYPES_UNSAFE_FUNCS) or (isinstance(node.func, ast.Name) and node.func.id in ctypes_names):
+                issues.append({
+                    "rule": "python/safety",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": f"ctypes raw memory/FFI call '{full or fn}' is forbidden",
+                })
+
             is_subproc = (
                 (full.startswith("subprocess.") and fn in SUBPROCESS_FUNCS)
                 or (isinstance(node.func, ast.Name) and node.func.id in subprocess_names)
@@ -471,17 +600,58 @@ def check_file(owner_dir, rel):
 payload = json.loads(sys.stdin.read())
 owner_dir = payload["ownerDir"]
 files = payload["files"]
+own_machines = set(payload.get("ownMachines", []))
+local_pkgs = set(payload.get("localPkgs", []))
 all_issues = []
 for rel in files:
-    all_issues.extend(check_file(owner_dir, rel))
+    all_issues.extend(check_file(owner_dir, rel, own_machines, local_pkgs))
 all_issues.sort(key=lambda item: (item["file"], item["line"], item["rule"], item["message"]))
 sys.stdout.write(json.dumps(all_issues))
 `;
 
+function resolveVenvPython(ownerDir: string): string | undefined {
+  const binDir = process.platform === "win32" ? "Scripts" : "bin";
+  const ext = process.platform === "win32" ? ".exe" : "";
+  for (const name of ["python3", "python"]) {
+    const candidate = path.join(ownerDir, ".venv", binDir, `${name}${ext}`);
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+function collectPythonOwnerContext(ownerDir: string): { ownMachines: string[]; localPkgs: string[] } {
+  const ownMachines: string[] = [];
+  const genDir = path.join(ownerDir, "gen");
+  if (fs.existsSync(genDir)) {
+    try {
+      for (const item of fs.readdirSync(genDir)) {
+        if (item.endsWith("_machine.py")) ownMachines.push(item.slice(0, -3));
+      }
+    } catch { /* ignore */ }
+  }
+  const localPkgs = new Set<string>(["gen"]);
+  for (const base of [ownerDir, path.join(ownerDir, "src")]) {
+    if (!fs.existsSync(base)) continue;
+    try {
+      for (const item of fs.readdirSync(base, { withFileTypes: true })) {
+        if (item.isDirectory() && !SKIP_DIRS.has(item.name) && !item.name.startsWith(".")) {
+          localPkgs.add(item.name);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  return { ownMachines, localPkgs: [...localPkgs] };
+}
+
 async function lintPythonOwner(ownerDir: string): Promise<PolyglotLintResult> {
   const files = walkFiles(ownerDir, ".py");
   if (files.length === 0) return summarize("python", []);
-  const pyBin = onPath("python3") ?? onPath("python");
+  const pyBin = resolveVenvPython(ownerDir) ?? onPath("python3") ?? onPath("python");
   if (!pyBin) {
     return summarize("python", [{
       rule: "python/runtime",
@@ -490,8 +660,9 @@ async function lintPythonOwner(ownerDir: string): Promise<PolyglotLintResult> {
       message: "python3 is not on PATH; cannot run Python AST policy linter",
     }]);
   }
+  const { ownMachines, localPkgs } = collectPythonOwnerContext(ownerDir);
   const output = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve, reject) => {
-    const child = spawn(pyBin, ["-c", PYTHON_AST_CHECKER], {
+    const child = spawn(pyBin, ["-S", "-c", PYTHON_AST_CHECKER], {
       cwd: ownerDir,
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
@@ -502,7 +673,7 @@ async function lintPythonOwner(ownerDir: string): Promise<PolyglotLintResult> {
     child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
     child.once("error", reject);
     child.once("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
-    child.stdin.end(JSON.stringify({ ownerDir, files }));
+    child.stdin.end(JSON.stringify({ ownerDir, files, ownMachines, localPkgs }));
   });
   if (output.code !== 0) {
     return summarize("python", [{

@@ -86,10 +86,16 @@ const RUNTIME_HEADER_AND_MAP: readonly string[] = [
   "",
   "    def __init__(self, entries: Mapping[K, V] | tuple[tuple[K, V], ...] | list[tuple[K, V]] = ()) -> None:",
   "        data: dict[K, V] = dict(entries.items()) if isinstance(entries, Mapping) else dict(entries)",
-  "        items = tuple(sorted(data.items(), key=lambda kv: _sort_key(kv[0])))",
   '        object.__setattr__(self, "_data", data)',
-  '        object.__setattr__(self, "_items", items)',
+  '        object.__setattr__(self, "_items", None)',
   '        object.__setattr__(self, "_hash", None)',
+  "",
+  "    def _sorted_items(self) -> tuple[tuple[K, V], ...]:",
+  "        items: tuple[tuple[K, V], ...] | None = self._items",
+  "        if items is None:",
+  "            items = tuple(sorted(self._data.items(), key=lambda kv: _sort_key(kv[0])))",
+  '            object.__setattr__(self, "_items", items)',
+  "        return items",
   "",
   "    def __setattr__(self, _name: str, _value: Any) -> NoReturn:",
   '        raise AttributeError("FrozenMap is immutable")',
@@ -101,7 +107,7 @@ const RUNTIME_HEADER_AND_MAP: readonly string[] = [
   "        return self._data[key]",
   "",
   "    def __iter__(self) -> Iterator[K]:",
-  "        for k, _ in self._items:",
+  "        for k, _ in self._sorted_items():",
   "            yield k",
   "",
   "    def __len__(self) -> int:",
@@ -118,12 +124,12 @@ const RUNTIME_HEADER_AND_MAP: readonly string[] = [
   "    def __hash__(self) -> int:",
   "        cached: int | None = self._hash",
   "        if cached is None:",
-  "            cached = hash(self._items)",
+  "            cached = hash(self._sorted_items())",
   '            object.__setattr__(self, "_hash", cached)',
   "        return cached",
   "",
   "    def __repr__(self) -> str:",
-  '        return f"FrozenMap({self._items!r})"',
+  '        return f"FrozenMap({self._sorted_items()!r})"',
   "",
   "    def put(self, key: K, value: V) -> FrozenMap[K, V]:",
   "        nxt = dict(self._data)",
@@ -138,7 +144,7 @@ const RUNTIME_HEADER_AND_MAP: readonly string[] = [
   "",
   "    def to_wire_dict(self) -> dict[str, Any]:",
   "        out: dict[str, Any] = {}",
-  "        for k, v in self._items:",
+  "        for k, v in self._sorted_items():",
   "            wire_key = str(k) if type(k) is int else k",
   "            if type(wire_key) is not str:",
   '                raise TypeError(f"map key {k!r} cannot be serialized as a JSON key")',
@@ -347,6 +353,9 @@ const RUNTIME_NUM_AND_CAPABILITIES: readonly string[] = [
   '    return Receipt(spec, effect, f"debt:{reason}")',
   "",
   "",
+  "_DATACLASS_WIRE_FIELDS: dict[type[Any], tuple[tuple[str, str], ...]] = {}",
+  "",
+  "",
   "def to_wire(value: Any) -> Any:",
   "    if isinstance(value, Secret):",
   '        raise TypeError(f"{value!r} cannot be serialized to wire JSON")',
@@ -363,11 +372,13 @@ const RUNTIME_NUM_AND_CAPABILITIES: readonly string[] = [
   "    if isinstance(value, tuple):",
   "        return [to_wire(x) for x in value]",
   "    if is_dataclass(value) and not isinstance(value, type):",
-  "        wire_names: dict[str, str] = getattr(type(value), \"_wire_fields\", {})",
-  "        out: dict[str, Any] = {}",
-  "        for f in fields(value):",
-  "            out[wire_names.get(f.name, f.name)] = to_wire(getattr(value, f.name))",
-  "        return out",
+  "        cls = type(value)",
+  "        fmap = _DATACLASS_WIRE_FIELDS.get(cls)",
+  "        if fmap is None:",
+  "            wire_names: dict[str, str] = getattr(cls, \"_wire_fields\", {})",
+  "            fmap = tuple((f.name, wire_names.get(f.name, f.name)) for f in fields(cls))",
+  "            _DATACLASS_WIRE_FIELDS[cls] = fmap",
+  "        return {wire_name: to_wire(getattr(value, attr_name)) for attr_name, wire_name in fmap}",
   "    if isinstance(value, list):",
   "        return [to_wire(x) for x in value]",
   "    if isinstance(value, dict):",
@@ -1476,22 +1487,33 @@ function emitEventAndMachine(ctx: PyModuleContext, stateTypeStr: string, out: st
   out.push("        return raw");
   out.push("    return _decode_event_strict(raw)", "");
 
-  out.push("try:");
-  out.push("    from typing import Annotated as _Annotated");
+  out.push("if TYPE_CHECKING:");
+  out.push("    STATE_ADAPTER: Any");
+  out.push("    EVENT_ADAPTER: Any", "");
+  out.push("def _build_adapters() -> tuple[Any, Any]:");
+  out.push("    try:");
+  out.push("        from typing import Annotated as _Annotated");
   out.push("");
-  out.push("    from pydantic import BeforeValidator as _BeforeValidator");
-  out.push("    from pydantic import PlainSerializer as _PlainSerializer");
-  out.push("    from pydantic import TypeAdapter as _TypeAdapter");
+  out.push("        from pydantic import BeforeValidator as _BeforeValidator");
+  out.push("        from pydantic import PlainSerializer as _PlainSerializer");
+  out.push("        from pydantic import TypeAdapter as _TypeAdapter");
   out.push("");
-  out.push("    STATE_ADAPTER: Any = _TypeAdapter(");
-  out.push(`        _Annotated[${stateTypeStr}, _BeforeValidator(_validate_state_adapter), _PlainSerializer(encode_state)]`);
-  out.push("    )");
-  out.push("    EVENT_ADAPTER: Any = _TypeAdapter(");
-  out.push("        _Annotated[Event, _BeforeValidator(_validate_event_adapter), _PlainSerializer(encode_event)]");
-  out.push("    )");
-  out.push("except ImportError:");
-  out.push("    STATE_ADAPTER = None");
-  out.push("    EVENT_ADAPTER = None", "");
+  out.push("        state_adapter: Any = _TypeAdapter(");
+  out.push(`            _Annotated[${stateTypeStr}, _BeforeValidator(_validate_state_adapter), _PlainSerializer(encode_state)]`);
+  out.push("        )");
+  out.push("        event_adapter: Any = _TypeAdapter(");
+  out.push("            _Annotated[Event, _BeforeValidator(_validate_event_adapter), _PlainSerializer(encode_event)]");
+  out.push("        )");
+  out.push("        return state_adapter, event_adapter");
+  out.push("    except ImportError:");
+  out.push("        return None, None", "");
+  out.push("def __getattr__(name: str) -> Any:");
+  out.push('    if name in ("STATE_ADAPTER", "EVENT_ADAPTER"):');
+  out.push("        state_adapter, event_adapter = _build_adapters()");
+  out.push('        globals()["STATE_ADAPTER"] = state_adapter');
+  out.push('        globals()["EVENT_ADAPTER"] = event_adapter');
+  out.push('        return state_adapter if name == "STATE_ADAPTER" else event_adapter');
+  out.push('    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")', "");
 }
 
 function emitDecoderHelpers(needsDecoders: boolean): string[] {
@@ -1662,6 +1684,7 @@ export function pythonModule(ir: ModuleIR): string {
   if (ctx.usedLiteral.value) typingImports.push("Literal");
   if (ctx.usedNewType.value) typingImports.push("NewType");
   if (ctx.usedProtocol.value) typingImports.push("Protocol");
+  if (machineLines.some((l) => l.includes("TYPE_CHECKING"))) typingImports.push("TYPE_CHECKING");
   typingImports.sort();
   imports.push(`from typing import ${typingImports.join(", ")}`);
 
@@ -2127,7 +2150,7 @@ import asyncio
 import inspect
 import json
 import sys
-from typing import Any, Literal, Protocol, TextIO, runtime_checkable
+from typing import Any, Literal, Protocol, TextIO, cast, runtime_checkable
 
 from ._machine import to_wire
 
@@ -2205,8 +2228,9 @@ def run_driver(
     stdout: TextIO | None = None,
 ) -> None:
     if _is_async_driver(driver):
-        run_async_driver(driver, stdin=stdin, stdout=stdout)  # type: ignore[arg-type]
+        run_async_driver(cast("AsyncConformanceDriver", driver), stdin=stdin, stdout=stdout)
         return
+    sync_driver = cast("ConformanceDriver", driver)
     in_stream = stdin if stdin is not None else sys.stdin
     out_stream = stdout if stdout is not None else sys.stdout
     for raw_line in in_stream:
@@ -2215,24 +2239,24 @@ def run_driver(
             continue
         req = _parse_request(line)
         if _is_close(req):
-            close_fn = getattr(driver, "close", None)
+            close_fn = getattr(sync_driver, "close", None)
             if callable(close_fn):
                 close_fn()
             break
         if _is_reset(req):
             keys = _extract_keys(req)
-            reset_state = driver.reset(keys)
+            reset_state = sync_driver.reset(keys)
             default_key = keys[0] if keys else "default"
-            state = driver.observe(default_key) if reset_state is None else reset_state
+            state = sync_driver.observe(default_key) if reset_state is None else reset_state
             out_stream.write(json.dumps(_wire_response(state)) + "\\n")
             out_stream.flush()
             continue
         key = str(req.get("key", "default"))
         by = req.get("by")
         if "raw" in req:
-            recv_fn = getattr(driver, "receive", None)
+            recv_fn = getattr(sync_driver, "receive", None)
             outcome: Outcome = recv_fn(key, req["raw"], by) if callable(recv_fn) else "refused"
-            state = driver.observe(key)
+            state = sync_driver.observe(key)
             out_stream.write(json.dumps(_wire_response(state, outcome=outcome)) + "\\n")
             out_stream.flush()
             continue
@@ -2240,10 +2264,10 @@ def run_driver(
             ev = req["event"]
             if not isinstance(ev, dict):
                 raise ValueError("event must be a JSON object")
-            outcome = driver.dispatch(key, ev, by)  # type: ignore[assignment]
-            state = driver.observe(key)
-            out_fn = getattr(driver, "observe_output", None)
-            rcpt_fn = getattr(driver, "observe_receipts", None)
+            outcome = sync_driver.dispatch(key, ev, by)
+            state = sync_driver.observe(key)
+            out_fn = getattr(sync_driver, "observe_output", None)
+            rcpt_fn = getattr(sync_driver, "observe_receipts", None)
             emitted = out_fn(key) if callable(out_fn) else None
             receipts = rcpt_fn(key) if callable(rcpt_fn) else None
             out_stream.write(
@@ -3043,16 +3067,16 @@ function pythonPropertiesTest(models: readonly Model[]): string {
     bodyLines.push("");
 
     bodyLines.push("if _HAS_HYPOTHESIS:");
+    bodyLines.push(`    _mod_${modIdent} = _load_mod(${pyStr(modIdent)})`);
     bodyLines.push(`    _strat_${modIdent} = _load_mod(${pyStr(`${modIdent}_strategies`)})`);
     bodyLines.push("");
     if (!hasSecretInEvents) {
       bodyLines.push(
-        "    @settings(max_examples=40, deadline=None)",
+        "    @settings(max_examples=_MAX_EXAMPLES, deadline=None, derandomize=True, database=None, suppress_health_check=[HealthCheck.too_slow])",
         `    @given(_strat_${modIdent}.st_event())`,
         `    def test_${modIdent}_prop_event_roundtrip(ev: Any) -> None:`,
-        `        mod = _load_mod(${pyStr(modIdent)})`,
-        "        wire = json.loads(json.dumps(mod.encode_event(ev)))",
-        "        assert mod.parse_event(wire) == ev",
+        `        wire = json.loads(json.dumps(_mod_${modIdent}.encode_event(ev)))`,
+        `        assert _mod_${modIdent}.parse_event(wire) == ev`,
         "",
       );
     }
@@ -3062,28 +3086,27 @@ function pythonPropertiesTest(models: readonly Model[]): string {
     const loopItem = hasSender ? "ev, by" : "ev";
     const callArgs = hasSender ? "state, ev, by" : "state, ev";
     bodyLines.push(
-      "    @settings(max_examples=40, deadline=None)",
+      "    @settings(max_examples=_MAX_EXAMPLES, deadline=None, derandomize=True, database=None, suppress_health_check=[HealthCheck.too_slow])",
       `    @given(${stepStrat})`,
       `    def test_${modIdent}_prop_invariants_and_refusal_idempotence(steps: list[Any]) -> None:`,
-      `        mod = _load_mod(${pyStr(modIdent)})`,
-      "        state = mod.initial",
-      "        assert mod.inv(state)",
+      `        state = _mod_${modIdent}.initial`,
+      `        assert _mod_${modIdent}.inv(state)`,
       `        for ${loopItem} in steps:`,
-      `            if mod.enabled(${callArgs}):`,
+      `            if _mod_${modIdent}.enabled(${callArgs}):`,
       "                prev = state",
-      `                nxt = mod.step(${callArgs})`,
+      `                nxt = _mod_${modIdent}.step(${callArgs})`,
       `                next_state = ${hasOutput ? "nxt.state" : "nxt"}`,
-      "                assert mod.inv(next_state)",
-      "                assert mod.step_inv(prev, next_state)",
+      `                assert _mod_${modIdent}.inv(next_state)`,
+      `                assert _mod_${modIdent}.step_inv(prev, next_state)`,
       ...(!hasSecretInState
         ? [
-            "                wire = json.loads(json.dumps(mod.encode_state(next_state)))",
-            "                assert mod.parse_state(wire) == next_state",
+            `                wire = json.loads(json.dumps(_mod_${modIdent}.encode_state(next_state)))`,
+            `                assert _mod_${modIdent}.parse_state(wire) == next_state`,
           ]
         : []),
       "                state = next_state",
       "            else:",
-      `                unchanged = mod.step(${callArgs})`,
+      `                unchanged = _mod_${modIdent}.step(${callArgs})`,
       `                assert ${hasOutput ? "unchanged.state" : "unchanged"} == state`,
       "",
     );
@@ -3101,6 +3124,7 @@ function pythonPropertiesTest(models: readonly Model[]): string {
   ];
   if (bodyText.includes("_load_mod(")) lines.push("import importlib");
   if (bodyText.includes("json.")) lines.push("import json");
+  if (bodyText.includes("_MAX_EXAMPLES")) lines.push("import os");
   if (bodyText.includes("Any")) lines.push("from typing import Any");
   if (bodyText.includes("pytest.")) lines.push("", "import pytest");
   if (bodyText.includes("Secret(") || bodyText.includes("to_wire(")) {
@@ -3109,8 +3133,10 @@ function pythonPropertiesTest(models: readonly Model[]): string {
   if (bodyText.includes("_HAS_HYPOTHESIS")) {
     lines.push(
       "",
+      ' _MAX_EXAMPLES = 100 if os.environ.get("VIBESTACK_NIGHTLY") == "1" else 25'.trimStart(),
+      "",
       "try:",
-      "    from hypothesis import given, settings",
+      "    from hypothesis import HealthCheck, given, settings",
       "    from hypothesis import strategies as st",
       "",
       "    _HAS_HYPOTHESIS = True",
@@ -3139,9 +3165,22 @@ export function pythonInit(moduleNames: readonly string[], extras: readonly stri
     "# GENERATED by vibestack. Do not edit.",
     "from __future__ import annotations",
     "",
-    ...imports.map((m) => `from . import ${m}`),
+    "import importlib",
+    "from typing import TYPE_CHECKING, Any",
+    "",
+    "if TYPE_CHECKING:",
+    ...imports.map((m) => `    from . import ${m}`),
     "",
     `__all__ = [${imports.map(pyStr).join(", ")}]`,
+    "_EXPORTS = frozenset(__all__)",
+    "",
+    "",
+    "def __getattr__(name: str) -> Any:",
+    "    if name in _EXPORTS:",
+    '        mod = importlib.import_module(f".{name}", __name__)',
+    "        globals()[name] = mod",
+    "        return mod",
+    '    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")',
     "",
   ].join("\n");
 }

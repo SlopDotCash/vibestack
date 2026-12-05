@@ -6,7 +6,7 @@ import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { parseSpec, type Spec } from "../../parse.ts";
 import type { Step } from "../../simulate.ts";
-import { pythonTarget } from "../python.ts";
+import { buildPythonEnv, pythonTarget, replayPythonBatch } from "../python.ts";
 import type { EmitContext } from "../types.ts";
 import {
   compileSpecsWithQuint,
@@ -725,5 +725,177 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const policyFail = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
     expect(policyFail?.ok).toBe(false);
     expect(policyFail?.detail).toContain("python/safety");
+  });
+
+  it("uses PYTHONPYCACHEPREFIX, PEP 562 lazy imports, batched direct-python replay, ty/basedpyright, pyrightconfig.json, and kind-scoped fingerprints", async () => {
+    const counterMd = [
+      "# Counter",
+      "",
+      "## Rules",
+      "",
+      "### Count",
+      "",
+      "```quint",
+      "type State = { n: int }",
+      "pure val initial: State = { n: 0 }",
+      "pure def alwaysNonNeg(s: State): bool = s.n >= 0",
+      "pure def inc(s: State): State = { n: s.n + 1 }",
+      "```",
+      "",
+    ].join("\n");
+    const flagMd = [
+      "# Flag",
+      "",
+      "## Rules",
+      "",
+      "### Toggle",
+      "",
+      "```quint",
+      "type State = { on: bool }",
+      "pure val initial: State = { on: false }",
+      "pure def alwaysTrue(s: State): bool = true",
+      "pure def toggle(s: State): State = { on: not(s.on) }",
+      "```",
+      "",
+    ].join("\n");
+    const counterSpec = parseSpec("", "spec/counter.md", counterMd);
+    const flagSpec = parseSpec("", "spec/flag.md", flagMd);
+    const specs = [counterSpec, flagSpec];
+    const models = await compileSpecs(specs);
+    const ownerDir = makeTempDir("vs-py-opt-");
+    const owner = defaultPythonOwner();
+    writeEmittedFiles(ownerDir, {
+      root: ownerDir,
+      ownerDir,
+      namespace: "opt-py",
+      owner,
+      specs,
+      models,
+      needed: ["counter", "flag"],
+    });
+
+    // 1. PYTHONPYCACHEPREFIX replaces PYTHONDONTWRITEBYTECODE
+    const env = buildPythonEnv(ownerDir);
+    expect(env.PYTHONDONTWRITEBYTECODE).toBeUndefined();
+    expect(env.PYTHONPYCACHEPREFIX).toBe(path.join(ownerDir, ".spec-cache", "pycache"));
+
+    // 2. PEP 562 lazy gen/__init__.py + lazy STATE_ADAPTER + deterministic Hypothesis + zero type:ignore in _conformance.py
+    const initPy = fs.readFileSync(path.join(ownerDir, "gen", "__init__.py"), "utf8");
+    expect(initPy).toContain("def __getattr__(name: str)");
+    expect(initPy).toContain("if TYPE_CHECKING:");
+    const counterPy = fs.readFileSync(path.join(ownerDir, "gen", "counter.py"), "utf8");
+    expect(counterPy).toContain("def __getattr__(name: str)");
+    expect(counterPy).toContain("def _build_adapters()");
+    const propsPy = fs.readFileSync(path.join(ownerDir, "gen", "test_properties.py"), "utf8");
+    expect(propsPy).toContain("derandomize=True");
+    expect(propsPy).toContain("database=None");
+    const confPy = fs.readFileSync(path.join(ownerDir, "gen", "_conformance.py"), "utf8");
+    expect(confPy).not.toContain("# type: ignore");
+
+    const lazyCheck = runPython(
+      ownerDir,
+      [
+        "import sys",
+        "import gen._machine",
+        "assert 'gen.counter' not in sys.modules",
+        "assert 'gen.flag' not in sys.modules",
+        "from gen import counter",
+        "assert 'gen.counter' in sys.modules",
+        "assert 'gen.flag' not in sys.modules",
+        "assert counter.initial.n == 0",
+        "print('LAZY_OK')",
+      ].join("\n"),
+    );
+    expect(lazyCheck.trim()).toBe("LAZY_OK");
+
+    // 3. Batched direct-python3 replay across 2 specs in a single invocation
+    const mem = makeMemory(ownerDir);
+    const batchResults = await replayPythonBatch([
+      {
+        root: ownerDir,
+        ownerDir,
+        owner,
+        spec: counterSpec,
+        model: models.get("counter")!,
+        traces: [[{ state: { n: 0 } }, { event: { type: "inc" } as Step["event"], state: { n: 1 } }]],
+        wireRoundtrip: true,
+        memory: mem,
+      },
+      {
+        root: ownerDir,
+        ownerDir,
+        owner,
+        spec: flagSpec,
+        model: models.get("flag")!,
+        traces: [[{ state: { on: false } }, { event: { type: "toggle" } as Step["event"], state: { on: true } }]],
+        wireRoundtrip: true,
+        memory: mem,
+      },
+    ]);
+    expect(batchResults).toHaveLength(2);
+    expect(batchResults[0]?.ok, batchResults[0]?.detail).toBe(true);
+    expect(batchResults[1]?.ok, batchResults[1]?.detail).toBe(true);
+
+    // 4. kind-scoped fingerprints: test edits don't invalidate driver; driver edits don't invalidate tests
+    fs.mkdirSync(path.join(ownerDir, "src"), { recursive: true });
+    fs.mkdirSync(path.join(ownerDir, "tests", "drivers"), { recursive: true });
+    fs.writeFileSync(path.join(ownerDir, "src", "app.py"), "def ok() -> int:\n    return 1\n", "utf8");
+    fs.writeFileSync(path.join(ownerDir, "tests", "test_app.py"), "def test_ok() -> None:\n    assert True\n", "utf8");
+    fs.writeFileSync(path.join(ownerDir, "tests", "drivers", "counter.py"), "DRIVER = 1\n", "utf8");
+
+    const drvFp1 = pythonTarget.inputFingerprint!(ownerDir, "driver", "normal");
+    const tstFp1 = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
+    fs.writeFileSync(path.join(ownerDir, "tests", "test_app.py"), "def test_ok() -> None:\n    assert 1 == 1\n", "utf8");
+    expect(pythonTarget.inputFingerprint!(ownerDir, "driver", "normal")).toBe(drvFp1);
+    expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).not.toBe(tstFp1);
+
+    const tstFp2 = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
+    fs.writeFileSync(path.join(ownerDir, "tests", "drivers", "counter.py"), "DRIVER = 2\n", "utf8");
+    expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).toBe(tstFp2);
+    expect(pythonTarget.inputFingerprint!(ownerDir, "driver", "normal")).not.toBe(drvFp1);
+
+    // 5. pyrightconfig.json respected (no CLI dir args passed), plus ty and basedpyright modes
+    const venvBin = path.join(ownerDir, ".venv", "bin");
+    fs.mkdirSync(venvBin, { recursive: true });
+    const pyrightArgsLog = path.join(ownerDir, "pyright-args.txt");
+    fs.writeFileSync(
+      path.join(venvBin, "pyright"),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyright 1.1.400"; exit 0; fi\nprintf '%s' "$*" > "${pyrightArgsLog}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    fs.writeFileSync(path.join(ownerDir, "pyrightconfig.json"), JSON.stringify({ include: ["src", "tests"], ignore: ["gen"] }), "utf8");
+    const tcPyright = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(tcPyright?.ok, tcPyright?.detail).toBe(true);
+    expect(fs.readFileSync(pyrightArgsLog, "utf8")).toBe("");
+
+    const tyArgsLog = path.join(ownerDir, "ty-args.txt");
+    fs.writeFileSync(
+      path.join(venvBin, "ty"),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ty 1.0.0"; exit 0; fi\nprintf '%s' "$*" > "${tyArgsLog}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    const tyOwner: ResolvedOwnerConfig = {
+      ...owner,
+      stages: { ...owner.stages, types: "ty" as ResolvedOwnerConfig["stages"]["types"] },
+    };
+    const tcTy = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner: tyOwner, memory: makeMemory(ownerDir) });
+    expect(tcTy?.ok, tcTy?.detail).toBe(true);
+    expect(tcTy?.summary).toContain("ty");
+    expect(fs.readFileSync(tyArgsLog, "utf8")).toContain("check --python .venv");
+
+    const bpArgsLog = path.join(ownerDir, "bp-args.txt");
+    fs.writeFileSync(
+      path.join(venvBin, "basedpyright"),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "basedpyright 1.28.0"; exit 0; fi\nprintf '%s' "$*" > "${bpArgsLog}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    const bpOwner: ResolvedOwnerConfig = {
+      ...owner,
+      stages: { ...owner.stages, types: "basedpyright" as ResolvedOwnerConfig["stages"]["types"] },
+    };
+    const tcBp = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner: bpOwner, memory: makeMemory(ownerDir) });
+    expect(tcBp?.ok, tcBp?.detail).toBe(true);
+    expect(tcBp?.summary).toContain("basedpyright");
+    expect(fs.readFileSync(bpArgsLog, "utf8")).toBe("");
   });
 });

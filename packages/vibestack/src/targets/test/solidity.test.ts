@@ -551,4 +551,98 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
       if (prevCi !== undefined) process.env.CI = prevCi;
     }
   });
+
+  it("enforces forge fmt --check, wires verify: kontrol, and honors nightly mode in verify", async () => {
+    const root = makeTempDir("vs-sol-fmt-kontrol-");
+    const contractsDir = path.join(root, "contracts");
+    fs.mkdirSync(path.join(contractsDir, "src"), { recursive: true });
+    fs.mkdirSync(path.join(contractsDir, "test"), { recursive: true });
+    fs.writeFileSync(path.join(contractsDir, "foundry.toml"), '[profile.default]\nsrc = "src"\ntest = "test"\nout = "out"\n', "utf8");
+    fs.writeFileSync(
+      path.join(contractsDir, "src", "Unformatted.sol"),
+      "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\ncontract Unformatted{function x()external pure returns(uint256){return 1;}}\n",
+      "utf8",
+    );
+
+    const owner = makeSolidityOwnerConfig();
+    const fmtFail = await solidityTarget.typecheck({
+      root,
+      ownerDir: contractsDir,
+      dirPrefix: "contracts",
+      owner,
+      memory: makeMemory(root),
+    });
+    expect(fmtFail?.ok).toBe(false);
+    expect(fmtFail?.summary).toContain("forge fmt");
+
+    const skipLintOwner = makeSolidityOwnerConfig({
+      stages: { ...owner.stages, lint: "skip" } as ResolvedOwnerConfig["stages"],
+    });
+    const fmtSkipped = await solidityTarget.typecheck({
+      root,
+      ownerDir: contractsDir,
+      dirPrefix: "contracts",
+      owner: skipLintOwner,
+      memory: makeMemory(root),
+    });
+    expect(fmtSkipped?.ok, fmtSkipped?.detail).toBe(true);
+
+    // Fake kontrol & halmos binaries on PATH to verify kontrol prove + nightly mode
+    const fakeBinDir = path.join(root, "fake-bin");
+    fs.mkdirSync(fakeBinDir, { recursive: true });
+    const kontrolLog = path.join(root, "kontrol-args.txt");
+    const halmosLog = path.join(root, "halmos-args.txt");
+    fs.writeFileSync(
+      path.join(fakeBinDir, "kontrol"),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "kontrol 1.0.0"; exit 0; fi\nprintf '%s' "$*" > "${kontrolLog}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    fs.writeFileSync(
+      path.join(fakeBinDir, "halmos"),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "halmos 0.2.0"; exit 0; fi\nprintf '%s' "$*" > "${halmosLog}"\necho "[PASS] check_ok() (paths: 1)"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    fs.writeFileSync(
+      path.join(contractsDir, "test", "Check.halmos.t.sol"),
+      "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\ncontract Check {\n    function check_ok() public pure {}\n}\n",
+      "utf8",
+    );
+
+    const prevPath = process.env.PATH ?? "";
+    const prevNightly = process.env.VIBESTACK_NIGHTLY;
+    try {
+      process.env.PATH = `${fakeBinDir}${path.delimiter}${prevPath}`;
+      delete process.env.VIBESTACK_NIGHTLY;
+
+      const kontrolRes = await solidityTarget.verify?.({
+        root,
+        ownerDir: contractsDir,
+        dirPrefix: "contracts",
+        owner: makeSolidityOwnerConfig({ stages: { types: "forge", tests: "forge", explore: "skip", verify: "kontrol" } }),
+        specs: [],
+        models: new Map(),
+        memory: makeMemory(root),
+        mode: "nightly",
+      } as Parameters<NonNullable<typeof solidityTarget.verify>>[0]);
+      expect(kontrolRes?.ok, kontrolRes?.detail).toBe(true);
+      expect(kontrolRes?.summary).toContain("Kontrol");
+      expect(fs.readFileSync(kontrolLog, "utf8")).toContain("prove --max-depth 1000");
+
+      const halmosNightly = await solidityTarget.verify?.({
+        root,
+        ownerDir: contractsDir,
+        dirPrefix: "contracts",
+        owner: makeSolidityOwnerConfig({ stages: { types: "forge", tests: "forge", explore: "skip", verify: "halmos" } }),
+        specs: [],
+        models: new Map(),
+        memory: makeMemory(root),
+        mode: "nightly",
+      } as Parameters<NonNullable<typeof solidityTarget.verify>>[0]);
+      expect(halmosNightly?.ok, halmosNightly?.detail).toBe(true);
+      expect(fs.readFileSync(halmosLog, "utf8")).toContain("--loop 4");
+    } finally {
+      process.env.PATH = prevPath;
+      if (prevNightly !== undefined) process.env.VIBESTACK_NIGHTLY = prevNightly;
+    }
+  });
 });
