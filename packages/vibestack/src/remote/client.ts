@@ -847,8 +847,8 @@ function explain(record: RunRecord) {
     const key = `remote.${record.script ? `commands.${record.script}.` : ""}memoryGb`;
     // A limit the box capped, or one near the box's size, cannot be raised: the box is the constraint.
     if (record.requestedBytes > record.limitBytes || record.limitBytes >= 0.85 * record.boxMemoryBytes) {
-      note(`out of memory: the box (${gb(record.boxMemoryBytes)} GB) is too small for ${command}, which asked for ${gb(record.requestedBytes)} GB. ` +
-        `Raise the boat plan for a larger box, or set a smaller ${key} in vibestack.json.`);
+      note(`out of memory: ${command} used all ${gb(record.limitBytes)} GB a run may have on this box (${gb(record.boxMemoryBytes)} GB). ` +
+        `Run fewer of its tasks at once (TURBO_CONCURRENCY in remote.env, test workers), or set a smaller ${key} in vibestack.json so it waits for room.`);
     } else {
       note(`out of memory: ${command} hit its ${gb(record.limitBytes)} GB limit (box has ${gb(record.boxMemoryBytes)} GB). Raise ${key} in vibestack.json.`);
     }
