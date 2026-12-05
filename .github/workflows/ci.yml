@@ -24,6 +24,9 @@ jobs:
     needs: vibestack-precompute-simulations
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    container: &ci-container
+      image: ghcr.io/lalalune/vibestack-ci:latest
+      options: --shm-size=2g
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -619,6 +622,7 @@ jobs:
   vibestack-example-selftests:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    container: *ci-container
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -635,6 +639,7 @@ jobs:
   vibestack-fixture-selftests:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    container: *ci-container
     timeout-minutes: 45
     strategy:
       fail-fast: false

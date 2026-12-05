@@ -199,6 +199,11 @@ runs:
         LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
         KEY_PREFIX: ${{ steps.resolve-options.outputs.key-prefix }}
       run: |
+        if [[ $PREINSTALLED_PNPM == true && $RUNNER_OS == Linux && -z ${npm_config_store_dir:-} ]]; then
+          default_store=/home/runner/setup-pnpm/node_modules/.bin/store/v10
+          echo "npm_config_store_dir=$default_store" >> "$GITHUB_ENV"
+          export npm_config_store_dir="$default_store"
+        fi
         store=$(pnpm store path --silent) || exit 0
         if [[ $PREINSTALLED_PNPM != true ]]; then
           [[ $PNPM_SETUP_DIR == /* && ${store#"$PNPM_SETUP_DIR"/node_modules/.bin/store/v} =~ ^[0-9]+$ ]] || exit 0
@@ -561,6 +566,11 @@ runs:
         if [[ -n ${PLAYWRIGHT_BROWSERS_PATH:-} && -d $PLAYWRIGHT_BROWSERS_PATH ]]; then
           if compgen -G "$PLAYWRIGHT_BROWSERS_PATH/chromium-*" >/dev/null && compgen -G "$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-*" >/dev/null; then
             echo "preinstalled=true" >> "$GITHUB_OUTPUT"
+            pw_default_cache="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
+            if [[ -n ${HOME:-} && ! -e $pw_default_cache ]]; then
+              mkdir -p "$(dirname "$pw_default_cache")"
+              ln -s "$PLAYWRIGHT_BROWSERS_PATH" "$pw_default_cache"
+            fi
           fi
         fi
     - id: playwright-cache
