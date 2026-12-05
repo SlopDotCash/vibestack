@@ -151,6 +151,36 @@
         "VIBESTACK_QUINT_EVALUATOR"
       ]
     },
+    "vibestack#test:1": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/template/packages/design-system/tokens.json",
+        "$TURBO_ROOT$/template/packages/design-system/design.md",
+        "$TURBO_ROOT$/.cache/toolchain.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "vibestack#test:2": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/template/packages/design-system/tokens.json",
+        "$TURBO_ROOT$/template/packages/design-system/design.md",
+        "$TURBO_ROOT$/.cache/toolchain.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
     "create-vibestack#build": {
       "dependsOn": [
         "^build"

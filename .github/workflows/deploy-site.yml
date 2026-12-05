@@ -119,7 +119,7 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN secret is required to deploy vibestack.fun."
             exit 1
           fi
-          pnpm --package=wrangler@4.54.0 dlx wrangler pages deploy dist \
+          pnpm exec wrangler pages deploy dist \
             --project-name=vibestack-fun \
             --branch="$DEPLOY_BRANCH" \
             --commit-hash="$GITHUB_SHA" \

@@ -1403,15 +1403,17 @@ export function otherToolBuild(): { scripts: Set<string>; digest: () => string |
     if (entries.some((entry) => !entry.isDirectory() && !entry.isFile())) return undefined;
     const hash = createHash("sha256");
     for (const file of entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name)).sort()) {
-      hash.update(`${path.relative(dir, file).split(path.sep).join("/")}\0${fileDigest(file)}\0`);
+      const rel = path.relative(dir, file).split(path.sep).join("/");
+      if (/^(?:remote|qa|emulate)\//.test(rel)) continue;
+      hash.update(`${rel}\0${fileDigest(file)}\0`);
     }
     return hash.digest("hex");
   };
   return { scripts, digest };
 }
 
-/** The code of every tool, which such a page reads. */
-export const toolsCode = () => code([...tools.keys()]);
+/** The code of every tool, which such a page reads (excluding standalone CLI-only subtrees remote, qa, emulate). */
+export const toolsCode = () => code([...tools.keys()].filter((f) => !/^(?:remote|qa|emulate)[\\/]/.test(f)));
 /** The scripts that run when these do. */
 const closure = (...roots: string[]) => {
   const reached = new Set(roots.map((f) => f + ext));

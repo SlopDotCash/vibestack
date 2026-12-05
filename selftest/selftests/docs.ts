@@ -191,12 +191,28 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       exampleDirs.map((name) => [name, [`selftest:examples:${name}`]]));
     assert.deepEqual(toolTitles.map((title) => [title, ranBy(toolSource, title)]),
       toolTitles.map((title) => [title, [inShards[title] ?? "selftest:tools:rest"]]));
-    const jobs = [...read(".github/workflows/ci.yml").matchAll(/^ +tasks: (.+)$(?:\n +filter: '?([^'\n]+)'?$)?/gm)]
-      .flatMap(([, tasks, filter]) => tasks.split(" ").map((task) => ({ task, filter })));
-    const splitOnce = (filters: (string | undefined)[]) => filters.length === 1
-      || filters.length === 2 && filters.every(Boolean) && filters.some((filter) => filters.includes(`!${filter}`));
+    const jobs = [...read(".github/workflows/ci.yml").matchAll(/^ +tasks: (.+)$(?:\n +filter: '?([^'\n]+)'?$)?(?:\n +shard: (\d+\/\d+)$)?/gm)]
+      .flatMap(([, tasks, filter, shard]) => tasks.split(" ").map((task) => ({ task, filter, shard })));
+    const validShards = (shards: (string | undefined)[]) => {
+      if (shards.length === 1 && !shards[0]) return true;
+      const total = Number(shards[0]?.split("/")[1]);
+      return total === shards.length && shards.every((s) => s !== undefined)
+        && new Set(shards).size === total && shards.every((s) => s!.endsWith(`/${total}`) && Number(s!.split("/")[0]) >= 1 && Number(s!.split("/")[0]) <= total);
+    };
+    const splitOnce = (entries: { filter: string | undefined; shard: string | undefined }[]) => {
+      const byFilter = new Map<string | undefined, (string | undefined)[]>();
+      for (const { filter, shard } of entries) {
+        const list = byFilter.get(filter) ?? [];
+        list.push(shard);
+        byFilter.set(filter, list);
+      }
+      if (![...byFilter.values()].every((group) => validShards(group))) return false;
+      const filters = [...byFilter.keys()];
+      return filters.length === 1
+        || filters.length === 2 && filters.every(Boolean) && filters.some((filter) => filters.includes(`!${filter}`));
+    };
     assert.deepEqual([...new Set(jobs.map(({ task }) => task))].sort(), listed("verify").sort(), "CI's jobs run the tasks of pnpm verify between them");
-    assert.deepEqual(jobs.filter(({ task }) => !splitOnce(jobs.filter((job) => job.task === task).map(({ filter }) => filter))), [],
+    assert.deepEqual(jobs.filter(({ task }) => !splitOnce(jobs.filter((job) => job.task === task))), [],
       "each task of verify runs in one job of CI, or in two whose filters split the packages between them");
     const release = read(".github/workflows/release.yml");
     assert.match(release, /^ +- run: pnpm selftest --only(?: --concurrency=\d+)?$/m);
@@ -225,8 +241,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const ci = parseDocument(read(".github/workflows/ci.yml"));
     const retirement = parseDocument(read(".github/workflows/retire-merged-pr.yml"));
     const ciBranches = ci.getIn(["on", "pull_request", "branches"]);
-    const retirementBranches = retirement.getIn(["on", "pull_request_target", "branches"]);
-    const retirementEvents = retirement.getIn(["on", "pull_request_target", "types"]);
+    const retirementBranches = retirement.getIn(["on", "pull_request", "branches"]);
+    const retirementEvents = retirement.getIn(["on", "pull_request", "types"]);
     assert.ok(isSeq(ciBranches) && ciBranches.items.length > 0, "CI declares its pull request branches");
     assert.ok(isSeq(retirementBranches), "retirement declares its pull request branches");
     assert.ok(isSeq(retirementEvents), "retirement declares its pull request events");
