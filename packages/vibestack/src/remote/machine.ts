@@ -155,8 +155,11 @@ export function readProject(root: string): RemoteProject | null {
   return null;
 }
 
-export function readProjectLayers(worktree: Pick<Worktree, "path" | "commonDir">): RemoteProject[] {
-  return resolveProjectLayers(worktree.path, readMarker(worktree)?.project, readProject(worktree.path));
+export function readProjectLayers(
+  worktree: Pick<Worktree, "path" | "commonDir">,
+  defaultProvision?: (root: string) => readonly string[],
+): RemoteProject[] {
+  return resolveProjectLayers(worktree.path, readMarker(worktree)?.project, readProject(worktree.path), defaultProvision);
 }
 
 const TURBO_CACHE = ".config/vibestack/turbo-cache.json";

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { RemoteProject } from "./project.ts";
+import type { CommandOverride, RemoteProject } from "./project.ts";
 
 export type TargetPresetId = "node" | "rust" | "python" | "foundry" | "solana";
 
@@ -149,8 +149,12 @@ export function resolveProjectLayers(
   root: string,
   fallback?: RemoteProject | null,
   committed?: RemoteProject | null,
+  defaultProvision?: (root: string) => readonly string[],
 ): RemoteProject[] {
   const preset = detectTargetPresets(root);
+  if (defaultProvision && fallback?.provision === undefined && committed?.provision === undefined) {
+    preset.provision = dedupConcat([preset.provision, defaultProvision(root)]);
+  }
   return [
     ...(Object.keys(preset).length > 0 ? [preset] : []),
     ...(fallback ? [fallback] : []),

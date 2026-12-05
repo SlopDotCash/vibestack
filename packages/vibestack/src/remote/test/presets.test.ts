@@ -148,6 +148,28 @@ describe("detectTargetPresets & remote layering", () => {
     expect(needs.envValues).toEqual({ RUSTC_WRAPPER: "sccache", CARGO_INCREMENTAL: "0" });
   });
 
+  it("adds normal doctor provisioning to a hybrid unless either project layer declares its own", () => {
+    const root = makeTempDir("vs-preset-hybrid-provision-");
+    writeFiles(root, { "package.json": "{}", "Cargo.toml": "[workspace]\n" });
+    const worktree = { path: root, commonDir: root };
+    const doctor = "pnpm exec vibestack doctor --install";
+    const defaults = (project: string) => {
+      expect(project).toBe(root);
+      return [doctor];
+    };
+    const implicit = requirementsFor(readProjectLayers(worktree, defaults), "check");
+    expect(implicit.provision).toEqual(["which sccache || cargo install sccache --locked", doctor]);
+
+    const failIfDefaultRead = () => { throw new Error("the explicit provision should override the fallback"); };
+    writeFiles(root, { "vibestack-remote.json": JSON.stringify({ project: { provision: ["install-from-marker"] } }) });
+    const marker = requirementsFor(readProjectLayers(worktree, failIfDefaultRead), "check");
+    expect(marker.provision).toEqual(["install-from-marker"]);
+
+    writeFiles(root, { "vibestack.json": JSON.stringify({ remote: { provision: [] } }) });
+    const checkedOut = requirementsFor(readProjectLayers(worktree, failIfDefaultRead), "check");
+    expect(checkedOut.provision).toEqual([]);
+  });
+
   it("routes polyglot tools through vsr remotely while keeping vibestack device local", () => {
     const needs = (script: string | null): Requirements => requirementsFor([], script);
     expect(route("vsr", ["cargo", "test"], needs)).toEqual({ where: "remote", argv: ["cargo", "test"], script: "cargo" });

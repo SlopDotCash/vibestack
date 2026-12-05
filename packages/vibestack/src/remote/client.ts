@@ -975,9 +975,8 @@ function sweepLater() {
 }
 
 export async function runRemote(inv: Invocation): Promise<number> {
-  const layers = readProjectLayers(inv.worktree);
-  const named = requirementsFor(layers, inv.script);
-  const needs = layers.some((layer) => layer.provision) ? named : { ...named, provision: defaultProvision(inv.worktree.path) };
+  const layers = readProjectLayers(inv.worktree, defaultProvision);
+  const needs = requirementsFor(layers, inv.script);
   const indexFile = indexFileOf(inv.worktree);
   // `needs.include` only: outputs are never sent, they only come back.
   const [snap, acquired, upstream] = await Promise.all([
