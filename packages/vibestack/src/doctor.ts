@@ -551,6 +551,7 @@ interface ActiveTargetContext {
   readonly verifyModesByTarget: ReadonlyMap<TargetLang, ReadonlySet<VerifyStageMode>>;
   readonly hasWebOwner: boolean;
   readonly hasNodeProject: boolean;
+  readonly pythonUsesTy: boolean;
 }
 
 const WEB_LANGS = new Set<TargetLang>(["vibelang", "ts"]);
@@ -593,17 +594,26 @@ function resolveActiveTargetContext(root: string): ActiveTargetContext {
   const ownerConfigs = config ? Object.values(config.spec.ownerConfigs) : [];
   const rawDefaultLang = readRawDefaultLang(resolvedRoot);
   let hasWebOwner: boolean;
+  let pythonUsesTy = false;
 
   if (ownerConfigs.length > 0) {
     for (const owner of ownerConfigs) {
       const absDir = owner.dir ? path.join(resolvedRoot, owner.dir) : resolvedRoot;
       for (const lang of owner.targets) addTarget(lang, absDir, owner.stages.verify);
+      if (owner.targets.includes("python") && owner.stages.types === "ty") pythonUsesTy = true;
     }
     if (rawDefaultLang && !targetsSet.has(rawDefaultLang)) {
       addTarget(rawDefaultLang, resolvedRoot, config?.rootOwner.stages.verify ?? "none");
     }
-    hasWebOwner = ownerConfigs.some((owner) =>
-      (WEB_LANGS.has(owner.lang) || owner.targets.some((lang) => WEB_LANGS.has(lang))) && owner.stages.explore !== "skip");
+    if (config?.rootOwner.targets.includes("python") && config.rootOwner.stages.types === "ty") pythonUsesTy = true;
+    const rootExploreActive = Boolean(config?.explore?.command || config?.explore?.url)
+      && config?.rootOwner.stages.explore !== "skip";
+    hasWebOwner = rootExploreActive || ownerConfigs.some((owner) =>
+      owner.stages.explore !== "skip"
+      && (WEB_LANGS.has(owner.lang)
+        || owner.targets.some((lang) => WEB_LANGS.has(lang))
+        || Boolean(owner.explore?.command || owner.explore?.url)
+        || owner.stages.explore === "auto"));
   } else {
     let rootLang: TargetLang;
     if (rawDefaultLang) {
@@ -616,12 +626,21 @@ function resolveActiveTargetContext(root: string): ActiveTargetContext {
       rootLang = config?.defaults.lang ?? "vibelang";
     }
     addTarget(rootLang, resolvedRoot, config?.rootOwner.stages.verify ?? "none");
-    hasWebOwner = WEB_LANGS.has(rootLang) && config?.rootOwner.stages.explore !== "skip";
+    if (rootLang === "python" && config?.rootOwner.stages.types === "ty") pythonUsesTy = true;
+    const hasConfiguredExplore = Boolean(
+      config?.explore?.command
+      || config?.explore?.url
+      || config?.rootOwner.explore?.command
+      || config?.rootOwner.explore?.url,
+    );
+    hasWebOwner = WEB_LANGS.has(rootLang)
+      ? config?.rootOwner.stages.explore !== "skip"
+      : (hasConfiguredExplore || config?.defaults.lang === rootLang) && config?.rootOwner.stages.explore !== "skip";
   }
 
   const targets = [...targetsSet];
   const hasNodeProject = hasPackageJson || hasWorkspaceYaml || targets.some((lang) => WEB_LANGS.has(lang));
-  return { targets, dirsByTarget, verifyModesByTarget, hasWebOwner, hasNodeProject };
+  return { targets, dirsByTarget, verifyModesByTarget, hasWebOwner, hasNodeProject, pythonUsesTy };
 }
 
 export function projectNeedsChromium(root: string): boolean {
@@ -713,7 +732,7 @@ function buildTargetProbes(
       const hasUv = Boolean(findBinary("uv", pythonDirs));
       add({ name: "uv", bin: "uv", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: "uv not found (install from https://docs.astral.sh/uv/)" });
       add({ name: "python3", bin: "python3", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: hasUv ? "warn" : "fail", missingDetail: "python3 not found on PATH (install Python 3.12+ or manage via uv)" });
-      add({ name: "ruff", bin: "ruff", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: "ruff not found (install via `uv tool install ruff`)" });
+      add({ name: "ruff", bin: "ruff", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: "ruff not found (lint & format; install via `uv tool install ruff`)" });
       add({ name: "pyright", bin: "pyright", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: "pyright not found (install via `uv tool install pyright`)" });
     } else if (target === "solidity") {
       const verifyModes = ctx.verifyModesByTarget.get("solidity");
@@ -815,6 +834,26 @@ export async function checkPolyglotToolchainExtras(root: string, options: Target
       });
     }
 
+    const rustfmtBin = findBinary("rustfmt", cargoDirs);
+    const rustfmtVersion = cargoBin
+      ? await readVersion(cargoBin, ["fmt", "--version"], resolvedRoot)
+      : rustfmtBin
+        ? await readVersion(rustfmtBin, ["--version"], resolvedRoot)
+        : undefined;
+    if (rustfmtVersion) {
+      checks.push({
+        name: "rustfmt",
+        status: "ok",
+        detail: `${rustfmtVersion} (${rustfmtBin ?? cargoBin})`,
+      });
+    } else {
+      checks.push({
+        name: "rustfmt",
+        status: "warn",
+        detail: "rustfmt not found (optional formatter check; install via `rustup component add rustfmt`)",
+      });
+    }
+
     const nextestBin = findBinary("cargo-nextest", cargoDirs);
     if (nextestBin) {
       const nextestVer = await readVersion(nextestBin, ["--version"], resolvedRoot);
@@ -833,6 +872,28 @@ export async function checkPolyglotToolchainExtras(root: string, options: Target
   }
 
   if (ctx.targets.includes("python")) {
+    const pyBinDirs = [
+      ...(ctx.dirsByTarget.get("python") ?? []).map((dir) => path.join(dir, ".venv", "bin")),
+      path.join(resolvedRoot, ".venv", "bin"),
+      path.join(home, ".local", "bin"),
+      path.join(home, ".cargo", "bin"),
+    ];
+    const tyBin = findBinary("ty", pyBinDirs);
+    if (tyBin) {
+      const tyVer = await readVersion(tyBin, ["--version"], resolvedRoot);
+      checks.push({
+        name: "ty",
+        status: "ok",
+        detail: tyVer ? `${tyVer} (${tyBin})` : tyBin,
+      });
+    } else {
+      checks.push({
+        name: "ty",
+        status: ctx.pythonUsesTy ? "fail" : "warn",
+        detail: 'ty not found (optional fast Rust typechecker for stages.types="ty"; install via `uv tool install ty`)',
+      });
+    }
+
     const pyDirs = new Set<string>([...(ctx.dirsByTarget.get("python") ?? []), resolvedRoot]);
     for (const dir of [...pyDirs].sort()) {
       const pyproject = path.join(dir, "pyproject.toml");

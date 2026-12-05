@@ -377,7 +377,24 @@ export function mirrorGen(
   written.add(path.join(output, SIMULATIONS));
   written.add(path.join(output, "gen", "proof"));
   const from = path.join(output, "gen");
-  sweepTree(from, written, wrote);
+  const rootOwnerCfg = scope ? undefined : ownerConfigFor(root, "");
+  if (rootOwnerCfg && !isPureTsFamilyOwner(rootOwnerCfg)) {
+    if (fs.existsSync(from)) {
+      const keepTs = isTsFamilyOwner(rootOwnerCfg);
+      for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const isRootManaged = entry.name.endsWith(".qnt")
+          || (!keepTs && (entry.name.endsWith(".ts") || entry.name.endsWith(".vibe") || entry.name === "package.json"));
+        if (!isRootManaged) continue;
+        const full = path.join(from, entry.name);
+        if (written.has(full)) continue;
+        fs.rmSync(full, { force: true });
+        wrote.push(full);
+      }
+    }
+  } else {
+    sweepTree(from, written, wrote);
+  }
   const byName = new Map(specs.map((s) => [s.name, s]));
   const rootsByOwner = new Map<string, string[]>();
   for (const dir of scope ? [scope.ownerDir] : codeDirs(root).filter(Boolean)) rootsByOwner.set(dir, []);
@@ -456,6 +473,10 @@ export async function emitTargetOwners(
     const genWritten = new Set<string>();
     const ownerRootWritten = new Set<string>();
     const ownerRootGenDirs = new Set<string>();
+    if (ownerCfg.targets.includes("python")) {
+      const pycache = path.join(to, "__pycache__");
+      if (fs.existsSync(pycache)) genWritten.add(pycache);
+    }
     if (dir === "") {
       genWritten.add(path.join(root, SIMULATIONS));
       genWritten.add(path.join(root, "gen", "proof"));

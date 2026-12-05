@@ -4,16 +4,22 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { loadConfig, ownerConfigFor, validateOwnerDir } from "../../config.ts";
-import { resolveExplorePlan } from "../../explore.ts";
-import { CHECK_MANIFEST_VERSION, GEN_MANIFEST_VERSION, genManifestInputs, writeGenManifest } from "../../gen-fast.ts";
+import { isExploreExcludedPath, nonTsExploreInputs, resolveExplorePlan } from "../../explore.ts";
+import { CHECK_MANIFEST_VERSION, GEN_MANIFEST_VERSION, genManifestInputs, writeCheckManifest, writeGenManifest } from "../../gen-fast.ts";
 import type { Model } from "../../gen.ts";
 import type { Held } from "../../kinds.ts";
 import type { Spec } from "../../parse.ts";
-import { nextStep } from "../../pipeline.ts";
+import { nextStep, runOwnerTestsStages, runOwnerVerifyStages } from "../../pipeline.ts";
 import { emitTargetOwners, mirrorGen, publishGen } from "../../units.ts";
-import { codeDirs, owner, servedAt } from "../../util.ts";
-import { getTarget, registerTarget, type EmitContext, type TargetBackend } from "../index.ts";
-import { clearToolVersionCache, computeOwnerFingerprint, probeToolVersion } from "../shared.ts";
+import { codeDirs, owner, packageCode, servedAt } from "../../util.ts";
+import { getTarget, registerTarget, type EmitContext, type TargetBackend, type VerifyRequest } from "../index.ts";
+import {
+  clearToolVersionCache,
+  computeOwnerFingerprint,
+  parseCargoRunCommand,
+  probeToolVersion,
+  resolveCargoTargetExecutable,
+} from "../shared.ts";
 import { createTempTracker, writeTestFiles } from "./_helpers.ts";
 
 const temps = createTempTracker();
@@ -397,5 +403,331 @@ describe("non-Node explore config and launch plan + parameterized nextStep", () 
     expect(msg).toContain("generated Rust code");
     expect(msg).toContain("`vibestack check`");
     expect(msg).not.toContain("pnpm check");
+  });
+});
+
+describe("mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution", () => {
+  it("preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests", async () => {
+    const priorRust = getTarget("rust");
+    let emitVersion = 1;
+    const mockRust: TargetBackend = {
+      ...(priorRust!),
+      emitOwner() {
+        const files = [
+          { path: "Cargo.toml", content: '[package]\nname = "demo_gen"\nversion = "0.1.0"\n' },
+          { path: "src/lib.rs", content: `pub const V: u32 = ${emitVersion};\n` },
+        ];
+        if (emitVersion === 1) {
+          files.push({ path: "src/orphan.rs", content: "pub fn old() {}\n" });
+        }
+        return { files };
+      },
+    };
+    registerTarget(mockRust);
+    try {
+      const root = makeProject({
+        "vibestack.json": JSON.stringify({ defaults: { lang: "rust" } }),
+        "Cargo.toml": '[workspace]\nmembers = ["gen", "crates/app"]\n',
+        "spec/index.md": "# Game\n",
+        "crates/app/Cargo.toml": '[package]\nname = "app"\n',
+        "crates/app/src/lib.rs": "pub fn run() {}\n",
+      });
+      const spec = {
+        name: "game",
+        file: "spec/index.md",
+        imports: [],
+        kinds: [],
+        instances: [],
+        rules: [],
+        stories: [],
+        qnt: "",
+        held: "",
+        tangled: "",
+        builtins: [],
+      } as unknown as Spec;
+      const model = {
+        name: "game",
+        source: "spec/index.md",
+        ts: "export const initial = { n: 0 };\n",
+        transitions: [],
+        exports: { types: [], values: [] },
+      } as unknown as Model;
+      const models = new Map<string, Model>([["game", model]]);
+      const staged = stagedCounterGen(root, [["gen/game.qnt", "module game {}\n"]]);
+
+      publishGen(root, staged, false);
+      mirrorGen(root, [spec], undefined, staged, models);
+      await emitTargetOwners(root, [spec], models);
+
+      const cargoPath = path.join(root, "gen/Cargo.toml");
+      const libPath = path.join(root, "gen/src/lib.rs");
+      const orphanPath = path.join(root, "gen/src/orphan.rs");
+      expect(fs.existsSync(cargoPath)).toBe(true);
+      expect(fs.existsSync(orphanPath)).toBe(true);
+      const stat1Cargo = fs.statSync(cargoPath, { bigint: true });
+      const stat1Lib = fs.statSync(libPath, { bigint: true });
+
+      const checkStartedAtMs = Date.now();
+      publishGen(root, staged, false);
+      mirrorGen(root, [spec], undefined, staged, models);
+      expect(fs.existsSync(cargoPath)).toBe(true);
+      const wrote2 = await emitTargetOwners(root, [spec], models);
+      expect(wrote2).toEqual([]);
+      expect(fs.statSync(cargoPath, { bigint: true }).ino).toBe(stat1Cargo.ino);
+      expect(fs.statSync(libPath, { bigint: true }).ino).toBe(stat1Lib.ino);
+
+      const cfg = loadConfig(root);
+      const pastSourceMs = checkStartedAtMs + 5_000;
+      fs.writeFileSync(libPath, `pub const V: u32 = ${emitVersion};\n`);
+      writeCheckManifest(
+        root,
+        [""],
+        cfg.spec,
+        [],
+        [{ ok: true, stage: "model", summary: "ok", detail: "" }],
+        "done",
+        pastSourceMs - 6_000 < Date.now() ? Date.now() + 1_000 : pastSourceMs,
+        [],
+        false,
+      );
+      const manifestPath = path.join(root, ".spec-cache/check-manifest.json");
+      expect(fs.existsSync(manifestPath)).toBe(true);
+      const saved = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { toolStamps: [string, string][] };
+      expect(saved.toolStamps.some(([k]) => k === "dir:targets")).toBe(true);
+      expect(saved.toolStamps.some(([k]) => k === "dir:qa")).toBe(true);
+      expect(saved.toolStamps.some(([k]) => k === "dir:emulate")).toBe(true);
+      expect(saved.toolStamps.some(([k]) => k === "dir:proof")).toBe(true);
+
+      emitVersion = 2;
+      publishGen(root, staged, false);
+      mirrorGen(root, [spec], undefined, staged, models);
+      await emitTargetOwners(root, [spec], models);
+      expect(fs.existsSync(orphanPath)).toBe(false);
+      expect(fs.readFileSync(libPath, "utf8")).toContain("V: u32 = 2");
+    } finally {
+      if (priorRust) registerTarget(priorRust);
+    }
+  });
+
+  it("walks Cargo workspace member crates in packageCode while skipping unrelated nested packages", () => {
+    const root = makeProject({
+      "Cargo.toml": '[workspace]\nmembers = ["gen", "crates/vaultbound", "tools/*"]\nexclude = ["crates/ignored"]\n',
+      "crates/vaultbound/Cargo.toml": '[package]\nname = "vaultbound"\n',
+      "crates/vaultbound/src/lib.rs": "pub fn play() {}\n",
+      "crates/vaultbound/tests/gameplay.rs": "fn test_play() {}\n",
+      "tools/cli/Cargo.toml": '[package]\nname = "cli"\n',
+      "tools/cli/src/main.rs": "fn main() {}\n",
+      "crates/ignored/Cargo.toml": '[package]\nname = "ignored"\n',
+      "crates/ignored/src/lib.rs": "pub fn skip_me() {}\n",
+      "unrelated-web/package.json": JSON.stringify({ name: "unrelated" }),
+      "unrelated-web/src/index.ts": "export const x = 1;\n",
+      "gen/src/lib.rs": "pub fn generated() {}\n",
+    });
+
+    const files = packageCode(root);
+    expect(files).toContain("crates/vaultbound/src/lib.rs");
+    expect(files).toContain("crates/vaultbound/tests/gameplay.rs");
+    expect(files).toContain("tools/cli/src/main.rs");
+    expect(files.some((f) => f.startsWith("crates/ignored/"))).toBe(false);
+    expect(files.some((f) => f.startsWith("unrelated-web/"))).toBe(false);
+    expect(files.some((f) => f.startsWith("gen/"))).toBe(false);
+  });
+
+  it("persists probeToolVersion on disk keyed by binary stat across clearToolVersionCache", async () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({ defaults: { lang: "python" } }),
+      "counter.txt": "0",
+    });
+    const probeScript = path.join(root, "probe.mjs");
+    const counterPath = path.join(root, "counter.txt");
+    fs.writeFileSync(
+      probeScript,
+      `import fs from "node:fs";
+const n = Number(fs.readFileSync(${JSON.stringify(counterPath)}, "utf8")) + 1;
+fs.writeFileSync(${JSON.stringify(counterPath)}, String(n));
+console.log("pyright 1.1.400");
+`,
+    );
+
+    const first = await probeToolVersion(process.execPath, [probeScript], root);
+    expect(first).toBe("pyright 1.1.400");
+    expect(fs.readFileSync(counterPath, "utf8")).toBe("1");
+    expect(fs.existsSync(path.join(root, ".spec-cache/tool-versions.json"))).toBe(true);
+
+    clearToolVersionCache();
+    const second = await probeToolVersion(process.execPath, [probeScript], root);
+    expect(second).toBe("pyright 1.1.400");
+    expect(fs.readFileSync(counterPath, "utf8")).toBe("1");
+  });
+
+  it("excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec", () => {
+    expect(isExploreExcludedPath("crates/vaultbound/tests/gameplay.rs")).toBe(true);
+    expect(isExploreExcludedPath("tests/integration.rs")).toBe(true);
+    expect(isExploreExcludedPath("crates/vaultbound/src/bin/driver.rs")).toBe(true);
+    expect(isExploreExcludedPath("tests/test_engine.py")).toBe(true);
+    expect(isExploreExcludedPath("tests/drivers/model.py")).toBe(true);
+    expect(isExploreExcludedPath("src/foo.test.ts")).toBe(true);
+    expect(isExploreExcludedPath("crates/vaultbound/src/server.rs")).toBe(false);
+    expect(isExploreExcludedPath("src/mini_llm/server.py")).toBe(false);
+
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({
+        defaults: { lang: "rust" },
+        explore: { command: "cargo run --quiet -p app --bin app -- serve", page: "static/index.html", spec: "tests/bombadil.ts" },
+      }),
+      "Cargo.toml": '[workspace]\nmembers = ["crates/app"]\n',
+      "crates/app/Cargo.toml": '[package]\nname = "app"\n',
+      "crates/app/src/server.rs": "pub fn serve() {}\n",
+      "crates/app/src/bin/driver.rs": "fn main() {}\n",
+      "crates/app/tests/gameplay.rs": "fn test_one() {}\n",
+      "static/index.html": "<!doctype html><title>App</title>\n",
+      "tests/bombadil.ts": "export const ok = true;\n",
+    });
+
+    const plan = resolveExplorePlan(root, root)!;
+    const fp1 = nonTsExploreInputs(root, plan, "normal");
+    expect(fp1).toBeDefined();
+
+    fs.writeFileSync(path.join(root, "crates/app/tests/gameplay.rs"), "fn test_one() { assert!(true); }\n");
+    fs.writeFileSync(path.join(root, "crates/app/src/bin/driver.rs"), "fn main() { println!(\"hi\"); }\n");
+    expect(nonTsExploreInputs(root, plan, "normal")).toBe(fp1);
+
+    fs.writeFileSync(path.join(root, "crates/app/src/server.rs"), "pub fn serve() { let _ = 1; }\n");
+    const fp2 = nonTsExploreInputs(root, plan, "normal");
+    expect(fp2).not.toBe(fp1);
+
+    fs.writeFileSync(path.join(root, "tests/bombadil.ts"), "export const ok = false;\n");
+    expect(nonTsExploreInputs(root, plan, "normal")).not.toBe(fp2);
+  });
+
+  it("parses cargo run --bin commands and resolves CARGO_TARGET_DIR binary paths cleanly", () => {
+    const parsed = parseCargoRunCommand("cargo run --quiet -p vaultbound --bin driver -- --port 0");
+    expect(parsed).toEqual({
+      binName: "driver",
+      buildArgs: ["-p", "vaultbound", "--bin", "driver"],
+      binArgs: ["--port", "0"],
+      release: false,
+    });
+    expect(parseCargoRunCommand("cargo run --example demo")).toBeUndefined();
+    expect(parseCargoRunCommand("cargo run --bin app && echo hi")).toBeUndefined();
+
+    const root = makeProject({
+      "Cargo.toml": '[workspace]\nmembers = ["crates/app"]\n',
+    });
+    const ext = process.platform === "win32" ? ".exe" : "";
+    expect(resolveCargoTargetExecutable(parsed!, root, {})).toBe(path.join(root, "target", "debug", `driver${ext}`));
+    expect(resolveCargoTargetExecutable(parsed!, root, { CARGO_TARGET_DIR: "custom-target" })).toBe(
+      path.join(root, "custom-target", "debug", `driver${ext}`),
+    );
+  });
+
+  it("accepts ty, basedpyright, mypy, and stages.format in config and executes testCommand, verifyCommand, and --nightly mode", async () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({
+        defaults: { lang: "python" },
+        stages: { types: "ty", format: "skip" },
+        spec: {
+          owners: {
+            ios: {
+              dir: "ios",
+              lang: "swift",
+              stages: { tests: "custom", verify: "custom" },
+              testCommand: `${JSON.stringify(process.execPath)} -e "process.exit(0)"`,
+              verifyCommand: `${JSON.stringify(process.execPath)} -e "if (process.env.VIBESTACK_NIGHTLY !== '1') process.exit(2)"`,
+            },
+          },
+        },
+      }),
+      "pyproject.toml": '[project]\nname = "demo"\n',
+      "ios/Package.swift": "// swift\n",
+      "ios/Sources/App.swift": "let x = 1\n",
+    });
+
+    const cfg = loadConfig(root);
+    expect(cfg.rootOwner.stages.types).toBe("ty");
+    expect(cfg.rootOwner.stages.format).toBe("skip");
+    const iosCfg = ownerConfigFor(root, "ios/");
+    expect(iosCfg.stages.tests).toBe("custom");
+    expect(iosCfg.stages.verify).toBe("custom");
+
+    const ownerConfigs = new Map([["ios/", iosCfg]]);
+    const memory = { root, fresh: true, used: new Set<string>() };
+    const testResults: { ok: boolean; stage: string; summary: string }[] = [];
+    await runOwnerTestsStages({
+      root,
+      config: cfg,
+      dirs: ["ios/"],
+      ownerConfigs,
+      specs: [],
+      memory,
+      mode: "normal",
+      manifestExtraFiles: new Set(),
+      onCitations: () => {},
+      within: (_d, r) => r,
+      toResult: ([ok, stage, summary, detail = "", where]) => ({ ok, stage, summary, detail, ...(where ? { where } : {}) }),
+      report: (r) => testResults.push(r),
+      skip: () => {},
+    });
+    expect(testResults.some((r) => r.stage === "tests" && r.ok)).toBe(true);
+
+    const normalVerify: { ok: boolean; stage: string; summary: string }[] = [];
+    await runOwnerVerifyStages(
+      root,
+      ["ios/"],
+      ownerConfigs,
+      [],
+      new Map(),
+      memory,
+      (_d, r) => r,
+      (r) => normalVerify.push(r),
+      new Set(),
+      "normal",
+    );
+    expect(normalVerify.some((r) => r.stage === "proof" && !r.ok)).toBe(true);
+
+    const nightlyVerify: { ok: boolean; stage: string; summary: string }[] = [];
+    await runOwnerVerifyStages(
+      root,
+      ["ios/"],
+      ownerConfigs,
+      [],
+      new Map(),
+      memory,
+      (_d, r) => r,
+      (r) => nightlyVerify.push(r),
+      new Set(),
+      "nightly",
+    );
+    expect(nightlyVerify.some((r) => r.stage === "proof" && r.ok)).toBe(true);
+
+    const priorSwift = getTarget("swift");
+    let seenMode: string | undefined;
+    let seenEnv: string | undefined;
+    registerTarget({
+      id: "swift",
+      label: "Swift",
+      mode: "contract-conformance",
+      extensions: [".swift"],
+      manifestFiles: ["Package.swift"],
+      lockFiles: [],
+      ignoreDirs: [".build"],
+      emitOwner: () => ({ files: [] }),
+      typecheck: () => Promise.resolve(undefined),
+      fingerprint: () => Promise.resolve({ id: "swift", version: "6.0" }),
+      verify: (req: VerifyRequest & { mode?: string }) => {
+        seenMode = req.mode;
+        seenEnv = process.env.VIBESTACK_NIGHTLY;
+        return Promise.resolve({ ok: true, summary: "verified", cacheable: true });
+      },
+    });
+    try {
+      const backendOwner = new Map([["ios/", { ...iosCfg, stages: { ...iosCfg.stages, verify: "kani" as const } }]]);
+      await runOwnerVerifyStages(root, ["ios/"], backendOwner, [], new Map(), memory, (_d, r) => r, () => {}, new Set(), "nightly");
+      expect(seenMode).toBe("nightly");
+      expect(seenEnv).toBe("1");
+      expect(process.env.VIBESTACK_NIGHTLY).toBeUndefined();
+    } finally {
+      if (priorSwift) registerTarget(priorSwift);
+    }
   });
 });

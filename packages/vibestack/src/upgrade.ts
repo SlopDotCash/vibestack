@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type TargetLang, type VibestackConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
@@ -200,6 +201,8 @@ function detectNonJsTarget(root: string): TargetLang | undefined {
     }
     return undefined;
   }
+  if (fs.existsSync(path.join(root, "Anchor.toml"))) return "solana";
+  if (fs.existsSync(path.join(root, "foundry.toml"))) return "solidity";
   if (!fs.existsSync(path.join(root, "package.json"))) {
     return detectOwnerLang(root);
   }
@@ -750,6 +753,67 @@ function resolveSafeManifestTarget(root: string, rel: string): string | undefine
   return target;
 }
 
+async function fetchAndExtractReleasePackage(root: string, version: string): Promise<{ dir?: string; tempDir?: string }> {
+  const localCandidate = path.resolve(root, version);
+  if (fs.existsSync(localCandidate)) {
+    const stat = fs.statSync(localCandidate);
+    if (stat.isDirectory()) {
+      const local = resolveLocalPackage(root, version);
+      if (local.dir) return { dir: local.dir };
+    }
+    if (stat.isFile()) {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-upgrade-"));
+      try {
+        const extracted = await exec("tar", ["-xzf", localCandidate, "-C", tempDir], root);
+        if (extracted.status !== 0 || extracted.stopped) {
+          throw new Error(`failed to extract ${localCandidate}: ${extracted.stderr || extracted.stdout || extracted.stopped}`);
+        }
+        const pkgDir = fs.existsSync(path.join(tempDir, "package", "package.json")) ? path.join(tempDir, "package") : tempDir;
+        if (!fs.existsSync(path.join(pkgDir, "package.json"))) {
+          throw new Error(`tarball ${localCandidate} does not contain a vibestack package.json`);
+        }
+        return { dir: pkgDir, tempDir };
+      } catch (error) {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+        throw error;
+      }
+    }
+  }
+  const currentAssets = resolvePackageAssets();
+  const bare = version.replace(/^v/, "");
+  if (RELEASE_VERSION.test(version) && bare === currentAssets.version) {
+    return {};
+  }
+  const spec = await resolveReleaseSpec(version);
+  if (!/^https?:\/\//i.test(spec)) {
+    throw new Error(`upgrade ${version}: unsupported release specifier on a non-Node repository (pass a release version, URL, or --from <path>)`);
+  }
+  const response = await fetch(spec, { redirect: "follow", signal: AbortSignal.timeout(LATEST_RELEASE_TIMEOUT_MS) }).catch((error: unknown) => {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new Error(`failed to download Vibestack ${version} from ${spec}: ${why}`, { cause: error });
+  });
+  if (!response.ok) {
+    throw new Error(`failed to download Vibestack ${version} from ${spec}: HTTP ${response.status}`);
+  }
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-upgrade-"));
+  try {
+    const tgzPath = path.join(tempDir, "vibestack.tgz");
+    fs.writeFileSync(tgzPath, Buffer.from(await response.arrayBuffer()));
+    const extracted = await exec("tar", ["-xzf", tgzPath, "-C", tempDir], root);
+    if (extracted.status !== 0 || extracted.stopped) {
+      throw new Error(`failed to extract ${spec}: ${extracted.stderr || extracted.stdout || extracted.stopped}`);
+    }
+    const pkgDir = fs.existsSync(path.join(tempDir, "package", "package.json")) ? path.join(tempDir, "package") : tempDir;
+    if (!fs.existsSync(path.join(pkgDir, "package.json"))) {
+      throw new Error(`downloaded archive ${spec} does not contain a vibestack package.json`);
+    }
+    return { dir: pkgDir, tempDir };
+  } catch (error) {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
 export async function upgradeProject(root: string, options: UpgradeOptions = {}): Promise<UpgradeResult> {
   const dryRun = Boolean(options.dryRun);
   const force = Boolean(options.force);
@@ -760,141 +824,153 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   const hasNode = hasNodeManifest(root);
 
   let localSourceDir: string | undefined;
-  if (options.from) {
-    const local = resolveLocalPackage(root, options.from);
-    localSourceDir = local.dir;
-    if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs));
-  } else if (hasNode) {
-    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun, !isNonJs));
-  }
-  const config = loadConfig(root);
-  const needsRepair = !isNonJs && hasNode && (!prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH));
-  const preAssets = resolvePackageAssets(localSourceDir);
-  const preRepaired = needsRepair ? repairWorkspaceRoot(root, preAssets, config.mode, dryRun, warn) : [];
+  let tempExtractDir: string | undefined;
+  try {
+    if (options.from) {
+      const local = resolveLocalPackage(root, options.from);
+      localSourceDir = local.dir;
+      if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs));
+    } else if (hasNode) {
+      bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun, !isNonJs));
+    } else if (options.version) {
+      const fetched = await fetchAndExtractReleasePackage(root, options.version);
+      localSourceDir = fetched.dir;
+      tempExtractDir = fetched.tempDir;
+    }
+    const config = loadConfig(root);
+    const needsRepair = !isNonJs && hasNode && (!prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH));
+    const preAssets = resolvePackageAssets(localSourceDir);
+    const preRepaired = needsRepair ? repairWorkspaceRoot(root, preAssets, config.mode, dryRun, warn) : [];
 
-  if (!dryRun && (bumped.length > 0 || preRepaired.length > 0)) {
-    const installed = await exec("pnpm", ["install"], root);
-    if (installed.status !== 0 || installed.stopped) {
-      throw new Error(`pnpm install failed: ${installed.stderr || installed.stdout || installed.stopped}`);
-    }
-  }
-
-  const installedPkgDir = path.join(root, "node_modules", "vibestack");
-  const assetBase = localSourceDir ?? (fs.existsSync(path.join(installedPkgDir, "package.json")) ? installedPkgDir : undefined);
-  const assets = resolvePackageAssets(assetBase);
-  const postRepaired = !dryRun && needsRepair ? repairWorkspaceRoot(root, assets, config.mode, false, warn) : [];
-  const repaired = [...new Set([...preRepaired, ...postRepaired])];
-  const managed = collectManagedAssets(assets);
-  const prevFiles = prevManifest?.files ?? {};
-  const nextFiles: Record<string, string> = {};
-
-  const added: string[] = [];
-  const updated: string[] = [];
-  const removed: string[] = [];
-  const conflicts: string[] = [];
-
-  for (const [rel, content] of managed) {
-    const target = resolveSafeManifestTarget(root, rel);
-    if (!target) continue;
-    const nextHash = sha256(content);
-    const prevHash = prevFiles[rel];
-    const stat = fs.lstatSync(target, { throwIfNoEntry: false });
-    if (!stat) {
-      if (!dryRun) writeWhole(target, content);
-      added.push(rel);
-      nextFiles[rel] = nextHash;
-      continue;
-    }
-    if (!stat.isFile()) {
-      conflicts.push(rel);
-      if (prevHash) nextFiles[rel] = prevHash;
-      warn(`Preserved non-file ${rel} (expected a regular file)`);
-      continue;
-    }
-    const currentHash = sha256(fs.readFileSync(target));
-    if (currentHash === nextHash) {
-      nextFiles[rel] = nextHash;
-      continue;
-    }
-    const unmodified = prevHash !== undefined && currentHash === prevHash;
-    if (unmodified || force) {
-      if (!dryRun) writeWhole(target, content);
-      updated.push(rel);
-      nextFiles[rel] = nextHash;
-    } else {
-      conflicts.push(rel);
-      nextFiles[rel] = prevHash ?? currentHash;
-      warn(`Preserved locally modified ${rel} (pass --force to overwrite)`);
-    }
-  }
-
-  for (const [rel, prevHash] of Object.entries(prevFiles)) {
-    if (managed.has(rel)) continue;
-    const target = resolveSafeManifestTarget(root, rel);
-    if (!target) {
-      warn(`Ignored unsafe manifest path ${rel}`);
-      continue;
-    }
-    const stat = fs.lstatSync(target, { throwIfNoEntry: false });
-    if (!stat) continue;
-    if (!stat.isFile()) {
-      conflicts.push(`${rel} (obsolete upstream, non-file preserved)`);
-      nextFiles[rel] = prevHash;
-      warn(`Preserved non-file ${rel}`);
-      continue;
-    }
-    const currentHash = sha256(fs.readFileSync(target));
-    if (currentHash === prevHash || force) {
-      if (!dryRun) {
-        fs.rmSync(target, { force: true });
-        pruneEmptyDirs(root, path.dirname(target));
+    if (!dryRun && (bumped.length > 0 || preRepaired.length > 0)) {
+      const installed = await exec("pnpm", ["install"], root);
+      if (installed.status !== 0 || installed.stopped) {
+        throw new Error(`pnpm install failed: ${installed.stderr || installed.stdout || installed.stopped}`);
       }
-      removed.push(rel);
-    } else {
-      conflicts.push(`${rel} (obsolete upstream, locally modified)`);
-      nextFiles[rel] = prevHash;
-      warn(`Preserved obsolete locally modified ${rel} (pass --force to remove)`);
     }
-  }
 
-  if (fs.existsSync(assets.agentsMd)) {
-    const procedure = fs.readFileSync(assets.agentsMd, "utf8");
-    if (updateMarkedBlock(path.join(root, "AGENTS.md"), "<!-- vibestack:start -->", "<!-- vibestack:end -->", procedure, dryRun)) {
-      updated.push("AGENTS.md (Vibestack instructions)");
+    const installedPkgDir = path.join(root, "node_modules", "vibestack");
+    const assetBase = localSourceDir ?? (fs.existsSync(path.join(installedPkgDir, "package.json")) ? installedPkgDir : undefined);
+    const assets = resolvePackageAssets(assetBase);
+    if (!hasNode && options.version && prevManifest?.version !== assets.version) {
+      bumped.push(`vibestack -> ${assets.version}`);
     }
-  }
-  if (updateGitignore(root, dryRun)) updated.push(".gitignore");
-  if (!dryRun && fs.lstatSync(path.join(root, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) updated.push(...linkAgentHooks(root, warn));
+    const postRepaired = !dryRun && needsRepair ? repairWorkspaceRoot(root, assets, config.mode, false, warn) : [];
+    const repaired = [...new Set([...preRepaired, ...postRepaired])];
+    const managed = collectManagedAssets(assets);
+    const prevFiles = prevManifest?.files ?? {};
+    const nextFiles: Record<string, string> = {};
 
-  if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
+    const added: string[] = [];
+    const updated: string[] = [];
+    const removed: string[] = [];
+    const conflicts: string[] = [];
 
-  const aligned = !isNonJs && hasNode && config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
-  if (!dryRun && (postRepaired.length > 0 || aligned.length > 0)) {
-    const synced = await exec("pnpm", ["install"], root);
-    if (synced.status !== 0 || synced.stopped) {
-      warn(`pnpm install after catalog pin update exited ${synced.status}`);
+    for (const [rel, content] of managed) {
+      const target = resolveSafeManifestTarget(root, rel);
+      if (!target) continue;
+      const nextHash = sha256(content);
+      const prevHash = prevFiles[rel];
+      const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+      if (!stat) {
+        if (!dryRun) writeWhole(target, content);
+        added.push(rel);
+        nextFiles[rel] = nextHash;
+        continue;
+      }
+      if (!stat.isFile()) {
+        conflicts.push(rel);
+        if (prevHash) nextFiles[rel] = prevHash;
+        warn(`Preserved non-file ${rel} (expected a regular file)`);
+        continue;
+      }
+      const currentHash = sha256(fs.readFileSync(target));
+      if (currentHash === nextHash) {
+        nextFiles[rel] = nextHash;
+        continue;
+      }
+      const unmodified = prevHash !== undefined && currentHash === prevHash;
+      if (unmodified || force) {
+        if (!dryRun) writeWhole(target, content);
+        updated.push(rel);
+        nextFiles[rel] = nextHash;
+      } else {
+        conflicts.push(rel);
+        nextFiles[rel] = prevHash ?? currentHash;
+        warn(`Preserved locally modified ${rel} (pass --force to overwrite)`);
+      }
     }
+
+    for (const [rel, prevHash] of Object.entries(prevFiles)) {
+      if (managed.has(rel)) continue;
+      const target = resolveSafeManifestTarget(root, rel);
+      if (!target) {
+        warn(`Ignored unsafe manifest path ${rel}`);
+        continue;
+      }
+      const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+      if (!stat) continue;
+      if (!stat.isFile()) {
+        conflicts.push(`${rel} (obsolete upstream, non-file preserved)`);
+        nextFiles[rel] = prevHash;
+        warn(`Preserved non-file ${rel}`);
+        continue;
+      }
+      const currentHash = sha256(fs.readFileSync(target));
+      if (currentHash === prevHash || force) {
+        if (!dryRun) {
+          fs.rmSync(target, { force: true });
+          pruneEmptyDirs(root, path.dirname(target));
+        }
+        removed.push(rel);
+      } else {
+        conflicts.push(`${rel} (obsolete upstream, locally modified)`);
+        nextFiles[rel] = prevHash;
+        warn(`Preserved obsolete locally modified ${rel} (pass --force to remove)`);
+      }
+    }
+
+    if (fs.existsSync(assets.agentsMd)) {
+      const procedure = fs.readFileSync(assets.agentsMd, "utf8");
+      if (updateMarkedBlock(path.join(root, "AGENTS.md"), "<!-- vibestack:start -->", "<!-- vibestack:end -->", procedure, dryRun)) {
+        updated.push("AGENTS.md (Vibestack instructions)");
+      }
+    }
+    if (updateGitignore(root, dryRun)) updated.push(".gitignore");
+    if (!dryRun && fs.lstatSync(path.join(root, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) updated.push(...linkAgentHooks(root, warn));
+
+    if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
+
+    const aligned = !isNonJs && hasNode && config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
+    if (!dryRun && (postRepaired.length > 0 || aligned.length > 0)) {
+      const synced = await exec("pnpm", ["install"], root);
+      if (synced.status !== 0 || synced.stopped) {
+        warn(`pnpm install after catalog pin update exited ${synced.status}`);
+      }
+    }
+
+    const unchosen = !prevManifest || atMost(prevManifest.version, SIGN_OFF_NOTICE_THROUGH) ? recordsReviewsUnchosen(root) : [];
+    if (unchosen.length) warn(signOffNotice(unchosen));
+
+    const linked = dryRun ? [] : linkProjectAgents(root, warn);
+    const doctorReport = dryRun ? undefined : await doctor(root);
+
+    return {
+      fromVersion: prevManifest?.version,
+      toVersion: assets.version,
+      dryRun,
+      bumped,
+      added,
+      updated,
+      removed,
+      conflicts,
+      pinned: [...repaired, ...aligned],
+      linked,
+      doctor: doctorReport,
+    };
+  } finally {
+    if (tempExtractDir) fs.rmSync(tempExtractDir, { recursive: true, force: true });
   }
-
-  const unchosen = !prevManifest || atMost(prevManifest.version, SIGN_OFF_NOTICE_THROUGH) ? recordsReviewsUnchosen(root) : [];
-  if (unchosen.length) warn(signOffNotice(unchosen));
-
-  const linked = dryRun ? [] : linkProjectAgents(root, warn);
-  const doctorReport = dryRun ? undefined : await doctor(root);
-
-  return {
-    fromVersion: prevManifest?.version,
-    toVersion: assets.version,
-    dryRun,
-    bumped,
-    added,
-    updated,
-    removed,
-    conflicts,
-    pinned: [...repaired, ...aligned],
-    linked,
-    doctor: doctorReport,
-  };
 }
 
 /**

@@ -12,8 +12,8 @@ import type { Model } from "./gen.ts";
 import { conformance, resolveExternalDrivers, type Machine } from "./conform.ts";
 import { explore } from "./explore.ts";
 import { abandonedProof, createBatchAuditor, ensuresOf, LIB_FILE, libraryFor, proofPaths, prove, referencedImports, type Offered, type Proof } from "./prove.ts";
-import { activePeerCount, formatStamp, registerActivePeer, startAttached, tryLock } from "./run.ts";
-import { cacheDirectory, loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, type ResolvedOwnerConfig, type ResolvedVibestackConfig, type TargetLang, type VibestackMode } from "./config.ts";
+import { activePeerCount, exec, formatStamp, registerActivePeer, startAttached, tryLock } from "./run.ts";
+import { cacheDirectory, cargoWorkspaceMemberDirs, loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, type ResolvedOwnerConfig, type ResolvedVibestackConfig, type TargetLang, type VibestackMode } from "./config.ts";
 import { GEN_MANIFEST_VERSION, genManifestInputs, sameEntries, sameManifestOutputs, showFast, snapshotGenDir, tryFastCheck, writeCheckManifest, writeGenManifest, type Result } from "./gen-fast.ts";
 import { doctor, formatDoctorReport } from "./doctor.ts";
 import { cleanCommand, worktreesCommand } from "./worktrees.ts";
@@ -27,10 +27,10 @@ import { emitTargetOwners, generated, instantiated, keepLast, mirrorGen, publish
 import { simulation, type Simulation, type Step } from "./simulate.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { getTarget } from "./targets/index.ts";
-import type { StageOutcome, TargetBackend } from "./targets/types.ts";
+import type { StageOutcome, TargetBackend, VerifyRequest } from "./targets/types.ts";
 import { runTasks } from "./tasks.ts";
 import { checkPolyglotTestFiles, tests } from "./testing/check.ts";
-import { sha, digest, indent, packageScripts, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
+import { sha, digest, indent, packageCode, packageScripts, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 
 export { readSpecs, parseSpec, expandListHelpers, type Spec, type Rule, type Story } from "./parse.ts";
@@ -999,7 +999,72 @@ async function replayTargetOwner(
   }));
 }
 
-async function runOwnerVerifyStages(
+function isCargoOwner(ownerCfg: ResolvedOwnerConfig): boolean {
+  return ownerCfg.targets.includes("rust") || ownerCfg.targets.includes("solana");
+}
+
+function customCommandInputs(ownerDir: string, command: string, mode: TestProfile): string {
+  const files = [...packageCode(ownerDir)];
+  for (const manifestFile of OWNER_MANIFEST_FILES) {
+    if (fs.existsSync(path.join(ownerDir, manifestFile))) files.push(manifestFile);
+  }
+  const unique = [...new Set(files)].sort();
+  return sha(
+    "custom-cmd-v1",
+    command,
+    mode,
+    ...unique.map((rel) => `${rel}:${fileDigestIfExists(path.join(ownerDir, rel))}`),
+  );
+}
+
+async function runCustomShellCommand(
+  command: string,
+  cwd: string,
+  mode: TestProfile,
+): Promise<{ ok: boolean; output: string }> {
+  const shell = process.platform === "win32" ? "cmd" : "sh";
+  const flag = process.platform === "win32" ? "/c" : "-c";
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    ...(mode === "nightly" ? { VIBESTACK_NIGHTLY: "1" } : {}),
+  };
+  const res = await exec(shell, [flag, command], cwd, env);
+  const output = `${res.stdout}\n${res.stderr}`.trim();
+  return {
+    ok: res.status === 0 && !res.stopped,
+    output: res.stopped ? `${res.stopped}\n${output}`.trim() : output,
+  };
+}
+
+function resolveCustomTestCommand(ownerDir: string, ownerCfg: ResolvedOwnerConfig): string | undefined {
+  if (ownerCfg.testCommand) return ownerCfg.testCommand;
+  if (ownerCfg.stages.tests !== "custom") return undefined;
+  if (ownerCfg.lang === "swift" && fs.existsSync(path.join(ownerDir, "Package.swift"))) return "swift test";
+  if (
+    ownerCfg.lang === "kotlin"
+    && (fs.existsSync(path.join(ownerDir, "build.gradle.kts")) || fs.existsSync(path.join(ownerDir, "build.gradle")))
+  ) {
+    const wrapper = process.platform === "win32" ? "gradlew.bat" : "gradlew";
+    return fs.existsSync(path.join(ownerDir, wrapper))
+      ? (process.platform === "win32" ? "gradlew.bat test" : "./gradlew test")
+      : "gradle test";
+  }
+  return undefined;
+}
+
+async function withNightlyEnv<T>(mode: TestProfile, fn: () => Promise<T>): Promise<T> {
+  if (mode !== "nightly") return fn();
+  const previous = process.env.VIBESTACK_NIGHTLY;
+  process.env.VIBESTACK_NIGHTLY = "1";
+  try {
+    return await fn();
+  } finally {
+    if (previous === undefined) delete process.env.VIBESTACK_NIGHTLY;
+    else process.env.VIBESTACK_NIGHTLY = previous;
+  }
+}
+
+export async function runOwnerVerifyStages(
   root: string,
   dirs: readonly string[],
   ownerConfigs: ReadonlyMap<string, ResolvedOwnerConfig>,
@@ -1009,23 +1074,58 @@ async function runOwnerVerifyStages(
   within: (dir: string, r: Result) => Result,
   report: (r: Result) => void,
   manifestExtraFiles: Set<string>,
+  mode: TestProfile = "normal",
 ): Promise<boolean> {
   let cacheSafe = true;
   for (const dir of dirs) {
     const ownerCfg = ownerConfigs.get(dir)!;
     if (ownerCfg.stages.verify === "none") continue;
+    const ownerDir = path.join(root, dir);
+    if (ownerCfg.stages.verify === "custom") {
+      if (!ownerCfg.verifyCommand) {
+        cacheSafe = false;
+        report(within(dir, {
+          ok: false,
+          stage: "proof",
+          summary: 'stages.verify is "custom" but verifyCommand is not configured',
+          detail: "",
+          where: "vibestack.json",
+        }));
+        continue;
+      }
+      const cmd = ownerCfg.verifyCommand;
+      const inputs = customCommandInputs(ownerDir, cmd, mode);
+      const outcome = await remembered(
+        memory,
+        entry(root, "prove", dir, { inputs: `verify-custom:${inputs}` }),
+        () => runCustomShellCommand(cmd, ownerDir, mode),
+        (r) => r.ok,
+      );
+      report(within(dir, {
+        ok: outcome.ok,
+        stage: "proof",
+        summary: outcome.ok ? `custom verify (${cmd})` : `custom verify failed (${cmd})`,
+        detail: outcome.ok ? "" : indent(outcome.output),
+        where: cmd,
+      }));
+      continue;
+    }
+    let handledByBackend = false;
     for (const targetLang of ownerCfg.targets) {
       const backend = getTarget(targetLang);
       if (!backend?.verify) continue;
-      const outcome = await backend.verify({
+      handledByBackend = true;
+      const verifyReq: VerifyRequest & { readonly mode: TestProfile } = {
         root,
-        ownerDir: path.join(root, dir),
+        ownerDir,
         dirPrefix: dir,
         owner: ownerForTargetLang(ownerCfg, targetLang),
         specs,
         models: modelsMap,
         memory,
-      });
+        mode,
+      };
+      const outcome = await withNightlyEnv(mode, () => backend.verify!(verifyReq));
       if (!outcome) continue;
       if (!outcome.cacheable) cacheSafe = false;
       for (const f of outcome.extraFiles ?? []) manifestExtraFiles.add(f);
@@ -1037,11 +1137,28 @@ async function runOwnerVerifyStages(
         ...(outcome.where ? { where: outcome.where } : {}),
       }));
     }
+    if (!handledByBackend && ownerCfg.verifyCommand) {
+      const cmd = ownerCfg.verifyCommand;
+      const inputs = customCommandInputs(ownerDir, cmd, mode);
+      const outcome = await remembered(
+        memory,
+        entry(root, "prove", dir, { inputs: `verify-custom:${inputs}` }),
+        () => runCustomShellCommand(cmd, ownerDir, mode),
+        (r) => r.ok,
+      );
+      report(within(dir, {
+        ok: outcome.ok,
+        stage: "proof",
+        summary: outcome.ok ? `custom verify (${cmd})` : `custom verify failed (${cmd})`,
+        detail: outcome.ok ? "" : indent(outcome.output),
+        where: cmd,
+      }));
+    }
   }
   return cacheSafe;
 }
 
-async function runOwnerTestsStages(ctx: {
+export async function runOwnerTestsStages(ctx: {
   root: string;
   config: ResolvedVibestackConfig;
   dirs: readonly string[];
@@ -1073,31 +1190,53 @@ async function runOwnerTestsStages(ctx: {
     const allTestRows = await withSpecDir(config.spec.dir, () => pool(dirs, async (dir): Promise<Reported<"tests" | "skipped">[]> => {
       const ownerCfg = ownerConfigs.get(dir)!;
       if (ownerCfg.stages.tests === "skip") return [];
+      const ownerDir = path.join(root, dir);
       const rows: Reported<"tests" | "skipped">[] = [];
+      const customTestCmd = resolveCustomTestCommand(ownerDir, ownerCfg);
       const nonTsTargets = ownerCfg.targets.filter((lang) => lang !== "vibelang" && lang !== "ts" && lang !== "specs-only");
-      for (const targetLang of nonTsTargets) {
-        const backend = getTarget(targetLang);
-        if (skipTests || !backend?.runTests) continue;
-        const outcome = await backend.runTests({
-          root,
-          ownerDir: path.join(root, dir),
-          dirPrefix: dir,
-          owner: ownerForTargetLang(ownerCfg, targetLang),
-          specs,
-          mode,
-          fresh: memory.fresh,
-          maxWorkers,
-          memory,
-        });
-        if (!outcome) continue;
-        if (!outcome.cacheable) cacheSafe = false;
-        for (const f of outcome.extraFiles ?? []) manifestExtraFiles.add(f);
-        rows.push([outcome.ok, "tests", outcome.summary, indent((outcome.detail ?? "").trim()), outcome.where]);
+      if (customTestCmd) {
+        if (!skipTests) {
+          const inputs = customCommandInputs(ownerDir, customTestCmd, mode);
+          const outcome = await remembered(
+            memory,
+            entry(root, "tests", dir, { inputs: `tests-custom:${inputs}` }),
+            () => runCustomShellCommand(customTestCmd, ownerDir, mode),
+            (r) => r.ok,
+          );
+          testsRemembered.add(dir);
+          rows.push([
+            outcome.ok,
+            "tests",
+            outcome.ok ? `pass (${customTestCmd})` : `${customTestCmd} failed`,
+            outcome.ok ? "" : indent(outcome.output),
+            customTestCmd,
+          ]);
+        }
+      } else {
+        for (const targetLang of nonTsTargets) {
+          const backend = getTarget(targetLang);
+          if (skipTests || !backend?.runTests) continue;
+          const outcome = await backend.runTests({
+            root,
+            ownerDir,
+            dirPrefix: dir,
+            owner: ownerForTargetLang(ownerCfg, targetLang),
+            specs,
+            mode,
+            fresh: memory.fresh,
+            maxWorkers,
+            memory,
+          });
+          if (!outcome) continue;
+          if (!outcome.cacheable) cacheSafe = false;
+          for (const f of outcome.extraFiles ?? []) manifestExtraFiles.add(f);
+          rows.push([outcome.ok, "tests", outcome.summary, indent((outcome.detail ?? "").trim()), outcome.where]);
+        }
       }
       const hasTsTarget = ownerCfg.targets.some((lang) => lang === "vibelang" || lang === "ts")
         || (ownerCfg.lang === "specs-only" && nonTsTargets.length === 0);
       const isSecondaryTs = nonTsTargets.length > 0 && ownerCfg.lang !== "vibelang" && ownerCfg.lang !== "ts";
-      const willRunTsTests = hasTsTarget && (!isSecondaryTs || fs.existsSync(path.join(root, dir, "package.json")));
+      const willRunTsTests = !customTestCmd && hasTsTarget && (!isSecondaryTs || fs.existsSync(path.join(ownerDir, "package.json")));
       if (nonTsTargets.length > 0) {
         const polyCheck = checkPolyglotTestFiles(root, dir, specs, ownerCfg);
         const polyProblems = willRunTsTests
@@ -1162,6 +1301,50 @@ async function reportTypecheckResults(
   return cacheSafe;
 }
 
+function createExploreScheduler(
+  root: string,
+  dirs: readonly string[],
+  ownerConfigs: ReadonlyMap<string, ResolvedOwnerConfig>,
+  memory: Memory,
+  mode: TestProfile,
+  running: Promise<unknown>[],
+  exploreSignal: AbortSignal,
+  observe?: StartPhase,
+) {
+  const exploreRemembered = new Map<string, number>();
+  const anyExplore = dirs.some((dir) => ownerConfigs.get(dir)!.stages.explore !== "skip");
+  const explored = !anyExplore ? undefined : observe?.("explore");
+  const launchFor = (dir: string): Promise<Reported<"explore" | "skipped">[]> => {
+    const ownerCfg = ownerConfigs.get(dir)!;
+    return ownerCfg.stages.explore === "skip"
+      ? Promise.resolve([] as Reported<"explore" | "skipped">[])
+      : explore(path.join(root, dir), (key, ran, keep) => {
+        exploreRemembered.set(dir, (exploreRemembered.get(dir) ?? 0) + 1);
+        return remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep);
+      }, mode, root, { owner: ownerCfg, signal: exploreSignal });
+  };
+  const immediate = dirs.map((dir) => {
+    const ownerCfg = ownerConfigs.get(dir)!;
+    if (ownerCfg.stages.explore === "skip" || isCargoOwner(ownerCfg)) return undefined;
+    const p = launchFor(dir);
+    running.push(p.catch(() => {}));
+    return p;
+  });
+  const finish = (): Promise<Reported<"explore" | "skipped">[][]> | undefined => {
+    if (!anyExplore) return undefined;
+    const p = allDone(dirs.map((dir, idx) => {
+      const existing = immediate[idx];
+      if (existing) return existing;
+      const next = launchFor(dir);
+      running.push(next.catch(() => {}));
+      return next;
+    })).finally(() => explored?.());
+    running.push(p.catch(() => {}));
+    return p;
+  };
+  return { exploreRemembered, finish };
+}
+
 interface PostProofContext {
   root: string;
   memory: Memory;
@@ -1190,6 +1373,7 @@ interface PostProofContext {
 
 async function runPostProofStages(ctx: PostProofContext): Promise<void> {
   const { root, memory, config, dirs, ownerConfigs, specs, scripts, machines, loadDomain, wrote, mode, skipTests, observe, running, domainsLoaded, manifestExtraFiles, exploreSignal, within, toResult, report, skip, onCitationDir, onUnsafeManifest } = ctx;
+  const exploreScheduler = createExploreScheduler(root, dirs, ownerConfigs, memory, mode, running, exploreSignal, observe);
   const tracesRemembered = new Map<string, number>();
   const testsPromise = runOwnerTestsStages({
     root, config, dirs, ownerConfigs, specs, memory, mode, skipTests, manifestExtraFiles,
@@ -1225,20 +1409,8 @@ async function runPostProofStages(ctx: PostProofContext): Promise<void> {
   running.push(tracesPromise.catch(() => {}));
 
   if (!(await testsPromise)) onUnsafeManifest();
-  const exploreRemembered = new Map<string, number>();
-  let explorePromise: Promise<Reported<"explore" | "skipped">[][]> | undefined;
-  if (dirs.some((dir) => ownerConfigs.get(dir)!.stages.explore !== "skip")) {
-    const explored = observe?.("explore");
-    explorePromise = allDone(dirs.map((dir) => {
-      const ownerCfg = ownerConfigs.get(dir)!;
-      if (ownerCfg.stages.explore === "skip") return Promise.resolve([]);
-      return explore(path.join(root, dir), (key, ran, keep) => {
-        exploreRemembered.set(dir, (exploreRemembered.get(dir) ?? 0) + 1);
-        return remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep);
-      }, mode, root, { owner: ownerCfg, signal: exploreSignal });
-    })).finally(() => explored?.());
-    running.push(explorePromise.catch(() => {}));
-  }
+  const explorePromise = exploreScheduler.finish();
+  const { exploreRemembered } = exploreScheduler;
   const allTraceRows = await tracesPromise;
   for (let i = 0; i < dirs.length; i++) {
     const driverRows = allTraceRows[i].filter(([ok, , , , where]) => ok && (!!where?.startsWith("test/drivers/") || !!where?.startsWith("script driver:") || !!where?.startsWith("driver "))).length;
@@ -1381,11 +1553,17 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
     const started = allOk ? startTypesAndProof(root, memory, config, dirs, ownerConfigs, specs, models, srcFiles, lock.unproved, accept, proofWork.signal, proofTextsRead, observe) : undefined;
     if (started) for (const p of [...started.typechecks, started.proving]) running.push(p.catch(() => {}));
     const replayTasks = simulations.map(({ spec, model, simulated }) => {
-      const task = simulated.then(({ said, tested }) =>
-        tested && said.every((r) => r.ok)
-          ? replayTargetOwner(root, ownerConfigs, spec, model, tested, loadDomain, memory)
-          : [] as Result[],
-      );
+      const task = simulated.then(async ({ said, tested }) => {
+        if (!tested || !said.every((r) => r.ok)) return [] as Result[];
+        const owned = owner(root, spec.file);
+        const ownerDirPrefix = owned ? `${owned}/` : "";
+        const ownerCfg = ownerConfigs.get(ownerDirPrefix) ?? ownerConfigFor(root, ownerDirPrefix);
+        if (started && isCargoOwner(ownerCfg)) {
+          const idx = dirs.indexOf(ownerDirPrefix);
+          if (idx >= 0 && idx < started.typechecks.length) await started.typechecks[idx].catch(() => {});
+        }
+        return replayTargetOwner(root, ownerConfigs, spec, model, tested, loadDomain, memory);
+      });
       task.catch(() => {});
       return task;
     });
@@ -1421,7 +1599,7 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
       proofs.results.forEach(report);
       ledger = proofs.ledger;
       if (allOk) {
-        const verifySafe = await runOwnerVerifyStages(root, dirs, ownerConfigs, specs, modelsMap, memory, within, report, manifestExtraFiles);
+        const verifySafe = await runOwnerVerifyStages(root, dirs, ownerConfigs, specs, modelsMap, memory, within, report, manifestExtraFiles, mode);
         if (!verifySafe) manifestSafe = false;
       }
       if (!allOk) {
@@ -1711,7 +1889,7 @@ function showMisses({ entries, misses, parts }: ReturnType<typeof explainMisses>
 /** Every command: what follows its name, and what it does. */
 const COMMANDS = [
   ["check", "[<directory>] [--json] [--nightly] [--frozen] [--timings] [--skip-tests]", "run every stage; --json prints JSON lines; --nightly uses nightly profile; --frozen records nothing and fails where the check would change spec/lock.json, as CI runs it; --timings prints phase durations; --skip-tests skips executing test scripts (static citation/rule checks still run)"],
-  ["watch", "[<directory>]", "write gen/ whenever spec/ changes, and check again whenever spec/, src/, test/ or tsconfig.json changes"],
+  ["watch", "[<directory>]", "write gen/ whenever spec/ changes, and check again whenever spec/, sources, tests, or project manifests change"],
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
   ["accept", "[<directory>] [unproved] [--timings]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
@@ -1722,6 +1900,9 @@ const COMMANDS = [
   ["cache why", "[<directory>] [--json]", "say which part of each key changed where a result was produced again"],
   ["conformance", "[<module>] [--nightly]", "run conformance drivers and traces for one or all modules"],
   ["explore", "[<directory>] [--nightly]", "run Bombadil page exploration"],
+  ["compare", "[<spec>…] [--json]", "compare direct Dafny proofs across specs or variants"],
+  ["mutate", "<spec> [--json]", "run spec mutation analysis against proofs and simulations"],
+  ["device", "[<dir>] [--capacitor|--tauri|--uniffi] [--ios|--android] [--scheme <s>] [--bundle-id <id>] [--simulator <id>] [--json]", "run or preview a native app on a simulator, emulator, or device"],
   ["studio", "[<directory>] [--port <n>] [--open]", "open standalone Vibestack Studio; --open opens the browser where output is not a terminal"],
   ["create", "[<args>…]", "scaffold a new Vibestack project via create-vibestack"],
   ["ci", "precompute-simulations|precompute-proofs|cache|typecheck-receipt|chromium [options]", "run CI helper commands"],
@@ -1963,8 +2144,20 @@ async function watch(root: string) {
         if (slash > 0) dynamicContainers.add(dir.slice(0, slash));
       }
       const allContainerWatches: [string, WatchMode][] = [...dynamicContainers].sort().map((dir) => [dir, "container"]);
-      const own = (dir: string) => read(dir).filter((e) => e.isDirectory() && !UNREAD.test(e.name) && e.name !== "gen" && !(dir === "" && dynamicContainers.has(e.name))
-        && !OWNER_MANIFEST_FILES.some((m) => fs.existsSync(path.join(root, dir, e.name, m)))).map((e): [string, WatchMode] => [path.join(dir, e.name), "tree"]);
+      const declaredOwners = new Set(Object.values(cfg.spec.owners).filter(Boolean));
+      const own = (dir: string) => {
+        const base = path.join(root, dir);
+        const cargoMembers = cargoWorkspaceMemberDirs(base);
+        return read(dir).filter((e) => {
+          if (!e.isDirectory() || UNREAD.test(e.name) || e.name === "gen") return false;
+          if (dir === "" && dynamicContainers.has(e.name)) return false;
+          const relFromRoot = dir ? `${dir}${e.name}` : e.name;
+          if (cargoMembers.has(e.name) && !declaredOwners.has(relFromRoot) && !fs.existsSync(path.join(base, e.name, specDir))) {
+            return true;
+          }
+          return !OWNER_MANIFEST_FILES.some((m) => fs.existsSync(path.join(base, e.name, m)));
+        }).map((e): [string, WatchMode] => [path.join(dir, e.name), "tree"]);
+      };
       directWatches = new Map([
         ...allContainerWatches,
         ...candidates.map((dir): [string, WatchMode] => [dir, "directory"]),
@@ -2242,6 +2435,10 @@ export async function main(argv = process.argv.slice(2)) {
       process.exitCode = await (await import("./emulate/cli.ts")).runEmulateCommand(args, root);
     } else if (command === "qa") {
       process.exitCode = await (await import("./qa/cli.ts")).runQaCommand(args, root);
+    } else if (command === "compare") {
+      process.exitCode = await (await import("./compare.ts")).runCompareCommand(args, root);
+    } else if (command === "mutate") {
+      process.exitCode = await (await import("./mutate.ts")).runMutateCommand(args, root);
     } else if (command === "tests" && takes([], ["*"])) {
       await (await import("./testing/generate.ts")).main(args[0]);
     } else if (command === "new" && takes([], ["*"])) {

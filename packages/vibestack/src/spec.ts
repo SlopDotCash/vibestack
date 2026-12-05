@@ -29,7 +29,7 @@ const fastDir = (args: string[], allowed: readonly string[]): { root: string; fl
   }
   return { root, flags: cleaned };
 };
-const DEVICE_USAGE = "usage: vibestack device [<dir>] [--capacitor] [--ios|--android] [--target <id>] [--port <n>] [--host <h>] [--allow-exposure] [--json]";
+const DEVICE_USAGE = "usage: vibestack device [<dir>] [--capacitor|--tauri|--uniffi] [--ios|--android] [--target <id>] [--simulator <id>] [--scheme <name>] [--bundle-id <id>] [--activity <component>] [--crate-dir <dir>] [--library <name>] [--port <n>] [--host <h>] [--allow-exposure] [--json]";
 
 interface ParsedDeviceArgs {
   readonly help: boolean;
@@ -37,6 +37,12 @@ interface ParsedDeviceArgs {
   readonly mode?: "capacitor" | "tauri" | "uniffi";
   readonly platform?: "ios" | "android";
   readonly target?: string;
+  readonly simulator?: string;
+  readonly scheme?: string;
+  readonly bundleId?: string;
+  readonly activity?: string;
+  readonly crateDir?: string;
+  readonly library?: string;
   readonly port?: number;
   readonly host?: string;
   readonly url?: string;
@@ -52,6 +58,12 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
   let mode: "capacitor" | "tauri" | "uniffi" | undefined;
   let platform: "ios" | "android" | undefined;
   let target: string | undefined;
+  let simulator: string | undefined;
+  let scheme: string | undefined;
+  let bundleId: string | undefined;
+  let activity: string | undefined;
+  let crateDir: string | undefined;
+  let library: string | undefined;
   let port: number | undefined;
   let host: string | undefined;
   let url: string | undefined;
@@ -64,6 +76,11 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
     if (next === undefined || next.startsWith("-")) return { consumed: false, error: `${flag} requires a value` };
     return { value: next, consumed: true };
   };
+
+  const valueFlags = new Set([
+    "--target", "--simulator", "--scheme", "--bundle-id", "--activity",
+    "--crate-dir", "--library", "--port", "--host", "--url", "--app",
+  ]);
 
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
@@ -84,7 +101,7 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
     const eq = raw.indexOf("=");
     const flag = eq >= 0 ? raw.slice(0, eq) : raw;
     const inline = eq >= 0 ? raw.slice(eq + 1) : undefined;
-    if (flag === "--target" || flag === "--port" || flag === "--host" || flag === "--url" || flag === "--app") {
+    if (valueFlags.has(flag)) {
       const taken = takeValue(flag, inline, argv[i + 1]);
       if (taken.error || taken.value === undefined) return fail(taken.error ?? `${flag} requires a value`);
       if (taken.consumed) i++;
@@ -94,6 +111,18 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
         port = parsed;
       } else if (flag === "--target") {
         target = taken.value;
+      } else if (flag === "--simulator") {
+        simulator = taken.value;
+      } else if (flag === "--scheme") {
+        scheme = taken.value;
+      } else if (flag === "--bundle-id") {
+        bundleId = taken.value;
+      } else if (flag === "--activity") {
+        activity = taken.value;
+      } else if (flag === "--crate-dir") {
+        crateDir = taken.value;
+      } else if (flag === "--library") {
+        library = taken.value;
       } else if (flag === "--host") {
         host = taken.value;
       } else if (flag === "--url") {
@@ -108,7 +137,11 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
     appDir = raw;
   }
 
-  return { help, json, mode, platform, target, port, host, url, appDir, allowExposure };
+  if (target && simulator && target !== simulator) {
+    return fail("pass either --target or --simulator, not conflicting values");
+  }
+
+  return { help, json, mode, platform, target, simulator, scheme, bundleId, activity, crateDir, library, port, host, url, appDir, allowExposure };
 }
 
 function findLocalCapBin(startDir: string): string | undefined {
@@ -149,13 +182,19 @@ async function runDeviceCommand(argv: readonly string[], cwd: string): Promise<n
   const capBin = mode === "capacitor" ? (findLocalCapBin(appDir) ?? findLocalCapBin(cwd)) : undefined;
 
   try {
+    const resolvedTarget = parsed.target ?? parsed.simulator;
     const result = await native.runNativeDevice({
       appDir,
       mode,
       ...(parsed.platform ? { platform: parsed.platform } : {}),
       ...(serverUrl ? { serverUrl } : {}),
       ...(parsed.host ? { host: parsed.host } : {}),
-      ...(parsed.target ? { target: parsed.target } : {}),
+      ...(resolvedTarget ? { target: resolvedTarget } : {}),
+      ...(parsed.scheme ? { scheme: parsed.scheme } : {}),
+      ...(parsed.bundleId ? { bundleId: parsed.bundleId } : {}),
+      ...(parsed.activity ? { androidActivity: parsed.activity } : {}),
+      ...(parsed.crateDir ? { crateDir: parsed.crateDir } : {}),
+      ...(parsed.library ? { libraryName: parsed.library } : {}),
       ...(parsed.port !== undefined ? { ports: [parsed.port] } : {}),
       ...(parsed.allowExposure ? { allowExposure: true } : {}),
       ...(capBin ? { capBin } : {}),

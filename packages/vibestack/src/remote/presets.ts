@@ -115,6 +115,8 @@ function configuredOwners(root: string): Record<string, unknown> {
 export function detectTargetPresets(root: string): RemoteProject {
   const resolvedRoot = path.resolve(root);
   const detected = new Set<TargetPresetId>();
+  let hasCargoLock = false;
+  let hasUvLock = false;
   const inspectDir = (dir: string) => {
     if (fs.existsSync(path.join(dir, "package.json")) || fs.existsSync(path.join(dir, "pnpm-lock.yaml"))) detected.add("node");
     const hasAnchor = fs.existsSync(path.join(dir, "Anchor.toml"));
@@ -122,6 +124,8 @@ export function detectTargetPresets(root: string): RemoteProject {
     if (fs.existsSync(path.join(dir, "foundry.toml"))) detected.add("foundry");
     if (fs.existsSync(path.join(dir, "Cargo.toml")) && !hasAnchor) detected.add("rust");
     if (fs.existsSync(path.join(dir, "pyproject.toml"))) detected.add("python");
+    if (fs.existsSync(path.join(dir, "Cargo.lock"))) hasCargoLock = true;
+    if (fs.existsSync(path.join(dir, "uv.lock"))) hasUvLock = true;
   };
 
   inspectDir(resolvedRoot);
@@ -140,7 +144,16 @@ export function detectTargetPresets(root: string): RemoteProject {
   }
 
   const order: readonly TargetPresetId[] = ["node", "rust", "python", "foundry", "solana"];
-  const selected = order.filter((id) => detected.has(id)).map((id) => TARGET_PRESETS[id]);
+  const selected = order.filter((id) => detected.has(id)).map((id): RemoteProject => {
+    const base = TARGET_PRESETS[id];
+    if ((id === "rust" || id === "solana") && !hasCargoLock && base.setup) {
+      return { ...base, setup: base.setup.map((cmd) => (cmd === "cargo fetch --locked" ? "cargo fetch" : cmd)) };
+    }
+    if (id === "python" && !hasUvLock && base.setup) {
+      return { ...base, setup: base.setup.map((cmd) => (cmd === "uv sync --frozen" ? "uv sync" : cmd)) };
+    }
+    return base;
+  });
   return mergePresetLayers(selected);
 }
 

@@ -12,6 +12,7 @@ import { currentCheckMemo } from "./installed.ts";
 import { exec, findBin, onPath, startGroup } from "./run.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { getTarget } from "./targets/index.ts";
+import { collectOwnerFiles, resolveDirectCargoCommand } from "./targets/shared.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 import { appScript, COLOUR, COUNTEREXAMPLES, dependencyFiles, DRIVERS, fileDigest, filesUnder, indent, isTestFile, lockSliceDigest, manifest, NAMES_PATHS, packageFiles, packageManager, quoteCommandBin, readFileWithDigest, servedAt, TRACES, tsApi, workspacePackages, type Remember, type Reported } from "./util.ts";
 
@@ -496,39 +497,42 @@ export function resolveExplorePlan(
   };
 }
 
-function nonTsSourceDigest(ownerDir: string, backend: ReturnType<typeof getTarget>): string | undefined {
-  if (!backend) return undefined;
-  const ignoreDirs = new Set<string>([...backend.ignoreDirs, "test", "tests", ".git", "node_modules"]);
-  const found = new Set<string>();
-  for (const name of [...backend.manifestFiles, ...backend.lockFiles]) {
-    if (isFile(path.join(ownerDir, name))) found.add(name);
-  }
-  const stack = [""];
-  while (stack.length > 0) {
-    const relDir = stack.pop()!;
-    const absDir = relDir ? path.join(ownerDir, relDir) : ownerDir;
-    let dirents: fs.Dirent[];
-    try { dirents = fs.readdirSync(absDir, { withFileTypes: true }); } catch { continue; }
-    for (const entry of dirents) {
-      const childRel = relDir ? `${relDir}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) {
-        if (!ignoreDirs.has(entry.name) && !entry.name.startsWith(".")) stack.push(childRel);
-      } else if (entry.isFile() && backend.extensions.some((ext) => entry.name.endsWith(ext))) {
-        found.add(childRel);
-      }
-    }
-  }
-  if (!found.size) return undefined;
-  const h = createHash("sha256").update(`non-ts-explore-src-v1:${backend.id}\0`);
-  for (const rel of [...found].sort()) {
-    h.update(`${rel}\0${fileDigest(path.join(ownerDir, rel))}\0`);
-  }
-  return h.digest("hex");
+const EXPLORE_SKIP_DIRS = new Set([
+  "node_modules", "dist", "build", "out", "coverage", "storybook-static",
+  "__traces__", "__screenshots__", ".git", ".spec-cache", ".cache", ".studio",
+  "target", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+  "cache", "broadcast", ".anchor", "test-ledger", ".build", ".gradle",
+]);
+
+const EXPLORE_MANIFEST_NAMES = new Set([
+  "Cargo.toml", "Cargo.lock", "pyproject.toml", "uv.lock",
+  "foundry.toml", "Anchor.toml", "package.json", "Package.swift",
+  "build.gradle", "build.gradle.kts",
+]);
+
+export function isExploreExcludedPath(relPosix: string): boolean {
+  const norm = relPosix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "");
+  return /(?:^|\/)tests\/.*\.rs$/.test(norm)
+    || /(?:^|\/)bin\/driver[^/]*\.rs$/.test(norm)
+    || /(?:^|\/)tests\/(?:.*\/)?test_[^/]*\.py$/.test(norm)
+    || /(?:^|\/)tests\/(?:.*\/)?[^/]+_test\.py$/.test(norm)
+    || /(?:^|\/)tests?\/drivers(?:\/|$)/.test(norm)
+    || /\.test\.[^/]+$/.test(norm)
+    || /(?:^|\/)conftest\.py$/.test(norm);
 }
 
-function nonTsExploreInputs(ownerDir: string, plan: ExplorePlan, mode: TestProfile): string | undefined {
+export function nonTsExploreInputs(ownerDir: string, plan: ExplorePlan, mode: TestProfile): string | undefined {
   const backend = getTarget(plan.owner.lang);
-  const backendFp = nonTsSourceDigest(ownerDir, backend) ?? backend?.inputFingerprint?.(ownerDir, "tests", mode);
+  const skipDirs = new Set<string>([...EXPLORE_SKIP_DIRS, ...(backend?.ignoreDirs ?? [])]);
+  const manifests = new Set<string>([
+    ...EXPLORE_MANIFEST_NAMES,
+    ...(backend?.manifestFiles ?? []),
+    ...(backend?.lockFiles ?? []),
+  ]);
+  const exts = new Set<string>([
+    ".rs", ".py", ".pyi", ".sol", ".swift", ".kt", ".html", ".htm", ".css", ".js", ".mjs", ".ts",
+    ...(backend?.extensions ?? []),
+  ]);
   const hash = createHash("sha256").update(JSON.stringify([
     "explore-polyglot-v2",
     plan.owner.lang,
@@ -540,23 +544,32 @@ function nonTsExploreInputs(ownerDir: string, plan: ExplorePlan, mode: TestProfi
     plan.readyPath ?? "",
     plan.page,
     plan.specFile ?? "",
-    backendFp ?? "",
   ]));
-  const extraFiles = new Set<string>();
+  const files = new Set<string>();
+  const collected = collectOwnerFiles(
+    ownerDir,
+    skipDirs,
+    (name) => manifests.has(name) || exts.has(path.extname(name)),
+  );
+  for (const abs of collected) {
+    const rel = path.relative(ownerDir, abs).split(path.sep).join("/");
+    if (isExploreExcludedPath(rel)) continue;
+    files.add(abs);
+  }
   if (plan.specFile) {
     const absSpec = path.join(ownerDir, plan.specFile);
-    if (isFile(absSpec)) extraFiles.add(absSpec);
+    if (isFile(absSpec)) files.add(absSpec);
   }
   if (plan.page && !/^https?:\/\//.test(plan.page) && !plan.page.startsWith("/")) {
     const absPage = path.join(ownerDir, plan.page);
     if (isFile(absPage)) {
-      extraFiles.add(absPage);
+      files.add(absPage);
       const pageDir = path.dirname(absPage);
       const relPageDir = path.relative(ownerDir, pageDir).split(path.sep).join("/");
       if (relPageDir && relPageDir !== "." && !relPageDir.startsWith("..")) {
         for (const rel of filesUnder(ownerDir, relPageDir)) {
           const abs = path.join(ownerDir, rel);
-          if (isFile(abs)) extraFiles.add(abs);
+          if (isFile(abs)) files.add(abs);
         }
       }
     }
@@ -566,14 +579,14 @@ function nonTsExploreInputs(ownerDir: string, plan: ExplorePlan, mode: TestProfi
     if (fs.statSync(subDir, { throwIfNoEntry: false })?.isDirectory()) {
       for (const rel of filesUnder(ownerDir, sub)) {
         const abs = path.join(ownerDir, rel);
-        if (isFile(abs)) extraFiles.add(abs);
+        if (isFile(abs)) files.add(abs);
       }
     }
   }
-  for (const file of [...extraFiles].sort()) {
+  if (!files.size) return undefined;
+  for (const file of [...files].sort()) {
     hash.update(`${path.relative(ownerDir, file).split(path.sep).join("/")}\0${fileDigest(file)}\0`);
   }
-  if (!backendFp && !extraFiles.size) return undefined;
   return hash.digest("hex");
 }
 
@@ -716,13 +729,14 @@ async function answering(origin: string, ended: Promise<unknown>, cancelled?: Ab
   finally { done.abort(); }
 }
 
-/** Run the package's app script until it prints its address, explore what it serves there once it answers, and stop it. */
+/** Run the package's app script or configured explore command until it serves, explore it, and stop it. */
 async function served<T>(root: string, launch: { command: string; script?: "start" | "dev"; url?: string; readyPath?: string }, checking: string, explore: (origin: string) => Promise<T>, onFailed: (failed: Extract<Explored, { kind: "failed" }>) => T, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
   const command = launch.command;
-  const direct = launch.script ? resolveViteServeCommand(root, launch.script) : undefined;
-  const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", BROWSER: "none", SPEC_TESTS: checking, ...(direct ? { PATH: nodeBinPath(root) } : {}) };
-  const app = startGroup(direct ?? launch.command, root, env);
+  const directVite = launch.script ? resolveViteServeCommand(root, launch.script) : undefined;
+  const directCargo = !directVite ? await resolveDirectCargoCommand(launch.command, root) : undefined;
+  const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", BROWSER: "none", SPEC_TESTS: checking, ...(directVite ? { PATH: nodeBinPath(root) } : {}) };
+  const app = startGroup(directVite ?? directCargo ?? launch.command, root, env);
   app.child.stdin.end();
   const said: string[] = [];
   let error: Error | undefined;

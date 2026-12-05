@@ -1,9 +1,10 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkTargetToolchains, doctor, projectNeedsChromium } from "../../doctor.ts";
+import { checkPolyglotToolchainExtras, checkTargetToolchains, doctor, projectNeedsChromium } from "../../doctor.ts";
+import { detectTargetPresets } from "../../remote/project.ts";
 import {
   allCodeExtensions,
   allIgnoreDirs,
@@ -313,5 +314,147 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(live.doctor).toBeDefined();
     expect(live.doctor?.checks.find((c) => c.name === "chromium")).toBeUndefined();
     expect(live.doctor?.checks.some((c) => c.name === "cargo")).toBe(true);
+  });
+
+  it("classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject", () => {
+    const anchorDir = makeTempDir("vs-init-anchor-pkg-");
+    fs.writeFileSync(path.join(anchorDir, "Anchor.toml"), '[toolchain]\nanchor_version = "0.30.1"\n', "utf8");
+    const origPkg = { name: "anchor-ts-tests", private: true };
+    writeJson(path.join(anchorDir, "package.json"), origPkg);
+    initProject(anchorDir, { yes: true, warn: () => {} });
+    expect(JSON.parse(fs.readFileSync(path.join(anchorDir, "vibestack.json"), "utf8"))).toEqual({
+      defaults: { lang: "solana" },
+    });
+    expect(JSON.parse(fs.readFileSync(path.join(anchorDir, "package.json"), "utf8"))).toEqual(origPkg);
+    expect(fs.existsSync(path.join(anchorDir, "tsconfig.json"))).toBe(false);
+
+    const foundryDir = makeTempDir("vs-init-foundry-pkg-");
+    fs.writeFileSync(path.join(foundryDir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
+    writeJson(path.join(foundryDir, "package.json"), origPkg);
+    initProject(foundryDir, { yes: true, warn: () => {} });
+    expect(JSON.parse(fs.readFileSync(path.join(foundryDir, "vibestack.json"), "utf8"))).toEqual({
+      defaults: { lang: "solidity" },
+    });
+    expect(JSON.parse(fs.readFileSync(path.join(foundryDir, "package.json"), "utf8"))).toEqual(origPkg);
+    expect(fs.existsSync(path.join(foundryDir, "tsconfig.json"))).toBe(false);
+  });
+
+  it("honors explicit <version> on non-Node repos in upgradeProject", async () => {
+    const dir = makeTempDir("vs-upgrade-py-ver-");
+    fs.writeFileSync(path.join(dir, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    initProject(dir, { yes: true, warn: () => {} });
+
+    const fakePkgParent = makeTempDir("vs-fake-pkg-");
+    const fakePkg = path.join(fakePkgParent, "package");
+    writeJson(path.join(fakePkg, "package.json"), { name: "vibestack", version: "9.8.7" });
+    fs.writeFileSync(path.join(fakePkg, "SPEC.md"), "# Spec 9.8.7\n", "utf8");
+    fs.writeFileSync(path.join(fakePkg, "AGENTS.md"), "# Agents 9.8.7\n", "utf8");
+    fs.mkdirSync(path.join(fakePkg, ".agents", "skills", "sync"), { recursive: true });
+    fs.writeFileSync(path.join(fakePkg, ".agents", "skills", "sync", "SKILL.md"), "# Sync 9.8.7\n", "utf8");
+    const tgzPath = path.join(fakePkgParent, "vibestack-9.8.7.tgz");
+    execFileSync("tar", ["-czf", tgzPath, "-C", fakePkgParent, "package"]);
+
+    const upgraded = await upgradeProject(dir, { version: tgzPath, dryRun: true, warn: () => {} });
+    expect(upgraded.toVersion).toBe("9.8.7");
+    expect(upgraded.bumped).toContain("vibestack -> 9.8.7");
+  });
+});
+
+describe("doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard", () => {
+  it("requires Chromium in doctor whenever a Rust or Python owner enables explore", () => {
+    const rustExplore = makeTempDir("vs-doc-rust-explore-");
+    writeJson(path.join(rustExplore, "vibestack.json"), {
+      defaults: { lang: "rust" },
+      explore: { command: "cargo run --quiet -p game --bin game -- serve --port 0" },
+    });
+    expect(projectNeedsChromium(rustExplore)).toBe(true);
+
+    const pyExplore = makeTempDir("vs-doc-py-explore-");
+    writeJson(path.join(pyExplore, "vibestack.json"), {
+      defaults: { lang: "python" },
+      explore: { url: "http://127.0.0.1:8000", command: "uv run python -m app" },
+    });
+    expect(projectNeedsChromium(pyExplore)).toBe(true);
+
+    const rustOwnerExplore = makeTempDir("vs-doc-rust-owner-explore-");
+    writeJson(path.join(rustOwnerExplore, "vibestack.json"), {
+      spec: {
+        owners: {
+          game: { dir: ".", lang: "rust", explore: { command: "cargo run --bin game" } },
+        },
+      },
+    });
+    expect(projectNeedsChromium(rustOwnerExplore)).toBe(true);
+  });
+
+  it("reports optional rustfmt and ty hints in checkPolyglotToolchainExtras", async () => {
+    const makeMockOptions = (present: Record<string, string>) => ({
+      findBinary: (name: string) => (name in present ? `/mock/bin/${name}` : undefined),
+      readVersion: (bin: string) => Promise.resolve(present[path.basename(bin)]),
+    });
+
+    const rustDir = makeTempDir("vs-extra-rust-");
+    writeJson(path.join(rustDir, "vibestack.json"), { defaults: { lang: "rust" } });
+    const rustExtras = await checkPolyglotToolchainExtras(rustDir, makeMockOptions({}));
+    expect(rustExtras.find((c) => c.name === "rustfmt")?.status).toBe("warn");
+
+    const pyDir = makeTempDir("vs-extra-py-");
+    writeJson(path.join(pyDir, "vibestack.json"), { defaults: { lang: "python" } });
+    const pyExtrasWarn = await checkPolyglotToolchainExtras(pyDir, makeMockOptions({}));
+    expect(pyExtrasWarn.find((c) => c.name === "ty")?.status).toBe("warn");
+
+    const pyTyDir = makeTempDir("vs-extra-py-ty-");
+    writeJson(path.join(pyTyDir, "vibestack.json"), { defaults: { lang: "python" }, stages: { types: "ty" } });
+    const pyExtrasFail = await checkPolyglotToolchainExtras(pyTyDir, makeMockOptions({}));
+    expect(pyExtrasFail.find((c) => c.name === "ty")?.status).toBe("fail");
+  });
+
+  it("documents compare, mutate, and device in vibestack --help and accepts UniFFI flags on vibestack device", async () => {
+    const dir = makeTempDir("vs-cli-help-");
+    const helpRes = await runSpecCli(["--help"], dir);
+    expect(helpRes.code).toBe(0);
+    expect(helpRes.stdout).toContain("compare");
+    expect(helpRes.stdout).toContain("mutate");
+    expect(helpRes.stdout).toContain("device");
+
+    const devHelp = await runSpecCli(["device", "--help"], dir);
+    expect(devHelp.code).toBe(0);
+    expect(devHelp.stdout).toContain("--scheme");
+    expect(devHelp.stdout).toContain("--bundle-id");
+    expect(devHelp.stdout).toContain("--simulator");
+
+    const conflict = await runSpecCli(
+      ["device", "--uniffi", "--ios", "--target", "sim-a", "--simulator", "sim-b", "--scheme", "MyApp", "--bundle-id", "com.example.app", "--json"],
+      dir,
+    );
+    expect(conflict.code).toBe(2);
+    expect(JSON.parse(conflict.stdout)).toMatchObject({ ok: false, code: "INVALID_OPTION" });
+
+    const missingPlatform = await runSpecCli(
+      ["device", "--uniffi", "--scheme", "MyApp", "--bundle-id", "com.example.app", "--simulator", "sim-a", "--json"],
+      dir,
+    );
+    expect(missingPlatform.code).toBe(2);
+    expect(JSON.parse(missingPlatform.stdout).message).toContain("--ios or --android");
+  });
+
+  it("uses --locked/--frozen in remote detectTargetPresets only when Cargo.lock/uv.lock exist", () => {
+    const rustNoLock = makeTempDir("vs-remote-rust-nolock-");
+    fs.writeFileSync(path.join(rustNoLock, "Cargo.toml"), '[package]\nname = "demo"\n', "utf8");
+    expect(detectTargetPresets(rustNoLock).setup).toEqual(["cargo fetch"]);
+
+    const rustWithLock = makeTempDir("vs-remote-rust-lock-");
+    fs.writeFileSync(path.join(rustWithLock, "Cargo.toml"), '[package]\nname = "demo"\n', "utf8");
+    fs.writeFileSync(path.join(rustWithLock, "Cargo.lock"), "# lock\n", "utf8");
+    expect(detectTargetPresets(rustWithLock).setup).toEqual(["cargo fetch --locked"]);
+
+    const pyNoLock = makeTempDir("vs-remote-py-nolock-");
+    fs.writeFileSync(path.join(pyNoLock, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    expect(detectTargetPresets(pyNoLock).setup).toEqual(["uv sync"]);
+
+    const pyWithLock = makeTempDir("vs-remote-py-lock-");
+    fs.writeFileSync(path.join(pyWithLock, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    fs.writeFileSync(path.join(pyWithLock, "uv.lock"), "version = 1\n", "utf8");
+    expect(detectTargetPresets(pyWithLock).setup).toEqual(["uv sync --frozen"]);
   });
 });
