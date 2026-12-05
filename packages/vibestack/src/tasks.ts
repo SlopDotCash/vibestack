@@ -60,12 +60,6 @@ function isRuntimeToolchainTask(spec: string): boolean {
   return name === "gen" || name === "test" || name === "test:browser";
 }
 
-function isEvaluatorTask(spec: string): boolean {
-  const name = bareTask(spec);
-  return name === "check" || name === "verify" || name === "test:models"
-    || (name.startsWith("selftest") && name !== "selftest:docs");
-}
-
 function isFormalToolchainRef(value: string): boolean {
   return value.includes("toolchain.json") && !value.includes("toolchain-runtime.json");
 }
@@ -74,13 +68,52 @@ function isRuntimeToolchainRef(value: string): boolean {
   return value.includes("toolchain-runtime.json");
 }
 
+function stripJsonc(text: string): string {
+  let out = "";
+  let inString = false;
+  let escape = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (escape) escape = false;
+      else if (ch === "\\") escape = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; out += ch; continue; }
+    if (ch === "/" && text[i + 1] === "/") {
+      i += 2;
+      while (i < text.length && text[i] !== "\n") i++;
+      if (i < text.length) out += "\n";
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "*") {
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
+      i++;
+      continue;
+    }
+    out += ch;
+  }
+  return out.replace(/,(\s*[}\]])/g, "$1");
+}
+
 function readJsonObject(file: string): Record<string, unknown> | undefined {
   if (!fs.existsSync(file)) return undefined;
+  let text: string;
+  try { text = fs.readFileSync(file, "utf8"); } catch { return undefined; }
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+    const parsed: unknown = JSON.parse(text);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : undefined;
   } catch {
-    return undefined;
+    if (!file.endsWith(".jsonc")) return undefined;
+    try {
+      const parsed: unknown = JSON.parse(stripJsonc(text));
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : undefined;
+    } catch {
+      return undefined;
+    }
   }
 }
 
@@ -147,18 +180,16 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
     queue.push(key);
   };
   for (const spec of tasks) {
-    if (isFormalTask(spec)) toolchainFormal = true;
+    if (isFormalTask(spec)) { toolchainFormal = true; evaluator = true; }
     if (isRuntimeToolchainTask(spec)) toolchainRuntime = true;
-    if (isEvaluatorTask(spec)) evaluator = true;
     if (spec === "//#gen" || spec === "gen") reachesGen = true;
     for (const key of matchingTaskKeys(taskMap, spec)) enqueue(key);
   }
   while (queue.length > 0) {
     const key = queue.pop()!;
     if (key === "//#gen") reachesGen = true;
-    if (isFormalTask(key)) toolchainFormal = true;
+    if (isFormalTask(key)) { toolchainFormal = true; evaluator = true; }
     if (isRuntimeToolchainTask(key)) toolchainRuntime = true;
-    if (isEvaluatorTask(key)) evaluator = true;
     const def = taskMap[key];
     if (!isRecordObject(def)) continue;
     if (Array.isArray(def.inputs)) {
@@ -179,9 +210,8 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
       if (typeof dep !== "string") continue;
       if (dep === "//#gen") reachesGen = true;
       const target = dep.startsWith("^") ? dep.slice(1) : dep;
-      if (isFormalTask(target)) toolchainFormal = true;
+      if (isFormalTask(target)) { toolchainFormal = true; evaluator = true; }
       if (isRuntimeToolchainTask(target)) toolchainRuntime = true;
-      if (isEvaluatorTask(target)) evaluator = true;
       for (const nextKey of matchingTaskKeys(taskMap, dep, contextPkg)) enqueue(nextKey);
     }
   }
@@ -518,8 +548,12 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
       import("./toolchain.ts"),
       declaredRemoteApiUrl(root, cachedJson),
     ]);
-    const cache = JSON.parse(fs.readFileSync(credentials, "utf8"));
-    env = cacheCredentials(env, args, declared, cache);
+    try {
+      const cache = JSON.parse(fs.readFileSync(credentials, "utf8"));
+      if (cache && typeof cache === "object") env = cacheCredentials(env, args, declared, cache);
+    } catch (error) {
+      console.error(`warning: ignoring malformed ${credentials}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   const turboPackage = createRequire(bin("turbo", root)).resolve("turbo/package.json");
   const turboBin = resolveTurboBinary(turboPackage);

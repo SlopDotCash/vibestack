@@ -444,8 +444,7 @@ export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = 
   const byName = new Map(models.map((m) => [m.name, m]));
   const withoutImports = (text: string, file: TS.SourceFile) => {
     const ts = tsApi();
-    // `export … from` loads a module as surely as `import` does.
-    const imports = file.statements.filter((d): d is TS.ImportDeclaration | TS.ExportDeclaration => ts.isImportDeclaration(d) || (ts.isExportDeclaration(d) && !!d.moduleSpecifier));
+    const imports = file.statements.filter(ts.isImportDeclaration);
     const kept = imports.reduceRight((rest, d) => rest.slice(0, d.getFullStart()) + rest.slice(d.getEnd()), text);
     return { kept, from: imports.map((d) => (d.moduleSpecifier as TS.StringLiteral).text) };
   };
@@ -557,7 +556,6 @@ export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = 
     const used = [...code.matchAll(/\/\/@\s*([\w-]*)/g)].map((m) => m[1]);
     const refused = used.find((k) => !ANNOTATIONS.includes(k));
     if (refused !== undefined) throw new Error(`${f}: \`//@ ${refused}\` is not allowed; verified code may only use ${ANNOTATIONS.join(", ")}`);
-    if (/\bimport\s*\(|\brequire\s*\(/.test(code)) throw new Error(`${f}: verified code may not load other code with import() or require()`);
     const absFile = path.join(root, f);
     const cacheKey = sha("verified-src-v1", f, code);
     const { value: cachedParsed, keep } = lasting(`verified-src-v1 ${absFile}`, [absFile], cacheKey);
@@ -653,6 +651,9 @@ export function checkVerifiedSource(file: string, code: string): TS.SourceFile {
   };
   const visit = (n: TS.Node) => {
     if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    if (ts.isCallExpression(n) && (n.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(n.expression) && n.expression.text === "require"))) {
+      refuse(n.getStart(), "verified code may not load other code with import() or require()");
+    }
     if (ts.isIdentifier(n) && (n.text === "Std" || n.text === "ProofLib")) {
       const declaration = n.parent;
       if ((ts.isVariableDeclaration(declaration) || ts.isParameter(declaration) || ts.isFunctionDeclaration(declaration)

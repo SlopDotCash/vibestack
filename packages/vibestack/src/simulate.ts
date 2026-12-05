@@ -151,7 +151,7 @@ const SHARD_SAMPLES = 1000;
 const MAX_SHARDS = 4;
 
 /** What a spec's runs of Quint share: the check's memory, the model, and every file of Quint its harness reads. */
-export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string }
+export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object }
 /** What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions. */
 export function harnessFiles(spec: Spec, specs: Spec[], model: Model, witness?: { harness: string }): Record<string, Input> {
   const sim = model.opaques.length ? simulated(spec.qnt, model.opaques) : undefined;
@@ -174,11 +174,12 @@ async function ordinaryModelInput(spec: Spec, model: Model): Promise<Input | und
  * action of its run module as the expression a run names it by (simulator.ts). Undefined if Quint refuses the harness.
  */
 interface CompiledParts { get: (name: string) => Input | undefined }
-const compilations = new WeakMap<Harness, Promise<CompiledParts | undefined>>();
+const compilations = new WeakMap<object, Promise<CompiledParts | undefined>>();
 function compiled(harness: Harness): Promise<CompiledParts | undefined> {
   const { memory, model, files, main = `${model.name}.run.qnt` } = harness;
-  let parts = compilations.get(harness);
-  if (!parts) compilations.set(harness, parts = act(memory, "simulator", ["compile", main, "--main", `${model.name}_run`], `${SIMULATIONS}/${main.replace(/\.run\.qnt$/, "")}.compiled`, files)
+  const key = harness.compileKey ?? harness;
+  let parts = compilations.get(key);
+  if (!parts) compilations.set(key, parts = act(memory, "simulator", ["compile", main, "--main", `${model.name}_run`], `${SIMULATIONS}/${main.replace(/\.run\.qnt$/, "")}.compiled`, files)
     .then((r): CompiledParts | undefined => {
       if (!r.ok) return undefined;
       const cache = new Map<string, Input>();
@@ -491,8 +492,14 @@ async function runMainAndAuxSimulations(
   const auxAbort = new AbortController();
   const auxSignal = memory.actionSignal ? AbortSignal.any([memory.actionSignal, auxAbort.signal]) : auxAbort.signal;
   const auxMemory: Memory = { ...memory, actionSignal: auxSignal };
+  const compileKey = harness.compileKey ?? harness;
+  const guidedKey = guided ? (guided.compileKey ?? guided) : undefined;
+  void compiled(harness).catch(() => {});
   const simPromise = runMain();
-  const auxPromises = startAux({ ...harness, memory: auxMemory }, guided ? { ...guided, memory: auxMemory } : undefined);
+  const auxPromises = startAux(
+    { ...harness, compileKey, memory: auxMemory },
+    guided ? { ...guided, compileKey: guidedKey, memory: auxMemory } : undefined,
+  );
   for (const p of auxPromises) void p.catch(() => {});
   try {
     const sim = await simPromise;

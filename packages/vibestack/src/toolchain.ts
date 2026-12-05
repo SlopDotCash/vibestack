@@ -52,8 +52,15 @@ export function parseStamps(entries: Stamps): ParsedStamp[] {
       continue;
     }
     const parts = expected.split(":");
-    if (parts.length !== 5) out.push([file, false, -1n, -1n, -1n, -1n, -1n]);
-    else out.push([file, false, BigInt(parts[0]), BigInt(parts[1]), BigInt(parts[2]), BigInt(parts[3]), BigInt(parts[4])]);
+    if (parts.length !== 5) {
+      out.push([file, false, -1n, -1n, -1n, -1n, -1n]);
+      continue;
+    }
+    try {
+      out.push([file, false, BigInt(parts[0]), BigInt(parts[1]), BigInt(parts[2]), BigInt(parts[3]), BigInt(parts[4])]);
+    } catch {
+      out.push([file, false, -1n, -1n, -1n, -1n, -1n]);
+    }
   }
   return out;
 }
@@ -137,35 +144,79 @@ function treeFiles(directory: string, layout?: Map<string, ParsedStamp>, layoutH
     layout.set(file, parsedFromStat(file, stat));
     layoutHash?.update(`${file}\0${stat ? formatStamp(stat) : ""}\0`);
   };
+  const rootReal = fs.realpathSync(directory);
   if (layout) {
-    const real = fs.realpathSync(directory);
     addLayout(directory, fs.lstatSync(directory, { bigint: true, throwIfNoEntry: false }));
-    if (real !== directory) addLayout(real, fs.lstatSync(real, { bigint: true, throwIfNoEntry: false }));
+    if (rootReal !== directory) addLayout(rootReal, fs.lstatSync(rootReal, { bigint: true, throwIfNoEntry: false }));
   }
   const files: string[] = [];
-  for (const entry of fs.readdirSync(directory, { recursive: true, withFileTypes: true })) {
-    const file = path.join(entry.parentPath, entry.name);
-    if (entry.isDirectory() || entry.isSymbolicLink()) {
-      if (layout) {
-        let lstat: fs.BigIntStats | undefined;
-        try { lstat = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false }); } catch { lstat = undefined; }
-        addLayout(file, lstat);
+  const walk = (dir: string, ancestors: Set<string>) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory() || entry.isSymbolicLink()) {
+        if (layout) {
+          let lstat: fs.BigIntStats | undefined;
+          try { lstat = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false }); } catch { lstat = undefined; }
+          addLayout(file, lstat);
+        }
       }
+      if (entry.isDirectory()) {
+        let realSub: string | undefined;
+        try { realSub = fs.realpathSync(file); } catch { realSub = undefined; }
+        if (realSub && !ancestors.has(realSub)) walk(file, new Set(ancestors).add(realSub));
+        continue;
+      }
+      if (entry.isSymbolicLink()) {
+        let linked: fs.BigIntStats | undefined;
+        try { linked = fs.statSync(file, { bigint: true, throwIfNoEntry: false }); } catch { linked = undefined; }
+        if (!linked) continue;
+        if (linked.isDirectory()) {
+          let realSub: string | undefined;
+          try { realSub = fs.realpathSync(file); } catch { realSub = undefined; }
+          if (realSub) {
+            if (layout) addLayout(realSub, linked);
+            if (!ancestors.has(realSub)) walk(file, new Set(ancestors).add(realSub));
+          }
+        } else if (linked.isFile()) {
+          files.push(path.relative(directory, file).split(path.sep).join("/"));
+        }
+        continue;
+      }
+      if (entry.isFile()) files.push(path.relative(directory, file).split(path.sep).join("/"));
     }
-    const linked = entry.isSymbolicLink() ? fs.statSync(file, { bigint: true }) : false;
-    if (linked && linked.isDirectory() && layout) addLayout(fs.realpathSync(file), linked);
-    if (entry.isFile() || (linked && linked.isFile())) files.push(path.relative(directory, file).split(path.sep).join("/"));
-  }
+  };
+  walk(directory, new Set([rootReal]));
   return files.sort();
 }
 
-function treeDigest(directory: string, files = treeFiles(directory), stamps?: ReadonlyMap<string, string>, onCompute?: () => void) {
-  const stampHash = createHash("sha256");
-  for (const file of files) {
-    const full = path.join(directory, file);
-    stampHash.update(`${file}\0${stamps?.get(full) ?? fileStamp(full)}\0`);
+function portableStampPart(raw: string): string {
+  const parts = raw.split(":");
+  if (parts.length !== 5) return raw;
+  try {
+    return `${parts[2]}:${BigInt(parts[3]) / 1_000_000_000n}`;
+  } catch {
+    return raw;
   }
-  const combined = stampHash.digest("hex");
+}
+
+function aggregateRestorableStamp(anchor: string, items: readonly [string, string][]): string {
+  const exactHash = createHash("sha256");
+  const portableHash = createHash("sha256");
+  for (const [name, raw] of items) {
+    exactHash.update(`${name}\0${raw}\0`);
+    portableHash.update(`${name}\0${portableStampPart(raw)}\0`);
+  }
+  const anchorStat = fs.statSync(anchor, { bigint: true, throwIfNoEntry: false });
+  const dev = anchorStat ? anchorStat.dev : 0n;
+  const ino = anchorStat ? anchorStat.ino : 0n;
+  return `${dev}:${ino}:${portableHash.digest("hex")}:0:${exactHash.digest("hex")}`;
+}
+
+function treeDigest(directory: string, files = treeFiles(directory), stamps?: ReadonlyMap<string, string>, onCompute?: () => void) {
+  const combined = aggregateRestorableStamp(directory, files.map((file): [string, string] => {
+    const full = path.join(directory, file);
+    return [file, stamps?.get(full) ?? fileStamp(full)];
+  }));
   const { value, keep } = lasting(`tree-digest ${directory}`, [directory], combined);
   if (value !== undefined) return value;
   onCompute?.();
@@ -195,7 +246,8 @@ function followLauncherChain(real: string, selectedFiles: string[]): string[] {
   const launchers = [real];
   for (;;) {
     const head = readShebangHead(launchers[launchers.length - 1]);
-    const next = head ? head.match(/\bexec\s+"([^"\n]*[\\/]dotnet(?:\.exe)?)"/)?.[1] : undefined;
+    const match = head?.match(/\bexec\s+(?:"([^"\n]*[\\/]dotnet(?:\.exe)?)"|'([^'\n]*[\\/]dotnet(?:\.exe)?)'|([^\s"'`\n]*[\\/]dotnet(?:\.exe)?))/);
+    const next = match?.[1] ?? match?.[2] ?? match?.[3];
     if (!next) break;
     selectedFiles.push(next);
     launchers.push(fs.realpathSync(next));
@@ -291,9 +343,8 @@ export async function readDafnyVersion(inst: DafnyInstall | undefined, onCompute
   try {
     let installed: ReturnType<typeof lasting> | undefined;
     if (inst) {
-      const hash = createHash("sha256");
-      for (const f of inst.files) hash.update(`${inst.stamps.get(f)!}\0`);
-      installed = lasting(`dafny --version ${inst.files[0]}`, [inst.files[0]], hash.digest("hex"));
+      const combined = aggregateRestorableStamp(inst.files[0], inst.files.map((f): [string, string] => [f, inst.stamps.get(f)!]));
+      installed = lasting(`dafny --version ${inst.files[0]}`, [inst.files[0]], combined);
     }
     return await queryDafnyVersion(inst?.launchers[0] ?? findDafny() ?? "dafny", installed, onCompute);
   } catch (e) {
@@ -347,13 +398,19 @@ export function solverCandidates(knownDafny?: string | null): string[] {
   const dafny = knownDafny === undefined ? findDafny() : knownDafny ?? undefined;
   const fromPath = onPath("z3");
   if (!dafny) return fromPath ? [fromPath] : [];
-  const real = fs.realpathSync(dafny);
+  let real: string;
+  try { real = fs.realpathSync(dafny); } catch { return fromPath ? [fromPath] : []; }
   const preferred = (name: string) => name.includes("4.12.1") ? 0 : name.includes("4.8.5") ? 1 : 2;
   const bundled = [path.dirname(real), path.join(path.dirname(real), "..", "libexec")].map((dir) => path.join(dir, "z3", "bin")).filter((dir) => fs.existsSync(dir))
     .flatMap((dir) => fs.readdirSync(dir).filter((name) => /^z3(-\d+(\.\d+)*)?(\.exe)?$/.test(name))
       .sort((a, b) => preferred(a) - preferred(b) || a.localeCompare(b)).map((name) => path.join(dir, name)));
   const beside = path.join(path.dirname(dafny), process.platform === "win32" ? "z3.exe" : "z3");
-  return [...bundled, ...fs.statSync(beside, { throwIfNoEntry: false })?.isFile() ? [beside] : [], ...fromPath ? [fromPath] : []];
+  const besideOk = (() => {
+    if (!fs.statSync(beside, { throwIfNoEntry: false })?.isFile()) return false;
+    if (process.platform === "win32") return true;
+    try { fs.accessSync(beside, fs.constants.X_OK); return true; } catch { return false; }
+  })();
+  return [...bundled, ...(besideOk ? [beside] : []), ...fromPath ? [fromPath] : []];
 }
 
 export const solverStamp = (candidates: string[]) => JSON.stringify(candidates.map((file) => [file, fileStamp(file), fileStamp(file, false)]));

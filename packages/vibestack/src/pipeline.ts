@@ -14,7 +14,7 @@ import { explore } from "./explore.ts";
 import { abandonedProof, createBatchAuditor, ensuresOf, LIB_FILE, libraryFor, proofPaths, prove, referencedImports, type Offered, type Proof } from "./prove.ts";
 import { activePeerCount, formatStamp, registerActivePeer, run, startAttached, tryLock } from "./run.ts";
 import { cacheDirectory, loadConfig, type ResolvedVibestackConfig, type VibestackMode } from "./config.ts";
-import { genManifestInputs, sameEntries, sameManifestOutputs, snapshotGenDir, tryFastCheck, writeCheckManifest, writeGenManifest, type Result } from "./gen-fast.ts";
+import { genManifestInputs, sameEntries, sameManifestOutputs, showFast, snapshotGenDir, tryFastCheck, writeCheckManifest, writeGenManifest, type Result } from "./gen-fast.ts";
 import { doctor, formatDoctorReport } from "./doctor.ts";
 import { cleanCommand, worktreesCommand } from "./worktrees.ts";
 import { launchCreate, launchStudio, runCiCommand, runConformanceCommand, runExploreCommand, startPhaseTimings } from "./commands.ts";
@@ -51,7 +51,7 @@ const heldExploration = (row: Result) => row.stage === "explore" && row.ok && /^
 const agrees = (row: Result, shown: Result) => isDeepStrictEqual(row, shown)
   || (heldExploration(row) !== undefined && heldExploration(row) === heldExploration(shown)
     && isDeepStrictEqual({ ...row, summary: "" }, { ...shown, summary: "" }));
-export const show = ({ ok, stage, summary, detail }: Pick<Result, "ok" | "summary" | "detail"> & { stage: string }) => `${stage === "skipped" ? "-" : ok ? "✓" : "✗"} ${stage.padEnd(9)} ${summary}${detail ? "\n" + detail.trimEnd() : ""}`;
+export const show = showFast;
 
 /** How a review result that recorded nothing, because a file the check read changed during the run, begins. */
 const SOURCES_CHANGED = "sources changed while the check ran";
@@ -289,7 +289,7 @@ export async function prepareProofReceipts(root: string, specs: Spec[], targets:
     }
     const targetModels = models.filter((model) => selected.has(model.name));
     const lock = readReviewLock(root);
-    const proofs = await proofStage(root, memory, [...selected.values()], targetModels, [], lock.unproved, "frozen", new AbortController().signal);
+    const proofs = await proofStage(root, memory, [...selected.values()], targetModels, [], lock.unproved, "frozen", new AbortController().signal, undefined, undefined, false);
     certifyInstallation();
     if (!captured.size) return { results: proofs.results };
     const directory = writeSimulationSeed(seedParent, captured);
@@ -382,7 +382,7 @@ export async function check(root: string, accept: false | "frozen" | "reviews" |
  * gen/proof is its own (units.ts, `mirrorGen`): a unit's directory begins the stage without the directories an earlier
  * check's tools ran in, and ends it with its final Dafny and the lemmas left to prove, written only where they changed.
  */
-async function proofStage(root: string, memory: Memory, specs: Spec[], models: Model[], srcFiles: SrcFile[], accepted: Record<string, Accepted | undefined>, accept: false | "frozen" | "reviews" | "unproved", stopped: AbortSignal, preReadProofs?: ReadonlyMap<string, string>, specDir = loadConfig(root).spec.dir): Promise<{ results: Result[]; ledger?: Record<string, Accepted> }> {
+async function proofStage(root: string, memory: Memory, specs: Spec[], models: Model[], srcFiles: SrcFile[], accepted: Record<string, Accepted | undefined>, accept: false | "frozen" | "reviews" | "unproved", stopped: AbortSignal, preReadProofs?: ReadonlyMap<string, string>, specDir = loadConfig(root).spec.dir, writeArtifacts = true): Promise<{ results: Result[]; ledger?: Record<string, Accepted> }> {
   const results: Result[] = [];
   const said = (ok: boolean, summary: string, detail = "", where?: string, rules: Result["rules"] = []) =>
     results.push({ ok, stage: "proof", summary, detail, ...(where ? { where } : {}), ...(rules.length ? { rules } : {}) });
@@ -513,12 +513,14 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
             : await (first ?? proving(offered));
           if (stopped.aborted) return;
           if (proof === abandonedProof) throw new Error(`the selected proof of ${u.unit} was abandoned`);
-          const { log: logFile, dfy, scaffold } = proofPaths(u.unit);
-          writeIfChanged(path.join(root, logFile), proof.log);
-          if (proof.dfy) writeIfChanged(path.join(root, dfy), proof.dfy);
-          const absScaffold = path.join(root, scaffold);
-          if (proof.scaffold) writeIfChanged(absScaffold, proof.scaffold);
-          else if (fs.existsSync(absScaffold)) fs.rmSync(absScaffold, { force: true });
+          if (writeArtifacts) {
+            const { log: logFile, dfy, scaffold } = proofPaths(u.unit);
+            writeIfChanged(path.join(root, logFile), proof.log);
+            if (proof.dfy) writeIfChanged(path.join(root, dfy), proof.dfy);
+            const absScaffold = path.join(root, scaffold);
+            if (proof.scaffold) writeIfChanged(absScaffold, proof.scaffold);
+            else if (fs.existsSync(absScaffold)) fs.rmSync(absScaffold, { force: true });
+          }
           const ensuresByDef = new Map<string, string[]>();
           const neededDefs = referencedDefsByUnit.get(u.unit);
           if (neededDefs && proof.dfy) {
@@ -593,7 +595,7 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
           ].join("\n"), u.unit);
       }
     }
-    if (fs.existsSync(proofRoot)) {
+    if (writeArtifacts && fs.existsSync(proofRoot)) {
       if (!units.length) fs.rmSync(proofRoot, { recursive: true, force: true });
       else {
         for (const item of fs.readdirSync(proofRoot, { withFileTypes: true })) {
@@ -657,7 +659,15 @@ async function typecheck(memory: Memory, root: string, dir: string, compiler: "v
   if (compiler === "vibelang") pruneSidecars(at);
   const r = await run(compiler, ["--noEmit", "--listFiles", "-p", "."], at);
   const lines = r.out.split("\n");
-  const local = (line: string) => path.isAbsolute(line) && fs.existsSync(line);
+  const localCache = new Map<string, boolean>();
+  const local = (line: string) => {
+    let hit = localCache.get(line);
+    if (hit === undefined) {
+      hit = path.isAbsolute(line) && fs.existsSync(line);
+      localCache.set(line, hit);
+    }
+    return hit;
+  };
   let cacheable = false;
   let extraFiles: string[] = [];
   if (r.ok && kept) {
@@ -1094,6 +1104,7 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
     const end = simulatedAll;
     void Promise.allSettled(running).then(() => end(lastSimulation));
   }
+  let threw = false;
   try {
     // The typechecks and the proofs read only what generation wrote, so they run while the simulations do.
     // VibeLang's compiler checks `.vibe`, `.ts` and `.tsx` as one program.
@@ -1156,7 +1167,11 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
         if (fullRun && (memory.wrote || memory.fresh)) collectGarbage(memory);
       }
     }
+  } catch (error) {
+    threw = true;
+    throw error;
   } finally {
+    if (threw) proofWork.abort();
     exploreWork.abort();
     await Promise.allSettled(running);
     if (!fullRun && memory.wrote) collectGarbage(memory, true);
@@ -1512,7 +1527,10 @@ async function watch(root: string) {
   const ownTemporary = (file: string) => /\.tmp$/.test(file) && !fs.existsSync(file) && [...known.keys()].some((written) => file.startsWith(`${written}.${checkPid}.`));
   const changedText = (file: string) => !ownTemporary(file) && (!known.has(file) || known.get(file) !== text(file));
   const specFiles = () => { try { return fs.readdirSync(specRoot, { recursive: true, encoding: "utf8" }).map((file) => path.join(specRoot, file)); } catch { return []; } };
-  const inSpec = (file: string) => !path.relative(specRoot, file).startsWith("..") && file !== ledger && !file.startsWith(`${ledger}.`);
+  const inSpec = (file: string) => {
+    const rel = path.relative(specRoot, file);
+    return !path.isAbsolute(rel) && rel.split(path.sep)[0] !== ".." && file !== ledger && !file.startsWith(`${ledger}.`);
+  };
   /** Whether the spec changed: only that stops a check. The review ledger a check records is not the spec. A package that appeared or went is generated for, in case. */
   const respecified = () => [...pending].some((file) => file !== undefined && inSpec(file) && changedText(file));
   const matters = () => [...pending].some((file) => file === undefined || changedText(file));
@@ -1671,7 +1689,7 @@ async function watch(root: string) {
       ]);
       for (const ownerDir of owners) workspacePackages(path.join(root, ownerDir), (directory) => {
         const dir = path.relative(realRoot, directory);
-        if (dir && !dir.startsWith("..") && !path.isAbsolute(dir)) reached.set(dir, "tree");
+        if (dir && dir.split(path.sep)[0] !== ".." && !path.isAbsolute(dir)) reached.set(dir, "tree");
       });
       dependencyWatches = reached;
     } catch (error) {
