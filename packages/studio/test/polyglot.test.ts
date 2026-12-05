@@ -9,11 +9,13 @@ import {
   appScript,
   buildCommand,
   checkCommand,
+  checkRunCommand,
   componentsOf,
   devCommand,
   hasReactOwner,
   parseCommandString,
   projectName,
+  specCommand,
 } from "../src/project.ts";
 
 const tmpDirs: string[] = [];
@@ -64,36 +66,75 @@ describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the a
     expect(projectName(foundryDir)).toBe(path.basename(foundryDir));
   });
 
-  it('supports vibestack.json#studio.{dev,build,check} and polyglot build/check fallbacks (spec/index.md, "Story: Build the app"; spec/index.md, "Story: Check")', () => {
-    expect(parseCommandString('uv run uvicorn "app:app" --reload')).toEqual(["uv", ["run", "uvicorn", "app:app", "--reload"]]);
+  it('supports vibestack.json#studio.{dev,build,check}, inline ENV=VAL prefixes, and polyglot build/check/spec fallbacks (spec/index.md, "Story: Build the app"; spec/index.md, "Story: Check")', () => {
+    expect(parseCommandString('uv run uvicorn "app:app" --reload')).toEqual({
+      command: "uv",
+      args: ["run", "uvicorn", "app:app", "--reload"],
+      env: {},
+    });
+    expect(
+      parseCommandString('PYTHONPATH=.:src APP_ENV="dev mode" FLAG=\'a=b\' uv run --no-sync python -m mini_llm.server --port=8000'),
+    ).toEqual({
+      command: "uv",
+      args: ["run", "--no-sync", "python", "-m", "mini_llm.server", "--port=8000"],
+      env: { PYTHONPATH: ".:src", APP_ENV: "dev mode", FLAG: "a=b" },
+    });
+    expect(parseCommandString("ONLY_ENV=1")).toBeUndefined();
 
     const configuredDir = makeTempDir("studio-cfg-");
     writeFiles(configuredDir, {
       "vibestack.json": JSON.stringify({
         studio: {
-          dev: "cargo run --bin server",
-          build: "cargo build --release",
-          check: "vibestack check --strict",
+          dev: "PYTHONPATH=.:src uv run uvicorn app:app",
+          build: "RUSTFLAGS=-Dwarnings cargo build --release",
+          check: "MODE=ci vibestack check --strict",
         },
       }),
     });
-    expect(appScript(configuredDir)).toBe("cargo run --bin server");
-    expect(devCommand(configuredDir)).toEqual(["cargo", ["run", "--bin", "server"]]);
-    expect(buildCommand(configuredDir)).toEqual(["cargo", ["build", "--release"]]);
-    expect(checkCommand(configuredDir)).toBe("vibestack check --strict");
+    expect(appScript(configuredDir)).toBe("PYTHONPATH=.:src uv run uvicorn app:app");
+    expect(devCommand(configuredDir)).toEqual({
+      command: "uv",
+      args: ["run", "uvicorn", "app:app"],
+      env: { PYTHONPATH: ".:src" },
+    });
+    expect(buildCommand(configuredDir)).toEqual({
+      command: "cargo",
+      args: ["build", "--release"],
+      env: { RUSTFLAGS: "-Dwarnings" },
+    });
+    expect(checkCommand(configuredDir)).toBe("MODE=ci vibestack check --strict");
+    expect(checkRunCommand(configuredDir)).toEqual({
+      command: { command: "vibestack", args: ["check", "--strict"], env: { MODE: "ci" } },
+      custom: true,
+    });
 
     const rustDir = makeTempDir("studio-rust-auto-");
     writeFiles(rustDir, {
       "Cargo.toml": '[package]\nname = "engine"\nversion = "0.1.0"\n',
     });
-    expect(buildCommand(rustDir)).toEqual(["cargo", ["build"]]);
+    expect(buildCommand(rustDir)).toEqual({ command: "cargo", args: ["build"], env: {} });
     expect(checkCommand(rustDir)).toBe("vibestack check");
+    expect(checkRunCommand(rustDir).custom).toBe(false);
+
+    // specCommand falls back to global vibestack on PATH for standalone non-Node repos before pnpm dlx
+    expect(
+      specCommand(rustDir, ["check", "--json"], {
+        includeMonorepoSibling: false,
+        resolveOnPath: (name) => (name === "vibestack" ? "/usr/local/bin/vibestack" : undefined),
+      }),
+    ).toEqual(["/usr/local/bin/vibestack", ["check", "--json"]]);
+    expect(
+      specCommand(rustDir, ["check", "--json"], {
+        includeMonorepoSibling: false,
+        resolveOnPath: () => undefined,
+      })[0],
+    ).toBe("pnpm");
 
     const foundryDir = makeTempDir("studio-foundry-auto-");
     writeFiles(foundryDir, {
       "foundry.toml": '[profile.default]\nsrc = "src"\n',
     });
-    expect(buildCommand(foundryDir)).toEqual(["forge", ["build"]]);
+    expect(buildCommand(foundryDir)).toEqual({ command: "forge", args: ["build"], env: {} });
     expect(checkCommand(foundryDir)).toBe("vibestack check");
   });
 
