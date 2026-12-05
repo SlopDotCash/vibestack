@@ -54,7 +54,7 @@ describe("run links: limits and images", () => {
     const suspend = async (run: ReturnType<typeof link>) => {
       await until(() => (text(run.frames()).includes("started") ? true : undefined), "the suspended check to start");
       spawnSync("pkill", ["-STOP", "-f", "suspend-1"]);
-      await sleep(12_000);
+      await sleep(20_000);
       spawnSync("pkill", ["-CONT", "-f", "suspend-1"]);
     };
     const [ceiling, stall, prepared, suspended] = await Promise.all([
@@ -63,7 +63,7 @@ describe("run links: limits and images", () => {
       stopped("stall-1", "for i in 1 2 3 4 5; do echo $i; sleep 0.6; done; sleep 60; touch late", { stallMinutes: 0.05 }),
       // Its setup alone takes longer than its timeoutMinutes, which count from the command's start.
       stopped("late-1", "echo ran", { timeoutMinutes: 0.08 }, ["sleep 6"]),
-      stopped("suspend-1", "echo started; for i in 1 2 3 4; do sleep 1; done; echo finished # suspend-1", { timeoutMinutes: 0.18 }, [], suspend),
+      stopped("suspend-1", "echo started; for i in 1 2 3 4; do sleep 1; done; echo finished # suspend-1", { timeoutMinutes: 0.25 }, [], suspend),
     ]);
     expect(suspended).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "started\nfinished\n" });
     expect(prepared).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "ran\n" });
@@ -75,8 +75,8 @@ describe("run links: limits and images", () => {
 
   // CPU time is read from /proc: only a Linux box has it.
   it.runIf(process.platform === "linux")("keeps a check that computes without writing anything for longer than its stallMinutes", async () => {
-    const { home, request } = boxFor("end=$(($(date +%s) + 4)); while [ $(date +%s) -lt $end ]; do :; done; echo computed");
-    const project = parseRemoteProject({ setup: [], include: [], node: process.versions.node, commands: { check: { stallMinutes: 0.04 } } }, "vibestack.json: remote", "strict");
+    const { home, request } = boxFor("end=$(($(date +%s) + 6)); while [ $(date +%s) -lt $end ]; do :; done; echo computed");
+    const project = parseRemoteProject({ setup: [], include: [], node: process.versions.node, commands: { check: { stallMinutes: 0.05 } } }, "vibestack.json: remote", "strict");
     const run = await startRun(home, "busy-1", { ...request, script: "check", needs: requirementsFor([project], "check") });
     const exit = await until(() => run.find("exit"), "the exit frame");
     expect({ record: exit.frame.t === "exit" && exit.frame.record, out: text(run.frames()) }).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "computed\n" });
