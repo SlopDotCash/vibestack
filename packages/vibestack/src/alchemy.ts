@@ -1219,7 +1219,6 @@ export async function resolveAlchemyStateLayer<TState = unknown>(
 
 const DEFAULT_MAX_JSON_BODY_BYTES = 64 * 1024;
 const WORKER_TEXT_ENCODER = new TextEncoder();
-const WORKER_TEXT_DECODER = new TextDecoder("utf-8", { fatal: true });
 
 export type BoundedJsonResult<T = unknown> =
   | { readonly ok: true; readonly value: T }
@@ -1242,33 +1241,28 @@ export async function boundedJsonBody<T = unknown>(
   if (!request.body) {
     return { ok: false, status: 400, error: "JSON body is required" };
   }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
+  let received = 0;
+  let text = "";
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > limit) {
+    let step = await reader.read();
+    while (!step.done) {
+      received += step.value.byteLength;
+      if (received > limit) {
         await reader.cancel();
         return { ok: false, status: 413, error: `Request body exceeds ${limit} bytes` };
       }
-      chunks.push(value);
+      text += decoder.decode(step.value, { stream: true });
+      step = await reader.read();
     }
+    text += decoder.decode();
+    return { ok: true, value: JSON.parse(text) as T };
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    return { ok: false, status: 400, error: "Invalid JSON body" };
   } finally {
     reader.releaseLock();
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    return { ok: true, value: JSON.parse(WORKER_TEXT_DECODER.decode(bytes)) as T };
-  } catch {
-    return { ok: false, status: 400, error: "Invalid JSON body" };
   }
 }
 
