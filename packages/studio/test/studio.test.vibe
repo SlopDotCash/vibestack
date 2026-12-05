@@ -922,7 +922,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     }))
   }) } })
 
-  it.live('enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation', effect () => { provide services { try scoped(effect {
+  it.live('enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, "Story: Edit, then publish")', effect () => { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
     const root = try scratch({
       "vibestack.json": JSON.stringify({ spec: { dir: "my-specs" } }),
