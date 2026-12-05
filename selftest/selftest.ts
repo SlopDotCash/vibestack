@@ -23,7 +23,7 @@ import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, 
 import { createBatchAuditor, LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "../packages/vibestack/src/prove.ts";
 import { heading, isStd } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
-import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
+import { exec, PROGRAM_BYTES, run as tool, slotsFor, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
 import { profile } from "../packages/vibestack/src/testing/profile.ts";
@@ -649,6 +649,11 @@ pure def finish(entry: Entry): Entry = match entry {
     assert.equal(domain.lawStepIsItsRecord(3), true);
     assert.deepEqual(domain.shifted(1), [2, 3]);
     assert.deepEqual(domain.finish({ tag: "Open", count: 1, status: "Ready" }), { tag: "Open", count: 1, status: "Done" });
+  });
+
+  test("a check runs one program per CPU, and under a memory limit no more than the limit holds", () => {
+    const GB = 1024 ** 3;
+    assert.deepEqual([slotsFor(16, undefined), slotsFor(8, 14 * GB), slotsFor(8, 64 * GB), slotsFor(8, 1 * GB), slotsFor(8, 8 * PROGRAM_BYTES)], [16, 5, 8, 1, 8]);
   });
 
   test("what Bombadil prints is read as a pass, a broken property, a replay that no longer applies, or why it could not explore", () => {
