@@ -173,7 +173,9 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
   const memoryBytes = Math.round((override.memoryGb ?? merged.memoryGb ?? DEFAULTS.memoryGb) * GB);
   const watch = override.watch ?? (script !== null && WATCHED.test(script));
   const env = (merged.env ?? []).map((entry) => ENV_ENTRY.exec(entry)!);
-  const largestGb = Math.max(merged.memoryGb ?? DEFAULTS.memoryGb, ...layers.flatMap((layer) => Object.values(layer.commands ?? {}).flatMap((command) => (command.local ? [] : [command.memoryGb ?? 0]))));
+  const commandNames = new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})));
+  const mergedCommands: CommandOverride[] = [...commandNames].map((name) => Object.assign({}, ...layers.map((layer) => ({ ...layer.commands?.["*"], ...layer.commands?.[name] }))));
+  const largestGb = Math.max(merged.memoryGb ?? DEFAULTS.memoryGb, ...mergedCommands.flatMap((command) => (command.local ? [] : [command.memoryGb ?? 0])));
   return {
     memoryBytes,
     setupMemoryBytes: Math.max(memoryBytes, Math.round(largestGb * GB)),

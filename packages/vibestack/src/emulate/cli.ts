@@ -10,6 +10,7 @@ import {
   saveManifest,
   upsertManifestEntry,
 } from "./registry.ts";
+import { tryParseJsonHeuristic } from "./server.ts";
 import {
   captureExchange,
   type CapturedExchange,
@@ -154,17 +155,8 @@ function parseHeaderFlags(rawHeaders: readonly string[]): Record<string, string>
 }
 
 function parseBodyFlag(raw: string | undefined): unknown {
-  if (raw === undefined) return undefined;
-  const trimmed = raw.trim();
-  if (trimmed === "") return undefined;
-  if (trimmed.startsWith("{") || trimmed.startsWith("[") || trimmed === "null" || trimmed === "true" || trimmed === "false") {
-    try {
-      return JSON.parse(trimmed) as unknown;
-    } catch {
-      return raw;
-    }
-  }
-  return raw;
+  if (raw === undefined || raw.trim() === "") return undefined;
+  return tryParseJsonHeuristic(raw, { primitives: true });
 }
 
 function sanitizeFilenameSegment(input: string): string {
@@ -311,6 +303,11 @@ async function runVerifySubcommand(
     const manifest = loadManifest(resolvedRoot, manifestPath);
     const existing = manifest.entries.find((e) => e.service === service);
     const files = existing?.files ?? [];
+    if (files.length === 0) {
+      throw new Error(
+        `Cannot mark "${service}" as verified in ${manifestPath}: emulator entry has no tracked files; register its source files in entries[].files first`,
+      );
+    }
     const contractHash = computeContractHash(resolvedRoot, files);
     const newEndpoints = runs.map((r) => `${r.method} ${r.requestPath.split("?")[0]}`);
     const endpoints = [...new Set([...(existing?.verifiedEndpoints ?? []), ...newEndpoints])].sort();

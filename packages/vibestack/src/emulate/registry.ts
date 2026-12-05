@@ -261,7 +261,10 @@ export function resolveManifestStatus(
     let reason: string | undefined;
 
     if (entry.status === "verified") {
-      if (missingFiles.length > 0) {
+      if (entry.files.length === 0) {
+        effectiveStatus = "unverified";
+        reason = "no emulator files listed in manifest";
+      } else if (missingFiles.length > 0) {
         effectiveStatus = "stale";
         reason = `missing emulator files: ${missingFiles.join(", ")}`;
       } else if (entry.contractHash !== currentContractHash) {
@@ -537,22 +540,26 @@ function parsePnpmWorkspaceGlobs(root: string): { readonly includes: string[]; r
 }
 
 function expandWorkspacePattern(root: string, pattern: string): string[] {
+  const clean = normalizeRelPosix(pattern);
+  if (!clean) return [];
+  if (!clean.includes("*") && !clean.includes("?") && !clean.includes("[")) {
+    const full = path.join(root, clean);
+    return fs.statSync(full, { throwIfNoEntry: false })?.isDirectory() ? [clean] : [];
+  }
   const results: string[] = [];
-  if (!pattern.includes("*")) {
-    const full = path.join(root, pattern);
-    if (fs.statSync(full, { throwIfNoEntry: false })?.isDirectory()) results.push(pattern);
-    return results;
-  }
-  if (pattern.endsWith("/*")) {
-    const parent = pattern.slice(0, -2);
-    const parentFull = path.join(root, parent);
-    if (!fs.statSync(parentFull, { throwIfNoEntry: false })?.isDirectory()) return results;
-    for (const entry of fs.readdirSync(parentFull, { withFileTypes: true })) {
-      if (!entry.isDirectory() || SKIP_DIR_NAMES.has(entry.name)) continue;
-      results.push(parent ? `${parent}/${entry.name}` : entry.name);
+  try {
+    for (const match of fs.globSync(clean, { cwd: root })) {
+      const norm = normalizeRelPosix(match);
+      if (!norm) continue;
+      if (norm.split("/").some((seg) => SKIP_DIR_NAMES.has(seg))) continue;
+      if (fs.statSync(path.join(root, norm), { throwIfNoEntry: false })?.isDirectory()) {
+        results.push(norm);
+      }
     }
+  } catch {
+    return [];
   }
-  return results;
+  return results.sort();
 }
 
 function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] {
@@ -571,9 +578,16 @@ function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] 
     for (const pat of ws.excludes) {
       for (const expanded of expandWorkspacePattern(root, pat)) excluded.add(expanded);
     }
+    const isExcluded = (pkgDir: string): boolean => {
+      if (excluded.has(pkgDir)) return true;
+      for (const ex of excluded) {
+        if (pkgDir.startsWith(`${ex}/`)) return true;
+      }
+      return false;
+    };
     for (const pat of ws.includes) {
       for (const pkgDir of expandWorkspacePattern(root, pat)) {
-        if (excluded.has(pkgDir) || isIgnoredDir(pkgDir, ignoreDirs)) continue;
+        if (isExcluded(pkgDir) || isIgnoredDir(pkgDir, ignoreDirs)) continue;
         candidate(`${pkgDir}/src`);
       }
     }
@@ -612,58 +626,234 @@ function walkSourceFiles(root: string, relDir: string, ignoreDirs: readonly stri
   }
 }
 
+const REGEX_PRECEDING_KEYWORDS = new Set([
+  "return",
+  "throw",
+  "case",
+  "typeof",
+  "void",
+  "delete",
+  "in",
+  "instanceof",
+  "of",
+  "await",
+  "yield",
+  "else",
+  "do",
+  "new",
+  "export",
+  "default",
+]);
+
 function stripCommentsPreservingLines(content: string): string[] {
-  const rawLines = content.split(/\r?\n/);
-  const result: string[] = [];
-  let inBlockComment = false;
+  let out = "";
+  let state: "code" | "line-comment" | "block-comment" | "single" | "double" | "template" | "regex" = "code";
+  let inRegexCharClass = false;
+  let braceDepth = 0;
+  const templateDepths: number[] = [];
+  let canStartRegex = true;
 
-  for (const rawLine of rawLines) {
-    let out = "";
-    let quote: string | undefined;
-    let escaped = false;
+  for (let i = 0; i < content.length; i += 1) {
+    const ch = content[i]!;
+    const next = content[i + 1];
 
-    for (let i = 0; i < rawLine.length; i += 1) {
-      const ch = rawLine[i]!;
-      const next = rawLine[i + 1];
+    if (state === "line-comment") {
+      if (ch === "\n") {
+        out += "\n";
+        state = "code";
+      }
+      continue;
+    }
 
-      if (inBlockComment) {
-        if (ch === "*" && next === "/") {
-          inBlockComment = false;
+    if (state === "block-comment") {
+      if (ch === "*" && next === "/") {
+        out += " ";
+        i += 1;
+        state = "code";
+      } else if (ch === "\n") {
+        out += "\n";
+      }
+      continue;
+    }
+
+    if (state === "single" || state === "double") {
+      const delim = state === "single" ? "'" : '"';
+      if (ch === "\\" && i + 1 < content.length) {
+        if (next === "\r" && content[i + 2] === "\n") {
+          out += "\\\n";
+          i += 2;
+        } else {
+          out += ch + next;
           i += 1;
-          out += " ";
         }
         continue;
       }
-      if (escaped) {
-        escaped = false;
+      if (ch === delim) {
         out += ch;
+        state = "code";
+        canStartRegex = false;
         continue;
       }
-      if (quote) {
-        out += ch;
-        if (ch === "\\") escaped = true;
-        else if (ch === quote) quote = undefined;
+      if (ch === "\n") {
+        out += "\n";
+        state = "code";
+        canStartRegex = true;
         continue;
       }
-      if (ch === '"' || ch === "'" || ch === "`") {
-        quote = ch;
-        out += ch;
-        continue;
-      }
-      if (ch === "/" && next === "/") {
-        break;
-      }
-      if (ch === "/" && next === "*") {
-        inBlockComment = true;
-        i += 1;
-        out += " ";
-        continue;
-      }
-      out += ch;
+      if (ch !== "\r") out += ch;
+      continue;
     }
-    result.push(out);
+
+    if (state === "template") {
+      if (ch === "\\" && i + 1 < content.length) {
+        if (next === "\r" && content[i + 2] === "\n") {
+          out += "\\\n";
+          i += 2;
+        } else {
+          out += ch + next;
+          i += 1;
+        }
+        continue;
+      }
+      if (ch === "`") {
+        out += ch;
+        state = "code";
+        canStartRegex = false;
+        continue;
+      }
+      if (ch === "$" && next === "{") {
+        out += "${";
+        i += 1;
+        templateDepths.push(braceDepth);
+        braceDepth += 1;
+        state = "code";
+        canStartRegex = true;
+        continue;
+      }
+      if (ch !== "\r") out += ch;
+      continue;
+    }
+
+    if (state === "regex") {
+      if (ch === "\\" && i + 1 < content.length && next !== "\n" && next !== "\r") {
+        out += ch + next;
+        i += 1;
+        continue;
+      }
+      if (ch === "[") {
+        inRegexCharClass = true;
+        out += ch;
+        continue;
+      }
+      if (ch === "]") {
+        inRegexCharClass = false;
+        out += ch;
+        continue;
+      }
+      if (ch === "/" && !inRegexCharClass) {
+        out += ch;
+        state = "code";
+        canStartRegex = false;
+        continue;
+      }
+      if (ch === "\n") {
+        inRegexCharClass = false;
+        out += "\n";
+        state = "code";
+        canStartRegex = true;
+        continue;
+      }
+      if (ch !== "\r") out += ch;
+      continue;
+    }
+
+    if (ch === "\r") continue;
+    if (ch === "/" && next === "/") {
+      state = "line-comment";
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      state = "block-comment";
+      out += " ";
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && canStartRegex) {
+      state = "regex";
+      inRegexCharClass = false;
+      out += ch;
+      continue;
+    }
+    if (ch === "'") {
+      state = "single";
+      out += ch;
+      continue;
+    }
+    if (ch === '"') {
+      state = "double";
+      out += ch;
+      continue;
+    }
+    if (ch === "`") {
+      state = "template";
+      out += ch;
+      continue;
+    }
+    if (ch === "{") {
+      braceDepth += 1;
+      out += ch;
+      canStartRegex = true;
+      continue;
+    }
+    if (ch === "}") {
+      braceDepth = Math.max(0, braceDepth - 1);
+      out += ch;
+      if (templateDepths.length > 0 && templateDepths[templateDepths.length - 1] === braceDepth) {
+        templateDepths.pop();
+        state = "template";
+      } else {
+        canStartRegex = true;
+      }
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(ch)) {
+      let end = i + 1;
+      while (end < content.length && /[A-Za-z0-9_$]/.test(content[end]!)) end += 1;
+      const word = content.slice(i, end);
+      out += word;
+      i = end - 1;
+      canStartRegex = REGEX_PRECEDING_KEYWORDS.has(word);
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      let end = i + 1;
+      while (end < content.length && /[0-9A-Za-z_.]/.test(content[end]!)) end += 1;
+      out += content.slice(i, end);
+      i = end - 1;
+      canStartRegex = false;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      out += ch;
+      continue;
+    }
+    if (ch === ")" || ch === "]") {
+      out += ch;
+      canStartRegex = false;
+      continue;
+    }
+    if ((ch === "+" && next === "+") || (ch === "-" && next === "-")) {
+      out += ch + next;
+      i += 1;
+      canStartRegex = false;
+      continue;
+    }
+    out += ch;
+    canStartRegex = true;
   }
-  return result;
+
+  return out.split("\n");
 }
 
 function entryCoversService(entry: ResolvedEmulatorEntry, service: string, refs: readonly ExternalServiceReference[]): boolean {
@@ -698,9 +888,9 @@ export function auditExternalServices(root: string, options?: AuditExternalServi
   ];
 
   const scanDirs = options?.scanDirs ? [...options.scanDirs] : discoverSrcDirs(resolvedRoot, ignoreDirs);
-  const files: string[] = [];
-  for (const dir of scanDirs) walkSourceFiles(resolvedRoot, dir, ignoreDirs, files);
-  files.sort();
+  const rawFiles: string[] = [];
+  for (const dir of scanDirs) walkSourceFiles(resolvedRoot, dir, ignoreDirs, rawFiles);
+  const files = [...new Set(rawFiles)].sort();
 
   const byService = new Map<string, ExternalServiceReference[]>();
   const record = (ref: ExternalServiceReference): void => {
@@ -855,7 +1045,20 @@ async function writeFetchResponse(fetchRes: Response, outgoing: ServerResponse):
       const { done, value } = await reader.read();
       if (done) break;
       if (value && value.byteLength > 0) {
-        outgoing.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+        const canContinue = outgoing.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+        if (!canContinue && !outgoing.writableEnded && !outgoing.destroyed) {
+          await new Promise<void>((resolve) => {
+            const doneWait = (): void => {
+              outgoing.off("drain", doneWait);
+              outgoing.off("close", doneWait);
+              outgoing.off("error", doneWait);
+              resolve();
+            };
+            outgoing.once("drain", doneWait);
+            outgoing.once("close", doneWait);
+            outgoing.once("error", doneWait);
+          });
+        }
       }
     }
   } finally {

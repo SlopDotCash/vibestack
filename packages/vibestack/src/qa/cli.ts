@@ -2,10 +2,11 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type * as TS from "typescript";
 import { loadConfig } from "../config.ts";
 import { heading } from "../parse.ts";
 import { escapeRegex, findBin } from "../run.ts";
-import { codeDirOf, fileCitations } from "../util.ts";
+import { fileCitations, pool, tsApi } from "../util.ts";
 import {
   clearQaCache,
   computeStoryFingerprint,
@@ -19,7 +20,7 @@ import {
   type RecordQaReceiptInput,
 } from "./cache.ts";
 import { writeEvidenceBundle } from "./evidence.ts";
-import { discoverStories, findStories, type QaStory } from "./stories.ts";
+import { discoverCodeDirs, discoverStories, findStories, type QaStory } from "./stories.ts";
 
 export interface QaCliIo {
   stdout?: (text: string) => void;
@@ -145,6 +146,8 @@ interface VitestFileOutcome {
 
 interface VitestRunOutcome {
   exitCode: number;
+  reportSuccess?: boolean;
+  timedOut: boolean;
   stdout: string;
   stderr: string;
   durationMs: number;
@@ -209,77 +212,147 @@ interface ParsedTestBlock {
   endLine: number;
 }
 
-const LITERAL_TEST_CALL_RE = /^\s*(describe|it|test)(?:\.(?:only|skip|todo|concurrent|sequential|effect|scoped|live|layer|fails|skipIf|runIf))*\s*\(\s*(["'])((?:\\.|(?!\2)[^\\])*)\2/;
-const DYNAMIC_TEST_CALL_RE = /^\s*(?:describe|it|test)\b/;
+export interface SurgicalBlockMatcher {
+  kind: "describe" | "test";
+  fullName: string;
+}
 
-function countBraceDelta(line: string): number {
-  let delta = 0;
-  let quote: string | null = null;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quote) {
-      if (ch === "\\") { i += 1; continue; }
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === "/" && line[i + 1] === "/") break;
-    if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
-    if (ch === "{") delta += 1;
-    else if (ch === "}") delta -= 1;
+const STATIC_TEST_MODIFIERS = new Set([
+  "only",
+  "skip",
+  "todo",
+  "concurrent",
+  "sequential",
+  "effect",
+  "scoped",
+  "live",
+  "fails",
+  "shuffle",
+]);
+const CALL_TEST_MODIFIERS = new Set(["skipIf", "runIf"]);
+
+function classifyTestCallee(
+  ts: typeof TS,
+  expr: TS.Expression,
+): { kind: "describe" | "test"; dynamic: boolean } | undefined {
+  if (ts.isIdentifier(expr)) {
+    if (expr.text === "describe") return { kind: "describe", dynamic: false };
+    if (expr.text === "it" || expr.text === "test") return { kind: "test", dynamic: false };
+    return undefined;
   }
-  return delta;
+  if (ts.isPropertyAccessExpression(expr)) {
+    const base = classifyTestCallee(ts, expr.expression);
+    if (!base) return undefined;
+    const prop = expr.name.text;
+    if (base.dynamic || !STATIC_TEST_MODIFIERS.has(prop)) {
+      return { kind: base.kind, dynamic: true };
+    }
+    return base;
+  }
+  if (ts.isCallExpression(expr)) {
+    if (ts.isPropertyAccessExpression(expr.expression)) {
+      const prop = expr.expression.name.text;
+      const base = classifyTestCallee(ts, expr.expression.expression);
+      if (!base) return undefined;
+      if (!base.dynamic && CALL_TEST_MODIFIERS.has(prop)) {
+        return base;
+      }
+      return { kind: base.kind, dynamic: true };
+    }
+    const base = classifyTestCallee(ts, expr.expression);
+    if (!base) return undefined;
+    return { kind: base.kind, dynamic: true };
+  }
+  if (ts.isTaggedTemplateExpression(expr)) {
+    const base = classifyTestCallee(ts, expr.tag);
+    if (!base) return undefined;
+    return { kind: base.kind, dynamic: true };
+  }
+  return undefined;
 }
 
 function isCommentOrBlankLine(trimmed: string): boolean {
   return !trimmed || trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("*/");
 }
 
-function parseTestBlocks(lines: readonly string[]): { blocks: ParsedTestBlock[]; hasDynamicBlock: boolean } {
+function parseTestBlocks(filePath: string, text: string): { blocks: ParsedTestBlock[]; hasDynamicBlock: boolean } {
+  const ts = tsApi();
+  const scriptKind = filePath.endsWith(".vibex")
+    ? ts.ScriptKind.TSX
+    : filePath.endsWith(".vibe")
+      ? ts.ScriptKind.TS
+      : undefined;
+  const sf = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, scriptKind);
   const blocks: ParsedTestBlock[] = [];
-  const stack: Array<{ block: ParsedTestBlock; closeDepth: number }> = [];
-  let depth = 0;
+  const describeStack: string[] = [];
   let hasDynamicBlock = false;
 
-  for (let i = 0; i < lines.length; i++) {
-    const lineNum = i + 1;
-    const line = lines[i];
-    const literalMatch = LITERAL_TEST_CALL_RE.exec(line);
-    const prevDepth = depth;
-    const delta = countBraceDelta(line);
-    const nextDepth = prevDepth + delta;
-
-    if (literalMatch) {
-      const kind = literalMatch[1] === "describe" ? "describe" : "test";
-      const title = literalMatch[3].replace(/\\(.)/g, "$1");
-      const ancestors = stack.filter((s) => s.block.kind === "describe").map((s) => s.block.title);
-      const fullName = [...ancestors, title].join(" ");
-      const block: ParsedTestBlock = { kind, title, fullName, startLine: lineNum, endLine: lineNum };
-      blocks.push(block);
-      if (delta > 0) {
-        stack.push({ block, closeDepth: prevDepth });
+  const visit = (node: TS.Node): void => {
+    if (ts.isTaggedTemplateExpression(node)) {
+      if (!(ts.isCallExpression(node.parent) && node.parent.expression === node)) {
+        const tagged = classifyTestCallee(ts, node.tag);
+        if (tagged) hasDynamicBlock = true;
       }
-    } else if (DYNAMIC_TEST_CALL_RE.test(line) && /\.(?:each|for)\s*\(|\(\s*`/.test(line)) {
-      hasDynamicBlock = true;
+      ts.forEachChild(node, visit);
+      return;
     }
 
-    depth = nextDepth;
-    while (stack.length > 0 && depth <= stack[stack.length - 1].closeDepth) {
-      const popped = stack.pop()!;
-      popped.block.endLine = lineNum;
+    if (ts.isCallExpression(node)) {
+      const isChainedCallee = ts.isCallExpression(node.parent) && node.parent.expression === node;
+      if (isChainedCallee) {
+        for (const arg of node.arguments) visit(arg);
+        return;
+      }
+
+      const classified = classifyTestCallee(ts, node.expression);
+      if (classified) {
+        const firstArg = node.arguments[0];
+        if (classified.dynamic || !firstArg || !ts.isStringLiteral(firstArg)) {
+          hasDynamicBlock = true;
+          ts.forEachChild(node, visit);
+          return;
+        }
+        const title = firstArg.text;
+        const fullName = [...describeStack, title].join(" ");
+        const startLine = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        const endLine = sf.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
+        blocks.push({ kind: classified.kind, title, fullName, startLine, endLine });
+        if (classified.kind === "describe") {
+          describeStack.push(title);
+          for (const arg of node.arguments) visit(arg);
+          describeStack.pop();
+        } else {
+          for (const arg of node.arguments) visit(arg);
+        }
+        return;
+      }
     }
-  }
 
-  while (stack.length > 0) {
-    const popped = stack.pop()!;
-    popped.block.endLine = lines.length;
-  }
+    ts.forEachChild(node, visit);
+  };
 
+  visit(sf);
   return { blocks, hasDynamicBlock };
 }
 
 export interface SurgicalTestFilter {
   pattern: string;
   storyBlocks: Map<string, string[]>;
+  storyMatchers: Map<string, SurgicalBlockMatcher[]>;
+}
+
+function formatSurgicalAnchor(block: SurgicalBlockMatcher): string {
+  return block.kind === "describe"
+    ? `^${escapeRegex(block.fullName)}(?:\\s|$)`
+    : `^${escapeRegex(block.fullName)}$`;
+}
+
+function matchesSurgicalBlock(assertion: VitestAssertionOutcome, block: SurgicalBlockMatcher): boolean {
+  const name = assertion.fullName.trim();
+  if (block.kind === "test") {
+    return name === block.fullName;
+  }
+  return name === block.fullName || (name.startsWith(block.fullName) && /^\s/.test(name.slice(block.fullName.length)));
 }
 
 /**
@@ -301,11 +374,13 @@ export function resolveSurgicalTestFilter(
   }
 
   const lines = text.split(/\r?\n/);
-  const { blocks, hasDynamicBlock } = parseTestBlocks(lines);
+  const { blocks, hasDynamicBlock } = parseTestBlocks(absTestFile, text);
   if (blocks.length < 2 || hasDynamicBlock) return undefined;
 
   const blockByStartLine = new Map<number, ParsedTestBlock>();
-  for (const block of blocks) blockByStartLine.set(block.startLine, block);
+  for (const block of blocks) {
+    if (!blockByStartLine.has(block.startLine)) blockByStartLine.set(block.startLine, block);
+  }
 
   const citations = fileCitations(absTestFile, text, specDir);
   if (!citations.length) return undefined;
@@ -324,7 +399,11 @@ export function resolveSurgicalTestFilter(
   }
 
   const storyBlocks = new Map<string, Set<string>>();
-  for (const story of selectedStories) storyBlocks.set(story.id, new Set());
+  const storyMatchers = new Map<string, Map<string, SurgicalBlockMatcher>>();
+  for (const story of selectedStories) {
+    storyBlocks.set(story.id, new Set());
+    storyMatchers.set(story.id, new Map());
+  }
 
   const selectedBlocks = new Set<ParsedTestBlock>();
 
@@ -359,8 +438,10 @@ export function resolveSurgicalTestFilter(
     }
 
     selectedBlocks.add(targetBlock);
+    const matcherKey = `${targetBlock.kind}\0${targetBlock.fullName}`;
     for (const storyId of matchedStoryIds) {
       storyBlocks.get(storyId)!.add(targetBlock.fullName);
+      storyMatchers.get(storyId)!.set(matcherKey, { kind: targetBlock.kind, fullName: targetBlock.fullName });
     }
   }
 
@@ -378,13 +459,19 @@ export function resolveSurgicalTestFilter(
   const hasUnselectedBlock = blocks.some((b) => !isCoveredBySelected(b));
   if (!hasUnselectedBlock) return undefined;
 
-  const uniqueNames = [...new Set([...selectedBlocks].map((b) => b.fullName))].sort();
-  if (!uniqueNames.length) return undefined;
+  const uniquePatterns = [...new Set([...selectedBlocks].map((b) => formatSurgicalAnchor(b)))].sort();
+  if (!uniquePatterns.length) return undefined;
 
-  const pattern = uniqueNames.map((name) => escapeRegex(name)).join("|");
+  const pattern = uniquePatterns.join("|");
   return {
     pattern,
     storyBlocks: new Map([...storyBlocks.entries()].map(([id, set]) => [id, [...set].sort()])),
+    storyMatchers: new Map(
+      [...storyMatchers.entries()].map(([id, map]) => [
+        id,
+        [...map.values()].sort((a, b) => a.fullName.localeCompare(b.fullName) || a.kind.localeCompare(b.kind)),
+      ]),
+    ),
   };
 }
 
@@ -399,9 +486,19 @@ function detectMissingPrebuildRemediation(messages: readonly string[]): string |
   return undefined;
 }
 
+const MAX_BATCH_OUTPUT_CHARS = 64 * 1024;
+const DEFAULT_QA_TIMEOUT_MS = 300_000;
+const SIGKILL_GRACE_MS = 5_000;
+
+function appendTail(current: string, chunk: string, maxChars = MAX_BATCH_OUTPUT_CHARS): string {
+  const combined = current + chunk;
+  return combined.length <= maxChars ? combined : combined.slice(combined.length - maxChars);
+}
+
 interface VitestBatchOptions {
   project?: string;
   testNamePattern?: string;
+  timeoutMs?: number;
 }
 
 async function runVitestBatch(
@@ -418,6 +515,8 @@ async function runVitestBatch(
   const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-qa-vitest-"));
   const reportFile = path.join(reportDir, "report.json");
   const started = performance.now();
+  const envTimeout = Number(process.env.VIBESTACK_QA_TIMEOUT_MS);
+  const timeoutMs = options.timeoutMs ?? (Number.isFinite(envTimeout) && envTimeout > 0 ? envTimeout : DEFAULT_QA_TIMEOUT_MS);
 
   const args = [
     "run",
@@ -430,7 +529,7 @@ async function runVitestBatch(
   ];
 
   try {
-    const result = await new Promise<{ exitCode: number; stdout: string; stderr: string }>((resolve, reject) => {
+    const result = await new Promise<{ exitCode: number; timedOut: boolean; stdout: string; stderr: string }>((resolve, reject) => {
       const child = spawn(
         vitestBin,
         args,
@@ -442,19 +541,49 @@ async function runVitestBatch(
       );
       let stdout = "";
       let stderr = "";
-      child.stdout?.on("data", (chunk: Buffer) => { stdout += chunk.toString("utf8"); });
-      child.stderr?.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
-      child.once("error", reject);
-      child.once("close", (code) => resolve({ exitCode: code ?? 1, stdout, stderr }));
+      let timedOut = false;
+      let killTimer: ReturnType<typeof setTimeout> | undefined;
+
+      const clearTimers = () => {
+        clearTimeout(timeoutTimer);
+        if (killTimer) clearTimeout(killTimer);
+      };
+
+      const timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        try { child.kill("SIGTERM"); } catch { /* ignore */ }
+        killTimer = setTimeout(() => {
+          try { child.kill("SIGKILL"); } catch { /* ignore */ }
+        }, SIGKILL_GRACE_MS);
+        killTimer.unref();
+      }, timeoutMs);
+      timeoutTimer.unref();
+
+      child.stdout?.on("data", (chunk: Buffer) => { stdout = appendTail(stdout, chunk.toString("utf8")); });
+      child.stderr?.on("data", (chunk: Buffer) => { stderr = appendTail(stderr, chunk.toString("utf8")); });
+      child.once("error", (err) => {
+        clearTimers();
+        reject(err);
+      });
+      child.once("close", (code) => {
+        clearTimers();
+        const exitCode = timedOut ? (code && code !== 0 ? code : 124) : (code ?? 1);
+        resolve({ exitCode, timedOut, stdout, stderr });
+      });
     });
 
     const durationMs = Math.round(performance.now() - started);
     const fileResults = new Map<string, VitestFileOutcome>();
     const realRoot = fs.realpathSync(root);
+    let reportSuccess: boolean | undefined;
 
     if (fs.existsSync(reportFile)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(reportFile, "utf8")) as { testResults?: VitestJsonFileResult[] };
+        const parsed = JSON.parse(fs.readFileSync(reportFile, "utf8")) as {
+          success?: boolean;
+          testResults?: VitestJsonFileResult[];
+        };
+        if (typeof parsed.success === "boolean") reportSuccess = parsed.success;
         for (const item of parsed.testResults ?? []) {
           if (!item.name) continue;
           let realFile = item.name;
@@ -483,8 +612,17 @@ async function runVitestBatch(
             && Number.isFinite(item.endTime - item.startTime)
               ? Math.max(0, Math.round(item.endTime - item.startTime))
               : Math.max(0, Math.round(assertions.reduce((sum, a) => sum + a.durationMs, 0)));
+          const allSkipped = assertions.length > 0 && !assertions.some((a) => a.status === "passed");
+          let passed = item.status === "passed" && !allSkipped;
+          if (allSkipped && item.status === "passed") {
+            messages.push(`all ${assertions.length} test(s) were skipped or not executed (${key})`);
+          }
+          if (result.timedOut) {
+            passed = false;
+            messages.push(`vitest batch timed out after ${timeoutMs}ms (${key})`);
+          }
           fileResults.set(key, {
-            passed: item.status === "passed",
+            passed,
             durationMs: fileDurationMs,
             messages,
             assertions,
@@ -497,6 +635,8 @@ async function runVitestBatch(
 
     return {
       exitCode: result.exitCode,
+      ...(reportSuccess !== undefined ? { reportSuccess } : {}),
+      timedOut: result.timedOut,
       stdout: result.stdout,
       stderr: result.stderr,
       durationMs,
@@ -585,6 +725,131 @@ function formatStoryRef(story: QaStory) {
   };
 }
 
+function evaluateStoryRunOutcome(
+  planRoot: string,
+  planBranch: string,
+  entry: QaPlanEntry,
+  batchByFile: ReadonlyMap<string, VitestRunOutcome>,
+  allFileResults: ReadonlyMap<string, VitestFileOutcome>,
+  surgicalFilters: ReadonlyMap<string, SurgicalTestFilter>,
+): { receiptInput: RecordQaReceiptInput; evidenceItem?: { storyId: string; summaryPath: string }; passed: boolean } {
+  const storyMessages: string[] = [];
+  let storyPassed = true;
+  let storyDurationMs = 0;
+
+  for (const testFile of entry.story.testFiles) {
+    const batch = batchByFile.get(testFile);
+    const fileRes = allFileResults.get(testFile);
+    const batchUnattributedFailure =
+      batch !== undefined
+      && (batch.timedOut || batch.exitCode !== 0 || batch.reportSuccess === false)
+      && (batch.timedOut || ![...batch.fileResults.values()].some((r) => !r.passed));
+
+    if (!fileRes) {
+      storyPassed = false;
+      const fallbackMsg = `${batch?.stderr ?? ""}\n${batch?.stdout ?? ""}`.trim().slice(-2000);
+      const prefix = batch?.timedOut
+        ? `vitest batch timed out (${testFile})`
+        : `test file was not executed by Vitest (${testFile})`;
+      storyMessages.push(fallbackMsg ? `${prefix}: ${fallbackMsg}` : prefix);
+      continue;
+    }
+
+    const surgical = surgicalFilters.get(testFile);
+    const mappedMatchers = surgical?.storyMatchers.get(entry.story.id);
+    if (mappedMatchers?.length) {
+      const matchedAssertions = fileRes.assertions.filter(
+        (a) => a.status !== "skipped"
+          && a.status !== "pending"
+          && a.status !== "todo"
+          && mappedMatchers.some((block) => matchesSurgicalBlock(a, block)),
+      );
+      if (matchedAssertions.length === 0) {
+        storyPassed = false;
+        if (fileRes.messages.length) storyMessages.push(...fileRes.messages);
+        storyMessages.push(
+          `no non-skipped Vitest assertions ran for story in ${testFile} (expected: ${mappedMatchers.map((m) => m.fullName).join(", ")})`,
+        );
+        continue;
+      }
+      storyDurationMs += Math.round(matchedAssertions.reduce((sum, a) => sum + a.durationMs, 0));
+      for (const assertion of matchedAssertions) {
+        if (assertion.status !== "passed") {
+          storyPassed = false;
+          const details = assertion.failureMessages.join("\n").trim();
+          storyMessages.push(details ? `${assertion.fullName}: ${details}` : assertion.fullName);
+        }
+      }
+      if (!fileRes.passed && !fileRes.assertions.some((a) => a.status === "failed")) {
+        storyPassed = false;
+        storyMessages.push(...(fileRes.messages.length ? fileRes.messages : [`test file failed outside assertions (${testFile})`]));
+      }
+      if (batchUnattributedFailure) {
+        storyPassed = false;
+        const tail = `${batch?.stderr ?? ""}\n${batch?.stdout ?? ""}`.trim().slice(-2000);
+        storyMessages.push(
+          tail
+            ? `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile}): ${tail}`
+            : `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile})`,
+        );
+      }
+      continue;
+    }
+
+    storyDurationMs += fileRes.durationMs;
+    if (!fileRes.passed) {
+      storyPassed = false;
+      storyMessages.push(...fileRes.messages);
+    }
+    if (batchUnattributedFailure) {
+      storyPassed = false;
+      const tail = `${batch?.stderr ?? ""}\n${batch?.stdout ?? ""}`.trim().slice(-2000);
+      storyMessages.push(
+        tail
+          ? `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile}): ${tail}`
+          : `vitest batch exited with code ${batch?.exitCode ?? 1} (${testFile})`,
+      );
+    }
+  }
+
+  if (!storyPassed) {
+    const remediation = detectMissingPrebuildRemediation(storyMessages);
+    if (remediation) storyMessages.push(remediation);
+  }
+
+  let evidenceDir: string | undefined;
+  let evidenceItem: { storyId: string; summaryPath: string } | undefined;
+  if (!storyPassed) {
+    const written = writeEvidenceBundle(planRoot, entry.story.slug, {
+      storyId: entry.story.id,
+      status: "fail",
+      timestamp: new Date().toISOString(),
+      consoleErrors: [],
+      pageErrors: [],
+      failedRequests: [],
+      overflowFindings: [],
+      notes: storyMessages.length ? storyMessages : ["vitest run failed"],
+    });
+    evidenceDir = written.evidenceDir;
+    evidenceItem = { storyId: entry.story.id, summaryPath: written.summaryPath };
+  }
+
+  return {
+    passed: storyPassed,
+    ...(evidenceItem ? { evidenceItem } : {}),
+    receiptInput: {
+      storyId: entry.story.id,
+      fingerprint: entry.fingerprint,
+      status: storyPassed ? "pass" : "fail",
+      durationMs: storyDurationMs,
+      testFiles: entry.story.testFiles,
+      ...(evidenceDir ? { evidenceDir } : {}),
+      ...(storyMessages[0] ? { note: storyMessages[0].split("\n", 1)[0].slice(0, 200) } : {}),
+      branch: planBranch,
+    },
+  };
+}
+
 async function executeQaRun(
   targetRoot: string,
   flags: ParsedFlags,
@@ -626,8 +891,11 @@ async function executeQaRun(
 
   const specDir = loadConfig(plan.root).spec.dir;
   const rootHasConfig = hasVitestConfig(plan.root);
+  const discoveredCodeDirs = discoverCodeDirs(plan.root)
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
   const batchPrefixFor = (file: string): string => {
-    const prefix = codeDirOf(file);
+    const prefix = discoveredCodeDirs.find((dir) => file.startsWith(dir)) ?? "";
     if (!prefix) return "";
     const pkgDir = path.join(plan.root, prefix);
     if (!hasVitestConfig(pkgDir) && rootHasConfig) return "";
@@ -702,27 +970,13 @@ async function executeQaRun(
     return { batch, outcome };
   };
 
-  const runPool = async <T, R>(items: readonly T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> => {
-    if (items.length === 0) return [];
-    const results = new Array<R>(items.length);
-    let next = 0;
-    const workers = Array.from({ length: Math.min(Math.max(1, concurrency), items.length) }, async () => {
-      while (next < items.length) {
-        const index = next++;
-        results[index] = await fn(items[index]!);
-      }
-    });
-    await Promise.all(workers);
-    return results;
-  };
-
   const nodeBatches = plannedBatches.filter((batch) => !batch.browser);
   const browserBatches = plannedBatches.filter((batch) => batch.browser);
   const nodeConcurrency = Math.min(4, Math.max(1, os.availableParallelism()));
   const browserConcurrency = Math.min(2, Math.max(1, Math.floor(os.availableParallelism() / 2)));
   const [nodeOutcomes, browserOutcomes] = await Promise.all([
-    runPool(nodeBatches, nodeConcurrency, runBatch),
-    runPool(browserBatches, browserConcurrency, runBatch),
+    pool(nodeBatches, runBatch, nodeConcurrency),
+    pool(browserBatches, runBatch, browserConcurrency),
   ]);
 
   for (const { batch, outcome } of [...nodeOutcomes, ...browserOutcomes]) {
@@ -737,83 +991,17 @@ async function executeQaRun(
   let failedCount = 0;
 
   for (const entry of runnableStories) {
-    const storyMessages: string[] = [];
-    let storyPassed = true;
-    let storyDurationMs = 0;
-
-    for (const testFile of entry.story.testFiles) {
-      const batch = batchByFile.get(testFile);
-      const fileRes = allFileResults.get(testFile);
-      if (!fileRes) {
-        storyPassed = false;
-        const fallbackMsg = `${batch?.stderr ?? ""}\n${batch?.stdout ?? ""}`.trim().slice(-2000);
-        storyMessages.push(
-          fallbackMsg
-            ? `test file was not executed by Vitest (${testFile}): ${fallbackMsg}`
-            : `test file was not executed by Vitest (${testFile})`,
-        );
-        continue;
-      }
-
-      const surgical = surgicalFilters.get(testFile);
-      const mappedBlocks = surgical?.storyBlocks.get(entry.story.id);
-      if (mappedBlocks?.length && fileRes.assertions.length > 0) {
-        const matchedAssertions = fileRes.assertions.filter(
-          (a) => a.status !== "skipped" && a.status !== "pending"
-            && mappedBlocks.some((block) => a.fullName.includes(block) || a.title === block),
-        );
-        if (matchedAssertions.length > 0) {
-          storyDurationMs += Math.round(matchedAssertions.reduce((sum, a) => sum + a.durationMs, 0));
-          for (const assertion of matchedAssertions) {
-            if (assertion.status !== "passed") {
-              storyPassed = false;
-              const details = assertion.failureMessages.join("\n").trim();
-              storyMessages.push(details ? `${assertion.fullName}: ${details}` : assertion.fullName);
-            }
-          }
-          continue;
-        }
-      }
-
-      storyDurationMs += fileRes.durationMs;
-      if (!fileRes.passed) {
-        storyPassed = false;
-        storyMessages.push(...fileRes.messages);
-      }
-    }
-
-    if (!storyPassed) {
-      const remediation = detectMissingPrebuildRemediation(storyMessages);
-      if (remediation) storyMessages.push(remediation);
-    }
-
-    let evidenceDir: string | undefined;
-    if (!storyPassed) {
-      failedCount++;
-      const written = writeEvidenceBundle(plan.root, entry.story.slug, {
-        storyId: entry.story.id,
-        status: "fail",
-        timestamp: new Date().toISOString(),
-        consoleErrors: [],
-        pageErrors: [],
-        failedRequests: [],
-        overflowFindings: [],
-        notes: storyMessages.length ? storyMessages : ["vitest run failed"],
-      });
-      evidenceDir = written.evidenceDir;
-      evidence.push({ storyId: entry.story.id, summaryPath: written.summaryPath });
-    }
-
-    receiptInputs.push({
-      storyId: entry.story.id,
-      fingerprint: entry.fingerprint,
-      status: storyPassed ? "pass" : "fail",
-      durationMs: storyDurationMs,
-      testFiles: entry.story.testFiles,
-      ...(evidenceDir ? { evidenceDir } : {}),
-      ...(storyMessages[0] ? { note: storyMessages[0].split("\n", 1)[0].slice(0, 200) } : {}),
-      branch: plan.branch,
-    });
+    const evaluated = evaluateStoryRunOutcome(
+      plan.root,
+      plan.branch,
+      entry,
+      batchByFile,
+      allFileResults,
+      surgicalFilters,
+    );
+    if (!evaluated.passed) failedCount++;
+    if (evaluated.evidenceItem) evidence.push(evaluated.evidenceItem);
+    receiptInputs.push(evaluated.receiptInput);
   }
 
   const recorded = recordQaReceipts(plan.root, receiptInputs);
