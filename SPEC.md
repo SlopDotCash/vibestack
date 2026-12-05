@@ -201,7 +201,8 @@ it does for the root's own `src/` and `test/`:
   `app.effect.vibe` and `app.conformance.ts` (its driver's types); `spec/app/cart.md` is
   `app__cart.ts`; a library `spec/shared/money.md` it imports is
   `shared__money.ts`. A package imports only from its own `gen/`. `pnpm gen`
-  and `pnpm install` write it too.
+  and `pnpm check` write it too (and `pnpm install` in repositories whose
+  `prepare` script runs `spec gen --install`).
 - **Stages.** `types`, `tests` and `traces` run in the owner's directory, on
   its `tsconfig.json`, `test` script, `test/drivers/`, `test/traces/` and
   `driver:` scripts;
@@ -550,8 +551,9 @@ you gave them and, for a state machine, `Event`, `parseEvent`, `parseState`,
   (`machineOver(load, keep)`), of the Effect adapter
   `gen/<name>.effect.vibe`, which use `enabled` and `step`; a React component
   goes through `useMachine` or `useMachineSelector` of `gen/<name>.react.ts`.
-- `gen/` is rebuilt by `pnpm gen` and `pnpm check`, and by
-  `pnpm install` when every spec is valid.
+- `gen/` is rebuilt by `pnpm gen` and `pnpm check` (and by
+  `pnpm install` in repositories whose `prepare` script runs `spec gen --install`
+  when every spec is valid).
 
 ### Proofs, receipts and senders
 

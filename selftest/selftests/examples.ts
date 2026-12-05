@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, before, describe, test } from "node:test";
+import { after, describe, test } from "node:test";
 import { parse as parseYaml } from "yaml";
 import { act } from "../../packages/vibestack/src/action.ts";
 import { entry, recall, store } from "../../packages/vibestack/src/cache.ts";
@@ -16,13 +16,15 @@ const EXAMPLES = "examples";
 const TASK_PREFIX = "//#selftest:examples:";
 
 export function exampleNames(root: string): string[] {
-  return fs.readdirSync(path.join(root, EXAMPLES)).sort();
+  return fs.readdirSync(path.join(root, EXAMPLES), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
 }
 
-// The examples are the tools' own subjects: checked here, where the tools test themselves, and never by an application
-// built on them, whose check reaches only its own packages and whose installed toolchain carries no example.
-export async function exampleCheckKeys(root: string, turbo: string): Promise<Map<string, string>> {
-  const names = exampleNames(root);
+export async function exampleCheckKeys(root: string, turbo: string, selected?: readonly string[]): Promise<Map<string, string>> {
+  const names = selected ? [...selected] : exampleNames(root);
+  if (!names.length) return new Map();
   const taskIds = names.map((name) => `${TASK_PREFIX}${name}`);
   const planned = await exec(turbo, ["run", ...taskIds, "--dry=json", "--cache=local:w"], root, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
   assert.equal(planned.status, 0, planned.stderr);
@@ -121,19 +123,17 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
   const project = path.resolve(import.meta.dirname, "../..");
   const turbo = () => bin("turbo", project);
   const storeDir = rootStoreDir(project);
-  let keys: Map<string, string> | undefined;
   const completed: { name: string; key: string; memory: { root: string; fresh: boolean; used: Set<string> }; receipt: Awaited<ReturnType<typeof entry>> }[] = [];
-  before(async () => { keys = await exampleCheckKeys(project, turbo()); });
   after(async () => {
     if (!completed.length) return;
-    const current = await exampleCheckKeys(project, turbo());
+    const current = await exampleCheckKeys(project, turbo(), completed.map((item) => item.name));
     for (const item of completed) if (current.get(item.name) === item.key) store(item.memory, item.receipt, true);
   });
   for (const name of exampleNames(project)) {
     test(`the ${name} example installs from its own lock file and passes its check with --frozen against its committed spec/lock.json, its page explored where it has one`, async (context) => {
       const example = path.join(project, EXAMPLES, name);
       const memory = { root: example, fresh: false, used: new Set<string>() };
-      const key = keys?.get(name);
+      const key = (await exampleCheckKeys(project, turbo(), [name])).get(name);
       const receipt = key ? await entry(example, "tests", "standalone example check", { inputs: key }) : undefined;
       if (receipt && recall(memory, receipt) === true) {
         context.diagnostic("Reused a complete standalone install and check for these inputs");

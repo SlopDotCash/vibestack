@@ -24,8 +24,8 @@ application again each time.
 A package joins by having a script named `gen`, `build`, `typecheck`, `test`, `test:browser` or `check`. Its other
 tasks wait for its `gen` and the root's, and its `check` for all of them, since `check` rewrites `gen/`. A package that
 can never own a root spec waits for no root `gen`, so a spec edit leaves its tasks cached: Studio, which has a `spec/`
-of its own, and `@repo/cli`, `@repo/design-system` and `@repo/ui`, which have no `spec/<name>/`; `@repo/ui`'s tests still wait for
-its stories, whose `@model` tags read the root's `gen/`. The root's
+of its own, and `@repo/cli` (`typecheck`), `@repo/design-system` and `@repo/ui`, which have no `spec/<name>/`; `@repo/cli#test`
+and `@repo/ui`'s tests still wait for the root's `gen/` (`apps/app/gen` and `@model` stories). The root's
 `check` rewrites its owners' `gen/` too, so it waits for their tasks: name each owner's in `//#check` of `turbo.json`,
 as `@repo/app`'s are. `pnpm lint:js` on its own needs what `gen` and `typecheck` write (`gen/`, `.vibe/declarations`);
 `pnpm lint` runs them first.
@@ -267,7 +267,7 @@ device, inode, size and modification and change times stay the same, so an
 unchanged toolchain is not read again, nor Z3 asked its version. A check
 reads those times of Dafny's installation once, and reads them again after each
 run of Dafny, so a result is not remembered when the verifier was installed
-again during the run. The template install generates locally with `gen --if-valid`.
+again during the run. The monorepo root's `prepare` script generates locally with `gen --install`.
 The install command runs its listed root prerequisite tasks together before generation.
 The tooling package sets `--skip-gen-on-pack` in its prepare script. A
 `pnpm pack` still builds the CLI and Studio. It skips the application's
@@ -393,8 +393,8 @@ Asynchronous Effect programs are tested, not proved.
 ESLint enforces workspace barrel exports (via `withWorkspaceBarrels` and
 `vibestackConfig` in `packages/vibestack/src/eslint.ts`) and the stack
 boundaries, and in `template/apps/` and `template/packages/` the code rules of
-AGENTS.md, "Writing code". `commented` and `scheduled` in `eslint.config.js`
-give each file that still breaks them the count it may keep; one more fails.
+AGENTS.md, "Writing code". `commented` in `eslint.config.js` (and optional `scheduled` in `vibestackConfig`)
+gives each file that still breaks them the count it may keep; one more fails.
 `vibestackConfig` also holds each `.tsx` module of the project's own code,
 outside `test/`, to exporting components only, so that Fast Refresh keeps a
 component's state across an edit instead of reloading the page. Knip finds
@@ -418,8 +418,10 @@ the `vibestack-precompute-simulations` job in `ci.yml` does.
 
 Each run's budget is in [Seeds and budgets](#seeds-and-budgets).
 
-On a shared machine, each `selftest:tools` task waits for the root and
-Studio tests. In CI, the verify job owns those integration tests.
+Each `selftest:tools:a..f` task waits only for `vibestack#build`, and
+`selftest:tools:rest` waits for the three packaged builds (`vibestack`,
+`vibestack-studio`, `create-vibestack`); in CI, the `verify` matrix runs the
+core builds, typechecks, tests, static checks and spec checks in parallel.
 The pnpm store cache holds public packages only because fork pull requests
 can read it.
 Turborepo shares task results through the private Cloudflare/R2 cache.

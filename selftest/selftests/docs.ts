@@ -7,7 +7,7 @@ import { isSeq, parseDocument } from "yaml";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import { scanSpec } from "../../packages/vibestack/src/scan.ts";
 import { filesUnder } from "../../packages/vibestack/src/util.ts";
-import { exampleCheckKeys } from "./examples.ts";
+import { exampleCheckKeys, exampleNames } from "./examples.ts";
 import { PACKED, toolShards } from "./tools.ts";
 
 const project = path.resolve(import.meta.dirname, "../..");
@@ -67,15 +67,30 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       "vibestack/README.md",
       "vibestack/LICENSE",
     ];
-    // A heading as GitHub links to it.
-    const anchors = (file: string) => read(file).split("\n").flatMap((line) => /^#{1,6} /.test(line) ? [line.replace(/^#+ /, "").toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s/g, "-")] : []);
+    const anchorCache = new Map<string, Set<string>>();
+    const anchors = (file: string) => {
+      let cached = anchorCache.get(file);
+      if (cached) return cached;
+      const seen = new Map<string, number>();
+      cached = new Set<string>();
+      for (const line of scanSpec(read(file))) {
+        if (line.kind === "quint" || line.kind === "fenced") continue;
+        if (!/^#{1,6} /.test(line.text)) continue;
+        const base = line.text.replace(/^#+ /, "").toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s/g, "-");
+        const count = seen.get(base) ?? 0;
+        seen.set(base, count + 1);
+        cached.add(count === 0 ? base : `${base}-${count}`);
+      }
+      anchorCache.set(file, cached);
+      return cached;
+    };
     const lost = DOCS.flatMap((doc) => {
       const lines = scanSpec(read(doc));
       const prose = lines.filter((line) => ["story", "rule", "prose"].includes(line.kind)).map((line) => line.text);
       const code = [...lines.filter((line) => ["quint", "fenced"].includes(line.kind)).map((line) => line.text), ...prose.flatMap((line) => [...line.matchAll(/(`+)(.+?)\1/g)].map((m) => m[2]))];
       const links = [...prose.join("\n").replace(/(`+).+?\1/g, "").matchAll(/\]\((?!https?:)([^)#\s]*)(?:#([^)\s]*))?\)/g)].filter(([, file, anchor]) => {
         const target = file ? path.join(path.dirname(doc), file) : doc;
-        return !fs.existsSync(path.join(project, target)) || (anchor && !anchors(target).includes(anchor));
+        return !fs.existsSync(path.join(project, target)) || (anchor && !anchors(target).has(anchor));
       }).map((m) => m[0]);
       // gen/ and generated/ are written by the tools, so a fresh checkout has none; packages/vibestack/src/gen/ is the translator's source.
       const paths = code.flatMap((span) => [...span.matchAll(/(?<![\w./-])((?:vibestack|docs|packages|apps|template|examples|selftest|\.github|\.agents|\.claude)\/[\w./@-]*)(?![\w<*{…])/g)].map((m) => m[1].replace(/[.:]+$/, "")))
@@ -163,7 +178,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const selftests = Object.keys(scripts).filter((script) => script.startsWith("selftest:") && script !== "selftest:examples").sort();
     const shards = selftests.filter((script) => script.startsWith("selftest:tools:"));
     const exampleTasks = selftests.filter((script) => script.startsWith("selftest:examples:"));
-    const exampleDirs = fs.readdirSync(path.join(project, EXAMPLES)).sort();
+    const exampleDirs = exampleNames(project);
     const dry = await exec(turbo, ["run", ...listed("selftest"), "--dry=json", "--cache=local:w"], project, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
     assert.equal(dry.status, 0, dry.stderr);
     const plan: { globalCacheInputs: { files: Record<string, string> }; tasks: { taskId: string; inputs: Record<string, string> }[] } = JSON.parse(dry.stdout);
@@ -176,8 +191,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       mode !== "160000" && fs.lstatSync(path.join(project, file), { throwIfNoEntry: false })?.isFile()).map(({ file }) => file);
     const missed = (hashed: Set<string>, read: (file: string) => boolean) => tracked.filter((file) => read(file) && !hashed.has(file));
     const workspace = (file: string) => /^(template\/|packages\/create-vibestack\/|apps\/)/.test(file);
-    const fixtureShards = tools.slice(0, -1);
-    const packed = tools.at(-1)!;
+    const fixtureShards = shards.filter((shard) => shard !== "selftest:tools:rest").map(inputsOf);
+    const packed = inputsOf("selftest:tools:rest");
     const vibestackUnitTest = /^packages\/vibestack\/src\/(?:testing|stories|design|emulate|qa|remote)\/test\//;
     const shardInput = (file: string) => ![docsSource, examplesSource].includes(file)
       && !vibestackUnitTest.test(file)
@@ -258,7 +273,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.match(release, /^ +- run: pnpm selftest --only(?: --concurrency=\d+)?$/m);
     const releasePrerequisites = release.match(/^ +- run: pnpm all (.+?)(?: --concurrency=\d+)?$/m)?.[1].split(" ").sort();
     assert.match(scripts.prepare, /^node packages\/vibestack\/src\/spec\.ts gen --install --skip-gen-on-pack vibestack#build(?: |$)/);
-    assert.deepEqual(releasePrerequisites, ["vibestack#test", "vibestack-studio#test", "vibestack-studio#test:browser", "vibestack-studio#typecheck"], "release verifies vibestack and studio tests before running selftests");
+    assert.deepEqual(releasePrerequisites, ["create-vibestack#test", "create-vibestack#typecheck", "vibestack#test", "vibestack#typecheck", "vibestack-studio#test", "vibestack-studio#typecheck"], "release verifies vibestack, studio and create-vibestack before running selftests");
     const fuzz = read(".github/workflows/fuzz.yml");
     const nightly = fuzz.match(/^  vibestack-nightly-check:\n((?: {4}.*\n|\n)*)/m)?.[1] ?? "";
     assert.match(nightly, /^ +- run: pnpm all check --continue -- --nightly$/m);
@@ -363,7 +378,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         },
       };
     };
-    const studio = (ids: string[]) => ids.filter((id) => /^(vibestack-studio#(?!check)|@repo\/(ui#(build|typecheck)|design-system#build)|\/\/#lint:css)/.test(id));
+    const studio = (ids: string[]) => ids.filter((id) => tasks.get(id)?.command !== "<NONEXISTENT>" && /^(vibestack-studio#(?!check)|@repo\/(ui#(build|typecheck)|design-system#build)|\/\/#lint:css)/.test(id));
     const selftests = (ids: string[]) => ids.filter((id) => /^(?:\/\/#selftest:|vibestack#(?:build|test)$)/.test(id));
     const vibeDeclared = ["packages", "apps", "template/packages", "template/apps"].flatMap(within)
       .filter((dir) => fs.existsSync(path.join(root, dir, "tsconfig.json")) && read(`${dir}/tsconfig.json`, root).includes(".vibe/declarations"))
@@ -417,8 +432,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(selftests(docsOnly), ["//#selftest:docs"]);
     assert.deepEqual(selftests(examplesOnly), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:fullstack", "//#selftest:examples:order"]);
     const exampleChanges = [exTool, exDocs, exOrderVibe, exOrderLock, exRunTs, exExamplesSrc];
-    const exampleNames = fs.readdirSync(path.join(root, EXAMPLES)).sort();
-    assert.deepEqual(exampleChanges, [[], [], ["order"], ["order"], exampleNames, exampleNames]);
+    const names = exampleNames(root);
+    assert.deepEqual(exampleChanges, [[], [], ["order"], ["order"], names, names]);
     assert.deepEqual({
       notWaiting: real.filter((id) => !reach(id).has("//#gen")).sort(),
       analyzeWaitsFor: tasks.get("//#analyze")!.dependencies.toSorted(),
@@ -436,7 +451,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         "//#lint:css", "//#selftest:docs",
         "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:fullstack", "//#selftest:examples:order",
         "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:c", "//#selftest:tools:d", "//#selftest:tools:e", "//#selftest:tools:f", "//#selftest:tools:rest",
-        "@repo/cli#test", "@repo/cli#typecheck", "@repo/design-system#build", "@repo/site#build", "@repo/site#test", "@repo/site#typecheck", "@repo/ui#typecheck",
+        "@repo/cli#typecheck", "@repo/design-system#build", "@repo/site#build", "@repo/site#test", "@repo/site#typecheck", "@repo/ui#typecheck",
         "create-vibestack#build", "create-vibestack#test", "create-vibestack#typecheck",
         "vibestack#build", "vibestack#test", "vibestack#typecheck",
         "vibestack-studio#build", "vibestack-studio#dev", "vibestack-studio#test", "vibestack-studio#typecheck",
@@ -471,8 +486,10 @@ async function verifyGenerationInputs(root: string) {
     fs.writeFileSync(path.join(base, "packages/ui/package.json"), JSON.stringify({ name: "@repo/ui", scripts: { build: "true" } }));
     fs.cpSync(path.join(root, "packages/vibestack/src"), path.join(base, "packages/vibestack/src"), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
     fs.symlinkSync(path.join(project, "node_modules"), path.join(base, "node_modules"), "dir");
-    await exec("git", ["init", "-q"], base);
-    await exec("git", ["add", "-A"], base);
+    const gitInit = await exec("git", ["init", "-q"], base);
+    assert.equal(gitInit.status, 0, gitInit.stderr);
+    const gitAdd = await exec("git", ["add", "-A"], base);
+    assert.equal(gitAdd.status, 0, gitAdd.stderr);
 
     const cloneConsumer = () => {
       const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-gen-inputs-case-")));

@@ -16,6 +16,8 @@ concurrency:
 jobs:
   cleanup-pr-caches:
     name: Cleanup closed PR caches
+    needs: destroy-pr-previews
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -37,3 +39,121 @@ jobs:
             fi
           done
           echo "Deleted ${deleted} cache entries for ${ref}."
+
+  destroy-pr-previews:
+    name: Destroy PR preview Workers
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: turbo-cache-read
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      ALCHEMY_FAST_DISTILLED: "1"
+    steps:
+      - id: deploy-mode
+        env:
+          CLOUDFLARE_WORKERS_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          ALCHEMY_LIVE_DEPLOY: ${{ vars.ALCHEMY_LIVE_DEPLOY || '' }}
+        run: |
+          if [[ (-n "$CLOUDFLARE_WORKERS_API_TOKEN" || "$ALCHEMY_LIVE_DEPLOY" == "true") && -n "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.deploy-mode.outputs.enabled == 'true'
+        uses: actions/checkout@v7
+      - if: steps.deploy-mode.outputs.enabled == 'true'
+        uses: ./.github/actions/setup
+        with:
+          job: retire-pr-previews
+          verification: "false"
+          run-install: "false"
+      - name: Restore site Alchemy state cache
+        id: site-state
+        if: steps.deploy-mode.outputs.enabled == 'true' && vars.ALCHEMY_STATE_STORE != 'cloudflare' && vars.R2_STATE_BUCKET == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/site/.alchemy/state
+          key: alchemy-state-site-pr-${{ github.event.pull_request.number }}-restore
+          restore-keys: |
+            alchemy-state-site-pr-${{ github.event.pull_request.number }}-
+      - name: Restore example Alchemy state caches
+        if: steps.deploy-mode.outputs.enabled == 'true' && vars.ALCHEMY_STATE_STORE != 'cloudflare' && vars.R2_STATE_BUCKET == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: examples/fullstack/.alchemy/state
+          key: alchemy-state-example-fullstack-pr-${{ github.event.pull_request.number }}-restore
+          restore-keys: |
+            alchemy-state-example-fullstack-pr-${{ github.event.pull_request.number }}-
+      - if: steps.deploy-mode.outputs.enabled == 'true' && vars.ALCHEMY_STATE_STORE != 'cloudflare' && vars.R2_STATE_BUCKET == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: examples/order/.alchemy/state
+          key: alchemy-state-example-order-pr-${{ github.event.pull_request.number }}-restore
+          restore-keys: |
+            alchemy-state-example-order-pr-${{ github.event.pull_request.number }}-
+      - if: steps.deploy-mode.outputs.enabled == 'true' && vars.ALCHEMY_STATE_STORE != 'cloudflare' && vars.R2_STATE_BUCKET == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: examples/dashboard/.alchemy/state
+          key: alchemy-state-example-dashboard-pr-${{ github.event.pull_request.number }}-restore
+          restore-keys: |
+            alchemy-state-example-dashboard-pr-${{ github.event.pull_request.number }}-
+      - if: steps.deploy-mode.outputs.enabled == 'true' && vars.ALCHEMY_STATE_STORE != 'cloudflare' && vars.R2_STATE_BUCKET == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: examples/assistant/.alchemy/state
+          key: alchemy-state-example-assistant-pr-${{ github.event.pull_request.number }}-restore
+          restore-keys: |
+            alchemy-state-example-assistant-pr-${{ github.event.pull_request.number }}-
+      - name: Destroy PR preview stacks via Alchemy
+        if: steps.deploy-mode.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_WORKERS_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          ALCHEMY_STATE_STORE: ${{ vars.ALCHEMY_STATE_STORE || '' }}
+          R2_STATE_BUCKET: ${{ vars.R2_STATE_BUCKET || '' }}
+          R2_STATE_PREFIX: ${{ vars.R2_STATE_PREFIX || '' }}
+          R2_STATE_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+          R2_STATE_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+          STAGE: pr-${{ github.event.pull_request.number }}
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
+        run: |
+          remote_state=false
+          if [[ "$ALCHEMY_STATE_STORE" == "cloudflare" || -n "$R2_STATE_BUCKET" ]]; then
+            remote_state=true
+          fi
+          targets=()
+          for dir in apps/site examples/fullstack examples/order examples/dashboard examples/assistant; do
+            if [[ "$remote_state" == "true" || -d "$dir/.alchemy/state" ]]; then
+              targets+=("$dir")
+            fi
+          done
+          if (( ${#targets[@]} == 0 )); then
+            echo "No PR preview state found for $STAGE."
+            exit 0
+          fi
+          pnpm --filter vibestack... install --frozen-lockfile --ignore-scripts
+          pnpm turbo run vibestack#build
+          for dir in "${targets[@]}"; do
+            echo "::group::Destroy $dir ($STAGE)"
+            if [[ "$dir" == "apps/site" ]]; then
+              pnpm --filter @repo/site... install --frozen-lockfile --ignore-scripts
+              (cd "$dir" && pnpm exec alchemy --fast-distilled destroy --stage "$STAGE" --yes --no-input) || echo "::warning::Failed to destroy $dir ($STAGE)"
+            else
+              (
+                cd "$dir"
+                pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts --prefer-offline
+                pnpm exec alchemy --fast-distilled destroy --stage "$STAGE" --yes --no-input
+              ) || echo "::warning::Failed to destroy $dir ($STAGE)"
+            fi
+            echo "::endgroup::"
+          done
