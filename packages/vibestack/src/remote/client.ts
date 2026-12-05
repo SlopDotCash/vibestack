@@ -845,12 +845,13 @@ function explain(record: RunRecord) {
   if (record.outcome === "oom") {
     const command = record.script ?? record.argv.join(" ");
     const key = `remote.${record.script ? `commands.${record.script}.` : ""}memoryGb`;
-    // A limit the box capped, or one near the box's size, cannot be raised: the box is the constraint.
+    // A run alone may grow into nearly the whole box: past that, it must take less at once, not ask for more.
     if (record.requestedBytes > record.limitBytes || record.limitBytes >= 0.85 * record.boxMemoryBytes) {
       note(`out of memory: ${command} used all ${gb(record.limitBytes)} GB a run may have on this box (${gb(record.boxMemoryBytes)} GB). ` +
-        `Run fewer of its tasks at once (TURBO_CONCURRENCY in remote.env, test workers), or set a smaller ${key} in vibestack.json so it waits for room.`);
+        `Run fewer of its tasks or test workers at once (TURBO_CONCURRENCY, VITEST_MAX_WORKERS in remote.env).`);
     } else {
-      note(`out of memory: ${command} hit its ${gb(record.limitBytes)} GB limit (box has ${gb(record.boxMemoryBytes)} GB). Raise ${key} in vibestack.json.`);
+      note(`out of memory: ${command} hit its ${gb(record.limitBytes)} GB limit while other runs held the rest of the box (${gb(record.boxMemoryBytes)} GB). ` +
+        `Raise ${key} in vibestack.json so it waits until that much is free.`);
     }
   }
   if (record.waitedMs > 5000) note(`waited ${(record.waitedMs / 1000).toFixed(0)}s for memory on the box`);
