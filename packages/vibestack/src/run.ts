@@ -5,6 +5,7 @@ import fs from "node:fs";
 import type { Socket } from "node:net";
 import os, { availableParallelism } from "node:os";
 import path from "node:path";
+import { lease, type Lease } from "./memory.ts";
 import type { Job, Said } from "./simulator.ts";
 
 // --- running tools -------------------------------------------------------------
@@ -363,19 +364,7 @@ export function startAttached(exe: string, args: string[], cwd: string, stdio: S
 type Priority = 0 | 1 | 2;
 export interface SlotOptions { global?: boolean; slots?: number }
 interface SlotWaiter { global: boolean; want: number; grant: (owned: { count: number; slots: number[] }) => void }
-/** What one program a check runs may hold at its peak: a test or proof worker, a typechecker, a model checker. */
-export const PROGRAM_BYTES = 2.5 * 1024 ** 3;
-
-/**
- * How many programs run at once: one per CPU, and, where the process runs under a memory limit (a cgroup's memory.max:
- * a remote box's run, a container), no more than that limit holds at `PROGRAM_BYTES` each. Eight programs on an
- * 8-CPU box limited to 14 GB went past the limit; a machine with no limit runs one per CPU as before.
- */
-export function slotsFor(cpus: number, limit: number | undefined): number {
-  return Math.max(1, limit ? Math.min(cpus, Math.floor(limit / PROGRAM_BYTES)) : cpus);
-}
-
-const SLOTS = slotsFor(availableParallelism(), process.constrainedMemory() || undefined);
+const SLOTS = availableParallelism();
 const LEAF_TOOLS = new Set(["dafny", "quint", "lsc", "vibelang", "tsc", "bombadil"]);
 let busy = 0;
 const waiting: [Set<SlotWaiter>, Set<SlotWaiter>, Set<SlotWaiter>] = [new Set(), new Set(), new Set()];
@@ -933,12 +922,13 @@ function supervise(child: ChildProcess, name: string, cancellation: AbortSignal 
 export function exec(exe: string, args: string[] | ((slots: number) => string[]), cwd: string, env?: NodeJS.ProcessEnv, input?: string, cancellation?: AbortSignal, priority: Priority = 1, slotOptions?: SlotOptions): Promise<Outcome> {
   const leaf = LEAF_TOOLS.has(path.basename(exe).replace(/\.(?:cmd|exe)$/i, "").toLowerCase());
   const options: SlotOptions = { global: slotOptions?.global ?? leaf, slots: slotOptions?.slots };
-  return inSlot(cancellation, priority, (granted) => new Promise((resolve, reject) => {
+  return leaseFor(memoryKey(exe, args, cwd), cancellation, (held) => inSlot(cancellation, priority, (granted) => new Promise((resolve, reject) => {
     const resolvedArgs = typeof args === "function" ? args(granted) : args;
     // On Windows anything but an .exe (an npm .cmd shim, or a name on the PATH) needs a shell, which reads each argument quoted for cmd.exe.
     const shell = WINDOWS && !/\.exe$/i.test(exe);
     const quote = (a: string) => (shell && (a === "" || /[\s"&|<>^%()!,;=]/.test(a)) ? `"${a.replace(/"/g, '""')}"` : a);
     const child = spawn(quote(exe), resolvedArgs.map(quote), { cwd, env, shell, detached: !WINDOWS });
+    held.track(child.pid);
     endsWithTheCheck(child, "SIGTERM");
     const run = supervise(child, path.basename(exe).replace(/\.cmd$/, ""), cancellation, () => {
       child.stdout.destroy();
@@ -953,8 +943,18 @@ export function exec(exe: string, args: string[] | ((slots: number) => string[])
     child.once("close", (code, by) => resolve(run.outcome(code ?? -1, by)));
     // A tool may exit before reading its input; its exit status still reports the failure.
     if (input !== undefined) { child.stdin.on("error", () => {}); child.stdin.end(input); }
-  }), options);
+  }), options));
 }
+
+/** Runs `body` once memory admits the program known as `key` (memory.ts), and releases its lease whatever happens. */
+async function leaseFor<T>(key: string, cancellation: AbortSignal | undefined, body: (held: Lease) => Promise<T>): Promise<T> {
+  const held = await lease(key, cancellation);
+  try { return await body(held); } finally { held.release(); }
+}
+
+/** What a program's memory is learned under: the program, what it was asked to do, and where. */
+const memoryKey = (exe: string, args: string[] | ((slots: number) => string[]), cwd: string) =>
+  [exe, typeof args === "function" ? "" : args.find((arg) => !arg.startsWith("-")) ?? "", cwd].map((part) => path.basename(part)).join(" ");
 
 /**
  * A Node process that runs one job after another (simulator.ts), for the program it was started for, as that program was
