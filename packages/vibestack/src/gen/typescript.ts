@@ -7,7 +7,7 @@ import type { Json, Types } from "./types.ts";
 /** The names a module defines beside the spec's, and the locals of what it defines (TAKEN in gen.ts). */
 export const EMITTED = ["Event", "opaque", "inv", "enabled", "step", "parseEvent", "parseState", "parseSender", "admits", "initialHolds", "current", "event", "raw", "Secret", "Plain", "Checked"];
 /** Prefixes reserved for the helpers a module may carry for itself, each named `<helper>_<module>`, and for local bindings. */
-export const HELPERS = ["quotient", "remainder", "exact", "equal", "nth", "get", "reveal", "conceal", "lookup\\d+", "nthOr\\d+", "removeAt\\d+", "typed\\d+", "snapshot", "adapter", "local"];
+export const HELPERS = ["quotient", "remainder", "exact", "equal", "nth", "get", "reveal", "conceal", "lookup\\d+", "nthOr\\d+", "removeAt\\d+", "union\\d+", "typed\\d+", "snapshot", "adapter", "local"];
 
 export interface Source {
   /** The line that opens the file, and one import line per spec this one imports. */
@@ -254,6 +254,14 @@ function emitHelpers(print: Printer, helper: (which: string) => string, out: str
     `//@ pure`,
     `export function ${helper(`removeAt${i}`)}(xs: ${elem}[], i: number): ${elem}[] {`,
     `  return 0 <= i && i < xs.length ? xs.slice(0, i).concat(xs.slice(i + 1)) : xs;`,
+    `}`,
+  ));
+  print.unions.forEach((elem, i) => out.push(
+    ``,
+    `/** Set union keeping elements unique without re-evaluating either operand. */`,
+    `//@ pure`,
+    `export function ${helper(`union${i}`)}(a: ${elem}[], b: ${elem}[]): ${elem}[] {`,
+    `  return a.concat(b.filter((set_x: ${elem}) => !a.includes(set_x)));`,
     `}`,
   ));
   // Only in the prover's code, which states a type where LemmaScript would not know it (Expected in print.ts).

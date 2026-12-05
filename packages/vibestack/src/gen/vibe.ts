@@ -268,7 +268,11 @@ function schemaLines(name: string, declared: Declared[], foreignTypes: Map<strin
     const parts = splitTopLevel(body, "|");
     if (parts.every((part) => part.startsWith('"'))) return `${CODEC}.Literals(${JSON.stringify(parts.map((part) => JSON.parse(part) as string))})`;
     if (!parts.every((part) => part.startsWith("{"))) return of(body);
-    const structs = parts.map((part) => fieldsOf(part.slice(1, -1))).map((fields) => (parts.length > 1 ? struct(fields.slice(1), [`${fields[0].name}: ${CODEC}.Literal(${fields[0].type})`]) : struct(fields)));
+    const structs = parts.map((part) => fieldsOf(part.slice(1, -1))).map((fields) =>
+      fields[0]?.name === "tag" && fields[0].type.startsWith('"')
+        ? struct(fields.slice(1), [`${fields[0].name}: ${CODEC}.Literal(${fields[0].type})`])
+        : struct(fields),
+    );
     return parts.length > 1 ? `${CODEC}.Union([${structs.join(", ")}])` : structs[0];
   };
   // A secret decodes into its brand, and encodes into nothing plainer: only its declassify functions let it out. A

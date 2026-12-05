@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { cacheDirectory, isExcludedSpecPath, loadConfig, type ResolvedVibestackConfig } from "./config.ts";
-import { findBin, findDafny, formatStamp, tryLock, writeWhole } from "./run.ts";
+import { findBin, findDafny, formatStamp, onPath, tryLock, writeWhole } from "./run.ts";
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts";
 
 const ext = path.extname(import.meta.filename);
@@ -159,7 +159,7 @@ function toolDirStamps(includeLib: boolean, clock?: { maxCtimeMs: number }): [st
   const stdDir = path.join(import.meta.dirname, "std");
   if (fs.existsSync(stdDir)) {
     entries.push(["dir:std", stampOf(stdDir, true, clock)]);
-    for (const name of fs.readdirSync(stdDir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md")).sort()) {
+    for (const name of fs.readdirSync(stdDir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md") || (includeLib && f.endsWith(".proof.dfy"))).sort()) {
       entries.push([`std/${name}`, stampOf(path.join(stdDir, name), true, clock)]);
     }
   }
@@ -309,7 +309,7 @@ function wrapperDotnet(file: string): string | undefined {
   }
 }
 
-function dafnyFastStamps(root: string, clock?: { maxCtimeMs: number }): [string, string][] {
+export function dafnyFastStamps(_root: string, clock?: { maxCtimeMs: number }): [string, string][] {
   const exe = findDafny();
   if (!exe) return [["dafny", ""]];
   const entries: [string, string][] = [["dafny:exe", `${exe}|${stampOf(exe, false, clock)}`]];
@@ -323,9 +323,22 @@ function dafnyFastStamps(root: string, clock?: { maxCtimeMs: number }): [string,
     const libexecDll = path.resolve(dir, "..", "libexec", "Dafny.dll");
     const hasLibexec = fs.existsSync(libexecDll);
     if (hasLibexec) entries.push(["dafny:libexec", stampOf(libexecDll, true, clock)]);
-    const dotnet = wrapperDotnet(exe) ?? wrapperDotnet(realExe) ?? ((hasDll || hasLibexec) ? findBin("dotnet", root) : undefined);
+    const dotnet = wrapperDotnet(exe) ?? wrapperDotnet(realExe) ?? ((hasDll || hasLibexec) ? onPath("dotnet") : undefined);
     if (dotnet) entries.push(["dafny:dotnet", `${dotnet}|${stampOf(dotnet, true, clock)}`]);
-    const z3 = [path.join(dir, "z3", "bin", "z3"), path.resolve(dir, "..", "libexec", "z3", "bin", "z3"), findBin("z3", root)].find((p): p is string => !!p && fs.existsSync(p));
+    const preferredZ3 = (name: string) => name.includes("4.12.1") ? 0 : name.includes("4.8.5") ? 1 : 2;
+    const bundledZ3 = [dir, path.resolve(dir, "..", "libexec")]
+      .map((d) => path.join(d, "z3", "bin"))
+      .filter((d) => fs.existsSync(d))
+      .flatMap((d) => fs.readdirSync(d).filter((name) => /^z3(-\d+(\.\d+)*)?(\.exe)?$/.test(name))
+        .sort((a, b) => preferredZ3(a) - preferredZ3(b) || a.localeCompare(b))
+        .map((name) => path.join(d, name)));
+    const besideZ3 = path.join(path.dirname(exe), process.platform === "win32" ? "z3.exe" : "z3");
+    const besideOk = (() => {
+      if (!fs.statSync(besideZ3, { throwIfNoEntry: false })?.isFile()) return false;
+      if (process.platform === "win32") return true;
+      try { fs.accessSync(besideZ3, fs.constants.X_OK); return true; } catch { return false; }
+    })();
+    const z3 = [...bundledZ3, ...(besideOk ? [besideZ3] : []), ...(onPath("z3") ? [onPath("z3")!] : [])].find((p) => fs.existsSync(p));
     if (z3) entries.push(["dafny:z3", `${z3}|${stampOf(z3, true, clock)}`]);
   } catch {
     entries.push(["dafny:real", ""]);
@@ -616,7 +629,11 @@ export function writeCheckManifest(
     const toolchainStamps = collectToolchainStamps(realRoot, includeExplore, clock);
     if (!toolchainStamps) return;
     const { trees, extra } = collectWatchedTargets(realRoot, dirs, specConfig, workspaceDepDirs);
-    for (const f of extraObservedFiles) if (!extra.includes(f)) extra.push(f);
+    const seenExtra = new Set(extra);
+    for (const f of extraObservedFiles) {
+      const abs = path.resolve(f);
+      if (!seenExtra.has(abs)) { seenExtra.add(abs); extra.push(abs); }
+    }
     const watchedTrees: CheckManifest["watchedTrees"] = [];
     for (const [dir, recursive] of trees) {
       const snapped = snapshotTree(dir, recursive, skipSetFor(dir, realRoot), isOutputTree(dir, realRoot) ? undefined : clock);

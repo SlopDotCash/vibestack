@@ -147,9 +147,11 @@ function buildParsers(ctx: ParserContext, exact = false) {
     // A secret is parsed as what it holds, and only then branded: this is one of the ways one is made (machine.ts).
     if (sealedSecret(t0)) {
       const fn = `parse_${typeName(typedef(t0.name))}`;
-      const held = typedef(t0.name).type;
-      const block = bodyOf("v", held, 0);
-      if (!made.has(fn)) made.set(fn, `  const ${fn} = (v: unknown): ${tsType(t0)} | undefined => ${block !== undefined ? `((): Plain<${tsType(t0)}> | undefined => { ${block} })()` : `(${parse("v", held)})`} as unknown as ${tsType(t0)} | undefined;`);
+      if (!made.has(fn)) {
+        const held = typedef(t0.name).type;
+        const block = bodyOf("v", held, 0);
+        made.set(fn, `  const ${fn} = (v: unknown): ${tsType(t0)} | undefined => ${block !== undefined ? `((): Plain<${tsType(t0)}> | undefined => { ${block} })()` : `(${parse("v", held)})`} as unknown as ${tsType(t0)} | undefined;`);
+      }
       return `${fn}(${v})`;
     }
     if (t.kind === "int") return `typeof ${v} === "number" && Number.isSafeInteger(${v}) ? ${v} + 0 : undefined`;

@@ -15,7 +15,6 @@ const SET_OPS: Record<string, (x: SetArgs) => string> = {
   contains: ({ a, b }) => `${a}.includes(${b})`,
   in: ({ a, b }) => `${a}.includes(${b})`,
   size: ({ a }) => `${a}.length`,
-  union: ({ a, b, el }) => `${a}.concat(${b}.filter((set_x: ${el}) => !${a}.includes(set_x)))`, // not a literal: see `joined`
   intersect: ({ a, b, el }) => `${a}.filter((set_x: ${el}) => ${b}.includes(set_x))`,
   exclude: ({ a, b, el }) => `${a}.filter((set_x: ${el}) => !${b}.includes(set_x))`,
   subseteq: ({ a, b, el }) => `!${a}.some((set_x: ${el}) => !${b}.includes(set_x))`,
@@ -27,7 +26,7 @@ const SET_OPS: Record<string, (x: SetArgs) => string> = {
 
 /** Every Quint operator a spec may use, beside the list helpers and builtins below: `print` refuses any other. */
 export const OPERATORS = new Set([
-  ...Object.keys(BINARY), ...Object.keys(SET_OPS), "Set", "iuminus", "idiv", "imod", "not", "and", "or", "implies", "iff", "ite",
+  ...Object.keys(BINARY), ...Object.keys(SET_OPS), "union", "Set", "iuminus", "idiv", "imod", "not", "and", "or", "implies", "iff", "ite",
   "Map", "put", "set", "get", "keys", "field", "Rec", "with", "matchVariant",
   "List", "append", "concat", "length", "nth", "head", "tail", "select", "foldl",
 ]);
@@ -141,6 +140,8 @@ export function printer({ types, inferred, importedConstantType, ref, helper, bi
   const nthOrIndex = new Map<string, number>();
   const removeAts: string[] = [];
   const removeAtIndex = new Map<string, number>();
+  const unions: string[] = [];
+  const unionIndex = new Map<string, number>();
   const renamed = new Map<string, string>();
   const matchedAs = new Map<string, string>();
   let locals = new Map<string, string>();
@@ -179,21 +180,18 @@ export function printer({ types, inferred, importedConstantType, ref, helper, bi
   const tag = tagOf;
   const mapKey = (m: Json, k: Json) => storedKey(typeOf(m.id), ex(k, ADD + 1));
   const put = (m: string, t: Json, key: string, value: string) => `({ ...${m}, [${key}]: ${value} } as ${tsType(t)})`;
+  const callInterned = (name: string, list: string[], index: Map<string, number>, elem: string, args: Json[], mode: Expected = "typed"): [string, number] =>
+    [`${helper(`${name}${intern(list, index, elem, elem)}`)}(${at(mode, () => args.map((x) => ex(x, TERNARY)).join(", "))})`, ATOM];
   const lookup = (m: Json, k: Json, d: Json): [string, number] => {
     const t = resolve(typeOf(m.id));
     const entry = { map: tsType(t), key: tsType(keyOf(t)), of: tsType(t.res), stored: storedKey(t, "k") };
     const i = intern(lookups, lookupIndex, entry.map, entry);
     return [`${helper(`lookup${i}`)}(${at("typed", () => [m, k, d].map((x) => ex(x, TERNARY)).join(", "))})`, ATOM];
   };
-  const nthOrHelper = (xs: Json, idx: Json, d: Json): [string, number] => {
-    const elem = tsType(resolve(typeOf(xs.id)).elem);
-    const i = intern(nthOrs, nthOrIndex, elem, elem);
-    return [`${helper(`nthOr${i}`)}(${at("typed", () => [xs, idx, d].map((x) => ex(x, TERNARY)).join(", "))})`, ATOM];
-  };
-  const removeAtHelper = (xs: Json, idx: Json): [string, number] => {
-    const elem = tsType(resolve(typeOf(xs.id)).elem);
-    const i = intern(removeAts, removeAtIndex, elem, elem);
-    return [`${helper(`removeAt${i}`)}(${at("typed", () => [xs, idx].map((x) => ex(x, TERNARY)).join(", "))})`, ATOM];
+  const unionHelper = (xs: Json, ys: Json): [string, number] => {
+    const t = resolve(typeOf(xs.id));
+    if (t.kind !== "set") return fail("`union` is supported on sets only");
+    return callInterned("union", unions, unionIndex, tsType(setElem(t)), [xs, ys], "none");
   };
   const exact = (text: string, prec: number): [string, number] => (proof ? [text, prec] : [`${helper("exact")}(${(helpers.add("exact"), text)})`, ATOM]);
   const partial = (which: "nth" | "get", from: string, index: string): [string, number] =>
@@ -278,8 +276,8 @@ export function printer({ types, inferred, importedConstantType, ref, helper, bi
     const builtin = op.match(BUILTIN)?.[1];
     // Outside the list, nthOr gives the default and removeAt the list as it is, as their Quint does (BUILTINS).
     if (builtin === "getOr") return lookup(a[0], a[1], a[2]);
-    if (builtin === "nthOr") return nthOrHelper(a[0], a[1], a[2]);
-    if (builtin === "removeAt") return removeAtHelper(a[0], a[1]);
+    if (builtin === "nthOr") return callInterned("nthOr", nthOrs, nthOrIndex, tsType(resolve(typeOf(a[0].id)).elem), [a[0], a[1], a[2]]);
+    if (builtin === "removeAt") return callInterned("removeAt", removeAts, removeAtIndex, tsType(resolve(typeOf(a[0].id)).elem), [a[0], a[1]]);
     switch (op) {
       case "iuminus": return exact(`0 - ${ex(a[0], ADD + 1)}`, ADD); // not -x: in JavaScript that gives -0 for 0
       // Quint divides towards zero, and its remainder takes the sign of the dividend. JavaScript's floor and Dafny's
@@ -369,6 +367,7 @@ export function printer({ types, inferred, importedConstantType, ref, helper, bi
     }
     const [x, y] = members(op, a);
     if ((op === "contains" || op === "in") && x.opcode === "keys") return [at("none", () => `(${mapKey(x.args[0], y)}) in ${ex(x.args[0], COMPARE + 1)}`), COMPARE];
+    if (op === "union") return unionHelper(a[0], a[1]);
     if (SET_OPS[op]) {
       // A set is an array that never holds the same value twice. Only simple values can be in one.
       const t = resolve(typeOf(x.id));
@@ -410,6 +409,6 @@ export function printer({ types, inferred, importedConstantType, ref, helper, bi
   /** A module-level value's expression. */
   const constantEx = (e: Json): string => { constant = true; try { return ex(e); } finally { constant = false; } };
 
-  return { ex, constant: constantEx, body, helpers, lookups, nthOrs, removeAts, typings, proof };
+  return { ex, constant: constantEx, body, helpers, lookups, nthOrs, removeAts, unions, typings, proof };
 }
 export type Printer = ReturnType<typeof printer>;
