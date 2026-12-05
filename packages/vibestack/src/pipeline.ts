@@ -28,7 +28,7 @@ import { simulation, type Simulation } from "./simulate.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { runTasks } from "./tasks.ts";
 import { tests } from "./testing/check.ts";
-import { sha, digest, indent, packageScripts, pruneSidecars, configuredSnapshot, watchStamp, testInputs, readValidTypecheckReceipt, writeTypecheckReceipt, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile, type WatchedPath } from "./util.ts";
+import { sha, digest, indent, packageScripts, pruneSidecars, configuredSnapshot, watchStamp, testInputs, readValidTypecheckReceipt, writeTypecheckReceipt, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile, type WatchedPath } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 
 export { readSpecs, parseSpec, expandListHelpers, type Spec, type Rule, type Story } from "./parse.ts";
@@ -676,6 +676,13 @@ async function typecheck(memory: Memory, root: string, dir: string, compiler: "v
   return { ok: r.ok, out: lines.filter((line) => !line.startsWith("bundled:///") && !local(line)).join("\n"), cacheable, extraFiles };
 }
 
+/**
+ * What one package's tests are given of the memory the check may use, so that the packages tested at once fit in it:
+ * an application's journeys, each beside a real agent and compiling its sources on a cold cache, reach 4 GB on one
+ * worker, and a 16 GB box running every package's tests at once lets the kernel kill whichever is largest.
+ */
+const TEST_PACKAGE_BYTES = 5 * 1024 ** 3;
+
 type CheckPhase = "generation" | "simulation" | "types" | "proof" | "tests" | "traces" | "explore" | "review";
 type EndPhase = (at?: number) => void;
 type StartPhase = (phase: CheckPhase) => EndPhase;
@@ -882,8 +889,7 @@ interface PostProofContext {
   observe?: StartPhase;
   running: Promise<unknown>[];
   domainsLoaded?: Promise<void>;
-  explorePromise?: Promise<Reported<"explore" | "skipped">[][]>;
-  exploreRemembered: Map<string, number>;
+  exploreSignal: AbortSignal;
   within: (dir: string, r: Result) => Result;
   toResult: (r: Reported) => Result;
   report: (r: Result) => void;
@@ -893,7 +899,7 @@ interface PostProofContext {
 }
 
 async function runPostProofStages(ctx: PostProofContext): Promise<void> {
-  const { root, memory, config, dirs, specs, scripts, machines, loadDomain, wrote, mode, skipTests, observe, running, domainsLoaded, explorePromise, exploreRemembered, within, toResult, report, skip, onCitationDir, onUnsafeManifest } = ctx;
+  const { root, memory, config, dirs, specs, scripts, machines, loadDomain, wrote, mode, skipTests, observe, running, domainsLoaded, exploreSignal, within, toResult, report, skip, onCitationDir, onUnsafeManifest } = ctx;
   const testsRemembered = new Set<string>();
   const tracesRemembered = new Map<string, number>();
   const testsPromise = config.stages.tests === "skip"
@@ -901,8 +907,10 @@ async function runPostProofStages(ctx: PostProofContext): Promise<void> {
     : (async () => {
       const tested = observe?.("tests");
       const maxWorkers = Math.max(1, Math.floor(os.availableParallelism() / Math.max(1, dirs.length * activePeerCount())));
+      const usable = Math.min(os.totalmem(), process.constrainedMemory() || Number.POSITIVE_INFINITY);
+      const packagesAtOnce = Math.max(1, Math.floor(usable / TEST_PACKAGE_BYTES));
       try {
-        return await withSpecDir(config.spec.dir, () => allDone(dirs.map((dir) =>
+        return await withSpecDir(config.spec.dir, () => pool(dirs, (dir) =>
           tests(root, dir, specs, (key, ran, keep) => {
             if (!key.startsWith("static-v1:")) testsRemembered.add(dir);
             return remembered(memory, entry(root, "tests", dir, { inputs: key }), ran, keep);
@@ -910,7 +918,7 @@ async function runPostProofStages(ctx: PostProofContext): Promise<void> {
             maxWorkers,
             skipRun: skipTests,
             onCitations: onCitationDir,
-          }))));
+          }), packagesAtOnce));
       } finally {
         tested?.();
       }
@@ -944,6 +952,18 @@ async function runPostProofStages(ctx: PostProofContext): Promise<void> {
       if (ranSuite && !testsRemembered.has(dirs[i])) onUnsafeManifest();
       for (const r of allTestRows[i]) report(within(dirs[i], toResult(r)));
     }
+  }
+  const exploreRemembered = new Map<string, number>();
+  let explorePromise: Promise<Reported<"explore" | "skipped">[][]> | undefined;
+  if (config.stages.explore !== "skip") {
+    const explored = observe?.("explore");
+    explorePromise = allDone(dirs.map((dir) =>
+      explore(path.join(root, dir), (key, ran, keep) => {
+        exploreRemembered.set(dir, (exploreRemembered.get(dir) ?? 0) + 1);
+        return remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep);
+      }, mode, root, exploreSignal)))
+      .finally(() => explored?.());
+    running.push(explorePromise.catch(() => {}));
   }
   const allTraceRows = await tracesPromise;
   for (let i = 0; i < dirs.length; i++) {
@@ -1115,21 +1135,8 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
           }
         }
       }
-      const exploreRemembered = new Map<string, number>();
-      let explorePromise: Promise<Reported<"explore" | "skipped">[][]> | undefined;
-      let explored: EndPhase | undefined;
       let domainsLoaded: Promise<void> | undefined;
       if (allOk) {
-        if (config.stages.explore !== "skip") {
-          explored = observe?.("explore");
-          explorePromise = allDone(dirs.map((dir) =>
-            explore(path.join(root, dir), (key, ran, keep) => {
-              exploreRemembered.set(dir, (exploreRemembered.get(dir) ?? 0) + 1);
-              return remembered(memory, entry(root, "explore", dir, { inputs: key }), ran, keep);
-            }, mode, root, exploreWork.signal)))
-            .finally(() => explored?.());
-          running.push(explorePromise.catch(() => {}));
-        }
         domainsLoaded = loadConformanceDomains(root, dirs, scripts, machines, loadDomain);
         running.push(domainsLoaded.catch(() => {}));
       }
@@ -1137,12 +1144,11 @@ async function checkLocked(root: string, accept: false | "frozen" | "reviews" | 
       proofs.results.forEach(report);
       ledger = proofs.ledger;
       if (!allOk) {
-        exploreWork.abort();
         skip("tests, traces and explore", restates);
       } else {
         await runPostProofStages({
           root, memory, config, dirs, specs, scripts, machines, loadDomain, wrote, mode, skipTests, observe, running,
-          domainsLoaded, explorePromise, exploreRemembered, within, toResult: result, report, skip,
+          domainsLoaded, exploreSignal: exploreWork.signal, within, toResult: result, report, skip,
           onCitationDir: (rows) => { citationDirs++; collectedCitations.push(...rows); },
           onUnsafeManifest: () => { manifestSafe = false; },
         });
