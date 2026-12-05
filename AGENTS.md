@@ -204,9 +204,11 @@ In an enabled repository, use `pnpm`, `npx` and `pnpx` exactly as usual:
   setup:`, `provision:` or `start:` line before its output names the command to fix.
   `[remote] setup ran out of memory` means raise `remote.memoryGb` (setup, provision and
   start run under the project's largest command's limit).
-- `[remote] out of memory` means raise `remote.commands.<script>.memoryGb` in
-  `vibestack.json` (`vibestack-remote stats` suggests values). When it also says the box
-  is too small, the boat plan or the command's limit must change: report it.
+- `[remote] out of memory` that says other runs held the rest of the box means raise
+  `remote.commands.<script>.memoryGb` in `vibestack.json` (`vibestack-remote stats`
+  suggests values), so it waits for that much room. One that says it used all a run may
+  have on the box means run fewer tasks or test workers at once (`TURBO_CONCURRENCY`,
+  `VITEST_MAX_WORKERS` in `remote.env`); a bigger plan is not the fix.
 - `[remote] timed out` means raise `remote.commands.<script>.timeoutMinutes`, or the
   top-level `remote.timeoutMinutes` for every command.
   `vibestack-remote status` shows the box without starting one, and `shell` opens the

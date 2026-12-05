@@ -226,6 +226,18 @@ export function boxRequirements(layers: readonly RemoteProject[]): { memoryBytes
   };
 }
 
+/** The share of a box's memory its runs may use together: the rest is the system's, and what a run's own limit grows into. */
+export const BOX_SHARE = 0.9;
+
+/**
+ * Pure. The memory limit a run starts with: what the box can spare it, its ceiling less what the other runs reserved,
+ * and never less than the limit its command asked for (capped at the ceiling). A run alone on a box grows into all of
+ * it, on a bigger box into more; the reservation, not the limit, is what keeps runs from crowding each other.
+ */
+export function spareLimit(asked: number, ceiling: number, othersReserved: number): number {
+  return Math.max(Math.min(asked, ceiling), ceiling - othersReserved);
+}
+
 export const SHIMMED = ["pnpm", "npx", "pnpx", "vsr"] as const;
 export type Tool = (typeof SHIMMED)[number];
 

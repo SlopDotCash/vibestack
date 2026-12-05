@@ -87,7 +87,7 @@ it runs:
 
 | Key | Default | Means |
 |---|---|---|
-| `memoryGb`, `cpus` | 6, 4 | each run's limit |
+| `memoryGb`, `cpus` | 6, 4 | what each run reserves to start; it may grow into what other runs have not reserved |
 | `commands.<script>` | | `memoryGb`, `cpus`, `watch`, `local`, `timeoutMinutes`, `stallMinutes` for one script or subcommand; `"*"` matches any |
 | `include` | `**/.env`, `**/.env.*`, `**/.dev.vars`, `**/.dev.vars.*` | ignored files that travel both ways: secrets |
 | `outputs` | `gen/**`, `**/gen/**` | ignored files that only come back |
@@ -106,8 +106,12 @@ it runs:
 - Scripts named `dev`, `start`, `serve`, `preview`, `studio`, `storybook` or
   `watch` are watched: no timeout, live sync, a 2 GB reservation.
 - A run reserves at most 2 GB to be admitted unless its command names its own
-  `memoryGb`, which it then reserves in full. The box is sized for the
-  largest command, with 25% headroom.
+  `memoryGb`, which it then reserves in full. Once started, its limit is what the box
+  can spare beside the other runs' reservations (runs share 90% of the box), never less
+  than it reserved. The box is sized so the largest command fits in that 90%.
+- Inside a run, `vibestack check`'s programs and turbo's tasks start once the box's
+  free memory covers each one's peak, learned per program in
+  `$XDG_CACHE_HOME/vibestack/memory/peaks.json`; a program alone always starts.
 - Numbers are positive and bounded, globs relative without `..`, `env`
   entries a valid variable name or `NAME=value`.
 
@@ -202,8 +206,8 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `no box available: box bootstrap failed: …` (exit 75) | retrying will not help: give the SSH box passwordless sudo, or git, curl and xz, and use x86_64 for Dafny |
 | `setup failed with exit N` (or `provision`, `start`) | fix that command in `remote.setup`, `provision` or `start` |
 | `setup ran out of memory at its N GB limit` (or `provision`, `start`) | they run under the project's largest command's `memoryGb`: raise `remote.memoryGb` or that command's |
-| `out of memory: … hit its … limit` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) |
-| `out of memory: the box … is too small` | the plan or the command's limit must change: report it |
+| `out of memory: … hit its … limit while other runs held the rest` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) so it waits for that much |
+| `out of memory: … used all … a run may have on this box` | run fewer tasks or test workers at once: `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
 | `stopped: nothing written and under N s of CPU used in N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
 | `the shared cache at … does not accept this machine's boxToken` | deploy the cache worker with `CACHE_BOX_TOKEN` set to that token |

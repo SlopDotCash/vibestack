@@ -30,7 +30,7 @@ import {
 import { withLock as lockAt } from "./lock.ts";
 import { refused, type PackRemote } from "./packs.ts";
 import { ensureNode, prepare, restored } from "./prepare.ts";
-import { isOutput, returnsToLaptop, type Requirements } from "./project.ts";
+import { BOX_SHARE, isOutput, returnsToLaptop, spareLimit, type Requirements } from "./project.ts";
 import { applyDelta, git, IDENTITY, overlay, snapshot, withAdded, type PathDelta } from "./tree.ts";
 import { around, pullPool, seedPool } from "./warm.ts";
 import {
@@ -974,7 +974,7 @@ const sliceOomKills = () => {
   return Number(readText(file).match(/^oom_kill (\d+)/m)?.[1] ?? 0);
 };
 /** Most a single run may use, and all runs together: the rest stays for sshd and the agent. */
-const ceiling = () => Math.floor(capacity() * 0.9);
+const ceiling = () => Math.floor(capacity() * BOX_SHARE);
 let scopes: boolean | null = null;
 
 /**
@@ -1331,8 +1331,8 @@ async function serve(session: Session) {
   const wanted = Math.min(limit, run.needs.watch ? WATCH_RESERVATION : run.needs.reserveBytes);
   const admission = await admit(session, runId, { pid: process.pid, boot: bootId(), bytes: wanted, worktree: run.worktree, argv: run.argv, started: Date.now() }, limit);
   const { waitedMs } = admission;
-  limit = admission.limit;
-  const reserve = Math.min(wanted, limit);
+  const reserve = Math.min(wanted, admission.limit);
+  limit = spareLimit(admission.limit, ceiling(), liveReservations().reduce((sum, r) => sum + r.bytes, 0) - reserve);
   const reservationFile = path.join(reservations(), `${runId}.json`);
   if (session.cancelled) { fs.rmSync(reservationFile, { force: true }); return stop(); }
 

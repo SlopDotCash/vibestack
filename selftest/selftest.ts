@@ -23,7 +23,8 @@ import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, 
 import { createBatchAuditor, LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "../packages/vibestack/src/prove.ts";
 import { heading, isStd } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
-import { exec, PROGRAM_BYTES, run as tool, slotsFor, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
+import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
+import { admits, descendsFrom, estimateFor, learnedAfter, limitedLevels, PRIOR_BYTES, taskKey, treeRss, withPreload, workingSet } from "../packages/vibestack/src/memory.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
 import { profile } from "../packages/vibestack/src/testing/profile.ts";
@@ -568,9 +569,19 @@ pure def finish(entry: Entry): Entry = match entry {
     assert.deepEqual(domain.finish({ tag: "Open", count: 1, status: "Ready" }), { tag: "Open", count: 1, status: "Done" });
   });
 
-  test("a check runs one program per CPU, and under a memory limit no more than the limit holds", () => {
+  test("a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by", () => {
     const GB = 1024 ** 3;
-    assert.deepEqual([slotsFor(16, undefined), slotsFor(8, 14 * GB), slotsFor(8, 64 * GB), slotsFor(8, 1 * GB), slotsFor(8, 8 * PROGRAM_BYTES)], [16, 5, 8, 1, 8]);
+    const files: Record<string, string> = { "/cg/memory.max": "max\n", "/cg/vs.slice/memory.max": `${14 * GB}\n`, "/cg/vs.slice/run.scope/memory.max": "max\n", "/cg/vs.slice/run.scope/memory.high": `${10 * GB}\n` };
+    assert.deepEqual(limitedLevels("0::/vs.slice/run.scope\n", (file) => files[file], "/cg"), [{ dir: "/cg/vs.slice/run.scope", limit: 10 * GB }, { dir: "/cg/vs.slice", limit: 14 * GB }]);
+    assert.deepEqual([limitedLevels("12:memory:/x\n", (file) => files[file], "/cg"), workingSet(6 * GB, `anon ${3 * GB}\nfile ${2 * GB}\nshmem ${GB / 2}\n`)], [[], 4.5 * GB]);
+    assert.deepEqual([estimateFor(undefined, 14 * GB), estimateFor(GB, 14 * GB), estimateFor(20 * GB, 14 * GB)], [PRIOR_BYTES, 1.2 * GB, 14 * GB]);
+    assert.deepEqual([learnedAfter(undefined, 3 * GB), learnedAfter(4 * GB, GB), learnedAfter(GB, 2 * GB)], [3 * GB, Math.round(3.4 * GB), 2 * GB]);
+    assert.deepEqual([admits(3 * GB, 2 * GB, 0, GB / 2, false), admits(3 * GB, 8 * GB, 2 * GB, GB / 2, true), admits(3 * GB, 5 * GB, 2 * GB, GB / 2, true)], [true, true, false]);
+    const table = new Map([[1, { ppid: 0, rss: 1 }], [10, { ppid: 1, rss: 100 }], [11, { ppid: 10, rss: 20 }], [12, { ppid: 11, rss: 3 }], [20, { ppid: 1, rss: 7 }]]);
+    assert.deepEqual([treeRss(10, table), descendsFrom(12, 10, table), descendsFrom(20, 10, table)], [123, true, false]);
+    const manifest = (file: string) => { if (file === "/w/packages/core/package.json") return JSON.stringify({ name: "@x/core" }); throw new Error("none"); };
+    assert.deepEqual([taskKey("/w/packages/core", ["node", "pnpm", "run", "test"], manifest), taskKey("/w", ["node", "pnpm", "run", "--silent", "lint:js"], manifest)], ["@x/core#test", "w#lint:js"]);
+    assert.deepEqual([withPreload({}, "file:///p.ts").NODE_OPTIONS, withPreload({ NODE_OPTIONS: "--max-old-space-size=8192" }, "file:///p.ts").NODE_OPTIONS], ["--import=file:///p.ts", "--max-old-space-size=8192 --import=file:///p.ts"]);
   });
 
   test("what Bombadil prints is read as a pass, a broken property, a replay that no longer applies, or why it could not explore", () => {
@@ -2207,7 +2218,7 @@ it.effect("a till", effect () => {
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "b8b799a1b2f2c150e3f9602fed18a6977030f6a72fc795ff62f113e6b96e3f02" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "0310ee95b4c1f54846a3fdfdd1ea5e304f3de52b1a514d78aac4e40fc295c542" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 
@@ -3763,6 +3774,7 @@ import { spawn } from "node:child_process";
 const writer = spawn(process.execPath, ["inherited.mjs"], { stdio: ["ignore", process.stdout, process.stderr] });
 writer.once("spawn", () => { fs.writeFileSync("writer.pid", String(writer.pid)); process.exit(0); });`,
       "accounting-run.ts": read("packages/vibestack/src/run.ts"),
+      "memory.ts": read("packages/vibestack/src/memory.ts"),
       "accounting-hold.mjs": 'process.send("ready");\nsetInterval(() => {}, 60_000);\n',
       "ps": `#!${process.execPath}
 import fs from "node:fs";
@@ -3859,6 +3871,7 @@ for (const mode of ["alive", "exited"]) {
       "short-watchdog.ts": read("packages/vibestack/src/run.ts")
         .replace(/^const WATCH = .*;$/m, "const WATCH = 100;")
         .replace(/^const SLOTS = .*;$/m, "const SLOTS = 2;"),
+      "memory.ts": read("packages/vibestack/src/memory.ts"),
       "inherited-output.mjs": `import { spawn } from "node:child_process";
 const mode = process.argv[2];
 const helper = spawn(process.execPath, ["hold-output.mjs", mode, String(process.pid)], {
