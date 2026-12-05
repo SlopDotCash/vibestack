@@ -3774,6 +3774,7 @@ import { spawn } from "node:child_process";
 const writer = spawn(process.execPath, ["inherited.mjs"], { stdio: ["ignore", process.stdout, process.stderr] });
 writer.once("spawn", () => { fs.writeFileSync("writer.pid", String(writer.pid)); process.exit(0); });`,
       "accounting-run.ts": read("packages/vibestack/src/run.ts"),
+      "memory.ts": read("packages/vibestack/src/memory.ts"),
       "accounting-hold.mjs": 'process.send("ready");\nsetInterval(() => {}, 60_000);\n',
       "ps": `#!${process.execPath}
 import fs from "node:fs";
@@ -3870,6 +3871,7 @@ for (const mode of ["alive", "exited"]) {
       "short-watchdog.ts": read("packages/vibestack/src/run.ts")
         .replace(/^const WATCH = .*;$/m, "const WATCH = 100;")
         .replace(/^const SLOTS = .*;$/m, "const SLOTS = 2;"),
+      "memory.ts": read("packages/vibestack/src/memory.ts"),
       "inherited-output.mjs": `import { spawn } from "node:child_process";
 const mode = process.argv[2];
 const helper = spawn(process.execPath, ["hold-output.mjs", mode, String(process.pid)], {

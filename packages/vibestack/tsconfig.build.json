@@ -26,6 +26,7 @@
     "src/simulator.ts",
     "src/lsc-worker.ts",
     "src/conform-worker.ts",
+    "src/memory-preload.ts",
     "src/skill-links.ts",
     "src/testing/index.ts",
     "src/testing/vitest.ts",
