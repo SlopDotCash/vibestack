@@ -56,7 +56,7 @@ export default Alchemy.Stack(
       productionDomains: process.env.APP_DOMAIN ? [process.env.APP_DOMAIN] : [],
     });
 
-    const usePrebuilt = !ctx.dev && fs.existsSync(path.join(distDir, "index.html"));
+    const usePrebuilt = !ctx.dev && process.env.VIBESTACK_PREBUILT === "1" && fs.existsSync(path.join(distDir, "index.html"));
 
     if (usePrebuilt) {
       const assets = hashAssetDirectory(distDir);

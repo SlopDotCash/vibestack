@@ -2,11 +2,13 @@ import tokens from "@repo/design-system/tokens.json" with { type: "json" };
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge, twMerge } from "tailwind-merge";
 
+const DEFAULT_SHADOWS = new Set(["2xs", "xs", "sm", "md", "lg", "xl", "2xl", "none"]);
+
 export const cnFor = (groups: Record<string, unknown>) => {
   const names = (group: string) => Object.keys(groups[group] ?? {});
   const text = names("text");
   const radius = names("rounded");
-  const shadow = names("shadow");
+  const shadow = names("shadow").filter((name) => !DEFAULT_SHADOWS.has(name));
   const blur = names("blur");
   const animate = names("animate");
   const fontWeight = names("weight");

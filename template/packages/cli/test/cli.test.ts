@@ -530,10 +530,17 @@ describe("project CLI", () => {
       const refusal = (ran: ReturnType<typeof run>) => ({ status: ran.status, error: (parseJson(ran.stdout) as { readonly error: string }).error });
       const securePort = String(await freePort());
       const secureArgs = [...deviceArgs(securePort), "--https"];
+      const tlsDir = path.join(templateRoot, ".cache", "device-tls");
+      fs.mkdirSync(tlsDir, { recursive: true });
+      fs.writeFileSync(path.join(tlsDir, "cert.pem"), "corrupt-cert");
+      fs.writeFileSync(path.join(tlsDir, "key.pem"), "corrupt-key");
       const secure = spawn(process.execPath, secureArgs, { cwd: templateRoot, env: devices.env, stdio: ["ignore", "pipe", "inherit"] });
       try {
         const secured = { ok: true, data: { port: Number(securePort), urls: [`https://127.0.0.1:${securePort}/`] } };
         expect(await firstReport(secure)).toMatchObject({ ...secured, data: { ...secured.data, reused: false } });
+        if (process.platform !== "win32") {
+          expect(fs.statSync(path.join(tlsDir, "key.pem")).mode & 0o777).toBe(0o600);
+        }
         expect(parseJson(run([], secureArgs).stdout)).toMatchObject({ ...secured, data: { ...secured.data, reused: true } });
         expect(refusal(run([], deviceArgs(securePort)))).toEqual({ status: 1, error: `port ${securePort} is in use by another server: pass a free --port.` });
       } finally {
@@ -554,7 +561,7 @@ describe("project CLI", () => {
     const forwardPhone = `adb -s PHONE-1 reverse tcp:${port} tcp:${port}`;
     const phones = "PHONE-1\tdevice\nPHONE-2\tunauthorized\n";
     devices.answer("adb devices", `List of devices attached\n${phones}\n`);
-    devices.answer("adb track-devices", [phones, "", phones].map(trackedListing).join(""));
+    devices.answer("adb track-devices", `* daemon started successfully\n${[phones, "", phones].map(trackedListing).join("")}`);
     const serving = (serveArgs: readonly string[]) => spawn(process.execPath, serveArgs, { cwd: templateRoot, env: devices.env, stdio: ["ignore", "pipe", "inherit"] });
     const first = serving(args);
     try {
@@ -812,15 +819,21 @@ describe("project CLI", () => {
   }, 120_000);
 
   test("deploy validates conflicting flags and verifies explicit endpoints", async () => {
-    const conflict = createRecorder();
-    expect(await runCli({
-      argv: ["deploy", "--dry-run", "--destroy", "--json"],
-      commands,
-      rootDir: templateRoot,
-      cwd: templateRoot,
-      io: conflict.io,
-    })).toBe(2);
-    expect(parseJson(conflict.out())).toMatchObject({ ok: false, command: "deploy" });
+    for (const conflictArgv of [
+      ["deploy", "--dry-run", "--destroy", "--json"],
+      ["deploy", "--dry-run", "--verify", "--json"],
+      ["deploy", "--destroy", "--verify", "--json"],
+    ]) {
+      const conflict = createRecorder();
+      expect(await runCli({
+        argv: conflictArgv,
+        commands,
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: conflict.io,
+      })).toBe(2);
+      expect(parseJson(conflict.out())).toMatchObject({ ok: false, command: "deploy" });
+    }
 
     for (const blankArgv of [
       ["deploy", "--stage=", "--json"],

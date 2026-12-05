@@ -49,15 +49,19 @@ catalog:
   vibelang: 0.0.13
   vibelang-runtime: 0.0.13
   vibelang-vite: 0.0.13
-  vibestack: ^0.2.0
+  vibestack: ^0.3.0
   vite: 8.3.5
   vitest: 5.1.0
 
 overrides:
   "@effect/platform-bun": 4.1.1
+  "@effect/platform-node": 4.1.1
   "@effect/platform-node-shared": 4.1.1
   "@effect/sql-d1": 4.1.1
+  rolldown: ^1.2.19
+  typescript: ^6.0.3
   unenv: 2.0.0-rc.24
+  workerd: 1.20261113.1
 
 onlyBuiltDependencies:
   - esbuild

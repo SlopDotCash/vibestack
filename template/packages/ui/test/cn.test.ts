@@ -21,3 +21,9 @@ const cases: [string[], string][] = [
 test("a token of a scale replaces Tailwind's own class of that scale, and a size never replaces a color", () => {
   for (const [inputs, merged] of cases) expect(merge(...inputs), inputs.join(" ")).toBe(merged);
 });
+
+test("default shadow names keep the fast twMerge path and resolve conflicts", () => {
+  const fast = cnFor({ shadow: { sm: "0 1px 2px", md: "0 4px 12px", lg: "0 12px 32px" } });
+  expect(fast("shadow-sm", "shadow-lg")).toBe("shadow-lg");
+  expect(fast("shadow-md", "shadow-primary")).toBe("shadow-md shadow-primary");
+});

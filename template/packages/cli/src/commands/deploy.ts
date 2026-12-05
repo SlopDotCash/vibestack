@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import type { DeploymentReceipt, StageTarget } from "vibestack/alchemy";
 import type { CliContext, CommandResult } from "../runner.ts";
-import { findBin } from "../workspace.ts";
+import { resolveBinCommand, type ResolvedBin } from "../workspace.ts";
 
 interface DeployFlags {
   readonly stage: string | undefined;
@@ -21,30 +22,58 @@ interface DeploySummary {
   readonly exitCode: number;
   readonly url?: string;
   readonly receipt?: DeploymentReceipt;
+  readonly output?: string;
+}
+
+const MAX_SUMMARY_OUTPUT = 8192;
+
+function isAppUrl(candidate: string): boolean {
+  return !candidate.includes("alchemy.run")
+    && !candidate.includes("cloudflare.com/client/v4")
+    && !candidate.includes("dash.cloudflare.com");
 }
 
 function extractDeployedUrl(output: string): string | undefined {
-  const matches = output.match(/https?:\/\/[^\s"'<>]+/g);
+  const clean = stripVTControlCharacters(output);
+  for (const line of clean.split(/\r?\n/).toReversed()) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (typeof parsed === "object" && parsed !== null && "url" in parsed && typeof parsed.url === "string" && /^https?:\/\//.test(parsed.url) && isAppUrl(parsed.url)) {
+        return parsed.url;
+      }
+    } catch {
+      continue;
+    }
+  }
+  const matches = clean.match(/https?:\/\/[^\s"'<>]+/g);
   if (!matches) return undefined;
   for (const candidate of matches.toReversed()) {
-    if (!candidate.includes("alchemy.run") && !candidate.includes("cloudflare.com/client/v4")) {
-      return candidate.replace(/[.,);]+$/, "");
-    }
+    const cleaned = candidate.replace(/[.,);\]}]+$/, "");
+    if (isAppUrl(cleaned)) return cleaned;
   }
   return undefined;
 }
 
+function summarizeOutput(output: string): string | undefined {
+  const clean = stripVTControlCharacters(output).trim();
+  if (clean.length === 0) return undefined;
+  return clean.length > MAX_SUMMARY_OUTPUT ? clean.slice(-MAX_SUMMARY_OUTPUT) : clean;
+}
+
 async function runAlchemy(
-  bin: string,
+  bin: ResolvedBin,
   args: readonly string[],
   cwd: string,
   options: { readonly capture: boolean; readonly tee: boolean },
 ): Promise<{ readonly exitCode: number; readonly output: string; readonly error?: Error }> {
   return new Promise((resolve) => {
-    const child = spawn(bin, [...args], {
+    const child = spawn(bin.command, [...bin.prefixArgs, ...args], {
       cwd,
       env: { ...process.env, ALCHEMY_FAST_DISTILLED: "1" },
       stdio: options.capture ? ["ignore", "pipe", "pipe"] : "inherit",
+      ...(bin.shell ? { shell: true } : {}),
     });
     const chunks: string[] = [];
     if (options.capture) {
@@ -74,6 +103,9 @@ export async function runDeploy(
 ): Promise<CommandResult> {
   if (flags["dry-run"] && flags.destroy) {
     return { ok: false, message: "Cannot combine --dry-run and --destroy.", exitCode: 2 };
+  }
+  if (flags.verify && (flags["dry-run"] || flags.destroy)) {
+    return { ok: false, message: "Cannot combine --verify with --dry-run or --destroy.", exitCode: 2 };
   }
   if (flags.stage !== undefined && flags.stage.trim().length === 0) {
     return { ok: false, message: "Flag --stage requires a non-empty stage name.", exitCode: 2 };
@@ -110,7 +142,7 @@ export async function runDeploy(
     return { ok: false, message: `No alchemy.run.ts found in ${ctx.rootDir}.`, exitCode: 1 };
   }
 
-  const alchemyBin = findBin(ctx.rootDir, "alchemy");
+  const alchemyBin = resolveBinCommand(ctx.rootDir, "alchemy", "alchemy");
   if (!alchemyBin) {
     return { ok: false, message: "alchemy binary not found in node_modules/.bin. Run pnpm install.", exitCode: 1 };
   }
@@ -129,6 +161,7 @@ export async function runDeploy(
 
   const exitCode = result.exitCode;
   const detectedUrl = flags.url ?? extractDeployedUrl(result.output);
+  const output = capture ? summarizeOutput(result.output) : undefined;
 
   if (exitCode !== 0) {
     const data: DeploySummary = {
@@ -138,6 +171,7 @@ export async function runDeploy(
       config: path.relative(ctx.rootDir, configPath),
       exitCode,
       ...(detectedUrl ? { url: detectedUrl } : {}),
+      ...(output ? { output } : {}),
     };
     return {
       ok: false,
@@ -171,6 +205,7 @@ export async function runDeploy(
     exitCode,
     ...(detectedUrl ? { url: detectedUrl } : {}),
     ...(receipt ? { receipt } : {}),
+    ...(action === "plan" && output ? { output } : {}),
   };
 
   if (receipt && !receipt.ok) {
