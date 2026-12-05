@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "service": "mini-llm-telemetry",
+      "kind": "http",
+      "provider": "vibestack-custom",
+      "baseUrlEnv": "MINI_LLM_TELEMETRY_BASE_URL",
+      "docsUrl": "https://github.com/lalalune/vibestack/blob/main/examples/python-llm/spec/model.md",
+      "files": [
+        "emulators/telemetry_emulator.py"
+      ],
+      "status": "unverified",
+      "contractHash": "e839325d61bc33c69d436a2694e3ea7820cc4b69ef7c4b1bb9da8b672b8309c4",
+      "notes": "Stateful loopback HTTP telemetry emulator with bearer-token enforcement, /__control/reset, /__control/fault, and redacted request recording."
+    }
+  ]
+}

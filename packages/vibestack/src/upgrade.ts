@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { choosesSignOff, loadConfig, workspaceMemberDirs, type VibestackConfig, type VibestackMode } from "./config.ts";
+import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type TargetLang, type VibestackConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
@@ -186,6 +186,30 @@ function toolchainPins(assets: PackageAssets): Record<string, string> {
   };
 }
 
+const NON_JS_TARGETS = new Set<TargetLang>(["rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"]);
+
+function detectNonJsTarget(root: string): TargetLang | undefined {
+  const configPath = path.join(root, "vibestack.json");
+  if (fs.existsSync(configPath)) {
+    const config = loadConfig(root);
+    if (NON_JS_TARGETS.has(config.defaults.lang)) return config.defaults.lang;
+    const ownerConfigs = Object.values(config.spec.ownerConfigs);
+    if (ownerConfigs.length > 0 && ownerConfigs.every((owner) =>
+      NON_JS_TARGETS.has(owner.lang) && !owner.targets.includes("vibelang") && !owner.targets.includes("ts"))) {
+      return ownerConfigs[0].lang;
+    }
+    return undefined;
+  }
+  if (!fs.existsSync(path.join(root, "package.json"))) {
+    return detectOwnerLang(root);
+  }
+  return undefined;
+}
+
+function hasNodeManifest(root: string): boolean {
+  return fs.existsSync(path.join(root, "package.json")) || fs.existsSync(path.join(root, "pnpm-workspace.yaml"));
+}
+
 function detectMode(root: string): VibestackMode {
   if (fs.existsSync(path.join(root, "vibestack.json"))) return loadConfig(root).mode;
   const pkgFile = path.join(root, "package.json");
@@ -256,20 +280,34 @@ function addMissingScripts(json: Record<string, any>, mode: VibestackMode, isWor
 export function initProject(root: string, options: InitOptions = {}): string[] {
   const warn = options.warn ?? ((message: string) => console.warn(`note: ${message}`));
   const assets = resolvePackageAssets();
+  const nonJsLang = detectNonJsTarget(root) ?? (options.mode === "specs-only" ? "specs-only" : undefined);
+  const isNonJs = nonJsLang !== undefined;
   const mode = options.mode ?? detectMode(root);
   const done: string[] = [];
   const isWorkspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml"));
 
-  if (mode !== "vibelang" || (options.exclude && options.exclude.length > 0)) {
-    const configPath = path.join(root, "vibestack.json");
-    const existing: VibestackConfig = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, "utf8")) : {};
-    const nextConfig: VibestackConfig = {
-      ...existing,
-      mode,
-      ...(options.exclude?.length ? { spec: { ...(existing.spec ?? {}), exclude: [...new Set([...(existing.spec?.exclude ?? []), ...options.exclude])] } } : {}),
-    };
-    writeWhole(configPath, JSON.stringify(nextConfig, null, 2) + "\n");
-    done.push("vibestack.json");
+  const configPath = path.join(root, "vibestack.json");
+  const hasConfigFile = fs.existsSync(configPath);
+  const shouldWriteConfig = isNonJs || mode !== "vibelang" || (options.exclude && options.exclude.length > 0);
+  if (shouldWriteConfig) {
+    const existingRaw = hasConfigFile ? fs.readFileSync(configPath, "utf8") : undefined;
+    const existing: VibestackConfig = existingRaw ? JSON.parse(existingRaw) : {};
+    const excludeBlock = options.exclude?.length
+      ? { spec: { ...(existing.spec ?? {}), exclude: [...new Set([...(existing.spec?.exclude ?? []), ...options.exclude])] } }
+      : {};
+    const nextConfig: VibestackConfig = isNonJs
+      ? {
+          ...existing,
+          ...(options.mode ? { mode: options.mode } : !hasConfigFile && nonJsLang === "specs-only" ? { mode: "specs-only" } : {}),
+          ...(!hasConfigFile && nonJsLang !== "specs-only" ? { defaults: { ...(existing.defaults ?? {}), lang: nonJsLang } } : {}),
+          ...excludeBlock,
+        }
+      : { ...existing, mode, ...excludeBlock };
+    const nextRaw = `${JSON.stringify(nextConfig, null, 2)}\n`;
+    if (!hasConfigFile || existingRaw !== nextRaw) {
+      writeWhole(configPath, nextRaw);
+      done.push("vibestack.json");
+    }
   }
 
   if (fs.existsSync(assets.agentsMd)) {
@@ -315,7 +353,7 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
     done.push(file);
   };
 
-  if (mode === "vibelang") {
+  if (!isNonJs && mode === "vibelang") {
     addIfMissing("tsconfig.json", () => JSON.stringify({
       compilerOptions: { target: "es2023", module: "nodenext", strict: true, skipLibCheck: true, types: ["node"], rootDir: ".", rootDirs: [".", ".vibe/declarations"], outDir: "dist", noEmitOnError: true, rewriteRelativeImportExtensions: true },
       include: ["src", "test", "gen/*.ts", "gen/*.vibe"],
@@ -325,6 +363,8 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
   }
   const specDir = loadConfig(root).spec.dir;
   if (!fs.existsSync(path.join(root, specDir))) addIfMissing(`${specDir}/index.md`, () => "");
+
+  if (isNonJs) return done;
 
   const pkgFile = path.join(root, "package.json");
   const json: Record<string, any> = fs.existsSync(pkgFile) ? JSON.parse(fs.readFileSync(pkgFile, "utf8")) : {};
@@ -479,7 +519,7 @@ function rewriteMemberVibestackSpecs(root: string, targetSpec: string, dryRun: b
   }
 }
 
-function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean): string[] {
+function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, addIfMissing = true): string[] {
   const bumped: string[] = [];
   const allowCatalog = isCatalogAllowedVersion(targetSpec);
   const wsFile = path.join(root, "pnpm-workspace.yaml");
@@ -521,7 +561,7 @@ function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean): s
         break;
       }
     }
-    if (!updatedRoot) {
+    if (!updatedRoot && addIfMissing) {
       json.devDependencies = { ...(json.devDependencies ?? {}), vibestack: targetSpec };
       if (!dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
       bumped.push(`package.json devDependencies.vibestack -> ${targetSpec}`);
@@ -716,17 +756,19 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   const warn = options.warn ?? ((message: string) => console.warn(`note: ${message}`));
   const prevManifest = readManifest(root);
   const bumped: string[] = [];
+  const isNonJs = detectNonJsTarget(root) !== undefined;
+  const hasNode = hasNodeManifest(root);
 
   let localSourceDir: string | undefined;
   if (options.from) {
     const local = resolveLocalPackage(root, options.from);
     localSourceDir = local.dir;
-    bumped.push(...bumpVibestackSpec(root, local.spec, dryRun));
-  } else {
-    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun));
+    if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs));
+  } else if (hasNode) {
+    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun, !isNonJs));
   }
   const config = loadConfig(root);
-  const needsRepair = !prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH);
+  const needsRepair = !isNonJs && hasNode && (!prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH));
   const preAssets = resolvePackageAssets(localSourceDir);
   const preRepaired = needsRepair ? repairWorkspaceRoot(root, preAssets, config.mode, dryRun, warn) : [];
 
@@ -826,7 +868,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 
   if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
 
-  const aligned = config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
+  const aligned = !isNonJs && hasNode && config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
   if (!dryRun && (postRepaired.length > 0 || aligned.length > 0)) {
     const synced = await exec("pnpm", ["install"], root);
     if (synced.status !== 0 || synced.stopped) {
@@ -863,7 +905,9 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 export function linkAgents(root: string, warn: (message: string) => void): string[] {
   const assets = resolvePackageAssets();
   const manifest = readManifest(root);
-  const repaired = manifest && atMost(manifest.version, UNREPAIRED_THROUGH) ? repairWorkspaceRoot(root, assets, loadConfig(root).mode, false, warn) : [];
+  const repaired = detectNonJsTarget(root) === undefined && hasNodeManifest(root) && manifest && atMost(manifest.version, UNREPAIRED_THROUGH)
+    ? repairWorkspaceRoot(root, assets, loadConfig(root).mode, false, warn)
+    : [];
   if (repaired.length > 0) {
     warn(`Vibestack ${assets.version} repaired ${repaired.join(", ")}; running pnpm install`);
     const installed = spawnSync("pnpm", ["install"], { cwd: root, stdio: "inherit", shell: process.platform === "win32" });

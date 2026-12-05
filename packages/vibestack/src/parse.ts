@@ -38,7 +38,7 @@ export interface Spec {
  * project or in std/, or std/machine.md, which says what a machine is to them. Quint evaluates a kind's rules on each
  * instance (gen/kinds.ts); nothing translates one, so it may use Quint a spec may not: tuples, sets of records.
  */
-export const isKind = (spec: Pick<Spec, "name" | "file">) => spec.name.startsWith("kinds__") || (isStd(spec.file) && spec.name === "machine");
+export const isKind = (spec: Pick<Spec, "name" | "file">) => spec.name.startsWith("kinds__") || (isStd(spec.file) && (spec.name === "machine" || spec.name === "everything__plugin"));
 /** Which lines of a spec are Quint, by their index. */
 const quintLines = new WeakMap<Spec, boolean[]>();
 const specIndexCache = new WeakMap<Spec[], Map<string, Spec>>();

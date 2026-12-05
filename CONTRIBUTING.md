@@ -48,12 +48,16 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/units.ts`, `packages/vibestack/src/simulate.ts` | generation, proof units, simulation and replay |
 | `packages/vibestack/src/util.ts` | source discovery, package fingerprints and citations |
 | `packages/vibestack/src/testing/check.ts` | the `tests` stage and the rules it holds tests to |
-| `packages/vibestack/src/gen/vibe.ts` | `gen/<name>.effect.vibe`, read off the generated TypeScript |
+| `packages/vibestack/src/gen/effect-ts.ts`, `packages/vibestack/src/gen/vibe.ts`, `packages/vibestack/src/gen/store-ts.ts` | canonical `gen/<name>.effect.ts` Effect/Standard Schema adapter, thin `gen/<name>.effect.vibe` shim for VibeLang owners, and zero-Effect `gen/<name>.store.ts` for `runtime: "plain"` |
+| `packages/vibestack/src/gen/dafny.ts`, `packages/vibestack/src/gen/rust.ts`, `packages/vibestack/src/gen/python.ts`, `packages/vibestack/src/gen/solidity.ts` | direct Quint-to-Dafny proof emission, Mode-1 Rust (`gen/<name>.rs`) and Python (`gen/<name>.py`) emitters, and Mode-2 Solidity (`I<Name>.sol` + `ConformanceBase.t.sol`) emitter |
+| `packages/vibestack/src/targets/` | `TargetBackend` contract (`types.ts`), registry (`index.ts`), and backends (`ts.ts`, `rust.ts`, `python.ts`, `solidity.ts`, `solana.ts`, `solana-idl.ts`) |
+| `packages/vibestack/src/compare.ts`, `packages/vibestack/src/mutate.ts`, `packages/vibestack/src/device-native.ts` | lockstep V1-vs-V2 `vibestack compare`, guard/invariant `vibestack mutate`, and Capacitor/Tauri/UniFFI `vibestack device` orchestration |
+| `packages/vibestack/src/qa/runners.ts` | pluggable `shell: false` polyglot QA runners (`vitest`, `cargo`, `pytest`, `foundry`, `swift`, `gradle`) and JUnit/JSON parsers |
 | `packages/vibestack/src/machine.ts` | `gen/_machine.ts`, a copy in each package's `gen/`: what its generated machines share when the program runs |
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `packages/vibestack/src/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
-| `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Resolves Vite preview dynamically from the target project and delegates `check`/`accept` to the target project's `spec` |
-| `packages/create-vibestack/` | The `create-vibestack` scaffolder (`packages/create-vibestack/src/cli.ts`), bundling `template/` and fetching `examples/` on demand |
+| `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Resolves Vite preview dynamically from the target project, steps non-TS specs through `<cacheDir>/oracle/`, reads `vibestack.json#studio` commands, and delegates `check`/`accept` to the target project's `spec` |
+| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling `template/` for default omakase and fetching `examples/` on demand |
 | `packages/vibestack/src/prove.ts` | proves one unit: checks and splices the proof file, runs LemmaScript and `dafny audit`, verifies again with every assertion isolated each definition that fails, and alone every postcondition a failing one could hide |
 | `packages/vibestack/src/proof/lib.dfy` | the library proof files call |
 | `packages/vibestack/src/std/` | specs that ship with the tools, which any spec may import, each with its proof file |
@@ -103,6 +107,20 @@ once generation has scheduled every simulation. An ordinary exception closes ope
 unwinds. If the process is interrupted, only events already delivered are available. The check's results
 and exit code still come from its normal output. Keep subscribers' output outside the project and catch
 errors in subscribers, since Node reports a thrown subscriber error as an uncaught exception.
+
+### Polyglot owners
+
+`vibestack emulate audit --json` scans configured owners and their language
+specific source files for outbound services. Bind service URLs at the shell
+boundary and register emulators in `emulators/manifest.json`. Rust and Python
+owners with a manifest also get generated helpers for namespacing and emulator
+control. Captured traffic is redacted before it is written to disk.
+
+`vibestack qa plan --changed --json` and `vibestack qa run --changed --json`
+work from the spec citations in an owner's tests. The tool chooses Vitest,
+Cargo, pytest, Foundry, Swift, or Gradle for the owner, hashes the cited code,
+local dependencies and toolchain inputs, and writes receipts under
+`.cache/qa/`. See the [command reference](README.md#commands) for filters.
 
 ## Releasing
 
@@ -257,8 +275,13 @@ Turborepo caches `gen`, `build`, `typecheck`, tests, selftest and lint according
 to `turbo.json`. When a legacy generation config excludes proof paths, the
 task entry point includes the spec ownership layout and any Markdown under
 those proof-named directories in the generation key. Dependent task keys
-follow these changes. The task entry point fingerprints Node, VibeLang, Dafny, Z3
-and their runtime files before Turbo hashes its inputs. A build can run
+follow these changes. The task entry point fingerprints Node, Dafny, Z3, and only the active
+targets' toolchains (`TargetBackend.fingerprint` in `toolchain.ts`, stamping
+VibeLang only for `vibelang` owners and delegating to Rust/Python/Solidity/Solana
+backends without invalidating default TS/VibeLang cache keys). `gen-fast.ts`
+(manifest v3) resolves arbitrary `spec.owners` directories and polyglot
+lockfiles (`Cargo.lock`, `uv.lock`, `foundry.toml`, `Anchor.toml`,
+`Package.swift`) with per-target `fastStamps`. A build can run
 without the verifier. Its task key records missing verification tools,
 and a proof still requires them. What it reads of an
 installed file, and Dafny's version, is remembered across processes in
@@ -408,6 +431,13 @@ on duplicated code. Their configured scopes are in `knip.config.js`,
 `fuzz.yml` nightly and `release.yml` on a `v*` tag. CI runs every check with
 `--frozen`, so a pull request whose `spec/lock.json` misses a review fails
 instead of recording it in the runner's checkout.
+
+The `changes` job routes documentation-only changes through `verify-docs`
+and selects the TypeScript, Rust, Python, Web3, native, and differential
+checks for other pull requests. Alongside the Node examples, Rust and
+Python jobs check `examples/rust-game` and `examples/python-llm` with their
+native toolchains. Nightly CI runs deeper differential checks across Quint,
+TypeScript, Rust, and Python, plus Web3 and macOS native jobs.
 
 This repository runs its root specs in the ordinary check. Consumer
 workflows can reuse `lalalune/vibestack/.github/actions/setup@vX` and invoke

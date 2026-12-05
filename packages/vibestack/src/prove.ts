@@ -1103,6 +1103,14 @@ export interface Proof {
 
 export interface Unit {
   unit: string;
+  /** Proof emitter backend: spec units emit Dafny directly from Quint IR; `src/` `//@` units use LemmaScript. */
+  backend?: "direct-dafny" | "lemmascript";
+  /** Pre-emitted Dafny text when `backend === "direct-dafny"`. */
+  dfy?: string;
+  /** Pre-emitted imported dependency Dafny text (with obligations) for `importedAxioms`. */
+  importedDfy?: string;
+  /** Prelude helper function names emitted directly by `gen/dafny.ts`. */
+  prelude?: ReadonlySet<string>;
   text: string;
   /** Hand-written code under src/, whose obligations must be proved: nothing simulates them. */
   src: boolean;
@@ -1214,35 +1222,50 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
     compilerOptions: { target: "es2023", lib: ["es2023"], module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true, types: [] },
     files: [u.unit],
   });
-  const unitText = u.text;
-  const unitTextHash = hashText(unitText);
+  let total = 0;
+  const result = (errors: string[], log: string, dfy = ""): Proof => ({ total, unproved: [], exhausted: [], resting: {}, errors, log, dfy, scaffold: "" });
+  const isDirect = u.backend === "direct-dafny" && u.dfy !== undefined;
+  let gen: string;
+  let importedGen: string | undefined;
+  let genOut = "";
+  let prelude: ReadonlySet<string>;
+  let unitText = "";
+  let unitTextHash = "";
   const sources = (text: string, key = text, sharedKey?: string): Record<string, Input> => ({
     [u.unit]: { text, key, sharedKey },
     "lemmascript.json": { text: lscCfg, key: lscCfg },
     "tsconfig.json": { text: tsCfg, key: tsCfg },
   });
-  let total = 0;
-  const result = (errors: string[], log: string, dfy = ""): Proof => ({ total, unproved: [], exhausted: [], resting: {}, errors, log, dfy, scaffold: "" });
-  // What imported units proved, and the library, are only of use to a proof file. The imported modules are generated
-  // again beside the unit, with their obligations, for the lemmas that state them.
-  const lsc = async (at: string, text: string, key = text, sharedKey?: string) => {
-    const { ok, out, files } = await act(memory, "lsc", ["gen", "--backend=dafny", u.unit], path.join(dir, at), sources(text, key, sharedKey));
-    return { out, gen: ok ? files[`${file}.gen`] : undefined };
-  };
-  const [generated, imported] = await allDone([lsc("gen", unitText, u.meaning, unitTextHash), offered.proof && offered.axioms.length ? lsc("imported", u.imports.text) : undefined]);
-  for (const g of [generated, imported]) if (g && !g.gen) return result([lastLines(g.out) || "lsc generated nothing"], g.out);
-  const gen = generated.gen!;
-  const prelude = await helperNames(memory);
+  if (isDirect) {
+    gen = u.dfy!;
+    importedGen = offered.proof && offered.axioms.length ? u.importedDfy : undefined;
+    prelude = u.prelude ?? new Set<string>();
+  } else {
+    unitText = u.text;
+    unitTextHash = hashText(unitText);
+    // What imported units proved, and the library, are only of use to a proof file. The imported modules are generated
+    // again beside the unit, with their obligations, for the lemmas that state them.
+    const lsc = async (at: string, text: string, key = text, sharedKey?: string) => {
+      const { ok, out, files } = await act(memory, "lsc", ["gen", "--backend=dafny", u.unit], path.join(dir, at), sources(text, key, sharedKey));
+      return { out, gen: ok ? files[`${file}.gen`] : undefined };
+    };
+    const [generated, imported] = await allDone([lsc("gen", unitText, u.meaning, unitTextHash), offered.proof && offered.axioms.length ? lsc("imported", u.imports.text) : undefined]);
+    for (const g of [generated, imported]) if (g && !g.gen) return result([lastLines(g.out) || "lsc generated nothing"], g.out);
+    gen = generated.gen!;
+    importedGen = imported?.gen;
+    genOut = generated.out;
+    prelude = await helperNames(memory);
+  }
   const selectedSolver = await solver();
   const genRegions = regionsOf(gen, prelude);
   total = gen.split("\n").filter((line, i) => ensured(line) !== undefined && !genRegions[i].prelude).length;
   let axioms: Additions["axioms"];
   let spliced: Spliced;
   try {
-    axioms = [...(imported ? importedAxioms(imported.gen!, offered.axioms) : []), ...(offered.proof ? assumedAxioms(gen, u.assumed) : [])];
+    axioms = [...(importedGen ? importedAxioms(importedGen, offered.axioms) : []), ...(offered.proof ? assumedAxioms(gen, u.assumed) : [])];
     spliced = splice(gen, { proof: offered.proof, lib: offered.proof && offered.lib, axioms, stepBody: u.transitions && stepBody(gen, u.transitions) }, where.dfy, prelude);
   } catch (e) {
-    return result([(e as Error).message], generated.out);
+    return result([(e as Error).message], genOut);
   }
   const axiomNames = new Set([...axioms.map((a) => a.name), ...u.externs]);
   const { dfy } = spliced;
@@ -1254,13 +1277,15 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
   const verifyFiles: Record<string, Input> = { [file]: { text: verifySpliced.dfy, key: verifySpliced.dfy, sharedKey: verifyDfyHash } };
   if (doo) verifyFiles[PROOF_LIB_DOO] = { text: "", key: doo.key, binaryFrom: doo.path };
   const cores = () => typeof maxCores === "function" ? maxCores() : maxCores;
-  // LemmaScript checks the exact generated-output relationship; Dafny verifies the same file with the pinned solver.
+  // For LemmaScript units, check the exact generated-output relationship; Dafny verifies the same file with the pinned solver.
   const [audited, integrity, checked] = await allDone([
     audit(memory, dir, verifySpliced.dfy, file, axiomNames, doo, batchAuditor, verifyDfyHash),
-    act(memory, "lsc", ["gen-check", "--backend=dafny", u.unit], path.join(dir, "check"), { ...sources(unitText, u.meaning, unitTextHash), [file]: { text: dfy, key: dfy, sharedKey: dfyHash } }),
+    isDirect
+      ? Promise.resolve<Ran>({ ok: true, status: 0, out: "", stderr: "", files: {} })
+      : act(memory, "lsc", ["gen-check", "--backend=dafny", u.unit], path.join(dir, "check"), { ...sources(unitText, u.meaning, unitTextHash), [file]: { text: dfy, key: dfy, sharedKey: dfyHash } }),
     act(memory, "dafny", [...verifyArgs(selectedSolver.path, doo ? PROOF_LIB_DOO : undefined), file], path.join(dir, "verify"), verifyFiles, { maxCores: cores() }),
   ]);
-  let log = `solver: Z3 ${selectedSolver.version} (${selectedSolver.path})\n${generated.out}${integrity.out}${checked.out}`;
+  let log = `solver: Z3 ${selectedSolver.version} (${selectedSolver.path})\n${genOut}${integrity.out}${checked.out}`;
   const v = readVerdict(checked.out, verifySpliced.dfy, file, verifySpliced.regions);
   if (!integrity.ok) v.errors.add(`LemmaScript refused the final Dafny: ${lastLines(integrity.out)}`);
   // The verdict is Dafny's own summary; without it, or with anything left unexplained, the unit was not checked.

@@ -138,6 +138,16 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 > Packages are distributed as `.tgz` tarballs on [GitHub Releases](https://github.com/lalalune/vibestack/releases) (the unscoped `vibestack` name on npm belongs to an unrelated package). pnpm and npx keep what they first downloaded from a `latest` URL and may run it again after a newer release; to run a given release, name its tarball, as in `https://github.com/lalalune/vibestack/releases/download/v<version>/create-vibestack-<version>.tgz`. In a project, `pnpm dev` and `pnpm studio` run the Studio of the release its `vibestack` came from.
 
+`create-vibestack my-app` (with no flags) scaffolds the default full-stack VibeLang + Effect + React + Alchemy workspace. Pass flags to target other languages, runtimes, Web3, or native platforms:
+
+| Flag | Values / Example | Effect |
+| --- | --- | --- |
+| `--target <name>` | `standard` (default), `everything-dev`, `ts-web`, `ts-api`, `rust`, `python`, `hybrid-rust-ts`, `hybrid-python-ts`, `evm`, `solana`, `tauri`, `native-uniffi`, `specs-only`, or any directory under `targets/<name>/` | Selects a built-in skeleton or dynamically discovered open-set `targets/<name>/` directory; directory and `npm:<pkg>` targets preserve their own verified `vibestack` pin (from `package.json` or `pnpm-workspace.yaml` catalog) unless `--vibestack-version` overrides it |
+| `--lang <lang>` | `vibelang`, `ts`, `rust`, `python`, `solidity`, `solana`, `specs-only` | Selects primary implementation language (`--mode typescript` aliases `--lang ts`) |
+| `--runtime <rt>` | `effect` (default), `plain` | For TypeScript owners, chooses `gen/<m>.effect.ts` vs zero-Effect `gen/<m>.store.ts` |
+| `--with <mods>` / `--without <mods>` | `capacitor`, `alchemy`, `design-system`, `halmos`, `revm`, `trident` | Composes or omits optional feature modules (comma-separated or repeatable) |
+| `--target npm:<pkg>` | `create-vibestack my-app --target npm:<pkg>` (`--allow-external` for third-party scopes outside the `@vibestack` org) | Loads a declarative external `vibestack-target.json` kit with `--ignore-scripts` and path/symlink checks |
+
 ### Your first change
 
 Ask your agent for a change in plain words. In the [order example](examples/order/spec/index.md)
@@ -188,6 +198,7 @@ Stories and rules live in `spec/**/*.md` with formal [Quint](https://quint-lang.
 | Interface | React, Vite, Tailwind v4, shadcn/ui on Radix, `@repo/design-system` tokens | `types`, ESLint token rules, Storybook |
 | Deployment | Alchemy v2 (`alchemy.run`) on Cloudflare Workers, Static Assets, and SQLite Durable Objects | `pnpm test:deploy` (`workerd`), post-deploy `Alchemy.Action` |
 | Tests | Vitest + Playwright journeys, spec conformance drivers, Bombadil page exploration | `tests`, `traces`, `explore` |
+| Polyglot omakase stacks | **Python:** FastAPI + Uvicorn + Pydantic v2 strict + `httpx` + Textual + `uv` + Pyright/Ruff + Hypothesis · **Rust:** Edition 2024 `#![no_std]` core + `#![forbid(unsafe_code)]` + Tokio + Axum 0.8 + Ratatui 0.30 + strict Clippy + `proptest` · plus Vanilla TS (`plain`/`effect`), Solidity, Solana, and native Capacitor/Tauri/UniFFI | Direct Dafny proofs, built-in polyglot policy linter, `replay`, JSONL v2 conformance, `qa`, `emulate`, Bombadil `explore` |
 
 Agents follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md), and [`.agents/skills/`](.agents/skills/), iterating on `pnpm check` until it is green; what moved in the spec is recorded by that check and shows in its output and the diff, or, with [`signOff`](#configuration) on, waits for your `pnpm accept`. See [CONTRIBUTING.md](CONTRIBUTING.md#architecture) for caching, test policy, and CI details.
 
@@ -283,10 +294,15 @@ set `"signOff": true` there to keep signing off each review.
 
 | Command | Does |
 | --- | --- |
-| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant]` | Scaffolds a clean project from `template/` or a standalone example |
-| `pnpm exec vibestack init [<dir>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository |
-| `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins, with Effect's own overrides at vibestack's Effect; a workspace root a release before 0.3.3 made gains the template's overrides it lacks, as it does from the `vibestack link` an older release's upgrade runs |
-| `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and the Z3 a proof runs, Quint and its evaluator, Chromium, and stale worktrees; `--install-dafny` installs Dafny 4.11 if missing, `--install` every tool `pnpm check` runs: Dafny and its Z3, Quint's evaluator from its release, and Chromium with the system libraries it needs. A `!` line is a tool still missing |
+| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--vibestack-version <ver>]` | Scaffolds the default omakase workspace, an open-set `targets/<name>/` directory target (with target version locking), a built-in skeleton (`ts`, `everything-dev`, `rust`, `python`, `hybrid-*`, `evm`, `solana`, `tauri`, `native-uniffi`, `npm:<pkg>`), or a standalone example |
+| `pnpm exec vibestack init [<dir>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository (including non-Node Rust, Python, Foundry, and Solana repositories) |
+| `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins (leaving non-Node manifests untouched when no `package.json` or JS target is active) |
+| `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and Z3, Quint and its evaluator, active target toolchains (`cargo`/`rustc`, `uv`/`pyright`/`ruff`, `forge`/`halmos`, `anchor`, `swift`, `gradle`), Chromium (skipped when no web/browser owner exists), and stale worktrees; `--install` installs Dafny, Z3, Quint's evaluator, and Chromium |
+| `pnpm exec vibestack device [<dir>] [--capacitor\|--tauri\|--uniffi] [--ios\|--android] [--target <id>] [--port <n>] [--host <h>] [--allow-exposure] [--json]` | Orchestrates native device dev workflows (ephemeral Capacitor dev server config, Tauri v2 desktop/mobile dev, and Rust UniFFI Swift/Kotlin builds + simulator/emulator launch) for any repo |
+| `pnpm exec vibestack compare <specA> <specB> [--equiv <expr\|file>] [--no-sim] [--no-prove] [--json]` | Checks lockstep V1-vs-V2 behavioral equivalence across two specs or git refs (`HEAD~1:spec/index.md`) via Quint simulation and direct Dafny proof |
+| `pnpm exec vibestack mutate <spec> [--samples <n>] [--no-invariants] [--json]` | Mutates `can*` guard and `always*` invariant conjuncts one at a time to surface redundant or unguarded conditions |
+| `pnpm exec vibestack qa <plan\|run\|status\|record\|clean> [--changed] [--json]` | Runs change-scoped, cached story-driven QA across Vitest, `cargo test`/`nextest`, `pytest`, `forge test`, `swift test`, and Gradle |
+| `pnpm exec vibestack emulate <audit\|status\|capture\|verify> [--json]` | Audits outbound HTTP/SDK calls across TS, VibeLang, Rust, Python, Solidity, Swift, and Kotlin; verifies stateful emulators with secret redaction |
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes the merged and pruned ones (idle ones with `--idle`, orphans with `--orphans`, stale Vibestack cache entries with `--machine`, and never a worktree or orphan holding a nested repository's unpushed work) and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
@@ -518,6 +534,9 @@ Each example is a standalone project consuming `vibestack` as a package:
 | [Team dashboard](examples/dashboard/README.md) | Shared spreadsheets, chat notifications, and a project registry | `create-vibestack demo --example dashboard` · `vibestack-studio examples/dashboard` |
 | [Shared to-do list](examples/fullstack/README.md) | HTTP server, browser client, and two tabs over an unreliable network | `create-vibestack demo --example fullstack` · `vibestack-studio examples/fullstack` |
 | [Assistant](examples/assistant/README.md) | Trusted senders, bounded turns, confirmation before payment, secret card | `create-vibestack demo --example assistant` · `vibestack-studio examples/assistant` |
+| [Everything.dev Plugin (TypeScript + Effect)](examples/everything-dev/README.md) | Live-verified `everything.dev` full-stack plugin (`std/everything/plugin`): RBAC & secrecy, direct Dafny 4.11 proof, PGlite storage, oRPC Standard Schema v1 procedures, React 19 UI, loopback webhook emulator, and Bombadil exploration | `create-vibestack demo --example everything-dev` · `vibestack-studio examples/everything-dev` |
+| [NanoLoom Mini-LLM (Python)](examples/python-llm/README.md) | Pure-Python omakase stack: verified micro-LLM training & inference, BPE tokenizer, FastAPI SSE console, Textual TUI, Hypothesis properties, loopback telemetry emulator, and Bombadil exploration | `cd examples/python-llm && uv sync --dev` · `vibestack-studio examples/python-llm` |
+| [Vaultbound Roguelike (Rust)](examples/rust-game/README.md) | Pure-Rust omakase stack: `#![no_std]` verified 7×7 tactical dungeon, Tokio/Axum REST+WS HTML5 Canvas viewer, Ratatui TUI, `proptest` suite, loopback leaderboard emulator, and Bombadil exploration | `cd examples/rust-game && cargo run -p vaultbound -- play` · `vibestack-studio examples/rust-game` |
 
 ## Repository
 
@@ -528,7 +547,7 @@ Each example is a standalone project consuming `vibestack` as a package:
 | `packages/create-vibestack` | Released as `create-vibestack.tgz`: project scaffolder bundling `template/` |
 | `apps/site` | [vibestack.fun](https://vibestack.fun): the landing page, and the docs rendered from `README.md` and `SPEC.md` |
 | `template/` | Starter workspace (`template/apps/app`, `template/packages/cli`, `template/packages/design-system`, `template/packages/ui`, `template/spec/`) |
-| `examples/` | Standalone example applications (`examples/order`, `examples/dashboard`, `examples/fullstack`, `examples/assistant`) |
+| `examples/` | Standalone example applications (`examples/order`, `examples/dashboard`, `examples/fullstack`, `examples/assistant`, `examples/everything-dev`, `examples/python-llm`, `examples/rust-game`) |
 | `selftest/` | Tool self-tests, docs/example checks, and spec fixtures |
 | `.agents/skills/` | Canonical agent skills and references |
 

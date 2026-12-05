@@ -48,8 +48,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
 
   test("every repository path, pnpm script and link in the documents and skills leads somewhere", () => {
     const workspace = ["packages", "template/packages", "template/apps"].flatMap(within).filter((dir) => fs.existsSync(path.join(project, dir, "package.json")));
+    const nodeExamples = within(EXAMPLES).filter((dir) => fs.existsSync(path.join(project, dir, "package.json")));
     // What pnpm itself provides, and what a document proposes rather than names.
-    const scripts = new Set(["install", "exec", "add", "pack", "create", "dlx", "publish", "vibestack", ...["", "template", ...workspace, ...within(EXAMPLES)].flatMap((dir) => Object.keys(manifest(dir).scripts ?? {}))]);
+    const scripts = new Set(["install", "exec", "add", "pack", "create", "dlx", "publish", "vibestack", ...["", "template", ...workspace, ...nodeExamples].flatMap((dir) => Object.keys(manifest(dir).scripts ?? {}))]);
     const vibestackExports = new Set(Object.keys(manifest("packages/vibestack").exports ?? {}).filter((key) => key.startsWith("./")).map((key) => `vibestack/${key.slice(2)}`));
     const proposed = [
       "apps/billing",
@@ -139,9 +140,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       "apps/site/public/SKILL.md",
       "examples/assistant/README.md",
       "examples/dashboard/README.md",
+      "examples/everything-dev/README.md",
       "examples/fullstack/README.md",
       "examples/fullstack/design.md",
       "examples/order/README.md",
+      "examples/python-llm/README.md",
+      "examples/rust-game/README.md",
       "packages/create-vibestack/README.md",
       "template/README.md",
       "template/apps/app/README.md",
@@ -168,18 +172,32 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   test("each example pins Effect, VibeLang, Vite and Vitest where the tools do", () => {
     const pins = (dir: string) => Object.entries({ ...manifest(dir).dependencies, ...manifest(dir).devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
     const root = Object.fromEntries(pins(""));
-    assert.deepEqual(within(EXAMPLES).flatMap((dir) => pins(dir).filter(([name, version]) => root[name] !== version).map(([name, version]) => `${dir}: ${name} ${version}, the tools ${root[name]}`)), []);
+    const nodeExamples = within(EXAMPLES).filter((dir) => fs.existsSync(path.join(project, dir, "package.json")));
+    const polyglotExamples = within(EXAMPLES).filter((dir) => !fs.existsSync(path.join(project, dir, "package.json")));
+    for (const dir of polyglotExamples) {
+      assert.ok(
+        fs.existsSync(path.join(project, dir, "vibestack.json"))
+          && (fs.existsSync(path.join(project, dir, "pyproject.toml")) || fs.existsSync(path.join(project, dir, "Cargo.toml"))),
+        `${dir}: polyglot example declares vibestack.json alongside pyproject.toml or Cargo.toml`,
+      );
+    }
+    assert.deepEqual(nodeExamples.flatMap((dir) => pins(dir).filter(([name, version]) => root[name] !== version).map(([name, version]) => `${dir}: ${name} ${version}, the tools ${root[name]}`)), []);
   });
 
   test("each selftest task is cached by what its tests read: the documents by every file they can name, each example by its own and the tools, the rest by all but the other examples; no workspace task by the selftest; every test runs in exactly one task, a new one in the rest, and each task of verify in exactly one job of CI, or two whose filters split its packages", async () => {
     const turbo = bin("turbo", project);
     const { scripts }: { scripts: Record<string, string> } = JSON.parse(read("package.json"));
     const listed = (script: string) => scripts[script].split(" ").slice(3);
-    const selftests = Object.keys(scripts).filter((script) => script.startsWith("selftest:") && script !== "selftest:examples").sort();
+    const exampleDirs = exampleNames(project);
+    const nodeExampleDirs = exampleDirs.filter((name) => fs.existsSync(path.join(project, EXAMPLES, name, "package.json")));
+    const polyglotExampleDirs = exampleDirs.filter((name) => !fs.existsSync(path.join(project, EXAMPLES, name, "package.json")));
+    const polyglotExampleTasks = polyglotExampleDirs.map((name) => `selftest:examples:${name}`);
+    const targetSelftests = Object.keys(scripts).filter((script) => script.startsWith("selftest:targets:") || script === "selftest:diff-fuzz").sort();
+    const selftests = Object.keys(scripts).filter((script) => script.startsWith("selftest:") && script !== "selftest:examples" && !targetSelftests.includes(script) && !polyglotExampleTasks.includes(script)).sort();
     const shards = selftests.filter((script) => script.startsWith("selftest:tools:"));
     const exampleTasks = selftests.filter((script) => script.startsWith("selftest:examples:"));
-    const exampleDirs = exampleNames(project);
-    const dry = await exec(turbo, ["run", ...listed("selftest"), "--dry=json", "--cache=local:w"], project, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
+    const allExampleTasks = [...exampleTasks, ...polyglotExampleTasks].sort();
+    const dry = await exec(turbo, ["run", ...listed("selftest"), ...polyglotExampleTasks.map((task) => `//#${task}`), "--dry=json", "--cache=local:w"], project, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
     assert.equal(dry.status, 0, dry.stderr);
     const plan: { globalCacheInputs: { files: Record<string, string> }; tasks: { taskId: string; inputs: Record<string, string> }[] } = JSON.parse(dry.stdout);
     const global = Object.keys(plan.globalCacheInputs.files);
@@ -217,7 +235,11 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       independentSourcesInExamples: Object.values(examplesByName).flatMap((hashed) => [toolSource, docsSource, toolMetadata].filter((file) => hashed.has(file))),
     }, { docs: [], examples: [], otherExamplesInExample: [], shards: [], packed: [], unstagedAppFiles: [], readmeInFixtures: false, irrelevantInFixtures: [], workspaceInFixtures: [], examplesInTools: [], selftestInGlobal: [], independentSourcesInTools: [], independentSourcesInExamples: [] });
     assert.deepEqual([shards, exampleTasks, listed("selftest:examples").sort(), listed("selftest").sort(), listed("verify").filter((task) => task.includes("selftest")).sort()],
-      [["selftest:tools:a", "selftest:tools:b", "selftest:tools:c", "selftest:tools:d", "selftest:tools:e", "selftest:tools:f", "selftest:tools:rest"], exampleDirs.map((name) => `selftest:examples:${name}`), exampleTasks.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`)], "pnpm selftest, pnpm selftest:examples and pnpm verify run every selftest task");
+      [["selftest:tools:a", "selftest:tools:b", "selftest:tools:c", "selftest:tools:d", "selftest:tools:e", "selftest:tools:f", "selftest:tools:rest"], nodeExampleDirs.map((name) => `selftest:examples:${name}`), exampleTasks.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`)], "pnpm selftest, pnpm selftest:examples and pnpm verify run every Node selftest task");
+    const ciText = read(".github/workflows/ci.yml");
+    for (const task of [...polyglotExampleTasks, ...targetSelftests]) {
+      assert.ok(ciText.includes(`pnpm ${task}`), `CI runs ${task}`);
+    }
     const each = "the tools each check catches its own kind of mistake";
     const inShards = Object.fromEntries(Object.entries(toolShards).map(([id, shard]) => [`${each} ${shard}`, `selftest:tools:${id}`]));
     const toolText = read(toolSource);
@@ -233,12 +255,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(titles(read(docsSource)), [docsTitle]);
     assert.deepEqual(titles(read(examplesSource)), [examplesTitle]);
     assert.ok(toolTitles.every((title) => title !== docsTitle && title !== examplesTitle));
-    const selectors = selftests.map((task) => {
+    const selectors = [...selftests, ...polyglotExampleTasks].map((task) => {
       const parsed = scripts[task].match(/^node --test --test-(name|skip)-pattern="([^"]+)" (\S+)$/);
       assert.ok(parsed, task);
       const [, kind, pattern, file] = parsed;
       return { task, kind, pattern: new RegExp(pattern), file };
     });
+    assert.deepEqual(allExampleTasks, exampleDirs.map((name) => `selftest:examples:${name}`));
     const ranBy = (file: string, title: string) => selectors.filter((selector) =>
       selector.file === file && selector.pattern.test(`${title} `) === (selector.kind === "name")).map(({ task }) => task);
     assert.deepEqual(ranBy(docsSource, docsTitle), ["selftest:docs"]);
@@ -279,6 +302,19 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.match(nightly, /^ +- run: pnpm all check --continue -- --nightly$/m);
     assert.deepEqual(fuzz.match(/^ +shard: \[(.+)\]$/m)?.[1].split(", "), shards.map((task) => task.split(":")[2]), "the nightly run names every shard");
     const turboTasks = JSON.parse(read("turbo.json")).tasks;
+    for (const task of targetSelftests) {
+      assert.ok(turboTasks[`//#${task}`], `turbo.json defines //#${task}`);
+    }
+    const targetDry = await exec(turbo, ["run", ...targetSelftests.map((task) => `//#${task}`), "--dry=json", "--cache=local:w"], project, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
+    assert.equal(targetDry.status, 0, targetDry.stderr);
+    const targetPlan: { tasks: { taskId: string; inputs: Record<string, string> }[] } = JSON.parse(targetDry.stdout);
+    const targetInputs = (task: string) => new Set(Object.keys(targetPlan.tasks.find((t) => t.taskId === `//#${task}`)!.inputs));
+    assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/python.ts"), "rust target shard does not depend on python emitter");
+    assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/solidity.ts"), "rust target shard does not depend on solidity emitter");
+    assert.ok(!targetInputs("selftest:targets:python").has("packages/vibestack/src/gen/rust.ts"), "python target shard does not depend on rust emitter");
+    assert.ok(!targetInputs("selftest:targets:python").has("packages/vibestack/src/gen/solidity.ts"), "python target shard does not depend on solidity emitter");
+    assert.ok(!targetInputs("selftest:targets:web3").has("packages/vibestack/src/gen/rust.ts"), "web3 target shard does not depend on rust emitter");
+    assert.ok(!targetInputs("selftest:targets:web3").has("packages/vibestack/src/gen/python.ts"), "web3 target shard does not depend on python emitter");
     const shardDeps = Object.keys(toolShards).map((id) => turboTasks[`//#selftest:tools:${id}`].dependsOn.toSorted());
     const restDeps: string[] = turboTasks["//#selftest:tools:rest"].dependsOn.toSorted();
     for (const deps of shardDeps) assert.deepEqual(deps, ["vibestack#build"], "fixture shards only wait for vibestack build artifacts");
@@ -335,7 +371,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.equal(staged.status, 0, staged.stderr);
     const evaluatorHome = path.join(root, "custom quint home");
     const planIn = async (dir: string) => {
-      const dry = await exec(turbo, ["run", "build", "typecheck", "test", "test:browser", "vibestack-studio#dev", "//#lint:js", "//#lint:css", "//#analyze", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:c", "//#selftest:tools:d", "//#selftest:tools:e", "//#selftest:tools:f", "//#selftest:tools:rest", "//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:fullstack", "//#selftest:examples:order", "--dry=json", "--cache=local:w"], dir, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
+      const dry = await exec(turbo, ["run", "build", "typecheck", "test", "test:browser", "vibestack-studio#dev", "//#lint:js", "//#lint:css", "//#analyze", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:c", "//#selftest:tools:d", "//#selftest:tools:e", "//#selftest:tools:f", "//#selftest:tools:rest", "//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "--dry=json", "--cache=local:w"], dir, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
       assert.equal(dry.status, 0, dry.stderr);
       const tasks: { taskId: string; hash: string; command: string; dependencies: string[]; inputs: Record<string, string> }[] = JSON.parse(dry.stdout).tasks;
       return new Map(tasks.map((task) => [task.taskId, task]));
@@ -430,7 +466,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     ]);
     assert.ok(patchChanged.includes("//#selftest:tools:rest"));
     assert.deepEqual(selftests(docsOnly), ["//#selftest:docs"]);
-    assert.deepEqual(selftests(examplesOnly), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:fullstack", "//#selftest:examples:order"]);
+    assert.deepEqual(selftests(examplesOnly), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game"]);
     const exampleChanges = [exTool, exDocs, exOrderVibe, exOrderLock, exRunTs, exExamplesSrc];
     const names = exampleNames(root);
     assert.deepEqual(exampleChanges, [[], [], ["order"], ["order"], names, names]);
@@ -449,7 +485,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     }, {
       notWaiting: [
         "//#lint:css", "//#selftest:docs",
-        "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:fullstack", "//#selftest:examples:order",
+        "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game",
         "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:c", "//#selftest:tools:d", "//#selftest:tools:e", "//#selftest:tools:f", "//#selftest:tools:rest",
         "@repo/cli#typecheck", "@repo/design-system#build", "@repo/site#build", "@repo/site#test", "@repo/site#typecheck", "@repo/ui#typecheck",
         "create-vibestack#build", "create-vibestack#test", "create-vibestack#typecheck",

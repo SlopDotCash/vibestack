@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 import type { InlineConfig, Plugin, ViteDevServer } from "vite";
-import { EXPOSURE, accepts, answerAppDir, appDirAt, lanAddresses } from "vibestack/vite";
+import { EXPOSURE, NativeDeviceError, accepts, answerAppDir, appDirAt, detectNativeMode, lanAddresses, runNativeDevice } from "vibestack/vite";
 import type { CliContext, CommandResult } from "../runner.ts";
 import { readJsonRecord, resolveBinCommand } from "../workspace.ts";
 
@@ -19,6 +19,7 @@ interface DeviceFlags {
   readonly host: string | undefined;
   readonly ios: boolean;
   readonly android: boolean;
+  readonly capacitor: boolean;
   readonly target: string | undefined;
   readonly https: boolean;
 }
@@ -49,6 +50,7 @@ interface DeviceServer {
   readonly reused: boolean;
   readonly port: number;
   readonly urls: NonEmpty<string>;
+  readonly capacitor?: boolean;
   readonly bonjour?: string;
   readonly warning?: string;
   readonly forwarded?: NonEmpty<Forwarded>;
@@ -378,6 +380,44 @@ async function show(booted: Booted, ports: NonEmpty<number>, url: string): Promi
   return { platform: booted.platform, device: booted.device, name: booted.name, booted: booted.booted, url };
 }
 
+function validateCapacitor(flags: DeviceFlags, app: string, appDir: string, platforms: readonly Platform[]): CommandResult | undefined {
+  if (!flags.capacitor) return undefined;
+  if (platforms.length === 0) return { ok: false, message: "--capacitor requires --ios or --android.", exitCode: 2 };
+  if (detectNativeMode(appDir) !== "capacitor") return { ok: false, message: `No Capacitor config (capacitor.config.{ts,js,json}) found in ${app}.`, exitCode: 2 };
+  if (flags.ios && process.platform !== "darwin") return { ok: false, message: "Capacitor --ios requires macOS with Xcode.", exitCode: 2 };
+  return undefined;
+}
+
+async function showCapacitor(
+  booted: Booted,
+  ports: NonEmpty<number>,
+  url: string,
+  appDir: string,
+  rootDir: string,
+  host: string | undefined,
+): Promise<Opened> {
+  if (booted.platform === "android") {
+    for (const port of ports) await must(booted.sdk.adb, reverseArgs(booted.device, port));
+  }
+  try {
+    await runNativeDevice({
+      appDir,
+      mode: "capacitor",
+      platform: booted.platform,
+      serverUrl: url,
+      ...(host === undefined ? {} : { host }),
+      target: booted.device,
+      capBin: findBin(rootDir, "cap") ?? "cap",
+    });
+  } catch (error: unknown) {
+    if (error instanceof NativeDeviceError) {
+      throw new Refusal(error.message, error.code === "COMMAND_FAILED" ? 1 : 2);
+    }
+    throw error;
+  }
+  return { platform: booted.platform, device: booted.device, name: booted.name, booted: booted.booted, url };
+}
+
 async function portState(baseUrl: string, host: string, port: number, root: string): Promise<PortState> {
   if (!(await accepts(host, port))) return (await accepts("localhost", port)) ? "taken" : "free";
   if ((await appDirAt(baseUrl)) !== root) return "taken";
@@ -641,6 +681,8 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   if (platforms.length > 0 && flags.https) {
     return { ok: false, message: "--ios and --android open localhost, which a browser already treats as secure: drop --https.", exitCode: 2 };
   }
+  const capError = validateCapacitor(flags, app, appDir, platforms);
+  if (capError !== undefined) return capError;
   const specDir = (await import("vibestack/config")).loadConfig(ctx.rootDir).spec.dir;
   const { renderUnicodeCompact } = await import("uqr");
   const choices: Choice[] = [];
@@ -700,7 +742,9 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   }
   try {
     const opened: Opened[] = [];
-    for (const device of devices) opened.push(await show(device, ports, local));
+    for (const device of devices) {
+      opened.push(await (flags.capacitor ? showCapacitor(device, ports, local, root, ctx.rootDir, flags.host) : show(device, ports, local)));
+    }
     const found = usb ? await forwardAttached(sdk, ports, serialsIn((await execute(sdk.adb, ["devices"])).out, ["device"]), made, ctx.io.writeErr) : new Set<string>();
     for (const serial of found) made.add(serial);
     if (usb) owned?.track(ctx.io.writeErr);
@@ -713,13 +757,14 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
       reused: chosen.reused,
       port: chosen.port,
       urls: [url(firstHost, chosen.port), ...otherHosts.map((host) => url(host, chosen.port))],
+      ...(flags.capacitor ? { capacitor: true } : {}),
       ...(bonjour === undefined ? {} : { bonjour: url(bonjour, chosen.port) }),
       ...(exposed ? { warning: EXPOSURE } : {}),
       ...(first === undefined ? {} : { opened: [first, ...moreOpened] }),
       ...(forwarded === undefined ? {} : { forwarded: [forwarded, ...moreForwarded] }),
       ...(usb && forwarded === undefined ? { usb: { command: usbCommand, url: local } } : {}),
     };
-    const again = [...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.port)}`, ...(flags.host === undefined ? [] : [`--host ${flags.host}`])].join(" ");
+    const again = [...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.port)}`, ...(flags.host === undefined ? [] : [`--host ${flags.host}`]), ...(flags.capacitor ? ["--capacitor"] : [])].join(" ");
     return { ok: true, data, lines: formatDevice(data, { qr: renderUnicodeCompact(data.urls[0]), again, hints: loopback && !flags.https, watched: owned?.watched }) };
   } catch (error) {
     await owned?.stop();

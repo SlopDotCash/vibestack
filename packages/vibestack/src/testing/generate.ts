@@ -181,17 +181,27 @@ export async function generateTests(packageDir: string, preGlobbedSources?: read
   // The Schemas a generated Effect adapter exports for its spec's types (gen/vibe.ts), read off the line that lists them,
   // of each adapter this package owns, its spec read off the line that names it.
   const owns = ownsAdapter(root);
-  const adapters = glob("gen/*.effect.vibe").flatMap((file) => {
+  const adapterFiles = (() => {
+    const byModule = new Map<string, string>();
+    for (const file of glob("gen/*.effect.vibe")) byModule.set(file.replace(/\.effect\.vibe$/, ""), file);
+    for (const file of glob("gen/*.effect.ts")) byModule.set(file.replace(/\.effect\.ts$/, ""), file);
+    return [...byModule.values()].sort();
+  })();
+  const adapters = adapterFiles.flatMap((file) => {
     const text = fs.readFileSync(path.join(root, file), "utf8");
-    const listed = text.match(/^export const Schemas = \{ (.+) \}$/m);
+    const listed = text.match(/^export const Schemas = \{ (.+) \};?$/m);
     const source = text.match(/^\/\/ GENERATED from (.+?) by vibestack\/spec\.ts\./m)?.[1];
-    // A check's Schema is that of the type it checks, tested under its own name, and its predicate on decoding, which
-    // values drawn at random seldom pass: none is drawn for it (SPEC.md, "Checked values").
-    const typed = path.join(root, file.replace(/\.effect\.vibe$/, ".ts"));
+    const typed = path.join(root, file.replace(/\.effect\.(?:ts|vibe)$/, ".ts"));
     const checks = new Set(fs.existsSync(typed) ? [...fs.readFileSync(typed, "utf8").matchAll(/^export type ([\w$]+) = Checked</gm)].map((found) => found[1]) : []);
     return listed && (!source || owns(source)) ? [{ file, schemas: listed[1].split(",").map((entry) => entry.split(":")[0]!.trim()).filter((name) => name && !checks.has(name)) }] : [];
   });
-  if (!sources.length && !adapters.length) {
+  const storeFiles = glob("gen/*.store.ts").filter((file) => {
+    const text = fs.readFileSync(path.join(root, file), "utf8");
+    if (!/^export const StandardSchemas = \{/m.test(text)) return false;
+    const source = text.match(/^\/\/ GENERATED from (.+?) by vibestack\/spec\.ts\./m)?.[1];
+    return !source || owns(source);
+  });
+  if (!sources.length && !adapters.length && !storeFiles.length) {
     const result: Generated = { written: [], unchanged: [], removed: [], skipped: [] };
     if (fs.existsSync(out)) {
       for (const file of fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()) {
@@ -207,7 +217,8 @@ export async function generateTests(packageDir: string, preGlobbedSources?: read
   }
   const testingPackage = resolveTestingSpecifier(root);
   const testingEntry = path.join(import.meta.dirname, `index${path.extname(import.meta.filename)}`);
-  const owned = adapters.map((adapter) => adapter.file);
+  const plainPropertiesEntry = path.join(import.meta.dirname, `plain-properties${path.extname(import.meta.filename)}`);
+  const owned = [...adapters.map((adapter) => adapter.file), ...storeFiles];
   const { hash: inputHash, hasVibe } = currentCheckMemo()
     ? generationFingerprint(root, testingPackage, testingEntry, owned)
     : withCheckMemo(() => generationFingerprint(root, testingPackage, testingEntry, owned));
@@ -305,9 +316,16 @@ export async function generateTests(packageDir: string, preGlobbedSources?: read
     }
   }
 
-  for (const { file, schemas } of adapters) emit(`${file.replace(/\.vibe$/, "")}.test.ts`, file, fileDigest(path.join(root, file)).slice(0, 16), schemas.length * 2, (from) => [
+  for (const { file, schemas } of adapters) emit(`${file.replace(/\.(?:ts|vibe)$/, "")}.test.ts`, file, fileDigest(path.join(root, file)).slice(0, 16), schemas.length * 2, (from) => [
     `import { describe } from "vitest";`, importingTesting(from, "{ schemaTests }"), importing(from, "{ Schemas }", path.join(root, file)), "",
     `describe(${JSON.stringify(file)}, () => {`, ...schemas.map((name) => `  schemaTests(${JSON.stringify(name)}, Schemas[${JSON.stringify(name)}]);`), "});",
+  ]);
+
+  for (const file of storeFiles) emit(`${file.replace(/\.ts$/, "")}.test.ts`, file, fileDigest(path.join(root, file)).slice(0, 16), 4, (from) => [
+    importing(from, "{ describeStoreProperties }", plainPropertiesEntry),
+    importing(from, "* as store", path.join(root, file)),
+    "",
+    `describeStoreProperties(${JSON.stringify(file)}, store);`,
   ]);
 
   if (fs.existsSync(out)) for (const file of fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()) {

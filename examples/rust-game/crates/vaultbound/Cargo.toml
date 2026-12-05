@@ -1,0 +1,25 @@
+[package]
+name = "vaultbound"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "vaultbound"
+
+[lints]
+workspace = true
+
+[dependencies]
+examples_rust_game_gen = { path = "../../gen", features = ["std", "json", "tokio", "axum"] }
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["ws"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["trace", "cors"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+clap = { version = "4", features = ["derive"] }
+ratatui = "0.30"
+crossterm = "0.29"

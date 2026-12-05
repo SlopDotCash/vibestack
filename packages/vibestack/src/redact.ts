@@ -28,6 +28,8 @@ const SECRET_HEADER_EXACT = new Set([
   "anthropic-api-key",
   "openai-api-key",
   "x-cartesia-api-key",
+  "x-helius-api-key",
+  "x-alchemy-token",
 ]);
 
 const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature)/i;
@@ -91,6 +93,13 @@ const SECRET_VALUE_PATTERNS: readonly SecretPattern[] = [
   { name: "slack-token", regex: /\bxox[baprs]-[A-Za-z0-9-]{10,}(?![A-Za-z0-9-])/g },
   { name: "google-api-key", regex: /\bAIza[0-9A-Za-z_-]{20,}(?![0-9A-Za-z_-])/g },
   { name: "aws-access-key", regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])/g },
+  { name: "pypi-token", regex: /\bpypi-AgEI[A-Za-z0-9_-]{20,}\b/g },
+  { name: "crates-token", regex: /\bcio[A-Za-z0-9]{20,}\b/g },
+  { name: "npm-token", regex: /\bnpm_[A-Za-z0-9]{20,}\b/g },
+  {
+    name: "rpc-provider-url-key",
+    regex: /\b(?:https?|wss?):\/\/[a-z0-9.-]+\.(?:g\.alchemy\.com\/v2\/|infura\.io\/v3\/|helius-rpc\.com\/\?api-key=)[A-Za-z0-9_-]{12,}/gi,
+  },
   {
     name: "private-key-pem",
     regex: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
@@ -103,9 +112,15 @@ const SECRET_VALUE_PATTERNS: readonly SecretPattern[] = [
   },
 ];
 
+const RPC_PATH_HOST_RE = /(?:\.g\.alchemy\.com|\.infura\.io)$/i;
+const RPC_PATH_KEY_RE = /^(\/v[23]\/)([A-Za-z0-9_-]{12,})(.*)$/;
+const EVM_PRIVATE_KEY_CONTEXT_RE = /(?:private|signer|deployer|mnemonic|seed|secret|key)/i;
+const EVM_PRIVATE_KEY_RE = /\b(?:0x)?[0-9a-fA-F]{64}\b/g;
+const SOLANA_KEYPAIR_CONTEXT_RE = /(?:keypair|secret|private)/i;
+
 const INLINE_ABSOLUTE_URL_RE = /\b(?:https?|wss?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp|ldaps?|smtps?):\/\/[^\s"'`<>()]+/gi;
 const INLINE_SECRET_PARAM_RE =
-  /([?&#])(key|api_?key|apikey|token|access_?token|refresh_?token|id_?token|secret|client_?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code)=([^&#\s"'`<>]+)/gi;
+  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code)=([^&#\s"'`<>]+)/gi;
 
 const VALID_VOLATILE_KINDS = new Set<string>([
   "uuid",
@@ -305,6 +320,38 @@ function isUrlHeaderName(lowerKey: string): boolean {
   return lowerKey === "location" || lowerKey === "referer" || lowerKey === "referrer" || URL_LIKE_KEY.test(lowerKey);
 }
 
+function isSolanaKeypairBytes(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === 64 &&
+    value.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 255)
+  );
+}
+
+function hasEvmKeyContext(currentKey?: string, inheritedSecretKey?: string): boolean {
+  return Boolean(
+    (currentKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(currentKey)) ||
+    (inheritedSecretKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(inheritedSecretKey)),
+  );
+}
+
+function hasSolanaKeypairContext(currentKey?: string, inheritedSecretKey?: string): boolean {
+  return Boolean(
+    (currentKey && SOLANA_KEYPAIR_CONTEXT_RE.test(currentKey)) ||
+    (inheritedSecretKey && SOLANA_KEYPAIR_CONTEXT_RE.test(inheritedSecretKey)),
+  );
+}
+
+function redactContextualEvmPrivateKeys(text: string): string {
+  EVM_PRIVATE_KEY_RE.lastIndex = 0;
+  return text.replace(EVM_PRIVATE_KEY_RE, REDACTED);
+}
+
+function containsEvmPrivateKey(text: string): boolean {
+  EVM_PRIVATE_KEY_RE.lastIndex = 0;
+  return EVM_PRIVATE_KEY_RE.test(text);
+}
+
 function redactInlineParamsAndPatterns(text: string): string {
   INLINE_SECRET_PARAM_RE.lastIndex = 0;
   const scrubbed = text.replace(INLINE_SECRET_PARAM_RE, (full, sep: string, param: string, val: string) =>
@@ -337,7 +384,11 @@ function redactParsedUrl(rawUrl: string): string | undefined {
       const frag = parsed.hash.slice(1);
       parsed.hash = `#${redactParamString(frag)}`;
     }
-    parsed.pathname = redactPatternMatches(parsed.pathname);
+    let pathname = redactPatternMatches(parsed.pathname);
+    if (isAbsolute && RPC_PATH_HOST_RE.test(parsed.hostname)) {
+      pathname = pathname.replace(RPC_PATH_KEY_RE, `$1${REDACTED}$3`);
+    }
+    parsed.pathname = pathname;
     const full = parsed.toString();
     if (!isAbsolute && full.startsWith(RELATIVE_URL_SENTINEL_ORIGIN)) {
       const stripped = full.slice(RELATIVE_URL_SENTINEL_ORIGIN.length);
@@ -431,16 +482,17 @@ function redactValueInner(
     if (inheritedSecretKey !== undefined) {
       return value.length === 0 ? "" : REDACTED;
     }
-    if (currentKey && URL_LIKE_KEY.test(currentKey)) {
-      return redactUrl(value);
-    }
-    return redactStringSecrets(value);
+    const scrubbed = currentKey && URL_LIKE_KEY.test(currentKey) ? redactUrl(value) : redactStringSecrets(value);
+    return hasEvmKeyContext(currentKey, inheritedSecretKey) ? redactContextualEvmPrivateKeys(scrubbed) : scrubbed;
   }
   if (value === null || typeof value !== "object") return value;
   if (seen.has(value)) return "[Circular]";
   seen.add(value);
   try {
     if (Array.isArray(value)) {
+      if (hasSolanaKeypairContext(currentKey, inheritedSecretKey) && isSolanaKeypairBytes(value)) {
+        return REDACTED;
+      }
       return value.map((item) => redactValueInner(item, seen, inheritedSecretKey, currentKey));
     }
 
@@ -590,6 +642,8 @@ function scanSecretsInner(
     for (const reason of patterns) {
       out.push({ path: currentPath, reason });
     }
+    const sawEvmPrivateKey = hasEvmKeyContext(currentKey, inheritedSecretKey) && containsEvmPrivateKey(value);
+    if (sawEvmPrivateKey) out.push({ path: currentPath, reason: "evm-private-key" });
     const parsedWhole = (Boolean(currentKey && URL_LIKE_KEY.test(currentKey)) || isRelativeUrlString(value))
       && scanUrlSecrets(value, currentPath, out);
     if (!parsedWhole) {
@@ -599,7 +653,7 @@ function scanSecretsInner(
       }
     }
     scanInlineSecretParams(value, currentPath, out);
-    if (patterns.length === 0 && inheritedSecretKey !== undefined) {
+    if (patterns.length === 0 && !sawEvmPrivateKey && inheritedSecretKey !== undefined) {
       out.push({ path: currentPath, reason: `unredacted-secret-field:${inheritedSecretKey}` });
     }
     return;
@@ -609,6 +663,10 @@ function scanSecretsInner(
   seen.add(value);
   try {
     if (Array.isArray(value)) {
+      if (hasSolanaKeypairContext(currentKey, inheritedSecretKey) && isSolanaKeypairBytes(value)) {
+        out.push({ path: currentPath, reason: "solana-keypair-bytes" });
+        return;
+      }
       for (let i = 0; i < value.length; i += 1) {
         scanSecretsInner(value[i], `${currentPath}[${i}]`, out, seen, inheritedSecretKey, currentKey);
       }

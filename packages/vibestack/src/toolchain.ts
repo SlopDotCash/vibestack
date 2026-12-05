@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { detectOwnerLang, loadConfig, type TargetLang } from "./config.ts";
 import { executableDigest, InstallationChanged, isRestoredCiCache, lasting } from "./installed.ts";
 import { exec, findDafny, formatStamp, NEEDS_DAFNY, onPath, stamp } from "./run.ts";
 import { vibestackCommand } from "./skill-links.ts";
+import type { TargetBackend, TargetFingerprint } from "./targets/types.ts";
 
 type Stamps = Iterable<readonly [string, string]>;
 export type ParsedStamp = readonly [file: string, empty: boolean, dev: bigint, ino: bigint, size: bigint, mtimeNs: bigint, ctimeNs: bigint];
@@ -446,6 +449,153 @@ export async function findVibelangBinary(): Promise<string | null> {
 export interface ToolchainFingerprintOptions {
   /** Include Dafny & Z3 (1,007-file walk). Defaults to true for full backward compatibility. */
   formal?: boolean;
+  /** Project root used to infer active target languages and owner directories. */
+  root?: string;
+  /** Active target languages; defaults to inferred targets from `root`, or `["vibelang"]` when omitted. */
+  targets?: readonly TargetLang[];
+  /** Optional override for resolving a TargetBackend (useful in tests). */
+  resolveTarget?: (lang: TargetLang) => Promise<TargetBackend | undefined> | TargetBackend | undefined;
+}
+
+const TARGET_TOOL_BINS: Partial<Record<TargetLang, readonly string[]>> = {
+  rust: ["rustc", "cargo", "cargo-kani", "verus"],
+  python: ["python3", "python", "uv", "pyright", "ruff", "pytest", "semgrep"],
+  solidity: ["forge", "anvil", "halmos"],
+  solana: ["rustc", "cargo", "cargo-build-sbf", "anchor", "cargo-kani"],
+  swift: ["swift", "swiftc"],
+  kotlin: ["kotlinc", "gradle"],
+};
+
+const TARGET_EXTRA_MANIFESTS: Partial<Record<TargetLang, readonly string[]>> = {
+  rust: ["rust-toolchain.toml", "rust-toolchain"],
+  python: [".python-version"],
+  solidity: ["remappings.txt", ".gitmodules"],
+  solana: ["rust-toolchain.toml", "codama.json"],
+};
+
+const TARGET_MODULES: Partial<Record<TargetLang, { file: string; exportName: string }>> = {
+  rust: { file: "rust", exportName: "rustTarget" },
+  python: { file: "python", exportName: "pythonTarget" },
+  solidity: { file: "solidity", exportName: "solidityTarget" },
+  solana: { file: "solana", exportName: "solanaTarget" },
+};
+
+async function loadTargetBackend(lang: TargetLang): Promise<TargetBackend | undefined> {
+  const ext = path.extname(import.meta.filename);
+  try {
+    const indexUrl = pathToFileURL(path.join(import.meta.dirname, "targets", `index${ext}`)).href;
+    const mod = (await import(indexUrl)) as { getTarget?: (id: TargetLang) => TargetBackend | undefined };
+    const registered = mod.getTarget?.(lang);
+    if (registered) return registered;
+  } catch { /* fall through to direct target module */ }
+  const spec = TARGET_MODULES[lang];
+  if (!spec) return undefined;
+  try {
+    const targetUrl = pathToFileURL(path.join(import.meta.dirname, "targets", `${spec.file}${ext}`)).href;
+    const mod = (await import(targetUrl)) as Record<string, unknown>;
+    const candidate = mod[spec.exportName];
+    return candidate && typeof candidate === "object" ? (candidate as TargetBackend) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function inferActiveTargets(root: string | undefined, explicit?: readonly TargetLang[]): {
+  targets: TargetLang[];
+  ownerDirFor: (lang: TargetLang) => string;
+} {
+  const resolvedRoot = root ? path.resolve(root) : process.cwd();
+  const dirByLang = new Map<TargetLang, string>();
+  const inferred = new Set<TargetLang>();
+
+  if (root) {
+    try {
+      const config = loadConfig(resolvedRoot);
+      const owners = Object.values(config.spec.ownerConfigs);
+      if (owners.length > 0) {
+        for (const owner of owners) {
+          const ownerAbs = path.join(resolvedRoot, owner.dir);
+          for (const lang of owner.targets) {
+            inferred.add(lang);
+            if (!dirByLang.has(lang)) dirByLang.set(lang, ownerAbs);
+          }
+        }
+      } else {
+        const detected = detectOwnerLang(resolvedRoot);
+        if (detected) {
+          inferred.add(detected);
+          dirByLang.set(detected, resolvedRoot);
+        }
+        for (const lang of config.rootOwner.targets) {
+          inferred.add(lang);
+          if (!dirByLang.has(lang)) dirByLang.set(lang, resolvedRoot);
+        }
+      }
+    } catch {
+      const detected = detectOwnerLang(resolvedRoot);
+      if (detected) {
+        inferred.add(detected);
+        dirByLang.set(detected, resolvedRoot);
+      }
+    }
+  }
+
+  const targets = explicit !== undefined
+    ? [...new Set(explicit)]
+    : inferred.size > 0
+      ? [...inferred]
+      : ["vibelang" as TargetLang];
+
+  return {
+    targets,
+    ownerDirFor: (lang: TargetLang) => dirByLang.get(lang) ?? resolvedRoot,
+  };
+}
+
+async function fingerprintTargetCached(
+  lang: TargetLang,
+  ownerDir: string,
+  backend: TargetBackend,
+): Promise<TargetFingerprint> {
+  const stampEntries: [string, string][] = [];
+  const watchedFiles: string[] = [];
+
+  for (const binName of TARGET_TOOL_BINS[lang] ?? []) {
+    const found = onPath(binName);
+    if (!found) {
+      stampEntries.push([`bin:${binName}`, ""]);
+      continue;
+    }
+    let real = "";
+    try { real = fs.realpathSync(found); } catch { /* ignore */ }
+    stampEntries.push([`bin:${binName}`, `${found}|${fileStamp(found, false)}|${real}|${real ? fileStamp(real) : ""}`]);
+    if (real && watchedFiles.length < 8) watchedFiles.push(real);
+  }
+
+  const manifestNames = new Set<string>([
+    ...backend.manifestFiles,
+    ...backend.lockFiles,
+    ...(TARGET_EXTRA_MANIFESTS[lang] ?? []),
+  ]);
+  for (const name of [...manifestNames].sort()) {
+    const file = path.join(ownerDir, name);
+    const s = fileStamp(file);
+    stampEntries.push([`manifest:${name}`, s]);
+    if (s && watchedFiles.length < 8) watchedFiles.push(file);
+  }
+
+  const stampDigest = createHash("sha256")
+    .update(JSON.stringify([lang, ownerDir, stampEntries]))
+    .digest("hex");
+  const { value, keep } = lasting(`target-toolchain ${lang} ${ownerDir}`, watchedFiles, stampDigest);
+  if (value !== undefined) {
+    try {
+      return JSON.parse(value) as TargetFingerprint;
+    } catch { /* recompute */ }
+  }
+  const fp = await backend.fingerprint(ownerDir);
+  keep(JSON.stringify(fp));
+  return fp;
 }
 
 export function runtimeToolchainFrom<T extends { dafny: unknown; z3: unknown }>(full: T): T {
@@ -454,6 +604,12 @@ export function runtimeToolchainFrom<T extends { dafny: unknown; z3: unknown }>(
 
 export async function toolchainFingerprint(options?: ToolchainFingerprintOptions) {
   const includeFormal = options?.formal !== false;
+  const { targets: activeTargets, ownerDirFor } = inferActiveTargets(options?.root, options?.targets);
+  const includeVibelang = activeTargets.includes("vibelang");
+  const extraTargets = activeTargets
+    .filter((lang) => lang !== "vibelang" && lang !== "ts" && lang !== "specs-only")
+    .sort();
+
   const dafnyBin = includeFormal ? (findDafny() ?? null) : null;
   let installed: DafnyInstall | { at: string; files?: undefined } | undefined;
   let solverAt: string | undefined;
@@ -465,7 +621,7 @@ export async function toolchainFingerprint(options?: ToolchainFingerprintOptions
         throw error;
       })
       : Promise.resolve(null),
-    findVibelangBinary(),
+    includeVibelang ? findVibelangBinary() : Promise.resolve(null),
   ]);
   fs.accessSync(process.execPath, fs.constants.X_OK);
   if (compiler) fs.accessSync(compiler, fs.constants.X_OK);
@@ -478,6 +634,21 @@ export async function toolchainFingerprint(options?: ToolchainFingerprintOptions
     || (solverAt !== undefined && (computedSolver || computedDafny || !installed?.files) && solverStamp(solverCandidates()) !== solverAt))) {
     throw new InstallationChanged();
   }
+
+  let targetToolchains: Record<string, TargetFingerprint> | undefined;
+  if (extraTargets.length > 0) {
+    const entries = await Promise.all(extraTargets.map(async (lang): Promise<readonly [TargetLang, TargetFingerprint] | undefined> => {
+      const backend = options?.resolveTarget ? await options.resolveTarget(lang) : await loadTargetBackend(lang);
+      if (!backend) return undefined;
+      const fp = await fingerprintTargetCached(lang, ownerDirFor(lang), backend);
+      return [lang, fp] as const;
+    }));
+    const valid = entries.filter((entry): entry is readonly [TargetLang, TargetFingerprint] => entry !== undefined);
+    if (valid.length > 0) {
+      targetToolchains = Object.fromEntries(valid);
+    }
+  }
+
   return {
     platform: process.platform, arch: process.arch,
     node: { version: process.versions.node, digest: executableDigest(process.execPath) },
@@ -485,5 +656,6 @@ export async function toolchainFingerprint(options?: ToolchainFingerprintOptions
     z3: z3 && { version: z3.version, digest: executableDigest(z3.path) },
     vibelang: compiler ? { version: packageVersion("vibelang"), digest: executableDigest(compiler) } : null,
     packages: ["@informalsystems/quint", "lemmascript", "vibelang-runtime", "vibelang-vite", "typescript", "vitest", "effect", "@effect/platform-node", "@effect/vitest"].map(packageVersion),
+    ...(targetToolchains ? { targetToolchains } : {}),
   };
 }

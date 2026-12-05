@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NanoLoom — Verified Pure-Python Micro-LLM Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>NanoLoom Studio</h1>
+      <span class="subtitle">Formally Verified Pure-Python Micro-LLM</span>
+    </div>
+    <div class="badges" aria-label="Model status">
+      <span class="badge" id="model-phase" data-phase="Untrained">Untrained</span>
+      <span class="metric" id="step-count">Steps: 0</span>
+      <span class="metric" id="best-loss">Best Loss: —</span>
+      <span class="metric" id="kv-cache">KV: 0/32</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-label="Training controls">
+      <h2>Micro-Transformer Training</h2>
+      <p class="hint">1-layer causal transformer (~5.3K params) with analytic backprop &amp; AdamW.</p>
+      <div class="actions">
+        <button id="train-btn" type="button" aria-label="Train 5 Steps">Train 5 Steps</button>
+        <button id="ckpt-btn" type="button" aria-label="Save Checkpoint" disabled>Save Checkpoint</button>
+      </div>
+      <div class="sparkline-box">
+        <div class="sparkline-header">
+          <span>Cross-Entropy Loss (nats)</span>
+          <span id="last-loss">—</span>
+        </div>
+        <svg id="loss-chart" viewBox="0 0 320 96" role="img" aria-label="Training loss chart">
+          <polyline id="loss-line" fill="none" stroke="#38bdf8" stroke-width="2.5" points="" />
+        </svg>
+      </div>
+      <div class="checkpoints">
+        <h3>Verified Checkpoints</h3>
+        <ul id="ckpt-list" aria-label="Saved checkpoints">
+          <li class="muted">No checkpoints saved yet.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel chat-panel" aria-label="Chat console">
+      <div class="chat-header">
+        <h2>Streaming Chat Console</h2>
+        <button id="reset-chat-btn" type="button" class="secondary" aria-label="Reset chat">Reset</button>
+      </div>
+      <div id="transcript" class="transcript" aria-live="polite" aria-label="Chat transcript">
+        <p class="muted">Train the model first to unlock autoregressive SSE token streaming.</p>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <input
+          id="prompt-input"
+          type="text"
+          placeholder="Ask NanoLoom (e.g. what proves safety)..."
+          aria-label="Chat prompt"
+          autocomplete="off"
+        />
+        <button id="send-btn" type="submit" aria-label="Send prompt" disabled>Send</button>
+      </form>
+      <p id="status-note" class="status-note" role="status"></p>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

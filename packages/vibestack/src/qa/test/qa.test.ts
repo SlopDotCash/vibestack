@@ -18,6 +18,7 @@ import {
   OVERFLOW_CHECK_SCRIPT,
   planQa,
   QA_INDEX_FILE,
+  QA_INDEX_VERSION,
   QA_RECEIPTS_FILE,
   readQaReceipts,
   recordQaReceipt,
@@ -858,7 +859,7 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
       specIndex?: { configStamps: Record<string, string>; specStamps: Record<string, string> };
       files: Record<string, { settled: boolean }>;
     };
-    expect(rawIndex.version).toBe(1);
+    expect(rawIndex.version).toBe(QA_INDEX_VERSION);
     expect(Object.keys(rawIndex.files).length).toBeGreaterThan(0);
     for (const entry of Object.values(rawIndex.files)) entry.settled = true;
     if (rawIndex.specIndex) {

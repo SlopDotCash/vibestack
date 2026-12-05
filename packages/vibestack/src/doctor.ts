@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolveChromiumPath } from "./chromium.ts";
-import { workspaceMemberDirs } from "./config.ts";
+import { detectOwnerLang, loadConfig, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
 import { GENERATED_AGENT_DIRECTORIES, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
@@ -22,6 +22,12 @@ export type DoctorInstall = "none" | "dafny" | "all";
 
 export interface DoctorOptions {
   install?: DoctorInstall;
+}
+
+export interface TargetToolchainCheckOptions {
+  findBinary?: (name: string, extraDirs: readonly string[]) => string | undefined;
+  readVersion?: (bin: string, args: readonly string[], cwd: string) => Promise<string | undefined>;
+  ci?: boolean;
 }
 
 export interface DoctorReport {
@@ -299,13 +305,21 @@ function checkStack(root: string): DoctorCheck {
   return problems.length ? { name: "stack", status: "fail", detail: problems.join("; ") } : { name: "stack", status: "ok", detail: "no dependency replaces a part of the stack" };
 }
 
-async function checkPnpm(root: string): Promise<DoctorCheck> {
+async function checkPnpm(root: string, required = true): Promise<DoctorCheck> {
   const other = otherPackageManager(root);
   if (other) return { name: "pnpm", status: "fail", detail: other };
   const pnpm = onPath("pnpm");
-  if (!pnpm) return { name: "pnpm", status: "fail", detail: "pnpm not found on PATH" };
+  if (!pnpm) {
+    return {
+      name: "pnpm",
+      status: required ? "fail" : "warn",
+      detail: required ? "pnpm not found on PATH" : "pnpm not found on PATH (optional for non-Node projects)",
+    };
+  }
   const res = await exec(pnpm, ["--version"], root).catch(() => undefined);
-  if (!res || res.status !== 0) return { name: "pnpm", status: "fail", detail: `pnpm at ${pnpm} failed to run` };
+  if (!res || res.status !== 0) {
+    return { name: "pnpm", status: required ? "fail" : "warn", detail: `pnpm at ${pnpm} failed to run` };
+  }
   return { name: "pnpm", status: "ok", detail: `${res.stdout.trim()} (${pnpm})` };
 }
 
@@ -378,7 +392,7 @@ async function checkQuint(root: string, install: boolean): Promise<DoctorCheck> 
 }
 
 async function checkChromium(root: string, install: boolean): Promise<DoctorCheck> {
-  let exe = await resolveChromiumPath();
+  let exe = await resolveChromiumPath(root);
   if (exe === undefined) {
     return { name: "chromium", status: "warn", detail: "Playwright not installed (optional unless running browser tests/explore)" };
   }
@@ -386,14 +400,14 @@ async function checkChromium(root: string, install: boolean): Promise<DoctorChec
     try {
       if (!exe || !fs.existsSync(exe) || !(await checkChromiumReady("both", root))) {
         await installChromium("both", root);
-        exe = await resolveChromiumPath();
+        exe = await resolveChromiumPath(root);
       }
     } catch (error) {
       return { name: "chromium", status: "fail", detail: `install failed: ${(error as Error).message}` };
     }
   }
   if (exe && fs.existsSync(exe)) {
-    const bothFiles = chromiumVerificationFiles("both", exe);
+    const bothFiles = chromiumVerificationFiles("both", exe, root);
     if (!bothFiles) {
       return { name: "chromium", status: "warn", detail: `Chromium found (${exe}), headless shell missing (run \`${vibestackCommand("doctor --install")}\`)` };
     }
@@ -531,20 +545,332 @@ function checkWorktreeHook(root: string): DoctorCheck | undefined {
   return hook && { name: "worktree hook", status: hook.ok ? "ok" : "warn", detail: hook.detail };
 }
 
+interface ActiveTargetContext {
+  readonly targets: readonly TargetLang[];
+  readonly dirsByTarget: ReadonlyMap<TargetLang, readonly string[]>;
+  readonly verifyModesByTarget: ReadonlyMap<TargetLang, ReadonlySet<VerifyStageMode>>;
+  readonly hasWebOwner: boolean;
+  readonly hasNodeProject: boolean;
+}
+
+const WEB_LANGS = new Set<TargetLang>(["vibelang", "ts"]);
+
+function readRawDefaultLang(root: string): TargetLang | undefined {
+  const configFile = path.join(root, "vibestack.json");
+  if (!fs.existsSync(configFile)) return undefined;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(configFile, "utf8")) as { defaults?: { lang?: TargetLang } };
+    return parsed?.defaults?.lang;
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveActiveTargetContext(root: string): ActiveTargetContext {
+  const resolvedRoot = path.resolve(root);
+  const hasPackageJson = fs.existsSync(path.join(resolvedRoot, "package.json"));
+  const hasWorkspaceYaml = fs.existsSync(path.join(resolvedRoot, "pnpm-workspace.yaml"));
+  let config: ResolvedVibestackConfig | undefined;
+  try {
+    config = loadConfig(resolvedRoot);
+  } catch {
+    config = undefined;
+  }
+
+  const targetsSet = new Set<TargetLang>();
+  const dirsByTarget = new Map<TargetLang, string[]>();
+  const verifyModesByTarget = new Map<TargetLang, Set<VerifyStageMode>>();
+  const addTarget = (lang: TargetLang, dir: string, verify: VerifyStageMode) => {
+    targetsSet.add(lang);
+    const dirs = dirsByTarget.get(lang) ?? [];
+    if (!dirs.includes(dir)) dirs.push(dir);
+    dirsByTarget.set(lang, dirs);
+    const modes = verifyModesByTarget.get(lang) ?? new Set<VerifyStageMode>();
+    modes.add(verify);
+    verifyModesByTarget.set(lang, modes);
+  };
+
+  const ownerConfigs = config ? Object.values(config.spec.ownerConfigs) : [];
+  const rawDefaultLang = readRawDefaultLang(resolvedRoot);
+  let hasWebOwner: boolean;
+
+  if (ownerConfigs.length > 0) {
+    for (const owner of ownerConfigs) {
+      const absDir = owner.dir ? path.join(resolvedRoot, owner.dir) : resolvedRoot;
+      for (const lang of owner.targets) addTarget(lang, absDir, owner.stages.verify);
+    }
+    if (rawDefaultLang && !targetsSet.has(rawDefaultLang)) {
+      addTarget(rawDefaultLang, resolvedRoot, config?.rootOwner.stages.verify ?? "none");
+    }
+    hasWebOwner = ownerConfigs.some((owner) =>
+      (WEB_LANGS.has(owner.lang) || owner.targets.some((lang) => WEB_LANGS.has(lang))) && owner.stages.explore !== "skip");
+  } else {
+    let rootLang: TargetLang;
+    if (rawDefaultLang) {
+      rootLang = rawDefaultLang;
+    } else if (config && (config.mode === "specs-only" || config.defaults.lang !== "vibelang")) {
+      rootLang = config.defaults.lang;
+    } else if (!hasPackageJson) {
+      rootLang = detectOwnerLang(resolvedRoot) ?? config?.defaults.lang ?? "vibelang";
+    } else {
+      rootLang = config?.defaults.lang ?? "vibelang";
+    }
+    addTarget(rootLang, resolvedRoot, config?.rootOwner.stages.verify ?? "none");
+    hasWebOwner = WEB_LANGS.has(rootLang) && config?.rootOwner.stages.explore !== "skip";
+  }
+
+  const targets = [...targetsSet];
+  const hasNodeProject = hasPackageJson || hasWorkspaceYaml || targets.some((lang) => WEB_LANGS.has(lang));
+  return { targets, dirsByTarget, verifyModesByTarget, hasWebOwner, hasNodeProject };
+}
+
+export function projectNeedsChromium(root: string): boolean {
+  return resolveActiveTargetContext(root).hasWebOwner;
+}
+
+function defaultFindBinary(name: string, extraDirs: readonly string[], root: string): string | undefined {
+  const fromProject = findBin(name, root);
+  if (fromProject) return fromProject;
+  const fromPath = onPath(name);
+  if (fromPath) return fromPath;
+  const exeName = process.platform === "win32" && !name.endsWith(".exe") && !name.endsWith(".bat") ? `${name}.exe` : name;
+  for (const dir of extraDirs) {
+    const candidate = path.join(dir, exeName);
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+async function defaultReadVersion(bin: string, args: readonly string[], cwd: string): Promise<string | undefined> {
+  const res = await exec(bin, [...args], cwd).catch(() => undefined);
+  if (!res || res.status !== 0) return undefined;
+  const line = `${res.stdout}\n${res.stderr}`.trim().split(/\r?\n/).find((entry) => entry.trim().length > 0);
+  return line?.trim();
+}
+
+function findGradleWrapper(dirs: readonly string[], root: string): string | undefined {
+  const wrapperName = process.platform === "win32" ? "gradlew.bat" : "gradlew";
+  for (const dir of [...dirs, root]) {
+    const candidate = path.join(dir, wrapperName);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+interface ToolchainProbe {
+  readonly name: string;
+  readonly bin: string;
+  readonly versionArgs: readonly string[];
+  readonly extraDirs: readonly string[];
+  readonly missingStatus: "warn" | "fail";
+  readonly missingDetail: string;
+  readonly overridePath?: string;
+}
+
+function buildTargetProbes(
+  root: string,
+  ctx: ActiveTargetContext,
+  findBinary: (name: string, extraDirs: readonly string[]) => string | undefined,
+  ci: boolean,
+): ToolchainProbe[] {
+  const home = os.homedir();
+  const cargoDirs = [path.join(home, ".cargo", "bin"), path.join(home, ".local", "share", "solana", "install", "active_release", "bin")];
+  const foundryDirs = [path.join(home, ".foundry", "bin"), path.join(home, ".local", "bin")];
+  const pythonDirs = [
+    ...(ctx.dirsByTarget.get("python") ?? []).map((dir) => path.join(dir, ".venv", "bin")),
+    path.join(root, ".venv", "bin"),
+    path.join(home, ".local", "bin"),
+    path.join(home, ".cargo", "bin"),
+  ];
+  const probes: ToolchainProbe[] = [];
+  const seen = new Set<string>();
+  const add = (probe: ToolchainProbe) => {
+    if (seen.has(probe.name)) return;
+    seen.add(probe.name);
+    probes.push(probe);
+  };
+
+  const addRustVerifiers = (verifyModes: ReadonlySet<string> | undefined) => {
+    if (verifyModes?.has("kani")) {
+      add({ name: "cargo-kani", bin: "cargo-kani", versionArgs: ["--version"], extraDirs: cargoDirs, missingStatus: "fail", missingDetail: "cargo-kani not found (required when verify is \"kani\"; install via `cargo install --locked kani-verifier && cargo kani setup`)" });
+    }
+    if (verifyModes?.has("verus")) {
+      add({ name: "verus", bin: "verus", versionArgs: ["--version"], extraDirs: cargoDirs, missingStatus: "fail", missingDetail: "verus not found (required when verify is \"verus\"; install Verus from https://github.com/verus-lang/verus)" });
+    }
+  };
+
+  for (const target of ctx.targets) {
+    if (target === "rust") {
+      add({ name: "cargo", bin: "cargo", versionArgs: ["--version"], extraDirs: cargoDirs, missingStatus: "fail", missingDetail: "cargo not found on PATH (install Rust via https://rustup.rs)" });
+      add({ name: "rustc", bin: "rustc", versionArgs: ["--version"], extraDirs: cargoDirs, missingStatus: "fail", missingDetail: "rustc not found on PATH (install Rust via https://rustup.rs)" });
+      addRustVerifiers(ctx.verifyModesByTarget.get("rust"));
+    } else if (target === "python") {
+      const hasUv = Boolean(findBinary("uv", pythonDirs));
+      add({ name: "uv", bin: "uv", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: "uv not found (install from https://docs.astral.sh/uv/)" });
+      add({ name: "python3", bin: "python3", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: hasUv ? "warn" : "fail", missingDetail: "python3 not found on PATH (install Python 3.12+ or manage via uv)" });
+      add({ name: "ruff", bin: "ruff", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: "ruff not found (install via `uv tool install ruff`)" });
+      add({ name: "pyright", bin: "pyright", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: "pyright not found (install via `uv tool install pyright`)" });
+    } else if (target === "solidity") {
+      const verifyModes = ctx.verifyModesByTarget.get("solidity");
+      const requireHalmos = Boolean(ci && verifyModes?.has("halmos"));
+      add({ name: "forge", bin: "forge", versionArgs: ["--version"], extraDirs: foundryDirs, missingStatus: "fail", missingDetail: "forge not found (install Foundry from https://book.getfoundry.sh)" });
+      add({ name: "halmos", bin: "halmos", versionArgs: ["--version"], extraDirs: foundryDirs, missingStatus: requireHalmos ? "fail" : "warn", missingDetail: "halmos not found (optional unless verify is \"halmos\"; install via `uv tool install halmos`)" });
+    } else if (target === "solana") {
+      add({ name: "cargo", bin: "cargo", versionArgs: ["--version"], extraDirs: cargoDirs, missingStatus: "fail", missingDetail: "cargo not found on PATH (install Rust via https://rustup.rs)" });
+      add({ name: "anchor", bin: "anchor", versionArgs: ["--version"], extraDirs: cargoDirs, missingStatus: "warn", missingDetail: "anchor not found (optional for Pinocchio programs; install via `avm install latest`)" });
+      addRustVerifiers(ctx.verifyModesByTarget.get("solana"));
+    } else if (target === "swift") {
+      add({ name: "swift", bin: "swift", versionArgs: ["--version"], extraDirs: [], missingStatus: "fail", missingDetail: "swift not found on PATH (install Xcode or Swift toolchain)" });
+    } else if (target === "kotlin") {
+      const wrapper = findGradleWrapper(ctx.dirsByTarget.get("kotlin") ?? [], root);
+      add({ name: "gradle", bin: "gradle", versionArgs: ["--version"], extraDirs: [], missingStatus: "fail", missingDetail: "gradle / ./gradlew not found (install Gradle or add a Gradle wrapper)", overridePath: wrapper });
+    }
+  }
+  return probes;
+}
+
+function resolveToolchainEnv(root: string, options: TargetToolchainCheckOptions) {
+  const resolvedRoot = path.resolve(root);
+  return {
+    resolvedRoot,
+    ctx: resolveActiveTargetContext(resolvedRoot),
+    findBinary: options.findBinary ?? ((name: string, extraDirs: readonly string[]) => defaultFindBinary(name, extraDirs, resolvedRoot)),
+    readVersion: options.readVersion ?? defaultReadVersion,
+  };
+}
+
+export async function checkTargetToolchains(root: string, options: TargetToolchainCheckOptions = {}): Promise<DoctorCheck[]> {
+  const { resolvedRoot, ctx, findBinary, readVersion } = resolveToolchainEnv(root, options);
+  const ci = options.ci ?? Boolean(process.env.CI);
+  const probes = buildTargetProbes(resolvedRoot, ctx, findBinary, ci);
+  return Promise.all(probes.map(async (probe): Promise<DoctorCheck> => {
+    const found = probe.overridePath ?? findBinary(probe.bin, probe.extraDirs);
+    if (!found) return { name: probe.name, status: probe.missingStatus, detail: probe.missingDetail };
+    const version = await readVersion(found, probe.versionArgs, resolvedRoot);
+    return {
+      name: probe.name,
+      status: "ok",
+      detail: version ? `${version} (${found})` : found,
+    };
+  }));
+}
+
+const COMPETING_PYTHON_WEB_FRAMEWORKS = [
+  "fastapi",
+  "flask",
+  "django",
+  "litestar",
+  "sanic",
+  "tornado",
+  "bottle",
+  "falcon",
+  "pyramid",
+  "quart",
+] as const;
+
+function detectPythonWebFrameworks(pyprojectText: string): string[] {
+  const found = new Set<string>();
+  for (const rawLine of pyprojectText.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, "");
+    for (const fw of COMPETING_PYTHON_WEB_FRAMEWORKS) {
+      if (new RegExp(`(?:["']\\s*|^\\s*)${fw}(?:\\s*\\[|\\s*[=<>!~;,"'\\s]|$)`, "i").test(line)) {
+        found.add(fw);
+      }
+    }
+  }
+  return [...found].sort();
+}
+
+export async function checkPolyglotToolchainExtras(root: string, options: TargetToolchainCheckOptions = {}): Promise<DoctorCheck[]> {
+  const { resolvedRoot, ctx, findBinary, readVersion } = resolveToolchainEnv(root, options);
+  const home = os.homedir();
+  const cargoDirs = [path.join(home, ".cargo", "bin"), path.join(home, ".local", "share", "solana", "install", "active_release", "bin")];
+  const checks: DoctorCheck[] = [];
+
+  if (ctx.targets.includes("rust") || ctx.targets.includes("solana")) {
+    const isRust = ctx.targets.includes("rust");
+    const cargoBin = findBinary("cargo", cargoDirs);
+    const clippyBin = findBinary("cargo-clippy", cargoDirs);
+    const clippyVersion = cargoBin
+      ? await readVersion(cargoBin, ["clippy", "--version"], resolvedRoot)
+      : clippyBin
+        ? await readVersion(clippyBin, ["--version"], resolvedRoot)
+        : undefined;
+    if (clippyVersion) {
+      checks.push({
+        name: "clippy",
+        status: "ok",
+        detail: `${clippyVersion} (${clippyBin ?? cargoBin})`,
+      });
+    } else {
+      checks.push({
+        name: "clippy",
+        status: isRust ? "fail" : "warn",
+        detail: "cargo clippy not found (install via `rustup component add clippy`)",
+      });
+    }
+
+    const nextestBin = findBinary("cargo-nextest", cargoDirs);
+    if (nextestBin) {
+      const nextestVer = await readVersion(nextestBin, ["--version"], resolvedRoot);
+      checks.push({
+        name: "cargo-nextest",
+        status: "ok",
+        detail: nextestVer ? `${nextestVer} (${nextestBin})` : nextestBin,
+      });
+    } else {
+      checks.push({
+        name: "cargo-nextest",
+        status: "warn",
+        detail: "cargo-nextest not found (optional faster Rust test runner; install via `cargo install cargo-nextest`)",
+      });
+    }
+  }
+
+  if (ctx.targets.includes("python")) {
+    const pyDirs = new Set<string>([...(ctx.dirsByTarget.get("python") ?? []), resolvedRoot]);
+    for (const dir of [...pyDirs].sort()) {
+      const pyproject = path.join(dir, "pyproject.toml");
+      if (!fs.existsSync(pyproject)) continue;
+      let text: string;
+      try { text = fs.readFileSync(pyproject, "utf8"); } catch { continue; }
+      const frameworks = detectPythonWebFrameworks(text);
+      if (frameworks.length >= 2) {
+        const rel = path.relative(resolvedRoot, pyproject).split(path.sep).join("/") || "pyproject.toml";
+        checks.push({
+          name: "python-stack",
+          status: "warn",
+          detail: `${rel} mixes competing Python web frameworks (${frameworks.join(", ")}); choose one canonical framework (FastAPI recommended)`,
+        });
+      }
+    }
+  }
+
+  return checks;
+}
+
 export async function doctor(root: string, options: DoctorOptions = {}): Promise<DoctorReport> {
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   const nodeCheck: DoctorCheck = nodeMajor >= MIN_NODE
     ? { name: "node", status: "ok", detail: `v${process.versions.node} (${process.execPath})` }
     : { name: "node", status: "fail", detail: `v${process.versions.node} found; requires Node >=${MIN_NODE}` };
 
+  const targetCtx = resolveActiveTargetContext(root);
   const install = options.install ?? "none";
   const installDafny = install !== "none";
   const installAll = install === "all";
-  const [pnpmCheck, dafnyCheck, quintCheck, chromiumCheck, worktreesCheck, initialSolverCheck] = await Promise.all([
-    checkPnpm(root),
+  const [pnpmCheck, dafnyCheck, quintCheck, chromiumCheck, targetChecks, polyglotExtras, worktreesCheck, initialSolverCheck] = await Promise.all([
+    checkPnpm(root, targetCtx.hasNodeProject),
     checkDafny(installDafny),
     checkQuint(root, installAll),
-    checkChromium(root, installAll),
+    targetCtx.hasWebOwner ? checkChromium(root, installAll) : Promise.resolve(undefined),
+    checkTargetToolchains(root),
+    checkPolyglotToolchainExtras(root),
     checkWorktrees(root),
     installDafny ? Promise.resolve(undefined) : checkSolver(),
   ]);
@@ -558,7 +884,9 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     dafnyCheck,
     solverCheck,
     quintCheck,
-    chromiumCheck,
+    ...(chromiumCheck ? [chromiumCheck] : []),
+    ...targetChecks,
+    ...polyglotExtras,
     checkStack(root),
     checkSkillLinks(root),
     checkManifest(root),

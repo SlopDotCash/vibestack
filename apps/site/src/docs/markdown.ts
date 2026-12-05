@@ -31,7 +31,10 @@ export function plainText(inlines: readonly Inline[]): string {
           return inline.alt;
         case "break":
           return " ";
-        default:
+        case "del":
+        case "em":
+        case "link":
+        case "strong":
           return plainText(inline.children);
       }
     })

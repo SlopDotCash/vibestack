@@ -10,6 +10,7 @@
     "examples/**",
     "packages/vibestack/assets/**",
     "packages/create-vibestack/template/**",
+    "packages/create-vibestack/targets/**",
     "**/test/fixture/**",
     "**/test/fixtures/**",
     "selftest/fixtures/**",

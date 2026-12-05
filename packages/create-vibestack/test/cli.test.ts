@@ -185,9 +185,16 @@ describe.concurrent("create-vibestack CLI", () => {
     );
   }));
 
-  test("writes vibestack.json when --mode is specified", () => withTempDir(async (cwd) => {
+  test("writes vibestack.json and scaffolds clean TypeScript without .vibe files when --mode typescript is specified", () => withTempDir(async (cwd) => {
     await runNode([cliPath, "plain-ts-app", "--mode", "typescript", "--no-install"], cwd);
-    expect(readJson(path.join(cwd, "plain-ts-app", "vibestack.json"))).toEqual({ mode: "typescript" });
+    const target = path.join(cwd, "plain-ts-app");
+    expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
+      mode: "typescript",
+      defaults: { lang: "ts", runtime: "effect" },
+      spec: { owners: { counter: { dir: "apps/app", lang: "ts", runtime: "effect" } } },
+    });
+    const vibeFiles = fs.globSync("**/*.vibe*", { cwd: target });
+    expect(vibeFiles).toEqual([]);
   }));
 
   test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and says the enclosing repository's CI must run the check, and makes its first commit outside a repository, copied or downloaded from GitHub, with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {

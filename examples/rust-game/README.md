@@ -1,0 +1,35 @@
+# Vaultbound
+
+A formally specified, Dafny-verified 7×7 tactical dungeon roguelike built on
+Vibestack's Rust omakase stack: `#![no_std]` generated core, Tokio/Axum REST +
+WebSocket server with an embedded HTML5 Canvas viewer, and a Ratatui terminal
+client.
+
+```sh
+vibestack check
+cargo run -p vaultbound -- play
+cargo run -p vaultbound -- serve --port 5173
+```
+
+| Command | Does |
+|---|---|
+| `vibestack check` | Runs all Vibestack stages: Quint model, simulation, TypeScript & Rust replay, policy lint + strict Clippy, direct Dafny proofs, Rust unit/integration/`proptest` tests, JSONL v2 conformance driver, Bombadil exploration, and review |
+| `vibestack emulate audit --json` | Audits outbound HTTP calls against `emulators/manifest.json` |
+| `vibestack qa run --json` | Runs story-scoped `cargo test` QA and records cached receipts |
+| `cargo run -p vaultbound -- play` | Launches the interactive Ratatui terminal UI |
+| `cargo run -p vaultbound -- serve --port 5173` | Serves the Axum REST/WebSocket API and embedded HTML5 Canvas web viewer |
+| `cargo run -p vaultbound -- emulator --port 4101` | Runs the standalone loopback leaderboard HTTP emulator |
+
+| Path | Role |
+|---|---|
+| `spec/index.md`, `spec/grid.md`, `spec/game.md` | Stories, rules, 7×7 grid predicates, Quint state machine, `Role`, `SecretLeaderboardToken`, and `std/kinds/endpoint.md` routes |
+| `spec/game.proof.dfy` | Direct Dafny proof verifying all 65 inductive obligations |
+| `gen/` | Generated `#![no_std]` Rust core (`game`, `grid`, `game_machine`, `game_kinds`, `_conformance`, `_emulate`, `tests/replay.rs`, `tests/properties.rs`) |
+| `crates/vaultbound/src/auth.rs` | Sole sender authentication site (`machine/senders`) |
+| `crates/vaultbound/src/egress.rs` | Sole secret declassification site (`machine/egress`) posting to the emulated leaderboard |
+| `crates/vaultbound/src/engine.rs` | Thin async shell over `AsyncMachine` executing `CombatLog` and `SubmitScore` effects |
+| `crates/vaultbound/src/server.rs` | Axum 0.8 router bound from `game_kinds::EndpointRouter`, WebSocket `/ws`, and embedded `assets/index.html` |
+| `crates/vaultbound/src/tui.rs` | Ratatui 0.30 terminal UI with pure `render_frame` tested via `TestBackend` |
+| `crates/vaultbound/src/bin/driver.rs` | JSONL v2 conformance driver wrapping `VaultboundEngine` via `run_jsonl_v2_async` |
+| `emulators/manifest.json` | Registers the stateful loopback leaderboard emulator (`leaderboard_emulate.rs`) |
+| `test/bombadil.ts` | Bombadil headless Chromium temporal invariants for the web HUD |

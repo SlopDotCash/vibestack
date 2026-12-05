@@ -13,7 +13,7 @@ import type { Event, Session } from "../gen/index.ts"
 import { deviceView } from "./device.ts"
 import { promptFor } from "./doc.ts"
 import {
-  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, closePreview, closeSimWorker, closeTreeMeta, createServer, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
+  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, closePreview, closeSimWorker, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
   planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, simulateModule, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
 } from "./project.ts"
 import {
@@ -430,14 +430,14 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
   const app: { url?: string; log: string[]; fiber?: Fiber.Fiber<void>; runId: number } = { log: [], runId: 0 }
   effect function startApp() {
     refreshAppMeta()
-    const { script } = appMeta
-    if (!script) throw new Refused({ status: 404, message: "the project has no app to run: give its package.json a start or dev script" })
+    const command = devCommand(root)
+    if (!command) throw new Refused({ status: 404, message: "the project has no app to run: configure studio.dev in vibestack.json or give package.json a start or dev script" })
     try act({ type: "preview" })
     const runId = ++app.runId
     app.url = undefined
     app.log = []
     app.fiber = try Effect.forkIn(effect {
-      spawned(["pnpm", ["run", script]], (line) => effect {
+      spawned(command, (line) => effect {
         app.url ??= servedAt(line)
         if (line.trim()) appendAppLog(app.log, line)
         try changed

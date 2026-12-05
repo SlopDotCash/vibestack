@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import type { ServerResponse } from "node:http";
 import path from "node:path";
+import { loadConfig } from "../config.ts";
+import { parseTomlStringArray } from "../util.ts";
 import {
   CORS_HEADERS,
   createEmulatorServer,
@@ -200,10 +202,27 @@ function resolveSafeContractPath(resolvedRoot: string, rel: string): string {
   if (path.isAbsolute(rel)) {
     throw new Error(`Emulator contract file must be relative to project root: ${rel}`);
   }
-  const abs = path.resolve(resolvedRoot, rel);
-  const relative = path.relative(resolvedRoot, abs);
+  const canonicalRoot = fs.existsSync(resolvedRoot) ? fs.realpathSync(resolvedRoot) : resolvedRoot;
+  const abs = path.resolve(canonicalRoot, rel);
+  const relative = path.relative(canonicalRoot, abs);
   if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
     throw new Error(`Emulator contract file escapes project root: ${rel}`);
+  }
+  if (fs.existsSync(abs)) {
+    const realAbs = fs.realpathSync(abs);
+    const realRel = path.relative(canonicalRoot, realAbs);
+    if (realRel === "" || realRel.startsWith("..") || path.isAbsolute(realRel)) {
+      throw new Error(`Emulator contract file escapes project root via symlink: ${rel}`);
+    }
+    return realAbs;
+  }
+  const lstat = fs.lstatSync(abs, { throwIfNoEntry: false });
+  if (lstat?.isSymbolicLink()) {
+    const target = path.resolve(path.dirname(abs), fs.readlinkSync(abs));
+    const targetRel = path.relative(canonicalRoot, target);
+    if (targetRel === "" || targetRel.startsWith("..") || path.isAbsolute(targetRel)) {
+      throw new Error(`Emulator contract file escapes project root via symlink: ${rel}`);
+    }
   }
   return abs;
 }
@@ -309,7 +328,7 @@ export function resolveManifestStatus(
 
 /** Single external-service reference discovered in source code. */
 export interface ExternalServiceReference {
-  readonly kind: "url" | "env" | "sdk";
+  readonly kind: "url" | "env" | "sdk" | "http-client";
   readonly service: string;
   readonly value: string;
   readonly file: string;
@@ -333,6 +352,8 @@ export interface ExternalServiceAudit {
   readonly services: readonly AuditedExternalService[];
   readonly covered: readonly AuditedExternalService[];
   readonly uncovered: readonly AuditedExternalService[];
+  readonly httpClients: readonly ExternalServiceReference[];
+  readonly warnings: readonly string[];
 }
 
 /** Options for {@link auditExternalServices}. */
@@ -417,11 +438,86 @@ const IGNORED_URL_HOSTS = new Set([
   "schemas.xmlsoap.org",
 ]);
 
-const SKIP_DIR_NAMES = new Set(["node_modules", "dist", "gen", ".git", ".cache", ".spec-cache", ".studio", "coverage"]);
-const SOURCE_FILE_RE = /\.(?:[mc]?ts|tsx|[mc]?jsx?|vibex?)$/;
+const SKIP_DIR_NAMES = new Set([
+  "node_modules",
+  "dist",
+  "gen",
+  ".git",
+  ".cache",
+  ".spec-cache",
+  ".studio",
+  "coverage",
+  "target",
+  ".venv",
+  "venv",
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  "out",
+  "cache",
+  "broadcast",
+  "lib",
+  ".build",
+  "DerivedData",
+  ".gradle",
+  "build",
+]);
+const SOURCE_FILE_RE = /\.(?:[mc]?ts|tsx|[mc]?jsx?|vibex?|rs|py|sol|swift|kt)$/;
 const IMPORT_SPECIFIER_RE = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']/g;
 const URL_LITERAL_RE = /["'`]((?:https|wss):\/\/[^\s"'`<>)]+)["'`]/g;
 const ENV_PATTERN_RE = /\b([A-Z][A-Z0-9_]{1,40}_(?:API_KEY|BASE_URL|API_URL|SECRET_KEY|WEBHOOK_SECRET|ACCESS_TOKEN|BOT_TOKEN))\b/g;
+const BASE_URL_ENV_RE = /_(?:BASE_URL|API_URL)$/;
+
+const RUST_SDK_TO_SERVICE: Readonly<Record<string, string>> = {
+  async_openai: "openai",
+  anthropic_sdk: "anthropic",
+  async_stripe: "stripe",
+  octocrab: "github",
+  slack_morphism: "slack",
+  teloxide: "telegram",
+};
+
+const PYTHON_SDK_TO_SERVICE: Readonly<Record<string, string>> = {
+  openai: "openai",
+  anthropic: "anthropic",
+  "google.genai": "google-ai",
+  stripe: "stripe",
+  slack_sdk: "slack",
+  twilio: "twilio",
+  resend: "resend",
+  boto3: "aws",
+  botocore: "aws",
+  github: "github",
+  cartesia: "cartesia",
+  elevenlabs: "elevenlabs",
+  deepgram: "deepgram",
+  sendgrid: "sendgrid",
+};
+
+const SWIFT_SDK_TO_SERVICE: Readonly<Record<string, string>> = {
+  Stripe: "stripe",
+  StripePaymentSheet: "stripe",
+  OpenAI: "openai",
+};
+
+const KOTLIN_SDK_PREFIX_TO_SERVICE: readonly [string, string][] = [
+  ["com.stripe", "stripe"],
+  ["com.openai", "openai"],
+  ["software.amazon.awssdk", "aws"],
+];
+
+const RUST_HTTP_CLIENTS = new Set(["reqwest", "ureq", "hyper", "hyper_util", "tonic", "tokio_tungstenite", "isahc", "surf"]);
+const PYTHON_HTTP_CLIENTS = new Set(["httpx", "aiohttp", "requests"]);
+
+const RUST_USE_OR_EXTERN_RE = /\b(?:use|extern\s+crate)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
+const RUST_QUALIFIED_HTTP_RE = /\b(reqwest|ureq|hyper|hyper_util|tonic|tokio_tungstenite|isahc|surf)::/g;
+const PY_FROM_IMPORT_RE = /^\s*from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\s+(.+)$/;
+const PY_IMPORT_RE = /^\s*import\s+(.+)$/;
+const SWIFT_IMPORT_RE = /^\s*(?:@testable\s+)?import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?([A-Za-z_][A-Za-z0-9_]*)/;
+const SWIFT_HTTP_RE = /\b(URLSession)\b/g;
+const KOTLIN_IMPORT_RE = /^\s*import\s+([A-Za-z_][A-Za-z0-9_.*]*)/;
+const KOTLIN_HTTP_RE = /\b(OkHttpClient)\b/g;
 
 function normalizeServiceSlug(raw: string): string {
   return raw
@@ -438,6 +534,38 @@ function inferServiceFromSdk(specifier: string): string | undefined {
   if (Object.hasOwn(KNOWN_SDK_TO_SERVICE, pkgName)) return KNOWN_SDK_TO_SERVICE[pkgName];
   if (pkgName.startsWith("@aws-sdk/")) return "aws";
   if (pkgName.startsWith("@octokit/")) return "github";
+  return undefined;
+}
+
+function inferServiceFromRustCrate(crateName: string): string | undefined {
+  if (Object.hasOwn(RUST_SDK_TO_SERVICE, crateName)) return RUST_SDK_TO_SERVICE[crateName];
+  if (crateName.startsWith("aws_sdk_")) return "aws";
+  return undefined;
+}
+
+function inferServiceFromPythonModule(modPath: string): string | undefined {
+  if (Object.hasOwn(PYTHON_SDK_TO_SERVICE, modPath)) return PYTHON_SDK_TO_SERVICE[modPath];
+  const segments = modPath.split(".");
+  if (segments.length >= 2) {
+    const two = `${segments[0]}.${segments[1]}`;
+    if (Object.hasOwn(PYTHON_SDK_TO_SERVICE, two)) return PYTHON_SDK_TO_SERVICE[two];
+  }
+  const top = segments[0]!;
+  if (Object.hasOwn(PYTHON_SDK_TO_SERVICE, top)) return PYTHON_SDK_TO_SERVICE[top];
+  return undefined;
+}
+
+function inferServiceFromKotlinImport(importPath: string): string | undefined {
+  for (const [prefix, service] of KOTLIN_SDK_PREFIX_TO_SERVICE) {
+    if (importPath === prefix || importPath.startsWith(`${prefix}.`)) return service;
+  }
+  return undefined;
+}
+
+function inferHttpClientFromKotlinImport(importPath: string): string | undefined {
+  if (importPath === "okhttp3" || importPath.startsWith("okhttp3.")) return "okhttp3";
+  if (importPath === "io.ktor.client" || importPath.startsWith("io.ktor.client.")) return "ktor";
+  if (importPath === "retrofit2" || importPath.startsWith("retrofit2.")) return "retrofit2";
   return undefined;
 }
 
@@ -585,15 +713,126 @@ export function readPnpmWorkspaceDirs(root: string): string[] | undefined {
   return [...dirs].sort();
 }
 
+function parseFoundrySrcDir(root: string): string {
+  const foundryPath = path.join(root, "foundry.toml");
+  if (!fs.existsSync(foundryPath)) return "src";
+  try {
+    const text = fs.readFileSync(foundryPath, "utf8");
+    const match = /^\s*src\s*=\s*["']([^"']+)["']/m.exec(text);
+    if (match?.[1]?.trim()) return normalizeRelPosix(match[1].trim());
+  } catch { /* ignore unreadable foundry.toml */ }
+  return "src";
+}
+
+function parseGradleIncludedModules(root: string): string[] {
+  const modules: string[] = [];
+  for (const name of ["settings.gradle.kts", "settings.gradle"]) {
+    const filePath = path.join(root, name);
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      const text = fs.readFileSync(filePath, "utf8");
+      for (const callMatch of text.matchAll(/\binclude\s*(?:\(([^)]*)\)|([^\r\n]+))/g)) {
+        const argList = callMatch[1] ?? callMatch[2] ?? "";
+        for (const strMatch of argList.matchAll(/["']([^"']+)["']/g)) {
+          const raw = strMatch[1]!.trim().replace(/^:+/, "");
+          if (!raw) continue;
+          const rel = normalizeRelPosix(raw.replaceAll(":", "/"));
+          if (rel && !rel.startsWith("..")) modules.push(rel);
+        }
+      }
+    } catch { /* ignore unreadable settings.gradle */ }
+  }
+  return [...new Set(modules)];
+}
+
+function hasDirectPythonFiles(dirPath: string): boolean {
+  try {
+    for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith(".py")) return true;
+    }
+  } catch { /* ignore */ }
+  return false;
+}
+
 function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] {
   const dirs = new Set<string>();
   const candidate = (rel: string): void => {
     const norm = normalizeRelPosix(rel);
-    if (isIgnoredDir(norm, ignoreDirs)) return;
+    if (!norm || isIgnoredDir(norm, ignoreDirs)) return;
     const full = path.join(root, norm);
     if (fs.statSync(full, { throwIfNoEntry: false })?.isDirectory()) dirs.add(norm);
   };
-  candidate("src");
+  const addPolyglotDirCandidates = (baseRel: string): void => {
+    const prefix = baseRel ? `${normalizeRelPosix(baseRel)}/` : "";
+    const absBase = baseRel ? path.join(root, baseRel) : root;
+    if (!fs.statSync(absBase, { throwIfNoEntry: false })?.isDirectory()) return;
+
+    const before = dirs.size;
+    if (fs.existsSync(path.join(absBase, "foundry.toml"))) {
+      candidate(`${prefix}${parseFoundrySrcDir(absBase)}`);
+    } else {
+      candidate(`${prefix}src`);
+    }
+    candidate(`${prefix}Sources`);
+    candidate(`${prefix}app/src/main/kotlin`);
+    candidate(`${prefix}app/src/main/java`);
+    candidate(`${prefix}src/main/kotlin`);
+    candidate(`${prefix}src/main/java`);
+    candidate(`${prefix}src/main`);
+
+    if (fs.existsSync(path.join(absBase, "pyproject.toml"))) {
+      try {
+        const pyText = fs.readFileSync(path.join(absBase, "pyproject.toml"), "utf8");
+        for (const pkg of [
+          ...parseTomlStringArray(pyText, /^\[tool\.hatch\.build\.targets\.wheel\]$/i, "packages"),
+          ...parseTomlStringArray(pyText, /^\[tool\.setuptools(?:\.packages(?:\.find)?)?\]$/i, "packages"),
+          ...parseTomlStringArray(pyText, /^\[tool\.setuptools\.packages\.find\]$/i, "where"),
+        ]) {
+          candidate(`${prefix}${pkg}`);
+        }
+      } catch { /* ignore */ }
+      try {
+        for (const entry of fs.readdirSync(absBase, { withFileTypes: true })) {
+          if (!entry.isDirectory() || SKIP_DIR_NAMES.has(entry.name)) continue;
+          if (entry.name === "test" || entry.name === "tests" || entry.name === "spec" || entry.name === "emulators") continue;
+          if (fs.existsSync(path.join(absBase, entry.name, "__init__.py"))) {
+            candidate(`${prefix}${entry.name}`);
+          }
+        }
+      } catch { /* ignore */ }
+    }
+
+    if (dirs.size === before && baseRel && hasDirectPythonFiles(absBase)) {
+      candidate(baseRel);
+    }
+  };
+
+  addPolyglotDirCandidates("");
+
+  try {
+    const cfg = loadConfig(root);
+    for (const ownerDir of Object.values(cfg.spec.owners)) {
+      addPolyglotDirCandidates(ownerDir);
+    }
+  } catch { /* ignore invalid vibestack.json during audit */ }
+
+  const cargoPath = path.join(root, "Cargo.toml");
+  if (fs.existsSync(cargoPath)) {
+    try {
+      const cargoText = fs.readFileSync(cargoPath, "utf8");
+      const members = parseTomlStringArray(cargoText, /^\[workspace\]$/i, "members");
+      for (const pat of members) {
+        for (const memberDir of expandWorkspacePattern(root, pat)) {
+          if (isIgnoredDir(memberDir, ignoreDirs)) continue;
+          candidate(`${memberDir}/src`);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  for (const gradleMod of parseGradleIncludedModules(root)) {
+    candidate(`${gradleMod}/src/main`);
+  }
 
   const wsDirs = readPnpmWorkspaceDirs(root);
   if (wsDirs) {
@@ -635,6 +874,261 @@ function walkSourceFiles(root: string, relDir: string, ignoreDirs: readonly stri
   }
 }
 
+function isPythonDocstringPrefix(prefixOut: string): boolean {
+  const trimmed = prefixOut.trim();
+  return trimmed === "" || /^[rRuUbBfF]{1,2}$/.test(trimmed);
+}
+
+function stripPythonCommentsPreservingLines(content: string): string[] {
+  const rawLines = content.split(/\r?\n/);
+  const result: string[] = [];
+  let tripleQuote: '"""' | "'''" | undefined;
+  let tripleIsDocstring = false;
+  let tripleIsRaw = false;
+
+  for (const rawLine of rawLines) {
+    let out = "";
+    let singleQuote: '"' | "'" | undefined;
+    let singleIsRaw = false;
+    let escaped = false;
+
+    for (let i = 0; i < rawLine.length; i += 1) {
+      const ch = rawLine[i]!;
+
+      if (tripleQuote) {
+        if (escaped) {
+          escaped = false;
+          if (!tripleIsDocstring) out += ch;
+          continue;
+        }
+        if (!tripleIsRaw && ch === "\\") {
+          escaped = true;
+          if (!tripleIsDocstring) out += ch;
+          continue;
+        }
+        if (rawLine.startsWith(tripleQuote, i)) {
+          if (!tripleIsDocstring) out += tripleQuote;
+          else out += " ";
+          i += 2;
+          tripleQuote = undefined;
+          tripleIsDocstring = false;
+          tripleIsRaw = false;
+          continue;
+        }
+        if (!tripleIsDocstring) out += ch;
+        continue;
+      }
+
+      if (singleQuote) {
+        out += ch;
+        if (escaped) {
+          escaped = false;
+          continue;
+        }
+        if (!singleIsRaw && ch === "\\") {
+          escaped = true;
+          continue;
+        }
+        if (ch === singleQuote) {
+          singleQuote = undefined;
+          singleIsRaw = false;
+        }
+        continue;
+      }
+
+      if (ch === "#") {
+        break;
+      }
+
+      if ((ch === '"' || ch === "'") && rawLine.startsWith(ch.repeat(3), i)) {
+        const prevSlice = rawLine.slice(Math.max(0, i - 2), i);
+        const isRaw = /[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice);
+        tripleQuote = (ch === '"' ? '"""' : "'''");
+        tripleIsDocstring = isPythonDocstringPrefix(out);
+        tripleIsRaw = isRaw;
+        if (tripleIsDocstring) {
+          out = "";
+        } else {
+          out += tripleQuote;
+        }
+        i += 2;
+        continue;
+      }
+
+      if (ch === '"' || ch === "'") {
+        const prevSlice = rawLine.slice(Math.max(0, i - 2), i);
+        singleIsRaw = /[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice);
+        singleQuote = ch;
+        out += ch;
+        continue;
+      }
+
+      out += ch;
+    }
+    result.push(out);
+  }
+  return result;
+}
+
+function matchRustRawStringStart(line: string, idx: number): { hashes: number; quoteIdx: number } | undefined {
+  const ch = line[idx];
+  if (ch !== "r") return undefined;
+  if (idx > 0 && /[A-Za-z0-9_]/.test(line[idx - 1]!)) {
+    const prev = line[idx - 1];
+    const beforePrev = idx > 1 ? line[idx - 2] : undefined;
+    if (!((prev === "b" || prev === "c") && (!beforePrev || !/[A-Za-z0-9_]/.test(beforePrev)))) {
+      return undefined;
+    }
+  }
+  let j = idx + 1;
+  while (j < line.length && line[j] === "#") j += 1;
+  if (line[j] === '"') {
+    return { hashes: j - idx - 1, quoteIdx: j };
+  }
+  return undefined;
+}
+
+function matchCharLiteralEnd(line: string, idx: number): number | undefined {
+  if (line[idx] !== "'") return undefined;
+  const next = line[idx + 1];
+  if (!next || next === "'") return undefined;
+  if (next === "\\") {
+    if (line[idx + 2] === "u" && line[idx + 3] === "{") {
+      const closeBrace = line.indexOf("}", idx + 4);
+      if (closeBrace > 0 && line[closeBrace + 1] === "'") return closeBrace + 1;
+    }
+    if (line[idx + 2] === "x" && line[idx + 5] === "'") return idx + 5;
+    if (line[idx + 2] && line[idx + 3] === "'") return idx + 3;
+    return undefined;
+  }
+  if (line[idx + 2] === "'") return idx + 2;
+  return undefined;
+}
+
+function stripNestedCStyleCommentsPreservingLines(content: string, ext: string): string[] {
+  const rawLines = content.split(/\r?\n/);
+  const result: string[] = [];
+  let blockDepth = 0;
+  let rustRawHashes: number | undefined;
+  let tripleDoubleQuote = false;
+  const isRust = ext === ".rs";
+  const isSwiftOrKotlin = ext === ".swift" || ext === ".kt";
+
+  for (const rawLine of rawLines) {
+    let out = "";
+    let inDoubleQuote = false;
+    let escaped = false;
+
+    for (let i = 0; i < rawLine.length; i += 1) {
+      const ch = rawLine[i]!;
+      const next = rawLine[i + 1];
+
+      if (blockDepth > 0) {
+        if (ch === "/" && next === "*") {
+          blockDepth += 1;
+          i += 1;
+        } else if (ch === "*" && next === "/") {
+          blockDepth -= 1;
+          i += 1;
+          if (blockDepth === 0) out += " ";
+        }
+        continue;
+      }
+
+      if (rustRawHashes !== undefined) {
+        out += ch;
+        if (ch === '"') {
+          let matched = true;
+          for (let h = 0; h < rustRawHashes; h += 1) {
+            if (rawLine[i + 1 + h] !== "#") {
+              matched = false;
+              break;
+            }
+          }
+          if (matched) {
+            out += "#".repeat(rustRawHashes);
+            i += rustRawHashes;
+            rustRawHashes = undefined;
+          }
+        }
+        continue;
+      }
+
+      if (tripleDoubleQuote) {
+        out += ch;
+        if (rawLine.startsWith('"""', i)) {
+          out += '""';
+          i += 2;
+          tripleDoubleQuote = false;
+        }
+        continue;
+      }
+
+      if (inDoubleQuote) {
+        out += ch;
+        if (escaped) {
+          escaped = false;
+          continue;
+        }
+        if (ch === "\\") {
+          escaped = true;
+          continue;
+        }
+        if (ch === '"') {
+          inDoubleQuote = false;
+        }
+        continue;
+      }
+
+      if (ch === "/" && next === "/") {
+        break;
+      }
+      if (ch === "/" && next === "*") {
+        blockDepth += 1;
+        i += 1;
+        out += " ";
+        continue;
+      }
+
+      if (isRust && ch === "r") {
+        const rawStart = matchRustRawStringStart(rawLine, i);
+        if (rawStart) {
+          out += rawLine.slice(i, rawStart.quoteIdx + 1);
+          i = rawStart.quoteIdx;
+          rustRawHashes = rawStart.hashes;
+          continue;
+        }
+      }
+
+      if (isSwiftOrKotlin && rawLine.startsWith('"""', i)) {
+        out += '"""';
+        i += 2;
+        tripleDoubleQuote = true;
+        continue;
+      }
+
+      if (ch === '"') {
+        inDoubleQuote = true;
+        out += ch;
+        continue;
+      }
+
+      if (ch === "'" && (isRust || ext === ".kt")) {
+        const end = matchCharLiteralEnd(rawLine, i);
+        if (end !== undefined) {
+          out += rawLine.slice(i, end + 1);
+          i = end;
+          continue;
+        }
+      }
+
+      out += ch;
+    }
+    result.push(out);
+  }
+  return result;
+}
+
 const REGEX_PRECEDING_KEYWORDS = new Set([
   "return",
   "throw",
@@ -654,7 +1148,14 @@ const REGEX_PRECEDING_KEYWORDS = new Set([
   "default",
 ]);
 
-function stripCommentsPreservingLines(content: string): string[] {
+/** Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers. */
+export function stripCommentsPreservingLines(content: string, ext = ".ts"): string[] {
+  const lowerExt = ext.toLowerCase();
+  if (lowerExt === ".py") return stripPythonCommentsPreservingLines(content);
+  if (lowerExt === ".rs" || lowerExt === ".swift" || lowerExt === ".kt") {
+    return stripNestedCStyleCommentsPreservingLines(content, lowerExt);
+  }
+
   let out = "";
   let state: "code" | "line-comment" | "block-comment" | "single" | "double" | "template" | "regex" = "code";
   let inRegexCharClass = false;
@@ -866,7 +1367,8 @@ function entryCoversService(entry: ResolvedEmulatorEntry, service: string, refs:
 }
 
 /**
- * Scan workspace `src/` files for external URLs, `*_API_KEY`/`*_BASE_URL` env patterns, and external SDK imports,
+ * Scan workspace source files across TS/JS/VibeLang/Rust/Python/Solidity/Swift/Kotlin for external URLs,
+ * `*_API_KEY`/`*_BASE_URL` env patterns, external SDK imports, and generic HTTP clients,
  * cross-referencing against `emulators/manifest.json` to flag uncovered external services.
  */
 export function auditExternalServices(root: string, options?: AuditExternalServicesOptions): ExternalServiceAudit {
@@ -890,23 +1392,118 @@ export function auditExternalServices(root: string, options?: AuditExternalServi
   const files = [...new Set(rawFiles)].sort();
 
   const byService = new Map<string, ExternalServiceReference[]>();
+  const httpClients: ExternalServiceReference[] = [];
+  const fileHttpClients = new Map<string, Set<string>>();
+  const fileServices = new Map<string, Set<string>>();
+  const fileHasBaseUrlEnv = new Set<string>();
+
   const record = (ref: ExternalServiceReference): void => {
     const list = byService.get(ref.service) ?? [];
     if (!list.some((item) => item.kind === ref.kind && item.value === ref.value && item.file === ref.file && item.line === ref.line)) {
       list.push(ref);
       byService.set(ref.service, list);
     }
+    let svcs = fileServices.get(ref.file);
+    if (!svcs) {
+      svcs = new Set();
+      fileServices.set(ref.file, svcs);
+    }
+    svcs.add(ref.service);
+  };
+
+  const recordHttpClient = (client: string, value: string, file: string, line: number): void => {
+    if (!httpClients.some((item) => item.service === client && item.file === file && item.line === line)) {
+      httpClients.push({ kind: "http-client", service: client, value, file, line });
+    }
+    let set = fileHttpClients.get(file);
+    if (!set) {
+      set = new Set();
+      fileHttpClients.set(file, set);
+    }
+    set.add(client);
   };
 
   for (const relFile of files) {
+    const ext = path.extname(relFile).toLowerCase();
     const content = fs.readFileSync(path.join(resolvedRoot, relFile), "utf8");
-    const lines = stripCommentsPreservingLines(content);
+    const lines = stripCommentsPreservingLines(content, ext);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i]!;
       if (!line.trim()) continue;
       const lineNo = i + 1;
 
-      if (line.includes("from") || line.includes("import") || line.includes("require")) {
+      if (ext === ".rs") {
+        if (line.includes("use ") || line.includes("extern ")) {
+          RUST_USE_OR_EXTERN_RE.lastIndex = 0;
+          for (const match of line.matchAll(RUST_USE_OR_EXTERN_RE)) {
+            const crateName = match[1]!;
+            const service = inferServiceFromRustCrate(crateName);
+            if (service) record({ kind: "sdk", service, value: crateName, file: relFile, line: lineNo });
+            if (RUST_HTTP_CLIENTS.has(crateName)) recordHttpClient(crateName, crateName, relFile, lineNo);
+          }
+        }
+        if (line.includes("::")) {
+          RUST_QUALIFIED_HTTP_RE.lastIndex = 0;
+          for (const match of line.matchAll(RUST_QUALIFIED_HTTP_RE)) {
+            const client = match[1]!;
+            recordHttpClient(client, `${client}::`, relFile, lineNo);
+          }
+        }
+      } else if (ext === ".py") {
+        const fromMatch = PY_FROM_IMPORT_RE.exec(line);
+        if (fromMatch) {
+          const modPath = fromMatch[1]!;
+          const imported = fromMatch[2]!;
+          const top = modPath.split(".")[0]!;
+          let service = inferServiceFromPythonModule(modPath);
+          if (!service && modPath === "google" && /\bgenai\b/.test(imported)) {
+            service = "google-ai";
+          }
+          if (service) record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo });
+          if (PYTHON_HTTP_CLIENTS.has(top)) recordHttpClient(top, modPath, relFile, lineNo);
+        } else {
+          const impMatch = PY_IMPORT_RE.exec(line);
+          if (impMatch) {
+            for (const rawPart of impMatch[1]!.split(",")) {
+              const modPath = rawPart.trim().split(/\s+as\s+/i, 1)[0]?.trim();
+              if (!modPath) continue;
+              const top = modPath.split(".")[0]!;
+              const service = inferServiceFromPythonModule(modPath);
+              if (service) record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo });
+              if (PYTHON_HTTP_CLIENTS.has(top)) recordHttpClient(top, modPath, relFile, lineNo);
+            }
+          }
+        }
+      } else if (ext === ".swift") {
+        const swiftMatch = SWIFT_IMPORT_RE.exec(line);
+        if (swiftMatch) {
+          const mod = swiftMatch[1]!;
+          if (Object.hasOwn(SWIFT_SDK_TO_SERVICE, mod)) {
+            record({ kind: "sdk", service: SWIFT_SDK_TO_SERVICE[mod]!, value: mod, file: relFile, line: lineNo });
+          }
+        }
+        if (line.includes("URLSession")) {
+          SWIFT_HTTP_RE.lastIndex = 0;
+          for (const match of line.matchAll(SWIFT_HTTP_RE)) {
+            recordHttpClient("URLSession", match[1]!, relFile, lineNo);
+          }
+        }
+      } else if (ext === ".kt") {
+        const ktMatch = KOTLIN_IMPORT_RE.exec(line);
+        if (ktMatch) {
+          const impPath = ktMatch[1]!;
+          const service = inferServiceFromKotlinImport(impPath);
+          if (service) record({ kind: "sdk", service, value: impPath, file: relFile, line: lineNo });
+          const httpClient = inferHttpClientFromKotlinImport(impPath);
+          if (httpClient) recordHttpClient(httpClient, impPath, relFile, lineNo);
+        }
+        if (line.includes("OkHttpClient")) {
+          KOTLIN_HTTP_RE.lastIndex = 0;
+          for (const match of line.matchAll(KOTLIN_HTTP_RE)) {
+            recordHttpClient("okhttp3", match[1]!, relFile, lineNo);
+          }
+        }
+      } else if (line.includes("from") || line.includes("import") || line.includes("require")) {
         IMPORT_SPECIFIER_RE.lastIndex = 0;
         for (const match of line.matchAll(IMPORT_SPECIFIER_RE)) {
           const specifier = match[1]!;
@@ -941,6 +1538,7 @@ export function auditExternalServices(root: string, options?: AuditExternalServi
         ENV_PATTERN_RE.lastIndex = 0;
         for (const match of line.matchAll(ENV_PATTERN_RE)) {
           const envName = match[1]!;
+          if (BASE_URL_ENV_RE.test(envName)) fileHasBaseUrlEnv.add(relFile);
           const service = inferServiceFromEnv(envName);
           if (service && service !== "app" && service !== "vite" && service !== "public" && service !== "node") {
             record({ kind: "env", service, value: envName, file: relFile, line: lineNo });
@@ -964,6 +1562,20 @@ export function auditExternalServices(root: string, options?: AuditExternalServi
 
   const covered = services.filter((s) => s.covered);
   const uncovered = services.filter((s) => !s.covered);
+  const coveredServiceSet = new Set(covered.map((s) => s.service));
+
+  const warnings: string[] = [];
+  for (const [relFile, clients] of [...fileHttpClients.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (fileHasBaseUrlEnv.has(relFile)) continue;
+    const referencedServices = fileServices.get(relFile);
+    const hasCoveredService = referencedServices
+      ? [...referencedServices].some((svc) => coveredServiceSet.has(svc))
+      : false;
+    if (hasCoveredService) continue;
+    warnings.push(
+      `${relFile}: imports generic HTTP client (${[...clients].sort().join(", ")}) without a *_BASE_URL env override or covered emulator manifest entry; ensure outbound calls route through emulators/manifest.json.`,
+    );
+  }
 
   return {
     ok: uncovered.length === 0,
@@ -973,6 +1585,8 @@ export function auditExternalServices(root: string, options?: AuditExternalServi
     services,
     covered,
     uncovered,
+    httpClients,
+    warnings,
   };
 }
 

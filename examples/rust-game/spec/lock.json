@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "specs": {
+    "spec/grid.md": {
+      "@document": [
+        "7deee83e1d9f"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / Coordinates and cardinal directions": [
+        "c37ef6dd3cc8",
+        "3671622d2b47"
+      ],
+      "Domain / The board is 7×7 with fixed start, key and vault tiles": [
+        "ee898a0234d2",
+        "5644ee2e4a3a",
+        "f5210bb7f770"
+      ],
+      "Domain / Bounds, walls, spike traps, key and vault predicates": [
+        "43f80c4b2a9b",
+        "227183c9d8c8",
+        "04fa74008114"
+      ],
+      "Domain / Stepping and Manhattan adjacency": [
+        "e3b0c44298fc",
+        "12f2f4e15832",
+        "f5210bb7f770"
+      ]
+    },
+    "spec/game.md": {
+      "@document": [
+        "0dfd620de540"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / Roles, phases, items, guardians and effects": [
+        "13119772f75e",
+        "d11ac7fc2d7f",
+        "f5210bb7f770"
+      ],
+      "Domain / Constants and initial dungeon state": [
+        "ab7e00a3b63a",
+        "fd27a0a64134",
+        "739421d7a030"
+      ],
+      "Domain / What the simulator tries": [
+        "e3b0c44298fc",
+        "cc4adae86a5f",
+        "81367ec28c63"
+      ],
+      "Domain / Guardian pursuit and enemy turn resolution": [
+        "819947ab0b1d",
+        "2480d9c25fec",
+        "2850c4b94b90"
+      ],
+      "## Story: Explore the dungeon and survive traps and guardians": [
+        "95baf5a8e039"
+      ],
+      "Story: Explore the dungeon and survive traps and guardians / A player moves one passable, unoccupied tile per turn and triggers spike traps": [
+        "0629ef74f10f",
+        "a75791715c4d",
+        "5884348097d6"
+      ],
+      "Story: Explore the dungeon and survive traps and guardians / The player is always in bounds and never on a wall": [
+        "e3b0c44298fc",
+        "cb445bc3fadd",
+        "98bbc77edd6a"
+      ],
+      "Story: Explore the dungeon and survive traps and guardians / Health stays within bounds and Lost holds if and only if health is zero": [
+        "e3b0c44298fc",
+        "0f5d87676560",
+        "4abb4fcf4266"
+      ],
+      "Story: Explore the dungeon and survive traps and guardians / Every living guardian stays on a distinct passable tile away from the player": [
+        "e3b0c44298fc",
+        "b999c5f90fd5",
+        "98bbc77edd6a"
+      ],
+      "Story: Explore the dungeon and survive traps and guardians / A player can fall in combat or on traps": [
+        "e3b0c44298fc",
+        "9080624d4228",
+        "81367ec28c63"
+      ],
+      "## Story: Fight guardians, gather supplies and heal": [
+        "9443bd3c7f36"
+      ],
+      "Story: Fight guardians, gather supplies and heal / Attacking strikes an adjacent guardian and rewards slaying it": [
+        "96449f399f1e",
+        "caa2c0d863a9",
+        "5884348097d6"
+      ],
+      "Story: Fight guardians, gather supplies and heal / Picking up collects items on the player's current tile": [
+        "e3b0c44298fc",
+        "354197f8d8e3",
+        "5884348097d6"
+      ],
+      "Story: Fight guardians, gather supplies and heal / Drinking a potion heals up to max HP and consumes one potion": [
+        "e3b0c44298fc",
+        "69be93bb6876",
+        "5884348097d6"
+      ],
+      "Story: Fight guardians, gather supplies and heal / Inventory counters, score and turn stay non-negative and bounded": [
+        "e3b0c44298fc",
+        "5d6094db9aa9",
+        "4abb4fcf4266"
+      ],
+      "Story: Fight guardians, gather supplies and heal / The key can be collected and a guardian can be slain": [
+        "e3b0c44298fc",
+        "3a60c8511f03",
+        "4abb4fcf4266"
+      ],
+      "## Story: Unlock the vault to win and submit a leaderboard score": [
+        "88f94eb14572"
+      ],
+      "Story: Unlock the vault to win and submit a leaderboard score / Unlocking the vault requires standing on the vault tile with at least one key": [
+        "e3b0c44298fc",
+        "14d0e9be39af",
+        "98bbc77edd6a"
+      ],
+      "Story: Unlock the vault to win and submit a leaderboard score / Victory always requires a key, the vault tile and positive health": [
+        "e3b0c44298fc",
+        "da301e79017a",
+        "98bbc77edd6a"
+      ],
+      "Story: Unlock the vault to win and submit a leaderboard score / Winning scores can be submitted once using a secret leaderboard token": [
+        "5a986a14c63f",
+        "d9720afbddc6",
+        "81367ec28c63"
+      ],
+      "Story: Unlock the vault to win and submit a leaderboard score / A score is submitted only after winning": [
+        "e3b0c44298fc",
+        "5c0ccf668f39",
+        "81367ec28c63"
+      ],
+      "Story: Unlock the vault to win and submit a leaderboard score / Victory and leaderboard submission are reachable": [
+        "e3b0c44298fc",
+        "68ea9473ceb4",
+        "81367ec28c63"
+      ],
+      "## Story: Reset the run as admin and preserve turn monotonicity": [
+        "3c7e7c2fdc1e"
+      ],
+      "Story: Reset the run as admin and preserve turn monotonicity / Only an admin may reset the dungeon to its initial state": [
+        "e3b0c44298fc",
+        "9c4bd030c401",
+        "4abb4fcf4266"
+      ],
+      "Story: Reset the run as admin and preserve turn monotonicity / Turns never move backward during play and terminal runs stay frozen until reset": [
+        "e3b0c44298fc",
+        "aba4231a90cf",
+        "81367ec28c63"
+      ],
+      "## Story: Control and observe the dungeon over HTTP": [
+        "bcb8154abe27"
+      ],
+      "Story: Control and observe the dungeon over HTTP / Reading the dungeon state is open to all roles": [
+        "e3b0c44298fc",
+        "e43396cca3a8",
+        "e5a159acca1d"
+      ],
+      "Story: Control and observe the dungeon over HTTP / Gameplay actions are exposed as POST routes admitted for the Player role": [
+        "e3b0c44298fc",
+        "9fa0e9fe99e2",
+        "f58029daa952"
+      ],
+      "Story: Control and observe the dungeon over HTTP / Resetting the dungeon is exposed as a POST route admitted only for Admin": [
+        "e3b0c44298fc",
+        "74722887f0d5",
+        "f58029daa952"
+      ]
+    },
+    "spec/index.md": {
+      "@document": [
+        "3e243fe2b309"
+      ]
+    }
+  },
+  "contracts": {},
+  "unproved": {}
+}

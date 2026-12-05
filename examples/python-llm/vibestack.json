@@ -1,0 +1,21 @@
+{
+  "defaults": {
+    "lang": "python",
+    "faces": {
+      "hypothesis": true
+    }
+  },
+  "drivers": {
+    "model": "PYTHONPATH=.:src uv run --no-sync python tests/drivers/model.py",
+    "chat": "PYTHONPATH=.:src uv run --no-sync python tests/drivers/chat.py"
+  },
+  "explore": {
+    "command": "PYTHONPATH=.:src uv run --no-sync python -m mini_llm.server --port 0",
+    "page": "src/mini_llm/web/index.html",
+    "spec": "tests/bombadil.ts"
+  },
+  "studio": {
+    "dev": "PYTHONPATH=.:src uv run --no-sync python -m mini_llm.server --port 8000",
+    "check": "PYTHONPATH=.:src uv run --no-sync pytest"
+  }
+}

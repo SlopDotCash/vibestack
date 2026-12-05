@@ -11,7 +11,7 @@ import { activePeerCount, bin, exec, startAttached, writeWhole } from "./run.ts"
 
 type GenerationLayout = { kind: "ordinary" | "proof-directory"; owners: [string, string | null][]; dirs: string[] } | { kind: "invalid" };
 const inProofDirectory = (file: string) => file.includes(".proof.dfy/");
-const ledgerInput = /^!(?:(?:apps|packages)\/\*\/)?spec\/lock\.json$/;
+const ledgerInput = /^!(?:[A-Za-z0-9][A-Za-z0-9._-]*\/\*\/)?spec\/lock\.json$/;
 
 const VALUE_FLAGS = new Set([
   "--api", "--cache", "--cache-dir", "--concurrency", "--cpuprofile", "--cwd",
@@ -305,7 +305,7 @@ async function generationConfig(root: string, args: string[], env: NodeJS.Proces
   return { path: projectedPath, index, count: separate ? 2 : option ? 1 : 0 };
 }
 
-const legacyProofInput = /^!(spec|(?:apps|packages)\/\*\/spec)\/\*\*\/\*\.proof\.dfy$/;
+const legacyProofInput = /^!(spec|[A-Za-z0-9][A-Za-z0-9._-]*\/\*\/spec)\/\*\*\/\*\.proof\.dfy$/;
 
 function turboOption(args: readonly string[], name: string): { index: number; count: number; value?: string } | undefined {
   const index = args.findLastIndex((arg) => arg === name || arg.startsWith(`${name}=`));

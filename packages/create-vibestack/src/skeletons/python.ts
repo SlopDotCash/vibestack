@@ -1,0 +1,209 @@
+import type { ScaffoldPlan } from "../plan.ts";
+import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, json, toIdent, writeFiles } from "./shared.ts";
+
+export function buildPythonPyproject(projectName: string): string {
+  return `[project]
+name = "${projectName}"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.10",
+  "fastapi>=0.115.0",
+  "uvicorn>=0.34.0",
+  "httpx>=0.28.0",
+  "textual>=1.0.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0",
+  "hypothesis>=6.122.0",
+  "pyright>=1.1.390",
+  "ruff>=0.9.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"tests/drivers/**" = ["E402"]
+
+[tool.pyright]
+include = ["src", "tests", "gen"]
+typeCheckingMode = "strict"
+extraPaths = [".", "src"]
+`;
+}
+
+export function buildPythonCounterInit(): string {
+  return `from .service import CounterService\n\n__all__ = ["CounterService"]\n`;
+}
+
+export function buildPythonCounterService(): string {
+  return `# spec/counter/index.md, "Story: Count up"
+from __future__ import annotations
+
+import sys
+
+from gen.counter import Counter, Event_increment, Event_reset
+from gen.counter_machine import Err, Machine, MachineError, Ok, Result
+
+
+class CounterService:
+    def __init__(self) -> None:
+        self._machine = Machine()
+
+    def state(self) -> Counter:
+        current: Counter = self._machine.get()
+        return current
+
+    def increment(self, amount: int) -> Result[Counter, MachineError]:
+        res = self._machine.send(Event_increment(amount=amount))
+        if isinstance(res, Err):
+            return res
+        return Ok(self.state())
+
+    def reset(self) -> Result[Counter, MachineError]:
+        res = self._machine.send(Event_reset())
+        if isinstance(res, Err):
+            return res
+        return Ok(self.state())
+
+    def receive(self, raw: object) -> Result[Counter, MachineError]:
+        res = self._machine.receive(raw)
+        if isinstance(res, Err):
+            return res
+        return Ok(self.state())
+
+
+def main() -> None:
+    service = CounterService()
+    res = service.increment(1)
+    if isinstance(res, Ok):
+        sys.stdout.write(f"value={res.value.value}\\n")
+
+
+if __name__ == "__main__":
+    main()
+`;
+}
+
+export function buildPythonCounterTest(pkgName: string): string {
+  return `# spec/counter/index.md, "Story: Count up"
+from __future__ import annotations
+
+from gen.counter_machine import Err, Ok
+from ${pkgName} import CounterService
+
+
+def test_increment_and_reset() -> None:
+    service = CounterService()
+    s1 = service.increment(2)
+    assert isinstance(s1, Ok)
+    assert s1.value.value == 2
+    s2 = service.reset()
+    assert isinstance(s2, Ok)
+    assert s2.value.value == 0
+
+
+def test_refuses_invalid_increment_and_zero_reset() -> None:
+    service = CounterService()
+    assert isinstance(service.increment(0), Err)
+    assert isinstance(service.reset(), Err)
+`;
+}
+
+export function buildPythonCounterDriver(pkgName: string): string {
+  return `# spec/counter/index.md, "Story: Count up"
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+from typing import Any
+
+_ROOT = Path(__file__).resolve().parents[2]
+for _entry in (str(_ROOT), str(_ROOT / "src")):
+    if _entry not in sys.path:
+        sys.path.insert(0, _entry)
+
+from gen._conformance import Outcome, run_driver
+from gen.counter_machine import Ok
+from ${pkgName} import CounterService
+
+
+class CounterDriver:
+    def __init__(self) -> None:
+        self._entities: dict[str, CounterService] = {}
+
+    def _entity(self, key: str) -> CounterService:
+        service = self._entities.get(key)
+        if service is None:
+            service = CounterService()
+            self._entities[key] = service
+        return service
+
+    def reset(self, keys: list[str] | None = None) -> Any:
+        self._entities.clear()
+        first = keys[0] if keys else "default"
+        return self._entity(first).state()
+
+    def dispatch(self, key: str, event: dict[str, Any], by: Any = None) -> Outcome:
+        _ = by
+        res = self._entity(key).receive(event)
+        return "accepted" if isinstance(res, Ok) else "refused"
+
+    def receive(self, key: str, raw: Any, by: Any = None) -> Outcome:
+        _ = by
+        res = self._entity(key).receive(raw)
+        return "accepted" if isinstance(res, Ok) else "refused"
+
+    def observe(self, key: str) -> Any:
+        return self._entity(key).state()
+
+
+if __name__ == "__main__":
+    run_driver(CounterDriver())
+`;
+}
+
+export function scaffoldPython(plan: ScaffoldPlan): void {
+  const pkgName = toIdent(plan.projectName);
+
+  writeFiles(plan.targetDir, {
+    ".gitignore": `.venv/\n__pycache__/\n.pytest_cache/\n.ruff_cache/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
+    "pyproject.toml": buildPythonPyproject(plan.projectName),
+    "vibestack.json": json({
+      defaults: { lang: "python" },
+      spec: {
+        owners: {
+          counter: {
+            dir: ".",
+            lang: "python",
+            faces: { hypothesis: true },
+            drivers: {
+              counter: "uv run python tests/drivers/counter.py",
+            },
+          },
+        },
+      },
+      studio: {
+        dev: `uv run python -m ${pkgName}.service`,
+      },
+    }),
+    "spec/index.md": COUNTER_SPEC_INDEX_MD,
+    "spec/counter/index.md": COUNTER_SPEC_MD,
+    [`src/${pkgName}/__init__.py`]: buildPythonCounterInit(),
+    [`src/${pkgName}/service.py`]: buildPythonCounterService(),
+    "tests/test_counter.py": buildPythonCounterTest(pkgName),
+    "tests/drivers/counter.py": buildPythonCounterDriver(pkgName),
+    "README.md": `# ${plan.projectName}\n\nPure Python Vibestack project using \`uv\`, Pydantic v2, FastAPI, Textual, Pyright, Ruff, Hypothesis, and pytest (zero \`package.json\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
+  });
+}

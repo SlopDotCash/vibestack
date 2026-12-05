@@ -40,11 +40,22 @@ tests and recorded traces. Their messages say what to do.
 
 ## The stack
 
-Node 26 and pnpm; the spec and the code `gen/` derives from it; VibeLang on
-Effect 4 for effects; React with Vite for every interface; Tailwind CSS v4 on
-the project's design tokens; Alchemy v2 on Cloudflare; Vitest. The lint refuses
-other state, UI and test libraries; `pnpm exec vibestack doctor` other package
-managers, task runners, deploy tools and older Tailwind or Alchemy.
+The default scaffold uses Node 26 and pnpm, the spec and the code `gen/`
+derives from it, VibeLang on Effect 4 for effects, React with Vite for the
+interface, Tailwind CSS v4 on the project's design tokens, Alchemy v2 on
+Cloudflare, and Vitest. The lint refuses other state, UI and test libraries.
+`pnpm exec vibestack doctor` detects other package managers, task runners,
+deploy tools, and older Tailwind or Alchemy.
+
+An owner that declares a different language or runtime in `vibestack.json`
+uses that target's toolchain. TypeScript owners use the generated Effect
+adapter or plain store. Rust owners use Cargo, split strict Clippy, and
+nextest or Cargo tests. Python owners use uv, strict Pyright and Ruff, and
+pytest. Solidity uses Foundry. Solana uses Codama and checks IDL parity.
+Native shells use Capacitor, Tauri, or UniFFI. The same spec defines the
+machine and rules for each target. See [SPEC.md](SPEC.md#one-spec-tree) for
+configuration and the reference projects under
+[examples/](README.md#repository).
 
 ## Writing code
 
@@ -80,4 +91,7 @@ for parallel work, and [`benchmark-checklist`](.agents/skills/benchmark-checklis
 before measuring performance. The commands and Studio are in vibestack's
 [README.md](README.md#commands) (`node_modules/vibestack/README.md` in a
 project); the vibestack repository's own tools, tests and CI in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](CONTRIBUTING.md). Polyglot projects can configure Studio's
+`dev`, `build`, and `check` commands under `vibestack.json#studio`.
+`vibestack device --capacitor|--tauri|--uniffi` runs device tooling locally
+([README.md, Commands](README.md#commands)).

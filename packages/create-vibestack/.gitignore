@@ -1,4 +1,5 @@
 dist/
 template/
+targets/
 .cache/
 node_modules/

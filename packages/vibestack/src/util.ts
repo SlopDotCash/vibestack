@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
-import { isExcludedSpecPath, loadConfig, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
+import { isExcludedSpecPath, loadConfig, OWNER_MANIFEST_FILES, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
 import { escapeRegex, formatStamp, writeWhole } from "./run.ts";
 import { currentCheckMemo, evaluatorIdentity, invalidateCheckInputs, lasting } from "./installed.ts";
 import { heading, type Spec } from "./parse.ts";
@@ -482,15 +482,24 @@ function specOwnerPathsFrom(declared: Readonly<Record<string, string>>, name: st
   const claimed = new Set<string>();
   let match: string | undefined;
   for (const [area, dir] of entries) {
-    claimed.add(dir);
+    if (dir) claimed.add(dir);
     if (area === name) match = dir;
   }
-  return match ? [match] : conventional.filter((dir) => !claimed.has(dir));
+  if (match !== undefined) return match ? [match] : [];
+  return conventional.filter((dir) => !claimed.has(dir));
 }
 
 /** The directories a spec area may map to: an entry in `vibestack.json` `spec.owners` or `package.json` `specOwners`, or conventional `apps/<name>` and `packages/<name>`. */
 export function specOwnerPaths(root: string, name: string): string[] {
   return specOwnerPathsFrom(loadConfig(root).spec.owners, name);
+}
+
+function isOwnerDir(root: string, dir: string, specDir: string, isDeclared: boolean, exists: (file: string) => boolean): boolean {
+  const full = path.join(root, dir);
+  if (!exists(full) || !fs.statSync(full, { throwIfNoEntry: false })?.isDirectory()) return false;
+  if (exists(path.join(full, specDir))) return false;
+  if (isDeclared) return true;
+  return OWNER_MANIFEST_FILES.some((file) => exists(path.join(full, file)));
 }
 
 function ownerFrom(root: string, spec: string, specConfig: ResolvedVibestackConfig["spec"], observe?: (file: string) => void): string | undefined {
@@ -504,31 +513,88 @@ function ownerFrom(root: string, spec: string, specConfig: ResolvedVibestackConf
   observe?.(path.join(root, "package.json"));
   observe?.(path.join(root, "vibestack.json"));
   const exists = observe ? (file: string) => { observe(file); return fs.existsSync(file); } : fs.existsSync;
-  return specOwnerPathsFrom(specConfig.owners, name).find((dir) => exists(path.join(root, dir, "package.json")) && !exists(path.join(root, dir, specConfig.dir)));
+  const isDeclared = Object.hasOwn(specConfig.owners, name);
+  return specOwnerPathsFrom(specConfig.owners, name).find((dir) => isOwnerDir(root, dir, specConfig.dir, isDeclared, exists));
 }
 
 /**
- * The workspace package a spec belongs to by name, as a path from the root: `<specDir>/<name>/…` is `apps/<name>` or
- * `packages/<name>`, if that is a package with no `<specDir>/` of its own. The root's check generates into its `gen/` and
- * checks its code (SPEC.md, "One spec tree").
+ * The workspace package a spec belongs to by name, as a path from the root: `<specDir>/<name>/…` is a declared owner
+ * or conventional `apps/<name>` / `packages/<name>`, if that directory has no `<specDir>/` of its own. The root's check
+ * generates into its `gen/` and checks its code (SPEC.md, "One spec tree").
  */
 export function owner(root: string, spec: string, observe?: (file: string) => void): string | undefined {
   return ownerFrom(root, spec, loadConfig(root).spec, observe);
 }
 /**
  * The directories whose code a check reads, each as the prefix of a path from the root: "" for the root's own
- * `src/` and `test/`, then `apps/app/` for each package that owns a directory of the spec tree.
+ * `src/` and `test/`, then `<dir>/` for each package that owns a directory of the spec tree.
  */
 export const codeDirs = (root: string): string[] => {
   const { spec: specConfig } = loadConfig(root);
   const specRoot = path.join(root, specConfig.dir);
-  return ["", ...!fs.existsSync(specRoot) ? []
-    : [...new Set(fs.readdirSync(specRoot)
+  const discovered = !fs.existsSync(specRoot)
+    ? []
+    : fs.readdirSync(specRoot)
       .filter((name) => !isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig))
-      .flatMap((name) => ownerFrom(root, `${specConfig.dir}/${name}/`, specConfig) ?? []))].sort().map((dir) => `${dir}/`)];
+      .flatMap((name) => ownerFrom(root, `${specConfig.dir}/${name}/`, specConfig) ?? []);
+  const declared = Object.values(specConfig.ownerConfigs)
+    .map((cfg) => cfg.dir)
+    .filter((dir) => dir !== "" && isOwnerDir(root, dir, specConfig.dir, true, fs.existsSync));
+  return ["", ...[...new Set([...discovered, ...declared])].sort().map((dir) => `${dir}/`)];
 };
-/** Which of `codeDirs` a path from the root is in: the root holds no `apps/` or `packages/` code of its own. */
-export const codeDirOf = (file: string): string => file.match(/^(?:(?:apps|packages)\/[^/]+\/)?/)![0];
+/** Parse a TOML string array value (e.g. `members = [...]`) under a matching `[section]`. */
+export function parseTomlStringArray(content: string, sectionHeaderRe: RegExp, keyName: string): string[] {
+  const lines = content.split(/\r?\n/);
+  let inSection = false;
+  let collecting = false;
+  let buffer = "";
+  const results: string[] = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    if (line.startsWith("[")) {
+      if (collecting) break;
+      inSection = sectionHeaderRe.test(line);
+      continue;
+    }
+    if (!inSection) continue;
+    if (!collecting) {
+      const m = new RegExp(`^${keyName}\\s*=\\s*(.*)$`).exec(line);
+      if (!m) continue;
+      collecting = true;
+      buffer = m[1]!;
+    } else {
+      buffer += ` ${line}`;
+    }
+    if (collecting && buffer.includes("]")) {
+      const slice = buffer.slice(0, buffer.indexOf("]") + 1);
+      for (const strMatch of slice.matchAll(/["']([^"']+)["']/g)) {
+        const val = strMatch[1]!.trim().replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
+        if (val) results.push(val);
+      }
+      collecting = false;
+      buffer = "";
+    }
+  }
+  return results;
+}
+
+/** Which of `codeDirs` a path from the root is in. */
+export function codeDirOf(file: string, rootOrDirs?: string | readonly string[]): string {
+  const normalized = file.replaceAll("\\", "/").replace(/^\.\//, "");
+  if (rootOrDirs !== undefined) {
+    const dirs = typeof rootOrDirs === "string" ? codeDirs(rootOrDirs) : rootOrDirs;
+    let best = "";
+    for (const dir of dirs) {
+      if (!dir) continue;
+      const prefix = dir.endsWith("/") ? dir : `${dir}/`;
+      if (normalized.startsWith(prefix) && prefix.length > best.length) best = prefix;
+    }
+    return best;
+  }
+  return normalized.match(/^(?:(?:apps|packages)\/[^/]+\/)?/)![0];
+}
 
 /** A file with `//@` under a `src/` the check reads; `file` is its path from the root (`src/x.ts`, `apps/app/src/x.ts`). */
 export interface SrcFile { file: string; code: string; ts: boolean }
@@ -1120,7 +1186,7 @@ export function missingCitations(specs: Spec[], found: Citation[]): string[] {
 export const danglingCitations = (root: string, specs: Spec[], dir = ""): string[] => missingCitations(specs, citations(root, [dir]));
 
 /** A directory no stage reads in a package: build output, dependencies, saved explorations and hidden directories. */
-export const UNREAD = /^(node_modules|dist|build|out|coverage|storybook-static|__traces__|__screenshots__|\..*)$/;
+export const UNREAD = /^(node_modules|dist|build|out|coverage|storybook-static|__traces__|__screenshots__|target|__pycache__|cache|broadcast|\..*)$/;
 
 /**
  * A package's files under `dir` that `keep` accepts, as paths from it: not gen/, build output, dependencies, hidden
@@ -1130,6 +1196,13 @@ export const UNREAD = /^(node_modules|dist|build|out|coverage|storybook-static|_
 export function packageFiles(root: string, keep: (file: string) => boolean,
   { dir = "", fixtures = false, enters = () => true }: { dir?: string; fixtures?: boolean; enters?: (dir: string) => boolean } = {}): string[] {
   const out: string[] = [];
+  let declaredOwners: Set<string> | undefined;
+  if (fs.existsSync(path.join(root, "vibestack.json")) || fs.existsSync(path.join(root, "package.json"))) {
+    try {
+      const owners = Object.values(loadConfig(root).spec.owners).filter(Boolean);
+      if (owners.length) declaredOwners = new Set(owners);
+    } catch { /* ignore invalid config during raw file walks */ }
+  }
   const walk = (current: string) => {
     for (const e of fs.readdirSync(path.join(root, current), { withFileTypes: true })) {
       const rel = current ? `${current}/${e.name}` : e.name;
@@ -1139,7 +1212,8 @@ export function packageFiles(root: string, keep: (file: string) => boolean,
         continue;
       }
       if (!e.isDirectory() || UNREAD.test(e.name)) continue;
-      const nested = fs.existsSync(path.join(root, rel, "package.json"));
+      if (rel === "gen") continue;
+      const nested = Boolean(declaredOwners?.has(rel)) || OWNER_MANIFEST_FILES.some((file) => fs.existsSync(path.join(root, rel, file)));
       const skip = nested && (e.name === "gen" || !fixtures || !/(?:^|\/)test\//.test(rel));
       if (!skip && enters(rel)) walk(rel);
     }
@@ -1147,7 +1221,8 @@ export function packageFiles(root: string, keep: (file: string) => boolean,
   walk(dir);
   return out.sort();
 }
-export const packageCode = (root: string) => packageFiles(root, (file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file) && !SIDECAR.test(file));
+export const CODE_EXT = /\.(?:[cm]?[jt]sx?|vibex?|rs|py|sol|swift|kt)$/;
+export const packageCode = (root: string) => packageFiles(root, (file) => CODE_EXT.test(file) && !SIDECAR.test(file));
 
 export function findGitTopLevel(root: string): string | undefined {
   let dir: string;
@@ -1280,8 +1355,17 @@ export function dependencyFiles(root: string, keep: (file: string) => boolean): 
   return [...reached].sort();
 }
 
-/** A test of a package: test/**\/*.test.*, but not a driver, which the traces stage runs. */
-export const isTestFile = (file: string) => /^test\/(?!drivers\/).*\.test\.[^/.]+$/.test(file);
+const TEST_FILE_PATTERNS = [
+  /^test\/(?!drivers\/).*\.test\.[^/.]+$/,
+  /^tests\/.*\.rs$/,
+  /^tests?\/(?:.*\/)?(?:test_[^/]+\.py|[^/]+_test\.py)$/,
+  /^test\/.*\.t\.sol$/,
+  /^Tests\/.*Tests\.swift$/,
+  /^src\/test\/.*Test\.kt$/,
+] as const;
+
+/** A test of a package across supported targets, excluding conformance drivers. */
+export const isTestFile = (file: string) => TEST_FILE_PATTERNS.some((pattern) => pattern.test(file));
 
 /** Where a package keeps its drivers, the traces they replay and the counterexamples the simulator found (SPEC.md, "Conformance"). */
 export const TRACES = "test/traces", DRIVERS = "test/drivers", COUNTEREXAMPLES = "test/counterexamples";
@@ -1374,4 +1458,43 @@ export function packageManager(root: string): { name: string; lock?: string } {
   }
   memo?.packageManagers.set(resolved, result);
   return result;
+}
+
+/** Read `[package] name` from a Cargo.toml file, normalized to Rust's underscore crate identifier. */
+export function readCargoPackageName(cargoTomlPath: string): string | undefined {
+  if (!fs.existsSync(cargoTomlPath)) return undefined;
+  try {
+    const text = fs.readFileSync(cargoTomlPath, "utf8");
+    let inPkg = false;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.replace(/#.*$/, "").trim();
+      if (!line) continue;
+      if (line.startsWith("[")) {
+        inPkg = /^\[package\]$/i.test(line);
+        continue;
+      }
+      if (!inPkg) continue;
+      const match = /^name\s*=\s*["']([^"']+)["']/.exec(line);
+      if (match) return match[1]!.trim().replaceAll("-", "_");
+    }
+  } catch { /* ignore unreadable Cargo.toml */ }
+  return undefined;
+}
+
+/** Scan Python `def test_*` functions with 1-based start and end line spans. */
+export function scanPythonTestDefs(lines: readonly string[]): { name: string; startLine: number; endLine: number }[] {
+  const spans: { name: string; startLine: number; endLine: number }[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = /^(\s*)(?:async\s+)?def\s+(test_[A-Za-z0-9_]*)\s*\(/.exec(lines[i]!);
+    if (!match) continue;
+    const baseIndent = match[1]!.length;
+    let endLine = lines.length;
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const raw = lines[j]!;
+      if (!raw.trim() || raw.trim().startsWith("#")) continue;
+      if (raw.length - raw.trimStart().length <= baseIndent) { endLine = j; break; }
+    }
+    spans.push({ name: match[2]!, startLine: i + 1, endLine });
+  }
+  return spans;
 }
