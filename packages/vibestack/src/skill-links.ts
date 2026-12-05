@@ -120,6 +120,11 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
       if (!availableDirectory(parent, warn)) continue;
       const destination = path.join(parent, "skills");
       if (fs.lstatSync(destination, { throwIfNoEntry: false })?.isDirectory()) {
+        for (const entry of fs.readdirSync(destination, { withFileTypes: true })) {
+          const link = path.join(destination, entry.name);
+          const target = entry.isSymbolicLink() ? path.resolve(destination, fs.readlinkSync(link)) : undefined;
+          if (target && path.dirname(target) === canonical && !fs.existsSync(target)) fs.unlinkSync(link);
+        }
         for (const name of skills) ensureLink(path.join(canonical, name), path.join(destination, name), "dir");
       } else ensureLink(canonical, destination, "dir");
       if (agent === ".claude" && fs.existsSync(settingsPath)) ensureLink(settingsPath, path.join(parent, "settings.json"), "file");
@@ -174,6 +179,10 @@ const OUR_LINES = [`# ${HOOK_MARKER}`, POST_CHECKOUT_LINE];
 const POST_CHECKOUT = `#!/bin/sh\n${OUR_LINES.join("\n")}\n`;
 
 const sessionStartCommand = (host: AgentHost) => throughLauncher(`worktrees hook session-start --host ${host}`);
+/** The guard every tool call passes first (guard.ts): it refuses edits to what the tools own and new Markdown documents, and asks before `accept unproved`. */
+const PRE_TOOL_COMMAND = throughLauncher("worktrees hook pre-tool");
+/** The tools whose calls the guard sees, in Claude Code's and Factory Droid's names. */
+const GUARDED_TOOLS = "Edit|Write|MultiEdit|NotebookEdit|Create|Bash|Execute";
 
 /**
  * The launcher: any `vibestack` command through this clone's Node and Vibestack. A hook's call does nothing where that
@@ -204,13 +213,14 @@ const commandHook = (command: string) => ({ hooks: [{ type: "command", command, 
  * (none for the file's top level), the event that holds the hook list, and one entry.
  */
 const AGENT_HOOKS = {
-  claude: { file: ".agents/claude-settings.json", group: "hooks", event: "SessionStart", entry: commandHook },
-  codex: { file: ".codex/hooks.json", group: "hooks", event: "SessionStart", entry: commandHook },
-  antigravity: { file: ".agents/hooks.json", group: "vibestack-worktrees", event: "SessionStart", entry: (command: string) => ({ type: "command", command }) },
-  cursor: { file: ".cursor/hooks.json", group: "hooks", event: "sessionStart", entry: (command: string) => ({ command }) },
-  gemini: { file: ".gemini/settings.json", group: "hooks", event: "SessionStart", entry: (command: string) => ({ hooks: [{ type: "command", command, timeout: 30_000 }] }) },
-  droid: { file: ".factory/hooks.json", group: undefined, event: "SessionStart", entry: commandHook },
+  claude: { file: ".agents/claude-settings.json", group: "hooks", event: "SessionStart", entry: commandHook, guarded: true },
+  codex: { file: ".codex/hooks.json", group: "hooks", event: "SessionStart", entry: commandHook, guarded: false },
+  antigravity: { file: ".agents/hooks.json", group: "vibestack-worktrees", event: "SessionStart", entry: (command: string) => ({ type: "command", command }), guarded: false },
+  cursor: { file: ".cursor/hooks.json", group: "hooks", event: "sessionStart", entry: (command: string) => ({ command }), guarded: false },
+  gemini: { file: ".gemini/settings.json", group: "hooks", event: "SessionStart", entry: (command: string) => ({ hooks: [{ type: "command", command, timeout: 30_000 }] }), guarded: false },
+  droid: { file: ".factory/hooks.json", group: undefined, event: "SessionStart", entry: commandHook, guarded: true },
 } as const;
+const preToolHook = () => ({ matcher: GUARDED_TOOLS, hooks: [{ type: "command", command: PRE_TOOL_COMMAND, timeout: 10 }] });
 export type AgentHost = keyof typeof AGENT_HOOKS;
 export const AGENT_HOSTS = Object.keys(AGENT_HOOKS) as AgentHost[];
 
@@ -238,12 +248,12 @@ function placeOurHook(items: unknown[], fresh: Record<string, unknown> | undefin
     if (isOurHook(item)) return once(fresh);
     if (!isObject(item) || !Array.isArray(item.hooks) || !item.hooks.some(isOurHook)) return [item];
     const hooks = item.hooks.flatMap((hook) => isOurHook(hook) ? once(inner) : [hook]);
-    return hooks.length ? [{ ...item, hooks }] : [];
+    return hooks.length ? [{ ...item, ...(fresh && "matcher" in fresh ? { matcher: fresh.matcher } : {}), hooks }] : [];
   });
   return placed ? kept : [...kept, fresh];
 }
 
-/** Put Vibestack's SessionStart entry in, or with `remove` take it out of, each agent's hook file; the files changed. */
+/** Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook file, or with `remove` take them out; the files changed. */
 function editAgentHooks(project: string, warn: (message: string) => void, remove: boolean): string[] {
   const changed: string[] = [];
   for (const host of AGENT_HOSTS) {
@@ -259,9 +269,17 @@ function editAgentHooks(project: string, warn: (message: string) => void, remove
       continue;
     }
     const before = JSON.stringify(json);
-    const kept = placeOurHook((holder[event] ?? []) as unknown[], remove ? undefined : entry(sessionStartCommand(host)));
-    if (kept.length) holder[event] = kept;
-    else delete holder[event];
+    const events: [string, Record<string, unknown>][] = [[event, entry(sessionStartCommand(host))]];
+    if (AGENT_HOOKS[host].guarded) events.push(["PreToolUse", preToolHook()]);
+    if (events.some(([name]) => !(holder[name] === undefined || Array.isArray(holder[name])))) {
+      warn(`Preserved ${file}. Expected a list at each of ${events.map(([name]) => name).join(", ")}, so its hooks are not set.`);
+      continue;
+    }
+    for (const [name, fresh] of events) {
+      const kept = placeOurHook((holder[name] ?? []) as unknown[], remove ? undefined : fresh);
+      if (kept.length) holder[name] = kept;
+      else delete holder[name];
+    }
     if (group !== undefined && Object.keys(holder).length) json[group] = holder;
     else if (group !== undefined) delete json[group];
     if (text !== undefined && JSON.stringify(json) === before) continue;

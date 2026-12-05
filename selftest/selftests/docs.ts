@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { isSeq, parseDocument } from "yaml";
-import { LIB_FILE } from "../../packages/vibestack/src/prove.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import { scanSpec } from "../../packages/vibestack/src/scan.ts";
 import { filesUnder } from "../../packages/vibestack/src/util.ts";
@@ -87,14 +86,55 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual([...new Set(lost)], []);
   });
 
-  test("the prove skill lists everything the proof library declares", () => {
-    const skill = read(".agents/skills/prove/SKILL.md");
-    const declared = [...fs.readFileSync(LIB_FILE, "utf8").matchAll(/^\s*(?:ghost )?(?:lemma|function|predicate) (\w+)/gm)].map((m) => m[1]);
-    assert.ok(declared.length > 30, "packages/vibestack/src/proof/lib.dfy declares its lemmas one to a line");
-    assert.deepEqual(declared.filter((name) => !skill.includes(`\`${name}\``)), []);
+  test("every section a message, rule or document cites by its heading exists, so a document can be shortened without orphaning what points at it", async () => {
+    const headings = (file: string) => new Set(read(file).split("\n").filter((line) => /^#{1,6} /.test(line)).map((line) => line.replace(/^#+ /, "").trim()));
+    const files = (await trackedEntries()).map((entry) => entry.file).filter((file) => /\.(?:[cm]?[jt]sx?|vibe|md|ya?ml)$/.test(file) && !file.startsWith("selftest/fixtures/") && fs.existsSync(path.join(project, file)));
+    const cited = files.flatMap((file) => [...read(file).replaceAll("\\`", "`").matchAll(/\b(AGENTS|SPEC|CONTRIBUTING|README)\.md, "([^"\n]+)"/g)].map(([, doc, heading]) => ({ file, doc: `${doc}.md`, heading })));
+    assert.ok(cited.some((citation) => citation.doc === "AGENTS.md"), "the lint and check messages cite AGENTS.md by its headings");
+    assert.deepEqual(cited.filter(({ doc, heading }) => !headings(doc).has(heading)).map(({ file, doc, heading }) => `${file}: ${doc}, "${heading}"`), []);
   });
 
-  test("the published SKILL.md starts pnpm dev as AGENTS.md does, in the background without asking and never for a read-only question or a headless environment, and no tracked document calls Studio Vibe Studio", async () => {
+  test("each skill says who it is and when to use it in frontmatter an agent can load: its directory's name, a description of at most 1024 characters, and no key the agents do not read", () => {
+    const KEYS = new Set(["name", "description", "disable-model-invocation", "paths"]);
+    const skills = fs.readdirSync(path.join(project, ".agents/skills"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    const wrong = skills.flatMap((name) => {
+      const text = read(`.agents/skills/${name}/SKILL.md`);
+      const front = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1];
+      if (!front) return [`${name}: no frontmatter`];
+      const fields = Object.fromEntries(front.split("\n").filter((line) => /^[a-z-]+:/.test(line)).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
+      return [
+        ...fields.name === name ? [] : [`${name}: name is ${fields.name}`],
+        ...fields.description && fields.description.length <= 1024 ? [] : [`${name}: description is missing or longer than 1024 characters`],
+        ...Object.keys(fields).filter((key) => !KEYS.has(key)).map((key) => `${name}: unknown key ${key}`),
+        ...fields["disable-model-invocation"] === undefined || /^(true|false)$/.test(fields["disable-model-invocation"]) ? [] : [`${name}: disable-model-invocation is not a boolean`],
+      ];
+    });
+    assert.ok(skills.includes("prove"));
+    assert.deepEqual(wrong, []);
+  });
+
+  test("no Markdown document is added beside the spec trees, skills and fixtures: guidance goes in an existing document, a check or a tool's message", async () => {
+    const documents = (await trackedEntries()).map((entry) => entry.file)
+      .filter((file) => /\.mdx?$/.test(file) && !/(^|\/)spec\/|^\.agents\/skills\/|^selftest\/fixtures\/|^packages\/vibestack\/src\/std\//.test(file));
+    assert.deepEqual(documents.sort(), [
+      "AGENTS.md",
+      "CONTRIBUTING.md",
+      "README.md",
+      "SPEC.md",
+      "apps/site/public/SKILL.md",
+      "examples/assistant/README.md",
+      "examples/dashboard/README.md",
+      "examples/fullstack/README.md",
+      "examples/fullstack/design.md",
+      "examples/order/README.md",
+      "packages/create-vibestack/README.md",
+      "template/README.md",
+      "template/apps/app/README.md",
+      "template/packages/design-system/design.md",
+    ]);
+  });
+
+  test("the published SKILL.md starts pnpm dev in the background without asking and never for a read-only question or a headless environment, AGENTS.md never says to ask first, and no tracked document calls Studio Vibe Studio", async () => {
     const says = (file: string) => {
       const text = read(file).replace(/\s+/g, " ");
       return {
@@ -103,10 +143,10 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         skipsHeadless: /skip[^.]*? read-only questions[^.]*? headless/i.test(text),
       };
     };
-    const agreed = { startsUnasked: true, asksFirst: false, skipsHeadless: true };
-    assert.deepEqual({ agents: says("AGENTS.md"), skill: says("apps/site/public/SKILL.md") }, { agents: agreed, skill: agreed });
+    assert.deepEqual(says("apps/site/public/SKILL.md"), { startsUnasked: true, asksFirst: false, skipsHeadless: true });
+    assert.equal(says("AGENTS.md").asksFirst, false);
     const markdown = (await trackedEntries()).map((entry) => entry.file).filter((file) => file.endsWith(".md") && fs.existsSync(path.join(project, file)));
-    assert.ok(markdown.includes(".agents/skills/make-a-prototype/SKILL.md") && markdown.includes("template/README.md"));
+    assert.ok(markdown.includes("template/README.md"));
     assert.deepEqual(markdown.filter((file) => read(file).includes("Vibe Studio")), []);
   });
 

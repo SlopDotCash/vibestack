@@ -351,6 +351,10 @@ export function explored(status: number, stdout: string, stderr: string, replay:
   const lines = `${stdout}\n${stderr}`.replace(COLOUR, "").split("\n");
   const actions = lines.filter((l) => /^\d\d:\d\d\.\d{3} /.test(l));
   const tail = lines.filter((l) => l.trim()).slice(-40).join("\n");
+  const overlay = actions.filter((l) => /content: "[^"]*node_modules\/[^"]*:\d+:\d+"\)$/.test(l)).length;
+  if (!replay && overlay > 0 && overlay * 2 >= actions.length) {
+    return { kind: "failed", why: "the page showed a build error, not the app: Bombadil clicked through the stack in Vite's error overlay. Run the app's dev script and open it to read the error; in a fresh checkout, build the workspace packages it imports first (`pnpm build`)", output: tail };
+  }
   if (status === 0 && (replay || actions.length)) return { kind: "held", actions: actions.length };
   if (status === 0) return { kind: "failed", why: "Bombadil took no action: Chrome took the whole time to start, or the page never settled between actions", output: tail };
   const properties = lines.flatMap((l) => l.match(/^(\S+) was violated:$/)?.slice(1) ?? []);
@@ -525,10 +529,10 @@ async function served<T>(root: string, script: string, checking: string, explore
       void app.closed.then(() => { clearTimeout(timer); signal?.removeEventListener("abort", stopWait); resolve(undefined); });
     });
     if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
-    if (!origin) return onFailed({ kind: "failed", why: `\`${command}\` printed no http://localhost address ${error ? `(${error.message})` : app.child.exitCode === null ? `within ${SAYS_WHERE_WITHIN / 1000} s` : "before it ended"}`, output: said.join("\n") });
+    if (!origin) return onFailed({ kind: "failed", why: `\`${command}\` printed no http://localhost address ${error ? `(${error.message})` : app.child.exitCode === null ? `within ${SAYS_WHERE_WITHIN / 1000} s` : "before it ended"}: make it serve the page and print where`, output: said.join("\n") });
     const answered = await answering(origin, app.closed, signal);
     if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
-    if (!answered) return onFailed({ kind: "failed", why: `\`${command}\` printed ${origin}, and nothing answered there ${app.child.exitCode === null ? `within ${ANSWERS_WITHIN / 1000} s` : "before it ended"}`, output: said.join("\n") });
+    if (!answered) return onFailed({ kind: "failed", why: `\`${command}\` printed ${origin}, and nothing answered there ${app.child.exitCode === null ? `within ${ANSWERS_WITHIN / 1000} s` : "before it ended"}: serve the page at the address the script prints, and print it once it listens`, output: said.join("\n") });
     return await explore(answered);
   } finally {
     signal?.removeEventListener("abort", onAbort);

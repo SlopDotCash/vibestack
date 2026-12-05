@@ -22,6 +22,9 @@ _apalache-out/
 .cache/
 .alchemy/
 .wrangler/
+.env
+.env.*
+!.env.example
 .worktrees/
 /.worktrees.json*
 generated/

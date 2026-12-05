@@ -43,7 +43,7 @@ import { explore, explored, pageInputs } from "../packages/vibestack/src/explore
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
-import { checkAlchemy, installQuintEvaluator } from "../packages/vibestack/src/doctor.ts";
+import { checkAlchemy, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
@@ -361,7 +361,7 @@ function eachCheckA() {
     for (const found of [unserved, studioOnly]) assert.deepEqual(found.map(([ok, stage, summary]) => [ok, stage, summary]), [[false, "explore", "index.html is a page, and package.json has no start or dev script that serves it: add one that prints the address it serves at"]]);
     assert.deepEqual(silent.map(([ok, stage]) => [ok, stage]), [[false, "explore"]]);
     assert.match(silent[0][2], /`pnpm run start` printed no http:\/\/localhost address before it ended/);
-    assert.deepEqual(unanswered.map(([ok, stage, summary]) => [ok, stage, summary]), [[false, "explore", "index.html: `pnpm run start` printed http://localhost:1/, and nothing answered there before it ended"]]);
+    assert.deepEqual(unanswered.map(([ok, stage, summary]) => [ok, stage, summary]), [[false, "explore", "index.html: `pnpm run start` printed http://localhost:1/, and nothing answered there before it ended: serve the page at the address the script prints, and print it once it listens"]]);
     const root = scratch({ "package.json": manifest({ start: "node server.js" }), "server.js": server, "index.html": page('<script>throw new Error("broken on load")</script>') });
     const saved = path.join(root, "test/__traces__/bombadil");
     const broken = await explore(root, remember);
@@ -596,6 +596,8 @@ pure def finish(entry: Entry): Entry = match entry {
     assert.match((explored(1, "", "Error: failed to locate chromium/chrome executable", true) as { why: string }).why, /^Bombadil found no Chromium/);
     assert.match((explored(1, "Test stopped after the browser stalled!", "", false) as { why: string }).why, /^the browser stalled/);
     assert.deepEqual(explored(1, "", "Error: reproduction and original test diverged!", true).kind, "diverged");
+    const overlay = ['00:00.000 Clicking <a> (x: 848.1, y: 269.8, content: "/w/node_modules/.pnpm/enhanced-resolve@5.27.0/node_modules/enhanced-resolve/lib/Resolver.js:1128:6")', "00:01.064 Reloading page", "Error: no actions available"].join("\n");
+    assert.match((explored(1, overlay, "", false) as { why: string }).why, /^the page showed a build error, not the app/);
     for (const output of ["Error: browser disconnected", "Test stopped after the browser stalled!", "Error: could not read trace"]) {
       assert.equal(explored(1, "", output, true).kind, "failed");
     }
@@ -6375,6 +6377,7 @@ pure def left(a: int, b: int): int = a % b`);
   test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
     assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
     assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
+    assert.deepEqual([".env", ".env.*", "!.env.example"].map((entry) => GITIGNORE_ENTRIES.includes(entry) && read(".gitignore", path.join(project, "template")).split("\n").includes(entry)), [true, true, true], "secrets in .env files stay out of git, in every project and the template");
 
     const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });
     assert.equal(devStage.kind, "dev");
@@ -6598,6 +6601,34 @@ pure def left(a: int, b: int): int = a % b`);
 
     const plainRoot = scratch({ "package.json": '{"name":"plain","private":true}\n' });
     assert.equal(checkAlchemy(plainRoot, {}), undefined);
+    assert.deepEqual([
+      otherPackageManager(plainRoot),
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"pnpm@10.24.0"}\n', "pnpm-lock.yaml": "" })),
+      otherPackageManager(scratch({ "package.json": "{}\n", "package-lock.json": "{}" }))?.split(":")[0],
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"yarn@4.0.0"}\n' }))?.split(":")[0],
+    ], [undefined, undefined, "package-lock.json is another package manager's lock file", "package.json names yarn@4.0.0 as its packageManager"], "doctor fails on a second package manager");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\ncatalog:\n  tailwindcss: ^3.4.0\n  alchemy: 2.0.0-beta.85\nonlyBuiltDependencies:\n  - esbuild\n",
+      "package.json": '{"devDependencies":{"turbo":"^2.0.0","nx":"^20.0.0"},"scripts":{"ship":"wrangler deploy","check":"spec check"}}\n',
+      "apps/web/package.json": '{"dependencies":{"tailwindcss":"catalog:","alchemy":"catalog:","react":"^19.0.0"},"devDependencies":{"jest":"^30.0.0","@nx/vite":"^20.0.0"}}\n',
+    })), [
+      "package.json depends on nx: Turborepo runs the tasks",
+      "package.json script ship deploys without Alchemy",
+      "apps/web/package.json depends on jest: Vitest runs the tests",
+      "apps/web/package.json depends on @nx/vite: Turborepo runs the tasks",
+      "apps/web/package.json depends on tailwindcss ^3.4.0: the stack uses version 4",
+    ], "doctor names each dependency that replaces a part of the stack, and an older major version of one, through the catalog");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": "catalog:\n# styling\n  tailwindcss: ^3.4.0\ncatalogs:\n  next:\n    tailwindcss: ^4.1.0\n    alchemy: '1.9.0'\n",
+      "apps/old/package.json": '{"dependencies":{"tailwindcss":"catalog:"}}\n',
+      "apps/new/package.json": '{"dependencies":{"tailwindcss":"catalog:next","alchemy":"catalog:next"}}\n',
+      "apps/loose/package.json": '{"dependencies":{"tailwindcss":"^3 || ^4","alchemy":"https://pkg.pr.new/alchemy@1a2b3c4"},"devDependencies":{"tailwindcss":">=3.4"}}\n',
+    })).sort(), [
+      "apps/new/package.json depends on alchemy 1.9.0: the stack uses version 2",
+      "apps/old/package.json depends on tailwindcss ^3.4.0: the stack uses version 4",
+    ], "a named catalog is read as itself, a comment does not end a catalog, and a range that allows the stack's version passes");
+    assert.deepEqual(stackProblems(project), [], "the repository itself keeps the stack");
+    assert.deepEqual(stackProblems(path.join(project, "template")), [], "and so does the template");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
@@ -6813,6 +6844,8 @@ function eachCheck() {
     fs.unlinkSync(path.join(root, ".cursor/skills"));
     fs.mkdirSync(conflict, { recursive: true });
     fs.writeFileSync(path.join(conflict, "SKILL.md"), "My Cursor skill\n");
+    fs.symlinkSync("../../.agents/skills/retired", path.join(root, ".cursor/skills/retired"), "dir");
+    fs.symlinkSync("../../elsewhere/mine", path.join(root, ".cursor/skills/mine"), "dir");
     const redirected = path.join(root, ".t3");
     fs.unlinkSync(path.join(redirected, "skills"));
     fs.rmdirSync(redirected);
@@ -6821,6 +6854,7 @@ function eachCheck() {
     assert.ok(diagnostics.includes(conflict));
     assert.ok(diagnostics.includes(redirected));
     assert.equal(fs.readFileSync(path.join(conflict, "SKILL.md"), "utf8"), "My Cursor skill\n");
+    assert.deepEqual(fs.readdirSync(path.join(root, ".cursor/skills")).sort(), ["mine", "project"], "a link to a skill that is gone is removed; a link of the user's own stays");
     assert.equal(read(".agents/skills/project/SKILL.md", root), "Project skill\n");
     assert.deepEqual(fs.readdirSync(home).filter((name) => name === "skills" || name === ".agents" || harnessSkillPaths.some((alias) => name === alias.split("/")[0])), [".agents"]);
     assert.equal(read(".agents/skills/personal/SKILL.md", home), "Personal skill\n");
@@ -6833,7 +6867,7 @@ function eachCheck() {
     const claude = path.join(root, "CLAUDE.md");
     const expected = `mine\n\n<!-- vibestack:start -->\n${read("AGENTS.md").trim()}\n<!-- vibestack:end -->\n`;
     assert.equal(fs.readFileSync(agents, "utf8"), expected);
-    const typeReference = ".agents/skills/typescript-best-practices/references/typereferences.md";
+    const typeReference = ".agents/skills/benchmark-checklist/SKILL.md";
     assert.ok(expected.includes(`](${typeReference})`));
     assert.equal(read(typeReference, root), read(typeReference));
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts, {
@@ -6876,31 +6910,30 @@ function eachCheck() {
     assert.equal(fs.readFileSync(claude, "utf8"), "My existing instructions.\n\n@AGENTS.md\n");
     assert.equal(fs.readFileSync(agents, "utf8"), expected);
     assert.deepEqual(init(root), []);
-    fs.writeFileSync(path.join(root, ".agents/skills/sync/SKILL.md"), "My sync instructions.\n");
-    const design = path.join(root, ".agents/skills/design");
-    fs.writeFileSync(path.join(design, "SKILL.md"), "My design instructions.\n");
+    fs.writeFileSync(path.join(root, ".agents/skills/prove/SKILL.md"), "My prove instructions.\n");
+    const worktrees = path.join(root, ".agents/skills/worktrees");
+    fs.writeFileSync(path.join(worktrees, "SKILL.md"), "My worktrees instructions.\n");
     assert.deepEqual(init(root), []);
-    assert.equal(read(".agents/skills/sync/SKILL.md", root), "My sync instructions.\n");
-    assert.equal(read(".agents/skills/design/SKILL.md", root), "My design instructions.\n");
+    assert.equal(read(".agents/skills/prove/SKILL.md", root), "My prove instructions.\n");
+    assert.equal(read(".agents/skills/worktrees/SKILL.md", root), "My worktrees instructions.\n");
     fs.writeFileSync(path.join(root, typeReference), "My type reference.\n");
     assert.deepEqual(init(root), []);
     assert.equal(read(typeReference, root), "My type reference.\n");
-    const patterns = ".agents/skills/typescript-best-practices/references/patterns.md";
-    const prompt = ".agents/skills/architect/references/runner-prompt.md";
-    fs.writeFileSync(path.join(root, patterns), "My TypeScript examples.\n");
+    const patterns = ".agents/skills/alchemy/SKILL.md";
+    const prompt = ".agents/skills/remote/SKILL.md";
+    fs.writeFileSync(path.join(root, patterns), "My Alchemy notes.\n");
     fs.unlinkSync(path.join(root, prompt));
     assert.deepEqual(init(root), [prompt]);
-    assert.equal(read(".agents/skills/typescript-best-practices/references/patterns.md", root), "My TypeScript examples.\n");
-    assert.equal(read(".agents/skills/architect/references/runner-prompt.md", root), read(prompt));
+    assert.equal(read(patterns, root), "My Alchemy notes.\n");
+    assert.equal(read(prompt, root), read(prompt));
     const otherProject = scratch({});
-    const occupied = scratch({ [path.dirname(prompt)]: "My Architect references.\n" });
-    fs.mkdirSync(path.join(occupied, path.dirname(path.dirname(patterns))), { recursive: true });
+    const occupied = scratch({ [path.dirname(prompt)]: "My remote notes.\n" });
     fs.symlinkSync(otherProject, path.join(occupied, path.dirname(patterns)), "dir");
     init(occupied);
-    assert.equal(read(path.dirname(prompt), occupied), "My Architect references.\n");
+    assert.equal(read(path.dirname(prompt), occupied), "My remote notes.\n");
     assert.equal(fs.readlinkSync(path.join(occupied, path.dirname(patterns))), otherProject);
     assert.deepEqual(fs.readdirSync(otherProject), []);
-    assert.equal(read(".agents/skills/architect/SKILL.md", occupied), read(".agents/skills/architect/SKILL.md"));
+    assert.equal(read(".agents/skills/prove/SKILL.md", occupied), read(".agents/skills/prove/SKILL.md"));
     assert.deepEqual(init(occupied), []);
     for (const directory of [".agents", ".agents/skills", ".claude", ".claude/skills"]) {
       const redirected = scratch({});
@@ -6912,50 +6945,50 @@ function eachCheck() {
       assert.deepEqual(fs.readdirSync(otherProject), []);
     }
     const legacy = scratch({
-      ".claude/skills/sync/SKILL.md": "My existing sync instructions.\n",
-      ".claude/skills/sync/references/local.txt": "My bundled reference.\n",
+      ".claude/skills/prove/SKILL.md": "My existing prove instructions.\n",
+      ".claude/skills/prove/references/local.txt": "My bundled reference.\n",
       ".claude/skills/local/SKILL.md": "My local skill.\n",
       ".claude/skills/LICENSE.local": "My skill license.\n",
       ".claude/settings.json": "{}\n",
     });
     fs.mkdirSync(path.join(legacy, ".agents/skills"), { recursive: true });
-    fs.symlinkSync("../../.claude/skills/sync", path.join(legacy, ".agents/skills/sync"), "dir");
+    fs.symlinkSync("../../.claude/skills/prove", path.join(legacy, ".agents/skills/prove"), "dir");
     fs.mkdirSync(path.join(legacy, ".grok"));
     fs.symlinkSync("../.claude/skills", path.join(legacy, ".grok/skills"), "dir");
     init(legacy);
-    assert.ok(fs.lstatSync(path.join(legacy, ".agents/skills/sync")).isDirectory());
-    assert.equal(read(".agents/skills/sync/SKILL.md", legacy), "My existing sync instructions.\n");
-    assert.equal(read(".agents/skills/sync/references/local.txt", legacy), "My bundled reference.\n");
+    assert.ok(fs.lstatSync(path.join(legacy, ".agents/skills/prove")).isDirectory());
+    assert.equal(read(".agents/skills/prove/SKILL.md", legacy), "My existing prove instructions.\n");
+    assert.equal(read(".agents/skills/prove/references/local.txt", legacy), "My bundled reference.\n");
     assert.equal(read(".agents/skills/local/SKILL.md", legacy), "My local skill.\n");
     assert.equal(read(".agents/skills/LICENSE.local", legacy), "My skill license.\n");
     assert.equal(read(".claude/settings.json", legacy), "{}\n");
     for (const alias of harnessSkillPaths) assert.equal(fs.realpathSync(path.join(legacy, alias)), path.join(legacy, ".agents/skills"));
     assert.deepEqual(init(legacy), []);
     const conflicting = scratch({
-      ".agents/skills/sync/SKILL.md": "My canonical skill.\n",
-      ".claude/skills/sync/SKILL.md": "My legacy skill.\n",
-      ".claude/skills/sync/references/local.txt": "My legacy reference.\n",
+      ".agents/skills/prove/SKILL.md": "My canonical skill.\n",
+      ".claude/skills/prove/SKILL.md": "My legacy skill.\n",
+      ".claude/skills/prove/references/local.txt": "My legacy reference.\n",
     });
     const warnings: string[] = [];
     init(conflicting, (message) => warnings.push(message));
     assert.ok(warnings.some((message) => message.includes("Conflicting skill content")));
-    assert.equal(read(".agents/skills/sync/SKILL.md", conflicting), "My canonical skill.\n");
-    assert.equal(read(".claude/skills/sync/SKILL.md", conflicting), "My legacy skill.\n");
-    assert.equal(read(".agents/skills/sync/references/local.txt", conflicting), "My legacy reference.\n");
-    assert.equal(fs.realpathSync(path.join(conflicting, ".claude/skills/design")), path.join(conflicting, ".agents/skills/design"));
+    assert.equal(read(".agents/skills/prove/SKILL.md", conflicting), "My canonical skill.\n");
+    assert.equal(read(".claude/skills/prove/SKILL.md", conflicting), "My legacy skill.\n");
+    assert.equal(read(".agents/skills/prove/references/local.txt", conflicting), "My legacy reference.\n");
+    assert.equal(fs.realpathSync(path.join(conflicting, ".claude/skills/remote")), path.join(conflicting, ".agents/skills/remote"));
     assert.deepEqual(init(conflicting, () => {}), []);
-    fs.writeFileSync(path.join(conflicting, ".claude/skills/sync/SKILL.md"), "My canonical skill.\n");
+    fs.writeFileSync(path.join(conflicting, ".claude/skills/prove/SKILL.md"), "My canonical skill.\n");
     init(conflicting);
     assert.equal(fs.realpathSync(path.join(conflicting, ".claude/skills")), path.join(conflicting, ".agents/skills"));
     assert.deepEqual(init(conflicting), []);
     const interrupted = scratch({});
     fs.mkdirSync(path.join(interrupted, ".agents/skills"), { recursive: true });
     fs.mkdirSync(path.join(interrupted, ".claude"));
-    fs.symlinkSync("../../.claude/skills/sync", path.join(interrupted, ".agents/skills/sync"), "dir");
+    fs.symlinkSync("../../.claude/skills/prove", path.join(interrupted, ".agents/skills/prove"), "dir");
     fs.symlinkSync("../.agents/skills", path.join(interrupted, ".claude/skills"), "dir");
     init(interrupted);
-    assert.ok(fs.lstatSync(path.join(interrupted, ".agents/skills/sync")).isDirectory());
-    assert.equal(read(".agents/skills/sync/SKILL.md", interrupted), read(".agents/skills/sync/SKILL.md"));
+    assert.ok(fs.lstatSync(path.join(interrupted, ".agents/skills/prove")).isDirectory());
+    assert.equal(read(".agents/skills/prove/SKILL.md", interrupted), read(".agents/skills/prove/SKILL.md"));
     assert.equal(fs.realpathSync(path.join(interrupted, ".claude/skills")), path.join(interrupted, ".agents/skills"));
     assert.deepEqual(init(interrupted), []);
     const legacyRoot = scratch({ ".claude/skills/local/SKILL.md": "My local skill.\n" });
@@ -7057,7 +7090,7 @@ function eachCheck() {
     init(workspace);
     assert.equal(read("package.json", workspace), templatePkgBefore, "workspace root init leaves template package.json intact");
     assert.equal(json(workspace, "package.json").scripts.build, undefined, "workspace root init does not add a root vibelang build script");
-    for (const file of [".agents/skills/bug-review/SKILL.md", ".agents/skills/make-a-prototype/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md"]) {
+    for (const file of [".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/worktrees/SKILL.md"]) {
       assert.equal(read(file, workspace), read(file));
     }
     assert.deepEqual(init(workspace), []);
@@ -7162,7 +7195,7 @@ function eachCheck() {
       const scaffold = scratch({});
       const initialized = await runCli(path.join(installed, "dist/spec.js"), scaffold, "init");
       assert.equal(initialized.status, 0, initialized.stdout + initialized.stderr);
-      for (const file of [".agents/skills/LICENSE.pstack", ".agents/skills/bug-review/SKILL.md", ".agents/skills/make-a-prototype/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md", ".agents/skills/architect/references/runner-prompt.md", ".agents/skills/typescript-best-practices/references/patterns.md", ".agents/skills/typescript-best-practices/references/typereferences.md"]) {
+      for (const file of [".agents/skills/LICENSE.pstack", ".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/worktrees/SKILL.md"]) {
         assert.equal(read(file, scaffold), read(file));
       }
       for (const alias of harnessSkillPaths) assert.equal(fs.realpathSync(path.join(scaffold, alias)), path.join(scaffold, ".agents/skills"));
@@ -7179,7 +7212,7 @@ function eachCheck() {
       const createdInit = await runCli(path.join(installed, "dist/spec.js"), createdApp, "init", "--yes");
       assert.equal(createdInit.status, 0, createdInit.stdout + createdInit.stderr);
       assert.equal(read("package.json", createdApp), createdPkgBefore);
-      for (const file of [".agents/skills/bug-review/SKILL.md", ".agents/skills/make-a-prototype/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md"]) {
+      for (const file of [".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/worktrees/SKILL.md"]) {
         assert.equal(read(file, createdApp), read(file));
       }
       assert.ok(fs.existsSync(path.join(createdApp, "AGENTS.md")));
@@ -7766,8 +7799,141 @@ await win.close();
     assert.equal(read(".claude/settings.json", own), "{}\n");
   });
 
+  test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {
+    const { decide } = await import("../packages/vibestack/src/guard.ts");
+    const root = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "gen/app.ts": "", "apps/app/package.json": "{}", "apps/app/gen/app.ts": "", "apps/app/src/gen/emit.ts": "", "spec/lock.json": "{}", "spec/index.md": "", "README.md": "",
+      "apps/app/test/app.test.vibe": "", "apps/app/test/traces/reset.json": "{}", "apps/app/test/counterexamples/a.json": "{}", "apps/app/src/greeter.vibe": "" });
+    const verdict = (call: { tool?: string; filePath?: string; command?: string }) => decide({ tool: "Edit", cwd: root, ...call }).kind;
+    assert.deepEqual({
+      gen: verdict({ filePath: "apps/app/gen/app.ts" }),
+      rootGen: verdict({ filePath: path.join(root, "gen/app.ts") }),
+      sourceNamedGen: verdict({ filePath: "apps/app/src/gen/emit.ts" }),
+      lock: verdict({ tool: "Write", filePath: "spec/lock.json" }),
+      cache: verdict({ filePath: "apps/app/.spec-cache/x.json" }),
+      studio: verdict({ filePath: ".studio/serving.json" }),
+      lemmascript: verdict({ tool: "Write", filePath: "apps/app/lemmascript.json" }),
+      newDocument: verdict({ tool: "Write", filePath: "NOTES.md" }),
+      newSpec: verdict({ tool: "Write", filePath: "spec/app/reset.md" }),
+      newSkillReference: verdict({ tool: "Write", filePath: ".agents/skills/prove/references/x.md" }),
+      existingDocument: verdict({ tool: "Write", filePath: "README.md" }),
+      outsideTheProject: verdict({ tool: "Write", filePath: path.join(os.tmpdir(), "notes.md") }),
+      redirectToLock: verdict({ tool: "Bash", command: "echo {} > spec/lock.json" }),
+      sedInGen: verdict({ tool: "Bash", command: "sed -i '' s/a/b/ apps/app/gen/app.ts" }),
+      readGen: verdict({ tool: "Bash", command: "cat apps/app/gen/app.ts | tee /dev/null 2>&1" }),
+      unproved: verdict({ tool: "Bash", command: "pnpm exec vibestack accept unproved" }),
+      accept: verdict({ tool: "Bash", command: "pnpm accept" }),
+      deleteTest: verdict({ tool: "Bash", command: "git rm -q apps/app/test/app.test.vibe" }),
+      removeTests: verdict({ tool: "Bash", command: "pnpm lint && rm -rf apps/app/test" }),
+      deleteSource: verdict({ tool: "Bash", command: "rm apps/app/src/greeter.vibe" }),
+      deleteOutside: verdict({ tool: "Bash", command: `rm -rf ${path.join(os.tmpdir(), "x/test")}` }),
+      editTest: verdict({ filePath: "apps/app/test/app.test.vibe" }),
+      editTrace: verdict({ filePath: "apps/app/test/traces/reset.json" }),
+      newTrace: verdict({ tool: "Write", filePath: "apps/app/test/traces/new.json" }),
+      overwriteCounterexample: verdict({ tool: "Bash", command: "echo {} > apps/app/test/counterexamples/a.json" }),
+      deleteBombadil: verdict({ tool: "Bash", command: "rm -rf apps/app/test/__traces__/bombadil" }),
+      tmpWorktree: verdict({ tool: "Bash", command: "git worktree add -b fix /tmp/fix" }),
+      tmpdirWorktree: verdict({ tool: "Bash", command: 'git -C . worktree add "$TMPDIR/fix" HEAD' }),
+      ownWorktree: verdict({ tool: "Bash", command: "git worktree add -b fix .worktrees/fix && ls /tmp" }),
+      remoteGc: verdict({ tool: "Bash", command: "vibestack-remote gc --yes" }),
+      remoteList: verdict({ tool: "Bash", command: "vibestack-remote gc" }),
+      remoteSetup: verdict({ tool: "Bash", command: "pnpm exec vibestack remote setup" }),
+      commitMentions: verdict({ tool: "Bash", command: 'git commit -m "Ask before accept unproved and vibestack-remote destroy"' }),
+      heredocMentions: verdict({ tool: "Bash", command: "cat > notes.sh <<'EOF'\nrm -rf apps/app/test/app.test.vibe\nEOF\nls" }),
+      sedScript: verdict({ tool: "Bash", command: "sed -i 's/a/b/; s/c|d/e/' apps/app/gen/app.ts" }),
+      perlReads: verdict({ tool: "Bash", command: "perl -Mstrict -ne 'print' spec/lock.json" }),
+      cdThenDelete: verdict({ tool: "Bash", command: "cd apps/app/test && rm -rf traces" }),
+      cdAway: verdict({ tool: "Bash", command: `cd ${os.tmpdir()} && rm -rf test` }),
+      mktempWorktree: verdict({ tool: "Bash", command: 'git worktree add "$(mktemp -d)"' }),
+      configWorktree: verdict({ tool: "Bash", command: "git -c core.hooksPath=x worktree add /tmp/wt" }),
+      branchNamedTmp: verdict({ tool: "Bash", command: `git -C ${root} worktree add -b tmp .worktrees/tmp` }),
+      stdSpec: verdict({ tool: "Write", filePath: "packages/vibestack/src/std/queue.md" }),
+    }, {
+      gen: "deny", rootGen: "deny", sourceNamedGen: "allow", lock: "deny", cache: "deny", studio: "deny", lemmascript: "deny",
+      newDocument: "deny", newSpec: "allow", newSkillReference: "allow", existingDocument: "allow", outsideTheProject: "allow",
+      redirectToLock: "deny", sedInGen: "deny", readGen: "allow", unproved: "ask", accept: "allow",
+      deleteTest: "ask", removeTests: "ask", deleteSource: "allow", deleteOutside: "allow", editTest: "allow", editTrace: "ask", newTrace: "allow",
+      overwriteCounterexample: "ask", deleteBombadil: "ask", tmpWorktree: "deny", tmpdirWorktree: "deny", ownWorktree: "allow",
+      remoteGc: "ask", remoteList: "allow", remoteSetup: "ask",
+      commitMentions: "allow", heredocMentions: "allow", sedScript: "deny", perlReads: "allow", cdThenDelete: "ask", cdAway: "allow",
+      mktempWorktree: "deny", configWorktree: "deny", branchNamedTmp: "allow", stdSpec: "allow",
+    });
+    const hook = (payload: string) => spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "worktrees", "hook", "pre-tool"], { cwd: root, input: payload, encoding: "utf8" });
+    const refused = hook(JSON.stringify({ tool_name: "Edit", tool_input: { file_path: path.join(root, "apps/app/gen/app.ts") }, cwd: root }));
+    assert.deepEqual([refused.status, JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision], [0, "deny"], refused.stderr);
+    assert.deepEqual([hook("{}").stdout, hook("not json").stdout, hook("not json").status], ["", "", 0], "a payload it cannot read lets the call through");
+  });
+
   let sharedRepoEslint: Promise<ESLint> | undefined;
   const getRepoEslint = () => (sharedRepoEslint ??= import("eslint").then(({ ESLint }) => new ESLint({ cwd: project })));
+  test("the lint refuses, in a project's own tests, a snapshot, a screenshot, a mock of the project's own module and another runner, and anywhere a library the stack replaces", async () => {
+    const eslint = await getRepoEslint();
+    const found = async (file: string, lines: string[]) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => m.ruleId === "code/tests" || m.ruleId === "no-restricted-imports").map((m) => `${m.line} ${m.ruleId}`);
+    const probe = [
+      `import { expect, test, vi } from "vitest";`,
+      `import { run } from "node:test";`,
+      `vi.mock("../src/greeter.vibe");`,
+      `vi.mock("@effect/platform");`,
+      `vi.mock(import("../src/link.ts"));`,
+      `expect(run).toMatchSnapshot();`,
+      `expect(run).toMatchInlineSnapshot();`,
+      `expect(run).toEqual({ count: 0 });`,
+    ];
+    assert.deepEqual(await found("template/apps/app/test/app.browser.test.tsx", probe), ["2 code/tests", "3 code/tests", "5 code/tests", "6 code/tests", "7 code/tests"]);
+    assert.deepEqual(await found("template/apps/app/src/App.tsx", probe), [], "outside test/ the same lines are other rules' business");
+    assert.deepEqual(await found("template/apps/app/src/App.tsx", [
+      `import { h } from "preact";`,
+      `import { cloudflare } from "@cloudflare/vite-plugin";`,
+      `import { html } from "lit";`,
+      `import * as aws from "@pulumi/aws";`,
+      `import { literal } from "literally";`,
+    ]), ["1 no-restricted-imports", "2 no-restricted-imports", "3 no-restricted-imports", "4 no-restricted-imports"]);
+    const emulator = [`import { createEmulator } from "vibestack/emulate";`, `import { createRoot } from "react-dom/client";`];
+    assert.deepEqual({
+      app: await found("template/apps/app/src/App.tsx", emulator),
+      shell: await found("template/apps/app/src/greeter.vibe", emulator),
+      contract: await found("template/apps/app/src/link.contract.ts", emulator),
+      test: await found("template/apps/app/test/app.test.vibe", emulator),
+      cli: await found("template/packages/cli/src/commands/emulate.ts", emulator),
+    }, {
+      app: ["1 no-restricted-imports"],
+      shell: ["1 no-restricted-imports", "2 no-restricted-imports"],
+      contract: ["1 no-restricted-imports", "2 no-restricted-imports"],
+      test: ["2 no-restricted-imports"],
+      cli: [],
+    }, "an application's src/ never imports the emulators its tests and CLI use");
+    const secretsFound = async (file: string, lines: string[]) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => m.ruleId === "code/secrets").map((m) => m.line);
+    assert.deepEqual(await secretsFound("template/apps/app/src/link.ts", [
+      `export const a = import.meta.env.VITE_STRIPE_SECRET_KEY;`,
+      `export const b = import.meta.env.VITE_API_URL;`,
+      `export const c = process.env.SESSION_SECRET ?? "dev-secret";`,
+      `export const d = process.env.SESSION_SECRET ?? "";`,
+      `export const e = process.env.OLLAMA_API_KEY ?? "ollama";`,
+      `export const f = process.env.DB_PASSWORD || \`hunter2\`;`,
+      `export const { JWT_SECRET = "dev" } = process.env;`,
+      `export const g = process.env.PASSWORD_MIN_LENGTH ?? "8", h = import.meta.env.VITE_MAPS_API_KEY, i = import.meta.env["VITE_SIGNING_SECRET"];`,
+    ]), [1, 3, 6, 7, 8], "a secret named for the page, or given a known default, fails the lint; an empty default or a key that is not secret does not");
+    const hazardsFound = async (lines: string[]) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages
+      .filter((m) => m.ruleId === "code/hazards" || m.ruleId === "no-eval" || m.ruleId === "no-new-func").map((m) => `${m.line} ${m.ruleId}`);
+    assert.deepEqual(await hazardsFound([
+      `declare const db: { prepare(q: string): unknown; exec(q: string): unknown }; declare const storage: { sql: { exec(q: string, ...v: unknown[]): unknown } }; declare const frame: Window; declare const id: string, ids: string[], table: string;`,
+      `window.parent.postMessage({ id }, "*");`,
+      `frame.postMessage({ id }, "*");`,
+      `window.open("https://example.com", "_blank");`,
+      `export const popup = window.open("about:blank", "_blank");`,
+      `db.prepare(\`SELECT * FROM users WHERE id = \${id}\`);`,
+      `db.prepare(\`SELECT * FROM \${table} WHERE id IN (\${ids.map(() => "?").join(",")})\`);`,
+      `db.exec("DELETE FROM t WHERE id = '" + id + "'");`,
+      `storage.sql.exec(\`DELETE FROM t WHERE id = ?\`, id);`,
+      `export function later(): never { throw new Error("Not implemented yet"); }`,
+      `export const run = eval("1"), make = new Function("return 1");`,
+      `export const load = async () => (await import("vibestack/emulate")).runEmulateCommand;`,
+    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards"],
+      "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, a table name, a placeholder list and bound SQL do not");
+    assert.deepEqual((await eslint.lintText(`throw new Error("501 Not Implemented");`, { filePath: path.join(project, "template/apps/app/test/fake.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards"), [], "a test's fake may answer as a platform that has no such method");
+  });
+
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {
     const { ESLint } = await import("eslint");
     const eslint = await getRepoEslint();
@@ -8265,7 +8431,7 @@ await win.close();
     const specs = readSpecs(brownfield);
     assert.deepEqual(specs.map((s) => s.file), ["spec/index.md"], "excluded directories are skipped and prose links into them are allowed");
 
-    fs.writeFileSync(path.join(brownfield, ".agents/skills/sync/SKILL.md"), "Custom user edit\n");
+    fs.writeFileSync(path.join(brownfield, ".agents/skills/prove/SKILL.md"), "Custom user edit\n");
     fs.mkdirSync(path.join(brownfield, ".agents/skills/my-custom"), { recursive: true });
     fs.writeFileSync(path.join(brownfield, ".agents/skills/my-custom/SKILL.md"), "# User custom skill\n");
     fs.mkdirSync(path.join(brownfield, "node_modules"), { recursive: true });
@@ -8293,7 +8459,7 @@ await win.close();
     const chosenUpgrade = await runCli(cli, brownfield, "upgrade", "--dry-run", "--from", path.join(project, "packages/vibestack"));
     assert.equal(chosenUpgrade.status, 0, chosenUpgrade.stdout + chosenUpgrade.stderr);
     assert.doesNotMatch(chosenUpgrade.stderr, /signOff now defaults/, "a project that chose signOff is not told");
-    assert.equal(read(".agents/skills/sync/SKILL.md", brownfield), "Custom user edit\n");
+    assert.equal(read(".agents/skills/prove/SKILL.md", brownfield), "Custom user edit\n");
     assert.match(upgradeRes.stdout, /removed \(1\):.*\.agents\/skills\/obsolete-skill\/SKILL\.md/, upgradeRes.stdout);
     assert.doesNotMatch(upgradeRes.stdout, /my-custom/, "consumer custom skills are never treated as managed upstream assets");
 
