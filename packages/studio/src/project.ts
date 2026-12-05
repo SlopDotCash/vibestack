@@ -314,15 +314,6 @@ export const checkCommand = trusted(function checkCommand(root: string): string 
   return [shown, ...args.map((arg) => (path.isAbsolute(arg) ? path.relative(root, arg) : arg))].join(" ");
 }, [Error]);
 
-/** The sync skill, as a path from the project root: its own copy, or the nearest one above it. @throws {never} */
-export function skillPath(root: string): string {
-  for (let dir = root; ; dir = path.dirname(dir)) {
-    const file = path.join(dir, ".agents/skills/sync/SKILL.md");
-    if (fs.existsSync(file)) return path.relative(root, file);
-    if (dir === path.dirname(dir)) return ".agents/skills/sync/SKILL.md";
-  }
-}
-
 /**
  * The review ledger (`ledgerFile`) and Studio's state, as written: they belong to the tools, not the sync agent. Without
  * sign-off (`signOff`, read once before the sync) the checks the agent runs record the ledger, so it is not among them.

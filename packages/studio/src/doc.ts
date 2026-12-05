@@ -38,7 +38,7 @@ export interface Change {
   key: string;
   /** What happened to it: "renamed from …", "prose", "quint", "moved", … */
   what: string[];
-  /** What the agent must do about it, in the words of the sync skill. */
+  /** What the agent must do about it. */
   todo: string[];
 }
 export interface Manifest {
@@ -174,11 +174,11 @@ export function manifestOf(root: string, baseline: Record<string, string>, curre
 // --- the prompt ---------------------------------------------------------------------------------
 
 /** The sync request for an agent, at most `limit` characters; the whole manifest is in `.studio/manifest.json`. @throws {never} */
-export function promptFor(m: Manifest | undefined, { skill, check }: { skill: string; check: string }, limit = Infinity): string {
+export function promptFor(m: Manifest | undefined, { check }: { check: string }, limit = Infinity): string {
   const head = [
-    `Sync the specs: follow the sync skill in ${skill}, after reading AGENTS.md in full.`,
+    "Sync the specs, as AGENTS.md says: story to rules, rule to Quint, changed Quint to prose, counterexample to rule.",
     m ? "I published these changes from Vibestack Studio; the full manifest, with what each asks of you, is in .studio/manifest.json." : "",
-    `Run \`${check}\` until the only failures left are obligations you could not prove and the review items that wait on them or on a sign-off, then stop and report as the skill says. Do not run accept, and do not edit .studio/.`,
+    `Run \`${check}\` until the only failures left are obligations you could not prove and the review items that wait on them or on a sign-off, then stop and report which rules you added, changed or could not prove. Do not run accept, and do not edit .studio/.`,
   ].filter(Boolean).join("\n");
   if (!m) return head;
   const lines = [

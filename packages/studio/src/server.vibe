@@ -14,7 +14,7 @@ import { deviceView } from "./device.ts"
 import { promptFor } from "./doc.ts"
 import {
   PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, closePreview, closeTreeMeta, createServer, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
-  planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, simulateModule, skillPath, specCommand, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
+  planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, simulateModule, specCommand, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
 } from "./project.ts"
 import {
   PROTO_NOTES_MAX_BYTES, PrototypeError, listPrototypes, mutateProtoNotes, prototypeStamps, resolvePrototypeAsset,
@@ -433,7 +433,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
     // The specs; what is wrong if they cannot be read.
     const read: Pick<Snapshot, "manifest" | "specs" | "review" | "problem" | "graphs"> =
       effect { return { manifest: readManifest(root), ...readTree(tree) } } catch (e) => ({ problem: e.message, specs: [], review: [], graphs: {} })
-    const context = { skill: skillPath(root), check: checkCommand(root) }
+    const context = { check: checkCommand(root) }
     const prompt = promptFor(read.manifest, context)
     const deeplinkPrompt = prompt.length <= DEEPLINK_LIMIT ? prompt : promptFor(read.manifest, context, DEEPLINK_LIMIT)
     const shown = []
@@ -471,7 +471,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
     const agent = typeof name === "string" && Object.hasOwn(agents, name) ? agents[name] : undefined
     if (!agent) throw new Refused({ status: 400, message: `no agent ${String(name)}` })
     const check = checkCommand(root)
-    const prompt = promptFor(readManifest(root), { skill: skillPath(root), check })
+    const prompt = promptFor(readManifest(root), { check })
     const signOff = { signOff: signsOff(root) }
     const owned = ownedFiles(root, signOff)
     const command = agent.command({ root, check })
