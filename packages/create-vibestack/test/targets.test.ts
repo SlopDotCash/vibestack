@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { copyDirectory } from "../src/compose.ts";
 
 const cliPath = path.resolve(import.meta.dirname, "..", "dist", "cli.js");
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -163,6 +164,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(cargoToml).toContain("[workspace.lints.rust]");
     expect(cargoToml).toContain('unsafe_code = "forbid"');
     expect(cargoToml).toContain("[workspace.lints.clippy]");
+    expect(cargoToml).toContain('[profile.dev.package."*"]');
+    expect(cargoToml).toContain("debug = 0");
     expect(cargoToml).toContain('vs_spec_gen = { path = "gen" }');
     const libRs = fs.readFileSync(path.join(target, "src/lib.rs"), "utf8");
     const mainRs = fs.readFileSync(path.join(target, "src/main.rs"), "utf8");
@@ -236,6 +239,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const rustHybrid = path.join(cwd, "rust-web");
     const rustCargo = fs.readFileSync(path.join(rustHybrid, "apps/api/Cargo.toml"), "utf8");
     expect(rustCargo).toContain('members = ["gen"]');
+    expect(rustCargo).toContain('[profile.dev.package."*"]');
+    expect(rustCargo).toContain("debug = 0");
     expect(rustCargo).toContain('apps_api_gen = { path = "gen" }');
     expect(fs.readFileSync(path.join(rustHybrid, "apps/api/src/lib.rs"), "utf8")).toContain("#![forbid(unsafe_code)]");
     expect(fs.readFileSync(path.join(rustHybrid, "apps/api/src/lib.rs"), "utf8")).toContain("apps_api_gen::counter_machine");
@@ -353,21 +358,126 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(target, "packages/ui"))).toBe(false);
   }));
 
-  test("--target tauri and --target native-uniffi scaffold desktop and mobile native workspaces", () => withTempDir(async (cwd) => {
+  test("--target tauri and --target native-uniffi scaffold desktop and mobile native workspaces with forbid(unsafe_code), gen/ crates, strict lints, and JSONL v2 drivers", () => withTempDir(async (cwd) => {
     await runCli(["desk-app", "--target", "tauri", "--no-install"], cwd);
     const tauri = path.join(cwd, "desk-app");
-    expect(fs.existsSync(path.join(tauri, "crates/core/Cargo.toml"))).toBe(true);
+    const tauriRootCargo = fs.readFileSync(path.join(tauri, "Cargo.toml"), "utf8");
+    expect(tauriRootCargo).toContain('members = ["crates/core/gen", "crates/core", "src-tauri"]');
+    expect(tauriRootCargo).toContain("[workspace.lints.rust]");
+    expect(tauriRootCargo).toContain('unsafe_code = "forbid"');
+    expect(tauriRootCargo).toContain("[workspace.lints.clippy]");
+    expect(tauriRootCargo).toContain('[profile.dev.package."*"]');
+    expect(tauriRootCargo).toContain("debug = 0");
+    const tauriCoreCargo = fs.readFileSync(path.join(tauri, "crates/core/Cargo.toml"), "utf8");
+    expect(tauriCoreCargo).toContain('crates_core_gen = { path = "gen" }');
+    expect(tauriCoreCargo).toContain("workspace = true");
+    const tauriCoreLib = fs.readFileSync(path.join(tauri, "crates/core/src/lib.rs"), "utf8");
+    const tauriDriver = fs.readFileSync(path.join(tauri, "crates/core/src/bin/driver.rs"), "utf8");
+    const tauriLib = fs.readFileSync(path.join(tauri, "src-tauri/src/lib.rs"), "utf8");
+    const tauriMain = fs.readFileSync(path.join(tauri, "src-tauri/src/main.rs"), "utf8");
+    for (const src of [tauriCoreLib, tauriDriver, tauriLib, tauriMain]) {
+      expect(src).toContain("#![forbid(unsafe_code)]");
+      expect(src).not.toContain(".unwrap()");
+      expect(src).not.toContain(".expect(");
+    }
+    expect(tauriCoreLib).toContain("crates_core_gen::counter_machine");
+    expect(tauriCoreLib).not.toMatch(/pub struct Counter\s*\{/);
+    expect(tauriDriver).toContain("crates_core_gen::_conformance");
+    expect(tauriDriver).toContain("run_jsonl_v2");
+    expect(fs.existsSync(path.join(tauri, "crates/core/tests/counter.rs"))).toBe(true);
     expect(fs.existsSync(path.join(tauri, "src-tauri/tauri.conf.json"))).toBe(true);
     expect(fs.existsSync(path.join(tauri, "src-tauri/capabilities/default.json"))).toBe(true);
     expect(fs.existsSync(path.join(tauri, "apps/web/package.json"))).toBe(true);
+    expect(readJson(path.join(tauri, "vibestack.json"))).toMatchObject({
+      spec: {
+        owners: {
+          counter: {
+            dir: "crates/core",
+            lang: "rust",
+            drivers: { counter: "cargo run --quiet -p desk_app_core --bin driver" },
+          },
+        },
+      },
+    });
 
     await runCli(["mobile-core", "--target", "native-uniffi", "--no-install"], cwd);
     const native = path.join(cwd, "mobile-core");
     expect(fs.globSync("**/package.json", { cwd: native })).toEqual([]);
+    const nativeRootCargo = fs.readFileSync(path.join(native, "Cargo.toml"), "utf8");
+    expect(nativeRootCargo).toContain('members = ["crates/core/gen", "crates/core"]');
+    expect(nativeRootCargo).toContain("[workspace.lints.rust]");
+    expect(nativeRootCargo).toContain('unsafe_code = "forbid"');
+    expect(nativeRootCargo).toContain("[workspace.lints.clippy]");
+    expect(nativeRootCargo).toContain('[profile.dev.package."*"]');
+    expect(nativeRootCargo).toContain("debug = 0");
+    const nativeCoreCargo = fs.readFileSync(path.join(native, "crates/core/Cargo.toml"), "utf8");
+    expect(nativeCoreCargo).toContain('crates_core_gen = { path = "gen" }');
+    expect(nativeCoreCargo).toContain("workspace = true");
+    const nativeCoreLib = fs.readFileSync(path.join(native, "crates/core/src/lib.rs"), "utf8");
+    const nativeDriver = fs.readFileSync(path.join(native, "crates/core/src/bin/driver.rs"), "utf8");
+    const nativeBindgen = fs.readFileSync(path.join(native, "crates/core/src/bin/uniffi-bindgen.rs"), "utf8");
+    for (const src of [nativeCoreLib, nativeDriver, nativeBindgen]) {
+      expect(src).toContain("#![forbid(unsafe_code)]");
+      expect(src).not.toContain(".unwrap()");
+      expect(src).not.toContain(".expect(");
+    }
+    expect(nativeCoreLib).toContain("crates_core_gen::counter_machine");
+    expect(nativeCoreLib).not.toMatch(/pub struct Counter\s*\{/);
+    expect(nativeDriver).toContain("crates_core_gen::_conformance");
+    expect(nativeDriver).toContain("run_jsonl_v2");
+    expect(fs.existsSync(path.join(native, "crates/core/tests/counter.rs"))).toBe(true);
     expect(fs.existsSync(path.join(native, "uniffi.toml"))).toBe(true);
-    expect(fs.existsSync(path.join(native, "crates/core/src/bin/uniffi-bindgen.rs"))).toBe(true);
     expect(fs.existsSync(path.join(native, "ios/Package.swift"))).toBe(true);
     expect(fs.existsSync(path.join(native, "android/settings.gradle.kts"))).toBe(true);
+    expect(readJson(path.join(native, "vibestack.json"))).toMatchObject({
+      spec: {
+        owners: {
+          counter: {
+            dir: "crates/core",
+            lang: "rust",
+            faces: { uniffi: true },
+            drivers: { counter: "cargo run --quiet -p mobile_core_core --bin driver" },
+          },
+        },
+      },
+    });
+  }));
+
+  test("--example python-llm and --example rust-game scaffold non-Node examples without Node workflow files or build/cache dirs", () => withTempDir(async (cwd) => {
+    await runCli(["py-llm-demo", "--example", "python-llm", "--no-install"], cwd);
+    const pyDir = path.join(cwd, "py-llm-demo");
+    expect(fs.existsSync(path.join(pyDir, "pyproject.toml"))).toBe(true);
+    expect(fs.existsSync(path.join(pyDir, "vibestack.json"))).toBe(true);
+    expect(fs.existsSync(path.join(pyDir, "spec/index.md"))).toBe(true);
+    expect(fs.existsSync(path.join(pyDir, "package.json"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, ".github/workflows/check.yml"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, ".nvmrc"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, ".venv"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, "__pycache__"))).toBe(false);
+
+    await runCli(["rust-game-demo", "--example", "rust-game", "--no-install"], cwd);
+    const rustDir = path.join(cwd, "rust-game-demo");
+    expect(fs.existsSync(path.join(rustDir, "Cargo.toml"))).toBe(true);
+    expect(fs.existsSync(path.join(rustDir, "vibestack.json"))).toBe(true);
+    expect(fs.existsSync(path.join(rustDir, "spec/index.md"))).toBe(true);
+    expect(fs.existsSync(path.join(rustDir, "package.json"))).toBe(false);
+    expect(fs.existsSync(path.join(rustDir, ".github/workflows/check.yml"))).toBe(false);
+    expect(fs.existsSync(path.join(rustDir, ".nvmrc"))).toBe(false);
+    expect(fs.existsSync(path.join(rustDir, "target"))).toBe(false);
+
+    const src = path.join(cwd, "copy-src");
+    const dst = path.join(cwd, "copy-dst");
+    fs.mkdirSync(src, { recursive: true });
+    fs.writeFileSync(path.join(src, "vibestack.json"), "{}\n");
+    for (const excluded of ["target", ".venv", ".hypothesis", ".pytest_cache", ".ruff_cache", "__pycache__"]) {
+      fs.mkdirSync(path.join(src, excluded), { recursive: true });
+      fs.writeFileSync(path.join(src, excluded, "artifact"), "skip\n");
+    }
+    await copyDirectory(src, dst, { skipLockfile: true });
+    expect(fs.existsSync(path.join(dst, "vibestack.json"))).toBe(true);
+    for (const excluded of ["target", ".venv", ".hypothesis", ".pytest_cache", ".ruff_cache", "__pycache__"]) {
+      expect(fs.existsSync(path.join(dst, excluded))).toBe(false);
+    }
   }));
 
   test("every polyglot target emits a valid, cached .github/workflows/check.yml with concurrency and toolchain caches", () => withTempDir(async (cwd) => {

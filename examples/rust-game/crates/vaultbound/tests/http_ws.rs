@@ -6,9 +6,7 @@ use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use examples_rust_game_gen::game_kinds::{
-    ALL_ENDPOINTS, MOVE_ROUTE, READ_GAME_ROUTE, RESET_ROUTE,
-};
+use examples_rust_game_gen::game_kinds::{ALL_ENDPOINTS, MOVE_ROUTE, READ_GAME_ROUTE, RESET_ROUTE};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tower::ServiceExt;

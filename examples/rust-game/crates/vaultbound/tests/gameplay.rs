@@ -133,7 +133,8 @@ async fn win_run_unlocks_vault_and_submits_score_to_emulated_leaderboard()
     assert_eq!(receipt.total_entries, 1);
 
     // Duplicate score submission is refused by the spec guard.
-    let token2: SecretLeaderboardToken = serde_json::from_value(serde_json::json!("secret-lb-key"))?;
+    let token2: SecretLeaderboardToken =
+        serde_json::from_value(serde_json::json!("secret-lb-key"))?;
     let dup = engine.submit_score(&player, token2).await;
     assert!(matches!(dup, Err(AppError::Rejected)));
 

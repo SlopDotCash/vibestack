@@ -23,6 +23,12 @@ todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
+
 [package]
 name = "${options.packageName}"
 version = "0.1.0"
@@ -43,7 +49,7 @@ export function buildRustCounterLibRs(genCrateName: string): string {
 // spec/counter/index.md, "Story: Count up"
 
 use core::convert::Infallible;
-use ${genCrateName}::counter::Counter;
+pub use ${genCrateName}::counter::Counter;
 use ${genCrateName}::counter_machine::{Machine, MachineError};
 
 pub struct CounterService {

@@ -13,7 +13,10 @@ pub enum AppError {
     #[error("invalid sender role")]
     NotASender,
     #[error("forbidden for role {role}: {detail}")]
-    Forbidden { role: &'static str, detail: &'static str },
+    Forbidden {
+        role: &'static str,
+        detail: &'static str,
+    },
     #[error("bad request: {0}")]
     BadRequest(String),
     #[error("leaderboard egress failed: {0}")]
