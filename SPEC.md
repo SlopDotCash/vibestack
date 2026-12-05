@@ -679,7 +679,10 @@ under `src/`.
 
 - **Served by the package itself.** `check` runs its `start` script, or
   `dev` when that is not the studio, and explores the first
-  `http://localhost` or `127.0.0.1` address it prints.
+  `http://localhost` or `127.0.0.1` address it prints, once it answers over
+  HTTP. A `localhost` address is explored at whichever of `127.0.0.1` and
+  `[::1]` answers first, so another process on the same port does not take
+  the page's place.
 - **In Chromium.** Playwright's Chromium, or the browser `CHROME` names.
 - **For a fixed time, from no seed.** The fixed profile's seconds, Chrome's
   start included ([budgets](CONTRIBUTING.md#seeds-and-budgets)). The

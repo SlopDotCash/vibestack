@@ -1,6 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "globalPassThroughEnv": ["QUINT_HOME", "ALCHEMY_FAST_DISTILLED"],
+  "globalPassThroughEnv": ["QUINT_HOME", "ALCHEMY_FAST_DISTILLED", "CHROME"],
   "globalDependencies": [
     ".nvmrc",
     "pnpm-workspace.yaml",
@@ -8,7 +8,7 @@
   ],
   "tasks": {
     "gen": {
-      "inputs": ["$TURBO_DEFAULT$", "!spec/**/*.proof.dfy", "$TURBO_ROOT$/.cache/toolchain.json"],
+      "inputs": ["$TURBO_DEFAULT$", "!spec/**/*.proof.dfy", "$TURBO_ROOT$/.cache/toolchain-runtime.json"],
       "outputs": ["gen/**", "generated/**"]
     },
     "@repo/ui#gen": {
@@ -22,21 +22,21 @@
     },
     "typecheck": {
       "dependsOn": ["gen", "//#gen", "^build"],
-      "outputs": [".vibe/declarations/**", ".cache/tsbuildinfo/**"]
+      "outputs": [".vibe/declarations/**", ".cache/tsbuildinfo/**", ".cache/typecheck-result-*.json"]
     },
     "@repo/app#typecheck": {
       "dependsOn": ["gen", "//#gen", "^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/alchemy.run.ts"],
-      "outputs": [".vibe/declarations/**", ".cache/tsbuildinfo/**"]
+      "outputs": [".vibe/declarations/**", ".cache/tsbuildinfo/**", ".cache/typecheck-result-*.json"]
     },
     "test": {
       "dependsOn": ["gen", "//#gen", "^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain.json"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain-runtime.json"],
       "outputs": [".cache/test-result-*.json"]
     },
     "test:browser": {
       "dependsOn": ["gen", "//#gen", "^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain.json"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain-runtime.json"],
       "outputs": []
     },
     "test:deploy": {
@@ -56,17 +56,17 @@
     },
     "//#gen": {
       "env": ["!VITE_*"],
-      "inputs": ["spec/**", "!spec/lock.json", "!spec/**/*.proof.dfy", "apps/*/package.json", "apps/*/spec/**", "!apps/*/spec/lock.json", "packages/*/package.json", "packages/*/spec/**", "!packages/*/spec/lock.json", "package.json", ".cache/toolchain.json"],
+      "inputs": ["spec/**", "!spec/lock.json", "!spec/**/*.proof.dfy", "apps/*/package.json", "apps/*/spec/**", "!apps/*/spec/lock.json", "!apps/*/spec/**/*.proof.dfy", "packages/*/package.json", "packages/*/spec/**", "!packages/*/spec/lock.json", "!packages/*/spec/**/*.proof.dfy", "package.json", ".cache/toolchain-runtime.json"],
       "outputs": ["gen/**", "apps/*/gen/**", "packages/*/gen/**"]
     },
     "//#typecheck": {
       "dependsOn": ["//#gen"],
       "inputs": ["package.json", "tsconfig.json", "spec/**", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", "!**/*.{md,dfy,qnt}"],
-      "outputs": [".cache/tsbuildinfo/**"]
+      "outputs": [".cache/tsbuildinfo/**", ".cache/typecheck-result-*.json"]
     },
     "//#test": {
       "dependsOn": ["//#gen", "^build"],
-      "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", ".cache/toolchain.json"],
+      "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", ".cache/toolchain-runtime.json"],
       "outputs": [".cache/test-result-*.json"]
     },
     "//#check": {

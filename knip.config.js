@@ -64,6 +64,7 @@ export default {
         "src/spec.ts",
         "src/lsc-worker.ts",
         "src/conform-worker.ts",
+        "src/memory-preload.ts",
         "src/skill-links.ts",
         "src/design/cli.ts",
         "src/stories/cli.ts",
@@ -180,7 +181,8 @@ export default {
         "alchemy",
         "effect",
         "tailwindcss",
-        "vibestack"
+        "vibestack",
+        "wrangler"
       ]
     },
     "template/apps/*": {

@@ -29,75 +29,88 @@ env:
   ALCHEMY_FAST_DISTILLED: "1"
 
 jobs:
-  prepare:
-    name: build vibestack
+  verify:
+    name: verify all examples (workerd)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment: turbo-cache-read
+    outputs:
+      live: ${{ steps.deploy-mode.outputs.live }}
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
     steps:
       - uses: actions/checkout@v7
+      - id: deploy-mode
+        env:
+          CLOUDFLARE_WORKERS_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          ALCHEMY_LIVE_DEPLOY: ${{ vars.ALCHEMY_LIVE_DEPLOY || '' }}
+        run: |
+          if [[ -n "$CLOUDFLARE_WORKERS_API_TOKEN" || "$ALCHEMY_LIVE_DEPLOY" == "true" ]]; then
+            echo "live=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "live=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: ./.github/actions/setup
         with:
-          job: deploy-examples-prepare
+          job: deploy-examples-verify
           verification: "false"
           run-install: "false"
       - name: Install and build vibestack toolchain package once
         run: |
           pnpm --filter vibestack... install --frozen-lockfile --ignore-scripts
           pnpm turbo run vibestack#build
-      - name: Upload built vibestack toolchain
+      - name: Install, build, and verify all 4 examples in parallel (offline workerd)
+        run: |
+          examples=(fullstack order dashboard assistant)
+          pids=()
+          for ex in "${examples[@]}"; do
+            (
+              set -euo pipefail
+              cd "examples/$ex"
+              pnpm install --frozen-lockfile --ignore-workspace --prefer-offline
+              pnpm gen
+              pnpm build
+              pnpm exec vitest run -c deploy/vitest.config.ts
+            ) >"$RUNNER_TEMP/example-${ex}.log" 2>&1 &
+            pids+=($!)
+          done
+          status=0
+          for i in "${!examples[@]}"; do
+            ex="${examples[$i]}"
+            if ! wait "${pids[$i]}"; then
+              echo "::error::examples/${ex} offline workerd verification failed"
+              status=1
+            fi
+            echo "::group::examples/${ex}"
+            cat "$RUNNER_TEMP/example-${ex}.log"
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Upload built toolchain and example dists for live deploy
+        if: >-
+          steps.deploy-mode.outputs.live == 'true' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/upload-artifact@v7
         with:
-          name: vibestack-built
+          name: examples-built
           path: |
             packages/vibestack/dist
             packages/vibestack/assets
             packages/vibestack/LICENSE
             packages/vibestack/README.md
+            examples/*/gen
+            examples/*/dist
+            examples/*/apps/*/dist
           retention-days: 1
-
-  verify:
-    name: example (${{ matrix.example }})
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: turbo-cache-read
-    strategy:
-      fail-fast: false
-      matrix:
-        example: [fullstack, order, dashboard, assistant]
-    env:
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          job: deploy-examples-${{ matrix.example }}
-          verification: "false"
-          run-install: "false"
-      - name: Download built vibestack toolchain
-        uses: actions/download-artifact@v8
-        with:
-          name: vibestack-built
-          path: packages/vibestack
-      - name: Install, build, and verify example in offline workerd
-        working-directory: examples/${{ matrix.example }}
-        run: |
-          pnpm install --frozen-lockfile --ignore-workspace
-          pnpm gen
-          pnpm build
-          pnpm exec vitest run -c deploy/vitest.config.ts
 
   deploy:
     name: deploy (${{ matrix.example }})
     needs: verify
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      needs.verify.outputs.live == 'true' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -109,43 +122,22 @@ jobs:
       matrix:
         example: [fullstack, order, dashboard, assistant]
     steps:
-      - name: Check live deploy mode
-        id: deploy-mode
-        env:
-          CLOUDFLARE_WORKERS_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
-          ALCHEMY_LIVE_DEPLOY: ${{ vars.ALCHEMY_LIVE_DEPLOY || '' }}
-        run: |
-          if [[ -n "$CLOUDFLARE_WORKERS_API_TOKEN" || "$ALCHEMY_LIVE_DEPLOY" == "true" ]]; then
-            echo "live=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Skipping live Cloudflare Workers deploy for examples/${{ matrix.example }} (offline workerd deploy tests passed). Set CLOUDFLARE_WORKERS_API_TOKEN (or grant Workers Scripts permissions to CLOUDFLARE_API_TOKEN and set ALCHEMY_LIVE_DEPLOY=true) to enable live example deploys."
-            echo "live=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.deploy-mode.outputs.live == 'true'
-        uses: actions/checkout@v7
-      - if: steps.deploy-mode.outputs.live == 'true'
-        uses: ./.github/actions/setup
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
         with:
           job: deploy-examples-${{ matrix.example }}
           verification: "false"
           run-install: "false"
-      - name: Download built vibestack toolchain
-        if: steps.deploy-mode.outputs.live == 'true'
+      - name: Download built toolchain and example artifacts
         uses: actions/download-artifact@v8
         with:
-          name: vibestack-built
-          path: packages/vibestack
-      - name: Install and build example for deploy
-        if: steps.deploy-mode.outputs.live == 'true'
+          name: examples-built
+          path: .
+      - name: Install example runtime dependencies
         working-directory: examples/${{ matrix.example }}
-        run: |
-          pnpm install --frozen-lockfile --ignore-workspace
-          pnpm gen
-          pnpm build
+        run: pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts
       - name: Restore Alchemy local state cache
-        if: >-
-          steps.deploy-mode.outputs.live == 'true' &&
-          vars.ALCHEMY_STATE_STORE != 'cloudflare'
+        if: vars.ALCHEMY_STATE_STORE != 'cloudflare'
         uses: actions/cache/restore@v6
         with:
           path: examples/${{ matrix.example }}/.alchemy/state
@@ -154,7 +146,6 @@ jobs:
             alchemy-state-example-${{ matrix.example }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'prod' }}-
       - name: Deploy example to Cloudflare via Alchemy
         id: alchemy-deploy
-        if: steps.deploy-mode.outputs.live == 'true'
         working-directory: examples/${{ matrix.example }}
         env:
           CLOUDFLARE_WORKERS_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}

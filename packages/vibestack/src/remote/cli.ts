@@ -12,7 +12,7 @@ import {
   BOAT_TYPES, cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readProject, readState, remoteOff, runLocal, saveMachine, withLocalLock, writeMarker, writeState,
   type BoatType, type MachineConfig, type ProviderConfig, type RepoMarker, type Worktree,
 } from "./machine.ts";
-import { boxRequirements, parseRemoteProject, requirementsFor, route, SHIMMED, type RemoteProject, type Tool } from "./project.ts";
+import { BOX_SHARE, boxRequirements, parseRemoteProject, requirementsFor, route, SHIMMED, type RemoteProject, type Tool } from "./project.ts";
 import type { RunRecord } from "./wire.ts";
 
 const dim = (text: string) => (process.stderr.isTTY ? `\u001b[2m${text}\u001b[0m` : text);
@@ -79,7 +79,7 @@ const option = (args: string[], name: string) => {
 const GB = 1024 ** 3;
 const gb = (bytes: number) => `${(bytes / GB).toFixed(1)} GB`;
 /** The most of a box one command may ask for; the rest is the box's own processes and page cache. */
-const FIT = 0.9;
+const FIT = BOX_SHARE;
 
 const planLine = (plan: BoatPlan) => `${plan.plan ?? "unknown plan"}, ${plan.activeSandboxes ?? "?"} of ${plan.maxActiveSandboxes ?? "?"} sandboxes active, ` +
   `${plan.remainingHours === null ? "?" : Math.floor(plan.remainingHours)} h left`;
@@ -509,6 +509,13 @@ async function stats(args: string[], cwd: string): Promise<number> {
   return 0;
 }
 
+/** Whether the worktree's turbo.json lets CHROME, the browser the box runs page explores in, reach the tasks it starts; true with none or a loose one. */
+export function turboPassesChrome(worktree: string): boolean {
+  let config: { envMode?: unknown; globalPassThroughEnv?: unknown };
+  try { config = JSON.parse(fs.readFileSync(path.join(worktree, "turbo.json"), "utf8")) as typeof config; } catch { return true; }
+  return config.envMode === "loose" || (Array.isArray(config.globalPassThroughEnv) && config.globalPassThroughEnv.includes("CHROME"));
+}
+
 async function doctor(cwd: string): Promise<number> {
   const [{ agentDigest }, { boatPlan }, { acquireBox }, { destination, sshRun }] = await Promise.all([
     import("./agent.ts"),
@@ -544,6 +551,9 @@ async function doctor(cwd: string): Promise<number> {
   const needs = requirementsFor(layers, null);
   const largestNeed = boxRequirements(layers);
   check(true, "project requirements", `${gb(needs.memoryBytes)} per run, ${gb(largestNeed.memoryBytes)} for the largest command, include ${needs.include.join(" ")}${needs.envNames.length ? `, env ${needs.envNames.join(" ")}` : ""}${Object.keys(needs.envValues).length ? `, sets ${Object.keys(needs.envValues).join(" ")}` : ""}`);
+  if (!turboPassesChrome(worktree.path)) {
+    console.log("- note: turbo.json runs tasks in strict env mode without CHROME in globalPassThroughEnv: a page explore that turbo starts on the box uses Playwright's Chromium, not the box's Chrome; add \"CHROME\" there");
+  }
   const config = await providerConfig(machine, marker);
   if (config.kind === "boat") {
     const plan = await boatPlan();
