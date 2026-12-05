@@ -27,6 +27,7 @@
     "src/lsc-worker.ts",
     "src/conform-worker.ts",
     "src/memory-preload.ts",
+    "src/remote/box.ts",
     "src/skill-links.ts",
     "src/testing/index.ts",
     "src/testing/vitest.ts",

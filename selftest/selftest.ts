@@ -2227,7 +2227,7 @@ it.effect("a till", effect () => {
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "137b2b523084ccaa844335aa82c51ff0b26018c159dd3d2ae6197fd9387c3157" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "1a481c2e9ff15594341b981c635ed6bea58f8e27d1b70d028eb5f60996a83599" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 
@@ -7221,6 +7221,13 @@ function eachCheck() {
     assert.deepEqual(packedManifest.bin, { vibestack: "./dist/spec.js", spec: "./dist/spec.js" });
     assert.ok(fs.existsSync(path.join(installed, "dist/formal.d.ts")), "vibestack ships TypeScript declarations");
     assert.deepEqual(fs.readdirSync(installed, { recursive: true, encoding: "utf8" }).filter((file) => file.split(path.sep).includes("examples")), [], "an application's toolchain carries no example to check");
+
+    const { AGENT_ENTRY, agentFiles } = await import(pathToFileURL(path.join(installed, "dist/remote/agent.js")).href);
+    const box = scratch({});
+    for (const file of agentFiles()) fs.copyFileSync(file, path.join(box, path.basename(file)));
+    const agent = await exec(process.execPath, [path.join(box, AGENT_ENTRY), "jobs", "selftest"], box, { ...process.env, HOME: box, USERPROFILE: box });
+    assert.equal(agent.status, 0, agent.stderr);
+    assert.deepEqual(JSON.parse(agent.stdout), []);
 
     const studioManifest = JSON.parse(read("package.json", studioUnpacked));
     assert.equal(studioManifest.dependencies, undefined, "vibestack-studio has zero runtime dependencies");
