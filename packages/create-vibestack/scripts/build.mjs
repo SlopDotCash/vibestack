@@ -3,25 +3,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
-
-const EXCLUDED_ENTRIES = new Set([
-  "node_modules",
-  "dist",
-  "gen",
-  ".cache",
-  ".turbo",
-  ".spec-cache",
-  ".vibe",
-  "generated",
-  "storybook-static",
-  ".DS_Store",
-  ".studio",
-  ".lemmascript",
-  "_apalache-out",
-  "__traces__",
-  ".alchemy",
-  ".wrangler",
-]);
+import { EXCLUDED_ENTRIES } from "../src/excluded.ts";
 
 function syncDirectory(srcDir, destDir, options = {}) {
   const { exclude = new Set(), mapName = (name) => name } = options;

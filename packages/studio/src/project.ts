@@ -17,7 +17,7 @@ import { appScript as scriptOfApp, citations, codeDirs, filesUnder, packageCode,
 import type { Session, Verdict } from "../gen/index.ts";
 import type { Outline } from "../gen/outline.ts";
 import { manifestOf, nodesOf, type Ids, type Manifest } from "./doc.ts";
-import { graphOfSpec, simulateModule, specDirOf, type SpecModelGraph } from "./graph.ts";
+import { closeSimWorker, graphOfSpec, simulateModule, specDirOf, type SpecModelGraph } from "./graph.ts";
 import { outlineOf, specOrder } from "./markdown.ts";
 import { closePreview, ensurePreview, type PreviewInfo } from "./preview.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
@@ -482,10 +482,11 @@ function attachCitationWatchers(root: string, markDirty: () => void): fs.FSWatch
 
 /** Close any code-directory watchers held by a `ProjectTree`. @throws {never} */
 export function closeTreeMeta(tree: ProjectTree): void {
+  appMetaCache.delete(tree.root);
   const watchers = tree.meta?.watchers;
   if (!watchers) return;
   for (const w of watchers) {
-    try { w.close(); } catch { /* already closed */ }
+    try { w.close(); } catch { continue; }
   }
   tree.meta!.watchers = undefined;
 }
@@ -597,19 +598,19 @@ export function cachedAppMeta(root: string): { script?: string; buildable: boole
  * The specs as the page shows them, and everything `accept` would record (the `review` stage), or the
  * `problem` that keeps the specs from being read as one tree. A trusted call.
  */
-export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snapshot, "specs" | "review" | "problem" | "graphs"> {
+export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snapshot, "specs" | "review" | "problem" | "graphs" | "specDir"> {
   const { root } = tree;
+  const specDir = specDirOf(root);
   const texts = specTexts(root);
-  const entries = Object.entries(texts).sort(([a], [b]) => specOrder(a, b));
+  const entries = Object.entries(texts).sort(([a], [b]) => specOrder(a, b, specDir));
   const { componentsStamp, citationsStamp, components, citations: allCitations } = ensureTreeMeta(tree);
-  const graphKey = short(`${entries.map(([f, t]) => `${f}\0${t}`).join("\0")}\0${componentsStamp}\0${citationsStamp}`);
+  const graphKey = short(`${specDir}\0${entries.map(([f, t]) => `${f}\0${t}`).join("\0")}\0${componentsStamp}\0${citationsStamp}`);
   let specs: SpecView[];
   let graphs: Record<string, SpecModelGraph>;
   if (tree.graphCache && tree.graphCache.key === graphKey) {
     specs = tree.graphCache.specs;
     graphs = tree.graphCache.graphs;
   } else {
-    const specDir = specDirOf(root);
     specs = entries
       .map(([file, text]) => ({ file, module: specName(file, specDir), hash: short(text), text, outline: outlineOf(file, text) }));
     graphs = Object.fromEntries(
@@ -631,8 +632,8 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
     }
     const locks = new Map<string, Lock>();
     const citedAt = citationLookup(root, allCitations);
-    return { specs, graphs, review: [...read.flatMap((s) => pending(root, s, read, locks, citedAt).map((p) => reviewItem(p, s.file))), ...[...pendingSpecs(root, read), ...safePendingContracts(root)].map((p) => reviewItem(p))] };
-  } catch (e) { return { specs, graphs, review: [], problem: (e as Error).message }; }
+    return { specDir, specs, graphs, review: [...read.flatMap((s) => pending(root, s, read, locks, citedAt).map((p) => reviewItem(p, s.file))), ...[...pendingSpecs(root, read), ...safePendingContracts(root)].map((p) => reviewItem(p))] };
+  } catch (e) { return { specDir, specs, graphs, review: [], problem: (e as Error).message }; }
 }, [Error]);
 
 /** Build a live SpecModelGraph for an unsaved spec draft with project component and test backlinks. A trusted call. */
@@ -648,7 +649,7 @@ export async function studioPreview(root: string, allowedOrigins: readonly strin
   return ensurePreview(root, components, allowedOrigins);
 }
 
-export { closePreview, simulateModule, specDirOf };
+export { closePreview, closeSimWorker, simulateModule, specDirOf };
 
 let pageBuild: Promise<unknown> | undefined;
 
@@ -792,6 +793,7 @@ export interface Check { results: Result[]; ok?: boolean; next?: string; finishe
 /** Everything the page (./page/) shows for a project, as ./server.vibe answers `GET /api/project`. */
 export interface Snapshot {
   project: { id: string; name: string; root: string };
+  specDir: string;
   session: Session;
   heard: boolean;
   specs: SpecView[];
@@ -824,7 +826,17 @@ export type Plan =
  * Check a publish against the project, and work out the manifest it leaves: the baseline the agent last synced, and
  * where each story and rule came from. A trusted call. */
 export const planPublish = trusted(function planPublish(root: string, body: Publish): Plan {
-  // Nothing but a spec is written or deleted, whatever the page sends.
+  if (!body || !Array.isArray(body.files) || !Array.isArray(body.origins)) {
+    return { status: 400, body: { error: "files and origins arrays are required" } };
+  }
+  const malformedFile = body.files.find((f) => !f || typeof f !== "object" || typeof f.file !== "string" || (f.text !== null && typeof f.text !== "string") || (f.base !== null && typeof f.base !== "string"));
+  if (malformedFile !== undefined) {
+    return { status: 400, body: { error: "each file entry must have file, base, and text" } };
+  }
+  const malformedOrigin = body.origins.find((o) => !Array.isArray(o) || o.length !== 2 || typeof o[0] !== "string" || (o[1] !== null && typeof o[1] !== "string"));
+  if (malformedOrigin !== undefined) {
+    return { status: 400, body: { error: "origins must be [id, origin] pairs" } };
+  }
   const dir = specDirOf(root);
   const inTree = new RegExp(`^${escapeRegex(dir)}/.+\\.md$`);
   const outside = body.files.find((f) => typeof f.file !== "string" || !inTree.test(f.file));
@@ -841,12 +853,11 @@ export const planPublish = trusted(function planPublish(root: string, body: Publ
         target = path.join(target, segment);
         if (fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${f.file}: spec paths may not be symlinks`);
       }
-      if (f.text !== null) parseSpec(root, f.file, f.text);
+      if (f.text !== null) parseSpec(root, f.file, f.text, dir);
     } catch (e) { return { status: 400, body: { error: (e as Error).message } }; }
     if (f.text === null) delete next[f.file];
     else next[f.file] = f.text;
   }
-  // Every heading the page meant to write is a heading of the text: a prose line that starts with ## would not be.
   const origins = new Map(body.origins);
   for (const f of body.files) if (f.text !== null) {
     const stray = nodesOf(f.file, f.text).find((n) => !origins.has(n.id));

@@ -62,11 +62,25 @@ async function servedAt(root: string, port: number, addresses: readonly string[]
   return undefined;
 }
 
+function portOfUrl(raw: string): number | undefined {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.port) {
+      const port = Number(parsed.port);
+      return Number.isInteger(port) && port > 0 && port < 65536 ? port : undefined;
+    }
+    return parsed.protocol === "https:" ? 443 : parsed.protocol === "http:" ? 80 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Where an app of `project` answers, on Vite's ports or at `started`, the address of the app Studio runs. */
 export async function deviceView(project: string, started?: string): Promise<DeviceView> {
   const root = realDir(project) ?? project;
   const tried = Array.from({ length: PORTS_TRIED }, (_, offset) => VITE_PORT + offset);
-  const ports = [...new Set([...(started === undefined ? [] : [Number(new URL(started).port)]), ...tried])];
+  const startedPort = started === undefined ? undefined : portOfUrl(started);
+  const ports = [...new Set([...(startedPort === undefined ? [] : [startedPort]), ...tried])];
   const addresses = lanAddresses();
   const found = (await Promise.all(ports.map((port) => servedAt(root, port, addresses)))).filter((served) => served !== undefined);
   const shared = found.find((served) => served.network.length > 0);

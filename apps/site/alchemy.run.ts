@@ -57,7 +57,7 @@ export default Alchemy.Stack(
         hash: assets.hash,
         notFoundHandling: "404-page",
       },
-      workersDev: true,
+      workersDev: stageTarget.kind !== "production",
       ...(bindDomain ? { domain: bindDomain } : {}),
     }).pipe(Alchemy.AdoptPolicy.adopt(true));
 

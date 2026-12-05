@@ -41,12 +41,26 @@ const QuintSnippet = memo(function QuintSnippet({ code }: { readonly code: strin
   const parts = useMemo(() => {
     const out: ReactNode[] = [];
     let offset = 0;
-    for (const hit of code.matchAll(/\b(\d+)\b|\b([A-Za-z_]\w*)\b/g)) {
+    for (const hit of code.matchAll(/(\/\/.*)|("(?:[^"\\\n]|\\.)*")|\b(\d+)\b|\b([A-Za-z_]\w*)\b/g)) {
       const start = hit.index;
       if (start > offset) out.push(code.slice(offset, start));
-      const num = hit[1];
-      const word = hit[2];
-      if (num) {
+      const comment = hit[1];
+      const str = hit[2];
+      const num = hit[3];
+      const word = hit[4];
+      if (comment) {
+        out.push(
+          <span key={start} className="text-muted-foreground italic">
+            {comment}
+          </span>,
+        );
+      } else if (str) {
+        out.push(
+          <span key={start} className="text-ok">
+            {str}
+          </span>,
+        );
+      } else if (num) {
         out.push(
           <span key={start} className="text-warn">
             {num}
@@ -150,13 +164,16 @@ function OrderPreviewCard({
           const highlighted = view.highlightedControls.has(controlId);
 
           return (
-            <div key={controlId} className="flex flex-col items-start gap-1">
+            <div
+              key={controlId}
+              className="flex flex-col items-start gap-1"
+              onMouseEnter={() => onFocusControl(controlId)}
+            >
               <Button
                 size="sm"
                 variant={enabled ? control.variant : "secondary"}
                 disabled={!enabled}
                 className={cn(highlighted && "ring-2 ring-primary ring-offset-1 ring-offset-card")}
-                onMouseEnter={() => onFocusControl(controlId)}
                 onFocus={() => onFocusControl(controlId)}
                 onClick={() => onTriggerTransition(target.id)}
               >
@@ -340,6 +357,8 @@ function StatesInspector({
 export function StudioWindow({ spec }: { readonly spec: SpecRegistry }) {
   const [cursor, setCursor] = useState<StudioCursor>(() => initialCursor(spec));
   const view = useMemo(() => projectStudio(spec, cursor), [spec, cursor]);
+  const heldCount = view.invariants.filter((item) => item.holds).length;
+  const allInvariantsHold = heldCount === view.invariants.length;
 
   const setFocus = (focus: StudioFocus) => {
     setCursor((prev) => ({ ...prev, focus }));
@@ -499,8 +518,8 @@ export function StudioWindow({ spec }: { readonly spec: SpecRegistry }) {
           <span className="text-xs font-semibold text-foreground">
             States · <span className="font-mono font-normal text-muted-foreground">{spec.stateType}</span>
           </span>
-          <span className="font-mono text-xs text-ok">
-            ✓ {view.invariants.length}/{view.invariants.length} invariants
+          <span className={cn("font-mono text-xs", allInvariantsHold ? "text-ok" : "text-destructive")}>
+            {allInvariantsHold ? "✓" : "✗"} {heldCount}/{view.invariants.length} invariants
           </span>
         </div>
         <div className="flex flex-col lg:flex-row">

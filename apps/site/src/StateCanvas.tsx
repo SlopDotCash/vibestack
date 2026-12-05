@@ -98,7 +98,7 @@ function GraphStateNode({
       role="button"
       tabIndex={0}
       aria-label={`State ${stateSpec.label}`}
-      className="cursor-pointer outline-none"
+      className="cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
       onClick={() => onSelect(stateSpec.id)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -216,7 +216,7 @@ function GraphEdgePill({
       role="button"
       tabIndex={0}
       aria-label={`${edge.label} (${edge.sender})`}
-      className="cursor-pointer outline-none"
+      className="cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
       onClick={() => onTrigger(route.id)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -269,7 +269,7 @@ export function StateCanvas({
   return (
     <svg
       viewBox="0 0 800 314"
-      role="img"
+      role="group"
       aria-label={`${spec.stateType} state graph`}
       className="h-full w-full select-none"
     >

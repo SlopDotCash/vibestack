@@ -136,22 +136,19 @@ function Article({ page, statesFigure }: { readonly page: DocPage; readonly stat
 
 function NotFound() {
   return (
-    <>
-      <title>Not found · Vibestack</title>
-      <div className="flex flex-col items-start gap-4 py-16">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Page not found</h1>
-        <p className="text-muted-foreground">
-          <a href="/docs" className={cn(focusRing, "rounded-sm text-primary underline-offset-4 hover:underline")}>
-            Read the docs
-          </a>{" "}
-          or go{" "}
-          <a href="/" className={cn(focusRing, "rounded-sm text-primary underline-offset-4 hover:underline")}>
-            home
-          </a>
-          .
-        </p>
-      </div>
-    </>
+    <div className="flex flex-col items-start gap-4 py-16">
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Page not found</h1>
+      <p className="text-muted-foreground">
+        <a href="/docs" className={cn(focusRing, "rounded-sm text-primary underline-offset-4 hover:underline")}>
+          Read the docs
+        </a>{" "}
+        or go{" "}
+        <a href="/" className={cn(focusRing, "rounded-sm text-primary underline-offset-4 hover:underline")}>
+          home
+        </a>
+        .
+      </p>
+    </div>
   );
 }
 
