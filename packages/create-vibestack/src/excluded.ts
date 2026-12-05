@@ -1,0 +1,18 @@
+export const EXCLUDED_ENTRIES = new Set([
+  "node_modules",
+  "dist",
+  "gen",
+  ".cache",
+  ".turbo",
+  ".spec-cache",
+  ".vibe",
+  "generated",
+  "storybook-static",
+  ".DS_Store",
+  ".studio",
+  ".lemmascript",
+  "_apalache-out",
+  "__traces__",
+  ".alchemy",
+  ".wrangler",
+]);

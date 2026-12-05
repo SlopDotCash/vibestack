@@ -33,4 +33,8 @@ if (import.meta.hot) {
   });
 }
 
-void mount();
+mount().catch(() => {
+  if (container && !container.firstElementChild) {
+    container.textContent = "Failed to load page. Please reload.";
+  }
+});

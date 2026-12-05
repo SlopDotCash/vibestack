@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { EXCLUDED_ENTRIES } from "./excluded.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -57,25 +58,6 @@ type CliCommand =
       readonly vibestackVersion: string;
     };
 type CreateCommand = Extract<CliCommand, { kind: "create" }>;
-
-const EXCLUDED_ENTRIES = new Set([
-  "node_modules",
-  "dist",
-  "gen",
-  ".cache",
-  ".turbo",
-  ".spec-cache",
-  ".vibe",
-  "generated",
-  "storybook-static",
-  ".DS_Store",
-  ".studio",
-  ".lemmascript",
-  "_apalache-out",
-  "__traces__",
-  ".alchemy",
-  ".wrangler",
-]);
 
 const USAGE = [
   "Usage: create-vibestack <project-name> [options]",
@@ -247,7 +229,7 @@ function refuseOlderNode(version: string): void {
   throw new Error(`Vibestack needs Node ${MIN_NODE} or later, and this is Node ${version}; nothing was written. Install Node ${MIN_NODE} (for example \`nvm install ${MIN_NODE}\`) and run create-vibestack again.`);
 }
 
-function validateTargetDir(targetDir: string): void {
+function validateTargetDir(targetDir: string): boolean {
   if (fs.existsSync(targetDir)) {
     const stats = fs.statSync(targetDir);
     if (!stats.isDirectory()) {
@@ -256,9 +238,10 @@ function validateTargetDir(targetDir: string): void {
     if (fs.readdirSync(targetDir).length > 0) {
       throw new Error(`Target directory is not empty: ${targetDir}`);
     }
-    return;
+    return false;
   }
   fs.mkdirSync(targetDir, { recursive: true });
+  return true;
 }
 
 async function copyDirectory(srcDir: string, destDir: string, options: { readonly skipLockfile: boolean }): Promise<void> {
@@ -363,6 +346,7 @@ async function downloadExampleFromGitHub(name: ExampleName, version: string, tar
       response = attempt;
       break;
     }
+    await attempt.body?.cancel().catch(() => {});
   }
   if (!response) {
     throw new Error(`Failed to download example "${name}" from GitHub.`);
@@ -488,12 +472,22 @@ function applyProjectCustomizations(
 
   if (mode !== undefined) {
     const configPath = path.join(targetDir, "vibestack.json");
-    fs.writeFileSync(configPath, `${JSON.stringify({ mode }, null, 2)}\n`);
+    let existing: Record<string, unknown> = {};
+    if (fs.existsSync(configPath)) {
+      const parsed: unknown = JSON.parse(fs.readFileSync(configPath, "utf8"));
+      if (isRecord(parsed)) existing = parsed;
+    }
+    fs.writeFileSync(configPath, `${JSON.stringify({ ...existing, mode }, null, 2)}\n`);
   }
 }
 
+function quoteWinArg(arg: string): string {
+  if (arg.length > 0 && !/[\s"&|<>^%]/.test(arg)) return arg;
+  return `"${arg.replace(/"/g, '""')}"`;
+}
+
 function pnpm(args: readonly string[]): readonly [file: string, args: readonly string[]] {
-  return THROUGH_SHELL ? [["pnpm", ...args].join(" "), []] : ["pnpm", args];
+  return THROUGH_SHELL ? [["pnpm", ...args.map(quoteWinArg)].join(" "), []] : ["pnpm", args];
 }
 
 function runPnpmAsync(args: readonly string[], cwd: string): Promise<number> {
@@ -592,7 +586,7 @@ const SERVES: Record<DevServes, { readonly run: string; readonly says: string; r
 };
 
 function shellWord(word: string): string {
-  return /^[\w./:@+-]+$/.test(word) ? word : `"${word}"`;
+  return /^[\w./:@+-]+$/.test(word) ? word : `"${word.replace(/[\\"$`]/g, "\\$&")}"`;
 }
 
 /** What commits the lockfile and agent files the steps after `--no-install` write onto the first commit create-vibestack made: the workflow's `pnpm install --frozen-lockfile` needs the lockfile, and the second `pnpm install` brings it in step with what init adds to package.json. */
@@ -686,9 +680,14 @@ async function main(): Promise<void> {
       return;
     case "create": {
       refuseOlderNode(process.versions.node);
-      validateTargetDir(command.targetDir);
-      await populateTarget(command.source, PACKAGE_ROOT, PACKAGE_VERSION, command.targetDir);
-      applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
+      const createdTarget = validateTargetDir(command.targetDir);
+      try {
+        await populateTarget(command.source, PACKAGE_ROOT, PACKAGE_VERSION, command.targetDir);
+        applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
+      } catch (error) {
+        if (createdTarget) fs.rmSync(command.targetDir, { recursive: true, force: true });
+        throw error;
+      }
       const repository = initRepository(command.targetDir);
       if (command.install) {
         await installAndSetup(command.targetDir);

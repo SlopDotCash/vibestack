@@ -325,7 +325,7 @@ function loadThemeCss(root: string, dirs: string[], useTailwind: boolean): strin
 }
 
 function inlinePreviewTokensCss(tokensCssText: string): string {
-  return `${tokensCssText}html,body{background:var(--background);color:var(--foreground);}`;
+  return `${tokensCssText}html,body{background:var(--background);color:var(--foreground);}`.replace(/<\/style/gi, "<\\/style");
 }
 
 function previewHtml(root: string, reqUrl: string): string {
@@ -452,8 +452,8 @@ function PreviewApp() {
     for (const origin of ALLOWED_ORIGINS) window.parent.postMessage(msg, origin);
   }, []);
   const [spec, setSpec] = useState(() => ({
-    file: params.get("file") || "",
-    name: params.get("name") || "",
+    file: "",
+    name: "",
     args: {},
     props: [],
     children: [],
@@ -495,6 +495,13 @@ function PreviewApp() {
     let cancelled = false;
     const key = spec.file + "#" + spec.name;
     const clean = spec.file.replace(/^\\/+/, "");
+    const segs = clean.split("/");
+    const unsafe = !clean || clean.includes("\\0") || clean.includes("\\\\") || clean.includes("://") || clean.startsWith("@")
+      || segs.some((s) => !s || s === "." || s === ".." || s.startsWith("@"));
+    if (unsafe) {
+      setLoaded({ key, Comp: null, metaArgs: {}, error: "Refused unsafe component path: " + spec.file });
+      return;
+    }
     Promise.all([
       import(/* @vite-ignore */ "/" + clean),
       fetch("/@studio-preview/meta?file=" + encodeURIComponent(clean))
@@ -665,12 +672,13 @@ function previewPlugin(root: string, dirs: string[], useTailwind: boolean, allow
           res.end("cross-origin requests are not allowed");
           return;
         }
+        res.setHeader("x-content-type-options", "nosniff");
         const fetchSite = firstHeader(req.headers, "sec-fetch-site");
-        if (fetchSite === "cross-site") {
+        if (fetchSite === "cross-site" || fetchSite === "same-site") {
           const referer = firstHeader(req.headers, "referer");
           let refererOrigin: string | undefined;
           try { refererOrigin = referer ? new URL(referer).origin : undefined; } catch { refererOrigin = undefined; }
-          if (!isAllowedOrigin(refererOrigin, allowedOrigins)) {
+          if (!isAllowedOrigin(refererOrigin, allowedOrigins) && !isAllowedOrigin(origin, allowedOrigins)) {
             res.statusCode = 403;
             res.setHeader("content-type", "text/plain; charset=utf-8");
             res.end("cross-site requests are not allowed");
@@ -810,7 +818,18 @@ export function ensurePreview(root: string, components?: ComponentIndex, allowed
   if (!hasRunnableComponents(root, components)) return Promise.resolve({ url: null, mode: "none" });
   const existing = servers.get(root);
   if (existing) {
-    for (const origin of allowedOrigins) existing.allowedOrigins.add(origin);
+    let added = false;
+    for (const origin of allowedOrigins) {
+      if (!existing.allowedOrigins.has(origin)) {
+        existing.allowedOrigins.add(origin);
+        added = true;
+      }
+    }
+    if (added && existing.server) {
+      const graph = existing.server.environments?.client?.moduleGraph ?? existing.server.moduleGraph;
+      const mod = graph?.getModuleById(`\0${VIRTUAL_ENTRY}`);
+      if (mod) graph?.invalidateModule(mod, undefined, Date.now(), true);
+    }
     return existing.ready;
   }
   const entry: PreviewEntry = {
@@ -824,6 +843,7 @@ export function ensurePreview(root: string, components?: ComponentIndex, allowed
 
 /** Shut down the embedded preview Vite server for `root`, if one was started. */
 export async function closePreview(root: string): Promise<void> {
+  tokensCache.delete(root);
   const entry = servers.get(root);
   if (!entry) return;
   servers.delete(root);

@@ -256,9 +256,11 @@ function compileDocs(watch: (file: string) => void) {
   };
 
   const assets = new Map<string, string>();
+  const allowedAssetRoot = `${path.join(REPOSITORY, ".github", "assets")}${path.sep}`;
   const assetToken = (rel: string): { readonly src: string; readonly width?: number; readonly height?: number } => {
-    const abs = path.join(REPOSITORY, rel);
-    if (rel.startsWith(".github/assets/") && existsSync(abs)) {
+    const normalized = path.posix.normalize(rel).replace(/^\/+/, "");
+    const abs = path.resolve(REPOSITORY, normalized);
+    if (normalized.startsWith(".github/assets/") && abs.startsWith(allowedAssetRoot) && existsSync(abs)) {
       watch(abs);
       let placeholder = assets.get(abs);
       if (!placeholder) {
@@ -268,7 +270,7 @@ function compileDocs(watch: (file: string) => void) {
       const dims = pngDimensions(abs);
       return { src: placeholder, ...(dims ?? {}) };
     }
-    return { src: `https://raw.githubusercontent.com/lalalune/vibestack/HEAD/${rel}` };
+    return { src: `https://raw.githubusercontent.com/lalalune/vibestack/HEAD/${normalized}` };
   };
 
   interface Draft {
@@ -429,8 +431,10 @@ function compileDocs(watch: (file: string) => void) {
   return { pages, assets, pipeline, stages, relies };
 }
 
-function buildDocsModule(watch: (file: string) => void): string {
-  const { pages, assets, pipeline, stages, relies } = compileDocs(watch);
+type CompiledDocs = ReturnType<typeof compileDocs>;
+
+function buildDocsModule(compiled: CompiledDocs): string {
+  const { pages, assets, pipeline, stages, relies } = compiled;
   const { imports, literal } = emitPagesLiteral(pages, assets);
   const groupMeta = DOC_SOURCES.map((source) => ({ label: source.group, file: source.file }));
   return [
@@ -445,8 +449,8 @@ function buildDocsModule(watch: (file: string) => void): string {
   ].join("\n");
 }
 
-function buildDocsNavModule(watch: (file: string) => void): string {
-  const { pages, pipeline, stages, relies } = compileDocs(watch);
+function buildDocsNavModule(compiled: CompiledDocs): string {
+  const { pages, pipeline, stages, relies } = compiled;
   const navOrder = pages.map(({ path: pagePath, file, slug, label, sections }) => ({ path: pagePath, file, slug, label, sections }));
   const groupMeta = DOC_SOURCES.map((source) => ({ label: source.group, file: source.file }));
   return [
@@ -460,8 +464,8 @@ function buildDocsNavModule(watch: (file: string) => void): string {
   ].join("\n");
 }
 
-function buildDocsFileModule(file: DocFile, watch: (file: string) => void): string {
-  const { pages, assets } = compileDocs(watch);
+function buildDocsFileModule(file: DocFile, compiled: CompiledDocs): string {
+  const { pages, assets } = compiled;
   const subset = pages.filter((page) => page.file === file);
   const { imports, literal } = emitPagesLiteral(subset, assets);
   return [...imports, `export const DOC_FILE_PAGES = ${literal};`, ""].join("\n");
@@ -474,11 +478,22 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
   const depsByModule = new Map<string, Set<string>>();
   const addedToWatcher = new Set<string>();
   let devServer: ViteDevServer | undefined;
+  let cachedDocs: { readonly result: CompiledDocs; readonly deps: readonly string[] } | undefined;
 
   const trackInWatcher = (file: string) => {
     if (!devServer || addedToWatcher.has(file)) return;
     addedToWatcher.add(file);
     devServer.watcher.add(file);
+  };
+
+  const getCompiledDocs = (watch: (file: string) => void): CompiledDocs => {
+    if (!cachedDocs) {
+      const collected = new Set<string>();
+      const result = compileDocs((file) => { collected.add(path.resolve(file)); });
+      cachedDocs = { result, deps: [...collected] };
+    }
+    for (const file of cachedDocs.deps) watch(file);
+    return cachedDocs.result;
   };
 
   return {
@@ -490,6 +505,7 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
       }
       const onRepoFileEvent = (changedFile: string) => {
         const resolved = path.resolve(changedFile);
+        if (cachedDocs?.deps.includes(resolved)) cachedDocs = undefined;
         let invalidated = false;
         for (const [moduleId, deps] of depsByModule) {
           if (!deps.has(resolved)) continue;
@@ -513,6 +529,7 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
         server.watcher.off("add", onRepoFileEvent);
         server.watcher.off("unlink", onRepoFileEvent);
         addedToWatcher.clear();
+        cachedDocs = undefined;
         devServer = undefined;
       });
     },
@@ -533,12 +550,12 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
         trackInWatcher(resolved);
       };
       let code: string | undefined;
-      if (id === RESOLVED_DOCS_ID) code = buildDocsModule(watch);
-      else if (id === RESOLVED_DOCS_NAV_ID) code = buildDocsNavModule(watch);
+      if (id === RESOLVED_DOCS_ID) code = buildDocsModule(getCompiledDocs(watch));
+      else if (id === RESOLVED_DOCS_NAV_ID) code = buildDocsNavModule(getCompiledDocs(watch));
       else if (id === RESOLVED_ORDER_QUINT_ID) code = buildOrderQuintModule(watch);
       else if (id.startsWith(RESOLVED_DOCS_FILE_PREFIX)) {
         const file = id.slice(RESOLVED_DOCS_FILE_PREFIX.length);
-        if (isDocFile(file)) code = buildDocsFileModule(file, watch);
+        if (isDocFile(file)) code = buildDocsFileModule(file, getCompiledDocs(watch));
       }
       if (code !== undefined) depsByModule.set(id, deps);
       return code;

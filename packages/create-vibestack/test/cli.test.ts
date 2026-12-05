@@ -286,4 +286,16 @@ registerHooks({ load(url, context, next) {
     await expect(runNode(["--import", withoutDirname, cliPath, "dirnameless-app", "--no-install"], cwd)).rejects.toThrow("this is Node 20.10.0; nothing was written. Install Node 26");
     expect(fs.readdirSync(cwd)).toEqual([]);
   }));
+
+  test("escapes shell metacharacters in next-steps output and cleans up targetDir on failed download", () => withTempDir(async (cwd) => {
+    const weirdName = 'app $HOME `id`';
+    const out = await runNode([cliPath, weirdName, "--no-install"], cwd);
+    expect(out).toContain('  cd "app \\$HOME \\`id\\`"\n');
+
+    const published = path.join(cwd, "isolated", "node_modules", "create-vibestack");
+    for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
+    const failingFetch = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async () => new Response(null, { status: 404 });`)}`;
+    await expect(runNode(["--import", failingFetch, path.join(published, "dist", "cli.js"), "failed-example", "--example", "order", "--no-install"], cwd)).rejects.toThrow("Failed to download example");
+    expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
+  }));
 });

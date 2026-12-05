@@ -147,8 +147,9 @@ function HeroPromptPicker() {
         className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-card p-2 pl-4 text-left shadow-sm sm:pl-5"
       >
         <output
+          tabIndex={0}
           aria-label="Agent prompt"
-          className="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-relaxed text-foreground sm:text-sm"
+          className={cn(focusRing, "min-w-0 flex-1 overflow-x-auto rounded-sm font-mono text-xs leading-relaxed text-foreground sm:text-sm")}
         >
           <code className="whitespace-nowrap">
             Read{" "}
