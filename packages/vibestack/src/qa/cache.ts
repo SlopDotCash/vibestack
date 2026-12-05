@@ -1156,7 +1156,7 @@ function computeSpecSectionHash(
     const depMap = new Map<string, string>();
     for (const rule of sortedRules) {
       const canonicalRule = ownerRulesByKey.get(rule.key) ?? rule;
-      for (const dep of dependencies(ownerSpec, canonicalRule, [...specs])) {
+      for (const dep of dependencies(ownerSpec, canonicalRule, specs)) {
         const key = `${dep.spec.file}\0${dep.rule.key}`;
         if (!depMap.has(key)) depMap.set(key, dep.rule.code.replace(/\r\n/g, "\n").trim());
       }

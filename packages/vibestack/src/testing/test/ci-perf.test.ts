@@ -14,6 +14,7 @@ import { parseStamps, runtimeToolchainFrom, sameParsed } from "../../toolchain.t
 import {
   hasCompleteTestReceipt,
   packageRunsFormalTools,
+  pool,
   readValidTypecheckReceipt,
   testInputs,
   testReceipt,
@@ -326,5 +327,28 @@ describe("U7: configurable remote-cache prefix and vite preview explore command"
     fs.utimesSync(path.join(dir, "src", "main.ts"), future, future);
     expect(isFreshDist(dir)).toBe(false);
     expect(resolveViteServeCommand(dir, "dev")).not.toContain(" preview ");
+  });
+});
+
+describe("bounded package concurrency for the tests stage", () => {
+  it("runs at most the given number at once and throws only after every lane stops", async () => {
+    let running = 0;
+    let most = 0;
+    const finished: number[] = [];
+    const work = async (n: number) => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setImmediate(resolve));
+      running--;
+      if (n === 0) throw new Error("first failed");
+      finished.push(n);
+      return n * 2;
+    };
+    expect(await pool([1, 2, 3, 4, 5], work, 2)).toEqual([2, 4, 6, 8, 10]);
+    expect(most).toBe(2);
+    finished.length = 0;
+    await expect(pool([0, 1, 2, 3], work, 2)).rejects.toThrow("first failed");
+    expect(running).toBe(0);
+    expect(finished).toEqual([1, 2, 3]);
   });
 });
