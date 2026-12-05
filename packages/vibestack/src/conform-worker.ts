@@ -66,7 +66,7 @@ async function main(name: string, foundInput: string, mode: TestProfile) {
   } catch (error) {
     if (!(error instanceof ConformanceError) || error.origin === "replay") {
       if (error instanceof Error && !(error instanceof ConformanceError) && !error.message.includes(`Seed: ${seed}`)) {
-        throw new Error(`${errorText(error) || "driver failed"}\nSeed: ${seed}`, { cause: error });
+        throw new Error(`${problemText(errorText(error))}\nSeed: ${seed}`, { cause: error });
       }
       throw error;
     }

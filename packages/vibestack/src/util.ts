@@ -61,14 +61,12 @@ export async function pool<T, R>(items: readonly T[], work: (item: T) => Promise
 /** Regular files (including symlinks targeting regular files) below a project directory. */
 export function filesUnder(root: string, dir: string): string[] {
   const base = path.join(root, dir);
-  if (!fs.statSync(base, { throwIfNoEntry: false })?.isDirectory()) return [];
+  if (!fs.existsSync(base)) return [];
   const out: string[] = [];
   const stack = [base];
   while (stack.length > 0) {
     const current = stack.pop()!;
-    let entries: fs.Dirent[];
-    try { entries = fs.readdirSync(current, { withFileTypes: true }); } catch { continue; }
-    for (const e of entries) {
+    for (const e of fs.readdirSync(current, { withFileTypes: true })) {
       const full = path.join(current, e.name);
       if (e.isDirectory()) {
         stack.push(full);

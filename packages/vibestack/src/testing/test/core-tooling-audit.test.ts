@@ -38,11 +38,20 @@ function makeTempDir(prefix = "vibestack-core-audit-"): string {
 }
 
 function writeTree(root: string, files: Record<string, string>): void {
-  for (const [rel, content] of Object.entries(files)) {
-    const full = path.join(root, rel);
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full, content);
-  }
+  Object.entries(files).forEach(([rel, content]) => {
+    const target = path.join(root, rel);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content, "utf8");
+  });
+}
+
+async function loadEslintTools() {
+  const [{ ESLint }, { default: js }, { default: tseslint }] = await Promise.all([
+    import("eslint"),
+    import("@eslint/js"),
+    import("typescript-eslint"),
+  ]);
+  return { ESLint, js, tseslint };
 }
 
 afterEach(() => {
@@ -111,11 +120,7 @@ describe("redact.ts secret leak and DAG fixes", () => {
 
 describe("eslint.ts security, bypass, and false-positive fixes", () => {
   it("catches machine/casts intersection, index-type, and branded-alias bypasses and blocks src/gen exemption", async () => {
-    const [{ ESLint }, { default: js }, { default: tseslint }] = await Promise.all([
-      import("eslint"),
-      import("@eslint/js"),
-      import("typescript-eslint"),
-    ]);
+    const { ESLint, js, tseslint } = await loadEslintTools();
     const machineSrc = fs.readFileSync(path.resolve(import.meta.dirname, "../../machine.ts"), "utf8");
     const root = makeTempDir("vibestack-eslint-");
     writeTree(root, {
@@ -164,7 +169,7 @@ describe("eslint.ts security, bypass, and false-positive fixes", () => {
         "",
       ].join("\n"),
       "src/valid-ext.ts": [
-        'import type { Secret } from "../gen/_machine.js";',
+        'import type { Secret } from "../gen/_machine.ts";',
         "export type Ok = Secret<\"card.S\", string>;",
         "",
       ].join("\n"),
@@ -205,6 +210,7 @@ describe("eslint.ts security, bypass, and false-positive fixes", () => {
 
     const [reqRes] = await untypedLint.lintFiles([path.join(root, "src/require-bypass.ts")]);
     expect(reqRes!.messages.some((m) => m.ruleId === "machine/proofs")).toBe(true);
+    expect(reqRes!.messages.some((m) => m.ruleId === "machine/own")).toBe(true);
 
     const genOnly = new ESLint({
       cwd: root,
@@ -218,11 +224,7 @@ describe("eslint.ts security, bypass, and false-positive fixes", () => {
   });
 
   it("supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML", async () => {
-    const [{ ESLint }, { default: js }, { default: tseslint }] = await Promise.all([
-      import("eslint"),
-      import("@eslint/js"),
-      import("typescript-eslint"),
-    ]);
+    const { ESLint, js, tseslint } = await loadEslintTools();
     const root = makeTempDir("vibestack-eslint-cfg-");
     writeTree(root, {
       "package.json": JSON.stringify({ name: "custom-spec-app", type: "module" }),
