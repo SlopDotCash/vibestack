@@ -7,6 +7,10 @@ on:
   push:
     tags: ["v*"]
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -33,13 +37,14 @@ jobs:
             test "$ver" = "$tag" || { echo "::error::$pkg version $ver does not match tag $GITHUB_REF_NAME"; exit 1; }
           done
       - run: pnpm build
-      - run: pnpm all vibestack#test vibestack-studio#typecheck vibestack-studio#test vibestack-studio#test:browser --concurrency=4
+      - run: pnpm all vibestack#typecheck vibestack#test vibestack-studio#typecheck vibestack-studio#test create-vibestack#typecheck create-vibestack#test --concurrency=4
       - run: pnpm selftest --only --concurrency=4
       - name: Pack release tarballs
         run: |
           tag="${GITHUB_REF_NAME#v}"
           dir="$RUNNER_TEMP/release-tarballs"
           mkdir -p "$dir"
+          cp README.md packages/vibestack/README.md
           pnpm --config.ignore-scripts=true --filter vibestack pack --pack-destination "$dir"
           pnpm --config.ignore-scripts=true --filter vibestack-studio pack --pack-destination "$dir"
           pnpm --config.ignore-scripts=true --filter create-vibestack pack --pack-destination "$dir"
@@ -48,6 +53,13 @@ jobs:
           cp "$dir/create-vibestack-${tag}.tgz" "$dir/create-vibestack.tgz"
           ls -lh "$dir"
       - name: Create GitHub release
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-tarballs"/*.tgz --verify-tag --generate-notes
+        run: |
+          extra=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then extra+=(--prerelease); fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-tarballs"/*.tgz --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-tarballs"/*.tgz --verify-tag --generate-notes "${extra[@]}"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}

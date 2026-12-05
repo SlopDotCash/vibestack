@@ -1,11 +1,10 @@
 // Knip reads .vibe files through VibeLang's own compiler, which gives it a module's imports and exports without bodies.
 // Each exception below names something Knip cannot follow:
 //   ignore examples/**                      standalone projects with their own install, outside the workspace
-//   ignore **/test/fixtures/**              inputs the tools' tests read as text, never imported
+//   ignore **/test/fixture/**, **/test/fixtures/**  inputs the tools' tests read as text, never imported
 //   ignoreIssues server.vibe exports        AGENTS is used in its own file, in a body ignoreExportsUsedInFile cannot see
 //   @informalsystems/quint, lemmascript     run as executables by units.ts and prove.ts
 //   root @vitest/browser                    loaded by Vitest's browser mode, beside @vitest/browser-playwright
-//   root @repo/design-system                read as files by design.test.ts
 //   tailwindcss (ui, design-system, studio, apps)  resolved by @tailwindcss/vite and the lint plugin from CSS
 //   entry *.schema, *.contract              imported by the tests generate.ts writes under .cache/
 //   design-system eslint, eslint-plugin-better-tailwindcss, typescript-eslint  loaded by name in design.test.ts
@@ -18,6 +17,7 @@ export default {
     "packages/vibestack/assets/**",
     "packages/create-vibestack/template/**",
     "template/*.{js,ts}",
+    "**/test/fixture/**",
     "**/test/fixtures/**"
   ],
   "ignoreExportsUsedInFile": true,
