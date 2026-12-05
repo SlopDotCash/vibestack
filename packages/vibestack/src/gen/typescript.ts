@@ -280,34 +280,36 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
       `}`,
     );
   }
-  if (storageCodec) {
-    const storageVersion = JSON.stringify("vibestack.state/1");
-    out.push(
-      ``,
-      `/** Decode versioned local storage or a state written by Vibestack 0.3.4 and earlier.${pureTag} */`,
-      `//@ skip`,
-      `export function ${L("parseStoredState")}(x: unknown): ${state} | undefined {`,
-      `  try {`,
-      `    return Array.isArray(x) && x.length === 2 && x[0] === ${storageVersion}`,
-      `      ? ${L("parseState")}(x[1]) : ${L("parseLegacyState")}(x);`,
-      `  } catch {`,
-      `    return undefined;`,
-      `  }`,
-      `}`,
-      ``,
-      `/** Record the format of string map keys in generated Machine storage.${pureTag} */`,
-      `//@ skip`,
-      `export function ${L("encodeStoredState")}(current: ${state}): string {`,
-      `  return ${usesWideInts ? L("toWireJson") : "JSON.stringify"}([${storageVersion}, current]);`,
-      `}`,
-    );
-  }
+  if (state && storageCodec) out.push(...storageCodecLines(state, L, usesWideInts));
   // The helpers come last: which are needed is known only once every definition has been printed.
   emitHelpers(print, helper, out);
   // A secret's brand, what generated code reads one as, and a check's brand are types of the machine runtime beside the module.
   const runtime = ["Checked", "Plain", "Secret"].filter((n) => out.some((line) => new RegExp(`\\b${n}<`).test(line)));
   if (runtime.length) out.splice(header.length, 0, `import type { ${runtime.join(", ")} } from "./_machine.ts";`);
   return [...out, ``].join("\n");
+}
+
+function storageCodecLines(state: string, L: Source["local"], usesWideInts: boolean): string[] {
+  const storageVersion = JSON.stringify("vibestack.state/1");
+  return [
+    ``,
+    `/** Decode versioned local storage or a state written by Vibestack 0.3.4 and earlier. @throws {never} */`,
+    `//@ skip`,
+    `export function ${L("parseStoredState")}(x: unknown): ${state} | undefined {`,
+    `  try {`,
+    `    return Array.isArray(x) && x.length === 2 && x[0] === ${storageVersion}`,
+    `      ? ${L("parseState")}(x[1]) : ${L("parseLegacyState")}(x);`,
+    `  } catch {`,
+    `    return undefined;`,
+    `  }`,
+    `}`,
+    ``,
+    `/** Record the format of string map keys in generated Machine storage. @throws {never} */`,
+    `//@ skip`,
+    `export function ${L("encodeStoredState")}(current: ${state}): string {`,
+    `  return ${usesWideInts ? L("toWireJson") : "JSON.stringify"}([${storageVersion}, current]);`,
+    `}`,
+  ];
 }
 
 function emitHelpers(print: Printer, helper: (which: string) => string, out: string[]) {

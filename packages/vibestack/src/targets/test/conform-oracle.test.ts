@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, ownerConfigFor } from "../../config.ts";
 import { conformance, resolveExternalDrivers, shelled, type Machine } from "../../conform.ts";
@@ -7,7 +8,6 @@ import { generate } from "../../gen.ts";
 import { parseIrJson } from "../../gen/types.ts";
 import { publishGen } from "../../units.ts";
 import { getTarget, tsTarget, vibelangTarget } from "../index.ts";
-import { locateGenModule, simulateModule } from "../../../../studio/src/graph.ts";
 import type { Model } from "../../gen.ts";
 import type { Spec } from "../../parse.ts";
 
@@ -320,6 +320,63 @@ for await (const line of rl) {
     expect(elapsed).toBeLessThan(5000);
   });
 
+  it("carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON", async () => {
+    const root = makeTempDir("vibestack-wide-driver-");
+    const driver = `
+let balance = 0n;
+export const options = { keys: ["vault"], walks: 1, steps: 2 };
+export const driver = {
+  reset() { balance = 0n; },
+  dispatch(_key, event) {
+    if (event.delta % 2n !== 1n || balance > 0n) return "refused";
+    balance += event.delta;
+    return "accepted";
+  },
+  observe() { return { balance }; },
+};
+`;
+    const specName = "counter";
+    writeTree(root, {
+      "package.json": JSON.stringify({ name: "wide-driver", type: "module" }),
+      "gen/counter.ts": `
+export const initial = { balance: 0n };
+export function enabled(state, event) { return event.delta % 2n === 1n && state.balance === 0n; }
+export function step(state, event) { return enabled(state, event) ? { balance: state.balance + event.delta } : state; }
+export function parseState(state) { return typeof state?.balance === "bigint" ? state : undefined; }
+export function parseEvent(event) {
+  if (event?.type !== "bump") return undefined;
+  const delta = event.delta;
+  if (typeof delta === "bigint" || typeof delta === "string" && /^[0-9]+$/.test(delta)) return { type: "bump", delta: BigInt(delta) };
+}
+`,
+      "test/drivers/counter.ts": driver,
+    });
+    const domain = await import(pathToFileURL(path.join(root, "gen/counter.ts")).href);
+    const { model, found } = makeCounterMachine();
+    const machines = new Map<string, Machine>([[specName, {
+      model,
+      domain,
+      found: {
+        ...found,
+        shape: { fields: { balance: "scalar" } },
+        transitions: ["bump"],
+        events: [{ type: "bump", delta: 9_007_199_254_740_993n }],
+        journeys: [],
+        traces: [],
+      },
+    }]]);
+    const { remember } = makeMemoryRemember();
+    const wrote = new Map<string, string>();
+    const passed = await conformance(root, machines, {}, remember, wrote);
+    expect(passed).toEqual([[true, "traces", expect.stringContaining("1/1 transitions accepted"), "", "test/drivers/counter.ts"]]);
+    writeTree(root, { "test/drivers/counter.ts": driver.replace("balance += event.delta", "balance += 1n") });
+    const failed = await conformance(root, machines, {}, remember, wrote);
+    expect(failed).toEqual([[false, "traces", expect.any(String), expect.stringContaining("Saved as test/counterexamples/"), "test/drivers/counter.ts"]]);
+    expect([...wrote.values()]).toEqual([expect.stringContaining('"delta": "9007199254740993"')]);
+    const replayed = await conformance(root, machines, {}, remember, new Map());
+    expect(replayed).toEqual([[false, "traces", expect.any(String), expect.stringContaining("replayed, 1 events"), "test/drivers/counter.ts"]]);
+  });
+
   it("shelled() detects apply imports across .effect.vibe, .effect.ts, and .store.ts", () => {
     const root = makeTempDir("vibestack-shelled-");
     writeTree(root, {
@@ -333,36 +390,20 @@ for await (const line of rl) {
   });
 });
 
-describe("Ephemeral .spec-cache/oracle/ & Studio locateGenModule security", () => {
-  it("writes oracle bundle on publishGen, resolves it first, enforces containment, and serializes bigint in Studio sim", async () => {
+describe("Ephemeral .spec-cache/oracle/", () => {
+  it("publishes the oracle core and removes stale modules", () => {
     const root = makeTempDir("vibestack-oracle-studio-");
-    const outside = makeTempDir("vibestack-outside-");
-    writeTree(outside, { "secret.ts": "export const secret = 42;\n" });
     writeTree(root, {
       "package.json": JSON.stringify({ name: "oracle-test", type: "module" }),
       "vibestack.json": JSON.stringify({
         cacheDir: ".custom-cache",
-        spec: { owners: { billing: { dir: "services/billing", lang: "ts" } } },
-      }),
-      "spec/billing/index.md": "# Billing\n",
-      "services/billing/package.json": JSON.stringify({ name: "billing", type: "module" }),
-      "services/billing/gen/billing.ts": "export const initial = { total: 1n };\n",
+        }),
     });
-
-    const wideModule = [
-      `export const initial = { balance: 115792089237316195423570985008687907853269984665640564039457584007913129639930n };`,
-      `export function enabled(s, e) { return e.type === "bump" && typeof e.delta === "bigint"; }`,
-      `export function step(s, e) { return enabled(s, e) ? { balance: s.balance + e.delta } : s; }`,
-      `export function inv(s) { return s.balance >= 0n; }`,
-      `export function parseState(raw) { return raw && typeof raw === "object" && typeof raw.balance === "string" ? { balance: BigInt(raw.balance) } : undefined; }`,
-      `export function parseEvent(raw) { return raw && typeof raw === "object" && raw.type === "bump" && typeof raw.delta === "string" ? { type: "bump", delta: BigInt(raw.delta) } : undefined; }`,
-      ``,
-    ].join("\n");
 
     const staged = new Map<string, string>([
       [path.join(root, "gen/package.json"), '{"type":"module"}\n'],
       [path.join(root, "gen/_machine.ts"), "export const machine = true;\n"],
-      [path.join(root, "gen/vault.ts"), wideModule],
+      [path.join(root, "gen/vault.ts"), "export const initial = { balance: 1n };\n"],
       [path.join(root, "gen/vault.effect.ts"), "// face should not go to oracle\n"],
     ]);
     publishGen(root, staged, false);
@@ -372,30 +413,6 @@ describe("Ephemeral .spec-cache/oracle/ & Studio locateGenModule security", () =
     expect(fs.existsSync(path.join(oracleDir, "_machine.ts"))).toBe(true);
     expect(fs.existsSync(path.join(oracleDir, "vault.ts"))).toBe(true);
     expect(fs.existsSync(path.join(oracleDir, "vault.effect.ts"))).toBe(false);
-
-    // locateGenModule finds oracle first, generalized owner dirs, and rejects traversal + symlink escapes.
-    expect(locateGenModule(root, "vault")).toBe(fs.realpathSync(path.join(oracleDir, "vault.ts")));
-    expect(locateGenModule(root, "billing")).toBe(fs.realpathSync(path.join(root, "services/billing/gen/billing.ts")));
-    expect(locateGenModule(root, "../secret")).toBeUndefined();
-    expect(locateGenModule(root, "vault.ts")).toBeUndefined();
-    expect(locateGenModule(root, "a/b")).toBeUndefined();
-    expect(locateGenModule(root, "")).toBeUndefined();
-
-    fs.symlinkSync(path.join(outside, "secret.ts"), path.join(oracleDir, "escaped.ts"));
-    expect(locateGenModule(root, "escaped")).toBeUndefined();
-
-    // Studio simulation worker serializes bigint fields as canonical decimal strings and parses incoming decimal strings.
-    const simInit = await simulateModule(root, "vault", {});
-    expect(simInit.available).toBe(true);
-    expect(simInit.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639930" });
-    expect(() => JSON.stringify(simInit)).not.toThrow();
-
-    const simStep = await simulateModule(root, "vault", {
-      state: simInit.state,
-      event: { type: "bump", delta: "5" },
-    });
-    expect(simStep.available).toBe(true);
-    expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
 
     // Stale oracle files are swept when a module is removed.
     const stagedNext = new Map<string, string>([

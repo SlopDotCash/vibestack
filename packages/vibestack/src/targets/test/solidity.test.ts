@@ -217,6 +217,7 @@ pragma solidity ^0.8.28;
 import {IVault} from "./gen/IVault.sol";
 
 contract Vault is IVault {
+    uint256 private constant MAX_SIGNED_AMOUNT = (1 << 127) - 1;
     VaultMode public mode = VaultMode.Active;
     uint256 public totalAssets;
     int128 public netFlow;
@@ -228,7 +229,7 @@ contract Vault is IVault {
 
     function deposit(uint256 amount, bytes32 refId, bytes calldata) external override {
         if (mode != VaultMode.Active || amount == 0) revert CanDeposit(amount, msg.sender);
-        require(amount <= uint256(uint128(type(int128).max)), "amount overflow");
+        require(amount <= MAX_SIGNED_AMOUNT, "amount overflow");
         if (!seen[msg.sender]) {
             seen[msg.sender] = true;
             holders.push(msg.sender);
@@ -244,7 +245,7 @@ contract Vault is IVault {
         if (mode != VaultMode.Active || amount == 0 || balances[msg.sender] < amount) {
             revert CanWithdraw(amount, msg.sender);
         }
-        require(amount <= uint256(uint128(type(int128).max)), "amount overflow");
+        require(amount <= MAX_SIGNED_AMOUNT, "amount overflow");
         balances[msg.sender] -= amount;
         totalAssets -= amount;
         // forge-lint: disable-next-line(unsafe-typecast)

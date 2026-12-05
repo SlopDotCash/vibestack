@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { serialize } from "node:v8";
 import { withTracesTools } from "./cache.ts";
 import type { ResolvedDriverConfig, ResolvedOwnerConfig } from "./config.ts";
 import { canonical, compareObservation, departure, planModel, receiptProblem, transition, type Found, type Line, type Oracle, type Sent } from "./conformance.ts";
@@ -787,11 +788,11 @@ function counterexamplesDigest(root: string, name: string): string {
   return hash.digest("hex");
 }
 
-async function driven(root: string, name: string, foundJson: string, mode: TestProfile, wrote: Map<string, string>, vibeRegister: string | undefined): Promise<DriverVerdict> {
+async function driven(root: string, name: string, foundData: Uint8Array, mode: TestProfile, wrote: Map<string, string>, vibeRegister: string | undefined): Promise<DriverVerdict> {
   const saved = `${COUNTEREXAMPLES}/${name}`;
   const before = new Set(filesUnder(root, saved));
   const nodeArgs = [...(vibeRegister ? ["--import", pathToFileURL(vibeRegister).href] : []), WORKER_SCRIPT, name, "-", mode];
-  const r = await exec(process.execPath, nodeArgs, root, { ...process.env, NODE_COMPILE_CACHE: driverCompileCacheDir() }, foundJson);
+  const r = await exec(process.execPath, nodeArgs, root, { ...process.env, NODE_COMPILE_CACHE: driverCompileCacheDir() }, foundData);
   for (const file of filesUnder(root, saved).filter((file) => !before.has(file))) wrote.set(path.join(root, file), fs.readFileSync(path.join(root, file), "utf8"));
   const verdict = r.stopped ? undefined : readDriverVerdict(r.stdout);
   if (verdict && (verdict.problem !== undefined || r.status === 0)) return verdict;
@@ -863,7 +864,7 @@ export async function conformance(
     const name = path.basename(file, ".ts"), machine = machines.get(name);
     if (!machine) return { file, machine: undefined, problem: "no state-machine spec has this name", summary: "" };
     const beforeCe = counterexamplesDigest(root, name);
-    const foundJson = stringifyWire(machine.found);
+    const foundData = serialize(machine.found);
     let driverWave: DriverWave | undefined;
     const run = async () => {
       if (!activeWave) {
@@ -876,7 +877,7 @@ export async function conformance(
       wave.inFlight++;
       let verdict: DriverVerdict;
       try {
-        verdict = await driven(root, name, foundJson, mode, wrote, getVibeRegister());
+        verdict = await driven(root, name, foundData, mode, wrote, getVibeRegister());
       } finally {
         wave.inFlight--;
         if (wave.inFlight === 0) {
@@ -897,7 +898,7 @@ export async function conformance(
     const { problem, summary } = await (inputs === undefined
       ? run()
       : withTracesTools(runsTools, () => remember(
-        JSON.stringify([name, inputs, beforeCe, sha(foundJson)]),
+        JSON.stringify(["typed-driver-v1", name, inputs, beforeCe, createHash("sha256").update(foundData).digest("hex")]),
         run,
         (r) => !r.problem && driverWave?.afterInputs === inputs && counterexamplesDigest(root, name) === beforeCe,
       )));

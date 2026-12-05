@@ -25,6 +25,16 @@ interface CachedTemplate { readonly beforeKey: string; readonly afterKey?: strin
 const TEMPLATE_CACHE_LIMIT = 64;
 const templateCache = new Map<string, CachedTemplate>();
 
+function decodeStoredStateLines(storageCodec: boolean, freeze: string): string[] {
+  if (!storageCodec) return [`      const decoded = try decodeState(try Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new NotAState({ input: found }) }))`];
+  return [
+    `      const parsed = try Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new NotAState({ input: found }) })`,
+    `      const storedState = parseStoredState(parsed)`,
+    `      if (storedState === undefined) throw new NotAState({ input: parsed })`,
+    `      const decoded = ${freeze}(storedState)`,
+  ];
+}
+
 function buildVibeTemplate(name: string, source: string, text: string): CachedTemplate {
   const { types: declared, foreign, foreignTypes, consts: constants, funs } = parseGeneratedTs(text);
   const types = declared.map((d) => d.name);
@@ -251,12 +261,7 @@ function buildVibeTemplate(name: string, source: string, text: string): CachedTe
     `        return { raw: found as string | undefined, state: cached.state }`,
     `      }`,
     `      cache.delete(key)`,
-    ...(storageCodec ? [
-      `      const parsed = try Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new NotAState({ input: found }) })`,
-      `      const storedState = parseStoredState(parsed)`,
-      `      if (storedState === undefined) throw new NotAState({ input: parsed })`,
-      `      const decoded = ${freeze}(storedState)`,
-    ] : [`      const decoded = try decodeState(try Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new NotAState({ input: found }) }))`]),
+    ...decodeStoredStateLines(storageCodec, freeze),
     `      ${cacheSet}(cache, key, found, decoded)`,
     `      return { raw: found as string | undefined, state: decoded }`,
     `    }`,
