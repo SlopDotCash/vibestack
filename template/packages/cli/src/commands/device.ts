@@ -9,7 +9,7 @@ import { text } from "node:stream/consumers";
 import type { InlineConfig, Plugin, ViteDevServer } from "vite";
 import { EXPOSURE, NativeDeviceError, accepts, answerAppDir, appDirAt, detectNativeMode, lanAddresses, runNativeDevice } from "vibestack/vite";
 import type { CliContext, CommandResult } from "../runner.ts";
-import { readJsonRecord, resolveBinCommand } from "../workspace.ts";
+import { findBin, readJsonRecord, resolveBinCommand } from "../workspace.ts";
 
 type NonEmpty<T> = readonly [T, ...T[]];
 

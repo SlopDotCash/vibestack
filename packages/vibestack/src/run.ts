@@ -874,7 +874,7 @@ export function quoteCmdArg(a: string): string {
  * Run a program to the end, once fewer than SLOTS are running, and return what it wrote. One that cannot be started
  * is an error; one that writes too much, runs too long or is killed by a signal is stopped, and `stopped` says so.
  */
-export function exec(exe: string, args: string[] | ((slots: number) => string[]), cwd: string, env?: NodeJS.ProcessEnv, input?: string, cancellation?: AbortSignal, priority: Priority = 1, slotOptions?: SlotOptions): Promise<Outcome> {
+export function exec(exe: string, args: string[] | ((slots: number) => string[]), cwd: string, env?: NodeJS.ProcessEnv, input?: string | Uint8Array, cancellation?: AbortSignal, priority: Priority = 1, slotOptions?: SlotOptions): Promise<Outcome> {
   const leaf = LEAF_TOOLS.has(path.basename(exe).replace(/\.(?:cmd|exe)$/i, "").toLowerCase());
   const options: SlotOptions = { global: slotOptions?.global ?? leaf, slots: slotOptions?.slots };
   const memKey = slotOptions?.memoryKey ?? memoryKey(exe, args);
