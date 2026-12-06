@@ -11,7 +11,7 @@ import { BOX, boxFor, dirs, FAKE_NODE, fakeToolchain, finish, git, hasXz, jobKey
 registerCleanup();
 
 describe("run links: outputs and setup", () => {
-  it("brings outputs back once, and a run's outputs survive the pruning of older runs", async () => {
+  it.concurrent("brings outputs back once, and a run's outputs survive the pruning of older runs", async () => {
     const { home, request } = boxFor("true");
     const bare = path.join(home, ".vibestack", "repos", "r.git");
     const finish = async (runId: string, script: string, delivered: string | null) => {
@@ -33,7 +33,7 @@ describe("run links: outputs and setup", () => {
     expect(outs).toContain(next!.ref);
   }, 300_000);
 
-  it("leaves lazy outputs on the box, says once what stayed and how to pull it, and hands over on a pull only the ones asked for, also of a lazy glob outside outputs, and takes traces that once came back and are lazy now as not on the laptop", async () => {
+  it.concurrent("leaves lazy outputs on the box, says once what stayed and how to pull it, and hands over on a pull only the ones asked for, also of a lazy glob outside outputs, and takes traces that once came back and are lazy now as not on the laptop", async () => {
     const { home, bare, request } = boxFor("true", [], { ".gitignore": "gen/\ncoverage/\n" });
     const needs = { ...request.needs, lazyOutputs: [...request.needs.lazyOutputs, "coverage/**"] };
     const run = (runId: string, script: string, delivered: string | null, own = needs) => finish(home, runId, { ...request, needs: own, delivered, argv: ["sh", "-c", script] });
@@ -69,7 +69,7 @@ describe("run links: outputs and setup", () => {
 
   }, 300_000);
 
-  it("fetches what origin has from origin, with a token it asks its client for, before it asks the laptop for anything, and not again once it holds it", async () => {
+  it.concurrent("fetches what origin has from origin, with a token it asks its client for, before it asks the laptop for anything, and not again once it holds it", async () => {
     const { dir, home, bare, request } = boxFor("true");
     const origin = path.join(home, "origin.git");
     execFileSync("git", ["init", "-q", "--bare", origin]);
@@ -136,7 +136,7 @@ describe("run links: outputs and setup", () => {
     await stalled.closed;
   }, 300_000);
 
-  it("shares spec results between worktrees of a repository through the box's depot, from a failed run too and from a tool's own cache five directories down, never a test's scratch cache, takes a result a worktree made again, and says so in one line or none", async () => {
+  it.concurrent("shares spec results between worktrees of a repository through the box's depot, from a failed run too and from a tool's own cache five directories down, never a test's scratch cache, takes a result a worktree made again, and says so in one line or none", async () => {
     const studio = "tools/vibestack/vibestack/studio";
     const { home, request } = boxFor("true", [], { [`${studio}/package.json`]: "{}\n", ".gitignore": ".spec-cache/\n.cache/\n" });
     const hex = "0123456789abcdef01234567";
@@ -161,7 +161,7 @@ describe("run links: outputs and setup", () => {
     expect((await finish(home, "spec-4", { ...request, key: "k3", worktree: path.join(home, "wt3"), argv: ["true"] })).warm).toEqual([]);
   }, 300_000);
 
-  it("runs only the setup steps a worktree has not run, then provision when its commands, a lockfile or a provision input changed, and start once per boot; says once per boot that provision was up to date, after a stop that dropped the box's ~/.cache too; and names the list that failed", async () => {
+  it.concurrent("runs only the setup steps a worktree has not run, then provision when its commands, a lockfile or a provision input changed, and start once per boot; says once per boot that provision was up to date, after a stop that dropped the box's ~/.cache too; and names the list that failed", async () => {
     const { home, request, advance, worktree } = boxFor("true", [], { "a.txt": "a\n", "pnpm-lock.yaml": "v1\n", "src/a.ts": "1\n", "tools/vibestack/src/doctor.ts": "dafny 4.11\n" });
     const log = path.join(home, "log");
     const says = (word: string) => `echo ${word} >> ${log}`;
@@ -235,7 +235,7 @@ describe("run links: outputs and setup", () => {
     await next("setup-22", [yarnInstall], dafny, ["I install --frozen-lockfile"]);
   }, 900_000);
 
-  it("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot, once with whether the box is shutting down", async () => {
+  it.concurrent("waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot, once with whether the box is shutting down", async () => {
     const { home, request, worktree } = boxFor("echo ran");
     const tools = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-boat-"));
     dirs.push(tools);
@@ -277,7 +277,7 @@ describe("run links: outputs and setup", () => {
     expect([text(third.frames()), asked() - before]).toEqual(["third\n", 2]);
   }, 300_000);
 
-  it.skipIf(!hasXz)("installs the Node a project pins beside the box's, hands commands the depot's stores, and leaves an install command to install", async () => {
+  it.skipIf(!hasXz).concurrent("installs the Node a project pins beside the box's, hands commands the depot's stores, and leaves an install command to install", async () => {
     const turbo = JSON.stringify({ remoteCache: { apiUrl: "https://cache.example" } });
     const { home, request, advance } = boxFor("true", [], { "a.txt": "a\n", ".gitignore": ".turbo/\n", "package.json": "{}\n", "pnpm-lock.yaml": "v1\n", "tools/vibestack/turbo.json": turbo });
     write(home, ".config/vibestack/turbo-cache.json", JSON.stringify({ apiUrl: "https://cache.example", writeToken: "write", boxToken: "box" }));
@@ -304,7 +304,7 @@ describe("run links: outputs and setup", () => {
     expect([lines(path.join(home, "curl-calls")), fs.readdirSync(path.join(home, ".vibestack")).filter((name) => name.includes(".part-"))]).toEqual([["none"], []]);
   }, 600_000);
 
-  it("gives a run the box token even beside a write token, and no shared cache at all, said once, when the cache worker refuses it", async () => {
+  it.concurrent("gives a run the box token even beside a write token, and no shared cache at all, said once, when the cache worker refuses it", async () => {
     const tokens = { box: "boxer-".padEnd(48, "b"), write: "writer-".padEnd(48, "w") };
     const asked: string[] = [];
     let accepts = true;
@@ -328,7 +328,7 @@ describe("run links: outputs and setup", () => {
     });
   }, 300_000);
 
-  it("publishes spec results to the shared cache after exit and pulls them into a fresh box before its first run", async () => {
+  it.concurrent("publishes spec results to the shared cache after exit and pulls them into a fresh box before its first run", async () => {
     const stored = new Map<string, Buffer>();
     await withServer((req, res) => {
       const chunks: Buffer[] = [];

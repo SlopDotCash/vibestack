@@ -64,22 +64,22 @@ jobs:
                 ;;
             esac
             case "$file" in
-              packages/vibestack/src/gen/rust.ts|packages/vibestack/src/targets/rust.ts|packages/vibestack/src/targets/test/rust-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/create-vibestack/src/skeletons/rust.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/rust-game/*)
+              packages/vibestack/src/gen/rust.ts|packages/vibestack/src/targets/rust.ts|packages/vibestack/src/targets/test/rust-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/create-vibestack/src/skeletons/rust.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/rust-game/*)
                 rust=true
                 ;;
             esac
             case "$file" in
-              packages/vibestack/src/gen/python.ts|packages/vibestack/src/targets/python.ts|packages/vibestack/src/targets/test/python-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/create-vibestack/src/skeletons/python.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/python-llm/*)
+              packages/vibestack/src/gen/python.ts|packages/vibestack/src/targets/python.ts|packages/vibestack/src/targets/test/python-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/create-vibestack/src/skeletons/python.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/python-llm/*)
                 python=true
                 ;;
             esac
             case "$file" in
-              packages/vibestack/src/gen/solidity.ts|packages/vibestack/src/targets/solidity.ts|packages/vibestack/src/targets/solana.ts|packages/vibestack/src/targets/solana-idl.ts|packages/vibestack/src/targets/test/solidity.test.ts|packages/vibestack/src/targets/test/solana.test.ts|packages/vibestack/src/targets/test/num-and-maps.test.ts|packages/vibestack/src/std/num.md|packages/vibestack/src/redact.ts|packages/vibestack/src/emulate/*|packages/create-vibestack/src/skeletons/evm.ts|packages/create-vibestack/src/skeletons/solana.ts|packages/create-vibestack/src/modules/web3-addons.ts)
+              packages/vibestack/src/gen/solidity.ts|packages/vibestack/src/gen/solana.ts|packages/vibestack/src/targets/solidity.ts|packages/vibestack/src/targets/solana.ts|packages/vibestack/src/targets/solana-idl.ts|packages/vibestack/src/targets/test/solidity.test.ts|packages/vibestack/src/targets/test/solana.test.ts|packages/vibestack/src/targets/test/num-and-maps.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/vibestack/src/std/num.md|packages/vibestack/src/redact.ts|packages/vibestack/src/emulate/*|packages/create-vibestack/src/skeletons/evm.ts|packages/create-vibestack/src/skeletons/solana.ts|packages/create-vibestack/src/modules/web3-addons.ts)
                 web3=true
                 ;;
             esac
             case "$file" in
-              packages/vibestack/src/device.ts|packages/vibestack/src/device-native.ts|packages/vibestack/src/std/kinds/nativeBridge.md|packages/vibestack/src/targets/test/device-native.test.ts|packages/create-vibestack/src/modules/capacitor.ts|packages/create-vibestack/src/skeletons/tauri.ts|packages/create-vibestack/src/skeletons/native-uniffi.ts|packages/studio/src/device.ts|template/packages/cli/src/commands/device.ts)
+              packages/vibestack/src/device.ts|packages/vibestack/src/device-native.ts|packages/vibestack/src/std/kinds/nativeBridge.md|packages/vibestack/src/targets/swift.ts|packages/vibestack/src/targets/kotlin.ts|packages/vibestack/src/targets/test/device-native.test.ts|packages/vibestack/src/targets/test/swift-kotlin.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/create-vibestack/src/modules/capacitor.ts|packages/create-vibestack/src/skeletons/tauri.ts|packages/create-vibestack/src/skeletons/native-uniffi.ts|packages/studio/src/device.ts|template/packages/cli/src/commands/device.ts)
                 native=true
                 ;;
             esac
@@ -241,17 +241,24 @@ jobs:
           JS
       - if: steps.simulations.outcome == 'failure' || steps.import-simulations.outcome == 'failure'
         run: echo "::warning::The shard receipts were not fully imported; the ordinary check will compute missing results."
-      - id: restore-lint-cache
+      - id: restore-eslint-cache
         if: matrix.name == 'verify-static'
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
-          path: |
-            .cache/eslint
-            .cache/knip
-          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: .cache/eslint
+          key: eslint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json') }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: |
-            lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-
+            eslint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json') }}-
+      - id: restore-knip-cache
+        if: matrix.name == 'verify-static'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/knip
+          key: knip-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'knip.config.js', 'package.json') }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: |
+            knip-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'knip.config.js', 'package.json') }}-
       - id: verify-tasks
         env:
           JOB: ${{ matrix.name }}
@@ -309,10 +316,16 @@ jobs:
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
-          path: |
-            .cache/eslint
-            .cache/knip
-          key: lint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json', 'knip.config.js') }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: .cache/eslint
+          key: eslint-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/vibestack/src/eslint.ts', 'packages/vibestack/src/design/eslint.ts', 'packages/vibestack/src/design/tokens.ts', 'packages/vibestack/src/skill-links.ts', 'template/packages/design-system/tokens.json') }}-${{ github.sha }}-${{ github.run_attempt }}
+      - if: >-
+          matrix.name == 'verify-static' && steps.verify-tasks.outcome == 'success' &&
+          github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/knip
+          key: knip-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'knip.config.js', 'package.json') }}-${{ github.sha }}-${{ github.run_attempt }}
       - id: publish-tool-selftest
         if: >-
           github.event_name == 'push' && steps.tool-selftest-cache.outputs.key != '' &&
@@ -928,6 +941,7 @@ jobs:
           job: target-web3
           verification: "false"
           ignore-scripts: "true"
+          install-rust: "true"
           install-foundry: "true"
       - run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:web3 --log-order=stream
 

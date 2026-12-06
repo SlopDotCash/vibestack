@@ -1,7 +1,7 @@
 // Knip reads .vibe files through VibeLang's own compiler, which gives it a module's imports and exports without bodies.
 // Each exception below names something Knip cannot follow:
 //   ignore examples/**                      standalone projects with their own install, outside the workspace
-//   ignore **/test/fixture/**, **/test/fixtures/**  inputs the tools' tests read as text, never imported
+//   ignore **/test/fixtures/**              inputs the tools' tests read as text, never imported
 //   ignoreIssues server.vibe exports        AGENTS is used in its own file, in a body ignoreExportsUsedInFile cannot see
 //   @informalsystems/quint, lemmascript     run as executables by units.ts and prove.ts
 //   root @vitest/browser                    loaded by Vitest's browser mode, beside @vitest/browser-playwright
@@ -14,11 +14,6 @@ export default {
   compilers: { vibe: vibelang, vibex: vibelang },
   "ignore": [
     "examples/**",
-    "packages/vibestack/assets/**",
-    "packages/create-vibestack/template/**",
-    "packages/create-vibestack/targets/**",
-    "template/*.{js,ts}",
-    "**/test/fixture/**",
     "**/test/fixtures/**"
   ],
   "ignoreExportsUsedInFile": true,
@@ -28,11 +23,10 @@ export default {
   "workspaces": {
     ".": {
       "entry": [
-        "selftest/selftest.ts",
         "selftest/selftests/*.ts"
       ],
       "project": [
-        "selftest/**/*.ts"
+        "selftest/**/*.{ts,vibe,vibex}"
       ],
       "ignoreBinaries": [
         "alchemy",
@@ -41,31 +35,21 @@ export default {
         "xz"
       ],
       "ignoreDependencies": [
-        "@effect/platform-node",
-        "@effect/vitest",
         "@informalsystems/quint",
         "@vitest/browser",
-        "@vitest/browser-playwright",
-        "happy-dom",
         "jscpd",
         "lemmascript",
         "madge",
-        "playwright",
         "vibelang-runtime",
-        "vibelang-vite",
-        "vite",
-        "vitest"
+        "vibelang-vite"
       ]
     },
     "packages/vibestack": {
       "entry": [
-        "scripts/build.mjs",
         "src/alchemy.ts",
-        "src/spec.ts",
         "src/lsc-worker.ts",
         "src/conform-worker.ts",
         "src/memory-preload.ts",
-        "src/skill-links.ts",
         "src/design/cli.ts",
         "src/stories/cli.ts",
         "src/remote-cache.ts",
@@ -87,20 +71,12 @@ export default {
         "src/**/*.{ts,tsx,vibe,vibex}",
         "scripts/*.mjs"
       ],
-      "ignoreBinaries": [
-        "ruff",
-        "semgrep"
-      ],
       "ignoreDependencies": [
-        "@antithesishq/bombadil",
-        "@informalsystems/quint",
-        "lemmascript",
-        "playwright"
+        "@antithesishq/bombadil"
       ]
     },
     "packages/studio": {
       "entry": [
-        "scripts/build.mjs",
         "src/main.vibe",
         "src/project.ts",
         "src/doc.ts",
@@ -109,8 +85,7 @@ export default {
       "project": [
         "src/**/*.{ts,tsx,vibe,vibex,css}",
         "test/**/*.{ts,tsx,vibe,vibex}",
-        "scripts/*.mjs",
-        "pack-page.ts"
+        "scripts/*.mjs"
       ],
       "ignoreDependencies": [
         "tailwindcss"
@@ -118,13 +93,12 @@ export default {
     },
     "packages/create-vibestack": {
       "entry": [
-        "scripts/build.mjs",
         "src/cli.ts",
         "test/*.test.ts"
       ],
       "project": [
-        "src/**/*.ts",
-        "test/**/*.ts",
+        "src/**/*.{ts,vibe,vibex}",
+        "test/**/*.{ts,vibe,vibex}",
         "scripts/*.mjs"
       ]
     },
@@ -136,8 +110,7 @@ export default {
         "**/*.{ts,tsx,vibe,vibex,css}"
       ],
       "ignoreDependencies": [
-        "tailwindcss",
-        "vibestack"
+        "tailwindcss"
       ]
     },
     "template/packages/design-system": {
@@ -145,27 +118,16 @@ export default {
         "eslint",
         "eslint-plugin-better-tailwindcss",
         "tailwindcss",
-        "typescript-eslint",
-        "vibestack"
+        "typescript-eslint"
       ]
     },
     "template/packages/cli": {
       "entry": [
-        "src/main.ts",
-        "src/index.ts",
         "test/**/*.test.ts"
       ],
       "project": [
-        "src/**/*.ts",
-        "test/**/*.ts"
-      ],
-      "ignoreBinaries": [
-        "adb",
-        "scutil",
-        "openssl"
-      ],
-      "ignoreDependencies": [
-        "vibestack"
+        "src/**/*.{ts,vibe,vibex}",
+        "test/**/*.{ts,vibe,vibex}"
       ]
     },
     "apps/*": {
@@ -175,18 +137,10 @@ export default {
       ],
       "project": [
         "src/**/*.{ts,tsx,vibe,vibex,css}",
-        "alchemy.run.ts",
         "deploy/**/*.ts"
       ],
       "ignoreDependencies": [
-        "@alchemy.run/cloudflare",
-        "@alchemy.run/test",
-        "@effect/vitest",
-        "alchemy",
-        "effect",
-        "tailwindcss",
-        "vibestack",
-        "wrangler"
+        "tailwindcss"
       ]
     },
     "template/apps/*": {
@@ -202,11 +156,7 @@ export default {
         "deploy/**/*.ts"
       ],
       "ignoreDependencies": [
-        "@alchemy.run/cloudflare",
-        "@alchemy.run/test",
-        "alchemy",
-        "tailwindcss",
-        "vibestack"
+        "tailwindcss"
       ]
     }
   }
