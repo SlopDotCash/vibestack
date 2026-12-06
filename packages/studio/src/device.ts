@@ -53,7 +53,8 @@ const realDir = (dir: string) => { try { return fs.realpathSync(dir); } catch { 
 const inside = (root: string, dir: string) => { const relative = path.relative(root, dir); return !path.isAbsolute(relative) && relative.split(path.sep)[0] !== ".."; };
 
 async function servedAt(root: string, port: number, addresses: readonly string[]): Promise<Served | undefined> {
-  const reachable = (await Promise.all(["localhost", ...addresses].map(async (host) => (await accepts(host, port)) ? [host] : []))).flat();
+  const reachableLan = (await Promise.all(addresses.map(async (host) => (await accepts(host, port)) ? [host] : []))).flat();
+  const reachable = ["localhost", ...reachableLan];
   for (const protocol of ["http", "https"]) {
     const at = (host: string) => `${protocol}://${host}:${String(port)}/`;
     const folderAt = async (host: string) => {
