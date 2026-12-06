@@ -8946,6 +8946,47 @@ await win.close();
       plainly('  { files: ["src/a.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "legacy"], location: "anywhere" }] } },\n', ""),
       plainly('  { files: ["packages/core/**/*.vibe"], rules: { "no-redeclare": "error" } },\n', ""),
     ], ["allow", "allow", "ask", "ask"], "a config that does not build with vibestackConfig replaces none of its options; removing an override stricter than the entry it falls back to, or one that holds a rule at error after an entry turns it off, still asks");
+    const extended = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "design/eslint.ts": 'export const designSystem = () => ({ rules: { "better-tailwindcss/no-unknown-classes": "error" } });\n', "eslint.config.js": [
+      'import js from "@eslint/js";',
+      'import { designSystem } from "./design/eslint.ts";',
+      'const ui = ["packages/ui/**/*.{ts,tsx}", "apps/!(site)/**/*.{ts,tsx}"];',
+      "const tokens = designSystem({});",
+      'const counts = { "packages/core/src/logger.ts": 3 };',
+      "export default [",
+      "  js.configs.recommended,",
+      '  { files: ["apps/**", "packages/**"], rules: { "no-console": "error", "code/effects": ["error", { left: { "packages/core/src/a.ts": 2 } }] } },',
+      "  { files: ui, extends: [tokens] },",
+      '  { files: ui.map((glob) => glob.replace("{ts,tsx}", "tsx")), rules: { "no-alert": "off" } },',
+      '  { files: ["packages/core/**"], rules: { "no-empty": ["error", { allowEmptyCatch: true }] } },',
+      '  { files: ["packages/ui/src/Phone.tsx"], rules: { "better-tailwindcss/no-unknown-classes": ["error", { ignore: ["^cf-turnstile$"] }] } },',
+      '  { files: ["scripts/**"], rules: { "no-console": ["error", { allow: ["warn", "error"] }] } },',
+      '  { files: Object.keys(counts), rules: { "no-console": "off", "code/console": ["error", { left: counts }] } },',
+      "];",
+      "",
+    ].join("\n") });
+    fs.symlinkSync(nodeModules, path.join(extended, "node_modules"), "dir");
+    const extending = (edits: [string, string][]) => decide({ tool: "MultiEdit", cwd: extended, filePath: "eslint.config.js", edits: edits.map(([oldString, newString]) => ({ oldString, newString })) }).kind;
+    const presetEdits: [string, [string, string][], string][] = [
+      ["an allowance a preset's rule no longer needs removed", [['  { files: ["packages/core/**"], rules: { "no-empty": ["error", { allowEmptyCatch: true }] } },\n', ""]], "allow"],
+      ["an ignore a design system's rule no longer needs removed", [['  { files: ["packages/ui/src/Phone.tsx"], rules: { "better-tailwindcss/no-unknown-classes": ["error", { ignore: ["^cf-turnstile$"] }] } },\n', ""]], "allow"],
+      ["a ratchet removed with the rule it stood in for", [['  { files: Object.keys(counts), rules: { "no-console": "off", "code/console": ["error", { left: counts }] } },\n', ""], ['const counts = { "packages/core/src/logger.ts": 3 };\n', ""]], "allow"],
+      ["a rule no preset holds removed", [['  { files: ["scripts/**"], rules: { "no-console": ["error", { allow: ["warn", "error"] }] } },\n', ""]], "ask"],
+      ["the const of the files renamed", [["const ui =", "const surfaces ="], ["files: ui,", "files: surfaces,"], ["files: ui.map", "files: surfaces.map"]], "allow"],
+      ["the files' expression quoted and named otherwise", [['ui.map((glob) => glob.replace("{ts,tsx}", "tsx"))', "ui.map((g) => g.replace('{ts,tsx}', 'tsx'))"]], "allow"],
+      ["a glob added to the files' const", [['"apps/!(site)/**/*.{ts,tsx}"]', '"apps/!(site)/**/*.{ts,tsx}", "site/**/*.tsx"]']], "ask"],
+      ["a ratchet's const renamed", [["const counts =", "const logged ="], ["Object.keys(counts)", "Object.keys(logged)"], ["left: counts", "left: logged"]], "allow"],
+      ["a ratchet inlined", [['{ left: { "packages/core/src/a.ts": 2 } }', "{ left: effects }"], ["const counts =", 'const effects = { "packages/core/src/a.ts": 2 };\nconst counts =']], "allow"],
+      ["a ratchet inlined and raised", [['{ left: { "packages/core/src/a.ts": 2 } }', "{ left: effects }"], ["const counts =", 'const effects = { "packages/core/src/a.ts": 3 };\nconst counts =']], "ask"],
+      ["a ratchet's count moved to another rule", [['"code/console": ["error", { left: counts }]', '"code/effects": ["error", { left: counts }]']], "ask"],
+    ];
+    assert.deepEqual(presetEdits.map(([name, edits]) => [name, extending(edits)]), presetEdits.map(([name, , kind]) => [name, kind]),
+      "an allowance removed from a rule a preset the config extends holds at error, a ratchet removed with the off it stood beside, a renamed or requoted files expression and a ratchet keyed by the rule it feeds pass; a rule only the removed entry held, a wider files const and a raised or moved count ask");
+    const tightened = (rule: string) => editing('{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', `{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }, { files: ["apps/**"], rules: { ${rule} } }`).kind;
+    assert.deepEqual([
+      tightened('"max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }]'), tightened('"max-lines-per-function": ["error", { max: 40 }]'),
+      tightened('"max-lines-per-function": ["error", { max: 300, skipBlankLines: true, skipComments: true }]'), tightened('"no-warning-comments": ["error", { terms: ["todo", "fixme", "legacy", "deprecated", "hack"], location: "anywhere" }]'),
+      tightened('"no-warning-comments": ["error", { terms: ["todo"], location: "anywhere" }]'), tightened('"@typescript-eslint/consistent-type-imports": ["error", { prefer: "no-type-imports", fixStyle: "inline-type-imports" }]'),
+    ], ["allow", "allow", "ask", "allow", "ask", "ask"], "a lower function length or more comment terms than vibestackConfig sets is stricter; a higher one, fewer terms or type imports of another kind replace its own");
     const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
     assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
     assert.deepEqual([

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
@@ -1938,7 +1939,8 @@ function looser(before: Option[], after: Option[], rule: string): boolean {
   const has = (list: Leaf[], leaf: Leaf) => list.some((other) => other.kind === leaf.kind && other.path === leaf.path && other.value === leaf.value);
   if (was.some((leaf) => leaf.kind === "string" && !leaf.permits && !has(is, leaf))) return true;
   if (is.some((leaf) => leaf.kind === "string" && leaf.permits && !has(was, leaf))) return true;
-  if ([...was, ...is].some((leaf) => leaf.kind === "name" && !(has(was, leaf) && has(is, leaf)))) return true;
+  if (was.some((leaf) => leaf.kind === "name" && !has(is, leaf) && !(leaf.permits && leaf.value === "true"))) return true;
+  if (is.some((leaf) => leaf.kind === "name" && !has(was, leaf) && !(leaf.permits && leaf.value === "false"))) return true;
   const numbers = (list: Leaf[], path: string) => list.filter((leaf) => leaf.kind === "number" && leaf.path === path).map((leaf) => Number(leaf.value));
   for (const path of new Set([...was, ...is].filter((leaf) => leaf.kind === "number").map((leaf) => leaf.path))) {
     const lost = gained(numbers(is, path), numbers(was, path)), added = gained(numbers(was, path), numbers(is, path));
@@ -1947,26 +1949,55 @@ function looser(before: Option[], after: Option[], rule: string): boolean {
   return false;
 }
 
+/** A flat object literal of values by key, whose keys a config may read as files with `Object.keys`. */
+const RATCHET_KEYS = /^\{\s*(?:(?:(["'`])(?:\\.|(?!\1)[^\\])*\1|[A-Za-z_$][\w$]*)\s*:\s*[^{}[\],]+,?\s*)*\}$/;
+
+/**
+ * An expression a config gives `files`, as a key that is the same for the same files: its strings read by value, a
+ * const that holds a list of globs read as that list, and the parameters of its arrow functions numbered, so a renamed
+ * const, a quote of the other kind or other spacing changes nothing. It holds no glob syntax, so it matches only itself.
+ */
+function expressionKey(expression: string, list: (name: string) => string[] | undefined): string {
+  const tokens = optionTokens(expression), parameters = new Map<string, string>();
+  tokens.forEach((token, at) => {
+    const arrow = tokens[at + 1] === "=" && tokens[at + 2] === ">" ? at : tokens[at + 1] === ")" && tokens[at + 2] === "=" && tokens[at + 3] === ">" && tokens[at - 1] === "(" ? at : -1;
+    if (arrow !== -1 && /^[A-Za-z_$][\w$]*$/.test(token) && !parameters.has(token)) parameters.set(token, `$${parameters.size}`);
+  });
+  const normal = tokens.map((token, at) => {
+    if (!/^[A-Za-z_$][\w$]*$/.test(token) || tokens[at - 1] === ".") return token;
+    const held = parameters.get(token) ?? list(token);
+    return typeof held === "string" ? held : held === undefined ? token : JSON.stringify(held);
+  }).join(" ");
+  return `expression:${Buffer.from(normal).toString("hex")}`;
+}
+
 /** An object literal of counts by file, as a ratchet's `left` option takes. */
 const RATCHET_MAP = /^\{\s*(?:(["'`])(?:\\.|(?!\1)[^\\])*\1\s*:\s*\d+\s*,?\s*)*\}$/;
 
 /**
- * What one config text says that the guard compares: its ratchet counts (the commented and scheduled maps and each a `left` option is given), its own and untyped entries, what the whole config ignores, the rules
+ * What one config text says that the guard compares: its ratchet counts by the rule each feeds (the commented and scheduled maps and each a `left` option is given), its own and untyped entries, what the whole config ignores, the rules
  * it turns off and holds at error, each with the files of every entry that does it and the files that entry leaves out
  * (through consts and spreads too), the options it gives a rule vibestackConfig sets with its own, and its linter options.
  */
 function lintTerms(raw: string) {
   const text = uncommented(raw);
-  const ratchets = new Map<string, number>();
+  const ratchets = new Map<string, number>(), ratchetNames = new Map<string, string>();
   let rest = text;
-  const counted = [...new Set([...text.matchAll(/(?<![\w$.])left\s*:\s*([A-Za-z_$][\w$]*)/g)].map((match) => match[1]!))];
-  const maps = [...["commented", "scheduled", ...counted].flatMap((map) => literalsOf(text, map).map((literal) => [map, literal] as const)),
-    ...[...text.matchAll(/(?<![\w$.])left\s*:\s*\{/g)].map((match) => ["left", literalAt(text, match.index + match[0].length - 1)] as const)];
-  for (const [map, literal] of maps) {
+  const lefts = [...text.matchAll(/(?<![\w$.])left\s*:\s*(?:([A-Za-z_$][\w$]*)|\{)/g)];
+  const owners = openers(text, lefts.map((match) => match.index));
+  const maps = [...[["commented", "code/comments"], ["scheduled", "code/effects"]].flatMap(([map, rule]) => literalsOf(text, map!).map((literal) => [map!, rule!, literal] as const)),
+    ...lefts.flatMap((match) => {
+      const stack = owners.get(match.index) ?? [], list = stack.at(-2);
+      const rule = list !== undefined && text[list] === "[" ? /(["'`]?)([\w@/-]+)\1\s*:\s*$/.exec(text.slice(Math.max(0, list - 200), list))?.[2] : undefined;
+      const map = match[1] ?? "left";
+      return (match[1] ? literalsOf(text, match[1]) : [literalAt(text, match.index + match[0].length - 1)]).map((literal) => [map, rule ?? map, literal] as const);
+    })];
+  for (const [map, rule, literal] of maps) {
     if (map !== "commented" && map !== "scheduled" && !RATCHET_MAP.test(literal)) continue;
     rest = rest.replace(literal, " ".repeat(literal.length));
+    if (!ratchetNames.has(rule)) ratchetNames.set(rule, map === "left" ? rule : map);
     for (const [, , file, count] of literal.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1\s*:\s*(\d+)/g)) {
-      ratchets.set(`${map} ${file}`, Math.max(ratchets.get(`${map} ${file}`) ?? 0, Number(count)));
+      ratchets.set(`${rule} ${file}`, Math.max(ratchets.get(`${rule} ${file}`) ?? 0, Number(count)));
     }
   }
   const named = (pair: RegExp, key: RegExp, within: string) => [...[...within.matchAll(pair)].map((match) => match[2]!), ...[...within.matchAll(key)].map((match) => match[1]!)];
@@ -1976,8 +2007,15 @@ function lintTerms(raw: string) {
     if (value === undefined) return undefined;
     const resolved = (name: string) => { const literal = depth < 4 ? declaredAs(rest, name) : undefined; return literal ? globs(literal, depth + 1) ?? [] : [name]; };
     if (value.startsWith("[")) return [...strings(value.replace(/\.\.\.\s*[A-Za-z_$][\w$]*/g, "")), ...[...value.matchAll(/\.\.\.\s*([A-Za-z_$][\w$]*)/g)].flatMap((match) => resolved(match[1]!))];
-    return /^[A-Za-z_$][\w$]*$/.test(value) ? resolved(value) : [value];
+    if (/^[A-Za-z_$][\w$]*$/.test(value)) return resolved(value);
+    const keyed = /^Object\s*\.\s*keys\s*\(\s*([A-Za-z_$][\w$]*|\{[^]*\})\s*\)$/.exec(value)?.[1];
+    const object = keyed === undefined ? undefined : keyed.startsWith("{") ? keyed : declaredAs(text, keyed);
+    if (object !== undefined && RATCHET_KEYS.test(object)) return [...object.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1\s*:|([A-Za-z_$][\w$]*)\s*:/g)].map((match) => match[2] ?? match[3]!);
+    const key = expressionKey(value, (name) => { const literal = depth < 4 ? declaredAs(rest, name) : undefined; return literal?.startsWith("[") ? globs(literal, depth + 1) : undefined; });
+    expressions.set(key, value);
+    return [key];
   };
+  const expressions = new Map<string, string>();
   const keys = [...rest.matchAll(/(?<![\w$."'`])(?:files|rules|ignores)\s*:/g)].map((match) => match.index);
   const enclosing = openers(rest, keys);
   const blocks = new Set(keys.filter((at) => !rest.startsWith("ignores", at)).map((at) => enclosing.get(at)?.at(-1)).filter((open): open is number => open !== undefined && rest[open] === "{"));
@@ -1989,9 +2027,13 @@ function lintTerms(raw: string) {
   }
   const offReach: Reach[] = [], errorReach: Reach[] = [], optionReach: Reach[] = [];
   const optionsIn = (within: string) => new Map([...within.matchAll(OPTIONED)].map((match) => [match[2]!, parseOption(rest, literalAt(within, within.indexOf("[", match.index + match[0].indexOf(":"))))]));
+  const presets: Preset[] = [];
+  for (const match of rest.matchAll(PRESET_PATH)) if (!(openers(rest, [match.index]).get(match.index) ?? []).some((open) => rest[open] === "{")) presets.push({ expression: match[0], glob: "**", ignores: [], at: match.index });
   for (const open of blocks) {
     const { values } = properties(literalAt(rest, open));
     const files = globs(values.get("files")) ?? ["**"], ignores = globs(values.get("ignores")) ?? [];
+    const extended = values.get("extends") ?? "";
+    if (extended.startsWith("[")) for (const expression of listItems(extended)) presets.push(...files.map((glob) => ({ expression, glob, ignores, at: open })));
     const value = values.get("rules") ?? "";
     let scanned = /^[A-Za-z_$][\w$]*$/.test(value) ? declaredAs(rest, value) ?? "" : value;
     const lists = [value, ...[...scanned.matchAll(/\.\.\.\s*([A-Za-z_$][\w$]*)/g)].map((match) => match[1]!)];
@@ -2007,7 +2049,7 @@ function lintTerms(raw: string) {
   const options = [...rest.matchAll(OPTIONED)].filter((match) => OPTIONED_RULES.has(match[2]!)).map((match) => ({ rule: match[2]!, option: parseOption(rest, literalAt(rest, rest.indexOf("[", match.index + match[0].indexOf(":")))) }));
   const linter = [...rest.matchAll(/\b(reportUnusedDisableDirectives|reportUnusedInlineConfigs)\s*:\s*([^,}\s]+)/g)].filter((match) => !/^(?:(["'`])error\1|2)$/.test(match[2]!)).map((match) => match[1]!);
   return {
-    ratchets,
+    ratchets, ratchetNames, expressions, presets, imports: importsOf(text), text: rest,
     own: literalsOf(text, "own").length || !/\bvibestackConfig\s*\(/.test(text) ? literalsOf(text, "own").flatMap(strings) : DEFAULT_OWN,
     ignores: literalsOf(global, "ignores").flatMap(strings),
     untyped: literalsOf(text, "untyped").flatMap(strings),
@@ -2025,26 +2067,155 @@ const gained = <T,>(before: readonly T[], after: readonly T[]) => {
   return after.filter((entry) => { const at = left.indexOf(entry); if (at === -1) return true; left.splice(at, 1); return false; });
 };
 
-/** Reaches said rule by rule: `it turns max-lines-per-function off for apps/**, packages/** as well`. */
-const byRule = (reaches: Reach[], what: string) => {
+/** Reaches said rule by rule, each glob as the config wrote it: `it turns max-lines-per-function off for apps/**, packages/** as well`. */
+const byRule = (reaches: Reach[], what: string, shown: (glob: string) => string = (glob) => glob) => {
   const rules = new Map<string, string[]>();
-  for (const { rule, glob } of reaches) rules.set(rule, [...new Set([...rules.get(rule) ?? [], glob])]);
+  for (const { rule, glob } of reaches) rules.set(rule, [...new Set([...rules.get(rule) ?? [], shown(glob)])]);
   return [...rules].map(([rule, list]) => what.replace("R", rule).replace("G", list.join(", ")));
 };
 
 type LintTerms = ReturnType<typeof lintTerms>;
 
 /**
- * Whether a rule an edit holds at error in fewer places is still held for each file it was: every entry it took the rule
- * out of is taken in by one that still holds it, with options no looser and no entry after that one turning it off.
+ * Whether an entry an edit takes out leaves its rule held at error for its files without it: it only gave options that
+ * let more through (`allowEmptyCatch`, `ignore`) to a rule a preset the config extends holds at error for those files,
+ * with nothing after the preset turning it off; or it gave a ratchet's counts beside turning off a rule the config still
+ * holds at error for those files, as `"no-console": "off"` beside `code/console`'s.
  */
-function stillHeld(rule: string, was: LintTerms, is: LintTerms): boolean {
+function released(was: LintTerms, is: LintTerms, file: string): (reach: Reach) => boolean {
+  const unturned = (name: string, from: number) => !is.offReach.some((off) => off.rule === name && off.at > from);
+  const given = (reach: Reach) => reach.options?.kind === "list" ? reach.options.items.slice(1) : [];
+  const allowance = ({ rule, ...reach }: Reach) => {
+    const leaves = given({ rule, ...reach }).flatMap((item) => leavesOf(item, rule));
+    if (!leaves.length || !leaves.every((leaf) => leaf.permits)) return false;
+    const reaching = (preset: Preset) => takesIn({ ...preset, rule }, { rule, ...reach }) || covered(preset.glob, reach.glob);
+    const holding = is.presets.filter((preset) => takesIn({ ...preset, rule }, { rule, ...reach }) && unturned(rule, preset.at) && presetSeverity(file, is, preset.expression, rule) === "error");
+    return holding.some((preset) => !is.presets.some((later) => later.at > preset.at && reaching(later) && !["error", undefined].includes(presetSeverity(file, is, later.expression, rule))));
+  };
+  const ratchet = (reach: Reach) => given(reach).some((item) => item.kind === "object" && item.entries.some(([key]) => key === "left"))
+    && was.offReach.some((off) => off.at === reach.at && off.rule !== reach.rule && is.errorReach.some((other) => takesIn(other, { ...reach, rule: off.rule }) && unturned(off.rule, other.at)));
+  return (reach) => allowance(reach) || ratchet(reach);
+}
+
+/**
+ * Whether a rule an edit holds at error in fewer places is still held for each file it was: every entry it took the rule
+ * out of is taken in by one that still holds it, with options no looser and no entry after that one turning it off, or
+ * was one it could go without.
+ */
+function stillHeld(rule: string, was: LintTerms, is: LintTerms, without: (reach: Reach) => boolean): boolean {
   const kept = new Set(is.errorReach.map(reachKey));
   const removed = was.errorReach.filter((reach) => reach.rule === rule && !kept.has(reachKey(reach)));
   const fewer = was.held.filter((name) => name === rule).length - is.held.filter((name) => name === rule).length;
-  return new Set(removed.map((reach) => reach.at)).size >= fewer && removed.length > 0 && removed.every((reach) => is.errorReach.some((other) => takesIn(other, reach)
+  return new Set(removed.map((reach) => reach.at)).size >= fewer && removed.length > 0 && removed.every((reach) => without(reach) || is.errorReach.some((other) => takesIn(other, reach)
     && !is.offReach.some((off) => off.rule === rule && off.at > other.at)
     && (reach.options === undefined ? other.options === undefined : other.options !== undefined && !looser([reach.options], [other.options], rule))));
+}
+
+/** A config entry the config extends or lists whole, as `js.configs.recommended` or `designSystem(…)`, with the files it reaches and where it stands. */
+interface Preset { expression: string; glob: string; ignores: string[]; at: number }
+
+/** A preset a config names by a path through a module's `configs`, as `js.configs.recommended` or `...tseslint.configs["strict"]`. */
+const PRESET_PATH = /(?<![\w$.])[A-Za-z_$][\w$]*\s*\.\s*configs\b(?:\s*\.\s*[\w$-]+|\s*\[\s*(["'`])[^"'`\n]+\1\s*\])+/g;
+
+/** The items of an array literal, as text. */
+function listItems(literal: string): string[] {
+  const out: string[] = [];
+  let depth = 0, from = 1;
+  for (let i = 1; i < literal.length - 1; i++) {
+    const ch = literal[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < literal.length && literal[i] !== ch; i += literal[i] === "\\" ? 2 : 1);
+    else if (ch === "[" || ch === "{" || ch === "(") depth++;
+    else if (ch === "]" || ch === "}" || ch === ")") depth--;
+    else if (ch === "," && depth === 0) { out.push(literal.slice(from, i).trim()); from = i + 1; }
+  }
+  out.push(literal.slice(from, -1).trim());
+  return out.filter(Boolean);
+}
+
+/** What a config imports, by the name it binds: the module and the export, `default` or `*` for the whole module. */
+function importsOf(text: string): Map<string, { module: string; name: string }> {
+  const out = new Map<string, { module: string; name: string }>();
+  for (const match of text.matchAll(/\bimport\s+(?:([A-Za-z_$][\w$]*)\s*,?\s*)?(?:\*\s*as\s+([A-Za-z_$][\w$]*)|\{([^}]*)\})?\s*from\s*(["'])([^"']+)\4/g)) {
+    const module = match[5]!;
+    if (match[1]) out.set(match[1], { module, name: "default" });
+    if (match[2]) out.set(match[2], { module, name: "*" });
+    for (const named of (match[3] ?? "").split(",")) { const [name, bound] = named.trim().split(/\s+as\s+/); if (name) out.set(bound ?? name, { module, name }); }
+  }
+  for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\s*\(\s*(["'])([^"']+)\2\s*\)/g)) out.set(match[1]!, { module: match[3]!, name: "*" });
+  return out;
+}
+
+/** The expression a `const`, `let` or `var` of this name is given, through the end of its statement. */
+function declaredExpression(text: string, name: string): string | undefined {
+  const match = new RegExp(String.raw`\b(?:const|let|var)\s+${name.replaceAll("$", "\\$")}${ANNOTATION}?\s*=\s*`).exec(text);
+  if (!match) return undefined;
+  const from = match.index + match[0].length;
+  let depth = 0;
+  for (let i = from; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
+    else if (ch === "[" || ch === "{" || ch === "(") depth++;
+    else if (ch === "]" || ch === "}" || ch === ")") depth--;
+    else if (depth === 0 && (ch === ";" || ch === "\n")) return text.slice(from, i).trim();
+  }
+  return text.slice(from).trim();
+}
+
+/** What a preset's rules say of a rule, as the guard can tell: held at error, turned off or to a warning, not set, or `unknown` where it cannot read the preset. */
+type Severity = "error" | "off" | "unknown" | undefined;
+
+/** The severity a rule setting gives: `"error"`, `2` or a list that starts with one is an error; anything else set turns it off or to a warning. */
+const severityOf = (setting: unknown): Severity => setting === undefined ? undefined : (Array.isArray(setting) ? setting[0] : setting) === "error" || (Array.isArray(setting) ? setting[0] : setting) === 2 ? "error" : "off";
+
+/** The rules a loaded preset sets, an array's entries merged in order, each entry's last word winning. */
+function presetRules(value: unknown): Record<string, unknown> | undefined {
+  if (Array.isArray(value)) return Object.assign({}, ...value.map((item) => presetRules(item) ?? {})) as Record<string, unknown>;
+  if (typeof value !== "object" || value === null) return undefined;
+  const rules = (value as { rules?: unknown }).rules;
+  return typeof rules === "object" && rules !== null ? rules as Record<string, unknown> : {};
+}
+
+/** What the guard read of each preset a module exports, by the config that loaded it and the path to it. */
+const presetCache = new Map<string, Record<string, unknown> | undefined>();
+
+/**
+ * What a preset a config extends says of a rule: a path through an installed module's `configs` read from the loaded
+ * module, as `js.configs.recommended` from `@eslint/js`; a call of a function a module exports, as `designSystem(…)`, or
+ * a const one gives, from the text of the file it comes from, which holds the rule at error or off where it says so.
+ */
+function presetSeverity(file: string, terms: LintTerms, expression: string, rule: string, depth = 0): Severity {
+  const bare = expression.replace(/^\.\.\.\s*/, "").trim();
+  const called = /^([A-Za-z_$][\w$]*)\s*\(/.exec(bare)?.[1];
+  const named = /^([A-Za-z_$][\w$]*)((?:\s*(?:\.\s*[\w$-]+|\[\s*(["'`])[^"'`\n]+\3\s*\]))*)$/.exec(bare);
+  const root = called ?? named?.[1];
+  if (root === undefined) return "unknown";
+  const source = terms.imports.get(root);
+  if (source === undefined) {
+    const held = depth < 3 ? declaredExpression(terms.text, root) : undefined;
+    return held === undefined || named?.[2] ? "unknown" : presetSeverity(file, terms, held, rule, depth + 1);
+  }
+  const load = createRequire(file);
+  if (called !== undefined || source.module.startsWith(".")) {
+    let text: string;
+    try { text = fs.readFileSync(source.module.startsWith(".") ? path.resolve(path.dirname(file), source.module) : load.resolve(source.module), "utf8"); } catch { return "unknown"; }
+    const key = String.raw`(["'\`])${rule.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\1\s*:\s*(?:\[\s*)?`;
+    const error = new RegExp(String.raw`${key}(?:(["'\`])error\2|2(?![\w.]))`).test(text), off = new RegExp(String.raw`${key}(?:(["'\`])(?:off|warn)\2|[01](?![\w.]))`).test(text);
+    return error && off ? "unknown" : error ? "error" : off ? "off" : undefined;
+  }
+  const members = [...(named?.[2] ?? "").matchAll(/\.\s*([\w$-]+)|\[\s*(["'`])([^"'`\n]+)\2\s*\]/g)].map((match) => match[1] ?? match[3]!);
+  const cached = `${path.dirname(file)}\0${source.module}\0${source.name}\0${members.join(".")}`;
+  if (!presetCache.has(cached)) {
+    let rules: Record<string, unknown> | undefined;
+    try {
+      const loaded = load(source.module) as Record<string, unknown>;
+      let value: unknown = source.name === "*" ? loaded : source.name === "default" ? loaded.default ?? loaded : loaded[source.name];
+      for (const member of members) value = typeof value === "object" && value !== null ? (value as Record<string, unknown>)[member] : undefined;
+      rules = presetRules(value);
+    } catch { rules = undefined; }
+    presetCache.set(cached, rules);
+  }
+  const rules = presetCache.get(cached);
+  return rules === undefined ? "unknown" : severityOf(rules[rule]);
 }
 
 /** Whether a glob may name a file in an application's src/ below `root`, at any depth: one that says `apps` or starts with a wildcard, or whose fixed directory holds an `apps` directory. */
@@ -2062,6 +2233,12 @@ function reachesAppSource(glob: string, root: string): boolean {
     return holds(path.join(root, ...segments.slice(0, wild)));
   });
 }
+
+/** The options vibestackConfig gives the rules it sets whose options the guard reads as limits and lists: its function length and its comment terms. */
+const STACK_OPTIONS: Record<string, Option> = {
+  "max-lines-per-function": { kind: "object", entries: [["max", { kind: "number", value: "250" }], ["skipBlankLines", { kind: "name", value: "true" }], ["skipComments", { kind: "name", value: "true" }]] },
+  "no-warning-comments": { kind: "object", entries: [["terms", { kind: "list", items: ["todo", "fixme", "legacy", "deprecated"].map((value): Option => ({ kind: "string", value })) }], ["location", { kind: "string", value: "anywhere" }]] },
+};
 
 /** A ban of the import paths a regular expression matches, as the guard reads it. */
 const importBan = (regex: string): Option => ({ kind: "object", entries: [["regex", { kind: "string", value: regex }]] });
@@ -2085,8 +2262,11 @@ function optionsLoosened(was: LintTerms, is: LintTerms, root: string): string[] 
   const kept = new Set(was.optionReach.map(reachKey));
   const changed = is.optionReach.filter((reach) => !kept.has(reachKey(reach)));
   const within = (reach: Reach) => was.optionReach.filter((other) => alternatives(reach.glob).some((glob) => takesIn({ ...reach, glob }, other)));
-  const own = changed.filter((reach) => !takenIn(was.optionReach, reach) && (reach.rule !== "no-restricted-imports"
-    || looser([stackImports(reach.glob, root), ...within(reach).map((other) => other.options!)], [reach.options!], reach.rule)));
+  const own = changed.filter((reach) => {
+    if (takenIn(was.optionReach, reach)) return false;
+    const base = reach.rule === "no-restricted-imports" ? stackImports(reach.glob, root) : STACK_OPTIONS[reach.rule];
+    return base === undefined || looser([base, ...within(reach).map((other) => other.options!)], [reach.options!], reach.rule);
+  });
   const loosened = changed.filter((reach) => !own.includes(reach) && alternatives(reach.glob).some((glob) => {
     const before = was.optionReach.filter((other) => takesIn(other, { ...reach, glob }));
     return before.length > 0 && looser(before.map((other) => other.options!), [reach.options!], reach.rule);
@@ -2095,10 +2275,11 @@ function optionsLoosened(was: LintTerms, is: LintTerms, root: string): string[] 
   const loose = [...new Set(gained(text(was.options), text(is.options)).map((pair) => pair.split("\0")[0]!))].filter((rule) => !placed.has(rule));
   const fresh = loose.filter((rule) => !was.options.some((option) => option.rule === rule));
   const pooled = loose.filter((rule) => !fresh.includes(rule) && looser(was.options.filter((option) => option.rule === rule).map(({ option }) => option), is.options.filter((option) => option.rule === rule).map(({ option }) => option), rule));
+  const shown = (glob: string) => is.expressions.get(glob) ?? was.expressions.get(glob) ?? glob;
   return [
-    ...byRule(own, "it gives R options of its own for G, which replace the ones vibestackConfig sets rather than add to them"),
+    ...byRule(own, "it gives R options of its own for G, which replace the ones vibestackConfig sets rather than add to them", shown),
     ...fresh.length ? [`it gives ${fresh.join(", ")} options of its own, which replace the ones vibestackConfig sets rather than add to them`] : [],
-    ...byRule(loosened, "it changes the options it gives R for G, so they may let through what they did not"),
+    ...byRule(loosened, "it changes the options it gives R for G, so they may let through what they did not", shown),
     ...pooled.length ? [`it changes the options it gives ${pooled.join(", ")}, so they may let through what they did not`] : [],
   ];
 }
@@ -2120,7 +2301,8 @@ function loosensLint(file: string, call: ToolCall): string | undefined {
   const was = lintTerms(before), is = lintTerms(after);
   const what: string[] = [];
   for (const [entry, count] of is.ratchets) {
-    const [map, ratcheted] = [entry.slice(0, entry.indexOf(" ")), entry.slice(entry.indexOf(" ") + 1)];
+    const [rule, ratcheted] = [entry.slice(0, entry.indexOf(" ")), entry.slice(entry.indexOf(" ") + 1)];
+    const map = is.ratchetNames.get(rule) ?? rule;
     const old = was.ratchets.get(entry);
     if (old === undefined) what.push(`it adds ${ratcheted} to ${map}`);
     else if (count > old) what.push(`it raises ${ratcheted} in ${map} from ${old} to ${count}`);
@@ -2132,14 +2314,16 @@ function loosensLint(file: string, call: ToolCall): string | undefined {
   const off = [...new Set(gained(was.loosened, is.loosened))];
   if (off.length) what.push(`it turns ${off.join(", ")} off or to a warning`);
   else if (is.severities > was.severities) what.push("it turns a rule off or to a warning");
-  const dropped = [...new Set(gained(is.held, was.held))].filter((rule) => !stillHeld(rule, was, is));
+  const without = released(was, is, file);
+  const dropped = [...new Set(gained(is.held, was.held))].filter((rule) => !stillHeld(rule, was, is, without));
   if (dropped.length) what.push(`it no longer holds ${dropped.join(", ")} at error`);
   const wider = (rule: string) => uncovered(was.offReach, is.offReach).some((reach) => reach.rule === rule) || !was.offReach.some((reach) => reach.rule === rule);
   const spread = [...is.spreads].filter(([rule, count]) => !off.includes(rule) && count > (was.spreads.get(rule) ?? 0) && wider(rule)).map(([rule]) => rule);
   if (spread.length) what.push(`it uses the list that turns ${spread.join(", ")} off in more of the config`);
   const fresh = ({ rule }: Reach) => !off.includes(rule) && !dropped.includes(rule);
-  what.push(...byRule(uncovered(was.offReach, is.offReach).filter(fresh), "it turns R off for more of G than before"));
-  what.push(...byRule(uncovered(is.errorReach, was.errorReach).filter(fresh), "it holds less of G to R at error"));
+  const shown = (glob: string) => is.expressions.get(glob) ?? was.expressions.get(glob) ?? glob;
+  what.push(...byRule(uncovered(was.offReach, is.offReach).filter(fresh), "it turns R off for more of G than before", shown));
+  what.push(...byRule(uncovered(is.errorReach, was.errorReach).filter((reach) => fresh(reach) && !without(reach)), "it holds less of G to R at error", shown));
   if (is.vibestack) what.push(...optionsLoosened(was, is, path.dirname(file)));
   const linter = [...new Set(gained(was.linter, is.linter))];
   if (linter.length) what.push(`it sets ${linter.join(", ")} below error, so unused eslint-disable comments stay`);
