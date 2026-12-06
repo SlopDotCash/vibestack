@@ -1132,10 +1132,11 @@ const placeholders = (n: any, numeric: (v: any) => boolean) => {
 /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
 const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
 const FUNCTION = /^(?:Arrow)?Function(?:Expression|Declaration)$/
-/** Whether a function's caller throws away what it returns: a JSX handler, a listener or timer, a promise's `finally`, or a `then` or `catch` whose own promise is thrown away. */
+/** Whether a function's caller throws away what it returns: a JSX or `on…` handler, a listener or timer, a promise's `finally`, or a `then` or `catch` whose own promise is thrown away. */
 const returnDropped = (fn: any): boolean => {
   const caller = fn.parent
   if (caller?.type === "JSXExpressionContainer") return true
+  if (caller?.type === "AssignmentExpression" && caller.right === fn && caller.left?.type === "MemberExpression" && /^on[a-z]+$/.test(caller.left.property?.name ?? "")) return true
   if (caller?.type !== "CallExpression" || !caller.arguments.includes(fn)) return false
   const name = (caller.callee?.type === "MemberExpression" ? caller.callee.property?.name : caller.callee?.name) ?? ""
   if (DISCARDS_RESULT.test(name)) return true
@@ -1144,16 +1145,16 @@ const returnDropped = (fn: any): boolean => {
 }
 /**
  * Whether an expression's value, or the value its promise settles to, is thrown away: a statement, `void`, a
- * function whose caller drops what it returns, or a promise chain that does. A later `then` whose callback takes
+ * test or comparison, a function whose caller drops what it returns, or a promise chain that does. A later `then` whose callback takes
  * a parameter keeps the value; `catch` and `finally` pass it on.
  */
 const dropped = (e: any): boolean => {
   const up = e.parent
   if (up?.type === "ExpressionStatement") return true
-  if (up?.type === "UnaryExpression") return up.operator === "void"
+  if (up?.type === "UnaryExpression" || up?.type === "BinaryExpression" || ((up?.type === "IfStatement" || up?.type === "WhileStatement" || up?.type === "DoWhileStatement") && up.test === e)) return true
   if (up?.type === "ChainExpression" || up?.type === "AwaitExpression" || up?.type === "TSNonNullExpression" || up?.type === "TSAsExpression") return dropped(up)
-  if (up?.type === "LogicalExpression") return up.right === e && dropped(up)
-  if (up?.type === "ConditionalExpression") return up.test !== e && dropped(up)
+  if (up?.type === "LogicalExpression") return (up.operator === "&&" && up.left === e) || dropped(up)
+  if (up?.type === "ConditionalExpression") return up.test === e || dropped(up)
   if (up?.type === "SequenceExpression") return up.expressions.at(-1) !== e || dropped(up)
   if (up?.type === "ArrowFunctionExpression" && up.body === e) return returnDropped(up)
   if (up?.type === "ReturnStatement") {
@@ -1371,7 +1372,7 @@ function createCodePlugin(root: string) {
             context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
           }
           if (method === "open" && named(callee.object, /^window$/) && dropped(node) && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener|noreferrer/.test(text(third)!)))) {
-            context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })
+            context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument, or keep the window and set its opener to null." })
           }
           const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
           const sql = method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? ""))

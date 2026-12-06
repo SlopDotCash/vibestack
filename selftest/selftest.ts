@@ -8059,8 +8059,11 @@ await win.close();
       `frame.addEventListener("click", () => fetch("https://example.com").then(() => window.open("https://example.com", "_blank")));`,
       `pending?.then(() => window.open("https://example.com", "_blank"));`,
       `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((item, i) => \`?\${item + i}\`).join(",")})\`);`,
-    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards", "27 code/hazards", "28 code/hazards", "29 code/hazards", "30 code/hazards", "34 code/hazards", "35 code/hazards", "36 code/hazards"],
-      "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, kept in a promise, handed to the next then or opened noreferrer, a table or column name, a placeholder list numbered from an offset and bound SQL do not");
+      `if (!window.open("https://example.com", "_blank")) frame.focus();`,
+      `frame.onfocus = () => window.open("https://example.com", "_blank");`,
+      `export const checked = () => { const w = window.open("https://example.com", "_blank"); if (!w) frame.focus(); else w.opener = null; };`,
+    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards", "27 code/hazards", "28 code/hazards", "29 code/hazards", "30 code/hazards", "34 code/hazards", "35 code/hazards", "36 code/hazards", "37 code/hazards", "38 code/hazards"],
+      "a message to any embedder, a window that can navigate its opener thrown away, tested or handed to an on… handler, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, kept in a promise, handed to the next then or opened noreferrer, a table or column name, a placeholder list numbered from an offset and bound SQL do not");
     assert.deepEqual((await eslint.lintText([
       `export const Open = () => <button type="button" onClick={() => window.open("https://example.com", "_blank")}>open</button>;`,
       `export const go = () => { void window.open("https://example.com", "_blank"); };`,
