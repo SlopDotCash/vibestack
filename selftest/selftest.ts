@@ -8571,10 +8571,11 @@ await win.close();
     const documents: [string, string][] = [
       ["cat > NOTES.md <<EOF\nhi\nEOF", "deny"], ['printf "# Notes\\n" > NOTES.md', "deny"], ["tee docs/DESIGN.md <<< x", "deny"], ["touch apps/app/NOTES.md", "deny"],
       ["cat > notes.txt <<EOF\n# Notes\nEOF\nmv notes.txt NOTES.md", "deny"], ['printf "# x" > /tmp/n && mv /tmp/n docs/DESIGN.md', "deny"], ["git mv src/x.ts NOTES.md", "deny"], ["ln -s src/x.ts NOTES.md", "deny"],
+      ["cp README.md docs/plan.md", "deny"], ["install -m644 README.md docs/x.md", "deny"], ["rsync README.md docs/y.md", "deny"], ["cp README.md docs/CLAUDE.md", "allow"],
       ["git mv README.md docs/README.md", "allow"], ["cp README.md CLAUDE.md", "allow"], ["ln -s README.md CLAUDE.md", "allow"], ["ln -s ../README.md docs/CLAUDE.md", "allow"],
       ["mv README.md docs/README.md", "allow"], ["echo x >> README.md", "allow"], ["echo x > spec/app/x.md", "allow"], [`cat > ${path.join(os.tmpdir(), "x.md")} <<EOF\nhi\nEOF`, "allow"], ["git checkout HEAD~1 -- docs/X.md", "allow"],
     ];
-    assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is");
+    assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is, a copy of one to any name but CLAUDE.md or AGENTS.md too");
     const variables: [string, string][] = [
       ['for f in test/*.test.ts; do rm "$f"; done', "ask"], ["for f in test/*.test.ts; do rm $f; done", "ask"], ['f=test/a.test.ts; rm "$f"', "ask"], ['for f in gen/*.ts; do sed -i "" s/a/b/ "$f"; done', "deny"],
       ['out=gen/a.ts; echo x > "$out"', "deny"], ["d=gen; cp x ${d}/b.ts", "deny"], ['find test -name "*.ts" | while read -r f; do rm "$f"; done', "ask"], ['for f in $(git ls-files test); do git rm "$f"; done', "ask"],
@@ -8582,8 +8583,10 @@ await win.close();
       ['(f=test/a.test.ts); rm "$f"', "allow"],
       ['D=apps/app; cd "$D" && echo x > NOTES.md', "deny"], ['for d in apps/*/; do (cd "$d" && echo x > NOTES.md); done', "deny"], ['D=.; cd "$D" && echo x > gen/a.ts', "deny"],
       ['for d in spec src; do (cd "$d" && echo x > lock.json); done', "deny"], ['for d in src dist; do (cd "$d" && rm -rf x.ts); done', "allow"], ['cd "$OUTDIR" && echo x > report.md', "allow"],
+      ['D=$PWD/apps/app; cd "$D" && echo x > NOTES.md', "deny"], ['ROOT=$(git rev-parse --show-toplevel); echo x > "$ROOT/gen/a.ts"', "deny"], ['D=$(pwd); cd "$D" && echo x > gen/a.ts', "deny"],
+      ['cd "$X"; D=$PWD; cd /tmp; cd "$D" && echo x > gen/a.ts', "ask"],
     ];
-    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used, a cd through it too");
+    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used, a cd through it too, $PWD and the top of the checkout in its value where the directory is known");
     const braces: [string, string][] = [
       ["rm -rf {test,dist}", "ask"], ["rm -rf te{st,mp}", "ask"], ["cd test && rm -rf {traces,x}", "ask"], ["rm -rf {dist,coverage}", "allow"], ["rm -f dist/x.{js,map}", "allow"], ["rm -rf test{}", "allow"],
       ['sed -i "" s/a/b/ {gen,src}/a.ts', "deny"], ['sed -i "" s/a/b/ */a.ts', "deny"], ["perl -pi -e s/a/b/ apps/app/{spec/lock.json,src/x.ts}", "deny"], ["touch {gen,src}/b.ts", "deny"],
@@ -8595,8 +8598,12 @@ await win.close();
       ["rm $(cat test/list)", "allow"], ["grep -l x $(find . -name '*.ts')", "allow"], ['git worktree add "$(mktemp -d)"', "deny"],
       ["git rm $(git ls-files)", "ask"], ['rm $(git ls-files "*.ts")', "ask"], ["rm $(git ls-files | grep test)", "ask"], ['rm "$(git ls-files "*.test.ts" | head -1)"', "ask"], ["git ls-files '*.ts' | xargs rm", "ask"],
       ["git ls-files -z '*.ts' | xargs -0 rm", "ask"], ["git ls-files | xargs git rm", "ask"], ['sed -i "" s/a/b/ $(git ls-files "*.ts")', "deny"], ["git ls-files '*.md' | xargs rm", "allow"],
+      ["git ls-files | sed -n 1,500p | xargs rm", "ask"], ["git ls-files | awk '/test/' | xargs rm", "ask"], ["git ls-files | tr '\\n' '\\0' | xargs -0 rm", "ask"], ["rm $(git ls-files | cut -c1-)", "ask"],
+      ["git ls-files | sed s/x/y/ | xargs sed -i '' s/a/b/", "ask"], ["git ls-files | grep -f pats | xargs sed -i '' s/a/b/", "ask"], ["git ls-files | grep gen/ | xargs sed -i '' s/a/b/", "deny"], ["git ls-files | head -1 | xargs sed -i '' s/a/b/", "deny"],
+      ["git ls-files | tail -1 | xargs rm", "ask"], ["git ls-files | grep -v '^gen/' | xargs sed -i '' s/a/b/", "allow"], ["git ls-files | grep -Ev '^(gen|test)/' | xargs rm", "allow"], ["git ls-files | grep -v test | xargs rm", "allow"],
+      ["git ls-files | grep -F list | xargs sed -i '' s/a/b/", "deny"], ["git ls-files | grep -i '\\.TS$' | grep -v test | xargs sed -i '' s/a/b/", "deny"], ["git ls-files '*.md' | awk '/x/' | xargs rm", "allow"],
     ];
-    assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution an rm, git rm or sed -i is given is the paths its command prints");
+    assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution or pipe an rm, git rm or sed -i is given is the paths its command prints, past what a grep, head or tail keeps; through a sed, awk, cut or tr the guard cannot read, a path the tools own or a test asks");
     const programs: [string, string][] = [
       [`node -e "require('fs').writeFileSync('gen/a.ts', 'x')"`, "ask"], [`python3 -c "open('gen/a.ts','w').write('x')"`, "ask"], [`node -e "require('fs').rmSync('test', {recursive: true})"`, "ask"],
       ["python3 - <<'EOF'\nopen('spec/lock.json','w').write('{}')\nEOF", "ask"], ["python3 <<'EOF'\np = 'gen/a.ts'\nopen(p, 'w').write('x')\nEOF", "ask"], [`ruby -e "File.write('.claude/settings.json', '{}')"`, "ask"],
@@ -8606,8 +8613,23 @@ await win.close();
       [`python3 -c "import json; print(json.load(open('apps/app/spec/lock.json')))"`, "allow"], [`node -e "console.log(require('fs').readFileSync('apps/app/gen/a.ts','utf8').replace(/x/g,'y'))"`, "allow"],
       [`ruby -e "puts File.open('apps/app/gen/a.ts').read"`, "allow"], [`python3 -c "d = json.load(open('spec/lock.json')); e = d.copy(); xs = [1]; xs.remove(1)"`, "allow"],
       [`python3 -c "s = open('gen/a.ts').read(); open('/tmp/out.txt', 'w').write(s)"`, "allow"], [`python3 -c "open('spec/app/x.md','w').write('x')"`, "allow"], ["python3 - <<'EOF'\nimport glob\nfor f in glob.glob('**/*.md'): open(f + '.bak', 'w').write('')\nEOF", "allow"],
+      [`perl -e 'open(my $fh, ">", "gen/a.ts"); print $fh 1'`, "ask"], [`perl -e 'open(F, ">gen/a.ts"); print F 1'`, "ask"], [`perl -e 'open my $fh, ">", "NOTES.md"'`, "ask"], [`python3 -c "open('eslint.config.js','r+').write('x')"`, "ask"],
+      [`python3 -c "f = open('gen/a.ts', 'rb+')"`, "ask"], [`python3 -c "open('gen/a.ts', encoding='utf-8', mode='w').write('x')"`, "ask"], [`python3 -c "open('gen/a.ts', encoding=e, mode=m).write('x')"`, "ask"], [`python3 -c "open('gen/a.ts', **kw)"`, "ask"],
+      ["cat <<'EOF' | python3\nopen('eslint.config.js','w').write('')\nEOF", "ask"], ["cat <<'EOF' | node\nrequire('fs').writeFileSync('gen/a.ts', '')\nEOF", "ask"], ["cat <<'EOF' | bash\necho x > gen/a.ts\nEOF", "deny"],
+      [`ruby -e 'IO.write("gen/a.ts", "x")'`, "ask"], [`ruby -e 'FileUtils.cp("x", "gen/a.ts")'`, "ask"], [`deno eval 'Deno.writeTextFileSync("gen/a.ts", "x")'`, "ask"], [`bun -e 'await Bun.write("gen/a.ts", "x")'`, "ask"],
+      [`node -e "fs.writeSync(fs.openSync('gen/a.ts', 'w'), 'x')"`, "ask"], [`deno eval 'Deno.removeSync("test/a.test.ts")'`, "ask"],
+      [`uv run python -c "open('gen/a.ts','w').write('x')"`, "ask"], ["uv run --with rich python - <<'EOF'\nopen('gen/a.ts','w').write('x')\nEOF", "ask"], [`npx tsx -e "require('fs').writeFileSync('gen/a.ts', '')"`, "ask"],
+      [`pnpm exec tsx -e "require('fs').writeFileSync('gen/a.ts', '')"`, "ask"], [`python3 -I -c "open('gen/a.ts','w').write('x')"`, "ask"], [`node -r dotenv/config -e "require('fs').writeFileSync('gen/a.ts', '')"`, "ask"], ["pnpm exec bash -c 'echo x > gen/a.ts'", "deny"],
+      ["python3 - <<'EOF'\nimport glob\nfor p in glob.glob('apps/*/gen/*.ts'): open(p, 'w').write('x')\nEOF", "ask"], [`node -e "for (const f of fs.globSync('**/gen/*.ts')) fs.writeFileSync(f, '')"`, "ask"],
+      [`perl -e 'open(my $in, "<", "gen/a.ts"); open(my $out, ">", "/tmp/o"); print $out <$in>'`, "allow"], [`perl -e 'open(F, "<gen/a.ts"); open(O, ">/tmp/o")'`, "allow"], [`node -e "fs.openSync('gen/a.ts', 'r'); fs.writeFileSync('/tmp/x', '')"`, "allow"],
+      [`python3 -c "s = open('gen/a.ts', encoding='utf-8').read(); open('/tmp/o', 'w').write(s)"`, "allow"], [`python3 -c "import json; d = json.load(open('spec/lock.json', 'r', encoding='utf-8')); json.dump(d, open('/tmp/l.json', 'w'))"`, "allow"],
+      [`python3 -c "from pathlib import Path; s = Path('gen/a.ts').open(encoding='utf-8').read(); open('/tmp/o', 'w').write(s)"`, "allow"], [`python3 -c "import shutil; shutil.copy('test/traces/a.json', '/tmp/a.json')"`, "allow"],
+      [`node -e "require('fs').copyFileSync('test/traces/a.json', '/tmp/a.json')"`, "allow"], ["cat <<'EOF' | grep x\nopen('eslint.config.js','w')\nEOF", "allow"], [`uv run --no-sync python -c "print(open('gen/a.ts').read())"`, "allow"],
+      [`node -e "for (const f of fs.readdirSync('docs')) if (f.endsWith('.md')) fs.writeFileSync('docs/' + f, '')"`, "allow"], ["python3 - <<'EOF'\nfor p in Path('.').rglob('*'):\n    if p.suffix == '.md': p.write_text('x')\nEOF", "allow"],
+      [`python3 -c "p = 'src/x.ts'; open(p, 'w').write(open(p).read().replace('docs/setup.md', 'docs/install.md'))"`, "allow"], [`python3 -c "open('src/x.ts', 'w').write('see docs/setup.md')"`, "allow"],
+      [`python3 -c "print('*' * 40); open('/tmp/r.txt', 'w')"`, "allow"], [`python3 -c "import glob; [open(f, 'w') for f in glob.glob('apps/*/src/*.ts')]"`, "allow"],
     ];
-    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby or perl program that writes beside a path the tools own, an ESLint config or a new Markdown document, or deletes beside a test, asks; one that only reads them passes");
+    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby, perl, deno or bun program, given by a runner such as uv run or npx or a heredoc piped through cat, that writes beside a path the tools own (or a glob that may match one), an ESLint config or a new Markdown document, or deletes beside a test, asks; one that only reads or copies from them, or names a .md only as text, passes");
     const nested = path.join(shell, "apps/app/src");
     const from = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: nested, command }).kind]);
     const projectDir = process.env.CLAUDE_PROJECT_DIR;

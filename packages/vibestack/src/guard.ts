@@ -216,6 +216,33 @@ const WRAPPERS: Record<string, Wrapper> = {
 };
 
 /**
+ * Package runners that run the command after them: the subcommand that does (`uv run`, `pnpm exec`; none for `npx`),
+ * and the options before and after it that take the next word as their value.
+ */
+const PACKAGE_VALUES = ["--filter", "-F", "--filter-prod", "-C", "--dir", "--prefix", "--workspace", "--cwd", "-p", "--package"];
+const RUNNERS: Record<string, { sub?: RegExp; values: readonly string[] }> = {
+  uv: { sub: /^run$/, values: ["--with", "--with-requirements", "--with-editable", "--project", "--directory", "--python", "-p", "--extra", "--group", "--only-group", "--no-group", "--package", "--env-file", "--index", "--default-index", "--cache-dir", "--config-file"] },
+  uvx: { values: ["--with", "--with-requirements", "--with-editable", "--from", "--python", "-p", "--index", "--cache-dir"] },
+  poetry: { sub: /^run$/, values: ["-C", "--directory", "-P", "--project"] },
+  pdm: { sub: /^run$/, values: ["-p", "--project"] },
+  pipenv: { sub: /^run$/, values: [] },
+  pnpm: { sub: /^(?:exec|dlx)$/, values: PACKAGE_VALUES },
+  yarn: { sub: /^(?:exec|dlx)$/, values: PACKAGE_VALUES },
+  bun: { sub: /^x$/, values: PACKAGE_VALUES },
+  ...Object.fromEntries(["npx", "pnpx", "bunx"].map((name) => [name, { values: PACKAGE_VALUES }])),
+};
+
+/** The words after a package runner that run a command, from `at`, or undefined where these words run none: `uv run --with x python` is `python`. */
+function unrun(words: string[], at: number): number | undefined {
+  const runner = Object.hasOwn(RUNNERS, words[at] ?? "") ? RUNNERS[words[at]!]! : undefined;
+  if (!runner) return undefined;
+  const options = (from: number) => { for (; words[from]?.startsWith("-") && words[from] !== "--"; from++) if (runner.values.includes(words[from]!)) from++; return words[from] === "--" ? from + 1 : from; };
+  let next = options(at + 1);
+  if (runner.sub) { if (!runner.sub.test(words[next] ?? "")) return undefined; next = options(next + 1); }
+  return next < words.length ? next : undefined;
+}
+
+/**
  * Whether a wrapper's option takes the next word as its value, read as getopt reads it: a long option it names, or a
  * cluster of short ones whose first letter that takes a value is its last, since one before that takes the rest of the
  * cluster (`-uroot`).
@@ -232,7 +259,7 @@ const FUNCTION_NAME = /^[^\s=()$`'"]+$/;
 
 /**
  * A simple command as it runs, with what came off its front: a function header (`f() {`, `function f {`), leading
- * assignments, wrappers such as `sudo`, `/usr/bin/env` and `timeout 60`, keywords such as `then`, the number of `{`
+ * assignments, wrappers such as `sudo`, `/usr/bin/env` and `timeout 60`, package runners such as `uv run` and `npx`, keywords such as `then`, the number of `{`
  * that open a group there and of `if`, `while` and `until` that open a compound command. `flock file -c script` is
  * `sh -c script`.
  */
@@ -252,6 +279,13 @@ function strip(words: string[]): { rest: string[]; header: boolean; braces: numb
   }
   for (;;) {
     if (/^[A-Za-z_]\w*=/.test(words[at] ?? "")) { at++; continue; }
+    const run = unrun(words, at);
+    if (run !== undefined) {
+      at = run;
+      if (words[at + 1] === "--" && !words[at]!.startsWith("-")) words = [...words.slice(0, at + 1), ...words.slice(at + 2)];
+      if (/^[^@]+@[^/]*$/.test(words[at]!)) words = [...words.slice(0, at), words[at]!.replace(/@[^/]*$/, ""), ...words.slice(at + 1)];
+      continue;
+    }
     const name = path.basename(words[at] ?? "");
     const wrapper = Object.hasOwn(WRAPPERS, name) ? WRAPPERS[name]! : undefined;
     if (!wrapper) break;
@@ -290,9 +324,12 @@ function topLevel(dir: string): string | undefined {
  * A word as the shell expands it where it can be sure of the value: a leading `$PWD` or `$(pwd)` is the directory it
  * runs in, a leading `~` or `$HOME` the home directory, `$TMPDIR` or `$(mktemp …)` the temporary directory, `$(git
  * rev-parse --show-toplevel)` the top of the checkout and `$CLAUDE_PROJECT_DIR` or `$FACTORY_PROJECT_DIR` the project the
- * host runs the hook for.
+ * host runs the hook for; where `dir` is only a guess (`here` false), what depends on it is left as it is.
  */
-const expandWord = (word: string, dir: string) => word
+const expandWord = (word: string, dir: string, here = true) => !here ? word
+  .replace(/^(?:~|\$HOME|\$\{HOME\})(?=$|\/)/, () => os.homedir())
+  .replace(/^(?:\$TMPDIR|\$\{TMPDIR\}|\$\(\s*mktemp\b[^)]*\)|`\s*mktemp\b[^`]*`)(?=$|\/)/, () => os.tmpdir())
+  .replace(/^\$(?:\{((?:CLAUDE|FACTORY)_PROJECT_DIR)\}|((?:CLAUDE|FACTORY)_PROJECT_DIR)\b)(?=$|\/)/, (match, braced: string | undefined, bare: string | undefined) => process.env[braced ?? bare ?? ""] || match) : word
   .replace(/^(?:\$PWD|\$\{PWD\}|\$\(\s*pwd\s*\)|`\s*pwd\s*`)(?=$|\/)/, () => dir)
   .replace(/^(?:~|\$HOME|\$\{HOME\})(?=$|\/)/, () => os.homedir())
   .replace(/^(?:\$TMPDIR|\$\{TMPDIR\}|\$\(\s*mktemp\b[^)]*\)|`\s*mktemp\b[^`]*`)(?=$|\/)/, () => os.tmpdir())
@@ -522,7 +559,7 @@ const GREP_VALUES = ["-e", "-f", "-m", "-A", "-B", "-C", "--regexp", "--file", "
 /** The options of `git ls-files` that choose what it lists, which the guard passes on; those that change how it prints a path it leaves out. */
 const LS_FILES_SELECTION = /^(?:-[cdokmiu]+|--(?:cached|deleted|others|killed|modified|ignored|unmerged|exclude-standard|directory|no-empty-directory|recurse-submodules)|--exclude(?:-from|-per-directory)?=.+|-[xX].+)$/;
 
-/** The paths `git ls-files` lists from a directory, as git lists them past its own pathspec rules; none when git cannot. */
+/** The paths `git ls-files` lists from a directory, as git lists them past its own pathspec rules and from where it runs; none when git cannot. */
 function lsFiles(args: string[], dir: string): string[] {
   const { base, rest } = gitArgs(args, dir);
   const options = rest.slice(1);
@@ -530,41 +567,140 @@ function lsFiles(args: string[], dir: string): string[] {
   const pathspecs = operands(options, ["-x", "-X", "--exclude", "--exclude-from", "--exclude-per-directory", "--format", "--abbrev"]);
   try {
     return execFileSync("git", ["-C", base, "ls-files", "-z", ...selection, "--", ...pathspecs], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, maxBuffer: 64 << 20 })
-      .split("\0").filter(Boolean).map((file) => path.join(base, file));
+      .split("\0").filter(Boolean).map((file) => path.relative(dir, path.join(base, file)));
   } catch {
     return [];
   }
 }
 
-/** Whether a command passes on some of the lines piped into it and prints nothing else: grep and rg without `-l`, `-c` or a file, head, tail, sort, uniq, tac and cat without a file. */
-function filters([verb, ...args]: string[]): boolean {
-  if (verb === "grep" || verb === "rg") {
-    const given = args.some((word) => /^-[a-zA-Z]*[ef]$/.test(word) || /^--(?:regexp|file)/.test(word));
-    return !args.some((word) => /^-[a-zA-Z]*[lLc]/.test(word) || /^--(?:files|count)/.test(word)) && operands(args, GREP_VALUES).length <= (given ? 0 : 1);
+/** The lines a command prints for the next one in its pipe: whether they are in an order the guard knows (git's), and whether a filter it cannot read may have passed on any of them. */
+interface Printed { lines: string[]; ordered: boolean; maybe: boolean }
+
+/**
+ * A grep or rg pattern as a regular expression that matches what it matches: basic (`grep`), extended (`-E`, `rg`,
+ * `-P`) or fixed (`-F`); undefined for one the guard cannot be sure it reads the same way, such as a character class
+ * or a GNU escape.
+ */
+function grepExpression(pattern: string, kind: "basic" | "extended" | "perl" | "fixed", flags: string): RegExp | undefined {
+  if (kind === "fixed") return new RegExp(pattern.replace(/[$()*+.?[\\\]^{|}/-]/g, "\\$&"), flags);
+  let out = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i]!;
+    if (c === "\\") {
+      const next = pattern[++i] ?? "";
+      if (/[.*[\]^$\\/-]/.test(next)) out += `\\${next}`;
+      else if (kind === "basic" && /[(){}]/.test(next)) out += next;
+      else if (kind !== "basic" && /[(){}+?|]/.test(next)) out += `\\${next}`;
+      else if (kind === "perl" && /[dwsbDWSB]/.test(next)) out += `\\${next}`;
+      else return undefined;
+    } else if (c === "[") {
+      const close = pattern.indexOf("]", i + (pattern[i + 1] === "^" ? 3 : 2));
+      const body = pattern.slice(i, close + 1);
+      if (close === -1 || /\[:|\\/.test(body.slice(1))) return undefined;
+      out += body;
+      i = close;
+    } else if (kind === "basic" && /[+?|(){}]/.test(c)) out += `\\${c}`;
+    else if (kind === "basic" && c === "*" && (out === "" || out === "^")) out += "\\*";
+    else out += c;
   }
-  if (verb === "head" || verb === "tail") return operands(args, ["-n", "-c"]).length === 0;
-  if (verb === "sort") return operands(args, ["-k", "-t", "-o", "-S", "-T", "--key", "--field-separator", "--output"]).length === 0;
-  return /^(?:uniq|tac|cat)$/.test(verb ?? "") && operands(args).length === 0;
+  try { return new RegExp(out, flags); } catch { return undefined; }
+}
+
+/** The test a grep or rg piped into applies to each line, with its `-v`, `-i`, `-x` and `-w`; undefined where the guard cannot read it: patterns from a file, `-o`, `-n` or a pattern it cannot translate. */
+function grepTest([verb, ...args]: string[]): ((line: string) => boolean) | undefined {
+  const patterns: string[] = [], letters = new Set<string>(), longs = new Set<string>();
+  const valueLetters = "efmABCgtM";
+  let given = false;
+  for (let at = 0; at < args.length; at++) {
+    const word = args[at]!;
+    if (word === "--") break;
+    if (word === "-e" || word === "--regexp") { patterns.push(args[++at] ?? ""); given = true; }
+    else if (word.startsWith("--regexp=")) { patterns.push(word.slice(9)); given = true; }
+    else if (word === "-f" || word.startsWith("--file")) return undefined;
+    else if (/^--[\w-]+$/.test(word)) { longs.add(word); if (GREP_VALUES.includes(word)) at++; }
+    else if (/^-[a-zA-Z]+$/.test(word)) {
+      const value = [...word.slice(1)].findIndex((letter) => valueLetters.includes(letter));
+      if (value !== -1 && value !== word.length - 2) return undefined;
+      for (const letter of word.slice(1)) letters.add(letter);
+      if (value !== -1) { if (word.at(-1) === "e") { patterns.push(args[at + 1] ?? ""); given = true; } else if (word.at(-1) === "f") return undefined; at++; }
+    }
+  }
+  if (!given) patterns.push(operands(args, GREP_VALUES)[0] ?? "");
+  const has = (letter: string, long: string) => letters.has(letter) || longs.has(long);
+  if (has("o", "--only-matching") || has("n", "--line-number") || has("b", "--byte-offset") || longs.has("--pcre2")) return undefined;
+  const kind = has("F", "--fixed-strings") ? "fixed" : has("P", "--perl-regexp") || verb === "rg" ? "perl" : has("E", "--extended-regexp") ? "extended" : "basic";
+  const insensitive = has("i", "--ignore-case") || (verb === "rg" && has("S", "--smart-case") && patterns.every((pattern) => pattern === pattern.toLowerCase()));
+  const expressions = patterns.map((pattern) => grepExpression(pattern, kind, insensitive ? "i" : ""));
+  if (expressions.some((expression) => expression === undefined)) return undefined;
+  const whole = has("x", "--line-regexp"), word = has("w", "--word-regexp"), invert = has("v", "--invert-match");
+  const tests = expressions.map((expression) => whole ? new RegExp(`^(?:${expression!.source})$`, expression!.flags) : word ? new RegExp(`(?<!\\w)(?:${expression!.source})(?!\\w)`, expression!.flags) : expression!);
+  return (line) => tests.some((test) => test.test(line)) !== invert;
 }
 
 /**
- * The paths a command prints for the next one in its pipe to read, each from where it runs: `echo`, `printf`, `ls`,
- * `git ls-files`, `grep -l` and `find`, and through a filter such as `grep` or `head` all that the command piped into it prints.
+ * What a command that reads the lines piped into it and prints some of them does to them, undefined for one that is
+ * not such a filter: grep and rg keep the lines their pattern matches, head and tail the first or last of git's
+ * ordered list, sort, uniq, tac and cat all of them; a sed, awk, cut or tr, or a grep pattern or head of a list the guard
+ * cannot read, may pass on any of them.
  */
-function produced(segment: Segment | undefined, depth = 0): string[] {
-  if (!segment || depth > 16) return [];
+function filtering(words: string[]): ((fed: Printed) => Printed) | undefined {
+  const [verb = "", ...args] = words;
+  const maybe = (fed: Printed): Printed => ({ ...fed, ordered: false, maybe: fed.maybe || fed.lines.length > 0 });
+  if (verb === "grep" || verb === "rg") {
+    const given = args.some((word) => /^-[a-zA-Z]*[ef]$/.test(word) || /^--(?:regexp|file)/.test(word));
+    if (args.some((word) => /^-[a-zA-Z]*[lLc]/.test(word) || /^--(?:files|count)/.test(word)) || operands(args, GREP_VALUES).length > (given ? 0 : 1)) return undefined;
+    const test = grepTest(words);
+    return test ? (fed) => ({ ...fed, lines: fed.lines.filter(test) }) : maybe;
+  }
+  if (verb === "head" || verb === "tail") {
+    if (operands(args, ["-n", "-c", "--lines", "--bytes"]).length) return undefined;
+    const bytes = args.some((word) => /^-[a-zA-Z]*c/.test(word) || word.startsWith("--bytes"));
+    const count = optionValue(args, "-n", "--lines", ["-c", "--bytes"]) ?? args.find((word) => /^-\d+$/.test(word))?.slice(1) ?? "10";
+    const take = (lines: string[]) => /^\d+$/.test(count) ? (verb === "head" ? lines.slice(0, Number(count)) : Number(count) ? lines.slice(-Number(count)) : [])
+      : verb === "tail" && /^\+\d+$/.test(count) ? lines.slice(Math.max(0, Number(count.slice(1)) - 1)) : undefined;
+    return (fed) => { const lines = fed.ordered && !bytes ? take(fed.lines) : undefined; return lines ? { ...fed, lines } : maybe(fed); };
+  }
+  if (verb === "sort") return operands(args, ["-k", "-t", "-o", "-S", "-T", "--key", "--field-separator", "--output"]).length ? undefined : (fed) => ({ ...fed, ordered: false });
+  if (verb === "tac") return operands(args).length ? undefined : (fed) => ({ ...fed, lines: [...fed.lines].reverse() });
+  if (verb === "uniq" || verb === "cat") return operands(args).length ? undefined : (fed) => fed;
+  if (verb === "sed") return args.some(inPlace) || operands(args, ["-e", "-f", "--expression", "--file"]).length > (args.some((word) => /^-[a-zA-Z]*[ef]$|^--(?:expression|file)/.test(word)) ? 0 : 1) ? undefined : maybe;
+  if (/^[gm]?awk$/.test(verb)) return operands(args, ["-v", "-f", "-F", "--assign", "--file", "--field-separator"]).length > (args.some((word) => /^-[a-zA-Z]*f$|^--file/.test(word)) ? 0 : 1) ? undefined : maybe;
+  if (verb === "cut") return operands(args, ["-b", "-c", "-f", "-d", "--bytes", "--characters", "--fields", "--delimiter"]).length ? undefined : maybe;
+  if (verb === "tr") return maybe;
+  return undefined;
+}
+
+/** The paths that reached a command only through a filter the guard cannot read, for the call it is judging: writing or deleting one asks, since the filter may not pass it on. */
+let passedMaybe = new Set<string>();
+
+/**
+ * The lines a command prints for the next one in its pipe: `echo`, `printf`, `ls`, `git ls-files`, `grep -l` and
+ * `find`, and through a filter such as `grep` or `head` what it passes on of what the command piped into it prints.
+ */
+function printedLines(segment: Segment | undefined, depth = 0): Printed {
+  const none: Printed = { lines: [], ordered: false, maybe: false };
+  if (!segment || depth > 16) return none;
   const { words, dir } = segment;
   const [verb, ...args] = words;
-  if (filters(words)) return produced(segment.feeder, depth + 1).map((file) => resolveWord(segment.feeder!.dir, file));
-  if (verb === "echo" || verb === "ls") return operands(args);
-  if (verb === "printf") return operands(args).slice(1);
-  if (verb === "find") return findPaths(words, dir, true);
-  if (verb === "git") return gitArgs(args, dir).rest[0] === "ls-files" ? lsFiles(args, dir) : [];
+  const filter = filtering(words);
+  if (filter) return filter(printedLines(segment.feeder, depth + 1));
+  if (verb === "echo") return { lines: operands(args), ordered: true, maybe: false };
+  if (verb === "ls") return { lines: operands(args), ordered: false, maybe: false };
+  if (verb === "printf") return { lines: operands(args).slice(1), ordered: true, maybe: false };
+  if (verb === "find") return { lines: findPaths(words, dir, true), ordered: false, maybe: false };
+  if (verb === "git") return gitArgs(args, dir).rest[0] === "ls-files" ? { lines: lsFiles(args, dir), ordered: true, maybe: false } : none;
   if ((verb === "grep" || verb === "rg") && args.some((word) => /^-[a-zA-Z]*[lL]/.test(word) || word === "--files-with-matches")) {
     const given = args.some((word) => /^-[a-zA-Z]*[ef]$/.test(word) || /^--(?:regexp|file)/.test(word));
-    return operands(args, GREP_VALUES).slice(given ? 0 : 1);
+    return { lines: operands(args, GREP_VALUES).slice(given ? 0 : 1), ordered: false, maybe: false };
   }
-  return [];
+  return none;
+}
+
+/** The paths a command prints for the next one in its pipe to read, each from where it runs, noting those a filter only may have passed on. */
+function produced(segment: Segment | undefined): string[] {
+  const { lines, maybe } = printedLines(segment);
+  if (maybe) for (const line of lines) passedMaybe.add(resolveWord(segment!.dir, line));
+  return lines;
 }
 
 /**
@@ -675,7 +811,7 @@ function moved([verb, ...args]: string[], place: Place): { dir: string; lost: Lo
   }
   if (target === "-") return place.old === undefined ? undefined : { dir: place.old, lost: place.oldLost ?? false };
   const known = new Map([...place.vars].filter((entry): entry is [string, string[]] => Array.isArray(entry[1])));
-  const values = (target === undefined ? [os.homedir()] : putIn(target, known)).map((value) => expandWord(value, place.dir).replace(/^\$(?:OLDPWD|\{OLDPWD\})(?=$|\/)/, (name) => place.old ?? name));
+  const values = (target === undefined ? [os.homedir()] : putIn(target, known)).map((value) => expandWord(value, place.dir, !place.lost).replace(/^\$(?:OLDPWD|\{OLDPWD\})(?=$|\/)/, (name) => place.old ?? name));
   if (values.some((value) => /[$`]/.test(value))) return unknown;
   if (place.lost === true && values.some((value) => !path.isAbsolute(value))) return values.length === 1 ? { dir: path.resolve(place.dir, values[0]!), lost: true } : unknown;
   const from = Array.isArray(place.lost) ? place.lost : [place.dir];
@@ -742,6 +878,14 @@ function touches(words: string[], dir: string): boolean {
 /** The interpreters whose inline program the guard reads, and the options that give it. */
 const INTERPRETERS = /^(?:node|nodejs|bun|tsx|deno|python[23]?(?:\.\d+)?|ruby|perl)$/;
 
+/** Each interpreter's options that take the next word as their value: Python's `-W` and `-X` (not `-I`, a flag), Node's `-r` and `--import`, Ruby's `-r` and `-I`, Perl's `-I`. */
+const PROGRAM_VALUES: [RegExp, RegExp][] = [
+  [/^python/, /^-[WX]$/],
+  [/^(?:node|nodejs|bun|tsx|deno)$/, /^(?:-[rC]|--(?:require|import|loader|experimental-loader|conditions|input-type|env-file))$/],
+  [/^ruby$/, /^-[rIEC]$/],
+  [/^perl$/, /^-[IMm]$/],
+];
+
 /** The inline program an interpreter runs: the value of `node -e`, `python3 -c`, `ruby -e`, `perl -e` or `deno eval`; `stdin` when it reads its program from stdin. */
 function interpreterScript(words: string[]): string | "stdin" | undefined {
   const verb = words[0] ?? "";
@@ -753,12 +897,12 @@ function interpreterScript(words: string[]): string | "stdin" | undefined {
     if (flag.test(word)) return words[at + 1];
     if (word === "-") return "stdin";
     if (!word.startsWith("-") || (word === "-m" && verb.startsWith("python"))) return undefined;
-    if (/^-[mWXIM]$|^--(?:require|import|loader|input-type)$/.test(word)) at++;
+    if (PROGRAM_VALUES.some(([name, values]) => name.test(verb) && values.test(word))) at++;
   }
   return "stdin";
 }
 
-/** A heredoc waiting for its body, and the command it feeds: `dir` is set where that command is a shell that runs it, `program` where it is an interpreter that does. */
+/** A heredoc waiting for its body, and the command it feeds, through a bare `cat` piped into it too: `dir` is set where that command is a shell that runs it, `program` where it is an interpreter that does. */
 interface Heredoc { tag: string; quoted: boolean; reader: { dir?: string; program?: Segment } }
 
 /**
@@ -824,10 +968,10 @@ export function segments(command: string, cwd: string, depth = 0): Segment[] {
     if (combos.length > 256 || piped) combos = [known];
     return combos.map((combo) => ({ rest: rest.flatMap((word) => putIn(word, combo)), writes: writes.flatMap((word) => putIn(word, combo)), reads: reads.flatMap((word) => putIn(word, combo)) }));
   };
-  /** Record what a command gives its variables: a plain assignment, `export`, `local` or `declare`, a `for` list, or the lines a `read` loop reads from the command piped into it. */
+  /** Record what a command gives its variables: a plain assignment, `export`, `local` or `declare` (`$PWD` and the top of the checkout put in where the directory is known, not a new `mktemp` directory), a `for` list, or the lines a `read` loop reads from the command piped into it. */
   const assign = (all: string[], rest: string[], piped: boolean) => {
     const value = (text: string): Binding | undefined => {
-      const values = putIn(text, new Map([...place.vars].filter((entry): entry is [string, string[]] => Array.isArray(entry[1]))));
+      const values = putIn(text, new Map([...place.vars].filter((entry): entry is [string, string[]] => Array.isArray(entry[1])))).map((one) => /^(?:\$\(|`)\s*mktemp\b/.test(one) ? one : expandWord(one, place.dir, !place.lost));
       if (values.length === 1 && substitutionBody(values[0]!) !== undefined) {
         const body = substitutionBody(values[0]!)!, dir = place.dir;
         return () => printedBy(body, dir, depth);
@@ -898,7 +1042,9 @@ export function segments(command: string, cwd: string, depth = 0): Segment[] {
     if (/^(?:;|;;|\n|&|\(|\)|)$/.test(op)) { place.listDir = place.dir; place.listLost = place.lost; }
     feeder = PIPE.test(op) ? first : undefined;
     before = op;
-    words = []; writes = []; reads = []; stdin = []; reader = {};
+    const passes = PIPE.test(op) && rest[0] === "cat" && rest.slice(1).every((word) => word === "-") && heredocs.some((heredoc) => heredoc.reader === reader);
+    words = []; writes = []; reads = []; stdin = [];
+    if (!passes) reader = {};
   };
   for (let i = 0; i < command.length; i++) {
     const c = command[i]!;
@@ -1002,7 +1148,7 @@ export function segments(command: string, cwd: string, depth = 0): Segment[] {
 }
 
 /** A package runner's options that take the next word as their value; npm's `-w` too, which is pnpm's `--workspace-root`. */
-const RUNNER_VALUES = new Set(["--filter", "-F", "--filter-prod", "-C", "--dir", "--prefix", "--workspace", "--cwd", "-p", "--package"]);
+const RUNNER_VALUES = new Set(PACKAGE_VALUES);
 
 /**
  * A segment's command with a package runner taken off its front: `pnpm exec vibestack accept`, `npx -p vibestack
@@ -1074,7 +1220,8 @@ function restores(args: string[], base: string): { paths: string[]; from: "head"
 
 /**
  * A file a command writes; `restore` says it is put back from `HEAD` or another revision, `mode` that only its
- * permissions change, `relocated` that it is a Markdown document of the project that `cp`, `mv` or `ln` puts in place, and
+ * permissions change, `relocated` that it is a Markdown document of the project that `mv` or `ln` puts in place (or `cp` as
+ * CLAUDE.md or AGENTS.md), and
  * `unsure` the directory it was found from after a `cd` that went where the guard cannot know, so the file may be another.
  */
 interface Write { file: string; restore?: "head" | "rev"; mode?: boolean; relocated?: boolean; unsure?: string }
@@ -1141,11 +1288,13 @@ function verbWrites([verb = "", ...args]: string[], dir: string, reads: string[]
 const MARKDOWN_NAME = /\.(?:mdx?|markdown)$|^(?:README|CHANGELOG|CHANGES|LICENSE|CONTRIBUTING|AUTHORS|NOTICE|COPYING)$/i;
 
 /**
- * What `cp`, `mv`, `install`, `ln`, `rsync` or `git mv` writes, each target `relocated` when what it puts there is a
- * Markdown document the project holds already: a relative source of `ln -s` is read from the link's directory.
+ * What `cp`, `mv`, `install`, `ln`, `rsync` or `git mv` writes, each target `relocated` when it moves or links a
+ * Markdown document the project holds already there, or copies one to the CLAUDE.md or AGENTS.md that reads the other: a
+ * copy to any other name adds a document. A relative source of `ln -s` is read from the link's directory.
  */
 function placing(verb: string, args: string[], dir: string): Write[] {
   const { targets, sources, placed, whole } = copies(verb, args, dir);
+  const moves = verb === "mv" || verb === "ln";
   const symbolic = verb === "ln" && args.some((word) => word === "--symbolic" || /^-[a-zA-Z]*s/.test(word));
   const markdown = (source: string | undefined, target: string) => {
     if (source === undefined) return false;
@@ -1157,7 +1306,7 @@ function placing(verb: string, args: string[], dir: string): Write[] {
     const file = resolveWord(dir, word);
     const at = placed.indexOf(word);
     const source = whole === word ? (sources.length === 1 ? sources[0] : undefined) : at === -1 ? undefined : sources[at];
-    return markdown(source, file) ? { file, relocated: true } : { file };
+    return markdown(source, file) && (moves || /^(?:CLAUDE|AGENTS)\.md$/i.test(path.basename(file))) ? { file, relocated: true } : { file };
   });
 }
 
@@ -1258,6 +1407,7 @@ const UNPROVED_REASON = "accept unproved lowers obligations from proved to simul
 const HOOK_REASON = "This turns off the hook that guards what the tools own, tests and recorded evidence: do it only when the user asked, and say so in your summary.";
 const LOST_REASON = "After a cd the guard cannot follow, this names what may be a file the tools own, a test or recorded evidence: cd to a path written out (or $CLAUDE_PROJECT_DIR) first, or run it only if the user asked.";
 const DOCUMENT_REASON = "No new Markdown documents: put this in the spec, an existing document, a test or the tool's own output.";
+const FILTER_REASON = "A filter in this pipe that the guard cannot read (sed, awk, cut, tr, or a grep pattern or head it cannot follow) may pass on a file the tools own, a test or recorded evidence: name the files, or pick them with git ls-files pathspecs or a plain grep, or run it only if the user asked.";
 const SCRIPT_REASON = "This inline program names a file the tools own, a test or recorded evidence beside a call that writes or deletes files: make that change with the tools or an edit the guard can read, or run it only if the user asked.";
 
 /** The reason deleting this file needs the user's word, if it does: it is recorded evidence or a test in a project. */
@@ -1594,22 +1744,53 @@ function decideSegment(words: string[], dir: string): Verdict | undefined {
 /** A call of a name that strings, lists and dicts have too (`replace`, `copy`, `remove`) counts only when it is bare, as `from shutil import copy` leaves it, or made on a module or a path. */
 const FILE_CALL = String.raw`(?:(?<![\w$.\])])|(?<=\b(?:os|shutil|fs|fsp|promises|FileUtils|File|Path\([^()]*\))\.))`;
 
-/** What writes and deletes files in an interpreter's inline program: Node's `fs`, Python's `open(…, "w")`, `os`, `shutil` and `pathlib`, Ruby's `File` and `FileUtils`, Perl's `open(…, ">…")` and `unlink`. */
-const SCRIPT_WRITES = new RegExp(String.raw`\b(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|copyFileSync|copyFile|cpSync|renameSync|truncateSync|write_text|write_bytes|copyfile|copytree|move|rename)\s*\(|${FILE_CALL}(?:copy2?|replace)\s*\(|\bopen\s*\([^)]*['"][rbtU+]*[wax][rbt+]*['"]|\bFile\.(?:write|open\s*\([^)]*['"][rb+]*[wa][rb+]*(?::[\w-]+)?['"])|\bopen\s*\(?\s*[\w$]+\s*,\s*['"]?\+?>|\bsysopen\b`);
-const SCRIPT_DELETES = new RegExp(String.raw`\b(?:rmSync|unlinkSync|rmdirSync|rm|unlink|rmdir|removedirs|rmtree|rm_r|rm_rf|rm_f)\s*\(|${FILE_CALL}remove\s*\(|\b(?:rm_r|rm_rf|rm_f|rm|unlink)\s+['"]`);
+/** Perl's `open` with its handle: `open(F, …`, `open my $fh, …`. */
+const PERL_OPEN = String.raw`\bopen\s*\(?\s*(?:(?:my|our|local)\s+)?[\w$]+\s*,\s*`;
 
-/** Whether a string in a program is there only as what a call reads: `open(X)` or `open(X, "r")`, `readFileSync(X)`, `require(X)`, `Path(X).read_text()`, `File.read(X)`. */
+/**
+ * What writes and deletes files in an interpreter's inline program: Node's `fs`, Deno's and Bun's writers, Python's
+ * `open(…, "w")`, `"r+"` or a mode it cannot read, `os`, `shutil` and `pathlib`, Ruby's `File`, `IO` and `FileUtils`, Perl's `open(…, ">…")`
+ * and `unlink`.
+ */
+const SCRIPT_WRITES = new RegExp(String.raw`\b(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|copyFileSync|copyFile|cpSync|renameSync|truncateSync|write_text|write_bytes|copyfile|copytree|move|rename)\s*\(|${FILE_CALL}(?:copy2?|replace)\s*\(|\bopen\s*\([^)]*['"][rbtU]*(?:[wax]|\+)[rbt+]*['"]|\bopen\s*\([^)]*(?:\bmode\s*=\s*[A-Za-z_]|\*\*)|\bopenSync\s*\([^)]*,\s*['"](?:[wa][xs]?\+?|rs?\+)['"]|\b(?:File|IO)\.(?:bin)?write\b|\bFile\.open\s*\([^)]*['"][rb+]*[wa][rb+]*(?::[\w-]+)?['"]|\bFileUtils\.(?:cp|cp_r|mv|touch|install|ln|ln_s|copy_file)\b|\bDeno\.writeTextFile(?:Sync)?\s*\(|\bBun\.write\s*\(|${PERL_OPEN}['"]?(?:\+?>|\+<)|\bsysopen\b`);
+const SCRIPT_DELETES = new RegExp(String.raw`\b(?:rmSync|unlinkSync|rmdirSync|rm|unlink|rmdir|removedirs|rmtree|rm_r|rm_rf|rm_f)\s*\(|${FILE_CALL}remove\s*\(|\bDeno\.remove(?:Sync)?\s*\(|\b(?:rm_r|rm_rf|rm_f|rm|unlink)\s+['"]`);
+
+/** A read mode, and a keyword argument that leaves `open` reading: `mode=` with a read mode, or another such as `encoding=` with a plain value. */
+const READ_MODE = String.raw`['"][rbtU]*['"]`;
+const READ_KEYWORD = String.raw`(?:mode\s*=\s*${READ_MODE}|(?!mode\b)[A-Za-z_]\w*\s*=\s*(?:'[^'\n]*'|"[^"\n]*"|[\w.]+))`;
+
+/**
+ * Whether a string in a program is there only as what a call reads: `open(X)`, `open(X, "r", encoding="utf-8")`, Perl's
+ * `open(F, "<", X)` or `open(F, "<X")`, `openSync(X, "r")`, `readFileSync(X)`, `require(X)`, `Path(X).read_text()`, `File.read(X)`, or the
+ * source of a copy, which stays where it is.
+ */
 function onlyRead(script: string, at: number, literal: string): boolean {
-  const before = script.slice(Math.max(0, at - 40), at), after = script.slice(at + literal.length, at + literal.length + 40);
-  if (/\bopen\s*\(\s*$/.test(before)) return /^\s*(?:\)|,\s*['"][rbtU]*['"]\s*\))/.test(after);
+  const before = script.slice(Math.max(0, at - 60), at), after = script.slice(at + literal.length, at + literal.length + 160);
+  if (new RegExp(`${PERL_OPEN}$`).test(before) && /^['"]\s*<(?!<)/.test(literal)) return true;
+  if (new RegExp(`${PERL_OPEN}['"]<['"]\\s*,\\s*$`).test(before)) return true;
+  if (/\bopenSync\s*\(\s*$/.test(before)) return /^\s*(?:\)|,\s*['"]rs?['"]\s*[,)])/.test(after);
+  if (/\bopen\s*\(\s*$/.test(before)) return new RegExp(String.raw`^(?:\s*,\s*${READ_MODE})?(?:\s*,\s*${READ_KEYWORD})*\s*,?\s*\)`).test(after);
   if (/\b(?:readFileSync|readFile|require|File\.read|File\.readlines|IO\.read)\s*\(\s*$/.test(before)) return /^\s*[,)]/.test(after);
-  return /\bPath\s*\(\s*$/.test(before) && /^\s*\)\s*\.(?:read_text|read_bytes|open\s*\(\s*\))/.test(after);
+  if (/\b(?:copyFileSync|copyFile|cpSync|copyfile|copy2?|copytree|cp|cp_r|copy_file)\s*\(\s*$/.test(before)) return /^\s*,/.test(after);
+  return /\bPath\s*\(\s*$/.test(before) && new RegExp(String.raw`^\s*\)\s*\.(?:read_text|read_bytes|open\s*\(\s*(?:(?:${READ_MODE}|${READ_KEYWORD})(?:\s*,\s*${READ_KEYWORD})*)?\s*,?\s*\))`).test(after);
+}
+
+/**
+ * Whether a string in a program is text rather than a path it may write: a sentence, a bare extension such as `.md`, an
+ * argument of a string method such as `replace` or `endsWith`, or one side of a comparison.
+ */
+function onlyText(script: string, at: number, literal: string, text: string): boolean {
+  const before = script.slice(Math.max(0, at - 60), at), after = script.slice(at + literal.length, at + literal.length + 8);
+  return /\s/.test(text) || path.basename(text).startsWith(".")
+    || /\.(?:replace|replaceAll|endswith|endsWith|startswith|startsWith|includes|split|match|sub|gsub|removesuffix|removeprefix|count|index|find)\s*\(\s*(?:[^()]*,\s*)?$/.test(before)
+    || /(?:[=!]==?|\bin)\s*$/.test(before) || /^\s*(?:[=!]==?|in\b)/.test(after);
 }
 
 /**
  * The guard's verdicts on the inline programs a segment hands an interpreter: each string in it that names a file the
- * tools own, recorded evidence, a hook file, an ESLint config or a new Markdown document beside a call that writes, or a
- * test beside one that deletes; a string the program only reads from is passed over.
+ * tools own (a glob that may match one too), recorded evidence, a hook file, an ESLint config or a new Markdown document
+ * beside a call that writes, or a test beside one that deletes; a string the program only reads from is passed over, and
+ * one that is plain text is no new document. Perl's mode before a path (`">gen/a.ts"`) is taken off it.
  */
 function scriptVerdicts({ scripts, dir }: Segment): Verdict[] {
   return (scripts ?? []).flatMap((script) => {
@@ -1617,13 +1798,17 @@ function scriptVerdicts({ scripts, dir }: Segment): Verdict[] {
     if (!writes) return [];
     const literals = [...script.matchAll(/(['"`])((?:\\.|(?!\1)[^\\\n])+)\1/g)];
     const read = (text: string) => literals.filter((match) => match[2] === text).every((match) => onlyRead(script, match.index, match[0]));
+    const prose = (text: string) => literals.filter((match) => match[2] === text).every((match) => onlyText(script, match.index, match[0], text));
     return literals.flatMap(([, , text = ""]): Verdict[] => {
       if (read(text)) return [];
-      const file = resolveWord(dir, text);
+      const named = text.replace(/^\s*(?:\+?>>?|\+<)\s*/, "");
+      const file = resolveWord(dir, named);
+      const glob = /[*?[{]/.test(named);
       if (hookFile(file)) return [{ kind: "ask", reason: HOOK_REASON }];
       if (isEslintConfig(file)) return [{ kind: "ask", reason: LINT_SHELL_REASON }];
       if (ownedReason(file) || EVIDENCE.test(file) || (deletes && removesTest(file))) return [{ kind: "ask", reason: SCRIPT_REASON }];
-      if (!/[*?[{]/.test(text) && isNewDocument(file)) return [{ kind: "ask", reason: DOCUMENT_REASON }];
+      if (glob && OWNED_NAME.test(named) && (named.includes("**") || expandGlob(dir, named).some((word) => ownedReason(resolveWord(dir, word))))) return [{ kind: "ask", reason: SCRIPT_REASON }];
+      if (!glob && !prose(text) && isNewDocument(file)) return [{ kind: "ask", reason: DOCUMENT_REASON }];
       return [];
     });
   });
@@ -1634,30 +1819,36 @@ const inside = (dir: string, file: string) => { const relative = path.relative(d
 
 /** The guard's decision on one shell command line: a refusal over a question, a question over letting it through. */
 function decideCommand(line: string, cwd: string): Verdict {
+  passedMaybe = new Set();
   const parts = segments(line, cwd);
+  const maybe = (file: string, from: number) => { if (passedMaybe.has(file) && verdicts.length > from) verdicts.splice(from, Infinity, { kind: "ask", reason: FILTER_REASON }); };
   const verdicts: Verdict[] = parts.flatMap(({ words, dir }) => decideSegment(words, dir) ?? []);
   verdicts.push(...parts.flatMap(placesOf).flatMap(scriptVerdicts));
   for (const { file, restore, mode, relocated, unsure } of writesOf(parts)) {
+    const from = verdicts.length;
     if (hookFile(file)) verdicts.push({ kind: "ask", reason: HOOK_REASON });
-    if (mode) continue;
+    if (mode) { maybe(file, from); continue; }
     if (isEslintConfig(file)) verdicts.push({ kind: "ask", reason: LINT_SHELL_REASON });
     const owned = restore === "head" ? undefined : ownedReason(file);
     if (unsure !== undefined) { if (owned || EVIDENCE.test(file) || OWNED_NAME.test(inside(unsure, file))) verdicts.push({ kind: "ask", reason: LOST_REASON }); }
     else if (owned) verdicts.push({ kind: "deny", reason: `Not editable: ${owned}.` });
     else if (EVIDENCE.test(file)) verdicts.push({ kind: "ask", reason: EVIDENCE_REASON });
     else if (!restore && !relocated && isNewDocument(file)) verdicts.push({ kind: "deny", reason: DOCUMENT_REASON });
+    maybe(file, from);
   }
   const removals = deletesOf(parts);
   const under = filesUnderAll(removals.filter(({ listed, cached, unsure }) => !listed && !cached && unsure === undefined).map(({ file }) => file), cwd);
   for (const { file, to, listed, cached, unsure } of removals) {
+    const from = verdicts.length;
     if (hookFile(file) || (!cached && holdsHook(file, cwd))) verdicts.push({ kind: "ask", reason: HOOK_REASON });
     if (!cached && isEslintConfig(file)) verdicts.push({ kind: "ask", reason: LINT_SHELL_REASON });
-    if (cached) continue;
+    if (cached) { maybe(file, from); continue; }
     if (unsure !== undefined) { if (TEST_FILE.test(inside(unsure, file)) || EVIDENCE.test(inside(unsure, file)) || removesTest(file)) verdicts.push({ kind: "ask", reason: LOST_REASON }); continue; }
     const lost = (gone: string) => to !== undefined && removesTest(path.join(to, path.relative(file, gone))) ? undefined : removesTest(gone);
     let reason = lost(file);
     for (const gone of reason || listed ? [] : under.get(file) ?? []) if ((reason = lost(gone))) break;
     if (reason) verdicts.push({ kind: "ask", reason });
+    maybe(file, from);
   }
   return verdicts.find(({ kind }) => kind === "deny") ?? verdicts[0] ?? ALLOW;
 }
