@@ -9278,21 +9278,28 @@ await win.close();
       "package.json": JSON.stringify({ name: "vibe-import-probe", type: "module" }),
       "apps/app/package.json": JSON.stringify({ name: "@probe/app", type: "module" }),
       "apps/app/src/segments.vibe": 'export const SEGMENT_TABLE = "message_content_segments"\nexport let MOVING_TABLE = "moving"\nexport const FIXED_TABLE = "fixed" as const\n',
+      "apps/app/src/barrel.vibe": 'export {\n  type Row,\n  SEGMENT_TABLE as E_TABLE,\n  MOVING_TABLE as M_TABLE,\n} from "./segments.vibe"\n',
+      "apps/app/src/star.vibe": 'export * from "./barrel.vibe"\n',
     });
     const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig }] = await Promise.all([import("eslint"), import("@eslint/js"), import("typescript-eslint"), import("vibelang/eslint"), import("../packages/vibestack/src/eslint.ts")]);
     const vibeLint = new ESLint({ cwd: vibeRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: vibeRoot, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: ["apps/**"] }) as never });
     assert.deepEqual((await vibeLint.lintText([
       'import { SEGMENT_TABLE, MOVING_TABLE, FIXED_TABLE } from "./segments.vibe"',
       'import * as Segments from "./segments.vibe"',
+      'import { E_TABLE, M_TABLE } from "./barrel.vibe"',
+      'import * as Star from "./star.vibe"',
       'import { DatabaseSync } from "node:sqlite"',
       "export function prune(db: DatabaseSync, ids: string) {",
       "  db.prepare(`DELETE FROM memories WHERE id IN (SELECT value FROM json_each(?1)) OR (scope = '${SEGMENT_TABLE}')`).run(ids)",
       "  db.prepare(`DELETE FROM memories WHERE scope = '${MOVING_TABLE}'`).run()",
       "  db.prepare(`DELETE FROM memories WHERE scope = '${Segments.SEGMENT_TABLE}' OR scope = '${FIXED_TABLE}'`).run()",
       "  db.prepare(`DELETE FROM memories WHERE scope = '${Segments.MOVING_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${E_TABLE}' OR scope = '${Star.E_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${M_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${Star.M_TABLE}'`).run()",
       "}",
-    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [6, 8],
-      "a string constant a VibeLang module exports, as const or not, passes where it is spliced by name or through a namespace import, and one it exports with let does not");
+    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [8, 10, 12, 13],
+      "a string constant a VibeLang module exports, as const or not, passes where it is spliced by name or through a namespace import, also when a barrel re-exports it under another name or with export *, and one it exports with let does not");
     const posted = /postMessage to "\*"/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       "declare const frame: Window; declare const origin: string | undefined;",
@@ -9335,9 +9342,9 @@ await win.close();
       "package.json": JSON.stringify({ name: "secret-json-probe", type: "module" }),
       "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, target: "es2023", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["gen/*.ts", "src/*.ts"] }),
       "gen/_machine.ts": read("packages/vibestack/src/machine.ts"),
-      "gen/auth.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretToken = Secret<"auth.SecretToken", string>;\nexport interface Session { token: SecretToken; user: string }\n',
+      "gen/auth.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretToken = Secret<"auth.SecretToken", string>;\nexport interface Session { token: SecretToken; user: string }\nexport interface Holder { user: string; auth: SecretToken }\nexport interface Vault { user: string; tokens: Record<string, SecretToken> }\n',
       "src/json.ts": [
-        'import type { SecretToken, Session } from "../gen/auth.ts";',
+        'import type { SecretToken, Session, Vault } from "../gen/auth.ts";',
         "declare const log: { error(s: string): void };",
         "export const a = (token: SecretToken) => { console.log(JSON.stringify({ token })); };",
         "export const b = (session: Session) => { log.error(`session ${JSON.stringify(session)}`); };",
@@ -9347,12 +9354,33 @@ await win.close();
         'export const f = (session: Session) => { log.error(`session ${JSON.stringify(session, ["user"])}`); };',
         'export const g = (session: Session) => { log.error(`session ${JSON.stringify(session, ["user", "token"])}`); };',
         'export const h = (session: Session) => { log.error(`session ${JSON.stringify(session, (_key, value: unknown) => value)}`); };',
+        'const userOnly = ["user"] as const; const loose = ["user"]; const both = ["user", "token"] as const;',
+        "export const i = (session: Session) => { log.error(`session ${JSON.stringify(session, userOnly)}`); };",
+        "export const j = (session: Session) => { log.error(`session ${JSON.stringify(session, [...userOnly])}`); };",
+        "export const k = (session: Session) => { log.error(`session ${JSON.stringify(session, loose)}`); };",
+        "export const l = (session: Session) => { log.error(`session ${JSON.stringify(session, both)}`); };",
+        'export const m = (vault: Vault) => { log.error(`vault ${JSON.stringify(vault.tokens, ["github"])}`); };',
+        'export const n = (vault: Vault) => { log.error(`vault ${JSON.stringify(vault, ["user", "tokens", "github"])}`); };',
+        'export const o = (vault: Vault) => { log.error(`vault ${JSON.stringify(vault, ["user"])}`); };',
+        "",
+      ].join("\n"),
+      "src/json.vibe": [
+        'import type { Holder, Session } from "../gen/auth.ts"',
+        "declare const log: { error(s: string): void }",
+        'export const d = (h: Holder) => { log.error(`h ${JSON.stringify(h, ["user", "auth"])}`) }',
+        'export const e = (h: Holder) => { log.error(`h ${JSON.stringify(h, ["user"])}`) }',
+        'const userOnly = ["user"] as const',
+        "export const f = (s: Session) => { log.error(`s ${JSON.stringify(s, userOnly)}`) }",
+        'export const g = (hs: Holder[]) => { log.error(`hs ${JSON.stringify(hs, ["auth"])}`) }',
         "",
       ].join("\n"),
     });
     const secretLint = new ESLint({ cwd: secrets, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: secrets, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
     const [json] = await secretLint.lintFiles([path.join(secrets, "src/json.ts")]);
-    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5, 9, 10], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error, unless a list of keys leaves it out; kept as state or sent as a body it is the shell's");
+    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5, 9, 10, 14, 15, 16, 17], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error, unless a list of keys leaves it out, written inline, held as const or spread from one, and keeps no key a record of secrets answers to; kept as state or sent as a body it is the shell's");
+    const untypedSecrets = new ESLint({ cwd: secrets, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: secrets, plugins: { js, tseslint, vibelang }, untyped: ["**/*.vibe"], own: [] }) as never });
+    const [vibeJson] = await untypedSecrets.lintFiles([path.join(secrets, "src/json.vibe")]);
+    assert.deepEqual(vibeJson!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 7], "without types, a list of keys that keeps a field the generated module declares secret, of a value or of the items of a list, speaks the secret whatever the field is named; one that leaves it out, inline or held as const, does not");
     const defaults = /No default for/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       'import { Config, Redacted } from "effect";',

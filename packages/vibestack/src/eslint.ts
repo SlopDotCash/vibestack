@@ -1208,18 +1208,18 @@ const driverQuoted = (v: any): boolean => {
   const receiver = callee?.type === "MemberExpression" && !callee.computed && QUOTES.test(callee.property?.name ?? "") ? callee.object : undefined
   return DRIVER.test(receiver?.type === "Identifier" ? receiver.name : receiver?.type === "MemberExpression" && !receiver.computed ? receiver.property?.name ?? "" : "")
 }
-const moduleTextCache = new Map<string, string | undefined>()
-/** The text of the module a relative import names, tried as written and with the extensions a project's sources take. */
-const importedModuleText = (from: string, source: string): string | undefined => {
+const moduleCache = new Map<string, { file: string; text: string } | undefined>()
+/** The file and text of the module a relative import names, tried as written and with the extensions a project's sources take. */
+const importedModule = (from: string, source: string): { file: string; text: string } | undefined => {
   const base = resolve(dirname(from), source)
-  if (moduleTextCache.has(base)) return moduleTextCache.get(base)
-  let text: string | undefined
+  if (moduleCache.has(base)) return moduleCache.get(base)
+  let found: { file: string; text: string } | undefined
   for (const candidate of [base, ...[".vibe", ".ts", ".vibex", ".tsx", ".mts", ".js", ".mjs"].map((ext) => base + ext), ...["index.vibe", "index.ts"].map((name) => join(base, name))]) {
-    try { if (statSync(candidate).isFile()) { text = readFileSync(candidate, "utf8"); break } } catch { continue }
+    try { if (statSync(candidate).isFile()) { found = { file: candidate, text: readFileSync(candidate, "utf8") }; break } } catch { continue }
   }
-  if (moduleTextCache.size > 1000) moduleTextCache.clear()
-  moduleTextCache.set(base, text)
-  return text
+  if (moduleCache.size > 1000) moduleCache.clear()
+  moduleCache.set(base, found)
+  return found
 }
 /** A key a JSON.stringify replacer may keep that names a secret, where no types say which keys hold one. */
 const SECRET_KEY = /secret|token|password|passwd|credential|api_?key|private/i
@@ -1235,9 +1235,19 @@ const importedLiteral = (v: any, context: any): boolean => {
     : space?.type === "ImportBinding" && space.node?.type === "ImportNamespaceSpecifier" ? [space, property] : [undefined, undefined]
   const source = def?.parent?.source?.value
   if (typeof source !== "string" || !/^\.\.?\//.test(source) || typeof name !== "string" || !/^[\w$]+$/.test(name)) return false
-  const text = importedModuleText(context.filename, source)
-  return text !== undefined
-    && new RegExp(`^export\\s+const\\s+${name.replaceAll("$", "\\$")}\\s*(?::\\s*string\\s*)?=\\s*(?:"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`[^\`$\\\\]*\`)(?:\\s+as\\s+const)?\\s*;?\\s*$`, "m").test(text)
+  return exportsLiteral(importedModule(context.filename, source), name, 0)
+}
+/** Whether a module exports a name as a `const` given a plain string, itself or through `export { X as name } from` and `export * from` of a module of the project's own. */
+const exportsLiteral = (module: { file: string; text: string } | undefined, name: string, depth: number): boolean => {
+  if (!module || depth > 3) return false
+  const escaped = name.replaceAll("$", "\\$")
+  if (new RegExp(`^export\\s+const\\s+${escaped}\\s*(?::\\s*string\\s*)?=\\s*(?:"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`[^\`$\\\\]*\`)(?:\\s+as\\s+const)?\\s*;?\\s*$`, "m").test(module.text)) return true
+  for (const [, list = "", source = ""] of module.text.matchAll(/^export\s*\{([^}]*)\}\s*from\s*["'](\.\.?\/[^"']+)["']/gm)) {
+    const original = list.split(",").map((entry) => /^\s*(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(entry)).find((entry) => entry && !entry[1] && (entry[3] ?? entry[2]) === name)?.[2]
+    if (original) return exportsLiteral(importedModule(module.file, source), original, depth + 1)
+  }
+  if (new RegExp(`^export\\b[^\\n]*\\b${escaped}\\b`, "m").test(module.text)) return false
+  return [...module.text.matchAll(/^export\s*\*\s*from\s*["'](\.\.?\/[^"']+)["']/gm)].some(([, source = ""]) => exportsLiteral(importedModule(module.file, source), name, depth + 1))
 }
 /** The modules of SQL drivers that export their quoting functions by name: `import { escapeLiteral } from "pg"`. */
 const DRIVER_MODULE = /^(?:pg|postgres|mysql|mysql2(?:\/promise)?|sqlstring|pg-format)$/
@@ -2929,6 +2939,7 @@ const syntacticSecrets = (context: any) => {
     }
   }
   const holds = (node: any): boolean => valueAt(node, [], 3)
+  const holdsAt = (node: any, path: KeyPath): boolean => valueAt(node, path, 3)
   const declare = (node: any) => {
     const declared = node?.type === "ExportNamedDeclaration" ? node.declaration : node
     if (declared?.type === "TSTypeAliasDeclaration") aliases.set(declared.id.name, declared.typeAnnotation)
@@ -2947,7 +2958,7 @@ const syntacticSecrets = (context: any) => {
       for (const statement of node.body ?? []) declare(statement)
     },
   }
-  return { holds, visitors }
+  return { holds, holdsAt, visitors }
 }
 
 /** The type arguments of a generic type, `[A, E, R]` of an `Effect<A, E, R>`; none of another type. */
@@ -3021,12 +3032,29 @@ function createMachinePlugin(root?: string) {
         if (!type || depth > 3) return false
         if (secretIn?.(type, 0)) return true
         return (type.isUnion?.() || type.isIntersection?.() ? type.types as any[] : [type]).some((part) => keptSecret(part.getNumberIndexType?.(), keys, depth + 1)
-          || [...keys].some((key) => { const property = checker.getPropertyOfType(part, key); return Boolean(property) && keptSecret(checker.getTypeOfSymbol(property), keys, depth + 1) }))
+          || [...keys].some((key) => { const property = checker.getPropertyOfType(part, key); return keptSecret(property ? checker.getTypeOfSymbol(property) : part.getStringIndexType?.(), keys, depth + 1) }))
+      }
+      const literalKeys = (replacer: any): string[] | undefined => {
+        if (replacer?.type === "ArrayExpression") {
+          const keys = (replacer.elements as any[]).map((element) => element?.type === "Literal" && (typeof element.value === "string" || typeof element.value === "number") ? [String(element.value)] : element?.type === "SpreadElement" ? literalKeys(element.argument) : undefined)
+          return keys.every(Boolean) ? keys.flat() as string[] : undefined
+        }
+        if (typed(replacer)) {
+          const type = checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(replacer))
+          const elements: any[] | undefined = checker.isTupleType(type) ? checker.getTypeArguments(type) : checker.isArrayType(type) ? checker.getTypeArguments(type).slice(0, 1) : undefined
+          const parts = elements?.flatMap((element) => element.isUnion?.() ? element.types : [element])
+          return parts?.every((part) => part.isStringLiteral?.() || part.isNumberLiteral?.()) ? parts.map((part) => String(part.value)) : undefined
+        }
+        const bound = replacer?.type === "Identifier" ? constBinding(context, replacer) : undefined
+        const fixed = bound?.key === undefined && bound?.init ? bound.init : replacer
+        return fixed?.type === "TSAsExpression" && fixed.typeAnnotation?.typeName?.name === "const" && fixed.expression?.type === "ArrayExpression" ? literalKeys(fixed.expression) : undefined
       }
       const leftOut = (value: any, replacer: any) => {
-        if (replacer?.type !== "ArrayExpression" || !replacer.elements.every((element: any) => element?.type === "Literal" && (typeof element.value === "string" || typeof element.value === "number"))) return false
-        const keys = new Set<string>(replacer.elements.map((element: any) => String(element.value)))
-        return typed(value) ? !keptSecret(checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(value)), keys, 0) : ![...keys].some((key) => SECRET_KEY.test(key))
+        const listed = literalKeys(replacer)
+        if (!listed) return false
+        const keys = new Set<string>(listed)
+        return typed(value) ? !keptSecret(checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(value)), keys, 0)
+          : ![...keys].some((key) => SECRET_KEY.test(key) || syntax?.holdsAt(value, [key]) || syntax?.holdsAt(value, [0, key]))
       }
       const heard = (node: any) => holds(node) || (node?.type === "CallExpression" && dottedName(context, node.callee) === "JSON.stringify" && node.arguments.length > 0 && holds(node.arguments[0]) && !leftOut(node.arguments[0], node.arguments[1]))
       const holdsType = (type: any) => Boolean(secretIn && typed(type) && secretIn(checker.getTypeFromTypeNode(services.esTreeNodeToTSNodeMap.get(type)), 3))
