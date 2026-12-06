@@ -1181,7 +1181,7 @@ async function runBoxMaintenance(bare: string, currentRunId: string) {
         if (!wtEntry.isDirectory()) continue;
         const wtState = path.join(statesDir, wtEntry.name);
         for (const name of fs.readdirSync(wtState)) {
-          const match = name.match(/^run-(.+)\.(?:peak|events|cg)$/);
+          const match = name.match(/^run-(.+)\.(?:peak|swap|events|cg)$/);
           if (!match || liveRuns.has(match[1]!)) continue;
           const full = path.join(wtState, name);
           const stat = fs.lstatSync(full, { throwIfNoEntry: false });
@@ -1619,6 +1619,7 @@ async function serve(session: Session) {
 
   const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, {
     waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, oomKills: measured.oomKills,
+    ...(measured.swapped > 0 ? { swapPeakBytes: measured.swapped } : {}),
     ...(measured.oomKills > 0 && scoped ? { oomCause: crowded && measured.limitHits === 0 ? "slice" as const : "limit" as const } : {}), warm,
     facts: boxFacts({ stateDir, depot, repoKey: run.repoKey, node: run.needs.node }),
   });
