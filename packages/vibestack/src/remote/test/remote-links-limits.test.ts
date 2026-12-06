@@ -63,7 +63,8 @@ describe("run links: limits and images", () => {
       owner=$(node -p 'require(process.env.HOME + "/.vibestack/runs/" + process.env.VIBESTACK_REMOTE_RUN + "/job.json").pid')
       command=$$
       echo started
-      (sleep 20; kill -CONT "$command" "$owner") &
+      kill -0 "$command"
+      (sleep 20; kill -CONT "$owner" || :; kill -CONT "$command" || :) &
       kill -STOP "$owner" "$command"
       for i in 1 2 3 4; do sleep 1; done
       echo finished
@@ -103,6 +104,10 @@ describe("run links: limits and images", () => {
     expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ outcome: "failed", exitCode: 127 });
     first.send({ t: "bye" }, 2);
     await first.closed;
+    const args = ["$$", "${VSR_FIXTURE_VARIABLE}", "two words", ""];
+    const next = await finish(home, `args-${path.basename(home)}`, { ...request, argv: ["node", "-e", "process.stdout.write(JSON.stringify(process.argv.slice(1)))", ...args], env: { VSR_FIXTURE_VARIABLE: "expanded" } });
+    expect(next.record).toMatchObject({ outcome: "exited", exitCode: 0 });
+    expect(JSON.parse(next.out)).toEqual(args);
   }, 300_000);
 
   it("says after each run what the box holds, seals it only when nothing is still writing, and has a box that woke as a copy of it keep the depot, the repository and the provision record while it drops the other worktree, every run and the saved box's claims on the ledger, also when it was stopped midway", async () => {
