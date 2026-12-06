@@ -24,8 +24,8 @@ export const TOOL_IGNORE_DIRS = ["gen", ".spec-cache", ".studio", "dist", ".vibe
 export const GENERATED_AGENT_DIRECTORIES = [".claude", ".codex", ".cursor", ".droid", ".factory", ".gemini", ".grok", ".grokbot", ".muse", ".t3"];
 /** Where agents keep worktrees inside the repository, under the main worktree's root. */
 export const IN_REPO_WORKTREES = { claude: ".claude/worktrees", muse: ".muse/worktrees" } as const;
-/** What git ignores of the agents' directories: the links `link` makes, and the worktrees an agent keeps in the repository. */
-export const GENERATED_AGENT_IGNORES = ["/.claude/", "/CLAUDE.md", ...GENERATED_AGENT_DIRECTORIES.filter((agent) => agent !== ".claude").map((agent) => `/${agent}/skills`), `/${IN_REPO_WORKTREES.muse}/`];
+/** What git ignores of the agents' directories: the links `link` makes, Claude Code's local settings, and the worktrees an agent keeps in the repository; never the project's own Claude Code settings, commands or instructions. */
+export const GENERATED_AGENT_IGNORES = ["/.claude/skills", "/.claude/settings.json", "/.claude/settings.local.json", `/${IN_REPO_WORKTREES.claude}/`, "/CLAUDE.md", ...GENERATED_AGENT_DIRECTORIES.filter((agent) => agent !== ".claude").map((agent) => `/${agent}/skills`), `/${IN_REPO_WORKTREES.muse}/`];
 
 export interface PackageAssets {
   pkgRoot: string;
@@ -104,7 +104,13 @@ export function claudeMdReads(project: string): "absent" | "reads" | "own" | "el
   const text = readText(claude);
   if (pointsTo(claude, agents) || (realPath(claude) !== undefined && realPath(claude) === realPath(agents)) || (text !== undefined && text === readText(agents))) return "reads";
   if (entry.isSymbolicLink()) return "elsewhere";
-  return text !== undefined && /^@(?:\.\/)?AGENTS\.md\s*$/m.test(text) ? "reads" : "own";
+  return text !== undefined && importsAgentsMd(text) ? "reads" : "own";
+}
+
+/** Whether a CLAUDE.md imports AGENTS.md as Claude Code reads an import: `@AGENTS.md` or `@./AGENTS.md` after a space or at a line's start, in a sentence or on its own line, outside code. */
+function importsAgentsMd(text: string): boolean {
+  const prose = text.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, "").replace(/(`+)[\s\S]*?\1/g, "");
+  return /(?:^|\s)@(?:\.\/)?AGENTS\.md(?=$|\s|[.,;:!?)\]])/m.test(prose);
 }
 
 /**
@@ -287,6 +293,12 @@ function placeOurHook(items: unknown[], fresh: Record<string, unknown> | undefin
 
 /** The settings Claude Code merges over a project's own .claude/settings.json, where Vibestack's hooks go when that is not the link to .agents/claude-settings.json. */
 const CLAUDE_LOCAL_SETTINGS = ".claude/settings.local.json";
+
+/** Whether .claude/settings.json is what `link` makes, or nothing yet: not a file of the project's own. */
+export function claudeSettingsGenerated(project: string): boolean {
+  const settings = path.join(project, ".claude/settings.json");
+  return !fs.lstatSync(settings, { throwIfNoEntry: false }) || pointsTo(settings, path.join(project, AGENT_HOOKS.claude.file));
+}
 
 /** The file Claude Code reads Vibestack's hooks from: .agents/claude-settings.json through the link `link` makes, else the local settings beside the project's own .claude/settings.json. */
 function claudeHookFile(project: string): string {

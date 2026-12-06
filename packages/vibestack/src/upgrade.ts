@@ -6,7 +6,7 @@ import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type 
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
-import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, type PackageAssets } from "./skill-links.ts";
+import { claudeSettingsGenerated, GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 
 export const MANIFEST_PATH = ".agents/.vibestack-manifest.json";
@@ -222,8 +222,8 @@ function claudeMdGenerated(root: string): boolean {
 }
 
 /**
- * .gitignore with a marked block of the entries it lacks elsewhere, and never `/CLAUDE.md` while that is the project's own
- * instructions; the negations stay in the block, after the patterns they make exceptions to.
+ * .gitignore with a marked block of the entries it lacks elsewhere, and never `/CLAUDE.md` or `/.claude/settings.json` while
+ * that is the project's own; the negations stay in the block, after the patterns they make exceptions to.
  */
 function updateGitignore(root: string, dryRun = false, warn: (message: string) => void = () => {}): boolean {
   const file = throughLinks(root, path.join(root, ".gitignore"), warn);
@@ -232,7 +232,7 @@ function updateGitignore(root: string, dryRun = false, warn: (message: string) =
   const start = previous.indexOf(IGNORE_START);
   const end = previous.indexOf(IGNORE_END, start);
   const outside = new Set((start >= 0 && end > start ? previous.slice(0, start) + previous.slice(end + IGNORE_END.length) : previous).split(/\r?\n/));
-  const wanted = GITIGNORE_ENTRIES.filter((entry) => entry !== "/CLAUDE.md" || claudeMdGenerated(root));
+  const wanted = GITIGNORE_ENTRIES.filter((entry) => (entry !== "/CLAUDE.md" || claudeMdGenerated(root)) && (entry !== "/.claude/settings.json" || claudeSettingsGenerated(root)));
   const missing = wanted.filter((entry) => !entry.startsWith("!") && !outside.has(entry));
   const body = wanted.filter((entry) => entry.startsWith("!") ? missing.length > 0 || !outside.has(entry) : missing.includes(entry));
   if (start < 0 && !body.length) return false;
@@ -321,7 +321,7 @@ function addMissingScripts(json: Record<string, any>, mode: VibestackMode, isWor
     if (!existing) {
       scripts[name] = cmd;
       added.push(name);
-    } else if (!new RegExp(String.raw`(?:^|[\s;&|(/])(?:spec|vibestack)\s+${name}(?:$|[\s;&|)])`).test(existing) && !scripts[`spec:${name}`]) {
+    } else if (!new RegExp(String.raw`(?:^|[\s;&|(/])(?:spec|vibestack)(?:\.(?:[cm]?[jt]s|cmd|exe))?\s+${name}(?:$|[\s;&|)])`).test(existing) && !scripts[`spec:${name}`]) {
       scripts[`spec:${name}`] = cmd;
       added.push(`spec:${name}`);
     }
@@ -515,6 +515,45 @@ function yamlBlock(lines: string[], section: "catalog" | "overrides"): YamlBlock
   return undefined;
 }
 
+/** The entries of a YAML flow mapping on one line, as `{a: ^1, "b": 2}`, each key and value as written; none when it is not one, or nests another. */
+function flowEntries(map: string): [string, string][] | undefined {
+  const inner = /^\{(.*)\}$/.exec(map.trim())?.[1];
+  if (inner === undefined || /[{}[\]]/.test(inner.replace(/"[^"]*"|'[^']*'/g, ""))) return undefined;
+  const items = (inner.match(/(?:"[^"]*"|'[^']*'|[^,])+/g) ?? []).map((item) => item.trim()).filter(Boolean);
+  const entries = items.map((item) => /^("[^"]*"|'[^']*'|[^"'\s:][^:]*?)\s*:\s+(\S.*)$/.exec(item));
+  return entries.every(Boolean) ? entries.map((entry) => [entry![1]!, entry![2]!.trim()]) : undefined;
+}
+
+/**
+ * pnpm-workspace.yaml with its default catalog, when written as a flow mapping on one line (`catalog: {}`, or
+ * `default: {vibestack: ^0.3.0}` under `catalogs:`), rewritten as a block of indented lines that the pins are edited in;
+ * none when it is written in another way that cannot be edited, as a flow mapping across lines.
+ */
+function blockStyleCatalog(content: string): string | undefined {
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  const expand = (at: number, indent: string, key: string, map: string) => {
+    const entries = flowEntries(map);
+    if (!entries) return false;
+    lines.splice(at, 1, `${indent}${key}:`, ...entries.map(([name, value]) => `${indent}  ${name}: ${value}`));
+    return true;
+  };
+  const flow = (line: string, key: string) => new RegExp(`^(\\s*)(["']?${key}["']?):[ \\t]+([^#\\s].*?)\\s*(?:\\s#.*)?$`).exec(line);
+  const top = lines.findIndex((line) => flow(line, "catalog") !== null && !/^\s/.test(line));
+  if (top >= 0) { const [, indent, key, map] = flow(lines[top]!, "catalog")!; return expand(top, indent!, key!, map!) ? lines.join(eol) : undefined; }
+  const named = lines.findIndex((line) => /^catalogs:/.test(line));
+  if (named < 0) return content;
+  const inline = flow(lines[named]!, "catalogs");
+  if (inline) return /(?:^|[{,\s])["']?default["']?\s*:/.test(inline[3]!) ? undefined : content;
+  const body = lines.slice(named + 1).findIndex((line) => /^[^\s#]/.test(line));
+  const children = lines.slice(named + 1, body < 0 ? undefined : named + 1 + body).filter((line) => line.trim() && !line.trimStart().startsWith("#"));
+  const depth = children.length ? indentOf(children[0]!) : 0;
+  const at = lines.findIndex((line, i) => i > named && (body < 0 || i <= named + body) && indentOf(line) === depth && flow(line, "default"));
+  if (at < 0) return content;
+  const [, indent, key, map] = flow(lines[at]!, "default")!;
+  return expand(at, indent!, key!, map!) ? lines.join(eol) : undefined;
+}
+
 /** How a change to pnpm-workspace.yaml's default catalog is named: after the way the file writes it. */
 const catalogName = (content: string) => yamlBlock(content.split(/\r?\n/), "catalog")?.parent === undefined ? "catalog" : "catalogs.default";
 
@@ -628,13 +667,17 @@ function referencesCatalog(root: string): boolean {
   });
 }
 
-function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, addIfMissing = true): string[] {
+function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, addIfMissing = true, warn: (message: string) => void = () => {}): string[] {
   const bumped: string[] = [];
   const allowCatalog = isCatalogAllowedVersion(targetSpec);
   const wsFile = path.join(root, "pnpm-workspace.yaml");
   if (fs.existsSync(wsFile)) {
-    const raw = fs.readFileSync(wsFile, "utf8");
-    if (allowCatalog) {
+    const written = fs.readFileSync(wsFile, "utf8");
+    const blocked = blockStyleCatalog(written);
+    const raw = blocked ?? written;
+    if (blocked === undefined && referencesCatalog(root)) {
+      warn(`pnpm-workspace.yaml writes its default catalog in braces across lines or nested in catalogs, which an upgrade cannot edit, so it was left as it is: write it as a block of indented lines, or set vibestack: ${targetSpec} in it`);
+    } else if (allowCatalog) {
       const updated = replaceYamlPin(raw, "catalog", "vibestack", targetSpec);
       const added = updated.found || !referencesCatalog(root) ? undefined : addYamlPin(raw, "catalog", "vibestack", targetSpec);
       if (updated.found || added !== undefined) {
@@ -873,9 +916,9 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   if (options.from) {
     const local = resolveLocalPackage(root, options.from);
     localSourceDir = local.dir;
-    if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs));
+    if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs, warn));
   } else if (hasNode) {
-    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun, !isNonJs));
+    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun, !isNonJs, warn));
   }
   const config = loadConfig(root);
   const needsRepair = !isNonJs && hasNode && (!prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH));

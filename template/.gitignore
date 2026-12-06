@@ -6,7 +6,10 @@ dist/
 *.tgz
 .lemmascript/
 _apalache-out/
-/.claude/
+/.claude/skills
+/.claude/settings.json
+/.claude/settings.local.json
+/.claude/worktrees/
 /CLAUDE.md
 /.codex/skills
 /.cursor/skills

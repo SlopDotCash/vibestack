@@ -6841,12 +6841,22 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
       "package.json depends on lage: Turborepo runs the tasks", "package.json depends on wireit: Turborepo runs the tasks", "package.json depends on @microsoft/rush: Turborepo runs the tasks",
       ...["pages", "ship", "sst", "cdk", "vercel", "prod", "tofu", "infra", "pulumi"].map((name) => `package.json script ${name} deploys without Alchemy`),
     ], "doctor names the other common deploy tools, test runners and task runners, and not the commands that only run or plan locally");
+    assert.deepEqual(stackProblems(scratch({ "package.json": JSON.stringify({ scripts: {
+      deploy: "alchemy deploy", clean: "rm -rf dist .turbo .vercel .terraform", purge: "rimraf .vercel && rimraf dist", lint: "eslint . --ignore-pattern .vercel", seed: "node seed.js tofu milk",
+      ship: "pnpm build && npx vercel@latest --prod", infra: "cd infra && tofu apply", preview: "VERCEL_ORG_ID=x vercel", plan: "terraform plan" } }) })),
+    ["ship", "infra", "preview", "plan"].map((name) => `package.json script ${name} deploys without Alchemy`), "a script that deletes or ignores the .vercel or .terraform directory, or says the word tofu, deploys nothing; one that runs Vercel, OpenTofu or Terraform as a command does");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": "catalog:\n  tw: npm:tailwindcss@^3.4.0\n  testrunner: npm:jest@^29\n",
+      "package.json": JSON.stringify({ devDependencies: { tw: "catalog:", testrunner: "catalog:" } }),
+    })), ["package.json depends on testrunner (jest): Vitest runs the tests", "package.json depends on tw (tailwindcss) npm:tailwindcss@^3.4.0: the stack uses version 4"], "an npm: alias the catalog gives a dependency is read as the package it names");
     const claudeLinks = (claude: string) => {
       const root = scratch({ ".agents/skills/x/SKILL.md": "x\n", "AGENTS.md": "the procedure\n", "CLAUDE.md": claude, ...Object.fromEntries(harnessSkillPaths.map((alias) => [`${alias}/.keep`, ""])) });
       return checkSkillLinks(root);
     };
     assert.deepEqual([claudeLinks("My notes\n").status, claudeLinks("My notes\n").detail, claudeLinks("My notes\n\n@AGENTS.md\n").status, claudeLinks("the procedure\n").status],
       ["warn", "CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run `pnpm exec vibestack init`, which adds the line @AGENTS.md to it", "ok", "ok"], "doctor names a CLAUDE.md that never brings Claude Code AGENTS.md");
+    assert.deepEqual(["# Notes\n\nFollow the instructions in @AGENTS.md.\n", "See @AGENTS.md for the procedure and @README.md for the overview.\n", "# Team\n\n- @AGENTS.md\n", "Write `@AGENTS.md` to import it.\n", "```\n@AGENTS.md\n```\n", "Mail me@AGENTS.md\n"].map((claude) => claudeLinks(claude).status),
+      ["ok", "ok", "ok", "warn", "warn", "warn"], "Claude Code reads an import of AGENTS.md in a sentence or a list item, and not one in code or inside a word");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
@@ -7228,6 +7238,19 @@ function eachCheck() {
     fs.writeFileSync(path.join(lacking, ".gitignore"), read(".gitignore", lacking).replace("# vibestack:start\n.env\n", `# vibestack:start\n${GITIGNORE_ENTRIES.join("\n")}\n.env\n`).replace(/\n!\.env\.example\n# vibestack:end/, "\n# vibestack:end"));
     init(lacking);
     assert.match(read(".gitignore", lacking), /# vibestack:start\n\.env\n!\.env\.example\n# vibestack:end\n$/, "a block an older release wrote in full keeps only what the rest of the file lacks");
+    for (const inline of ["# Notes\n\nFollow the instructions in @AGENTS.md.\n", "See @AGENTS.md for the procedure and @README.md for the overview.\n", "# Team\n\n- @AGENTS.md\n"]) {
+      const copy = scratch({ "package.json": "{}" });
+      init(copy);
+      fs.rmSync(path.join(copy, "CLAUDE.md"));
+      fs.writeFileSync(path.join(copy, "CLAUDE.md"), inline);
+      init(copy);
+      assert.deepEqual([read("CLAUDE.md", copy), checkSkillLinks(copy).status], [inline, "ok"], "a CLAUDE.md that imports AGENTS.md in a sentence or a list item gains no second import");
+    }
+    const ownClaudeDir = scratch({ "package.json": "{}", ".claude/settings.json": '{"permissions":{"allow":["Bash(make lint)"]}}\n', ".claude/commands/deploy.md": "Deploy\n", ".claude/CLAUDE.md": "# Team rules\n" });
+    spawnSync("git", ["init", "-q"], { cwd: ownClaudeDir });
+    init(ownClaudeDir);
+    assert.deepEqual([".claude/settings.json", ".claude/commands/deploy.md", ".claude/CLAUDE.md", ".claude/settings.local.json", ".claude/skills", ".claude/worktrees/fix/README.md"].map((file) => spawnSync("git", ["check-ignore", "-q", file], { cwd: ownClaudeDir }).status),
+      [1, 1, 1, 0, 0, 0], "the project's own Claude Code settings, commands and instructions stay in git; the skills link, the local settings and Claude Code's worktrees do not");
   });
 
   test("init sets a package up for a VibeLang shell: compiler and test runner configuration, scripts, the pinned toolchain with one Effect; what the package already has is kept, and a second run adds nothing", () => {
@@ -7294,6 +7317,9 @@ function eachCheck() {
     assert.equal(json(customInstall, "package.json").scripts["pnpm:devPreinstall"], "my-preinstall");
     assert.equal(json(customInstall, "package.json").scripts.postinstall, "vibestack link");
     assert.deepEqual(init(customInstall), []);
+    const binScripts = scratch({ "package.json": JSON.stringify({ scripts: { check: "node node_modules/vibestack/bin/spec.js check", gen: "tsx ../vibestack/packages/vibestack/src/spec.ts gen", accept: "spec.cmd accept" } }) });
+    init(binScripts);
+    assert.deepEqual(Object.keys(json(binScripts, "package.json").scripts).filter((name) => name.startsWith("spec:")), [], "a script that runs Vibestack through its bin or source file is Vibestack's, and gains no spec: twin");
     const workspace = scratch({
       "package.json": read("template/package.json"),
       "pnpm-workspace.yaml": read("template/pnpm-workspace.yaml"),
@@ -8821,6 +8847,18 @@ await win.close();
       const written = await exec(process.execPath, [cli, "upgrade", "^0.3.0"], defaults, { ...process.env, PATH: [quietPnpm, path.dirname(process.execPath)].join(path.delimiter) });
       assert.match(written.stdout, /^ {2}bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m, written.stdout + written.stderr);
       assert.deepEqual([read("pnpm-workspace.yaml", defaults), JSON.parse(read("package.json", defaults)).devDependencies.vibestack], [upgraded, "catalog:default"], "only the default catalog moves, and a missing entry joins the default catalog where it is written");
+    }
+    for (const [workspace, upgraded, note] of [
+      ["catalogs:\n  default: {vibestack: ^0.2.0, react: \"^19.0.0\"}\n  legacy: {vibestack: ^0.1.0}\n", "catalogs:\n  default:\n    vibestack: ^0.3.0\n    react: \"^19.0.0\"\n  legacy: {vibestack: ^0.1.0}\n", /^ {2}bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m],
+      ["catalog: {}\n", "catalog:\n  vibestack: ^0.3.0\n", /^ {2}bumped: pnpm-workspace\.yaml catalog\.vibestack -> \^0\.3\.0$/m],
+      ["catalog: {\n  vibestack: ^0.2.0\n}\n", "catalog: {\n  vibestack: ^0.2.0\n}\n", /^note: pnpm-workspace\.yaml writes its default catalog in braces across lines or nested in catalogs, which an upgrade cannot edit, so it was left as it is: write it as a block of indented lines, or set vibestack: \^0\.3\.0 in it$/m],
+    ] as const) {
+      const flow = scratch({ "package.json": JSON.stringify({ name: "flow", private: true, type: "module", devDependencies: { vibestack: "catalog:" } }), "pnpm-workspace.yaml": workspace, "vibestack.json": '{"mode":"typescript"}\n' });
+      fs.mkdirSync(path.join(flow, "node_modules"));
+      fs.symlinkSync(path.join(project, "packages/vibestack"), path.join(flow, "node_modules/vibestack"), "dir");
+      const written = await exec(process.execPath, [cli, "upgrade", "^0.3.0"], flow, { ...process.env, PATH: [quietPnpm, path.dirname(process.execPath)].join(path.delimiter) });
+      assert.match(written.stdout + written.stderr, note, written.stdout + written.stderr);
+      assert.deepEqual([read("pnpm-workspace.yaml", flow), JSON.parse(read("package.json", flow)).devDependencies.vibestack], [upgraded, "catalog:"], "a default catalog written in braces on one line becomes a block of indented lines the upgrade edits, never a second default catalog; one across lines is left with a note");
     }
 
     const v032Workspace = read("selftest/fixtures/v0.3.2-pnpm-workspace.yaml");

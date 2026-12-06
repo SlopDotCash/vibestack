@@ -262,8 +262,10 @@ const REPLACED = [
   { name: /^(?:@pulumi\/.+|cdktf|@cdktf\/.+|serverless|sst|aws-cdk|aws-cdk-lib|vercel|netlify-cli)$/, by: "Alchemy deploys" },
   { name: /^@cloudflare\/vite-plugin$/, by: "Alchemy runs Workers locally" },
 ];
-/** A script that deploys with another tool than Alchemy. */
-const OTHER_DEPLOY = /\bwrangler\s+(?:(?:pages|versions)\s+)?(?:deploy|publish)\b|\b(?:terraform|tofu)\s|\bpulumi(?:\s+-\S+(?:\s+[^-\s]\S*)?)*?\s+(?:up|destroy)\b|\b(?:sst|cdk|cdktf|netlify|serverless|sls)\s+deploy\b|\bvercel(?:\s+deploy\b|(?:\s+-\S+)*\s+--prod\b|\s*(?:$|&&|;|\|))/;
+/** Where a script runs a command: at its start, after `&&`, `;`, `|`, `(` or `--`, or through a runner, past any `NAME=value` it sets. */
+const COMMAND_AT = String.raw`(?:^|[;&|(]|\s--|\b(?:npx|pnpx|bunx|dlx|exec|yarn|pnpm)(?=\s))\s*(?:[A-Za-z_]\w*=\S*\s+)*`;
+/** A script that deploys with another tool than Alchemy; Terraform, OpenTofu and Vercel count only as a command, not as a word or a `.vercel` path in another one. */
+const OTHER_DEPLOY = new RegExp(String.raw`\bwrangler\s+(?:(?:pages|versions)\s+)?(?:deploy|publish)\b|${COMMAND_AT}(?:terraform|tofu)\s|\bpulumi(?:\s+-\S+(?:\s+[^-\s]\S*)?)*?\s+(?:up|destroy)\b|\b(?:sst|cdk|cdktf|netlify|serverless|sls)\s+deploy\b|${COMMAND_AT}vercel(?:@\S+)?(?:\s+deploy\b|(?:\s+-\S+)*\s+--prod\b|\s*(?:$|&&|;|\|))`);
 /** The lowest major version of the stack's parts that a project may depend on. */
 const MAJORS: Record<string, number> = { tailwindcss: 4, alchemy: 2 };
 
@@ -359,14 +361,11 @@ export function stackProblems(root: string): string[] {
     let manifest: Manifest;
     try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as Manifest; } catch { return []; }
     const dependencies = [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {}), ...Object.entries(manifest.optionalDependencies ?? {})]
-      .map(([name, range]) => [name, realName(name, range), range] as const);
+      .map(([name, range]) => { const version = versionOf(name, range); return [name, realName(name, version ?? range), version] as const; });
     const peers = Object.entries(manifest.peerDependencies ?? {}).filter(([name]) => !manifest.peerDependenciesMeta?.[name]?.optional);
     return [
       ...[...new Map(dependencies.map(([name, real]) => [name, real])).entries()].flatMap(([name, real]) => REPLACED.filter((part) => part.name.test(real)).map(({ by }) => `${file} depends on ${shown(name, real)}: ${by}`)),
-      ...dependencies.flatMap(([name, real, range]) => {
-        const version = versionOf(name, range);
-        return tooOld(real, version) ? [`${file} depends on ${shown(name, real)} ${version}: the stack uses version ${MAJORS[real]}`] : [];
-      }),
+      ...dependencies.flatMap(([name, real, version]) => tooOld(real, version) ? [`${file} depends on ${shown(name, real)} ${version}: the stack uses version ${MAJORS[real]}`] : []),
       ...peers.flatMap(([name, range]) => {
         const version = versionOf(name, range);
         const real = version === undefined ? name : realName(name, version);
