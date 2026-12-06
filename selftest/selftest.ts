@@ -4072,6 +4072,14 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const inside = run(path.join(at("feat"), "deep"), launcher, ["worktrees", "note", ".", "from inside"]);
     assert.deepEqual([inside.status, entry("feat")?.purpose], [0, "from inside"], `\`note .\` names the worktree from anywhere inside it: ${inside.stderr}`);
     assert.deepEqual([start(at("feat"), "claude"), start(at("feat"), "cursor"), start(repo, "claude")], ["", "{}", ""], "nothing to say once a purpose is recorded, or in the main worktree");
+    fs.mkdirSync(path.join(repo, "prototype"));
+    fs.writeFileSync(path.join(repo, "prototype/.notes.json"), JSON.stringify({ v: 1, notes: [{ id: "n1", file: "index.html", xy: [10, 20], note: "Make the button blue" }] }));
+    fs.mkdirSync(path.join(repo, "apps"));
+    assert.deepEqual([start(path.join(repo, "apps"), "claude"), grokStart("cursor")], [`1 note a person left in Studio waits in ${path.join(fs.realpathSync(repo), "prototype/.notes.json")}: apply each to the prototype and the spec, then remove it from the file.`, "{}"], "a session started in a project with notes left in Studio is told to apply them; Grok, which reads no SessionStart output, is not");
+    fs.writeFileSync(path.join(repo, "prototype/.notes.json"), JSON.stringify({ v: 1, notes: [] }));
+    assert.equal(start(repo, "claude"), "", "nothing to say once the notes are applied");
+    fs.rmSync(path.join(repo, "prototype"), { recursive: true });
+    fs.rmSync(path.join(repo, "apps"), { recursive: true });
     git(repo, ["worktree", "remove", "--force", at("feat")]);
     git(repo, ["worktree", "add", "-q", "-b", "again", at("feat")], { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-2" });
     assert.deepEqual(entry("feat"), { branch: "again", createdAt: entry("feat")?.createdAt, createdBy: { agent: "claude", session: "s-2" } }, "a worktree made again at the same path keeps nothing of the one before");
@@ -4230,6 +4238,24 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
   test("a rule with no formal half is flagged", async () => {
     const failed = await failedStages("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n");
     assert.deepEqual(failed, ["review"]);
+  });
+
+  test("check fails while notes a person left on the prototype in Studio wait in prototype/.notes.json, says to apply and remove them, and names a notes file Studio cannot read", async () => {
+    const root = await copyOfProject();
+    const notes = path.join(root, "prototype/.notes.json");
+    fs.mkdirSync(path.dirname(notes), { recursive: true });
+    fs.writeFileSync(notes, JSON.stringify({ v: 1, notes: [{ id: "n1", file: "index.html", xy: [10, 20], note: "Make the button blue" }] }));
+    const waiting = await run(root);
+    assert.deepEqual(waiting.failed, ["prototype"], waiting.text);
+    assert.equal(waiting.said("prototype", /^1 note a person left in Studio waits in prototype\/\.notes\.json: apply each to the prototype and the spec, then remove it from the file\.\n/)?.detail, "index.html: Make the button blue", waiting.text);
+    assert.match(waiting.next, /^prototype \(prototype\/\.notes\.json\) is the first ✗: apply each note to the prototype and the spec, then remove it from the file/);
+    fs.writeFileSync(notes, JSON.stringify({ v: 1, notes: [] }));
+    const applied = await run(root);
+    assert.deepEqual(applied.failed, [], applied.text);
+    fs.writeFileSync(notes, JSON.stringify([{ id: "n1", file: "index.html", note: "Make the button blue" }]));
+    const unreadable = await run(root);
+    assert.deepEqual(unreadable.failed, ["prototype"], unreadable.text);
+    assert.match(unreadable.said("prototype", /^Studio cannot read/)?.summary ?? "", /it does not hold v: 1 and a notes array/, unreadable.text);
   });
 
   test("replay notices TypeScript that disagrees with Quint, in a step or in a definition", async () => {
