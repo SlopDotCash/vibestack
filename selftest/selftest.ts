@@ -8402,6 +8402,82 @@ await win.close();
     assert.deepEqual([await hits("apps/app/test/Greeter.test.tsx", mixed), await hits("tools/page/Greeter.tsx", mixed)], [[], []]);
   });
 
+  test("the lint refuses, in a project's own code, a non-null assertion, an object cast that hides a required field, an image without alt, a button or link with no name, and a switch that misses a case", async () => {
+    const eslint = await getRepoEslint();
+    const hits = async (file: string, lines: readonly string[], rules: RegExp) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => !m.ruleId || rules.test(m.ruleId)).map((m) => `${m.line} ${m.ruleId ?? "fatal"}`);
+    const asserted = ["export const g = (x: string | null) => x!.length;", "export const h = (x: string | null) => x?.length ?? 0;"];
+    assert.deepEqual({
+      ts: await hits("template/apps/app/src/link.ts", asserted, /^code\/hazards$/),
+      vibe: await hits("template/apps/app/src/probe.vibe", ["export const first = (xs: number[]): number => xs[0]!", "export const head = (xs: number[]): number => xs[0] ?? 0"], /^code\/hazards$/),
+      test: await hits("template/apps/app/test/app.browser.test.tsx", asserted, /^code\/hazards$/),
+    }, { ts: ["1 code/hazards"], vibe: ["1 code/hazards"], test: [] }, "a `!` in application code is refused; the same check written out, and a test's `!`, are not");
+    const [said] = (await eslint.lintText(asserted[0]!, { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.message);
+    assert.match(said ?? "", /test for null or undefined and handle it or throw/);
+
+    const cast = await eslint.lintText([
+      "type P = { a: number; b: string; c?: boolean };",
+      "export const missing = { a: 1 } as P;",
+      "export const whole = { a: 1, b: \"x\" } as P;",
+      "export const accumulator = {} as Record<\"a\" | \"b\", number>;",
+      "export const partly = { a: 1 } as Record<\"a\" | \"b\", number>;",
+      "declare const base: P;",
+      "export const spread = { ...base, a: 2 } as P;",
+      "export const extra = { a: 1, b: \"x\", z: 2 } as P;",
+      "type U = { kind: \"a\"; a: number } | { kind: \"b\"; b: number };",
+      "export const tagged = { kind: \"a\" } as U;",
+      "export const tagWhole = { kind: \"a\", a: 1 } as U;",
+      "export const frozen = { a: 1 } as const;",
+      "export function widen<T extends object>(x: T) { return { ...x, id: 1 } as T & { id: number }; }",
+      "export const options = { block: \"start\" } as ScrollIntoViewOptions;",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") });
+    assert.deepEqual(cast[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
+      "2 This cast to P hides that the object has no b: give it that field, so the compiler checks the value whole.",
+      "5 This cast to Record<\"a\" | \"b\", number> hides that the object has no b: give it that field, so the compiler checks the value whole.",
+      "10 This cast to U hides that the object has no a: give it that field, so the compiler checks the value whole.",
+    ], "a cast that hides a required field names it; a whole object, an empty accumulator, a spread that brings the fields, extra keys, `as const`, a generic spread and an all-optional type are left alone");
+    assert.deepEqual(await hits("template/apps/app/src/App.tsx", [
+      "import type { CSSProperties } from \"react\";",
+      "declare const top: number;",
+      "export const Arrow = () => <div style={{ top, \"--arrow\": \"1px\" } as CSSProperties} />;",
+      "export const arrow = { top, \"--arrow\": \"1px\" } as CSSProperties;",
+    ], /^code\/hazards$/), [], "a CSS custom property in a style object hides no field, so its cast stays");
+
+    const named = (body: string) => hits("template/apps/app/src/App.tsx", [
+      "declare const f: () => void, u: string, t: string, p: object, XIcon: () => null, X: () => null, Row: (props: { asChild?: boolean; children?: unknown }) => null, Inlines: () => null;",
+      `export const C = () => ${body};`,
+    ], /^no-restricted-syntax$/);
+    const refused = [
+      "<img src=\"/x.png\" />",
+      "<button type=\"button\" onClick={f}><svg aria-hidden /></button>",
+      "<a href={u}></a>",
+      "<button type=\"button\" onClick={f}><XIcon /></button>",
+      "<a href=\"/\"><img src=\"/logo.png\" alt=\"\" /></a>",
+      "<button type=\"button\">{/* later */}</button>",
+    ];
+    const kept = [
+      "<img src=\"/x.png\" alt=\"\" />",
+      "<button type=\"button\" aria-label=\"Close\" onClick={f}><svg aria-hidden /></button>",
+      "<a href={u}>{t}</a>",
+      "<button type=\"button\"><span>{t}</span></button>",
+      "<button type=\"button\" {...p} />",
+      "<Row asChild><button type=\"button\" /></Row>",
+      "<a href=\"/\"><img src=\"/logo.png\" alt=\"Home\" /></a>",
+      "<a href={u}><Inlines /></a>",
+      "<button type=\"button\" onClick={f}><X /><span className=\"sr-only\">Close</span></button>",
+      "<button type=\"button\" aria-hidden tabIndex={-1} onClick={f} />",
+    ];
+    assert.deepEqual(await Promise.all([...refused, ...kept].map(named)), [...refused.map(() => ["2 no-restricted-syntax"]), ...kept.map(() => [])],
+      "an image without alt and a button or link with nothing to say are refused; alt=\"\", a label, text, an expression, spread props, an asChild slot, a named image, a text component and an aria-hidden control are not");
+
+    const switched = (file: string, cases: string) => hits(file, ["type K = \"a\" | \"b\";", `export function f(k: K): number { switch (k) { ${cases} } return 0; }`], /switch-exhaustiveness-check/);
+    assert.deepEqual(await Promise.all([
+      switched("template/apps/app/src/link.ts", "case \"a\": return 1;"),
+      switched("template/apps/app/src/App.tsx", "case \"a\": return 1;"),
+      switched("template/apps/app/src/link.ts", "case \"a\": return 1; case \"b\": return 2;"),
+    ]), [["2 @typescript-eslint/switch-exhaustiveness-check"], ["2 @typescript-eslint/switch-exhaustiveness-check"], []], "a switch on a union that misses a case is refused in .ts and .tsx");
+  });
+
   test("the barrel lint refuses non-barrel workspace exports, subpath imports, inline disables and stale ratchets", async (context) => {
     const { ESLint } = await import("eslint");
     const { default: js } = await import("@eslint/js");

@@ -1408,6 +1408,9 @@ function createCodePlugin(root: string) {
             context.report({ node, message: "A stub is left: implement it, or remove what calls it." })
           }
         },
+        TSNonNullExpression(node: any) { if (!inTest) context.report({ node, message: NON_NULL_MESSAGE }) },
+        TSAsExpression(node: any) { if (!inTest) reportHiddenFields(context, node) },
+        TSTypeAssertion(node: any) { if (!inTest) reportHiddenFields(context, node) },
       }
     },
   }
@@ -1516,6 +1519,49 @@ function createRuntimeTypeMatcher(
     return found
   }
   return inspect
+}
+
+/** What a `!` outside tests is told: it asserts a value is there without looking. */
+const NON_NULL_MESSAGE = "A `!` claims the value is there without checking: test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it."
+
+/** TypeScript's SymbolFlags.Optional, which a field marked `?` or made by Partial carries. */
+const OPTIONAL_FIELD = 1 << 24
+
+/** The required fields a cast of an object literal hides: those the closest member of the target type needs and the literal lacks. None when the literal fits a member, is empty, or either side is any, unknown or not an object. */
+function fieldsCastHides(checker: any, literal: any, target: any, spreads: readonly any[]): string[] {
+  const loose = checker.getAnyType().flags | checker.getUnknownType().flags
+  const nullish = checker.getNullType().flags | checker.getUndefinedType().flags
+  if ((literal.flags & loose) || spreads.some((spread) => (spread.flags & loose) || spread.isTypeParameter?.())) return []
+  const members = (target.isUnion?.() ? target.types : [target]).filter((member: any) => !(member.flags & nullish))
+  let fewest: string[] | undefined
+  for (const member of members) {
+    if ((member.flags & loose) || member.isTypeParameter?.()) return []
+    const missing = (checker.getPropertiesOfType(member) as any[])
+      .filter((field) => !(field.flags & OPTIONAL_FIELD) && !String(field.escapedName).startsWith("__") && !checker.getPropertyOfType(literal, field.getName()))
+      .map((field) => field.getName() as string)
+    if (missing.length === 0) return []
+    if (!fewest || missing.length < fewest.length) fewest = missing
+  }
+  return fewest ?? []
+}
+
+/** Reports an object literal cast to a type whose required fields it lacks, naming them. A cast to a proof, a checked value or a secret is machine/casts' to answer. */
+function reportHiddenFields(context: any, node: any): void {
+  const services = context.sourceCode.parserServices
+  const checker = services?.program?.getTypeChecker()
+  const map = services?.esTreeNodeToTSNodeMap
+  const object = node.expression
+  const target = node.typeAnnotation
+  if (!checker || object?.type !== "ObjectExpression" || object.properties.length === 0 || !map?.has(object) || !map.has(target)) return
+  const written = context.sourceCode.getText(target)
+  if (written === "const" || /\b(?:Valid[A-Z0-9_]|Secret|Checked\b|Accepted\b|Proven\b|Receipt\b|Sender\b)/.test(written)) return
+  const targetType = checker.getTypeFromTypeNode(map.get(target))
+  if ([RUNTIME_BRAND_SYMBOLS, RUNTIME_CHECKED_SYMBOLS, RUNTIME_SECRET_SYMBOLS].some((symbols) => createRuntimeTypeMatcher(checker, symbols)(targetType, 3))) return
+  const spreads = object.properties.filter((p: any) => p.type === "SpreadElement" && map.has(p.argument)).map((p: any) => checker.getTypeAtLocation(map.get(p.argument)))
+  const missing = fieldsCastHides(checker, checker.getTypeAtLocation(map.get(object)), targetType, spreads)
+  if (missing.length === 0) return
+  const named = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}`
+  context.report({ node, message: `This cast to ${written} hides that the object has no ${named}: give it ${missing.length === 1 ? "that field" : "those fields"}, so the compiler checks the value whole.` })
 }
 
 function isRequireRuntime(node: any): boolean {
@@ -1892,6 +1938,33 @@ function scopeToTsx(patterns: readonly string[]): string[] {
   return [...new Set(out)]
 }
 
+/** A child that gives a button or link a name: a component that renders text, unless it is an icon or hidden from screen readers. */
+const NAMING_CHILD = "JSXElement[openingElement.name.name=/^[A-Z]/]:not([openingElement.name.name=/Icon$/]):not(:has(JSXAttribute[name.name='aria-hidden']))"
+
+/** An image with no alt, and a button or link with nothing a screen reader can say: no text, expression child, named image, text-rendering component or label. A slot child of asChild takes its parent's name. */
+const NAMELESS_SELECTORS = [
+  {
+    selector: "JSXOpeningElement[name.name='img']:not(:has(JSXAttribute[name.name=/^(alt|aria-hidden)$/])):not(:has(JSXSpreadAttribute))",
+    message: "Give an img alt text that says what it shows, or alt=\"\" when it only decorates.",
+  },
+  {
+    selector: [
+      "JSXElement[openingElement.name.name=/^(button|a|Button)$/]",
+      ":not(:has(JSXText[value=/\\S/]))",
+      ":not(:has(JSXElement > JSXExpressionContainer[expression.type!='JSXEmptyExpression']))",
+      ":not(:has(JSXFragment > JSXExpressionContainer[expression.type!='JSXEmptyExpression']))",
+      ":not(:has(JSXAttribute[name.name=/^(aria-label|aria-labelledby|title|children|dangerouslySetInnerHTML)$/]))",
+      ":not(:has(JSXOpeningElement[name.name='img'] > JSXAttribute[name.name='alt'][value.value=/\\S/]))",
+      ":not(:has(JSXOpeningElement[name.name='img'] > JSXAttribute[name.name='alt'] > JSXExpressionContainer))",
+      `:not(:has(${NAMING_CHILD}))`,
+      ":not(JSXElement:has(JSXOpeningElement > JSXAttribute[name.name='asChild']) > JSXElement)",
+      ":not(Property[key.name='children'] > JSXElement)",
+      " > JSXOpeningElement:not(:has(JSXSpreadAttribute)):not(:has(JSXAttribute[name.name='aria-hidden']))",
+    ].join(""),
+    message: "A button or link with no text has no name a screen reader can say: give it an aria-label, or text in a visually hidden span.",
+  },
+]
+
 function scopeToCn(patterns: readonly string[]): string[] {
   const out: string[] = []
   for (const pattern of patterns) {
@@ -2024,7 +2097,7 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
       ignores: [`${uiPackage}/**`],
       rules: {
         "no-restricted-globals": ["error", ...["alert", "confirm", "prompt"].map((name) => ({ name, message: "Use Dialog or Alert from @repo/ui." }))],
-        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from @repo/ui." }],
+        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from @repo/ui." }, ...NAMELESS_SELECTORS],
       },
     })
   }

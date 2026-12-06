@@ -118,8 +118,8 @@ function serveStaticUi(uiDistDir: string, pathname: string, res: ServerResponse)
 }
 
 export async function startCounterServer(options: CounterServerOptions = {}): Promise<RunningCounterServer> {
-  const ownedStore = options.store ? undefined : createPgliteStateStore();
-  const store = options.store ?? ownedStore!;
+  const store = options.store ?? createPgliteStateStore();
+  const ownedStore = options.store ? undefined : store;
   const service = createCounterService({
     store,
     webhook: options.webhookBaseUrl ? { baseUrl: options.webhookBaseUrl } : undefined,
