@@ -8521,6 +8521,17 @@ await win.close();
       ["find . -maxdepth 1 -name '*.ts' -delete", "allow"], ["find src -name '*.ts' -exec sed -i s/a/b/ {} +", "allow"], ["find dist -type f -delete", "allow"], ["find test -name '*.ts' -exec grep -l x {} \\;", "allow"],
     ];
     assert.deepEqual(judged(found), found, "find acts on the files its tests keep under its start paths, not on a path made of its patterns");
+    const pruned: [string, string][] = [
+      ["find . -name dist -prune -exec rm -rf {} +", "allow"], ["find . -type d -name dist -prune -exec rm -rf {} +", "allow"], ["find src -name dist -prune -exec rm -rf {} \\;", "allow"],
+      ["find . -name '*.test.ts' -prune -exec rm {} +", "ask"], ["find . -name dist -prune -o -name '*.test.ts' -exec rm {} +", "ask"], ["find . -path ./dist -prune -o -name '*.log' -delete", "allow"],
+    ];
+    assert.deepEqual(judged(pruned), pruned, "a test -prune ends acts on what it matches, and only a -prune before -o cuts what it matches off from the rest");
+    const scripted: [string, string][] = [
+      [`sed -i '' 's#from "../../gen/a.ts"#from "../../gen/b.ts"#' src/x.ts`, "allow"], ["sed -i.bak -e 's/CHANGELOG.md/CHANGES.md/' package.json", "allow"], ["perl -i -pe 's/See README.md/See NOTES.md/' src/x.ts", "allow"],
+      ["perl -0777 -i -pe 's/A.md/B.md/' src/x.ts", "allow"], ["sed -i --expression='s/A.md/B.md/' src/x.ts", "allow"],
+      ["sed -i '' 's/x/y/' gen/a.ts", "deny"], ["perl -pi -e 's/x/y/' gen/a.ts", "deny"], ["sed -i -e s/a/b/ -- NOTES.md", "deny"], ["sed -ni 's/a/b/p' gen/a.ts", "deny"], ["perl -i.bak fix.pl gen/a.ts", "deny"],
+    ];
+    assert.deepEqual(judged(scripted), scripted, "the script of sed -i or perl -i is not a file it writes, its file operands are");
     const positionals: [string, string][] = [
       ["find test -exec sh -c 'rm \"$1\"' _ {} \\;", "ask"], ["echo test/a.test.ts | xargs sh -c 'rm \"$@\"' _", "ask"], ["sh -c 'rm \"$1\"' _ test/a.test.ts", "ask"], ["sh -c 'rm $2' _ dist/x.js test/a.test.ts", "ask"],
       ["sh -c 'cat x > \"$1\"' _ gen/a.ts", "deny"], ["sh -c 'rm \"$1\"' _ dist/x.js", "allow"], ["sh -c 'echo $1' _ test/a.test.ts", "allow"],
@@ -8710,7 +8721,9 @@ await win.close();
       assert.deepEqual([
         listed("find . -name '*.ts' -not -path '*/node_modules/*' | xargs grep -l TODO"), listed("find . -type f -exec grep -l TODO {} \\;"), listed("find . -name '*.test.ts' -exec grep -l describe {} +"),
         listed("rm -rf packages/*/dist", builds), listed("rm -rf packages/p1/dist packages/p2/dist", builds),
-      ], [["allow", 0, false], ["allow", 0, false], ["allow", 0, false], ["ask", 1, false], ["allow", 1, false]], "find and xargs list nothing for a command that only reads, and deleting many directories of one checkout lists them with one git call");
+        listed("for d in a b c d; do s=.cache/fix/$d; mkdir -p $s/spec/$d; cp README.md $s/spec/$d/; cp README.md $s/; done"),
+      ], [["allow", 0, false], ["allow", 0, false], ["allow", 0, false], ["ask", 1, false], ["allow", 1, false], ["allow", 0, false]],
+      "find and xargs list nothing for a command that only reads, deleting many directories of one checkout lists them with one git call, and git is asked whether it ignores a copied document only where the copy would otherwise add one");
       const outside = scratch({ ...Object.fromEntries(Array.from({ length: 8 }, (_, n) => [`run-${n}/out.txt`, ""])), "clones/app/test/a.test.ts": "" });
       spawnSync("git", ["init", "-q"], { cwd: path.join(outside, "clones/app") });
       assert.deepEqual([listed(`rm -rf "${outside}"/run-*`, outside), listed(`rm -rf "${outside}"/*`, outside)[0]], [["allow", 0, false], "ask"],

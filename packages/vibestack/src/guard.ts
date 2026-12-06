@@ -507,8 +507,9 @@ interface FindTest { whole: boolean; pattern: RegExp }
 
 /**
  * The files and directories a `find` acts on, as it prints them: what lies under each start path, kept by its `-name`,
- * `-path`, `-type` and depth tests and outside its `-prune`s; any other test is taken to keep everything. Ignored files
- * are left out but for those the tools own, which `owned` asks for.
+ * `-path`, `-type` and depth tests and outside what a `-prune` before an `-o` cuts off (a test `-prune` ends with no `-o`
+ * after it keeps what it matches); any other test is taken to keep everything. Ignored files are left out but for those
+ * the tools own, which `owned` asks for.
  */
 function findPaths(words: string[], dir: string, owned = false): string[] {
   let at = 1;
@@ -525,7 +526,7 @@ function findPaths(words: string[], dir: string, owned = false): string[] {
     const negated = filters[j - 1] === "!" || filters[j - 1] === "-not";
     const kind = /^-(i?)(name|path|wholename)$/.exec(word);
     if (value === undefined) continue;
-    if (kind) (filters[j + 2] === "-prune" ? prunes : negated ? drops : keeps).push({ whole: kind[2] !== "name", pattern: globPattern(value, kind[1] ? "i" : "") });
+    if (kind) (filters[j + 2] === "-prune" && /^-o(?:r)?$/.test(filters[j + 3] ?? "") ? prunes : negated ? drops : keeps).push({ whole: kind[2] !== "name", pattern: globPattern(value, kind[1] ? "i" : "") });
     else if (word === "-type") type = negated ? undefined : value;
     else if (word === "-mindepth") min = Number(value) || 0;
     else if (word === "-maxdepth") max = Number(value) >= 0 ? Number(value) : Infinity;
@@ -1178,6 +1179,36 @@ const command = (words: string[]) => {
 /** Whether a sed or perl option edits its files in place: `-i`, `-i.bak`, `-pi`, `--in-place`, not perl's `-M…`, `-I…` or `-e`. */
 const inPlace = (word: string) => /^--in-place(?:=|$)/.test(word) || /^-(?![MIe])[a-zA-Z]*i/.test(word);
 
+/**
+ * The files `sed -i` or `perl -i` edits: its operands past its options, the values of sed's `-e`, `-f` and `-l` and of
+ * perl's `-e` and `-E` left out, as is the script or program file it is given without them; sed's `-i` takes a suffix as
+ * the next word, as BSD's `-i ''` and `-i .bak` do, and perl reads `-0`, `-l` and `-i` with what is attached to them.
+ */
+function editedFiles(verb: "sed" | "perl", args: string[]): string[] {
+  const operands: string[] = [];
+  let script = false, options = true;
+  for (let at = 0; at < args.length; at++) {
+    const word = args[at]!;
+    if (!options || word === "-" || !word.startsWith("-")) { operands.push(word); if (verb === "perl") options = false; continue; }
+    if (word === "--") { options = false; continue; }
+    if (word.startsWith("--")) {
+      const [long, attached] = word.split(/=(.*)/s);
+      if (/^--(?:expression|file)$/.test(long!)) { script = true; if (attached === undefined) at++; }
+      else if (verb === "sed" && /^--line-length$/.test(long!) && attached === undefined) at++;
+      continue;
+    }
+    if (verb === "sed" && word === "-i" && (args[at + 1] === "" || args[at + 1]?.startsWith("."))) { at++; continue; }
+    for (let i = 1; i < word.length; i++) {
+      const letter = word[i]!, rest = word.slice(i + 1);
+      if (letter === "i") break;
+      if (verb === "perl" && (letter === "0" || letter === "l")) { i += (letter === "0" ? /^(?:x[\da-fA-F]*|[0-7]*)/ : /^[0-7]*/).exec(rest)![0].length; continue; }
+      if (verb === "perl" && /[IMmdDCxV]/.test(letter)) break;
+      if (verb === "sed" ? /[efl]/.test(letter) : /[eE]/.test(letter)) { if (letter !== "l") script = true; if (!rest) at++; break; }
+    }
+  }
+  return script ? operands : operands.slice(1);
+}
+
 /** The options of `cp`, `mv`, `install`, `ln` and `rsync` that take the next word as their value. */
 const COPY_VALUES: Record<string, readonly string[]> = {
   cp: ["-t", "-S", "--suffix", "--target-directory"],
@@ -1242,7 +1273,7 @@ function verbWrites([verb = "", ...args]: string[], dir: string, reads: string[]
   const files = (list: (string | undefined)[], base = dir) => list.filter((word): word is string => !!word).map((word) => ({ file: resolveWord(base, word) }));
   const expanded = (list: string[], base = dir) => files(list.flatMap((word) => expandGlob(base, word)), base);
   if (verb === "tee" || verb === "sponge") return expanded(operands(args));
-  if (verb === "sed" || verb === "perl") return args.some(inPlace) ? expanded(args.filter((word) => !word.startsWith("-"))) : [];
+  if (verb === "sed" || verb === "perl") return args.some(inPlace) ? expanded(editedFiles(verb, args)) : [];
   if (Object.hasOwn(COPY_VALUES, verb)) return placing(verb, args, dir);
   if (verb === "dd") return expanded(args.filter((word) => word.startsWith("of=")).map((word) => word.slice(3)));
   if (verb === "truncate") return expanded(operands(args, ["-s", "-r", "--size", "--reference"]));
@@ -1308,12 +1339,24 @@ function placing(verb: string, args: string[], dir: string): Write[] {
     const at = placed.indexOf(word);
     const source = whole === word ? (sources.length === 1 ? sources[0] : undefined) : at === -1 ? undefined : sources[at];
     if (!markdown(source, file)) return { file };
-    return moves || /^(?:CLAUDE|AGENTS)\.md$/i.test(path.basename(file)) || (path.basename(file) === path.basename(source!) && ignoredByGit(file)) ? { file, relocated: true } : { file };
+    return moves || /^(?:CLAUDE|AGENTS)\.md$/i.test(path.basename(file)) || (path.basename(file) === path.basename(source!) && isNewDocument(file) && ignoredByGit(file)) ? { file, relocated: true } : { file };
   });
 }
 
-/** Whether git ignores this path, as the build output a package is published from is: asked of the nearest directory above it that exists. */
+/** What git said of each path ignoredByGit asked about in the decision under way. */
+const ignoredPaths = new Map<string, boolean>();
+
+/** Whether git ignores this path, as the build output a package is published from is: asked of the nearest directory above it that exists, once a decision. */
 function ignoredByGit(file: string): boolean {
+  const known = ignoredPaths.get(file);
+  if (known !== undefined) return known;
+  const ignored = gitIgnores(file);
+  ignoredPaths.set(file, ignored);
+  return ignored;
+}
+
+/** Whether git ignores this path, asked of the nearest directory above it that exists. */
+function gitIgnores(file: string): boolean {
   let dir = path.dirname(file);
   while (!statOf(dir, true)?.isDirectory() && path.dirname(dir) !== dir) dir = path.dirname(dir);
   try {
@@ -2108,6 +2151,7 @@ const inside = (dir: string, file: string) => { const relative = path.relative(d
 /** The guard's decision on one shell command line: a refusal over a question, a question over letting it through. */
 function decideCommand(line: string, cwd: string): Verdict {
   passedMaybe = new Set();
+  ignoredPaths.clear();
   const parts = segments(line, cwd);
   const maybe = (file: string, from: number) => { if (passedMaybe.has(file) && verdicts.length > from) verdicts.splice(from, Infinity, { kind: "ask", reason: FILTER_REASON }); };
   const verdicts: Verdict[] = parts.flatMap(({ words, dir }) => decideSegment(words, dir) ?? []);
