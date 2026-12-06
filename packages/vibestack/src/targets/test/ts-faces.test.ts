@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type * as EffectNS from "effect/Effect";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -191,24 +191,37 @@ function writeTsConfig(dir: string, include: string[]) {
   }));
 }
 
-function emitAndTypecheckGen(dir: string, files: Record<string, string>): void {
+function execAsync(
+  cmd: string,
+  args: readonly string[],
+  options: { cwd?: string } = {},
+): Promise<{ status: number; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { ...options, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+      const status = err ? (typeof err.code === "number" ? err.code : 1) : 0;
+      resolve({ status, stdout: stdout ?? "", stderr: stderr ?? (err?.message ?? "") });
+    });
+  });
+}
+
+async function emitAndTypecheckGen(dir: string, files: Record<string, string>): Promise<void> {
   for (const [rel, content] of Object.entries(files)) {
     fs.writeFileSync(path.join(dir, rel), content);
   }
   writeTsConfig(dir, ["gen/*.ts", "src/*.ts"]);
-  const tsc = spawnSync(TSC_BIN, ["--noEmit", "-p", path.join(dir, "tsconfig.json")], { encoding: "utf8" });
+  const tsc = await execAsync(TSC_BIN, ["--noEmit", "-p", path.join(dir, "tsconfig.json")]);
   expect(tsc.status, `${tsc.stdout}\n${tsc.stderr}`).toBe(0);
 }
 
 describe("Wave 1C TypeScript & VibeLang faces", () => {
-  it("reserves StandardSchemas and StandardJsonSchemas in ADAPTER", () => {
+  it.concurrent("reserves StandardSchemas and StandardJsonSchemas in ADAPTER", () => {
     expect(ADAPTER).toContain("StandardSchemas");
     expect(ADAPTER).toContain("StandardJsonSchemas");
     expect(ADAPTER).toContain("Schemas");
     expect(ADAPTER).toContain("Machine");
   });
 
-  it("emits canonical gen/<m>.effect.ts that compiles under tsc --noEmit and passes runtime checks (null-proto maps, bigint, StandardSchemas, stored)", async () => {
+  it.concurrent("emits canonical gen/<m>.effect.ts that compiles under tsc --noEmit and passes runtime checks (null-proto maps, bigint, StandardSchemas, stored)", async () => {
     const dir = makeWorkspace("vibestack-effect-ts-", true);
     try {
       const sharedEffect = effectAdapterTs("shared", "spec/shared.md", SHARED_TS, "pkg-ts");
@@ -221,7 +234,7 @@ describe("Wave 1C TypeScript & VibeLang faces", () => {
       expect(ledgerEffect).not.toContain(".effect.vibe");
       expect(reactHook("shared", "spec/shared.md", SHARED_TS, "effect", "ts")).toBeUndefined();
 
-      emitAndTypecheckGen(dir, {
+      await emitAndTypecheckGen(dir, {
         "gen/shared.effect.ts": sharedEffect,
         "gen/ledger.effect.ts": ledgerEffect,
         "gen/ledger.react.ts": ledgerReact!,
@@ -280,7 +293,7 @@ describe("Wave 1C TypeScript & VibeLang faces", () => {
     }
   }, 30_000);
 
-  it("emits gen/<m>.effect.vibe that compiles cleanly under vibelang --noEmit and runs under vibelang/register with exhaustive match", () => {
+  it.concurrent("emits gen/<m>.effect.vibe that compiles cleanly under vibelang --noEmit and runs under vibelang/register with exhaustive match", async () => {
     const dir = makeWorkspace("vibestack-effect-vibe-", true);
     try {
       const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", SHARED_TS, "pkg-vibe");
@@ -359,19 +372,20 @@ export const meta = {
 `);
       writeTsConfig(dir, ["gen/*.ts", "gen/*.vibe", "src/*.vibe"]);
 
-      const vl = spawnSync(VIBELANG_BIN, ["--noEmit", "-p", path.join(dir, "tsconfig.json")], { encoding: "utf8" });
+      const [vl, run] = await Promise.all([
+        execAsync(VIBELANG_BIN, ["--noEmit", "-p", path.join(dir, "tsconfig.json")]),
+        execAsync(
+          process.execPath,
+          [
+            "--import",
+            "vibelang/register",
+            "-e",
+            `import { Effect } from "effect"; import { runAll, meta } from "./src/consumer.vibe"; const total = await Effect.runPromise(runAll()); console.log(JSON.stringify({ total: total.toString(), key: meta.key, hasStd: Boolean(meta.std.Ledger), hasJson: Boolean(meta.json.Ledger) }));`,
+          ],
+          { cwd: dir },
+        ),
+      ]);
       expect(vl.status, `${vl.stdout}\n${vl.stderr}`).toBe(0);
-
-      const run = spawnSync(
-        process.execPath,
-        [
-          "--import",
-          "vibelang/register",
-          "-e",
-          `import { Effect } from "effect"; import { runAll, meta } from "./src/consumer.vibe"; const total = await Effect.runPromise(runAll()); console.log(JSON.stringify({ total: total.toString(), key: meta.key, hasStd: Boolean(meta.std.Ledger), hasJson: Boolean(meta.json.Ledger) }));`,
-        ],
-        { cwd: dir, encoding: "utf8" },
-      );
       expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0);
       expect(JSON.parse(run.stdout.trim())).toEqual({
         total: "0",
@@ -384,7 +398,7 @@ export const meta = {
     }
   }, 30_000);
 
-  it("emits zero-Effect gen/<m>.store.ts and plain gen/<m>.react.ts that compile under tsc and pass concurrency, corruption, freeze, and StandardSchemas tests", async () => {
+  it.concurrent("emits zero-Effect gen/<m>.store.ts and plain gen/<m>.react.ts that compile under tsc and pass concurrency, corruption, freeze, and StandardSchemas tests", async () => {
     const dir = makeWorkspace("vibestack-plain-store-", true);
     try {
       const storeCode = plainStoreTs("ledger", "spec/ledger.md", LEDGER_TS);
@@ -396,7 +410,7 @@ export const meta = {
       expect(reactCode).toContain(`from "./ledger.store.ts"`);
       expect(reactCode).toContain("useSyncExternalStore");
 
-      emitAndTypecheckGen(dir, {
+      await emitAndTypecheckGen(dir, {
         "gen/ledger.store.ts": storeCode,
         "gen/ledger.react.ts": reactCode!,
       });
@@ -489,7 +503,7 @@ export const meta = {
     }
   }, 30_000);
 
-  it("discovers gen/*.effect.ts canonically in testing/generate.ts without duplicating gen/*.effect.vibe", async () => {
+  it.concurrent("discovers gen/*.effect.ts canonically in testing/generate.ts without duplicating gen/*.effect.vibe", async () => {
     const dir = makeWorkspace("vibestack-gen-discover-");
     try {
       const ledgerTs = effectAdapterTs("ledger", "spec/ledger.md", LEDGER_TS, "pkg-disc");
@@ -511,7 +525,7 @@ export const meta = {
     }
   });
 
-  it("recognizes std/everything/plugin.md as a bundled kind and holds EveryEndpoint/EveryMount instances", () => {
+  it.concurrent("recognizes std/everything/plugin.md as a bundled kind and holds EveryEndpoint/EveryMount instances", () => {
     expect(isKind({ name: "everything__plugin", file: "std/everything/plugin.md" })).toBe(true);
     expect(isKind({ name: "everything__plugin", file: "spec/everything/plugin.md" })).toBe(false);
     const dir = fs.mkdtempSync(path.join(tmpdir(), "vibestack-everything-kind-"));

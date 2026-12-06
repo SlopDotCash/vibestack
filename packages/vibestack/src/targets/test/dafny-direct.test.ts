@@ -21,13 +21,14 @@ afterAll(() => {
 
 async function buildProjectModels(projectDir: string): Promise<{ memory: Memory; models: Map<string, Model> }> {
   const specs = readSpecs(projectDir);
+  const runRoot = fs.mkdtempSync(path.join(SUITE_CACHE, "run-"));
   const staged = new Map<string, string>();
-  const memory: Memory = { root: SUITE_CACHE, fresh: false, used: new Set() };
-  const irs = typecheckAll(memory, specs, SUITE_CACHE, staged);
+  const memory: Memory = { root: runRoot, fresh: false, used: new Set() };
+  const irs = typecheckAll(memory, specs, runRoot, staged);
   const models = new Map<string, Model>();
   for (const s of specs) {
     const ir = await irs.get(s.name)!;
-    generated(SUITE_CACHE, s, ir, models, staged);
+    generated(runRoot, s, ir, models, staged);
   }
   return { memory, models };
 }
@@ -35,8 +36,7 @@ async function buildProjectModels(projectDir: string): Promise<{ memory: Memory;
 async function proveProjectSpecs(projectDir: string, unitNames: readonly string[]) {
   const { memory, models } = await buildProjectModels(projectDir);
   const units = proofUnits(projectDir, [...models.values()], []);
-  const results = new Map<string, { total: number; unproved: string[]; errors: string[]; backend?: string; dfy: string }>();
-  for (const unitName of unitNames) {
+  const entries = await Promise.all(unitNames.map(async (unitName) => {
     const u = units.find((x) => x.unit === unitName);
     expect(u, `unit ${unitName} should exist`).toBeDefined();
     expect(u!.backend).toBe("direct-dafny");
@@ -49,9 +49,16 @@ async function proveProjectSpecs(projectDir: string, unitNames: readonly string[
       axioms: used.map(({ fn }) => ({ fn })),
     });
     expect(typeof res === "object" && "errors" in res).toBe(true);
-    if (typeof res === "object" && "errors" in res) {
-      results.set(unitName, { total: res.total, unproved: res.unproved, errors: res.errors, backend: u!.backend, dfy: res.dfy });
-    }
+    return [
+      unitName,
+      typeof res === "object" && "errors" in res
+        ? { total: res.total, unproved: res.unproved, errors: res.errors, backend: u!.backend, dfy: res.dfy }
+        : undefined,
+    ] as const;
+  }));
+  const results = new Map<string, { total: number; unproved: string[]; errors: string[]; backend?: string; dfy: string }>();
+  for (const [unitName, value] of entries) {
+    if (value) results.set(unitName, value);
   }
   return results;
 }
@@ -66,7 +73,7 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     expect(escapeDafny("order")).toBe("order");
   });
 
-  it("verifies existing repo .proof.dfy specs (std/net, template echo & app) with zero edits and zero lsc calls", async () => {
+  it.concurrent("verifies existing repo .proof.dfy specs (std/net, template echo & app) with zero edits and zero lsc calls", async () => {
     const templateDir = path.join(REPO_ROOT, "template");
     const res = await proveProjectSpecs(templateDir, ["net.ts", "app__echo.ts", "app__tally.ts", "app.ts"]);
     for (const [name, proof] of res) {
@@ -76,7 +83,7 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     }
   }, 180_000);
 
-  it("verifies examples/fullstack server.proof.dfy (imports, seq_ escaping, ProofLib.Filter) directly", async () => {
+  it.concurrent("verifies examples/fullstack server.proof.dfy (imports, seq_ escaping, ProofLib.Filter) directly", async () => {
     const fullstackDir = path.join(REPO_ROOT, "examples", "fullstack");
     const res = await proveProjectSpecs(fullstackDir, ["server.ts"]);
     const server = res.get("server.ts")!;
@@ -86,7 +93,7 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     expect(server.dfy).toContain("seq_: int");
   }, 180_000);
 
-  it("proves std/num.md U256/I256 constants and monotonicity laws natively as Dafny int", async () => {
+  it.concurrent("proves std/num.md U256/I256 constants and monotonicity laws natively as Dafny int", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-num-proof-"));
     try {
       const specDir = path.join(scratch, "spec");
@@ -111,7 +118,7 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
 
       const { memory, models } = await buildProjectModels(scratch);
       const units = proofUnits(scratch, [...models.values()], []);
-      for (const name of ["num.ts", "vault.ts"]) {
+      await Promise.all(["num.ts", "vault.ts"].map(async (name) => {
         const u = units.find((x) => x.unit === name)!;
         expect(u.backend).toBe("direct-dafny");
         const res = await prove(memory, u, { lib: LIB_TEXT, axioms: [] });
@@ -121,13 +128,13 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
           expect(res.unproved, `${name} unproved`).toEqual([]);
           expect(res.total).toBeGreaterThan(0);
         }
-      }
+      }));
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }
   }, 180_000);
 
-  it("rejects assume and {:axiom} in .proof.dfy and keeps src/ //@ units on lemmascript backend", async () => {
+  it.concurrent("rejects assume and {:axiom} in .proof.dfy and keeps src/ //@ units on lemmascript backend", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-reject-axiom-"));
     try {
       const specDir = path.join(scratch, "spec");
@@ -158,11 +165,12 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
       expect(srcUnits.find((u) => u.unit === "src-helper.ts")?.backend).toBe("lemmascript");
 
       const counterUnit = srcUnits.find((u) => u.unit === "counter.ts")!;
-      for (const badProof of [
+      await Promise.all([
         "lemma inc_ensures(c: Counter)\n  ensures (inv(c) ==> alwaysNonNeg(inc(c)))\n{\n  assume false;\n}\n",
         "lemma {:axiom} Cheat()\n  ensures false\n{\n}\n",
-      ]) {
-        const res = await prove(memory, counterUnit, {
+      ].map(async (badProof) => {
+        const subMemory: Memory = { root: fs.mkdtempSync(path.join(memory.root, "bad-")), fresh: false, used: new Set() };
+        const res = await prove(subMemory, counterUnit, {
           proof: { file: "spec/counter.proof.dfy", text: badProof },
           lib: LIB_TEXT,
           axioms: [],
@@ -171,13 +179,13 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
         if (typeof res === "object" && "errors" in res) {
           expect(res.errors.length).toBeGreaterThan(0);
         }
-      }
+      }));
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }
   }, 180_000);
 
-  it("proves a 2-step concrete refinement using refinesAction<Alias> in Dafny", async () => {
+  it.concurrent("proves a 2-step concrete refinement using refinesAction<Alias> in Dafny", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-refines-action-"));
     try {
       const specDir = path.join(scratch, "spec");
@@ -241,7 +249,7 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     }
   }, 180_000);
 
-  it("compareSpecs proves equivalence for equivalent specs and catches divergence for differing specs", async () => {
+  it.concurrent("compareSpecs proves equivalence for equivalent specs and catches divergence for differing specs", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-compare-test-"));
     try {
       const v1 = path.join(scratch, "v1.md");
@@ -299,12 +307,14 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
         "",
       ].join("\n"));
 
-      const eqRes = await compareSpecs(v1, v2Eq, { samples: 200, steps: 10 });
+      const [eqRes, divRes] = await Promise.all([
+        compareSpecs(v1, v2Eq, { samples: 200, steps: 10 }),
+        compareSpecs(v1, v2Div, { samples: 200, steps: 10 }),
+      ]);
       expect(eqRes.equivalent).toBe(true);
       expect(eqRes.simulation?.ok).toBe(true);
       expect(eqRes.proof?.ok).toBe(true);
 
-      const divRes = await compareSpecs(v1, v2Div, { samples: 200, steps: 10 });
       expect(divRes.equivalent).toBe(false);
       expect(divRes.simulation?.ok).toBe(false);
       expect(divRes.proof?.ok).toBe(false);
@@ -313,7 +323,7 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     }
   }, 180_000);
 
-  it("mutateSpec distinguishes load-bearing (killed) vs redundant (survived) conjuncts", async () => {
+  it.concurrent("mutateSpec distinguishes load-bearing (killed) vs redundant (survived) conjuncts", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-mutate-test-"));
     try {
       const specFile = path.join(scratch, "wallet.md");

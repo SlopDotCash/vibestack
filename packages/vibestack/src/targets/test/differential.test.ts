@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import * as quintHelpers from "@informalsystems/quint/dist/src/cliHelpers.js";
 import { toItf } from "@informalsystems/quint/dist/src/itf.js";
@@ -26,7 +27,10 @@ const makeTempDir = temps.makeTempDir;
 let sharedCargoTargetDir: string | undefined;
 
 function cargoTargetDir(): string {
-  sharedCargoTargetDir ??= makeTempDir("vs-diff-cargo-target-");
+  if (!sharedCargoTargetDir) {
+    sharedCargoTargetDir = process.env.CARGO_TARGET_DIR || path.join(os.tmpdir(), "vibestack-rust-test-target");
+    fs.mkdirSync(sharedCargoTargetDir, { recursive: true });
+  }
   return sharedCargoTargetDir;
 }
 
@@ -489,7 +493,7 @@ function buildFuzzSpec(count: number, seed: number): { md: string; exprs: Genera
       else if (op === 2) source = `FSet({ v: ${a}.exclude(${b}) })`;
       else if (op === 3) source = `FSet({ v: ${a}.filter(x => x % ${lit(nonZeroInt())} != 0) })`;
       else if (op === 4) source = `FBool({ v: ${a}.forall(x => x > ${lit(randInt(-15, 5))}) or ${b}.exists(x => x == ${lit(randInt(-10, 10))}) })`;
-      else source = `FInt({ v: ${a}.union(${b}).size() })`;
+      else source = `FInt({ v: ${a === "Set()" && b === "Set()" ? "emptyIntSet" : a}.union(${b}).size() })`;
     } else if (family === 4) {
       const m = genMapExpr();
       const k = JSON.stringify(pick(ADVERSARIAL_KEYS));
@@ -552,6 +556,8 @@ function buildFuzzSpec(count: number, seed: number): { md: string; exprs: Genera
     "    | Empty => r2.x + r2.y",
     "  }",
     "}",
+    "",
+    "pure val emptyIntSet: Set[int] = Set()",
     "",
     ...batchDefs,
     "",
@@ -716,4 +722,76 @@ describe("4-way differential equivalence (Quint == TS == Rust == Python)", () =>
       expect(p, `Python vs Quint mismatch on ${ctx}`).toBe(q);
     }
   }, 180_000);
+
+  it("handles Set().union(Set()).size() cleanly in TS and typed empty set unions across all 4 engines", async () => {
+    const polyEmptyMd = [
+      "# Empty Set Union Regression",
+      "",
+      "## Types",
+      "",
+      "### State",
+      "",
+      "```quint",
+      "type State = { polySize: int, typedSize: int }",
+      "pure val emptyIntSet: Set[int] = Set()",
+      "pure val initial: State = { polySize: Set().union(Set()).size(), typedSize: emptyIntSet.union(Set()).size() }",
+      "pure def alwaysOk(s: State): bool = s.polySize == 0 and s.typedSize == 0",
+      "pure def noop(s: State): State = s",
+      "```",
+      "",
+    ].join("\n");
+
+    const { models, quintEvaluated } = await compileAndEvalQuint(
+      { "spec/emptySet.md": polyEmptyMd },
+      "emptySet",
+      ["initial"],
+    );
+    const tsMod = await runTsTarget(models, "emptySet");
+    expect(canonicalJson(tsMod.initial)).toBe(canonicalJson(quintEvaluated.initial));
+    expect(tsMod.initial).toEqual({ polySize: 0, typedSize: 0 });
+
+    const typedEmptyMd = [
+      "# Typed Empty Set Union Regression",
+      "",
+      "## Types",
+      "",
+      "### State",
+      "",
+      "```quint",
+      "type State = { emptyUnionSize: int }",
+      "pure val emptyIntSet: Set[int] = Set()",
+      "pure val initial: State = { emptyUnionSize: emptyIntSet.union(Set()).size() }",
+      "pure def alwaysOk(s: State): bool = s.emptyUnionSize == 0",
+      "pure def noop(s: State): State = s",
+      "```",
+      "",
+    ].join("\n");
+
+    const bundle = await compileAndEvalQuint(
+      { "spec/empty.md": typedEmptyMd },
+      "empty",
+      ["initial"],
+    );
+    const qCanon = canonicalJson(bundle.quintEvaluated.initial);
+    const tsTyped = await runTsTarget(bundle.models, "empty");
+    const rustTyped = runRustEval(
+      bundle.specs,
+      bundle.models,
+      ["empty"],
+      "diff-empty-set",
+      "empty",
+      "    let out = empty::initial();",
+    );
+    const pyTyped = runPythonEval(
+      bundle.specs,
+      bundle.models,
+      ["empty"],
+      "diff-empty-set",
+      "import json\nfrom gen import empty\nprint(json.dumps(empty.encode_state(empty.initial)))",
+    );
+    expect(canonicalJson(tsTyped.initial)).toBe(qCanon);
+    expect(canonicalJson(rustTyped)).toBe(qCanon);
+    expect(canonicalJson(pyTyped)).toBe(qCanon);
+    expect(JSON.parse(qCanon)).toEqual({ emptyUnionSize: 0 });
+  }, 120_000);
 });

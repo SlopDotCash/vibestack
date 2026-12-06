@@ -44,6 +44,54 @@ function readJson(filePath: string): Record<string, unknown> {
   return JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
 }
 
+function assertValidCachedWorkflow(targetDir: string, options: { readonly node: boolean }): string {
+  const workflowPath = path.join(targetDir, ".github/workflows/check.yml");
+  expect(fs.existsSync(workflowPath), `missing .github/workflows/check.yml in ${targetDir}`).toBe(true);
+  const yaml = fs.readFileSync(workflowPath, "utf8");
+
+  // Basic YAML hygiene: no tabs, balanced GitHub Actions expressions, required top-level keys.
+  expect(yaml).not.toContain("\t");
+  const openExpr = (yaml.match(/\$\{\{/g) ?? []).length;
+  const closeExpr = (yaml.match(/\}\}/g) ?? []).length;
+  expect(openExpr).toBe(closeExpr);
+  expect(openExpr).toBeGreaterThan(0);
+
+  for (const key of ["name: check", "on:", "concurrency:", "permissions:", "jobs:", "  check:", "    steps:"]) {
+    expect(yaml).toContain(key);
+  }
+  expect(yaml).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
+  expect(yaml).toContain("actions/checkout@v7");
+  expect(yaml).toContain("actions/setup-node@v7");
+  expect(yaml).toContain("actions/cache@v6");
+  expect(yaml).toContain("actions/cache/restore@v6");
+  expect(yaml).toContain("actions/cache/save@v6");
+  expect(yaml).not.toMatch(/actions\/(?:checkout|setup-node|cache)@v[1-4]\b/);
+
+  // Formal tools + spec/QA caches present on every target.
+  expect(yaml).toContain("~/.cache/vibestack");
+  expect(yaml).toContain("~/.quint");
+  expect(yaml).toContain(".spec-cache");
+  expect(yaml).toContain(".cache/qa");
+
+  if (options.node) {
+    expect(yaml).toContain("pnpm/action-setup@v6");
+    expect(yaml).toContain("node-version-file: .nvmrc");
+    expect(yaml).toContain("cache: pnpm");
+    expect(yaml).toContain("pnpm install --frozen-lockfile --ignore-scripts");
+    expect(yaml).toContain("pnpm exec vibestack doctor --install");
+    expect(yaml).toContain("pnpm check --frozen");
+  } else {
+    expect(yaml).toContain('node-version: "26"');
+    expect(yaml).toContain("~/.local/vibestack-cli");
+    expect(yaml).toContain("vibestack doctor --install");
+    expect(yaml).toContain("vibestack check --frozen");
+    expect(yaml).not.toContain("pnpm/action-setup");
+    expect(yaml).not.toContain("file:");
+  }
+
+  return yaml;
+}
+
 describe.concurrent("create-vibestack multi-target skeletons and overlays", () => {
   test("--lang ts --runtime plain emits gen/counter.store.ts with zero effect, zero .vibe files, eslint.config.js, vibestack/testing/vitest, and JSONL v2 driver", () => withTempDir(async (cwd) => {
     await runCli(["plain-store", "--lang", "ts", "--runtime", "plain", "--no-install"], cwd);
@@ -320,6 +368,180 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(native, "crates/core/src/bin/uniffi-bindgen.rs"))).toBe(true);
     expect(fs.existsSync(path.join(native, "ios/Package.swift"))).toBe(true);
     expect(fs.existsSync(path.join(native, "android/settings.gradle.kts"))).toBe(true);
+  }));
+
+  test("every polyglot target emits a valid, cached .github/workflows/check.yml with concurrency and toolchain caches", () => withTempDir(async (cwd) => {
+    const cases: readonly {
+      readonly dir: string;
+      readonly args: readonly string[];
+      readonly node: boolean;
+      readonly expectContains: readonly string[];
+      readonly expectNotContains?: readonly string[];
+    }[] = [
+      {
+        dir: "ci-ts-web",
+        args: ["ci-ts-web", "--target", "ts-web", "--no-install"],
+        node: true,
+        expectContains: ["apps/*/.spec-cache"],
+      },
+      {
+        dir: "ci-ts-api",
+        args: ["ci-ts-api", "--target", "ts-api", "--no-install"],
+        node: true,
+        expectContains: ["apps/*/.spec-cache"],
+      },
+      {
+        dir: "ci-specs-only",
+        args: ["ci-specs-only", "--target", "specs-only", "--no-install"],
+        node: true,
+        expectContains: ["pnpm check --frozen"],
+      },
+      {
+        dir: "ci-everything-dev",
+        args: ["ci-everything-dev", "--target", "everything-dev", "--no-install"],
+        node: true,
+        expectContains: ["plugins/*/.spec-cache"],
+      },
+      {
+        dir: "ci-rust",
+        args: ["ci-rust", "--target", "rust", "--no-install", "--vibestack-version", "./local.tgz"],
+        node: false,
+        expectContains: [
+          "dtolnay/rust-toolchain@stable",
+          "components: clippy, rustfmt",
+          'CARGO_INCREMENTAL: "0"',
+          "~/.cargo/registry/index",
+          "~/.cargo/registry/cache",
+          "~/.cargo/git/db",
+          "hashFiles('**/Cargo.lock', '**/Cargo.toml')",
+          "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz",
+        ],
+      },
+      {
+        dir: "ci-python",
+        args: ["ci-python", "--target", "python", "--no-install"],
+        node: false,
+        expectContains: [
+          "astral-sh/setup-uv@v6",
+          "enable-cache: true",
+          "PYTHONPYCACHEPREFIX: .spec-cache/pycache",
+          "uv sync --frozen",
+        ],
+        expectNotContains: ["vibestack-cli-${{ runner.os }}-${{ runner.arch }}-vibestack"],
+      },
+      {
+        dir: "ci-native-uniffi",
+        args: ["ci-native-uniffi", "--target", "native-uniffi", "--no-install"],
+        node: false,
+        expectContains: [
+          "dtolnay/rust-toolchain@stable",
+          "~/.cargo/registry/index",
+          "crates/*/.spec-cache",
+        ],
+      },
+      {
+        dir: "ci-hybrid-rust",
+        args: ["ci-hybrid-rust", "--target", "hybrid-rust-ts", "--no-install"],
+        node: true,
+        expectContains: [
+          "dtolnay/rust-toolchain@stable",
+          "apps/api/target",
+          "apps/*/.spec-cache",
+        ],
+      },
+      {
+        dir: "ci-hybrid-python",
+        args: ["ci-hybrid-python", "--target", "hybrid-python-ts", "--no-install"],
+        node: true,
+        expectContains: [
+          "astral-sh/setup-uv@v6",
+          "enable-cache: true",
+          "PYTHONPYCACHEPREFIX: ${{ github.workspace }}/.spec-cache/pycache",
+          "uv sync --directory apps/api --frozen",
+          "apps/*/.spec-cache",
+        ],
+      },
+      {
+        dir: "ci-tauri",
+        args: ["ci-tauri", "--target", "tauri", "--no-install"],
+        node: true,
+        expectContains: [
+          "dtolnay/rust-toolchain@stable",
+          "src-tauri/target",
+          "crates/*/.spec-cache",
+        ],
+      },
+      {
+        dir: "ci-evm",
+        args: ["ci-evm", "--target", "evm", "--no-install"],
+        node: true,
+        expectContains: [
+          "~/.foundry",
+          "~/.local/share/svm",
+          "foundry-rs/foundry-toolchain@v1",
+          "cache: false",
+          "steps.foundry-cache.outputs.cache-hit != 'true'",
+          "contracts/cache",
+        ],
+        expectNotContains: ["dtolnay/rust-toolchain", "astral-sh/setup-uv"],
+      },
+      {
+        dir: "ci-evm-addons",
+        args: ["ci-evm-addons", "--target", "evm", "--with", "halmos,revm", "--no-install"],
+        node: true,
+        expectContains: [
+          "~/.foundry",
+          "~/.local/share/svm",
+          "cache: false",
+          "astral-sh/setup-uv@v6",
+          "uv tool install halmos",
+          "dtolnay/rust-toolchain@stable",
+          "crates/driver-revm/target",
+        ],
+      },
+      {
+        dir: "ci-solana",
+        args: ["ci-solana", "--target", "solana", "--no-install"],
+        node: true,
+        expectContains: [
+          "dtolnay/rust-toolchain@stable",
+          "~/.cargo/registry/index",
+          "~/.local/share/solana",
+          "~/.avm",
+          'if [ -d "$dir" ]; then',
+        ],
+        expectNotContains: ["trident-tests/target"],
+      },
+      {
+        dir: "ci-solana-trident",
+        args: ["ci-solana-trident", "--target", "solana", "--with", "trident", "--no-install"],
+        node: true,
+        expectContains: [
+          "dtolnay/rust-toolchain@stable",
+          "~/.local/share/solana",
+          "~/.avm",
+          "trident-tests/target",
+        ],
+      },
+    ];
+
+    await Promise.all(cases.map((entry) => runCli([...entry.args], cwd)));
+
+    for (const entry of cases) {
+      const targetDir = path.join(cwd, entry.dir);
+      const yaml = assertValidCachedWorkflow(targetDir, { node: entry.node });
+      for (const snippet of entry.expectContains) {
+        expect(yaml, `${entry.dir} missing "${snippet}"`).toContain(snippet);
+      }
+      for (const forbidden of entry.expectNotContains ?? []) {
+        expect(yaml, `${entry.dir} should not contain "${forbidden}"`).not.toContain(forbidden);
+      }
+      // Never emit a pinned older rust-toolchain.toml that forces extra toolchain downloads.
+      expect(fs.existsSync(path.join(targetDir, "rust-toolchain.toml"))).toBe(false);
+    }
+    expect(fs.readFileSync(path.join(cwd, "ci-python/.github/workflows/check.yml"), "utf8")).toMatch(
+      /key: vibestack-cli-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-v\d+\.\d+/,
+    );
   }));
 
   test("std/everything/plugin.md parses, typechecks in Quint, and validates all four kind rules", async () => {

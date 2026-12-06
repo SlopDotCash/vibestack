@@ -66,7 +66,14 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
   const files: Record<string, string> = {
     ".gitignore": `${DEFAULT_GITIGNORE}target/\n.venv/\n__pycache__/\n`,
     ".nvmrc": "26.13.0\n",
-    ".github/workflows/check.yml": baseCheckWorkflow("pnpm install --frozen-lockfile && pnpm check --frozen"),
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: true,
+      ignoreScripts: true,
+      ...(backend === "rust"
+        ? { rust: { targetDirs: ["apps/api/target"] } }
+        : { python: { dir: "apps/api" } }),
+      extraSpecCachePaths: ["apps/*/.spec-cache"],
+    }),
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "vibestack.json": json({

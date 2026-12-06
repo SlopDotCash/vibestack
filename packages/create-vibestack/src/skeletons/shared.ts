@@ -203,21 +203,308 @@ export const BASE_TSCONFIG = json({
   },
 });
 
-export function baseCheckWorkflow(runCommand: string): string {
-  return `name: Check
+export interface RustWorkflowConfig {
+  readonly targetDirs: readonly string[];
+}
+
+export interface PythonWorkflowConfig {
+  readonly dir: string;
+}
+
+export interface EvmWorkflowConfig {
+  readonly contractsDir: string;
+  readonly halmos?: boolean;
+}
+
+export interface SolanaWorkflowConfig {
+  readonly anchorToml: string;
+}
+
+export interface CheckWorkflowOptions {
+  readonly node: boolean;
+  readonly vibestackVersion?: string;
+  readonly ignoreScripts?: boolean;
+  readonly rust?: RustWorkflowConfig;
+  readonly python?: PythonWorkflowConfig;
+  readonly evm?: EvmWorkflowConfig;
+  readonly solana?: SolanaWorkflowConfig;
+  readonly extraSpecCachePaths?: readonly string[];
+  readonly runCommand?: string;
+}
+
+const VIBESTACK_LATEST_TARBALL = "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz";
+
+function resolveCiVibestackSpec(version: string | undefined): { readonly spec: string; readonly cacheTag: string } {
+  const raw = version?.trim() ?? "";
+  if (raw.length === 0 || /^(?:file|link|workspace):/i.test(raw) || raw.startsWith(".") || raw.startsWith("/")) {
+    return { spec: VIBESTACK_LATEST_TARBALL, cacheTag: "latest" };
+  }
+  if (/^https?:\/\//i.test(raw)) {
+    const versionMatch = /\/v(\d+[0-9A-Za-z._-]*)\//.exec(raw);
+    const cacheTag = versionMatch?.[1] ? `v${versionMatch[1]}` : "tarball";
+    return { spec: raw, cacheTag };
+  }
+  const spec = raw.startsWith("vibestack@") ? raw : `vibestack@${raw}`;
+  const cacheTag = raw.replace(/[^0-9A-Za-z._-]+/g, "-") || "latest";
+  return { spec, cacheTag };
+}
+
+function formatIndentedPaths(paths: readonly string[], indent: string): string {
+  return paths.map((entry) => `${indent}${entry}`).join("\n");
+}
+
+function formatHashFiles(patterns: readonly string[]): string {
+  return patterns.map((pattern) => `'${pattern}'`).join(", ");
+}
+
+function formatPythonSyncStep(python: PythonWorkflowConfig): string {
+  const lockPath = python.dir === "." ? "uv.lock" : `${python.dir}/uv.lock`;
+  const syncPrefix = python.dir === "." ? "uv sync" : `uv sync --directory ${python.dir}`;
+  return `      - name: Sync Python dependencies
+        run: |
+          if [ -f ${lockPath} ]; then
+            ${syncPrefix} --frozen
+          else
+            ${syncPrefix}
+          fi`;
+}
+
+export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptions): string {
+  const options: CheckWorkflowOptions = typeof optionsOrCommand === "string"
+    ? { node: true, ignoreScripts: true, runCommand: optionsOrCommand }
+    : optionsOrCommand ?? { node: true, ignoreScripts: true };
+
+  const cliInfo = options.node ? undefined : resolveCiVibestackSpec(options.vibestackVersion);
+
+  const envLines: string[] = [];
+  if (options.rust) {
+    envLines.push('      CARGO_INCREMENTAL: "0"');
+    envLines.push("      CARGO_TERM_COLOR: always");
+  }
+  if (options.python) {
+    const pycache = options.python.dir === "."
+      ? ".spec-cache/pycache"
+      : "${{ github.workspace }}/.spec-cache/pycache";
+    envLines.push(`      PYTHONPYCACHEPREFIX: ${pycache}`);
+  }
+
+  const specCachePaths = [
+    ".spec-cache",
+    ".cache/qa",
+    ...(options.extraSpecCachePaths ?? []),
+  ];
+
+  const specKeyPatterns: string[] = [];
+  if (options.node) {
+    specKeyPatterns.push("pnpm-lock.yaml", ".nvmrc");
+  }
+  if (options.rust) {
+    specKeyPatterns.push("**/Cargo.lock", "**/Cargo.toml");
+  }
+  if (options.python) {
+    specKeyPatterns.push("**/uv.lock", "**/pyproject.toml");
+  }
+  if (options.evm) {
+    specKeyPatterns.push(`${options.evm.contractsDir}/foundry.toml`);
+  }
+  if (options.solana) {
+    specKeyPatterns.push(options.solana.anchorToml);
+  }
+  specKeyPatterns.push("vibestack.json");
+  const specHashExpr = `\${{ hashFiles(${formatHashFiles(specKeyPatterns)}) }}`;
+
+  const steps: string[] = [
+    "      - uses: actions/checkout@v7",
+  ];
+
+  if (options.node) {
+    steps.push(
+      "      - uses: pnpm/action-setup@v6",
+      `      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm`,
+    );
+  } else {
+    const { spec, cacheTag } = cliInfo!;
+    steps.push(
+      `      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"`,
+      `      - id: vibestack-cli-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/vibestack-cli
+          key: vibestack-cli-\${{ runner.os }}-\${{ runner.arch }}-${cacheTag}`,
+      `      - name: Install Vibestack CLI
+        run: |
+          if [ ! -x "$HOME/.local/vibestack-cli/bin/vibestack" ]; then
+            npm install --global --prefix "$HOME/.local/vibestack-cli" "${spec}"
+          fi
+          echo "$HOME/.local/vibestack-cli/bin" >> "$GITHUB_PATH"`,
+    );
+  }
+
+  if (options.rust) {
+    const cargoPaths = [
+      "~/.cargo/registry/index",
+      "~/.cargo/registry/cache",
+      "~/.cargo/git/db",
+      ...options.rust.targetDirs,
+    ];
+    steps.push(
+      `      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt`,
+      `      - uses: actions/cache@v6
+        with:
+          path: |
+${formatIndentedPaths(cargoPaths, "            ")}
+          key: cargo-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+          restore-keys: |
+            cargo-\${{ runner.os }}-\${{ runner.arch }}-`,
+    );
+  }
+
+  if (options.python) {
+    steps.push(
+      `      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock`,
+    );
+  } else if (options.evm?.halmos) {
+    steps.push(
+      `      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true`,
+      `      - name: Install Halmos
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          command -v halmos >/dev/null 2>&1 || uv tool install halmos`,
+    );
+  }
+
+  if (options.evm) {
+    const foundryToml = `${options.evm.contractsDir}/foundry.toml`;
+    steps.push(
+      `      - id: foundry-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.foundry
+            ~/.local/share/svm
+          key: foundry-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('${foundryToml}') }}
+          restore-keys: |
+            foundry-\${{ runner.os }}-\${{ runner.arch }}-`,
+      `      - if: steps.foundry-cache.outputs.cache-hit != 'true'
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          cache: false`,
+      `      - name: Add Foundry to PATH
+        if: steps.foundry-cache.outputs.cache-hit == 'true'
+        run: echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"`,
+    );
+  }
+
+  if (options.solana) {
+    steps.push(
+      `      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.local/share/solana
+            ~/.avm
+          key: solana-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('${options.solana.anchorToml}') }}
+          restore-keys: |
+            solana-\${{ runner.os }}-\${{ runner.arch }}-`,
+      `      - name: Configure Solana toolchain path
+        run: |
+          for dir in "$HOME/.local/share/solana/install/active_release/bin" "$HOME/.avm/bin"; do
+            if [ -d "$dir" ]; then
+              echo "$dir" >> "$GITHUB_PATH"
+            fi
+          done`,
+    );
+  }
+
+  const formalKey = options.node
+    ? "vibestack-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}"
+    : `vibestack-formal-\${{ runner.os }}-\${{ runner.arch }}-${cliInfo!.cacheTag}-\${{ hashFiles('vibestack.json') }}`;
+
+  steps.push(
+    `      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/vibestack
+            ~/.quint
+          key: ${formalKey}
+          restore-keys: vibestack-formal-\${{ runner.os }}-\${{ runner.arch }}-`,
+    `      - uses: actions/cache/restore@v6
+        with:
+          path: |
+${formatIndentedPaths(specCachePaths, "            ")}
+          key: spec-cache-\${{ runner.os }}-\${{ runner.arch }}-${specHashExpr}-\${{ github.sha }}
+          restore-keys: |
+            spec-cache-\${{ runner.os }}-\${{ runner.arch }}-${specHashExpr}-
+            spec-cache-\${{ runner.os }}-\${{ runner.arch }}-`,
+  );
+
+  if (options.node) {
+    if (options.runCommand) {
+      steps.push(`      - run: ${options.runCommand}`);
+    } else {
+      const installCmd = options.ignoreScripts === false
+        ? "pnpm install --frozen-lockfile"
+        : "pnpm install --frozen-lockfile --ignore-scripts";
+      steps.push(`      - run: ${installCmd}`);
+      if (options.python) steps.push(formatPythonSyncStep(options.python));
+      steps.push(
+        "      - run: pnpm exec vibestack doctor --install",
+        "      - run: pnpm check --frozen",
+      );
+    }
+  } else {
+    if (options.python) steps.push(formatPythonSyncStep(options.python));
+    steps.push(
+      "      - run: vibestack doctor --install",
+      "      - run: vibestack check --frozen",
+    );
+  }
+
+  steps.push(
+    `      - if: >-
+          always() &&
+          github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@v6
+        with:
+          path: |
+${formatIndentedPaths(specCachePaths, "            ")}
+          key: spec-cache-\${{ runner.os }}-\${{ runner.arch }}-${specHashExpr}-\${{ github.sha }}`,
+  );
+
+  const envBlock = envLines.length > 0 ? `    env:\n${envLines.join("\n")}\n` : "";
+
+  return `name: check
+
 on:
   push:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: check-\${{ github.workflow }}-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - run: ${runCommand}
+    timeout-minutes: 45
+${envBlock}    steps:
+${steps.join("\n")}
 `;
 }

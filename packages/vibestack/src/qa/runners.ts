@@ -33,6 +33,7 @@ export interface QaBatchRequest {
   readonly testFiles: readonly string[];
   readonly storiesByFile: ReadonlyMap<string, readonly QaStory[]>;
   readonly specDir: string;
+  readonly configPath?: string;
   readonly subProject?: string;
   readonly testNamePattern?: string;
 }
@@ -696,6 +697,9 @@ export const vitestRunner: QaRunner = {
   },
   async runBatch(req: QaBatchRequest): Promise<QaBatchOutcome> {
     for (const relFile of req.testFiles) assertPathWithinRoot(req.root, relFile);
+    const configPath = req.configPath
+      ? assertPathWithinRoot(req.root, toPosix(path.relative(req.root, req.configPath)))
+      : undefined;
     const vitestBin = findBin("vitest", req.ownerDir) ?? findBin("vitest", req.root);
     if (!vitestBin) {
       throw new Error("vitest is not installed; run pnpm install");
@@ -708,6 +712,7 @@ export const vitestRunner: QaRunner = {
 
     const args = [
       "run",
+      ...(configPath ? ["-c", configPath] : []),
       ...(req.subProject ? ["--project", req.subProject] : []),
       ...(req.testNamePattern ? ["-t", req.testNamePattern] : []),
       "--reporter=json",
