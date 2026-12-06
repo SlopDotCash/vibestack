@@ -2,7 +2,10 @@
 import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
+import { absoluteEntries } from "./path-entries.ts";
 
+// Before anything runs: the check and every tool it starts run on PATH's absolute entries alone (path-entries.ts).
+if (process.env.PATH !== undefined) process.env.PATH = absoluteEntries(process.env.PATH);
 if (!process.env.NODE_COMPILE_CACHE) {
   const compiled = module.enableCompileCache?.();
   if (compiled?.directory) process.env.NODE_COMPILE_CACHE ??= compiled.directory;
