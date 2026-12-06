@@ -27,7 +27,7 @@
         "!$TURBO_ROOT$/packages/vibestack/src/testing/test/**",
         "!$TURBO_ROOT$/packages/vibestack/src/stories/test/**",
         "!$TURBO_ROOT$/packages/vibestack/src/design/test/**",
-        "$TURBO_ROOT$/.cache/toolchain.json"
+        "$TURBO_ROOT$/.cache/toolchain-runtime.json"
       ],
       "outputs": [
         "gen/**",
@@ -141,9 +141,10 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!src/targets/test/**",
         "$TURBO_ROOT$/template/packages/design-system/tokens.json",
         "$TURBO_ROOT$/template/packages/design-system/design.md",
-        "$TURBO_ROOT$/.cache/toolchain.json"
+        "$TURBO_ROOT$/.cache/toolchain-runtime.json"
       ],
       "outputs": [
         ".cache/test-result-*.json"
@@ -158,9 +159,10 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!src/targets/test/**",
         "$TURBO_ROOT$/template/packages/design-system/tokens.json",
         "$TURBO_ROOT$/template/packages/design-system/design.md",
-        "$TURBO_ROOT$/.cache/toolchain.json"
+        "$TURBO_ROOT$/.cache/toolchain-runtime.json"
       ],
       "outputs": [],
       "env": [
@@ -173,9 +175,26 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!src/targets/test/**",
         "$TURBO_ROOT$/template/packages/design-system/tokens.json",
         "$TURBO_ROOT$/template/packages/design-system/design.md",
-        "$TURBO_ROOT$/.cache/toolchain.json"
+        "$TURBO_ROOT$/.cache/toolchain-runtime.json"
+      ],
+      "outputs": [],
+      "env": [
+        "VIBESTACK_QUINT_EVALUATOR"
+      ]
+    },
+    "vibestack#test:3": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!src/targets/test/**",
+        "$TURBO_ROOT$/template/packages/design-system/tokens.json",
+        "$TURBO_ROOT$/template/packages/design-system/design.md",
+        "$TURBO_ROOT$/.cache/toolchain-runtime.json"
       ],
       "outputs": [],
       "env": [
@@ -269,7 +288,7 @@
         "packages/vibestack/src/review.ts",
         "packages/vibestack/src/skill-links.ts",
         "packages/vibestack/src/testing/profile.ts",
-        ".cache/toolchain.json"
+        ".cache/toolchain-runtime.json"
       ],
       "outputs": [
         "template/gen/**",
@@ -628,6 +647,7 @@
         "!packages/vibestack/src/design/test/**",
         "!packages/vibestack/src/emulate/test/**",
         "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -717,6 +737,7 @@
         "!packages/vibestack/src/design/test/**",
         "!packages/vibestack/src/emulate/test/**",
         "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__,.venv,.pytest_cache,.ruff_cache,__pycache__}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -746,6 +767,7 @@
         "!packages/vibestack/src/design/test/**",
         "!packages/vibestack/src/emulate/test/**",
         "!packages/vibestack/src/qa/test/**",
+        "!packages/vibestack/src/remote/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__,target}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -765,11 +787,12 @@
       ],
       "inputs": [
         "packages/vibestack/package.json",
-        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/*.ts",
         "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,effect-ts,store-ts,dafny,harness,react,vibe}.ts",
         "packages/vibestack/src/targets/{index,types,ts}.ts",
-        "packages/vibestack/src/targets/test/{config,ts-faces,num-and-maps,conform-oracle,dafny-direct,doctor-upgrade}.test.ts",
+        "packages/vibestack/src/targets/test/{config,ts-faces,num-and-maps,conform-oracle,dafny-direct,doctor-upgrade,core-perf,lint-polyglot}.test.ts",
+        "packages/vibestack/src/targets/test/_helpers.ts",
         "packages/vibestack/src/std/**",
         "packages/vibestack/src/testing/**",
         "packages/create-vibestack/package.json",
@@ -792,11 +815,11 @@
     "//#selftest:targets:rust": {
       "inputs": [
         "packages/vibestack/package.json",
-        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/{config,gen,machine,parse,redact,run,scan,util}.ts",
         "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust}.ts",
         "packages/vibestack/src/targets/{types,rust}.ts",
-        "packages/vibestack/src/targets/test/{rust-target,wire-roundtrip}.test.ts",
+        "packages/vibestack/src/targets/test/{_helpers.ts,rust-target.test.ts}",
         "packages/vibestack/src/std/num.md",
         "packages/vibestack/src/qa/**",
         "packages/vibestack/src/emulate/**",
@@ -810,11 +833,11 @@
     "//#selftest:targets:python": {
       "inputs": [
         "packages/vibestack/package.json",
-        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/{config,gen,machine,parse,redact,run,scan,util}.ts",
         "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,python}.ts",
         "packages/vibestack/src/targets/{types,python}.ts",
-        "packages/vibestack/src/targets/test/{python-target,wire-roundtrip}.test.ts",
+        "packages/vibestack/src/targets/test/{_helpers.ts,python-target.test.ts}",
         "packages/vibestack/src/std/num.md",
         "packages/vibestack/src/qa/**",
         "packages/vibestack/src/emulate/**",
@@ -828,12 +851,13 @@
     "//#selftest:targets:web3": {
       "inputs": [
         "packages/vibestack/package.json",
-        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/{config,gen,machine,parse,redact,run,scan,util}.ts",
         "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,solidity}.ts",
         "packages/vibestack/src/targets/{types,solidity,solana,solana-idl}.ts",
-        "packages/vibestack/src/targets/test/{solidity,solana,num-and-maps}.test.ts",
+        "packages/vibestack/src/targets/test/{_helpers.ts,solidity.test.ts,solana.test.ts,num-and-maps.test.ts}",
         "packages/vibestack/src/std/num.md",
+        "packages/vibestack/src/qa/**",
         "packages/vibestack/src/emulate/**",
         "packages/vibestack/src/remote/{project.ts,test/presets.test.ts}",
         "packages/vibestack/src/testing/**",
@@ -848,12 +872,11 @@
       ],
       "inputs": [
         "packages/vibestack/package.json",
-        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/{config,device,device-native,kinds,parse,run,scan,util}.ts",
         "packages/vibestack/src/gen/{types,print,classify,admits,kinds}.ts",
         "packages/vibestack/src/std/{machine.md,kinds/nativeBridge.md}",
-        "packages/vibestack/src/targets/test/device-native.test.ts",
-        "packages/vibestack/src/qa/**",
+        "packages/vibestack/src/targets/test/{_helpers.ts,device-native.test.ts}",
         "packages/vibestack/src/testing/**",
         "packages/studio/package.json",
         "packages/studio/vitest.config.ts",
@@ -871,11 +894,11 @@
     "//#selftest:diff-fuzz": {
       "inputs": [
         "packages/vibestack/package.json",
-        "packages/vibestack/vitest.config.ts",
+        "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/{config,gen,machine,parse,run,scan,util}.ts",
         "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust,python}.ts",
         "packages/vibestack/src/targets/{index,types,ts,rust,python,solidity,solana,solana-idl}.ts",
-        "packages/vibestack/src/targets/test/differential.test.ts",
+        "packages/vibestack/src/targets/test/{_helpers.ts,differential.test.ts,wire-roundtrip.test.ts}",
         "packages/vibestack/src/std/num.md",
         "packages/vibestack/src/testing/**",
         "package.json",
@@ -1021,7 +1044,7 @@
         "$TURBO_ROOT$/packages/vibestack/src/review.ts",
         "$TURBO_ROOT$/packages/vibestack/src/skill-links.ts",
         "$TURBO_ROOT$/packages/vibestack/src/testing/profile.ts",
-        "$TURBO_ROOT$/.cache/toolchain.json"
+        "$TURBO_ROOT$/.cache/toolchain-runtime.json"
       ],
       "outputs": [
         "gen/**",
@@ -1150,7 +1173,7 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/.cache/toolchain.json"
+        "$TURBO_ROOT$/.cache/toolchain-runtime.json"
       ],
       "outputs": [
         ".cache/tsbuildinfo/*.tsbuildinfo"
