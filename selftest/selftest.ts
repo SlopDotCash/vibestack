@@ -7997,6 +7997,113 @@ await win.close();
     const refused = hook(JSON.stringify({ tool_name: "Edit", tool_input: { file_path: path.join(root, "apps/app/gen/app.ts") }, cwd: root }));
     assert.deepEqual([refused.status, JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision], [0, "deny"], refused.stderr);
     assert.deepEqual([hook("{}").stdout, hook("not json").stdout, hook("not json").status], ["", "", 0], "a payload it cannot read lets the call through");
+    assert.equal(verdict({ tool: "Bash", command: "rm -rf apps/app" }), "ask", "deleting a directory that holds a test asks, outside git too");
+    const { readCall } = await import("../packages/vibestack/src/guard.ts");
+    const shell = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "tsconfig.json": "{}", "gen/a.ts": "", "gen/list": "", "spec/lock.json": "{}", "test/a.test.ts": "", "test/helpers.ts": "",
+      "test/traces/a.json": "{}", "tests/e2e/x.e2e.test.ts": "", "apps/app/package.json": "{}", "apps/app/src/__tests__/b.ts": "", "apps/app/src/x.ts": "", "dist/x.js": "", "src/x.ts": "", x: "", "fix.diff": "",
+      ".agents/claude-settings.json": '{"hooks":{"PreToolUse":[{"hooks":[{"command":"vibestack worktrees hook pre-tool"}]}]}}' });
+    spawnSync("git", ["init", "-q"], { cwd: shell });
+    fs.writeFileSync(path.join(shell, ".git/vibestack-hook"), "#!/bin/sh\n", { mode: 0o755 });
+    const judged = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: shell, command }).kind]);
+    const substitutions: [string, string][] = [
+      ['echo "$(rm test/a.test.ts)"', "ask"], ["x=$(rm test/a.test.ts)", "ask"], ["echo `rm test/a.test.ts`", "ask"], ['echo "$(echo {} > spec/lock.json)"', "deny"],
+      ["x=$(pnpm accept unproved)", "ask"], ["cat x | tee >(cat) gen/a.ts", "deny"], ["diff <(cat a) <(rm test/a.test.ts)", "ask"], ["cat <(rm test/a.test.ts)", "ask"],
+      ["diff <(sort a) <(sort b)", "allow"], ['git commit -m "$(echo rm test/x)"', "allow"], ["echo '$(rm test/a.test.ts)'", "allow"], ['echo "\\$(rm test/a.test.ts)"', "allow"],
+      ['echo $((1+2)) "$((3))"', "allow"], ["echo x > >(cat) gen/a.ts", "allow"], ['git worktree add "$(mktemp -d)"', "deny"],
+    ];
+    assert.deepEqual(judged(substitutions), substitutions, "the commands inside $(…), backticks and <(…) are checked; quoted, escaped and arithmetic ones are not commands");
+    const scripts: [string, string][] = [
+      ['bash -c "rm test/a.test.ts"', "ask"], ["sh -c 'rm test/a.test.ts'", "ask"], ['eval "rm test/a.test.ts"', "ask"], ["eval rm test/a.test.ts", "ask"],
+      ['bash -lc "echo {} > spec/lock.json"', "deny"], ["sh -c 'pnpm accept unproved'", "ask"], ["sudo bash -o pipefail -c 'rm test/a.test.ts'", "ask"], ["cd test && sh -c 'rm a.test.ts'", "ask"],
+      ["bash script.sh", "allow"], ["bash -c 'ls' rm test/a.test.ts", "allow"], ['eval "$(fnm env)"', "allow"], ["bash -c 'cd /tmp && rm -rf test'", "allow"],
+    ];
+    assert.deepEqual(judged(scripts), scripts, "a bash -c, sh -c or eval script is checked as the commands it runs");
+    const comments: [string, string][] = [
+      ["echo hi # don't\nrm test/a.test.ts", "ask"], ['echo hi # "quoted\nrm test/a.test.ts', "ask"], ["echo hi #) ; cd /tmp\nrm test/a.test.ts", "ask"],
+      ["(echo hi # comment )\ncd /tmp); rm test/a.test.ts", "ask"], ["echo $(echo hi # it's\n) ; rm test/a.test.ts", "ask"], ["echo hi # ; rm test/a.test.ts", "allow"], ["echo a#b ${#x} $#", "allow"],
+    ];
+    assert.deepEqual(judged(comments), comments, "a comment runs to the end of its line and no further");
+    const writers: [string, string][] = [
+      ["cp x gen/a.ts", "deny"], ["mv x spec/lock.json", "deny"], ["ln -sf x spec/lock.json", "deny"], ["install x gen/a.ts", "deny"], ["dd if=x of=gen/a.ts", "deny"],
+      ["truncate -s0 spec/lock.json", "deny"], ["touch .studio/x", "deny"], ["patch gen/a.ts < fix.diff", "deny"], ["rsync -a x/ gen/", "deny"], ["cat x | sponge gen/a.ts", "deny"],
+      ["awk -i inplace '{print}' gen/a.ts", "deny"], ["git checkout HEAD~3 -- spec/lock.json", "deny"], ["git restore --source HEAD~2 spec/lock.json", "deny"], ["cp x spec/", "allow"],
+      ["cp lock.json spec/", "deny"], ["cp /dev/null test/traces/a.json", "ask"], ["git checkout -- test/traces", "ask"], ["mv test/a.test.ts /tmp/x", "ask"],
+      ["cp gen/a.ts out.ts", "allow"], ["ln -s gen/a.ts", "allow"], ["rsync -a s/ d/ --exclude gen", "allow"], ["patch -i gen/x.diff src/x.ts", "allow"], ["touch -r gen/a.ts x", "allow"],
+      ["git checkout -- gen/a.ts", "allow"], ["git restore spec/lock.json", "allow"], ["git restore --staged spec/lock.json", "allow"], ["git checkout main", "allow"], ["git checkout -b x", "allow"],
+      ["awk -i inplace '{print}' x", "allow"], ["mv test/a.test.ts test/b.test.ts", "allow"],
+    ];
+    assert.deepEqual(judged(writers), writers, "cp, mv, ln, install, dd, truncate, touch, patch, rsync, sponge, awk -i inplace and git checkout or restore from another revision write what they name");
+    const parentheses: [string, string][] = [
+      ["(diff <(ls) x; cd /tmp); rm test/a.test.ts", "ask"], ["(a=(x y); cd /tmp); rm test/a.test.ts", "ask"], ["(echo @(a|b); cd /tmp); rm test/a.test.ts", "ask"],
+      ["(case x in x) cd /tmp;; esac); rm test/a.test.ts", "ask"], ["(case x in a|b) cd /tmp;; esac); rm test/a.test.ts", "ask"], ["(cd /tmp; echo ${x:-)}); rm test/a.test.ts", "ask"],
+      ["x=$(case y in y) cd /tmp;; esac); rm test/a.test.ts", "ask"], ["case x in x) rm test/a.test.ts;; esac", "ask"], ["(cd /tmp && diff <(ls) x && rm test/a.test.ts)", "allow"],
+      ["case $x in (a) ls;; *) echo hi;; esac", "allow"],
+    ];
+    assert.deepEqual(judged(parentheses), parentheses, "a parenthesis inside a word or a case pattern closes no subshell");
+    const hereStrings: [string, string][] = [
+      ["cat <<< hi\nrm test/a.test.ts", "ask"], ["bc <<< 1+1\necho {} > spec/lock.json", "deny"], ["x=$(tr a b <<< hi\n)\nrm test/a.test.ts", "ask"], ['grep x <<< "$v"', "allow"], ["tee f <<< gen/a.ts", "allow"],
+    ];
+    assert.deepEqual(judged(hereStrings), hereStrings, "a here-string is one word, not a heredoc that swallows the lines after it");
+    const functions: [string, string][] = [
+      ["f() { rm test/a.test.ts; }; f", "ask"], ["function f { rm test/a.test.ts; }; f", "ask"], ["f(){ rm test/a.test.ts; }; f", "ask"], ["f () { pnpm accept unproved; }; f", "ask"],
+      ["f() { ls; cd /tmp; }; rm test/a.test.ts", "ask"], ["f() { ls; }; f", "allow"], ["f() { cd test; }; ls", "allow"],
+    ];
+    assert.deepEqual(judged(functions), functions, "a function's body is checked where it is defined, and its cd stays inside it");
+    const indirect: [string, string][] = [
+      ["echo test/a.test.ts | xargs rm", "ask"], ["echo test/a.test.ts | xargs -I{} rm {}", "ask"], ["git ls-files test | xargs rm", "ask"], ["ls gen/*.ts | xargs sed -i s/a/b/", "deny"],
+      ["find test -name a.test.ts -delete", "ask"], ["find . -name '*.test.ts' -delete", "ask"], ["find test -name a.test.ts -exec rm {} +", "ask"], ["find gen -name '*.ts' -exec sed -i s/a/b/ {} +", "deny"],
+      ["find . -name '*.ts' -exec sh -c 'rm test/a.test.ts' \\;", "ask"], ["echo x | xargs pnpm accept unproved", "ask"], ["find . -name '*.log' -delete", "allow"], ["find dist -delete", "allow"],
+      ["find . -path ./test -prune -o -name '*.log' -delete", "allow"], ["find src -not -name '*.test.ts' -delete", "allow"], ["cat test/list | xargs rm", "allow"], ["grep -rl gen src | xargs sed -i s/a/b/", "allow"],
+    ];
+    assert.deepEqual(judged(indirect), indirect, "xargs runs its command on what is piped to it, and find -delete or -exec on what it finds");
+    const wrapped: [string, string][] = [
+      ["timeout 600 pnpm accept unproved", "ask"], ["timeout -k10 -s KILL 60 rm test/a.test.ts", "ask"], ["doas rm test/a.test.ts", "ask"], ["stdbuf -oL rm test/a.test.ts", "ask"],
+      ["caffeinate -i rm test/a.test.ts", "ask"], ["pnpm run --filter app accept unproved", "ask"], ["pnpm run -r accept unproved", "ask"], ["corepack pnpm accept unproved", "ask"],
+      ["npx -p vibestack vibestack accept unproved", "ask"], ["yarn workspace app accept unproved", "ask"], ["timeout 600 pnpm check", "allow"], ["pnpm run -r build", "allow"], ["npx -p typescript tsc", "allow"],
+    ];
+    assert.deepEqual(judged(wrapped), wrapped, "timeout, doas, stdbuf and caffeinate wrap a command, and a runner's options after run or exec are skipped");
+    const redirects: [string, string][] = [
+      ["echo x >& gen/a.ts", "deny"], ["echo x >&gen/a.ts", "deny"], ["echo {} > \\\n  spec/lock.json", "deny"], ["echo x >| gen/a.ts", "deny"], ["cd \\\n test && rm helpers.ts", "ask"],
+      ["echo x >&2; ls 2>&1 >&-; echo x >& 2", "allow"], ["cd \\\n  /tmp && rm -rf test", "allow"],
+    ];
+    assert.deepEqual(judged(redirects), redirects, ">& file writes the file, and a backslash at the end of a line continues it");
+    const directories: [string, string][] = [
+      ["cd /tmp | cat; rm test/a.test.ts", "ask"], ["cd /tmp & rm test/a.test.ts", "ask"], ["cd /tmp && ls & rm test/a.test.ts", "ask"], ["ls | cd /tmp && rm test/a.test.ts", "ask"],
+      ["cd -P test && rm helpers.ts", "ask"], ["cd -- test && rm helpers.ts", "ask"], ["pushd test && rm helpers.ts", "ask"], ["builtin cd test && rm helpers.ts", "ask"],
+      ["pushd /tmp; popd; rm test/a.test.ts", "ask"], ["cd -P /tmp && rm -rf test", "allow"], ["pushd /tmp >/dev/null && rm -rf test", "allow"], ["cd /tmp && ls | cat; rm -rf test", "allow"],
+      ['cd "$PWD/test" && rm a.test.ts', "ask"],
+    ];
+    assert.deepEqual(judged(directories), directories, "a cd in a pipeline or in the background moves nothing after it; cd's options, pushd and popd are read");
+    const inputs: [string, string][] = [
+      ["tee out.txt < gen/a.ts", "allow"], ["sed -i s/a/b/ src/x.ts < gen/list", "allow"], ["wc -l <gen/a.ts", "allow"], ["cat <&3 x", "allow"], ["rm x < test/a.test.ts", "allow"],
+      ["exec 3<> gen/a.ts", "deny"], ["cat <&3 > gen/a.ts", "deny"], ["rm <&3 test/a.test.ts", "ask"],
+    ];
+    assert.deepEqual(judged(inputs), inputs, "the file after < is read, not an operand");
+    const prefixed: [string, string][] = [
+      ['echo x > "$PWD/gen/a.ts"', "deny"], ['echo x > "${PWD}/gen/a.ts"', "deny"], ['echo x > "$(pwd)/gen/a.ts"', "deny"], ['cd "$PWD/gen" && echo x > a.ts', "deny"],
+      ['echo x > "$PWD/out.txt"', "allow"], ['echo x > "$PWDX/gen/a.ts"', "allow"],
+    ];
+    assert.deepEqual(judged(prefixed), prefixed, "$PWD and $(pwd) are the directory the command runs in");
+    const removals: [string, string][] = [
+      ["rm -rf tests", "ask"], ["rm -rf tests/e2e", "ask"], ["rm -rf apps/app/src/__tests__", "ask"], ["rm apps/app/src/__tests__/b.ts", "ask"], ["rm -rf .", "ask"], ["git rm -r tests", "ask"],
+      ["git clean -fd test", "ask"], ["git clean -fdx", "ask"], ["rm -rf dist", "allow"], ["rm -rf apps/app/src", "ask"], ["rm -rf node_modules", "allow"], ["git clean -n", "allow"], ["git clean -fd dist", "allow"],
+    ];
+    assert.deepEqual(judged(removals), removals, "deleting a directory that holds tests, or git clean over untracked ones, asks as deleting the test does");
+    const switches: [string, string][] = [
+      ["pnpm exec vibestack worktrees hook uninstall", "ask"], ["git config --local vibestack.worktreeHook false", "ask"], ["git config --local --remove-section hook.vibestack-worktrees", "ask"],
+      ["rm .git/vibestack-hook", "ask"], ["chmod -x .git/vibestack-hook", "ask"], ["echo {} > .agents/claude-settings.json", "ask"], ["rm .agents/claude-settings.json", "ask"],
+      ["cat .agents/claude-settings.json", "allow"], ["git config --get vibestack.worktreeHook", "allow"], ["git config --unset vibestack.worktreeHook", "allow"], ["chmod +x src/x.ts", "allow"],
+    ];
+    assert.deepEqual(judged(switches), switches, "uninstalling the hook, opting out of it, or removing its launcher or settings asks first");
+    const settings = (tool: string, file: string, toolInput: Record<string, unknown>) => decide(readCall({ tool_name: tool, cwd: shell, tool_input: { file_path: file, ...toolInput } }, shell)).kind;
+    assert.deepEqual([
+      settings("Write", ".agents/claude-settings.json", { content: "{}" }),
+      settings("Edit", ".agents/claude-settings.json", { old_string: '"PreToolUse":[{"hooks":[{"command":"vibestack worktrees hook pre-tool"}]}]', new_string: '"PreToolUse":[]' }),
+      settings("MultiEdit", ".claude/settings.local.json", { edits: [{ old_string: "{", new_string: '{"disableAllHooks":true,' }] }),
+      settings("Write", ".git/vibestack-hook", { content: "#!/bin/sh\n" }),
+      settings("Edit", ".agents/claude-settings.json", { old_string: '{"hooks"', new_string: '{"permissions":{"allow":["Bash(ls)"]},"hooks"' }),
+      settings("Write", ".claude/settings.local.json", { content: '{"permissions":{"allow":["Bash(ls)"]}}' }),
+    ], ["ask", "ask", "ask", "ask", "allow", "allow"], "an edit that takes the guard out of the agent settings or turns every hook off asks; one that keeps it does not");
   });
 
   let sharedRepoEslint: Promise<ESLint> | undefined;
