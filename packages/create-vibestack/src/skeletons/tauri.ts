@@ -1,8 +1,11 @@
 import type { ScaffoldPlan } from "../plan.ts";
 import {
+  RUST_DENY_TOML,
+  RUST_TOOLCHAIN_TOML,
   buildRustCounterDriverRs,
   buildRustCounterLibRs,
   buildRustCounterTestRs,
+  buildRustWorkspaceCargoHeader,
 } from "./rust.ts";
 import {
   BASE_TSCONFIG,
@@ -60,27 +63,9 @@ jobs:
 `,
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
-    "Cargo.toml": `[workspace]
-members = ["crates/core/gen", "crates/core", "src-tauri"]
-resolver = "3"
-
-[workspace.lints.rust]
-unsafe_code = "forbid"
-
-[workspace.lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
-todo = "deny"
-unimplemented = "deny"
-dbg_macro = "deny"
-
-[profile.dev]
-debug = "line-tables-only"
-
-[profile.dev.package."*"]
-debug = 0
-`,
+    "rust-toolchain.toml": RUST_TOOLCHAIN_TOML,
+    "deny.toml": RUST_DENY_TOML,
+    "Cargo.toml": `${buildRustWorkspaceCargoHeader(["crates/core/gen", "crates/core", "src-tauri"])}\n`,
     "vibestack.json": json({
       defaults: { lang: "rust", runtime: plan.runtime },
       spec: {
@@ -138,10 +123,20 @@ edition = "2024"
 [lints]
 workspace = true
 
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
 [dependencies]
 ${coreName} = { path = "../crates/core" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
+`,
+    "src-tauri/build.rs": `#![forbid(unsafe_code)]
+// spec/counter/index.md, "Story: Count up"
+
+fn main() {
+    tauri_build::build();
+}
 `,
     "src-tauri/tauri.conf.json": json({
       productName: plan.projectName,
@@ -182,26 +177,39 @@ tauri = { version = "2", features = [] }
 use ${coreName}::{Counter, CounterService};
 
 #[tauri::command]
-pub fn increment_counter(amount: i64) -> Result<Counter, String> {
-    let service = CounterService::new();
+pub fn get_counter(service: tauri::State<'_, CounterService>) -> Result<Counter, String> {
+    service.state().map_err(|err| format!("{err:?}"))
+}
+
+#[tauri::command]
+pub fn increment_counter(
+    amount: i64,
+    service: tauri::State<'_, CounterService>,
+) -> Result<Counter, String> {
     service.increment(amount).map_err(|err| format!("{err:?}"))
 }
 
 #[tauri::command]
-pub fn reset_counter() -> Result<Counter, String> {
-    let service = CounterService::new();
+pub fn reset_counter(service: tauri::State<'_, CounterService>) -> Result<Counter, String> {
     service.reset().map_err(|err| format!("{err:?}"))
 }
 
-pub fn run() {
-    let _ = increment_counter(1);
+pub fn run() -> tauri::Result<()> {
+    tauri::Builder::default()
+        .manage(CounterService::new())
+        .invoke_handler(tauri::generate_handler![
+            get_counter,
+            increment_counter,
+            reset_counter
+        ])
+        .run(tauri::generate_context!())
 }
 `,
     "src-tauri/src/main.rs": `#![forbid(unsafe_code)]
 // spec/counter/index.md, "Story: Count up"
 
-fn main() {
-    ${tauriName}::run();
+fn main() -> tauri::Result<()> {
+    ${tauriName}::run()
 }
 `,
     "apps/web/package.json": reactWebPackageJson(plan),

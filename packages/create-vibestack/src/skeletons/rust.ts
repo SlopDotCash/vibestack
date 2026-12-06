@@ -7,27 +7,72 @@ export interface RustCounterFilesOptions {
   readonly displayName?: string;
 }
 
-export function buildRustCounterCargoToml(options: RustCounterFilesOptions): string {
-  return `[workspace]
-members = ["gen"]
-resolver = "3"
+export const RUST_TOOLCHAIN_TOML = `[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]
+`;
 
-[workspace.lints.rust]
+export const RUST_DENY_TOML = `[advisories]
+yanked = "deny"
+
+[licenses]
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+`;
+
+export function buildRustLintsSection(prefix: "workspace.lints" | "lints"): string {
+  return `[${prefix}.rust]
 unsafe_code = "forbid"
 
-[workspace.lints.clippy]
+[${prefix}.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+exit = "deny"
+mem_forget = "deny"
+await_holding_lock = "deny"
+undocumented_unsafe_blocks = "deny"`;
+}
+
+export function buildRustWorkspaceCargoHeader(
+  members: readonly string[],
+  resolver: "2" | "3" = "3",
+): string {
+  const memberList = members.map((member) => JSON.stringify(member)).join(", ");
+  return `[workspace]
+members = [${memberList}]
+resolver = "${resolver}"
+
+${buildRustLintsSection("workspace.lints")}
 
 [profile.dev]
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
-debug = 0
+debug = 0`;
+}
+
+export function buildRustCounterCargoToml(options: RustCounterFilesOptions): string {
+  return `${buildRustWorkspaceCargoHeader(["gen"])}
 
 [package]
 name = "${options.packageName}"
@@ -201,6 +246,8 @@ export function scaffoldRust(plan: ScaffoldPlan): void {
       vibestackVersion: plan.vibestackVersion,
       rust: { targetDirs: ["target"] },
     }),
+    "rust-toolchain.toml": RUST_TOOLCHAIN_TOML,
+    "deny.toml": RUST_DENY_TOML,
     "Cargo.toml": buildRustCounterCargoToml({
       packageName: crateName,
       genCrateName,
@@ -243,10 +290,10 @@ fn main() {
     "tests/counter.rs": buildRustCounterTestRs(crateName),
     Dockerfile: `FROM rust:1-slim-bookworm AS builder
 WORKDIR /app
-COPY Cargo.toml ./
+COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
 COPY gen ./gen
 COPY src ./src
-RUN cargo build --release --bin ${crateName}
+RUN cargo build --release --bin ${crateName} --locked
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \\

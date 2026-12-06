@@ -353,6 +353,8 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
   if (options.rust) {
     envLines.push('      CARGO_INCREMENTAL: "0"');
     envLines.push("      CARGO_TERM_COLOR: always");
+    envLines.push("      RUSTC_WRAPPER: sccache");
+    envLines.push("      SCCACHE_DIR: ~/.cache/sccache");
   }
   if (options.python) {
     const pycache = options.python.dir === "."
@@ -372,7 +374,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
     specKeyPatterns.push("pnpm-lock.yaml", ".nvmrc");
   }
   if (options.rust) {
-    specKeyPatterns.push("**/Cargo.lock", "**/Cargo.toml");
+    specKeyPatterns.push("**/Cargo.lock", "**/Cargo.toml", "**/rust-toolchain.toml");
   }
   if (options.python) {
     specKeyPatterns.push("**/uv.lock", "**/pyproject.toml");
@@ -429,6 +431,15 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
       `      - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt`,
+      `      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest, sccache`,
+      `      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/sccache
+          key: sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+          restore-keys: |
+            sccache-\${{ runner.os }}-\${{ runner.arch }}-`,
       `      - uses: actions/cache@v6
         with:
           path: |

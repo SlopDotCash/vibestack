@@ -45,19 +45,19 @@ catalog:
   "@tanstack/react-query": 5.104.5
   "@tanstack/react-router": 1.170.46
   "@tanstack/router-plugin": 1.168.48
-  "@types/node": ^25.0.3
+  "@types/node": ^26.6.6
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
   better-auth: 1.7.28
   better-near-auth: ^2.0.0-rc.10
-  effect: 4.1.4
+  effect: 4.1.1
   every-plugin: 3.0.0-rc.20
   everything-dev: ${EVERYTHING_DEV_RELEASE}
   react: 19.3.1
   react-dom: 19.3.1
   sonner: 2.0.8
-  typescript: 7.0.2
-  vitest: ^4.1.8
+  typescript: ^6.0.3
+  vitest: 5.1.0
   zod: 4.6.7
 `;
 
@@ -112,14 +112,14 @@ pure def inRange(c: Counter): bool = c.count >= 0 and c.count <= maxCount
 `;
 }
 
-function buildBosApp(projectName: string): string {
-  return `import { App, API, UI } from "everything-dev/descriptor";
+function storyCitation(area: string): string {
+  return `// spec/${area}/index.md, "Story: Manage the counter"`;
+}
 
-/**
- * The authored app descriptor. \`bos\` canonicalizes it to JSON; dev-only
- * overrides live in bos.dev.ts. Set account/domain/extends to your own
- * runtime before publishing.
- */
+function buildBosApp(projectName: string, area: string): string {
+  return `${storyCitation(area)}
+import { App, API, UI } from "everything-dev/descriptor";
+
 export default App({
   name: ${JSON.stringify(projectName)},
   account: "dev.everything.near",
@@ -135,8 +135,9 @@ export default App({
 `;
 }
 
-function buildApiContract(): string {
-  return `import "@orpc/openapi/extensions/route";
+function buildApiContract(area: string): string {
+  return `${storyCitation(area)}
+import "@orpc/openapi/extensions/route";
 import { oc } from "@orpc/contract";
 import { BAD_REQUEST } from "every-plugin/errors";
 import { z } from "zod";
@@ -166,8 +167,9 @@ export type ContractType = typeof contract;
 `;
 }
 
-function buildApiIndex(): string {
-  return `import { PGlite } from "@electric-sql/pglite";
+function buildApiIndex(area: string): string {
+  return `${storyCitation(area)}
+import { PGlite } from "@electric-sql/pglite";
 import { Effect, Layer } from "effect";
 import { createPlugin } from "every-plugin";
 import { z } from "zod";
@@ -224,8 +226,9 @@ export default createPlugin({
 `;
 }
 
-function buildApiService(): string {
-  return `import { ORPCError } from "@orpc/server";
+function buildApiService(area: string): string {
+  return `${storyCitation(area)}
+import { ORPCError } from "@orpc/server";
 import { PGlite } from "@electric-sql/pglite";
 import { Context, Effect } from "effect";
 import * as machine from "../gen/counter.ts";
@@ -344,8 +347,9 @@ describe("Counter plugin", () => {
 `;
 }
 
-function buildDriver(): string {
-  return `import { PGlite } from "@electric-sql/pglite";
+function buildDriver(area: string): string {
+  return `${storyCitation(area)}
+import { PGlite } from "@electric-sql/pglite";
 import { Effect, Layer } from "effect";
 import { effectDriver } from "vibestack/testing";
 import type { Options } from "../../gen/counter.conformance.ts";
@@ -390,8 +394,10 @@ export const options: Options<Counter | null> = { keys: ["counter"], view: (c) =
 `;
 }
 
-function buildUiApp(): string {
-  return `import type { ApiConnectionErrorCopy } from "everything-dev/ui/api";
+function buildUiApp(area: string): string {
+  return `${storyCitation(area)}
+import type { ClientRuntimeConfig, ClientRuntimeInfo } from "everything-dev/types";
+import type { ApiConnectionErrorCopy } from "everything-dev/ui/api";
 import {
   buildPublishedAccountHref,
   buildPublishedGatewayHref,
@@ -406,7 +412,7 @@ import type {
 import type { ApiClient } from "./lib/api";
 import type { AuthClient, SessionData } from "./lib/auth";
 
-type RuntimeConfigInput = Partial<import("everything-dev/types").ClientRuntimeConfig> | undefined;
+type RuntimeConfigInput = Partial<ClientRuntimeConfig> | undefined;
 
 function readRuntimeConfig(config?: RuntimeConfigInput) {
   if (config) return config;
@@ -471,7 +477,7 @@ export {
   getRuntimeConfig,
 };
 
-export type { ClientRuntimeConfig, ClientRuntimeInfo } from "everything-dev/types";
+export type { ClientRuntimeConfig, ClientRuntimeInfo };
 export type {
   HeadData,
   HeadLink,
@@ -494,8 +500,9 @@ export interface CreateRouterOptions
 `;
 }
 
-function buildUiRouter(): string {
-  return `import { QueryClient } from "@tanstack/react-query";
+function buildUiRouter(area: string): string {
+  return `${storyCitation(area)}
+import { QueryClient } from "@tanstack/react-query";
 import { createRouter as createCoreRouter } from "everything-dev/ui/router-client";
 import type { ApiClient, CreateRouterOptions, SessionData } from "./app";
 import { routeTree } from "./routeTree.gen";
@@ -537,8 +544,9 @@ declare module "@tanstack/react-router" {
 `;
 }
 
-function buildUiApiLib(): string {
-  return `import type { ContractRouterClient } from "@orpc/contract";
+function buildUiApiLib(area: string): string {
+  return `${storyCitation(area)}
+import type { ContractRouterClient } from "@orpc/contract";
 import {
   createApiClient as createFrameworkApiClient,
   useApiClient as useFrameworkApiClient,
@@ -555,8 +563,9 @@ export const useOrpc = useFrameworkUseOrpc<ApiContract>;
 `;
 }
 
-function buildUiAuthLib(): string {
-  return `export type {
+function buildUiAuthLib(area: string): string {
+  return `${storyCitation(area)}
+export type {
   AuthClient,
   AuthContext,
   CreateAuthClientOptions,
@@ -582,8 +591,9 @@ export type * from "./auth-types.gen";
 `;
 }
 
-function buildUiRootRoute(): string {
-  return `import {
+function buildUiRootRoute(area: string): string {
+  return `${storyCitation(area)}
+import {
   createRootRouteWithContext,
   HeadContent,
   Outlet,
@@ -611,8 +621,9 @@ function RootComponent() {
 `;
 }
 
-function buildUiButton(): string {
-  return `import type { ButtonHTMLAttributes } from "react";
+function buildUiButton(area: string): string {
+  return `${storyCitation(area)}
+import type { ButtonHTMLAttributes } from "react";
 
 export function Button({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
@@ -626,13 +637,15 @@ export function Button({ className = "", ...props }: ButtonHTMLAttributes<HTMLBu
 `;
 }
 
-function buildUiExpose(): string {
-  return `export { Button } from "./ui/button";
+function buildUiExpose(area: string): string {
+  return `${storyCitation(area)}
+export { Button } from "./ui/button";
 `;
 }
 
-function buildUiPublicLayout(): string {
-  return `import { createFileRoute, Outlet } from "@tanstack/react-router";
+function buildUiPublicLayout(area: string): string {
+  return `${storyCitation(area)}
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_public")({
   component: PublicLayout,
@@ -644,8 +657,9 @@ function PublicLayout() {
 `;
 }
 
-function buildUiCounterRoute(): string {
-  return `import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+function buildUiCounterRoute(area: string): string {
+  return `${storyCitation(area)}
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useApiClient } from "@/app";
 import { Button } from "@/components/expose";
@@ -753,15 +767,31 @@ function buildApiFiles(area: string): Record<string, string> {
       },
     }),
     "api/tsconfig.json": buildNodeTsconfig(["src", "test", "gen"]),
-    "api/src/contract.ts": buildApiContract(),
-    "api/src/index.ts": buildApiIndex(),
-    "api/src/service.ts": buildApiService(),
+    "api/src/contract.ts": buildApiContract(area),
+    "api/src/index.ts": buildApiIndex(area),
+    "api/src/service.ts": buildApiService(area),
     "api/test/app.test.ts": buildApiTest(area),
-    [`api/test/drivers/${area}.ts`]: buildDriver(),
+    [`api/test/drivers/${area}.ts`]: buildDriver(area),
   };
 }
 
-function buildUiFiles(): Record<string, string> {
+function buildUiTest(area: string): string {
+  return `${storyCitation(area)}
+import { describe, expect, it } from "vitest";
+import { apiConnectionError, appLocale, getAccount, getAppName } from "../src/app.ts";
+
+describe("UI runtime helpers", () => {
+  it("resolves defaults and error copy for the counter app", () => {
+    expect(appLocale.defaultLocale).toBe("en");
+    expect(getAccount(undefined)).toBe("every.near");
+    expect(getAppName({ account: "counter.near", runtime: { title: "Counter" } as never })).toBe("Counter");
+    expect(apiConnectionError().title).toBe("Can't reach the API");
+  });
+});
+`;
+}
+
+function buildUiFiles(area: string): Record<string, string> {
   return {
     "ui/package.json": json({
       name: "ui",
@@ -817,7 +847,7 @@ function buildUiFiles(): Record<string, string> {
       },
     }),
     "ui/tsconfig.json": json({
-      include: ["src/**/*.ts", "src/**/*.tsx"],
+      include: ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"],
       exclude: ["node_modules", "dist"],
       compilerOptions: {
         target: "ES2022",
@@ -844,15 +874,16 @@ function buildUiFiles(): Record<string, string> {
 `,
     "ui/src/styles.css": '@import "tailwindcss";\n',
     "ui/public/.gitkeep": "",
-    "ui/src/components/ui/button.tsx": buildUiButton(),
-    "ui/src/components/expose.ts": buildUiExpose(),
-    "ui/src/app.ts": buildUiApp(),
-    "ui/src/router.tsx": buildUiRouter(),
-    "ui/src/lib/api.ts": buildUiApiLib(),
-    "ui/src/lib/auth.ts": buildUiAuthLib(),
-    "ui/src/routes/__root.tsx": buildUiRootRoute(),
-    "ui/src/routes/_public.tsx": buildUiPublicLayout(),
-    "ui/src/routes/_public/counter.tsx": buildUiCounterRoute(),
+    "ui/src/components/ui/button.tsx": buildUiButton(area),
+    "ui/src/components/expose.ts": buildUiExpose(area),
+    "ui/src/app.ts": buildUiApp(area),
+    "ui/src/router.tsx": buildUiRouter(area),
+    "ui/src/lib/api.ts": buildUiApiLib(area),
+    "ui/src/lib/auth.ts": buildUiAuthLib(area),
+    "ui/src/routes/__root.tsx": buildUiRootRoute(area),
+    "ui/src/routes/_public.tsx": buildUiPublicLayout(area),
+    "ui/src/routes/_public/counter.tsx": buildUiCounterRoute(area),
+    "ui/test/app.test.ts": buildUiTest(area),
   };
 }
 
@@ -919,7 +950,7 @@ dist/
     ".github/workflows/check.yml": baseCheckWorkflow({
       node: true,
       ignoreScripts: true,
-      extraSpecCachePaths: ["api/.spec-cache"],
+      extraSpecCachePaths: ["api/.spec-cache", "ui/.spec-cache"],
     }),
     ".env": `BETTER_AUTH_SECRET=dev-only-replace-before-deploy
 API_DATABASE_URL=
@@ -936,7 +967,8 @@ COUNTER_DATABASE_URL=
       version: "0.1.0",
       private: true,
       type: "module",
-      packageManager: "pnpm@12.16.1",
+      engines: { node: ">=26" },
+      packageManager: "pnpm@10.24.0",
       scripts: {
         dev: "spec gen && bos dev",
         build: "spec gen && bos build",
@@ -948,9 +980,9 @@ COUNTER_DATABASE_URL=
         accept: "spec accept",
         new: "spec new",
         studio: "spec studio --open",
-        lint: "eslint .",
+        lint: "spec gen && bos types gen && eslint .",
         typecheck:
-          "spec gen && bos build --dry-run && tsc --noEmit && pnpm --dir api run typecheck && pnpm --dir ui run typecheck",
+          "spec gen && bos types gen && bos build --dry-run && tsc --noEmit && pnpm --dir api run typecheck && pnpm --dir ui run typecheck",
         postinstall: "vibestack link",
       },
       dependencies: {
@@ -968,12 +1000,18 @@ COUNTER_DATABASE_URL=
       },
     }),
     "pnpm-workspace.yaml": EVERYTHING_DEV_CATALOG,
-    "eslint.config.js": TS_ESLINT_CONFIG_JS.replace(
+    "eslint.config.js": `${TS_ESLINT_CONFIG_JS.replace(
+      "export default vibestackConfig({",
+      "export default [\n  { ignores: [\"ui/src/**/*.gen.ts\"] },\n  ...vibestackConfig({",
+    ).replace(
       "plugins: { js, tseslint },",
       'plugins: { js, tseslint },\n  own: ["api/**", "ui/**"],',
-    ),
+    ).replace(
+      "});",
+      "}),\n];",
+    )}`,
     "tsconfig.json": buildNodeTsconfig(["bos.app.ts"]),
-    "bos.app.ts": buildBosApp(plan.projectName),
+    "bos.app.ts": buildBosApp(plan.projectName, area),
     "vibestack.json": json({
       mode: "typescript",
       stages: { types: "tsc", tests: "vitest", explore: "skip" },
@@ -984,6 +1022,12 @@ COUNTER_DATABASE_URL=
             lang: "ts",
             runtime: "effect",
             faces: { effect: true, react: false },
+          },
+          ui: {
+            dir: "ui",
+            lang: "ts",
+            runtime: "effect",
+            faces: { effect: false, react: true },
           },
         },
       },
@@ -996,7 +1040,7 @@ numbers, one counter per ${plan.projectName}. The stories and rules live in
 `,
     [`spec/${area}/index.md`]: buildCounterSpec(plan.projectName),
     ...buildApiFiles(area),
-    ...buildUiFiles(),
+    ...buildUiFiles(area),
     "README.md": buildReadme(plan.projectName),
   });
 }

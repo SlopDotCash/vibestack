@@ -1,4 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
+import { RUST_TOOLCHAIN_TOML } from "./rust.ts";
 import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, toPascal, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
 
 const EVM_VAULT_SPEC_MD = `# Vault
@@ -46,6 +47,7 @@ pure def alwaysWithinU256(v: Vault): bool = isU256(v.total)
 
 const ANVIL_DRIVER_TYPES_AND_BOOTSTRAP = `// spec/vault/index.md, "Story: Deposit and withdraw"
 import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -101,17 +103,10 @@ interface LiveAnvilClient {
 }
 
 interface LiveContext {
-  readonly mode: "live";
   readonly client: LiveAnvilClient;
   readonly abi: readonly unknown[];
   readonly bytecode: \`0x\${string}\`;
 }
-
-interface OfflineContext {
-  readonly mode: "offline";
-}
-
-type DriverContext = LiveContext | OfflineContext;
 
 const DEFAULT_OWNER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" as const;
 const MAX_U256 = (1n << 256n) - 1n;
@@ -120,9 +115,8 @@ const DRIVER_DIR = path.dirname(fileURLToPath(import.meta.url));
 `;
 
 const ANVIL_DRIVER_RUNTIME = `let anvilChild: ChildProcess | undefined;
-let contextPromise: Promise<DriverContext> | undefined;
+let contextPromise: Promise<LiveContext> | undefined;
 let snapshotId: \`0x\${string}\` | undefined;
-const offlineEntities = new Map<string, VaultState>();
 const liveContracts = new Map<string, \`0x\${string}\`>();
 
 function stopAnvil(): void {
@@ -191,30 +185,19 @@ function loadCompiledArtifact(): { readonly abi: readonly unknown[]; readonly by
   return { abi: raw.abi, bytecode };
 }
 
-function initDriverContext(): Promise<DriverContext> {
+function initDriverContext(): Promise<LiveContext> {
   if (contextPromise) return contextPromise;
-  contextPromise = (async (): Promise<DriverContext> => {
+  contextPromise = (async (): Promise<LiveContext> => {
     const explicitRpc = process.env.ANVIL_RPC_URL?.trim();
     const artifact = loadCompiledArtifact();
-    if (explicitRpc && !artifact) {
-      throw new Error(\`ANVIL_RPC_URL is set, but compiled artifact is missing at \${ARTIFACT_PATH}. Run \`forge build\` first.\`);
+    if (!artifact) {
+      throw new Error(\`Compiled Foundry artifact is missing at \${ARTIFACT_PATH}. Run \\\`pnpm run contracts:build\\\` first.\`);
     }
     const anvilBin = explicitRpc ? undefined : findAnvilBinary();
-    if (!explicitRpc && (!artifact || !anvilBin)) {
-      process.stderr.write("[vault.driver] offline fallback (anvil or compiled artifact unavailable)\\n");
-      return { mode: "offline" };
+    if (!explicitRpc && !anvilBin) {
+      throw new Error("anvil binary not found on PATH or ~/.foundry/bin. Install Foundry or set ANVIL_RPC_URL.");
     }
-    let viemMod: typeof import("viem");
-    let chainsMod: typeof import("viem/chains");
-    try {
-      [viemMod, chainsMod] = await Promise.all([import("viem"), import("viem/chains")]);
-    } catch (error) {
-      if (explicitRpc) {
-        throw new Error(\`ANVIL_RPC_URL is set, but viem could not be loaded: \${String(error)}\`);
-      }
-      process.stderr.write("[vault.driver] offline fallback (viem unavailable)\\n");
-      return { mode: "offline" };
-    }
+    const [viemMod, chainsMod] = await Promise.all([import("viem"), import("viem/chains")]);
 
     let rpcUrl = explicitRpc;
     if (!rpcUrl && anvilBin) {
@@ -232,22 +215,9 @@ function initDriverContext(): Promise<DriverContext> {
       transport: viemMod.http(rpcUrl!),
     }).extend(viemMod.publicActions).extend(viemMod.walletActions) as unknown as LiveAnvilClient;
 
-    return { mode: "live", client, abi: artifact!.abi, bytecode: artifact!.bytecode };
+    return { client, abi: artifact.abi, bytecode: artifact.bytecode };
   })();
   return contextPromise;
-}
-
-function initialState(): VaultState {
-  return { total: "0", owner: DEFAULT_OWNER };
-}
-
-function offlineEntity(key: string): VaultState {
-  let state = offlineEntities.get(key);
-  if (!state) {
-    state = initialState();
-    offlineEntities.set(key, state);
-  }
-  return state;
 }
 
 function parseAmount(raw: unknown): bigint | undefined {
@@ -263,7 +233,11 @@ function asAddress(raw: unknown): \`0x\${string}\` {
   if (typeof raw === "string" && /^0x[0-9a-fA-F]{40}$/.test(raw)) {
     return raw as \`0x\${string}\`;
   }
-  return DEFAULT_OWNER;
+  if (typeof raw === "string" && raw.length > 0) {
+    const digest = createHash("sha256").update(\`role:\${raw}\`).digest("hex").slice(0, 40);
+    return \`0x\${digest}\`;
+  }
+  return "0x0000000000000000000000000000000000000001";
 }
 
 async function ensureLiveContract(ctx: LiveContext, key: string): Promise<\`0x\${string}\`> {
@@ -333,49 +307,13 @@ async function handleLive(ctx: LiveContext, cmd: WireRequest): Promise<Record<st
   }
 }
 
-function handleOffline(cmd: WireRequest): Record<string, unknown> {
-  if (Object.keys(cmd).length === 0 || cmd.reset === true || cmd.op === "init" || cmd.op === "reset") {
-    offlineEntities.clear();
-    const first = cmd.keys?.[0] ?? "default";
-    return { state: offlineEntity(first) };
-  }
-  const key = typeof cmd.key === "string" ? cmd.key : "default";
-  const current = offlineEntity(key);
-  if ("raw" in cmd) {
-    return { state: current, outcome: "refused" };
-  }
-  if ("event" in cmd && cmd.event && typeof cmd.event === "object") {
-    const amount = parseAmount(cmd.event.amount);
-    const total = BigInt(current.total);
-    if (cmd.event.type === "deposit" && amount !== undefined && amount > 0n && total + amount <= MAX_U256) {
-      const next: VaultState = { ...current, total: (total + amount).toString() };
-      offlineEntities.set(key, next);
-      return { state: next, outcome: "accepted" };
-    }
-    if (
-      cmd.event.type === "withdraw"
-      && typeof cmd.by === "string"
-      && cmd.by === current.owner
-      && amount !== undefined
-      && amount > 0n
-      && amount <= total
-    ) {
-      const next: VaultState = { ...current, total: (total - amount).toString() };
-      offlineEntities.set(key, next);
-      return { state: next, outcome: "accepted" };
-    }
-    return { state: current, outcome: "refused" };
-  }
-  return { state: current, outcome: "refused" };
-}
-
 async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undefined> {
   if (cmd.op === "close" || cmd.close === true) {
     stopAnvil();
     return undefined;
   }
   const ctx = await initDriverContext();
-  return ctx.mode === "live" ? handleLive(ctx, cmd) : handleOffline(cmd);
+  return handleLive(ctx, cmd);
 }
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -401,10 +339,23 @@ script = "script"
 out = "out"
 libs = ["lib"]
 solc_version = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+extra_output_files = ["abi"]
+deny_warnings = true
 fs_permissions = [
   { access = "read", path = "./test/counterexamples" },
   { access = "read", path = "./out" },
 ]
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 256
+depth = 32
+fail_on_revert = false
 `,
     "contracts/remappings.txt": "forge-std/=lib/forge-std/src/\n",
     "contracts/script/Deploy.s.sol": `// SPDX-License-Identifier: MIT
@@ -482,15 +433,38 @@ contract ${contractName} is IVault {
 // spec/vault/index.md, "Story: Deposit and withdraw"
 pragma solidity ^0.8.28;
 
+import {IVault} from "../src/gen/IVault.sol";
 import {${contractName}} from "../src/${contractName}.sol";
+import {VaultConformanceBase} from "./gen/VaultConformanceBase.t.sol";
 
-contract ${contractName}Test {
+contract ${contractName}Test is VaultConformanceBase {
+    address internal constant DEFAULT_OWNER = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
+
+    function deployTarget() internal override returns (IVault) {
+        return new ${contractName}(DEFAULT_OWNER);
+    }
+
+    function encodeSender(string memory role) internal pure override returns (address) {
+        bytes32 roleHash = keccak256(bytes(role));
+        if (roleHash == keccak256(bytes("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266")) || roleHash == keccak256(bytes("owner"))) {
+            return DEFAULT_OWNER;
+        }
+        return address(uint160(uint256(roleHash)));
+    }
+
     function test_depositAndWithdraw() public {
-        ${contractName} vault = new ${contractName}(address(this));
-        vault.deposit(10);
-        assert(vault.stateSnapshot().total == 10);
-        vault.withdraw(4);
-        assert(vault.stateSnapshot().total == 6);
+        vm.prank(DEFAULT_OWNER);
+        target.deposit(10);
+        assertEq(target.stateSnapshot().total, 10);
+
+        address attacker = encodeSender("attacker");
+        vm.prank(attacker);
+        vm.expectRevert(abi.encodeWithSelector(IVault.CanWithdraw.selector, 4, attacker));
+        target.withdraw(4);
+
+        vm.prank(DEFAULT_OWNER);
+        target.withdraw(4);
+        assertEq(target.stateSnapshot().total, 6);
     }
 }
 `,
@@ -514,6 +488,7 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
       extraSpecCachePaths: ["contracts/.spec-cache", "contracts/cache", "apps/*/.spec-cache"],
     }),
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
+    ...(hasRevm ? { "rust-toolchain.toml": RUST_TOOLCHAIN_TOML } : {}),
     "tsconfig.json": BASE_TSCONFIG,
     "vibestack.json": json({
       defaults: { lang: "solidity", runtime: plan.runtime },
