@@ -7049,7 +7049,7 @@ function eachCheck() {
     fs.renameSync(linted(TS_ESLINT_CONFIG_JS.replace("export default vibestackConfig({", "export default [...vibestackConfig({").replace("});", '}), { rules: { "no-console": "off" } }];')), hidden);
     const unbuilt = linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["**/build/"],`), true, { ".gitignore": "node_modules/\nbuild/\n", "packages/kit/build/out.js": "export const out = 1;\n" });
     const nest = { "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n  - packages/kit/sub\n", "packages/kit/sub/package.json": '{"name":"@repo/sub"}\n', "packages/kit/sub/src/s.ts": "export const s = 1;\n" };
-    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened, partly, unconfigured, vibeOnly, buildOutput, elsewhere, everything, ignoredParent, unbuiltOutput, nested, nestedIgnored] = await Promise.all([
+    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened, partly, unconfigured, vibeOnly, buildOutput, elsewhere, everything, ignoredParent, unbuiltOutput, nested, nestedIgnored, perPackage] = await Promise.all([
       checkLint(project), checkLint(path.join(project, "template")), checkLint(created), checkLint(linted(TS_ESLINT_CONFIG_JS)), checkLint(linted(TS_ESLINT_CONFIG_JS, false)),
       checkLint(linted('export default [{ files: ["**/*.ts"], rules: { "no-console": "error" } }];\n')),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["apps/app/src/"],`))),
@@ -7066,7 +7066,19 @@ function eachCheck() {
       checkLint(unbuilt),
       checkLint(linted(TS_ESLINT_CONFIG_JS, true, nest)),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["packages/kit/sub/"],`), true, nest)),
+      checkLint(linted(TS_ESLINT_CONFIG_JS, true, { "packages/kit/eslint.config.js": TS_ESLINT_CONFIG_JS })),
     ]);
+    assert.deepEqual([perPackage?.status, perPackage?.detail.endsWith(': add "**" to vibestackConfig\'s own option in packages/kit/eslint.config.js, which names the project\'s own code (only the user may loosen the lint)')], ["fail", true],
+      `a package's own config whose own option leaves its code out is told to add a glob read from its own directory, as ESLint reads it: ${perPackage?.detail}`);
+    if (process.platform !== "win32") {
+      const unwritable = scratch({});
+      fs.chmodSync(unwritable, 0o555);
+      const doctorModule = pathToFileURL(path.join(project, "packages/vibestack/src/doctor.ts")).href;
+      const judged = spawnSync(process.execPath, ["--input-type=module", "-e", `const { checkLint } = await import(${JSON.stringify(doctorModule)}); process.stdout.write(JSON.stringify(await checkLint(${JSON.stringify(hidden)})));`], { encoding: "utf8", env: { ...process.env, TMPDIR: unwritable } });
+      fs.chmodSync(unwritable, 0o755);
+      assert.equal(judged.status, 0, judged.stderr);
+      assert.match(JSON.parse(judged.stdout).detail, /^eslint\.config\.js lints apps\/app\/src\/main\.ts, packages\/kit\/src\/index\.ts with no-console off: /, "a project its parent repository ignores is still judged where the temporary directory cannot be written");
+    }
     assert.deepEqual([repository, template, fresh, skeleton].map((check) => check?.status), ["ok", "ok", "ok", "ok"], JSON.stringify([repository, template, fresh, skeleton]));
     assert.equal(uninstalled, undefined, "a project without ESLint installed is not judged");
     const advice = 'apply vibestackConfig from vibestack/eslint to all of the project\'s own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at "error" (only the user may loosen the lint)';

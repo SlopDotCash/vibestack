@@ -738,9 +738,12 @@ function unignoredUnder(root: string, dirs: string[]): string[] | undefined {
   } catch (error) {
     own = (error as { status?: unknown }).status === 1;
   }
-  const scratch = own ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-lint-files-"));
+  let scratch: string | undefined;
   try {
-    if (scratch) git(["init", "-q", "--bare", scratch]);
+    if (!own) {
+      scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-lint-files-"));
+      git(["init", "-q", "--bare", scratch]);
+    }
     const where = scratch ? ["--git-dir", scratch, "--work-tree", root, "-C", root] : ["-C", root];
     return git([...where, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...dirs]).split("\0").filter(Boolean);
   } catch {
@@ -833,7 +836,7 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
   const groups = new Map<string, { say: (list: string, many: boolean) => string; files: string[] }>();
   const add = (key: string, say: (list: string, many: boolean) => string, rel: string) => { const group = groups.get(key) ?? { say, files: [] }; group.files.push(rel); groups.set(key, group); };
   const realRoot = canonicalDir(root);
-  const outside = new Set<string>();
+  const outside = new Map<string, Set<string>>();
   for (const probe of probes) {
     const rel = path.relative(root, probe.file).split(path.sep).join("/");
     if (probe.config && path.relative(realRoot, canonicalDir(probe.config)).startsWith("..")) {
@@ -855,12 +858,14 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
     const summary = [...byState].map(([state, names]) => `${names.join(", ")} ${state}`).join(" and ");
     const unset = byState.size === 1 ? byState.get("not set") : undefined;
     if (unset && OWN_CODE_RULES.every((rule) => unset.includes(rule)) && probe.config && /\bvibestackConfig\b/.test(readOptional(probe.config) ?? "")) {
-      outside.add(`"${memberOf.get(probe.file) ?? path.posix.dirname(rel)}/**"`);
+      const base = path.relative(root, path.dirname(probe.config)).split(path.sep).join("/");
+      const inner = path.posix.relative(base, memberOf.get(probe.file) ?? path.posix.dirname(rel));
+      outside.set(where, (outside.get(where) ?? new Set()).add(`"${inner === "" || inner.startsWith("..") ? "" : `${inner}/`}**"`));
       add(`own ${where}`, (list, many) => `${where} applies vibestackConfig but its own option leaves out ${list}, so its rules for the project's own code never reach ${many ? "them" : "it"}`, rel);
     } else if (summary) add(`rules ${where} ${summary}`, (list) => `${where} lints ${list} with ${summary}`, rel);
   }
   const problems = [...groups.values()].map(({ say, files: named }) => say(named.length > 3 ? `${named.slice(0, 3).join(", ")} and ${named.length - 3} more files` : named.join(", "), named.length > 1));
-  const widen = `add ${[...outside].join(", ")} to vibestackConfig's own option`;
+  const widen = [...outside].map(([where, globs]) => `add ${[...globs].join(", ")} to vibestackConfig's own option${where.includes("/") ? ` in ${where}` : ""}`).join(", and ");
   const remedy = outside.size === 0 ? advice : [...groups.keys()].every((key) => key.startsWith("own ")) ? `${widen}, which names the project's own code (only the user may loosen the lint)` : `${widen}, and ${advice}`;
   return problems.length
     ? { name: "lint", status: "fail", detail: `${problems.join("; ")}: ${remedy}` }
