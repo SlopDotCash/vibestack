@@ -1623,7 +1623,6 @@ function scriptVerdicts({ scripts, dir }: Segment): Verdict[] {
       if (hookFile(file)) return [{ kind: "ask", reason: HOOK_REASON }];
       if (isEslintConfig(file)) return [{ kind: "ask", reason: LINT_SHELL_REASON }];
       if (ownedReason(file) || EVIDENCE.test(file) || (deletes && removesTest(file))) return [{ kind: "ask", reason: SCRIPT_REASON }];
-      if (isEslintConfig(file)) return [{ kind: "ask", reason: LINT_SHELL_REASON }];
       if (!/[*?[{]/.test(text) && isNewDocument(file)) return [{ kind: "ask", reason: DOCUMENT_REASON }];
       return [];
     });
