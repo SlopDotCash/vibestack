@@ -8685,7 +8685,7 @@ await win.close();
       `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((x) => \`?\${x}\`).join(",")})\`);`,
       `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map(() => "?").join(id)})\`);`,
     ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
-      "2 SQL built by interpolation runs what the value says, and SET takes no bindings: run select set_config('name', $1, true) with the value as a binding (false in place of true for a session setting).",
+      "2 SQL built by interpolation runs what the value says: in Postgres SET takes no bindings, so run select set_config('name', $1, true) with the value as a binding (false in place of true for a session setting); in MySQL write SET name = ? and pass the value as a binding.",
       "3 SQL built by interpolation runs what the value says, and this statement takes no bindings: quote the value with the driver's escapeLiteral, or format('%L', $1) in Postgres, and splice what that returns in place of the quotes.",
       "5 SQL built by interpolation runs what the value says, and PRAGMA takes no bindings: splice a number or a value from a fixed list of literals, or read it as a table-valued function, select * from pragma_table_info(?), which takes one.",
       "6 SQL built by interpolation runs what the value says: write placeholders (? or $1) and pass the values as bindings.",
@@ -8962,6 +8962,162 @@ await win.close();
       "export const h = () => [c, log];",
     ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/console").map((m) => m.line), [2, 3, 4, 5, 6, 7, 8], "the console reached through the global object kept in a const, destructured, cast or nested, and node:console, fail the lint; a type of the console does not");
     assert.deepEqual((await eslint.lintText(`import { vi } from "vitest";\nvi.spyOn(console, "error").mockImplementation(() => undefined);\n`, { filePath: path.join(project, "template/apps/app/test/app.browser.test.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/console"), [], "a test may silence or watch the console with a spy");
+  });
+
+  test("the lint judges what is written: a VibeLang loop's binding, a spread of a union, a read a check or a type parameter covers, a placeholder carrying its comma, a module's interface and a constant imported from a .vibe module pass; a secret in JSON.stringify spoken, a Redacted default, a frame window under another name or behind a fallback \"*\", a driver's escapeLiteral imported by name, MySQL's SET and a stub's class are judged as their plain forms", async () => {
+    const eslint = await getRepoEslint();
+    const found = async (file: string, lines: string[], rule = "code/hazards") => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => m.fatal || m.ruleId === rule).map((m) => `${m.line} ${m.fatal ? `fatal ${m.message}` : m.message}`);
+    const lines = (messages: string[], pattern: RegExp) => messages.filter((m) => pattern.test(m) || / fatal /.test(m)).map((m) => Number(m.split(" ")[0]));
+    const definite = /on a declaration claims it is assigned/;
+    assert.deepEqual(lines(await found("template/apps/app/src/loops.vibe", [
+      'import { Fiber, Stream } from "effect"',
+      "export effect function total(stream: Stream.Stream<number>) {",
+      "  let sum = 0",
+      "  for try (const n of stream) {",
+      "    sum += n",
+      "  }",
+      "  return sum",
+      "}",
+      "export effect function fan(fibers: Fiber.Fiber<number>[]) {",
+      "  for concurrent (const fiber of fibers) {",
+      "    try Fiber.join(fiber)",
+      "  }",
+      "}",
+    ]), definite), [], "a VibeLang for try or for concurrent loop's binding has no ! written");
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", ["export let z!: number;", "export class A { y!: string; [`k`]!: number; }", "for (const k of [1]) void k;"]), definite), [1, 2, 2], "a ! written on a declaration or a field still fails the lint");
+    const hides = /hides that the object has no/;
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      "interface Base { id: string; t: number }",
+      'export type Event = (Base & { type: "joined"; member: string; age: number | null }) | (Base & { type: "epoch"; week: number });',
+      'export type EventInput = Event extends infer E ? (E extends Event ? Omit<E, "id"> : never) : never;',
+      "export const emit = (queue: Event[], e: EventInput) => { queue.push({ id: `x${queue.length}`, ...e } as Event); };",
+      'export const short = (queue: Event[], e: { t: number; type: "joined"; member: string } | { t: number; type: "epoch" }) => { queue.push({ id: "x", ...e } as Event); };',
+    ])).filter((m) => hides.test(m)).map((m) => m.split(" ")[0]), ["5"], "a spread of a union each of whose members has its own variant's fields hides nothing, and one a member of which lacks a field still fails the lint");
+    const unchecked = /claims the value is there without checking/;
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      "export function createCache<K, V>() {",
+      "  const items = new Map<K, V>();",
+      "  return (key: K): V | undefined => { if (!items.has(key)) return undefined; const value = items.get(key) as V; items.set(key, value); return value; };",
+      "}",
+      "interface Page { look(): string }",
+      "export async function run(open: () => Promise<Page>, end: (look: () => string) => Promise<void>) {",
+      "  let page: Page | undefined;",
+      "  try { page = await open(); } finally { if (page !== undefined) { await end(() => (page as Page).look()); } }",
+      "}",
+      "export const read = (m: Map<string, number>, k: string) => m.has(k) ? m.get(k) as number : 0;",
+    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false"],
+      "a cast to a type parameter that may itself hold undefined passes; one in a callback whose check sits around it is told to copy the checked value into a const; a concrete Map read after has still fails the lint");
+    const injected = /SQL built by interpolation/;
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      "interface Tx { query(sql: string, values: unknown[]): Promise<unknown[]> }",
+      "export const insertRow = (tx: Tx, key: string, stored: string, extra: [string, unknown][]) => tx.query(`INSERT INTO machine_rows (key, state, revision) VALUES ($1, $2::jsonb, 1${extra.map((_, index) => `, $${index + 3}`).join(\"\")}) RETURNING revision`, [key, stored, ...extra.map(([, value]) => value)]);",
+      "export const tail = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES (${xs.map((_, i) => `$${i + 2}, `).join(\"\")}$1)`, xs);",
+      "export const marks = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES ($1${xs.map(() => \", ?\").join(\"\")})`, xs);",
+      "export const spliced = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES ($1${xs.map((v) => `, ${v}`).join(\"\")})`, xs);",
+      "export const both = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES ($1${xs.map((_, i) => `, $${i + 2}, `).join(\"\")})`, xs);",
+    ]), injected), [5, 6], "a placeholder list item that carries the comma before or after it passes; a value spliced with a comma, or commas on both sides, still fails the lint");
+    assert.deepEqual(lines(await found("template/apps/app/src/pragma.vibe", [
+      "module node {",
+      '  import { DatabaseSync } from "node:sqlite"',
+      "  export interface SqliteMigration {",
+      "    readonly revision: number",
+      "    readonly sql: string",
+      "  }",
+      "  export interface Named { readonly name: string }",
+      "  export function applySqliteVersion(database: DatabaseSync, migration: SqliteMigration, named: Named): void {",
+      "    database.exec(migration.sql)",
+      '    database.exec("PRAGMA user_version = " + migration.revision)',
+      '    database.exec("PRAGMA user_version = " + named.name)',
+      "  }",
+      "}",
+      "import { applySqliteVersion } from node",
+      "export { applySqliteVersion }",
+    ]), injected), [11], "a field typed number in an interface a VibeLang module block declares is a number; one typed string is not");
+    const vibeRoot = scratch({
+      "package.json": JSON.stringify({ name: "vibe-import-probe", type: "module" }),
+      "apps/app/package.json": JSON.stringify({ name: "@probe/app", type: "module" }),
+      "apps/app/src/segments.vibe": 'export const SEGMENT_TABLE = "message_content_segments"\nexport let MOVING_TABLE = "moving"\n',
+    });
+    const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig }] = await Promise.all([import("eslint"), import("@eslint/js"), import("typescript-eslint"), import("vibelang/eslint"), import("../packages/vibestack/src/eslint.ts")]);
+    const vibeLint = new ESLint({ cwd: vibeRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: vibeRoot, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: ["apps/**"] }) as never });
+    assert.deepEqual((await vibeLint.lintText([
+      'import { SEGMENT_TABLE, MOVING_TABLE } from "./segments.vibe"',
+      'import { DatabaseSync } from "node:sqlite"',
+      "export function prune(db: DatabaseSync, ids: string) {",
+      "  db.prepare(`DELETE FROM memories WHERE id IN (SELECT value FROM json_each(?1)) OR (scope = '${SEGMENT_TABLE}')`).run(ids)",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${MOVING_TABLE}'`).run()",
+      "}",
+    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [5],
+      "a string constant a VibeLang module exports passes where it is spliced, and one it exports with let does not");
+    const posted = /postMessage to "\*"/;
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      "declare const frame: Window; declare const origin: string | undefined;",
+      'export const a = (token: string) => { const parentWindow = window.parent; parentWindow.postMessage({ token }, "*"); };',
+      'export const b = (code: string) => { const { opener: popupOpener } = window; popupOpener?.postMessage({ code }, "*"); };',
+      'export const c = (token: string) => { window.parent.postMessage({ token }, document.referrer || "*"); };',
+      'export const d = (token: string) => { window.parent.postMessage({ token }, origin ?? "*"); };',
+      'export const e = (token: string) => { const host: Window = window.top ?? window; host.postMessage({ token }, "*"); };',
+      'export const f = (token: string) => { window.parent.postMessage({ token }, document.referrer || location.origin); };',
+      'export const g = (token: string) => { frame.postMessage({ token }, "*"); };',
+    ]), posted), [2, 3, 4, 5, 6], "a parent, opener or top window kept under another name or tried in turn, and \"*\" as the fallback of || or ??, fail the lint; a fallback to a named origin and a window declared elsewhere do not");
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      'import { escapeLiteral, escapeIdentifier as ident } from "pg";',
+      'import { escape } from "./escape.ts";',
+      "declare const client: { query(q: string): unknown; escapeLiteral(s: string): string };",
+      "export const a = (tenant: string) => client.query(`CREATE POLICY p ON t USING (tenant_id = ${escapeLiteral(tenant)})`);",
+      "export const b = (table: string) => client.query(`ALTER TABLE ${ident(table)} ADD COLUMN x int`);",
+      "export const c = (tenant: string) => client.query(`CREATE POLICY p ON t USING (tenant_id = ${escape(tenant)})`);",
+      "export const d = (tenant: string) => client.query(`CREATE POLICY p ON t USING (tenant_id = ${client.escapeLiteral(tenant)})`);",
+    ]), injected), [6], "escapeLiteral or escapeIdentifier imported from the driver's module quotes as the driver's method does; an escape from elsewhere does not");
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      "declare const conn: { query(q: string, values?: unknown[]): unknown };",
+      "export const a = (tz: string) => conn.query(`SET time_zone = '${tz}'`);",
+      "export const b = (tenant: string) => conn.query(`SET @tenant_id = '${tenant}'`);",
+      "export const c = (tz: string) => conn.query(`SET @@session.time_zone = '${tz}'`);",
+      'export const d = (tz: string) => conn.query("SET time_zone = ?", [tz]);',
+    ])).map((m) => `${m.split(" ")[0]} ${/in Postgres SET takes no bindings[^]*in MySQL write SET name = \?/.test(m)} ${/MySQL's SET takes \? bindings/.test(m)}`), ["2 true false", "3 false true", "4 false true"],
+      "a value spliced into SET is told how to bind it in Postgres and in MySQL, and one spliced into a MySQL variable's SET fails the lint with MySQL's way");
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      'import { Data, Effect } from "effect";',
+      "class NotImplementedError extends Error {}",
+      'export const b = () => { throw new NotImplementedError("checkout"); };',
+      "export const p = () => { throw new NotImplementedError(); };",
+      'class NotImplemented extends Data.TaggedError("NotImplemented") {}',
+      "export const t = () => Effect.fail(new NotImplemented());",
+      'export const q = () => { throw new NotImplemented("not implemented"); };',
+      "export const known = (e: unknown) => e instanceof NotImplementedError;",
+    ]), /A stub is left/), [3, 4, 6, 7], "an error of a class named not implemented is a stub whatever its message, and is reported once");
+    const secrets = scratch({
+      "package.json": JSON.stringify({ name: "secret-json-probe", type: "module" }),
+      "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, target: "es2023", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["gen/*.ts", "src/*.ts"] }),
+      "gen/_machine.ts": read("packages/vibestack/src/machine.ts"),
+      "gen/auth.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretToken = Secret<"auth.SecretToken", string>;\nexport interface Session { token: SecretToken; user: string }\n',
+      "src/json.ts": [
+        'import type { SecretToken, Session } from "../gen/auth.ts";',
+        "declare const log: { error(s: string): void };",
+        "export const a = (token: SecretToken) => { console.log(JSON.stringify({ token })); };",
+        "export const b = (session: Session) => { log.error(`session ${JSON.stringify(session)}`); };",
+        "export const c = (token: SecretToken) => { throw new Error(JSON.stringify([token])); };",
+        "export const d = (session: Session) => JSON.stringify(session);",
+        'export const e = (session: Session) => fetch("/v1", { body: JSON.stringify(session) });',
+        "",
+      ].join("\n"),
+    });
+    const secretLint = new ESLint({ cwd: secrets, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: secrets, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
+    const [json] = await secretLint.lintFiles([path.join(secrets, "src/json.ts")]);
+    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error; kept as state or sent as a body it is the shell's");
+    const defaults = /No default for/;
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      'import { Config, Redacted } from "effect";',
+      'export const a = Config.Redacted("SESSION_SECRET").pipe(Config.withDefault(Redacted.make("dev-session-secret")));',
+      'export const b = Config.Redacted("JWT_SECRET").pipe(Config.orElse(() => Config.succeed(Redacted.make("dev"))));',
+      'const dev = Redacted.make("dev");',
+      "export const c = Config.Redacted(\"API_SECRET\").pipe(Config.withDefault(dev));",
+      'declare const fromVault: string;',
+      "export const d = Config.Redacted(\"API_SECRET\").pipe(Config.withDefault(Redacted.make(fromVault)));",
+      'export const e = Config.Redacted("API_SECRET").pipe(Config.withDefault(Redacted.make("")));',
+    ], "code/secrets"), defaults), [2, 3, 5], "a known default for a secret wrapped in Redacted.make, directly, through orElse or a const, fails the lint as a bare string does");
   });
 
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {

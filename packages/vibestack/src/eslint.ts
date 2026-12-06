@@ -1101,8 +1101,8 @@ function createGuardedParser(parser: EslintParser): EslintParser {
   return wrapped
 }
 
-/** What the SQL check knows of a file: whether an expression is a number, whether a type checker said so, whether a value is fixed by the code, and what a `const` holds. */
-type SqlFile = { numeric: (v: any) => boolean; typed: boolean; fixed: (v: any) => boolean; resolve: (v: any) => any }
+/** What the SQL check knows of a file: whether an expression is a number, whether a type checker said so, whether a value is fixed by the code or quoted by a driver, and what a `const` holds. */
+type SqlFile = { numeric: (v: any) => boolean; typed: boolean; fixed: (v: any) => boolean; quoted: (v: any) => boolean; resolve: (v: any) => any }
 /** An expression with a type assertion taken off: `x as T`, `x satisfies T`, `x!`. */
 const unwrapped = (n: any): any => /^TS(?:As|Satisfies|NonNull)Expression$/.test(n?.type ?? "") ? unwrapped(n.expression) : n
 /** The one definition of the name an identifier reads, if it has exactly one. */
@@ -1133,14 +1133,16 @@ const annotationOf = (name: any, sourceCode: any): any => {
   const pattern = property?.type === "Property" && !property.computed ? property.parent : undefined
   return pattern?.type === "ObjectPattern" ? memberAnnotation(pattern.typeAnnotation?.typeAnnotation, property.key?.name ?? property.key?.value, sourceCode) : undefined
 }
-/** The type a type gives a property: a member of an object type, or of a type alias or interface the file declares. */
+/** The type a type gives a property: a member of an object type, or of a type alias or interface the file declares where the reference can see it, in a module or namespace too, its merged declarations together. */
 const memberAnnotation = (type: any, key: string | undefined, sourceCode: any, depth = 0): any => {
   if (!type || key === undefined || depth > 4) return undefined
   if (type.type === "TSTypeReference" && type.typeName?.type === "Identifier") {
-    const declared = sourceCode.ast.body.map((s: any) => s.type === "ExportNamedDeclaration" ? s.declaration : s)
-      .find((s: any) => /^TS(?:TypeAlias|Interface)Declaration$/.test(s?.type ?? "") && s.id?.name === type.typeName.name)
-    return declared?.type === "TSTypeAliasDeclaration" ? memberAnnotation(declared.typeAnnotation, key, sourceCode, depth + 1)
-      : declared ? memberAnnotation({ type: "TSTypeLiteral", members: declared.body.body }, key, sourceCode, depth + 1) : undefined
+    const scoped = (variableOf(sourceCode, type.typeName)?.defs ?? []).map((def: any) => def.node)
+    const declared = (scoped.length ? scoped : sourceCode.ast.body.map((s: any) => s.type === "ExportNamedDeclaration" ? s.declaration : s).filter((s: any) => s?.id?.name === type.typeName.name))
+      .filter((s: any) => /^TS(?:TypeAlias|Interface)Declaration$/.test(s?.type ?? ""))
+    const alias = declared.find((s: any) => s.type === "TSTypeAliasDeclaration")
+    return alias ? memberAnnotation(alias.typeAnnotation, key, sourceCode, depth + 1)
+      : declared.length ? memberAnnotation({ type: "TSTypeLiteral", members: declared.flatMap((s: any) => s.body.body) }, key, sourceCode, depth + 1) : undefined
   }
   const member = type.type === "TSTypeLiteral" ? type.members.find((m: any) => m.type === "TSPropertySignature" && !m.computed && (m.key?.name ?? m.key?.value) === key) : undefined
   return member?.typeAnnotation?.typeAnnotation
@@ -1190,6 +1192,38 @@ const driverQuoted = (v: any): boolean => {
   const receiver = callee?.type === "MemberExpression" && !callee.computed && QUOTES.test(callee.property?.name ?? "") ? callee.object : undefined
   return DRIVER.test(receiver?.type === "Identifier" ? receiver.name : receiver?.type === "MemberExpression" && !receiver.computed ? receiver.property?.name ?? "" : "")
 }
+const moduleTextCache = new Map<string, string | undefined>()
+/** The text of the module a relative import names, tried as written and with the extensions a project's sources take. */
+const importedModuleText = (from: string, source: string): string | undefined => {
+  const base = resolve(dirname(from), source)
+  if (moduleTextCache.has(base)) return moduleTextCache.get(base)
+  let text: string | undefined
+  for (const candidate of [base, ...[".vibe", ".ts", ".vibex", ".tsx", ".mts", ".js", ".mjs"].map((ext) => base + ext), ...["index.vibe", "index.ts"].map((name) => join(base, name))]) {
+    try { if (statSync(candidate).isFile()) { text = readFileSync(candidate, "utf8"); break } } catch { continue }
+  }
+  if (moduleTextCache.size > 1000) moduleTextCache.clear()
+  moduleTextCache.set(base, text)
+  return text
+}
+/** Whether a name is imported from a module of the project's own that exports it as a `const` given a string with nothing spliced in, which a file linted without types cannot see. */
+const importedLiteral = (v: any, context: any): boolean => {
+  const def = v?.type === "Identifier" ? definitionOf(v, context.sourceCode) : undefined
+  const source = def?.type === "ImportBinding" && def.node?.type === "ImportSpecifier" ? def.parent?.source?.value : undefined
+  if (typeof source !== "string" || !/^\.\.?\//.test(source)) return false
+  const name = def.node.imported?.name ?? def.node.imported?.value
+  const text = importedModuleText(context.filename, source)
+  return typeof name === "string" && text !== undefined
+    && new RegExp(`^export\\s+const\\s+${name}\\s*(?::\\s*string\\s*)?=\\s*(?:"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`[^\`$\\\\]*\`)\\s*;?\\s*$`, "m").test(text)
+}
+/** The modules of SQL drivers that export their quoting functions by name: `import { escapeLiteral } from "pg"`. */
+const DRIVER_MODULE = /^(?:pg|postgres|mysql|mysql2(?:\/promise)?|sqlstring|pg-format)$/
+/** A value quoted by a quoting function imported from a driver's module under any local name; an `escape` from anywhere else quotes nothing. */
+const importQuoted = (v: any, sourceCode: any): boolean => {
+  const callee = unwrapped(v?.type === "CallExpression" ? v.callee : undefined)
+  const def = callee?.type === "Identifier" ? definitionOf(callee, sourceCode) : undefined
+  return def?.type === "ImportBinding" && def.node?.type === "ImportSpecifier" && DRIVER_MODULE.test(def.parent?.source?.value ?? "")
+    && QUOTES.test(def.node.imported?.name ?? def.node.imported?.value ?? "")
+}
 /** What the SQL check knows of the file a rule is linting. */
 const sqlFile = (context: any): SqlFile => {
   const sourceCode = context.sourceCode
@@ -1201,6 +1235,7 @@ const sqlFile = (context: any): SqlFile => {
   const file: SqlFile = {
     typed: Boolean(checker && map),
     resolve: (v) => constValue(v, sourceCode),
+    quoted: (v) => driverQuoted(v) || importQuoted(v, sourceCode),
     numeric: (v) => {
       const type = typeOf(v)
       return type ? checker.isTypeAssignableTo(type, checker.getNumberType()) && !checker.isTypeAssignableTo(checker.getStringType(), type) : numberBySyntax(v, sourceCode)
@@ -1213,6 +1248,7 @@ const sqlFile = (context: any): SqlFile => {
         && (type.isUnion() ? type.types : [type]).every((member: any) => member.isStringLiteral() || scalars.some((scalar: any) => checker.isTypeAssignableTo(member, scalar)))) return true
       if (v?.type === "ConditionalExpression") return file.fixed(v.consequent) && file.fixed(v.alternate)
       if (v?.type === "LogicalExpression") return file.fixed(v.right) && (v.operator === "&&" || file.fixed(v.left))
+      if ((!type || (type.flags & checker.getAnyType().flags)) && importedLiteral(v, context)) return true
       return !type && numberBySyntax(v, sourceCode)
     },
   }
@@ -1225,11 +1261,18 @@ const fromIndex = (v: any, index: string | undefined, file: SqlFile): boolean =>
   || file.numeric(v)
 /** A Postgres cast after a placeholder: `::uuid`, `::text[]`. */
 const CAST = /^::[A-Za-z_]\w*(?:\[\])?$/
-/** A placeholder: `"?"`, or one numbered, `` `?${i + 1}` ``, `"?" + (i + 1)`, `` `$${i + 1}` `` or `"$" + (i + 1)`, optionally cast, `` `$${i + 1}::uuid` ``. */
-const question = (v: any, index: string | undefined, file: SqlFile): boolean => (v?.type === "Literal" && v.value === "?")
-  || (v?.type === "TemplateLiteral" && (v.quasis[0]?.value.cooked === "?" || (v.quasis[0]?.value.cooked === "$" && v.expressions.length > 0))
-    && v.quasis.slice(1).every((quasi: any, i: number, rest: any[]) => quasi.value.cooked === "" || (i === rest.length - 1 && CAST.test(quasi.value.cooked ?? "")))
-    && v.expressions.every((e: any) => fromIndex(e, index, file)))
+/** A `?` with, on one side at most, the comma that parts it from the next: `"?"`, `", ?"`, `"?, "`. */
+const LONE = /^(?:\s*,\s*\?|\?(?:\s*,\s*)?)$/
+/** A numbered placeholder's template: `` `?${i + 1}` `` or `` `$${i + 1}` ``, optionally cast, `` `$${i + 1}::uuid` ``, with the comma that parts it from the next before or after it, `` `, $${i + 3}` ``. */
+const numbered = (v: any, index: string | undefined, file: SqlFile): boolean => {
+  const first = v.quasis[0]?.value.cooked ?? "", last = v.quasis.at(-1)?.value.cooked ?? ""
+  if (v.expressions.length === 0) return LONE.test(first)
+  const lead = /^(\s*,\s*)?[?$]$/.exec(first), tail = /^(?:::[A-Za-z_]\w*(?:\[\])?)?(\s*,\s*)?$/.exec(last)
+  return Boolean(lead && tail && !(lead[1] && tail[1])) && v.quasis.slice(1, -1).every((quasi: any) => quasi.value.cooked === "") && v.expressions.every((e: any) => fromIndex(e, index, file))
+}
+/** A placeholder: `"?"`, or one numbered, `` `?${i + 1}` ``, `"?" + (i + 1)`, `` `$${i + 1}` `` or `"$" + (i + 1)`, optionally cast, `` `$${i + 1}::uuid` ``; a list item may carry the comma that parts it from the next, `` `, $${i + 3}` ``. */
+const question = (v: any, index: string | undefined, file: SqlFile): boolean => (v?.type === "Literal" && typeof v.value === "string" && LONE.test(v.value))
+  || (v?.type === "TemplateLiteral" && numbered(v, index, file))
   || (v?.type === "BinaryExpression" && v.operator === "+" && (question(v.left, index, file) || (v.left?.type === "Literal" && v.left.value === "$")) && fromIndex(v.right, index, file))
   || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left, index, file) && typeof v.right?.value === "string" && CAST.test(v.right.value))
 /** What a function returns: its body, or the argument of its one return statement. */
@@ -1269,7 +1312,7 @@ const placeholders = (v: any, file: SqlFile): boolean => {
 }
 /** An expression that starts a placeholder, `"?"`, `` `$${…}` `` or `"?" + …`, whatever numbers it. */
 const placeholderLike = (v: any): boolean => (v?.type === "Literal" && (v.value === "?" || v.value === "$"))
-  || (v?.type === "TemplateLiteral" && /^[?$]$/.test(v.quasis[0]?.value.cooked ?? ""))
+  || (v?.type === "TemplateLiteral" && /^(?:\s*,\s*)?[?$]$/.test(v.quasis[0]?.value.cooked ?? ""))
   || (v?.type === "BinaryExpression" && v.operator === "+" && placeholderLike(v.left))
 /** What to change in a joined list of placeholders that does not count as one: its separator, or what numbers them. */
 const listFault = (v: any, file: SqlFile): string | undefined => {
@@ -1370,7 +1413,7 @@ const dataAt = (before: string, file: SqlFile): boolean => {
 /** Whitespace and comments at the start of SQL text. */
 const LEADING = /^(?:\s+|--[^\n]*\n?|\/\*[\s\S]*?\*\/)*/
 /** SQL text that starts a statement, after any BEGIN; a keyword and what must follow it, so neither a URL's `with=`, a sentence that starts "Delete" nor a CSS selector, `select option`, reads as one. */
-const STATEMENT = /^\(?\s*(?:(?:BEGIN|START\s+TRANSACTION)\b[^;]*;\s*)?(?:SELECT(?=[\s*"(])(?=[\s\S]*\bFROM\b|[^;]*\w\s*\()|WITH\s+(?:RECURSIVE\s+)?\w+\s*(?:\(|AS\b)|INSERT\s+(?:OR\s+\w+\s+)?INTO[\s"`[]|REPLACE\s+INTO[\s"`[]|UPSERT\s|MERGE\s+INTO\s|UPDATE\s[^;]*?\bSET\s*(?:\(|[\w.$"`[\]\uE000]+\s*=)|DELETE\s+FROM[\s"`[]|VALUES\s*\(|PRAGMA\s|EXPLAIN\s|SET\s+(?:(?:LOCAL|SESSION)\s+)?(?:TIME\s+ZONE\s|ROLE\s|SESSION\s+AUTHORIZATION\s|NAMES\s|SCHEMA\s|[\w.]+\s*(?:=|TO\s))|CALL\s+[\w.$"\uE000]+\s*\(|COPY\s+(?:\(|[\w.$"\uE000]+(?:\s*\([^)]*\))?\s+(?:FROM|TO)\s)|ATTACH\s+(?:DATABASE\s|['"\uE000?$:@])|DETACH\s+(?:DATABASE\s+)?["\w\uE000]|(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+|TEMP(?:ORARY)?\s+|UNIQUE\s+|VIRTUAL\s+)*(?:TABLE|VIEW|INDEX|ROLE|USER|TRIGGER|FUNCTION|PROCEDURE|SCHEMA|DATABASE|EXTENSION|TYPE|SEQUENCE|POLICY|DOMAIN|MATERIALIZED)\s|(?:GRANT|REVOKE)\s|TRUNCATE\s|COMMENT\s+ON\s|NOTIFY\s|DO\s+\$)/i
+const STATEMENT = /^\(?\s*(?:(?:BEGIN|START\s+TRANSACTION)\b[^;]*;\s*)?(?:SELECT(?=[\s*"(])(?=[\s\S]*\bFROM\b|[^;]*\w\s*\()|WITH\s+(?:RECURSIVE\s+)?\w+\s*(?:\(|AS\b)|INSERT\s+(?:OR\s+\w+\s+)?INTO[\s"`[]|REPLACE\s+INTO[\s"`[]|UPSERT\s|MERGE\s+INTO\s|UPDATE\s[^;]*?\bSET\s*(?:\(|[\w.$"`[\]\uE000]+\s*=)|DELETE\s+FROM[\s"`[]|VALUES\s*\(|PRAGMA\s|EXPLAIN\s|SET\s+(?:(?:LOCAL|SESSION|GLOBAL|PERSIST)\s+)?(?:TIME\s+ZONE\s|ROLE\s|SESSION\s+AUTHORIZATION\s|NAMES\s|SCHEMA\s|@{0,2}[\w.]+\s*(?::=|=|TO\s))|CALL\s+[\w.$"\uE000]+\s*\(|COPY\s+(?:\(|[\w.$"\uE000]+(?:\s*\([^)]*\))?\s+(?:FROM|TO)\s)|ATTACH\s+(?:DATABASE\s|['"\uE000?$:@])|DETACH\s+(?:DATABASE\s+)?["\w\uE000]|(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+|TEMP(?:ORARY)?\s+|UNIQUE\s+|VIRTUAL\s+)*(?:TABLE|VIEW|INDEX|ROLE|USER|TRIGGER|FUNCTION|PROCEDURE|SCHEMA|DATABASE|EXTENSION|TYPE|SEQUENCE|POLICY|DOMAIN|MATERIALIZED)\s|(?:GRANT|REVOKE)\s|TRUNCATE\s|COMMENT\s+ON\s|NOTIFY\s|DO\s+\$)/i
 /** Methods that run SQL text when it starts a statement: a driver's query, run, all, get, unsafe or raw. */
 const RUNS_SQL = /^(?:exec|execute|query|run|all|get|one|many|any|none|oneOrNone|manyOrNone|unsafe|raw|\$queryRawUnsafe|\$executeRawUnsafe)$/
 /** Whether SQL text starts a statement, its first keyword written in one case: `SELECT` or `select`, not the `Select` of a sentence. */
@@ -1380,7 +1423,7 @@ const startsStatement = (sql: string): boolean => {
   return (word === word.toUpperCase() || word === word.toLowerCase()) && STATEMENT.test(text)
 }
 /** Whether a value spliced after the SQL written before it is safe there: fixed by the code, or quoted by a driver where it adds the quotes itself. */
-const safeAt = (before: string, value: any, file: SqlFile): boolean => file.fixed(value) || (driverQuoted(value) && !openQuote(before))
+const safeAt = (before: string, value: any, file: SqlFile): boolean => file.fixed(value) || (file.quoted(value) && !openQuote(before))
 /** Statements that take no bindings, so a value cannot be passed as one. */
 const UNBOUND = /^(?:ALTER|CREATE|DROP|GRANT|REVOKE|COMMENT|DO|NOTIFY|TRUNCATE|COPY)\b/i
 /** What to write instead of a value spliced into SQL, after the SQL written before it. */
@@ -1389,7 +1432,8 @@ const sqlAdvice = (before: string, value: any, file: SqlFile): string => {
   const list = listFault(value, file)
   if (list) return `${said}: ${list}.`
   const statement = before.slice(before.lastIndexOf(";") + 1).replace(LEADING, "").replace(/^\(\s*/, "")
-  if (/^SET\b/i.test(statement)) return `${said}, and SET takes no bindings: run select set_config('name', $1, true) with the value as a binding (false in place of true for a session setting).`
+  if (/^SET\s+(?:\w+\s+)?@/i.test(statement)) return `${said}: MySQL's SET takes ? bindings, so write SET @name = ? and pass the value as a binding.`
+  if (/^SET\b/i.test(statement)) return `${said}: in Postgres SET takes no bindings, so run select set_config('name', $1, true) with the value as a binding (false in place of true for a session setting); in MySQL write SET name = ? and pass the value as a binding.`
   if (/^PRAGMA\b/i.test(statement)) return `${said}, and PRAGMA takes no bindings: splice a number or a value from a fixed list of literals, or read it as a table-valued function, select * from pragma_table_info(?), which takes one.`
   if (UNBOUND.test(statement)) return `${said}, and this statement takes no bindings: quote the value with the driver's escapeLiteral, or format('%L', $1) in Postgres, and splice what that returns in place of the quotes.`
   return `${said}: write placeholders (? or $1) and pass the values as bindings.`
@@ -1644,17 +1688,33 @@ const heldValue = (sourceCode: any, node: any): any => {
   const def = defs.length === 1 ? defs[0] : undefined
   return def?.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && def.node.init ? unwrap(def.node.init) : at
 }
-/** A message posted to `"*"` from a frame or popup, which any page that embeds or opened it reads. */
+/** The windows a frame or popup posts back to. */
+const FRAME_WINDOWS = /^(?:parent|opener|top)$/
+/** Whether an expression is the window of a frame's parent, opener or top: read off the global object, kept in a `const` or destructured from it under any name, or one of several tried in turn. */
+const frameWindow = (context: any, node: any, depth = 4): boolean => {
+  const at = unwrap(node)
+  if (at?.type === "LogicalExpression" && depth > 0) return frameWindow(context, at.left, depth - 1) || frameWindow(context, at.right, depth - 1)
+  if (at?.type === "MemberExpression" && !at.computed && FRAME_WINDOWS.test(at.property?.name ?? "")) return globalPart(context, at.object) === "global"
+  if (at?.type !== "Identifier") return false
+  const bound = depth > 0 && !isGlobal(context, at) ? constBinding(context, at) : undefined
+  if (bound && !bound.defaulted && bound.key === undefined && frameWindow(context, bound.init, depth - 1)) return true
+  if (bound && !bound.defaulted && bound.key !== undefined && FRAME_WINDOWS.test(bound.key) && globalPart(context, bound.init) === "global") return true
+  return named(at, FRAME_WINDOWS)
+}
+/** A message posted to `"*"` from a frame or popup, which any page that embeds or opened it reads; `"*"` as the fallback of `||` or `??` posts there whenever the first is missing. */
 const checkPostMessage = (context: any, node: any) => {
   const callee = unwrap(node.callee)
-  if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.name !== "postMessage" || !named(callee.object, /^(?:parent|opener|top)$/)) return
+  if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.name !== "postMessage" || !frameWindow(context, callee.object)) return
+  const tried = (value: any, depth = 0): any[] => {
+    const at = heldValue(context.sourceCode, value)
+    return at?.type === "LogicalExpression" && at.operator !== "&&" && depth < 4 ? [...tried(at.left, depth + 1), ...tried(at.right, depth + 1)] : [at]
+  }
   const given = heldValue(context.sourceCode, node.arguments?.[1])
   const origin = given?.type === "ObjectExpression"
     ? given.properties.find((p: any) => p.type === "Property" && !p.computed && (p.key?.name ?? p.key?.value) === "targetOrigin")?.value
     : given
-  if (known(context.sourceCode, origin) === "*") {
-    context.report({ node: origin, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
-  }
+  const any = tried(origin).find((candidate) => known(context.sourceCode, candidate) === "*")
+  if (any) context.report({ node: any, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
 }
 /** Words that say a function is a stub. */
 const STUB = /\b(?:not (?:yet )?implemented|unimplemented)\b/i
@@ -1663,15 +1723,17 @@ const said = (sourceCode: any, node: any): string => node?.type === "BinaryExpre
   ? said(sourceCode, node.left) + said(sourceCode, node.right) : known(sourceCode, node, true) ?? ""
 /** Whether a call or `new` makes an error: its callee is a constructor named for one, `Error`, `…Error` or `…Exception`, not a function such as `setError` that only takes one. */
 const makesError = (node: any): boolean => /^(?:NewExpression|CallExpression)$/.test(node?.type ?? "") && /^(?:[A-Z]\w*)?(?:Error|Exception)$/.test(calleeName(node.callee))
-/** Whether a node fails as a stub: an error made with a message saying it is not implemented, `Effect.die` or `Effect.fail` with one, or such a message thrown. */
+/** Whether a `new` makes an error whose class's name says it is not implemented, whatever its message: `NotImplementedError`, `Unimplemented`. */
+const namedStub = (node: any): boolean => node?.type === "NewExpression" && /^(?:Not(?:Yet)?Implemented|Unimplemented)(?:Error|Exception)?$/.test(calleeName(node.callee))
+/** Whether a node fails as a stub: an error made with a message saying it is not implemented or of a class named for one, `Effect.die` or `Effect.fail` with one, or such a message thrown. */
 const stubbed = (sourceCode: any, node: any): boolean => {
   if (node.type === "ThrowStatement") {
     const thrown = unwrap(node.argument)
-    return !makesError(thrown) && STUB.test(said(sourceCode, /^(?:NewExpression|CallExpression)$/.test(thrown?.type ?? "") ? thrown.arguments?.[0] : thrown))
+    return !makesError(thrown) && !namedStub(thrown) && STUB.test(said(sourceCode, /^(?:NewExpression|CallExpression)$/.test(thrown?.type ?? "") ? thrown.arguments?.[0] : thrown))
   }
   const callee = node.callee
   const effect = node.type === "CallExpression" && callee?.type === "MemberExpression" && !callee.computed && /^(?:Effect|Exit)$/.test(callee.object?.name ?? "") && /^(?:die|dieMessage|fail)$/.test(callee.property?.name ?? "")
-  return (effect || makesError(node)) && STUB.test(said(sourceCode, node.arguments?.[0]))
+  return namedStub(node) || ((effect || makesError(node)) && STUB.test(said(sourceCode, node.arguments?.[0])))
 }
 /** Whether a member reads `eval` from the window, `window.eval` or `top["eval"]`, outside what no-eval sees. */
 const windowEval = (sourceCode: any, node: any): boolean => {
@@ -2010,9 +2072,12 @@ const secretsVisitors = (context: any): Visitors => {
   const noDefault = (name: string | undefined, fallback: any) => {
     if (inTest || name === undefined) return
     let value = bare(fallback)
-    if (value?.type === "Identifier") {
-      const bound = constBinding(context, value)
-      value = bound?.key === undefined ? bare(bound?.init) : undefined
+    for (let depth = 0; depth < 4; depth++) {
+      if (value?.type === "Identifier") {
+        const bound = constBinding(context, value)
+        value = bound?.key === undefined ? bare(bound?.init) : undefined
+      } else if (value?.type === "CallExpression" && /^(?:Redacted\.make|Secret\.fromString|Config\.succeed|Effect\.succeed)$/.test(dottedName(context, value.callee) ?? "")) value = bare(value.arguments[0])
+      else break
     }
     if ((value?.type === "Literal" && typeof value.value === "string" && value.value !== "") || (value?.type === "TemplateLiteral" && value.quasis.some((q: any) => q.value.cooked))) {
       context.report({ node: fallback, message: `No default for ${name}: a missing secret fails at startup instead of running with a known value.` })
@@ -2227,7 +2292,7 @@ function createCodePlugin(root: string) {
         TSNonNullExpression(node: any) { if (!inTest) context.report({ node, message: NON_NULL_MESSAGE }) },
         TSAsExpression(node: any) { if (!inTest) reportCast(context, node) },
         TSTypeAssertion(node: any) { if (!inTest) reportCast(context, node) },
-        "PropertyDefinition[definite=true], VariableDeclarator[definite=true]"(node: any) { if (!inTest) context.report({ node, message: DEFINITE_MESSAGE }) },
+        "PropertyDefinition[definite=true], VariableDeclarator[definite=true]"(node: any) { if (!inTest && writtenDefinite(context.sourceCode, node)) context.report({ node, message: DEFINITE_MESSAGE }) },
       }
     },
   }
@@ -2351,6 +2416,12 @@ const OPTIONAL_FIELD = 1 << 24
 /** What a `!` on a declaration outside tests is told: it asserts the value is assigned before anything reads it. */
 const DEFINITE_MESSAGE = "A `!` on a declaration claims it is assigned before it is read, without checking: assign it where it is declared or in the constructor, or type it with undefined and check it where it is read."
 
+/** Whether a declaration marked definite has the `!` written before its type, as a parser that marks a loop's binding definite, VibeLang's `for try`, does not. */
+const writtenDefinite = (sourceCode: any, node: any): boolean => {
+  const annotation = node.typeAnnotation ?? node.id?.typeAnnotation
+  return annotation !== undefined && annotation !== null && sourceCode.getTokenBefore(annotation)?.value === "!"
+}
+
 /** The types a cast compares nothing against: any and unknown. */
 const LOOSE_CAST = /^TS(?:Any|Unknown)Keyword$/
 
@@ -2363,6 +2434,7 @@ function underLooseCasts(node: any): any {
 
 /** The required fields a cast of an object literal hides: those the closest member of the target type needs and the literal lacks. None when the literal fits a member, is empty, or either side is any, unknown or not an object. */
 function fieldsCastHides(checker: any, literal: any, target: any, spreads: readonly any[]): string[] {
+  if (literal.isUnion?.()) return [...new Set((literal.types as any[]).flatMap((part) => fieldsCastHides(checker, part, target, spreads)))]
   const loose = checker.getAnyType().flags | checker.getUnknownType().flags
   const nullish = checker.getNullType().flags | checker.getUndefinedType().flags
   if ((literal.flags & loose) || spreads.some((spread) => (spread.flags & loose) || spread.isTypeParameter?.())) return []
@@ -2411,9 +2483,28 @@ function dropsNullish(checker: any, from: any, target: any): boolean {
   const loose = checker.getAnyType().flags | checker.getUnknownType().flags
   const nullish = checker.getNullType().flags | checker.getUndefinedType().flags | checker.getVoidType().flags
   const members = (type: any): any[] => type.isUnion?.() ? type.types : [type]
-  if ((from.flags & loose) || members(target).some((member) => member.flags & (loose | nullish))) return false
+  const open = (member: any) => {
+    if (!member.isTypeParameter?.() && !(member.objectType && member.indexType) && !(member.checkType && member.extendsType)) return false
+    const constraint = checker.getBaseConstraintOfType(member)
+    return !constraint || (constraint.flags & loose) !== 0 || members(constraint).some((part) => part.flags & nullish)
+  }
+  if ((from.flags & loose) || members(target).some((member) => (member.flags & (loose | nullish)) || open(member))) return false
   const [absent, present] = [members(from).filter((member) => member.flags & nullish), members(from).filter((member) => !(member.flags & nullish))]
   return absent.length > 0 && present.length > 0 && checker.isTypeAssignableTo(checker.getNonNullableType(from), target)
+}
+
+/** Whether a value cast inside a callback was checked by a condition around the callback: `if (x !== undefined) run(() => x as T)`. */
+function checkedOutside(sourceCode: any, node: any, value: any): boolean {
+  const text = sourceCode.getText(value)
+  const mentions = new RegExp(`(?:^|[^\\w$.])${text.replace(/[$()*+.?[\\\]^{|}]/g, "\\$&")}(?![\\w$])`)
+  let inner = false
+  for (let at = node.parent; at; at = at.parent) {
+    if (/^(?:Arrow)?Function(?:Expression|Declaration)$/.test(at.type)) { if (inner && at.type === "FunctionDeclaration") return false; inner = true; continue }
+    if (!inner) continue
+    const test = at.type === "IfStatement" || at.type === "ConditionalExpression" ? at.test : at.type === "LogicalExpression" && at.operator === "&&" ? at.left : undefined
+    if (test && mentions.test(sourceCode.getText(test))) return true
+  }
+  return false
 }
 
 /** Reports a cast that hides what a value lacks: null or undefined it may hold, dropped without a check, or a required field an object literal does not have. A cast to a proof, a checked value or a secret is machine/casts' to answer. */
@@ -2428,10 +2519,14 @@ function reportCast(context: any, node: any): void {
   const value = underLooseCasts(node.expression)
   const targetType = checker.getTypeFromTypeNode(map.get(target))
   if (map.has(value) && dropsNullish(checker, checker.getTypeAtLocation(map.get(value)), targetType)) {
-    context.report({ node, message: `This cast to ${written} claims the value is there without checking: test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it.` })
+    const remedy = checkedOutside(context.sourceCode, node, value)
+      ? "the check around the callback does not reach into it, since what it checked may change before the callback runs: copy the checked value into a const before the callback and use that"
+      : "test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it"
+    context.report({ node, message: `This cast to ${written} claims the value is there without checking: ${remedy}.` })
     return
   }
   if (/\bSecret[A-Z0-9_]/.test(written) || [RUNTIME_BRAND_SYMBOLS, RUNTIME_CHECKED_SYMBOLS, RUNTIME_SECRET_SYMBOLS].some((symbols) => createRuntimeTypeMatcher(checker, symbols)(targetType, 3))) return
+  if (map.has(value) && checker.isTypeAssignableTo(checker.getTypeAtLocation(map.get(value)), targetType)) return
   const missing = hiddenFields(checker, map, value, targetType, "", 0)
   if (missing.length === 0) return
   const named = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}`
@@ -2807,6 +2902,7 @@ function createMachinePlugin(root?: string) {
       const typed = (node: any) => Boolean(checker && services.esTreeNodeToTSNodeMap?.has(node))
       const syntax = checker ? undefined : syntacticSecrets(context)
       const holds = (node: any) => syntax ? syntax.holds(node) : Boolean(secretIn && typed(node) && secretIn(checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node)), 3))
+      const heard = (node: any) => holds(node) || (node?.type === "CallExpression" && dottedName(context, node.callee) === "JSON.stringify" && node.arguments.length > 0 && holds(node.arguments[0]))
       const holdsType = (type: any) => Boolean(secretIn && typed(type) && secretIn(checker.getTypeFromTypeNode(services.esTreeNodeToTSNodeMap.get(type)), 3))
       const brandedTo = (type: any) => branded(type) || Boolean(brandedIn && typed(type) && brandedIn(checker.getTypeFromTypeNode(services.esTreeNodeToTSNodeMap.get(type)), 3))
       const checkNames = new Set<string>()
@@ -2851,19 +2947,19 @@ function createMachinePlugin(root?: string) {
           else if (target && checkedTo(target)) context.report({ node, message: checkMessage })
         },
         CallExpression(node: any) {
-          if (speaks(context, node.callee)) for (const argument of node.arguments) if (holds(argument)) spoken(argument)
+          if (speaks(context, node.callee)) for (const argument of node.arguments) if (heard(argument)) spoken(argument)
           if (node.callee?.type === "MemberExpression" && TEXT_OF.has(memberPropName(node.callee) ?? "") && holds(node.callee.object)) spoken(node.callee)
           if (secretIn) for (const argument of node.arguments) if (/^(?:Identifier|MemberExpression|ChainExpression)$/.test(argument.type) && typed(argument) && SINKS.test(dottedName(context, argument) ?? "") && sinkTakesSecret(checker, services, secretIn, node, argument, dottedName(context, argument)!)) spoken(argument)
           if (secretIn && dottedName(context, node.callee) === "Effect.orDie" && typed(node.arguments[0]) && secretIn(typeArgumentsOf(checker, checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node.arguments[0])))[1], 3)) spoken(node.arguments[0])
         },
         NewExpression(node: any) {
-          if (speaks(context, node.callee)) for (const argument of node.arguments) if (holds(argument)) spoken(argument)
+          if (speaks(context, node.callee)) for (const argument of node.arguments) if (heard(argument)) spoken(argument)
         },
         TemplateLiteral(node: any) {
-          for (const expression of node.expressions) if (holds(expression)) spoken(expression)
+          for (const expression of node.expressions) if (heard(expression)) spoken(expression)
         },
         BinaryExpression(node: any) {
-          if (node.operator === "+") for (const side of [node.left, node.right]) if (holds(side)) spoken(side)
+          if (node.operator === "+") for (const side of [node.left, node.right]) if (heard(side)) spoken(side)
         },
       })
     },
