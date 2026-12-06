@@ -76,8 +76,13 @@ export interface RunRecord {
   readonly peakBytes: number;
   /** The run's cgroup memory.peak, page cache included; 0 when the run had no scope. */
   readonly cgroupPeakBytes: number;
-  /** Processes of the run the kernel killed at its memory limit, whatever ended the run. */
+  /** Processes of the run the kernel killed for memory, whatever ended the run. */
   readonly oomKills: number;
+  /**
+   * Why the kernel killed them: the run reached its own limit (`limit`), or the runs together filled the memory they
+   * share while this one was under its own (`slice`). Absent from older boxes and from runs nothing killed.
+   */
+  readonly oomCause?: "limit" | "slice";
   readonly boxMemoryBytes: number;
   readonly endedAt: string;
   /** What the depot's spec pool did for a run that started its command. */

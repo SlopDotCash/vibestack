@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { jobKey as jobKeyOf } from "../client.ts";
 import { findWorktree } from "../machine.ts";
-import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, spareLimit, type Requirements } from "../project.ts";
+import { BOX_NODE, heldByRuns, oomAdvice, parseRemoteProject, requirementsFor, route, scriptOf, spareLimit, type Requirements } from "../project.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { decodeFromBox, decodeToBox, encode, lineReader, type RunRequest } from "../wire.ts";
 import { dirs, git, jobKey, opts, read, registerCleanup, repo, write } from "./helpers.ts";
@@ -175,9 +175,30 @@ describe("safePath", () => {
   });
 });
 
+const GB = 1024 ** 3;
+
+describe("heldByRuns", () => {
+  it("takes each run as its reservation or what it holds, whichever is more, and never less than the slice holds", () => {
+    expect(heldByRuns([{ reserved: 2 * GB, holds: 10 * GB }, { reserved: 4 * GB, holds: 1 * GB }], 0) / GB).toBe(14);
+    expect(heldByRuns([{ reserved: 2 * GB, holds: 1 * GB }], 9 * GB) / GB).toBe(9);
+    expect(heldByRuns([], 0)).toBe(0);
+  });
+});
+
+describe("oomAdvice", () => {
+  const base = { command: "check", limitBytes: 14 * GB, requestedBytes: 6 * GB, boxBytes: 16 * GB, key: "remote.commands.check.memoryGb" };
+  it("asks nothing of a run the slice killed, fewer tasks of one that used the whole box, and a larger reservation of one squeezed to what it asked", () => {
+    expect(oomAdvice({ ...base, cause: "slice" })).toMatch(/together filled the memory they share .* under its own 14\.0 GB limit$/);
+    expect(oomAdvice({ ...base, cause: "limit" })).toMatch(/used all 14\.0 GB a run may have on this box .* run fewer of its tasks/);
+    expect(oomAdvice({ ...base, cause: "limit", limitBytes: 6 * GB })).toMatch(/hit its 6\.0 GB limit while other runs held the rest .* raise remote\.commands\.check\.memoryGb/);
+    expect(oomAdvice({ ...base, limitBytes: 6 * GB })).toMatch(/hit its 6\.0 GB limit/);
+    expect(oomAdvice(base)).toMatch(/used all 14\.0 GB/);
+    for (const cause of ["slice", "limit", undefined] as const) expect(oomAdvice({ ...base, cause })).not.toMatch(/plan/);
+  });
+});
+
 describe("spareLimit", () => {
   it("gives a run what the box can spare beside the other runs' reservations, never less than it asked for or more than the ceiling", () => {
-    const GB = 1024 ** 3;
     expect([spareLimit(8 * GB, 14 * GB, 0), spareLimit(8 * GB, 28 * GB, 0), spareLimit(8 * GB, 14 * GB, 10 * GB), spareLimit(20 * GB, 14 * GB, 0), spareLimit(2 * GB, 14 * GB, 4 * GB)].map((b) => b / GB))
       .toEqual([14, 28, 8, 14, 10]);
   });

@@ -908,11 +908,11 @@ async function leaseFor<T>(key: string, cancellation: AbortSignal | undefined, b
   try { return await body(held); } finally { held.release(); }
 }
 
-/** What a program's memory is learned under: the program and what it was asked to do. */
+/** What a program's memory is learned under: the project it runs for, the program and what it was asked to do. */
 const memoryKey = (exe: string, args: string[] | ((slots: number) => string[])) => {
   const tool = path.basename(exe).replace(/\.(?:cmd|exe)$/i, "");
   const sub = typeof args === "function" ? "" : args.find((arg) => !arg.startsWith("-")) ?? "";
-  return [tool, sub ? path.basename(sub) : ""].filter(Boolean).join(" ");
+  return [process.cwd(), tool, sub ? path.basename(sub) : ""].filter(Boolean).join(" ");
 };
 
 /**

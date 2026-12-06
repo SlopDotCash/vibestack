@@ -106,12 +106,15 @@ it runs:
 - Scripts named `dev`, `start`, `serve`, `preview`, `studio`, `storybook` or
   `watch` are watched: no timeout, live sync, a 2 GB reservation.
 - A run reserves at most 2 GB to be admitted unless its command names its own
-  `memoryGb`, which it then reserves in full. Once started, its limit is what the box
-  can spare beside the other runs' reservations (runs share 90% of the box), never less
-  than it reserved. The box is sized so the largest command fits in that 90%.
-- Inside a run, `vibestack check`'s programs and turbo's tasks start once the box's
-  free memory covers each one's peak, learned per program in
-  `$XDG_CACHE_HOME/vibestack/memory/peaks.json`; a program alone always starts.
+  `memoryGb`, which it then reserves in full. It is admitted once what the other runs
+  take (each its reservation or what it holds, whichever is more) leaves that much of
+  the 90% of the box runs share. Its limit is then what the box can spare beside them,
+  never less than it reserved, and rises as they end. The box is sized so the largest
+  command fits in that 90%.
+- Inside a run, `vibestack check`'s programs and turbo's tasks start in turn once the
+  memory left covers each one's peak, learned per program and task under
+  `$XDG_CACHE_HOME/vibestack/memory`, beside what started ones may still grow by and the
+  one that has waited longest; the first in a run always starts.
 - Numbers are positive and bounded, globs relative without `..`, `env`
   entries a valid variable name or `NAME=value`.
 - **Target-aware auto-presets (`packages/vibestack/src/remote/presets.ts`):**
@@ -238,6 +241,7 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `setup failed with exit N` (or `provision`, `start`) | fix that command in `remote.setup`, `provision` or `start` |
 | `setup ran out of memory at its N GB limit` (or `provision`, `start`) | they run under the project's largest command's `memoryGb`: raise `remote.memoryGb` or that command's |
 | `out of memory: … hit its … limit while other runs held the rest` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) so it waits for that much |
+| `out of memory: the runs on this box together filled the memory they share` | nothing in the command: run it again; a new run waits for what the others hold |
 | `out of memory: … used all … a run may have on this box` | run fewer tasks or test workers at once: `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
 | `stopped: nothing written and under N s of CPU used in N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
@@ -250,7 +254,7 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `N files … stayed on the box` | `vsr pull '<glob>'` brings back the ones you need to read |
 | `another command moved this worktree to other files on the box` | that run goes on, on a mix of both, and its files are not brought back: run it again for a verdict on the files you have |
 | `cannot reach boat (…); trying again for a minute` | this machine has no network yet; it retries by itself |
-| `… your boat plan allows <type>`, `sandbox … is X; this project wants Y` | lower `memoryGb`, move to a bigger plan, or `destroy` to recreate it at the new size |
+| `… the largest your boat plan allows, it runs alone …`, `sandbox … is X; this project wants Y` | nothing to change: the command runs alone with the whole box; lower `memoryGb` to let it share, or `destroy` to recreate the box at the new size |
 | `ssh boxes are always on`, `ssh boxes are not created by vibestack` | `stop` and `destroy` are boat's; manage SSH boxes with their host |
 | `vibestack.json: remote …` | fix the block, then `doctor` |
 

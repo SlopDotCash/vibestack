@@ -463,11 +463,20 @@ const quantile = (values: number[], q: number) => {
  * as a peak at that limit; a cancelled run says nothing. Never above FIT of the
  * largest box, since a larger limit could never be admitted.
  */
-export function suggestLimit(runs: readonly Pick<RunRecord, "outcome" | "peakBytes" | "limitBytes">[], largestBoxBytes: number | null): { gb: number; capped: boolean } | null {
+/**
+ * Pure. The memoryGb to suggest from a command's runs: its p95 peak plus 30%. A run killed at what it asked for counts as
+ * a peak at its limit; one killed after it had grown past what it asked for into spare room asks for no more than it
+ * did, since only running fewer things at once helps it; and one killed because the runs together filled the box says
+ * nothing of its own need.
+ */
+export function suggestLimit(runs: readonly (Pick<RunRecord, "outcome" | "peakBytes" | "limitBytes"> & Partial<Pick<RunRecord, "requestedBytes" | "oomCause">>)[], largestBoxBytes: number | null): { gb: number; capped: boolean } | null {
   const completed = runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled" && r.peakBytes > 0).map((r) => r.peakBytes);
-  const oomLimit = Math.max(0, ...runs.filter((r) => r.outcome === "oom").map((r) => r.limitBytes));
-  if (!completed.length && !oomLimit) return null;
-  const wanted = Math.max(1, Math.ceil((Math.max(quantile(completed, 0.95), oomLimit) * 1.3) / GB));
+  const killed = runs.filter((r) => r.outcome === "oom" && r.oomCause !== "slice");
+  const spared = (r: (typeof killed)[number]) => r.requestedBytes !== undefined && r.limitBytes > r.requestedBytes;
+  const oomLimit = Math.max(0, ...killed.filter((r) => !spared(r)).map((r) => r.limitBytes));
+  const asked = Math.max(0, ...killed.filter(spared).map((r) => r.requestedBytes!));
+  if (!completed.length && !oomLimit && !asked) return null;
+  const wanted = Math.max(1, Math.ceil(Math.max(quantile(completed, 0.95) * 1.3, oomLimit * 1.3, asked) / GB));
   const cap = largestBoxBytes ? Math.max(1, Math.floor((largestBoxBytes * FIT) / GB)) : Infinity;
   return { gb: Math.min(wanted, cap), capped: wanted > cap };
 }
@@ -512,7 +521,7 @@ async function stats(args: string[], cwd: string): Promise<number> {
     console.log(`${name.slice(0, 24).padEnd(24)} ${String(list.length).padStart(5)} ${String(list.filter((r) => r.outcome === "oom").length).padStart(4)} ${gb(quantile(peaks, 0.95)).padStart(10)} ${gb(Math.max(0, ...peaks)).padStart(10)} ${gb(list.at(-1)!.limitBytes).padStart(9)} ${`${(quantile(list.map((r) => r.durationMs), 0.5) / 1000).toFixed(1)}s`.padStart(9)}  ${suggestion ? `${suggestion.gb} GB${suggestion.capped ? " (capped)" : ""}` : "-"}`);
   }
   if (capped && largest) {
-    console.log(`\ncapped at ${Math.floor((largest.bytes * FIT) / GB)} GB, ${FIT * 100}% of ${largest.name} (${gb(largest.bytes)}): a capped command needs a bigger box (a bigger plan) or less memory`);
+    console.log(`\ncapped at ${Math.floor((largest.bytes * FIT) / GB)} GB, ${FIT * 100}% of ${largest.name} (${gb(largest.bytes)}): a capped command reserves the whole box and runs alone on it; past that, run fewer of its tasks at once`);
   }
   if (!Object.keys(commands).length) return 0;
   if (write && worktree) {
@@ -581,7 +590,7 @@ async function doctor(cwd: string): Promise<number> {
     check(plan.maxActiveSandboxes !== null, "boat plan", plan.maxActiveSandboxes !== null ? planLine(plan) : "`boat limits` failed; run `boat login`");
     const top = largestBoat(plan.available, config.maxType);
     const fits = top !== null && largestNeed.memoryBytes <= top.memoryGb * GB * FIT;
-    check(fits, "largest box", `${top ? `${top.type} (${top.memoryGb} GB)` : "none available"} for a largest need of ${gb(largestNeed.memoryBytes)}${fits ? "" : `; lower remote.commands memoryGb to ${top ? Math.floor(top.memoryGb * FIT) : 0} or move to a bigger boat plan`}`);
+    check(top !== null, "largest box", `${top ? `${top.type} (${top.memoryGb} GB)` : "none available"} for a largest need of ${gb(largestNeed.memoryBytes)}${fits ? "" : `; it runs alone there with ${top ? Math.floor(top.memoryGb * FIT) : 0} GB, its tasks waiting for room: lower remote.commands memoryGb to that so it can share the box`}`);
     const [{ providerFor }, { describeImage }] = await Promise.all([import("./provider.ts"), import("./image.ts")]);
     const image = describeImage(providerFor(machine, marker).name, worktree);
     check(image.failure === null, "image for new sandboxes", image.failure ? `${image.failure}; \`vibestack-remote template --refresh\` saves now. In use: ${image.line}` : image.line);

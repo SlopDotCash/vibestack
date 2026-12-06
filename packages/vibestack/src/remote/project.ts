@@ -240,6 +240,39 @@ export function spareLimit(asked: number, ceiling: number, othersReserved: numbe
   return Math.max(Math.min(asked, ceiling), ceiling - othersReserved);
 }
 
+/** Pure. What a cgroup holds that the kernel cannot take back: memory.current less its page cache, shared memory kept. */
+export function workingSet(current: number, stat: string): number {
+  const field = (name: string) => Number(new RegExp(`^${name} (\\d+)$`, "m").exec(stat)?.[1] ?? 0);
+  return Math.max(0, current - field("file") + field("shmem"));
+}
+
+/**
+ * Pure. What to say when the kernel killed a process of `command` for memory. A kill from the slice (the runs together
+ * filled what they share, this one under its own limit) asks nothing of the command. One at a limit larger than the
+ * command asked for means it used all a run may have on the box, so it must run fewer things at once: no larger
+ * reservation or plan helps. One at what it asked for means other runs held the rest, so a larger reservation makes it
+ * wait until that much is free. A record from an older box, which does not say, is judged by its limit alone.
+ */
+export function oomAdvice(o: { command: string; cause?: "limit" | "slice"; limitBytes: number; requestedBytes: number; boxBytes: number; key: string }): string {
+  const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
+  if (o.cause === "slice") {
+    return `out of memory: the runs on this box together filled the memory they share (${gb(o.boxBytes)} GB box), and the kernel killed a process of ${o.command} while it was under its own ${gb(o.limitBytes)} GB limit`;
+  }
+  const spare = o.cause === "limit" ? o.limitBytes > o.requestedBytes : o.requestedBytes > o.limitBytes || o.limitBytes >= 0.85 * o.boxBytes;
+  return spare
+    ? `out of memory: ${o.command} used all ${gb(o.limitBytes)} GB a run may have on this box (${gb(o.boxBytes)} GB); run fewer of its tasks or test workers at once (TURBO_CONCURRENCY, VITEST_MAX_WORKERS in remote.env)`
+    : `out of memory: ${o.command} hit its ${gb(o.limitBytes)} GB limit while other runs held the rest of the box (${gb(o.boxBytes)} GB); raise ${o.key} in vibestack.json so it waits until that much is free`;
+}
+
+/**
+ * Pure. What runs take of the share they have between them: each run what it reserved or what it holds, whichever is
+ * more, since a run that grew past its reservation cannot give that back to a newcomer; and never less than the slice
+ * they all sit in holds, setups and what no reservation names included.
+ */
+export function heldByRuns(runs: readonly { readonly reserved: number; readonly holds: number }[], sliceHolds: number): number {
+  return Math.max(sliceHolds, runs.reduce((sum, run) => sum + Math.max(run.reserved, run.holds), 0));
+}
+
 export const SHIMMED = ["pnpm", "npx", "pnpx", "vsr"] as const;
 export type Tool = (typeof SHIMMED)[number];
 

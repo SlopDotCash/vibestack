@@ -24,7 +24,7 @@ import { createBatchAuditor, LIB_FILE, isolatedCopies, parseProofFile, readVerdi
 import { heading, isStd } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
-import { admits, descendsFrom, estimateFor, learnedAfter, limitedLevels, PRIOR_BYTES, taskKey, treeRss, withPreload, workingSet } from "../packages/vibestack/src/memory.ts";
+import { admitsNow, descendsFrom, estimateFor, learnedAfter, limitedLevels, marginAt, PRIOR_BYTES, taskKey, treeRss, withoutPreload, withPreload, workingSet } from "../packages/vibestack/src/memory.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
 import { profile } from "../packages/vibestack/src/testing/profile.ts";
@@ -2538,11 +2538,14 @@ pure def selected(which: bool): Set[Field] = {
     assert.deepEqual([limitedLevels("12:memory:/x\n", (file) => files[file], "/cg"), workingSet(6 * GB, `anon ${3 * GB}\nfile ${2 * GB}\nshmem ${GB / 2}\n`)], [[], 4.5 * GB]);
     assert.deepEqual([estimateFor(undefined, 14 * GB), estimateFor(GB, 14 * GB), estimateFor(20 * GB, 14 * GB)], [PRIOR_BYTES, 1.2 * GB, 14 * GB]);
     assert.deepEqual([learnedAfter(undefined, 3 * GB), learnedAfter(4 * GB, GB), learnedAfter(GB, 2 * GB)], [3 * GB, Math.round(3.4 * GB), 2 * GB]);
-    assert.deepEqual([admits(3 * GB, 2 * GB, 0, GB / 2, false), admits(3 * GB, 8 * GB, 2 * GB, GB / 2, true), admits(3 * GB, 5 * GB, 2 * GB, GB / 2, true)], [true, true, false]);
+    const level = (room: number) => [{ dir: "/cg/vs.slice/run.scope", limit: 10 * GB, room }];
+    const me = { estimate: 3 * GB, chain: [9, 1], since: 1, file: "me" };
+    const running = [{ owner: 5, started: "1", boot: "b", key: "k", estimate: 4 * GB, cgroup: "/cg/vs.slice/run.scope", chain: [5, 1], since: 0, pid: 6, rss: 2 * GB, file: "a" }];
+    assert.deepEqual([admitsNow(me, [], level(GB), 1), admitsNow(me, running, level(5 * GB + marginAt(10 * GB)), 1), admitsNow(me, running, level(5 * GB), 1)], [true, true, false]);
     const table = new Map([[1, { ppid: 0, rss: 1 }], [10, { ppid: 1, rss: 100 }], [11, { ppid: 10, rss: 20 }], [12, { ppid: 11, rss: 3 }], [20, { ppid: 1, rss: 7 }]]);
     assert.deepEqual([treeRss(10, table), descendsFrom(12, 10, table), descendsFrom(20, 10, table)], [123, true, false]);
-    const manifest = (file: string) => { if (file === "/w/packages/core/package.json") return JSON.stringify({ name: "@x/core" }); throw new Error("none"); };
-    assert.deepEqual([taskKey("/w/packages/core", ["node", "pnpm", "run", "test"], manifest), taskKey("/w", ["node", "pnpm", "run", "--silent", "lint:js"], manifest)], ["@x/core#test", "w#lint:js"]);
+    assert.deepEqual([taskKey("/w/packages/core", ["node", "pnpm", "run", "test"]), taskKey("/w", ["node", "pnpm", "run", "--silent", "lint:js"])], ["/w/packages/core#test", "/w#lint:js"]);
+    assert.deepEqual([withoutPreload("--max-old-space-size=8192 --import=file:///p.ts?dir=%2Fc", "file:///p.ts?dir=%2Fc"), withoutPreload("--import=file:///p.ts", "file:///p.ts")], ["--max-old-space-size=8192", undefined]);
     assert.deepEqual([withPreload({}, "file:///p.ts").NODE_OPTIONS, withPreload({ NODE_OPTIONS: "--max-old-space-size=8192" }, "file:///p.ts").NODE_OPTIONS], ["--import=file:///p.ts", "--max-old-space-size=8192 --import=file:///p.ts"]);
   });
 

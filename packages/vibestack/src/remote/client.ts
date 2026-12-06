@@ -15,7 +15,7 @@ import {
 } from "./machine.ts";
 import type { JobListing } from "./job.ts";
 import { appendJsonlRotated } from "./lock.ts";
-import { BOX_NODE, boxRequirements, isOutput, requirementsFor, returnsToLaptop, type Requirements } from "./project.ts";
+import { BOX_NODE, boxRequirements, isOutput, oomAdvice, requirementsFor, returnsToLaptop, type Requirements } from "./project.ts";
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, diffTrees, git, safePath, snapshot, type Snapshot } from "./tree.ts";
@@ -881,14 +881,7 @@ function explain(record: RunRecord) {
   if (record.outcome === "oom") {
     const command = record.script ?? record.argv.join(" ");
     const key = `remote.${record.script ? `commands.${record.script}.` : ""}memoryGb`;
-    // A run alone may grow into nearly the whole box: past that, it must take less at once, not ask for more.
-    if (record.requestedBytes > record.limitBytes || record.limitBytes >= 0.85 * record.boxMemoryBytes) {
-      note(`out of memory: ${command} used all ${gb(record.limitBytes)} GB a run may have on this box (${gb(record.boxMemoryBytes)} GB). ` +
-        `Run fewer of its tasks or test workers at once (TURBO_CONCURRENCY, VITEST_MAX_WORKERS in remote.env).`);
-    } else {
-      note(`out of memory: ${command} hit its ${gb(record.limitBytes)} GB limit while other runs held the rest of the box (${gb(record.boxMemoryBytes)} GB). ` +
-        `Raise ${key} in vibestack.json so it waits until that much is free.`);
-    }
+    note(`${oomAdvice({ command, cause: record.oomCause, limitBytes: record.limitBytes, requestedBytes: record.requestedBytes, boxBytes: record.boxMemoryBytes, key })}.`);
   }
   if (record.waitedMs > 5000) note(`waited ${(record.waitedMs / 1000).toFixed(0)}s for memory on the box`);
 }
