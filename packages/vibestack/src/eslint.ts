@@ -1105,20 +1105,68 @@ function createGuardedParser(parser: EslintParser): EslintParser {
 type SqlFile = { numeric: (v: any) => boolean; typed: boolean; fixed: (v: any) => boolean; resolve: (v: any) => any }
 /** An expression with a type assertion taken off: `x as T`, `x satisfies T`, `x!`. */
 const unwrapped = (n: any): any => /^TS(?:As|Satisfies|NonNull)Expression$/.test(n?.type ?? "") ? unwrapped(n.expression) : n
-/** The one definition of the name an identifier reads, if it has exactly one. */
-const definitionOf = (n: any, sourceCode: any): any => {
+/** The variable an identifier reads. */
+const variableOf = (n: any, sourceCode: any): any => {
   for (let scope = sourceCode.getScope(n); scope; scope = scope.upper) {
     const variable = scope.set.get(n.name)
-    if (variable) return variable.defs.length === 1 ? variable.defs[0] : undefined
+    if (variable) return variable
   }
   return undefined
 }
-/** What a `const` named by an identifier holds, followed through other such names; any other expression is itself. */
-const constValue = (n: any, sourceCode: any, depth = 0): any => {
-  const def = n?.type === "Identifier" && depth < 4 ? definitionOf(n, sourceCode) : undefined
-  return def?.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && def.node.init ? constValue(unwrapped(def.node.init), sourceCode, depth + 1) : n
+/** The one definition of the name an identifier reads, if it has exactly one. */
+const definitionOf = (n: any, sourceCode: any): any => {
+  const defs = variableOf(n, sourceCode)?.defs
+  return defs?.length === 1 ? defs[0] : undefined
 }
-/** Whether an expression is a number by how it is written, for a file without a type checker: a number literal, arithmetic, `.length`, `Number(…)`, `Math.…(…)`, `Date.now()`, `.push(…)`, or a name annotated `number` or a `const` holding one of these. */
+/** Methods that change the array they are called on. */
+const MUTATES = /^(?:push|unshift|splice|fill|copyWithin|reverse|sort|pop|shift)$/
+/** Whether a read of a name changes what it holds: an element or property assigned, updated or deleted, or a method that changes an array. */
+const mutates = (ref: any): boolean => {
+  const member = ref.identifier.parent
+  if (member?.type !== "MemberExpression" || member.object !== ref.identifier) return false
+  const up = member.parent
+  return (up?.type === "AssignmentExpression" && up.left === member) || up?.type === "UpdateExpression" || (up?.type === "UnaryExpression" && up.operator === "delete")
+    || (up?.type === "CallExpression" && up.callee === member && !member.computed && MUTATES.test(member.property?.name ?? ""))
+}
+/** What a `const` named by an identifier holds, followed through other such names, unless the code changes it after; any other expression is itself. */
+const constValue = (n: any, sourceCode: any, depth = 0): any => {
+  const variable = n?.type === "Identifier" && depth < 4 ? variableOf(n, sourceCode) : undefined
+  const def = variable?.defs.length === 1 ? variable.defs[0] : undefined
+  return def?.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && def.node.init && !variable.references.some(mutates) ? constValue(unwrapped(def.node.init), sourceCode, depth + 1) : n
+}
+/** A type written for a name: its own annotation, or, for a name taken out of an annotated object pattern, `{ limit }: { limit: number }`, that property's. */
+const annotationOf = (name: any, sourceCode: any): any => {
+  if (name?.typeAnnotation) return name.typeAnnotation.typeAnnotation
+  const property = name?.parent?.type === "AssignmentPattern" && name.parent.left === name ? name.parent.parent : name?.parent
+  const pattern = property?.type === "Property" && !property.computed ? property.parent : undefined
+  return pattern?.type === "ObjectPattern" ? memberAnnotation(pattern.typeAnnotation?.typeAnnotation, property.key?.name ?? property.key?.value, sourceCode) : undefined
+}
+/** The type a type gives a property: a member of an object type, or of a type alias or interface the file declares. */
+const memberAnnotation = (type: any, key: string | undefined, sourceCode: any, depth = 0): any => {
+  if (!type || key === undefined || depth > 4) return undefined
+  if (type.type === "TSTypeReference" && type.typeName?.type === "Identifier") {
+    const declared = sourceCode.ast.body.map((s: any) => s.type === "ExportNamedDeclaration" ? s.declaration : s)
+      .find((s: any) => /^TS(?:TypeAlias|Interface)Declaration$/.test(s?.type ?? "") && s.id?.name === type.typeName.name)
+    return declared?.type === "TSTypeAliasDeclaration" ? memberAnnotation(declared.typeAnnotation, key, sourceCode, depth + 1)
+      : declared ? memberAnnotation({ type: "TSTypeLiteral", members: declared.body.body }, key, sourceCode, depth + 1) : undefined
+  }
+  const member = type.type === "TSTypeLiteral" ? type.members.find((m: any) => m.type === "TSPropertySignature" && !m.computed && (m.key?.name ?? m.key?.value) === key) : undefined
+  return member?.typeAnnotation?.typeAnnotation
+}
+/** The type written for what an expression reads: a name's annotation, or a property of an annotated object, `opts.limit`. */
+const writtenType = (n: any, sourceCode: any, depth = 0): any => {
+  if (depth > 4) return undefined
+  if (n?.type === "Identifier") {
+    const def = definitionOf(n, sourceCode)
+    return def?.type === "Variable" || def?.type === "Parameter" ? annotationOf(def.name, sourceCode) : undefined
+  }
+  return n?.type === "MemberExpression" && !n.computed ? memberAnnotation(writtenType(unwrapped(n.object), sourceCode, depth + 1), n.property?.name, sourceCode) : undefined
+}
+/** A type annotation of a number: `number`, `bigint`, a number literal, or a union of these with null or undefined. */
+const numberType = (type: any): boolean => /^TS(?:Number|BigInt)Keyword$/.test(type?.type ?? "")
+  || (type?.type === "TSLiteralType" && typeof type.literal?.value === "number")
+  || (type?.type === "TSUnionType" && type.types.some(numberType) && type.types.every((t: any) => numberType(t) || /^TS(?:Null|Undefined)Keyword$/.test(t.type)))
+/** Whether an expression is a number by how it is written, for a file without a type checker: a number literal, arithmetic, `.length`, `Number(…)`, `Math.…(…)`, `Date.now()`, `.push(…)`, a fallback between numbers, `opts.limit ?? 50`, a name or property annotated `number`, or a `const` holding one of these. */
 const numberBySyntax = (v: any, sourceCode: any, depth = 0): boolean => {
   const n = unwrapped(v)
   if (depth > 4 || !n) return false
@@ -1126,7 +1174,9 @@ const numberBySyntax = (v: any, sourceCode: any, depth = 0): boolean => {
   if (n.type === "UnaryExpression") return /^[-+~]$/.test(n.operator)
   if (n.type === "UpdateExpression") return true
   if (n.type === "BinaryExpression") return n.operator !== "+" ? /^(?:[-*/%&|^]|\*\*|<<|>>>?)$/.test(n.operator) : numberBySyntax(n.left, sourceCode, depth + 1) && numberBySyntax(n.right, sourceCode, depth + 1)
-  if (n.type === "MemberExpression") return !n.computed && n.property?.name === "length"
+  if (n.type === "ChainExpression") return numberBySyntax(n.expression, sourceCode, depth + 1)
+  if (n.type === "LogicalExpression") return numberBySyntax(n.right, sourceCode, depth + 1) && (n.operator === "&&" || numberBySyntax(n.left, sourceCode, depth + 1))
+  if (n.type === "MemberExpression") return (!n.computed && n.property?.name === "length") || numberType(writtenType(n, sourceCode))
   if (n.type === "CallExpression") {
     const callee = n.callee
     return (callee?.type === "Identifier" && /^(?:Number|parseInt|parseFloat)$/.test(callee.name))
@@ -1135,11 +1185,19 @@ const numberBySyntax = (v: any, sourceCode: any, depth = 0): boolean => {
   if (n.type !== "Identifier") return false
   const def = definitionOf(n, sourceCode)
   if (def?.type !== "Variable" && def?.type !== "Parameter") return false
-  return /^TS(?:Number|BigInt)Keyword$/.test(def.name?.typeAnnotation?.typeAnnotation?.type ?? "")
+  return numberType(annotationOf(def.name, sourceCode))
     || (def.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && numberBySyntax(def.node.init, sourceCode, depth + 1))
 }
 /** Calls that quote a value for SQL: a driver's escape, escapeLiteral or escapeId. */
 const QUOTES = /^(?:escape|escapeLiteral|escapeIdentifier|escapeId|quoteLiteral|quoteIdent(?:ifier)?)$/
+/** Names of a SQL driver, client, pool or connection: `conn`, `client`, `mysql`, `SqlString`, `pgClient`. */
+const DRIVER = /^(?:db|tx|trx|sql|pg|mysql|mysql2|knex|client|pool|conn|connection|database|sequelize|sqlstring|SqlString)$|(?:Db|DB|Sql|SQL|Client|Pool|Conn|Connection|Database)$/
+/** A value a driver quotes for SQL, `conn.escape(id)` or `client.escapeLiteral(id)`; an `escape` of anything else, such as an HTML or URL escape, quotes nothing. */
+const driverQuoted = (v: any): boolean => {
+  const callee = v?.type === "CallExpression" ? v.callee : undefined
+  const receiver = callee?.type === "MemberExpression" && !callee.computed && QUOTES.test(callee.property?.name ?? "") ? callee.object : undefined
+  return DRIVER.test(receiver?.type === "Identifier" ? receiver.name : receiver?.type === "MemberExpression" && !receiver.computed ? receiver.property?.name ?? "" : "")
+}
 /** What the SQL check knows of the file a rule is linting. */
 const sqlFile = (context: any): SqlFile => {
   const sourceCode = context.sourceCode
@@ -1158,14 +1216,12 @@ const sqlFile = (context: any): SqlFile => {
     fixed: (v) => {
       if (v?.type === "Literal") return v.regex === undefined
       if (v?.type === "TemplateLiteral" && v.expressions.length === 0) return true
+      const type = typeOf(v)
+      if (type && !checker.isTypeAssignableTo(checker.getStringType(), type)
+        && (type.isUnion() ? type.types : [type]).every((member: any) => member.isStringLiteral() || scalars.some((scalar: any) => checker.isTypeAssignableTo(member, scalar)))) return true
       if (v?.type === "ConditionalExpression") return file.fixed(v.consequent) && file.fixed(v.alternate)
       if (v?.type === "LogicalExpression") return file.fixed(v.right) && (v.operator === "&&" || file.fixed(v.left))
-      const callee = v?.type === "CallExpression" ? (v.callee?.type === "MemberExpression" && !v.callee.computed ? v.callee.property : v.callee) : undefined
-      if (callee?.type === "Identifier" && QUOTES.test(callee.name)) return true
-      const type = typeOf(v)
-      if (!type) return numberBySyntax(v, sourceCode)
-      return !checker.isTypeAssignableTo(checker.getStringType(), type)
-        && (type.isUnion() ? type.types : [type]).every((member: any) => member.isStringLiteral() || scalars.some((scalar: any) => checker.isTypeAssignableTo(member, scalar)))
+      return !type && numberBySyntax(v, sourceCode)
     },
   }
   return file
@@ -1253,8 +1309,8 @@ const sqlParts = (node: any, file: SqlFile): { sql: string; parts: { sql: string
   walk(node, 0)
   return { sql, parts }
 }
-/** Where an interpolated value lands as data: in quotes, after a comparison, LIKE, GLOB, MATCH, REGEXP, IS, BETWEEN, LIMIT or OFFSET, or in an IN (…) or VALUES (…) list. A table or column name lands elsewhere. */
-const VALUE_POSITION = /(?:['%]|[=<>]|\bLIKE|\bGLOB|\bMATCH|\bREGEXP|\bIS(?:\s+NOT)?(?:\s+DISTINCT\s+FROM)?|\bBETWEEN|\bBETWEEN\b(?:(?!\bAND\b)[\s\S])*\bAND|\bLIMIT|\bOFFSET|\bLIMIT\s+(?:\uE000|\?\d*|\$\d+|\d+|[:@]\w+)\s*,|\bIN\s*\(|\bVALUES\s*\()\s*$/i
+/** Where an interpolated value lands as data: in quotes, after a comparison, LIKE, ILIKE, SIMILAR TO, a regular expression match, GLOB, MATCH, REGEXP, IS, BETWEEN, LIMIT, OFFSET or FETCH FIRST, or in an IN (…) or VALUES (…) list. A table or column name lands elsewhere. */
+const VALUE_POSITION = /(?:['%]|[=<>~]|~\*|\bI?LIKE|\bSIMILAR\s+TO|\bGLOB|\bMATCH|\bREGEXP|\bIS(?:\s+NOT)?(?:\s+DISTINCT\s+FROM)?|\bBETWEEN|\bBETWEEN\b(?:(?!\bAND\b)[\s\S])*\bAND|\bLIMIT|\bOFFSET|\bFETCH\s+(?:FIRST|NEXT)|\bLIMIT\s+(?:\uE000|\?\d*|\$\d+|\d+|[:@]\w+)\s*,|\bIN\s*\(|\bVALUES\s*\()\s*$/i
 /** Words that open parentheses of names, not data: a window, a subquery, a CTE, a view, an index or a table's columns. */
 const NAMES_BEFORE = /^(?:OVER|USING|AS|KEY|UNIQUE|TABLE|INTO|EXISTS|ON|REFERENCES|VIEW|INDEX|SELECT|FROM|JOIN|BY|WITH|SET|WHERE|AND|OR)$/i
 /** Functions whose later arguments are data: a JSON path, a needle, a substring's bounds or a replacement. */
@@ -1263,7 +1319,7 @@ const DATA_ARGS = /^(?:json_(?:extract|set|insert|replace|remove|each|tree)|inst
 const BOUND = /(?:^|[(,\s])(?:\?\d*|\$\d+|[:@][A-Za-z_]\w*)\s*,/
 /** Whether the parentheses that open after `before` hold data: VALUES (…), IN (…), another row, or a row or call in a value position. */
 const valueParen = (before: string): boolean => {
-  if (/(?:\bVALUES|\bIN|\)\s*,)\s*$/i.test(before)) return true
+  if (/(?:\bVALUES|\bIN|\)\s*,)\s*$/i.test(before) || VALUE_POSITION.test(before)) return true
   const call = /([A-Za-z_]\w*)\s*$/.exec(before)
   if (call && NAMES_BEFORE.test(call[1]!)) return false
   const outer = call ? before.slice(0, call.index) : before
@@ -1290,19 +1346,51 @@ const inValueList = (sql: string): boolean => {
   }
   return false
 }
-/** Whether a value lands as data, after the SQL written before it: a value right after another, or after the `?` or `$` of a placeholder its type checker cannot number, lands where that one does, and one opened by `"` where an unquoted one would. */
+/** The quote a string or quoted name is open in at the end of SQL text, and where it opened; comments are skipped. */
+const openQuote = (sql: string): { quote: string; at: number } | undefined => {
+  let quote = ""
+  let at = -1
+  for (let i = 0; i < sql.length; i++) {
+    const c = sql[i]
+    if (quote) {
+      if (c === quote) quote = ""
+    } else if (c === "'" || c === "\"") {
+      quote = c
+      at = i
+    } else if (sql.startsWith("--", i) || sql.startsWith("/*", i)) {
+      const end = sql.indexOf(c === "-" ? "\n" : "*/", i + 2)
+      if (end < 0) return undefined
+      i = end + (c === "-" ? 0 : 1)
+    }
+  }
+  return quote ? { quote, at } : undefined
+}
+/** Text written onto a value with no space, `user:` in `= user:${id}`, which makes one token with it. */
+const GLUED = /[\w.:-]+$/
+/** Whether a value lands as data, after the SQL written before it: anywhere in a quoted string; a value right after another, or after the `?` or `$` of a placeholder its type checker cannot number, lands where that one does, one written onto other text where that text does, and one in `"…"` where the quotes do. */
 const dataAt = (before: string, file: SqlFile): boolean => {
-  const sql = before.replace(file.typed ? /(?:\uE000|[?$])+$/ : /\uE000+$/, "").replace(/"\s*$/, "")
+  const open = openQuote(before)
+  if (open?.quote === "'") return true
+  const head = open ? before.slice(0, open.at) : before
+  const sql = head.replace(file.typed ? /(?:\uE000|[?$])+$/ : /\uE000+$/, "").replace(GLUED, "").replace(file.typed ? /(?:\uE000|[?$])+$/ : /\uE000+$/, "")
   return VALUE_POSITION.test(sql) || inValueList(sql) || (/\(\s*$/.test(sql) && valueParen(sql.replace(/\(\s*$/, "")))
 }
 /** Whitespace and comments at the start of SQL text. */
 const LEADING = /^(?:\s+|--[^\n]*\n?|\/\*[\s\S]*?\*\/)*/
-/** SQL text that starts a statement, a keyword and what must follow it, so neither a URL's `with=` nor a sentence that starts "Delete" reads as one. */
-const STATEMENT = /^\(?\s*(?:SELECT\s|WITH\s+(?:RECURSIVE\s+)?\w+\s*(?:\(|AS\b)|INSERT\s+(?:OR\s+\w+\s+)?INTO\s|REPLACE\s+INTO\s|UPSERT\s|MERGE\s+INTO\s|UPDATE\s[\s\S]*\bSET\s|DELETE\s+FROM\s|VALUES\s*\(|PRAGMA\s|EXPLAIN\s|SET\s+(?:(?:LOCAL|SESSION)\s+)?[\w.]+\s*(?:=|TO\s)|(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+|TEMP(?:ORARY)?\s+|UNIQUE\s+|VIRTUAL\s+)*(?:TABLE|VIEW|INDEX|ROLE|USER|TRIGGER|FUNCTION|PROCEDURE|SCHEMA|DATABASE|EXTENSION|TYPE|SEQUENCE|POLICY|DOMAIN|MATERIALIZED)\s|(?:GRANT|REVOKE)\s|TRUNCATE\s|COMMENT\s+ON\s|NOTIFY\s|DO\s+\$)/i
+/** SQL text that starts a statement, after any BEGIN; a keyword and what must follow it, so neither a URL's `with=`, a sentence that starts "Delete" nor a CSS selector, `select option`, reads as one. */
+const STATEMENT = /^\(?\s*(?:(?:BEGIN|START\s+TRANSACTION)\b[^;]*;\s*)?(?:SELECT(?=[\s*"(])(?=[\s\S]*\bFROM\b|[^;]*\w\s*\()|WITH\s+(?:RECURSIVE\s+)?\w+\s*(?:\(|AS\b)|INSERT\s+(?:OR\s+\w+\s+)?INTO[\s"`[]|REPLACE\s+INTO[\s"`[]|UPSERT\s|MERGE\s+INTO\s|UPDATE\s[^;]*?\bSET\s*(?:\(|[\w.$"`[\]\uE000]+\s*=)|DELETE\s+FROM[\s"`[]|VALUES\s*\(|PRAGMA\s|EXPLAIN\s|SET\s+(?:(?:LOCAL|SESSION)\s+)?(?:TIME\s+ZONE\s|ROLE\s|SESSION\s+AUTHORIZATION\s|NAMES\s|SCHEMA\s|[\w.]+\s*(?:=|TO\s))|CALL\s+[\w.$"\uE000]+\s*\(|COPY\s+(?:\(|[\w.$"\uE000]+(?:\s*\([^)]*\))?\s+(?:FROM|TO)\s)|ATTACH\s+(?:DATABASE\s|['"\uE000?$:@])|DETACH\s+(?:DATABASE\s+)?["\w\uE000]|(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+|TEMP(?:ORARY)?\s+|UNIQUE\s+|VIRTUAL\s+)*(?:TABLE|VIEW|INDEX|ROLE|USER|TRIGGER|FUNCTION|PROCEDURE|SCHEMA|DATABASE|EXTENSION|TYPE|SEQUENCE|POLICY|DOMAIN|MATERIALIZED)\s|(?:GRANT|REVOKE)\s|TRUNCATE\s|COMMENT\s+ON\s|NOTIFY\s|DO\s+\$)/i
 /** Methods that run SQL text when it starts a statement: a driver's query, run, all, get, unsafe or raw. */
 const RUNS_SQL = /^(?:exec|execute|query|run|all|get|one|many|any|none|oneOrNone|manyOrNone|unsafe|raw|\$queryRawUnsafe|\$executeRawUnsafe)$/
+/** Whether SQL text starts a statement, its first keyword written in one case: `SELECT` or `select`, not the `Select` of a sentence. */
+const startsStatement = (sql: string): boolean => {
+  const text = sql.replace(LEADING, "")
+  const word = /^\(?\s*([A-Za-z]+)/.exec(text)?.[1] ?? ""
+  return (word === word.toUpperCase() || word === word.toLowerCase()) && STATEMENT.test(text)
+}
+/** Whether a value spliced after the SQL written before it is safe there: fixed by the code, or quoted by a driver where it adds the quotes itself. */
+const safeAt = (before: string, value: any, file: SqlFile): boolean => file.fixed(value) || (driverQuoted(value) && !openQuote(before))
 /** Statements that take no bindings, so a value cannot be passed as one. */
-const UNBOUND = /^(?:ALTER|CREATE|DROP|GRANT|REVOKE|COMMENT|DO|NOTIFY|TRUNCATE)\b/i
+const UNBOUND = /^(?:ALTER|CREATE|DROP|GRANT|REVOKE|COMMENT|DO|NOTIFY|TRUNCATE|COPY)\b/i
 /** What to write instead of a value spliced into SQL, after the SQL written before it. */
 const sqlAdvice = (before: string, value: any, file: SqlFile): string => {
   const said = "SQL built by interpolation runs what the value says"
@@ -1323,8 +1411,8 @@ const sqlCheck = (context: any) => {
     const method = callee.property?.name
     const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
     const parsed = sqlParts(file.resolve(first), file)
-    if (!parsed || !(method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? "")) || (RUNS_SQL.test(method ?? "") && STATEMENT.test(parsed.sql.replace(LEADING, ""))))) return
-    const injected = parsed.parts.find(({ sql, value }) => !file.fixed(value) && dataAt(sql, file) && !placeholders(value, file))
+    if (!parsed || !(method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? "")) || (RUNS_SQL.test(method ?? "") && startsStatement(parsed.sql)))) return
+    const injected = parsed.parts.find(({ sql, value }) => !safeAt(sql, value, file) && dataAt(sql, file) && !placeholders(value, file))
     if (!injected || reported.has(injected.value)) return
     reported.add(injected.value)
     context.report({ node: injected.value, message: sqlAdvice(injected.sql, injected.value, file) })
