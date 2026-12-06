@@ -8858,6 +8858,52 @@ await win.close();
     ];
     assert.deepEqual(optionEdits.map(([name, edits]) => [name, decide({ tool: "MultiEdit", cwd: optionProject, filePath: "eslint.config.js", edits: edits.map(([oldString, newString]) => ({ oldString, newString })) }).kind]), optionEdits.map(([name, , kind]) => [name, kind]),
       "options read the same however they are spaced, quoted or named through a const; a stricter list, limit or allow list passes, and options that may let more through, or replace vibestackConfig's for more files, ask; a rule moved into or out of a list mapped to off, a glob of braces narrowed off or widened at error, and an override removed under a stricter entry pass");
+    const sel = (name: string) => String.raw`"${name}[value=/\\bMargaret\\b/]"`;
+    const tidyConfig = [
+      'import { STACK_IMPORT_PATTERNS, vibestackConfig } from "vibestack/eslint";',
+      'import react from "@eslint-react/eslint-plugin";',
+      'import reactHooks from "eslint-plugin-react-hooks";',
+      'const noReact = { patterns: [...STACK_IMPORT_PATTERNS, { regex: "^react(?:-dom)?(?:/|$)", message: "Tool code does not import React." }] };',
+      'const consoleCounts = { "packages/core/src/logger.vibe": 3, "packages/core/src/runtime.vibe": 2 };',
+      "export default vibestackConfig({",
+      "  root: import.meta.dirname,",
+      "  plugins: {},",
+      "  extra: [",
+      '    { files: ["packages/tool/**", "packages/cli/**"], rules: { "no-restricted-imports": ["error", noReact] } },',
+      `    { files: ["apps/app/src/**/*.{vibe,ts}"], rules: { "no-restricted-syntax": ["error", ...[${sel("Literal")}, ${sel("JSXText")}].map((selector) => ({ selector, message: "Name the person." }))] } },`,
+      '    { files: ["packages/core/**/*.{vibe,vibex}"], rules: { "no-empty": "error" } },',
+      '    { files: ["packages/core/**"], rules: Object.fromEntries(Object.keys(reactHooks.rules).filter((rule) => `@eslint-react/${rule}` in react.configs["recommended-type-checked"].rules).map((rule) => [`@eslint-react/${rule}`, "off"])) },',
+      '    { files: ["packages/core/**"], rules: { "code/console": ["error", { left: consoleCounts }] } },',
+      "  ],",
+      "});",
+      "",
+    ].join("\n");
+    const tidy = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": tidyConfig, "apps/app/src/main.ts": "" });
+    const tools = '["packages/tool/**", "packages/cli/**"]', selectors = `...[${sel("Literal")}, ${sel("JSXText")}].map((selector) => ({ selector, message: "Name the person." }))`;
+    const explicit = (names: string[]) => names.map((name) => `{ selector: ${sel(name)}, message: "Name the person." }`).join(", ");
+    const tidied: [string, string, string, string][] = [
+      ["files merged into braces", tools, '["packages/{tool,cli}/**"]', "allow"], ["a package added", tools, '["packages/tool/**", "packages/cli/**", "selftest/**"]', "allow"],
+      ["an application added", tools, '["packages/tool/**", "packages/cli/**", "apps/**"]', "ask"], ["the stack's patterns dropped", "[...STACK_IMPORT_PATTERNS, {", "[{", "ask"],
+      ["a ban as String.raw", 'regex: "^react(?:-dom)?(?:/|$)"', "regex: String.raw`^react(?:-dom)?(?:/|$)`", "allow"], ["a looser ban as String.raw", 'regex: "^react(?:-dom)?(?:/|$)"', "regex: String.raw`^preact$`", "ask"],
+      ["selectors as String.raw", sel("Literal"), "String.raw`" + String.raw`Literal[value=/\bMargaret\b/]` + "`", "allow"],
+      ["selectors written out", selectors, explicit(["Literal", "JSXText"]), "allow"], ["a selector dropped as they are written out", selectors, explicit(["Literal"]), "ask"],
+      ["a brace glob split", '["packages/core/**/*.{vibe,vibex}"]', '["packages/core/**/*.vibe", "packages/core/**/*.vibex"]', "allow"], ["a brace glob split short", '["packages/core/**/*.{vibe,vibex}"]', '["packages/core/**/*.vibe"]', "ask"],
+      ["the strict preset", 'react.configs["recommended-type-checked"]', 'react.configs["strict-type-checked"]', "allow"], ["a preset's rules off", "Object.keys(reactHooks.rules)", 'Object.keys(react.configs["all"].rules)', "ask"],
+      ["a count lowered to 1", '"packages/core/src/logger.vibe": 3', '"packages/core/src/logger.vibe": 1', "allow"], ["a count removed", ', "packages/core/src/runtime.vibe": 2', "", "allow"],
+      ["a count raised", '"packages/core/src/logger.vibe": 3', '"packages/core/src/logger.vibe": 5', "ask"],
+    ];
+    assert.deepEqual(tidied.map(([name, oldString, newString]) => [name, decide({ tool: "Edit", cwd: tidy, filePath: "eslint.config.js", edits: [{ oldString, newString }] }).kind]), tidied.map(([name, , , kind]) => [name, kind]),
+      "brace globs merged or split, an import ban that keeps vibestackConfig's for more packages, String.raw, selectors written out, a stricter preset in a filter and a lower count in any ratchet's left map pass; the same edits made looser ask");
+    const typed = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.ts": [
+      'import { vibestackConfig } from "vibestack/eslint";',
+      'const own: string[] = ["apps/**", "packages/**"];',
+      'const commented: Record<string, number> = { "apps/app/src/App.tsx": 4 };',
+      "export default vibestackConfig({ root: import.meta.dirname, plugins: {}, own, commented });",
+      "",
+    ].join("\n") });
+    const typing = (oldString: string, newString: string) => decide({ tool: "Edit", cwd: typed, filePath: "eslint.config.ts", edits: [{ oldString, newString }] }).kind;
+    assert.deepEqual([typing(": 4", ": 1"), typing("const own: string[] =", "const own ="), typing(": 4", ": 6"), typing(', "packages/**"]', "]")], ["allow", "allow", "ask", "ask"],
+      "a TypeScript config's consts are read past their type annotations");
     const plain = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": [
       "export default [",
       '  { rules: { "no-warning-comments": ["error", { terms: ["todo"], location: "anywhere" }], "no-redeclare": "error", "max-lines-per-function": ["error", { max: 250 }] } },',
