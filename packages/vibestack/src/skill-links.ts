@@ -355,25 +355,29 @@ function claudeHookFile(project: string): string {
   return own && !ownClaudeSettingsHold(project).hooks ? CLAUDE_LOCAL_SETTINGS : AGENT_HOOKS.claude.file;
 }
 
-/** The directory .claude is a link to, or a file at its place: what `link` leaves alone and writes nothing through, since other projects may share it. */
-export function claudeNotDirectory(project: string): string | undefined {
-  const directory = path.join(project, ".claude");
+/** The directory an agent's directory is a link to, or a file at its place: what `link` leaves alone and writes nothing through, since other projects may share it. */
+export function agentDirectoryNotOwn(project: string, agent: string): string | undefined {
+  const directory = path.join(project, agent);
   const entry = fs.lstatSync(directory, { throwIfNoEntry: false });
   if (!entry || entry.isDirectory()) return undefined;
   return entry.isSymbolicLink() ? realPath(directory) ?? path.resolve(project, fs.readlinkSync(directory)) : directory;
 }
 
+/** The directory .claude is a link to, or a file at its place. */
+export const claudeNotDirectory = (project: string) => agentDirectoryNotOwn(project, ".claude");
+
 /**
  * Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the
- * link carries them, and every file does with `remove`; none in a .claude that is not the project's own directory.
+ * link carries them, and every file does with `remove`; none in an agent's directory that is not the project's own.
  */
 function hookFiles(project: string, remove: boolean, hosts: readonly AgentHost[]): [AgentHost, string, boolean][] {
-  const shared = claudeNotDirectory(project) !== undefined;
   return hosts.flatMap((host): [AgentHost, string, boolean][] => {
     if (host !== "claude") return [[host, AGENT_HOOKS[host].file, remove]];
-    const files: [AgentHost, string, boolean][] = remove ? [[host, AGENT_HOOKS.claude.file, true], [host, CLAUDE_LOCAL_SETTINGS, true]]
+    return remove ? [[host, AGENT_HOOKS.claude.file, true], [host, CLAUDE_LOCAL_SETTINGS, true]]
       : claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS ? [[host, CLAUDE_LOCAL_SETTINGS, false]] : [[host, AGENT_HOOKS.claude.file, false], [host, CLAUDE_LOCAL_SETTINGS, true]];
-    return files.filter(([, file]) => !(shared && file.startsWith(".claude/")));
+  }).filter(([, file]) => {
+    const agent = file.split("/")[0]!;
+    return !GENERATED_AGENT_DIRECTORIES.includes(agent) || agentDirectoryNotOwn(project, agent) === undefined;
   });
 }
 
