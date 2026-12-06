@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkLint, checkPolyglotToolchainExtras, checkTargetToolchains, doctor, installPolyglotToolchains, projectNeedsChromium } from "../../doctor.ts";
+import { checkLint, checkPolyglotToolchainExtras, checkSkillLinks, checkTargetToolchains, doctor, installPolyglotToolchains, projectNeedsChromium } from "../../doctor.ts";
 import { parseAppDirResponse, planWebDevice, renderTerminalQr, runWebDevice } from "../../device-web.ts";
 import { planPackage, runPackage } from "../../package.ts";
 import { parseInitArgs } from "../../pipeline.ts";
@@ -407,10 +407,67 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     const stale = read("AGENTS.md").replace(/<!-- vibestack:start -->[\s\S]*?<!-- vibestack:end -->/, "<!-- vibestack:start -->\nAn older procedure.\n<!-- vibestack:end -->");
     fs.writeFileSync(path.join(dir, "AGENTS.md"), stale, "utf8");
     fs.writeFileSync(path.join(dir, "CLAUDE.md"), stale, "utf8");
+    const planned = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: true, warn: () => {} });
+    expect(planned.updated, "a dry run lists the copy the upgrade rewrites").toContain("CLAUDE.md (copy of AGENTS.md)");
+    expect(read("CLAUDE.md")).toBe(stale);
     const upgraded = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: false, warn: () => {} });
     expect(upgraded.updated).toContain("CLAUDE.md (copy of AGENTS.md)");
     expect(read("AGENTS.md")).not.toContain("An older procedure.");
     expect(read("CLAUDE.md")).toBe(read("AGENTS.md"));
+  });
+
+  it("tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block", () => {
+    const dir = makeTempDir("vs-init-claude-stale-");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
+    fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    initProject(dir, { yes: true, warn: () => {} });
+    fs.appendFileSync(path.join(dir, "AGENTS.md"), "\nMore rules.\n", "utf8");
+    expect(checkSkillLinks(dir, false).detail).toMatch(/^CLAUDE\.md is an older copy of AGENTS\.md/);
+    expect(initProject(dir, { yes: true, warn: () => {} })).toContain("CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)");
+    expect(read("CLAUDE.md")).toBe("# AGENTS.md\n\nTeam rules.\n\n@AGENTS.md\n");
+    expect(checkSkillLinks(dir, false).detail).not.toMatch(/CLAUDE\.md/);
+  });
+
+  it("tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out", () => {
+    const dir = makeTempDir("vs-init-claude-imports-stale-");
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
+    initProject(dir, { yes: true, warn: () => {} });
+    const older = read("AGENTS.md").replace(/(<!-- vibestack:start -->\n)[\s\S]*?(<!-- vibestack:end -->)/, "$1# Vibestack (old)\n\nRun pnpm old-command before every commit.\n$2");
+    fs.rmSync(path.join(dir, "CLAUDE.md"));
+    fs.writeFileSync(path.join(dir, "CLAUDE.md"), `${older.trimEnd()}\n\n@AGENTS.md\n`, "utf8");
+    expect(checkSkillLinks(dir, false).detail).toMatch(/^CLAUDE\.md imports AGENTS\.md but still holds an older copy of Vibestack's block/);
+    expect(initProject(dir, { yes: true, warn: () => {} })).toContain("CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)");
+    expect([read("CLAUDE.md").includes("old-command"), read("CLAUDE.md").includes("Team rules."), read("CLAUDE.md").match(/@AGENTS\.md/g)?.length]).toEqual([false, true, 1]);
+    expect(checkSkillLinks(dir, false).detail).not.toMatch(/CLAUDE\.md/);
+    fs.writeFileSync(path.join(dir, "CLAUDE.md"), "<!-- vibestack:start -->\nAn older procedure.\n<!-- vibestack:end -->\n\n@AGENTS.md\n", "utf8");
+    expect(initProject(dir, { yes: true, warn: () => {} })).toContain("CLAUDE.md (symlink to AGENTS.md)");
+    expect(fs.readlinkSync(path.join(dir, "CLAUDE.md"))).toBe("AGENTS.md");
+  });
+
+  it("keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers", async () => {
+    const source = makeTempDir("vs-init-procedure-");
+    fs.writeFileSync(path.join(source, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    initProject(source, { yes: true, warn: () => {} });
+    const procedure = /<!-- vibestack:start -->\n([\s\S]*?)\n<!-- vibestack:end -->/.exec(fs.readFileSync(path.join(source, "AGENTS.md"), "utf8"))?.[1] ?? "";
+    expect(procedure).toContain("# ");
+    const dir = makeTempDir("vs-init-claude-unmarked-");
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), `# Team\n\nRules.\n\n${procedure}\n`, "utf8");
+    fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
+    const warned: string[] = [];
+    initProject(dir, { yes: true, warn: (message) => warned.push(message) });
+    expect(warned.join("\n")).toContain("AGENTS.md and CLAUDE.md, which copies it, hold Vibestack's instructions without markers");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), `# Team\n\nRules.\n\n<!-- vibestack:start -->\n${procedure}\n<!-- vibestack:end -->\n`, "utf8");
+    const upgraded = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: false, warn: () => {} });
+    expect(upgraded.updated).toContain("CLAUDE.md (copy of AGENTS.md)");
+    expect(read("CLAUDE.md")).toBe(read("AGENTS.md"));
+    expect(read("CLAUDE.md")).not.toContain("@AGENTS.md");
+    expect(initProject(dir, { yes: true, warn: () => {} })).not.toContain("CLAUDE.md (imports AGENTS.md)");
   });
 
   it("classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject", () => {
