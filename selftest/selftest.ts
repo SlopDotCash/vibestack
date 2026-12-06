@@ -8260,7 +8260,6 @@ await win.close();
     fs.writeFileSync(path.join(linkedClaude, "shared-claude/settings.local.json"), advised);
     linkProjectAgents(linkedClaude);
     assert.deepEqual([read("shared-claude/settings.local.json", linkedClaude), toolGuardStatus(linkedClaude)?.ok], [advised, true], "link keeps the hooks doctor told a linked .claude to hold, and writes nothing through the link");
-    const { checkSkillLinks } = await import("../packages/vibestack/src/doctor.ts");
     const linkedSkills = checkSkillLinks(linkedClaude, true).detail;
     assert.deepEqual([/missing links: [^;]*\.claude\/skills/.test(linkedSkills), linkedSkills.includes(`.claude is a link to ${fs.realpathSync(path.join(linkedClaude, "shared-claude"))}, which`)], [false, true], "doctor's skills row names a linked .claude, which link leaves alone, and does not send the user to link");
     const linkSays = spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "link"], { cwd: linkedClaude, encoding: "utf8" });
