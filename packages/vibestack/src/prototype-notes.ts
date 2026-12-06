@@ -4,15 +4,27 @@ import path from "node:path";
 /** Where Studio keeps the notes a person leaves on a prototype, relative to the project root. */
 export const PROTOTYPE_NOTES = "prototype/.notes.json";
 
-/** The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file or it holds no notes. */
+/** The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file, or no prototype directory for one, or it holds no notes. */
 export function pendingNotes(root: string): { readonly notes: readonly string[] } | { readonly unreadable: string } | undefined {
   const file = path.join(root, PROTOTYPE_NOTES);
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return undefined;
+  let stat: fs.Stats | undefined;
+  try {
+    stat = fs.lstatSync(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    return { unreadable: `it cannot be read (${code ?? String(error)})` };
+  }
   if (stat.isSymbolicLink() || !stat.isFile()) return { unreadable: "it is not a regular file" };
+  let text: string;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    return { unreadable: `it cannot be read (${(error as NodeJS.ErrnoException).code ?? String(error)})` };
+  }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    parsed = JSON.parse(text);
   } catch {
     return { unreadable: "it is not valid JSON" };
   }

@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import { isSeq, parseDocument } from "yaml";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
+import type { StopReason, StopWhy } from "../../packages/vibestack/src/remote/job.ts";
 import { scanSpec } from "../../packages/vibestack/src/scan.ts";
 import { filesUnder } from "../../packages/vibestack/src/util.ts";
 import { exampleCheckKeys, exampleNames } from "./examples.ts";
@@ -191,7 +192,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       || piece.split(/:\s*/).every((part) => part.length < 8 || source.includes(part));
     assert.deepEqual(pieces.filter((piece) => !printed(piece)), [], "each failure row quotes what the remote code prints, its first word or a prefix before a colon perhaps filled in at run time");
     const lifetime = (kind: "service" | "result") => ({ argv: ["pnpm", kind === "service" ? "dev" : "test"], script: kind === "service" ? "dev" : "test", needs: { lifetime: { kind, orphanMs: 12 * 3_600_000, ceilingMs: 1440 * 60_000, stallMs: 45 * 60_000 } } }) as never;
-    const stops = [...(["orphaned", "unclaimed", "preparing", "ceiling", "stalled", "listening", "cancelled", "superseded"] as const).map((reason) => stopLine(reason, lifetime("result"))), stopLine("orphaned", lifetime("service"))];
+    const everyStop = { orphaned: 0, unclaimed: 0, preparing: 0, ceiling: 0, stalled: 0, listening: 0, cancelled: 0, superseded: 0 } satisfies Record<StopReason | Exclude<StopWhy, "moved">, 0>;
+    const stops = [...(Object.keys(everyStop) as (keyof typeof everyStop)[]).map((reason) => stopLine(reason, lifetime("result"))), stopLine("orphaned", lifetime("service"))];
     const failures = ["box error: ", "out of memory: the kernel killed a process of ", "live sync failed: ", "submodules not updated; the next run retries: ", "could not stop "];
     assert.deepEqual(failures.filter((failure) => !source.includes(failure)), [], "each failure listed here is one the remote code prints");
     const leads = says.map((said) => said.split(placeholder)[0]!.trim()).filter((lead) => lead.length >= 8);

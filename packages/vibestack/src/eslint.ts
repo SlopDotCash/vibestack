@@ -1409,8 +1409,9 @@ function createCodePlugin(root: string) {
           }
         },
         TSNonNullExpression(node: any) { if (!inTest) context.report({ node, message: NON_NULL_MESSAGE }) },
-        TSAsExpression(node: any) { if (!inTest) reportHiddenFields(context, node) },
-        TSTypeAssertion(node: any) { if (!inTest) reportHiddenFields(context, node) },
+        TSAsExpression(node: any) { if (!inTest) reportCast(context, node) },
+        TSTypeAssertion(node: any) { if (!inTest) reportCast(context, node) },
+        "PropertyDefinition[definite=true], VariableDeclarator[definite=true]"(node: any) { if (!inTest) context.report({ node, message: DEFINITE_MESSAGE }) },
       }
     },
   }
@@ -1527,6 +1528,19 @@ const NON_NULL_MESSAGE = "A `!` claims the value is there without checking: test
 /** TypeScript's SymbolFlags.Optional, which a field marked `?` or made by Partial carries. */
 const OPTIONAL_FIELD = 1 << 24
 
+/** What a `!` on a declaration outside tests is told: it asserts the value is assigned before anything reads it. */
+const DEFINITE_MESSAGE = "A `!` on a declaration claims it is assigned before it is read, without checking: assign it where it is declared or in the constructor, or type it with undefined and check it where it is read."
+
+/** The types a cast compares nothing against: any and unknown. */
+const LOOSE_CAST = /^TS(?:Any|Unknown)Keyword$/
+
+/** The value under casts to unknown or any, which pass a value through to a type it does not fit. */
+function underLooseCasts(node: any): any {
+  let inner = node
+  while ((inner?.type === "TSAsExpression" || inner?.type === "TSTypeAssertion") && LOOSE_CAST.test(inner.typeAnnotation?.type ?? "")) inner = inner.expression
+  return inner
+}
+
 /** The required fields a cast of an object literal hides: those the closest member of the target type needs and the literal lacks. None when the literal fits a member, is empty, or either side is any, unknown or not an object. */
 function fieldsCastHides(checker: any, literal: any, target: any, spreads: readonly any[]): string[] {
   const loose = checker.getAnyType().flags | checker.getUnknownType().flags
@@ -1545,20 +1559,60 @@ function fieldsCastHides(checker: any, literal: any, target: any, spreads: reado
   return fewest ?? []
 }
 
-/** Reports an object literal cast to a type whose required fields it lacks, naming them. A cast to a proof, a checked value or a secret is machine/casts' to answer. */
-function reportHiddenFields(context: any, node: any): void {
+/** The required fields, by their path from the cast value, that an object literal, the literals of an array or the literals nested in one lack against the type each is cast to. */
+function hiddenFields(checker: any, map: any, node: any, target: any, prefix: string, depth: number): string[] {
+  const value = underLooseCasts(node)
+  const nullish = checker.getNullType().flags | checker.getUndefinedType().flags
+  const present = target.isUnion?.() ? (target.types as any[]).filter((member) => !(member.flags & nullish)) : [target]
+  const type = present.length === 1 ? present[0] : target
+  if (depth > 4) return []
+  if (value?.type === "ArrayExpression") {
+    const tuple = checker.isTupleType(type)
+    if (!tuple && !checker.isArrayType(type)) return []
+    const [element] = checker.getTypeArguments(type) as any[]
+    return [...new Set((value.elements as any[]).flatMap((item, index) => {
+      const of = tuple ? checker.getTypeArguments(type)[index] : element
+      return item && of ? hiddenFields(checker, map, item, of, prefix, depth + 1) : []
+    }))]
+  }
+  if (value?.type !== "ObjectExpression" || value.properties.length === 0 || !map.has(value)) return []
+  const spreads = value.properties.filter((p: any) => p.type === "SpreadElement" && map.has(p.argument)).map((p: any) => checker.getTypeAtLocation(map.get(p.argument)))
+  const missing = fieldsCastHides(checker, checker.getTypeAtLocation(map.get(value)), type, spreads)
+  if (missing.length > 0) return missing.map((field) => `${prefix}${field}`)
+  return (value.properties as any[]).flatMap((property) => {
+    const key = property.type !== "Property" || property.computed ? undefined : property.key.type === "Identifier" ? property.key.name : typeof property.key.value === "string" ? property.key.value : undefined
+    const field = key === undefined ? undefined : checker.getPropertyOfType(type, key)
+    return field ? hiddenFields(checker, map, property.value, checker.getTypeOfSymbol(field), `${prefix}${key}.`, depth + 1) : []
+  })
+}
+
+/** Whether a cast drops null or undefined from a value that may hold one, as a `!` does, without a check: the value, less null and undefined, already fits the target. */
+function dropsNullish(checker: any, from: any, target: any): boolean {
+  const loose = checker.getAnyType().flags | checker.getUnknownType().flags
+  const nullish = checker.getNullType().flags | checker.getUndefinedType().flags | checker.getVoidType().flags
+  const members = (type: any): any[] => type.isUnion?.() ? type.types : [type]
+  if ((from.flags & loose) || members(target).some((member) => member.flags & (loose | nullish))) return false
+  const [absent, present] = [members(from).filter((member) => member.flags & nullish), members(from).filter((member) => !(member.flags & nullish))]
+  return absent.length > 0 && present.length > 0 && checker.isTypeAssignableTo(checker.getNonNullableType(from), target)
+}
+
+/** Reports a cast that hides what a value lacks: null or undefined it may hold, dropped without a check, or a required field an object literal does not have. A cast to a proof, a checked value or a secret is machine/casts' to answer. */
+function reportCast(context: any, node: any): void {
   const services = context.sourceCode.parserServices
   const checker = services?.program?.getTypeChecker()
   const map = services?.esTreeNodeToTSNodeMap
-  const object = node.expression
   const target = node.typeAnnotation
-  if (!checker || object?.type !== "ObjectExpression" || object.properties.length === 0 || !map?.has(object) || !map.has(target)) return
+  if (!checker || !map?.has(target) || LOOSE_CAST.test(target.type)) return
   const written = context.sourceCode.getText(target)
-  if (written === "const" || /\b(?:Valid[A-Z0-9_]|Secret|Checked\b|Accepted\b|Proven\b|Receipt\b|Sender\b)/.test(written)) return
+  if (written === "const") return
+  const value = underLooseCasts(node.expression)
   const targetType = checker.getTypeFromTypeNode(map.get(target))
-  if ([RUNTIME_BRAND_SYMBOLS, RUNTIME_CHECKED_SYMBOLS, RUNTIME_SECRET_SYMBOLS].some((symbols) => createRuntimeTypeMatcher(checker, symbols)(targetType, 3))) return
-  const spreads = object.properties.filter((p: any) => p.type === "SpreadElement" && map.has(p.argument)).map((p: any) => checker.getTypeAtLocation(map.get(p.argument)))
-  const missing = fieldsCastHides(checker, checker.getTypeAtLocation(map.get(object)), targetType, spreads)
+  if (map.has(value) && dropsNullish(checker, checker.getTypeAtLocation(map.get(value)), targetType)) {
+    context.report({ node, message: `This cast to ${written} claims the value is there without checking: test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it.` })
+    return
+  }
+  if (/\bSecret[A-Z0-9_]/.test(written) || [RUNTIME_BRAND_SYMBOLS, RUNTIME_CHECKED_SYMBOLS, RUNTIME_SECRET_SYMBOLS].some((symbols) => createRuntimeTypeMatcher(checker, symbols)(targetType, 3))) return
+  const missing = hiddenFields(checker, map, value, targetType, "", 0)
   if (missing.length === 0) return
   const named = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}`
   context.report({ node, message: `This cast to ${written} hides that the object has no ${named}: give it ${missing.length === 1 ? "that field" : "those fields"}, so the compiler checks the value whole.` })
@@ -1938,32 +1992,83 @@ function scopeToTsx(patterns: readonly string[]): string[] {
   return [...new Set(out)]
 }
 
-/** A child that gives a button or link a name: a component that renders text, unless it is an icon or hidden from screen readers. */
-const NAMING_CHILD = "JSXElement[openingElement.name.name=/^[A-Z]/]:not([openingElement.name.name=/Icon$/]):not(:has(JSXAttribute[name.name='aria-hidden']))"
+/** An image with no alt or aria-hidden. */
+const IMAGE_ALT = {
+  selector: "JSXOpeningElement[name.name='img']:not(:has(JSXAttribute[name.name=/^(alt|aria-hidden)$/])):not(:has(JSXSpreadAttribute))",
+  message: "Give an img alt text that says what it shows, or alt=\"\" when it only decorates.",
+}
 
-/** An image with no alt, and a button or link with nothing a screen reader can say: no text, expression child, named image, text-rendering component or label. A slot child of asChild takes its parent's name. */
-const NAMELESS_SELECTORS = [
-  {
-    selector: "JSXOpeningElement[name.name='img']:not(:has(JSXAttribute[name.name=/^(alt|aria-hidden)$/])):not(:has(JSXSpreadAttribute))",
-    message: "Give an img alt text that says what it shows, or alt=\"\" when it only decorates.",
+/** Modules whose components draw only an icon, hidden from screen readers, so that it names no button or link. */
+const ICON_MODULES = /^(?:lucide-react|@radix-ui\/react-icons|react-icons|@heroicons\/react|@tabler\/icons-react|@phosphor-icons\/react|react-feather|@mui\/icons-material)(?:\/|$)/
+/** Attributes that give an element a name, or may: a label, a title, children passed as a prop, raw HTML. */
+const NAMING_ATTRIBUTES = new Set(["aria-label", "aria-labelledby", "title", "children", "dangerouslySetInnerHTML"])
+
+/** The name of a JSX element or attribute as written: `a`, `Popover.Trigger`, `aria-label`. */
+function jsxName(name: any): string {
+  if (name?.type === "JSXMemberExpression") return `${jsxName(name.object)}.${name.property.name}`
+  if (name?.type === "JSXNamespacedName") return `${name.namespace.name}:${name.name.name}`
+  return name?.type === "JSXIdentifier" ? name.name : ""
+}
+
+/** The attribute of a JSX element with this name. */
+function jsxAttribute(element: any, name: string): any {
+  return element.openingElement.attributes.find((attribute: any) => attribute.type === "JSXAttribute" && jsxName(attribute.name) === name)
+}
+
+/** Whether JSX children give a screen reader something to say: text, an expression, an image with alt text, a labelled element, or a component that may render text and is no icon. Nothing under aria-hidden counts. */
+function namesControl(children: readonly any[], icons: ReadonlySet<string>): boolean {
+  return children.some((child) => {
+    if (child.type === "JSXText") return /\S/.test(child.value)
+    if (child.type === "JSXExpressionContainer") return child.expression.type !== "JSXEmptyExpression"
+    if (child.type === "JSXFragment") return namesControl(child.children, icons)
+    if (child.type !== "JSXElement") return true
+    if (jsxAttribute(child, "aria-hidden")) return false
+    if (child.openingElement.attributes.some((attribute: any) => attribute.type === "JSXSpreadAttribute" || NAMING_ATTRIBUTES.has(jsxName(attribute.name)))) return true
+    const name = jsxName(child.openingElement.name)
+    const alt = name === "img" ? jsxAttribute(child, "alt")?.value : undefined
+    if (name === "img") return alt?.type === "JSXExpressionContainer" || /\S/.test(alt?.value ?? "")
+    if (/^[a-z]/.test(name) || name.endsWith("Icon") || icons.has(name.split(".")[0]!)) return namesControl(child.children, icons)
+    return true
+  })
+}
+
+/** Whether a button or link takes its name from elsewhere: as the slot child of asChild, as children passed as a prop, or as an element passed in a prop, which the component fills with its own children or a translation. */
+function namedElsewhere(element: any): boolean {
+  const parent = element.parent
+  if (parent?.type === "JSXElement" && jsxAttribute(parent, "asChild")) return true
+  if (parent?.type === "Property" && parent.value === element && !parent.computed && (parent.key.name ?? parent.key.value) === "children") return true
+  for (let up = parent; up; up = up.parent) {
+    if (up.type === "JSXAttribute") return true
+    if (!["JSXExpressionContainer", "ObjectExpression", "ArrayExpression", "Property"].includes(up.type)) return false
+  }
+  return false
+}
+
+/** Refuses a button, Button or link with nothing a screen reader can say: no text, expression, image with alt text, label, or component other than an icon, counting a component imported from an icon library as an icon. */
+const namesRule = {
+  meta: { type: "problem" as const, schema: [] },
+  create(context: any) {
+    const icons = new Set<string>()
+    const controls: any[] = []
+    return {
+      ImportDeclaration(node: any) {
+        if (ICON_MODULES.test(String(node.source.value))) for (const specifier of node.specifiers) icons.add(specifier.local.name)
+      },
+      JSXElement(node: any) {
+        const name = jsxName(node.openingElement.name)
+        if ((name === "a" && jsxAttribute(node, "href")) || name === "button" || name === "Button") controls.push(node)
+      },
+      "Program:exit"() {
+        for (const control of controls) {
+          const attributes = control.openingElement.attributes as any[]
+          if (attributes.some((attribute) => attribute.type === "JSXSpreadAttribute" || NAMING_ATTRIBUTES.has(jsxName(attribute.name)) || jsxName(attribute.name) === "aria-hidden")) continue
+          if (namedElsewhere(control) || namesControl(control.children, icons)) continue
+          context.report({ node: control.openingElement, message: "A button or link with no text has no name a screen reader can say: give it an aria-label, or text in a visually hidden span." })
+        }
+      },
+    }
   },
-  {
-    selector: [
-      "JSXElement[openingElement.name.name=/^(button|a|Button)$/]",
-      ":not(:has(JSXText[value=/\\S/]))",
-      ":not(:has(JSXElement > JSXExpressionContainer[expression.type!='JSXEmptyExpression']))",
-      ":not(:has(JSXFragment > JSXExpressionContainer[expression.type!='JSXEmptyExpression']))",
-      ":not(:has(JSXAttribute[name.name=/^(aria-label|aria-labelledby|title|children|dangerouslySetInnerHTML)$/]))",
-      ":not(:has(JSXOpeningElement[name.name='img'] > JSXAttribute[name.name='alt'][value.value=/\\S/]))",
-      ":not(:has(JSXOpeningElement[name.name='img'] > JSXAttribute[name.name='alt'] > JSXExpressionContainer))",
-      `:not(:has(${NAMING_CHILD}))`,
-      ":not(JSXElement:has(JSXOpeningElement > JSXAttribute[name.name='asChild']) > JSXElement)",
-      ":not(Property[key.name='children'] > JSXElement)",
-      " > JSXOpeningElement:not(:has(JSXSpreadAttribute)):not(:has(JSXAttribute[name.name='aria-hidden']))",
-    ].join(""),
-    message: "A button or link with no text has no name a screen reader can say: give it an aria-label, or text in a visually hidden span.",
-  },
-]
+}
 
 function scopeToCn(patterns: readonly string[]): string[] {
   const out: string[] = []
@@ -2095,9 +2200,11 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
     entries.push({
       files: tsx,
       ignores: [`${uiPackage}/**`],
+      plugins: { a11y: { rules: { names: namesRule } } },
       rules: {
         "no-restricted-globals": ["error", ...["alert", "confirm", "prompt"].map((name) => ({ name, message: "Use Dialog or Alert from @repo/ui." }))],
-        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from @repo/ui." }, ...NAMELESS_SELECTORS],
+        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from @repo/ui." }, IMAGE_ALT],
+        "a11y/names": "error",
       },
     })
   }

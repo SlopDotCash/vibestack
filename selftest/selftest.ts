@@ -4083,6 +4083,9 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     git(repo, ["worktree", "remove", "--force", at("feat")]);
     git(repo, ["worktree", "add", "-q", "-b", "again", at("feat")], { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-2" });
     assert.deepEqual(entry("feat"), { branch: "again", createdAt: entry("feat")?.createdAt, createdBy: { agent: "claude", session: "s-2" } }, "a worktree made again at the same path keeps nothing of the one before");
+    fs.writeFileSync(path.join(at("feat"), "prototype"), "a file, not Studio's folder\n");
+    assert.match(start(at("feat"), "claude"), /^This worktree, .*feat on branch again, has no purpose [^\n]*$/, "a file named prototype, where Studio's folder would be, leaves the hook saying what it would say without it");
+    fs.rmSync(path.join(at("feat"), "prototype"));
     git(repo, ["worktree", "add", "-q", "--no-checkout", "-b", "late", path.join(repo, "../late")]);
     for (const [where, branch] of [[at("feat"), "again"], [path.join(repo, "../late"), "late"]]) {
       assert.equal(run(where, launcher, ["worktrees", "note", ".", "keep this"]).status, 0);
@@ -4256,6 +4259,10 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const unreadable = await run(root);
     assert.deepEqual(unreadable.failed, ["prototype"], unreadable.text);
     assert.match(unreadable.said("prototype", /^Studio cannot read/)?.summary ?? "", /it does not hold v: 1 and a notes array/, unreadable.text);
+    fs.rmSync(path.dirname(notes), { recursive: true });
+    fs.writeFileSync(path.join(root, "prototype"), "a file, not Studio's folder\n");
+    const plain = await run(root);
+    assert.deepEqual(plain.failed, [], `a file named prototype holds no notes: ${plain.text}`);
   });
 
   test("replay notices TypeScript that disagrees with Quint, in a step or in a definition", async () => {
@@ -8549,11 +8556,39 @@ await win.close();
       "export const Arrow = () => <div style={{ top, \"--arrow\": \"1px\" } as CSSProperties} />;",
       "export const arrow = { top, \"--arrow\": \"1px\" } as CSSProperties;",
     ], /^code\/hazards$/), [], "a CSS custom property in a style object hides no field, so its cast stays");
+    const claims = (target: string) => `This cast to ${target} claims the value is there without checking: test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it.`;
+    const hides = (target: string, field: string) => `This cast to ${target} hides that the object has no ${field}: give it that field, so the compiler checks the value whole.`;
+    const lies = await eslint.lintText([
+      "type P = { a: number; b: string };",
+      "type Q = { inner: { a: number; b: string } };",
+      "type Receipt = { id: number; total: number };",
+      "export const g = (x: string | null) => (x as string).length;",
+      "export const at = (m: Map<string, number>) => m.get(\"a\") as number;",
+      "export const twice = (x: string | null) => x as unknown as string;",
+      "export const narrowed = (x: string | null) => x === null ? 0 : x.length;",
+      "export const typed = (e: Event) => (e.target as HTMLInputElement).value;",
+      "export const double = { a: 1 } as unknown as P;",
+      "export const list = [{ a: 1, b: \"x\" }, { a: 2 }] as P[];",
+      "export const nested = { inner: { a: 1 } } as Q;",
+      "export const receipt = { id: 1 } as Receipt;",
+      "export const options = { headers: { \"Content-Type\": \"text/plain\" } } as RequestInit;",
+      "export class Late { name!: string }",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") });
+    assert.deepEqual(lies[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
+      `4 ${claims("string")}`,
+      `5 ${claims("number")}`,
+      `6 ${claims("string")}`,
+      `9 ${hides("P", "b")}`,
+      `10 ${hides("P[]", "b")}`,
+      `11 ${hides("Q", "inner.b")}`,
+      `12 ${hides("Receipt", "total")}`,
+      "14 A `!` on a declaration claims it is assigned before it is read, without checking: assign it where it is declared or in the constructor, or type it with undefined and check it where it is read.",
+    ], "a cast that drops null or undefined, a double cast through unknown, an array or a nested literal that lacks a field, a plain type named Receipt, and a declaration's `!` are refused; a narrowed value, a cast to a subtype and a literal whose nested type has a fitting member are not");
 
     const named = (body: string) => hits("template/apps/app/src/App.tsx", [
       "declare const f: () => void, u: string, t: string, p: object, XIcon: () => null, X: () => null, Row: (props: { asChild?: boolean; children?: unknown }) => null, Inlines: () => null;",
       `export const C = () => ${body};`,
-    ], /^no-restricted-syntax$/);
+    ], /^(no-restricted-syntax|a11y\/names)$/);
     const refused = [
       "<img src=\"/x.png\" />",
       "<button type=\"button\" onClick={f}><svg aria-hidden /></button>",
@@ -8574,8 +8609,35 @@ await win.close();
       "<button type=\"button\" onClick={f}><X /><span className=\"sr-only\">Close</span></button>",
       "<button type=\"button\" aria-hidden tabIndex={-1} onClick={f} />",
     ];
-    assert.deepEqual(await Promise.all([...refused, ...kept].map(named)), [...refused.map(() => ["2 no-restricted-syntax"]), ...kept.map(() => [])],
+    assert.deepEqual(await Promise.all([...refused, ...kept].map(named)), [...refused.map((body) => [body.startsWith("<img") ? "2 no-restricted-syntax" : "2 a11y/names"]), ...kept.map(() => [])],
       "an image without alt and a button or link with nothing to say are refused; alt=\"\", a label, text, an expression, spread props, an asChild slot, a named image, a text component and an aria-hidden control are not");
+    const iconed = (body: string) => hits("template/apps/app/src/App.tsx", [
+      "import { Popover } from \"@base-ui/react\"; import { Trans } from \"react-i18next\"; import { Search, Trash2, X } from \"lucide-react\"; import * as Icons from \"lucide-react\"; import { Button } from \"@repo/ui\";",
+      "declare const f: () => void, t: string;",
+      `export const C = () => ${body};`,
+    ], /^a11y\/names$/);
+    const iconRefused = [
+      "<button type=\"button\" onClick={f}><X /></button>",
+      "<button type=\"button\" onClick={f}><Trash2 /></button>",
+      "<button type=\"button\" onClick={f}><Search size={16} /></button>",
+      "<button type=\"button\" onClick={f}><Icons.Plus /></button>",
+      "<Button variant=\"ghost\" onClick={f}><svg /></Button>",
+      "<Button variant=\"ghost\" onClick={f} />",
+      "<Button asChild><a href=\"/x\"><X /></a></Button>",
+      "<div>{[<a key=\"x\" href=\"/x\" />]}</div>",
+    ];
+    const iconKept = [
+      "<Trans i18nKey=\"terms\" components={{ link: <a href=\"/terms\" /> }} />",
+      "<Trans i18nKey=\"terms\" components={[<a key=\"t\" href=\"/terms\" />]} />",
+      "<Popover.Trigger render={<a href=\"/x\" />}>Open menu</Popover.Trigger>",
+      "<button type=\"button\" onClick={f}><X aria-label=\"Close\" /></button>",
+      "<button type=\"button\" onClick={f}><Trash2 /><span className=\"sr-only\">Delete</span></button>",
+      "<Button variant=\"ghost\" onClick={f}>{t}</Button>",
+      "<Button asChild><a href=\"/x\">Home</a></Button>",
+      "<a id=\"top\" />",
+    ];
+    assert.deepEqual(await Promise.all([...iconRefused, ...iconKept].map(iconed)), [...iconRefused.map(() => ["3 a11y/names"]), ...iconKept.map(() => [])],
+      "a button, Button or link whose only content is an icon from an icon library, or nothing, is refused; an element a translation or a component fills through a prop, a labelled icon, a Button with text and an anchor with no href are not");
 
     const switched = (file: string, cases: string) => hits(file, ["type K = \"a\" | \"b\";", `export function f(k: K): number { switch (k) { ${cases} } return 0; }`], /switch-exhaustiveness-check/);
     assert.deepEqual(await Promise.all([
