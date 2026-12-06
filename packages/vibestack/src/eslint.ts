@@ -1101,33 +1101,322 @@ function createGuardedParser(parser: EslintParser): EslintParser {
   return wrapped
 }
 
-/** Whether an expression is a number: one made from the item's index, `i` or `i + 1`, or one the type checker calls a number, `offset + i`. */
-const fromIndex = (v: any, index: string | undefined, numeric: (v: any) => boolean): boolean => (v?.type === "Literal" && typeof v.value === "number")
-  || (v?.type === "Identifier" && index !== undefined && v.name === index)
-  || (v?.type === "BinaryExpression" && /^[-+*]$/.test(v.operator) && fromIndex(v.left, index, numeric) && fromIndex(v.right, index, numeric))
-  || numeric(v)
-/** A `?` placeholder: `"?"`, or one numbered, `` `?${i + 1}` `` or `"?" + (i + 1)`. */
-const question = (v: any, index: string | undefined, numeric: (v: any) => boolean): boolean => (v?.type === "Literal" && v.value === "?")
-  || (v?.type === "TemplateLiteral" && v.quasis[0]?.value.cooked === "?" && v.quasis.slice(1).every((quasi: any) => quasi.value.cooked === "") && v.expressions.every((e: any) => fromIndex(e, index, numeric)))
-  || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left, index, numeric) && fromIndex(v.right, index, numeric))
-/** A function that makes a placeholder for each item, numbered, if at all, from its second parameter, the index. */
-const makesQuestion = (made: any, numeric: (v: any) => boolean) => {
-  if (!/^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") || made.body === undefined) return false
-  const index = made.params?.[1]?.type === "Identifier" ? made.params[1].name : undefined
-  const body = made.body.type === "BlockStatement" ? (made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" ? made.body.body[0].argument : undefined) : made.body
-  return question(body, index, numeric)
+/** What the SQL check knows of a file: whether an expression is a number, whether a type checker said so, whether a value is fixed by the code, and what a `const` holds. */
+type SqlFile = { numeric: (v: any) => boolean; typed: boolean; fixed: (v: any) => boolean; resolve: (v: any) => any }
+/** An expression with a type assertion taken off: `x as T`, `x satisfies T`, `x!`. */
+const unwrapped = (n: any): any => /^TS(?:As|Satisfies|NonNull)Expression$/.test(n?.type ?? "") ? unwrapped(n.expression) : n
+/** The variable an identifier reads. */
+const variableOf = (n: any, sourceCode: any): any => {
+  for (let scope = sourceCode.getScope(n); scope; scope = scope.upper) {
+    const variable = scope.set.get(n.name)
+    if (variable) return variable
+  }
+  return undefined
 }
-/** A list of `?` placeholders joined: `ids.map(() => "?")`, `Array.from({ length }, () => "?")`, `Array(n).fill("?")` or `["?", "?"]`. */
-const placeholders = (n: any, numeric: (v: any) => boolean) => {
-  if (n?.type !== "CallExpression" || n.callee?.property?.name !== "join") return false
-  const list = n.callee.object
-  if (list?.type === "ArrayExpression") return list.elements.length > 0 && list.elements.every((element: any) => question(element, undefined, numeric))
+/** The one definition of the name an identifier reads, if it has exactly one. */
+const definitionOf = (n: any, sourceCode: any): any => {
+  const defs = variableOf(n, sourceCode)?.defs
+  return defs?.length === 1 ? defs[0] : undefined
+}
+/** Methods that change the array they are called on. */
+const MUTATES = /^(?:push|unshift|splice|fill|copyWithin|reverse|sort|pop|shift)$/
+/** Whether a read of a name changes what it holds: an element or property assigned, updated or deleted, or a method that changes an array. */
+const mutates = (ref: any): boolean => {
+  const member = ref.identifier.parent
+  if (member?.type !== "MemberExpression" || member.object !== ref.identifier) return false
+  const up = member.parent
+  return (up?.type === "AssignmentExpression" && up.left === member) || up?.type === "UpdateExpression" || (up?.type === "UnaryExpression" && up.operator === "delete")
+    || (up?.type === "CallExpression" && up.callee === member && !member.computed && MUTATES.test(member.property?.name ?? ""))
+}
+/** What a `const` named by an identifier holds, followed through other such names, unless the code changes it after; any other expression is itself. */
+const constValue = (n: any, sourceCode: any, depth = 0): any => {
+  const variable = n?.type === "Identifier" && depth < 4 ? variableOf(n, sourceCode) : undefined
+  const def = variable?.defs.length === 1 ? variable.defs[0] : undefined
+  return def?.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && def.node.init && !variable.references.some(mutates) ? constValue(unwrapped(def.node.init), sourceCode, depth + 1) : n
+}
+/** A type written for a name: its own annotation, or, for a name taken out of an annotated object pattern, `{ limit }: { limit: number }`, that property's. */
+const annotationOf = (name: any, sourceCode: any): any => {
+  if (name?.typeAnnotation) return name.typeAnnotation.typeAnnotation
+  const property = name?.parent?.type === "AssignmentPattern" && name.parent.left === name ? name.parent.parent : name?.parent
+  const pattern = property?.type === "Property" && !property.computed ? property.parent : undefined
+  return pattern?.type === "ObjectPattern" ? memberAnnotation(pattern.typeAnnotation?.typeAnnotation, property.key?.name ?? property.key?.value, sourceCode) : undefined
+}
+/** The type a type gives a property: a member of an object type, or of a type alias or interface the file declares. */
+const memberAnnotation = (type: any, key: string | undefined, sourceCode: any, depth = 0): any => {
+  if (!type || key === undefined || depth > 4) return undefined
+  if (type.type === "TSTypeReference" && type.typeName?.type === "Identifier") {
+    const declared = sourceCode.ast.body.map((s: any) => s.type === "ExportNamedDeclaration" ? s.declaration : s)
+      .find((s: any) => /^TS(?:TypeAlias|Interface)Declaration$/.test(s?.type ?? "") && s.id?.name === type.typeName.name)
+    return declared?.type === "TSTypeAliasDeclaration" ? memberAnnotation(declared.typeAnnotation, key, sourceCode, depth + 1)
+      : declared ? memberAnnotation({ type: "TSTypeLiteral", members: declared.body.body }, key, sourceCode, depth + 1) : undefined
+  }
+  const member = type.type === "TSTypeLiteral" ? type.members.find((m: any) => m.type === "TSPropertySignature" && !m.computed && (m.key?.name ?? m.key?.value) === key) : undefined
+  return member?.typeAnnotation?.typeAnnotation
+}
+/** The type written for what an expression reads: a name's annotation, or a property of an annotated object, `opts.limit`. */
+const writtenType = (n: any, sourceCode: any, depth = 0): any => {
+  if (depth > 4) return undefined
+  if (n?.type === "Identifier") {
+    const def = definitionOf(n, sourceCode)
+    return def?.type === "Variable" || def?.type === "Parameter" ? annotationOf(def.name, sourceCode) : undefined
+  }
+  return n?.type === "MemberExpression" && !n.computed ? memberAnnotation(writtenType(unwrapped(n.object), sourceCode, depth + 1), n.property?.name, sourceCode) : undefined
+}
+/** A type annotation of a number: `number`, `bigint`, a number literal, or a union of these with null or undefined. */
+const numberType = (type: any): boolean => /^TS(?:Number|BigInt)Keyword$/.test(type?.type ?? "")
+  || (type?.type === "TSLiteralType" && typeof type.literal?.value === "number")
+  || (type?.type === "TSUnionType" && type.types.some(numberType) && type.types.every((t: any) => numberType(t) || /^TS(?:Null|Undefined)Keyword$/.test(t.type)))
+/** Whether an expression is a number by how it is written, for a file without a type checker: a number literal, arithmetic, `.length`, `Number(…)`, `Math.…(…)`, `Date.now()`, `.push(…)`, a fallback between numbers, `opts.limit ?? 50`, a name or property annotated `number`, or a `const` holding one of these. */
+const numberBySyntax = (v: any, sourceCode: any, depth = 0): boolean => {
+  const n = unwrapped(v)
+  if (depth > 4 || !n) return false
+  if (n.type === "Literal") return typeof n.value === "number" || typeof n.value === "bigint"
+  if (n.type === "UnaryExpression") return /^[-+~]$/.test(n.operator)
+  if (n.type === "UpdateExpression") return true
+  if (n.type === "BinaryExpression") return n.operator !== "+" ? /^(?:[-*/%&|^]|\*\*|<<|>>>?)$/.test(n.operator) : numberBySyntax(n.left, sourceCode, depth + 1) && numberBySyntax(n.right, sourceCode, depth + 1)
+  if (n.type === "ChainExpression") return numberBySyntax(n.expression, sourceCode, depth + 1)
+  if (n.type === "LogicalExpression") return numberBySyntax(n.right, sourceCode, depth + 1) && (n.operator === "&&" || numberBySyntax(n.left, sourceCode, depth + 1))
+  if (n.type === "MemberExpression") return (!n.computed && n.property?.name === "length") || numberType(writtenType(n, sourceCode))
+  if (n.type === "CallExpression") {
+    const callee = n.callee
+    return (callee?.type === "Identifier" && /^(?:Number|parseInt|parseFloat)$/.test(callee.name))
+      || (callee?.type === "MemberExpression" && !callee.computed && ((callee.object?.type === "Identifier" && (callee.object.name === "Math" || (callee.object.name === "Date" && callee.property?.name === "now"))) || callee.property?.name === "push"))
+  }
+  if (n.type !== "Identifier") return false
+  const def = definitionOf(n, sourceCode)
+  if (def?.type !== "Variable" && def?.type !== "Parameter") return false
+  return numberType(annotationOf(def.name, sourceCode))
+    || (def.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && numberBySyntax(def.node.init, sourceCode, depth + 1))
+}
+/** Calls that quote a value for SQL: a driver's escape, escapeLiteral or escapeId. */
+const QUOTES = /^(?:escape|escapeLiteral|escapeIdentifier|escapeId|quoteLiteral|quoteIdent(?:ifier)?)$/
+/** Names of a SQL driver, client, pool or connection: `conn`, `client`, `mysql`, `SqlString`, `pgClient`. */
+const DRIVER = /^(?:db|tx|trx|sql|pg|mysql|mysql2|knex|client|pool|conn|connection|database|sequelize|sqlstring|SqlString)$|(?:Db|DB|Sql|SQL|Client|Pool|Conn|Connection|Database)$/
+/** A value a driver quotes for SQL, `conn.escape(id)` or `client.escapeLiteral(id)`; an `escape` of anything else, such as an HTML or URL escape, quotes nothing. */
+const driverQuoted = (v: any): boolean => {
+  const callee = v?.type === "CallExpression" ? v.callee : undefined
+  const receiver = callee?.type === "MemberExpression" && !callee.computed && QUOTES.test(callee.property?.name ?? "") ? callee.object : undefined
+  return DRIVER.test(receiver?.type === "Identifier" ? receiver.name : receiver?.type === "MemberExpression" && !receiver.computed ? receiver.property?.name ?? "" : "")
+}
+/** What the SQL check knows of the file a rule is linting. */
+const sqlFile = (context: any): SqlFile => {
+  const sourceCode = context.sourceCode
+  const services = sourceCode.parserServices
+  const checker = services?.program?.getTypeChecker()
+  const map = services?.esTreeNodeToTSNodeMap
+  const typeOf = (v: any) => checker && map?.has(v) ? checker.getTypeAtLocation(map.get(v)) : undefined
+  const scalars = checker ? [checker.getNumberType(), checker.getBigIntType(), checker.getBooleanType()] : []
+  const file: SqlFile = {
+    typed: Boolean(checker && map),
+    resolve: (v) => constValue(v, sourceCode),
+    numeric: (v) => {
+      const type = typeOf(v)
+      return type ? checker.isTypeAssignableTo(type, checker.getNumberType()) && !checker.isTypeAssignableTo(checker.getStringType(), type) : numberBySyntax(v, sourceCode)
+    },
+    fixed: (v) => {
+      if (v?.type === "Literal") return v.regex === undefined
+      if (v?.type === "TemplateLiteral" && v.expressions.length === 0) return true
+      const type = typeOf(v)
+      if (type && !checker.isTypeAssignableTo(checker.getStringType(), type)
+        && (type.isUnion() ? type.types : [type]).every((member: any) => member.isStringLiteral() || scalars.some((scalar: any) => checker.isTypeAssignableTo(member, scalar)))) return true
+      if (v?.type === "ConditionalExpression") return file.fixed(v.consequent) && file.fixed(v.alternate)
+      if (v?.type === "LogicalExpression") return file.fixed(v.right) && (v.operator === "&&" || file.fixed(v.left))
+      return !type && numberBySyntax(v, sourceCode)
+    },
+  }
+  return file
+}
+/** Whether an expression is a number: one made from the item's index, `i` or `i + 1`, or one the type checker calls a number, `offset + i`. */
+const fromIndex = (v: any, index: string | undefined, file: SqlFile): boolean => (v?.type === "Literal" && typeof v.value === "number")
+  || (v?.type === "Identifier" && index !== undefined && v.name === index)
+  || (v?.type === "BinaryExpression" && /^[-+*]$/.test(v.operator) && fromIndex(v.left, index, file) && fromIndex(v.right, index, file))
+  || file.numeric(v)
+/** A Postgres cast after a placeholder: `::uuid`, `::text[]`. */
+const CAST = /^::[A-Za-z_]\w*(?:\[\])?$/
+/** A placeholder: `"?"`, or one numbered, `` `?${i + 1}` ``, `"?" + (i + 1)`, `` `$${i + 1}` `` or `"$" + (i + 1)`, optionally cast, `` `$${i + 1}::uuid` ``. */
+const question = (v: any, index: string | undefined, file: SqlFile): boolean => (v?.type === "Literal" && v.value === "?")
+  || (v?.type === "TemplateLiteral" && (v.quasis[0]?.value.cooked === "?" || (v.quasis[0]?.value.cooked === "$" && v.expressions.length > 0))
+    && v.quasis.slice(1).every((quasi: any, i: number, rest: any[]) => quasi.value.cooked === "" || (i === rest.length - 1 && CAST.test(quasi.value.cooked ?? "")))
+    && v.expressions.every((e: any) => fromIndex(e, index, file)))
+  || (v?.type === "BinaryExpression" && v.operator === "+" && (question(v.left, index, file) || (v.left?.type === "Literal" && v.left.value === "$")) && fromIndex(v.right, index, file))
+  || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left, index, file) && typeof v.right?.value === "string" && CAST.test(v.right.value))
+/** What a function returns: its body, or the argument of its one return statement. */
+const returned = (made: any): any => !/^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") || made.body === undefined ? undefined
+  : made.body.type !== "BlockStatement" ? made.body
+  : made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" ? made.body.body[0].argument : undefined
+/** A function that makes a placeholder for each item, numbered, if at all, from its second parameter, the index: a number to the type checker, or, without one, a parameter not annotated as anything else. */
+const makesQuestion = (made: any, file: SqlFile) => {
+  const param = made?.params?.[1]
+  const counts = param?.type === "Identifier" && (file.typed ? file.numeric(param) : /^(?:TSNumberKeyword)?$/.test(param.typeAnnotation?.typeAnnotation?.type ?? ""))
+  return question(returned(made), counts ? param.name : undefined, file)
+}
+/** A separator that adds no SQL of its own: none, a string, or a template with no values. */
+const literalSeparator = (n: any) => n === undefined || (n.type === "Literal" && typeof n.value === "string") || (n.type === "TemplateLiteral" && n.expressions.length === 0)
+/** A string of `?` placeholders and commas that repeats into a list: `"?,"` or `", ?"`. */
+const REPEATED = /^(?:\?\s*,\s*)+$|^(?:\s*,\s*\?)+$/
+/** The method a call makes on an object, `slice` in `marks.slice(1)`. */
+const methodOf = (n: any): string | undefined => n?.type === "CallExpression" && n.callee?.type === "MemberExpression" && !n.callee.computed ? n.callee.property?.name : undefined
+/** A list of `?` placeholders: joined by a literal separator, `ids.map(() => "?").join(",")`, `Array.from({ length }, () => "?")`, `Array(n).fill("?")` or `["?", "?"]`; repeated, `"?,".repeat(n).slice(0, -1)`; or a `const` that holds one. */
+const placeholders = (v: any, file: SqlFile): boolean => {
+  const n = file.resolve(v)
+  const method = methodOf(n)
+  if (method !== undefined && /^(?:slice|substring|substr)$/.test(method)) return placeholders(n.callee.object, file)
+  if (method === "repeat") {
+    const unit = file.resolve(n.callee.object)
+    return unit?.type === "Literal" && typeof unit.value === "string" && REPEATED.test(unit.value)
+  }
+  if (method !== "join" || n.arguments.length > 1 || !literalSeparator(file.resolve(n.arguments[0]))) return false
+  const list = file.resolve(n.callee.object)
+  if (list?.type === "ArrayExpression") return list.elements.length > 0 && list.elements.every((element: any) => question(element, undefined, file))
   if (list?.type !== "CallExpression") return false
   const [first, second] = list.arguments ?? []
-  const method = list.callee?.property?.name
-  if (method === "fill") return question(first, undefined, numeric)
-  if (method === "from" && list.callee.object?.name === "Array") return makesQuestion(second, numeric)
-  return method === "map" && makesQuestion(first, numeric)
+  const made = methodOf(list)
+  if (made === "fill") return question(first, undefined, file)
+  if (made === "from" && list.callee.object?.name === "Array") return makesQuestion(second, file)
+  return made === "map" && makesQuestion(first, file)
+}
+/** An expression that starts a placeholder, `"?"`, `` `$${…}` `` or `"?" + …`, whatever numbers it. */
+const placeholderLike = (v: any): boolean => (v?.type === "Literal" && (v.value === "?" || v.value === "$"))
+  || (v?.type === "TemplateLiteral" && /^[?$]$/.test(v.quasis[0]?.value.cooked ?? ""))
+  || (v?.type === "BinaryExpression" && v.operator === "+" && placeholderLike(v.left))
+/** What to change in a joined list of placeholders that does not count as one: its separator, or what numbers them. */
+const listFault = (v: any, file: SqlFile): string | undefined => {
+  const n = file.resolve(v)
+  if (methodOf(n) !== "join") return undefined
+  const list = file.resolve(n.callee.object)
+  const made = methodOf(list)
+  const items = list?.type === "ArrayExpression" ? list.elements
+    : made === "fill" ? [list.arguments[0]] : made === "from" ? [returned(list.arguments[1])] : made === "map" ? [returned(list.arguments[0])] : []
+  if (!items.length || !items.every(placeholderLike)) return undefined
+  if (n.arguments.length > 1 || !literalSeparator(file.resolve(n.arguments[0]))) return "join the placeholders with a literal separator, such as \",\""
+  return file.typed ? "number the placeholders from the index or a number" : "number the placeholders from the index, a number literal or a name annotated as a number"
+}
+/** Stands for a value spliced into SQL text, so a real `?` reads apart from one. */
+const SPLICED = "\uE000"
+/** The text of a template or a `+` chain with its values standing as SPLICED, and each value with the SQL written before it; a `const` it names counts for what it holds. */
+const sqlParts = (node: any, file: SqlFile): { sql: string; parts: { sql: string; value: any }[] } | undefined => {
+  if (node?.type !== "TemplateLiteral" && (node?.type !== "BinaryExpression" || node.operator !== "+")) return undefined
+  const parts: { sql: string; value: any }[] = []
+  let sql = ""
+  const walk = (n: any, depth: number): void => {
+    const held = depth < 4 ? file.resolve(n) : n
+    if (held !== n && (held?.type === "TemplateLiteral" || (held?.type === "Literal" && typeof held.value === "string") || (held?.type === "BinaryExpression" && held.operator === "+"))) walk(held, depth + 1)
+    else if (n?.type === "BinaryExpression" && n.operator === "+" && !file.numeric(n)) { walk(n.left, depth); walk(n.right, depth) }
+    else if (n?.type === "TemplateLiteral") n.quasis.forEach((quasi: any, i: number) => { sql += quasi.value.cooked ?? ""; if (i < n.expressions.length) walk(n.expressions[i], depth) })
+    else if (n?.type === "Literal" && typeof n.value === "string") sql += n.value
+    else { parts.push({ sql, value: n }); sql += SPLICED }
+  }
+  walk(node, 0)
+  return { sql, parts }
+}
+/** Where an interpolated value lands as data: in quotes, after a comparison, LIKE, ILIKE, SIMILAR TO, a regular expression match, GLOB, MATCH, REGEXP, IS, BETWEEN, LIMIT, OFFSET or FETCH FIRST, or in an IN (…) or VALUES (…) list. A table or column name lands elsewhere. */
+const VALUE_POSITION = /(?:['%]|[=<>~]|~\*|\bI?LIKE|\bSIMILAR\s+TO|\bGLOB|\bMATCH|\bREGEXP|\bIS(?:\s+NOT)?(?:\s+DISTINCT\s+FROM)?|\bBETWEEN|\bBETWEEN\b(?:(?!\bAND\b)[\s\S])*\bAND|\bLIMIT|\bOFFSET|\bFETCH\s+(?:FIRST|NEXT)|\bLIMIT\s+(?:\uE000|\?\d*|\$\d+|\d+|[:@]\w+)\s*,|\bIN\s*\(|\bVALUES\s*\()\s*$/i
+/** Words that open parentheses of names, not data: a window, a subquery, a CTE, a view, an index or a table's columns. */
+const NAMES_BEFORE = /^(?:OVER|USING|AS|KEY|UNIQUE|TABLE|INTO|EXISTS|ON|REFERENCES|VIEW|INDEX|SELECT|FROM|JOIN|BY|WITH|SET|WHERE|AND|OR)$/i
+/** Functions whose later arguments are data: a JSON path, a needle, a substring's bounds or a replacement. */
+const DATA_ARGS = /^(?:json_(?:extract|set|insert|replace|remove|each|tree)|instr|substr|substring|replace)$/i
+/** A bound placeholder, `?`, `?1`, `$1`, `:name` or `@name`, followed by a comma. */
+const BOUND = /(?:^|[(,\s])(?:\?\d*|\$\d+|[:@][A-Za-z_]\w*)\s*,/
+/** Whether the parentheses that open after `before` hold data: VALUES (…), IN (…), another row, or a row or call in a value position. */
+const valueParen = (before: string): boolean => {
+  if (/(?:\bVALUES|\bIN|\)\s*,)\s*$/i.test(before) || VALUE_POSITION.test(before)) return true
+  const call = /([A-Za-z_]\w*)\s*$/.exec(before)
+  if (call && NAMES_BEFORE.test(call[1]!)) return false
+  const outer = call ? before.slice(0, call.index) : before
+  return VALUE_POSITION.test(outer) || (/\(\s*$/.test(outer) && valueParen(outer.replace(/\(\s*$/, ""))) || inValueList(outer)
+}
+/** Text with what sits in nested parentheses taken out. */
+const flat = (sql: string): string => {
+  let out = sql
+  for (let inner = out.replace(/\([^()]*\)/g, ""); inner !== out; inner = out.replace(/\([^()]*\)/g, "")) out = inner
+  return out
+}
+/** Whether a value after a comma is data: a later argument of a function that takes data there, a row that already binds a placeholder, or inside parentheses that hold data, not a select, order or column list. */
+const inValueList = (sql: string): boolean => {
+  if (!/,\s*$/.test(sql)) return false
+  for (let i = sql.length - 1, depth = 0; i >= 0; i--) {
+    if (sql[i] === ")") depth++
+    else if (sql[i] === "(" && depth-- === 0) {
+      const head = sql.slice(0, i)
+      if (/^\s*SELECT\b/i.test(sql.slice(i + 1))) return false
+      if (DATA_ARGS.test(/([A-Za-z_]\w*)\s*$/.exec(head)?.[1] ?? "")) return true
+      if (/(?:^|[(,]|\b(?:WHERE|AND|OR|NOT|WHEN|THEN|ELSE|HAVING))\s*$/i.test(head) && BOUND.test(flat(sql.slice(i + 1)))) return true
+      return valueParen(head)
+    }
+  }
+  return false
+}
+/** The quote a string or quoted name is open in at the end of SQL text, and where it opened; comments are skipped. */
+const openQuote = (sql: string): { quote: string; at: number } | undefined => {
+  let quote = ""
+  let at = -1
+  for (let i = 0; i < sql.length; i++) {
+    const c = sql[i]
+    if (quote) {
+      if (c === quote) quote = ""
+    } else if (c === "'" || c === "\"") {
+      quote = c
+      at = i
+    } else if (sql.startsWith("--", i) || sql.startsWith("/*", i)) {
+      const end = sql.indexOf(c === "-" ? "\n" : "*/", i + 2)
+      if (end < 0) return undefined
+      i = end + (c === "-" ? 0 : 1)
+    }
+  }
+  return quote ? { quote, at } : undefined
+}
+/** Text written onto a value with no space, `user:` in `= user:${id}`, which makes one token with it. */
+const GLUED = /[\w.:-]+$/
+/** Whether a value lands as data, after the SQL written before it: anywhere in a quoted string; a value right after another, or after the `?` or `$` of a placeholder its type checker cannot number, lands where that one does, one written onto other text where that text does, and one in `"…"` where the quotes do. */
+const dataAt = (before: string, file: SqlFile): boolean => {
+  const open = openQuote(before)
+  if (open?.quote === "'") return true
+  const head = open ? before.slice(0, open.at) : before
+  const sql = head.replace(file.typed ? /(?:\uE000|[?$])+$/ : /\uE000+$/, "").replace(GLUED, "").replace(file.typed ? /(?:\uE000|[?$])+$/ : /\uE000+$/, "")
+  return VALUE_POSITION.test(sql) || inValueList(sql) || (/\(\s*$/.test(sql) && valueParen(sql.replace(/\(\s*$/, "")))
+}
+/** Whitespace and comments at the start of SQL text. */
+const LEADING = /^(?:\s+|--[^\n]*\n?|\/\*[\s\S]*?\*\/)*/
+/** SQL text that starts a statement, after any BEGIN; a keyword and what must follow it, so neither a URL's `with=`, a sentence that starts "Delete" nor a CSS selector, `select option`, reads as one. */
+const STATEMENT = /^\(?\s*(?:(?:BEGIN|START\s+TRANSACTION)\b[^;]*;\s*)?(?:SELECT(?=[\s*"(])(?=[\s\S]*\bFROM\b|[^;]*\w\s*\()|WITH\s+(?:RECURSIVE\s+)?\w+\s*(?:\(|AS\b)|INSERT\s+(?:OR\s+\w+\s+)?INTO[\s"`[]|REPLACE\s+INTO[\s"`[]|UPSERT\s|MERGE\s+INTO\s|UPDATE\s[^;]*?\bSET\s*(?:\(|[\w.$"`[\]\uE000]+\s*=)|DELETE\s+FROM[\s"`[]|VALUES\s*\(|PRAGMA\s|EXPLAIN\s|SET\s+(?:(?:LOCAL|SESSION)\s+)?(?:TIME\s+ZONE\s|ROLE\s|SESSION\s+AUTHORIZATION\s|NAMES\s|SCHEMA\s|[\w.]+\s*(?:=|TO\s))|CALL\s+[\w.$"\uE000]+\s*\(|COPY\s+(?:\(|[\w.$"\uE000]+(?:\s*\([^)]*\))?\s+(?:FROM|TO)\s)|ATTACH\s+(?:DATABASE\s|['"\uE000?$:@])|DETACH\s+(?:DATABASE\s+)?["\w\uE000]|(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+|TEMP(?:ORARY)?\s+|UNIQUE\s+|VIRTUAL\s+)*(?:TABLE|VIEW|INDEX|ROLE|USER|TRIGGER|FUNCTION|PROCEDURE|SCHEMA|DATABASE|EXTENSION|TYPE|SEQUENCE|POLICY|DOMAIN|MATERIALIZED)\s|(?:GRANT|REVOKE)\s|TRUNCATE\s|COMMENT\s+ON\s|NOTIFY\s|DO\s+\$)/i
+/** Methods that run SQL text when it starts a statement: a driver's query, run, all, get, unsafe or raw. */
+const RUNS_SQL = /^(?:exec|execute|query|run|all|get|one|many|any|none|oneOrNone|manyOrNone|unsafe|raw|\$queryRawUnsafe|\$executeRawUnsafe)$/
+/** Whether SQL text starts a statement, its first keyword written in one case: `SELECT` or `select`, not the `Select` of a sentence. */
+const startsStatement = (sql: string): boolean => {
+  const text = sql.replace(LEADING, "")
+  const word = /^\(?\s*([A-Za-z]+)/.exec(text)?.[1] ?? ""
+  return (word === word.toUpperCase() || word === word.toLowerCase()) && STATEMENT.test(text)
+}
+/** Whether a value spliced after the SQL written before it is safe there: fixed by the code, or quoted by a driver where it adds the quotes itself. */
+const safeAt = (before: string, value: any, file: SqlFile): boolean => file.fixed(value) || (driverQuoted(value) && !openQuote(before))
+/** Statements that take no bindings, so a value cannot be passed as one. */
+const UNBOUND = /^(?:ALTER|CREATE|DROP|GRANT|REVOKE|COMMENT|DO|NOTIFY|TRUNCATE|COPY)\b/i
+/** What to write instead of a value spliced into SQL, after the SQL written before it. */
+const sqlAdvice = (before: string, value: any, file: SqlFile): string => {
+  const said = "SQL built by interpolation runs what the value says"
+  const list = listFault(value, file)
+  if (list) return `${said}: ${list}.`
+  const statement = before.slice(before.lastIndexOf(";") + 1).replace(LEADING, "").replace(/^\(\s*/, "")
+  if (/^SET\b/i.test(statement)) return `${said}, and SET takes no bindings: run select set_config('name', $1, true) with the value as a binding (false in place of true for a session setting).`
+  if (/^PRAGMA\b/i.test(statement)) return `${said}, and PRAGMA takes no bindings: splice a number or a value from a fixed list of literals, or read it as a table-valued function, select * from pragma_table_info(?), which takes one.`
+  if (UNBOUND.test(statement)) return `${said}, and this statement takes no bindings: quote the value with the driver's escapeLiteral, or format('%L', $1) in Postgres, and splice what that returns in place of the quotes.`
+  return `${said}: write placeholders (? or $1) and pass the values as bindings.`
+}
+/** Reports, for a call that runs SQL text, the first value spliced into it where it lands as data: `prepare`, `exec` on a database, or a driver's query, run or unsafe given text that starts a statement. */
+const sqlCheck = (context: any) => {
+  const file = sqlFile(context)
+  const reported = new WeakSet<object>()
+  return (node: any, first: any) => {
+    const callee = node.callee
+    const method = callee.property?.name
+    const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
+    const parsed = sqlParts(file.resolve(first), file)
+    if (!parsed || !(method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? "")) || (RUNS_SQL.test(method ?? "") && startsStatement(parsed.sql)))) return
+    const injected = parsed.parts.find(({ sql, value }) => !safeAt(sql, value, file) && dataAt(sql, file) && !placeholders(value, file))
+    if (!injected || reported.has(injected.value)) return
+    reported.add(injected.value)
+    context.report({ node: injected.value, message: sqlAdvice(injected.sql, injected.value, file) })
+  }
 }
 /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
 const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
@@ -1537,41 +1826,6 @@ function createCodePlugin(root: string) {
   }
   const text = (node: any): string | undefined => node?.type === "Literal" && typeof node.value === "string" ? node.value
     : node?.type === "TemplateLiteral" ? node.quasis.map((quasi: any) => quasi.value.cooked ?? "").join("") : undefined
-  /** The values of a template or a `+` chain, each with the SQL written before it, earlier values standing as `?`. */
-  const sqlParts = (node: any): { sql: string; value: any }[] | undefined => {
-    if (node?.type !== "TemplateLiteral" && (node?.type !== "BinaryExpression" || node.operator !== "+")) return undefined
-    const parts: { sql: string; value: any }[] = []
-    let sql = ""
-    const walk = (n: any): void => {
-      if (n?.type === "BinaryExpression" && n.operator === "+") { walk(n.left); walk(n.right) }
-      else if (n?.type === "TemplateLiteral") n.quasis.forEach((quasi: any, i: number) => { sql += quasi.value.cooked ?? ""; if (i < n.expressions.length) walk(n.expressions[i]) })
-      else if (n?.type === "Literal" && typeof n.value === "string") sql += n.value
-      else { parts.push({ sql, value: n }); sql += "?" }
-    }
-    walk(node)
-    return parts
-  }
-  /** Where an interpolated value lands as data: in quotes, after a comparison or LIKE, or in an IN (…) or VALUES (…) list. A table or column name lands elsewhere. */
-  const VALUE_POSITION = /(?:['"%]|[=<>]|\bLIKE|\bIN\s*\(|\bVALUES\s*\()\s*$/i
-  /** Words that open parentheses of names, not data: a window, a subquery, a CTE, a view, an index or a table's columns. */
-  const NAMES_BEFORE = /^(?:OVER|USING|AS|KEY|UNIQUE|TABLE|INTO|EXISTS|ON|REFERENCES|VIEW|INDEX|SELECT|FROM|JOIN|BY|WITH|SET|WHERE|AND|OR)$/i
-  /** Whether the parentheses that open after `before` hold data: VALUES (…), IN (…), another row, or a row or call in a value position. */
-  const valueParen = (before: string): boolean => {
-    if (/(?:\bVALUES|\bIN|\)\s*,)\s*$/i.test(before)) return true
-    const call = /([A-Za-z_]\w*)\s*$/.exec(before)
-    if (call && NAMES_BEFORE.test(call[1]!)) return false
-    const outer = call ? before.slice(0, call.index) : before
-    return VALUE_POSITION.test(outer) || (/\(\s*$/.test(outer) && valueParen(outer.replace(/\(\s*$/, ""))) || inValueList(outer)
-  }
-  /** Whether a value after a comma is data: inside parentheses that hold data, not a select, order or column list. */
-  const inValueList = (sql: string): boolean => {
-    if (!/,\s*$/.test(sql)) return false
-    for (let i = sql.length - 1, depth = 0; i >= 0; i--) {
-      if (sql[i] === ")") depth++
-      else if (sql[i] === "(" && depth-- === 0) return !/^\s*SELECT\b/i.test(sql.slice(i + 1)) && valueParen(sql.slice(0, i))
-    }
-    return false
-  }
   const hazardsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
@@ -1579,13 +1833,7 @@ function createCodePlugin(root: string) {
       const flow = valueFlow(context)
       const stubMsg = "A stub is left: implement it, or remove what calls it."
       const appSource = /(^|[\\/])apps[\\/][^\\/]+[\\/]src[\\/]/.test(relative(root, context.filename))
-      const services = context.sourceCode.parserServices
-      const checker = services?.program?.getTypeChecker()
-      const numeric = (v: any) => {
-        if (!checker || !services.esTreeNodeToTSNodeMap?.has(v)) return false
-        const type = checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(v))
-        return checker.isTypeAssignableTo(type, checker.getNumberType()) && !checker.isTypeAssignableTo(checker.getStringType(), type)
-      }
+      const sql = sqlCheck(context)
       return {
         ImportExpression(node: any) {
           if (appSource && /^vibestack\/emulate(?:\/|$)/.test(text(node.source) ?? "")) {
@@ -1598,14 +1846,8 @@ function createCodePlugin(root: string) {
           if (!inTest && stubbed(context.sourceCode, node)) context.report({ node, message: stubMsg })
           const callee = node.callee
           if (callee?.type !== "MemberExpression" || callee.computed) return
-          const method = callee.property?.name
           const [first] = node.arguments ?? []
-          const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
-          const sql = method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? ""))
-          const injected = sql ? sqlParts(first)?.find(({ sql: before, value }) => (VALUE_POSITION.test(before) || inValueList(before)) && !placeholders(value, numeric)) : undefined
-          if (injected) {
-            context.report({ node: injected.value, message: "SQL built by interpolation runs what the value says: write ? placeholders and pass the values as bindings." })
-          }
+          sql(node, first)
         },
         ThrowStatement(node: any) {
           if (!inTest && stubbed(context.sourceCode, node)) context.report({ node, message: stubMsg })
