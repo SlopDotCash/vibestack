@@ -8,10 +8,6 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.10",
-  "fastapi>=0.115.0",
-  "uvicorn>=0.34.0",
-  "httpx>=0.28.0",
-  "textual>=1.0.0",
 ]
 
 [dependency-groups]
@@ -226,6 +222,6 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=".:src"
 USER app
 CMD ["python", "-m", "${pkgName}.service"]
 `,
-    "README.md": `# ${plan.projectName}\n\nPure Python Vibestack project using \`uv\`, Pydantic v2, FastAPI, Textual, Pyright, Ruff, Hypothesis, and pytest (zero \`package.json\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
+    "README.md": `# ${plan.projectName}\n\nPure Python Vibestack project using \`uv\`, Pydantic v2, Pyright, Ruff, Hypothesis, and pytest (zero \`package.json\`). Add FastAPI or Textual when building HTTP or TUI layers (see \`examples/python-llm\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
   });
 }

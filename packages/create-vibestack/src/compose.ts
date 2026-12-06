@@ -225,7 +225,6 @@ export async function copyDirectory(
 ): Promise<void> {
   const files: { readonly srcPath: string; readonly destPath: string }[] = [];
   const collect = (fromDir: string, toDir: string): void => {
-    fs.mkdirSync(toDir, { recursive: true });
     for (const entry of fs.readdirSync(fromDir, { withFileTypes: true })) {
       if (EXCLUDED_ENTRIES.has(entry.name)) continue;
       if (options.skipLockfile && entry.name === "pnpm-lock.yaml") continue;
@@ -240,6 +239,16 @@ export async function copyDirectory(
     }
   };
   collect(srcDir, destDir);
+
+  fs.mkdirSync(destDir, { recursive: true });
+  const createdDirs = new Set<string>([destDir]);
+  for (const item of files) {
+    const dir = path.dirname(item.destPath);
+    if (!createdDirs.has(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+      createdDirs.add(dir);
+    }
+  }
 
   const concurrency = 16;
   let nextIndex = 0;

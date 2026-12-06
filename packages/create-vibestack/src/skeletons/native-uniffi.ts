@@ -81,7 +81,7 @@ jobs:
   ios-xcframework:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
@@ -91,7 +91,7 @@ jobs:
   android-aar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
@@ -186,7 +186,6 @@ uniffi = ["crates_core_gen/uniffi"]
 
 [dependencies]
 ${genCrateName} = { path = "gen" }
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uniffi = { version = "0.29", features = ["cli"] }
 `,

@@ -47,10 +47,12 @@ jobs:
         os: [macos-latest, ubuntu-latest, windows-latest]
     runs-on: \${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --frozen-lockfile && pnpm check --frozen
       - run: pnpm package:release
@@ -122,7 +124,6 @@ workspace = true
 
 [dependencies]
 ${genCrateName} = { path = "gen" }
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 `,
     "crates/core/src/lib.rs": buildRustCounterLibRs(genCrateName),
@@ -202,7 +203,7 @@ fn main() {
     ${tauriName}::run();
 }
 `,
-    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion, { "@tauri-apps/api": "^2.3.0" }),
+    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
     "apps/web/tsconfig.json": json({
       extends: "../../tsconfig.json",
       include: ["src"],

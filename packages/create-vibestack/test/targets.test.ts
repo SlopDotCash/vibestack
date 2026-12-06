@@ -128,9 +128,17 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
 
     expect(pluginPkgRaw).not.toContain("zod");
     expect(pluginPkg).toMatchObject({
-      dependencies: { react: expect.any(String), effect: expect.any(String), "better-auth": expect.any(String) },
+      scripts: { dev: "node --experimental-strip-types src/server.ts" },
+      dependencies: { "@orpc/contract": expect.any(String), react: expect.any(String), effect: expect.any(String) },
       devDependencies: { vibestack: `file:${path.join(cwd, "local-vs.tgz")}` },
     });
+    for (const unused of ["@electric-sql/pglite", "@orpc/server", "@tanstack/react-query", "@tanstack/react-router", "better-auth", "react-dom", "@types/react-dom", '"vite"']) {
+      expect(pluginPkgRaw, `everything-dev plugin package.json should not include ${unused}`).not.toContain(unused);
+    }
+    const rootPkgRaw = fs.readFileSync(path.join(target, "package.json"), "utf8");
+    for (const dup of ['"effect"', '"@effect/vitest"', '"vitest"']) {
+      expect(rootPkgRaw, `everything-dev root package.json should not duplicate ${dup}`).not.toContain(dup);
+    }
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       spec: { owners: { myPlugin: { dir: "plugins/my-plugin", lang: "ts", runtime: "effect", faces: { effect: true, react: true } } } },
       studio: { dev: "pnpm dev:bos" },
@@ -223,8 +231,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const target = path.join(cwd, "py-service");
     expect(fs.globSync("**/package.json", { cwd: target })).toEqual([]);
     const pyproject = fs.readFileSync(path.join(target, "pyproject.toml"), "utf8");
-    for (const dep of ["pydantic>=2.10", "fastapi", "uvicorn", "httpx", "textual", "pytest", "hypothesis", "pyright", "ruff"]) {
+    for (const dep of ["pydantic>=2.10", "pytest", "hypothesis", "pyright", "ruff"]) {
       expect(pyproject).toContain(dep);
+    }
+    for (const unused of ["fastapi", "uvicorn", "httpx", "textual"]) {
+      expect(pyproject, `python starter pyproject.toml should not include unused ${unused}`).not.toContain(unused);
     }
     expect(pyproject).toContain('select = ["E", "F", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF"]');
     expect(pyproject).toContain("[tool.pyright]");
@@ -383,7 +394,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       },
     });
     expect(fs.existsSync(path.join(target, "trident-tests/Cargo.toml"))).toBe(true);
-    expect(fs.readFileSync(path.join(target, "apps/web/package.json"), "utf8")).toContain("@solana/kit");
+    const solProgCargo = fs.readFileSync(path.join(target, "programs/vault_sol/Cargo.toml"), "utf8");
+    expect(solProgCargo).not.toContain("pinocchio");
+    expect(solProgCargo).not.toContain("mollusk-svm");
+    expect(fs.readFileSync(path.join(target, "package.json"), "utf8")).not.toContain("@solana/kit");
+    expect(fs.readFileSync(path.join(target, "apps/web/package.json"), "utf8")).not.toContain("@solana/kit");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       spec: {
         owners: {
@@ -425,6 +440,22 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(target, "alchemy.run.ts"))).toBe(false);
     expect(fs.existsSync(path.join(target, "packages/design-system"))).toBe(false);
     expect(fs.existsSync(path.join(target, "packages/ui"))).toBe(false);
+    const strippedWorkspace = fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8");
+    for (const stalePin of ["alchemy:", "@alchemy.run/cloudflare", "@alchemy.run/test", "@radix-ui/", "@storybook/", "storybook:", "tailwind-merge:", "clsx:", "class-variance-authority:"]) {
+      expect(strippedWorkspace, `stripped pnpm-workspace.yaml should not contain ${stalePin}`).not.toContain(stalePin);
+    }
+    expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({
+      scripts: { typecheck: "vibelang --noEmit -p ." },
+    });
+    const strippedCheck = fs.readFileSync(path.join(target, ".github/workflows/check.yml"), "utf8");
+    expect(strippedCheck).not.toContain("test:deploy");
+    expect(strippedCheck).not.toContain("@repo/design-system#check");
+    expect(strippedCheck).not.toContain("packages/design-system/tokens.json");
+    const strippedTurbo = fs.readFileSync(path.join(target, "turbo.json"), "utf8");
+    for (const staleTurbo of ["test:deploy", "@repo/design-system#build", "@repo/design-system#check", "@repo/ui#gen", "alchemy.run.ts"]) {
+      expect(strippedTurbo, `stripped turbo.json should not contain ${staleTurbo}`).not.toContain(staleTurbo);
+    }
+    expect(fs.readFileSync(path.join(target, "eslint.config.js"), "utf8")).not.toContain("packages/design-system");
   }));
 
   test("--target tauri and --target native-uniffi scaffold desktop and mobile native workspaces with forbid(unsafe_code), gen/ crates, strict lints, and JSONL v2 drivers", () => withTempDir(async (cwd) => {
@@ -463,9 +494,15 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         "package:release": "cargo tauri build",
       },
     });
-    expect(fs.readFileSync(path.join(tauri, ".github/workflows/release.yml"), "utf8")).toContain("pnpm package:release");
+    const tauriRelease = fs.readFileSync(path.join(tauri, ".github/workflows/release.yml"), "utf8");
+    expect(tauriRelease).toContain("pnpm package:release");
+    expect(tauriRelease).toContain("actions/checkout@v7");
+    expect(tauriRelease).toContain("pnpm/action-setup@v6");
+    expect(tauriRelease).toContain("actions/setup-node@v7");
+    expect(tauriCoreCargo).not.toMatch(/^serde\s*=/m);
+    expect(tauriCoreCargo).toContain('serde_json = "1"');
     expect(fs.existsSync(path.join(tauri, "src-tauri/capabilities/default.json"))).toBe(true);
-    expect(fs.existsSync(path.join(tauri, "apps/web/package.json"))).toBe(true);
+    expect(fs.readFileSync(path.join(tauri, "apps/web/package.json"), "utf8")).not.toContain("@tauri-apps/api");
     expect(readJson(path.join(tauri, "vibestack.json"))).toMatchObject({
       spec: {
         owners: {
@@ -516,7 +553,12 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         execFile("bash", ["-n", path.join(native, "scripts/package-native.sh")], (err) => (err ? reject(err) : resolve()));
       });
     }
-    expect(fs.readFileSync(path.join(native, ".github/workflows/release.yml"), "utf8")).toContain("scripts/package-native.sh");
+    const nativeRelease = fs.readFileSync(path.join(native, ".github/workflows/release.yml"), "utf8");
+    expect(nativeRelease).toContain("scripts/package-native.sh");
+    expect(nativeRelease).toContain("actions/checkout@v7");
+    expect(nativeRelease).not.toContain("actions/checkout@v4");
+    expect(nativeCoreCargo).not.toMatch(/^serde\s*=/m);
+    expect(nativeCoreCargo).toContain('serde_json = "1"');
     expect(readJson(path.join(native, "vibestack.json"))).toMatchObject({
       spec: {
         owners: {
@@ -791,4 +833,81 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       ],
     });
   });
+
+  test("zero-bloat guarantees: no empty excluded dirs, stack-pure .gitignore, no unused deps, and clean ts-api tsconfig", () => withTempDir(async (cwd) => {
+    await Promise.all([
+      runCli(["std-clean", "--no-install"], cwd),
+      runCli(["api-plain", "--target", "ts-api", "--runtime", "plain", "--no-install"], cwd),
+      runCli(["api-effect", "--target", "ts-api", "--no-install"], cwd),
+      runCli(["web-effect", "--target", "ts-web", "--no-install"], cwd),
+      runCli(["hyb-rust", "--target", "hybrid-rust-ts", "--no-install"], cwd),
+      runCli(["hyb-py", "--target", "hybrid-python-ts", "--no-install"], cwd),
+      runCli(["evm-clean", "--target", "evm", "--no-install"], cwd),
+      runCli(["rust-clean", "--target", "rust", "--no-install"], cwd),
+      runCli(["specs-clean", "--target", "specs-only", "--no-install"], cwd),
+    ]);
+
+    const stdDir = path.join(cwd, "std-clean");
+    expect(fs.existsSync(path.join(stdDir, "packages/ui/template"))).toBe(false);
+    expect(fs.globSync("**/{Cargo.toml,pyproject.toml,foundry.toml,Anchor.toml,uniffi.toml}", { cwd: stdDir })).toEqual([]);
+
+    const nestedSrc = path.join(cwd, "nested-empty-src");
+    const nestedDst = path.join(cwd, "nested-empty-dst");
+    fs.mkdirSync(path.join(nestedSrc, "packages/ui/template/packages/ui/generated/stories"), { recursive: true });
+    fs.writeFileSync(path.join(nestedSrc, "packages/ui/template/packages/ui/generated/stories/a.ts"), "export {};\n");
+    fs.writeFileSync(path.join(nestedSrc, "packages/ui/package.json"), "{}\n");
+    await copyDirectory(nestedSrc, nestedDst, { skipLockfile: true });
+    expect(fs.existsSync(path.join(nestedDst, "packages/ui/package.json"))).toBe(true);
+    expect(fs.existsSync(path.join(nestedDst, "packages/ui/template"))).toBe(false);
+
+    for (const dir of ["api-plain", "api-effect"]) {
+      const apiDir = path.join(cwd, dir);
+      const tsconfig = fs.readFileSync(path.join(apiDir, "tsconfig.json"), "utf8");
+      expect(tsconfig).not.toContain('"jsx"');
+      const appPkg = fs.readFileSync(path.join(apiDir, "apps/app/package.json"), "utf8");
+      expect(appPkg).not.toContain('"react"');
+      expect(appPkg).not.toContain('"react-dom"');
+      expect(appPkg).not.toContain('"vite"');
+      const rootPkg = fs.readFileSync(path.join(apiDir, "package.json"), "utf8");
+      for (const dup of ['"vitest"', '"@types/node"', '"effect"', '"@effect/vitest"']) {
+        expect(rootPkg).not.toContain(dup);
+      }
+      expect(readJson(path.join(apiDir, "vibestack.json"))).toMatchObject({ mode: "typescript" });
+    }
+
+    const hybRustIgnore = fs.readFileSync(path.join(cwd, "hyb-rust", ".gitignore"), "utf8");
+    expect(hybRustIgnore).toContain("target/");
+    expect(hybRustIgnore).not.toContain(".venv/");
+    expect(hybRustIgnore).not.toContain("__pycache__/");
+    expect(fs.readFileSync(path.join(cwd, "hyb-rust", "apps/api/Cargo.toml"), "utf8")).not.toMatch(/^serde\s*=/m);
+    const hybRustWebPkg = fs.readFileSync(path.join(cwd, "hyb-rust", "apps/web/package.json"), "utf8");
+    expect(hybRustWebPkg).not.toContain('"effect"');
+    expect(hybRustWebPkg).not.toContain('"@effect/vitest"');
+
+    const hybPyIgnore = fs.readFileSync(path.join(cwd, "hyb-py", ".gitignore"), "utf8");
+    expect(hybPyIgnore).toContain(".venv/");
+    expect(hybPyIgnore).toContain("__pycache__/");
+    expect(hybPyIgnore).not.toContain("target/");
+    const hybPyProject = fs.readFileSync(path.join(cwd, "hyb-py", "apps/api/pyproject.toml"), "utf8");
+    for (const unused of ["fastapi", "uvicorn", "httpx", "textual"]) {
+      expect(hybPyProject).not.toContain(unused);
+    }
+    const hybPyWebPkg = fs.readFileSync(path.join(cwd, "hyb-py", "apps/web/package.json"), "utf8");
+    expect(hybPyWebPkg).not.toContain('"effect"');
+    expect(hybPyWebPkg).not.toContain('"@effect/vitest"');
+
+    expect(fs.readFileSync(path.join(cwd, "rust-clean", "Cargo.toml"), "utf8")).not.toMatch(/^serde\s*=/m);
+    expect(fs.readFileSync(path.join(cwd, "evm-clean", "package.json"), "utf8")).not.toContain("@wagmi/cli");
+    expect(fs.readFileSync(path.join(cwd, "evm-clean", "package.json"), "utf8")).toContain('"viem"');
+    const evmWebPkg = fs.readFileSync(path.join(cwd, "evm-clean", "apps/web/package.json"), "utf8");
+    expect(evmWebPkg).not.toContain('"viem"');
+    expect(evmWebPkg).not.toContain('"wagmi"');
+    expect(evmWebPkg).toContain('"@wagmi/cli"');
+
+    for (const nonCapDir of ["api-plain", "web-effect", "hyb-rust", "hyb-py", "evm-clean", "specs-clean"]) {
+      const gitignore = fs.readFileSync(path.join(cwd, nonCapDir, ".gitignore"), "utf8");
+      expect(gitignore, `${nonCapDir} .gitignore should not contain .vibestack-cap-dev.json`).not.toContain(".vibestack-cap-dev.json");
+      expect(gitignore, `${nonCapDir} .gitignore should not contain .turbo/`).not.toContain(".turbo/");
+    }
+  }));
 });

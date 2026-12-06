@@ -6,6 +6,7 @@ import {
   DEFAULT_GITIGNORE,
   TS_ESLINT_CONFIG_JS,
   baseCheckWorkflow,
+  buildBaseTsconfig,
   json,
   writeFiles,
 } from "./shared.ts";
@@ -313,17 +314,11 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
 
   const rootDevDeps: Record<string, string> = {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.6",
     eslint: "^10.14.0",
     typescript: "^6.0.3",
     "typescript-eslint": "^8.72.2",
     vibestack: plan.vibestackVersion,
-    vitest: "5.1.0",
   };
-  if (!isPlain) {
-    rootDevDeps.effect = "4.1.1";
-    rootDevDeps["@effect/vitest"] = "4.1.1";
-  }
 
   writeFiles(plan.targetDir, {
     ".gitignore": DEFAULT_GITIGNORE,
@@ -335,9 +330,9 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
     }),
     "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
     "eslint.config.js": TS_ESLINT_CONFIG_JS,
-    "tsconfig.json": BASE_TSCONFIG,
+    "tsconfig.json": hasReact ? BASE_TSCONFIG : buildBaseTsconfig({ jsx: false }),
     "vibestack.json": json({
-      ...(plan.mode !== undefined ? { mode: plan.mode } : {}),
+      mode: plan.mode ?? "typescript",
       defaults: { lang: "ts", runtime: plan.runtime },
       spec: {
         owners: {
