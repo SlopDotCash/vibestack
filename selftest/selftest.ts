@@ -7894,6 +7894,87 @@ await win.close();
     assert.equal(verified.status, 0, verified.stdout + verified.stderr);
   });
 
+  test("useMachine over a stored machine shows what is stored when the page comes back from the back/forward cache, when another tab writes it, and when a component mounts again, and lets go of the page's events when unmounted", async () => {
+    const root = scratch({
+      "package.json": JSON.stringify({ name: "restored-hooks", type: "module", dependencies: { react: "19" } }),
+      "tsconfig.json": PACKAGE["tsconfig.json"],
+      "spec/board.md": ruleSpec(`type State = { count: int, note: str, tags: List[str] }
+pure val initial: State = { count: 0, note: "", tags: List() }
+pure def canInc(s: State): bool = s.count < 3
+pure def inc(s: State): State = { ...s, count: s.count + 1 }
+pure def alwaysValid(s: State): bool = 0 <= s.count and s.count <= 3`),
+    });
+    linkReactModules(root);
+    await genAll(root);
+    const verified = await exec(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `import assert from "node:assert/strict";
+import { Effect, Layer, ManagedRuntime } from "effect";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { Window } from "happy-dom";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Machine, stored } from "./gen/board.effect.vibe";
+import { useMachine } from "./gen/board.react.ts";
+
+const win = new Window();
+Object.assign(globalThis, { window: win, document: win.document, HTMLElement: win.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+const listening = { pageshow: 0, storage: 0 };
+const add = win.addEventListener.bind(win), remove = win.removeEventListener.bind(win);
+win.addEventListener = (type, listener, options) => { if (type in listening) listening[type] += 1; return add(type, listener, options); };
+win.removeEventListener = (type, listener, options) => { if (type in listening) listening[type] -= 1; return remove(type, listener, options); };
+const backing = new Map();
+const store = KeyValueStore.makeStringOnly({
+  get: (key) => Effect.sync(() => backing.get(key)),
+  set: (key, value) => Effect.sync(() => { backing.set(key, value); }),
+  remove: (key) => Effect.sync(() => { backing.delete(key); }),
+  clear: Effect.sync(() => { backing.clear(); }),
+  size: Effect.sync(() => backing.size),
+});
+const runtime = ManagedRuntime.make(stored("board").pipe(Layer.provide(Layer.succeed(KeyValueStore.KeyValueStore, store))));
+const shown = [];
+function Count() {
+  const { state } = useMachine(runtime);
+  shown.push(state?.count);
+  return React.createElement("span", null, String(state?.count ?? ""));
+}
+const container = win.document.createElement("div");
+win.document.body.appendChild(container);
+const settle = async () => { for (let i = 0; i < 4; i++) await act(async () => { await Promise.resolve(); }); };
+const written = (count) => backing.set("board", JSON.stringify({ count, note: "", tags: [] }));
+const fire = (type, persisted) => act(async () => { const event = new win.Event(type); if (persisted !== undefined) Object.defineProperty(event, "persisted", { value: persisted }); win.dispatchEvent(event); });
+const first = createRoot(container);
+await act(async () => { first.render(React.createElement(Count)); });
+await settle();
+await act(async () => { await runtime.runPromise(Machine.use((m) => m.send({ type: "inc" }))); });
+await settle();
+assert.equal(shown.at(-1), 1);
+assert.deepEqual(listening, { pageshow: 1, storage: 1 });
+written(2);
+await fire("pageshow", false);
+await settle();
+assert.equal(shown.at(-1), 1, "a page shown fresh, not from the back/forward cache, is not read again");
+await fire("pageshow", true);
+await settle();
+assert.equal(shown.at(-1), 2, "a page restored from the back/forward cache shows what is stored, not what it showed when it was left");
+written(3);
+await fire("storage");
+await settle();
+assert.equal(shown.at(-1), 3, "a greeting another tab stores shows here");
+await act(async () => { first.unmount(); });
+await settle();
+assert.deepEqual(listening, { pageshow: 0, storage: 0 }, "an unmounted store lets go of the page's events");
+written(0);
+const mounted = shown.length;
+const second = createRoot(container);
+await act(async () => { second.render(React.createElement(Count)); });
+await settle();
+assert.deepEqual([...new Set(shown.slice(mounted))], [0], "a component mounted again shows what is stored now, never the last state this page sent");
+await act(async () => { second.unmount(); });
+await runtime.dispose();
+await win.close();
+`], root);
+    assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+  });
+
   test("init gives a project the repository's guard on what the tools write, and each agent's SessionStart hook beside the project's own", async () => {
     const json = (root: string, file: string) => JSON.parse(read(file, root));
     const mine = { type: "command", command: "echo mine" };
