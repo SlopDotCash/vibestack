@@ -2027,8 +2027,8 @@ function lintTerms(raw: string) {
   }
   const offReach: Reach[] = [], errorReach: Reach[] = [], optionReach: Reach[] = [];
   const optionsIn = (within: string) => new Map([...within.matchAll(OPTIONED)].map((match) => [match[2]!, parseOption(rest, literalAt(within, within.indexOf("[", match.index + match[0].indexOf(":"))))]));
-  const presets: Preset[] = [];
-  for (const match of rest.matchAll(PRESET_PATH)) if (!(openers(rest, [match.index]).get(match.index) ?? []).some((open) => rest[open] === "{")) presets.push({ expression: match[0], glob: "**", ignores: [], at: match.index });
+  const presets: Preset[] = [], pathed = [...rest.matchAll(PRESET_PATH)], around = openers(rest, pathed.map((match) => match.index));
+  for (const match of pathed) if (!(around.get(match.index) ?? []).some((open) => rest[open] === "{")) presets.push({ expression: match[0], glob: "**", ignores: [], at: match.index });
   for (const open of blocks) {
     const { values } = properties(literalAt(rest, open));
     const files = globs(values.get("files")) ?? ["**"], ignores = globs(values.get("ignores")) ?? [];
@@ -2509,13 +2509,18 @@ const PROGRAM_WORDS = new Set(["and", "or", "not", "in", "is", "if", "else", "fo
 /** Something an inline program's code points at: the paths, temporary directories and home directories it is built from. */
 const TEMPORARY_BASE = /\b(?:gettempdir|mkdtemp|mkdtempSync|mkstemp|TemporaryDirectory|NamedTemporaryFile|tmpdir|homedir|expanduser)\s*\(|\bPath\s*\.\s*home\s*\(|\btempfile\s*\.|\bTMPDIR\b/;
 
+/** Calls that delete the file their first argument names, or the path they are called on. */
+const DELETES_FIRST = /(?<![\w$])(?:rmSync|unlinkSync|rmdirSync|rm|unlink|rmdir|removedirs|rmtree|remove|rm_r|rm_rf|rm_f)\s*\(/g;
+const RECEIVER_DELETES = /\.\s*(?:unlink|rmdir)\s*\(/g;
+
 /**
- * Where an inline program writes: the strings that name a file a call writes, moves, copies or links to, directly, joined
- * into one, or through the names it assigns them to or loops over, with a relative one under a temporary or home
- * directory left out; `traced` is false where a target is built from something the guard cannot follow (a function's
- * parameter, an attribute, a mode it cannot read), so every string must be taken as one it may write.
+ * Where an inline program writes, or with `deletes` deletes: the strings that name a file a call writes, moves, copies
+ * or links to (or deletes), directly, joined into one, or through the names it assigns them to or loops over, with a
+ * relative one under a temporary or home directory left out; `traced` is false where a target is built from something
+ * the guard cannot follow (a function's parameter or result, an attribute, a mode it cannot read), so every string must
+ * be taken as one it may write.
  */
-function writeTargets(script: string, strings: readonly ProgramString[], language: string): { reached: Set<ProgramString>; traced: boolean } {
+function writeTargets(script: string, strings: readonly ProgramString[], language: string, deletes = false): { reached: Set<ProgramString>; traced: boolean } {
   const code = unquoted(script, strings), reached = new Set<ProgramString>(), spans: { from: number; to: number }[] = [];
   let traced = true;
   const stringAt = (span: { from: number; to: number }) => strings.filter(({ at }) => at >= span.from && at < span.to);
@@ -2526,14 +2531,15 @@ function writeTargets(script: string, strings: readonly ProgramString[], languag
     const owner = /([\w$]+)\s*\.\s*$/.exec(before)?.[1];
     return (owner !== undefined && FILE_MODULES.test(owner)) || /\brequire\s*\(\s*\)\s*\.\s*$/.test(before);
   };
-  for (const match of code.matchAll(WRITES_FIRST)) target(callArguments(code, match.index + match[0].length - 1, script), 0);
-  for (const match of code.matchAll(WRITES_SECOND)) {
+  for (const match of code.matchAll(deletes ? DELETES_FIRST : WRITES_FIRST)) if (!deletes || moduleCall(match.index) !== false) target(callArguments(code, match.index + match[0].length - 1, script), 0);
+  for (const match of code.matchAll(deletes ? RECEIVER_DELETES : /$^/g)) spans.push({ from: receiverStart(code, match.index), to: match.index });
+  for (const match of deletes ? [] : code.matchAll(WRITES_SECOND)) {
     const module = moduleCall(match.index), name = match[0].replace(/\s*\($/, "");
     if (module === false && name !== "rename") continue;
     target(callArguments(code, match.index + match[0].length - 1, script), module === false ? 0 : 1);
   }
-  for (const match of code.matchAll(RECEIVER_WRITES)) spans.push({ from: receiverStart(code, match.index), to: match.index });
-  for (const match of code.matchAll(OPENS)) {
+  for (const match of deletes ? [] : code.matchAll(RECEIVER_WRITES)) spans.push({ from: receiverStart(code, match.index), to: match.index });
+  for (const match of deletes ? [] : code.matchAll(OPENS)) {
     if (language === "perl") continue;
     const open = match.index + match[0].length - 1, args = callArguments(code, open, script), receiver = moduleCall(match.index) === false;
     const modes = receiver ? args : args.slice(1);
@@ -2548,7 +2554,7 @@ function writeTargets(script: string, strings: readonly ProgramString[], languag
     if (receiver) { const dot = code.lastIndexOf(".", match.index); spans.push({ from: receiverStart(code, dot), to: dot }); }
     else target(args, 0);
   }
-  if (language === "perl") {
+  if (language === "perl" && !deletes) {
     for (const match of code.matchAll(new RegExp(String.raw`${PERL_OPEN}`, "g"))) {
       const args = callArguments(`(${code.slice(match.index + match[0].length)}`, 0, `(${script.slice(match.index + match[0].length)}`).map(({ from, to }) => ({ from: from - 1 + match.index + match[0].length, to: to - 1 + match.index + match[0].length }));
       const mode = args[0] && stringAt(args[0]).find(({ raw }) => script.slice(args[0]!.from, args[0]!.to).trim() === raw);
@@ -2573,7 +2579,7 @@ function writeTargets(script: string, strings: readonly ProgramString[], languag
     return found;
   };
   const visited = new Map<string, boolean>();
-  const temporary = (span: { from: number; to: number }, depth: number): boolean => TEMPORARY_BASE.test(code.slice(span.from, span.to)) || stringAt(span).some(({ text }) => /^\/tmp\b|^~/.test(text))
+  const temporary = (span: { from: number; to: number }, depth: number): boolean => TEMPORARY_BASE.test(code.slice(span.from, span.to)) || stringAt(span).some(({ text }) => /^\/tmp\b|^~|^(?:TMPDIR|TEMP|TMP)$/.test(text))
     || (depth < 8 && names(span).some(({ name }) => bindings(name).some((binding) => temporary(binding, depth + 1))));
   const starts = new Set(strings.map(({ at }) => at));
   const names = (span: { from: number; to: number }) => [...code.slice(span.from, span.to).matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*(?![\w$])/g)]
@@ -2583,6 +2589,7 @@ function writeTargets(script: string, strings: readonly ProgramString[], languag
     const temp = under || temporary(span, 0);
     for (const one of stringAt(span)) if (!temp || /^(?:\/|~|\$)/.test(one.text)) reached.add(one);
     for (const { name, after } of names(span)) {
+      if (after.startsWith("(") && new RegExp(String.raw`\b(?:def|function|sub)\s+${name.replaceAll("$", "\\$")}\b|(?<![\w$.])${name.replaceAll("$", "\\$")}\s*=\s*(?:async\s*)?(?:lambda\b|function\b|(?:\([^()]*\)|[\w$]+)\s*=>)`).test(code)) traced = false;
       if (PROGRAM_WORDS.has(name) || after.startsWith("(")) continue;
       const held = bindings(name);
       if (!held.length) { if (!after.startsWith(".")) traced = false; continue; }
@@ -2636,6 +2643,7 @@ function scriptVerdicts({ scripts, dir, words }: Segment): Verdict[] {
     if (!writes && !deletes) return [];
     const literals = programStrings(script, language), code = unquoted(script, literals);
     const { reached, traced } = writes ? writeTargets(script, literals, language) : { reached: new Set<ProgramString>(), traced: true };
+    if (deletes) for (const one of writeTargets(script, literals, language, true).reached) reached.add(one);
     const brackets = enclosingBrackets(code, literals);
     const read = (text: string) => literals.filter((one) => one.text === text).every((one) => onlyRead(script, one.at, one.raw));
     const prose = (text: string) => literals.filter((one) => one.text === text).every((one) => onlyText(script, one.at, one.raw, text));

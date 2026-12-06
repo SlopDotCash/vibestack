@@ -8718,6 +8718,8 @@ await win.close();
       ["python3 - <<'EOF'\nimport subprocess\nfiles = [f for f in subprocess.check_output(['git', 'ls-files']).decode().split() if not f.startswith('gen/')]\nopen('/tmp/x.txt', 'w').write(' '.join(files))\nEOF", "allow"],
       ["python3 - <<'EOF'\nimport shutil\nfor d in ('gen', '.spec-cache'):\n    shutil.rmtree(d)\nEOF", "ask"], ["python3 - <<'EOF'\np = 'spec/lock.json'\nif p == 'spec/lock.json': open(p, 'w').write('{}')\nEOF", "ask"],
       ["python3 - <<'EOF'\nimport os\nfor root, dirs, files in os.walk('.'):\n    if root.startswith('./gen'):\n        for f in files: os.remove(os.path.join(root, f))\nEOF", "ask"], [`python3 -c "open('gen/my file.ts', 'w').write('x')"`, "ask"],
+      [`node -e 'const out = () => "NOTES.md"; require("fs").writeFileSync(out(), "x")'`, "ask"], [`python3 -c "import os; os.remove('test/my a.test.ts')"`, "ask"],
+      ["python3 - <<'EOF'\nimport os\nout = os.path.join(os.environ['TMPDIR'], 'r.md')\nopen(out, 'w').write('x')\nEOF", "allow"],
     ];
     assert.deepEqual(judged(targeted), targeted, "an inline program adds a Markdown document only where a call writes to the name, directly, joined, assigned or looped over, outside a temporary directory, the variables a heredoc's shell knows put in; a name it only tests a value not to be, or text, is no file the tools own");
     const nested = path.join(shell, "apps/app/src");
