@@ -18,6 +18,10 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+exit = "deny"
+mem_forget = "deny"
+await_holding_lock = "deny"
+undocumented_unsafe_blocks = "deny"
 
 [profile.dev]
 debug = "line-tables-only"
