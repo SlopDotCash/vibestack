@@ -43,7 +43,7 @@ import { explore, explored, pageInputs } from "../packages/vibestack/src/explore
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
-import { checkAlchemy, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
+import { checkAlchemy, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
@@ -4106,7 +4106,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     fs.writeFileSync(path.join(installed, "bin/spec.js"), "process.exit(1);\n");
     assert.deepEqual([link(), read(".git/vibestack-hook", repo)], ["", own], "an installed Vibestack from before the hook is never named");
     fs.writeFileSync(launcher, working);
-    assert.match(doctorSays(), /vibestack-hook runs a Vibestack without the worktree hook: upgrade or rebuild it in the main worktree and run `pnpm exec vibestack link`/);
+    assert.match(doctorSays(), /vibestack-hook runs a Vibestack without the worktree hook or the tool guard: upgrade or rebuild it in the main worktree and run `pnpm exec vibestack link`/);
 
     assert.match(vibestack(repo, ["worktrees", "hook", "uninstall"]), /removed: .*vibestack-hook, vibestack\.worktreeHook=false/);
     assert.deepEqual([hookFiles(), fs.existsSync(launcher)], [["post-checkout"], false]);
@@ -6490,7 +6490,6 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
   test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
     assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
     assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
-    assert.deepEqual([".env", ".env.*", "!.env.example"].map((entry) => GITIGNORE_ENTRIES.includes(entry) && read(".gitignore", path.join(project, "template")).split("\n").includes(entry)), [true, true, true], "secrets in .env files stay out of git, in every project and the template");
 
     const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });
     assert.equal(devStage.kind, "dev");
@@ -6735,13 +6734,21 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
       "pnpm-workspace.yaml": "catalog:\n# styling\n  tailwindcss: ^3.4.0\ncatalogs:\n  next:\n    tailwindcss: ^4.1.0\n    alchemy: '1.9.0'\n",
       "apps/old/package.json": '{"dependencies":{"tailwindcss":"catalog:"}}\n',
       "apps/new/package.json": '{"dependencies":{"tailwindcss":"catalog:next","alchemy":"catalog:next"}}\n',
-      "apps/loose/package.json": '{"dependencies":{"tailwindcss":"^3 || ^4","alchemy":"https://pkg.pr.new/alchemy@1a2b3c4"},"devDependencies":{"tailwindcss":">=3.4"}}\n',
+      "apps/loose/package.json": '{"dependencies":{"tailwindcss":"^3 || ^4","alchemy":"https://pkg.pr.new/alchemy@1a2b3c4"}}\n',
+      "apps/open/package.json": '{"devDependencies":{"tailwindcss":">=3.4"}}\n',
+      "apps/hyphen/package.json": '{"devDependencies":{"tailwindcss":"3.0.0 - 4.1.0"}}\n',
+      "apps/both/package.json": '{"dependencies":{"tailwindcss":"^3.4.0"},"devDependencies":{"tailwindcss":"^4.0.0"}}\n',
     })).sort(), [
+      "apps/both/package.json depends on tailwindcss ^3.4.0: the stack uses version 4",
       "apps/new/package.json depends on alchemy 1.9.0: the stack uses version 2",
       "apps/old/package.json depends on tailwindcss ^3.4.0: the stack uses version 4",
-    ], "a named catalog is read as itself, a comment does not end a catalog, and a range that allows the stack's version passes");
-    assert.deepEqual(stackProblems(project), [], "the repository itself keeps the stack");
-    assert.deepEqual(stackProblems(path.join(project, "template")), [], "and so does the template");
+    ], "a named catalog is read as itself, a comment does not end a catalog, a range that allows the stack's version passes, and dependencies and devDependencies are each read");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": 'catalogs:\n  default:\n    tailwindcss: ">=3 <4"\n',
+      "apps/web/package.json": '{"dependencies":{"tailwindcss":"catalog:"}}\n',
+    })), ["apps/web/package.json depends on tailwindcss >=3 <4: the stack uses version 4"], "catalogs.default is the default catalog, and a quoted range keeps its spaces");
+    const typescriptMode = scratch({ "vibestack.json": '{"mode":"typescript"}\n', "package.json": '{"devDependencies":{"jest":"^29.7.0"}}\n' });
+    assert.deepEqual([checkStack(typescriptMode).status, checkStack(scratch({ "package.json": '{"devDependencies":{"jest":"^29.7.0"}}\n' })).status], ["warn", "fail"], "a typescript-mode project brings its own tools, so doctor only warns");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
@@ -6850,6 +6857,12 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
 
 function eachCheck() {
   for (const [shard, tests] of Object.entries(SHARDS)) describe(shard, { concurrency: LANES }, tests);
+
+  test("the repository and the template keep the stack, and keep .env files out of git", () => {
+    assert.deepEqual(stackProblems(project), [], "the repository itself keeps the stack");
+    assert.deepEqual(stackProblems(path.join(project, "template")), [], "and so does the template");
+    assert.deepEqual([".env", ".env.*", "!.env.example"].map((entry) => GITIGNORE_ENTRIES.includes(entry) && read(".gitignore", path.join(project, "template")).split("\n").includes(entry)), [true, true, true], "secrets in .env files stay out of git, in every project and the template");
+  });
 
   test("install creates ignored agent aliases inside the checkout and recreates them on reinstall", () => {
     const { packageManager, scripts } = JSON.parse(read("package.json"));
@@ -7862,7 +7875,8 @@ await win.close();
   test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {
     const { decide } = await import("../packages/vibestack/src/guard.ts");
     const root = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "gen/app.ts": "", "apps/app/package.json": "{}", "apps/app/gen/app.ts": "", "apps/app/src/gen/emit.ts": "", "spec/lock.json": "{}", "spec/index.md": "", "README.md": "",
-      "apps/app/test/app.test.vibe": "", "apps/app/test/traces/reset.json": "{}", "apps/app/test/counterexamples/a.json": "{}", "apps/app/src/greeter.vibe": "" });
+      "apps/app/test/app.test.vibe": "", "apps/app/test/traces/reset.json": "{}", "apps/app/test/counterexamples/a.json": "{}", "apps/app/src/greeter.vibe": "",
+      "packages/kit/test/fixtures/package.json": "{}", "packages/kit/test/fixtures/gen/index.ts": "" });
     const verdict = (call: { tool?: string; filePath?: string; command?: string }) => decide({ tool: "Edit", cwd: root, ...call }).kind;
     assert.deepEqual({
       gen: verdict({ filePath: "apps/app/gen/app.ts" }),
@@ -7907,6 +7921,13 @@ await win.close();
       configWorktree: verdict({ tool: "Bash", command: "git -c core.hooksPath=x worktree add /tmp/wt" }),
       branchNamedTmp: verdict({ tool: "Bash", command: `git -C ${root} worktree add -b tmp .worktrees/tmp` }),
       stdSpec: verdict({ tool: "Write", filePath: "packages/vibestack/src/std/queue.md" }),
+      fixtureGen: verdict({ filePath: "packages/kit/test/fixtures/gen/index.ts" }),
+      acceptScript: verdict({ tool: "Bash", command: "pnpm accept unproved" }),
+      acceptFiltered: verdict({ tool: "Bash", command: "pnpm --filter app run accept -- --unproved" }),
+      wrappedDelete: verdict({ tool: "Bash", command: "CI=1 sudo -u me env A=b rm apps/app/test/app.test.vibe" }),
+      keywordDelete: verdict({ tool: "Bash", command: "if true; then /bin/rm apps/app/test/app.test.vibe; fi" }),
+      commitHeredoc: verdict({ tool: "Bash", command: "git commit -m \"$(cat <<'EOF'\nRefuse \"echo {} > spec/lock.json; rm -rf apps/app/test\" here\nEOF\n)\"" }),
+      escapedQuote: verdict({ tool: "Bash", command: 'echo "\\"" > apps/app/gen/app.ts' }),
     }, {
       gen: "deny", rootGen: "deny", sourceNamedGen: "allow", lock: "deny", cache: "deny", studio: "deny", lemmascript: "deny",
       newDocument: "deny", newSpec: "allow", newSkillReference: "allow", existingDocument: "allow", outsideTheProject: "allow",
@@ -7916,6 +7937,7 @@ await win.close();
       remoteGc: "ask", remoteList: "allow", remoteSetup: "ask",
       commitMentions: "allow", heredocMentions: "allow", sedScript: "deny", perlReads: "allow", cdThenDelete: "ask", cdAway: "allow",
       mktempWorktree: "deny", configWorktree: "deny", branchNamedTmp: "allow", stdSpec: "allow",
+      fixtureGen: "allow", acceptScript: "ask", acceptFiltered: "ask", wrappedDelete: "ask", keywordDelete: "ask", commitHeredoc: "allow", escapedQuote: "deny",
     });
     const hook = (payload: string) => spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "worktrees", "hook", "pre-tool"], { cwd: root, input: payload, encoding: "utf8" });
     const refused = hook(JSON.stringify({ tool_name: "Edit", tool_input: { file_path: path.join(root, "apps/app/gen/app.ts") }, cwd: root }));
@@ -7973,7 +7995,8 @@ await win.close();
       `export const f = process.env.DB_PASSWORD || \`hunter2\`;`,
       `export const { JWT_SECRET = "dev" } = process.env;`,
       `export const g = process.env.PASSWORD_MIN_LENGTH ?? "8", h = import.meta.env.VITE_MAPS_API_KEY, i = import.meta.env["VITE_SIGNING_SECRET"];`,
-    ]), [1, 3, 6, 7, 8], "a secret named for the page, or given a known default, fails the lint; an empty default or a key that is not secret does not");
+      `export const j = process.env["DB_PASSWORD"] ?? "pw";`,
+    ]), [1, 3, 6, 7, 8, 9], "a secret named for the page, or given a known default, fails the lint; an empty default or a key that is not secret does not");
     const hazardsFound = async (lines: string[]) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages
       .filter((m) => m.ruleId === "code/hazards" || m.ruleId === "no-eval" || m.ruleId === "no-new-func").map((m) => `${m.line} ${m.ruleId}`);
     assert.deepEqual(await hazardsFound([
@@ -7989,8 +8012,14 @@ await win.close();
       `export function later(): never { throw new Error("Not implemented yet"); }`,
       `export const run = eval("1"), make = new Function("return 1");`,
       `export const load = async () => (await import("vibestack/emulate")).runEmulateCommand;`,
-    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards"],
-      "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, a table name, a placeholder list and bound SQL do not");
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.join(",")})\`);`,
+      `db.prepare(\`SELECT id, \${table} FROM t ORDER BY created, \${table}\`);`,
+      `db.prepare(\`INSERT INTO t (a, \${table}) VALUES (?, \${id})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE name = '\` + id + "'");`,
+      `window.open("https://example.com", "_blank", "noreferrer");`,
+      `frame.addEventListener("click", () => window.open("https://example.com", "_blank"));`,
+    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards"],
+      "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener or opened noreferrer, a table or column name, a placeholder list and bound SQL do not");
     assert.deepEqual((await eslint.lintText(`throw new Error("501 Not Implemented");`, { filePath: path.join(project, "template/apps/app/test/fake.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards"), [], "a test's fake may answer as a platform that has no such method");
   });
 

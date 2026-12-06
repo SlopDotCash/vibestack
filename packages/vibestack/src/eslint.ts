@@ -1223,7 +1223,7 @@ function createCodePlugin(root: string) {
         },
         LogicalExpression(node: any) {
           const left = node.left
-          const name = left?.type === "MemberExpression" && !left.computed ? left.property?.name : undefined
+          const name = left?.type !== "MemberExpression" ? undefined : left.computed ? (left.property?.type === "Literal" ? left.property.value : undefined) : left.property?.name
           if ((node.operator === "??" || node.operator === "||") && typeof name === "string" && SECRET_NAME.test(name) && envObject(left.object)) noDefault(name, node.right)
         },
         VariableDeclarator(node: any) {
@@ -1240,19 +1240,42 @@ function createCodePlugin(root: string) {
     : node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier" && /^(?:window|globalThis|self)$/.test(node.object.name) && names.test(node.property?.name)
   const text = (node: any): string | undefined => node?.type === "Literal" && typeof node.value === "string" ? node.value
     : node?.type === "TemplateLiteral" ? node.quasis.map((quasi: any) => quasi.value.cooked ?? "").join("") : undefined
-  /** The SQL pieces of a template or a `+` chain: each value, with the SQL text written just before it. */
-  const sqlParts = (node: any): { before: string; value: any }[] | undefined => {
-    if (node?.type === "TemplateLiteral") return node.expressions.map((value: any, i: number) => ({ before: node.quasis[i]?.value.cooked ?? "", value }))
-    if (node?.type !== "BinaryExpression" || node.operator !== "+") return undefined
-    const flat: any[] = []
-    const walk = (n: any): void => { if (n?.type === "BinaryExpression" && n.operator === "+") { walk(n.left); walk(n.right) } else flat.push(n) }
+  /** The values of a template or a `+` chain, each with the SQL written before it, earlier values standing as `?`. */
+  const sqlParts = (node: any): { sql: string; value: any }[] | undefined => {
+    if (node?.type !== "TemplateLiteral" && (node?.type !== "BinaryExpression" || node.operator !== "+")) return undefined
+    const parts: { sql: string; value: any }[] = []
+    let sql = ""
+    const walk = (n: any): void => {
+      if (n?.type === "BinaryExpression" && n.operator === "+") { walk(n.left); walk(n.right) }
+      else if (n?.type === "TemplateLiteral") n.quasis.forEach((quasi: any, i: number) => { sql += quasi.value.cooked ?? ""; if (i < n.expressions.length) walk(n.expressions[i]) })
+      else if (n?.type === "Literal" && typeof n.value === "string") sql += n.value
+      else { parts.push({ sql, value: n }); sql += "?" }
+    }
     walk(node)
-    let before = ""
-    return flat.flatMap((n) => { const literal = text(n); if (literal !== undefined && n.type === "Literal") { before += literal; return [] } const part = { before, value: n }; before = ""; return [part] })
+    return parts
   }
-  /** Where an interpolated value lands as data: in quotes, after a comparison, in IN (…), VALUES (…) or a list. A table or column name lands elsewhere. */
-  const VALUE_POSITION = /(?:['"%]|[=<>]|\bLIKE|\bIN\s*\(|\bVALUES\s*\(|,)\s*$/i
-  const placeholders = (n: any) => n?.type === "CallExpression" && n.callee?.property?.name === "join"
+  /** Where an interpolated value lands as data: in quotes, after a comparison or LIKE, or in an IN (…) or VALUES (…) list. A table or column name lands elsewhere. */
+  const VALUE_POSITION = /(?:['"%]|[=<>]|\bLIKE|\bIN\s*\(|\bVALUES\s*\()\s*$/i
+  const inValueList = (sql: string) => {
+    if (!/,\s*$/.test(sql)) return false
+    for (let i = sql.length - 1, depth = 0; i >= 0; i--) {
+      if (sql[i] === ")") depth++
+      else if (sql[i] === "(" && depth-- === 0) return /(?:\bVALUES|\bIN|\)\s*,)\s*$/i.test(sql.slice(0, i))
+    }
+    return false
+  }
+  /** A list of `?` placeholders: `ids.map(() => "?").join(", ")`, `Array(n).fill("?").join(…)` or `["?", "?"].join(…)`. */
+  const placeholders = (n: any) => {
+    if (n?.type !== "CallExpression" || n.callee?.property?.name !== "join") return false
+    const list = n.callee.object
+    const question = (v: any) => v?.type === "Literal" && v.value === "?"
+    if (list?.type === "ArrayExpression") return list.elements.length > 0 && list.elements.every(question)
+    if (list?.type !== "CallExpression") return false
+    const [made] = list.arguments ?? []
+    if (list.callee?.property?.name === "fill") return question(made)
+    return list.callee?.property?.name === "map" && /^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") && made.body !== undefined
+      && (question(made.body) || (made.body.type === "BlockStatement" && made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" && question(made.body.body[0].argument)))
+  }
   const hazardsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
@@ -1272,12 +1295,14 @@ function createCodePlugin(root: string) {
           if (method === "postMessage" && named(callee.object, /^(?:parent|opener|top)$/) && text(second) === "*") {
             context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
           }
-          if (method === "open" && named(callee.object, /^window$/) && node.parent?.type === "ExpressionStatement" && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener/.test(text(third)!)))) {
+          const handler = node.parent?.type === "ArrowFunctionExpression" && node.parent.body === node && (node.parent.parent?.type === "JSXExpressionContainer" || (node.parent.parent?.type === "CallExpression" && node.parent.parent.arguments.includes(node.parent)))
+          const discarded = node.parent?.type === "ExpressionStatement" || handler || (node.parent?.type === "UnaryExpression" && node.parent.operator === "void")
+          if (method === "open" && named(callee.object, /^window$/) && discarded && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener|noreferrer/.test(text(third)!)))) {
             context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })
           }
           const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
           const sql = method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? ""))
-          const injected = sql ? sqlParts(first)?.find(({ before, value }) => VALUE_POSITION.test(before) && !placeholders(value)) : undefined
+          const injected = sql ? sqlParts(first)?.find(({ sql: before, value }) => (VALUE_POSITION.test(before) || inValueList(before)) && !placeholders(value)) : undefined
           if (injected) {
             context.report({ node: injected.value, message: "SQL built by interpolation runs what the value says: write ? placeholders and pass the values as bindings." })
           }
