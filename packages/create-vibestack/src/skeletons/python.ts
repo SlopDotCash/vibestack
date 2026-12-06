@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, json, toIdent, writeFiles } from "./shared.ts";
+import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
 
 export function buildPythonPyproject(projectName: string): string {
   return `[project]
@@ -179,6 +179,11 @@ export function scaffoldPython(plan: ScaffoldPlan): void {
 
   writeFiles(plan.targetDir, {
     ".gitignore": `.venv/\n__pycache__/\n.pytest_cache/\n.ruff_cache/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: false,
+      vibestackVersion: plan.vibestackVersion,
+      python: { dir: "." },
+    }),
     "pyproject.toml": buildPythonPyproject(plan.projectName),
     "vibestack.json": json({
       defaults: { lang: "python" },

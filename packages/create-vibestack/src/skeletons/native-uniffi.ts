@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, json, toIdent, toPascal, writeFiles } from "./shared.ts";
+import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, toPascal, writeFiles } from "./shared.ts";
 
 export function scaffoldNativeUniffi(plan: ScaffoldPlan): void {
   const coreName = `${toIdent(plan.projectName)}_core`;
@@ -7,6 +7,12 @@ export function scaffoldNativeUniffi(plan: ScaffoldPlan): void {
 
   writeFiles(plan.targetDir, {
     ".gitignore": `target/\nios/.build/\nios/Generated/\nandroid/.gradle/\nandroid/app/build/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: false,
+      vibestackVersion: plan.vibestackVersion,
+      rust: { targetDirs: ["target"] },
+      extraSpecCachePaths: ["crates/*/.spec-cache"],
+    }),
     "Cargo.toml": `[workspace]
 members = ["crates/core"]
 resolver = "2"

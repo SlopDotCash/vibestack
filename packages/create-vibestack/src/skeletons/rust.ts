@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, json, toIdent, writeFiles } from "./shared.ts";
+import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
 
 export interface RustCounterFilesOptions {
   readonly packageName: string;
@@ -191,6 +191,11 @@ export function scaffoldRust(plan: ScaffoldPlan): void {
 
   writeFiles(plan.targetDir, {
     ".gitignore": `target/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: false,
+      vibestackVersion: plan.vibestackVersion,
+      rust: { targetDirs: ["target"] },
+    }),
     "Cargo.toml": buildRustCounterCargoToml({
       packageName: crateName,
       genCrateName,

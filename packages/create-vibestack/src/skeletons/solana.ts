@@ -249,11 +249,18 @@ fn enforces_u64_deposit_and_withdraw_bounds() {
 export function scaffoldSolana(plan: ScaffoldPlan): void {
   const programName = toIdent(plan.projectName);
   const programDir = `programs/${programName}`;
+  const hasTrident = plan.modules.includes("trident");
 
   writeFiles(plan.targetDir, {
     ".gitignore": `${DEFAULT_GITIGNORE}target/\n.anchor/\ntest-ledger/\n`,
     ".nvmrc": "26.13.0\n",
-    ".github/workflows/check.yml": baseCheckWorkflow("pnpm install --frozen-lockfile && pnpm check --frozen"),
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: true,
+      ignoreScripts: true,
+      rust: { targetDirs: hasTrident ? ["target", "trident-tests/target"] : ["target"] },
+      solana: { anchorToml: "Anchor.toml" },
+      extraSpecCachePaths: ["programs/*/.spec-cache", "apps/*/.spec-cache"],
+    }),
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "Anchor.toml": `[toolchain]\nanchor_version = "0.31.0"\n\n[programs.localnet]\n${programName} = "11111111111111111111111111111111"\n`,
