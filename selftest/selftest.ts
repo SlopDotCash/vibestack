@@ -8605,6 +8605,13 @@ await win.close();
       ["mv README.md docs/README.md", "allow"], ["echo x >> README.md", "allow"], ["echo x > spec/app/x.md", "allow"], [`cat > ${path.join(os.tmpdir(), "x.md")} <<EOF\nhi\nEOF`, "allow"], ["git checkout HEAD~1 -- docs/X.md", "allow"],
     ];
     assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is, a copy of one to any name but CLAUDE.md or AGENTS.md too");
+    const published = scratch({ "package.json": "{}", ".gitignore": "dist/\nbuild/\n", "README.md": "", LICENSE: "", "packages/kit/README.md": "" });
+    spawnSync("git", ["init", "-q"], { cwd: published });
+    const copied: [string, string][] = [
+      ["cp README.md LICENSE dist/", "allow"], ["cp README.md dist/README.md", "allow"], ["install -m 644 README.md dist/", "allow"], ["mkdir -p build && cp README.md build/", "allow"],
+      ["cp README.md dist/NOTES.md", "deny"], ["echo x > dist/REPORT.md", "deny"], ["cp README.md packages/kit/docs/README.md", "deny"],
+    ];
+    assert.deepEqual(copied.map(([command]) => [command, decide({ tool: "Bash", cwd: published, command }).kind]), copied, "a copy of a Markdown document under its own name into what git ignores, as a README into the dist/ a package is published from, adds no document; one to a new name or into what git keeps does");
     const variables: [string, string][] = [
       ['for f in test/*.test.ts; do rm "$f"; done', "ask"], ["for f in test/*.test.ts; do rm $f; done", "ask"], ['f=test/a.test.ts; rm "$f"', "ask"], ['for f in gen/*.ts; do sed -i "" s/a/b/ "$f"; done', "deny"],
       ['out=gen/a.ts; echo x > "$out"', "deny"], ["d=gen; cp x ${d}/b.ts", "deny"], ['find test -name "*.ts" | while read -r f; do rm "$f"; done', "ask"], ['for f in $(git ls-files test); do git rm "$f"; done', "ask"],
@@ -8657,6 +8664,10 @@ await win.close();
       [`node -e "for (const f of fs.readdirSync('docs')) if (f.endsWith('.md')) fs.writeFileSync('docs/' + f, '')"`, "allow"], ["python3 - <<'EOF'\nfor p in Path('.').rglob('*'):\n    if p.suffix == '.md': p.write_text('x')\nEOF", "allow"],
       [`python3 -c "p = 'src/x.ts'; open(p, 'w').write(open(p).read().replace('docs/setup.md', 'docs/install.md'))"`, "allow"], [`python3 -c "open('src/x.ts', 'w').write('see docs/setup.md')"`, "allow"],
       [`python3 -c "print('*' * 40); open('/tmp/r.txt', 'w')"`, "allow"], [`python3 -c "import glob; [open(f, 'w') for f in glob.glob('apps/*/src/*.ts')]"`, "allow"],
+      [`python3 -c "import json; d = json.load(open('tsconfig.json')); d['exclude'] = ['**/gen/**']; json.dump(d, open('tsconfig.json', 'w'), indent=2)"`, "allow"],
+      ["python3 - <<'EOF'\np = 'vitest.config.ts'\ns = open(p).read().replace(\"exclude: ['**/node_modules/**']\", \"exclude: ['**/node_modules/**', '**/gen/**', '**/.spec-cache/**']\")\nopen(p, 'w').write(s)\nEOF", "allow"],
+      [`node -e "require('fs').writeFileSync('.prettierignore', ['dist', 'coverage', '**/gen/**'].join('\\n'))"`, "allow"],
+      ["python3 - <<'EOF'\nimport glob\npattern = '**/gen/*.ts'\nfor p in glob.glob(pattern, recursive=True): open(p, 'w').write('x')\nEOF", "ask"],
     ];
     assert.deepEqual(judged(programs), programs, "an inline node, python, ruby, perl, deno or bun program, given by a runner such as uv run or npx or a heredoc piped through cat, that writes beside a path the tools own (or a glob that may match one), an ESLint config or a new Markdown document, or deletes beside a test, asks; one that only reads or copies from them, or names a .md only as text, passes");
     const nested = path.join(shell, "apps/app/src");
@@ -8688,6 +8699,10 @@ await win.close();
         listed("find . -name '*.ts' -not -path '*/node_modules/*' | xargs grep -l TODO"), listed("find . -type f -exec grep -l TODO {} \\;"), listed("find . -name '*.test.ts' -exec grep -l describe {} +"),
         listed("rm -rf packages/*/dist", builds), listed("rm -rf packages/p1/dist packages/p2/dist", builds),
       ], [["allow", 0, false], ["allow", 0, false], ["allow", 0, false], ["ask", 1, false], ["allow", 1, false]], "find and xargs list nothing for a command that only reads, and deleting many directories of one checkout lists them with one git call");
+      const outside = scratch({ ...Object.fromEntries(Array.from({ length: 8 }, (_, n) => [`run-${n}/out.txt`, ""])), "clones/app/test/a.test.ts": "" });
+      spawnSync("git", ["init", "-q"], { cwd: path.join(outside, "clones/app") });
+      assert.deepEqual([listed(`rm -rf "${outside}"/run-*`, outside), listed(`rm -rf "${outside}"/*`, outside)[0]], [["allow", 0, false], "ask"],
+        "deleting directories outside git walks them without asking git, which could only fail there, and still finds a test in a checkout among them");
     } finally {
       childProcess.execFileSync = realExecFileSync;
       syncBuiltinESMExports();
@@ -8780,6 +8795,59 @@ await win.close();
       inlined("  extra: [\n", '  extra: [\n    { files: ["apps/**"], rules: { "no-console": "error", eqeqeq: "error" } },\n'), inlined('files: ["scripts/**"]', 'files: ["scripts/build/**"]'), inlined("  plugins: {},", '  design: "packages/design-system",\n  plugins: {},'),
       inlined('["@typescript-eslint/no-unsafe-call"]', '["@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-return"]'), inlined('files: ["scripts/**"]', 'files: ["**"]'),
     ], ["allow", "allow", "allow", "ask", "ask"], "a list an entry maps to off in place is the rules it turns off for that entry's files, not every string of the config");
+    const optionConfig = [
+      'import { vibestackConfig } from "vibestack/eslint";',
+      'const terms = { terms: ["todo", "fixme", "legacy"], location: "anywhere" };',
+      'const loose = Object.fromEntries(["no-explicit-any", "no-unsafe-return"].map((rule) => [`@typescript-eslint/${rule}`, "off"]));',
+      "export default vibestackConfig({",
+      "  root: import.meta.dirname,",
+      "  plugins: {},",
+      "  extra: [",
+      '    { rules: { "no-warning-comments": ["error", terms] } },',
+      '    { files: ["src/legacy.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "fixme"], location: "anywhere" }] } },',
+      '    { files: ["apps/**"], rules: { "max-lines-per-function": ["error", { max: 80 }] } },',
+      '    { files: ["packages/**/*.{ts,tsx}"], rules: { ...loose, "@typescript-eslint/unbound-method": "off" } },',
+      '    { files: ["packages/**/*.{vibe,vibex}"], rules: { "no-redeclare": "off" } },',
+      '    { files: ["apps/**/src/**/*.{ts,tsx}"], rules: { "no-alert": "error" } },',
+      '    { files: ["tools/**"], rules: { "boundaries/dependencies": ["error", { default: "disallow", policies: [{ from: { element: { types: ["tool", "studio"] } }, allow: { to: { element: { types: ["tool", "studio"] } } } }] }] } },',
+      "  ],",
+      "});",
+      "",
+    ].join("\n");
+    const optionProject = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": optionConfig });
+    const optionEdits: [string, [string, string][], string][] = [
+      ["reflow", [['["error", terms]', '[\n      "error",\n      terms,\n    ]']], "allow"], ["quotes", [['["todo", "fixme", "legacy"]', "['todo', 'fixme', 'legacy']"]], "allow"],
+      ["const renamed", [["const terms =", "const warned ="], ['["error", terms]', '["error", warned]']], "allow"], ["const inlined", [['["error", terms]', '["error", { terms: ["todo", "fixme", "legacy"], location: "anywhere" }]']], "allow"],
+      ["term added", [['"fixme", "legacy"]', '"fixme", "legacy", "hack"]']], "allow"], ["term removed through the const", [['"fixme", "legacy"]', '"fixme"]']], "ask"], ["location", [['location: "anywhere" };', 'location: "start" };']], "ask"],
+      ["max lowered", [["max: 80", "max: 60"]], "allow"], ["max raised", [["max: 80", "max: 5000"]], "ask"], ["max dropped", [["{ max: 80 }", "{}"]], "ask"],
+      ["options for more files", [['files: ["apps/**"], rules: { "max', 'files: ["**"], rules: { "max']], "ask"], ["options of its own", [['"no-alert": "error"', '"no-alert": "error", "no-restricted-imports": ["error", { patterns: [] }]']], "ask"],
+      ["policy narrowed", [['types: ["tool", "studio"] } }, allow: { to: { element: { types: ["tool", "studio"]', 'types: ["tool"] } }, allow: { to: { element: { types: ["tool"]']], "allow"],
+      ["policy widened", [['allow: { to: { element: { types: ["tool", "studio"]', 'allow: { to: { element: { types: ["tool", "studio", "app"]']], "ask"], ["default allows", [['default: "disallow"', 'default: "allow"']], "ask"],
+      ["looser override removed", [['    { files: ["src/legacy.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "fixme"], location: "anywhere" }] } },\n', ""]], "allow"],
+      ["moved into the off list", [['"no-unsafe-return"]', '"no-unsafe-return", "unbound-method"]'], [', "@typescript-eslint/unbound-method": "off"', ""]], "allow"],
+      ["moved out of the off list", [['"no-explicit-any", "no-unsafe-return"]', '"no-explicit-any"]'], ['"@typescript-eslint/unbound-method": "off"', '"@typescript-eslint/unbound-method": "off", "@typescript-eslint/no-unsafe-return": "off"']], "allow"],
+      ["added to the off list", [['"no-unsafe-return"]', '"no-unsafe-return", "no-floating-promises"]']], "ask"],
+      ["off narrowed in braces", [['"packages/**/*.{vibe,vibex}"', '"packages/core/**/*.{vibe,vibex}"']], "allow"], ["off widened in braces", [['"packages/**/*.{vibe,vibex}"', '"packages/**/*.{vibe,vibex,ts}"']], "ask"],
+      ["error widened in braces", [['"apps/**/src/**/*.{ts,tsx}"', '"apps/**/*.{ts,tsx}"']], "allow"], ["error narrowed in braces", [['"apps/**/src/**/*.{ts,tsx}"', '"apps/**/src/**/*.ts"']], "ask"],
+      ["error narrowed to one level", [['"apps/**/src/**/*.{ts,tsx}"', '"apps/*/src/**/*.{ts,tsx}"']], "ask"],
+    ];
+    assert.deepEqual(optionEdits.map(([name, edits]) => [name, decide({ tool: "MultiEdit", cwd: optionProject, filePath: "eslint.config.js", edits: edits.map(([oldString, newString]) => ({ oldString, newString })) }).kind]), optionEdits.map(([name, , kind]) => [name, kind]),
+      "options read the same however they are spaced, quoted or named through a const; a stricter list, limit or allow list passes, and options that may let more through, or replace vibestackConfig's for more files, ask; a rule moved into or out of a list mapped to off, a glob of braces narrowed off or widened at error, and an override removed under a stricter entry pass");
+    const plain = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": [
+      "export default [",
+      '  { rules: { "no-warning-comments": ["error", { terms: ["todo"], location: "anywhere" }], "no-redeclare": "error", "max-lines-per-function": ["error", { max: 250 }] } },',
+      '  { files: ["src/a.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "legacy"], location: "anywhere" }] } },',
+      '  { files: ["**/*.vibe"], rules: { "no-redeclare": "off" } },',
+      '  { files: ["packages/core/**/*.vibe"], rules: { "no-redeclare": "error" } },',
+      "];",
+      "",
+    ].join("\n") });
+    const plainly = (oldString: string, newString: string) => decide({ tool: "Edit", cwd: plain, filePath: "eslint.config.js", edits: [{ oldString, newString }] }).kind;
+    assert.deepEqual([
+      plainly("max: 250", "max: 200"), plainly('terms: ["todo"]', 'terms: ["todo", "hack"]'),
+      plainly('  { files: ["src/a.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "legacy"], location: "anywhere" }] } },\n', ""),
+      plainly('  { files: ["packages/core/**/*.vibe"], rules: { "no-redeclare": "error" } },\n', ""),
+    ], ["allow", "allow", "ask", "ask"], "a config that does not build with vibestackConfig replaces none of its options; removing an override stricter than the entry it falls back to, or one that holds a rule at error after an entry turns it off, still asks");
     const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
     assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
     assert.deepEqual([

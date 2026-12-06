@@ -1221,7 +1221,7 @@ function restores(args: string[], base: string): { paths: string[]; from: "head"
 /**
  * A file a command writes; `restore` says it is put back from `HEAD` or another revision, `mode` that only its
  * permissions change, `relocated` that it is a Markdown document of the project that `mv` or `ln` puts in place (or `cp` as
- * CLAUDE.md or AGENTS.md), and
+ * CLAUDE.md or AGENTS.md, or under its own name where git ignores it), and
  * `unsure` the directory it was found from after a `cd` that went where the guard cannot know, so the file may be another.
  */
 interface Write { file: string; restore?: "head" | "rev"; mode?: boolean; relocated?: boolean; unsure?: string }
@@ -1289,8 +1289,9 @@ const MARKDOWN_NAME = /\.(?:mdx?|markdown)$|^(?:README|CHANGELOG|CHANGES|LICENSE
 
 /**
  * What `cp`, `mv`, `install`, `ln`, `rsync` or `git mv` writes, each target `relocated` when it moves or links a
- * Markdown document the project holds already there, or copies one to the CLAUDE.md or AGENTS.md that reads the other: a
- * copy to any other name adds a document. A relative source of `ln -s` is read from the link's directory.
+ * Markdown document the project holds already there, copies one to the CLAUDE.md or AGENTS.md that reads the other, or
+ * copies one under its own name into what git ignores, as a README into the dist/ a package is published from: a copy to
+ * any other name adds a document. A relative source of `ln -s` is read from the link's directory.
  */
 function placing(verb: string, args: string[], dir: string): Write[] {
   const { targets, sources, placed, whole } = copies(verb, args, dir);
@@ -1306,8 +1307,21 @@ function placing(verb: string, args: string[], dir: string): Write[] {
     const file = resolveWord(dir, word);
     const at = placed.indexOf(word);
     const source = whole === word ? (sources.length === 1 ? sources[0] : undefined) : at === -1 ? undefined : sources[at];
-    return markdown(source, file) && (moves || /^(?:CLAUDE|AGENTS)\.md$/i.test(path.basename(file))) ? { file, relocated: true } : { file };
+    if (!markdown(source, file)) return { file };
+    return moves || /^(?:CLAUDE|AGENTS)\.md$/i.test(path.basename(file)) || (path.basename(file) === path.basename(source!) && ignoredByGit(file)) ? { file, relocated: true } : { file };
   });
+}
+
+/** Whether git ignores this path, as the build output a package is published from is: asked of the nearest directory above it that exists. */
+function ignoredByGit(file: string): boolean {
+  let dir = path.dirname(file);
+  while (!statOf(dir, true)?.isDirectory() && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  try {
+    execFileSync("git", ["-C", dir, "check-ignore", "-q", "--", path.relative(dir, file)], { stdio: "ignore", timeout: 5000 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether a `git mv` only says what it would do. */
@@ -1452,14 +1466,15 @@ function filesUnder(dir: string, cwd: string, ignored = false): string[] {
 
 /**
  * The files under each of a delete's directories, as `filesUnder` lists them, with one `git ls-files` for all those in
- * one checkout rather than one for each; a directory that is itself a checkout, or lies outside git, is listed alone.
+ * one checkout rather than one for each; a directory that is itself a checkout is listed alone, and one outside git is
+ * walked without asking git, which could only fail there.
  */
 function filesUnderAll(dirs: string[], cwd: string): Map<string, string[]> {
   const out = new Map<string, string[]>(), checkouts = new Map<string, string[]>();
   for (const dir of new Set(dirs)) {
     if (!statOf(dir)?.isDirectory() || dir.split(path.sep).includes("node_modules")) { out.set(dir, []); continue; }
     const root = statOf(path.join(dir, ".git")) ? undefined : topLevel(path.dirname(dir));
-    if (root === undefined) out.set(dir, filesUnder(dir, cwd));
+    if (root === undefined) out.set(dir, statOf(path.join(dir, ".git")) ? filesUnder(dir, cwd) : walk(dir));
     else checkouts.set(root, [...checkouts.get(root) ?? [], dir]);
   }
   for (const [root, group] of checkouts) {
@@ -1607,6 +1622,8 @@ const OFF_KEY = /(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])(?:off|
 /** A rule held at error by a literal after its name. */
 const ERROR_PAIR = /(["'`])([^"'`\s]+)\1\s*:\s*(?:\[\s*)?(?:(["'`])error\3|2(?![\w.]))/g;
 const ERROR_KEY = /(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])error\2/g;
+/** What stands before a severity a name keys, as `"rule": ` or `rule: [`; a severity without it is one the guard cannot pair with a name. */
+const SEVERITY_KEYED = /(?:(["'`])[^"'`\s]+\1|[A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?$/;
 
 /** The call, array or object literal that opens at `at`, through its matching bracket, strings skipped. */
 function spanAt(text: string, at: number): string {
@@ -1623,12 +1640,13 @@ function spanAt(text: string, at: number): string {
 /**
  * The rules a severity turns off that the guard cannot pair with a name, as `Object.fromEntries(list.map((rule) =>
  * [rule, "off"]))` does: the strings of the call or list around it inside the nearest object, or of the whole statement
- * where no object holds it, under the name a declaration gives that list.
+ * where no object holds it, under the name a declaration gives that list; where the call names each rule through one
+ * template such as `` `@typescript-eslint/${rule}` ``, each string with the template's prefix.
  */
 function computedOff(text: string): { strings: string[]; lists: Map<string, string[]> } {
   const found: string[] = [], lists = new Map<string, string[]>();
   for (const statement of statements(text)) {
-    const bare = [...statement.matchAll(/(["'`])(?:off|warn)\1/g)].map((match) => match.index).filter((at) => !/(?:(["'`])[^"'`\s]+\1|[A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?$/.test(statement.slice(0, at)));
+    const bare = [...statement.matchAll(/(["'`])(?:off|warn)\1/g)].map((match) => match.index).filter((at) => !SEVERITY_KEYED.test(statement.slice(0, at)));
     if (!bare.length) continue;
     const enclosing = openers(statement, bare);
     const declared = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(statement);
@@ -1640,7 +1658,10 @@ function computedOff(text: string): { strings: string[]; lists: Map<string, stri
       if (!spans.has(open)) spans.set(open, open === -1 ? statement : spanAt(statement, open));
     }
     for (const [open, span] of spans) {
-      const off = strings(span).filter((value) => value !== "off" && value !== "warn");
+      const values = strings(span).filter((value) => value !== "off" && value !== "warn");
+      const templates = values.filter((value) => /\$\{\s*[A-Za-z_$][\w$]*\s*\}$/.test(value));
+      const prefix = templates.length === 1 ? /^([^$]*)\$\{\s*[A-Za-z_$][\w$]*\s*\}$/.exec(templates[0]!)?.[1] : undefined;
+      const off = prefix === undefined ? values : values.filter((value) => value !== templates[0]).map((value) => prefix + value);
       found.push(...off);
       if (open === -1 && declared) lists.set(declared[1]!, [...lists.get(declared[1]!) ?? [], ...off]);
     }
@@ -1679,15 +1700,140 @@ function declaredAs(text: string, name: string): string | undefined {
 const OPTIONED_RULES = new Set(["no-restricted-imports", "no-restricted-globals", "no-restricted-syntax", "no-warning-comments", "max-lines-per-function", "@typescript-eslint/consistent-type-imports", "code/comments", "code/effects", "vibestack/version", "boundaries/dependencies"]);
 const OPTIONED = /(["'`]?)([\w@/-]+)\1\s*:\s*\[\s*(?:(["'`])(?:error|warn|off)\3|[012])\s*,/g;
 
-/** Whether `glob` names only files `within` names, as a narrower glob does. */
-const covered = (glob: string, within: string) => glob === within || path.posix.matchesGlob(glob, within);
+/**
+ * The forms a narrower glob is matched in as a path: one for each alternative of its braces, an extglob group such as
+ * `!(x)` read as the `*` that holds all it matches, and a `**` segment both as nothing (but at the end, where it names
+ * files below) and as two segments, so only a `**` of the wider glob takes it in.
+ */
+function globForms(glob: string): string[] {
+  return expandBraces(glob).flatMap((alternative) => {
+    let plain = alternative;
+    for (let last = ""; last !== plain;) { last = plain; plain = plain.replace(/[!@?+*]\([^()]*\)/g, "*"); }
+    const segments = plain.split("/").map((segment) => segment === "**" ? segment : segment.replace(/\*+/g, "*"));
+    if (!segments.includes("**")) return [segments.join("/")];
+    const deep = segments.map((segment) => segment === "**" ? "\0a/\0b" : segment).join("/");
+    return segments.at(-1) === "**" ? [deep] : [segments.filter((segment) => segment !== "**").join("/"), deep];
+  });
+}
 
-/** A rule a config entry sets to a severity, for one of the entry's globs, past the globs it ignores. */
-interface Reach { rule: string; glob: string; ignores: string[] }
+/** Whether `glob` names only files `within` names, as a narrower glob does. */
+const covered = (glob: string, within: string) => glob === within || globForms(glob).every((form) => path.posix.matchesGlob(form, within));
+
+/**
+ * A rule a config entry sets to a severity, for one of the entry's globs, past the globs it ignores; `at` is where the
+ * entry opens and `options` what it gives the rule after its severity.
+ */
+interface Reach { rule: string; glob: string; ignores: string[]; at: number; options?: Option }
+
+/** Whether `other` reaches every file `reach` does: a glob that covers its glob, leaving out none it takes in. */
+const takesIn = (other: Reach, reach: Reach) => other.rule === reach.rule && covered(reach.glob, other.glob)
+  && other.ignores.every((ignored) => reach.ignores.some((ignore) => covered(ignored, ignore)));
 
 /** The reaches in `after` that no reach in `before` of the same rule takes in: one for a glob it did not cover, or that leaves out less than it did. */
-const uncovered = (before: readonly Reach[], after: readonly Reach[]) => after.filter((reach) => !before.some((other) => other.rule === reach.rule && covered(reach.glob, other.glob)
-  && other.ignores.every((ignored) => reach.ignores.some((ignore) => covered(ignored, ignore)))));
+const uncovered = (before: readonly Reach[], after: readonly Reach[]) => after.filter((reach) => !before.some((other) => takesIn(other, reach)));
+
+/** A reach said as text, its options as they read once consts are resolved and spacing, commas and quotes are set aside. */
+const reachKey = (reach: Reach) => [reach.rule, reach.glob, ...reach.ignores, reach.options === undefined ? "" : optionText(reach.options)].join("\0");
+
+/** A value of a rule's options as the guard reads it: a string, a number, a name it could not resolve, a list or an object's keys in order. */
+type Option = { kind: "string" | "number" | "name"; value: string } | { kind: "list"; items: Option[] } | { kind: "object"; entries: [string, Option][] };
+
+/** The tokens of an option literal: strings by value behind a `"`, numbers, names and punctuation, with spacing and commas left out. */
+function optionTokens(literal: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < literal.length;) {
+    const ch = literal[i]!;
+    if (/[\s,;]/.test(ch)) { i++; continue; }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      let j = i + 1;
+      for (; j < literal.length && literal[j] !== ch; j += literal[j] === "\\" ? 2 : 1);
+      out.push(`"${literal.slice(i + 1, j).replace(/\\(["'`])/g, "$1")}`);
+      i = j + 1;
+      continue;
+    }
+    const word = /^(?:\.\.\.|[A-Za-z_$][\w$]*|-?\d[\w.]*)/.exec(literal.slice(i))?.[0];
+    out.push(word ?? ch);
+    i += word?.length ?? 1;
+  }
+  return out;
+}
+
+/** The options a literal gives, each name in it that a `const` of the config holds read as that const's literal (four deep at most), spreads taken in place. */
+function parseOption(text: string, literal: string, depth = 0): Option {
+  const tokens = optionTokens(literal);
+  let at = 0;
+  const resolved = (name: string): Option | undefined => {
+    const held = depth < 4 ? declaredAs(text, name) : undefined;
+    return held === undefined ? undefined : parseOption(text, held, depth + 1);
+  };
+  const value = (): Option => {
+    const token = tokens[at++] ?? "";
+    if (token === "[") {
+      const items: Option[] = [];
+      while (at < tokens.length && tokens[at] !== "]") {
+        if (tokens[at] === "...") { at++; const name = tokens[at++] ?? "", spread = resolved(name); items.push(...spread?.kind === "list" ? spread.items : [spread ?? { kind: "name", value: `...${name}` }]); }
+        else items.push(value());
+      }
+      at++;
+      return { kind: "list", items };
+    }
+    if (token === "{") {
+      const entries: [string, Option][] = [];
+      while (at < tokens.length && tokens[at] !== "}") {
+        const key = tokens[at++] ?? "";
+        if (key === "...") { const name = tokens[at++] ?? "", spread = resolved(name); entries.push(...spread?.kind === "object" ? spread.entries : [[`...${name}`, spread ?? { kind: "name", value: name }] as [string, Option]]); }
+        else if (tokens[at] === ":") { at++; entries.push([key.replace(/^"/, ""), value()]); }
+        else entries.push([key, resolved(key) ?? { kind: "name", value: key }]);
+      }
+      at++;
+      return { kind: "object", entries };
+    }
+    if (token.startsWith('"')) return { kind: "string", value: token.slice(1) };
+    if (/^-?\d/.test(token)) return { kind: "number", value: token };
+    let name = token;
+    while (tokens[at] === "." || tokens[at] === "(") {
+      if (tokens[at++] === ".") name += `.${tokens[at++] ?? ""}`;
+      else { let open = 1; name += "("; while (at < tokens.length && open) { const next = tokens[at++]!; open += next === "(" ? 1 : next === ")" ? -1 : 0; name += next === ")" && !open ? ")" : `${next} `; } }
+    }
+    return /^[A-Za-z_$][\w$]*$/.test(name) && !/^(?:true|false|null|undefined)$/.test(name) ? resolved(name) ?? { kind: "name", value: name } : { kind: "name", value: name };
+  };
+  return value();
+}
+
+/** Options as one line of text, the same for any spacing, commas, quotes or const that leaves them the same. */
+const optionText = (option: Option): string => option.kind === "list" ? `[${option.items.map(optionText).join(",")}]`
+  : option.kind === "object" ? `{${option.entries.map(([key, value]) => `${key}:${optionText(value)}`).join(",")}}` : `${option.kind[0]}${JSON.stringify(option.value)}`;
+
+/** A value at the end of options, at the keys that lead to it, and whether more of it lets more through. */
+interface Leaf { kind: "string" | "number" | "name"; path: string; value: string; permits: boolean }
+
+/** The values at the ends of options, a message left out; one lets more through under an allow, ignore, except or skip key, or in the `from` of a boundaries policy that allows. */
+function leavesOf(option: Option, rule: string, keys: string[] = [], permits = false): Leaf[] {
+  if (option.kind === "list") return option.items.flatMap((item) => leavesOf(item, rule, keys, permits));
+  if (option.kind !== "object") return [{ kind: option.kind, path: keys.join("."), value: option.value, permits }];
+  const allows = rule === "boundaries/dependencies" && option.entries.some(([key]) => key === "allow") && !option.entries.some(([key]) => key === "disallow");
+  return option.entries.filter(([key]) => key !== "message").flatMap(([key, value]) => leavesOf(value, rule, [...keys, key],
+    /^disallow/i.test(key) ? false : /allow|ignore|except|skip/i.test(key) || (allows && key === "from") ? true : permits));
+}
+
+/**
+ * Whether options `after` may let through what `before` did not: a string they held that holds back, gone; a string that
+ * lets through, added; a number at a key raised past one it replaces, or taken away; a name or flag changed. A term added
+ * to a list of bans, a lower limit or a narrower allow list is stricter and passes.
+ */
+function looser(before: Option[], after: Option[], rule: string): boolean {
+  const was = before.flatMap((option) => leavesOf(option, rule)), is = after.flatMap((option) => leavesOf(option, rule));
+  const has = (list: Leaf[], leaf: Leaf) => list.some((other) => other.kind === leaf.kind && other.path === leaf.path && other.value === leaf.value);
+  if (was.some((leaf) => leaf.kind === "string" && !leaf.permits && !has(is, leaf))) return true;
+  if (is.some((leaf) => leaf.kind === "string" && leaf.permits && !has(was, leaf))) return true;
+  if ([...was, ...is].some((leaf) => leaf.kind === "name" && !(has(was, leaf) && has(is, leaf)))) return true;
+  const numbers = (list: Leaf[], path: string) => list.filter((leaf) => leaf.kind === "number" && leaf.path === path).map((leaf) => Number(leaf.value));
+  for (const path of new Set([...was, ...is].filter((leaf) => leaf.kind === "number").map((leaf) => leaf.path))) {
+    const lost = gained(numbers(is, path), numbers(was, path)), added = gained(numbers(was, path), numbers(is, path));
+    if ((lost.length && !added.length) || added.some((value) => lost.some((old) => value > old) || (!lost.length && is.some((leaf) => leaf.path === path && leaf.permits)))) return true;
+  }
+  return false;
+}
 
 /**
  * What one config text says that the guard compares: its ratchet counts, its own and untyped entries, what the whole config ignores, the rules
@@ -1722,7 +1868,8 @@ function lintTerms(raw: string) {
     const end = start + (rest[start] === "[" ? literalAt(rest, start).length : (/^[\w$]*/.exec(rest.slice(start))?.[0].length ?? 0));
     global = global.slice(0, at) + " ".repeat(end - at) + global.slice(end);
   }
-  const offReach: Reach[] = [], errorReach: Reach[] = [];
+  const offReach: Reach[] = [], errorReach: Reach[] = [], optionReach: Reach[] = [];
+  const optionsIn = (within: string) => new Map([...within.matchAll(OPTIONED)].map((match) => [match[2]!, parseOption(rest, literalAt(within, within.indexOf("[", match.index + match[0].indexOf(":"))))]));
   for (const open of blocks) {
     const { values } = properties(literalAt(rest, open));
     const files = globs(values.get("files")) ?? ["**"], ignores = globs(values.get("ignores")) ?? [];
@@ -1731,12 +1878,14 @@ function lintTerms(raw: string) {
     const lists = [value, ...[...scanned.matchAll(/\.\.\.\s*([A-Za-z_$][\w$]*)/g)].map((match) => match[1]!)];
     for (const name of lists) if (!computed.lists.has(name) && /^[A-Za-z_$][\w$]*$/.test(name) && name !== value) scanned += ` ${declaredAs(rest, name) ?? ""}`;
     const off = new Set([...named(OFF_PAIR, OFF_KEY, scanned), ...computedOff(scanned).strings, ...lists.flatMap((name) => computed.lists.get(name) ?? [])]);
-    for (const rule of off) offReach.push(...files.map((glob) => ({ rule, glob, ignores })));
-    for (const rule of new Set(named(ERROR_PAIR, ERROR_KEY, scanned))) errorReach.push(...files.map((glob) => ({ rule, glob, ignores })));
+    const given = optionsIn(scanned);
+    for (const rule of off) offReach.push(...files.map((glob) => ({ rule, glob, ignores, at: open })));
+    for (const rule of new Set(named(ERROR_PAIR, ERROR_KEY, scanned))) errorReach.push(...files.map((glob) => ({ rule, glob, ignores, at: open, options: given.get(rule) })));
+    for (const [rule, options] of given) if (OPTIONED_RULES.has(rule)) optionReach.push(...files.map((glob) => ({ rule, glob, ignores, at: open, options })));
   }
   const spreads = new Map<string, number>();
   for (const [name, list] of computed.lists) for (const rule of list) spreads.set(rule, (spreads.get(rule) ?? 0) + uses(name, rest) - 1);
-  const options = [...rest.matchAll(OPTIONED)].filter((match) => OPTIONED_RULES.has(match[2]!)).map((match) => `${match[2]}\0${literalAt(rest, rest.indexOf("[", match.index + match[0].indexOf(":"))).replace(/\s+/g, " ")}`);
+  const options = [...rest.matchAll(OPTIONED)].filter((match) => OPTIONED_RULES.has(match[2]!)).map((match) => ({ rule: match[2]!, option: parseOption(rest, literalAt(rest, rest.indexOf("[", match.index + match[0].indexOf(":")))) }));
   const linter = [...rest.matchAll(/\b(reportUnusedDisableDirectives|reportUnusedInlineConfigs)\s*:\s*([^,}\s]+)/g)].filter((match) => !/^(?:(["'`])error\1|2)$/.test(match[2]!)).map((match) => match[1]!);
   return {
     ratchets,
@@ -1745,14 +1894,14 @@ function lintTerms(raw: string) {
     untyped: literalsOf(text, "untyped").flatMap(strings),
     loosened: [...named(OFF_PAIR, OFF_KEY, rest), ...computed.strings],
     held: named(ERROR_PAIR, ERROR_KEY, rest),
-    spreads, offReach, errorReach, options, linter,
-    severities: [...rest.matchAll(/(["'`])(?:off|warn)\1/g)].length,
+    spreads, offReach, errorReach, optionReach, options, linter,
+    severities: [...rest.matchAll(/(["'`])(?:off|warn)\1/g)].filter((match) => !SEVERITY_KEYED.test(rest.slice(Math.max(0, match.index - 200), match.index))).length,
     vibestack: /\bvibestackConfig\s*\(/.test(text),
   };
 }
 
 /** The entries of `after` that `before` has fewer of. */
-const gained = (before: readonly string[], after: readonly string[]) => {
+const gained = <T,>(before: readonly T[], after: readonly T[]) => {
   const left = [...before];
   return after.filter((entry) => { const at = left.indexOf(entry); if (at === -1) return true; left.splice(at, 1); return false; });
 };
@@ -1763,6 +1912,43 @@ const byRule = (reaches: Reach[], what: string) => {
   for (const { rule, glob } of reaches) rules.set(rule, [...new Set([...rules.get(rule) ?? [], glob])]);
   return [...rules].map(([rule, list]) => what.replace("R", rule).replace("G", list.join(", ")));
 };
+
+type LintTerms = ReturnType<typeof lintTerms>;
+
+/**
+ * Whether a rule an edit holds at error in fewer places is still held for each file it was: every entry it took the rule
+ * out of is taken in by one that still holds it, with options no looser and no entry after that one turning it off.
+ */
+function stillHeld(rule: string, was: LintTerms, is: LintTerms): boolean {
+  const kept = new Set(is.errorReach.map(reachKey));
+  const removed = was.errorReach.filter((reach) => reach.rule === rule && !kept.has(reachKey(reach)));
+  const fewer = was.held.filter((name) => name === rule).length - is.held.filter((name) => name === rule).length;
+  return new Set(removed.map((reach) => reach.at)).size >= fewer && removed.length > 0 && removed.every((reach) => is.errorReach.some((other) => takesIn(other, reach)
+    && !is.offReach.some((off) => off.rule === rule && off.at > other.at)
+    && (reach.options === undefined ? other.options === undefined : other.options !== undefined && !looser([reach.options], [other.options], rule))));
+}
+
+/**
+ * How an edit changes the options a config gives the rules vibestackConfig sets with options, where that may let more
+ * through: options of its own for files no entry gave that rule options before, which replace vibestackConfig's, or
+ * options looser than those the files had. The same options spaced, quoted or named through a const otherwise pass.
+ */
+function optionsLoosened(was: LintTerms, is: LintTerms): string[] {
+  const kept = new Set(was.optionReach.map(reachKey));
+  const changed = is.optionReach.filter((reach) => !kept.has(reachKey(reach)));
+  const own = changed.filter((reach) => !was.optionReach.some((other) => takesIn(other, reach)));
+  const loosened = changed.filter((reach) => !own.includes(reach) && looser(was.optionReach.filter((other) => takesIn(other, reach)).map((other) => other.options!), [reach.options!], reach.rule));
+  const placed = new Set(is.optionReach.map(({ rule }) => rule)), text = (list: LintTerms["options"]) => list.map(({ rule, option }) => `${rule}\0${optionText(option)}`);
+  const loose = [...new Set(gained(text(was.options), text(is.options)).map((pair) => pair.split("\0")[0]!))].filter((rule) => !placed.has(rule));
+  const fresh = loose.filter((rule) => !was.options.some((option) => option.rule === rule));
+  const pooled = loose.filter((rule) => !fresh.includes(rule) && looser(was.options.filter((option) => option.rule === rule).map(({ option }) => option), is.options.filter((option) => option.rule === rule).map(({ option }) => option), rule));
+  return [
+    ...byRule(own, "it gives R options of its own for G, which replace the ones vibestackConfig sets rather than add to them"),
+    ...fresh.length ? [`it gives ${fresh.join(", ")} options of its own, which replace the ones vibestackConfig sets rather than add to them`] : [],
+    ...byRule(loosened, "it changes the options it gives R for G, so they may let through what they did not"),
+    ...pooled.length ? [`it changes the options it gives ${pooled.join(", ")}, so they may let through what they did not`] : [],
+  ];
+}
 
 /**
  * How an edit of an ESLint config loosens the lint, when it does: a ratchet raised or added, an ignore added, own
@@ -1793,15 +1979,15 @@ function loosensLint(file: string, call: ToolCall): string | undefined {
   const off = [...new Set(gained(was.loosened, is.loosened))];
   if (off.length) what.push(`it turns ${off.join(", ")} off or to a warning`);
   else if (is.severities > was.severities) what.push("it turns a rule off or to a warning");
-  const dropped = [...new Set(gained(is.held, was.held))];
+  const dropped = [...new Set(gained(is.held, was.held))].filter((rule) => !stillHeld(rule, was, is));
   if (dropped.length) what.push(`it no longer holds ${dropped.join(", ")} at error`);
-  const spread = [...is.spreads].filter(([rule, count]) => !off.includes(rule) && count > (was.spreads.get(rule) ?? 0)).map(([rule]) => rule);
+  const wider = (rule: string) => uncovered(was.offReach, is.offReach).some((reach) => reach.rule === rule) || !was.offReach.some((reach) => reach.rule === rule);
+  const spread = [...is.spreads].filter(([rule, count]) => !off.includes(rule) && count > (was.spreads.get(rule) ?? 0) && wider(rule)).map(([rule]) => rule);
   if (spread.length) what.push(`it uses the list that turns ${spread.join(", ")} off in more of the config`);
   const fresh = ({ rule }: Reach) => !off.includes(rule) && !dropped.includes(rule);
   what.push(...byRule(uncovered(was.offReach, is.offReach).filter(fresh), "it turns R off for more of G than before"));
   what.push(...byRule(uncovered(is.errorReach, was.errorReach).filter(fresh), "it holds less of G to R at error"));
-  const options = [...new Set(gained(was.options, is.options).map((pair) => pair.split("\0")[0]!))];
-  if (options.length) what.push(`it gives ${options.join(", ")} options of its own, which replace the ones vibestackConfig sets rather than add to them`);
+  if (is.vibestack) what.push(...optionsLoosened(was, is));
   const linter = [...new Set(gained(was.linter, is.linter))];
   if (linter.length) what.push(`it sets ${linter.join(", ")} below error, so unused eslint-disable comments stay`);
   const untyped = gained(was.untyped, is.untyped);
@@ -1854,6 +2040,9 @@ const PERL_OPEN = String.raw`\bopen\s*\(?\s*(?:(?:my|our|local)\s+)?[\w$]+\s*,\s
 const SCRIPT_WRITES = new RegExp(String.raw`\b(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|copyFileSync|copyFile|cpSync|renameSync|truncateSync|write_text|write_bytes|copyfile|copytree|move|rename)\s*\(|${FILE_CALL}(?:copy2?|replace)\s*\(|\bopen\s*\([^)]*['"][rbtU]*(?:[wax]|\+)[rbt+]*['"]|\bopen\s*\([^)]*(?:\bmode\s*=\s*[A-Za-z_]|\*\*)|\bopenSync\s*\([^)]*,\s*['"](?:[wa][xs]?\+?|rs?\+)['"]|\b(?:File|IO)\.(?:bin)?write\b|\bFile\.open\s*\([^)]*['"][rb+]*[wa][rb+]*(?::[\w-]+)?['"]|\bFileUtils\.(?:cp|cp_r|mv|touch|install|ln|ln_s|copy_file)\b|\bDeno\.writeTextFile(?:Sync)?\s*\(|\bBun\.write\s*\(|${PERL_OPEN}['"]?(?:\+?>|\+<)|\bsysopen\b`);
 const SCRIPT_DELETES = new RegExp(String.raw`\b(?:rmSync|unlinkSync|rmdirSync|rm|unlink|rmdir|removedirs|rmtree|rm_r|rm_rf|rm_f)\s*\(|${FILE_CALL}remove\s*\(|\bDeno\.remove(?:Sync)?\s*\(|\b(?:rm_r|rm_rf|rm_f|rm|unlink)\s+['"]`);
 
+/** What expands a glob in an inline program, so a pattern it holds may reach the files it matches: Python's `glob` and `Path.glob`, Node's `fs.glob`, fast-glob and globby, Ruby's `Dir.glob` and `Dir[]`, Perl's `glob` and `<*…>`, Deno's `expandGlob` and `Bun.Glob`. */
+const SCRIPT_GLOBS = /\b(?:i?glob|rglob|globSync|globby(?:Sync)?|fastGlob|fg(?:\.sync)?|expandGlob(?:Sync)?|Glob)\s*\(|\bDir\s*\[|<[^<>\n]*\*[^<>\n]*>/;
+
 /** A read mode, and a keyword argument that leaves `open` reading: `mode=` with a read mode, or another such as `encoding=` with a plain value. */
 const READ_MODE = String.raw`['"][rbtU]*['"]`;
 const READ_KEYWORD = String.raw`(?:mode\s*=\s*${READ_MODE}|(?!mode\b)[A-Za-z_]\w*\s*=\s*(?:'[^'\n]*'|"[^"\n]*"|[\w.]+))`;
@@ -1887,13 +2076,13 @@ function onlyText(script: string, at: number, literal: string, text: string): bo
 
 /**
  * The guard's verdicts on the inline programs a segment hands an interpreter: each string in it that names a file the
- * tools own (a glob that may match one too), recorded evidence, a hook file, an ESLint config or a new Markdown document
+ * tools own (a glob that may match one too, where the program expands globs), recorded evidence, a hook file, an ESLint config or a new Markdown document
  * beside a call that writes, or a test beside one that deletes; a string the program only reads from is passed over, and
  * one that is plain text is no new document. Perl's mode before a path (`">gen/a.ts"`) is taken off it.
  */
 function scriptVerdicts({ scripts, dir }: Segment): Verdict[] {
   return (scripts ?? []).flatMap((script) => {
-    const writes = SCRIPT_WRITES.test(script) || SCRIPT_DELETES.test(script), deletes = SCRIPT_DELETES.test(script);
+    const writes = SCRIPT_WRITES.test(script) || SCRIPT_DELETES.test(script), deletes = SCRIPT_DELETES.test(script), globs = SCRIPT_GLOBS.test(script);
     if (!writes) return [];
     const literals = [...script.matchAll(/(['"`])((?:\\.|(?!\1)[^\\\n])+)\1/g)];
     const read = (text: string) => literals.filter((match) => match[2] === text).every((match) => onlyRead(script, match.index, match[0]));
@@ -1906,7 +2095,7 @@ function scriptVerdicts({ scripts, dir }: Segment): Verdict[] {
       if (hookFile(file)) return [{ kind: "ask", reason: HOOK_REASON }];
       if (isEslintConfig(file)) return [{ kind: "ask", reason: LINT_SHELL_REASON }];
       if (ownedReason(file) || EVIDENCE.test(file) || (deletes && removesTest(file))) return [{ kind: "ask", reason: SCRIPT_REASON }];
-      if (glob && OWNED_NAME.test(named) && (named.includes("**") || expandGlob(dir, named).some((word) => ownedReason(resolveWord(dir, word))))) return [{ kind: "ask", reason: SCRIPT_REASON }];
+      if (glob && globs && OWNED_NAME.test(named) && !prose(text) && (named.includes("**") || expandGlob(dir, named).some((word) => ownedReason(resolveWord(dir, word))))) return [{ kind: "ask", reason: SCRIPT_REASON }];
       if (!glob && !prose(text) && isNewDocument(file)) return [{ kind: "ask", reason: DOCUMENT_REASON }];
       return [];
     });
