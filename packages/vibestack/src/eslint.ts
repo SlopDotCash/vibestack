@@ -2561,7 +2561,7 @@ function collectionRead(value: any): any {
 /**
  * Whether a collection read is checked where it is made: `c.get(k)` where `c.has(k)` holds, or `c.pop()`, `c.shift()`,
  * `c.at(0)` or `c.at(-1)` where `c.length` is above zero. It holds on the branch of an `if`, a `?:`, an `&&` or an `||`
- * whose test implies it, or after an earlier `if` whose test implies it does not and whose branch leaves with return,
+ * whose test implies it, in the body of a `while` or `for` whose test does, or after an earlier `if` whose test implies it does not and whose branch leaves with return,
  * throw, continue or break, or fills the collection with `c.set(k, …)` or `c.push(…)`, when no code that runs between takes
  * from that collection: a delete, clear, pop, shift or splice of it or a length set on it, there or in a function called
  * there, and not in a string, a comment or a function only kept for later.
@@ -2619,8 +2619,9 @@ function membershipChecked(sourceCode: any, node: any, value: any): boolean {
     : statement?.type === "ExpressionStatement" && (keyed ? call(statement.expression, /^set$/) && squash(sourceCode.getText(statement.expression.arguments[0] ?? statement)) === args[0] : call(statement.expression, /^(?:push|unshift)$/) && statement.expression.arguments.length > 0)
   const leaves = (statement: any): boolean => /^(?:Return|Throw|Continue|Break)Statement$/.test(statement?.type ?? "") || (statement?.type === "BlockStatement" && leaves(statement.body.at(-1)))
   for (let at = node, parent = node.parent; parent; at = parent, parent = parent.parent) {
-    const test = parent.type === "IfStatement" || parent.type === "ConditionalExpression" ? parent.test : parent.type === "LogicalExpression" && at === parent.right ? parent.left : undefined
-    const outcome = parent.type === "LogicalExpression" ? { "&&": true, "||": false }[parent.operator as string] : at === parent.consequent ? true : at === parent.alternate ? false : undefined
+    const loop = (parent.type === "WhileStatement" || parent.type === "ForStatement") && at === parent.body
+    const test = loop ? parent.test : parent.type === "IfStatement" || parent.type === "ConditionalExpression" ? parent.test : parent.type === "LogicalExpression" && at === parent.right ? parent.left : undefined
+    const outcome = loop ? true : parent.type === "LogicalExpression" ? { "&&": true, "||": false }[parent.operator as string] : at === parent.consequent ? true : at === parent.alternate ? false : undefined
     if (test && test !== at && outcome !== undefined && says(test, outcome) === true && !takes(test.range[1])) return true
     if (/^(?:Arrow)?Function(?:Expression|Declaration)$/.test(parent.type)) return false
     const body = parent.type === "BlockStatement" || parent.type === "Program" ? parent.body : parent.type === "SwitchCase" ? parent.consequent : undefined
