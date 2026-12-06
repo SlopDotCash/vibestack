@@ -581,8 +581,10 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
         "contract Vault {",
         "    // stray narrative comment",
         "    // forge-lint: disable-next-line",
+        "    // forge-lint: disable-next-line(tx-origin)",
         "    // slither-disable-next-line reentrancy-eth -- forbidden",
         "    // forge-lint: disable-next-line naming",
+        "    // forge-lint: disable-next-line(unsafe-typecast)",
         "    // forge-lint: disable-next-line naming -- ABI spec match",
         "    function bad(address payable target) external {",
         "        assembly { mstore(0, 1) }",
@@ -616,7 +618,7 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
     expect(res.ok).toBe(false);
     expect(res.issues.some((i) => i.file.startsWith("lib/"))).toBe(false);
     expect(res.issues.filter((i) => i.rule === "solidity/comments").length).toBe(1);
-    expect(res.issues.filter((i) => i.rule === "solidity/disable-directives").length).toBe(3);
+    expect(res.issues.filter((i) => i.rule === "solidity/disable-directives").length).toBe(4);
     expect(res.issues.filter((i) => i.rule === "solidity/assembly").length).toBe(1);
     expect(res.issues.filter((i) => i.rule === "solidity/unchecked").length).toBe(1);
     expect(res.issues.filter((i) => i.rule === "solidity/unchecked-call").length).toBe(1);

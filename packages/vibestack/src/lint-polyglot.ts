@@ -2143,7 +2143,7 @@ function lintRustFile(
               rule: "rust/max-lines",
               file: rel,
               line: tok.line,
-              message: `function '${code[i + 1]!.text}' exceeds ${MAX_FUNCTION_LINES} lines`,
+              message: `function '${code[i + 1]!.text}' exceeds ${MAX_FUNCTION_LINES} lines (too_many_lines)`,
             });
           }
         }
@@ -2382,6 +2382,7 @@ interface CStyleCommentRules {
   readonly disableRe: RegExp;
   readonly forbiddenDisableRe: RegExp;
   readonly strayMessage: string;
+  readonly allowParenSingleRule?: boolean;
 }
 
 function checkCStyleComments(
@@ -2401,11 +2402,12 @@ function checkCStyleComments(
         const directive = dm[1]!;
         const rest = (dm[2] ?? "").trim();
         const beforeReason = rest.split("--", 1)[0]!.trim();
+        const isNativeParenRule = Boolean(cfg.allowParenSingleRule && /^\([A-Za-z0-9_-]+\)$/.test(rest));
         if (!/[A-Za-z0-9_-]+/.test(beforeReason)) {
           issues.push({ rule: cfg.disableRule, file: rel, line: lineNo, message: `bare '${directive}' without specific rule ID and '-- <reason>' is forbidden` });
         } else if (cfg.forbiddenDisableRe.test(beforeReason)) {
           issues.push({ rule: cfg.disableRule, file: rel, line: lineNo, message: `disabling safety/security rule in '${directive}' is forbidden` });
-        } else if (!REASON_SUFFIX_RE.test(rest)) {
+        } else if (!isNativeParenRule && !REASON_SUFFIX_RE.test(rest)) {
           issues.push({ rule: cfg.disableRule, file: rel, line: lineNo, message: `'${directive}' requires an explicit '-- <reason>'` });
         }
         continue;
@@ -2471,6 +2473,7 @@ const SOL_COMMENT_RULES: CStyleCommentRules = {
   disableRe: /\b(forge-lint\s*:\s*disable[^\s(]*|slither-disable[^\s]*)\b(.*)$/i,
   forbiddenDisableRe: /\b(?:reentrancy-eth|arbitrary-send-eth|suicidal|controlled-delegatecall|tx-origin|unchecked-lowlevel)\b/i,
   strayMessage: "stray comment is forbidden; only SPDX, NatSpec, spec citations, @audit, and governed directives are allowed",
+  allowParenSingleRule: true,
 };
 const SOL_PRIVKEY_ASSIGN_RE = /\b(?:key|priv|private_?key|secret|signer)\w*\s*=\s*0x[0-9a-fA-F]{64}\b/i;
 const SOL_VM_PRIVKEY_RE = /\bvm\.(?:startBroadcast|addr)\s*\(\s*0x[0-9a-fA-F]{64}\b/;
