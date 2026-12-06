@@ -1582,6 +1582,8 @@ async function finishExploreStage(
 
 const namedStages = (entries: readonly (readonly [boolean, string])[]): string[] =>
   entries.filter(([need]) => need).map(([, name]) => name);
+const joinStages = (names: readonly string[]): string =>
+  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 async function checkLocked(
   root: string,
@@ -1753,8 +1755,10 @@ async function checkLocked(
     });
 
     if (!allOk) {
-      const skippedNames = namedStages([[needTypes, "types"], [needProof, "proof"], [needVerify, "verify"], [needTests, "tests"], [needTraces, "traces"], [needExplore, "explore"]]);
-      if (skippedNames.length) skip(skippedNames.join(", "), restates);
+      const hasActiveVerify = Boolean(selectedStages?.has("verify"))
+        || activeDirs.some((dir) => ownerConfigs.get(dir)?.stages.verify !== "none");
+      const skippedNames = namedStages([[needTypes, "types"], [needProof, "proof"], [needVerify && hasActiveVerify, "verify"], [needTests, "tests"], [needTraces, "traces"], [needExplore, "explore"]]);
+      if (skippedNames.length) skip(joinStages(skippedNames), restates);
     } else {
       if (needTypes) {
         if (!started?.anyTypes) skip("types", "disabled by vibestack config");
@@ -1773,7 +1777,7 @@ async function checkLocked(
       if (needVerify && allOk && !await runOwnerVerifyStages(root, activeDirs, ownerConfigs, specs, modelsMap, memory, within, report, manifestExtraFiles, mode)) manifestSafe = false;
       if (needTests || needTraces || needExplore) {
         if (!allOk) {
-          skip(namedStages([[needTests, "tests"], [needTraces, "traces"], [needExplore, "explore"]]).join(", "), restates);
+          skip(joinStages(namedStages([[needTests, "tests"], [needTraces, "traces"], [needExplore, "explore"]])), restates);
         } else {
           const exploreScheduler = needExplore
             ? createExploreScheduler(root, activeDirs, ownerConfigs, memory, mode, running, exploreWork.signal, observe)

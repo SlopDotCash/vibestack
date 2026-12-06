@@ -837,13 +837,23 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     expect(aderynBad.ok).toBe(false);
     expect(aderynBad.findings).toHaveLength(1);
 
-    const aderynRes = await runVerify("aderyn");
-    expect(aderynRes?.ok, aderynRes?.detail).toBe(true);
-    expect(aderynRes?.summary).toContain("Aderyn");
-    expect(fs.existsSync(path.join(contractsDir, "report.md"))).toBe(false);
-
-    const fakeBin = path.join(root, "fake-slither");
+    const fakeBin = path.join(root, "fake-audit");
     fs.mkdirSync(fakeBin, { recursive: true });
+    fs.writeFileSync(
+      path.join(fakeBin, "aderyn"),
+      [
+        "#!/bin/sh",
+        'if [ "$1" = "--version" ]; then echo "aderyn 0.6.0"; exit 0; fi',
+        'out=""',
+        'while [ $# -gt 0 ]; do',
+        '  if [ "$1" = "-o" ]; then out="$2"; shift 2; else shift; fi',
+        "done",
+        'printf \'{"high_issues":{"issues":[]},"low_issues":{"issues":[]}}\' > "$out"',
+        "exit 0",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
     fs.writeFileSync(
       path.join(fakeBin, "slither"),
       `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "0.11.3"; exit 0; fi\necho '{"results":{"detectors":[{"impact":"High","check":"reentrancy-eth","description":"reentrancy"}]}}'\nexit 255\n`,
@@ -851,6 +861,12 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     );
     const prevPath = process.env.PATH ?? "";
     try {
+      process.env.PATH = `${prevPath}${path.delimiter}${fakeBin}`;
+      const aderynRes = await runVerify("aderyn");
+      expect(aderynRes?.ok, aderynRes?.detail).toBe(true);
+      expect(aderynRes?.summary).toContain("Aderyn");
+      expect(fs.existsSync(path.join(contractsDir, "report.md"))).toBe(false);
+
       process.env.PATH = `${fakeBin}${path.delimiter}${prevPath}`;
       const slitherFail = await runVerify("slither");
       expect(slitherFail?.ok).toBe(false);

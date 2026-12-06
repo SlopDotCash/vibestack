@@ -185,6 +185,9 @@ const UNIVERSAL_GITIGNORE_ENTRIES = [
   ".studio/",
   ".cache/",
   `${WORKTREE_DIR}/`,
+  ".env",
+  ".env.*",
+  "!.env.example",
   ...GENERATED_AGENT_IGNORES,
   `/${REGISTRY}*`,
 ] as const;
