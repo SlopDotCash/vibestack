@@ -690,21 +690,28 @@ interface LintProbe { file: string; config?: string; ignored?: string; rules?: R
 /** The program doctor runs in the project's own directory to ask its ESLint about each file, as `pnpm lint` loads the config there. */
 const LINT_PROBE = `
 import fs from "node:fs";
+import path from "node:path";
 const { entry, files, rules: pattern } = JSON.parse(fs.readFileSync(0, "utf8"));
 const { ESLint } = await import(entry);
 const eslint = new ESLint({ cwd: process.cwd() });
 const kept = new RegExp(pattern);
-const out = [];
-for (const file of files) {
-  const config = await eslint.findConfigFile?.(file);
+const configs = new Map();
+const configOf = (file) => {
+  const dir = path.dirname(file);
+  if (!configs.has(dir)) configs.set(dir, eslint.findConfigFile?.(file));
+  return configs.get(dir);
+};
+const ask = async (file) => {
+  const config = await configOf(file);
   if (await eslint.isPathIgnored(file)) {
     const [result] = await eslint.lintText("", { filePath: file, warnIgnored: true });
-    out.push({ file, config, ignored: result?.messages[0]?.message ?? "" });
-    continue;
+    return { file, config, ignored: result?.messages[0]?.message ?? "" };
   }
   const rules = (await eslint.calculateConfigForFile(file))?.rules ?? {};
-  out.push({ file, config, rules: Object.fromEntries(Object.entries(rules).filter(([name]) => kept.test(name)).map(([name, setting]) => [name, Array.isArray(setting) ? setting[0] : setting])) });
-}
+  return { file, config, rules: Object.fromEntries(Object.entries(rules).filter(([name]) => kept.test(name)).map(([name, setting]) => [name, Array.isArray(setting) ? setting[0] : setting])) };
+};
+const out = [];
+for (let at = 0; at < files.length; at += 32) out.push(...await Promise.all(files.slice(at, at + 32).map(ask)));
 process.stdout.write(JSON.stringify(out));
 `;
 
@@ -715,23 +722,40 @@ const severityOf = (setting: unknown): number => {
 };
 
 /**
- * The files a project holds and git does not ignore under each of some directories, as git lists them; undefined outside
- * git, where the caller globs instead.
+ * The files a project holds and git does not ignore under each of some directories, as git lists them. Where no repository
+ * holds the project, or the one around it ignores it, git lists them through a repository of its own made for the asking,
+ * so the project's .gitignore files still leave out build output; undefined without git, where the caller globs instead.
  */
 function unignoredUnder(root: string, dirs: string[]): string[] | undefined {
+  const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 30_000, maxBuffer: 256 << 20 });
+  let own: boolean;
   try {
-    return execFileSync("git", ["-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...dirs], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 30_000, maxBuffer: 256 << 20 })
-      .split("\0").filter(Boolean);
+    git(["-C", root, "check-ignore", "-q", "."]);
+    own = false;
+  } catch (error) {
+    own = (error as { status?: unknown }).status === 1;
+  }
+  const scratch = own ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-lint-files-"));
+  try {
+    if (scratch) git(["init", "-q", "--bare", scratch]);
+    const where = scratch ? ["--git-dir", scratch, "--work-tree", root, "-C", root] : ["-C", root];
+    return git([...where, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...dirs]).split("\0").filter(Boolean);
   } catch {
     return undefined;
+  } finally {
+    if (scratch) fs.rmSync(scratch, { recursive: true, force: true });
   }
 }
+
+/** A source file of a workspace member that is the project's own code, and the member it is in. */
+interface OwnFile { file: string; member: string }
 
 /**
  * Every source file of each workspace member that is the project's own code, sorted, to ask the project's ESLint config
  * about: its scripts, and its VibeLang modules when the project lints them; not what git ignores, such as build output.
+ * A file of a member nested in another is the inner member's, once.
  */
-function ownSourceFiles(root: string): string[] {
+function ownSourceFiles(root: string): OwnFile[] {
   const members = workspaceMemberDirs(root).filter((dir) => {
     const manifest = readOptional(path.join(root, dir, "package.json"));
     let name: unknown;
@@ -742,14 +766,20 @@ function ownSourceFiles(root: string): string[] {
   let vibe: boolean;
   try { createRequire(path.join(root, "package.json")).resolve("vibelang/eslint"); vibe = true; } catch { vibe = false; }
   const patterns = vibe ? [LINTED_SOURCE, VIBE_SOURCE] : [LINTED_SOURCE];
+  const innermost = [...new Set(members)].sort((a, b) => b.length - a.length);
+  const inside = (dir: string, file: string) => dir === "." || file.startsWith(`${dir}/`);
   const listed = unignoredUnder(root, members);
-  return members.flatMap((dir) => {
-    const at = path.join(root, dir);
-    const found = listed === undefined
-      ? fs.globSync(patterns, { cwd: at, exclude: UNLINTED })
-      : listed.map((file) => path.relative(dir, file)).filter((file) => !file.startsWith("..") && patterns.some((pattern) => path.matchesGlob(file, pattern)) && !UNLINTED.some((pattern) => path.matchesGlob(file, pattern)));
-    return found.sort().map((file) => path.join(at, file));
-  });
+  const byMember = new Map<string, string[]>();
+  for (const file of listed ?? innermost.flatMap((dir) => fs.globSync(patterns, { cwd: path.join(root, dir), exclude: UNLINTED }).map((found) => path.posix.join(dir, found.split(path.sep).join("/"))))) {
+    const member = innermost.find((dir) => inside(dir, file));
+    if (member === undefined) continue;
+    const files = byMember.get(member) ?? [];
+    files.push(member === "." ? file : file.slice(member.length + 1));
+    byMember.set(member, files);
+  }
+  return [...new Set(members)].flatMap((member) => [...new Set(byMember.get(member) ?? [])]
+    .filter((file) => patterns.some((pattern) => path.matchesGlob(file, pattern)) && !UNLINTED.some((pattern) => path.matchesGlob(file, pattern)))
+    .sort().map((file) => ({ file: path.join(root, member, file), member })));
 }
 
 const ESLINT_CONFIG_FILES = ["eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts"];
@@ -783,7 +813,9 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
   if (!projectUsesEslint(root)) return undefined;
   let entry: string;
   try { entry = createRequire(path.join(root, "package.json")).resolve("eslint"); } catch { return undefined; }
-  const files = ownSourceFiles(root);
+  const own = ownSourceFiles(root);
+  const files = own.map(({ file }) => file);
+  const memberOf = new Map(own.map(({ file, member }) => [file, member]));
   if (files.length === 0) return undefined;
   const advice = "apply vibestackConfig from vibestack/eslint to all of the project's own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at \"error\" (only the user may loosen the lint)";
   const outcome = await exec(process.execPath, ["--input-type=module", "-e", LINT_PROBE], root, process.env, JSON.stringify({ entry: pathToFileURL(entry).href, files, rules: UNWEAKENED_RULE.source }));
@@ -798,6 +830,7 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
   const groups = new Map<string, { say: (list: string, many: boolean) => string; files: string[] }>();
   const add = (key: string, say: (list: string, many: boolean) => string, rel: string) => { const group = groups.get(key) ?? { say, files: [] }; group.files.push(rel); groups.set(key, group); };
   const realRoot = canonicalDir(root);
+  const outside = new Set<string>();
   for (const probe of probes) {
     const rel = path.relative(root, probe.file).split(path.sep).join("/");
     if (probe.config && path.relative(realRoot, canonicalDir(probe.config)).startsWith("..")) {
@@ -817,11 +850,17 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
       if (state) byState.set(state, [...byState.get(state) ?? [], rule]);
     }
     const summary = [...byState].map(([state, names]) => `${names.join(", ")} ${state}`).join(" and ");
-    if (summary) add(`rules ${where} ${summary}`, (list) => `${where} lints ${list} with ${summary}`, rel);
+    const unset = byState.size === 1 ? byState.get("not set") : undefined;
+    if (unset && OWN_CODE_RULES.every((rule) => unset.includes(rule)) && probe.config && /\bvibestackConfig\b/.test(readOptional(probe.config) ?? "")) {
+      outside.add(`"${memberOf.get(probe.file) ?? path.posix.dirname(rel)}/**"`);
+      add(`own ${where}`, (list, many) => `${where} applies vibestackConfig but its own option leaves out ${list}, so its rules for the project's own code never reach ${many ? "them" : "it"}`, rel);
+    } else if (summary) add(`rules ${where} ${summary}`, (list) => `${where} lints ${list} with ${summary}`, rel);
   }
   const problems = [...groups.values()].map(({ say, files: named }) => say(named.length > 3 ? `${named.slice(0, 3).join(", ")} and ${named.length - 3} more files` : named.join(", "), named.length > 1));
+  const widen = `add ${[...outside].join(", ")} to vibestackConfig's own option`;
+  const remedy = outside.size === 0 ? advice : [...groups.keys()].every((key) => key.startsWith("own ")) ? `${widen}, which names the project's own code (only the user may loosen the lint)` : `${widen}, and ${advice}`;
   return problems.length
-    ? { name: "lint", status: "fail", detail: `${problems.join("; ")}: ${advice}` }
+    ? { name: "lint", status: "fail", detail: `${problems.join("; ")}: ${remedy}` }
     : { name: "lint", status: "ok", detail: `code/* and no-console are errors in the ${files.length} source file${files.length === 1 ? "" : "s"} of the workspace packages` };
 }
 

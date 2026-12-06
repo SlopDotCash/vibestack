@@ -497,7 +497,7 @@ export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
       extraSpecCachePaths: ["plugins/*/.spec-cache"],
     }),
     "pnpm-workspace.yaml": "packages:\n  - plugins/*\n",
-    "eslint.config.js": TS_ESLINT_CONFIG_JS,
+    "eslint.config.js": TS_ESLINT_CONFIG_JS.replace("plugins: { js, tseslint },", 'plugins: { js, tseslint },\n  own: ["plugins/**"],'),
     "tsconfig.json": BASE_TSCONFIG,
     "vibestack.json": json({
       defaults: { lang: "ts", runtime: "effect" },
