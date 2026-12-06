@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkPolyglotToolchainExtras, checkSkillLinks, checkTargetToolchains, doctor, installPolyglotToolchains, projectNeedsChromium } from "../../doctor.ts";
+import { checkLint, checkPolyglotToolchainExtras, checkSkillLinks, checkTargetToolchains, doctor, installPolyglotToolchains, projectNeedsChromium } from "../../doctor.ts";
 import { parseAppDirResponse, planWebDevice, renderTerminalQr, runWebDevice } from "../../device-web.ts";
 import { planPackage, runPackage } from "../../package.ts";
 import { parseInitArgs } from "../../pipeline.ts";
@@ -857,5 +857,26 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     expect(helpRes.stdout).toContain("package");
     expect(helpRes.stdout).toContain("--only");
     expect(helpRes.stdout).toContain("--lang");
+  });
+
+  it("skips checkLint on polyglot repos without ESLint config or dependency even under a parent with node_modules/eslint", async () => {
+    const parent = makeTempDir("vs-lint-parent-");
+    const repoNodeModules = path.resolve(VIBESTACK_PKG_DIR, "../../node_modules");
+    fs.symlinkSync(repoNodeModules, path.join(parent, "node_modules"), "dir");
+    fs.writeFileSync(path.join(parent, "eslint.config.js"), "export default [];\n", "utf8");
+
+    const polyglot = path.join(parent, "polyglot-app");
+    writeJson(path.join(polyglot, "package.json"), { name: "polyglot-evm", type: "module" });
+    fs.writeFileSync(path.join(polyglot, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n", "utf8");
+    writeJson(path.join(polyglot, "apps/web/package.json"), { name: "@poly/web", type: "module" });
+    fs.mkdirSync(path.join(polyglot, "apps/web/src"), { recursive: true });
+    fs.writeFileSync(path.join(polyglot, "apps/web/src/App.tsx"), "export function App() { return null; }\n", "utf8");
+
+    expect(await checkLint(polyglot)).toBeUndefined();
+
+    writeJson(path.join(polyglot, "package.json"), { name: "polyglot-evm", type: "module", devDependencies: { eslint: "^10.14.0" } });
+    const missingOwnConfig = await checkLint(polyglot);
+    expect(missingOwnConfig?.status).toBe("fail");
+    expect(missingOwnConfig?.detail).toContain("has no ESLint config in the project");
   });
 });

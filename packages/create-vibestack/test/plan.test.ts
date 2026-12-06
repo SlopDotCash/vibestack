@@ -29,6 +29,17 @@ describe("plan.ts flag resolution", () => {
     expect(cmd.withoutModules).toEqual([]);
   });
 
+  test.each([
+    ["work/My Cool App", "my-cool-app"],
+    ["node_modules", "node_modules-app"],
+    ["favicon.ico", "favicon.ico-app"],
+    ["http", "http-app"],
+    ["!!!", "my-vibestack-app"],
+    ["a".repeat(220), "a".repeat(199)],
+  ])("derives an npm-compatible project name from %s", (target, name) => {
+    expect(parseArgs([target], CWD, VERSION)).toMatchObject({ kind: "create", projectName: name });
+  });
+
   test("maps legacy --mode typescript and --mode specs-only cleanly", () => {
     const tsCmd = parseArgs(["ts-app", "--mode", "typescript", "--no-install"], CWD, VERSION);
     expect(tsCmd.kind).toBe("create");

@@ -173,6 +173,7 @@ describe.concurrent("open-set directory targets and target version locking", () 
     expect(readJson(path.join(work, "url-default", "package.json"))).toMatchObject({
       devDependencies: { vibestack: urlPin },
     });
+    expect(readJson(path.join(work, "url-default", "apps/web/package.json"))).toMatchObject({ name: "@repo/web" });
     const urlWs = fs.readFileSync(path.join(work, "url-default", "pnpm-workspace.yaml"), "utf8");
     expect(urlWs).toContain("effect: 4.1.1");
     expect(urlWs).toContain("react: ^19.3.1");
@@ -271,12 +272,14 @@ describe.concurrent("open-set directory targets and target version locking", () 
     const keepResult = await composeProject(keepCmd, packageRoot, packageVersion, {
       unpacker: makeExternalUnpacker("@vibestack/pinned-kit", {
         "package.json": JSON.stringify({ name: "{{projectName}}", devDependencies: { vibestack: urlPin } }),
+        "apps/web/package.json": JSON.stringify({ name: "@repo/web" }),
       }),
     });
     expect(keepResult.resolvedVibestackVersion).toBe(urlPin);
     expect(readJson(path.join(outKeep, "package.json"))).toMatchObject({
       devDependencies: { vibestack: urlPin },
     });
+    expect(readJson(path.join(outKeep, "apps/web/package.json"))).toMatchObject({ name: "@repo/web" });
 
     const outBad = path.join(root, "ext-bad");
     const badCmd = parseArgs([outBad, "--target", "npm:@vibestack/bad-kit", "--no-install"], root, packageVersion);

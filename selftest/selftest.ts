@@ -48,6 +48,8 @@ import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
 
+process.env.PATH = [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter);
+
 const project = path.join(import.meta.dirname, "..");
 isolatedInstalls();
 const harnessSkillPaths = [".claude/skills", ".codex/skills", ".cursor/skills", ".droid/skills", ".factory/skills", ".gemini/skills", ".grok/skills", ".grokbot/skills", ".muse/skills", ".t3/skills"];
@@ -7176,11 +7178,11 @@ function eachCheck() {
     assert.equal(fs.readFileSync(agents, "utf8"), expected);
     assert.deepEqual(init(root), []);
     fs.writeFileSync(path.join(root, ".agents/skills/prove/SKILL.md"), "My prove instructions.\n");
-    const worktrees = path.join(root, ".agents/skills/worktrees");
-    fs.writeFileSync(path.join(worktrees, "SKILL.md"), "My worktrees instructions.\n");
+    const branches = path.join(root, ".agents/skills/branches");
+    fs.writeFileSync(path.join(branches, "SKILL.md"), "My branches instructions.\n");
     assert.deepEqual(init(root), []);
     assert.equal(read(".agents/skills/prove/SKILL.md", root), "My prove instructions.\n");
-    assert.equal(read(".agents/skills/worktrees/SKILL.md", root), "My worktrees instructions.\n");
+    assert.equal(read(".agents/skills/branches/SKILL.md", root), "My branches instructions.\n");
     fs.writeFileSync(path.join(root, typeReference), "My type reference.\n");
     assert.deepEqual(init(root), []);
     assert.equal(read(typeReference, root), "My type reference.\n");
@@ -7423,7 +7425,7 @@ function eachCheck() {
     init(workspace);
     assert.equal(read("package.json", workspace), templatePkgBefore, "workspace root init leaves template package.json intact");
     assert.equal(json(workspace, "package.json").scripts.build, undefined, "workspace root init does not add a root vibelang build script");
-    for (const file of [".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/worktrees/SKILL.md"]) {
+    for (const file of [".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/branches/SKILL.md"]) {
       assert.equal(read(file, workspace), read(file));
     }
     assert.deepEqual(init(workspace), []);
@@ -7538,7 +7540,7 @@ function eachCheck() {
       const scaffold = scratch({});
       const initialized = await runCli(path.join(installed, "dist/spec.js"), scaffold, "init");
       assert.equal(initialized.status, 0, initialized.stdout + initialized.stderr);
-      for (const file of [".agents/skills/LICENSE.pstack", ".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/worktrees/SKILL.md"]) {
+      for (const file of [".agents/skills/LICENSE.pstack", ".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/branches/SKILL.md"]) {
         assert.equal(read(file, scaffold), read(file));
       }
       for (const alias of harnessSkillPaths) assert.equal(fs.realpathSync(path.join(scaffold, alias)), path.join(scaffold, ".agents/skills"));
@@ -7555,7 +7557,7 @@ function eachCheck() {
       const createdInit = await runCli(path.join(installed, "dist/spec.js"), createdApp, "init", "--yes");
       assert.equal(createdInit.status, 0, createdInit.stdout + createdInit.stderr);
       assert.equal(read("package.json", createdApp), createdPkgBefore);
-      for (const file of [".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/worktrees/SKILL.md"]) {
+      for (const file of [".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/prove/SKILL.md", ".agents/skills/remote/SKILL.md", ".agents/skills/branches/SKILL.md"]) {
         assert.equal(read(file, createdApp), read(file));
       }
       assert.ok(fs.existsSync(path.join(createdApp, "AGENTS.md")));
@@ -8709,8 +8711,8 @@ await win.close();
       decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: '"apps/', new_string: '"src/', replace_all: true }, cwd: linted }, linted)).kind,
     ], ["ask", "allow", "ask", "allow", "ask", "allow", "ask"], "a Write is compared with the file it replaces, a MultiEdit and replace_all with the text they leave, and a new config file has nothing to loosen");
     const lintShell = (command: string) => decide({ tool: "Bash", cwd: linted, command }).kind;
-    assert.deepEqual(["sed -i '' s/4/9/ eslint.config.js", "echo 'export default []' > apps/app/eslint.config.mjs", "cp /dev/null eslint.config.js", "rm eslint.config.js", "cat eslint.config.js", "cp eslint.config.js /tmp/x.js"].map(lintShell),
-      ["ask", "ask", "ask", "ask", "allow", "allow"], "a shell command that writes or removes an ESLint config asks, since the guard cannot read what it leaves");
+    assert.deepEqual(["sed -i '' s/4/9/ eslint.config.js", "echo 'export default []' > apps/app/eslint.config.mjs", "cp /dev/null eslint.config.js", "rm eslint.config.js", "node -e \"fs.writeFileSync('eslint.config.js', 'export default []')\"", "cat eslint.config.js", "cp eslint.config.js /tmp/x.js"].map(lintShell),
+      ["ask", "ask", "ask", "ask", "ask", "allow", "allow"], "a shell command or inline program that writes or removes an ESLint config asks, since the guard cannot read what it leaves");
   });
 
   let sharedRepoEslint: Promise<ESLint> | undefined;
@@ -9405,6 +9407,32 @@ await win.close();
         'code/effects: Stale scheduled ratchet (2) for "apps/app/src/ratchet.vibe": 1 remain; lower it to 1 so the ratchet tightens.',
       ],
     );
+
+    const versionRoot = scratch({
+      "package.json": JSON.stringify({
+        name: "outdated-consumer",
+        type: "module",
+        devDependencies: { vibestack: "https://github.com/lalalune/vibestack/releases/download/v0.3.5/vibestack-0.3.5.tgz" },
+      }),
+      "node_modules/vibestack/package.json": JSON.stringify({ name: "vibestack", version: "0.3.5" }),
+      "eslint.config.js": "export default [];\n",
+    });
+    const versionCacheFile = path.join(versionRoot, ".latest.json");
+    fs.writeFileSync(versionCacheFile, JSON.stringify({ latest: "0.3.8", checkedAt: Date.now() }));
+    const versionLint = new ESLint({
+      cwd: versionRoot,
+      overrideConfigFile: true,
+      overrideConfig: vibestackConfig({
+        root: versionRoot,
+        plugins: { js, tseslint, vibelang },
+        versionCheck: { cacheFile: versionCacheFile, env: {} },
+      }) as never,
+    });
+    const [staleRes] = await versionLint.lintText("export default [];\n", { filePath: path.join(versionRoot, "eslint.config.js") });
+    const staleMsg = staleRes!.messages.find((m) => m.ruleId === "vibestack/version");
+    assert.ok(staleMsg && staleMsg.severity === 2 && /pnpm exec vibestack upgrade/.test(staleMsg.message), `vibestack/version errors when behind on minor/point release: got ${JSON.stringify(staleRes)}`);
+    const [disableRes] = await versionLint.lintText("/* eslint-disable vibestack/version -- ignore */\nexport default [];\n", { filePath: path.join(versionRoot, "eslint.config.js") });
+    assert.ok(disableRes!.messages.some((m) => m.fatal && /vibestack\/\*/.test(m.message)), "vibestack/version cannot be suppressed by eslint-disable");
     assert.deepEqual(
       (await presetHits(["export const ok = 1;"])).sort(),
       [
@@ -10225,6 +10253,11 @@ await win.close();
     assert.deepEqual([offline.status, timedOut.status], [1, 1]);
     assert.match(offline.stderr, /releases\/latest could not be reached \(fetch failed: getaddrinfo ENOTFOUND github\.com\); name the release: pnpm exec vibestack upgrade <version>/, offline.stderr);
     assert.match(timedOut.stderr, /releases\/latest could not be reached \(The operation was aborted due to timeout\); name the release: pnpm exec vibestack upgrade <version>/, timedOut.stderr);
+
+    const vendored = scratch({ "package.json": JSON.stringify({ name: "vibestack", version: "0.1.0" }), "vibestack/spec.ts": "export {};\n" });
+    const vendoredUpgrade = await runCli(cli, vendored, "upgrade", "0.3.8", "--dry-run");
+    assert.equal(vendoredUpgrade.status, 1, vendoredUpgrade.stdout + vendoredUpgrade.stderr);
+    assert.match(vendoredUpgrade.stderr, /vendors Vibestack under vibestack\//, vendoredUpgrade.stderr);
 
     const doctorRes = await runCli(cli, brownfield, "doctor");
     assert.equal(doctorRes.status, 0, doctorRes.stdout + doctorRes.stderr);

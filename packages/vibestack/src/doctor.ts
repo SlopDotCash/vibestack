@@ -12,6 +12,15 @@ import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
 import { agentsImportFor, claudeMdReads, GENERATED_AGENT_DIRECTORIES, holdsMarkedBlock, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
 import { readDafnyVersionFast, resolveSolver } from "./toolchain.ts";
 import { fileDigest } from "./util.ts";
+import {
+  classifyVersionDrift,
+  defaultVersionCachePath,
+  detectProjectVibestack,
+  formatVersionDiagnostic,
+  parseSemver,
+  refreshVersionCache,
+  shouldSkipVersionCheck,
+} from "./version-check.ts";
 import { formatBytes, staleWorktrees } from "./worktrees.ts";
 
 export interface DoctorCheck {
@@ -590,7 +599,9 @@ function checkManifest(root: string, hasNode: boolean): DoctorCheck {
 }
 
 function hasAlchemyProject(root: string): boolean {
-  if (fs.existsSync(path.join(root, "alchemy.run.ts"))) return true;
+  const dirs = [root, ...workspaceMemberDirs(root).map((rel) => path.join(root, rel))];
+  if (dirs.some((dir) => fs.existsSync(path.join(dir, "alchemy.run.ts")))) return true;
+  if (fs.globSync("apps/*/alchemy.run.ts", { cwd: root }).length > 0) return true;
   const pkgPath = path.join(root, "package.json");
   if (!fs.existsSync(pkgPath)) return false;
   try {
@@ -741,12 +752,35 @@ function ownSourceFiles(root: string): string[] {
   });
 }
 
+const ESLINT_CONFIG_FILES = ["eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts"];
+
+function canonicalDir(dir: string): string {
+  try { return fs.realpathSync(dir); } catch { return path.resolve(dir); }
+}
+
+/** Whether this project uses ESLint itself (an eslint.config.* in it or a package/catalog entry for eslint), rather than inheriting a parent directory's node_modules. */
+function projectUsesEslint(root: string): boolean {
+  const dirs = [".", ...workspaceMemberDirs(root)];
+  if (dirs.some((dir) => ESLINT_CONFIG_FILES.some((file) => fs.existsSync(path.join(root, dir, file))))) return true;
+  const workspace = readOptional(path.join(root, "pnpm-workspace.yaml"));
+  if (workspace !== undefined && [...catalogs(workspace).values()].some((map) => map.has("eslint"))) return true;
+  const manifest = readOptional(path.join(root, "package.json"));
+  if (manifest !== undefined) {
+    try {
+      const pkg = JSON.parse(manifest) as Manifest;
+      if ("eslint" in (pkg.dependencies ?? {}) || "eslint" in (pkg.devDependencies ?? {})) return true;
+    } catch { /* ignore */ }
+  }
+  return false;
+}
+
 /**
  * Whether the project's ESLint config, as ESLint itself resolves it in the project's directory, lints all of each
  * workspace member's own code with the rules vibestackConfig sets there at "error": the edit that loosens it has no
  * previous value in the config, so only the result shows it. Files with the same problem are named together.
  */
 export async function checkLint(root: string): Promise<DoctorCheck | undefined> {
+  if (!projectUsesEslint(root)) return undefined;
   let entry: string;
   try { entry = createRequire(path.join(root, "package.json")).resolve("eslint"); } catch { return undefined; }
   const files = ownSourceFiles(root);
@@ -763,8 +797,13 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
   }
   const groups = new Map<string, { say: (list: string, many: boolean) => string; files: string[] }>();
   const add = (key: string, say: (list: string, many: boolean) => string, rel: string) => { const group = groups.get(key) ?? { say, files: [] }; group.files.push(rel); groups.set(key, group); };
+  const realRoot = canonicalDir(root);
   for (const probe of probes) {
     const rel = path.relative(root, probe.file).split(path.sep).join("/");
+    if (probe.config && path.relative(realRoot, canonicalDir(probe.config)).startsWith("..")) {
+      add("outside", (list, many) => `${list} ${many ? "have" : "has"} no ESLint config in the project`, rel);
+      continue;
+    }
     const where = probe.config ? path.relative(root, probe.config).split(path.sep).join("/") : "the ESLint config";
     if (probe.ignored !== undefined) {
       if (/no matching configuration/i.test(probe.ignored)) add(`none ${where}`, (list, many) => `${list} ${many ? "match" : "matches"} no entry of ${where}, so ESLint lints none of ${many ? "them" : "it"}`, rel);
@@ -1370,6 +1409,33 @@ export async function checkPolyglotToolchainExtras(root: string, options: Target
   return checks;
 }
 
+export async function checkVibestackVersion(
+  root: string,
+  options: { cacheFile?: string; env?: Readonly<Record<string, string | undefined>> } = {},
+): Promise<DoctorCheck | undefined> {
+  const env = options.env ?? process.env;
+  const info = detectProjectVibestack(root);
+  if (info.mode === "authoring" || info.mode === "none" || !info.version) return undefined;
+  if (info.isLocalLink && env.VIBESTACK_CHECK_VERSION !== "1" && !env.VIBESTACK_LATEST_VERSION) return undefined;
+  if (shouldSkipVersionCheck(env)) {
+    return { name: "version", status: "ok", detail: `v${info.version} (freshness check skipped)` };
+  }
+  const latest = env.VIBESTACK_LATEST_VERSION
+    ? parseSemver(env.VIBESTACK_LATEST_VERSION)?.raw
+    : await refreshVersionCache(options.cacheFile ?? defaultVersionCachePath(env), 3000);
+  if (!latest) {
+    return { name: "version", status: "ok", detail: `v${info.version} (offline; could not reach GitHub Releases)` };
+  }
+  const drift = classifyVersionDrift(info.version, latest, { movingLatestUrl: info.movingLatestUrl });
+  if (drift === "ok") {
+    return { name: "version", status: "ok", detail: `v${info.version} (latest)` };
+  }
+  if (drift === "major") {
+    return { name: "version", status: "warn", detail: formatVersionDiagnostic(drift, info, latest) };
+  }
+  return { name: "version", status: "warn", detail: formatVersionDiagnostic(drift, info, latest) };
+}
+
 export async function doctor(root: string, options: DoctorOptions = {}): Promise<DoctorReport> {
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   const nodeCheck: DoctorCheck = nodeMajor >= MIN_NODE
@@ -1384,7 +1450,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
   if (installAll) {
     await installPolyglotToolchains(root);
   }
-  const [pnpmCheck, dafnyCheck, quintCheck, chromiumCheck, targetChecks, polyglotExtras, worktreesCheck, initialSolverCheck, lintCheck] = await Promise.all([
+  const [pnpmCheck, dafnyCheck, quintCheck, chromiumCheck, targetChecks, polyglotExtras, worktreesCheck, initialSolverCheck, lintCheck, versionCheck] = await Promise.all([
     hasNode ? checkPnpm(root, true) : Promise.resolve(undefined),
     checkDafny(installDafny, hasNode),
     checkQuint(root, installAll, hasNode),
@@ -1394,6 +1460,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     checkWorktrees(root, hasNode),
     installDafny ? Promise.resolve(undefined) : checkSolver(hasNode),
     hasNode ? checkLint(root) : Promise.resolve(undefined),
+    checkVibestackVersion(root),
   ]);
   const solverCheck = initialSolverCheck ?? await checkSolver(hasNode);
 
@@ -1402,6 +1469,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
   const guardCheck = checkToolGuard(root);
   const checks: DoctorCheck[] = [
     nodeCheck,
+    ...(versionCheck ? [versionCheck] : []),
     ...(pnpmCheck ? [pnpmCheck] : []),
     dafnyCheck,
     solverCheck,

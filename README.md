@@ -138,7 +138,7 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 > Packages are distributed as `.tgz` tarballs on [GitHub Releases](https://github.com/lalalune/vibestack/releases) (the unscoped `vibestack` name on npm belongs to an unrelated package). pnpm and npx keep what they first downloaded from a `latest` URL and may run it again after a newer release; to run a given release, name its tarball, as in `https://github.com/lalalune/vibestack/releases/download/v<version>/create-vibestack-<version>.tgz`. In a project, `pnpm dev` and `pnpm studio` run the Studio of the release its `vibestack` came from.
 
-`create-vibestack my-app` (with no flags) scaffolds the default full-stack VibeLang + Effect + React + Alchemy workspace. Pass flags to target other languages, runtimes, Web3, or native platforms:
+`create-vibestack my-app` (with no flags) scaffolds the default full-stack VibeLang + Effect + React + Alchemy workspace. The directory name sets the root package name (`my-app`) and the scope of workspace packages such as `@my-app/app` and `@my-app/ui`. Pass flags to target other languages, runtimes, Web3, or native platforms:
 
 | Flag | Values / Example | Effect |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ Stories and rules live in `spec/**/*.md` with formal [Quint](https://quint-lang.
 | Model | Quint state, transitions, `always` / `step` / `sometimes` / `leadsTo` rules, laws | `model`, `always`, `sometimes` |
 | Generated core | `gen/<name>.ts`, `gen/<name>.effect.vibe` (`Machine`), `gen/<name>.react.ts` | `replay`, `proof` (Dafny + LemmaScript) |
 | Shell | HTTP, storage, queues, I/O in VibeLang on Effect 4 (or plain TS in `typescript` mode) | `types` (`vibelang` / `tsc`) |
-| Interface | React, Vite, Tailwind v4, shadcn/ui on Radix, `@repo/design-system` tokens | `types`, ESLint token rules, Storybook |
+| Interface | React, Vite, Tailwind v4, shadcn/ui on Radix, workspace design-system tokens | `types`, ESLint token rules, Storybook |
 | Deployment | Alchemy v2 (`alchemy.run`) on Cloudflare Workers, Static Assets, and SQLite Durable Objects | `pnpm test:deploy` (`workerd`), post-deploy `Alchemy.Action` |
 | Tests | Vitest + Playwright journeys, spec conformance drivers, Bombadil page exploration | `tests`, `traces`, `explore` |
 | Polyglot omakase stacks | **Python:** FastAPI + Uvicorn + Pydantic v2 strict + `httpx` + Textual + `uv` + Pyright/Ruff + Hypothesis · **Rust:** Edition 2024 `#![no_std]` core + `#![forbid(unsafe_code)]` + Tokio + Axum 0.8 + Ratatui 0.30 + strict Clippy + `proptest` · plus Vanilla TS (`plain`/`effect`), Solidity (Foundry `replay`, Halmos, Aderyn/Slither), Solana (`gen/solana.ts`, Codama + Anchor IDL drift), registered Swift & Kotlin `TargetBackend`s, and Capacitor/Tauri/UniFFI | Direct Dafny proofs, built-in polyglot policy linter, `replay`, JSONL v2 conformance, `stages.audit`, `qa`, `emulate`, `package`, Bombadil `explore` |
@@ -241,12 +241,14 @@ pnpm exec spec new
 pnpm check
 ```
 
-Upgrade an existing project to the latest release without clobbering custom edits:
+Upgrade an existing project to the latest release in one command without clobbering custom edits (`upgrade` installs the new release and re-execs it with `--finish` so new migrations, skills, hooks, and aligned toolchain pins apply immediately):
 
 ```bash
-pnpm vibestack upgrade                     # upgrade to latest release
+pnpm exec vibestack upgrade                # upgrade to latest release
 pnpm exec vibestack upgrade --dry-run      # preview managed file updates first
 ```
+
+`vibestackConfig` (`vibestack/eslint`) also runs `vibestack/version` on `eslint.config.*` (cached for 1h in `~/.cache/vibestack/latest-release.json`, fail-open offline, skipped in CI unless `VIBESTACK_CHECK_VERSION=1`), failing lint when behind on a minor/point release or pinned to the moving `/releases/latest/download/vibestack.tgz` URL and warning when behind on a major release. `pnpm exec vibestack doctor` surfaces the same version status.
 
 ## Configuration
 

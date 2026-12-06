@@ -194,6 +194,7 @@ export function reactHook(
     `          return Exit.isSuccess(now) ? now.value : changed;`,
     `        };`,
     `        const refresh = () => {`,
+    `          if (runtime.cachedContext === undefined) return;`,
     `          const now = stored();`,
     `          if (Exit.isSuccess(now)) show({ state: now.value });`,
     `        };`,

@@ -103,16 +103,24 @@ function endOfDouble(s: string, i: number, found?: (from: number, to: number, ba
   return s.length;
 }
 
+/** Where an escape or quoted span starting at `j` ends, or undefined when `s[j]` opens none. */
+function skipQuoted(s: string, j: number): number | undefined {
+  const c = s[j];
+  if (c === "\\") return j + 1;
+  if (c === "'") return endOfSingle(s, j);
+  if (c === '"') return endOfDouble(s, j);
+  if (c === "`") return endOfBackticks(s, j);
+  return undefined;
+}
+
 /** Where the `${…}` whose `$` is at `i` closes, past quotes, nested braces and command substitutions. */
 function endOfBraces(s: string, i: number): number {
   let depth = 0;
   for (let j = i + 1; j < s.length; j++) {
+    const skipped = skipQuoted(s, j);
+    if (skipped !== undefined) { j = skipped; continue; }
     const c = s[j];
-    if (c === "\\") j++;
-    else if (c === "'") j = endOfSingle(s, j);
-    else if (c === '"') j = endOfDouble(s, j);
-    else if (c === "`") j = endOfBackticks(s, j);
-    else if (c === "$" && s[j + 1] === "(") j = endOfSubstitution(s, j + 1);
+    if (c === "$" && s[j + 1] === "(") j = endOfSubstitution(s, j + 1);
     else if (c === "{") depth++;
     else if (c === "}" && --depth === 0) return j;
   }
@@ -141,13 +149,11 @@ function endOfSubstitution(s: string, i: number): number {
   const heredocs: string[] = [];
   const cases: number[] = [];
   for (let j = i; j < s.length; j++) {
+    const skipped = skipQuoted(s, j);
+    if (skipped !== undefined) { j = skipped; continue; }
     const c = s[j];
     const starts = j > i && /[\s;&|()<>]/.test(s[j - 1]!);
-    if (c === "\\") j++;
-    else if (c === "'") j = endOfSingle(s, j);
-    else if (c === '"') j = endOfDouble(s, j);
-    else if (c === "`") j = endOfBackticks(s, j);
-    else if (c === "#" && starts) j = endOfLine(s, j) - 1;
+    if (c === "#" && starts) j = endOfLine(s, j) - 1;
     else if (starts && /^case\s/.test(s.slice(j, j + 5))) { cases.push(depth); j += 3; }
     else if (starts && /^esac(?![\w-])/.test(s.slice(j, j + 5))) { cases.pop(); j += 3; }
     else if (c === "(") depth++;
@@ -1246,7 +1252,7 @@ const DELETE_TEST_REASON = "Deleting a test needs the user's word: say in your s
 /** Where a temporary directory is: a worktree there disappears on reboot and outside every registry. */
 const TEMPORARY = /^(?:\/tmp|\/private\/(?:tmp|var\/folders)|\/var\/folders)(?:\/|$)/;
 const TEMPORARY_WORD = /^(?:\$\{?TMPDIR\b|\$\(\s*mktemp\b|`\s*mktemp\b)/;
-const TEMPORARY_REASON = "No worktree in a temporary directory: it vanishes on reboot and vibestack clean cannot find it. Put it in the repository's .worktrees/ (see the worktrees skill).";
+const TEMPORARY_REASON = "No worktree in a temporary directory: it vanishes on reboot and vibestack clean cannot find it. Put it in the repository's .worktrees/ (see the branches skill).";
 const REMOTE_REASON = "Setting up remote boxes changes this machine, and gc --yes or destroy may delete another machine's live sandboxes: run it only when the user asked.";
 const UNPROVED_REASON = "accept unproved lowers obligations from proved to simulated; run it only when the user asked.";
 const HOOK_REASON = "This turns off the hook that guards what the tools own, tests and recorded evidence: do it only when the user asked, and say so in your summary.";
@@ -1408,7 +1414,7 @@ function literalsOf(text: string, name: string): string[] {
   for (const match of text.matchAll(new RegExp(`${pattern}(?:([[{])|([A-Za-z_$][\\w$]*))`, "g"))) {
     if (match[1] === "=" && !read) continue;
     if (match[2]) take(match.index + match[0].length - 1);
-    else for (const decl of text.matchAll(new RegExp(String.raw`\b(?:const|let|var)\s+${match[3]}\s*=\s*[[{]`, "g"))) take(decl.index + decl[0].length - 1);
+    else for (const decl of text.matchAll(new RegExp(String.raw`\b(?:const|let|var)\s+${match[3]!.replaceAll("$", "\\$")}\s*=\s*[[{]`, "g"))) take(decl.index + decl[0].length - 1);
   }
   return [...found.values()];
 }
@@ -1615,6 +1621,7 @@ function scriptVerdicts({ scripts, dir }: Segment): Verdict[] {
       if (read(text)) return [];
       const file = resolveWord(dir, text);
       if (hookFile(file)) return [{ kind: "ask", reason: HOOK_REASON }];
+      if (isEslintConfig(file)) return [{ kind: "ask", reason: LINT_SHELL_REASON }];
       if (ownedReason(file) || EVIDENCE.test(file) || (deletes && removesTest(file))) return [{ kind: "ask", reason: SCRIPT_REASON }];
       if (isEslintConfig(file)) return [{ kind: "ask", reason: LINT_SHELL_REASON }];
       if (!/[*?[{]/.test(text) && isNewDocument(file)) return [{ kind: "ask", reason: DOCUMENT_REASON }];
