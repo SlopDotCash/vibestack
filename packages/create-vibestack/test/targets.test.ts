@@ -620,6 +620,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
   }));
 
   test("every polyglot target emits a valid, cached .github/workflows/check.yml with concurrency and toolchain caches", () => withTempDir(async (cwd) => {
+    const pythonTarball = "https://registry.example/@repo/tools/v0.3.8/vibestack.tgz";
     const cases: readonly {
       readonly dir: string;
       readonly args: readonly string[];
@@ -668,14 +669,14 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       },
       {
         dir: "ci-python",
-        args: ["ci-python", "--target", "python", "--no-install", "--vibestack-version", "https://registry.example/@repo/tools/vibestack.tgz"],
+        args: ["ci-python", "--target", "python", "--no-install", "--vibestack-version", pythonTarball],
         node: false,
         expectContains: [
           "astral-sh/setup-uv@v6",
           "enable-cache: true",
           "PYTHONPYCACHEPREFIX: .spec-cache/pycache",
           "uv sync --frozen",
-          "https://registry.example/@repo/tools/vibestack.tgz",
+          pythonTarball,
         ],
         expectNotContains: ["vibestack-cli-${{ runner.os }}-${{ runner.arch }}-vibestack"],
       },
