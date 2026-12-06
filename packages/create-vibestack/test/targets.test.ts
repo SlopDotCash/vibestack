@@ -145,6 +145,21 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(pluginSrc).toContain("StandardJsonSchemas");
     expect(pluginSrc).toContain("StorageCorruptionError");
     expect(pluginSrc).toContain("NotAState");
+    expect(pluginSrc).toContain("bindEveryEndpoints");
+    expect(pluginSrc).toContain("../gen/myPlugin.kinds.ts");
+    const bosAppSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/bos.app.ts"), "utf8");
+    expect(bosAppSrc).toContain("assertEveryMounts");
+    expect(bosAppSrc).toContain("EVERY_ENDPOINTS");
+    const serverSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/server.ts"), "utf8");
+    expect(serverSrc).toContain("/__vibestack/app-dir");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "pack:plugin": expect.stringContaining("pack-plugin.mjs"),
+        package: "vibestack package",
+      },
+    });
+    expect(fs.existsSync(path.join(target, "scripts/pack-plugin.mjs"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "Dockerfile"))).toBe(true);
     expect(fs.existsSync(path.join(target, "plugins/my-plugin/ui/App.tsx"))).toBe(true);
     const driverSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/test/drivers/myPlugin.ts"), "utf8");
     expect(driverSrc).toContain("KeyValueStore.layerMemory");
@@ -183,6 +198,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(driverRs).not.toContain('"ok"');
     expect(testRs).toContain('spec/counter/index.md, "Story: Count up"');
     expect(testRs).toContain("use rust_core::CounterService");
+    const rustDockerfile = fs.readFileSync(path.join(target, "Dockerfile"), "utf8");
+    expect(rustDockerfile).toContain("AS builder");
+    expect(rustDockerfile).toContain("AS runtime");
+    expect(rustDockerfile).toContain("cargo build --release --bin rust_core");
+    expect(rustDockerfile).toContain("USER app");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       defaults: { lang: "rust" },
       spec: {
@@ -219,6 +239,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const testPy = fs.readFileSync(path.join(target, "tests/test_counter.py"), "utf8");
     expect(testPy).toContain('spec/counter/index.md, "Story: Count up"');
     expect(testPy).toContain("from py_service import CounterService");
+    const pyDockerfile = fs.readFileSync(path.join(target, "Dockerfile"), "utf8");
+    expect(pyDockerfile).toContain("AS builder");
+    expect(pyDockerfile).toContain("AS runtime");
+    expect(pyDockerfile).toContain("uv sync --no-dev");
+    expect(pyDockerfile).toContain("USER app");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       defaults: { lang: "python" },
       spec: {
@@ -290,12 +315,25 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
   test("--target evm with halmos and revm modules scaffolds Foundry, src/gen/IVault.sol, JSONL v2 drivers, wagmi, Halmos, and revm crate", () => withTempDir(async (cwd) => {
     await runCli(["vault-evm", "--target", "evm", "--with", "halmos,revm", "--no-install"], cwd);
     const target = path.join(cwd, "vault-evm");
-    expect(fs.existsSync(path.join(target, "contracts/foundry.toml"))).toBe(true);
+    const foundryToml = fs.readFileSync(path.join(target, "contracts/foundry.toml"), "utf8");
+    expect(foundryToml).toContain('script = "script"');
+    expect(foundryToml).toContain("fs_permissions");
+    const deploySol = fs.readFileSync(path.join(target, "contracts/script/Deploy.s.sol"), "utf8");
+    expect(deploySol).toContain("new VaultEvm(DEFAULT_OWNER)");
     expect(fs.existsSync(path.join(target, "contracts/src/gen/IVault.sol"))).toBe(true);
     expect(fs.readFileSync(path.join(target, "contracts/src/VaultEvm.sol"), "utf8")).toContain('import {IVault} from "./gen/IVault.sol";');
     const evmDriver = fs.readFileSync(path.join(target, "contracts/test/drivers/vault.driver.ts"), "utf8");
     expect(evmDriver).not.toContain("ok: true");
     expect(evmDriver).toContain('outcome: "accepted"');
+    expect(evmDriver).toContain("deployContract");
+    expect(evmDriver).toContain("stateSnapshot");
+    expect(evmDriver).toContain("ANVIL_RPC_URL");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "contracts:build": "forge build --root contracts",
+        "contracts:deploy:dry-run": "forge script script/Deploy.s.sol --root contracts --offline",
+      },
+    });
     expect(fs.existsSync(path.join(target, "contracts/test/VaultEvm.halmos.t.sol"))).toBe(true);
     expect(fs.existsSync(path.join(target, "crates/driver-revm/Cargo.toml"))).toBe(true);
     const revmDriver = fs.readFileSync(path.join(target, "crates/driver-revm/src/main.rs"), "utf8");
@@ -324,11 +362,26 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const idl = fs.readFileSync(path.join(target, "programs/vault_sol/idl.json"), "utf8");
     expect(idl).toContain("DepositRefused");
     expect(idl).toContain("WithdrawRefused");
-    expect(fs.readFileSync(path.join(target, "programs/vault_sol/src/lib.rs"), "utf8")).toContain("#![forbid(unsafe_code)]");
-    expect(fs.existsSync(path.join(target, "programs/vault_sol/tests/mollusk.rs"))).toBe(true);
+    const solCargo = fs.readFileSync(path.join(target, "Cargo.toml"), "utf8");
+    expect(solCargo).toContain('members = ["programs/vault_sol/gen", "programs/vault_sol"]');
+    expect(fs.readFileSync(path.join(target, "programs/vault_sol/Cargo.toml"), "utf8")).toContain('programs_vault_sol_gen = { path = "gen" }');
+    const solLibRs = fs.readFileSync(path.join(target, "programs/vault_sol/src/lib.rs"), "utf8");
+    expect(solLibRs).toContain("#![forbid(unsafe_code)]");
+    expect(solLibRs).toContain("impl SpecProgram for Vault");
+    expect(solLibRs).toContain("programs_vault_sol_gen::vault_spec");
+    const molluskRs = fs.readFileSync(path.join(target, "programs/vault_sol/tests/mollusk.rs"), "utf8");
+    expect(molluskRs).toContain("ReferenceSpecProgram");
     const solDriver = fs.readFileSync(path.join(target, "programs/vault_sol/test/drivers/vault.driver.ts"), "utf8");
     expect(solDriver).not.toContain("ok: true");
     expect(solDriver).toContain('outcome: "accepted"');
+    expect(solDriver).toContain("addProgramFromFile");
+    expect(solDriver).toContain("SOLANA_PROGRAM_SO");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "program:build": "cargo build-sbf --manifest-path programs/vault_sol/Cargo.toml",
+        "program:build:verifiable": "anchor build --verifiable",
+      },
+    });
     expect(fs.existsSync(path.join(target, "trident-tests/Cargo.toml"))).toBe(true);
     expect(fs.readFileSync(path.join(target, "apps/web/package.json"), "utf8")).toContain("@solana/kit");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
@@ -351,6 +404,22 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(capConfig).toContain("VIBESTACK_CAP_DEV_URL");
     expect(capConfig).toContain('process.env.NODE_ENV === "production"');
     expect(fs.readFileSync(path.join(target, "apps/app/package.json"), "utf8")).toContain("@capacitor/core");
+    expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({
+      scripts: {
+        "cap:sync": expect.stringContaining("cap sync"),
+        "cap:release": "node scripts/capacitor-release.mjs",
+        "package:mobile": "node scripts/capacitor-release.mjs",
+      },
+    });
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "package:mobile": expect.stringContaining("package:mobile"),
+      },
+    });
+    const capReleaseScript = fs.readFileSync(path.join(target, "apps/app/scripts/capacitor-release.mjs"), "utf8");
+    expect(capReleaseScript).toContain('NODE_ENV: "production"');
+    expect(capReleaseScript).toContain("VIBESTACK_CAP_DEV_URL");
+    expect(capReleaseScript).toContain('"cap", "sync"');
     expect(fs.readFileSync(path.join(target, ".gitignore"), "utf8")).toContain(".vibestack-cap-dev.json");
     expect(fs.readFileSync(path.join(target, "spec/nativeBridge.md"), "utf8")).toContain("./kinds/nativeBridge");
     expect(fs.existsSync(path.join(target, "alchemy.run.ts"))).toBe(false);
@@ -385,7 +454,16 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(tauriDriver).toContain("crates_core_gen::_conformance");
     expect(tauriDriver).toContain("run_jsonl_v2");
     expect(fs.existsSync(path.join(tauri, "crates/core/tests/counter.rs"))).toBe(true);
-    expect(fs.existsSync(path.join(tauri, "src-tauri/tauri.conf.json"))).toBe(true);
+    expect(readJson(path.join(tauri, "src-tauri/tauri.conf.json"))).toMatchObject({
+      bundle: { active: true, targets: "all" },
+    });
+    expect(readJson(path.join(tauri, "package.json"))).toMatchObject({
+      scripts: {
+        "tauri:build": "cargo tauri build",
+        "package:release": "cargo tauri build",
+      },
+    });
+    expect(fs.readFileSync(path.join(tauri, ".github/workflows/release.yml"), "utf8")).toContain("pnpm package:release");
     expect(fs.existsSync(path.join(tauri, "src-tauri/capabilities/default.json"))).toBe(true);
     expect(fs.existsSync(path.join(tauri, "apps/web/package.json"))).toBe(true);
     expect(readJson(path.join(tauri, "vibestack.json"))).toMatchObject({
@@ -429,6 +507,16 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(native, "uniffi.toml"))).toBe(true);
     expect(fs.existsSync(path.join(native, "ios/Package.swift"))).toBe(true);
     expect(fs.existsSync(path.join(native, "android/settings.gradle.kts"))).toBe(true);
+    const nativePkgScript = fs.readFileSync(path.join(native, "scripts/package-native.sh"), "utf8");
+    expect(nativePkgScript).toContain("xcodebuild -create-xcframework");
+    expect(nativePkgScript).toContain("cargo ndk");
+    expect(nativePkgScript).toContain("assembleRelease");
+    if (process.platform !== "win32") {
+      await new Promise<void>((resolve, reject) => {
+        execFile("bash", ["-n", path.join(native, "scripts/package-native.sh")], (err) => (err ? reject(err) : resolve()));
+      });
+    }
+    expect(fs.readFileSync(path.join(native, ".github/workflows/release.yml"), "utf8")).toContain("scripts/package-native.sh");
     expect(readJson(path.join(native, "vibestack.json"))).toMatchObject({
       spec: {
         owners: {

@@ -242,6 +242,20 @@ fn main() {
 `,
     "src/bin/driver.rs": buildRustCounterDriverRs(crateName, genCrateName),
     "tests/counter.rs": buildRustCounterTestRs(crateName),
+    Dockerfile: `FROM rust:1-slim-bookworm AS builder
+WORKDIR /app
+COPY Cargo.toml ./
+COPY gen ./gen
+COPY src ./src
+RUN cargo build --release --bin ${crateName}
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \\
+  && useradd --create-home --shell /usr/sbin/nologin app
+COPY --from=builder /app/target/release/${crateName} /usr/local/bin/${crateName}
+USER app
+CMD ["${crateName}"]
+`,
     "README.md": `# ${plan.projectName}\n\nPure Rust Vibestack workspace (zero \`package.json\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
   });
 }

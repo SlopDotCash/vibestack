@@ -1,9 +1,11 @@
 use std::io::Write;
+use std::net::{IpAddr, SocketAddr};
+use std::path::Path;
 use std::sync::Arc;
 
-use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::http::HeaderMap;
+use axum::extract::{ConnectInfo, Request, State};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -46,6 +48,66 @@ pub struct DirBody {
 #[derive(Debug, Deserialize)]
 pub struct SubmitScoreBody {
     pub token: SecretLeaderboardToken,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AppDirResponse {
+    pub root: String,
+    pub name: &'static str,
+    pub lang: &'static str,
+}
+
+fn host_names_address(headers: &HeaderMap) -> bool {
+    let Some(raw) = headers.get("host").and_then(|v| v.to_str().ok()) else {
+        return true;
+    };
+    let host_only = if let Some(rest) = raw.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        raw.split(':').next().unwrap_or("")
+    };
+    host_only.eq_ignore_ascii_case("localhost") || host_only.parse::<IpAddr>().is_ok()
+}
+
+fn resolve_app_root() -> String {
+    std::env::current_dir()
+        .ok()
+        .or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+        })
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| ".".to_owned())
+}
+
+async fn app_dir_handler(req: Request) -> Result<Json<AppDirResponse>, StatusCode> {
+    let headers = req.headers();
+    if headers.contains_key("origin") {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    if headers
+        .get("sec-fetch-site")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v != "none")
+    {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    if !host_names_address(headers) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let Some(ConnectInfo(addr)) = req.extensions().get::<ConnectInfo<SocketAddr>>() else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    if !addr.ip().is_loopback() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(Json(AppDirResponse {
+        root: resolve_app_root(),
+        name: "vaultbound",
+        lang: "rust",
+    }))
 }
 
 async fn index_html() -> Html<&'static str> {
@@ -247,19 +309,25 @@ pub fn build_router(engine: Arc<VaultboundEngine>) -> Result<Router, AppError> {
 
     Ok(api_router
         .route("/", get(index_html))
+        .route("/__vibestack/app-dir", get(app_dir_handler))
         .route("/ws", get(ws_handler))
         .with_state(AppState { engine })
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http()))
 }
 
-pub async fn serve(port: u16, engine: Arc<VaultboundEngine>) -> Result<(), AppError> {
+pub async fn serve(host: &str, port: u16, engine: Arc<VaultboundEngine>) -> Result<(), AppError> {
     let app = build_router(engine)?;
-    let listener = TcpListener::bind(("127.0.0.1", port)).await?;
+    let listener = TcpListener::bind((host, port)).await?;
     let addr = listener.local_addr()?;
+    let announce_host = if host == "0.0.0.0" { "127.0.0.1" } else { host };
     let mut stdout = std::io::stdout();
-    writeln!(stdout, "Local: http://127.0.0.1:{}", addr.port())?;
+    writeln!(stdout, "Local: http://{announce_host}:{}", addr.port())?;
     stdout.flush()?;
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }

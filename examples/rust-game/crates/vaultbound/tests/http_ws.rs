@@ -2,9 +2,11 @@
 // spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"
 
 use std::error::Error;
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use examples_rust_game_gen::game_kinds::{ALL_ENDPOINTS, MOVE_ROUTE, READ_GAME_ROUTE, RESET_ROUTE};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -149,6 +151,64 @@ async fn websocket_endpoint_upgrades_and_streams_initial_snapshot() -> Result<()
         header_and_frame.contains("101 Switching Protocols"),
         "expected HTTP 101 WebSocket upgrade, got: {header_and_frame}"
     );
+
+    let _ = tx.send(());
+    Ok(())
+}
+
+// spec/game.md, "Story: Control and observe the dungeon over HTTP"
+#[tokio::test]
+async fn app_dir_endpoint_allows_loopback_and_blocks_origin_and_remote_peers()
+-> Result<(), Box<dyn Error>> {
+    let engine = Arc::new(VaultboundEngine::default());
+    let app = build_router(Arc::clone(&engine))?;
+
+    let remote_req = Request::builder()
+        .uri("/__vibestack/app-dir")
+        .header("host", "127.0.0.1:5173")
+        .extension(ConnectInfo(SocketAddr::from(([198, 51, 100, 1], 4444))))
+        .body(Body::empty())?;
+    let remote_res = app.clone().oneshot(remote_req).await?;
+    assert_eq!(remote_res.status(), StatusCode::NOT_FOUND);
+
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        let _ = axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async {
+            let _ = rx.await;
+        })
+        .await;
+    });
+
+    let client = reqwest::Client::new();
+    let ok_res = client
+        .get(format!("http://{addr}/__vibestack/app-dir"))
+        .send()
+        .await?;
+    assert_eq!(ok_res.status(), StatusCode::OK);
+    let body: serde_json::Value = ok_res.json().await?;
+    assert_eq!(body["name"], "vaultbound");
+    assert_eq!(body["lang"], "rust");
+    assert!(body["root"].as_str().is_some_and(|s| !s.is_empty()));
+
+    let origin_res = client
+        .get(format!("http://{addr}/__vibestack/app-dir"))
+        .header("origin", "http://evil.example")
+        .send()
+        .await?;
+    assert_eq!(origin_res.status(), StatusCode::NOT_FOUND);
+
+    let cross_site_res = client
+        .get(format!("http://{addr}/__vibestack/app-dir"))
+        .header("sec-fetch-site", "cross-site")
+        .send()
+        .await?;
+    assert_eq!(cross_site_res.status(), StatusCode::NOT_FOUND);
 
     let _ = tx.send(());
     Ok(())

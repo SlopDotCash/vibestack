@@ -33,6 +33,28 @@ export function scaffoldTauri(plan: ScaffoldPlan): void {
       rust: { targetDirs: ["target", "src-tauri/target"] },
       extraSpecCachePaths: ["crates/*/.spec-cache", "apps/*/.spec-cache"],
     }),
+    ".github/workflows/release.yml": `name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: \${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile && pnpm check --frozen
+      - run: pnpm package:release
+`,
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "Cargo.toml": `[workspace]
@@ -76,7 +98,18 @@ debug = 0
         build: "cargo tauri build",
       },
     }),
-    "package.json": polyglotRootPackageJson(plan, { "@tauri-apps/cli": "^2.3.0" }, { "tauri:dev": "cargo tauri dev" }),
+    "package.json": polyglotRootPackageJson(
+      plan,
+      { "@tauri-apps/cli": "^2.3.0" },
+      {
+        "tauri:dev": "cargo tauri dev",
+        "tauri:build": "cargo tauri build",
+        "tauri:build:debug": "cargo tauri build --debug",
+        "tauri:ios:build": "cargo tauri ios build",
+        "tauri:android:build": "cargo tauri android build",
+        "package:release": "cargo tauri build",
+      },
+    ),
     "spec/index.md": COUNTER_SPEC_INDEX_MD,
     "spec/counter/index.md": COUNTER_SPEC_MD,
     "crates/core/Cargo.toml": `[package]
@@ -117,6 +150,10 @@ tauri = { version = "2", features = [] }
         devUrl: "http://127.0.0.1:5173",
         beforeBuildCommand: "pnpm --filter @repo/web build",
         frontendDist: "../apps/web/dist",
+      },
+      bundle: {
+        active: true,
+        targets: "all",
       },
       app: {
         security: {

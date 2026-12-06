@@ -37,3 +37,9 @@ Targets are an open set. Any subdirectory under `targets/<name>/` whose name mat
 Unknown target names are refused before anything is written, listing every available bundled and built-in target.
 
 When `--vibestack-version` is omitted, directory targets and `npm:<pkg>` kits keep their own verified `vibestack` pin from root `package.json` (`dependencies.vibestack` or `devDependencies.vibestack`), or from `catalog.vibestack` in `pnpm-workspace.yaml` when root uses `"catalog:"` (preserving sibling catalog entries). Targets that pin authoring-repo-only specifiers (`file:`, `link:`, `workspace:`, or paths starting with `.` or `/`) or contain malformed JSON in `package.json` or `vibestack.json` are refused before any files are written. Default starter scaffolds and `--example <name>` always resolve to the matching GitHub Release tarball when `--vibestack-version` is omitted.
+
+### Non-Node setups and release packaging
+
+- On non-Node repositories (`--target rust`, `--target python`, `--target native-uniffi`), setup uses global `vibestack` when present and otherwise falls back cleanly to `pnpm dlx --package=<vibestack-version> vibestack` (or `npx --yes --package <vibestack-version> vibestack`).
+- Cargo prefetching discovers root `Cargo.toml`, `apps/api/Cargo.toml`, `src-tauri/Cargo.toml`, `crates/*/Cargo.toml`, and `programs/*/Cargo.toml`, skipping crates already listed in root `[workspace]` `members`.
+- Target scaffolds include canonical packaging artifacts out of the box: multi-stage `Dockerfile`s (`rust`, `python`, `everything-dev`), `pack:plugin` (`everything-dev`), `contracts/script/Deploy.s.sol` + `contracts:deploy:dry-run` (`evm`), `program:build:verifiable` (`solana`), `package:release` + `.github/workflows/release.yml` (`tauri`), `scripts/package-native.sh` + `.github/workflows/release.yml` (`native-uniffi`), and `package:mobile` (`--with capacitor`).

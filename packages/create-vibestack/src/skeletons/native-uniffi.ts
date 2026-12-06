@@ -1,6 +1,104 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { ScaffoldPlan } from "../plan.ts";
 import { buildRustCounterDriverRs, buildRustCounterTestRs } from "./rust.ts";
 import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, toPascal, writeFiles } from "./shared.ts";
+
+function buildPackageNativeSh(coreName: string, appPascal: string): string {
+  return `#!/usr/bin/env bash
+set -euo pipefail
+
+MODE="all"
+DRY_RUN=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --ios) MODE="ios" ;;
+    --android) MODE="android" ;;
+    --all) MODE="all" ;;
+    --dry-run) DRY_RUN=1 ;;
+    *)
+      echo "Usage: $0 [--ios|--android|--all] [--dry-run]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+run_cmd() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    echo "[dry-run] $*"
+  else
+    "$@"
+  fi
+}
+
+package_ios() {
+  run_cmd cargo build --release --target aarch64-apple-ios -p "${coreName}" --features uniffi
+  run_cmd cargo build --release --target aarch64-apple-ios-sim -p "${coreName}" --features uniffi
+  run_cmd mkdir -p ios/Generated dist
+  run_cmd cargo run -p "${coreName}" --bin uniffi-bindgen -- generate \\
+    --library "target/aarch64-apple-ios/release/lib${coreName}.a" \\
+    --language swift \\
+    --out-dir ios/Generated
+  run_cmd rm -rf "dist/${appPascal}Core.xcframework"
+  run_cmd xcodebuild -create-xcframework \\
+    -library "target/aarch64-apple-ios/release/lib${coreName}.a" -headers ios/Generated \\
+    -library "target/aarch64-apple-ios-sim/release/lib${coreName}.a" -headers ios/Generated \\
+    -output "dist/${appPascal}Core.xcframework"
+}
+
+package_android() {
+  run_cmd mkdir -p android/app/src/main/jniLibs android/app/src/main/java/generated
+  run_cmd cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release -p "${coreName}" --features uniffi
+  run_cmd cargo run -p "${coreName}" --bin uniffi-bindgen -- generate \\
+    --library "android/app/src/main/jniLibs/arm64-v8a/lib${coreName}.so" \\
+    --language kotlin \\
+    --out-dir android/app/src/main/java/generated
+  if [ "$DRY_RUN" -eq 1 ]; then
+    echo "[dry-run] (cd android && ./gradlew :app:assembleRelease)"
+  else
+    (cd android && ./gradlew :app:assembleRelease)
+  fi
+}
+
+if [ "$MODE" = "ios" ] || [ "$MODE" = "all" ]; then
+  package_ios
+fi
+if [ "$MODE" = "android" ] || [ "$MODE" = "all" ]; then
+  package_android
+fi
+`;
+}
+
+function buildUniffiReleaseWorkflow(): string {
+  return `name: Release Native Artifacts
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  ios-xcframework:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - run: cargo test --workspace
+      - run: bash scripts/package-native.sh --ios
+
+  android-aar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - run: cargo test --workspace
+      - run: bash scripts/package-native.sh --android
+`;
+}
 
 export function scaffoldNativeUniffi(plan: ScaffoldPlan): void {
   const ident = toIdent(plan.projectName);
@@ -236,6 +334,9 @@ class CounterTest {
     }
 }
 `,
+    "scripts/package-native.sh": buildPackageNativeSh(coreName, appPascal),
+    ".github/workflows/release.yml": buildUniffiReleaseWorkflow(),
     "README.md": `# ${plan.projectName}\n\nRust core + UniFFI native iOS (SwiftUI) and Android (Jetpack Compose) Vibestack workspace.\n`,
   });
+  fs.chmodSync(path.join(plan.targetDir, "scripts/package-native.sh"), 0o755);
 }

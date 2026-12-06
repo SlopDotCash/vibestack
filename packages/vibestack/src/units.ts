@@ -19,7 +19,7 @@ import { plainText } from "./scan.ts";
 import { getTarget } from "./targets/index.ts";
 import type { EmitContext, EvaluatedKindInstance } from "./targets/types.ts";
 import { codeDirOf, codeDirs, filesUnder, manifest, owner, readSrc, sha, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
-import { effectAdapterTs } from "./gen/effect-ts.ts";
+import { effectAdapterTs, everyKindsTs } from "./gen/effect-ts.ts";
 import { emitDafnyBundle, type DafnyBundle } from "./gen/dafny.ts";
 import { plainStoreTs } from "./gen/store-ts.ts";
 import { effectAdapterVibe } from "./gen/vibe.ts";
@@ -234,6 +234,8 @@ export function instantiated(root: string, spec: Spec, model: Model, held: Held,
   }
   put(root, path.join(dir, `${spec.name}.ts`), nextModel.ts, staged);
   put(root, path.join(dir, reflectFile(spec.name)), held.reflect, staged);
+  const kindsFile = everyKindsTs(spec.name, spec.file, held);
+  if (kindsFile) put(root, path.join(dir, `${spec.name}.kinds.ts`), kindsFile, staged);
   writeFaces(root, root, dir, spec, nextModel.ts, ownerConfigFor(root, ""), staged);
   return nextModel;
 }
@@ -414,7 +416,7 @@ export function mirrorGen(
     for (const name of roots) need(name);
     const to = path.join(root, dir, "gen");
     const ownerDir = path.join(root, dir);
-    const files = fromFiles.filter((f) => needed.has(f.match(/^(\w+)\.(?:ts|conformance\.ts)$/)?.[1] ?? ""));
+    const files = fromFiles.filter((f) => needed.has(f.match(/^(\w+)\.(?:ts|conformance\.ts|kinds\.ts)$/)?.[1] ?? ""));
     const ownerStaged = new Map<string, string>();
     const copied = new Map<string, string>();
     if (files.length) {
