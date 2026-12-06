@@ -16,15 +16,14 @@ import {
   limitedLevels,
   type LeaseRecord,
   marginAt,
-  ownShare,
   parseProcStatus,
   placeOf,
   pollDelay,
   STALE_WAITER_MS,
   startTimeOf,
-  subtreeRss,
+  subtreeMemory,
   taskKey,
-  treeRss,
+  treeMemory,
   tryLock,
   withoutPreload,
   writeWhole,
@@ -75,20 +74,21 @@ describe("memory & process safety", () => {
       "VmSize:\t500000 kB",
       "VmRSS:\t65536 kB",
     ].join("\n");
-    expect(parseProcStatus(status)).toEqual({ ppid: 1000, rss: 65536 * 1024 });
-    expect(parseProcStatus(`${status}\nVmSwap:\t1024 kB`)).toEqual({ ppid: 1000, rss: 66560 * 1024 });
-    expect(parseProcStatus("Name:\tzombie\nPPid:\t1\n")).toEqual({ ppid: 1, rss: 0 });
+    expect(parseProcStatus(status)).toEqual({ ppid: 1000, rss: 65536 * 1024, swap: 0 });
+    expect(parseProcStatus(`${status}\nVmSwap:\t1024 kB`)).toEqual({ ppid: 1000, rss: 65536 * 1024, swap: 1024 * 1024 });
+    expect(parseProcStatus("Name:\tzombie\nPPid:\t1\n")).toEqual({ ppid: 1, rss: 0, swap: 0 });
     expect(parseProcStatus("Name:\tcorrupt\n")).toBeUndefined();
   });
 
-  it("handles cyclic process parent graphs in treeRss without looping", () => {
-    const table = new Map<number, { ppid: number; rss: number }>([
-      [10, { ppid: 20, rss: 100 }],
-      [20, { ppid: 10, rss: 200 }],
-      [30, { ppid: 20, rss: 300 }],
+  it("handles cyclic process parent graphs in treeMemory without looping", () => {
+    const table = new Map([
+      [10, { ppid: 20, rss: 100, swap: 5 }],
+      [20, { ppid: 10, rss: 200, swap: 25 }],
+      [30, { ppid: 20, rss: 300, swap: 50 }],
     ]);
-    expect(treeRss(10, table)).toBe(600);
-    expect(treeRss(999, table)).toBe(0);
+    expect(treeMemory(10, table, new Set())).toEqual({ resident: 600, own: 680 });
+    expect(treeMemory(10, table, new Set([20]))).toEqual({ resident: 600, own: 105 });
+    expect(treeMemory(999, table, new Set())).toEqual({ resident: 0, own: 0 });
   });
 
   describe("admitsNow", () => {
@@ -168,23 +168,30 @@ describe("memory & process safety", () => {
       "/proc/40/status": "PPid:\t10\nVmRSS:\t400 kB\n",
     };
     const tasks: Record<string, string[]> = { "/proc/10/task": ["10", "11"], "/proc/20/task": ["20"] };
-    expect(subtreeRss(10, (file) => files[file], (dir) => tasks[dir])).toBe(1000 * 1024);
-    expect(subtreeRss(99, (file) => files[file], (dir) => tasks[dir])).toBe(0);
+    expect(subtreeMemory(10, (file) => files[file], (dir) => tasks[dir], new Set())).toEqual({ resident: 1000 * 1024, own: 1000 * 1024 });
+    expect(subtreeMemory(99, (file) => files[file], (dir) => tasks[dir], new Set())).toEqual({ resident: 0, own: 0 });
     expect(startTimeOf("7 (a (b) c) S 1 7 7 0 -1 4194560 1 0 0 0 0 0 0 0 20 0 1 0 12345 100 5")).toBe("12345");
     expect(pollDelay(0)).toBe(500);
     expect(pollDelay(1000)).toBe(5000);
   });
 
-  it("learns of a task only what is its own, beside the programs admitted within it under their own leases", () => {
-    const GB = 1024 ** 3;
-    const lease = (pid: number, chain: number[], rss: number, waiting?: true): LeaseRecord =>
-      ({ owner: chain[0]!, started: "1", boot: "b", key: "k", estimate: GB, cgroup: "/cg", chain, since: 0, pid, rss, ...(waiting ? { waiting } : {}) });
-    // A task (pid 10) runs a check (owner 11) that leases eslint (pid 12) and, within that, a helper (owner 13, pid 14).
-    const leases = [lease(10, [10, 1], 9 * GB), lease(12, [11, 10, 1], 6 * GB), lease(14, [13, 12, 11, 10, 1], 2 * GB), lease(15, [11, 10, 1], 0, true), lease(20, [19, 1], 4 * GB)];
-    expect(ownShare(10, 9 * GB, leases)).toBe(3 * GB);
-    expect(ownShare(12, 6 * GB, leases)).toBe(4 * GB);
-    expect(ownShare(20, 4 * GB, leases)).toBe(4 * GB);
-    expect(ownShare(10, GB, leases)).toBe(0);
+  it("learns a task's own resident and swapped bytes from the same scan that measures its full resident tree", () => {
+    const files: Record<string, string> = {
+      "/proc/10/status": "PPid:\t1\nVmRSS:\t100 kB\nVmSwap:\t50 kB\n",
+      "/proc/10/task/10/children": "20 50",
+      "/proc/20/status": "PPid:\t10\nVmRSS:\t200 kB\nVmSwap:\t100 kB\n",
+      "/proc/20/task/20/children": "30 40",
+      "/proc/30/status": "PPid:\t20\nVmRSS:\t300 kB\n",
+      "/proc/40/status": "PPid:\t20\nVmRSS:\t400 kB\n",
+      "/proc/50/status": "PPid:\t10\nVmRSS:\t500 kB\n",
+    };
+    const tasks: Record<string, string[]> = { "/proc/10/task": ["10"], "/proc/20/task": ["20"] };
+    const leased = new Set([10, 20, 30, 60]);
+    const measure = (pid: number) => subtreeMemory(pid, (file) => files[file], (dir) => tasks[dir], leased);
+    expect(measure(10)).toEqual({ resident: 1500 * 1024, own: 650 * 1024 });
+    expect(measure(20)).toEqual({ resident: 900 * 1024, own: 700 * 1024 });
+    files["/proc/30/status"] = "PPid:\t20\nVmRSS:\t3000 kB\n";
+    expect(measure(10)).toEqual({ resident: 4200 * 1024, own: 650 * 1024 });
   });
 
   it("names a task by where it runs, and keeps a task's processes from loading the preload again", () => {
