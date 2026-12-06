@@ -1132,6 +1132,13 @@ const placeholders = (n: any, numeric: (v: any) => boolean) => {
 /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
 const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
 const FUNCTION = /^(?:Arrow)?Function(?:Expression|Declaration)$/
+/** Whether an expression's value is tested: negated, compared, a condition, or the left side of `&&`, `||` or `??`. */
+const tested = (e: any): boolean => {
+  const up = e.parent
+  if (up?.type === "ChainExpression" || up?.type === "TSNonNullExpression" || up?.type === "TSAsExpression") return tested(up)
+  return (up?.type === "UnaryExpression" && up.operator !== "void") || up?.type === "BinaryExpression" || (up?.type === "LogicalExpression" && up.left === e)
+    || (/^(?:(?:If|While|DoWhile)Statement|ConditionalExpression)$/.test(up?.type ?? "") && up.test === e)
+}
 /** Whether a function's caller throws away what it returns: a JSX or `on…` handler, a listener or timer, a promise's `finally`, or a `then` or `catch` whose own promise is thrown away. */
 const returnDropped = (fn: any): boolean => {
   const caller = fn.parent
@@ -1371,8 +1378,15 @@ function createCodePlugin(root: string) {
           if (method === "postMessage" && named(callee.object, /^(?:parent|opener|top)$/) && text(second) === "*") {
             context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
           }
-          if (method === "open" && named(callee.object, /^window$/) && dropped(node) && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener|noreferrer/.test(text(third)!)))) {
-            context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument, or keep the window and set its opener to null." })
+          if (method === "open" && named(callee.object, /^window$/) && !/^_(?:self|parent|top)$/.test(text(second) ?? "")) {
+            const severed = third !== undefined && /noopener|noreferrer/.test(text(third) ?? "")
+            if (severed && tested(node)) {
+              context.report({ node: third, message: "window.open with \"noopener\" or \"noreferrer\" always returns null, so testing what it returns cannot tell a blocked popup: drop the option, keep the window and set its opener to null." })
+            } else if ((third === undefined || (text(third) !== undefined && !severed)) && dropped(node)) {
+              context.report({ node: callee.property, message: tested(node)
+                ? "window.open without \"noopener\" lets the opened page navigate this one, and with it window.open returns null, which this test would read as a blocked popup: keep the window and set its opener to null."
+                : "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })
+            }
           }
           const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
           const sql = method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? ""))

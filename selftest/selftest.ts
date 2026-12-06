@@ -8065,6 +8065,11 @@ await win.close();
     ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards", "27 code/hazards", "28 code/hazards", "29 code/hazards", "30 code/hazards", "34 code/hazards", "35 code/hazards", "36 code/hazards", "37 code/hazards", "38 code/hazards"],
       "a message to any embedder, a window that can navigate its opener thrown away, tested or handed to an on… handler, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, kept in a promise, handed to the next then or opened noreferrer, a table or column name, a placeholder list numbered from an offset and bound SQL do not");
     assert.deepEqual((await eslint.lintText([
+      `if (!window.open("https://example.com", "_blank")) window.focus();`,
+      `if (!window.open("https://example.com", "_blank", "noopener")) window.focus();`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${/keep the window and set its opener to null/.test(m.message)} ${/always returns null/.test(m.message)}`), ["1 true false", "2 true true"],
+      "a popup-blocked test is told to keep the window and clear its opener, since noopener makes window.open return null, and a test of one opened with noopener fails");
+    assert.deepEqual((await eslint.lintText([
       `export const Open = () => <button type="button" onClick={() => window.open("https://example.com", "_blank")}>open</button>;`,
       `export const go = () => { void window.open("https://example.com", "_blank"); };`,
       `export const Later = () => <button type="button" onClick={() => fetch("https://example.com").then(() => window.open("https://example.com", "_blank"))}>open</button>;`,
