@@ -996,22 +996,29 @@ function cgroupSample(cgDir: string): { pids: number[]; rss: number } | null {
 /** $1: accounting file prefix; the rest: the command. Exits with the command's code. */
 const SCOPE_WRAPPER = 'record="$1"; shift; cg_rel=$(awk -F: \'$1 == "0" { print $3; exit }\' /proc/self/cgroup 2>/dev/null); [ -n "$cg_rel" ] || cg_rel=$(cut -d: -f3 /proc/self/cgroup | head -n1); cg="/sys/fs/cgroup$cg_rel"; printf "%s\\n" "$cg" > "$record.cg" 2>/dev/null; '
   + '"$@"; code=$?; '
-  + 'cat "$cg/memory.peak" > "$record.peak" 2>/dev/null; cat "$cg/memory.events" > "$record.events" 2>/dev/null; exit $code';
+  + 'cat "$cg/memory.peak" > "$record.peak" 2>/dev/null; cat "$cg/memory.swap.peak" > "$record.swap" 2>/dev/null; cat "$cg/memory.events" > "$record.events" 2>/dev/null; exit $code';
 
-/** `limitHits`: times the cgroup reached its own limit; kills beyond those came from the slice above it filling. */
-interface ScopeMemory { readonly peak: number; readonly oomKills: number; readonly limitHits: number }
+/**
+ * `peak`: the most the run wanted, what it held in RAM at most and what it had swapped (compressed) at most, which may
+ * count a little twice; `swapped` that second part alone. `limitHits`: times the cgroup reached its own limit; kills
+ * beyond those came from the slice above it filling.
+ */
+interface ScopeMemory { readonly peak: number; readonly swapped: number; readonly oomKills: number; readonly limitHits: number }
 
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 
-/** Pure. A cgroup's memory.peak and memory.events as numbers: the most it held, the processes the kernel killed in it, and the times it reached its own limit. */
-export const scopeMemory = (peak: string, events: string): ScopeMemory =>
-  ({ peak: Number(peak.trim()) || 0, oomKills: Number(events.match(/^oom_kill (\d+)/m)?.[1] ?? 0), limitHits: Number(events.match(/^oom (\d+)/m)?.[1] ?? 0) });
+/** Pure. A cgroup's memory.peak, memory.events and memory.swap.peak as numbers (ScopeMemory). */
+export function scopeMemory(peak: string, events: string, swapPeak = ""): ScopeMemory {
+  const swapped = Number(swapPeak.trim()) || 0;
+  return { peak: (Number(peak.trim()) || 0) + swapped, swapped, oomKills: Number(events.match(/^oom_kill (\d+)/m)?.[1] ?? 0), limitHits: Number(events.match(/^oom (\d+)/m)?.[1] ?? 0) };
+}
 
-const readScopeMemory = (dir: string) => scopeMemory(readText(path.join(dir, "memory.peak")), readText(path.join(dir, "memory.events")));
+const readScopeMemory = (dir: string) => scopeMemory(readText(path.join(dir, "memory.peak")), readText(path.join(dir, "memory.events")), readText(path.join(dir, "memory.swap.peak")));
 
 function readAccounting(prefix: string): ScopeMemory {
-  const measured = scopeMemory(readText(`${prefix}.peak`), readText(`${prefix}.events`));
+  const measured = scopeMemory(readText(`${prefix}.peak`), readText(`${prefix}.events`), readText(`${prefix}.swap`));
   fs.rmSync(`${prefix}.peak`, { force: true });
+  fs.rmSync(`${prefix}.swap`, { force: true });
   fs.rmSync(`${prefix}.events`, { force: true });
   fs.rmSync(`${prefix}.cg`, { force: true });
   return measured;
@@ -1084,10 +1091,7 @@ function canScope(): boolean {
   const lingers = fs.existsSync(path.join(LINGER_DIR, os.userInfo().username));
   scopes = lingers && spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
   if (scopes) {
-    // Memory past a limit is compressed in RAM (zswap, which bootstrap.sh turns on), which slows a run rather than
-    // killing it, and is never written to the disk a stopped box keeps: every cgroup the user manager makes from now
-    // takes its writeback setting.
-    try { fs.writeFileSync(path.join(path.dirname(sliceDir()), "memory.zswap.writeback"), "0"); } catch { /* an older kernel: no zswap to keep */ }
+    // Each scope decides for itself whether it may swap (SWAP_PRELUDE); the slice lets it.
     spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${limit}`, "MemorySwapMax=infinity"], { stdio: "ignore", timeout: 10_000 });
   }
   // A lingering user whose scope failed may be on a box that is shutting down, or whose manager is not up yet: probe again in a while.
@@ -1182,6 +1186,17 @@ async function runBoxMaintenance(bare: string, currentRunId: string) {
 
 let supportsLiteralScopeArgs: boolean | undefined;
 
+/**
+ * Runs first in each scope, in its own cgroup, whose files are the user's. Memory past the scope's limit is compressed
+ * in RAM (zswap, which bootstrap.sh turns on at every boot), so the run slows rather than losing a process, and never
+ * written to the swap file on the disk a stopped box keeps: the scope keeps zswap from writing back. A cgroup does not
+ * take that from the slice, so each scope sets it; where zswap is off, or the setting does not take, the scope may not
+ * swap at all.
+ */
+const SWAP_PRELUDE = 'cg="/sys/fs/cgroup$(awk -F: \'$1 == "0" { print $3; exit }\' /proc/self/cgroup 2>/dev/null)"; '
+  + '{ [ "$(cat /sys/module/zswap/parameters/enabled 2>/dev/null)" = Y ] && echo 0 > "$cg/memory.zswap.writeback" && [ "$(cat "$cg/memory.zswap.writeback")" = 0 ]; } 2>/dev/null '
+  + '|| echo 0 > "$cg/memory.swap.max" 2>/dev/null; exec "$@"';
+
 /** OOMPolicy=continue keeps systemd from SIGTERMing the rest of the scope when the kernel kills a process. */
 function inScope(limit: number, argv: readonly string[], unit?: string): string[] {
   supportsLiteralScopeArgs ??= spawnSync("systemd-run", ["--help"], { encoding: "utf8", timeout: 10_000 }).stdout?.includes("--expand-environment=") ?? false;
@@ -1189,7 +1204,7 @@ function inScope(limit: number, argv: readonly string[], unit?: string): string[
     "systemd-run", "--user", "--scope", "--quiet", "--collect", `--slice=${SLICE}`,
     ...(supportsLiteralScopeArgs ? ["--expand-environment=no"] : []),
     ...(unit ? [`--unit=${unit}`, "-p", "TimeoutStopSec=3s"] : []),
-    "-p", `MemoryMax=${limit}`, "-p", "OOMPolicy=continue", "--", ...argv,
+    "-p", `MemoryMax=${limit}`, "-p", "OOMPolicy=continue", "--", "/bin/sh", "-c", SWAP_PRELUDE, "vs-swap", ...argv,
   ];
 }
 
@@ -1497,7 +1512,7 @@ async function serve(session: Session) {
   let open = new Set<number>();
   let cachedCgDir = "";
   // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
-  let polled: ScopeMemory = { peak: 0, oomKills: 0, limitHits: 0 };
+  let polled: ScopeMemory = { peak: 0, swapped: 0, oomKills: 0, limitHits: 0 };
   let crowded = false;
   const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
@@ -1517,7 +1532,8 @@ async function serve(session: Session) {
         if (cause === "slice") crowded = true;
         say(`[remote] ${oomNote(run, cause, limit)} (${now.oomKills} killed so far); what is left of it goes on\n`);
       }
-      polled = { peak: Math.max(polled.peak, now.peak), oomKills: Math.max(polled.oomKills, now.oomKills), limitHits: Math.max(polled.limitHits, now.limitHits) };
+      if (now.swapped > 0 && polled.swapped === 0) say(`[remote] ${run.script ?? run.argv[0]} outgrew its ${gb(limit)} GB limit: what it holds past it is compressed in RAM, so it runs slower rather than losing a process\n`);
+      polled = { peak: Math.max(polled.peak, now.peak), swapped: Math.max(polled.swapped, now.swapped), oomKills: Math.max(polled.oomKills, now.oomKills), limitHits: Math.max(polled.limitHits, now.limitHits) };
     }
     if (watchPorts || Date.now() - startedRun > 3000) {
       const pids = sampled ? sampled.pids : group!.map(([pid]) => pid);
@@ -1562,7 +1578,7 @@ async function serve(session: Session) {
   if (scoped && exitCode !== 0 && !session.cancelled && Date.now() - startedRun < SCOPE_FAILS_MS && down()) return;
   const written = readAccounting(accounting);
   const measured: ScopeMemory = {
-    peak: Math.max(written.peak, polled.peak, atExit.peak), oomKills: Math.max(written.oomKills, polled.oomKills, atExit.oomKills),
+    peak: Math.max(written.peak, polled.peak, atExit.peak), swapped: Math.max(written.swapped, polled.swapped, atExit.swapped), oomKills: Math.max(written.oomKills, polled.oomKills, atExit.oomKills),
     limitHits: Math.max(written.limitHits, polled.limitHits, atExit.limitHits),
   };
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
