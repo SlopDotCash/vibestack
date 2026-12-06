@@ -8327,9 +8327,10 @@ await win.close();
     assert.equal(verdict({ tool: "Bash", command: "rm -rf apps/app" }), "ask", "deleting a directory that holds a test asks, outside git too");
     const { readCall } = await import("../packages/vibestack/src/guard.ts");
     const shell = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "tsconfig.json": "{}", "gen/a.ts": "", "gen/list": "", "spec/lock.json": "{}", "test/a.test.ts": "", "test/helpers.ts": "",
-      "test/traces/a.json": "{}", "tests/e2e/x.e2e.test.ts": "", "apps/app/package.json": "{}", "apps/app/src/__tests__/b.ts": "", "apps/app/src/x.ts": "", "dist/x.js": "", "src/x.ts": "", x: "", "fix.diff": "",
+      "test/traces/a.json": "{}", "tests/e2e/x.e2e.test.ts": "", "apps/app/package.json": "{}", "apps/app/gen/a.ts": "", "apps/app/spec/lock.json": "{}", "apps/app/src/__tests__/b.ts": "", "apps/app/src/x.ts": "", "dist/x.js": "", "src/x.ts": "", x: "", "fix.diff": "",
       ".agents/claude-settings.json": '{"hooks":{"PreToolUse":[{"hooks":[{"command":"vibestack worktrees hook pre-tool"}]}]}}' });
     spawnSync("git", ["init", "-q"], { cwd: shell });
+    spawnSync("git", ["add", "gen", "test/a.test.ts"], { cwd: shell });
     fs.writeFileSync(path.join(shell, ".git/vibestack-hook"), "#!/bin/sh\n", { mode: 0o755 });
     const judged = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: shell, command }).kind]);
     const substitutions: [string, string][] = [
@@ -8524,6 +8525,13 @@ await win.close();
       ['rm -rf "$TMPDIR/test"', "allow"], ['rm -rf "${TMPDIR}/test"', "allow"], ['rm -rf "$(mktemp -d)/test"', "allow"], ['cd "$TMPDIR" && rm -rf test', "allow"], ['rm -rf "$ROOT/test"', "ask"],
     ];
     assert.deepEqual(judged(others), others, "removing another checkout, untracking with --cached, clearing Python's caches under tests/ and deleting under $TMPDIR take nothing of this project's");
+    const ignoredOwn = scratch({ ".gitignore": "gen/\n.studio/\n", "package.json": "{}", "apps/app/package.json": "{}", "apps/app/gen/a.ts": "", "gen/b.ts": "", ".studio/x.json": "{}" });
+    spawnSync("git", ["init", "-q"], { cwd: ignoredOwn });
+    const ownedRoots: [string, string][] = [
+      ["find apps/app/gen -name '*.ts' -exec sed -i '' s/a/b/ {} +", "deny"], ["find gen -name '*.ts' | xargs sed -i '' s/a/b/", "deny"], ["find .studio -name '*.json' -exec sed -i '' s/a/b/ {} +", "deny"],
+      ["for f in $(find apps/app/gen -name '*.ts'); do sed -i '' s/a/b/ \"$f\"; done", "deny"], ["sed -i '' s/a/b/ $(find apps/app/gen -name '*.ts')", "deny"], ["find apps/app/gen -name '*.ts' -exec cat {} +", "allow"],
+    ];
+    assert.deepEqual(ownedRoots.map(([command]) => [command, decide({ tool: "Bash", cwd: ignoredOwn, command }).kind]), ownedRoots, "a find rooted in an ignored directory the tools own lists its files");
     const python = scratch({ ".gitignore": "__pycache__/\n", "tests/test_a.py": "", "tests/__pycache__/test_a.cpython-312.pyc": "" });
     spawnSync("git", ["init", "-q"], { cwd: python });
     spawnSync("git", ["add", "."], { cwd: python });
@@ -8535,6 +8543,8 @@ await win.close();
     assert.deepEqual(judged(moved), moved, "git mv is judged as mv is");
     const documents: [string, string][] = [
       ["cat > NOTES.md <<EOF\nhi\nEOF", "deny"], ['printf "# Notes\\n" > NOTES.md', "deny"], ["tee docs/DESIGN.md <<< x", "deny"], ["touch apps/app/NOTES.md", "deny"],
+      ["cat > notes.txt <<EOF\n# Notes\nEOF\nmv notes.txt NOTES.md", "deny"], ['printf "# x" > /tmp/n && mv /tmp/n docs/DESIGN.md', "deny"], ["git mv src/x.ts NOTES.md", "deny"], ["ln -s src/x.ts NOTES.md", "deny"],
+      ["git mv README.md docs/README.md", "allow"], ["cp README.md CLAUDE.md", "allow"], ["ln -s README.md CLAUDE.md", "allow"], ["ln -s ../README.md docs/CLAUDE.md", "allow"],
       ["mv README.md docs/README.md", "allow"], ["echo x >> README.md", "allow"], ["echo x > spec/app/x.md", "allow"], [`cat > ${path.join(os.tmpdir(), "x.md")} <<EOF\nhi\nEOF`, "allow"], ["git checkout HEAD~1 -- docs/X.md", "allow"],
     ];
     assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is");
@@ -8543,23 +8553,34 @@ await win.close();
       ['out=gen/a.ts; echo x > "$out"', "deny"], ["d=gen; cp x ${d}/b.ts", "deny"], ['find test -name "*.ts" | while read -r f; do rm "$f"; done', "ask"], ['for f in $(git ls-files test); do git rm "$f"; done', "ask"],
       ['f=test/a.test.ts rm "$f"', "allow"], ["for f in src/*.ts; do sed -i '' s/a/b/ \"$f\"; done", "allow"], ['tmp=$(mktemp -d); rm -rf "$tmp"', "allow"], ['for f in test/*.test.ts; do cat "$f"; done', "allow"],
       ['(f=test/a.test.ts); rm "$f"', "allow"],
+      ['D=apps/app; cd "$D" && echo x > NOTES.md', "deny"], ['for d in apps/*/; do (cd "$d" && echo x > NOTES.md); done', "deny"], ['D=.; cd "$D" && echo x > gen/a.ts', "deny"],
+      ['for d in spec src; do (cd "$d" && echo x > lock.json); done', "deny"], ['for d in src dist; do (cd "$d" && rm -rf x.ts); done', "allow"], ['cd "$OUTDIR" && echo x > report.md', "allow"],
     ];
-    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used");
+    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used, a cd through it too");
     const braces: [string, string][] = [
       ["rm -rf {test,dist}", "ask"], ["rm -rf te{st,mp}", "ask"], ["cd test && rm -rf {traces,x}", "ask"], ["rm -rf {dist,coverage}", "allow"], ["rm -f dist/x.{js,map}", "allow"], ["rm -rf test{}", "allow"],
+      ['sed -i "" s/a/b/ {gen,src}/a.ts', "deny"], ['sed -i "" s/a/b/ */a.ts', "deny"], ["perl -pi -e s/a/b/ apps/app/{spec/lock.json,src/x.ts}", "deny"], ["touch {gen,src}/b.ts", "deny"],
+      ["echo x | tee {test/traces/a.json,src/q}", "ask"], ['sed -i "" s/a/b/ {src,dist}/x.ts', "allow"], ["awk '{print $1,$2}' x", "allow"],
     ];
-    assert.deepEqual(judged(braces), braces, "a brace list deletes each word it expands to");
+    assert.deepEqual(judged(braces), braces, "a brace list or a glob deletes or writes each word it expands to");
     const printedPaths: [string, string][] = [
       ["git rm -r $(git ls-files test)", "ask"], ["rm $(find test -name '*.test.ts')", "ask"], ["rm `find test -name '*.test.ts'`", "ask"], ['rm "$(git ls-files test)"', "ask"], ["sed -i s/a/b/ $(git ls-files gen)", "deny"],
       ["rm $(cat test/list)", "allow"], ["grep -l x $(find . -name '*.ts')", "allow"], ['git worktree add "$(mktemp -d)"', "deny"],
+      ["git rm $(git ls-files)", "ask"], ['rm $(git ls-files "*.ts")', "ask"], ["rm $(git ls-files | grep test)", "ask"], ['rm "$(git ls-files "*.test.ts" | head -1)"', "ask"], ["git ls-files '*.ts' | xargs rm", "ask"],
+      ["git ls-files -z '*.ts' | xargs -0 rm", "ask"], ["git ls-files | xargs git rm", "ask"], ['sed -i "" s/a/b/ $(git ls-files "*.ts")', "deny"], ["git ls-files '*.md' | xargs rm", "allow"],
     ];
     assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution an rm, git rm or sed -i is given is the paths its command prints");
     const programs: [string, string][] = [
       [`node -e "require('fs').writeFileSync('gen/a.ts', 'x')"`, "ask"], [`python3 -c "open('gen/a.ts','w').write('x')"`, "ask"], [`node -e "require('fs').rmSync('test', {recursive: true})"`, "ask"],
       ["python3 - <<'EOF'\nopen('spec/lock.json','w').write('{}')\nEOF", "ask"], ["python3 <<'EOF'\np = 'gen/a.ts'\nopen(p, 'w').write('x')\nEOF", "ask"], [`ruby -e "File.write('.claude/settings.json', '{}')"`, "ask"],
+      [`python3 -c "open('gen/a.ts', mode='w').write('x')"`, "ask"], [`python3 -c "from shutil import move; move('x', 'gen/a.ts')"`, "ask"], [`python3 -c "import os; os.replace('x', 'apps/app/gen/a.ts')"`, "ask"],
+      [`node -e "require('fs').writeFileSync('eslint.config.js', '')"`, "ask"], ["python3 - <<'EOF'\np = 'eslint.config.js'\nopen(p, 'w').write(open(p).read())\nEOF", "ask"], [`python3 -c "open('NOTES.md','w').write('x')"`, "ask"],
       [`python3 -c "print(open('spec/lock.json').read())"`, "allow"], [`python3 -c "open('test/new.test.ts','w').write('x')"`, "allow"], [`node -e "console.log(require('fs').readFileSync('gen/a.ts', 'utf8'))"`, "allow"], ["python3 -m pytest tests", "allow"],
+      [`python3 -c "import json; print(json.load(open('apps/app/spec/lock.json')))"`, "allow"], [`node -e "console.log(require('fs').readFileSync('apps/app/gen/a.ts','utf8').replace(/x/g,'y'))"`, "allow"],
+      [`ruby -e "puts File.open('apps/app/gen/a.ts').read"`, "allow"], [`python3 -c "d = json.load(open('spec/lock.json')); e = d.copy(); xs = [1]; xs.remove(1)"`, "allow"],
+      [`python3 -c "s = open('gen/a.ts').read(); open('/tmp/out.txt', 'w').write(s)"`, "allow"], [`python3 -c "open('spec/app/x.md','w').write('x')"`, "allow"], ["python3 - <<'EOF'\nimport glob\nfor f in glob.glob('**/*.md'): open(f + '.bak', 'w').write('')\nEOF", "allow"],
     ];
-    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby or perl program that writes beside a path the tools own, or deletes beside a test, asks");
+    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby or perl program that writes beside a path the tools own, an ESLint config or a new Markdown document, or deletes beside a test, asks; one that only reads them passes");
     const nested = path.join(shell, "apps/app/src");
     const from = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: nested, command }).kind]);
     const projectDir = process.env.CLAUDE_PROJECT_DIR;
