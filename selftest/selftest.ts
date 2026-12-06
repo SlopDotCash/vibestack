@@ -8104,6 +8104,88 @@ await win.close();
       settings("Edit", ".agents/claude-settings.json", { old_string: '{"hooks"', new_string: '{"permissions":{"allow":["Bash(ls)"]},"hooks"' }),
       settings("Write", ".claude/settings.local.json", { content: '{"permissions":{"allow":["Bash(ls)"]}}' }),
     ], ["ask", "ask", "ask", "ask", "allow", "allow"], "an edit that takes the guard out of the agent settings or turns every hook off asks; one that keeps it does not");
+    for (const [file, text] of Object.entries({ "src/a.test.ts": "", "src/components/c.ts": "", "packages/core/package.json": "{}", ".spec-cache/x": "", ".claude/settings.json": "{}", "gen.diff": "--- a/gen/a.ts\n+++ b/gen/a.ts\n@@ -0,0 +1 @@\n+x\n" })) {
+      fs.mkdirSync(path.dirname(path.join(shell, file)), { recursive: true });
+      fs.writeFileSync(path.join(shell, file), text);
+    }
+    const orLists: [string, string][] = [
+      ["cd /tmp || exit 1; echo x > gen/a.ts", "allow"], ["cd /tmp || exit; cp src/x.ts gen/", "allow"], ["cd /tmp || exit 1; rm -rf test", "allow"], ["cd gen || exit 1; echo x > a.ts", "deny"], ["echo test/a.test.ts || xargs rm", "allow"],
+    ];
+    assert.deepEqual(judged(orLists), orLists, "a cd before || moves the commands after it, and || pipes nothing");
+    const moves: [string, string][] = [
+      ["mv src/a.test.ts src/components/", "allow"], ["mv src/a.test.ts src/components", "allow"], ["mv src/*.test.ts src/components/", "allow"], ["mv src packages/core/", "allow"], ["mv src/a.test.ts src/a.ts", "ask"],
+      ["mv gen /tmp/gen-before && pnpm gen && diff -r /tmp/gen-before gen", "allow"], ["mv .spec-cache /tmp/spec-cache-old", "allow"], ["mv test /tmp/old", "ask"],
+    ];
+    assert.deepEqual(judged(moves), moves, "a test moved where it is still a test is not deleted, and moving a directory the tools own aside is no edit of it");
+    const unreadable: [string, string][] = [["rm -f x/old; echo {} > spec/lock.json", "deny"], ["mv x/lock.json spec", "deny"], ["rm -rf x/old", "allow"], ["cp src/x.ts x/old", "allow"]];
+    assert.deepEqual(judged(unreadable), unreadable, "a path through a regular file is a path to nothing, not an error that lets the line through");
+    const found: [string, string][] = [
+      ["find . -type f -delete", "ask"], ["find . -mindepth 1 -delete", "ask"], ["find apps -type f -delete", "ask"], ["find . -name '*.ts' -delete", "ask"], ["find . -name '*.ts' -not -path './node_modules/*' -delete", "ask"],
+      ["find . -name '*.ts' -exec sed -i s/a/b/ {} +", "deny"], ["find . -name a.ts -exec sed -i s/a/b/ {} +", "deny"], ["find . -type d -name test -exec rm -rf {} +", "ask"], ["find . -path ./test -prune -o -name '*.ts' -delete", "ask"],
+      ["find . -maxdepth 1 -name '*.ts' -delete", "allow"], ["find src -name '*.ts' -exec sed -i s/a/b/ {} +", "allow"], ["find dist -type f -delete", "allow"], ["find test -name '*.ts' -exec grep -l x {} \\;", "allow"],
+    ];
+    assert.deepEqual(judged(found), found, "find acts on the files its tests keep under its start paths, not on a path made of its patterns");
+    const positionals: [string, string][] = [
+      ["find test -exec sh -c 'rm \"$1\"' _ {} \\;", "ask"], ["echo test/a.test.ts | xargs sh -c 'rm \"$@\"' _", "ask"], ["sh -c 'rm \"$1\"' _ test/a.test.ts", "ask"], ["sh -c 'rm $2' _ dist/x.js test/a.test.ts", "ask"],
+      ["sh -c 'cat x > \"$1\"' _ gen/a.ts", "deny"], ["sh -c 'rm \"$1\"' _ dist/x.js", "allow"], ["sh -c 'echo $1' _ test/a.test.ts", "allow"],
+    ];
+    assert.deepEqual(judged(positionals), positionals, "a sh -c script's $1, $@ and $* are the words after its $0");
+    const expansions: [string, string][] = [
+      ["echo ${y:-$(rm test/a.test.ts)}", "ask"], ["echo ${y:-`rm test/a.test.ts`}", "ask"], [": ${y:=$(rm test/a.test.ts)}", "ask"], ["x=${y:=$(rm test/a.test.ts)}", "ask"],
+      ["a=( $(rm test/a.test.ts) )", "ask"], ["a=( `rm test/a.test.ts` )", "ask"], ["declare -a a=( $(rm test/a.test.ts) )", "ask"], ["echo @( $(rm test/a.test.ts) )", "ask"], ["a=( $(echo hi > gen/a.ts) )", "deny"],
+      ["echo $(( $(rm test/a.test.ts) + 1 ))", "ask"], ['echo "$(( $(rm test/a.test.ts) + 1 ))"', "ask"], ["echo $(( `rm test/a.test.ts` + 1 ))", "ask"], ["cat <<EOF\n$(rm test/a.test.ts)\nEOF", "ask"],
+      ["echo ${y:-'$(rm test/a.test.ts)'}", "allow"], ["a=( '$(rm test/a.test.ts)' )", "allow"], ["cat <<'EOF'\n$(rm test/a.test.ts)\nEOF", "allow"], ["cat <<EOF\nrm test/a.test.ts\nEOF", "allow"], ["arr=( $(ls src) ); echo ${arr[@]:-$((1 + 2))}", "allow"],
+    ];
+    assert.deepEqual(judged(expansions), expansions, "the commands inside ${…}, an array's words, $((…)) and an unquoted heredoc's body are checked");
+    const fed: [string, string][] = [
+      ['bash <<< "rm test/a.test.ts"', "ask"], ['echo "rm test/a.test.ts" | bash', "ask"], ["bash -s <<'EOF'\nrm test/a.test.ts\nEOF", "ask"], ["sh <<EOF\nrm test/a.test.ts\nEOF", "ask"], ["bash <<EOF; ls\nrm test/a.test.ts\nEOF", "ask"],
+      ["bash script.sh <<< 'rm test/a.test.ts'", "allow"], ["grep x <<< 'rm test/a.test.ts'", "allow"], ["echo 'rm test/a.test.ts' | cat", "allow"], ["echo hi | bash -c 'cat'", "allow"],
+    ];
+    assert.deepEqual(judged(fed), fed, "a script fed to a shell on stdin is checked as the commands it runs");
+    const pathspecs: [string, string][] = [
+      ["git checkout HEAD~1 -- .", "deny"], ["git checkout HEAD~1 -- spec", "deny"], ["git checkout HEAD~1 -- spec/", "deny"], ["git restore --source HEAD~1 .", "deny"], ["git restore -s HEAD~1 -- spec", "deny"], ["git checkout HEAD~1 .", "deny"],
+      ["git checkout HEAD~1 -- src", "allow"], ["git checkout -- .", "allow"], ["git checkout HEAD -- .", "allow"],
+    ];
+    assert.deepEqual(judged(pathspecs), pathspecs, "restoring a directory from another revision restores what the tools own in it");
+    const clusters: [string, string][] = [
+      ["cp -rt gen x", "deny"], ["cp -vt gen x", "deny"], ["install -Dt gen x", "deny"], ["ln -st gen x", "deny"], ["mv -ft spec x/lock.json", "deny"], ["install -Dm 644 x gen/a.ts", "deny"], ["cp -rv x dist", "allow"],
+    ];
+    assert.deepEqual(judged(clusters), clusters, "-t at the end of a cluster of options takes the target directory");
+    const patches: [string, string][] = [
+      ["patch -p1 < gen.diff", "deny"], ["patch -p1 -i gen.diff", "deny"], ["git apply gen.diff", "deny"], ["git apply -p1 --index gen.diff", "deny"], ["git apply < gen.diff", "deny"],
+      ["git apply --check gen.diff", "allow"], ["patch -p1 < fix.diff", "allow"], ["git apply fix.diff", "allow"],
+    ];
+    assert.deepEqual(judged(patches), patches, "patch and git apply write the files their diff names");
+    const launchers: [string, string][] = [
+      ["pnpm exec spec worktrees hook uninstall", "ask"], ["spec worktrees hook uninstall", "ask"], ["node node_modules/vibestack/bin/spec.js worktrees hook uninstall", "ask"], [".git/vibestack-hook worktrees hook uninstall", "ask"],
+      ["rm -rf .agents", "ask"], ["rm -rf .claude", "ask"], ["mv .agents /tmp/x", "ask"], ["rm -rf .git", "ask"], ["rm -rf .agents/skills", "allow"], ["spec worktrees hook install", "allow"],
+    ];
+    assert.deepEqual(judged(launchers), launchers, "uninstalling through any of Vibestack's names, or removing the folder of the hook's settings or launcher, asks first");
+    const globs: [string, string][] = [["rm -rf *", "ask"], ["rm -rf apps/*", "ask"], ["rm -rf ./*", "ask"], ["rm -rf apps/app/*", "ask"], ["rm -rf dist/*", "allow"], ["rm -f dist/*.js", "allow"]];
+    assert.deepEqual(judged(globs), globs, "a glob deletes what it matches, directories of tests too");
+    const returns: [string, string][] = [
+      ["cd /tmp; cd -; rm test/a.test.ts", "ask"], ["cd /tmp; cd $OLDPWD; rm test/a.test.ts", "ask"], ['cd /tmp; cd "$OLDPWD"; rm test/a.test.ts', "ask"], ["cd ~ && cd - && rm test/a.test.ts", "ask"], ["cd /tmp; cd -- -; rm test/a.test.ts", "ask"],
+      ["cd /tmp; cd -; cd -; rm -rf test", "allow"], ["{ cd /tmp; } & rm test/a.test.ts", "ask"], ["{ cd /tmp; } | cat; rm test/a.test.ts", "ask"], ["if cd /tmp; then :; fi | cat; rm test/a.test.ts", "ask"],
+      ["while false; do cd /tmp; done | cat; rm test/a.test.ts", "ask"], ["ls | { ls; cd /tmp; }; rm test/a.test.ts", "ask"], ["{ cd /tmp; }; rm -rf test", "allow"], ["if cd /tmp; then :; fi; rm -rf test", "allow"],
+    ];
+    assert.deepEqual(judged(returns), returns, "cd - and $OLDPWD go back, and a cd in a group or compound command piped or in the background moves nothing after it");
+    const runners: [string, string][] = [
+      ["npm run -w app accept unproved", "ask"], ["npm exec vibestack -- accept unproved", "ask"], ["gtimeout 60 rm test/a.test.ts", "ask"], ["setsid rm test/a.test.ts", "ask"], ["flock /tmp/l rm test/a.test.ts", "ask"],
+      ["flock /tmp/l -c 'rm test/a.test.ts'", "ask"], ["flock -w 5 /tmp/l rm test/a.test.ts", "ask"], ["pnpm -w run accept unproved", "ask"], ["pnpm -w build", "allow"], ["flock /tmp/l pnpm build", "allow"],
+    ];
+    assert.deepEqual(judged(runners), runners, "npm -w, npm exec X --, gtimeout, setsid and flock run the command after them");
+    const regressions: [string, string][] = [
+      ['cd "$PWD/test" && rm helpers.ts', "ask"], ["pushd /tmp; rm -rf test", "allow"], ["f () { cd test; }; rm helpers.ts", "allow"], ["echo x >| out.txt rm test/a.test.ts", "allow"],
+    ];
+    assert.deepEqual(judged(regressions), regressions, "$PWD in a cd, pushd's move, a function's body and >| are read as the shell reads them");
+    const ignoring = scratch({ ".gitignore": "node_modules/\n.claude/\ndist/\n", ".claude/settings.json": "{}", "src/x.ts": "", "dist/x.test.js": "" });
+    spawnSync("git", ["init", "-q"], { cwd: ignoring });
+    spawnSync("git", ["add", "."], { cwd: ignoring });
+    const cleaning = (command: string) => decide({ tool: "Bash", cwd: ignoring, command }).kind;
+    assert.deepEqual(["git clean -fdx", "git clean -fdx -e .claude", "git clean -fdX", "git clean -fd"].map(cleaning), ["ask", "allow", "ask", "allow"], "git clean -x asks for the hook's settings it removes, and keeps what -e excludes");
+    fs.mkdirSync(path.join(ignoring, "test"));
+    fs.writeFileSync(path.join(ignoring, "test/new.test.ts"), "");
+    assert.deepEqual(["git clean -fd", "git clean -fd -e test", "git clean -fdx -e .claude"].map(cleaning), ["ask", "allow", "ask"], "git clean asks for the untracked tests it removes, and keeps what -e excludes");
   });
 
   let sharedRepoEslint: Promise<ESLint> | undefined;
