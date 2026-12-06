@@ -691,6 +691,9 @@ const UNWEAKENED_RULE = /^(?:code|barrel|machine)\/|^no-console$/;
 interface LintProbe { file: string; config?: string; ignored?: string; rules?: Record<string, unknown> }
 
 /** The program doctor runs in the project's own directory to ask its ESLint about each file, as `pnpm lint` loads the config there. */
+/** What stands before the lint probe's answer on its output, so what a config or plugin prints as it loads is set aside. */
+const PROBE_MARK = "vibestack-lint-probe:";
+
 const LINT_PROBE = `
 import fs from "node:fs";
 import path from "node:path";
@@ -715,7 +718,7 @@ const ask = async (file) => {
 };
 const out = [];
 for (let at = 0; at < files.length; at += 32) out.push(...await Promise.all(files.slice(at, at + 32).map(ask)));
-process.stdout.write(JSON.stringify(out));
+process.stdout.write("\\n${PROBE_MARK}" + JSON.stringify(out) + "\\n");
 `;
 
 /** A rule's severity as ESLint reads a setting: 0 off, 1 warn, 2 error. */
@@ -826,12 +829,16 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
   const advice = "apply vibestackConfig from vibestack/eslint to all of the project's own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at \"error\" (only the user may loosen the lint)";
   const outcome = await exec(process.execPath, ["--input-type=module", "-e", LINT_PROBE], root, process.env, JSON.stringify({ entry: pathToFileURL(entry).href, files, rules: UNWEAKENED_RULE.source }));
   let probes: LintProbe[];
-  try { probes = JSON.parse(outcome.stdout) as LintProbe[]; } catch { probes = []; }
+  const answer = outcome.stdout.lastIndexOf(PROBE_MARK);
+  try { probes = answer === -1 ? [] : JSON.parse(outcome.stdout.slice(answer + PROBE_MARK.length)) as LintProbe[]; } catch { probes = []; }
   if (outcome.status !== 0 || probes.length !== files.length) {
     const lines = outcome.stderr.split("\n").map((line) => line.trim()).filter(Boolean);
     const thrown = lines.find((line) => /^\w*Error\b.*?: /.test(line))?.replace(/^\w*Error\b.*?: /, "");
-    const reason = thrown ?? lines[0] ?? `exit ${outcome.status}`;
-    return { name: "lint", status: "fail", detail: `ESLint cannot read the project's config: ${reason}` };
+    if (outcome.status === 0 && thrown === undefined) {
+      const said = [...lines, ...outcome.stdout.slice(0, answer === -1 ? undefined : answer).split("\n").map((line) => line.trim()).filter(Boolean)].at(-1);
+      return { name: "lint", status: "fail", detail: `ESLint gave no answer for the project's files${said ? `; its last line was: ${said}` : ""}` };
+    }
+    return { name: "lint", status: "fail", detail: `ESLint cannot read the project's config: ${thrown ?? lines[0] ?? `exit ${outcome.status}`}` };
   }
   const groups = new Map<string, { say: (list: string, many: boolean) => string; files: string[] }>();
   const add = (key: string, say: (list: string, many: boolean) => string, rel: string) => { const group = groups.get(key) ?? { say, files: [] }; group.files.push(rel); groups.set(key, group); };
