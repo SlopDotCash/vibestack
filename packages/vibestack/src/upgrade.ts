@@ -6,7 +6,7 @@ import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type 
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
-import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, type PackageAssets } from "./skill-links.ts";
+import { claudeSettingsGenerated, GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 
 export const MANIFEST_PATH = ".agents/.vibestack-manifest.json";
@@ -167,14 +167,83 @@ function updateMarkedBlock(
   return true;
 }
 
-function updateGitignore(root: string, dryRun = false): boolean {
-  const file = path.join(root, ".gitignore");
-  const previous = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-  const existingLines = new Set(previous.split(/\r?\n/));
-  if (!previous.includes("# vibestack:start") && GITIGNORE_ENTRIES.every((entry) => existingLines.has(entry))) {
-    return false;
+const AGENTS_START = "<!-- vibestack:start -->";
+const AGENTS_END = "<!-- vibestack:end -->";
+const IGNORE_START = "# vibestack:start";
+const IGNORE_END = "# vibestack:end";
+
+/** Where a write to `file` goes so that a link there stays: the file its links lead to; nothing, with a warning, when that is outside `root`. */
+function throughLinks(root: string, file: string, warn: (message: string) => void): string | undefined {
+  let target = file;
+  for (let hops = 0; hops < 40 && fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink(); hops++) {
+    target = path.resolve(path.dirname(target), fs.readlinkSync(target));
   }
-  return updateMarkedBlock(file, "# vibestack:start", "# vibestack:end", GITIGNORE_ENTRIES.join("\n"), dryRun);
+  if (target === file) return file;
+  const real = (dir: string): string => { try { return fs.realpathSync(dir); } catch { return dir === path.dirname(dir) ? dir : path.join(real(path.dirname(dir)), path.basename(dir)); } };
+  const inside = path.relative(real(root), real(path.dirname(target)));
+  if (inside.startsWith("..") || path.isAbsolute(inside)) {
+    warn(`${path.relative(root, file)} links to ${target}, outside the project, so Vibestack left it as it is: add its block to ${target} yourself, or replace the link with a file`);
+    return undefined;
+  }
+  return target;
+}
+
+/** The lines a Markdown document heads its sections with, as written: its title and each `## ` heading. */
+const headingLines = (text: string) => text.split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => /^##? /.test(line));
+
+/**
+ * AGENTS.md, through any link, with Vibestack's procedure in its marked block. A file that holds the procedure without
+ * the markers, by its title or five of its sections, is left as it is with a warning, so it never gets a second copy.
+ */
+function updateAgentsProcedure(root: string, procedure: string, dryRun: boolean, warn: (message: string) => void): "updated" | "unmarked" | undefined {
+  const file = throughLinks(root, path.join(root, "AGENTS.md"), warn);
+  if (!file) return undefined;
+  const previous = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const flat = (text: string) => text.trim().replace(/\r\n/g, "\n");
+  if (!previous.includes(AGENTS_START) && !previous.includes(AGENTS_END) && flat(previous) !== flat(procedure)) {
+    const have = new Set(headingLines(previous));
+    const [title, ...sections] = headingLines(procedure);
+    if ((title?.startsWith("# ") && have.has(title)) || sections.filter((line) => have.has(line)).length >= 5) {
+      warn(`AGENTS.md holds Vibestack's instructions without markers: put ${AGENTS_START} before them and ${AGENTS_END} after them (or delete them), then run \`${vibestackCommand("upgrade")}\` again`);
+      return "unmarked";
+    }
+  }
+  return updateMarkedBlock(file, AGENTS_START, AGENTS_END, procedure, dryRun) ? "updated" : undefined;
+}
+
+/** Whether CLAUDE.md is what `link` makes, or nothing yet: the link to AGENTS.md, or a file that holds only its import. */
+function claudeMdGenerated(root: string): boolean {
+  const file = path.join(root, "CLAUDE.md");
+  const entry = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!entry) return true;
+  if (entry.isSymbolicLink()) return path.resolve(root, fs.readlinkSync(file)) === path.join(root, "AGENTS.md");
+  const text = entry.isFile() ? fs.readFileSync(file, "utf8").trim() : undefined;
+  return text === "" || text === "@AGENTS.md";
+}
+
+/**
+ * .gitignore with a marked block of the entries it lacks elsewhere, and never `/CLAUDE.md` or `/.claude/settings.json` while
+ * that is the project's own; the negations stay in the block, after the patterns they make exceptions to.
+ */
+function updateGitignore(root: string, dryRun = false, warn: (message: string) => void = () => {}): boolean {
+  const file = throughLinks(root, path.join(root, ".gitignore"), warn);
+  if (!file) return false;
+  const previous = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const start = previous.indexOf(IGNORE_START);
+  const end = previous.indexOf(IGNORE_END, start);
+  const outside = new Set((start >= 0 && end > start ? previous.slice(0, start) + previous.slice(end + IGNORE_END.length) : previous).split(/\r?\n/));
+  const wanted = GITIGNORE_ENTRIES.filter((entry) => (entry !== "/CLAUDE.md" || claudeMdGenerated(root)) && (entry !== "/.claude/settings.json" || claudeSettingsGenerated(root)));
+  const missing = wanted.filter((entry) => !entry.startsWith("!") && !outside.has(entry));
+  const body = wanted.filter((entry) => entry.startsWith("!") ? missing.length > 0 || !outside.has(entry) : missing.includes(entry));
+  if (start < 0 && !body.length) return false;
+  if (start >= 0 && end > start && !body.length) {
+    const eol = previous.includes("\r\n") ? "\r\n" : "\n";
+    const rest = `${previous.slice(0, start).trimEnd()}${eol}${eol}${previous.slice(end + IGNORE_END.length).trimStart()}`.trim();
+    const updated = rest ? `${rest}${eol}` : "";
+    if (!dryRun) writeWhole(file, updated);
+    return true;
+  }
+  return updateMarkedBlock(file, IGNORE_START, IGNORE_END, body.join("\n"), dryRun);
 }
 
 function toolchainPins(assets: PackageAssets): Record<string, string> {
@@ -252,7 +321,7 @@ function addMissingScripts(json: Record<string, any>, mode: VibestackMode, isWor
     if (!existing) {
       scripts[name] = cmd;
       added.push(name);
-    } else if (!existing.includes("spec") && !scripts[`spec:${name}`]) {
+    } else if (!new RegExp(String.raw`(?:^|[\s;&|(/])(?:spec|vibestack)(?:\.(?:[cm]?[jt]s|cmd|exe))?\s+${name}(?:$|[\s;&|)])`).test(existing) && !scripts[`spec:${name}`]) {
       scripts[`spec:${name}`] = cmd;
       added.push(`spec:${name}`);
     }
@@ -310,16 +379,13 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
     }
   }
 
-  if (fs.existsSync(assets.agentsMd)) {
-    const procedure = fs.readFileSync(assets.agentsMd, "utf8");
-    if (updateMarkedBlock(path.join(root, "AGENTS.md"), "<!-- vibestack:start -->", "<!-- vibestack:end -->", procedure)) {
-      done.push("AGENTS.md (Vibestack instructions)");
-    }
+  if (fs.existsSync(assets.agentsMd) && updateAgentsProcedure(root, fs.readFileSync(assets.agentsMd, "utf8"), false, warn) === "updated") {
+    done.push("AGENTS.md (Vibestack instructions)");
   }
-  if (updateGitignore(root)) done.push(".gitignore");
 
   const agentAdded = setupProjectAgents(root, warn);
   if (agentAdded.length) done.push(...agentAdded);
+  if (updateGitignore(root, false, warn)) done.push(".gitignore");
 
   const managed = collectManagedAssets(assets);
   const specTarget = path.join(root, "SPEC.md");
@@ -401,7 +467,7 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
 function resolveLocalPackage(root: string, fromPath: string): { spec: string; dir?: string } {
   const resolved = path.resolve(root, fromPath);
   if (!fs.existsSync(resolved)) throw new Error(`--from path does not exist: ${resolved}`);
-  if (fs.statSync(resolved).isFile()) return { spec: `file:${path.relative(root, resolved) || resolved}` };
+  if (fs.statSync(resolved).isFile()) return { spec: `file:${path.relative(root, resolved).split(path.sep).join("/") || resolved}` };
   const nestedPkg = path.join(resolved, "packages", "vibestack");
   const pkgDir = fs.existsSync(path.join(nestedPkg, "package.json")) ? nestedPkg : resolved;
   if (!fs.existsSync(path.join(pkgDir, "package.json"))) {
@@ -422,69 +488,127 @@ function formatYamlScalar(value: string): string {
 /** The key a top-level line of pnpm-workspace.yaml opens a block of indented lines with, a comment after it allowed; none for a key written with its value. */
 const yamlBlockKey = (line: string) => /^([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line)?.[1];
 
+/** A block of pnpm-workspace.yaml: its header line, the line after its last, and for the default catalog written under `catalogs:` that block's own header. */
+interface YamlBlock { header: number; end: number; parent?: number }
+
+const indentOf = (line: string) => line.length - line.trimStart().length;
+
+/** The block of pnpm-workspace.yaml that holds `section`: a top-level block, and for `catalog` the default catalog, written as `catalog:` or under `catalogs:` as `default:`. */
+function yamlBlock(lines: string[], section: "catalog" | "overrides"): YamlBlock | undefined {
+  const top = (key: string) => {
+    const header = lines.findIndex((line) => yamlBlockKey(line) === key);
+    if (header < 0) return undefined;
+    let end = header + 1;
+    while (end < lines.length && !/^[^\s#]/.test(lines[end]!)) end++;
+    return { header, end };
+  };
+  const block = top(section);
+  const named = !block && section === "catalog" ? top("catalogs") : undefined;
+  if (!named) return block;
+  for (let header = named.header + 1; header < named.end; header++) {
+    const head = /^(\s+)["']?default["']?:\s*(?:#.*)?$/.exec(lines[header]!);
+    if (!head) continue;
+    let end = header + 1;
+    while (end < named.end && (!lines[end]!.trim() || lines[end]!.trimStart().startsWith("#") || indentOf(lines[end]!) > head[1]!.length)) end++;
+    return { header, end, parent: named.header };
+  }
+  return undefined;
+}
+
+/** The entries of a YAML flow mapping on one line, as `{a: ^1, "b": 2}`, each key and value as written; none when it is not one, or nests another. */
+function flowEntries(map: string): [string, string][] | undefined {
+  const inner = /^\{(.*)\}$/.exec(map.trim())?.[1];
+  if (inner === undefined || /[{}[\]]/.test(inner.replace(/"[^"]*"|'[^']*'/g, ""))) return undefined;
+  const items = (inner.match(/(?:"[^"]*"|'[^']*'|[^,])+/g) ?? []).map((item) => item.trim()).filter(Boolean);
+  const entries = items.map((item) => /^("[^"]*"|'[^']*'|[^"'\s:][^:]*?)\s*:\s+(\S.*)$/.exec(item));
+  return entries.every(Boolean) ? entries.map((entry) => [entry![1]!, entry![2]!.trim()]) : undefined;
+}
+
+/**
+ * pnpm-workspace.yaml with its default catalog, when written as a flow mapping on one line (`catalog: {}`, or
+ * `default: {vibestack: ^0.3.0}` under `catalogs:`), rewritten as a block of indented lines that the pins are edited in;
+ * none when it is written in another way that cannot be edited, as a flow mapping across lines.
+ */
+function blockStyleCatalog(content: string): string | undefined {
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  const expand = (at: number, indent: string, key: string, map: string) => {
+    const entries = flowEntries(map);
+    if (!entries) return false;
+    lines.splice(at, 1, `${indent}${key}:`, ...entries.map(([name, value]) => `${indent}  ${name}: ${value}`));
+    return true;
+  };
+  const flow = (line: string, key: string) => new RegExp(`^(\\s*)(["']?${key}["']?):[ \\t]+([^#\\s].*?)\\s*(?:\\s#.*)?$`).exec(line);
+  const top = lines.findIndex((line) => flow(line, "catalog") !== null && !/^\s/.test(line));
+  if (top >= 0) { const [, indent, key, map] = flow(lines[top]!, "catalog")!; return expand(top, indent!, key!, map!) ? lines.join(eol) : undefined; }
+  const named = lines.findIndex((line) => /^catalogs:/.test(line));
+  if (named < 0) return content;
+  const inline = flow(lines[named]!, "catalogs");
+  if (inline) return /(?:^|[{,\s])["']?default["']?\s*:/.test(inline[3]!) ? undefined : content;
+  const body = lines.slice(named + 1).findIndex((line) => /^[^\s#]/.test(line));
+  const children = lines.slice(named + 1, body < 0 ? undefined : named + 1 + body).filter((line) => line.trim() && !line.trimStart().startsWith("#"));
+  const depth = children.length ? indentOf(children[0]!) : 0;
+  const at = lines.findIndex((line, i) => i > named && (body < 0 || i <= named + body) && indentOf(line) === depth && flow(line, "default"));
+  if (at < 0) return content;
+  const [, indent, key, map] = flow(lines[at]!, "default")!;
+  return expand(at, indent!, key!, map!) ? lines.join(eol) : undefined;
+}
+
+/** How a change to pnpm-workspace.yaml's default catalog is named: after the way the file writes it. */
+const catalogName = (content: string) => yamlBlock(content.split(/\r?\n/), "catalog")?.parent === undefined ? "catalog" : "catalogs.default";
+
 function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: string, nextValue: string | undefined): { text: string; changed: boolean; found: boolean } {
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
-  let inSection = false;
-  let sectionLine = -1;
-  let changed = false;
-  let found = false;
   const escaped = pkg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const keyPattern = new RegExp(`^(\\s+)(["']?${escaped}["']?):\\s*(.+?)\\s*$`);
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^[^\s#]/.test(line)) {
-      inSection = yamlBlockKey(line) === section;
-      if (inSection) sectionLine = i;
-      continue;
-    }
-    if (!inSection || !line.startsWith(" ")) continue;
-    const match = keyPattern.exec(line);
-    if (!match) continue;
-    found = true;
-    if (nextValue === undefined) {
-      lines.splice(i, 1);
-      changed = true;
-      if (sectionLine >= 0) {
-        let hasRemainingEntry = false;
-        for (let j = sectionLine + 1; j < lines.length; j++) {
-          if (/^[^\s#]/.test(lines[j]!)) break;
-          if (/^\s+[^#\s]/.test(lines[j]!)) { hasRemainingEntry = true; break; }
-        }
-        if (!hasRemainingEntry) {
-          lines.splice(sectionLine, 1);
-          if (sectionLine > 0 && lines[sectionLine - 1]?.trim() === "" && (lines[sectionLine]?.trim() === "" || sectionLine === lines.length)) {
-            lines.splice(sectionLine - 1, 1);
-          }
-        }
-      }
-    } else {
-      const current = match[3].replace(/\s+#.*$/, "").replace(/^["']|["']$/g, "");
-      if (current !== nextValue) {
-        lines[i] = `${match[1]}${match[2]}: ${formatYamlScalar(nextValue)}`;
-        changed = true;
-      }
-    }
-    break;
+  const block = yamlBlock(lines, section);
+  const at = block ? lines.findIndex((line, i) => i > block.header && i < block.end && keyPattern.test(line)) : -1;
+  if (!block || at < 0) return { text: content, changed: false, found: false };
+  const match = keyPattern.exec(lines[at]!)!;
+  if (nextValue !== undefined) {
+    if (match[3]!.replace(/\s+#.*$/, "").replace(/^["']|["']$/g, "") === nextValue) return { text: content, changed: false, found: true };
+    lines[at] = `${match[1]}${match[2]}: ${formatYamlScalar(nextValue)}`;
+    return { text: lines.join(eol), changed: true, found: true };
   }
-  return { text: lines.join(eol), changed, found };
+  lines.splice(at, 1);
+  const hasEntry = (header: number) => {
+    for (let j = header + 1; j < lines.length && !/^[^\s#]/.test(lines[j]!); j++) {
+      if (/^\s+[^#\s]/.test(lines[j]!) && indentOf(lines[j]!) > indentOf(lines[header]!)) return true;
+      if (lines[j]!.trim() && !lines[j]!.trimStart().startsWith("#") && indentOf(lines[j]!) <= indentOf(lines[header]!)) return false;
+    }
+    return false;
+  };
+  const removeTop = (header: number) => {
+    lines.splice(header, 1);
+    if (header > 0 && lines[header - 1]?.trim() === "" && (lines[header]?.trim() === "" || header === lines.length)) lines.splice(header - 1, 1);
+  };
+  if (!hasEntry(block.header)) {
+    if (block.parent === undefined) removeTop(block.header);
+    else {
+      lines.splice(block.header, 1);
+      if (!hasEntry(block.parent)) removeTop(block.parent);
+    }
+  }
+  return { text: lines.join(eol), changed: true, found: true };
 }
 
 /**
  * `content` with `pkg: value` under `section`, added at the section's end, or in a new section at the file's end, when the
  * section names no `pkg`; none when the section is there but not as a block of indented lines, as `overrides: {}` is.
  */
-function addYamlPin(content: string, section: "overrides", pkg: string, value: string): string | undefined {
+function addYamlPin(content: string, section: "catalog" | "overrides", pkg: string, value: string): string | undefined {
   if (replaceYamlPin(content, section, pkg, undefined).found) return content;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
-  const start = lines.findIndex((line) => yamlBlockKey(line) === section);
+  const block = yamlBlock(lines, section);
   const entry = (indent: string) => `${indent}${formatYamlScalar(pkg)}: ${formatYamlScalar(value)}`;
-  if (start < 0 && lines.some((line) => line.startsWith(`${section}:`))) return undefined;
-  if (start < 0) return `${content.trimEnd()}${eol}${eol}${section}:${eol}${entry("  ")}${eol}`;
-  let end = start + 1;
-  while (end < lines.length && lines[end].startsWith(" ")) end++;
-  lines.splice(end, 0, entry(/^\s+/.exec(lines[start + 1] ?? "")?.[0] ?? "  "));
+  if (!block && lines.some((line) => line.startsWith(`${section}:`))) return undefined;
+  if (!block) return `${content.trimEnd()}${eol}${eol}${section}:${eol}${entry("  ")}${eol}`;
+  let end = block.end;
+  while (end > block.header + 1 && !lines[end - 1]!.trim()) end--;
+  const first = lines.slice(block.header + 1, end).find((line) => /^\s+[^#\s]/.test(line));
+  lines.splice(end, 0, entry(first ? /^\s+/.exec(first)![0] : " ".repeat(indentOf(lines[block.header]!) + 2)));
   return lines.join(eol);
 }
 
@@ -503,34 +627,63 @@ function memberDirectories(root: string): string[] {
   return workspaceMemberDirs(root);
 }
 
+/** `spec` as the package.json in `member` names it: a relative `file:` or `link:` path is read from the directory of the manifest that holds it. */
+function memberSpec(root: string, member: string, spec: string): string {
+  const local = /^(file|link):(.+)$/.exec(spec);
+  if (!local || path.isAbsolute(local[2]!)) return spec;
+  const rel = path.relative(path.join(root, member), path.resolve(root, local[2]!)).split(path.sep).join("/");
+  return `${local[1]}:${rel === "" ? "." : rel.startsWith(".") ? rel : `./${rel}`}`;
+}
+
 function rewriteMemberVibestackSpecs(root: string, targetSpec: string, dryRun: boolean, bumped: string[]) {
   for (const member of memberDirectories(root)) {
     const pkgFile = path.join(root, member, "package.json");
     const json = JSON.parse(fs.readFileSync(pkgFile, "utf8")) as Record<string, Record<string, string> | undefined>;
+    const spec = memberSpec(root, member, targetSpec);
     let changed = false;
     for (const field of ["devDependencies", "dependencies"] as const) {
-      if (json[field] && "vibestack" in json[field] && json[field].vibestack !== targetSpec) {
-        json[field].vibestack = targetSpec;
+      if (json[field] && "vibestack" in json[field] && json[field].vibestack !== spec) {
+        json[field].vibestack = spec;
         changed = true;
-        bumped.push(`${member}/package.json ${field}.vibestack -> ${targetSpec}`);
+        bumped.push(`${member}/package.json ${field}.vibestack -> ${spec}`);
       }
     }
     if (changed && !dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
   }
 }
 
-function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, addIfMissing = true): string[] {
+/** Whether a version is the default catalog's: `catalog:`, or `catalog:default`, its name. */
+const fromDefaultCatalog = (spec: unknown) => spec === "catalog:" || spec === "catalog:default";
+
+/** Whether the root or a workspace package takes vibestack from the default catalog. */
+function referencesCatalog(root: string): boolean {
+  return [".", ...memberDirectories(root)].some((dir) => {
+    try {
+      const json = JSON.parse(fs.readFileSync(path.join(root, dir, "package.json"), "utf8")) as Record<string, Record<string, unknown> | undefined>;
+      return fromDefaultCatalog(json.devDependencies?.vibestack) || fromDefaultCatalog(json.dependencies?.vibestack);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, addIfMissing = true, warn: (message: string) => void = () => {}): string[] {
   const bumped: string[] = [];
   const allowCatalog = isCatalogAllowedVersion(targetSpec);
   const wsFile = path.join(root, "pnpm-workspace.yaml");
   if (fs.existsSync(wsFile)) {
-    const raw = fs.readFileSync(wsFile, "utf8");
-    if (allowCatalog) {
+    const written = fs.readFileSync(wsFile, "utf8");
+    const blocked = blockStyleCatalog(written);
+    const raw = blocked ?? written;
+    if (blocked === undefined && referencesCatalog(root)) {
+      warn(`pnpm-workspace.yaml writes its default catalog in braces across lines or nested in catalogs, which an upgrade cannot edit, so it was left as it is: write it as a block of indented lines, or set vibestack: ${targetSpec} in it`);
+    } else if (allowCatalog) {
       const updated = replaceYamlPin(raw, "catalog", "vibestack", targetSpec);
-      if (updated.found) {
-        if (updated.changed) {
-          if (!dryRun) writeWhole(wsFile, updated.text);
-          bumped.push(`pnpm-workspace.yaml catalog.vibestack -> ${targetSpec}`);
+      const added = updated.found || !referencesCatalog(root) ? undefined : addYamlPin(raw, "catalog", "vibestack", targetSpec);
+      if (updated.found || added !== undefined) {
+        if (updated.changed || added !== undefined) {
+          if (!dryRun) writeWhole(wsFile, added ?? updated.text);
+          bumped.push(`pnpm-workspace.yaml ${catalogName(raw)}.vibestack -> ${targetSpec}`);
         }
         return bumped;
       }
@@ -538,7 +691,7 @@ function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, ad
       const removed = replaceYamlPin(raw, "catalog", "vibestack", undefined);
       if (removed.changed) {
         if (!dryRun) writeWhole(wsFile, removed.text);
-        bumped.push("pnpm-workspace.yaml catalog.vibestack removed");
+        bumped.push(`pnpm-workspace.yaml ${catalogName(raw)}.vibestack removed`);
       }
     }
   }
@@ -548,7 +701,7 @@ function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, ad
     let updatedRoot = false;
     for (const field of ["devDependencies", "dependencies"] as const) {
       if (json[field] && "vibestack" in json[field]) {
-        if (!allowCatalog || json[field].vibestack !== "catalog:") {
+        if (!allowCatalog || !fromDefaultCatalog(json[field].vibestack)) {
           if (json[field].vibestack !== targetSpec) {
             json[field].vibestack = targetSpec;
             if (!dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
@@ -589,7 +742,7 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
       if (next.changed) {
         raw = next.text;
         modified = true;
-        pinned.push(`catalog.${pkg} -> ${pins[pkg]}`);
+        pinned.push(`${catalogName(raw)}.${pkg} -> ${pins[pkg]}`);
       }
     }
     for (const [pkg] of pins.effect ? templateOverrides(assets).filter(([pkg]) => followsEffect(pkg)) : []) {
@@ -610,7 +763,7 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
       if (!json[field]) continue;
       for (const pkg of ALIGNED_PINS) {
         const cur = json[field][pkg];
-        if (cur && cur !== "catalog:" && pins[pkg] && cur !== pins[pkg]) {
+        if (cur && !fromDefaultCatalog(cur) && pins[pkg] && cur !== pins[pkg]) {
           json[field][pkg] = pins[pkg];
           modified = true;
           pinned.push(`${field}.${pkg} -> ${pins[pkg]}`);
@@ -763,9 +916,9 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   if (options.from) {
     const local = resolveLocalPackage(root, options.from);
     localSourceDir = local.dir;
-    if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs));
+    if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs, warn));
   } else if (hasNode) {
-    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun, !isNonJs));
+    bumped.push(...bumpVibestackSpec(root, await resolveReleaseSpec(options.version), dryRun, !isNonJs, warn));
   }
   const config = loadConfig(root);
   const needsRepair = !isNonJs && hasNode && (!prevManifest || atMost(prevManifest.version, UNREPAIRED_THROUGH));
@@ -857,13 +1010,10 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     }
   }
 
-  if (fs.existsSync(assets.agentsMd)) {
-    const procedure = fs.readFileSync(assets.agentsMd, "utf8");
-    if (updateMarkedBlock(path.join(root, "AGENTS.md"), "<!-- vibestack:start -->", "<!-- vibestack:end -->", procedure, dryRun)) {
-      updated.push("AGENTS.md (Vibestack instructions)");
-    }
-  }
-  if (updateGitignore(root, dryRun)) updated.push(".gitignore");
+  const procedure = fs.existsSync(assets.agentsMd) ? updateAgentsProcedure(root, fs.readFileSync(assets.agentsMd, "utf8"), dryRun, warn) : undefined;
+  if (procedure === "updated") updated.push("AGENTS.md (Vibestack instructions)");
+  if (procedure === "unmarked") conflicts.push("AGENTS.md (Vibestack instructions without markers)");
+  if (updateGitignore(root, dryRun, warn)) updated.push(".gitignore");
   if (!dryRun && fs.lstatSync(path.join(root, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) updated.push(...linkAgentHooks(root, warn));
 
   if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });

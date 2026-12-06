@@ -43,7 +43,7 @@ import { explore, explored, pageInputs } from "../packages/vibestack/src/explore
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
-import { checkAlchemy, checkPnpm, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
+import { checkAlchemy, checkPnpm, checkSkillLinks, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
@@ -4109,6 +4109,10 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     assert.match(doctorSays(), /vibestack-hook runs a Vibestack without the worktree hook or the tool guard: upgrade or rebuild it in the main worktree and run `pnpm exec vibestack link`/);
     fs.writeFileSync(path.join(installed, "bin/spec.js"), 'process.exit(process.argv[4] === "post-checkout" ? 0 : 1);\n');
     assert.match(doctorSays(), /vibestack-hook runs a Vibestack without the worktree hook or the tool guard/, "a Vibestack with the worktree hook but not the tool guard is found out too");
+    fs.writeFileSync(launcher, working);
+    assert.equal(link(), "vibestack-hook (worktree hook launcher)", "link replaces a launcher an older link wrote for the installed Vibestack, which has the worktree hook but not the tool guard");
+    assert.ok(read(".git/vibestack-hook", repo).includes(`entry='${cli}'`), read(".git/vibestack-hook", repo));
+    assert.match(doctorSays(), registered);
     fs.writeFileSync(path.join(installed, "bin/spec.js"), "process.exit(1);\n");
     const unguarded = path.join(home, "unguarded/spec.js");
     fs.mkdirSync(path.dirname(unguarded), { recursive: true });
@@ -6795,6 +6799,64 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
       ["warn", "warn", "fail", "warn", "fail"], "a typescript or specs-only project brings its own tools, so doctor only warns");
     assert.deepEqual(stackProblems(scratch({ "package.json": '{"dependencies":{"tailwindcss":"^3.0.0"},"devDependencies":{"tailwindcss":"^3.0.0"}}\n' })),
       ["package.json depends on tailwindcss ^3.0.0: the stack uses version 4"], "the same range in dependencies and devDependencies is one problem");
+    assert.deepEqual([
+      otherPackageManager(scratch({ "package.json": '{"workspaces":["apps/*"]}\n', "apps/a/package.json": "{}\n" })),
+      otherPackageManager(scratch({ "package.json": '{"workspaces":{"packages":["apps/*"]}}\n', "pnpm-workspace.yaml": "onlyBuiltDependencies:\n  - esbuild\n" })),
+      otherPackageManager(scratch({ "package.json": '{"workspaces":["apps/*"]}\n', "pnpm-workspace.yaml": "packages:\n  - apps/*\n" })),
+      otherPackageManager(scratch({ "package.json": '{"devEngines":{"packageManager":{"name":"yarn","version":"4.5.0"}}}\n' })),
+      otherPackageManager(scratch({ "package.json": '{"devEngines":{"packageManager":[{"name":"npm"},{"name":"pnpm"}]}}\n' })),
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"pnpm"}\n' })),
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"pnpm@10.24.0+sha512.abc"}\n' })),
+      otherPackageManager(scratch({ "pnpm-workspace.yaml": "packages:\n  - apps/*\n", "package.json": "{}\n", "pnpm-lock.yaml": "", "apps/a/package.json": "{}\n", "apps/a/package-lock.json": "{}" })),
+    ], [
+      "package.json lists workspaces, which pnpm does not read: move them to pnpm-workspace.yaml packages:",
+      "package.json lists workspaces, which pnpm does not read: move them to pnpm-workspace.yaml packages:",
+      undefined,
+      "package.json devEngines names yarn as its packageManager: the stack uses pnpm alone; name pnpm there",
+      undefined,
+      "package.json names pnpm without a version as its packageManager, which pnpm refuses to run: write pnpm@<version>, as pnpm@10.24.0",
+      undefined,
+      "apps/a/package-lock.json is another package manager's lock file: the stack uses pnpm alone; delete it and run pnpm install",
+    ], "doctor names workspaces pnpm does not read, another package manager named in devEngines, pnpm named without a version, and another's lock file in a workspace package");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": 'overrides:\n  alchemy: 0.40.0\n  "@effect/platform-node-shared": 4.1.1\n  "pdfjs-dist>@napi-rs/canvas": "-"\n  cross-spawn: ">=7.1.0"\n  some-lib>tailwindcss: 3.4.17\n',
+      "package.json": JSON.stringify({ devDependencies: { tailwindcss: "^4.1.0", tw: "npm:tailwindcss@^3.4.0" }, optionalDependencies: { jest: "^29.7.0" }, pnpm: { overrides: { tailwindcss: "3.4.17", "@jest/core": "29.7.1", "tailwindcss@3": "3.4.17" } }, resolutions: { "**/alchemy": "1.9.0" } }),
+      "packages/ui/package.json": JSON.stringify({ peerDependencies: { tailwindcss: "^3", alchemy: "^1 || ^2", vitest: "*", jest: "*" }, peerDependenciesMeta: { jest: { optional: true } } }),
+      "packages/kit/package.json": JSON.stringify({ peerDependencies: { tailwindcss: "^3 || ^4" } }),
+    })), [
+      "package.json depends on jest: Vitest runs the tests",
+      "package.json depends on tw (tailwindcss) npm:tailwindcss@^3.4.0: the stack uses version 4",
+      "package.json pnpm.overrides tailwindcss 3.4.17: the stack uses version 4",
+      "package.json resolutions **/alchemy 1.9.0: the stack uses version 2",
+      "packages/ui/package.json asks for tailwindcss ^3 as a peer: the stack uses version 4",
+      "pnpm-workspace.yaml overrides alchemy 0.40.0: the stack uses version 2",
+    ], "an optional dependency, an alias, a peer and an override that forces every copy are read; a peer that also allows the stack's version, an override of one parent's copy or one version, and one of a package the stack does not name are not");
+    assert.deepEqual(stackProblems(scratch({ "package.json": JSON.stringify({
+      scripts: { pages: "wrangler pages deploy dist", ship: "wrangler versions upload && wrangler versions deploy", sst: "sst deploy --stage prod", cdk: "cdk deploy", vercel: "vercel deploy --prod", prod: "vercel --yes --prod", tofu: "tofu apply", infra: "terraform -chdir=infra apply", pulumi: "pulumi --cwd infra up",
+        dev: "wrangler pages dev", upload: "wrangler versions upload", plan: "pulumi preview", local: "sst dev", synth: "cdk synth", deploy: "alchemy deploy", check: "spec check" },
+      devDependencies: { sst: "^3", "aws-cdk-lib": "^2", vercel: "^39", "netlify-cli": "^17", jasmine: "^5", karma: "^6", tap: "^21", uvu: "^0.5", lage: "^2", wireit: "^0.14", "@microsoft/rush": "^5", "@vercel/analytics": "^1", "jasmine-core": "^5" },
+    }) })), [
+      "package.json depends on sst: Alchemy deploys", "package.json depends on aws-cdk-lib: Alchemy deploys", "package.json depends on vercel: Alchemy deploys", "package.json depends on netlify-cli: Alchemy deploys",
+      "package.json depends on jasmine: Vitest runs the tests", "package.json depends on karma: Vitest runs the tests", "package.json depends on tap: Vitest runs the tests", "package.json depends on uvu: Vitest runs the tests",
+      "package.json depends on lage: Turborepo runs the tasks", "package.json depends on wireit: Turborepo runs the tasks", "package.json depends on @microsoft/rush: Turborepo runs the tasks",
+      ...["pages", "ship", "sst", "cdk", "vercel", "prod", "tofu", "infra", "pulumi"].map((name) => `package.json script ${name} deploys without Alchemy`),
+    ], "doctor names the other common deploy tools, test runners and task runners, and not the commands that only run or plan locally");
+    assert.deepEqual(stackProblems(scratch({ "package.json": JSON.stringify({ scripts: {
+      deploy: "alchemy deploy", clean: "rm -rf dist .turbo .vercel .terraform", purge: "rimraf .vercel && rimraf dist", lint: "eslint . --ignore-pattern .vercel", seed: "node seed.js tofu milk",
+      ship: "pnpm build && npx vercel@latest --prod", infra: "cd infra && tofu apply", preview: "VERCEL_ORG_ID=x vercel", plan: "terraform plan" } }) })),
+    ["ship", "infra", "preview", "plan"].map((name) => `package.json script ${name} deploys without Alchemy`), "a script that deletes or ignores the .vercel or .terraform directory, or says the word tofu, deploys nothing; one that runs Vercel, OpenTofu or Terraform as a command does");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": "catalog:\n  tw: npm:tailwindcss@^3.4.0\n  testrunner: npm:jest@^29\n",
+      "package.json": JSON.stringify({ devDependencies: { tw: "catalog:", testrunner: "catalog:" } }),
+    })), ["package.json depends on testrunner (jest): Vitest runs the tests", "package.json depends on tw (tailwindcss) npm:tailwindcss@^3.4.0: the stack uses version 4"], "an npm: alias the catalog gives a dependency is read as the package it names");
+    const claudeLinks = (claude: string) => {
+      const root = scratch({ ".agents/skills/x/SKILL.md": "x\n", "AGENTS.md": "the procedure\n", "CLAUDE.md": claude, ...Object.fromEntries(harnessSkillPaths.map((alias) => [`${alias}/.keep`, ""])) });
+      return checkSkillLinks(root);
+    };
+    assert.deepEqual([claudeLinks("My notes\n").status, claudeLinks("My notes\n").detail, claudeLinks("My notes\n\n@AGENTS.md\n").status, claudeLinks("the procedure\n").status],
+      ["warn", "CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run `pnpm exec vibestack init`, which adds the line @AGENTS.md to it", "ok", "ok"], "doctor names a CLAUDE.md that never brings Claude Code AGENTS.md");
+    assert.deepEqual(["# Notes\n\nFollow the instructions in @AGENTS.md.\n", "See @AGENTS.md for the procedure and @README.md for the overview.\n", "# Team\n\n- @AGENTS.md\n", "Write `@AGENTS.md` to import it.\n", "```\n@AGENTS.md\n```\n", "Mail me@AGENTS.md\n"].map((claude) => claudeLinks(claude).status),
+      ["ok", "ok", "ok", "warn", "warn", "warn"], "Claude Code reads an import of AGENTS.md in a sentence or a list item, and not one in code or inside a word");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
@@ -7124,6 +7186,71 @@ function eachCheck() {
       assert.throws(() => init(root), /repair.*markers/);
       assert.equal(fs.readFileSync(agents, "utf8"), invalid);
     }
+
+    const procedure = read("AGENTS.md");
+    const headingCount = (text: string) => text.split("\n").filter((line) => line === "# Operating procedure for agents").length;
+    for (const unmarked of [procedure.replace("## Tests", "## Tests\n\nOur own note."), `# AGENTS.md\n\n${procedure.split("\n").slice(1).join("\n").replace("## Hard rules", "## Our rules")}`]) {
+      const copied = scratch({ "AGENTS.md": unmarked, "package.json": "{}" });
+      const notes: string[] = [];
+      init(copied, (message) => notes.push(message));
+      assert.deepEqual([read("AGENTS.md", copied), headingCount(read("AGENTS.md", copied))], [unmarked, headingCount(unmarked)], "an AGENTS.md that holds the procedure without markers gets no second copy");
+      assert.ok(notes.some((note) => note.includes("put <!-- vibestack:start --> before them and <!-- vibestack:end --> after them")), notes.join("\n"));
+    }
+
+    const linked = scratch({ "CLAUDE.md": "# Project notes\n\nUse pnpm.\n", "package.json": "{}" });
+    fs.symlinkSync("CLAUDE.md", path.join(linked, "AGENTS.md"));
+    init(linked);
+    const linkedText = read("CLAUDE.md", linked);
+    assert.deepEqual([fs.lstatSync(path.join(linked, "AGENTS.md")).isSymbolicLink(), linkedText.split("Project notes").length, linkedText.split("<!-- vibestack:start -->").length, /^@(?:\.\/)?AGENTS\.md$/m.test(linkedText)], [true, 2, 2, false],
+      "an AGENTS.md linked to CLAUDE.md stays a link: the procedure goes into the file it names, which does not import itself");
+    assert.deepEqual(init(linked), []);
+    const outsider = scratch({ "notes.md": "shared\n" });
+    const linkedOut = scratch({ "package.json": "{}" });
+    fs.symlinkSync(path.join(outsider, "notes.md"), path.join(linkedOut, "AGENTS.md"));
+    const outNotes: string[] = [];
+    init(linkedOut, (message) => outNotes.push(message));
+    assert.deepEqual([read("notes.md", outsider), fs.lstatSync(path.join(linkedOut, "AGENTS.md")).isSymbolicLink()], ["shared\n", true], "nor is a file outside the project written through a link");
+    assert.ok(outNotes.some((note) => /AGENTS\.md links to .*outside the project/.test(note)), outNotes.join("\n"));
+
+    const ownClaude = scratch({ "CLAUDE.md": "# Team rules\n\nAlways run make lint.\n", "package.json": "{}" });
+    spawnSync("git", ["init", "-q"], { cwd: ownClaude });
+    init(ownClaude);
+    assert.deepEqual([read("CLAUDE.md", ownClaude), spawnSync("git", ["check-ignore", "-q", "CLAUDE.md"], { cwd: ownClaude }).status], ["# Team rules\n\nAlways run make lint.\n\n@AGENTS.md\n", 1], "the project's own CLAUDE.md stays in git");
+    assert.ok(!ignoreLines(ownClaude).includes("/CLAUDE.md"));
+    for (const own of [() => "mine\n\n@./AGENTS.md\n", (copy: string) => read("AGENTS.md", copy)]) {
+      const copy = scratch({ "package.json": "{}" });
+      init(copy);
+      const content = own(copy);
+      fs.rmSync(path.join(copy, "CLAUDE.md"));
+      fs.writeFileSync(path.join(copy, "CLAUDE.md"), content);
+      init(copy);
+      assert.equal(read("CLAUDE.md", copy), content, "a CLAUDE.md that imports AGENTS.md as ./AGENTS.md, or is a copy of it, already brings it to Claude Code");
+      assert.equal(checkSkillLinks(copy).status, "ok");
+    }
+
+    const template = read("template/.gitignore");
+    const lacking = scratch({ ".gitignore": template.split("\n").filter((line) => line !== ".env").join("\n"), "package.json": "{}" });
+    init(lacking);
+    const entries = read(".gitignore", lacking).split("\n").filter((line) => line && !line.startsWith("#"));
+    assert.deepEqual(entries.filter((line, i) => entries.indexOf(line) !== i), ["!.env.example"], "a .gitignore that lacks one entry gains that one, and the exception after it");
+    assert.match(read(".gitignore", lacking), /# vibestack:start\n\.env\n!\.env\.example\n# vibestack:end\n$/);
+    assert.deepEqual(init(lacking), []);
+    fs.writeFileSync(path.join(lacking, ".gitignore"), read(".gitignore", lacking).replace("# vibestack:start\n.env\n", `# vibestack:start\n${GITIGNORE_ENTRIES.join("\n")}\n.env\n`).replace(/\n!\.env\.example\n# vibestack:end/, "\n# vibestack:end"));
+    init(lacking);
+    assert.match(read(".gitignore", lacking), /# vibestack:start\n\.env\n!\.env\.example\n# vibestack:end\n$/, "a block an older release wrote in full keeps only what the rest of the file lacks");
+    for (const inline of ["# Notes\n\nFollow the instructions in @AGENTS.md.\n", "See @AGENTS.md for the procedure and @README.md for the overview.\n", "# Team\n\n- @AGENTS.md\n"]) {
+      const copy = scratch({ "package.json": "{}" });
+      init(copy);
+      fs.rmSync(path.join(copy, "CLAUDE.md"));
+      fs.writeFileSync(path.join(copy, "CLAUDE.md"), inline);
+      init(copy);
+      assert.deepEqual([read("CLAUDE.md", copy), checkSkillLinks(copy).status], [inline, "ok"], "a CLAUDE.md that imports AGENTS.md in a sentence or a list item gains no second import");
+    }
+    const ownClaudeDir = scratch({ "package.json": "{}", ".claude/settings.json": '{"permissions":{"allow":["Bash(make lint)"]}}\n', ".claude/commands/deploy.md": "Deploy\n", ".claude/CLAUDE.md": "# Team rules\n" });
+    spawnSync("git", ["init", "-q"], { cwd: ownClaudeDir });
+    init(ownClaudeDir);
+    assert.deepEqual([".claude/settings.json", ".claude/commands/deploy.md", ".claude/CLAUDE.md", ".claude/settings.local.json", ".claude/skills", ".claude/worktrees/fix/README.md"].map((file) => spawnSync("git", ["check-ignore", "-q", file], { cwd: ownClaudeDir }).status),
+      [1, 1, 1, 0, 0, 0], "the project's own Claude Code settings, commands and instructions stay in git; the skills link, the local settings and Claude Code's worktrees do not");
   });
 
   test("init sets a package up for a VibeLang shell: compiler and test runner configuration, scripts, the pinned toolchain with one Effect; what the package already has is kept, and a second run adds nothing", () => {
@@ -7190,6 +7317,9 @@ function eachCheck() {
     assert.equal(json(customInstall, "package.json").scripts["pnpm:devPreinstall"], "my-preinstall");
     assert.equal(json(customInstall, "package.json").scripts.postinstall, "vibestack link");
     assert.deepEqual(init(customInstall), []);
+    const binScripts = scratch({ "package.json": JSON.stringify({ scripts: { check: "node node_modules/vibestack/bin/spec.js check", gen: "tsx ../vibestack/packages/vibestack/src/spec.ts gen", accept: "spec.cmd accept" } }) });
+    init(binScripts);
+    assert.deepEqual(Object.keys(json(binScripts, "package.json").scripts).filter((name) => name.startsWith("spec:")), [], "a script that runs Vibestack through its bin or source file is Vibestack's, and gains no spec: twin");
     const workspace = scratch({
       "package.json": read("template/package.json"),
       "pnpm-workspace.yaml": read("template/pnpm-workspace.yaml"),
@@ -7206,6 +7336,9 @@ function eachCheck() {
       assert.equal(read(file, workspace), read(file));
     }
     assert.deepEqual(init(workspace), []);
+    const openapi = scratch({ "package.json": JSON.stringify({ scripts: { check: "openapi-spec-validator api.yaml", gen: "node scripts/respect-codegen.js", new: "plop", accept: "tsc && vibestack accept", studio: "./node_modules/.bin/spec studio --open" } }) });
+    init(openapi);
+    assert.deepEqual(Object.keys(json(openapi, "package.json").scripts).filter((name) => name.startsWith("spec:")).sort(), ["spec:check", "spec:gen", "spec:new"], "a script that only mentions a spec still gets the namespaced command beside it; one that runs the command does not");
   });
 
   test("a rebuilt packaged command can generate a project from the repository root", async () => {
@@ -7916,6 +8049,23 @@ await win.close();
     const own = scratch({ ".claude/settings.json": "{}\n" });
     assert.ok(!init(own).includes(".claude/settings.json"));
     assert.equal(read(".claude/settings.json", own), "{}\n");
+    const { linkProjectAgents, toolGuardStatus } = await import("../packages/vibestack/src/skill-links.ts");
+    const settings = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".claude/settings.json": '{"permissions":{"allow":["Bash(ls)"]}}\n', ".agents/claude-settings.json": "{}\n" });
+    spawnSync("git", ["init", "-q"], { cwd: settings });
+    const unguarded = toolGuardStatus(settings);
+    assert.deepEqual([unguarded?.ok, unguarded?.detail], [false, "not in .claude/settings.json or .claude/settings.local.json, so Claude Code runs each tool call unguarded: run `pnpm exec vibestack link`"], "doctor says when Claude Code reads no guard");
+    const told: string[] = [];
+    assert.ok(linkProjectAgents(settings, (message) => told.push(message)).includes(".claude/settings.local.json"));
+    const matcher = json(settings, ".claude/settings.local.json").hooks.PreToolUse[0].matcher as string;
+    assert.deepEqual([read(".claude/settings.json", settings), matcher, toolGuardStatus(settings)?.ok], ['{"permissions":{"allow":["Bash(ls)"]}}\n', hooks.PreToolUse[0].matcher, true], "beside a project's own .claude/settings.json the hooks go in the local settings Claude Code merges over it");
+    assert.deepEqual(["Monitor", "PowerShell", "Bash", "Read"].map((tool) => new RegExp(`^(?:${matcher})$`).test(tool)), [true, true, true, false], "every tool that runs a shell command passes the guard, as Claude Code's Monitor does");
+    assert.match(told.join("\n"), /hooks are in \.claude\/settings\.local\.json .*replace it with a link to \.agents\/claude-settings\.json/);
+    assert.deepEqual(linkProjectAgents(settings), []);
+    fs.rmSync(path.join(settings, ".claude/settings.json"));
+    linkProjectAgents(settings);
+    assert.deepEqual([fs.realpathSync(path.join(settings, ".claude/settings.json")), fs.existsSync(path.join(settings, ".claude/settings.local.json"))], [path.join(fs.realpathSync(settings), ".agents/claude-settings.json"), true]);
+    init(settings);
+    assert.deepEqual([fs.existsSync(path.join(settings, ".claude/settings.local.json")), toolGuardStatus(settings)?.ok], [false, true], "once the link carries the hooks, the local settings lose them");
   });
 
   test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {
@@ -8862,6 +9012,43 @@ await win.close();
     const versionUpgrade = await runCli(cli, catalogWs, "upgrade", "0.2.0", "--dry-run");
     assert.equal(versionUpgrade.status, 0, versionUpgrade.stdout + versionUpgrade.stderr);
     assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
+    const memberSpec = /apps\/web\/package\.json devDependencies\.vibestack -> file:(\S+)/.exec(localUpgrade.stdout)?.[1];
+    assert.ok(memberSpec && fs.existsSync(path.join(catalogWs, "apps/web", memberSpec.replace(/,$/, ""), "package.json")), `a workspace package's file: path is read from its own directory: ${memberSpec}`);
+    for (const [workspace, bumped] of [
+      ["packages:\n  - apps/*\n\ncatalogs:\n  default:\n    vibestack: ^0.2.0\n  legacy:\n    vibestack: ^0.1.0\n", /bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m],
+      ["packages:\n  - apps/*\n\ncatalog:\n  vite: ^7.0.0\n", /bumped: pnpm-workspace\.yaml catalog\.vibestack -> \^0\.3\.0$/m],
+    ] as const) {
+      fs.writeFileSync(path.join(catalogWs, "pnpm-workspace.yaml"), workspace);
+      const caught = await runCli(cli, catalogWs, "upgrade", "^0.3.0", "--dry-run");
+      assert.equal(caught.status, 0, caught.stdout + caught.stderr);
+      assert.match(caught.stdout, bumped, "the default catalog is bumped when it is written as catalogs.default, and gains vibestack when a package takes it from there and it lacks it");
+    }
+    fs.writeFileSync(path.join(catalogWs, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n\ncatalog:\n  vibestack: ^0.2.0\n");
+    const quietPnpm = scratch({ pnpm: "#!/bin/sh\nexit 0\n" });
+    fs.chmodSync(path.join(quietPnpm, "pnpm"), 0o755);
+    for (const [workspace, upgraded] of [
+      ["catalogs:\n  default:\n    vibestack: ^0.2.0\n  legacy:\n    vibestack: ^0.1.0\n", "catalogs:\n  default:\n    vibestack: ^0.3.0\n  legacy:\n    vibestack: ^0.1.0\n"],
+      ["catalogs:\n  default:\n    react: ^19.0.0\n  legacy:\n    vibestack: ^0.1.0\n", "catalogs:\n  default:\n    react: ^19.0.0\n    vibestack: ^0.3.0\n  legacy:\n    vibestack: ^0.1.0\n"],
+    ] as const) {
+      const defaults = scratch({ "package.json": JSON.stringify({ name: "defaults", private: true, type: "module", devDependencies: { vibestack: "catalog:default" } }), "pnpm-workspace.yaml": workspace, "vibestack.json": '{"mode":"typescript"}\n' });
+      fs.mkdirSync(path.join(defaults, "node_modules"));
+      fs.symlinkSync(path.join(project, "packages/vibestack"), path.join(defaults, "node_modules/vibestack"), "dir");
+      const written = await exec(process.execPath, [cli, "upgrade", "^0.3.0"], defaults, { ...process.env, PATH: [quietPnpm, path.dirname(process.execPath)].join(path.delimiter) });
+      assert.match(written.stdout, /^ {2}bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m, written.stdout + written.stderr);
+      assert.deepEqual([read("pnpm-workspace.yaml", defaults), JSON.parse(read("package.json", defaults)).devDependencies.vibestack], [upgraded, "catalog:default"], "only the default catalog moves, and a missing entry joins the default catalog where it is written");
+    }
+    for (const [workspace, upgraded, note] of [
+      ["catalogs:\n  default: {vibestack: ^0.2.0, react: \"^19.0.0\"}\n  legacy: {vibestack: ^0.1.0}\n", "catalogs:\n  default:\n    vibestack: ^0.3.0\n    react: \"^19.0.0\"\n  legacy: {vibestack: ^0.1.0}\n", /^ {2}bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m],
+      ["catalog: {}\n", "catalog:\n  vibestack: ^0.3.0\n", /^ {2}bumped: pnpm-workspace\.yaml catalog\.vibestack -> \^0\.3\.0$/m],
+      ["catalog: {\n  vibestack: ^0.2.0\n}\n", "catalog: {\n  vibestack: ^0.2.0\n}\n", /^note: pnpm-workspace\.yaml writes its default catalog in braces across lines or nested in catalogs, which an upgrade cannot edit, so it was left as it is: write it as a block of indented lines, or set vibestack: \^0\.3\.0 in it$/m],
+    ] as const) {
+      const flow = scratch({ "package.json": JSON.stringify({ name: "flow", private: true, type: "module", devDependencies: { vibestack: "catalog:" } }), "pnpm-workspace.yaml": workspace, "vibestack.json": '{"mode":"typescript"}\n' });
+      fs.mkdirSync(path.join(flow, "node_modules"));
+      fs.symlinkSync(path.join(project, "packages/vibestack"), path.join(flow, "node_modules/vibestack"), "dir");
+      const written = await exec(process.execPath, [cli, "upgrade", "^0.3.0"], flow, { ...process.env, PATH: [quietPnpm, path.dirname(process.execPath)].join(path.delimiter) });
+      assert.match(written.stdout + written.stderr, note, written.stdout + written.stderr);
+      assert.deepEqual([read("pnpm-workspace.yaml", flow), JSON.parse(read("package.json", flow)).devDependencies.vibestack], [upgraded, "catalog:"], "a default catalog written in braces on one line becomes a block of indented lines the upgrade edits, never a second default catalog; one across lines is left with a note");
+    }
 
     const v032Workspace = read("selftest/fixtures/v0.3.2-pnpm-workspace.yaml");
     const v032Package = (vibestack: string) => JSON.stringify({ name: "made-at-0.3.2", private: true, type: "module", devDependencies: { effect: "catalog:", vibelang: "catalog:", "vibelang-vite": "catalog:", vibestack } }, null, 2) + "\n";

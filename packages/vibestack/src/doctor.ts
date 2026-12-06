@@ -3,10 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolveChromiumPath } from "./chromium.ts";
-import { detectOwnerLang, loadConfig, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
+import { detectOwnerLang, loadConfig, parsePnpmWorkspacePackages, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
-import { GENERATED_AGENT_DIRECTORIES, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
+import { claudeMdReads, GENERATED_AGENT_DIRECTORIES, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
 import { readDafnyVersionFast, resolveSolver } from "./toolchain.ts";
 import { fileDigest } from "./util.ts";
 import { formatBytes, staleWorktrees } from "./worktrees.ts";
@@ -223,24 +223,54 @@ export async function installQuintEvaluator(
   }
 }
 
-/** Another package manager's lock file, or a `packageManager` that is not pnpm, at the project's root: the stack has one package manager. */
+const OTHER_LOCKS = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lock", "bun.lockb"];
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const readOptional = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
+
+/**
+ * What says the project has a package manager other than pnpm: another's lock file at the root or in a workspace package,
+ * a `packageManager` or `devEngines.packageManager` that names another or pnpm without its version, or workspaces listed
+ * in package.json, which pnpm does not read.
+ */
 export function otherPackageManager(root: string): string | undefined {
-  const lock = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lock", "bun.lockb"].find((file) => fs.existsSync(path.join(root, file)));
-  if (lock) return `${lock} is another package manager's lock file: the stack uses pnpm alone; delete it and run pnpm install`;
-  let manager: unknown;
-  try { manager = (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { packageManager?: unknown }).packageManager; } catch { return undefined; }
-  return typeof manager === "string" && !manager.startsWith("pnpm@") ? `package.json names ${manager} as its packageManager: the stack uses pnpm alone` : undefined;
+  const workspace = readOptional(path.join(root, "pnpm-workspace.yaml"));
+  const packages = workspace === undefined ? undefined : parsePnpmWorkspacePackages(workspace);
+  const problems = [".", ...(packages ? workspaceMemberDirs(root) : [])].flatMap((dir) => OTHER_LOCKS.filter((lock) => fs.existsSync(path.join(root, dir, lock)))
+    .map((lock) => `${path.posix.join(dir, lock)} is another package manager's lock file: the stack uses pnpm alone; delete it and run pnpm install`));
+  let manifest: unknown;
+  try { manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")); } catch { manifest = undefined; }
+  if (isRecord(manifest)) {
+    const manager = manifest.packageManager;
+    const [, name, version] = typeof manager === "string" ? /^([^@]*)(?:@(.*))?$/.exec(manager) ?? [] : [];
+    if (typeof manager === "string" && name !== "pnpm") problems.push(`package.json names ${manager} as its packageManager: the stack uses pnpm alone`);
+    else if (typeof manager === "string" && !version) problems.push("package.json names pnpm without a version as its packageManager, which pnpm refuses to run: write pnpm@<version>, as pnpm@10.24.0");
+    const engines = isRecord(manifest.devEngines) ? manifest.devEngines.packageManager : undefined;
+    const named = (Array.isArray(engines) ? engines : [engines]).flatMap((entry) => isRecord(entry) && typeof entry.name === "string" ? [entry.name] : []);
+    if (named.length && !named.includes("pnpm")) problems.push(`package.json devEngines names ${named.join(", ")} as its packageManager: the stack uses pnpm alone; name pnpm there`);
+    const listed = Array.isArray(manifest.workspaces) ? manifest.workspaces : isRecord(manifest.workspaces) && Array.isArray(manifest.workspaces.packages) ? manifest.workspaces.packages : [];
+    if (listed.length && packages === undefined) problems.push("package.json lists workspaces, which pnpm does not read: move them to pnpm-workspace.yaml packages:");
+  }
+  return problems.length ? problems.join("; ") : undefined;
 }
 
 /** Dependencies that replace a part of the stack, and what does that job in it. */
 const REPLACED = [
-  { name: /^(?:nx|lerna|@nx\/.+|@nrwl\/.+)$/, by: "Turborepo runs the tasks" },
-  { name: /^(?:jest|mocha|ava|@jest\/.+)$/, by: "Vitest runs the tests" },
-  { name: /^(?:@pulumi\/.+|cdktf|@cdktf\/.+|serverless)$/, by: "Alchemy deploys" },
+  { name: /^(?:nx|lerna|lage|wireit|@microsoft\/rush|@nx\/.+|@nrwl\/.+)$/, by: "Turborepo runs the tasks" },
+  { name: /^(?:jest|mocha|ava|jasmine|karma|tap|uvu|@jest\/.+)$/, by: "Vitest runs the tests" },
+  { name: /^(?:@pulumi\/.+|cdktf|@cdktf\/.+|serverless|sst|aws-cdk|aws-cdk-lib|vercel|netlify-cli)$/, by: "Alchemy deploys" },
   { name: /^@cloudflare\/vite-plugin$/, by: "Alchemy runs Workers locally" },
 ];
+/** Where a script runs a command: at its start, after `&&`, `;`, `|`, `(` or `--`, or through a runner, past any `NAME=value` it sets. */
+const COMMAND_AT = String.raw`(?:^|[;&|(]|\s--|\b(?:npx|pnpx|bunx|dlx|exec|yarn|pnpm)(?=\s))\s*(?:[A-Za-z_]\w*=\S*\s+)*`;
+/** A script that deploys with another tool than Alchemy; Terraform, OpenTofu and Vercel count only as a command, not as a word or a `.vercel` path in another one. */
+const OTHER_DEPLOY = new RegExp(String.raw`\bwrangler\s+(?:(?:pages|versions)\s+)?(?:deploy|publish)\b|${COMMAND_AT}(?:terraform|tofu)\s|\bpulumi(?:\s+-\S+(?:\s+[^-\s]\S*)?)*?\s+(?:up|destroy)\b|\b(?:sst|cdk|cdktf|netlify|serverless|sls)\s+deploy\b|${COMMAND_AT}vercel(?:@\S+)?(?:\s+deploy\b|(?:\s+-\S+)*\s+--prod\b|\s*(?:$|&&|;|\|))`);
 /** The lowest major version of the stack's parts that a project may depend on. */
 const MAJORS: Record<string, number> = { tailwindcss: 4, alchemy: 2 };
+
+/** One `key: value` line of a block in pnpm-workspace.yaml, the key and the value unquoted. */
+const YAML_ENTRY = /^\s*["']?([^"'\s:]+(?:\/[^"'\s:]+)?)["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^"'\s]*))\s*$/;
 
 /** The versions pnpm-workspace.yaml's catalogs give each dependency: "" for the default (`catalog:` or `catalogs.default`), a name for each other of `catalogs:`. */
 function catalogs(workspace: string): Map<string, Map<string, string>> {
@@ -250,7 +280,7 @@ function catalogs(workspace: string): Map<string, Map<string, string>> {
     const line = raw.replace(/\s+#.*$/, "");
     if (!line.trim() || line.trimStart().startsWith("#")) continue;
     const indent = line.length - line.trimStart().length;
-    const entry = /^\s*["']?([^"'\s:]+(?:\/[^"'\s:]+)?)["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^"'\s]*))\s*$/.exec(line);
+    const entry = YAML_ENTRY.exec(line);
     const value = entry && (entry[2] ?? entry[3] ?? entry[4]);
     if (indent === 0) {
       block = line.startsWith("catalog:") ? "catalog" : line.startsWith("catalogs:") ? "catalogs" : undefined;
@@ -259,6 +289,21 @@ function catalogs(workspace: string): Map<string, Map<string, string>> {
     }
     if (block === "catalogs" && entry && !value) { depth = indent; const name = entry[1] === "default" ? "" : entry[1]!; current = found.get(name) ?? new Map(); found.set(name, current); continue; }
     if (current && entry && value && (block === "catalog" || indent > depth)) current.set(entry[1]!, value);
+  }
+  return found;
+}
+
+/** The entries of pnpm-workspace.yaml's top-level `overrides:` block. */
+function workspaceOverrides(workspace: string): [string, string][] {
+  const found: [string, string][] = [];
+  let inside = false;
+  for (const raw of workspace.split(/\r?\n/)) {
+    const line = raw.replace(/\s+#.*$/, "");
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    if (!/^\s/.test(line)) { inside = /^overrides:\s*$/.test(line); continue; }
+    const entry = inside ? YAML_ENTRY.exec(line) : undefined;
+    const value = entry && (entry[2] ?? entry[3] ?? entry[4]);
+    if (entry && value) found.push([entry[1]!, value]);
   }
   return found;
 }
@@ -281,26 +326,55 @@ export function highestMajor(range: string): number | undefined {
   return Number.isFinite(highest) ? highest : undefined;
 }
 
-/** What in the project's package.json files replaces a part of the stack, or depends on an older major version of one. */
+type Manifest = Partial<Record<"dependencies" | "devDependencies" | "optionalDependencies" | "peerDependencies" | "resolutions" | "scripts", Record<string, string>>> & {
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+  pnpm?: { overrides?: Record<string, string> };
+};
+
+/**
+ * What in the project's package.json files replaces a part of the stack, or depends on an older major version of one:
+ * a dependency, an optional one or one under an `npm:` alias; a peer, which the project must bring at that version; and
+ * an override at the root that forces every copy of the package to a version, in package.json or pnpm-workspace.yaml.
+ */
 export function stackProblems(root: string): string[] {
-  const workspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml")) ? fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8") : "";
+  const workspace = readOptional(path.join(root, "pnpm-workspace.yaml")) ?? "";
   const catalog = catalogs(workspace);
+  const versionOf = (name: string, range: string) => {
+    const named = /^catalog:(.*)$/.exec(range)?.[1];
+    return named === undefined ? range : catalog.get(named === "default" ? "" : named)?.get(name);
+  };
+  const tooOld = (real: string, version: string | undefined) => {
+    const major = version === undefined ? undefined : highestMajor(version);
+    return real in MAJORS && major !== undefined && major < MAJORS[real]!;
+  };
+  const realName = (name: string, range: string) => /^npm:((?:@[^/]+\/)?[^@]+)@/.exec(range)?.[1] ?? name;
+  const shown = (name: string, real: string) => real === name ? name : `${name} (${real})`;
+  const overrideName = (key: string) => /^(?:\*\*\/)*((?:@[^/@>]+\/)?[^@>/]+)$/.exec(key)?.[1];
+  const forced = (where: string, entries: [string, string][]) => entries.flatMap(([key, value]) => {
+    const name = overrideName(key);
+    const version = name === undefined ? undefined : versionOf(name, value);
+    const real = name === undefined || version === undefined ? undefined : realName(name, version);
+    return real !== undefined && tooOld(real, version) ? [`${where} ${key} ${version}: the stack uses version ${MAJORS[real]}`] : [];
+  });
   const manifests = ["package.json", ...workspaceMemberDirs(root).map((dir) => path.join(dir, "package.json"))];
   return [...new Set(manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
-    let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
-    try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as typeof manifest; } catch { return []; }
-    const dependencies = [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {})];
+    let manifest: Manifest;
+    try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as Manifest; } catch { return []; }
+    const dependencies = [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {}), ...Object.entries(manifest.optionalDependencies ?? {})]
+      .map(([name, range]) => { const version = versionOf(name, range); return [name, realName(name, version ?? range), version] as const; });
+    const peers = Object.entries(manifest.peerDependencies ?? {}).filter(([name]) => !manifest.peerDependenciesMeta?.[name]?.optional);
     return [
-      ...[...new Set(dependencies.map(([name]) => name))].flatMap((name) => REPLACED.filter((part) => part.name.test(name)).map(({ by }) => `${file} depends on ${name}: ${by}`)),
-      ...dependencies.flatMap(([name, range]) => {
-        const named = /^catalog:(.*)$/.exec(range)?.[1];
-        const version = named === undefined ? range : catalog.get(named === "default" ? "" : named)?.get(name);
-        const major = version === undefined ? undefined : highestMajor(version);
-        return name in MAJORS && major !== undefined && major < MAJORS[name]! ? [`${file} depends on ${name} ${version}: the stack uses version ${MAJORS[name]}`] : [];
+      ...[...new Map(dependencies.map(([name, real]) => [name, real])).entries()].flatMap(([name, real]) => REPLACED.filter((part) => part.name.test(real)).map(({ by }) => `${file} depends on ${shown(name, real)}: ${by}`)),
+      ...dependencies.flatMap(([name, real, version]) => tooOld(real, version) ? [`${file} depends on ${shown(name, real)} ${version}: the stack uses version ${MAJORS[real]}`] : []),
+      ...peers.flatMap(([name, range]) => {
+        const version = versionOf(name, range);
+        const real = version === undefined ? name : realName(name, version);
+        return tooOld(real, version) ? [`${file} asks for ${shown(name, real)} ${version} as a peer: the stack uses version ${MAJORS[real]}`] : [];
       }),
-      ...Object.entries(manifest.scripts ?? {}).filter(([, script]) => /\bwrangler\s+(?:deploy|publish)\b|\bterraform\s/.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
+      ...(file === "package.json" ? [...forced("package.json pnpm.overrides", Object.entries(manifest.pnpm?.overrides ?? {})), ...forced("package.json resolutions", Object.entries(manifest.resolutions ?? {}))] : []),
+      ...Object.entries(manifest.scripts ?? {}).filter(([, script]) => OTHER_DEPLOY.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
     ];
-  }))];
+  }).concat(forced("pnpm-workspace.yaml overrides", workspaceOverrides(workspace))))];
 }
 
 /** Whether the project builds on the whole stack: `vibelang` mode, where a `typescript` or `specs-only` project brings its own runner and tools. */
@@ -425,7 +499,7 @@ async function checkChromium(root: string, install: boolean): Promise<DoctorChec
   return { name: "chromium", status: "warn", detail: `Chromium not installed (optional unless running browser tests/explore; run \`${vibestackCommand("doctor --install")}\`)` };
 }
 
-function checkSkillLinks(root: string): DoctorCheck {
+export function checkSkillLinks(root: string): DoctorCheck {
   const canonical = path.join(root, ".agents/skills");
   if (!fs.existsSync(canonical)) {
     return { name: "skills", status: "warn", detail: `.agents/skills not present (run \`${vibestackCommand("init")}\`)` };
@@ -435,12 +509,16 @@ function checkSkillLinks(root: string): DoctorCheck {
     const dest = path.join(root, agent, "skills");
     if (!fs.lstatSync(dest, { throwIfNoEntry: false })) missing.push(`${agent}/skills`);
   }
-  const claudeMd = path.join(root, "CLAUDE.md");
-  if (fs.existsSync(path.join(root, "AGENTS.md")) && !fs.lstatSync(claudeMd, { throwIfNoEntry: false })) {
-    missing.push("CLAUDE.md");
-  }
+  const claude = fs.existsSync(path.join(root, "AGENTS.md")) ? claudeMdReads(root) : "reads";
+  if (claude === "absent") missing.push("CLAUDE.md");
   if (missing.length) {
     return { name: "skills", status: "warn", detail: `missing links: ${missing.join(", ")} (run \`${vibestackCommand("link")}\`)` };
+  }
+  if (claude === "own") {
+    return { name: "skills", status: "warn", detail: `CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run \`${vibestackCommand("init")}\`, which adds the line @AGENTS.md to it` };
+  }
+  if (claude === "elsewhere") {
+    return { name: "skills", status: "warn", detail: "CLAUDE.md links to another file than AGENTS.md, so Claude Code never reads AGENTS.md: point the link at AGENTS.md, or add the line @AGENTS.md to the file it names" };
   }
   return { name: "skills", status: "ok", detail: `all ${GENERATED_AGENT_DIRECTORIES.length} agent skill links present` };
 }
@@ -552,6 +630,11 @@ async function checkWorktrees(root: string): Promise<DoctorCheck | undefined> {
 function checkWorktreeHook(root: string): DoctorCheck | undefined {
   const hook = worktreeHookStatus(root);
   return hook && { name: "worktree hook", status: hook.ok ? "ok" : "warn", detail: hook.detail };
+}
+
+function checkToolGuard(root: string): DoctorCheck | undefined {
+  const guard = toolGuardStatus(root);
+  return guard && { name: "tool guard", status: guard.ok ? "ok" : "warn", detail: guard.detail };
 }
 
 interface ActiveTargetContext {
@@ -887,6 +970,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
 
   const alchemyCheck = checkAlchemy(root);
   const hookCheck = checkWorktreeHook(root);
+  const guardCheck = checkToolGuard(root);
   const checks: DoctorCheck[] = [
     nodeCheck,
     pnpmCheck,
@@ -902,6 +986,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     ...(alchemyCheck ? [alchemyCheck] : []),
     ...(worktreesCheck ? [worktreesCheck] : []),
     ...(hookCheck ? [hookCheck] : []),
+    ...(guardCheck ? [guardCheck] : []),
   ];
   return { ok: checks.every((c) => c.status !== "fail"), checks };
 }
