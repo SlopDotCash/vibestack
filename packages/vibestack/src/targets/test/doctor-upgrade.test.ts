@@ -13,15 +13,9 @@ import {
   allIgnoreDirs,
   allTargets,
   getTarget,
-  kotlinTarget,
-  pythonTarget,
+  loadTarget,
+  REGISTERED_TARGET_LANGS,
   requireTarget,
-  rustTarget,
-  solanaTarget,
-  solidityTarget,
-  swiftTarget,
-  tsTarget,
-  vibelangTarget,
 } from "../index.ts";
 import { gitignoreEntriesFor, initProject, upgradeProject } from "../../upgrade.ts";
 
@@ -54,18 +48,17 @@ afterAll(() => {
 });
 
 describe("targets/index.ts registry", () => {
-  it("registers and exports all 8 built-in targets", () => {
+  it("registers and lazily loads all 8 built-in targets", async () => {
+    expect([...REGISTERED_TARGET_LANGS].sort()).toEqual(["kotlin", "python", "rust", "solana", "solidity", "swift", "ts", "vibelang"]);
+
+    for (const lang of REGISTERED_TARGET_LANGS) {
+      const backend = await loadTarget(lang);
+      expect(backend?.id).toBe(lang);
+      expect(getTarget(lang)).toBe(backend);
+    }
+
     const ids = allTargets().map((t) => t.id).sort();
     expect(ids).toEqual(["kotlin", "python", "rust", "solana", "solidity", "swift", "ts", "vibelang"]);
-
-    expect(getTarget("vibelang")).toBe(vibelangTarget);
-    expect(getTarget("ts")).toBe(tsTarget);
-    expect(getTarget("rust")).toBe(rustTarget);
-    expect(getTarget("python")).toBe(pythonTarget);
-    expect(getTarget("solidity")).toBe(solidityTarget);
-    expect(getTarget("solana")).toBe(solanaTarget);
-    expect(getTarget("swift")).toBe(swiftTarget);
-    expect(getTarget("kotlin")).toBe(kotlinTarget);
 
     expect(requireTarget("solidity").mode).toBe("contract-conformance");
     expect(requireTarget("solana").mode).toBe("contract-conformance");
