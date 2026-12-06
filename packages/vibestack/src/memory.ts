@@ -297,8 +297,8 @@ export const marginAt = (limit: number) => Math.max(512 * 1024 ** 2, limit * 0.0
  * mine to be within. Every other admitted lease is expected to grow by what it was estimated beyond what its tree holds.
  *
  * Programs ask in turn, level by level. A program inside admitted ones (a test's own run inside a turbo task) asks
- * before every program that is not, the one inside more of them first, since what is admitted cannot finish without
- * it; otherwise the one that asked first goes first. At a level where nothing admitted runs and no one is ahead of me,
+ * before every program that is not, since what is admitted cannot finish without it; among each kind the one that
+ * asked first goes first. At a level where nothing admitted runs and no one is ahead of me,
  * I fit, whatever I am expected to take, so a program that never fits still runs once it is alone. At every other level
  * the room left must cover me, what the leases there may still grow by, the first program ahead of me there inside
  * admitted ones and the first that is not (so a large program is not passed over forever), and the margin. Another
@@ -310,15 +310,15 @@ export function admitsNow(me: Asking, leases: readonly (LeaseRecord & { file: st
     && leases.some((inner) => inner.file !== outer.file && inner.file !== me.file && inner.chain.includes(outer.pid!));
   const running = others.filter((lease) => !lease.waiting && !within(lease));
   const admitted = new Set(leases.flatMap((lease) => (!lease.waiting && lease.pid !== undefined ? [lease.pid] : [])));
-  const depth = (asking: Asking) => asking.chain.filter((pid) => admitted.has(pid)).length;
-  const turn = (a: Asking, b: Asking) => depth(b) - depth(a) || a.since - b.since || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+  const inside = (asking: Asking) => asking.chain.some((pid) => admitted.has(pid));
+  const turn = (a: Asking, b: Asking) => Number(inside(b)) - Number(inside(a)) || a.since - b.since || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
   const ahead = others
     .filter((lease) => lease.waiting && now - (lease.seen ?? lease.since) < STALE_WAITER_MS && turn(lease, me) < 0)
     .sort(turn);
   const under = (lease: LeaseRecord, level: Level) => lease.cgroup === level.dir || lease.cgroup.startsWith(`${level.dir}/`);
   return levels.every((level) => {
     const there = running.filter((lease) => under(lease, level));
-    const heads = [true, false].flatMap((inside) => ahead.find((lease) => depth(lease) > 0 === inside && under(lease, level)) ?? []);
+    const heads = [true, false].flatMap((kind) => ahead.find((lease) => inside(lease) === kind && under(lease, level)) ?? []);
     if (!there.length && !heads.length) return true;
     const owed = there.reduce((sum, lease) => sum + Math.max(0, lease.estimate - (lease.rss ?? 0)), 0);
     const kept = heads.reduce((sum, lease) => sum + lease.estimate, 0);
