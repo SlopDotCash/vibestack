@@ -67,6 +67,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       ".agents/.vibestack-manifest.json",
       "vibestack/README.md",
       "vibestack/LICENSE",
+      "vibestack/version",
+      "vibestack/major-version",
     ];
     const anchorCache = new Map<string, Set<string>>();
     const anchors = (file: string) => {
