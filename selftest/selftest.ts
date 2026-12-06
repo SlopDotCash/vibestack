@@ -8023,7 +8023,7 @@ await win.close();
     const hazardsFound = async (lines: string[]) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages
       .filter((m) => m.ruleId === "code/hazards" || m.ruleId === "no-eval" || m.ruleId === "no-new-func").map((m) => `${m.line} ${m.ruleId}`);
     assert.deepEqual(await hazardsFound([
-      `declare const db: { prepare(q: string): unknown; exec(q: string): unknown }; declare const storage: { sql: { exec(q: string, ...v: unknown[]): unknown } }; declare const frame: Window; declare const id: string, ids: string[], table: string, offset: number;`,
+      `declare const db: { prepare(q: string): unknown; exec(q: string): unknown }; declare const storage: { sql: { exec(q: string, ...v: unknown[]): unknown } }; declare const frame: Window; declare const id: string, ids: string[], table: string, offset: number, pending: Promise<unknown> | undefined;`,
       `window.parent.postMessage({ id }, "*");`,
       `frame.postMessage({ id }, "*");`,
       `window.open("https://example.com", "_blank");`,
@@ -8053,14 +8053,19 @@ await win.close();
       `void fetch("https://example.com").then(() => window.open("https://example.com", "_blank"));`,
       `fetch("https://example.com").then(() => window.open("https://example.com", "_blank")).catch(() => undefined);`,
       `export const later2 = async () => { await fetch("https://example.com").then(() => window.open("https://example.com", "_blank")).finally(() => undefined); };`,
-      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`?\${offset + i}\`).join(",")})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`?\${offset + 1 + i}\`).join(",")})\`);`,
       `export const kept = fetch("https://example.com").then(() => window.open("https://example.com", "_blank")).catch(() => undefined);`,
-    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards", "27 code/hazards", "28 code/hazards", "29 code/hazards", "30 code/hazards"],
-      "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, kept in a promise or opened noreferrer, a table or column name, a placeholder list numbered from an offset and bound SQL do not");
+      `fetch("https://example.com").then(() => window.open("https://example.com", "_blank")).then((w) => { if (w) w.opener = null; }).catch(() => undefined);`,
+      `frame.addEventListener("click", () => fetch("https://example.com").then(() => window.open("https://example.com", "_blank")));`,
+      `pending?.then(() => window.open("https://example.com", "_blank"));`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((item, i) => \`?\${item + i}\`).join(",")})\`);`,
+    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards", "27 code/hazards", "28 code/hazards", "29 code/hazards", "30 code/hazards", "34 code/hazards", "35 code/hazards", "36 code/hazards"],
+      "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, kept in a promise, handed to the next then or opened noreferrer, a table or column name, a placeholder list numbered from an offset and bound SQL do not");
     assert.deepEqual((await eslint.lintText([
       `export const Open = () => <button type="button" onClick={() => window.open("https://example.com", "_blank")}>open</button>;`,
       `export const go = () => { void window.open("https://example.com", "_blank"); };`,
-    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/App.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.line), [1, 2], "a window opened from a click handler, or thrown away with void, is discarded too");
+      `export const Later = () => <button type="button" onClick={() => fetch("https://example.com").then(() => window.open("https://example.com", "_blank"))}>open</button>;`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/App.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.line), [1, 2, 3], "a window opened from a click handler, directly or at the end of a promise it returns, or thrown away with void, is discarded too");
     assert.deepEqual((await eslint.lintText(`throw new Error("501 Not Implemented");`, { filePath: path.join(project, "template/apps/app/test/fake.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards"), [], "a test's fake may answer as a platform that has no such method");
   });
 

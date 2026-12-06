@@ -1101,6 +1101,75 @@ function createGuardedParser(parser: EslintParser): EslintParser {
   return wrapped
 }
 
+/** Whether an expression is a number: one made from the item's index, `i` or `i + 1`, or one the type checker calls a number, `offset + i`. */
+const fromIndex = (v: any, index: string | undefined, numeric: (v: any) => boolean): boolean => (v?.type === "Literal" && typeof v.value === "number")
+  || (v?.type === "Identifier" && index !== undefined && v.name === index)
+  || (v?.type === "BinaryExpression" && /^[-+*]$/.test(v.operator) && fromIndex(v.left, index, numeric) && fromIndex(v.right, index, numeric))
+  || numeric(v)
+/** A `?` placeholder: `"?"`, or one numbered, `` `?${i + 1}` `` or `"?" + (i + 1)`. */
+const question = (v: any, index: string | undefined, numeric: (v: any) => boolean): boolean => (v?.type === "Literal" && v.value === "?")
+  || (v?.type === "TemplateLiteral" && v.quasis[0]?.value.cooked === "?" && v.quasis.slice(1).every((quasi: any) => quasi.value.cooked === "") && v.expressions.every((e: any) => fromIndex(e, index, numeric)))
+  || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left, index, numeric) && fromIndex(v.right, index, numeric))
+/** A function that makes a placeholder for each item, numbered, if at all, from its second parameter, the index. */
+const makesQuestion = (made: any, numeric: (v: any) => boolean) => {
+  if (!/^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") || made.body === undefined) return false
+  const index = made.params?.[1]?.type === "Identifier" ? made.params[1].name : undefined
+  const body = made.body.type === "BlockStatement" ? (made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" ? made.body.body[0].argument : undefined) : made.body
+  return question(body, index, numeric)
+}
+/** A list of `?` placeholders joined: `ids.map(() => "?")`, `Array.from({ length }, () => "?")`, `Array(n).fill("?")` or `["?", "?"]`. */
+const placeholders = (n: any, numeric: (v: any) => boolean) => {
+  if (n?.type !== "CallExpression" || n.callee?.property?.name !== "join") return false
+  const list = n.callee.object
+  if (list?.type === "ArrayExpression") return list.elements.length > 0 && list.elements.every((element: any) => question(element, undefined, numeric))
+  if (list?.type !== "CallExpression") return false
+  const [first, second] = list.arguments ?? []
+  const method = list.callee?.property?.name
+  if (method === "fill") return question(first, undefined, numeric)
+  if (method === "from" && list.callee.object?.name === "Array") return makesQuestion(second, numeric)
+  return method === "map" && makesQuestion(first, numeric)
+}
+/** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
+const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
+const FUNCTION = /^(?:Arrow)?Function(?:Expression|Declaration)$/
+/** Whether a function's caller throws away what it returns: a JSX handler, a listener or timer, a promise's `finally`, or a `then` or `catch` whose own promise is thrown away. */
+const returnDropped = (fn: any): boolean => {
+  const caller = fn.parent
+  if (caller?.type === "JSXExpressionContainer") return true
+  if (caller?.type !== "CallExpression" || !caller.arguments.includes(fn)) return false
+  const name = (caller.callee?.type === "MemberExpression" ? caller.callee.property?.name : caller.callee?.name) ?? ""
+  if (DISCARDS_RESULT.test(name)) return true
+  if (caller.callee?.type !== "MemberExpression") return false
+  return name === "finally" || ((name === "then" || name === "catch") && dropped(caller))
+}
+/**
+ * Whether an expression's value, or the value its promise settles to, is thrown away: a statement, `void`, a
+ * function whose caller drops what it returns, or a promise chain that does. A later `then` whose callback takes
+ * a parameter keeps the value; `catch` and `finally` pass it on.
+ */
+const dropped = (e: any): boolean => {
+  const up = e.parent
+  if (up?.type === "ExpressionStatement") return true
+  if (up?.type === "UnaryExpression") return up.operator === "void"
+  if (up?.type === "ChainExpression" || up?.type === "AwaitExpression" || up?.type === "TSNonNullExpression" || up?.type === "TSAsExpression") return dropped(up)
+  if (up?.type === "LogicalExpression") return up.right === e && dropped(up)
+  if (up?.type === "ConditionalExpression") return up.test !== e && dropped(up)
+  if (up?.type === "SequenceExpression") return up.expressions.at(-1) !== e || dropped(up)
+  if (up?.type === "ArrowFunctionExpression" && up.body === e) return returnDropped(up)
+  if (up?.type === "ReturnStatement") {
+    let fn = up.parent
+    while (fn && !FUNCTION.test(fn.type)) fn = fn.parent
+    return fn !== undefined && fn !== null && returnDropped(fn)
+  }
+  if (up?.type !== "MemberExpression" || up.object !== e || up.computed || up.parent?.type !== "CallExpression" || up.parent.callee !== up) return false
+  const method = up.property?.name
+  if (method === "catch" || method === "finally") return dropped(up.parent)
+  if (method !== "then") return false
+  const [kept] = up.parent.arguments
+  if (kept === undefined || (kept.type === "Identifier" && kept.name === "undefined") || (kept.type === "Literal" && kept.value === null)) return dropped(up.parent)
+  return FUNCTION.test(kept.type) && kept.params.length === 0
+}
+
 function createCodePlugin(root: string) {
   const canonicalRoot = canonicalPath(root)
   const specDir = (() => { try { return loadConfig(canonicalRoot).spec.dir } catch { return "spec" } })()
@@ -1275,51 +1344,18 @@ function createCodePlugin(root: string) {
     }
     return false
   }
-  /** Whether an expression is a number made from the item's index: `i`, `i + 1`, `offset + i`. */
-  const isIndex = (v: any, index: string | undefined) => v?.type === "Identifier" && index !== undefined && v.name === index
-  const offset = (v: any) => v?.type === "Identifier" || (v?.type === "MemberExpression" && !v.computed)
-  const fromIndex = (v: any, index: string | undefined): boolean => (v?.type === "Literal" && typeof v.value === "number")
-    || isIndex(v, index)
-    || (v?.type === "BinaryExpression" && /^[-+*]$/.test(v.operator) && fromIndex(v.left, index) && fromIndex(v.right, index))
-    || (v?.type === "BinaryExpression" && v.operator === "+" && ((offset(v.left) && isIndex(v.right, index)) || (isIndex(v.left, index) && offset(v.right))))
-  /** A `?` placeholder: `"?"`, or one numbered from the item's index, `` `?${i + 1}` `` or `"?" + (i + 1)`. */
-  const question = (v: any, index?: string): boolean => (v?.type === "Literal" && v.value === "?")
-    || (v?.type === "TemplateLiteral" && v.quasis[0]?.value.cooked === "?" && v.quasis.slice(1).every((quasi: any) => quasi.value.cooked === "") && v.expressions.every((e: any) => fromIndex(e, index)))
-    || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left, index) && fromIndex(v.right, index))
-  /** A function that makes a placeholder for each item, numbered, if at all, from its second parameter, the index. */
-  const makesQuestion = (made: any) => {
-    if (!/^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") || made.body === undefined) return false
-    const index = made.params?.[1]?.type === "Identifier" ? made.params[1].name : undefined
-    const body = made.body.type === "BlockStatement" ? (made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" ? made.body.body[0].argument : undefined) : made.body
-    return question(body, index)
-  }
-  /** A list of `?` placeholders joined: `ids.map(() => "?")`, `Array.from({ length }, () => "?")`, `Array(n).fill("?")` or `["?", "?"]`. */
-  const placeholders = (n: any) => {
-    if (n?.type !== "CallExpression" || n.callee?.property?.name !== "join") return false
-    const list = n.callee.object
-    if (list?.type === "ArrayExpression") return list.elements.length > 0 && list.elements.every(question)
-    if (list?.type !== "CallExpression") return false
-    const [first, second] = list.arguments ?? []
-    const method = list.callee?.property?.name
-    if (method === "fill") return question(first)
-    if (method === "from" && list.callee.object?.name === "Array") return makesQuestion(second)
-    return method === "map" && makesQuestion(first)
-  }
-  /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
-  const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
-  /** A promise's `then`, `catch` or `finally`: thrown away when the end of its chain, awaited or not, is a statement or `void`. */
-  const SETTLES = /^(?:then|catch|finally)$/
-  const thrownAway = (call: any) => {
-    let last = call
-    while (last?.parent?.type === "MemberExpression" && last.parent.object === last && SETTLES.test(last.parent.property?.name ?? "") && last.parent.parent?.type === "CallExpression" && last.parent.parent.callee === last.parent) last = last.parent.parent
-    if (last?.parent?.type === "AwaitExpression") last = last.parent
-    return last?.parent?.type === "ExpressionStatement" || (last?.parent?.type === "UnaryExpression" && last.parent.operator === "void")
-  }
   const hazardsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
       const inTest = /(^|[\\/])test[\\/]/.test(relative(root, context.filename))
       const appSource = /(^|[\\/])apps[\\/][^\\/]+[\\/]src[\\/]/.test(relative(root, context.filename))
+      const services = context.sourceCode.parserServices
+      const checker = services?.program?.getTypeChecker()
+      const numeric = (v: any) => {
+        if (!checker || !services.esTreeNodeToTSNodeMap?.has(v)) return false
+        const type = checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(v))
+        return checker.isTypeAssignableTo(type, checker.getNumberType()) && !checker.isTypeAssignableTo(checker.getStringType(), type)
+      }
       return {
         ImportExpression(node: any) {
           if (appSource && /^vibestack\/emulate(?:\/|$)/.test(text(node.source) ?? "")) {
@@ -1334,17 +1370,12 @@ function createCodePlugin(root: string) {
           if (method === "postMessage" && named(callee.object, /^(?:parent|opener|top)$/) && text(second) === "*") {
             context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
           }
-          const caller = node.parent?.parent
-          const handler = node.parent?.type === "ArrowFunctionExpression" && node.parent.body === node && (caller?.type === "JSXExpressionContainer"
-            || (caller?.type === "CallExpression" && caller.arguments.includes(node.parent) && (DISCARDS_RESULT.test((caller.callee?.type === "MemberExpression" ? caller.callee.property?.name : caller.callee?.name) ?? "")
-              || (caller.callee?.type === "MemberExpression" && SETTLES.test(caller.callee.property?.name ?? "") && thrownAway(caller)))))
-          const discarded = node.parent?.type === "ExpressionStatement" || handler || (node.parent?.type === "UnaryExpression" && node.parent.operator === "void")
-          if (method === "open" && named(callee.object, /^window$/) && discarded && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener|noreferrer/.test(text(third)!)))) {
+          if (method === "open" && named(callee.object, /^window$/) && dropped(node) && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener|noreferrer/.test(text(third)!)))) {
             context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })
           }
           const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
           const sql = method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? ""))
-          const injected = sql ? sqlParts(first)?.find(({ sql: before, value }) => (VALUE_POSITION.test(before) || inValueList(before)) && !placeholders(value)) : undefined
+          const injected = sql ? sqlParts(first)?.find(({ sql: before, value }) => (VALUE_POSITION.test(before) || inValueList(before)) && !placeholders(value, numeric)) : undefined
           if (injected) {
             context.report({ node: injected.value, message: "SQL built by interpolation runs what the value says: write ? placeholders and pass the values as bindings." })
           }
