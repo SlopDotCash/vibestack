@@ -125,61 +125,61 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(driverSrc).not.toContain("ok: true");
   }));
 
-  test("--target everything-dev emits canonical Effect + Standard Schema v1, zero Zod, Better Auth Sender, hard NotAState, React UI, eslint.config.js, and rewrites plugins/* pins", () => withTempDir(async (cwd) => {
-    await runCli(["my-plugin", "--target", "everything-dev", "--no-install", "--vibestack-version", "./local-vs.tgz"], cwd);
-    const target = path.join(cwd, "my-plugin");
-    const pluginPkgPath = path.join(target, "plugins/my-plugin/package.json");
-    const pluginPkg = readJson(pluginPkgPath);
-    const pluginPkgRaw = fs.readFileSync(pluginPkgPath, "utf8");
+  test("--target everything-dev scaffolds a real everything-dev app: App() descriptor, every-plugin api, MF ui, bos scripts, rc pins", () => withTempDir(async (cwd) => {
+    await runCli(["my-counter", "--target", "everything-dev", "--no-install", "--vibestack-version", "./local-vs.tgz"], cwd);
+    const target = path.join(cwd, "my-counter");
 
-    expect(pluginPkgRaw).not.toContain("zod");
-    expect(pluginPkg).toMatchObject({
-      name: "@every/my-plugin",
-      scripts: { dev: "node --experimental-strip-types src/server.ts" },
-      dependencies: { "@orpc/contract": expect.any(String), react: expect.any(String), effect: expect.any(String) },
-      devDependencies: { vibestack: `file:${path.join(cwd, "local-vs.tgz")}` },
+    const bosApp = fs.readFileSync(path.join(target, "bos.app.ts"), "utf8");
+    expect(bosApp).toContain('import { App, API, UI } from "everything-dev/descriptor"');
+    expect(bosApp).toContain("export default App({");
+    expect(bosApp).toContain('release: "2.0.0-rc.48"');
+    expect(bosApp).toContain('extends: "bos://dev.everything.near/everything.dev"');
+    expect(bosApp).toContain("api: API({");
+    expect(bosApp).toContain('ui: UI({ path: "ui" })');
+
+    const apiIndex = fs.readFileSync(path.join(target, "api/src/index.ts"), "utf8");
+    expect(apiIndex).toContain('import { createPlugin } from "every-plugin"');
+    expect(apiIndex).toContain("export default createPlugin({");
+    expect(apiIndex).toContain("createRouter: (builder) =>");
+    expect(fs.readFileSync(path.join(target, "api/src/contract.ts"), "utf8")).toContain("oc.router({");
+    expect(fs.readFileSync(path.join(target, "api/src/service.ts"), "utf8")).toContain('from "../gen/counter.ts"');
+    expect(fs.readFileSync(path.join(target, "api/test/drivers/counter.ts"), "utf8")).toContain('from "../../gen/counter.ts"');
+
+    const apiPkg = readJson(path.join(target, "api/package.json"));
+    expect(apiPkg.scripts).toMatchObject({ dev: "every-plugin dev", build: "every-plugin build" });
+    expect(apiPkg.dependencies).toMatchObject({ "every-plugin": "catalog:", effect: "catalog:" });
+
+    const uiPkg = readJson(path.join(target, "ui/package.json"));
+    expect(uiPkg.scripts).toMatchObject({ dev: "every-plugin dev", build: "every-plugin build" });
+    expect(uiPkg.dependencies).toMatchObject({ "everything-dev": "catalog:", react: "catalog:" });
+    expect(fs.existsSync(path.join(target, "ui/src/app.ts"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "ui/src/router.tsx"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "ui/index.html"))).toBe(false);
+
+    const rootPkg = readJson(path.join(target, "package.json"));
+    expect(rootPkg.scripts).toMatchObject({
+      dev: "spec gen && bos dev",
+      build: "spec gen && bos build",
+      deploy: "spec gen && bos deploy",
+      check: "spec check",
     });
-    for (const unused of ["@electric-sql/pglite", "@orpc/server", "@tanstack/react-query", "@tanstack/react-router", "better-auth", "react-dom", "@types/react-dom", '"vite"']) {
-      expect(pluginPkgRaw, `everything-dev plugin package.json should not include ${unused}`).not.toContain(unused);
-    }
-    const rootPkgRaw = fs.readFileSync(path.join(target, "package.json"), "utf8");
-    for (const dup of ['"effect"', '"@effect/vitest"', '"vitest"']) {
-      expect(rootPkgRaw, `everything-dev root package.json should not duplicate ${dup}`).not.toContain(dup);
-    }
+    expect(rootPkg.dependencies).toMatchObject({ "everything-dev": "catalog:", "every-plugin": "catalog:" });
+    expect(rootPkg.dependencies.vibestack).toBe(`file:${path.join(cwd, "local-vs.tgz")}`);
+
+    const workspace = fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8");
+    expect(workspace).toContain("everything-dev: 2.0.0-rc.48");
+    expect(workspace).toContain("every-plugin: 3.0.0-rc.20");
+    expect(workspace).toContain('"@orpc/contract": 2.0.0-beta.45');
+    expect(workspace).toContain("typescript: 7.0.2");
+
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
-      spec: { owners: { myPlugin: { dir: "plugins/my-plugin", lang: "ts", runtime: "effect", faces: { effect: true, react: true } } } },
-      studio: { dev: "pnpm dev:bos" },
+      spec: { owners: { counter: { dir: "api", lang: "ts", runtime: "effect", faces: { effect: true, react: false } } } },
     });
-    expect(fs.existsSync(path.join(target, "eslint.config.js"))).toBe(true);
-    expect(fs.readFileSync(path.join(target, "plugins/my-plugin/vitest.config.ts"), "utf8")).toContain("vibestack/testing/vitest");
-    const authSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/auth.ts"), "utf8");
-    expect(authSrc).toContain("authenticated(");
-    expect(authSrc).toContain("context.session");
-    const pluginSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/plugin.ts"), "utf8");
-    expect(pluginSrc).toContain("StandardSchemas");
-    expect(pluginSrc).toContain("StandardJsonSchemas");
-    expect(pluginSrc).toContain("StorageCorruptionError");
-    expect(pluginSrc).toContain("NotAState");
-    expect(pluginSrc).toContain("bindEveryEndpoints");
-    expect(pluginSrc).toContain("../gen/myPlugin.kinds.ts");
-    const bosAppSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/bos.app.ts"), "utf8");
-    expect(bosAppSrc).toContain("assertEveryMounts");
-    expect(bosAppSrc).toContain("EVERY_ENDPOINTS");
-    const serverSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/server.ts"), "utf8");
-    expect(serverSrc).toContain("/__vibestack/app-dir");
-    expect(readJson(path.join(target, "package.json"))).toMatchObject({
-      scripts: {
-        "pack:plugin": expect.stringContaining("pack-plugin.mjs"),
-        package: "vibestack package",
-      },
-    });
-    expect(fs.existsSync(path.join(target, "scripts/pack-plugin.mjs"))).toBe(true);
-    expect(fs.existsSync(path.join(target, "Dockerfile"))).toBe(true);
-    expect(fs.existsSync(path.join(target, "plugins/my-plugin/ui/App.tsx"))).toBe(true);
-    const driverSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/test/drivers/myPlugin.ts"), "utf8");
-    expect(driverSrc).toContain("KeyValueStore.layerMemory");
-    expect(driverSrc).not.toContain("const memoryStore = new Map");
-    expect(fs.readFileSync(path.join(target, "spec/myPlugin/index.md"), "utf8")).toContain("../everything/plugin");
+    expect(fs.existsSync(path.join(target, "spec/counter/index.md"))).toBe(true);
+
+    for (const invented of ["plugins", "scripts/pack-plugin.mjs", "Dockerfile", "api/src/server.ts", "ui/index.html", "ui/src/main.tsx", "ui/vite.config.ts"]) {
+      expect(fs.existsSync(path.join(target, invented)), `everything-dev scaffold should not contain ${invented}`).toBe(false);
+    }
   }));
 
   test("--target rust scaffolds pure Cargo workspace with gen/ member, forbid(unsafe_code), strict workspace lints, zero duplicated state, and JSONL v2 driver", () => withTempDir(async (cwd) => {
@@ -650,7 +650,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         dir: "ci-everything-dev",
         args: ["ci-everything-dev", "--target", "everything-dev", "--no-install"],
         node: true,
-        expectContains: ["plugins/*/.spec-cache"],
+        expectContains: ["api/.spec-cache"],
       },
       {
         dir: "ci-rust",
