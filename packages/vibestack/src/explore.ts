@@ -414,7 +414,7 @@ export function explored(status: number, stdout: string, stderr: string, replay:
   const tail = lines.filter((l) => l.trim()).slice(-40).join("\n");
   const overlay = actions.filter((l) => /content: "[^"]*node_modules\/[^"]*:\d+:\d+"\)$/.test(l)).length;
   if (!replay && overlay > 0 && overlay * 2 >= actions.length) {
-    return { kind: "failed", why: "the page showed a build error, not the app: Bombadil clicked through the stack in Vite's error overlay. Run the app's dev script and open it to read the error; in a fresh checkout, build the workspace packages it imports first (`pnpm build`)", output: tail };
+    return { kind: "failed", why: "the page showed a build error, not the app: Bombadil clicked through the stack in Vite's error overlay. Run the app's dev script and open it to read the error; in a fresh checkout, build the workspace packages it imports first (`pnpm all build`)", output: tail };
   }
   if (status === 0 && (replay || actions.length)) return { kind: "held", actions: actions.length };
   if (status === 0) return { kind: "failed", why: "Bombadil took no action: Chrome took the whole time to start, or the page never settled between actions", output: tail };
