@@ -330,14 +330,18 @@ outside `gen/`; where the file has the program's types, as a TypeScript
 module of `vibestackConfig` does, it also refuses an `as` of a value, or to a
 type, that holds a secret in a field or a list, and such a value in a
 template, beside a `+`, given to `console`, `Console`, `Effect.log…`, a log's
-or a span's annotation or attributes, `Effect.die…`, `String` or a built-in
-error such as `Error` (as its message or its `cause`), whether called or
-handed on as a function (`Effect.tap(Effect.log)`, `.map(String)`), or made
-text by its `join`, `toString` or `toLocaleString`. A `.vibe` file has no
-such types: there the lint follows, by what the code says, a name declared
-with a type its generated module declares `Secret<…>`, a `const` decoded
-through `Schemas.Secret…`, and a list or a record of one, into the same
-places; a secret read from a field of a state is the shell's to keep out.
+or a span's annotation or attributes, `Effect.die…`, `Cause.die` or
+`Exit.die`, `String` or a built-in error such as `Error` (as its message or
+its `cause`, with or without `new`), whether called or handed on as a
+function (`Effect.tap(Effect.log)`, `.map(String)`), made a defect by
+`Effect.orDie`, or made text by its `join`, `toString` or `toLocaleString`.
+A function handed on in a pipe is judged by the value it is given, never by
+a failure or a service the effect carries. A `.vibe` file has no such types:
+there the lint follows, by what the code says, a name declared with a type
+its generated module declares `Secret<…>` (or a part of one bound in a
+pattern or a rest), a field a state's interface declares with one, a name
+bound to one by a declaration never assigned again, a value decoded through
+`Schemas.Secret…`, and a list or a record of one, into the same places.
 Anything else that takes `unknown`, such as
 `JSON.stringify`, takes a secret as its text: keep the state that holds one
 where it belongs.

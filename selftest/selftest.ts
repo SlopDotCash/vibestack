@@ -8169,6 +8169,67 @@ await win.close();
       "export type C = typeof console;",
       "export const g = () => [log, c];",
     ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/console").map((m) => m.line), [1, 2, 3, 4, 5], "the console reached through globalThis, window or self, or kept under another name, fails the lint; a parameter named console and its type do not");
+    assert.deepEqual(await found("template/apps/app/test/app.browser.test.tsx", [
+      `import { it, test, vi } from "vitest";`,
+      `import * as V from "vitest";`,
+      `import { App } from "../src/App.tsx";`,
+      `it("a", (ctx) => ctx.skip());`,
+      `it("b", ({ skip }) => skip());`,
+      `it("c", (ctx) => { return ctx.skip(); });`,
+      `it("d", (ctx) => { ctx.skip("not ready"); });`,
+      `it("later");`,
+      `const t = test.extend({});`,
+      `t.skip("e", () => undefined);`,
+      `vi.spyOn(await import("../src/link.ts"), "linkTo");`,
+      `vi.spyOn(App.prototype, "render");`,
+      `V.vi.mock("../src/link.ts");`,
+      `const { mock } = vi;`,
+      `mock("../src/greeting.ts");`,
+      `it("f", (ctx) => { if (!process.env.CI) ctx.skip("no browser"); });`,
+      `it("g", (ctx) => ctx.skip(process.platform === "win32"));`,
+      `t("h", () => undefined);`,
+      `vi.spyOn(console, "error").mockImplementation(() => undefined);`,
+    ]), ["4 code/tests", "5 code/tests", "6 code/tests", "7 code/tests", "8 code/tests", "10 code/tests", "11 code/tests", "12 code/tests", "13 code/tests", "15 code/tests"],
+      "a skip that runs at once however the test body is written, a test with no body, a skip on a runner made by test.extend, a spy on own code however it is reached and vi reached through a namespace or destructured fail the lint; a skip on a condition, a test of an extended runner and a spy on the console do not");
+    assert.deepEqual(await found("template/apps/app/test/app.test.vibe", [
+      `import { it, layer } from "@effect/vitest"`,
+      `import { Effect, Layer } from "effect"`,
+      `layer(Layer.empty)((t) => { t.effect.skip("a", () => Effect.void) })`,
+      `it.effect("b")`,
+      `layer(Layer.empty)((t) => { t.effect("c", () => Effect.void) })`,
+    ]), ["3 code/tests", "4 code/tests"], "a skip on the runner a layer gives, under any name, and an effect test with no body fail the lint");
+    assert.deepEqual(await secretsFound("template/apps/app/src/link.ts", [
+      `import { Config } from "effect";`,
+      "let env = import.meta.env;",
+      "const meta = import.meta, copy = { ...import.meta.env };",
+      "export const a = env.VITE_API_SECRET, b = meta.env.VITE_API_SECRET, c = copy.VITE_API_SECRET;",
+      "export const { env: { VITE_DB_PASSWORD } } = import.meta;",
+      "export function f({ VITE_API_SECRET } = import.meta.env) { return VITE_API_SECRET; }",
+      "let s = process.env.API_SECRET;",
+      `s ??= "dev";`,
+      `if (!process.env.SESSION_SECRET) process.env.SESSION_SECRET = "dev";`,
+      `const DEV = "dev";`,
+      `export const d = process.env.API_SECRET ?? process.env.OLD_API_SECRET ?? "dev", e = process.env.API_SECRET ?? DEV;`,
+      `export const g = process.env.API_SECRET !== undefined ? process.env.API_SECRET : "dev", h = process.env.API_SECRET ?? "dev" as string;`,
+      `export function i(k = process.env.API_SECRET) { return k ?? "dev"; }`,
+      `export const j = Config.string("API_SECRET").pipe(Config.withDefault("dev")), k = Config.withDefault(Config.string("DB_PASSWORD"), "dev"), l = Config.redacted("API_SECRET").pipe(Config.orElse(() => Config.succeed("dev")));`,
+      `export const m = Config.string("API_URL").pipe(Config.withDefault("http://localhost")), n = s;`,
+      `if (process.env.API_SECRET) process.env.API_SECRET = process.env.API_SECRET.trim();`,
+    ]), [4, 4, 4, 5, 6, 8, 9, 11, 11, 12, 12, 13, 14, 14, 14],
+      "a secret for the page read through a let, a spread copy, import.meta kept or destructured deeper, or a parameter's default, and a known default given after a let, by an if, a chained ??, an undefined test, a const, a parameter's default or Config.withDefault and orElse fail the lint; a default for what is not a secret and a secret trimmed do not");
+    assert.deepEqual((await eslint.lintText([
+      "const g = globalThis;",
+      `g.console.info("x");`,
+      "const { console: c } = globalThis;",
+      `Reflect.get(globalThis, "console");`,
+      `(globalThis as typeof globalThis).console.info("x");`,
+      `globalThis!.console.info("x");`,
+      `globalThis.window.console.info("x");`,
+      `import { log } from "node:console";`,
+      "export type LogArgs = Parameters<typeof console.log>;",
+      "export const h = () => [c, log];",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/console").map((m) => m.line), [2, 3, 4, 5, 6, 7, 8], "the console reached through the global object kept in a const, destructured, cast or nested, and node:console, fail the lint; a type of the console does not");
+    assert.deepEqual((await eslint.lintText(`import { vi } from "vitest";\nvi.spyOn(console, "error").mockImplementation(() => undefined);\n`, { filePath: path.join(project, "template/apps/app/test/app.browser.test.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/console"), [], "a test may silence or watch the console with a spy");
   });
 
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {
@@ -8304,6 +8365,15 @@ await win.close();
     }
     const pinned = new ESLint({ cwd: presetRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: presetRoot, plugins: { js, tseslint, vibelang }, extra: [{ rules: { "code/comments": ["error", { left: { "apps/app/src/pinned.vibe": 3 } }] } }] }) as never });
     assert.deepEqual((await pinned.lintText("// a\n// b\nexport const ok = 1", { filePath: path.join(presetRoot, "apps/app/src/pinned.vibe") }))[0]!.messages.map((m) => `${m.line} ${m.ruleId}`), ["1 code/comments", "2 code/comments"], "extra cannot raise a ratchet the preset keeps");
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      `const { "setTimeout": later } = globalThis;`,
+      "const { [`setInterval`]: every } = window;",
+      `import * as tp from "node:timers/promises";`,
+      "const { scheduler } = tp;",
+      "const { wait } = scheduler;",
+      `export const pause = async () => { const timers = await import("node:timers/promises"); const { scheduler: s } = timers; await s.wait(5); };`,
+      "export const all = [later, every, wait];",
+    ])).filter((hit) => hit.endsWith("code/effects")), ["1 code/effects", "2 code/effects", "5 code/effects", "6 code/effects"], "a timer destructured under a quoted or computed key, and scheduler.wait of node:timers/promises imported with import() or destructured, fail the lint");
   });
 
   test("the lint keeps proofs to generated code and senders to the sign-in module, refuses a cast to either, refuses a sender parsed from what a request carried, and keeps each package to its own copy of the runtime", async () => {
@@ -8524,6 +8594,50 @@ await win.close();
     const [sunk] = await sinksLint.lintFiles([path.join(sinks, "src/sinks.ts")]);
     assert.deepEqual(sunk!.messages.filter((m) => !m.ruleId || m.ruleId.startsWith("machine/")).map((m) => `${m.line} ${m.ruleId ?? m.message}`), ["4 machine/casts", "5 machine/casts", "7 machine/casts", "8 machine/casts", "8 machine/casts", "8 machine/casts", "8 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts"],
       "a secret given to the console however it is reached, to a log handed on as a function, to an annotation, a span's attributes, a defect or a built-in error's cause is spoken; a typed failure and a span around an effect that yields one are not");
+    fs.writeFileSync(path.join(root, "apps/app/gen/wallet.ts"), 'import type { Secret } from "./_machine.ts";\nexport type SecretPin = Secret<"wallet.SecretPin", string>;\nexport interface Wallet { pin: SecretPin; held: number; pins: SecretPin[] }\n');
+    assert.deepEqual(await hits("apps/app/src/wallet.vibe", [
+      'import { Effect, Schema } from "effect"',
+      'import type { SecretPin, Wallet } from "../gen/wallet.ts"',
+      'import { Schemas } from "../gen/wallet.effect.vibe"',
+      "export function a({ pin }: { pin: SecretPin }, [first]: [SecretPin], ...rest: SecretPin[]) { return `${pin} ${first} ${rest.join()}` }",
+      "export function b(pin: Pin) { let kept = pin; return `${kept}` }",
+      "export function c(w: Wallet) { return `${w.pin} ${w.held} ${w.pins.length}` }",
+      "export effect function d(typed: string) {",
+      "  let p = try Schema.decodeUnknownEffect(Schemas.SecretPin)(typed).pipe(Effect.orDie)",
+      "  const decode = Schema.decodeUnknownSync(Schemas.SecretPin)",
+      "  const q = decode(typed)",
+      "  try Effect.log(p, q)",
+      "}",
+      "type Pin = SecretPin",
+      "export function e(pin: SecretPin) { return `${pin.length}` }",
+    ]), ["11 machine/casts", "11 machine/casts", "4 machine/casts", "4 machine/casts", "4 machine/casts", "5 machine/casts", "6 machine/casts"],
+      "in a .vibe file a secret bound in a pattern or a rest, kept in a let, read from a state's field, typed by an alias declared later, or decoded through a pipe or a decoder kept in a const is spoken; a number read from one is not");
+    const billing = scratch({
+      "package.json": JSON.stringify({ name: "billing-probe", type: "module" }),
+      "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, target: "es2023", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["gen/*.ts", "src/*.ts"] }),
+      "gen/_machine.ts": read("packages/vibestack/src/machine.ts"),
+      "gen/card.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretCard = Secret<"card.SecretCard", string>;\n',
+      "src/billing.ts": [
+        'import { Cause, Context, Data, Effect, Exit, Effect as Fx } from "effect";',
+        'import * as Eff from "effect/Effect";',
+        'import { log } from "effect/Effect";',
+        'import type { SecretCard } from "../gen/card.ts";',
+        'export class Billing extends Context.Service<Billing, { readonly card: SecretCard }>()("Billing") {}',
+        'class CardFailed extends Data.TaggedError("CardFailed")<{ card: SecretCard }> {}',
+        "export function billing(card: SecretCard, charged: Effect.Effect<number, never, Billing>, charge: Effect.Effect<number, CardFailed>, bad: Effect.Effect<number, SecretCard>) {",
+        "  const quiet = [charged.pipe(Effect.map(String), Effect.flatMap(Effect.logInfo)), charge.pipe(Effect.map(String)), charge.pipe(Effect.tap(Effect.log))];",
+        '  const told = [bad.pipe(Effect.orDie), Effect.orDie(bad), Cause.die(card), Exit.die(card), Error("bad", { cause: card }), new globalThis.Error("bad", { cause: card })];',
+        "  const named = [Fx.log(card), Eff.log(card), log(card)];",
+        "  return [quiet, told, named] as const;",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    fs.symlinkSync(nodeModules, path.join(billing, "node_modules"), "dir");
+    const billingLint = new ESLint({ cwd: billing, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: billing, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
+    const [billed] = await billingLint.lintFiles([path.join(billing, "src/billing.ts")]);
+    assert.deepEqual(billed!.messages.filter((m) => !m.ruleId || m.ruleId.startsWith("machine/")).map((m) => `${m.line} ${m.ruleId ?? m.message}`), ["9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "10 machine/casts", "10 machine/casts", "10 machine/casts"],
+      "a secret made a defect by orDie, Cause.die or Exit.die, given to Error called without new or reached through globalThis, or to a log imported under another name is spoken; a value whose effect only fails with or needs a secret is not");
   });
 
   test("the lint refuses a module that exports a component and anything else, which Fast Refresh reloads as a whole page", async () => {
