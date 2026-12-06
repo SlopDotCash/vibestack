@@ -858,6 +858,22 @@ const sliceDir = () => {
 };
 const scopeDirOf = (runId: string) => path.join(sliceDir(), `vs-${runId}.scope`);
 
+/** Whether anything but the cgroup at `own` has processes in the slice the runs share: another run, a setup, a test's agent. */
+const othersInSlice = (own: string) => {
+  const shared = path.join("/sys/fs/cgroup/user.slice", `user-${os.userInfo().uid}.slice`, `user@${os.userInfo().uid}.service`, "vs.slice");
+  const inside = (dir: string): boolean => {
+    let names: string[];
+    try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && /\.(scope|slice)$/.test(e.name)).map((e) => e.name); } catch { return false; }
+    return names.some((name) => {
+      const child = path.join(dir, name);
+      if (child === own) return false;
+      if (own.startsWith(`${child}/`)) return inside(child);
+      return /^populated 1$/m.test(readText(path.join(child, "cgroup.events")));
+    });
+  };
+  return inside(shared);
+};
+
 /** What a cgroup holds that the kernel cannot take back; 0 where there is no such cgroup. */
 const holdsIn = (dir: string) => {
   const current = readNumber(path.join(dir, "memory.current"));
@@ -1007,17 +1023,24 @@ const SCOPE_WRAPPER = 'record="$1"; shift; cg_rel=$(awk -F: \'$1 == "0" { print 
 
 /**
  * `peak`: the most the run wanted, what it held in RAM at most and what it had swapped (compressed) at most, which may
- * count a little twice; `swapped` that second part alone. `limitHits`: times the cgroup reached its own limit; kills
- * beyond those came from the slice above it filling.
+ * count a little twice; `swapped` that second part alone. `maxHits`: times the cgroup's use reached its own limit and
+ * was pressed back under it, into swap when there is swap. `limitHits`: times that failed and the cgroup's own limit
+ * killed; kills beyond those came from the slice above it filling.
  */
-interface ScopeMemory { readonly peak: number; readonly swapped: number; readonly oomKills: number; readonly limitHits: number }
+interface ScopeMemory { readonly peak: number; readonly swapped: number; readonly oomKills: number; readonly limitHits: number; readonly maxHits: number }
+
+/** Each count at the most any of `seen` read. */
+const mostOf = (...seen: readonly ScopeMemory[]): ScopeMemory => ({
+  peak: Math.max(...seen.map((m) => m.peak)), swapped: Math.max(...seen.map((m) => m.swapped)), oomKills: Math.max(...seen.map((m) => m.oomKills)),
+  limitHits: Math.max(...seen.map((m) => m.limitHits)), maxHits: Math.max(...seen.map((m) => m.maxHits)),
+});
 
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 
 /** Pure. A cgroup's memory.peak, memory.events and memory.swap.peak as numbers (ScopeMemory). */
 export function scopeMemory(peak: string, events: string, swapPeak = ""): ScopeMemory {
   const swapped = Number(swapPeak.trim()) || 0;
-  return { peak: (Number(peak.trim()) || 0) + swapped, swapped, oomKills: Number(events.match(/^oom_kill (\d+)/m)?.[1] ?? 0), limitHits: Number(events.match(/^oom (\d+)/m)?.[1] ?? 0) };
+  return { peak: (Number(peak.trim()) || 0) + swapped, swapped, oomKills: Number(events.match(/^oom_kill (\d+)/m)?.[1] ?? 0), limitHits: Number(events.match(/^oom (\d+)/m)?.[1] ?? 0), maxHits: Number(events.match(/^max (\d+)/m)?.[1] ?? 0) };
 }
 
 const readScopeMemory = (dir: string) => scopeMemory(readText(path.join(dir, "memory.peak")), readText(path.join(dir, "memory.events")), readText(path.join(dir, "memory.swap.peak")));
@@ -1525,10 +1548,16 @@ async function serve(session: Session) {
   let open = new Set<number>();
   let cachedCgDir = "";
   // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
-  let polled: ScopeMemory = { peak: 0, swapped: 0, oomKills: 0, limitHits: 0 };
+  let polled: ScopeMemory = { peak: 0, swapped: 0, oomKills: 0, limitHits: 0, maxHits: 0 };
   let crowded = false;
-  const sharesSlice = () => liveReservations().some((r) => r.runId !== runId && r.group !== undefined);
-  const reportSwap = () => say(`[remote] ${run.script ?? run.argv[0]} outgrew its ${gb(limit)} GB limit: what it holds past it is compressed in RAM, so it runs slower\n`);
+  let swapNoted = false;
+  const sharesSlice = () => liveReservations().some((r) => r.runId !== runId && r.group !== undefined) || othersInSlice(cachedCgDir);
+  // Swap the box's own pressure took is not this run outgrowing its limit: only its own limit pressing it back is.
+  const noteSwap = (m: ScopeMemory) => {
+    if (swapNoted || m.swapped === 0 || m.maxHits === 0) return;
+    swapNoted = true;
+    say(`[remote] ${run.script ?? run.argv[0]} outgrew its ${gb(limit)} GB limit: what it holds past it is compressed in RAM, so it runs slower\n`);
+  };
   const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
@@ -1547,8 +1576,8 @@ async function serve(session: Session) {
         if (cause === "slice") crowded = true;
         say(`[remote] ${oomNote(run, cause, limit)} (${now.oomKills} killed so far); what is left of it goes on\n`);
       }
-      if (now.swapped > 0 && polled.swapped === 0) reportSwap();
-      polled = { peak: Math.max(polled.peak, now.peak), swapped: Math.max(polled.swapped, now.swapped), oomKills: Math.max(polled.oomKills, now.oomKills), limitHits: Math.max(polled.limitHits, now.limitHits) };
+      noteSwap(now);
+      polled = mostOf(polled, now);
     }
     if (watchPorts || Date.now() - startedRun > 3000) {
       const pids = sampled ? sampled.pids : group!.map(([pid]) => pid);
@@ -1575,12 +1604,9 @@ async function serve(session: Session) {
   const cgDir = cachedCgDir || (scoped ? readTrimmed(`${accounting}.cg`) : "");
   const atExit = cgDir ? readScopeMemory(cgDir) : polled;
   const written = readAccounting(accounting);
-  const measured: ScopeMemory = {
-    peak: Math.max(written.peak, polled.peak, atExit.peak), swapped: Math.max(written.swapped, polled.swapped, atExit.swapped),
-    oomKills: Math.max(written.oomKills, polled.oomKills, atExit.oomKills), limitHits: Math.max(written.limitHits, polled.limitHits, atExit.limitHits),
-  };
+  const measured = mostOf(written, polled, atExit);
   if (measured.oomKills > polled.oomKills && measured.limitHits === 0 && sharesSlice()) crowded = true;
-  if (measured.swapped > 0 && polled.swapped === 0) reportSwap();
+  noteSwap(measured);
   if (scopeUnit) {
     const failure = await new Promise<Error | null>((resolve) => {
       execFile("systemctl", ["--user", "stop", scopeUnit], { timeout: 10_000 }, (error) => resolve(error));
