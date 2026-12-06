@@ -74,7 +74,7 @@ interface GenManifest {
 
 export interface Result {
   ok: boolean;
-  stage: "model" | "always" | "sometimes" | "replay" | "types" | "proof" | "tests" | "traces" | "explore" | "review" | "skipped";
+  stage: "model" | "always" | "sometimes" | "replay" | "types" | "proof" | "tests" | "traces" | "explore" | "prototype" | "review" | "skipped";
   summary: string;
   detail: string;
   where?: string;

@@ -4072,9 +4072,20 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const inside = run(path.join(at("feat"), "deep"), launcher, ["worktrees", "note", ".", "from inside"]);
     assert.deepEqual([inside.status, entry("feat")?.purpose], [0, "from inside"], `\`note .\` names the worktree from anywhere inside it: ${inside.stderr}`);
     assert.deepEqual([start(at("feat"), "claude"), start(at("feat"), "cursor"), start(repo, "claude")], ["", "{}", ""], "nothing to say once a purpose is recorded, or in the main worktree");
+    fs.mkdirSync(path.join(repo, "prototype"));
+    fs.writeFileSync(path.join(repo, "prototype/.notes.json"), JSON.stringify({ v: 1, notes: [{ id: "n1", file: "index.html", xy: [10, 20], note: "Make the button blue" }] }));
+    fs.mkdirSync(path.join(repo, "apps"));
+    assert.deepEqual([start(path.join(repo, "apps"), "claude"), grokStart("cursor")], [`1 note a person left in Studio waits in ${path.join(fs.realpathSync(repo), "prototype/.notes.json")}: apply each to the prototype and the spec, then remove it from the file.`, "{}"], "a session started in a project with notes left in Studio is told to apply them; Grok, which reads no SessionStart output, is not");
+    fs.writeFileSync(path.join(repo, "prototype/.notes.json"), JSON.stringify({ v: 1, notes: [] }));
+    assert.equal(start(repo, "claude"), "", "nothing to say once the notes are applied");
+    fs.rmSync(path.join(repo, "prototype"), { recursive: true });
+    fs.rmSync(path.join(repo, "apps"), { recursive: true });
     git(repo, ["worktree", "remove", "--force", at("feat")]);
     git(repo, ["worktree", "add", "-q", "-b", "again", at("feat")], { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-2" });
     assert.deepEqual(entry("feat"), { branch: "again", createdAt: entry("feat")?.createdAt, createdBy: { agent: "claude", session: "s-2" } }, "a worktree made again at the same path keeps nothing of the one before");
+    fs.writeFileSync(path.join(at("feat"), "prototype"), "a file, not Studio's folder\n");
+    assert.match(start(at("feat"), "claude"), /^This worktree, .*feat on branch again, has no purpose [^\n]*$/, "a file named prototype, where Studio's folder would be, leaves the hook saying what it would say without it");
+    fs.rmSync(path.join(at("feat"), "prototype"));
     git(repo, ["worktree", "add", "-q", "--no-checkout", "-b", "late", path.join(repo, "../late")]);
     for (const [where, branch] of [[at("feat"), "again"], [path.join(repo, "../late"), "late"]]) {
       assert.equal(run(where, launcher, ["worktrees", "note", ".", "keep this"]).status, 0);
@@ -4234,6 +4245,28 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
   test("a rule with no formal half is flagged", async () => {
     const failed = await failedStages("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n");
     assert.deepEqual(failed, ["review"]);
+  });
+
+  test("check fails while notes a person left on the prototype in Studio wait in prototype/.notes.json, says to apply and remove them, and names a notes file Studio cannot read", async () => {
+    const root = await copyOfProject();
+    const notes = path.join(root, "prototype/.notes.json");
+    fs.mkdirSync(path.dirname(notes), { recursive: true });
+    fs.writeFileSync(notes, JSON.stringify({ v: 1, notes: [{ id: "n1", file: "index.html", xy: [10, 20], note: "Make the button blue" }] }));
+    const waiting = await run(root);
+    assert.deepEqual(waiting.failed, ["prototype"], waiting.text);
+    assert.equal(waiting.said("prototype", /^1 note a person left in Studio waits in prototype\/\.notes\.json: apply each to the prototype and the spec, then remove it from the file\.\n/)?.detail, "index.html: Make the button blue", waiting.text);
+    assert.match(waiting.next, /^prototype \(prototype\/\.notes\.json\) is the first ✗: apply each note to the prototype and the spec, then remove it from the file/);
+    fs.writeFileSync(notes, JSON.stringify({ v: 1, notes: [] }));
+    const applied = await run(root);
+    assert.deepEqual(applied.failed, [], applied.text);
+    fs.writeFileSync(notes, JSON.stringify([{ id: "n1", file: "index.html", note: "Make the button blue" }]));
+    const unreadable = await run(root);
+    assert.deepEqual(unreadable.failed, ["prototype"], unreadable.text);
+    assert.match(unreadable.said("prototype", /^Studio cannot read/)?.summary ?? "", /it does not hold v: 1 and a notes array/, unreadable.text);
+    fs.rmSync(path.dirname(notes), { recursive: true });
+    fs.writeFileSync(path.join(root, "prototype"), "a file, not Studio's folder\n");
+    const plain = await run(root);
+    assert.deepEqual(plain.failed, [], `a file named prototype holds no notes: ${plain.text}`);
   });
 
   test("replay notices TypeScript that disagrees with Quint, in a step or in a definition", async () => {
@@ -8027,6 +8060,87 @@ await win.close();
     assert.equal(verified.status, 0, verified.stdout + verified.stderr);
   });
 
+  test("useMachine over a stored machine shows what is stored when the page comes back from the back/forward cache, when another tab writes it, and when a component mounts again, and lets go of the page's events when unmounted", async () => {
+    const root = scratch({
+      "package.json": JSON.stringify({ name: "restored-hooks", type: "module", dependencies: { react: "19" } }),
+      "tsconfig.json": PACKAGE["tsconfig.json"],
+      "spec/board.md": ruleSpec(`type State = { count: int, note: str, tags: List[str] }
+pure val initial: State = { count: 0, note: "", tags: List() }
+pure def canInc(s: State): bool = s.count < 3
+pure def inc(s: State): State = { ...s, count: s.count + 1 }
+pure def alwaysValid(s: State): bool = 0 <= s.count and s.count <= 3`),
+    });
+    linkReactModules(root);
+    await genAll(root);
+    const verified = await exec(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `import assert from "node:assert/strict";
+import { Effect, Layer, ManagedRuntime } from "effect";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { Window } from "happy-dom";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Machine, stored } from "./gen/board.effect.vibe";
+import { useMachine } from "./gen/board.react.ts";
+
+const win = new Window();
+Object.assign(globalThis, { window: win, document: win.document, HTMLElement: win.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+const listening = { pageshow: 0, storage: 0 };
+const add = win.addEventListener.bind(win), remove = win.removeEventListener.bind(win);
+win.addEventListener = (type, listener, options) => { if (type in listening) listening[type] += 1; return add(type, listener, options); };
+win.removeEventListener = (type, listener, options) => { if (type in listening) listening[type] -= 1; return remove(type, listener, options); };
+const backing = new Map();
+const store = KeyValueStore.makeStringOnly({
+  get: (key) => Effect.sync(() => backing.get(key)),
+  set: (key, value) => Effect.sync(() => { backing.set(key, value); }),
+  remove: (key) => Effect.sync(() => { backing.delete(key); }),
+  clear: Effect.sync(() => { backing.clear(); }),
+  size: Effect.sync(() => backing.size),
+});
+const runtime = ManagedRuntime.make(stored("board").pipe(Layer.provide(Layer.succeed(KeyValueStore.KeyValueStore, store))));
+const shown = [];
+function Count() {
+  const { state } = useMachine(runtime);
+  shown.push(state?.count);
+  return React.createElement("span", null, String(state?.count ?? ""));
+}
+const container = win.document.createElement("div");
+win.document.body.appendChild(container);
+const settle = async () => { for (let i = 0; i < 4; i++) await act(async () => { await Promise.resolve(); }); };
+const written = (count) => backing.set("board", JSON.stringify({ count, note: "", tags: [] }));
+const fire = (type, persisted) => act(async () => { const event = new win.Event(type); if (persisted !== undefined) Object.defineProperty(event, "persisted", { value: persisted }); win.dispatchEvent(event); });
+const first = createRoot(container);
+await act(async () => { first.render(React.createElement(Count)); });
+await settle();
+await act(async () => { await runtime.runPromise(Machine.use((m) => m.send({ type: "inc" }))); });
+await settle();
+assert.equal(shown.at(-1), 1);
+assert.deepEqual(listening, { pageshow: 1, storage: 1 });
+written(2);
+await fire("pageshow", false);
+await settle();
+assert.equal(shown.at(-1), 1, "a page shown fresh, not from the back/forward cache, is not read again");
+await fire("pageshow", true);
+await settle();
+assert.equal(shown.at(-1), 2, "a page restored from the back/forward cache shows what is stored, not what it showed when it was left");
+written(3);
+await fire("storage");
+await settle();
+assert.equal(shown.at(-1), 3, "a greeting another tab stores shows here");
+await act(async () => { first.unmount(); });
+await settle();
+assert.deepEqual(listening, { pageshow: 0, storage: 0 }, "an unmounted store lets go of the page's events");
+written(0);
+const mounted = shown.length;
+const second = createRoot(container);
+await act(async () => { second.render(React.createElement(Count)); });
+await settle();
+assert.deepEqual([...new Set(shown.slice(mounted))], [0], "a component mounted again shows what is stored now, never the last state this page sent");
+await act(async () => { second.unmount(); });
+await runtime.dispose();
+await win.close();
+`], root);
+    assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+  });
+
   test("init gives a project the repository's guard on what the tools write, and each agent's SessionStart hook beside the project's own", async () => {
     const json = (root: string, file: string) => JSON.parse(read(file, root));
     const mine = { type: "command", command: "echo mine" };
@@ -8933,6 +9047,137 @@ await win.close();
     assert.deepEqual(await hits("apps/app/src/Greeter.tsx", mixed), ["1 react-refresh/only-export-components"]);
     assert.deepEqual(await hits("apps/app/src/Greeter.tsx", mixed.slice(1).map((line) => line.replace("greeting(\"you\")", "\"Hello\""))), []);
     assert.deepEqual([await hits("apps/app/test/Greeter.test.tsx", mixed), await hits("tools/page/Greeter.tsx", mixed)], [[], []]);
+  });
+
+  test("the lint refuses, in a project's own code, a non-null assertion, an object cast that hides a required field, an image without alt, a button or link with no name, and a switch that misses a case", async () => {
+    const eslint = await getRepoEslint();
+    const hits = async (file: string, lines: readonly string[], rules: RegExp) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => !m.ruleId || rules.test(m.ruleId)).map((m) => `${m.line} ${m.ruleId ?? "fatal"}`);
+    const asserted = ["export const g = (x: string | null) => x!.length;", "export const h = (x: string | null) => x?.length ?? 0;"];
+    assert.deepEqual({
+      ts: await hits("template/apps/app/src/link.ts", asserted, /^code\/hazards$/),
+      vibe: await hits("template/apps/app/src/probe.vibe", ["export const first = (xs: number[]): number => xs[0]!", "export const head = (xs: number[]): number => xs[0] ?? 0"], /^code\/hazards$/),
+      test: await hits("template/apps/app/test/app.browser.test.tsx", asserted, /^code\/hazards$/),
+    }, { ts: ["1 code/hazards"], vibe: ["1 code/hazards"], test: [] }, "a `!` in application code is refused; the same check written out, and a test's `!`, are not");
+    const [said] = (await eslint.lintText(asserted[0]!, { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.message);
+    assert.match(said ?? "", /test for null or undefined and handle it or throw/);
+
+    const cast = await eslint.lintText([
+      "type P = { a: number; b: string; c?: boolean };",
+      "export const missing = { a: 1 } as P;",
+      "export const whole = { a: 1, b: \"x\" } as P;",
+      "export const accumulator = {} as Record<\"a\" | \"b\", number>;",
+      "export const partly = { a: 1 } as Record<\"a\" | \"b\", number>;",
+      "declare const base: P;",
+      "export const spread = { ...base, a: 2 } as P;",
+      "export const extra = { a: 1, b: \"x\", z: 2 } as P;",
+      "type U = { kind: \"a\"; a: number } | { kind: \"b\"; b: number };",
+      "export const tagged = { kind: \"a\" } as U;",
+      "export const tagWhole = { kind: \"a\", a: 1 } as U;",
+      "export const frozen = { a: 1 } as const;",
+      "export function widen<T extends object>(x: T) { return { ...x, id: 1 } as T & { id: number }; }",
+      "export const options = { block: \"start\" } as ScrollIntoViewOptions;",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") });
+    assert.deepEqual(cast[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
+      "2 This cast to P hides that the object has no b: give it that field, so the compiler checks the value whole.",
+      "5 This cast to Record<\"a\" | \"b\", number> hides that the object has no b: give it that field, so the compiler checks the value whole.",
+      "10 This cast to U hides that the object has no a: give it that field, so the compiler checks the value whole.",
+    ], "a cast that hides a required field names it; a whole object, an empty accumulator, a spread that brings the fields, extra keys, `as const`, a generic spread and an all-optional type are left alone");
+    assert.deepEqual(await hits("template/apps/app/src/App.tsx", [
+      "import type { CSSProperties } from \"react\";",
+      "declare const top: number;",
+      "export const Arrow = () => <div style={{ top, \"--arrow\": \"1px\" } as CSSProperties} />;",
+      "export const arrow = { top, \"--arrow\": \"1px\" } as CSSProperties;",
+    ], /^code\/hazards$/), [], "a CSS custom property in a style object hides no field, so its cast stays");
+    const claims = (target: string) => `This cast to ${target} claims the value is there without checking: test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it.`;
+    const hides = (target: string, field: string) => `This cast to ${target} hides that the object has no ${field}: give it that field, so the compiler checks the value whole.`;
+    const lies = await eslint.lintText([
+      "type P = { a: number; b: string };",
+      "type Q = { inner: { a: number; b: string } };",
+      "type Receipt = { id: number; total: number };",
+      "export const g = (x: string | null) => (x as string).length;",
+      "export const at = (m: Map<string, number>) => m.get(\"a\") as number;",
+      "export const twice = (x: string | null) => x as unknown as string;",
+      "export const narrowed = (x: string | null) => x === null ? 0 : x.length;",
+      "export const typed = (e: Event) => (e.target as HTMLInputElement).value;",
+      "export const double = { a: 1 } as unknown as P;",
+      "export const list = [{ a: 1, b: \"x\" }, { a: 2 }] as P[];",
+      "export const nested = { inner: { a: 1 } } as Q;",
+      "export const receipt = { id: 1 } as Receipt;",
+      "export const options = { headers: { \"Content-Type\": \"text/plain\" } } as RequestInit;",
+      "export class Late { name!: string }",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") });
+    assert.deepEqual(lies[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
+      `4 ${claims("string")}`,
+      `5 ${claims("number")}`,
+      `6 ${claims("string")}`,
+      `9 ${hides("P", "b")}`,
+      `10 ${hides("P[]", "b")}`,
+      `11 ${hides("Q", "inner.b")}`,
+      `12 ${hides("Receipt", "total")}`,
+      "14 A `!` on a declaration claims it is assigned before it is read, without checking: assign it where it is declared or in the constructor, or type it with undefined and check it where it is read.",
+    ], "a cast that drops null or undefined, a double cast through unknown, an array or a nested literal that lacks a field, a plain type named Receipt, and a declaration's `!` are refused; a narrowed value, a cast to a subtype and a literal whose nested type has a fitting member are not");
+
+    const named = (body: string) => hits("template/apps/app/src/App.tsx", [
+      "declare const f: () => void, u: string, t: string, p: object, XIcon: () => null, X: () => null, Row: (props: { asChild?: boolean; children?: unknown }) => null, Inlines: () => null;",
+      `export const C = () => ${body};`,
+    ], /^(no-restricted-syntax|a11y\/names)$/);
+    const refused = [
+      "<img src=\"/x.png\" />",
+      "<button type=\"button\" onClick={f}><svg aria-hidden /></button>",
+      "<a href={u}></a>",
+      "<button type=\"button\" onClick={f}><XIcon /></button>",
+      "<a href=\"/\"><img src=\"/logo.png\" alt=\"\" /></a>",
+      "<button type=\"button\">{/* later */}</button>",
+    ];
+    const kept = [
+      "<img src=\"/x.png\" alt=\"\" />",
+      "<button type=\"button\" aria-label=\"Close\" onClick={f}><svg aria-hidden /></button>",
+      "<a href={u}>{t}</a>",
+      "<button type=\"button\"><span>{t}</span></button>",
+      "<button type=\"button\" {...p} />",
+      "<Row asChild><button type=\"button\" /></Row>",
+      "<a href=\"/\"><img src=\"/logo.png\" alt=\"Home\" /></a>",
+      "<a href={u}><Inlines /></a>",
+      "<button type=\"button\" onClick={f}><X /><span className=\"sr-only\">Close</span></button>",
+      "<button type=\"button\" aria-hidden tabIndex={-1} onClick={f} />",
+    ];
+    assert.deepEqual(await Promise.all([...refused, ...kept].map(named)), [...refused.map((body) => [body.startsWith("<img") ? "2 no-restricted-syntax" : "2 a11y/names"]), ...kept.map(() => [])],
+      "an image without alt and a button or link with nothing to say are refused; alt=\"\", a label, text, an expression, spread props, an asChild slot, a named image, a text component and an aria-hidden control are not");
+    const iconed = (body: string) => hits("template/apps/app/src/App.tsx", [
+      "import { Popover } from \"@base-ui/react\"; import { Trans } from \"react-i18next\"; import { Search, Trash2, X } from \"lucide-react\"; import * as Icons from \"lucide-react\"; import { Button } from \"@repo/ui\";",
+      "declare const f: () => void, t: string;",
+      `export const C = () => ${body};`,
+    ], /^a11y\/names$/);
+    const iconRefused = [
+      "<button type=\"button\" onClick={f}><X /></button>",
+      "<button type=\"button\" onClick={f}><Trash2 /></button>",
+      "<button type=\"button\" onClick={f}><Search size={16} /></button>",
+      "<button type=\"button\" onClick={f}><Icons.Plus /></button>",
+      "<Button variant=\"ghost\" onClick={f}><svg /></Button>",
+      "<Button variant=\"ghost\" onClick={f} />",
+      "<Button asChild><a href=\"/x\"><X /></a></Button>",
+      "<div>{[<a key=\"x\" href=\"/x\" />]}</div>",
+    ];
+    const iconKept = [
+      "<Trans i18nKey=\"terms\" components={{ link: <a href=\"/terms\" /> }} />",
+      "<Trans i18nKey=\"terms\" components={[<a key=\"t\" href=\"/terms\" />]} />",
+      "<Popover.Trigger render={<a href=\"/x\" />}>Open menu</Popover.Trigger>",
+      "<button type=\"button\" onClick={f}><X aria-label=\"Close\" /></button>",
+      "<button type=\"button\" onClick={f}><Trash2 /><span className=\"sr-only\">Delete</span></button>",
+      "<Button variant=\"ghost\" onClick={f}>{t}</Button>",
+      "<Button asChild><a href=\"/x\">Home</a></Button>",
+      "<a id=\"top\" />",
+    ];
+    assert.deepEqual(await Promise.all([...iconRefused, ...iconKept].map(iconed)), [...iconRefused.map(() => ["3 a11y/names"]), ...iconKept.map(() => [])],
+      "a button, Button or link whose only content is an icon from an icon library, or nothing, is refused; an element a translation or a component fills through a prop, a labelled icon, a Button with text and an anchor with no href are not");
+
+    const switched = (file: string, cases: string) => hits(file, ["type K = \"a\" | \"b\";", `export function f(k: K): number { switch (k) { ${cases} } return 0; }`], /switch-exhaustiveness-check/);
+    assert.deepEqual(await Promise.all([
+      switched("template/apps/app/src/link.ts", "case \"a\": return 1;"),
+      switched("template/apps/app/src/App.tsx", "case \"a\": return 1;"),
+      switched("template/apps/app/src/link.ts", "case \"a\": return 1; case \"b\": return 2;"),
+    ]), [["2 @typescript-eslint/switch-exhaustiveness-check"], ["2 @typescript-eslint/switch-exhaustiveness-check"], []], "a switch on a union that misses a case is refused in .ts and .tsx");
   });
 
   test("the barrel lint refuses non-barrel workspace exports, subpath imports, inline disables and stale ratchets", async (context) => {

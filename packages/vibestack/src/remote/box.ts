@@ -101,7 +101,8 @@ const minutes = (ms: number) => Math.round(ms / 60_000);
 const settingOf = (run: RunRequest | null, name: "timeoutMinutes" | "stallMinutes" | "memoryGb") =>
   (run?.script ? `remote.commands.${run.script}.${name}, or remote.${name} for every command,` : `remote.${name}`);
 
-function stopLine(reason: StopReason | Exclude<StopWhy, "moved">, run: RunRequest | null): string {
+/** The line a stopped run prints, for each reason the box stops one. */
+export function stopLine(reason: StopReason | Exclude<StopWhy, "moved">, run: RunRequest | null): string {
   const lifetime = run?.needs.lifetime ?? STARTING;
   const stallMs = lifetime.kind === "result" ? lifetime.stallMs : Infinity;
   switch (reason) {

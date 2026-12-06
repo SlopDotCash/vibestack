@@ -32,6 +32,7 @@ import { runTasks } from "./tasks.ts";
 import { checkPolyglotTestFiles, tests } from "./testing/check.ts";
 import { sha, digest, indent, packageScripts, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
+import { notesLine, pendingNotes, PROTOTYPE_NOTES } from "./prototype-notes.ts";
 
 export { readSpecs, parseSpec, expandListHelpers, type Spec, type Rule, type Story } from "./parse.ts";
 export { pending, pendingKey, pendingContracts, acceptReviews, acceptContracts, dependencies, type Lock, type Pending } from "./review.ts";
@@ -54,6 +55,14 @@ const agrees = (row: Result, shown: Result) => isDeepStrictEqual(row, shown)
   || (heldExploration(row) !== undefined && heldExploration(row) === heldExploration(shown)
     && isDeepStrictEqual({ ...row, summary: "" }, { ...shown, summary: "" }));
 export const show = showFast;
+
+/** A ✗ for the notes a person left on a prototype in Studio that no one has applied, one line each, or for a notes file Studio cannot read. */
+function notesRow(root: string): Result | undefined {
+  const pending = pendingNotes(root);
+  const summary = notesLine(root);
+  if (!pending || !summary) return undefined;
+  return { ok: false, stage: "prototype", summary, detail: "notes" in pending ? pending.notes.join("\n") : "", where: PROTOTYPE_NOTES };
+}
 
 /** How a review result that recorded nothing, because a file the check read changed during the run, begins. */
 const SOURCES_CHANGED = "sources changed while the check ran";
@@ -91,6 +100,7 @@ export function nextStep(
       tests: "fix the application or its tests",
       traces: "fix the program where it departs from the spec, or the spec if the program is right",
       explore: "fix the page where it breaks the property, or test/bombadil.ts if the property no longer says what the rules ask",
+      prototype: "apply each note to the prototype and the spec, then remove it from the file",
     };
     // A counterexample the traces stage saved is replayed first from now on, until one side changes.
     const saved = first.stage === "traces" && first.detail.match(/Saved as (\S+), which/)?.[1];
@@ -338,8 +348,10 @@ export async function check(root: string, accept: false | "frozen" | "reviews" |
   if (accept === false && mode === "normal" && !skipTests && !checkPhases.hasSubscribers) {
     const fastHit = tryFastCheck(root);
     if (fastHit) {
-      for (const r of fastHit.results) log?.(r);
-      return { ok: true, results: fastHit.results, next: fastHit.next, wrote };
+      const waiting = notesRow(root);
+      const results = waiting ? [...fastHit.results, waiting] : fastHit.results;
+      for (const r of results) log?.(r);
+      return waiting ? { ok: false, results, next: nextStep(results, { signOff: true, ...nextStepLabelsFor(root) }), wrote } : { ok: true, results, next: fastHit.next, wrote };
     }
   }
   let cache: string;
@@ -385,6 +397,8 @@ export async function check(root: string, accept: false | "frozen" | "reviews" |
       fs.rmSync(loaded, { recursive: true, force: true });
       fs.mkdirSync(loaded, { recursive: true });
       const manifestMeta = await checkLocked(root, accept, loaded, report, mode, wrote, confirmReported, phases?.start, skipTests);
+      const waiting = notesRow(root);
+      if (waiting) report(waiting);
       confirmReported();
       const ok = results.every((r) => r.ok);
       const next = nextStep(results, { signOff, frozen: accept === "frozen", ...stepLabels });

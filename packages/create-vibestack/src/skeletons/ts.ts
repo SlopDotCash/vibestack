@@ -279,8 +279,8 @@ export function App({ runtime }: AppProps) {
 }
 `,
     "apps/app/src/main.tsx": isPlain
-      ? `import { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nimport { createCounter } from "./counter.ts";\nconst machine = createCounter();\ncreateRoot(document.getElementById("root")!).render(<StrictMode><App machine={machine} /></StrictMode>);\n`
-      : `import { Layer, ManagedRuntime } from "effect";\nimport * as KeyValueStore from "effect/persistence/KeyValueStore";\nimport { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nimport { counterLayer } from "./counter.ts";\nconst runtime = ManagedRuntime.make(Layer.provideMerge(counterLayer, KeyValueStore.layerMemory));\ncreateRoot(document.getElementById("root")!).render(<StrictMode><App runtime={runtime} /></StrictMode>);\n`,
+      ? `import { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nimport { createCounter } from "./counter.ts";\nconst machine = createCounter();\nconst container = document.getElementById("root");\nif (!container) throw new Error("index.html has no #root");\ncreateRoot(container).render(<StrictMode><App machine={machine} /></StrictMode>);\n`
+      : `import { Layer, ManagedRuntime } from "effect";\nimport * as KeyValueStore from "effect/persistence/KeyValueStore";\nimport { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nimport { counterLayer } from "./counter.ts";\nconst runtime = ManagedRuntime.make(Layer.provideMerge(counterLayer, KeyValueStore.layerMemory));\nconst container = document.getElementById("root");\nif (!container) throw new Error("index.html has no #root");\ncreateRoot(container).render(<StrictMode><App runtime={runtime} /></StrictMode>);\n`,
   };
 }
 
