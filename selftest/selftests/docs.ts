@@ -171,7 +171,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("the remote skill's tables match the remote code: a row for each key vibestack.json takes and each command it names, a message behind each failure row, and a row for each way the box stops or fails a run", async () => {
-    const [{ KEYS, LIMITS }, { stopLine }] = await Promise.all([import("../../packages/vibestack/src/remote/project.ts"), import("../../packages/vibestack/src/remote/box.ts")]);
+    const [{ KEYS, LIMITS, oomAdvice }, { stopLine }] = await Promise.all([import("../../packages/vibestack/src/remote/project.ts"), import("../../packages/vibestack/src/remote/box.ts")]);
     const skill = read(".agents/skills/remote/SKILL.md").split("\n");
     const rows = (header: string) => {
       const start = skill.indexOf(header);
@@ -182,7 +182,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const keys = rows("| Key | Default | Means |");
     assert.deepEqual(keys.flatMap(([named]) => named!.map((key) => key.replace(/\.<script>$/, ""))).sort(), [...KEYS].sort(), "the config table has a row for each key of remote, and no other");
     assert.deepEqual(keys.find(([named]) => named!.includes("commands.<script>"))![2]!.filter((field) => /^[a-zA-Z]+$/.test(field)).sort(), ["watch", "local", ...Object.keys(LIMITS)].sort(), "the commands.<script> row lists what one command may set");
-    const source = filesUnder(project, "packages/vibestack/src/remote").filter((file) => file.endsWith(".ts") && !file.includes("/test/")).map((file) => read(file)).join("\n");
+    const source = filesUnder(project, "packages/vibestack/src/remote").filter((file) => /\.(?:ts|sh)$/.test(file) && !file.includes("/test/")).map((file) => read(file)).join("\n");
     const verbs = rows("| When | Run |").flatMap(([, run]) => run!.map((command) => command.split(" ")[0]!)).filter((verb) => /^[a-z]+$/.test(verb) && verb !== "vsr");
     assert.deepEqual(verbs.filter((verb) => !source.includes(`case "${verb}":`)), [], "each command the skill says to run is one the remote CLI takes");
     const says = rows("| `[remote]` says | Do |").flatMap(([said]) => said!);
@@ -194,8 +194,10 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const lifetime = (kind: "service" | "result") => ({ argv: ["pnpm", kind === "service" ? "dev" : "test"], script: kind === "service" ? "dev" : "test", needs: { lifetime: { kind, orphanMs: 12 * 3_600_000, ceilingMs: 1440 * 60_000, stallMs: 45 * 60_000 } } }) as never;
     const everyStop = { orphaned: 0, unclaimed: 0, preparing: 0, ceiling: 0, stalled: 0, listening: 0, cancelled: 0, superseded: 0 } satisfies Record<StopReason | Exclude<StopWhy, "moved">, 0>;
     const stops = [...(Object.keys(everyStop) as (keyof typeof everyStop)[]).map((reason) => stopLine(reason, lifetime("result"))), stopLine("orphaned", lifetime("service"))];
-    const failures = ["box error: ", "out of memory: the kernel killed a process of ", "live sync failed: ", "submodules not updated; the next run retries: ", "could not stop "];
+    const failures = ["box error: ", "live sync failed: ", "submodules not updated; the next run retries: ", "could not stop "];
     assert.deepEqual(failures.filter((failure) => !source.includes(failure)), [], "each failure listed here is one the remote code prints");
+    const gb = 1024 ** 3, oom = { command: "`pnpm test`", limitBytes: 4 * gb, requestedBytes: 4 * gb, key: "remote.memoryGb" };
+    failures.push(oomAdvice({ ...oom, cause: "slice", boxBytes: 16 * gb }), oomAdvice({ ...oom, cause: "limit", boxBytes: 4 * gb }), oomAdvice({ ...oom, cause: "limit", boxBytes: 16 * gb }));
     const leads = says.map((said) => said.split(placeholder)[0]!.trim()).filter((lead) => lead.length >= 8);
     assert.deepEqual([...stops, ...failures].filter((line) => !leads.some((lead) => line.startsWith(lead))), [], "each way the box stops or fails a run has a failure row saying what to do");
   });

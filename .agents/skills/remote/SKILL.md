@@ -241,9 +241,9 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `no box available: box bootstrap failed: …` (exit 75) | retrying will not help: give the SSH box passwordless sudo, or git, curl and xz, and use x86_64 for Dafny |
 | `setup failed with exit N` (or `provision`, `start`) | fix that command in `remote.setup`, `provision` or `start` |
 | `setup ran out of memory at its N GB limit` (or `provision`, `start`) | they run under the project's largest command's `memoryGb`: raise `remote.memoryGb` or that command's |
-| `out of memory: … hit its … limit while other runs held the rest` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) so it waits for that much |
-| `out of memory: the runs on this box together filled the memory they share` | nothing in the command: run it again; a new run waits for what the others hold |
-| `out of memory: … used all … a run may have on this box` | it outgrew even what zswap could compress: run fewer tasks or test workers at once, `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
+| `out of memory: … hit its … limit while other runs held the rest` | said mid-run, what is left of the run goes on: raise `remote.commands.<script>.memoryGb` (`stats` suggests one) so it waits for that much |
+| `out of memory: the runs on this box together filled the memory they share` | said mid-run, what is left of the run goes on; nothing in the command: run it again; a new run waits for what the others hold |
+| `out of memory: … used all … a run may have on this box` | said mid-run, what is left of the run goes on; it outgrew even what zswap could compress: run fewer tasks or test workers at once, `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
 | `box: zswap, cgroup controls or passwordless sudo unavailable: memory overflow cannot be compressed` | the box cannot compress memory past a limit; learned peaks still keep runs within it |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
 | `stopped: nothing written and under N s of CPU used in N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
@@ -252,7 +252,6 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `no client for N h; stopping it` | a watched server nobody attached to for that long: reattach sooner, or raise `remote.detachHours` |
 | `no client confirmed this run within Ns`, `stopped before anything ran: …` | this machine went away before the run started and nothing ran: run the command again |
 | `cancelled by`, `stopped: a newer start of … replaced it` | nothing to do: read the result of the run that replaced it |
-| `out of memory: the kernel killed a process of … at the run's N GB limit` | what is left of the run goes on: raise `remote.commands.<script>.memoryGb` (`stats` suggests one) |
 | `submodules not updated; the next run retries: …` | nothing unless it repeats; then `gh auth login`, or fix the submodule's URL |
 | `box error: …` (exit 1), `live sync failed: …`, `could not stop …` | report it; after `could not stop`, its processes may still hold memory on the box |
 | `the shared cache at … does not accept this machine's boxToken` | deploy the cache worker with `CACHE_BOX_TOKEN` set to that token |
