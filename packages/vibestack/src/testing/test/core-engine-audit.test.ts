@@ -11,12 +11,21 @@ import { typeWalks } from "../../gen/types.ts";
 import { effectAdapter } from "../../gen/vibe.ts";
 import { stampsMatchRestored } from "../../installed.ts";
 import {
+  admitsNow,
   isPidAlive,
   limitedLevels,
+  type LeaseRecord,
+  marginAt,
   parseProcStatus,
-  sumOwed,
+  placeOf,
+  pollDelay,
+  STALE_WAITER_MS,
+  startTimeOf,
+  subtreeRss,
+  taskKey,
   treeRss,
   tryLock,
+  withoutPreload,
   writeWhole,
 } from "../../memory.ts";
 import { codeOf, expandListHelpers } from "../../parse.ts";
@@ -80,19 +89,110 @@ describe("memory & process safety", () => {
     expect(treeRss(999, table)).toBe(0);
   });
 
-  it("deduplicates nested ancestor/descendant leases in sumOwed", () => {
-    const table = new Map<number, { ppid: number; rss: number }>([
-      [100, { ppid: 1, rss: 50 }],
-      [200, { ppid: 100, rss: 100 }],
-      [300, { ppid: 200, rss: 150 }],
-      [400, { ppid: 1, rss: 40 }],
-    ]);
-    const leases = [
-      { pid: 100, estimate: 1000 },
-      { pid: 200, estimate: 800 },
-      { pid: 400, estimate: 500 },
+  describe("admitsNow", () => {
+    const GB = 1024 ** 3;
+    const scope = "/sys/fs/cgroup/vs.slice/vs-a.scope";
+    const other = "/sys/fs/cgroup/vs.slice/vs-b.scope";
+    const levels = (scopeRoom: number, sliceRoom = 100 * GB) => [
+      { dir: scope, limit: 14 * GB, room: scopeRoom },
+      { dir: "/sys/fs/cgroup/vs.slice", limit: 14 * GB, room: sliceRoom },
     ];
-    expect(sumOwed(leases, table)).toBe((1000 - 300) + (500 - 40));
+    const lease = (file: string, fields: Partial<LeaseRecord>): LeaseRecord & { file: string } => ({
+      owner: 1, started: "1", boot: "b", key: file, estimate: 2 * GB, cgroup: scope, chain: [1], since: 0, file, ...fields,
+    });
+    const me = { estimate: 2 * GB, chain: [500, 400, 1], since: 10, file: "me" };
+
+    it("starts the first program of a run whatever it is expected to take", () => {
+      expect(admitsNow({ ...me, estimate: 50 * GB }, [], levels(1 * GB), 10)).toBe(true);
+    });
+
+    it("counts what a running program may still grow by, beside the margin", () => {
+      const running = [lease("a", { pid: 7, chain: [7, 1], estimate: 6 * GB, rss: 2 * GB })];
+      const needed = me.estimate + 4 * GB + marginAt(14 * GB);
+      expect(admitsNow(me, running, levels(needed), 10)).toBe(true);
+      expect(admitsNow(me, running, levels(needed - 1), 10)).toBe(false);
+    });
+
+    it("leaves out a lease that holds mine, and accounts a task by the leases within it", () => {
+      const task = lease("task", { pid: 400, chain: [400, 1], estimate: 10 * GB, rss: 1 * GB });
+      expect(admitsNow(me, [task], levels(1 * GB), 10)).toBe(true);
+      const sibling = lease("sibling", { pid: 900, chain: [800, 1], estimate: 10 * GB, rss: 0 });
+      const program = lease("program", { pid: 901, chain: [850, 900, 1], estimate: 3 * GB, rss: 1 * GB });
+      const room = me.estimate + 2 * GB + marginAt(14 * GB);
+      expect(admitsNow(me, [sibling, program], levels(room), 10)).toBe(true);
+      expect(admitsNow(me, [sibling, program], levels(room - 1), 10)).toBe(false);
+    });
+
+    it("does not wait on a task whose only program within it is waiting too", () => {
+      const task = lease("task", { pid: 900, chain: [900, 1], estimate: 10 * GB, rss: 1 * GB });
+      const blocked = lease("blocked", { chain: [950, 900, 1], since: 20, waiting: true, seen: 10 });
+      expect(admitsNow(me, [task, blocked], levels(1 * GB), 10)).toBe(true);
+    });
+
+    it("keeps room for the program that has waited longest, and lets it go first when nothing runs", () => {
+      const head = lease("head", { estimate: 8 * GB, since: 5, waiting: true, seen: 10, chain: [600, 1] });
+      expect(admitsNow(me, [head], levels(100 * GB), 10)).toBe(true);
+      const running = lease("a", { pid: 7, chain: [7, 1], estimate: 1 * GB, rss: 1 * GB });
+      expect(admitsNow(me, [head, running], levels(me.estimate + 8 * GB + marginAt(14 * GB)), 10)).toBe(true);
+      expect(admitsNow(me, [head, running], levels(me.estimate + 8 * GB), 10)).toBe(false);
+      expect(admitsNow(me, [head], levels(1 * GB), 10)).toBe(false);
+      expect(admitsNow({ ...me, since: 1 }, [head], levels(1 * GB), 10)).toBe(true);
+    });
+
+    it("forgets a waiter that stopped asking", () => {
+      const stuck = lease("stuck", { estimate: 8 * GB, since: 5, waiting: true, seen: 5, chain: [600, 1] });
+      expect(admitsNow(me, [stuck], levels(1 * GB), 5 + STALE_WAITER_MS + 1)).toBe(true);
+    });
+
+    it("counts another run's programs only at the levels they share with mine", () => {
+      const theirs = lease("theirs", { pid: 7, chain: [7, 1], cgroup: other, estimate: 6 * GB, rss: 0 });
+      expect(admitsNow(me, [theirs], levels(1 * GB, 100 * GB), 10)).toBe(true);
+      expect(admitsNow(me, [theirs], levels(1 * GB, 1 * GB), 10)).toBe(false);
+      const mine = lease("mine", { pid: 8, chain: [8, 1], estimate: 1 * GB, rss: 1 * GB });
+      const scopeRoom = me.estimate + marginAt(14 * GB);
+      expect(admitsNow(me, [theirs, mine], levels(scopeRoom, scopeRoom + 6 * GB), 10)).toBe(true);
+      expect(admitsNow(me, [theirs, mine], levels(scopeRoom, scopeRoom + 6 * GB - 1), 10)).toBe(false);
+    });
+  });
+
+  it("measures a tree along each thread's children, and backs off waiters", () => {
+    const files: Record<string, string> = {
+      "/proc/10/status": "PPid:\t1\nVmRSS:\t100 kB\n",
+      "/proc/10/task/10/children": "20 30 ",
+      "/proc/10/task/11/children": "40",
+      "/proc/20/status": "PPid:\t10\nVmRSS:\t200 kB\n",
+      "/proc/20/task/20/children": "",
+      "/proc/30/status": "PPid:\t10\nVmRSS:\t300 kB\n",
+      "/proc/40/status": "PPid:\t10\nVmRSS:\t400 kB\n",
+    };
+    const tasks: Record<string, string[]> = { "/proc/10/task": ["10", "11"], "/proc/20/task": ["20"] };
+    expect(subtreeRss(10, (file) => files[file], (dir) => tasks[dir])).toBe(1000 * 1024);
+    expect(subtreeRss(99, (file) => files[file], (dir) => tasks[dir])).toBe(0);
+    expect(startTimeOf("7 (a (b) c) S 1 7 7 0 -1 4194560 1 0 0 0 0 0 0 0 20 0 1 0 12345 100 5")).toBe("12345");
+    expect(pollDelay(0)).toBe(500);
+    expect(pollDelay(1000)).toBe(5000);
+  });
+
+  it("names a task by where it runs, and keeps a task's processes from loading the preload again", () => {
+    expect(taskKey({ repo: "/w/eliza", within: "packages/a" }, ["node", "pnpm", "run", "test", "--", "-x"])).toBe("/w/eliza:packages/a#test");
+    const files: Record<string, string> = {
+      "/w/eliza/.git": "",
+      "/w/eliza/.worktrees/x/.git": "gitdir: /w/eliza/.git/worktrees/x\n",
+      "/w/eliza/.git/worktrees/x/commondir": "../..\n",
+      "/b/eliza-copy/.worktrees/y/.git": "gitdir: /w/eliza/.git/worktrees/y\n",
+      "/w/eliza/.git/worktrees/y/commondir": "../..\n",
+      "/w/other/.git": "",
+    };
+    const place = (dir: string) => placeOf(dir, (file) => files[file] || undefined, (file) => file in files);
+    expect([place("/w/eliza/packages/a"), place("/w/eliza/.worktrees/x/packages/a"), place("/b/eliza-copy/.worktrees/y/packages/a"), place("/w/other/packages/a"), place("/tmp/loose")])
+      .toEqual([
+        { repo: "/w/eliza", within: "packages/a" }, { repo: "/w/eliza", within: "packages/a" }, { repo: "/w/eliza", within: "packages/a" },
+        { repo: "/w/other", within: "packages/a" }, { repo: "/tmp/loose", within: "." },
+      ]);
+    const url = "file:///opt/vs/memory-preload.ts?dir=%2Fdepot%2Fcache";
+    expect(withoutPreload(`--max-old-space-size=8192 --import=${url}`, url)).toBe("--max-old-space-size=8192");
+    expect(withoutPreload(`--import=${url}`, url)).toBeUndefined();
+    expect(withoutPreload("--import=file:///other.ts", url)).toBe("--import=file:///other.ts");
   });
 
   it("writes files atomically via writeWhole with mode and recovers stale/corrupt locks", () => {

@@ -30,7 +30,7 @@ import {
 import { appendJsonlRotated, withLock as lockAt, writeAtomically } from "./lock.ts";
 import { refused, type PackRemote } from "./packs.ts";
 import { ensureNode, prepare, restored } from "./prepare.ts";
-import { BOX_SHARE, isOutput, returnsToLaptop, spareLimit, type Requirements } from "./project.ts";
+import { admitsRun, BOX_SHARE, heldByRuns, isOutput, oomAdvice, returnsToLaptop, spareLimit, workingSet, type Requirements } from "./project.ts";
 import { applyDelta, git, IDENTITY, overlay, safePath, snapshot, withAdded, type PathDelta } from "./tree.ts";
 import { around, pullPool, seedPool } from "./warm.ts";
 import {
@@ -100,6 +100,10 @@ const minutes = (ms: number) => Math.round(ms / 60_000);
 /** The vibestack.json key that sets `name` for this run's command, and the one for every command. */
 const settingOf = (run: RunRequest | null, name: "timeoutMinutes" | "stallMinutes" | "memoryGb") =>
   (run?.script ? `remote.commands.${run.script}.${name}, or remote.${name} for every command,` : `remote.${name}`);
+
+/** What to say when the kernel killed a process of `run` for memory, at its own `limit` or because the slice filled. */
+const oomNote = (run: RunRequest, cause: "limit" | "slice", limit: number) =>
+  oomAdvice({ command: `\`${run.argv.join(" ")}\``, cause, limitBytes: limit, requestedBytes: run.needs.memoryBytes, boxBytes: capacity(), key: settingOf(run, "memoryGb") });
 
 function stopLine(reason: StopReason | Exclude<StopWhy, "moved">, run: RunRequest | null): string {
   const lifetime = run?.needs.lifetime ?? STARTING;
@@ -801,17 +805,35 @@ export function capacity(): number {
   return Math.min(os.totalmem(), readNumber("/sys/fs/cgroup/memory.max") ?? Infinity);
 }
 
-interface Reservation { pid: number; group?: number; boot?: string; bytes: number; worktree: string; argv: readonly string[]; started: number }
+/** A run admitted on the box: what it reserved (`bytes`) and, from newer boxes, the limit it asked for (`asked`). */
+interface Reservation { pid: number; group?: number; boot?: string; bytes: number; asked?: number; worktree: string; argv: readonly string[]; started: number }
 
 const reservations = () => path.join(ROOT, "reservations");
+/** Runs waiting to be admitted, each `<run>.json` with what it would reserve and when it asked. */
+const waitingRuns = () => path.join(ROOT, "waiting");
 
-function liveReservations(): Reservation[] {
+/** The runs still waiting whose agents still run, oldest first; the others' files are removed. */
+function liveWaiters(): Array<{ runId: string; pid: number; bytes: number; started: number }> {
+  fs.mkdirSync(waitingRuns(), { recursive: true });
+  return fs.readdirSync(waitingRuns()).flatMap((name) => {
+    const file = path.join(waitingRuns(), name);
+    try {
+      const waiter = JSON.parse(fs.readFileSync(file, "utf8")) as { pid: number; bytes: number; started: number };
+      const runId = path.basename(name, ".json");
+      if (runs(waiter.pid, runId)) return [{ ...waiter, runId }];
+      fs.rmSync(file, { force: true });
+    } catch { /* being written */ }
+    return [];
+  }).sort((a, b) => a.started - b.started || (a.runId < b.runId ? -1 : 1));
+}
+
+function liveReservations(): Array<Reservation & { runId: string }> {
   fs.mkdirSync(reservations(), { recursive: true });
   return fs.readdirSync(reservations()).flatMap((name) => {
     const file = path.join(reservations(), name);
     try {
       const reservation = JSON.parse(fs.readFileSync(file, "utf8")) as Reservation;
-      if (runs(reservation.pid, path.basename(name, ".json"))) return [reservation];
+      if (runs(reservation.pid, path.basename(name, ".json"))) return [{ ...reservation, runId: path.basename(name, ".json") }];
       // Its owner died with the command still running: stop the command too, unless a reboot reused the ids.
       if (reservation.group && reservation.boot && reservation.boot === bootId()) killGroup(reservation.group, "SIGKILL");
       fs.rmSync(file, { force: true });
@@ -822,9 +844,45 @@ function liveReservations(): Reservation[] {
 
 const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 
+/** The cgroup every run's scope sits in, and one run's scope. */
+const sliceDir = () => {
+  const user = os.userInfo();
+  return path.join("/sys/fs/cgroup/user.slice", `user-${user.uid}.slice`, `user@${user.uid}.service`, SLICE);
+};
+const scopeDirOf = (runId: string) => path.join(sliceDir(), `vs-${runId}.scope`);
+
+/** What a cgroup holds that the kernel cannot take back; 0 where there is no such cgroup. */
+const holdsIn = (dir: string) => {
+  const current = readNumber(path.join(dir, "memory.current"));
+  return current === null || !Number.isFinite(current) ? 0 : workingSet(current, readText(path.join(dir, "memory.stat")));
+};
+
+/** What `live` runs take of the share runs have, each its reservation or what its scope holds, with the slice's holding when `slice`. */
+const heldBy = (live: readonly (Reservation & { runId: string })[], slice: boolean) =>
+  heldByRuns(live.map((r) => ({ reserved: r.bytes, holds: holdsIn(scopeDirOf(r.runId)) })), slice ? holdsIn(sliceDir()) : 0);
+
 /**
- * Waits until the live reservations plus this one fit. A run alone always
- * starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left
+ * Once a run ended, gives each run still going what the box can now spare it. Limits only rise here, so no run is cut
+ * below what it holds; a run's own monitor sees its new limit.
+ */
+async function raiseLimits() {
+  if (!canScope()) return;
+  await withLock(ROOT, () => {
+    const live = liveReservations();
+    for (const run of live) {
+      if (run.asked === undefined) continue;
+      const next = Math.floor(spareLimit(run.asked, ceiling(), heldBy(live.filter((other) => other.runId !== run.runId), false)));
+      const now = readNumber(path.join(scopeDirOf(run.runId), "memory.max"));
+      if (now === null || next <= now) continue;
+      spawnSync("systemctl", ["--user", "set-property", "--runtime", `vs-${run.runId}.scope`, `MemoryMax=${next}`], { stdio: "ignore", timeout: 10_000 });
+    }
+  });
+}
+
+/**
+ * Waits its turn, until what the live runs take (each its reservation or what it
+ * holds, whichever is more) plus this reservation, and that of the run that has
+ * waited longest, fits. A run alone with none ahead of it always starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left
  * (at least 1 GB), so it cannot push the runs already going out of memory.
  * Resolves with the time waited and the limit the run starts with.
  */
@@ -833,21 +891,25 @@ async function admit(session: Session, runId: string, reservation: Reservation, 
   const total = ceiling();
   let granted = limit;
   let told = "";
+  const waiting = path.join(waitingRuns(), `${runId}.json`);
+  try {
   for (;;) {
     if (session.cancelled) return { waitedMs: Date.now() - started, limit };
     const admitted = await withLock(ROOT, () => {
       const live = liveReservations();
-      const reserved = live.reduce((sum, r) => sum + r.bytes, 0);
+      const reserved = heldBy(live, true);
       const overdue = Date.now() - started > MEMORY_WAIT_MS;
-      if (live.length === 0 || reserved + reservation.bytes <= total || overdue) {
+      const ahead = liveWaiters().find((waiter) => waiter.started < started || (waiter.started === started && waiter.runId < runId));
+      if (admitsRun({ held: reserved, total, bytes: reservation.bytes, running: live.length, ahead: ahead?.bytes, overdue })) {
         if (overdue && live.length && reserved + reservation.bytes > total) {
           granted = Math.min(limit, Math.max(total - reserved, 1024 ** 3));
-          say(`[remote] no room after ${Math.round(MEMORY_WAIT_MS / 60_000)} min (${gb(reserved)} of ${gb(total)} GB reserved); starting with a ${gb(granted)} GB limit\n`);
+          say(`[remote] no room after ${Math.round(MEMORY_WAIT_MS / 60_000)} min (${gb(reserved)} of ${gb(total)} GB held or reserved); starting with a ${gb(granted)} GB limit\n`);
         }
-        writeAtomically(path.join(reservations(), `${runId}.json`), JSON.stringify({ ...reservation, bytes: Math.min(reservation.bytes, granted) }));
+        writeAtomically(path.join(reservations(), `${runId}.json`), JSON.stringify({ ...reservation, bytes: Math.min(reservation.bytes, granted), asked: granted }));
         return true;
       }
-      const detail = `need ${gb(reservation.bytes)} GB; ${gb(reserved)} of ${gb(total)} GB reserved by ${live.length} run(s)`;
+      if (!fs.existsSync(waiting)) writeAtomically(waiting, JSON.stringify({ pid: process.pid, bytes: reservation.bytes, started }));
+      const detail = `need ${gb(reservation.bytes)} GB; ${gb(reserved)} of ${gb(total)} GB held or reserved by ${live.length} run(s)`;
       if (detail !== told) {
         told = detail;
         send({ t: "phase", phase: "waiting", detail });
@@ -856,6 +918,9 @@ async function admit(session: Session, runId: string, reservation: Reservation, 
     });
     if (admitted) return { waitedMs: Date.now() - started, limit: granted };
     await sleep(1000);
+  }
+  } finally {
+    fs.rmSync(waiting, { force: true });
   }
 }
 
@@ -933,13 +998,14 @@ const SCOPE_WRAPPER = 'record="$1"; shift; cg_rel=$(awk -F: \'$1 == "0" { print 
   + '"$@"; code=$?; '
   + 'cat "$cg/memory.peak" > "$record.peak" 2>/dev/null; cat "$cg/memory.events" > "$record.events" 2>/dev/null; exit $code';
 
-interface ScopeMemory { readonly peak: number; readonly oomKills: number }
+/** `limitHits`: times the cgroup reached its own limit; kills beyond those came from the slice above it filling. */
+interface ScopeMemory { readonly peak: number; readonly oomKills: number; readonly limitHits: number }
 
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 
-/** Pure. A cgroup's memory.peak and memory.events as numbers: the most it held, and the processes the kernel killed in it. */
+/** Pure. A cgroup's memory.peak and memory.events as numbers: the most it held, the processes the kernel killed in it, and the times it reached its own limit. */
 export const scopeMemory = (peak: string, events: string): ScopeMemory =>
-  ({ peak: Number(peak.trim()) || 0, oomKills: Number(events.match(/^oom_kill (\d+)/m)?.[1] ?? 0) });
+  ({ peak: Number(peak.trim()) || 0, oomKills: Number(events.match(/^oom_kill (\d+)/m)?.[1] ?? 0), limitHits: Number(events.match(/^oom (\d+)/m)?.[1] ?? 0) });
 
 const readScopeMemory = (dir: string) => scopeMemory(readText(path.join(dir, "memory.peak")), readText(path.join(dir, "memory.events")));
 
@@ -1360,8 +1426,11 @@ async function serve(session: Session) {
   if (unprepared) {
     if (down()) return;
     const outOfMemory = sliceOomKills() > killedBefore;
+    const crowded = heldBy(liveReservations().filter((r) => r.runId !== runId), false) + setupLimit > ceiling();
     say(outOfMemory
-      ? `[remote] ${unprepared.phase} ran out of memory at its ${gb(setupLimit)} GB limit (exit ${unprepared.code}); raise remote.memoryGb, or the memoryGb of the project's largest command, in vibestack.json\n`
+      ? crowded
+        ? `[remote] ${unprepared.phase} ran out of memory (exit ${unprepared.code}) while other runs held the rest of this box's ${gb(ceiling())} GB; run it again once fewer run, or raise remote.memoryGb in vibestack.json so it waits until its ${gb(setupLimit)} GB is free\n`
+        : `[remote] ${unprepared.phase} ran out of memory at its ${gb(setupLimit)} GB limit (exit ${unprepared.code}); raise remote.memoryGb, or the memoryGb of the project's largest command, in vibestack.json\n`
       : `[remote] ${unprepared.phase} failed with exit ${unprepared.code}: \`${unprepared.command}\` (remote.${unprepared.phase}); its output is above\n`);
     send({ t: "exit", record: record("failed", unprepared.code) });
     return;
@@ -1372,7 +1441,7 @@ async function serve(session: Session) {
   const admission = await admit(session, runId, { pid: process.pid, boot: bootId(), bytes: wanted, worktree: run.worktree, argv: run.argv, started: Date.now() }, limit);
   const { waitedMs } = admission;
   const reserve = Math.min(wanted, admission.limit);
-  limit = spareLimit(admission.limit, ceiling(), liveReservations().reduce((sum, r) => sum + r.bytes, 0) - reserve);
+  limit = Math.floor(spareLimit(admission.limit, ceiling(), heldBy(liveReservations().filter((r) => r.runId !== runId), true)));
   const reservationFile = path.join(reservations(), `${runId}.json`);
   if (session.cancelled) { fs.rmSync(reservationFile, { force: true }); return stop(); }
 
@@ -1401,7 +1470,7 @@ async function serve(session: Session) {
   }
   const pgid = child.pid;
   session.running();
-  writeAtomically(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, boot: bootId(), bytes: reserve, worktree: run.worktree, argv: run.argv, started: startedRun } satisfies Reservation));
+  writeAtomically(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, boot: bootId(), bytes: reserve, asked: admission.limit, worktree: run.worktree, argv: run.argv, started: startedRun } satisfies Reservation));
   for (const name of session.pendingSignals.splice(0)) killGroup(pgid, name);
   const closeStreams = attachStreamCoalescer(session, child);
 
@@ -1422,7 +1491,7 @@ async function serve(session: Session) {
   let open = new Set<number>();
   let cachedCgDir = "";
   // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
-  let polled: ScopeMemory = { peak: 0, oomKills: 0 };
+  let polled: ScopeMemory = { peak: 0, oomKills: 0, limitHits: 0 };
   const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
@@ -1432,12 +1501,11 @@ async function serve(session: Session) {
     const rss = sampled ? sampled.rss : group!.reduce((sum, [, p]) => sum + p.rss, 0);
     peak = Math.max(peak, rss);
     if (cachedCgDir) {
+      const raised = readNumber(path.join(cachedCgDir, "memory.max"));
+      if (raised !== null && raised > limit) limit = raised;
       const now = readScopeMemory(cachedCgDir);
-      if (now.oomKills > polled.oomKills) {
-        say(`[remote] out of memory: the kernel killed a process of \`${run.argv.join(" ")}\` at the run's ${gb(limit)} GB limit (${now.oomKills} so far); what is left of it goes on. `
-          + `A higher limit is ${settingOf(run, "memoryGb")} in vibestack.json\n`);
-      }
-      polled = { peak: Math.max(polled.peak, now.peak), oomKills: Math.max(polled.oomKills, now.oomKills) };
+      if (now.oomKills > polled.oomKills) say(`[remote] ${oomNote(run, now.limitHits > polled.limitHits ? "limit" : "slice", limit)} (${now.oomKills} killed so far); what is left of it goes on\n`);
+      polled = { peak: Math.max(polled.peak, now.peak), oomKills: Math.max(polled.oomKills, now.oomKills), limitHits: Math.max(polled.limitHits, now.limitHits) };
     }
     if (watchPorts || Date.now() - startedRun > 3000) {
       const pids = sampled ? sampled.pids : group!.map(([pid]) => pid);
@@ -1473,6 +1541,7 @@ async function serve(session: Session) {
   for (let tries = 0; tries < 30 && members(pgid).size; tries++) await sleep(100);
   if (members(pgid).size) killGroup(pgid, "SIGKILL");
   fs.rmSync(reservationFile, { force: true });
+  await raiseLimits().catch(() => undefined);
   settled();
   await syncing;
   const warm = await warming.report;
@@ -1480,7 +1549,10 @@ async function serve(session: Session) {
   // A box that went down between the last look and the spawn fails the scope at once: nothing ran, and the client wakes the box.
   if (scoped && exitCode !== 0 && !session.cancelled && Date.now() - startedRun < SCOPE_FAILS_MS && down()) return;
   const written = readAccounting(accounting);
-  const measured: ScopeMemory = { peak: Math.max(written.peak, polled.peak, atExit.peak), oomKills: Math.max(written.oomKills, polled.oomKills, atExit.oomKills) };
+  const measured: ScopeMemory = {
+    peak: Math.max(written.peak, polled.peak, atExit.peak), oomKills: Math.max(written.oomKills, polled.oomKills, atExit.oomKills),
+    limitHits: Math.max(written.limitHits, polled.limitHits, atExit.limitHits),
+  };
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
 
   // Outputs: what the box worktree now holds beyond the laptop state it was last moved to. That state is the
@@ -1507,7 +1579,8 @@ async function serve(session: Session) {
   });
 
   const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, {
-    waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, oomKills: measured.oomKills, warm,
+    waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, oomKills: measured.oomKills,
+    ...(measured.oomKills > 0 && scoped ? { oomCause: measured.limitHits > 0 ? "limit" as const : "slice" as const } : {}), warm,
     facts: boxFacts({ stateDir, depot, repoKey: run.repoKey, node: run.needs.node }),
   });
   await appendRunsLog(path.join(ROOT, "runs.jsonl"), { ...final, scoped });

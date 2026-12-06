@@ -19,6 +19,13 @@ describe("suggestLimit", () => {
     expect(suggestLimit([run("exited", 2), run("oom", 1, 10)], null)).toEqual({ gb: 13, capped: false });
   });
 
+  it("learns nothing of a command's need from a run killed because the runs together filled the box", () => {
+    const crowded = { ...run("oom", 3, 14), oomCause: "slice" as const };
+    const own = { ...run("oom", 6, 6), oomCause: "limit" as const };
+    expect([suggestLimit([crowded], null), suggestLimit([run("exited", 2), crowded], null), suggestLimit([own, crowded], null)])
+      .toEqual([null, { gb: 3, capped: false }, { gb: 8, capped: false }]);
+  });
+
   it("never suggests more than 90% of the largest box, and says so", () => {
     expect(suggestLimit([run("oom", 15, 16)], 16 * GB)).toEqual({ gb: 14, capped: true });
     expect(suggestLimit([run("exited", 10)], 16 * GB)).toEqual({ gb: 13, capped: false });

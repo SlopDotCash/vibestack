@@ -705,8 +705,10 @@ describe("project CLI", () => {
       const restarted = once(socket, "close");
       fs.appendFileSync(path.join(root, "apps/app/vite.config.ts"), "\n");
       await restarted;
+      const spec = path.join(root, "spec/index.md");
+      fs.writeFileSync(`${spec}.tmp`, "# Scratch\n\nSaved again.\n");
+      fs.renameSync(`${spec}.tmp`, spec);
       await vi.waitFor(async () => { expect((await fetch(local)).status).toBe(200); }, { timeout: 30_000, interval: 100 });
-      fs.writeFileSync(path.join(root, "spec/index.md"), "# Scratch\n\nSaved again.\n");
       await vi.waitFor(() => { expect(generated()).toBe(2); }, { timeout: 30_000, interval: 100 });
 
       const failing = String(await freePort());

@@ -422,9 +422,10 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   `~/.config/vibestack/remote.json` makes boxes only import spec results, and
   `"off"` stops the sharing.
 - **Memory.** A command's `memoryGb` is what it reserves to start, not a cap: a box admits
-  a command once the reservations of what already runs leave that much, and its own cgroup
-  may then grow into whatever the others have not reserved (at most 90% of the box), so a
-  run alone uses the whole box and a bigger box gives it more. Inside a run, `vibestack
+  a command once what already runs takes (each run its reservation or what it holds,
+  whichever is more) leaves that much, and its own cgroup may then grow into whatever the
+  others have not taken (at most 90% of the box), rising again as they end, so a run alone
+  uses the whole box and a bigger box gives it more. Inside a run, `vibestack
   check`'s programs and turbo's tasks start only when the memory left covers each one's
   peak, learned from earlier runs, so a run holds as many at once as fit, with no
   concurrency to set. The box is sized for the largest reservation. `vibestack-remote stats`

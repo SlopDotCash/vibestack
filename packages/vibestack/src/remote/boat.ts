@@ -344,7 +344,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       if (typeof id !== "string") throw new Error(`boat new did not report a sandbox id: ${result.stdout.slice(0, 200)}`);
       adopt(want, id, type);
       if (spec.memoryGb * 1024 ** 3 * BOX_SHARE < want.memoryBytes) {
-        note(`this project wants ${Math.round(want.memoryBytes / 1024 ** 3 * 10) / 10} GB; your boat plan allows ${type} (${spec.memoryGb} GB)`);
+        note(`this project's largest command reserves ${Math.round(want.memoryBytes / 1024 ** 3 * 10) / 10} GB; on ${type} (${spec.memoryGb} GB), the largest your boat plan allows, it runs alone with ${Math.floor(spec.memoryGb * BOX_SHARE * 10) / 10} GB, and its tasks wait for room`);
       }
       return wake(want, id, true);
     }
