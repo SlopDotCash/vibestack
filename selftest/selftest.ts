@@ -8764,8 +8764,8 @@ await win.close();
       `(window.open(url, "_blank") satisfies Window | null);`,
       `<Window>window.open(url, "_blank");`,
       `window.open(url, "_blank")?.focus();`,
-      `window.open(url, "_blank")!.opener = null;`,
-      `window.open("", "_blank")!.document.write("x");`,
+      `export const k10 = () => { const w = window.open(url, "_blank"); if (w) w.opener = null; };`,
+      `export const k11 = () => { const d = window.open("", "_blank"); if (d) d.document.write("x"); };`,
       `open(url, "_blank");`,
       `globalThis.open(url, "_blank");`,
       `self.open(url, "_blank");`,
@@ -8793,8 +8793,8 @@ await win.close();
       `export const s5 = () => Effect.fail(new Error("not implemented"));`,
       `logger.warn("unimplemented features");`,
       `export const w38 = await fetch(url).then(() => window.open(url, "_blank"));`,
-    ]), [2, 4, 5, 7, 8, 9, 12, 13, 14, 18, 19, 22, 23, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36].map((line) => `${line} code/hazards`),
-      "a window thrown away by every caller of the function that returns it, by a map whose list is thrown away, behind satisfies or <Window>, or after a method used on it, and one opened by the global open, a features const or undefined, fail the lint, as do postMessage to \"*\" through a non-null or as, a targetOrigin or a const, eval read off the window, and a stub failed through Effect, said as unimplemented, thrown as a string or built before it is thrown; a window kept by a caller or its list, its opener cleared, a blank page written, a local open, spread arguments, features passed in, a property that is not an event handler, an origin named, a local's eval and a log line do not");
+    ]), [2, 4, 5, 7, 8, 8, 9, 12, 13, 14, 18, 19, 22, 23, 23, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36].map((line) => `${line} code/hazards`),
+      "a window thrown away by every caller of the function that returns it, by a map whose list is thrown away, behind satisfies or <Window> (which also drops its null), or after a method used on it, and one opened by the global open, a features const or undefined, fail the lint, as do postMessage to \"*\" through a non-null (itself refused) or as, a targetOrigin or a const, eval read off the window, and a stub failed through Effect, said as unimplemented, thrown as a string or built before it is thrown; a window kept by a caller or its list, its opener cleared, a blank page written, a local open, spread arguments, features passed in, a property that is not an event handler, an origin named, a local's eval and a log line do not");
     assert.deepEqual(await hazardsFound([
       `declare const url: string, logger: { logError(s: string): void }; declare function toError(s: string): Error; declare function expect(f: () => unknown): { toThrowError(s: string): void };`,
       `logger.logError("feature not implemented on this platform");`,
@@ -8826,8 +8826,8 @@ await win.close();
       `const severed = "noopener"; export const t8 = () => { if (!window.open(url, "_blank", severed)) button.focus(); };`,
       `export const t9 = () => { if (!(window.open(url, "_blank") satisfies Window | null)) button.focus(); };`,
     ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${[/this test would read as a blocked popup: keep the window/, /would fail: keep the window/, /always returns null, so testing/, /always returns null, so what this does with the window it returns never runs/, /pass "noopener,noreferrer"|end its features/].findIndex((r) => r.test(m.message))}`),
-      ["2 0", "3 2", "4 2", "5 2", "6 1", "7 3", "8 2", "9 0"],
-      "a window tested after a promise settles, in the next then or through a const is told to keep the window, or that noopener makes the test fail; a method used on the window is told to keep it, or that noopener makes the method never run");
+      ["2 0", "3 2", "4 2", "5 2", "6 -1", "6 1", "7 -1", "7 3", "8 2", "9 0"],
+      "a window tested after a promise settles, in the next then or through a const is told to keep the window, or that noopener makes the test fail; a method used on the window through a non-null, itself refused, is told to keep it, or that noopener makes the method never run");
     assert.deepEqual((await eslint.lintText([
       `declare const url: string; declare const Popup: (p: { render: () => unknown }) => null; declare const List: (p: { children: () => unknown }) => null; import { useCallback } from "react"; import * as React from "react";`,
       `const openDocs = () => window.open(url, "_blank"); export const A = () => <button type="button" onClick={openDocs}>o</button>;`,
