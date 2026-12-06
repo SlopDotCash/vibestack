@@ -3,19 +3,11 @@ import { BASE_TSCONFIG, DEFAULT_GITIGNORE, TS_ESLINT_CONFIG_JS, baseCheckWorkflo
 
 const EVERYTHING_DEV_PINS = {
   orpcContract: "^1.12.0",
-  orpcServer: "^1.12.0",
-  betterAuth: "^1.2.0",
-  pglite: "^0.3.0",
-  tanstackRouter: "^1.114.0",
-  tanstackQuery: "^5.74.0",
   effect: "4.1.1",
   effectVitest: "4.1.1",
   react: "^19.3.1",
-  reactDom: "^19.3.1",
   typesReact: "^19.3.0",
-  typesReactDom: "^19.3.0",
   typescript: "^6.0.3",
-  vite: "8.3.5",
   vitest: "5.1.0",
 } as const;
 
@@ -174,6 +166,7 @@ import {
   machineOver,
   type State,
 } from "../gen/${area}.effect.ts";
+import { bindEveryEndpoints, EVERY_ENDPOINTS, EVERY_MOUNTS } from "../gen/${area}.kinds.ts";
 import { requireAdmin, requireMember, type PluginAuthContext } from "./auth.ts";
 
 export class StorageCorruptionError extends Data.TaggedError("StorageCorruptionError")<{
@@ -186,12 +179,19 @@ export interface PluginStateStore {
   readonly writeRaw: (key: string, serialized: string) => Effect.Effect<void>;
 }
 
+export const procedures = bindEveryEndpoints({
+  "${area}.get": oc.output(StandardSchemas.State),
+  "${area}.increment": oc.input(StandardSchemas.Event).output(StandardSchemas.State),
+  "${area}.reset": oc.output(StandardSchemas.State),
+});
+
 export const contract = {
-  get: oc.output(StandardSchemas.State),
-  increment: oc.input(StandardSchemas.Event).output(StandardSchemas.State),
-  reset: oc.output(StandardSchemas.State),
+  get: procedures["${area}.get"],
+  increment: procedures["${area}.increment"],
+  reset: procedures["${area}.reset"],
 } as const;
 
+export { EVERY_ENDPOINTS, EVERY_MOUNTS };
 export const openApiSchemas = StandardJsonSchemas;
 
 export function makeSerializedMachineLayer(
@@ -268,6 +268,95 @@ export function defineEveryPlugin(options: DefineEveryPluginOptions) {
 `;
 }
 
+function buildPluginServerTs(projectName: string, area: string): string {
+  return `// spec/${area}/index.md, "oRPC procedures and UI mount routes"
+import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function isLocalAddress(address: string | undefined): boolean {
+  const normalized = (address ?? "").replace(/^::ffff:/, "");
+  if (normalized === "::1" || normalized.startsWith("127.")) return true;
+  return Object.values(os.networkInterfaces()).some((entries) =>
+    (entries ?? []).some((entry) => entry.address === normalized),
+  );
+}
+
+function isAllowedAppDirRequest(req: IncomingMessage): boolean {
+  if (req.method !== "GET") return false;
+  if (req.headers.origin !== undefined) return false;
+  const secFetch = req.headers["sec-fetch-site"];
+  if (secFetch !== undefined && secFetch !== "none") return false;
+  const hostName = URL.parse(\`http://\${req.headers.host ?? ""}\`)?.hostname.replace(/^\\[(.*)\\]$/, "$1") ?? "";
+  if (hostName !== "localhost" && net.isIP(hostName) === 0) return false;
+  return isLocalAddress(req.socket.remoteAddress);
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": String(Buffer.byteLength(payload)),
+  });
+  res.end(payload);
+}
+
+export function createPluginServer(): http.Server {
+  return http.createServer((req, res) => {
+    const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+    if (pathname === "/__vibestack/app-dir") {
+      if (!isAllowedAppDirRequest(req)) {
+        sendJson(res, 404, { ok: false });
+        return;
+      }
+      sendJson(res, 200, { root: PLUGIN_ROOT, name: "${projectName}", lang: "ts" });
+      return;
+    }
+    if (pathname === "/health") {
+      sendJson(res, 200, { ok: true, plugin: "${projectName}" });
+      return;
+    }
+    sendJson(res, 404, { ok: false });
+  });
+}
+
+const isEntrypoint = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntrypoint) {
+  const host = process.env.HOST ?? "127.0.0.1";
+  const port = Number(process.env.PORT ?? 5173);
+  const server = createPluginServer();
+  server.listen(port, host, () => {
+    const announceHost = host === "0.0.0.0" ? "127.0.0.1" : host;
+    process.stdout.write(\`Local: http://\${announceHost}:\${port}\\n\`);
+  });
+}
+`;
+}
+
+function buildPackPluginScript(pluginDir: string): string {
+  return `import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const manifestPath = path.join(root, "${pluginDir}", "src", "bos.app.ts");
+if (!fs.existsSync(manifestPath)) {
+  throw new Error(\`Missing plugin manifest at \${manifestPath}\`);
+}
+const mod = await import(pathToFileURL(manifestPath).href);
+const manifest = mod.bosApp;
+if (!manifest || typeof manifest.id !== "string" || !Array.isArray(manifest.mounts) || manifest.mounts.length === 0) {
+  throw new Error("Invalid bosApp manifest: expected id and non-empty mounts.");
+}
+process.stdout.write(\`\${JSON.stringify({ ok: true, id: manifest.id, mounts: manifest.mounts.length })}\\n\`);
+`;
+}
+
 function buildPluginUiAndTests(projectName: string, area: string): {
   readonly bosAppTs: string;
   readonly uiAppTsx: string;
@@ -276,11 +365,21 @@ function buildPluginUiAndTests(projectName: string, area: string): {
 } {
   return {
     bosAppTs: `// spec/${area}/index.md, "oRPC procedures and UI mount routes"
+import { assertEveryMounts, EVERY_ENDPOINTS, EVERY_MOUNTS } from "../gen/${area}.kinds.ts";
 import { contract, openApiSchemas } from "./plugin.ts";
 
 export const bosApp = {
   id: "${projectName}",
   mountRoute: "/${projectName}",
+  mounts: assertEveryMounts([
+    {
+      route: "/${projectName}",
+      plugin: "${projectName}",
+      auth: "Authenticated",
+    },
+  ]),
+  endpoints: EVERY_ENDPOINTS,
+  declaredMounts: EVERY_MOUNTS,
   contract,
   openApiSchemas,
 } as const;
@@ -423,6 +522,9 @@ export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
       scripts: {
         "dev:bos": `pnpm --filter @every/${plan.projectName} dev`,
         dev: "pnpm dev:bos",
+        build: `pnpm --filter @every/${plan.projectName} build`,
+        "pack:plugin": "pnpm build && node --experimental-strip-types scripts/pack-plugin.mjs",
+        package: "vibestack package",
         check: "spec check",
         gen: "spec gen",
         accept: "spec accept",
@@ -433,15 +535,12 @@ export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
         postinstall: "vibestack link",
       },
       devDependencies: {
-        "@effect/vitest": EVERYTHING_DEV_PINS.effectVitest,
         "@eslint/js": "^10.0.1",
         "@types/node": "^26.6.6",
-        effect: EVERYTHING_DEV_PINS.effect,
         eslint: "^10.14.0",
         typescript: EVERYTHING_DEV_PINS.typescript,
         "typescript-eslint": "^8.72.2",
         vibestack: plan.vibestackVersion,
-        vitest: EVERYTHING_DEV_PINS.vitest,
       },
     }),
     "spec/index.md": `# Product\n\n- [${plan.projectName}](./${area}/)\n`,
@@ -452,30 +551,22 @@ export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
       private: true,
       type: "module",
       scripts: {
-        dev: "vite",
+        dev: "node --experimental-strip-types src/server.ts",
         build: "tsc --noEmit -p tsconfig.json",
         typecheck: "tsc --noEmit -p tsconfig.json",
         test: "vitest run",
       },
       dependencies: {
-        "@electric-sql/pglite": EVERYTHING_DEV_PINS.pglite,
         "@orpc/contract": EVERYTHING_DEV_PINS.orpcContract,
-        "@orpc/server": EVERYTHING_DEV_PINS.orpcServer,
-        "@tanstack/react-query": EVERYTHING_DEV_PINS.tanstackQuery,
-        "@tanstack/react-router": EVERYTHING_DEV_PINS.tanstackRouter,
-        "better-auth": EVERYTHING_DEV_PINS.betterAuth,
         effect: EVERYTHING_DEV_PINS.effect,
         react: EVERYTHING_DEV_PINS.react,
-        "react-dom": EVERYTHING_DEV_PINS.reactDom,
       },
       devDependencies: {
         "@effect/vitest": EVERYTHING_DEV_PINS.effectVitest,
         "@types/node": "^26.6.6",
         "@types/react": EVERYTHING_DEV_PINS.typesReact,
-        "@types/react-dom": EVERYTHING_DEV_PINS.typesReactDom,
         typescript: EVERYTHING_DEV_PINS.typescript,
         vibestack: plan.vibestackVersion,
-        vite: EVERYTHING_DEV_PINS.vite,
         vitest: EVERYTHING_DEV_PINS.vitest,
       },
     }),
@@ -487,9 +578,22 @@ export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
     [`${pluginDir}/src/auth.ts`]: buildAuthTs(area),
     [`${pluginDir}/src/plugin.ts`]: buildPluginTs(plan.projectName, area),
     [`${pluginDir}/src/bos.app.ts`]: uiAndTests.bosAppTs,
+    [`${pluginDir}/src/server.ts`]: buildPluginServerTs(plan.projectName, area),
     [`${pluginDir}/ui/App.tsx`]: uiAndTests.uiAppTsx,
     [`${pluginDir}/test/drivers/${area}.ts`]: uiAndTests.driverTs,
     [`${pluginDir}/test/${area}.test.ts`]: uiAndTests.testTs,
-    "README.md": `# ${plan.projectName}\n\nVerified \`everything.dev\` plugin built with Vibestack.\n\n- Canonical \`gen/${area}.effect.ts\` + Standard Schema v1 (\`StandardSchemas\` / \`StandardJsonSchemas\`, zero Zod)\n- Verified Better Auth session -> \`Sender<Role>\` adapter in \`${pluginDir}/src/auth.ts\`\n- Serialized \`Machine\` with strict \`NotAState\` propagation (\`StorageCorruptionError\`)\n- Upstream custom target kit handoff: \`create-vibestack my-plugin --target npm:@everything-dev/vibestack-target --allow-external\`\n`,
+    "scripts/pack-plugin.mjs": buildPackPluginScript(pluginDir),
+    Dockerfile: `FROM node:26-slim AS runtime
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@10.24.0 --activate
+COPY package.json pnpm-workspace.yaml tsconfig.json ./
+COPY ${pluginDir} ./${pluginDir}
+COPY scripts ./scripts
+RUN pnpm install --no-frozen-lockfile && pnpm build
+USER node
+EXPOSE 5173
+CMD ["node", "--experimental-strip-types", "${pluginDir}/src/server.ts"]
+`,
+    "README.md": `# ${plan.projectName}\n\nVerified \`everything.dev\` plugin built with Vibestack.\n\n- Canonical \`gen/${area}.effect.ts\` + Standard Schema v1 (\`StandardSchemas\` / \`StandardJsonSchemas\`, zero Zod)\n- Exhaustive compile-time oRPC & UI mount bindings via \`gen/${area}.kinds.ts\` (\`bindEveryEndpoints\` / \`assertEveryMounts\`)\n- Verified Better Auth session -> \`Sender<Role>\` adapter in \`${pluginDir}/src/auth.ts\`\n- Serialized \`Machine\` with strict \`NotAState\` propagation (\`StorageCorruptionError\`)\n- Upstream custom target kit handoff: \`create-vibestack my-plugin --target npm:@everything-dev/vibestack-target --allow-external\`\n`,
   });
 }

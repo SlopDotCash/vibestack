@@ -6,7 +6,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
-import type { InlineConfig, Plugin, ViteDevServer } from "vite";
+import type { InlineConfig, ViteDevServer } from "vite";
 import { EXPOSURE, NativeDeviceError, accepts, answerAppDir, appDirAt, detectNativeMode, lanAddresses, runNativeDevice } from "vibestack/vite";
 import type { CliContext, CommandResult } from "../runner.ts";
 import { findBin, readJsonRecord, resolveBinCommand } from "../workspace.ts";
@@ -525,7 +525,7 @@ function snapshotSpecDigests(specs: string): Map<string, string> {
   return digests;
 }
 
-function regenerateOnSave(rootDir: string, dir: string, complain: (msg: string) => void): { readonly dir: string; readonly plugin: Plugin; readonly stop: () => void } | undefined {
+function regenerateOnSave(rootDir: string, dir: string, complain: (msg: string) => void): { readonly dir: string; readonly stop: () => void } | undefined {
   const specs = path.join(rootDir, dir);
   const spec = resolveBinCommand(rootDir, "spec", "vibestack");
   if (spec === undefined || !fs.existsSync(specs)) return undefined;
@@ -552,30 +552,26 @@ function regenerateOnSave(rootDir: string, dir: string, complain: (msg: string) 
       generate();
     });
   };
+  let known = snapshotSpecDigests(specs);
+  const watcher = fs.watch(specs, { recursive: true, persistent: false }, (event, file) => {
+    const relative = file?.split(path.sep).join("/");
+    if (relative && !isWatchedSpecRelative(relative)) return;
+    if (event === "change" && relative) {
+      const digest = fileDigest(path.join(specs, relative));
+      if (digest === undefined || known.get(relative) === digest) return;
+      known.set(relative, digest);
+    } else {
+      const current = snapshotSpecDigests(specs);
+      if (current.size === known.size && [...current].every(([name, digest]) => known.get(name) === digest)) return;
+      known = current;
+    }
+    generate();
+  });
+  watcher.on("error", (error) => { complain(`spec watch: ${error.message}\n`); });
   return {
     dir,
-    plugin: {
-      name: "vibestack-device-spec-gen",
-      configureServer(server) {
-        const known = snapshotSpecDigests(specs);
-        const saved = (event: string, file: string) => {
-          if (event !== "add" && event !== "change" && event !== "unlink") return;
-          const relative = path.relative(specs, file).split(path.sep).join("/");
-          if (!isWatchedSpecRelative(relative)) return;
-          if (event === "unlink") {
-            if (!known.delete(relative)) return;
-            generate();
-            return;
-          }
-          const digest = fileDigest(file);
-          if (digest === undefined || known.get(relative) === digest) return;
-          known.set(relative, digest);
-          generate();
-        };
-        server.watcher.on("all", saved).add(specs);
-      },
-    },
     stop: () => {
+      watcher.close();
       queued = false;
       running?.kill();
     },
@@ -611,9 +607,9 @@ function keepForwarding({ sdk, ports, present }: Forwarding, complain: (msg: str
 }
 
 async function own(ctx: CliContext, inline: InlineConfig, specDir: string, forwarding: Forwarding): Promise<Owned> {
-  const generating = regenerateOnSave(ctx.rootDir, specDir, ctx.io.writeErr);
   const { createServer } = await import("vite");
-  const server = await createServer({ ...inline, plugins: [...(inline.plugins ?? []), ...(generating === undefined ? [] : [generating.plugin])] });
+  const server = await createServer(inline);
+  let generating: ReturnType<typeof regenerateOnSave>;
   let forget: () => Promise<void> | void = () => { unforward(forwarding.sdk, forwarding.ports, forwarding.present); };
   const stop = async () => {
     for (const signal of SIGNALS) process.off(signal, stopAndExit);
@@ -626,6 +622,7 @@ async function own(ctx: CliContext, inline: InlineConfig, specDir: string, forwa
   };
   const stopAndExit = () => { void stop().finally(() => { process.exit(0); }); };
   try {
+    generating = regenerateOnSave(ctx.rootDir, specDir, ctx.io.writeErr);
     await server.listen();
   } catch (error) {
     await stop();

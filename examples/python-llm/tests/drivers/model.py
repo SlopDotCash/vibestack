@@ -26,17 +26,21 @@ class ModelConformanceDriver:
         self._service: NanoLoomService | None = None
         self._client: httpx.AsyncClient | None = None
         self._last_out: list[dict[str, Any]] = []
+        self._cached_state: dict[str, Any] | None = None
 
     async def reset(self, keys: list[str] | None = None) -> dict[str, Any]:
         _ = keys
-        await self.close()
-        self._service = NanoLoomService()
-        app = create_app(service=self._service)
-        self._client = httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),
-            base_url="http://nanoloom.test",
-        )
+        if self._service is None or self._client is None:
+            self._service = NanoLoomService()
+            app = create_app(service=self._service)
+            self._client = httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app),
+                base_url="http://nanoloom.test",
+            )
+        else:
+            self._service.reset_machines()
         self._last_out = []
+        self._cached_state = None
         return await self.observe("default")
 
     async def dispatch(self, key: str, event: dict[str, Any], by: Any = None) -> Outcome:
@@ -49,24 +53,32 @@ class ModelConformanceDriver:
             headers={"X-Actor-Role": role},
         )
         if resp.status_code == 200:
-            self._last_out = list(resp.json().get("out", []))
+            payload: dict[str, Any] = resp.json()
+            self._last_out = list(payload.get("out", []))
+            state: dict[str, Any] = payload["state"]
+            self._cached_state = state
             return "accepted"
         self._last_out = []
+        self._cached_state = None
         return "refused"
 
     async def receive(self, key: str, raw: Any, by: Any = None) -> Outcome:
         if not isinstance(raw, dict):
             self._last_out = []
+            self._cached_state = None
             return "refused"
         event_dict: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
         return await self.dispatch(key, event_dict, by)
 
     async def observe(self, key: str) -> dict[str, Any]:
         _ = key
+        if self._cached_state is not None:
+            return self._cached_state
         assert self._client is not None
         resp = await self._client.get("/api/model/state")
         resp.raise_for_status()
         state: dict[str, Any] = resp.json()["state"]
+        self._cached_state = state
         return state
 
     async def observe_output(self, key: str) -> list[dict[str, Any]]:
@@ -74,6 +86,7 @@ class ModelConformanceDriver:
         return list(self._last_out)
 
     async def close(self) -> None:
+        self._cached_state = None
         if self._client is not None:
             await self._client.aclose()
             self._client = None

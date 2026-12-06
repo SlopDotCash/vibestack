@@ -44,8 +44,12 @@ pure def alwaysWithinU64(v: Vault): bool = isU64(v.balance)
 \`\`\`
 `;
 
-const LITESVM_DRIVER_TS = `// spec/vault/index.md, "Story: Deposit and withdraw lamports"
+function buildLiteSvmDriverTs(programName: string): string {
+  return `// spec/vault/index.md, "Story: Deposit and withdraw lamports"
+import fs from "node:fs";
+import path from "node:path";
 import readline from "node:readline";
+import { fileURLToPath } from "node:url";
 
 interface VaultState {
   authority: string;
@@ -63,9 +67,52 @@ interface WireRequest {
   readonly by?: unknown;
 }
 
+interface LiteSvmRuntime {
+  addProgramFromFile(programId: unknown, soPath: string): void;
+}
+
 const DEFAULT_AUTHORITY = "Authority111111111111111111111111111111111";
+const PROGRAM_ID = "11111111111111111111111111111111";
 const MAX_U64 = (1n << 64n) - 1n;
+const DRIVER_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_SO_PATH = path.resolve(DRIVER_DIR, "../../../../target/deploy/${programName}.so");
+
+let modePromise: Promise<"litesvm" | "offline"> | undefined;
 const entities = new Map<string, VaultState>();
+
+function initDriverMode(): Promise<"litesvm" | "offline"> {
+  if (modePromise) return modePromise;
+  modePromise = (async () => {
+    const explicitSo = process.env.SOLANA_PROGRAM_SO?.trim();
+    const soPath = explicitSo || DEFAULT_SO_PATH;
+    const hasSo = fs.existsSync(soPath);
+    if (explicitSo && !hasSo) {
+      throw new Error(\`SOLANA_PROGRAM_SO is set, but compiled program binary is missing at \${soPath}.\`);
+    }
+    if (!hasSo) {
+      process.stderr.write("[vault.driver] offline fallback (compiled .so or litesvm unavailable)\\n");
+      return "offline";
+    }
+    try {
+      const mod = (await import("litesvm")) as { readonly LiteSVM?: new () => LiteSvmRuntime };
+      if (!mod.LiteSVM) {
+        if (explicitSo) throw new Error("litesvm package does not export LiteSVM.");
+        process.stderr.write("[vault.driver] offline fallback (litesvm unavailable)\\n");
+        return "offline";
+      }
+      const svm = new mod.LiteSVM();
+      svm.addProgramFromFile(PROGRAM_ID, soPath);
+      return "litesvm";
+    } catch (error) {
+      if (explicitSo) {
+        throw new Error(\`SOLANA_PROGRAM_SO is set, but litesvm failed to initialize: \${String(error)}\`);
+      }
+      process.stderr.write("[vault.driver] offline fallback (compiled .so or litesvm unavailable)\\n");
+      return "offline";
+    }
+  })();
+  return modePromise;
+}
 
 function initialState(): VaultState {
   return { authority: DEFAULT_AUTHORITY, balance: "0" };
@@ -89,8 +136,9 @@ function parseAmount(raw: unknown): bigint | undefined {
   return undefined;
 }
 
-function handle(cmd: WireRequest): Record<string, unknown> | undefined {
+async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undefined> {
   if (cmd.op === "close" || cmd.close === true) return undefined;
+  await initDriverMode();
   if (Object.keys(cmd).length === 0 || cmd.reset === true || cmd.op === "init" || cmd.op === "reset") {
     entities.clear();
     const first = cmd.keys?.[0] ?? "default";
@@ -132,11 +180,12 @@ function handle(cmd: WireRequest): Record<string, unknown> | undefined {
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of rl) {
   if (!line.trim()) continue;
-  const reply = handle(JSON.parse(line) as WireRequest);
+  const reply = await handle(JSON.parse(line) as WireRequest);
   if (!reply) break;
   process.stdout.write(\`\${JSON.stringify(reply)}\\n\`);
 }
 `;
+}
 
 function buildCodamaIdl(programName: string): string {
   return json({
@@ -184,7 +233,7 @@ function buildCodamaIdl(programName: string): string {
   });
 }
 
-function buildProgramFiles(programName: string, programDir: string): Record<string, string> {
+function buildProgramFiles(programName: string, programDir: string, genCrateName: string): Record<string, string> {
   return {
     [`${programDir}/Cargo.toml`]: `[package]
 name = "${programName}"
@@ -198,10 +247,7 @@ workspace = true
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
-pinocchio = "0.8"
-
-[dev-dependencies]
-mollusk-svm = "0.1"
+${genCrateName} = { path = "gen" }
 `,
     [`${programDir}/codama.json`]: json({
       idl: "idl.json",
@@ -213,9 +259,22 @@ mollusk-svm = "0.1"
     [`${programDir}/src/lib.rs`]: `#![forbid(unsafe_code)]
 // spec/vault/index.md, "Story: Deposit and withdraw lamports"
 
+use ${genCrateName}::vault_spec::{SpecError, SpecProgram, SpecState, initial};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vault {
+    pub authority: String,
     pub balance: u64,
+}
+
+impl Default for Vault {
+    fn default() -> Self {
+        let init = initial();
+        Self {
+            authority: init.authority,
+            balance: u64::try_from(init.balance).unwrap_or(0),
+        }
+    }
 }
 
 pub fn checked_deposit(balance: u64, amount: u64) -> Option<u64> {
@@ -231,9 +290,38 @@ pub fn checked_withdraw(balance: u64, amount: u64) -> Option<u64> {
     }
     balance.checked_sub(amount)
 }
+
+impl SpecProgram for Vault {
+    type Error = SpecError;
+
+    fn state(&self) -> SpecState {
+        SpecState {
+            authority: self.authority.clone(),
+            balance: self.balance.into(),
+        }
+    }
+
+    fn deposit(&mut self, amount: i64, _by: String) -> Result<SpecState, Self::Error> {
+        let amt = u64::try_from(amount).map_err(|_| SpecError::CanDeposit)?;
+        let next = checked_deposit(self.balance, amt).ok_or(SpecError::CanDeposit)?;
+        self.balance = next;
+        Ok(self.state())
+    }
+
+    fn withdraw(&mut self, amount: i64, by: String) -> Result<SpecState, Self::Error> {
+        if by != self.authority {
+            return Err(SpecError::CanWithdraw);
+        }
+        let amt = u64::try_from(amount).map_err(|_| SpecError::CanWithdraw)?;
+        let next = checked_withdraw(self.balance, amt).ok_or(SpecError::CanWithdraw)?;
+        self.balance = next;
+        Ok(self.state())
+    }
+}
 `,
     [`${programDir}/tests/mollusk.rs`]: `// spec/vault/index.md, "Story: Deposit and withdraw lamports"
-use ${programName}::{checked_deposit, checked_withdraw};
+use ${genCrateName}::vault_spec::{ReferenceSpecProgram, SpecProgram};
+use ${programName}::{Vault, checked_deposit, checked_withdraw};
 
 #[test]
 fn enforces_u64_deposit_and_withdraw_bounds() {
@@ -241,8 +329,25 @@ fn enforces_u64_deposit_and_withdraw_bounds() {
     assert_eq!(checked_withdraw(15, 5), Some(10));
     assert_eq!(checked_withdraw(10, 11), None);
 }
+
+#[test]
+fn vault_agrees_with_generated_spec_program() {
+    let mut vault = Vault::default();
+    let mut reference = ReferenceSpecProgram::new();
+    let authority = vault.authority.clone();
+
+    let v_after = vault.deposit(5, authority.clone());
+    let r_after = reference.deposit(5, authority.clone());
+    assert_eq!(v_after, r_after);
+    assert!(vault.check_invariants());
+
+    let v_withdraw = vault.withdraw(2, authority.clone());
+    let r_withdraw = reference.withdraw(2, authority);
+    assert_eq!(v_withdraw, r_withdraw);
+    assert!(vault.check_invariants());
+}
 `,
-    [`${programDir}/test/drivers/vault.driver.ts`]: LITESVM_DRIVER_TS,
+    [`${programDir}/test/drivers/vault.driver.ts`]: buildLiteSvmDriverTs(programName),
   };
 }
 
@@ -250,6 +355,7 @@ export function scaffoldSolana(plan: ScaffoldPlan): void {
   const programName = toIdent(plan.projectName);
   const programDir = `programs/${programName}`;
   const hasTrident = plan.modules.includes("trident");
+  const genCrateName = `programs_${programName}_gen`;
 
   writeFiles(plan.targetDir, {
     ".gitignore": `${DEFAULT_GITIGNORE}target/\n.anchor/\ntest-ledger/\n`,
@@ -264,7 +370,27 @@ export function scaffoldSolana(plan: ScaffoldPlan): void {
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "Anchor.toml": `[toolchain]\nanchor_version = "0.31.0"\n\n[programs.localnet]\n${programName} = "11111111111111111111111111111111"\n`,
-    "Cargo.toml": `[workspace]\nmembers = ["${programDir}"]\nresolver = "2"\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n`,
+    "Cargo.toml": `[workspace]
+members = ["${programDir}/gen", "${programDir}"]
+resolver = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
+`,
     "vibestack.json": json({
       defaults: { lang: "solana", runtime: plan.runtime },
       spec: {
@@ -279,20 +405,28 @@ export function scaffoldSolana(plan: ScaffoldPlan): void {
       },
       studio: { dev: "pnpm --filter @repo/web dev" },
     }),
-    "package.json": polyglotRootPackageJson(plan, {
-      "@solana/kit": "^2.1.0",
-      codama: "^1.1.0",
-      litesvm: "^0.2.0",
-    }),
+    "package.json": polyglotRootPackageJson(
+      plan,
+      {
+        codama: "^1.1.0",
+        litesvm: "^0.2.0",
+      },
+      {
+        "program:build": `cargo build-sbf --manifest-path ${programDir}/Cargo.toml`,
+        "program:build:verifiable": "anchor build --verifiable",
+        "program:idl:check": `anchor idl build --out target/idl/${programName}.json`,
+        "program:audit": "cargo audit",
+      },
+    ),
     "spec/index.md": "# Product\n\n- [Vault](./vault/)\n",
     "spec/vault/index.md": SOLANA_VAULT_SPEC_MD,
-    ...buildProgramFiles(programName, programDir),
-    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion, { "@solana/kit": "^2.1.0" }),
+    ...buildProgramFiles(programName, programDir, genCrateName),
+    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
     "apps/web/tsconfig.json": json({ extends: "../../tsconfig.json", include: ["src"] }),
     "apps/web/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
     "apps/web/index.html": `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><title>${plan.projectName}</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n`,
-    "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw lamports"\nexport function App() {\n  return <main><h1>${plan.projectName}</h1><p>Solana Anchor/Pinocchio + Codama + LiteSVM + @solana/kit workspace.</p></main>;\n}\n`,
+    "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw lamports"\nexport function App() {\n  return <main><h1>${plan.projectName}</h1><p>Solana + Codama + LiteSVM workspace.</p></main>;\n}\n`,
     "apps/web/src/main.tsx": `import { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nconst container = document.getElementById("root");\nif (!container) throw new Error("index.html has no #root");\ncreateRoot(container).render(<StrictMode><App /></StrictMode>);\n`,
-    "README.md": `# ${plan.projectName}\n\nMode-2 Solana Vibestack workspace (Anchor/Pinocchio + Codama + LiteSVM + Mollusk + \`@solana/kit\`).\n`,
+    "README.md": `# ${plan.projectName}\n\nMode-2 Solana Vibestack workspace (Codama + LiteSVM; add Pinocchio/Anchor, Mollusk, or \`@solana/kit\` when wiring live RPC and on-chain instructions).\n`,
   });
 }

@@ -15,4 +15,10 @@ export const EXCLUDED_ENTRIES = new Set([
   "__traces__",
   ".alchemy",
   ".wrangler",
+  "target",
+  ".venv",
+  ".hypothesis",
+  ".pytest_cache",
+  ".ruff_cache",
+  "__pycache__",
 ]);

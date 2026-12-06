@@ -64,7 +64,7 @@ def _rmsnorm_forward(
     out: list[list[float]] = []
     inv_rms_list: list[float] = []
     for row in xs:
-        ms = sum(v * v for v in row) / d
+        ms = math.sumprod(row, row) / d
         inv_rms = 1.0 / math.sqrt(ms + eps)
         inv_rms_list.append(inv_rms)
         out.append([row[j] * inv_rms * gamma[j] for j in range(d)])
@@ -174,20 +174,18 @@ class MicroTransformerLM:
         attn_ctx: list[list[float]] = [[0.0] * d for _ in range(t_len)]
         for head in range(h):
             off = head * hd
+            end = off + hd
             head_probs: list[list[float]] = []
+            k_head = [k[j][off:end] for j in range(t_len)]
+            v_head_cols = [[v[j][off + u] for j in range(t_len)] for u in range(hd)]
             for i in range(t_len):
-                qi = q[i]
-                scores = [
-                    sum(qi[off + u] * k[j][off + u] for u in range(hd)) * inv_sqrt_hd for j in range(i + 1)
-                ]
+                qi_h = q[i][off:end]
+                scores = [math.sumprod(qi_h, k_head[j]) * inv_sqrt_hd for j in range(i + 1)]
                 probs = _softmax(scores)
                 head_probs.append(probs)
                 row_out = attn_ctx[i]
                 for u in range(hd):
-                    acc = 0.0
-                    for j, p_ij in enumerate(probs):
-                        acc += p_ij * v[j][off + u]
-                    row_out[off + u] = acc
+                    row_out[off + u] = math.sumprod(probs, v_head_cols[u][: i + 1])
             attn_probs.append(head_probs)
 
         attn_proj = _matmul(attn_ctx, self.w_o)
@@ -201,14 +199,11 @@ class MicroTransformerLM:
 
         xf, inv_rms_f = _rmsnorm_forward(x2, self.rms_f_g)
 
-        logits: list[list[float]] = []
-        for t in range(t_len):
-            h_t = xf[t]
-            row_logits = [
-                sum(h_t[j] * self.e_tok[v_idx][j] for j in range(d)) + self.b_out[v_idx]
-                for v_idx in range(c.vocab_size)
-            ]
-            logits.append(row_logits)
+        e_tok = self.e_tok
+        b_out = self.b_out
+        logits: list[list[float]] = [
+            [math.sumprod(h_t, e_tok[v_idx]) + b_out[v_idx] for v_idx in range(c.vocab_size)] for h_t in xf
+        ]
 
         cache: dict[str, Any] = {
             "seq": seq,
@@ -284,19 +279,11 @@ class MicroTransformerLM:
 
             # Backprop through tied LM head: logits = xf @ E_tok^T + b_out
             xf: list[list[float]] = cache["xf"]
-            d_xf: list[list[float]] = [[0.0] * d for _ in range(t_len)]
-            for t in range(t_len):
-                dl = d_logits[t]
-                ht = xf[t]
-                dxt = d_xf[t]
+            d_xf = _matmul(d_logits, self.e_tok)
+            _accumulate_outer(d_logits, xf, g_e_tok)
+            for dl in d_logits:
                 for v_idx in range(c.vocab_size):
-                    dv = dl[v_idx]
-                    g_b_out[v_idx] += dv
-                    et_v = self.e_tok[v_idx]
-                    get_v = g_e_tok[v_idx]
-                    for j in range(d):
-                        dxt[j] += dv * et_v[j]
-                        get_v[j] += dv * ht[j]
+                    g_b_out[v_idx] += dl[v_idx]
 
             # Final RMSNorm
             d_x2 = _rmsnorm_backward(d_xf, cache["x2"], self.rms_f_g, cache["inv_rms_f"], g_rms_f)
@@ -340,22 +327,20 @@ class MicroTransformerLM:
 
             for head in range(h):
                 off = head * hd
+                end = off + hd
                 h_probs = attn_probs[head]
+                v_head = [v_mat[j][off:end] for j in range(t_len)]
                 for i in range(t_len):
                     probs = h_probs[i]
-                    d_ctx_i = d_attn_ctx[i]
+                    d_ctx_slice = d_attn_ctx[i][off:end]
                     d_probs: list[float] = [0.0] * (i + 1)
                     for j in range(i + 1):
                         p_ij = probs[j]
-                        vj = v_mat[j]
+                        d_probs[j] = math.sumprod(d_ctx_slice, v_head[j])
                         dvj = d_v[j]
-                        dot_pv = 0.0
                         for u in range(hd):
-                            g_u = d_ctx_i[off + u]
-                            dot_pv += g_u * vj[off + u]
-                            dvj[off + u] += p_ij * g_u
-                        d_probs[j] = dot_pv
-                    dot_dp = sum(probs[j] * d_probs[j] for j in range(i + 1))
+                            dvj[off + u] += p_ij * d_ctx_slice[u]
+                    dot_dp = math.sumprod(probs, d_probs)
                     qi = q[i]
                     dqi = d_q[i]
                     for j in range(i + 1):
@@ -410,7 +395,7 @@ class MicroTransformerLM:
         for gbuf in grad_buffers:
             for i in range(len(gbuf)):
                 gbuf[i] *= inv_n
-                sq_norm += gbuf[i] * gbuf[i]
+            sq_norm += math.sumprod(gbuf, gbuf)
         grad_norm = math.sqrt(sq_norm)
 
         # Clip gradients at 2.0 for crisp stability.
@@ -581,33 +566,22 @@ def _copy_mat(raw: Any) -> list[list[float]]:
 
 
 def _matmul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
-    cols = len(b[0])
-    inner = len(b)
-    return [[sum(row[k] * b[k][j] for k in range(inner)) for j in range(cols)] for row in a]
+    b_t = list(zip(*b, strict=True))
+    return [[math.sumprod(row, col) for col in b_t] for row in a]
 
 
 def _matmul_add_bias(a: list[list[float]], b: list[list[float]], bias: list[float]) -> list[list[float]]:
-    cols = len(bias)
-    inner = len(b)
-    return [[sum(row[k] * b[k][j] for k in range(inner)) + bias[j] for j in range(cols)] for row in a]
+    b_t = list(zip(*b, strict=True))
+    return [[math.sumprod(row, col) + b_j for col, b_j in zip(b_t, bias, strict=True)] for row in a]
 
 
 def _matmul_right_t(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
-    # Computes a @ b^T where a is [T, out] and b is [in, out].
-    in_dim = len(b)
-    out_dim = len(b[0])
-    return [[sum(row[j] * b[k][j] for j in range(out_dim)) for k in range(in_dim)] for row in a]
+    return [[math.sumprod(row, b_row) for b_row in b] for row in a]
 
 
 def _accumulate_outer(left: list[list[float]], right: list[list[float]], out: list[list[float]]) -> None:
-    # out += left^T @ right
-    d_in = len(out)
-    d_out = len(out[0])
-    for t in range(len(left)):
-        lt = left[t]
-        rt = right[t]
-        for i in range(d_in):
-            li = lt[i]
-            out_i = out[i]
-            for j in range(d_out):
-                out_i[j] += li * rt[j]
+    left_t = list(zip(*left, strict=True))
+    right_t = list(zip(*right, strict=True))
+    for out_i, l_col in zip(out, left_t, strict=True):
+        for j, r_col in enumerate(right_t):
+            out_i[j] += math.sumprod(l_col, r_col)

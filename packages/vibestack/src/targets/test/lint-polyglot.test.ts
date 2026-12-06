@@ -126,13 +126,130 @@ describe("lintPolyglotOwner (Python AST linter)", () => {
 
   it("passes cleanly on compliant Python owner", async () => {
     const dir = makeProject("vs-lint-py-ok-", {
+      "gen/order_machine.py": "class Machine: pass\n",
       "src/auth.py": "def sign_in(): return authenticated('Admin')\n",
       "src/egress.py": "def send(tok, sink): sink.send(declassify_to_api(tok))\n",
-      "src/app.py": "def add(a: int, b: int) -> int:\n    return a + b\n",
+      "src/app.py": [
+        "import yaml",
+        "from gen.order_machine import Machine",
+        "def add(a: int, b: int) -> int:",
+        "    return a + b",
+        "def parse_yaml(text: str):",
+        "    return yaml.load(text, Loader=yaml.SafeLoader)",
+      ].join("\n"),
     });
     const result = await lintPolyglotOwner(dir, "python");
     expect(result.ok).toBe(true);
     expect(result.issues).toEqual([]);
+  });
+
+  it("enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)", async () => {
+    const dir = makeProject("vs-lint-py-ext-", {
+      "gen/order_machine.py": "class Machine: pass\n",
+      "src/violations.py": [
+        "import ctypes",
+        "import marshal",
+        "import os",
+        "import yaml",
+        "from other_owner.gen.billing_machine import Machine as BillingMachine",
+        "from gen import foreign_machine",
+        "import remote_machine",
+        "os.system('echo hi')",
+        "yaml.load('a: 1')",
+        "marshal.loads(b'x')",
+        "ctypes.memmove(0, 0, 1)",
+        "ctypes.CDLL('libc.so.6')",
+      ].join("\n"),
+    });
+    const result = await lintPolyglotOwner(dir, "python");
+    expect(result.ok).toBe(false);
+    const ownIssues = result.issues.filter((i) => i.rule === "machine/own");
+    expect(ownIssues.length).toBe(3);
+    const safetyIssues = result.issues.filter((i) => i.rule === "python/safety");
+    expect(safetyIssues.some((i) => i.message.includes("os.system"))).toBe(true);
+    expect(safetyIssues.some((i) => i.message.includes("yaml.load"))).toBe(true);
+    expect(safetyIssues.some((i) => i.message.includes("marshal.load"))).toBe(true);
+    expect(safetyIssues.some((i) => i.message.includes("ctypes"))).toBe(true);
+  });
+
+  it("guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace", async () => {
+    const dir = makeProject("vs-lint-py-wave2-", {
+      "src/ok_checkpoint.py": [
+        "import dataclasses",
+        "import os",
+        "from dataclasses import dataclass, replace",
+        "",
+        "@dataclass(frozen=True)",
+        "class Config:",
+        "    step: int",
+        "",
+        "def save(tmp: str, target: str, cfg: Config) -> Config:",
+        "    os.replace(tmp, target)",
+        "    _ = dataclasses.replace(cfg, step=cfg.step + 1)",
+        "    return replace(cfg, step=2)",
+        "",
+        "class Plain:",
+        "    pass",
+        "",
+        "def ok_plain():",
+        "    p = object.__new__(Plain)",
+        "    p.__dict__['x'] = 1",
+        "    return p",
+      ].join("\n"),
+      "src/bad_sec.py": [
+        "import dataclasses as dc",
+        "from dataclasses import replace as dc_replace",
+        "import importlib as il",
+        "from importlib import import_module as load_mod",
+        "import shelve as sh",
+        "from shelve import open as sopen",
+        "",
+        "def bad_caps(tok: SecretToken, sender: Sender, acc: Accepted, val: ValidAmount):",
+        "    _ = dc.replace(tok, value='x')",
+        "    _ = dc_replace(acc, state=None)",
+        "    _ = dc.replace(object(), _Secret__value='stolen')",
+        "    _ = Accepted.__new__(Accepted)",
+        "    _ = object.__new__(Secret)",
+        "    _ = Sender.__new__(Sender)",
+        "    _ = object.__new__(ValidAmount)",
+        "    tok.__dict__['_Secret__value'] = 'leak'",
+        "    sender.__dict__.update({'role': 'Admin'})",
+        "    vars(val)['value'] = -1",
+        "    sh.open('db')",
+        "    sopen('db2')",
+        "    __import__('os')",
+        "    il.import_module('subprocess')",
+        "    load_mod('ctypes')",
+      ].join("\n"),
+      "src/file_egress.py": [
+        "from pathlib import Path",
+        "import sys",
+        "",
+        "def bad_sinks(tok, fh):",
+        "    raw = declassify_to_api(tok)",
+        "    sys.stdout.write(raw)",
+        "    sys.stderr.write(raw)",
+        "    Path('out.txt').write_text(raw)",
+        "    Path('out.bin').write_bytes(raw.encode())",
+        "    fh.write(raw)",
+      ].join("\n"),
+    });
+
+    const result = await lintPolyglotOwner(dir, "python");
+    expect(result.ok).toBe(false);
+    expect(result.issues.filter((i) => i.file === "src/ok_checkpoint.py")).toEqual([]);
+
+    const badCasts = result.issues.filter((i) => i.file === "src/bad_sec.py" && i.rule === "machine/casts");
+    expect(badCasts.filter((i) => i.message.includes("dataclasses.replace")).length).toBe(3);
+    expect(badCasts.filter((i) => i.message.includes("__new__")).length).toBe(4);
+    expect(badCasts.filter((i) => i.message.includes("__dict__")).length).toBe(3);
+
+    const badSafety = result.issues.filter((i) => i.file === "src/bad_sec.py" && i.rule === "python/safety");
+    expect(badSafety.filter((i) => i.message.includes("shelve.open")).length).toBe(2);
+    expect(badSafety.filter((i) => i.message.includes("dynamic import")).length).toBe(3);
+
+    const egressIssues = result.issues.filter((i) => i.file === "src/file_egress.py" && i.rule === "machine/egress");
+    expect(egressIssues.length).toBe(5);
   });
 });
 

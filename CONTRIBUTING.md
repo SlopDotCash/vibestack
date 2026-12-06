@@ -39,9 +39,9 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 
 | File | Role |
 |---|---|
-| `packages/vibestack/src/spec.ts`, `packages/vibestack/src/pipeline.ts` | the `vibestack` / `spec` CLI, and the pipeline it runs |
-| `packages/vibestack/src/config.ts` | `vibestack.json` and `package.json#vibestack` configuration |
-| `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor`, `vibestack init`, `vibestack link`, and `vibestack upgrade` |
+| `packages/vibestack/src/spec.ts`, `packages/vibestack/src/pipeline.ts` | the `vibestack` / `spec` CLI (`check [--only <stage\|owner>] [--frozen] [--skip-tests]`, `init --lang`, `package`, `device`, `compare`, `mutate`, `qa`, `emulate`), and the pipeline it runs |
+| `packages/vibestack/src/config.ts` | `vibestack.json` and `package.json#vibestack` configuration (`mode`, `spec.exclude`, `spec.owners`, `cacheDir`, `stages` including `format` and `audit`, `studio`, `signOff`) |
+| `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor [--install-dafny \| --install]` (including polyglot toolchain checks and installers), `vibestack init [--lang <lang>]`, `vibestack link`, and `vibestack upgrade` |
 | `packages/vibestack/src/worktrees.ts` | `vibestack worktrees` and `vibestack clean`: the `.worktrees.json` registry, each worktree's class, and removal |
 | `packages/vibestack/src/parse.ts`, `packages/vibestack/src/review.ts` | literate specs and the review ledger |
 | `packages/vibestack/src/cache.ts`, `packages/vibestack/src/run.ts` | stage caches and bounded tool execution |
@@ -49,9 +49,9 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/util.ts` | source discovery, package fingerprints and citations |
 | `packages/vibestack/src/testing/check.ts` | the `tests` stage and the rules it holds tests to |
 | `packages/vibestack/src/gen/effect-ts.ts`, `packages/vibestack/src/gen/vibe.ts`, `packages/vibestack/src/gen/store-ts.ts` | canonical `gen/<name>.effect.ts` Effect/Standard Schema adapter, thin `gen/<name>.effect.vibe` shim for VibeLang owners, and zero-Effect `gen/<name>.store.ts` for `runtime: "plain"` |
-| `packages/vibestack/src/gen/dafny.ts`, `packages/vibestack/src/gen/rust.ts`, `packages/vibestack/src/gen/python.ts`, `packages/vibestack/src/gen/solidity.ts` | direct Quint-to-Dafny proof emission, Mode-1 Rust (`gen/<name>.rs`) and Python (`gen/<name>.py`) emitters, and Mode-2 Solidity (`I<Name>.sol` + `ConformanceBase.t.sol`) emitter |
-| `packages/vibestack/src/targets/` | `TargetBackend` contract (`types.ts`), registry (`index.ts`), and backends (`ts.ts`, `rust.ts`, `python.ts`, `solidity.ts`, `solana.ts`, `solana-idl.ts`) |
-| `packages/vibestack/src/compare.ts`, `packages/vibestack/src/mutate.ts`, `packages/vibestack/src/device-native.ts` | lockstep V1-vs-V2 `vibestack compare`, guard/invariant `vibestack mutate`, and Capacitor/Tauri/UniFFI `vibestack device` orchestration |
+| `packages/vibestack/src/gen/dafny.ts`, `packages/vibestack/src/gen/rust.ts`, `packages/vibestack/src/gen/python.ts`, `packages/vibestack/src/gen/solidity.ts`, `packages/vibestack/src/gen/solana.ts` | direct Quint-to-Dafny proof emission, Mode-1 Rust (`gen/<name>.rs`) and Python (`gen/<name>.py`) emitters, Mode-2 Solidity (`I<Name>.sol`, `ConformanceBase.t.sol`, Foundry `replay`) emitter, and Solana (`_spec.rs`, `solana_replay.rs`, `solana_properties.rs`, `solana_spec_meta.json`) emitter |
+| `packages/vibestack/src/targets/` | `TargetBackend` contract (`types.ts`), registry (`index.ts`), and all 8 registered backends (`ts.ts`, `rust.ts`, `python.ts`, `solidity.ts`, `solana.ts`, `solana-idl.ts`, `swift.ts`, `kotlin.ts`) |
+| `packages/vibestack/src/compare.ts`, `packages/vibestack/src/mutate.ts`, `packages/vibestack/src/package.ts`, `packages/vibestack/src/device-native.ts`, `packages/vibestack/src/device-web.ts` | lockstep V1-vs-V2 `vibestack compare`, guard/invariant `vibestack mutate`, cross-target `vibestack package`, and Capacitor/Tauri/UniFFI + web/LAN QR + `/__vibestack/app-dir` `vibestack device` orchestration |
 | `packages/vibestack/src/qa/runners.ts` | pluggable `shell: false` polyglot QA runners (`vitest`, `cargo`, `pytest`, `foundry`, `swift`, `gradle`) and JUnit/JSON parsers |
 | `packages/vibestack/src/machine.ts` | `gen/_machine.ts`, a copy in each package's `gen/`: what its generated machines share when the program runs |
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |

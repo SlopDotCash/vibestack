@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const EXAMPLES = ["order", "dashboard", "fullstack", "assistant", "everything-dev"] as const;
+export const EXAMPLES = ["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "rust-game"] as const;
 export const MODES = ["vibelang", "typescript", "specs-only"] as const;
 export const BUILTIN_TARGETS = [
   "standard",

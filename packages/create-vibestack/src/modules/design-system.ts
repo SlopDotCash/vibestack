@@ -1,7 +1,28 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ScaffoldPlan } from "../plan.ts";
-import { json, stripPackageJsonEntries } from "../skeletons/shared.ts";
+import {
+  json,
+  stripPackageJsonEntries,
+  stripTurboReferences,
+  stripWorkspaceCatalogKeys,
+  updateTextFile,
+} from "../skeletons/shared.ts";
+
+const DESIGN_SYSTEM_CATALOG_KEYS = [
+  "@radix-ui/react-checkbox",
+  "@radix-ui/react-dialog",
+  "@radix-ui/react-label",
+  "@radix-ui/react-progress",
+  "@radix-ui/react-slot",
+  "@storybook/addon-a11y",
+  "@storybook/addon-vitest",
+  "@storybook/react-vite",
+  "class-variance-authority",
+  "clsx",
+  "storybook",
+  "tailwind-merge",
+] as const;
 
 function stripDesignSystemFromPackageJson(pkgPath: string): void {
   stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"]);
@@ -13,6 +34,23 @@ export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): 
     fs.rmSync(path.join(targetDir, "packages", "ui"), { recursive: true, force: true });
     stripDesignSystemFromPackageJson(path.join(targetDir, "package.json"));
     stripDesignSystemFromPackageJson(path.join(targetDir, "apps", "app", "package.json"));
+    stripWorkspaceCatalogKeys(path.join(targetDir, "pnpm-workspace.yaml"), DESIGN_SYSTEM_CATALOG_KEYS);
+    stripTurboReferences(path.join(targetDir, "turbo.json"), {
+      removeTasks: ["@repo/ui#gen", "@repo/ui#typecheck", "@repo/design-system#build", "@repo/design-system#check"],
+      removeDependsOn: ["@repo/design-system#build"],
+      removeInputs: ["$TURBO_ROOT$/packages/design-system/tokens.json", "$TURBO_ROOT$/packages/design-system/design.md"],
+    });
+    updateTextFile(
+      path.join(targetDir, ".github", "workflows", "check.yml"),
+      (content) =>
+        content
+          .replace(/^\s*-\s*run:\s*pnpm exec spec tasks @repo\/design-system#check\r?\n/gm, "")
+          .replace(/,\s*'packages\/design-system\/tokens\.json'/g, ""),
+    );
+    updateTextFile(
+      path.join(targetDir, "eslint.config.js"),
+      (content) => content.replace(/^\s*design:\s*"packages\/design-system",\r?\n/gm, ""),
+    );
     return;
   }
 

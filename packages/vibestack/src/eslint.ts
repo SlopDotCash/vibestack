@@ -1105,17 +1105,9 @@ function createGuardedParser(parser: EslintParser): EslintParser {
 type SqlFile = { numeric: (v: any) => boolean; typed: boolean; fixed: (v: any) => boolean; resolve: (v: any) => any }
 /** An expression with a type assertion taken off: `x as T`, `x satisfies T`, `x!`. */
 const unwrapped = (n: any): any => /^TS(?:As|Satisfies|NonNull)Expression$/.test(n?.type ?? "") ? unwrapped(n.expression) : n
-/** The variable an identifier reads. */
-const variableOf = (n: any, sourceCode: any): any => {
-  for (let scope = sourceCode.getScope(n); scope; scope = scope.upper) {
-    const variable = scope.set.get(n.name)
-    if (variable) return variable
-  }
-  return undefined
-}
 /** The one definition of the name an identifier reads, if it has exactly one. */
 const definitionOf = (n: any, sourceCode: any): any => {
-  const defs = variableOf(n, sourceCode)?.defs
+  const defs = variableOf(sourceCode, n)?.defs
   return defs?.length === 1 ? defs[0] : undefined
 }
 /** Methods that change the array they are called on. */
@@ -1130,7 +1122,7 @@ const mutates = (ref: any): boolean => {
 }
 /** What a `const` named by an identifier holds, followed through other such names, unless the code changes it after; any other expression is itself. */
 const constValue = (n: any, sourceCode: any, depth = 0): any => {
-  const variable = n?.type === "Identifier" && depth < 4 ? variableOf(n, sourceCode) : undefined
+  const variable = n?.type === "Identifier" && depth < 4 ? variableOf(sourceCode, n) : undefined
   const def = variable?.defs.length === 1 ? variable.defs[0] : undefined
   return def?.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && def.node.init && !variable.references.some(mutates) ? constValue(unwrapped(def.node.init), sourceCode, depth + 1) : n
 }
@@ -1700,14 +1692,14 @@ const mergeVisitors = (...all: Visitors[]): Visitors => {
   return merged
 }
 /** The variable a name reads, found from where it is read outward. */
-const variableOf = (context: any, name: any): any => {
-  let scope = context.sourceCode.getScope(name)
+const variableOf = (sourceCode: any, name: any): any => {
+  let scope = sourceCode.getScope(name)
   while (scope && !scope.set.has(name.name)) scope = scope.upper
   return scope?.set.get(name.name)
 }
 /** Whether a name reads the global of that name: nothing in the file declares it. */
 const isGlobal = (context: any, name: any): boolean => {
-  const variable = variableOf(context, name)
+  const variable = variableOf(context.sourceCode, name)
   return !variable || variable.defs.length === 0
 }
 /**
@@ -1715,7 +1707,7 @@ const isGlobal = (context: any, name: any): boolean => {
  * when it is destructured, the key it is read from.
  */
 const constBinding = (context: any, name: any, except?: any): { init: any; key?: string; defaulted?: boolean } | undefined => {
-  const variable = name?.type === "Identifier" ? variableOf(context, name) : undefined
+  const variable = name?.type === "Identifier" ? variableOf(context.sourceCode, name) : undefined
   const def = variable?.defs.length === 1 ? variable.defs[0] : undefined
   if (def?.type !== "Variable" || !def.node.init) return undefined
   if (def.parent?.kind !== "const" && variable.references.some((reference: any) => reference.isWrite() && !reference.init && reference.identifier !== except)) return undefined
@@ -1853,7 +1845,7 @@ const testsVisitors = (context: any, root: string): Visitors => {
     const at = bare(node)
     if (at?.type !== "Identifier") return false
     if (RUNNERS.test(at.name) || runners.has(at.name)) return true
-    const def = variableOf(context, at)?.defs[0]
+    const def = variableOf(context.sourceCode, at)?.defs[0]
     if (def?.type === "Parameter" && /Function/.test(def.node?.type) && def.node.params[0] === def.name) {
       const call = def.node.parent
       const chain = call?.type === "CallExpression" && call.arguments.includes(def.node) ? calleeChain(call.callee) : undefined
@@ -1995,7 +1987,7 @@ const secretsVisitors = (context: any): Visitors => {
     if (at?.type === "LogicalExpression" && (at.operator === "??" || at.operator === "||")) return envSecret(at.left, depth) ?? envSecret(at.right, depth)
     const name = at?.type === "MemberExpression" && envObject(at.object) ? keyOf(at) : undefined
     if (name !== undefined) return SECRET_NAME.test(name) ? name : undefined
-    const def = at?.type === "Identifier" ? variableOf(context, at)?.defs[0] : undefined
+    const def = at?.type === "Identifier" ? variableOf(context.sourceCode, at)?.defs[0] : undefined
     if (def?.type === "Parameter" && def.name.parent?.type === "AssignmentPattern" && def.name.parent.left === def.name) return depth > 0 ? envSecret(def.name.parent.right, depth - 1) : undefined
     const bound = depth > 0 ? constBinding(context, at, except) : undefined
     if (!bound || bound.defaulted) return undefined
@@ -2521,7 +2513,7 @@ const importedName = (def: any): string | undefined => {
 const dottedName = (context: any, node: any, seen = new Set<unknown>()): string | undefined => {
   const at = bare(node)
   if (at?.type === "Identifier") {
-    const def = variableOf(context, at)?.defs[0]
+    const def = variableOf(context.sourceCode, at)?.defs[0]
     const imported = importedName(def)
     if (imported) return imported
     const declarator = def?.type === "Variable" && def.node.parent?.kind === "const" && def.node.init && !seen.has(def.node) ? def.node : undefined
@@ -2700,7 +2692,7 @@ const syntacticSecrets = (context: any) => {
     const at = unwrapped(node)
     switch (at?.type) {
       case "Identifier": {
-        const variable = variableOf(context, at)
+        const variable = variableOf(context.sourceCode, at)
         const def = variable?.defs[0]
         if (!def || (def.type !== "Parameter" && def.type !== "Variable")) return false
         const bound = boundIn(def.name)

@@ -10,8 +10,11 @@ import {
   detectNativeMode,
   isLoopbackHost,
   planCapacitorDev,
+  planCapacitorRelease,
   planTauriDev,
+  planTauriRelease,
   planUniffiDev,
+  planUniffiRelease,
   runNativeDevice,
   type NativeCommandStep,
 } from "../../device.ts";
@@ -451,5 +454,42 @@ describe("planTauriDev and planUniffiDev", () => {
       ["adb", "-s", "emulator-5554", "shell", "am", "start", "-n", "dev.vibestack.myapp/.MainActivity"],
     ]);
     expect(android.steps.every((s) => s.shell === false)).toBe(true);
+  });
+
+  it("plans production release builds for Capacitor, Tauri, and UniFFI (XCFramework / AAR)", () => {
+    const capDir = makeTempDir("vs-cap-rel-");
+    fs.writeFileSync(path.join(capDir, "capacitor.config.ts"), "export default { appId: 'dev.vs.app' };\n");
+    const capPlan = planCapacitorRelease({ appDir: capDir, platform: "android", runtimePlatform: "linux" });
+    expect(capPlan.steps).toHaveLength(1);
+    expect(capPlan.steps[0]?.args).toEqual(["sync", "android"]);
+    expect(capPlan.steps[0]?.env?.NODE_ENV).toBe("production");
+
+    const tauriDir = makeTempDir("vs-tauri-rel-");
+    fs.mkdirSync(path.join(tauriDir, "src-tauri"), { recursive: true });
+    fs.writeFileSync(path.join(tauriDir, "src-tauri", "tauri.conf.json"), "{}\n");
+    const tauriPlan = planTauriRelease({ appDir: tauriDir, runtimePlatform: "linux" });
+    expect(tauriPlan.steps[0]?.args).toEqual(["tauri", "build"]);
+
+    const uniffiDir = makeTempDir("vs-uniffi-rel-");
+    fs.mkdirSync(path.join(uniffiDir, "crates", "core", "src"), { recursive: true });
+    fs.mkdirSync(path.join(uniffiDir, "ios"), { recursive: true });
+    fs.mkdirSync(path.join(uniffiDir, "android", "app"), { recursive: true });
+    fs.writeFileSync(
+      path.join(uniffiDir, "crates", "core", "Cargo.toml"),
+      '[package]\nname = "rel-core"\n[dependencies]\nuniffi = "0.28"\n',
+    );
+    fs.writeFileSync(path.join(uniffiDir, "crates", "core", "src", "core.udl"), "namespace core {};\n");
+    const iosRel = planUniffiRelease({ appDir: uniffiDir, platform: "ios", runtimePlatform: "darwin" });
+    expect(iosRel.steps.map((s) => s.label)).toEqual([
+      "cargo build --release (ios)",
+      "uniffi-bindgen (swift release)",
+      "xcodebuild -create-xcframework",
+    ]);
+    const androidRel = planUniffiRelease({ appDir: uniffiDir, platform: "android", runtimePlatform: "linux" });
+    expect(androidRel.steps.map((s) => s.label)).toEqual([
+      "cargo ndk build --release (android)",
+      "uniffi-bindgen (kotlin release)",
+      "gradlew assembleRelease",
+    ]);
   });
 });

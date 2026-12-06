@@ -8,7 +8,7 @@ import type { Model } from "../../gen.ts";
 import { emitRustOwner } from "../../gen/rust.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
 import type { Step } from "../../simulate.ts";
-import { rustTarget } from "../rust.ts";
+import { ensureClippyConfDir, replayRustBatch, rustTarget } from "../rust.ts";
 import {
   compileSpecsWithQuint,
   createTempTracker,
@@ -227,22 +227,19 @@ pure def alwaysScoreNonNeg(v: Vault): bool = v.score >= 0
 \`\`\`
 `;
 
+async function emitOrderFixture(prefix: string, namespace: string) {
+  const root = makeTempDir(prefix);
+  const specs = readSpecs(root, { "spec/order.md": ORDER_SPEC_MD });
+  const orderSpec = specs.find((s) => s.name === "order")!;
+  const models = await compileSpecs(specs);
+  const owner = makeRustOwnerConfig();
+  const emitted = emitRustOwner({ root, ownerDir: root, namespace, owner, specs, models, needed: ["num", "order"] });
+  return { root, specs, orderSpec, models, owner, emitted };
+}
+
 describe("Mode-1 Rust native emitter & TargetBackend", () => {
   it("emits a #![no_std] #![forbid(unsafe_code)] crate passing cargo check, clippy, replay + wire roundtrip, and security/numeric tests", async () => {
-    const root = makeTempDir("vs-rust-order-");
-    const specs = readSpecs(root, { "spec/order.md": ORDER_SPEC_MD });
-    const orderSpec = specs.find((s) => s.name === "order")!;
-    const models = await compileSpecs(specs);
-    const owner = makeRustOwnerConfig();
-    const emitted = emitRustOwner({
-      root,
-      ownerDir: root,
-      namespace: "acme-orders",
-      owner,
-      specs,
-      models,
-      needed: ["num", "order"],
-    });
+    const { root, orderSpec, models, owner, emitted } = await emitOrderFixture("vs-rust-order-", "acme-orders");
 
     const paths = emitted.files.map((f) => f.path);
     expect(paths).toContain("Cargo.toml");
@@ -702,5 +699,279 @@ fn parity_runtime_and_conformance() {
     const policyFail = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
     expect(policyFail?.ok).toBe(false);
     expect(policyFail?.detail).toContain("rust/unsafe");
+  }, 90_000);
+
+  it("enforces single-pass CLIPPY_CONF_DIR, cargo fmt --check, kind-scoped fingerprints, workspace-unified replay, and zero-clone codegen", async () => {
+    const { root, orderSpec, models, owner, emitted } = await emitOrderFixture("vs-rust-opt-", "opt-orders");
+
+    const orderRs = emitted.files.find((f) => f.path === "src/order.rs")!.content;
+    expect(orderRs).toContain("fn step_unchecked(");
+    expect(orderRs).toContain("crate::_machine::wire_de");
+    expect(orderRs).not.toContain("input.clone()");
+    const machineRs = emitted.files.find((f) => f.path === "src/order_machine.rs")!.content;
+    expect(machineRs).toContain("self.events.receiver_count() > 0");
+    const replayRs = emitted.files.find((f) => f.path === "tests/replay.rs")!.content;
+    expect(replayRs).toContain("core::mem::replace(&mut current");
+    expect(replayRs).not.toContain("let mut _before = current.clone();");
+
+    writeEmittedCrate(root, emitted.files);
+    fs.mkdirSync(path.join(root, "crates", "app", "src"), { recursive: true });
+    fs.mkdirSync(path.join(root, "crates", "app", "tests"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "Cargo.toml"),
+      '[workspace]\nmembers = ["gen", "crates/app"]\nresolver = "2"\n',
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "Cargo.toml"),
+      [
+        "[package]",
+        'name = "opt-app"',
+        'version = "0.1.0"',
+        'edition = "2021"',
+        "",
+        "[dependencies]",
+        'opt_orders_gen = { path = "../../gen" }',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn zero_total() -> i64 {\n    opt_orders_gen::order::initial().total\n}\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "tests", "smoke.rs"),
+      "#[test]\nfn allows_unwrap_in_tests() {\n    let v = opt_app::zero_total().checked_add(0).unwrap();\n    assert_eq!(v, 0);\n}\n",
+      "utf8",
+    );
+
+    const confDir = ensureClippyConfDir(root, root);
+    expect(confDir).toBeDefined();
+    const clippyToml = fs.readFileSync(path.join(confDir!, "clippy.toml"), "utf8");
+    expect(clippyToml).toContain("allow-unwrap-in-tests = true");
+    expect(clippyToml).toContain("allow-expect-in-tests = true");
+    expect(clippyToml).toContain("allow-panic-in-tests = true");
+    expect(clippyToml).toContain("allow-dbg-in-tests = true");
+
+    const tcPass = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
+    expect(tcPass?.ok, tcPass?.detail).toBe(true);
+
+    // Single-pass clippy still denies unwrap_used in src/ while allowing it in tests/
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn zero_total() -> i64 {\n    let t = opt_orders_gen::order::initial().total;\n    t.checked_add(0).unwrap()\n}\n",
+      "utf8",
+    );
+    const tcUnwrapFail = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
+    expect(tcUnwrapFail?.ok).toBe(false);
+    expect(tcUnwrapFail?.detail).toContain("unwrap_used");
+
+    // cargo fmt --check catches unformatted user code and can be skipped via stages.lint = "skip"
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\npub fn zero_total()->i64{opt_orders_gen::order::initial().total}\n",
+      "utf8",
+    );
+    const tcFmtFail = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner, memory: makeMemory(root) });
+    expect(tcFmtFail?.ok).toBe(false);
+    expect(tcFmtFail?.summary).toContain("cargo fmt");
+
+    const skipLintOwner = makeRustOwnerConfig({
+      stages: { ...owner.stages, lint: "skip" } as ResolvedOwnerConfig["stages"],
+    });
+    const tcSkipFmt = await rustTarget.typecheck({ root, ownerDir: root, dirPrefix: "", owner: skipLintOwner, memory: makeMemory(root) });
+    expect(tcSkipFmt?.ok, tcSkipFmt?.detail).toBe(true);
+
+    // Restore formatted code and verify kind-scoped fingerprints
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn zero_total() -> i64 {\n    opt_orders_gen::order::initial().total\n}\n",
+      "utf8",
+    );
+    const driverFp1 = rustTarget.inputFingerprint!(root, "driver", "normal");
+    const testsFp1 = rustTarget.inputFingerprint!(root, "tests", "normal");
+    fs.appendFileSync(path.join(root, "crates", "app", "tests", "smoke.rs"), "// test edit\n");
+    const driverFp2 = rustTarget.inputFingerprint!(root, "driver", "normal");
+    const testsFp2 = rustTarget.inputFingerprint!(root, "tests", "normal");
+    expect(driverFp2).toBe(driverFp1);
+    expect(testsFp2).not.toBe(testsFp1);
+
+    // Workspace-unified batched replay
+    const traces: Step[][] = [[{ state: initialOrderState() }]];
+    const batchOut = await replayRustBatch([
+      { root, ownerDir: root, owner, spec: orderSpec, model: models.get("order")!, traces, wireRoundtrip: true, memory: makeMemory(root) },
+    ]);
+    expect(batchOut).toHaveLength(1);
+    expect(batchOut[0]?.ok, batchOut[0]?.detail).toBe(true);
+  }, 90_000);
+
+  it("emits standalone [workspace] in gen/Cargo.toml when parent workspace omits gen, runs gen/tests/properties.rs, enforces --locked on frozen, and supports optional cargo audit/deny", async () => {
+    const root = makeTempDir("vs-rust-ws-sec-");
+    fs.mkdirSync(path.join(root, "crates", "app", "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "Cargo.toml"),
+      '[workspace]\nmembers = ["crates/app"]\nresolver = "2"\n',
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "Cargo.toml"),
+      '[package]\nname = "ws-app"\nversion = "0.1.0"\nedition = "2024"\n',
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      "#![forbid(unsafe_code)]\n\npub fn answer() -> i32 {\n    42\n}\n",
+      "utf8",
+    );
+
+    const specs = readSpecs(root, { "spec/order.md": ORDER_SPEC_MD });
+    const models = await compileSpecs(specs);
+    const owner = makeRustOwnerConfig({
+      faces: { effect: false, store: false, react: false, uniffi: false, hypothesis: false, proptest: true },
+    });
+
+    const emittedStandalone = emitRustOwner({
+      root,
+      ownerDir: root,
+      namespace: "ws-standalone",
+      owner,
+      specs,
+      models,
+      needed: ["num", "order"],
+    });
+    const standaloneCargo = emittedStandalone.files.find((f) => f.path === "Cargo.toml")!.content;
+    expect(standaloneCargo).toContain("[workspace]");
+
+    writeEmittedCrate(root, emittedStandalone.files);
+
+    // Parent workspace omits gen -> gen/Cargo.toml has [workspace] and runTests runs BOTH workspace tests and gen/tests/properties.rs
+    const testOk = await rustTarget.runTests!({
+      root,
+      ownerDir: root,
+      dirPrefix: "",
+      owner,
+      specs,
+      mode: "normal",
+      fresh: true,
+      memory: makeMemory(root),
+    });
+    expect(testOk?.ok, testOk?.detail).toBe(true);
+
+    // When parent workspace DOES include gen, emitRustOwner omits [workspace] from gen/Cargo.toml
+    const withGenRoot = makeTempDir("vs-rust-ws-with-gen-");
+    fs.writeFileSync(path.join(withGenRoot, "Cargo.toml"), '[workspace]\nmembers = ["gen", "crates/app"]\n', "utf8");
+    const emittedMember = emitRustOwner({
+      root: withGenRoot,
+      ownerDir: withGenRoot,
+      namespace: "ws-member",
+      owner,
+      specs,
+      models,
+      needed: ["num", "order"],
+    });
+    expect(emittedMember.files.find((f) => f.path === "Cargo.toml")!.content).not.toContain("[workspace]");
+
+    // frozen: true passes --locked when Cargo.lock exists and catches Cargo.lock drift
+    const lockPath = path.join(root, "Cargo.lock");
+    expect(fs.existsSync(lockPath)).toBe(true);
+    const savedLock = fs.readFileSync(lockPath, "utf8");
+    const tcFrozenOk = await rustTarget.typecheck({
+      root,
+      ownerDir: root,
+      dirPrefix: "",
+      owner,
+      memory: makeMemory(root),
+      frozen: true,
+    } as Parameters<typeof rustTarget.typecheck>[0]);
+    expect(tcFrozenOk?.ok, tcFrozenOk?.detail).toBe(true);
+
+    fs.writeFileSync(lockPath, 'version = 4\n', "utf8");
+    const tcFrozenDrift = await rustTarget.typecheck({
+      root,
+      ownerDir: root,
+      dirPrefix: "",
+      owner,
+      memory: makeMemory(root),
+      frozen: true,
+    } as Parameters<typeof rustTarget.typecheck>[0]);
+    expect(tcFrozenDrift?.ok).toBe(false);
+    fs.writeFileSync(lockPath, savedLock, "utf8");
+
+    // Optional cargo-audit and cargo-deny behavior via mocked PATH binaries
+    const mockBinDir = makeTempDir("vs-rust-audit-bin-");
+    const origPath = process.env.PATH ?? "";
+    const fakeAudit = path.join(mockBinDir, "cargo-audit");
+    const fakeDeny = path.join(mockBinDir, "cargo-deny");
+    try {
+      process.env.PATH = `${mockBinDir}${path.delimiter}${origPath}`;
+
+      // 1. Real reported advisory fails typecheck
+      fs.writeFileSync(
+        fakeAudit,
+        '#!/bin/sh\nif [ "$2" = "--version" ]; then echo "cargo-audit 0.22.0-mock"; exit 0; fi\necho "Crate: demo\\nID: RUSTSEC-2026-0001\\nerror: 1 vulnerability found!" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
+      const tcAuditFail = await rustTarget.typecheck({
+        root,
+        ownerDir: root,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(root),
+      });
+      expect(tcAuditFail?.ok).toBe(false);
+      expect(tcAuditFail?.summary).toContain("cargo audit");
+      expect(tcAuditFail?.detail).toContain("RUSTSEC-2026-0001");
+
+      // 2. stages.audit = "skip" skips audit
+      const skipAuditOwner = makeRustOwnerConfig({
+        faces: owner.faces,
+        stages: { ...owner.stages, audit: "skip" } as ResolvedOwnerConfig["stages"],
+      });
+      const tcAuditSkip = await rustTarget.typecheck({
+        root,
+        ownerDir: root,
+        dirPrefix: "",
+        owner: skipAuditOwner,
+        memory: makeMemory(root),
+      });
+      expect(tcAuditSkip?.ok, tcAuditSkip?.detail).toBe(true);
+
+      // 3. Offline advisory-db error gracefully skips
+      fs.writeFileSync(
+        fakeAudit,
+        '#!/bin/sh\nif [ "$2" = "--version" ]; then echo "cargo-audit 0.22.1-mock"; exit 0; fi\necho "error: couldn\'t fetch advisory database: network unreachable" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
+      const tcAuditOffline = await rustTarget.typecheck({
+        root,
+        ownerDir: root,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(root),
+      });
+      expect(tcAuditOffline?.ok, tcAuditOffline?.detail).toBe(true);
+
+      // 4. cargo-deny with deny.toml reports advisory failure
+      fs.writeFileSync(path.join(root, "deny.toml"), "[advisories]\n", "utf8");
+      fs.writeFileSync(
+        fakeDeny,
+        '#!/bin/sh\nif [ "$2" = "--version" ]; then echo "cargo-deny 0.16.0-mock"; exit 0; fi\necho "error[vulnerability]: RUSTSEC-2026-0002\\nadvisories FAILED" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
+      const tcDenyFail = await rustTarget.typecheck({
+        root,
+        ownerDir: root,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(root),
+      });
+      expect(tcDenyFail?.ok).toBe(false);
+      expect(tcDenyFail?.summary).toContain("cargo deny");
+      expect(tcDenyFail?.detail).toContain("RUSTSEC-2026-0002");
+    } finally {
+      process.env.PATH = origPath;
+    }
   }, 90_000);
 });

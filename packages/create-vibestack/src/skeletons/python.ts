@@ -8,10 +8,6 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.10",
-  "fastapi>=0.115.0",
-  "uvicorn>=0.34.0",
-  "httpx>=0.28.0",
-  "textual>=1.0.0",
 ]
 
 [dependency-groups]
@@ -209,6 +205,23 @@ export function scaffoldPython(plan: ScaffoldPlan): void {
     [`src/${pkgName}/service.py`]: buildPythonCounterService(),
     "tests/test_counter.py": buildPythonCounterTest(pkgName),
     "tests/drivers/counter.py": buildPythonCounterDriver(pkgName),
-    "README.md": `# ${plan.projectName}\n\nPure Python Vibestack project using \`uv\`, Pydantic v2, FastAPI, Textual, Pyright, Ruff, Hypothesis, and pytest (zero \`package.json\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
+    Dockerfile: `FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
+WORKDIR /app
+COPY pyproject.toml ./
+COPY gen ./gen
+COPY src ./src
+RUN uv sync --no-dev
+
+FROM python:3.13-slim-bookworm AS runtime
+WORKDIR /app
+RUN useradd --create-home --shell /usr/sbin/nologin app
+COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/gen /app/gen
+COPY --from=builder /app/src /app/src
+ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=".:src"
+USER app
+CMD ["python", "-m", "${pkgName}.service"]
+`,
+    "README.md": `# ${plan.projectName}\n\nPure Python Vibestack project using \`uv\`, Pydantic v2, Pyright, Ruff, Hypothesis, and pytest (zero \`package.json\`). Add FastAPI or Textual when building HTTP or TUI layers (see \`examples/python-llm\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
   });
 }

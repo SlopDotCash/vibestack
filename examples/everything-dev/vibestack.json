@@ -11,7 +11,7 @@
         "runtime": "effect",
         "faces": {
           "effect": true,
-          "react": true
+          "react": false
         }
       }
     }

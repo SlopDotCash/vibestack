@@ -1,6 +1,8 @@
 // spec/counter/index.md, "oRPC procedures and UI mount route"
 import fs from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ORPCError } from "@orpc/server";
@@ -117,6 +119,24 @@ function serveStaticUi(uiDistDir: string, pathname: string, res: ServerResponse)
   return true;
 }
 
+function isLocalAddress(address: string | undefined): boolean {
+  const normalized = (address ?? "").replace(/^::ffff:/, "");
+  if (normalized === "::1" || normalized.startsWith("127.")) return true;
+  return Object.values(os.networkInterfaces()).some((entries) =>
+    (entries ?? []).some((entry) => entry.address === normalized),
+  );
+}
+
+function isAllowedAppDirRequest(req: IncomingMessage): boolean {
+  if (req.method !== "GET") return false;
+  if (req.headers.origin !== undefined) return false;
+  const secFetch = req.headers["sec-fetch-site"];
+  if (secFetch !== undefined && secFetch !== "none") return false;
+  const hostName = URL.parse(`http://${req.headers.host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1") ?? "";
+  if (hostName !== "localhost" && net.isIP(hostName) === 0) return false;
+  return isLocalAddress(req.socket.remoteAddress);
+}
+
 export async function startCounterServer(options: CounterServerOptions = {}): Promise<RunningCounterServer> {
   const store = options.store ?? createPgliteStateStore();
   const ownedStore = options.store ? undefined : store;
@@ -124,7 +144,8 @@ export async function startCounterServer(options: CounterServerOptions = {}): Pr
     store,
     webhook: options.webhookBaseUrl ? { baseUrl: options.webhookBaseUrl } : undefined,
   });
-  const defaultUiDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../ui/dist");
+  const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const defaultUiDist = path.resolve(apiRoot, "../ui/dist");
   const uiDistDir = options.uiDistDir ?? defaultUiDist;
 
   const readCurrentState = async (): Promise<State | undefined> => {
@@ -143,6 +164,15 @@ export async function startCounterServer(options: CounterServerOptions = {}): Pr
       if (pathname === "/favicon.ico") {
         res.writeHead(204);
         res.end();
+        return;
+      }
+
+      if (pathname === "/__vibestack/app-dir") {
+        if (!isAllowedAppDirRequest(req)) {
+          sendJson(res, 404, { ok: false, error: { code: "NOT_FOUND", message: "Route not found." } });
+          return;
+        }
+        sendJson(res, 200, { root: apiRoot, name: "everything-dev", lang: "ts" });
         return;
       }
 
@@ -222,6 +252,16 @@ export async function startCounterServer(options: CounterServerOptions = {}): Pr
   };
 }
 
+function parseHostArg(argv: readonly string[]): string {
+  const flagIndex = argv.indexOf("--host");
+  const flagHost = flagIndex >= 0 ? argv[flagIndex + 1] : undefined;
+  if (flagHost) {
+    return flagHost;
+  }
+  const envHost = process.env.HOST?.trim();
+  return envHost && envHost.length > 0 ? envHost : "127.0.0.1";
+}
+
 function parsePortArg(argv: readonly string[]): number {
   const flagIndex = argv.indexOf("--port");
   if (flagIndex >= 0 && argv[flagIndex + 1] !== undefined) {
@@ -239,9 +279,11 @@ function parsePortArg(argv: readonly string[]): number {
 const isEntrypoint = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntrypoint) {
+  const host = parseHostArg(process.argv.slice(2));
   const port = parsePortArg(process.argv.slice(2));
-  const running = await startCounterServer({ port });
-  process.stdout.write(`Local: ${running.url}/counter\n`);
+  const running = await startCounterServer({ host, port });
+  const announceHost = host === "0.0.0.0" ? "127.0.0.1" : host;
+  process.stdout.write(`Local: http://${announceHost}:${running.port}/counter\n`);
   const shutdown = () => {
     void running.close().finally(() => process.exit(0));
   };

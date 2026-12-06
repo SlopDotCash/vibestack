@@ -895,6 +895,23 @@ function emitRecordVariantCallOp(h: ExprHelpers, e: Json, state: ExprState, slot
   return `${target}(${argCodes.join(", ")})`;
 }
 
+function emitBorrowExpr(e: Json, state: ExprState): string | undefined {
+  if (e.kind === "name") {
+    const loc = state.locals.get(e.name);
+    if (!loc) return undefined;
+    return loc.isRef ? loc.ident : `&${loc.ident}`;
+  }
+  if (e.kind === "app" && e.opcode === "field") {
+    const fieldName: string = e.args[1].value;
+    if (e.args[0].kind === "name" && state.matchFields.has(e.args[0].name)) {
+      return state.matchFields.get(e.args[0].name)!.get(fieldName)?.ident;
+    }
+    const base = emitBorrowExpr(e.args[0], state);
+    if (base) return `&((${base}).${rustIdent(fieldName)})`;
+  }
+  return undefined;
+}
+
 function makeExprPrinter(env: RustModuleEnv) {
   const { ir, types } = env;
 
@@ -1023,8 +1040,11 @@ function makeExprPrinter(env: RustModuleEnv) {
 
   const emitExpr = (e: Json, state: ExprState, slot?: Json): string => applySealing(e, emitRaw(e, state, slot), state, slot);
   const emitArg = (e: Json, state: ExprState, paramTypeJson: Json): string => {
-    const val = emitExpr(e, state, paramTypeJson);
-    return env.isCopy(paramTypeJson) ? val : `&(${val})`;
+    if (env.isCopy(paramTypeJson)) return emitExpr(e, state, paramTypeJson);
+    const borrowed = !exprSecretType(e, state, paramTypeJson) && !types.isSecret(paramTypeJson)
+      ? emitBorrowExpr(e, state)
+      : undefined;
+    return borrowed ?? `&(${emitExpr(e, state, paramTypeJson)})`;
   };
 
   const helpers: ExprHelpers = { env, emitExpr, emitArg, declaredRec, fieldTypeOf, ownerVariantPath, refTarget };
@@ -1431,6 +1451,26 @@ function emitMachineApi(env: RustModuleEnv, roles: Roles, out: string[]): void {
   const stepRetTy = roles.output ? env.rustType(roles.output.type) : stateTy;
   const wrapNoOut = (stExpr: string) => (roles.output ? `${stepRetTy} { state: ${stExpr}, out: alloc::vec::Vec::new() }` : stExpr);
 
+  out.push(`fn step_unchecked(current: &${stateTy}, event: &Event${byParam}${opaqueParam}) -> ${stepRetTy} {`);
+  out.push(`    match event {`);
+  for (const t of roles.transitions) {
+    const vName = toPascalCase(t.name);
+    const ps = carried(t);
+    const pat = ps.length ? `Event::${vName} { ${ps.map((p) => rustIdent(p.name)).join(", ")} }` : `Event::${vName}`;
+    const callArgs = [stateCopy ? "*current" : "current"];
+    for (const p of t.params) {
+      if (p.name === SENDER) callArgs.push(senderArg());
+      else callArgs.push(bindArg(p.name, p.type));
+    }
+    if (env.opaqueCallers.has(t.name)) callArgs.push("opaque");
+    const applied = `${rustIdent(t.name)}(${callArgs.join(", ")})`;
+    const body = t.emits ? applied : wrapNoOut(applied);
+    out.push(`        ${pat} => ${body},`);
+  }
+  out.push(`    }`);
+  out.push(`}`);
+  out.push("");
+
   out.push(`pub fn step(current: &${stateTy}, event: &Event${byParam}${opaqueParam}) -> ${stepRetTy} {`);
   out.push(`    match event {`);
   for (const t of roles.transitions) {
@@ -1471,7 +1511,7 @@ function emitMachineApi(env: RustModuleEnv, roles: Roles, out: string[]): void {
   out.push(`    if !enabled(current, event${senderCapPass}${opaquePass}) {`);
   out.push(`        return Err(crate::_machine::CoreError::Rejected);`);
   out.push(`    }`);
-  out.push(`    let next = step(current, event${senderCapPass}${opaquePass});`);
+  out.push(`    let next = step_unchecked(current, event${senderCapPass}${opaquePass});`);
   out.push(`    Ok((next, crate::_machine::Accepted::new(event)))`);
   out.push(`}`);
   out.push("");
@@ -1479,25 +1519,26 @@ function emitMachineApi(env: RustModuleEnv, roles: Roles, out: string[]): void {
   const stateCodec = env.wireCodec(stateType);
   out.push(`#[cfg(feature = "json")]`);
   out.push(`pub fn parse_state(input: &serde_json::Value${invOpaqueParam}) -> Option<${stateTy}> {`);
-  out.push(`    let parsed: ${stateTy} = crate::_machine::wire_de::<${stateCodec}, _>(input.clone()).ok()?;`);
+  out.push(`    let parsed: ${stateTy} = crate::_machine::wire_de::<${stateCodec}, _>(input).ok()?;`);
   out.push(`    if inv(&parsed${invNeedsOpaque ? ", opaque" : ""}) { Some(parsed) } else { None }`);
   out.push(`}`);
   out.push("");
   out.push(`#[cfg(feature = "json")]`);
   out.push(`pub fn parse_state_str(input: &str${invOpaqueParam}) -> Option<${stateTy}> {`);
-  out.push(`    let raw: serde_json::Value = serde_json::from_str(input).ok()?;`);
-  out.push(`    parse_state(&raw${invNeedsOpaque ? ", opaque" : ""})`);
+  out.push(`    let mut de = serde_json::Deserializer::from_str(input);`);
+  out.push(`    let parsed: ${stateTy} = crate::_machine::wire_de::<${stateCodec}, _>(&mut de).ok()?;`);
+  out.push(`    de.end().ok()?;`);
+  out.push(`    if inv(&parsed${invNeedsOpaque ? ", opaque" : ""}) { Some(parsed) } else { None }`);
   out.push(`}`);
   out.push("");
   out.push(`#[cfg(feature = "json")]`);
   out.push(`pub fn parse_event(input: &serde_json::Value) -> Option<Event> {`);
-  out.push(`    serde_json::from_value(input.clone()).ok()`);
+  out.push(`    <Event as serde::Deserialize>::deserialize(input).ok()`);
   out.push(`}`);
   out.push("");
   out.push(`#[cfg(feature = "json")]`);
   out.push(`pub fn parse_event_str(input: &str) -> Option<Event> {`);
-  out.push(`    let raw: serde_json::Value = serde_json::from_str(input).ok()?;`);
-  out.push(`    parse_event(&raw)`);
+  out.push(`    serde_json::from_str::<Event>(input).ok()`);
   out.push(`}`);
   out.push("");
   if (roles.sender) {
@@ -1505,7 +1546,7 @@ function emitMachineApi(env: RustModuleEnv, roles: Roles, out: string[]): void {
     const senderOwned = env.rustType(roles.sender);
     out.push(`#[cfg(feature = "json")]`);
     out.push(`pub fn parse_sender(input: &serde_json::Value) -> Option<${senderOwned}> {`);
-    out.push(`    crate::_machine::wire_de::<${senderCodec}, _>(input.clone()).ok()`);
+    out.push(`    crate::_machine::wire_de::<${senderCodec}, _>(input).ok()`);
     out.push(`}`);
     out.push("");
   }
@@ -2988,8 +3029,10 @@ function emitRustMachineAsyncBlock(cfg: {
     `        let (next, accepted) = ${mPath}::accept(&guard, event${hasSender ? ", sender" : ""}${opaquePass}).map_err(|_| MachineError::Rejected)?;`,
     `        let next_state = ${nextStateExpr};`,
     `        self.persist_state(&next_state).await?;`,
-    `        *guard = next_state.clone();`,
-    `        let _ = self.events.send(next_state);`,
+    `        if self.events.receiver_count() > 0 {`,
+    `            let _ = self.events.send(next_state.clone());`,
+    `        }`,
+    `        *guard = next_state;`,
     `        Ok((next, accepted))`,
     `    }`,
     `    pub async fn send(&self, event: &${mPath}::Event${senderParam}) -> Result<${stepRetFull}, MachineError<S::Error>> {`,
@@ -3470,7 +3513,81 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
   return lines.join("\n");
 }
 
-function emitCargoToml(crateName: string, usesRuint: boolean, uniffi: boolean, emitProptest: boolean): string {
+export function isWorkspaceManifest(manifestPath: string): boolean {
+  try {
+    return /^\s*\[workspace\]/m.test(fs.readFileSync(manifestPath, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+function parseWorkspaceArrayEntries(manifestPath: string, key: "members" | "exclude"): string[] {
+  let text: string;
+  try {
+    text = fs.readFileSync(manifestPath, "utf8");
+  } catch {
+    return [];
+  }
+  const wsHeader = /^\s*\[workspace\][^\n]*/m.exec(text);
+  if (!wsHeader) return [];
+  const rest = text.slice(wsHeader.index + wsHeader[0].length);
+  const nextSection = /\n\s*\[/.exec(rest);
+  const body = nextSection ? rest.slice(0, nextSection.index) : rest;
+  const match = new RegExp(`\\b${key}\\s*=\\s*\\[([\\s\\S]*?)\\]`).exec(body);
+  if (!match) return [];
+  return [...match[1]!.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!);
+}
+
+export function parseWorkspaceMemberDirs(ownerDir: string, manifestPath: string): string[] {
+  const rawEntries = parseWorkspaceArrayEntries(manifestPath, "members");
+  const dirs: string[] = [];
+  for (const entryPattern of rawEntries) {
+    if (!entryPattern.includes("*")) {
+      const abs = path.resolve(ownerDir, entryPattern);
+      if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
+      continue;
+    }
+    const base = entryPattern.replace(/\/\*.*$/, "");
+    const baseDir = path.resolve(ownerDir, base);
+    if (!fs.existsSync(baseDir)) continue;
+    try {
+      for (const item of fs.readdirSync(baseDir, { withFileTypes: true })) {
+        if (!item.isDirectory()) continue;
+        const abs = path.join(baseDir, item.name);
+        if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return [...new Set(dirs)].sort();
+}
+
+export function isGenInWorkspace(ownerDir: string, ownerManifest: string): boolean {
+  if (!isWorkspaceManifest(ownerManifest)) return false;
+  const genDir = path.resolve(ownerDir, "gen");
+  const excludes = parseWorkspaceArrayEntries(ownerManifest, "exclude");
+  if (excludes.some((pat) => !pat.includes("*") && path.resolve(ownerDir, pat) === genDir)) {
+    return false;
+  }
+  const members = parseWorkspaceArrayEntries(ownerManifest, "members");
+  for (const entryPattern of members) {
+    if (!entryPattern.includes("*")) {
+      if (path.resolve(ownerDir, entryPattern) === genDir) return true;
+      continue;
+    }
+    if (entryPattern === "*" || entryPattern === "./*") return true;
+  }
+  return parseWorkspaceMemberDirs(ownerDir, ownerManifest).some((d) => path.resolve(d) === genDir);
+}
+
+function emitCargoToml(
+  crateName: string,
+  usesRuint: boolean,
+  uniffi: boolean,
+  emitProptest: boolean,
+  standaloneWorkspace = false,
+): string {
   const deps = [
     `serde = { version = "1", default-features = false, features = ["derive", "alloc"] }`,
     `serde_json = { version = "1", default-features = false, features = ["alloc"], optional = true }`,
@@ -3510,6 +3627,7 @@ function emitCargoToml(crateName: string, usesRuint: boolean, uniffi: boolean, e
     ``,
     `[dev-dependencies]`,
     ...devDeps,
+    ...(standaloneWorkspace ? [``, `[workspace]`] : []),
     ``,
   ].join("\n");
 }
@@ -3591,15 +3709,15 @@ function emitReplayFnForModel(crateName: string, meta: ReplayModMeta): string {
       const tupleTy = `(${o.params.map((p) => env.rustType(p.type)).join(", ")}${o.params.length === 1 ? "," : ""})`;
       lines.push(`    let mut ${rn}_rows: Vec<(${tupleTy}, ${env.rustType(o.result)})> = Vec::new();`);
       lines.push(`    let ${rn}_entry = tables_obj.and_then(|m| m.get(${escapeRustStr(o.name)})).ok_or_else(|| format!("missing opaque table for ${o.name}"))?;`);
-      lines.push(`    let ${rn}_else: ${env.rustType(o.result)} = ${crateName}::_machine::wire_de::<${env.wireCodec(o.result)}, _>(${rn}_entry.get("otherwise").cloned().ok_or_else(|| String::from("missing otherwise"))?).map_err(|e| format!("bad otherwise: {}", e))?;`);
+      lines.push(`    let ${rn}_else: ${env.rustType(o.result)} = ${crateName}::_machine::wire_de::<${env.wireCodec(o.result)}, _>(${rn}_entry.get("otherwise").ok_or_else(|| String::from("missing otherwise"))?).map_err(|e| format!("bad otherwise: {}", e))?;`);
       lines.push(`    if let Some(arr) = ${rn}_entry.get("rows").and_then(|v| v.as_array()) {`);
       lines.push(`        for row in arr {`);
       lines.push(`            let pair = row.as_array().ok_or_else(|| String::from("bad row"))?;`);
       lines.push(`            let args = pair.first().and_then(|v| v.as_array()).ok_or_else(|| String::from("bad row args"))?;`);
       for (let i = 0; i < o.params.length; i++) {
-        lines.push(`            let a_${i}: ${env.rustType(o.params[i].type)} = ${crateName}::_machine::wire_de::<${env.wireCodec(o.params[i].type)}, _>(args.get(${i}).cloned().ok_or_else(|| String::from("missing arg"))?).map_err(|e| format!("bad arg: {}", e))?;`);
+        lines.push(`            let a_${i}: ${env.rustType(o.params[i].type)} = ${crateName}::_machine::wire_de::<${env.wireCodec(o.params[i].type)}, _>(args.get(${i}).ok_or_else(|| String::from("missing arg"))?).map_err(|e| format!("bad arg: {}", e))?;`);
       }
-      lines.push(`            let res_v: ${env.rustType(o.result)} = ${crateName}::_machine::wire_de::<${env.wireCodec(o.result)}, _>(pair.get(1).cloned().ok_or_else(|| String::from("missing res"))?).map_err(|e| format!("bad res: {}", e))?;`);
+      lines.push(`            let res_v: ${env.rustType(o.result)} = ${crateName}::_machine::wire_de::<${env.wireCodec(o.result)}, _>(pair.get(1).ok_or_else(|| String::from("missing res"))?).map_err(|e| format!("bad res: {}", e))?;`);
       lines.push(`            ${rn}_rows.push(((${o.params.map((_, i) => `a_${i}`).join(", ")}${o.params.length === 1 ? "," : ""}), res_v));`);
       lines.push(`        }`);
       lines.push(`    }`);
@@ -3616,7 +3734,6 @@ function emitReplayFnForModel(crateName: string, meta: ReplayModMeta): string {
 
   if (roles.stateType) {
     lines.push(`    let mut current = ${mod}::initial();`);
-    lines.push(`    let mut _before = current.clone();`);
     if (roles.output) {
       lines.push(`    let mut _emitted: ${env.rustType(roles.output.out)} = Vec::new();`);
     }
@@ -3639,16 +3756,14 @@ function emitReplayFnForModel(crateName: string, meta: ReplayModMeta): string {
     lines.push(`            if !${mod}::enabled(&current, &ev${byPass}${opaqueArg}) { return Err(format!("step {}: Rust enabled() returned false for {}", idx, ev_val)); }`);
     lines.push(`            let next_res = ${mod}::step(&current, &ev${byPass}${opaqueArg});`);
     if (roles.output) {
-      lines.push(`            _before = current;`);
-      lines.push(`            current = next_res.state;`);
+      lines.push(`            let _before = core::mem::replace(&mut current, next_res.state);`);
       lines.push(`            _emitted = next_res.out;`);
       lines.push(`            if let Some(out_val) = step_val.get("out").filter(|v| !v.is_null()) {`);
-      lines.push(`                let expected_out: ${env.rustType(roles.output.out)} = ${crateName}::_machine::wire_de::<${env.wireCodec(roles.output.out)}, _>(out_val.clone()).map_err(|e| format!("step {}: bad expected out: {}", idx, e))?;`);
+      lines.push(`                let expected_out: ${env.rustType(roles.output.out)} = ${crateName}::_machine::wire_de::<${env.wireCodec(roles.output.out)}, _>(out_val).map_err(|e| format!("step {}: bad expected out: {}", idx, e))?;`);
       lines.push(`                if _emitted != expected_out { return Err(format!("step {}: output mismatch: got {:?}, expected {:?}", idx, _emitted, expected_out)); }`);
       lines.push(`            }`);
     } else {
-      lines.push(`            _before = current;`);
-      lines.push(`            current = next_res;`);
+      lines.push(`            let _before = core::mem::replace(&mut current, next_res);`);
     }
     lines.push(`            if !${mod}::inv(&current${invOpaqueArg}) { return Err(format!("step {}: invariant violated after step", idx)); }`);
     lines.push(`            if !${mod}::step_inv(&_before, &current${stepInvOpaqueArg}) { return Err(format!("step {}: step_inv violated after step", idx)); }`);
@@ -4030,7 +4145,9 @@ export function emitRustOwner(ctx: EmitContext): EmitResult {
     }
   }
 
-  files.push({ path: "Cargo.toml", content: emitCargoToml(crateName, usesRuint, uniffi, emitProptest) });
+  const ownerManifest = path.join(ctx.ownerDir, "Cargo.toml");
+  const standaloneWorkspace = isWorkspaceManifest(ownerManifest) && !isGenInWorkspace(ctx.ownerDir, ownerManifest);
+  files.push({ path: "Cargo.toml", content: emitCargoToml(crateName, usesRuint, uniffi, emitProptest, standaloneWorkspace) });
   files.push({
     path: "src/lib.rs",
     content: emitLibRs(modelsToEmit.map((m) => m.name), machineModNames, kindsModNames, hasEmulate, uniffi),

@@ -44,8 +44,14 @@ pure def alwaysWithinU256(v: Vault): bool = isU256(v.total)
 \`\`\`
 `;
 
-const ANVIL_DRIVER_TS = `// spec/vault/index.md, "Story: Deposit and withdraw"
+const ANVIL_DRIVER_TYPES_AND_BOOTSTRAP = `// spec/vault/index.md, "Story: Deposit and withdraw"
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
 import readline from "node:readline";
+import { fileURLToPath } from "node:url";
 
 interface VaultState {
   total: string;
@@ -63,46 +69,183 @@ interface WireRequest {
   readonly by?: unknown;
 }
 
-interface AnvilSnapshotClient {
+interface CompiledArtifact {
+  readonly abi: readonly unknown[];
+  readonly bytecode: { readonly object: string } | string;
+}
+
+interface LiveAnvilClient {
   snapshot(): Promise<\`0x\${string}\`>;
   revert(args: { id: \`0x\${string}\` }): Promise<void>;
+  impersonateAccount(args: { address: \`0x\${string}\` }): Promise<void>;
+  setBalance(args: { address: \`0x\${string}\`; value: bigint }): Promise<void>;
+  deployContract(args: {
+    abi: readonly unknown[];
+    bytecode: \`0x\${string}\`;
+    args: readonly unknown[];
+    account: \`0x\${string}\`;
+  }): Promise<\`0x\${string}\`>;
+  waitForTransactionReceipt(args: { hash: \`0x\${string}\` }): Promise<{ contractAddress?: \`0x\${string}\` | null }>;
+  writeContract(args: {
+    address: \`0x\${string}\`;
+    abi: readonly unknown[];
+    functionName: string;
+    args: readonly unknown[];
+    account: \`0x\${string}\`;
+  }): Promise<\`0x\${string}\`>;
+  readContract(args: {
+    address: \`0x\${string}\`;
+    abi: readonly unknown[];
+    functionName: string;
+  }): Promise<{ readonly total: bigint; readonly owner: string }>;
 }
 
-const DEFAULT_OWNER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+interface LiveContext {
+  readonly mode: "live";
+  readonly client: LiveAnvilClient;
+  readonly abi: readonly unknown[];
+  readonly bytecode: \`0x\${string}\`;
+}
+
+interface OfflineContext {
+  readonly mode: "offline";
+}
+
+type DriverContext = LiveContext | OfflineContext;
+
+const DEFAULT_OWNER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" as const;
 const MAX_U256 = (1n << 256n) - 1n;
-const rpcUrl = process.env.ANVIL_RPC_URL;
-let clientPromise: Promise<AnvilSnapshotClient | undefined> | undefined;
+const ETH_TOP_UP = 10n ** 19n;
+const DRIVER_DIR = path.dirname(fileURLToPath(import.meta.url));
+`;
 
-function getAnvilClient(): Promise<AnvilSnapshotClient | undefined> {
-  if (!rpcUrl) return Promise.resolve(undefined);
-  if (!clientPromise) {
-    clientPromise = (async () => {
-      const [{ createTestClient, http, publicActions, walletActions }, { foundry }] = await Promise.all([
-        import("viem"),
-        import("viem/chains"),
-      ]);
-      return createTestClient({
-        chain: foundry,
-        mode: "anvil",
-        transport: http(rpcUrl),
-      }).extend(publicActions).extend(walletActions) as unknown as AnvilSnapshotClient;
-    })();
+const ANVIL_DRIVER_RUNTIME = `let anvilChild: ChildProcess | undefined;
+let contextPromise: Promise<DriverContext> | undefined;
+let snapshotId: \`0x\${string}\` | undefined;
+const offlineEntities = new Map<string, VaultState>();
+const liveContracts = new Map<string, \`0x\${string}\`>();
+
+function stopAnvil(): void {
+  if (anvilChild && !anvilChild.killed) {
+    anvilChild.kill("SIGTERM");
   }
-  return clientPromise;
+  anvilChild = undefined;
 }
 
-let snapshotId: \`0x\${string}\` | undefined;
-const entities = new Map<string, VaultState>();
+process.once("exit", stopAnvil);
+process.once("SIGINT", () => {
+  stopAnvil();
+  process.exit(0);
+});
+process.once("SIGTERM", () => {
+  stopAnvil();
+  process.exit(0);
+});
+
+function findAnvilBinary(): string | undefined {
+  const candidates = [
+    ...(process.env.PATH ?? "").split(path.delimiter).filter(Boolean).map((d) => path.join(d, "anvil")),
+    path.join(os.homedir(), ".foundry", "bin", "anvil"),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate));
+}
+
+function getFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      const port = typeof addr === "object" && addr !== null ? addr.port : 0;
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
+async function waitForPort(port: number, timeoutMs = 10_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const socket = net.connect({ host: "127.0.0.1", port });
+      socket.once("connect", () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once("error", () => {
+        socket.destroy();
+        resolve(false);
+      });
+    });
+    if (ok) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(\`Timed out waiting for ephemeral anvil on 127.0.0.1:\${port}\`);
+}
+
+function loadCompiledArtifact(): { readonly abi: readonly unknown[]; readonly bytecode: \`0x\${string}\` } | undefined {
+  if (!fs.existsSync(ARTIFACT_PATH)) return undefined;
+  const raw = JSON.parse(fs.readFileSync(ARTIFACT_PATH, "utf8")) as CompiledArtifact;
+  const obj = typeof raw.bytecode === "string" ? raw.bytecode : raw.bytecode?.object;
+  if (!Array.isArray(raw.abi) || typeof obj !== "string" || obj.length === 0) return undefined;
+  const bytecode = (obj.startsWith("0x") ? obj : \`0x\${obj}\`) as \`0x\${string}\`;
+  return { abi: raw.abi, bytecode };
+}
+
+function initDriverContext(): Promise<DriverContext> {
+  if (contextPromise) return contextPromise;
+  contextPromise = (async (): Promise<DriverContext> => {
+    const explicitRpc = process.env.ANVIL_RPC_URL?.trim();
+    const artifact = loadCompiledArtifact();
+    if (explicitRpc && !artifact) {
+      throw new Error(\`ANVIL_RPC_URL is set, but compiled artifact is missing at \${ARTIFACT_PATH}. Run \`forge build\` first.\`);
+    }
+    const anvilBin = explicitRpc ? undefined : findAnvilBinary();
+    if (!explicitRpc && (!artifact || !anvilBin)) {
+      process.stderr.write("[vault.driver] offline fallback (anvil or compiled artifact unavailable)\\n");
+      return { mode: "offline" };
+    }
+    let viemMod: typeof import("viem");
+    let chainsMod: typeof import("viem/chains");
+    try {
+      [viemMod, chainsMod] = await Promise.all([import("viem"), import("viem/chains")]);
+    } catch (error) {
+      if (explicitRpc) {
+        throw new Error(\`ANVIL_RPC_URL is set, but viem could not be loaded: \${String(error)}\`);
+      }
+      process.stderr.write("[vault.driver] offline fallback (viem unavailable)\\n");
+      return { mode: "offline" };
+    }
+
+    let rpcUrl = explicitRpc;
+    if (!rpcUrl && anvilBin) {
+      const port = await getFreePort();
+      anvilChild = spawn(anvilBin, ["--host", "127.0.0.1", "--port", String(port), "--silent"], {
+        stdio: "ignore",
+      });
+      await waitForPort(port);
+      rpcUrl = \`http://127.0.0.1:\${port}\`;
+    }
+
+    const client = viemMod.createTestClient({
+      chain: chainsMod.foundry,
+      mode: "anvil",
+      transport: viemMod.http(rpcUrl!),
+    }).extend(viemMod.publicActions).extend(viemMod.walletActions) as unknown as LiveAnvilClient;
+
+    return { mode: "live", client, abi: artifact!.abi, bytecode: artifact!.bytecode };
+  })();
+  return contextPromise;
+}
 
 function initialState(): VaultState {
   return { total: "0", owner: DEFAULT_OWNER };
 }
 
-function entity(key: string): VaultState {
-  let state = entities.get(key);
+function offlineEntity(key: string): VaultState {
+  let state = offlineEntities.get(key);
   if (!state) {
     state = initialState();
-    entities.set(key, state);
+    offlineEntities.set(key, state);
   }
   return state;
 }
@@ -116,20 +259,88 @@ function parseAmount(raw: unknown): bigint | undefined {
   return undefined;
 }
 
-async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undefined> {
-  if (cmd.op === "close" || cmd.close === true) return undefined;
+function asAddress(raw: unknown): \`0x\${string}\` {
+  if (typeof raw === "string" && /^0x[0-9a-fA-F]{40}$/.test(raw)) {
+    return raw as \`0x\${string}\`;
+  }
+  return DEFAULT_OWNER;
+}
+
+async function ensureLiveContract(ctx: LiveContext, key: string): Promise<\`0x\${string}\`> {
+  const existing = liveContracts.get(key);
+  if (existing) return existing;
+  await ctx.client.impersonateAccount({ address: DEFAULT_OWNER });
+  await ctx.client.setBalance({ address: DEFAULT_OWNER, value: ETH_TOP_UP });
+  const hash = await ctx.client.deployContract({
+    abi: ctx.abi,
+    bytecode: ctx.bytecode,
+    args: [DEFAULT_OWNER],
+    account: DEFAULT_OWNER,
+  });
+  const receipt = await ctx.client.waitForTransactionReceipt({ hash });
+  if (!receipt.contractAddress) {
+    throw new Error(\`Failed to deploy \${CONTRACT_NAME} on Anvil\`);
+  }
+  liveContracts.set(key, receipt.contractAddress);
+  return receipt.contractAddress;
+}
+
+async function readLiveState(ctx: LiveContext, address: \`0x\${string}\`): Promise<VaultState> {
+  const snap = await ctx.client.readContract({
+    address,
+    abi: ctx.abi,
+    functionName: "stateSnapshot",
+  });
+  return { total: snap.total.toString(), owner: snap.owner };
+}
+
+async function handleLive(ctx: LiveContext, cmd: WireRequest): Promise<Record<string, unknown>> {
   if (Object.keys(cmd).length === 0 || cmd.reset === true || cmd.op === "init" || cmd.op === "reset") {
-    const client = await getAnvilClient();
-    if (client) {
-      if (snapshotId) await client.revert({ id: snapshotId });
-      snapshotId = await client.snapshot();
+    if (snapshotId) {
+      await ctx.client.revert({ id: snapshotId });
     }
-    entities.clear();
+    snapshotId = await ctx.client.snapshot();
+    liveContracts.clear();
     const first = cmd.keys?.[0] ?? "default";
-    return { state: entity(first) };
+    const address = await ensureLiveContract(ctx, first);
+    return { state: await readLiveState(ctx, address) };
   }
   const key = typeof cmd.key === "string" ? cmd.key : "default";
-  const current = entity(key);
+  const address = await ensureLiveContract(ctx, key);
+  if ("raw" in cmd || !("event" in cmd) || !cmd.event || typeof cmd.event !== "object") {
+    return { state: await readLiveState(ctx, address), outcome: "refused" };
+  }
+  const amount = parseAmount(cmd.event.amount);
+  const fn = cmd.event.type === "deposit" || cmd.event.type === "withdraw" ? cmd.event.type : undefined;
+  if (!fn || amount === undefined) {
+    return { state: await readLiveState(ctx, address), outcome: "refused" };
+  }
+  const caller = asAddress(cmd.by);
+  try {
+    await ctx.client.impersonateAccount({ address: caller });
+    await ctx.client.setBalance({ address: caller, value: ETH_TOP_UP });
+    const hash = await ctx.client.writeContract({
+      address,
+      abi: ctx.abi,
+      functionName: fn,
+      args: [amount],
+      account: caller,
+    });
+    await ctx.client.waitForTransactionReceipt({ hash });
+    return { state: await readLiveState(ctx, address), outcome: "accepted" };
+  } catch {
+    return { state: await readLiveState(ctx, address), outcome: "refused" };
+  }
+}
+
+function handleOffline(cmd: WireRequest): Record<string, unknown> {
+  if (Object.keys(cmd).length === 0 || cmd.reset === true || cmd.op === "init" || cmd.op === "reset") {
+    offlineEntities.clear();
+    const first = cmd.keys?.[0] ?? "default";
+    return { state: offlineEntity(first) };
+  }
+  const key = typeof cmd.key === "string" ? cmd.key : "default";
+  const current = offlineEntity(key);
   if ("raw" in cmd) {
     return { state: current, outcome: "refused" };
   }
@@ -138,7 +349,7 @@ async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undef
     const total = BigInt(current.total);
     if (cmd.event.type === "deposit" && amount !== undefined && amount > 0n && total + amount <= MAX_U256) {
       const next: VaultState = { ...current, total: (total + amount).toString() };
-      entities.set(key, next);
+      offlineEntities.set(key, next);
       return { state: next, outcome: "accepted" };
     }
     if (
@@ -150,12 +361,21 @@ async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undef
       && amount <= total
     ) {
       const next: VaultState = { ...current, total: (total - amount).toString() };
-      entities.set(key, next);
+      offlineEntities.set(key, next);
       return { state: next, outcome: "accepted" };
     }
     return { state: current, outcome: "refused" };
   }
   return { state: current, outcome: "refused" };
+}
+
+async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undefined> {
+  if (cmd.op === "close" || cmd.close === true) {
+    stopAnvil();
+    return undefined;
+  }
+  const ctx = await initDriverContext();
+  return ctx.mode === "live" ? handleLive(ctx, cmd) : handleOffline(cmd);
 }
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -165,17 +385,50 @@ for await (const line of rl) {
   if (!reply) break;
   process.stdout.write(\`\${JSON.stringify(reply)}\\n\`);
 }
+stopAnvil();
 `;
+
+function buildAnvilDriverTs(contractName: string): string {
+  return `${ANVIL_DRIVER_TYPES_AND_BOOTSTRAP}const CONTRACT_NAME = ${JSON.stringify(contractName)};\nconst ARTIFACT_PATH = path.resolve(DRIVER_DIR, "../../out/${contractName}.sol/${contractName}.json");\n\n${ANVIL_DRIVER_RUNTIME}`;
+}
 
 function buildContractFiles(contractName: string): Record<string, string> {
   return {
     "contracts/foundry.toml": `[profile.default]
 src = "src"
+test = "test"
+script = "script"
 out = "out"
 libs = ["lib"]
 solc_version = "0.8.28"
+fs_permissions = [
+  { access = "read", path = "./test/counterexamples" },
+  { access = "read", path = "./out" },
+]
 `,
     "contracts/remappings.txt": "forge-std/=lib/forge-std/src/\n",
+    "contracts/script/Deploy.s.sol": `// SPDX-License-Identifier: MIT
+// spec/vault/index.md, "Story: Deposit and withdraw"
+pragma solidity ^0.8.28;
+
+import {${contractName}} from "../src/${contractName}.sol";
+
+interface IScriptVm {
+    function startBroadcast() external;
+    function stopBroadcast() external;
+}
+
+contract DeployScript {
+    IScriptVm private constant VM = IScriptVm(address(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D));
+    address internal constant DEFAULT_OWNER = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
+
+    function run() external returns (${contractName} deployed) {
+        VM.startBroadcast();
+        deployed = new ${contractName}(DEFAULT_OWNER);
+        VM.stopBroadcast();
+    }
+}
+`,
     "contracts/src/gen/IVault.sol": `// SPDX-License-Identifier: MIT
 // Generated from spec/vault/index.md; do not edit.
 pragma solidity ^0.8.28;
@@ -241,7 +494,7 @@ contract ${contractName}Test {
     }
 }
 `,
-    "contracts/test/drivers/vault.driver.ts": ANVIL_DRIVER_TS,
+    "contracts/test/drivers/vault.driver.ts": buildAnvilDriverTs(contractName),
   };
 }
 
@@ -282,10 +535,17 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
         build: "forge build --root contracts",
       },
     }),
-    "package.json": polyglotRootPackageJson(plan, {
-      "@wagmi/cli": "^2.3.0",
-      viem: "^2.23.0",
-    }),
+    "package.json": polyglotRootPackageJson(
+      plan,
+      {
+        viem: "^2.23.0",
+      },
+      {
+        "contracts:build": "forge build --root contracts",
+        "contracts:deploy:dry-run": "forge script script/Deploy.s.sol --root contracts --offline",
+        "contracts:audit": "slither contracts --foundry-ignore-compile --exclude-dependencies --filter-paths 'test/|script/|lib/|src/gen/'",
+      },
+    ),
     "spec/index.md": "# Product\n\n- [Vault](./vault/)\n",
     "spec/vault/index.md": EVM_VAULT_SPEC_MD,
     ...buildContractFiles(contractName),
@@ -304,8 +564,6 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
       dependencies: {
         react: "^19.3.1",
         "react-dom": "^19.3.1",
-        viem: "^2.23.0",
-        wagmi: "^2.14.0",
       },
       devDependencies: {
         "@types/node": "^26.6.6",

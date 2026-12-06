@@ -24,7 +24,7 @@ import { createBatchAuditor, LIB_FILE, isolatedCopies, parseProofFile, readVerdi
 import { heading, isStd } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
-import { admits, descendsFrom, estimateFor, learnedAfter, limitedLevels, PRIOR_BYTES, taskKey, treeRss, withPreload, workingSet } from "../packages/vibestack/src/memory.ts";
+import { admitsNow, estimateFor, learnedAfter, limitedLevels, marginAt, PRIOR_BYTES, taskKey, treeMemory, withoutPreload, withPreload, workingSet } from "../packages/vibestack/src/memory.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
 import { profile } from "../packages/vibestack/src/testing/profile.ts";
@@ -1004,6 +1004,7 @@ pure def sometimesMarked(n: int): bool = n == -1`);
         .replace(/^const WATCH = .*;$/m, "const WATCH = 100;")
         .replace(/^const SLOTS = .*;$/m, "const SLOTS = 2;"),
       "memory.ts": read("packages/vibestack/src/memory.ts"),
+      "remote/project.ts": read("packages/vibestack/src/remote/project.ts"),
       "inherited-output.mjs": `import { spawn } from "node:child_process";
 const mode = process.argv[2];
 const helper = spawn(process.execPath, ["hold-output.mjs", mode, String(process.pid)], {
@@ -1368,7 +1369,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "1a481c2e9ff15594341b981c635ed6bea58f8e27d1b70d028eb5f60996a83599" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "5edd3ecfd782d094e39fbfbe371da1cc41da7fdccec3758d8b9104816f3c4edb" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 }
@@ -2538,11 +2539,14 @@ pure def selected(which: bool): Set[Field] = {
     assert.deepEqual([limitedLevels("12:memory:/x\n", (file) => files[file], "/cg"), workingSet(6 * GB, `anon ${3 * GB}\nfile ${2 * GB}\nshmem ${GB / 2}\n`)], [[], 4.5 * GB]);
     assert.deepEqual([estimateFor(undefined, 14 * GB), estimateFor(GB, 14 * GB), estimateFor(20 * GB, 14 * GB)], [PRIOR_BYTES, 1.2 * GB, 14 * GB]);
     assert.deepEqual([learnedAfter(undefined, 3 * GB), learnedAfter(4 * GB, GB), learnedAfter(GB, 2 * GB)], [3 * GB, Math.round(3.4 * GB), 2 * GB]);
-    assert.deepEqual([admits(3 * GB, 2 * GB, 0, GB / 2, false), admits(3 * GB, 8 * GB, 2 * GB, GB / 2, true), admits(3 * GB, 5 * GB, 2 * GB, GB / 2, true)], [true, true, false]);
-    const table = new Map([[1, { ppid: 0, rss: 1 }], [10, { ppid: 1, rss: 100 }], [11, { ppid: 10, rss: 20 }], [12, { ppid: 11, rss: 3 }], [20, { ppid: 1, rss: 7 }]]);
-    assert.deepEqual([treeRss(10, table), descendsFrom(12, 10, table), descendsFrom(20, 10, table)], [123, true, false]);
-    const manifest = (file: string) => { if (file === "/w/packages/core/package.json") return JSON.stringify({ name: "@x/core" }); throw new Error("none"); };
-    assert.deepEqual([taskKey("/w/packages/core", ["node", "pnpm", "run", "test"], manifest), taskKey("/w", ["node", "pnpm", "run", "--silent", "lint:js"], manifest)], ["@x/core#test", "w#lint:js"]);
+    const level = (room: number) => [{ dir: "/cg/vs.slice/run.scope", limit: 10 * GB, room }];
+    const me = { estimate: 3 * GB, chain: [9, 1], since: 1, file: "me" };
+    const running = [{ owner: 5, started: "1", boot: "b", key: "k", estimate: 4 * GB, cgroup: "/cg/vs.slice/run.scope", chain: [5, 1], since: 0, pid: 6, rss: 2 * GB, file: "a" }];
+    assert.deepEqual([admitsNow(me, [], level(GB), 1), admitsNow(me, running, level(5 * GB + marginAt(10 * GB)), 1), admitsNow(me, running, level(5 * GB), 1)], [true, true, false]);
+    const table = new Map([[1, { ppid: 0, rss: 1, swap: 0 }], [10, { ppid: 1, rss: 100, swap: 5 }], [11, { ppid: 10, rss: 20, swap: 0 }], [12, { ppid: 11, rss: 3, swap: 0 }], [20, { ppid: 1, rss: 7, swap: 0 }]]);
+    assert.deepEqual(treeMemory(10, table, new Set([11])), { resident: 123, own: 105 });
+    assert.deepEqual([taskKey({ repo: "/w", within: "packages/core" }, ["node", "pnpm", "run", "test"]), taskKey({ repo: "/w", within: "." }, ["node", "pnpm", "run", "--silent", "lint:js"])], ["/w:packages/core#test", "/w:.#lint:js"]);
+    assert.deepEqual([withoutPreload("--max-old-space-size=8192 --import=file:///p.ts?dir=%2Fc", "file:///p.ts?dir=%2Fc"), withoutPreload("--import=file:///p.ts", "file:///p.ts")], ["--max-old-space-size=8192", undefined]);
     assert.deepEqual([withPreload({}, "file:///p.ts").NODE_OPTIONS, withPreload({ NODE_OPTIONS: "--max-old-space-size=8192" }, "file:///p.ts").NODE_OPTIONS], ["--import=file:///p.ts", "--max-old-space-size=8192 --import=file:///p.ts"]);
   });
 
@@ -5313,6 +5317,7 @@ const writer = spawn(process.execPath, ["inherited.mjs"], { stdio: ["ignore", pr
 writer.once("spawn", () => { fs.writeFileSync("writer.pid", String(writer.pid)); process.exit(0); });`,
       "accounting-run.ts": read("packages/vibestack/src/run.ts"),
       "memory.ts": read("packages/vibestack/src/memory.ts"),
+      "remote/project.ts": read("packages/vibestack/src/remote/project.ts"),
       "accounting-hold.mjs": 'process.send("ready");\nsetInterval(() => {}, 60_000);\n',
       "ps": `#!${process.execPath}
 import fs from "node:fs";
@@ -6884,7 +6889,7 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
     })), ["package.json depends on testrunner (jest): Vitest runs the tests", "package.json depends on tw (tailwindcss) npm:tailwindcss@^3.4.0: the stack uses version 4"], "an npm: alias the catalog gives a dependency is read as the package it names");
     const claudeLinks = (claude: string) => {
       const root = scratch({ ".agents/skills/x/SKILL.md": "x\n", "AGENTS.md": "the procedure\n", "CLAUDE.md": claude, ...Object.fromEntries(harnessSkillPaths.map((alias) => [`${alias}/.keep`, ""])) });
-      return checkSkillLinks(root);
+      return checkSkillLinks(root, true);
     };
     assert.deepEqual([claudeLinks("My notes\n").status, claudeLinks("My notes\n").detail, claudeLinks("My notes\n\n@AGENTS.md\n").status, claudeLinks("the procedure\n").status],
       ["warn", "CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run `pnpm exec vibestack init`, which adds the line @AGENTS.md to it", "ok", "ok"], "doctor names a CLAUDE.md that never brings Claude Code AGENTS.md");
@@ -7258,7 +7263,7 @@ function eachCheck() {
       fs.writeFileSync(path.join(copy, "CLAUDE.md"), content);
       init(copy);
       assert.equal(read("CLAUDE.md", copy), content, "a CLAUDE.md that imports AGENTS.md as ./AGENTS.md, or is a copy of it, already brings it to Claude Code");
-      assert.equal(checkSkillLinks(copy).status, "ok");
+      assert.equal(checkSkillLinks(copy, true).status, "ok");
     }
 
     const template = read("template/.gitignore");
@@ -7277,7 +7282,7 @@ function eachCheck() {
       fs.rmSync(path.join(copy, "CLAUDE.md"));
       fs.writeFileSync(path.join(copy, "CLAUDE.md"), inline);
       init(copy);
-      assert.deepEqual([read("CLAUDE.md", copy), checkSkillLinks(copy).status], [inline, "ok"], "a CLAUDE.md that imports AGENTS.md in a sentence or a list item gains no second import");
+      assert.deepEqual([read("CLAUDE.md", copy), checkSkillLinks(copy, true).status], [inline, "ok"], "a CLAUDE.md that imports AGENTS.md in a sentence or a list item gains no second import");
     }
     const ownClaudeDir = scratch({ "package.json": "{}", ".claude/settings.json": '{"permissions":{"allow":["Bash(make lint)"]}}\n', ".claude/commands/deploy.md": "Deploy\n", ".claude/CLAUDE.md": "# Team rules\n" });
     spawnSync("git", ["init", "-q"], { cwd: ownClaudeDir });

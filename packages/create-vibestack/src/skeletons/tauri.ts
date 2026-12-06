@@ -1,5 +1,10 @@
 import type { ScaffoldPlan } from "../plan.ts";
 import {
+  buildRustCounterDriverRs,
+  buildRustCounterLibRs,
+  buildRustCounterTestRs,
+} from "./rust.ts";
+import {
   BASE_TSCONFIG,
   COUNTER_SPEC_INDEX_MD,
   COUNTER_SPEC_MD,
@@ -14,7 +19,10 @@ import {
 } from "./shared.ts";
 
 export function scaffoldTauri(plan: ScaffoldPlan): void {
-  const coreName = `${toIdent(plan.projectName)}_core`;
+  const ident = toIdent(plan.projectName);
+  const coreName = `${ident}_core`;
+  const tauriName = `${ident}_tauri`;
+  const genCrateName = "crates_core_gen";
 
   writeFiles(plan.targetDir, {
     ".gitignore": `${DEFAULT_GITIGNORE}target/\nsrc-tauri/target/\n`,
@@ -25,11 +33,52 @@ export function scaffoldTauri(plan: ScaffoldPlan): void {
       rust: { targetDirs: ["target", "src-tauri/target"] },
       extraSpecCachePaths: ["crates/*/.spec-cache", "apps/*/.spec-cache"],
     }),
+    ".github/workflows/release.yml": `name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: \${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile && pnpm check --frozen
+      - run: pnpm package:release
+`,
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "Cargo.toml": `[workspace]
-members = ["crates/core", "src-tauri"]
-resolver = "2"
+members = ["crates/core/gen", "crates/core", "src-tauri"]
+resolver = "3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
 `,
     "vibestack.json": json({
       defaults: { lang: "rust", runtime: plan.runtime },
@@ -39,6 +88,9 @@ resolver = "2"
             dir: "crates/core",
             lang: "rust",
             targets: ["rust", "ts"],
+            drivers: {
+              counter: `cargo run --quiet -p ${coreName} --bin driver`,
+            },
           },
           web: webOwnerEntry(plan.runtime),
         },
@@ -48,7 +100,18 @@ resolver = "2"
         build: "cargo tauri build",
       },
     }),
-    "package.json": polyglotRootPackageJson(plan, { "@tauri-apps/cli": "^2.3.0" }, { "tauri:dev": "cargo tauri dev" }),
+    "package.json": polyglotRootPackageJson(
+      plan,
+      { "@tauri-apps/cli": "^2.3.0" },
+      {
+        "tauri:dev": "cargo tauri dev",
+        "tauri:build": "cargo tauri build",
+        "tauri:build:debug": "cargo tauri build --debug",
+        "tauri:ios:build": "cargo tauri ios build",
+        "tauri:android:build": "cargo tauri android build",
+        "package:release": "cargo tauri build",
+      },
+    ),
     "spec/index.md": COUNTER_SPEC_INDEX_MD,
     "spec/counter/index.md": COUNTER_SPEC_MD,
     "crates/core/Cargo.toml": `[package]
@@ -56,28 +119,23 @@ name = "${coreName}"
 version = "0.1.0"
 edition = "2024"
 
+[lints]
+workspace = true
+
 [dependencies]
-serde = { version = "1", features = ["derive"] }
+${genCrateName} = { path = "gen" }
+serde_json = "1"
 `,
-    "crates/core/src/lib.rs": `// spec/counter/index.md, "Story: Count up"
-use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Counter {
-    pub value: i64,
-}
-
-pub fn increment(state: &Counter, amount: i64) -> Option<Counter> {
-    if amount <= 0 {
-        return None;
-    }
-    Some(Counter { value: state.value + amount })
-}
-`,
+    "crates/core/src/lib.rs": buildRustCounterLibRs(genCrateName),
+    "crates/core/src/bin/driver.rs": buildRustCounterDriverRs(coreName, genCrateName),
+    "crates/core/tests/counter.rs": buildRustCounterTestRs(coreName),
     "src-tauri/Cargo.toml": `[package]
-name = "${toIdent(plan.projectName)}_tauri"
+name = "${tauriName}"
 version = "0.1.0"
 edition = "2024"
+
+[lints]
+workspace = true
 
 [dependencies]
 ${coreName} = { path = "../crates/core" }
@@ -87,12 +145,16 @@ tauri = { version = "2", features = [] }
     "src-tauri/tauri.conf.json": json({
       productName: plan.projectName,
       version: "0.1.0",
-      identifier: `dev.vibestack.${toIdent(plan.projectName)}`,
+      identifier: `dev.vibestack.${ident}`,
       build: {
         beforeDevCommand: "pnpm --filter @repo/web dev",
         devUrl: "http://127.0.0.1:5173",
         beforeBuildCommand: "pnpm --filter @repo/web build",
         frontendDist: "../apps/web/dist",
+      },
+      bundle: {
+        active: true,
+        targets: "all",
       },
       app: {
         security: {
@@ -113,19 +175,35 @@ tauri = { version = "2", features = [] }
       windows: ["main"],
       permissions: ["core:default"],
     }),
-    "src-tauri/src/main.rs": `// spec/counter/index.md, "Story: Count up"
-use ${coreName}::{increment, Counter};
+    "src-tauri/src/lib.rs": `#![forbid(unsafe_code)]
+// spec/counter/index.md, "Story: Count up"
+
+use ${coreName}::{Counter, CounterService};
 
 #[tauri::command]
-fn increment_counter(current: i64, amount: i64) -> Result<Counter, String> {
-    increment(&Counter { value: current }, amount).ok_or_else(|| "Rejected".to_string())
+pub fn increment_counter(amount: i64) -> Result<Counter, String> {
+    let service = CounterService::new();
+    service.increment(amount).map_err(|err| format!("{err:?}"))
 }
 
-fn main() {
-    let _ = increment_counter(0, 1);
+#[tauri::command]
+pub fn reset_counter() -> Result<Counter, String> {
+    let service = CounterService::new();
+    service.reset().map_err(|err| format!("{err:?}"))
+}
+
+pub fn run() {
+    let _ = increment_counter(1);
 }
 `,
-    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion, { "@tauri-apps/api": "^2.3.0" }),
+    "src-tauri/src/main.rs": `#![forbid(unsafe_code)]
+// spec/counter/index.md, "Story: Count up"
+
+fn main() {
+    ${tauriName}::run();
+}
+`,
+    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
     "apps/web/tsconfig.json": json({
       extends: "../../tsconfig.json",
       include: ["src"],

@@ -98,6 +98,24 @@ class NanoLoomService:
             self._temp_dir.cleanup()
             self._temp_dir = None
 
+    def reset_machines(self) -> None:
+        """Reset in-memory state machines and ephemeral buffers without rebuilding tokenizer or weights."""
+        self._telemetry_key = None
+        self.model_machine = model_machine.AsyncMachine(
+            store=model_machine.MemoryStore(),
+            key="model",
+        )
+        self.chat_machine = chat_machine.AsyncMachine(
+            store=chat_machine.MemoryStore(),
+            key="chat",
+        )
+        self._batch_cursor = 0
+        self._loss_history.clear()
+        self._chat_transcript.clear()
+        self._saved_checkpoints.clear()
+        self._last_model_out.clear()
+        self._last_chat_out.clear()
+
     @property
     def loss_history(self) -> list[dict[str, Any]]:
         return list(self._loss_history)
