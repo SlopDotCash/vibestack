@@ -8416,6 +8416,9 @@ await win.close();
     assert.deepEqual([refused.status, JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision], [0, "deny"], refused.stderr);
     assert.deepEqual([hook("{}").stdout, hook("not json").stdout, hook("not json").status], ["", "", 0], "a payload it cannot read lets the call through");
     assert.equal(verdict({ tool: "Bash", command: "rm -rf apps/app" }), "ask", "deleting a directory that holds a test asks, outside git too");
+    const throwaway = path.join(scratch({ "copy/pnpm-workspace.yaml": "", "copy/packages/cli/test/cli.test.ts": "", "copy/apps/app/test/traces/app.jsonl": "" }), "copy");
+    assert.deepEqual([`rm -rf ${throwaway}`, `rm -rf ${path.dirname(throwaway)}`, `rm -rf ${throwaway}/packages/cli/test`, `rm ${throwaway}/packages/cli/test/cli.test.ts`, `rm -rf ${throwaway}/apps`].map((command) => verdict({ tool: "Bash", command })),
+      ["allow", "allow", "ask", "ask", "ask"], "a project in a temporary directory thrown away whole takes no test from anyone, and one of its tests deleted alone still asks");
     const { readCall } = await import("../packages/vibestack/src/guard.ts");
     const shell = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "tsconfig.json": "{}", "gen/a.ts": "", "gen/list": "", "spec/lock.json": "{}", "test/a.test.ts": "", "test/helpers.ts": "",
       "test/traces/a.json": "{}", "tests/e2e/x.e2e.test.ts": "", "apps/app/package.json": "{}", "apps/app/gen/a.ts": "", "apps/app/spec/lock.json": "{}", "apps/app/src/__tests__/b.ts": "", "apps/app/src/x.ts": "", "dist/x.js": "", "src/x.ts": "", x: "", "fix.diff": "",
@@ -8547,11 +8550,13 @@ await win.close();
     const pruned: [string, string][] = [
       ["find . -name dist -prune -exec rm -rf {} +", "allow"], ["find . -type d -name dist -prune -exec rm -rf {} +", "allow"], ["find src -name dist -prune -exec rm -rf {} \\;", "allow"],
       ["find . -name '*.test.ts' -prune -exec rm {} +", "ask"], ["find . -name dist -prune -o -name '*.test.ts' -exec rm {} +", "ask"], ["find . -path ./dist -prune -o -name '*.log' -delete", "allow"],
+      ["find . -name '*.ts' -path '*/dist/*' -delete", "allow"], ["find . -path ./node_modules -prune -o -name '*.ts' -path '*/dist/*' -delete", "allow"], ["find . -name '*.ts' -o -path '*/dist/*' -delete", "ask"],
     ];
     assert.deepEqual(judged(pruned), pruned, "a test -prune ends acts on what it matches, and only a -prune before -o cuts what it matches off from the rest");
     const scripted: [string, string][] = [
       [`sed -i '' 's#from "../../gen/a.ts"#from "../../gen/b.ts"#' src/x.ts`, "allow"], ["sed -i.bak -e 's/CHANGELOG.md/CHANGES.md/' package.json", "allow"], ["perl -i -pe 's/See README.md/See NOTES.md/' src/x.ts", "allow"],
       ["perl -0777 -i -pe 's/A.md/B.md/' src/x.ts", "allow"], ["sed -i --expression='s/A.md/B.md/' src/x.ts", "allow"],
+      [`sed -Ei '' 's/.spec-cache/.cache/' src/x.ts`, "allow"], ["sed -Ei .bak 's/A.md/B.md/' src/x.ts", "allow"], [`sed -Ei '' 's/x/y/' gen/a.ts`, "deny"],
       ["sed -i '' 's/x/y/' gen/a.ts", "deny"], ["perl -pi -e 's/x/y/' gen/a.ts", "deny"], ["sed -i -e s/a/b/ -- NOTES.md", "deny"], ["sed -ni 's/a/b/p' gen/a.ts", "deny"], ["perl -i.bak fix.pl gen/a.ts", "deny"],
     ];
     assert.deepEqual(judged(scripted), scripted, "the script of sed -i or perl -i is not a file it writes, its file operands are");
@@ -8648,6 +8653,8 @@ await win.close();
       ["cat > notes.txt <<EOF\n# Notes\nEOF\nmv notes.txt NOTES.md", "deny"], ['printf "# x" > /tmp/n && mv /tmp/n docs/DESIGN.md', "deny"], ["git mv src/x.ts NOTES.md", "deny"], ["ln -s src/x.ts NOTES.md", "deny"],
       ["cp README.md docs/plan.md", "deny"], ["install -m644 README.md docs/x.md", "deny"], ["rsync README.md docs/y.md", "deny"], ["cp README.md docs/CLAUDE.md", "allow"],
       ["git mv README.md docs/README.md", "allow"], ["cp README.md CLAUDE.md", "allow"], ["ln -s README.md CLAUDE.md", "allow"], ["ln -s ../README.md docs/CLAUDE.md", "allow"],
+      ["sed 's/a/b/' README.md > README.new.md && mv README.new.md README.md", "allow"], ["awk 1 README.md > tmp.md; git mv -f tmp.md README.md", "allow"], ["echo x > tmp.md && cat tmp.md && rm tmp.md", "allow"],
+      ["sed 's/a/b/' README.md > tmp.md && mv tmp.md NEW.md", "deny"], ["sed 's/a/b/' README.md > tmp.md || mv tmp.md README.md", "deny"], ["sed 's/a/b/' README.md > tmp.md && mv tmp.md apps/", "deny"],
       ["mv README.md docs/README.md", "allow"], ["echo x >> README.md", "allow"], ["echo x > spec/app/x.md", "allow"], [`cat > ${path.join(os.tmpdir(), "x.md")} <<EOF\nhi\nEOF`, "allow"], ["git checkout HEAD~1 -- docs/X.md", "allow"],
     ];
     assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is, a copy of one to any name but CLAUDE.md or AGENTS.md too");
@@ -8716,6 +8723,26 @@ await win.close();
       ["python3 - <<'EOF'\nimport glob\npattern = '**/gen/*.ts'\nfor p in glob.glob(pattern, recursive=True): open(p, 'w').write('x')\nEOF", "ask"],
     ];
     assert.deepEqual(judged(programs), programs, "an inline node, python, ruby, perl, deno or bun program, given by a runner such as uv run or npx or a heredoc piped through cat, that writes beside a path the tools own (or a glob that may match one), an ESLint config or a new Markdown document, or deletes beside a test, asks; one that only reads or copies from them, or names a .md only as text, passes");
+    const elsewhere = scratch({ "pr.md": "" });
+    const targeted: [string, string][] = [
+      ["python3 - <<'EOF'\nimport os, tempfile\nout = os.path.join(tempfile.gettempdir(), \"report.md\")\nopen(out, \"w\").write(\"# Report\\n\")\nEOF", "allow"],
+      [`node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json","utf8"));p.files=["dist","README.md","CHANGELOG.md"];fs.writeFileSync("package.json",JSON.stringify(p,null,2))'`, "allow"],
+      ["python3 - <<'EOF'\np='src/x.ts'\ns=open(p).read()\nold='''  const claude = path.join(root, \"CLAUDE.md\");'''\nnew='''  const claude = path.join(root, \"CLAUDE.md\");\n  const gemini = path.join(root, \"GEMINI.md\");'''\nopen(p,'w').write(s.replace(old,new))\nEOF", "allow"],
+      ["python3 - <<'EOF'\np='README.md'\ns=open(p).read()\ns=s.replace('''x''', '''| File | What |\n|---|---|\n| `GEMINI.md` | Gemini's instructions |''')\nopen(p,'w').write(s)\nEOF", "allow"],
+      [`S=${elsewhere}; python3 - <<EOF\np="$S/pr.md"\ns=open(p).read()\nopen(p,"w").write(s.replace("a","b"))\nEOF`, "allow"], [`S=${elsewhere}; node - <<EOF\nrequire("fs").writeFileSync("$S/body.md", "x")\nEOF`, "allow"],
+      [`S=${shell}; python3 - <<EOF\np="$S/README.md"\nopen(p,"w").write(open(p).read())\nEOF`, "allow"], [`S=${shell}; python3 - <<EOF\nopen("$S/NOTES.md","w").write("x")\nEOF`, "ask"],
+      ["python3 - <<'EOF'\nfor n in [\"PLAN.md\", \"NOTES.md\"]:\n    open(n, \"w\").write(\"x\")\nEOF", "ask"], [`python3 -c 'from pathlib import Path; Path("PLAN.md").write_text("x")'`, "ask"], [`python3 -c 'p = "X.md"; open(p, "w")'`, "ask"],
+      ["python3 - <<'EOF'\nfrom pathlib import Path\nroot = Path('.')\n(root / 'NOTES.md').write_text('x')\nEOF", "ask"], ["python3 - <<'EOF'\ndef write(name):\n    open(name, 'w').write('x')\nwrite('NOTES.md')\nEOF", "ask"],
+      ["python3 - <<'EOF'\nimport os\nfor root, dirs, files in os.walk('.'):\n    dirs[:] = [d for d in dirs if d not in ('node_modules', '.git', 'gen', '.spec-cache')]\nopen('/tmp/list.json', 'w').write('[]')\nEOF", "allow"],
+      ["python3 - <<'EOF'\np='src/x.ts'\ns=open(p).read()\nopen(p,'w').write(s.replace('a','b'))\nprint('edited', p, 'gen/ untouched')\nEOF", "allow"],
+      ["python3 - <<'EOF'\np='README.md'\ns=open(p).read()\ns=s.replace(\"\"\"old text\"\"\",\"\"\"Run `pnpm gen` to regenerate `gen/`.\nThe lock is `spec/lock.json`.\"\"\")\nopen(p,'w').write(s)\nEOF", "allow"],
+      ["python3 - <<'EOF'\nimport subprocess\nfiles = [f for f in subprocess.check_output(['git', 'ls-files']).decode().split() if not f.startswith('gen/')]\nopen('/tmp/x.txt', 'w').write(' '.join(files))\nEOF", "allow"],
+      ["python3 - <<'EOF'\nimport shutil\nfor d in ('gen', '.spec-cache'):\n    shutil.rmtree(d)\nEOF", "ask"], ["python3 - <<'EOF'\np = 'spec/lock.json'\nif p == 'spec/lock.json': open(p, 'w').write('{}')\nEOF", "ask"],
+      ["python3 - <<'EOF'\nimport os\nfor root, dirs, files in os.walk('.'):\n    if root.startswith('./gen'):\n        for f in files: os.remove(os.path.join(root, f))\nEOF", "ask"], [`python3 -c "open('gen/my file.ts', 'w').write('x')"`, "ask"],
+      [`node -e 'const out = () => "NOTES.md"; require("fs").writeFileSync(out(), "x")'`, "ask"], [`python3 -c "import os; os.remove('test/my a.test.ts')"`, "ask"],
+      ["python3 - <<'EOF'\nimport os\nout = os.path.join(os.environ['TMPDIR'], 'r.md')\nopen(out, 'w').write('x')\nEOF", "allow"],
+    ];
+    assert.deepEqual(judged(targeted), targeted, "an inline program adds a Markdown document only where a call writes to the name, directly, joined, assigned or looped over, outside a temporary directory, the variables a heredoc's shell knows put in; a name it only tests a value not to be, or text, is no file the tools own");
     const nested = path.join(shell, "apps/app/src");
     const from = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: nested, command }).kind]);
     const projectDir = process.env.CLAUDE_PROJECT_DIR;
@@ -8749,8 +8776,8 @@ await win.close();
       "find and xargs list nothing for a command that only reads, deleting many directories of one checkout lists them with one git call, and git is asked whether it ignores a copied document only where the copy would otherwise add one");
       const outside = scratch({ ...Object.fromEntries(Array.from({ length: 8 }, (_, n) => [`run-${n}/out.txt`, ""])), "clones/app/test/a.test.ts": "" });
       spawnSync("git", ["init", "-q"], { cwd: path.join(outside, "clones/app") });
-      assert.deepEqual([listed(`rm -rf "${outside}"/run-*`, outside), listed(`rm -rf "${outside}"/*`, outside)[0]], [["allow", 0, false], "ask"],
-        "deleting directories outside git walks them without asking git, which could only fail there, and still finds a test in a checkout among them");
+      assert.deepEqual([listed(`rm -rf "${outside}"/run-*`, outside), listed(`rm -rf "${outside}"/run-* "${outside}"/clones/app/test`, outside)[0], listed(`rm -rf "${outside}"/*`, outside)[0]], [["allow", 0, false], "ask", "allow"],
+        "deleting directories outside git walks them without asking git, which could only fail there, and still finds a test in a checkout among them, but for one thrown away whole from a temporary directory");
     } finally {
       childProcess.execFileSync = realExecFileSync;
       syncBuiltinESMExports();
@@ -8942,6 +8969,47 @@ await win.close();
       plainly('  { files: ["src/a.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "legacy"], location: "anywhere" }] } },\n', ""),
       plainly('  { files: ["packages/core/**/*.vibe"], rules: { "no-redeclare": "error" } },\n', ""),
     ], ["allow", "allow", "ask", "ask"], "a config that does not build with vibestackConfig replaces none of its options; removing an override stricter than the entry it falls back to, or one that holds a rule at error after an entry turns it off, still asks");
+    const extended = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "design/eslint.ts": 'export const designSystem = () => ({ rules: { "better-tailwindcss/no-unknown-classes": "error" } });\n', "eslint.config.js": [
+      'import js from "@eslint/js";',
+      'import { designSystem } from "./design/eslint.ts";',
+      'const ui = ["packages/ui/**/*.{ts,tsx}", "apps/!(site)/**/*.{ts,tsx}"];',
+      "const tokens = designSystem({});",
+      'const counts = { "packages/core/src/logger.ts": 3 };',
+      "export default [",
+      "  js.configs.recommended,",
+      '  { files: ["apps/**", "packages/**"], rules: { "no-console": "error", "code/effects": ["error", { left: { "packages/core/src/a.ts": 2 } }] } },',
+      "  { files: ui, extends: [tokens] },",
+      '  { files: ui.map((glob) => glob.replace("{ts,tsx}", "tsx")), rules: { "no-alert": "off" } },',
+      '  { files: ["packages/core/**"], rules: { "no-empty": ["error", { allowEmptyCatch: true }] } },',
+      '  { files: ["packages/ui/src/Phone.tsx"], rules: { "better-tailwindcss/no-unknown-classes": ["error", { ignore: ["^cf-turnstile$"] }] } },',
+      '  { files: ["scripts/**"], rules: { "no-console": ["error", { allow: ["warn", "error"] }] } },',
+      '  { files: Object.keys(counts), rules: { "no-console": "off", "code/console": ["error", { left: counts }] } },',
+      "];",
+      "",
+    ].join("\n") });
+    fs.symlinkSync(nodeModules, path.join(extended, "node_modules"), "dir");
+    const extending = (edits: [string, string][]) => decide({ tool: "MultiEdit", cwd: extended, filePath: "eslint.config.js", edits: edits.map(([oldString, newString]) => ({ oldString, newString })) }).kind;
+    const presetEdits: [string, [string, string][], string][] = [
+      ["an allowance a preset's rule no longer needs removed", [['  { files: ["packages/core/**"], rules: { "no-empty": ["error", { allowEmptyCatch: true }] } },\n', ""]], "allow"],
+      ["an ignore a design system's rule no longer needs removed", [['  { files: ["packages/ui/src/Phone.tsx"], rules: { "better-tailwindcss/no-unknown-classes": ["error", { ignore: ["^cf-turnstile$"] }] } },\n', ""]], "allow"],
+      ["a ratchet removed with the rule it stood in for", [['  { files: Object.keys(counts), rules: { "no-console": "off", "code/console": ["error", { left: counts }] } },\n', ""], ['const counts = { "packages/core/src/logger.ts": 3 };\n', ""]], "allow"],
+      ["a rule no preset holds removed", [['  { files: ["scripts/**"], rules: { "no-console": ["error", { allow: ["warn", "error"] }] } },\n', ""]], "ask"],
+      ["the const of the files renamed", [["const ui =", "const surfaces ="], ["files: ui,", "files: surfaces,"], ["files: ui.map", "files: surfaces.map"]], "allow"],
+      ["the files' expression quoted and named otherwise", [['ui.map((glob) => glob.replace("{ts,tsx}", "tsx"))', "ui.map((g) => g.replace('{ts,tsx}', 'tsx'))"]], "allow"],
+      ["a glob added to the files' const", [['"apps/!(site)/**/*.{ts,tsx}"]', '"apps/!(site)/**/*.{ts,tsx}", "site/**/*.tsx"]']], "ask"],
+      ["a ratchet's const renamed", [["const counts =", "const logged ="], ["Object.keys(counts)", "Object.keys(logged)"], ["left: counts", "left: logged"]], "allow"],
+      ["a ratchet inlined", [['{ left: { "packages/core/src/a.ts": 2 } }', "{ left: effects }"], ["const counts =", 'const effects = { "packages/core/src/a.ts": 2 };\nconst counts =']], "allow"],
+      ["a ratchet inlined and raised", [['{ left: { "packages/core/src/a.ts": 2 } }', "{ left: effects }"], ["const counts =", 'const effects = { "packages/core/src/a.ts": 3 };\nconst counts =']], "ask"],
+      ["a ratchet's count moved to another rule", [['"code/console": ["error", { left: counts }]', '"code/effects": ["error", { left: counts }]']], "ask"],
+    ];
+    assert.deepEqual(presetEdits.map(([name, edits]) => [name, extending(edits)]), presetEdits.map(([name, , kind]) => [name, kind]),
+      "an allowance removed from a rule a preset the config extends holds at error, a ratchet removed with the off it stood beside, a renamed or requoted files expression and a ratchet keyed by the rule it feeds pass; a rule only the removed entry held, a wider files const and a raised or moved count ask");
+    const tightened = (rule: string) => editing('{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', `{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }, { files: ["apps/**"], rules: { ${rule} } }`).kind;
+    assert.deepEqual([
+      tightened('"max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }]'), tightened('"max-lines-per-function": ["error", { max: 40 }]'),
+      tightened('"max-lines-per-function": ["error", { max: 300, skipBlankLines: true, skipComments: true }]'), tightened('"no-warning-comments": ["error", { terms: ["todo", "fixme", "legacy", "deprecated", "hack"], location: "anywhere" }]'),
+      tightened('"no-warning-comments": ["error", { terms: ["todo"], location: "anywhere" }]'), tightened('"@typescript-eslint/consistent-type-imports": ["error", { prefer: "no-type-imports", fixStyle: "inline-type-imports" }]'),
+    ], ["allow", "allow", "ask", "allow", "ask", "ask"], "a lower function length or more comment terms than vibestackConfig sets is stricter; a higher one, fewer terms or type imports of another kind replace its own");
     const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
     assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
     assert.deepEqual([
