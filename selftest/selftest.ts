@@ -1371,7 +1371,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "5edd3ecfd782d094e39fbfbe371da1cc41da7fdccec3758d8b9104816f3c4edb" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "5c489f5bcd31d0b60ac48be6c9754b07a2c377578e97246ab2da9fca59642ee3" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 }
@@ -2097,6 +2097,27 @@ ${route("flipRoute", "Post", at, "flip", "senderName(Owner)")}`, "A desk");
     assert.ok(bombadil.includes(`@antithesishq/bombadil@${version}`), JSON.stringify(bombadil));
     assert.notDeepEqual((await identities("0.0.0-reinstalled"))[1], bombadil, "an exploration is keyed by the Bombadil installed now");
     assert.match(await identities(), /no @antithesishq\/bombadil with a version is installed/, "and a Bombadil of no version is no key");
+  });
+
+  test("a run that wrote JSON that does not parse is not remembered, and a run asked for again runs and is remembered in place of the one kept", { skip: process.platform === "win32" }, async () => {
+    const root = toolchain(scratch({}), "lsc");
+    const log = path.join(root, "quint.log");
+    const { cli } = stockQuint(root, "");
+    // The first run writes what a bit flipped in memory makes of `true`; each later one writes how many ran before it.
+    fs.writeFileSync(cli, `
+      const fs = require("node:fs");
+      const before = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, "utf8").length : 0;
+      fs.appendFileSync(${JSON.stringify(log)}, "x");
+      fs.writeFileSync("ir.json", before === 0 ? '{"value":trua}' : '{"value":' + before + '}');
+    `);
+    const r = await exec(process.execPath, ["--input-type=module", "--eval", `
+      const { act } = await import(${JSON.stringify(path.join(root, "vibestack/action.ts"))});
+      const memory = { root: ".", fresh: false, used: new Set() };
+      const ir = async (again) => (await act(memory, "quint", ["typecheck"], "typed", { "a.qnt": { text: "module a {}", key: "a" } }, { again })).files["ir.json"];
+      console.log(JSON.stringify([await ir(false), await ir(false), await ir(false), await ir(true), await ir(false)]));
+    `], root);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), ['{"value":trua}', '{"value":1}', '{"value":1}', '{"value":2}', '{"value":2}']);
   });
 
   test("every operator the translator supports is used by the ops fixture, which is simulated, replayed and proved; what the proof takes as given, Node's code checks", async () => {
@@ -7024,9 +7045,9 @@ function eachCheck() {
 
   test("doctor fails when the project's ESLint config ignores its own code or does not hold it to the rules vibestackConfig sets there, and passes on the repository, the template and a new project", async () => {
     const TS_ESLINT_CONFIG_JS = 'import js from "@eslint/js";\nimport tseslint from "typescript-eslint";\nimport { vibestackConfig } from "vibestack/eslint";\n\nexport default vibestackConfig({\n  root: import.meta.dirname,\n  uiPackage: "",\n  plugins: { js, tseslint },\n});\n';
-    const linted = (config: string, installed = true) => {
+    const linted = (config: string, installed = true, files: Record<string, string> = {}) => {
       const root = scratch({ "package.json": '{"name":"linted","type":"module"}\n', "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n", "eslint.config.js": config,
-        "apps/app/package.json": '{"name":"@repo/app"}\n', "apps/app/src/main.ts": "export const answer = 42;\n", "packages/kit/package.json": '{"name":"@repo/kit"}\n', "packages/kit/src/index.ts": "export const kit = 1;\n" });
+        "apps/app/package.json": '{"name":"@repo/app"}\n', "apps/app/src/main.ts": "export const answer = 42;\n", "packages/kit/package.json": '{"name":"@repo/kit"}\n', "packages/kit/src/index.ts": "export const kit = 1;\n", ...files });
       if (installed) fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
       return root;
     };
@@ -7034,21 +7055,66 @@ function eachCheck() {
     copySources(path.join(project, "template"), created);
     fs.symlinkSync(nodeModules, path.join(created, "node_modules"), "dir");
     const options = 'uiPackage: "",\n  plugins: { js, tseslint },';
-    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened] = await Promise.all([
+    const vibeConfig = TS_ESLINT_CONFIG_JS.replace('import tseslint from "typescript-eslint";', 'import tseslint from "typescript-eslint";\nimport vibelang from "vibelang/eslint";').replace("plugins: { js, tseslint },", "plugins: { js, tseslint, vibelang },");
+    const built = linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["**/build/"],`), true, { ".gitignore": "node_modules/\nbuild/\n", "packages/e2e/package.json": '{"name":"@repo/e2e"}\n', "packages/e2e/test/flow.test.ts": "export const flow = 1;\n", "packages/e2e/build/report.js": "export const report = 1;\n" });
+    spawnSync("git", ["init", "-q"], { cwd: built });
+    const away = linted(TS_ESLINT_CONFIG_JS.replace('import { vibestackConfig } from "vibestack/eslint";', 'import { vibestackConfig } from "vibestack/eslint";\nimport { readFileSync } from "node:fs";\nJSON.parse(readFileSync("apps/app/package.json", "utf8"));'));
+    const plugin = scratch({});
+    const scaffolded = spawnSync(process.execPath, [path.join(project, "packages/create-vibestack/src/cli.ts"), "probe", "--target", "everything-dev", "--no-install", "--no-dev", "--vibestack-version", "0.0.0"], { cwd: plugin, encoding: "utf8" });
+    assert.equal(scaffolded.status, 0, scaffolded.stderr);
+    fs.symlinkSync(nodeModules, path.join(plugin, "probe/node_modules"), "dir");
+    const parent = scratch({ ".gitignore": "work/\n" });
+    spawnSync("git", ["init", "-q"], { cwd: parent });
+    fs.mkdirSync(path.join(parent, "work"));
+    const hidden = path.join(parent, "work/proj");
+    fs.renameSync(linted(TS_ESLINT_CONFIG_JS.replace("export default vibestackConfig({", "export default [...vibestackConfig({").replace("});", '}), { rules: { "no-console": "off" } }];')), hidden);
+    const unbuilt = linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["**/build/"],`), true, { ".gitignore": "node_modules/\nbuild/\n", "packages/kit/build/out.js": "export const out = 1;\n" });
+    const nest = { "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n  - packages/kit/sub\n", "packages/kit/sub/package.json": '{"name":"@repo/sub"}\n', "packages/kit/sub/src/s.ts": "export const s = 1;\n" };
+    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened, partly, unconfigured, vibeOnly, buildOutput, elsewhere, everything, ignoredParent, unbuiltOutput, nested, nestedIgnored, perPackage, chatty] = await Promise.all([
       checkLint(project), checkLint(path.join(project, "template")), checkLint(created), checkLint(linted(TS_ESLINT_CONFIG_JS)), checkLint(linted(TS_ESLINT_CONFIG_JS, false)),
       checkLint(linted('export default [{ files: ["**/*.ts"], rules: { "no-console": "error" } }];\n')),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["apps/app/src/"],`))),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  own: ["apps/**"],`))),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace("export default vibestackConfig({", "export default [...vibestackConfig({").replace("});", '}), { rules: { "code/secrets": "off", "no-console": ["warn"], "barrel/no-subpath-imports": 0 } }];'))),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  extra: [{ rules: { "code/tests": "warn" } }],`))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["apps/app/src/z.ts"],`), true, { "apps/app/src/z.ts": "export const z = 1;\n", "apps/app/test/z.test.ts": "export const t = 1;\n" })),
+      checkLint(linted('export default [{ files: ["apps/**/*.ts"], rules: { "no-console": "error" } }];\n')),
+      checkLint(linted(vibeConfig.replace(options.replace("tseslint }", "tseslint, vibelang }"), `${options.replace("tseslint }", "tseslint, vibelang }")}\n  ignores: ["packages/flows/src/"],`), true, { "packages/flows/package.json": '{"name":"@repo/flows"}\n', "packages/flows/src/greeter.vibe": "" })),
+      checkLint(built),
+      checkLint(away),
+      checkLint(path.join(plugin, "probe")),
+      checkLint(hidden),
+      checkLint(unbuilt),
+      checkLint(linted(TS_ESLINT_CONFIG_JS, true, nest)),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["packages/kit/sub/"],`), true, nest)),
+      checkLint(linted(TS_ESLINT_CONFIG_JS, true, { "packages/kit/eslint.config.js": TS_ESLINT_CONFIG_JS })),
+      checkLint(linted(`${TS_ESLINT_CONFIG_JS}console.info("eslint config loaded");\nprocess.stdout.write("[");\n`)),
     ]);
+    assert.deepEqual([perPackage?.status, perPackage?.detail.endsWith(': add "**" to vibestackConfig\'s own option in packages/kit/eslint.config.js, which names the project\'s own code (only the user may loosen the lint)')], ["fail", true],
+      `a package's own config whose own option leaves its code out is told to add a glob read from its own directory, as ESLint reads it: ${perPackage?.detail}`);
+    if (process.platform !== "win32") {
+      const unwritable = scratch({});
+      fs.chmodSync(unwritable, 0o555);
+      const doctorModule = pathToFileURL(path.join(project, "packages/vibestack/src/doctor.ts")).href;
+      const judged = spawnSync(process.execPath, ["--input-type=module", "-e", `const { checkLint } = await import(${JSON.stringify(doctorModule)}); process.stdout.write(JSON.stringify(await checkLint(${JSON.stringify(hidden)})));`], { encoding: "utf8", env: { ...process.env, TMPDIR: unwritable } });
+      fs.chmodSync(unwritable, 0o755);
+      assert.equal(judged.status, 0, judged.stderr);
+      assert.match(JSON.parse(judged.stdout).detail, /^eslint\.config\.js lints apps\/app\/src\/main\.ts, packages\/kit\/src\/index\.ts with no-console off: /, "a project its parent repository ignores is still judged where the temporary directory cannot be written");
+    }
     assert.deepEqual([repository, template, fresh, skeleton].map((check) => check?.status), ["ok", "ok", "ok", "ok"], JSON.stringify([repository, template, fresh, skeleton]));
+    assert.equal(chatty?.status, "ok", `what a config prints to stdout as it loads is not read as the lint's answer: ${chatty?.detail}`);
     assert.equal(uninstalled, undefined, "a project without ESLint installed is not judged");
     const advice = 'apply vibestackConfig from vibestack/eslint to all of the project\'s own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at "error" (only the user may loosen the lint)';
     assert.deepEqual([ignoring?.status, ignoring?.detail], ["fail", `apps/app/src/main.ts is ignored by eslint.config.js: ${advice}`], "an ignores entry that covers the project's own code fails, naming the file");
-    assert.deepEqual([narrowed?.status, narrowed?.detail], ["fail", `eslint.config.js lints packages/kit/src/index.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console, no-console not set: ${advice}`], "an own that leaves a package out fails, naming its file and the rules it misses");
-    assert.match(overridden?.detail ?? "", /^eslint\.config\.js lints apps\/app\/src\/main\.ts with code\/secrets, barrel\/no-subpath-imports off and no-console warn; eslint\.config\.js lints packages\/kit\/src\/index\.ts with /, "a rule turned off or to a warning after vibestackConfig fails");
-    assert.deepEqual([foreign?.status, foreign?.detail.startsWith("eslint.config.js lints apps/app/src/main.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console not set; ")], ["fail", true], "a config that does not use vibestackConfig fails");
+    assert.deepEqual([narrowed?.status, narrowed?.detail], ["fail", "eslint.config.js applies vibestackConfig but its own option leaves out packages/kit/src/index.ts, so its rules for the project's own code never reach it: add \"packages/kit/**\" to vibestackConfig's own option, which names the project's own code (only the user may loosen the lint)"], "an own that leaves a package out fails, naming its file and telling to add its directory to own");
+    assert.deepEqual([everything?.status, ignoredParent?.status, ignoredParent?.detail.startsWith("eslint.config.js lints apps/app/src/main.ts, packages/kit/src/index.ts with no-console off: "), unbuiltOutput?.status], ["ok", "fail", true, "ok"], "a new everything-dev project holds its plugins to the rules, a project inside a directory its parent repository ignores is still judged, and outside git, build output .gitignore leaves out is not the project's own code");
+    assert.deepEqual([nested?.detail, nestedIgnored?.detail], ["code/* and no-console are errors in the 3 source files of the workspace packages", `packages/kit/sub/src/s.ts is ignored by eslint.config.js: ${advice}`], "a file of a package nested in another is asked about and named once");
+    assert.match(overridden?.detail ?? "", /^eslint\.config\.js lints apps\/app\/src\/main\.ts, packages\/kit\/src\/index\.ts with code\/secrets, barrel\/no-subpath-imports off and no-console warn: /, "a rule turned off or to a warning after vibestackConfig fails, naming the files it fails together");
+    assert.deepEqual([foreign?.status, foreign?.detail.startsWith("eslint.config.js lints apps/app/src/main.ts, packages/kit/src/index.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console not set: ")], ["fail", true], "a config that does not use vibestackConfig fails");
+    assert.deepEqual([partly?.status, partly?.detail], ["fail", `apps/app/src/z.ts is ignored by eslint.config.js: ${advice}`], "every own file is asked about, so ignoring one of a package's files fails");
+    assert.deepEqual([unconfigured?.status, unconfigured?.detail.includes("packages/kit/src/index.ts matches no entry of eslint.config.js, so ESLint lints none of it")], ["fail", true], "a file no config entry matches is named as such, not as ignored");
+    assert.deepEqual([vibeOnly?.status, vibeOnly?.detail], ["fail", `packages/flows/src/greeter.vibe is ignored by eslint.config.js: ${advice}`], "a package whose code is VibeLang is judged by its .vibe files");
+    assert.deepEqual([buildOutput?.status, elsewhere?.status], ["ok", "ok"], "build output git ignores is not the project's own code, and a config that reads files from its own directory loads there wherever doctor runs");
     assert.deepEqual([weakened?.status, weakened?.detail.startsWith("ESLint cannot read the project's config: vibestackConfig: extra sets code/tests to \"warn\"")], ["fail", true], "a config vibestackConfig refuses fails with its message");
   });
 
@@ -8210,7 +8276,7 @@ await win.close();
     const own = scratch({ ".claude/settings.json": "{}\n" });
     assert.ok(!init(own).includes(".claude/settings.json"));
     assert.equal(read(".claude/settings.json", own), "{}\n");
-    const { linkProjectAgents, toolGuardStatus } = await import("../packages/vibestack/src/skill-links.ts");
+    const { linkAgentHooks, linkProjectAgents, toolGuardStatus } = await import("../packages/vibestack/src/skill-links.ts");
     const settings = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".claude/settings.json": '{"permissions":{"allow":["Bash(ls)"]}}\n', ".agents/claude-settings.json": "{}\n" });
     spawnSync("git", ["init", "-q"], { cwd: settings });
     const unguarded = toolGuardStatus(settings);
@@ -8245,6 +8311,29 @@ await win.close();
     linkProjectAgents(linkedClaude);
     const throughLink = toolGuardStatus(linkedClaude);
     assert.deepEqual([throughLink?.ok, throughLink?.detail.includes(`.claude is a link to ${fs.realpathSync(path.join(linkedClaude, "shared-claude"))}`), /: run `[^`]+`$/.test(throughLink?.detail ?? "")], [false, true, false], "doctor names a .claude that is a link, which link leaves alone, and does not send the user to link");
+    const advised = JSON.stringify({ hooks: { SessionStart: hooks.SessionStart, PreToolUse: hooks.PreToolUse } });
+    fs.writeFileSync(path.join(linkedClaude, "shared-claude/settings.local.json"), advised);
+    linkProjectAgents(linkedClaude);
+    assert.deepEqual([read("shared-claude/settings.local.json", linkedClaude), toolGuardStatus(linkedClaude)?.ok], [advised, true], "link keeps the hooks doctor told a linked .claude to hold, and writes nothing through the link");
+    const linkedSkills = checkSkillLinks(linkedClaude, true).detail;
+    assert.deepEqual([/missing links: [^;]*\.claude\/skills/.test(linkedSkills), linkedSkills.includes(`.claude is a link to ${fs.realpathSync(path.join(linkedClaude, "shared-claude"))}, which`)], [false, true], "doctor's skills row names a linked .claude, which link leaves alone, and does not send the user to link");
+    const linkSays = spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "link"], { cwd: linkedClaude, encoding: "utf8" });
+    assert.deepEqual([linkSays.status, /^note: Preserved \S+\.claude\b/m.test(linkSays.stderr), linkSays.stdout.trim()], [0, true, "no links changed: see the notes above for those left alone"], "link that leaves a linked .claude alone does not call the links up to date");
+    const ownAgents = scratch({ ".gemini/settings.json": '{"theme":"dark"}\n' });
+    spawnSync("git", ["init", "-q"], { cwd: ownAgents });
+    linkAgentHooks(ownAgents, () => {});
+    const sharedAgents = scratch({ "shared-codex/config.toml": 'model = "x"\n', "shared-gemini/settings.json": read(".gemini/settings.json", ownAgents), ".cursor": "not a directory\n" });
+    fs.symlinkSync("shared-codex", path.join(sharedAgents, ".codex"));
+    fs.symlinkSync("shared-gemini", path.join(sharedAgents, ".gemini"));
+    spawnSync("git", ["init", "-q"], { cwd: sharedAgents });
+    const hooked = linkAgentHooks(sharedAgents, () => {});
+    const unhooked = unlinkWorktreeHook(sharedAgents, () => {});
+    assert.deepEqual([hooked.filter((file) => /^\.(?:codex|gemini|cursor)\//.test(file)), hooked.includes(".factory/hooks.json"), unhooked.filter((file) => /^\.(?:codex|gemini|cursor)\//.test(file)), fs.readdirSync(path.join(sharedAgents, "shared-codex")), read("shared-gemini/settings.json", sharedAgents), read(".cursor", sharedAgents)],
+      [[], true, [], ["config.toml"], read(".gemini/settings.json", ownAgents), "not a directory\n"], "init, upgrade and unlink write no hook through an agent's directory that is a link or a file, since other projects may share it, and still set the others");
+    const ownHooks = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": JSON.stringify({ permissions }), ".claude/settings.json": JSON.stringify({ permissions: { ...permissions, allow: ["Bash(ls)"] }, hooks }) });
+    spawnSync("git", ["init", "-q"], { cwd: ownHooks });
+    const tracked = read(".agents/claude-settings.json", ownHooks);
+    assert.deepEqual([linkProjectAgents(ownHooks).includes(".agents/claude-settings.json"), read(".agents/claude-settings.json", ownHooks), toolGuardStatus(ownHooks)?.ok], [false, tracked, true], "link leaves the tracked .agents/claude-settings.json as it is while the project's own .claude/settings.json holds the hooks");
   });
 
   test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {
@@ -8329,9 +8418,10 @@ await win.close();
     assert.equal(verdict({ tool: "Bash", command: "rm -rf apps/app" }), "ask", "deleting a directory that holds a test asks, outside git too");
     const { readCall } = await import("../packages/vibestack/src/guard.ts");
     const shell = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "tsconfig.json": "{}", "gen/a.ts": "", "gen/list": "", "spec/lock.json": "{}", "test/a.test.ts": "", "test/helpers.ts": "",
-      "test/traces/a.json": "{}", "tests/e2e/x.e2e.test.ts": "", "apps/app/package.json": "{}", "apps/app/src/__tests__/b.ts": "", "apps/app/src/x.ts": "", "dist/x.js": "", "src/x.ts": "", x: "", "fix.diff": "",
+      "test/traces/a.json": "{}", "tests/e2e/x.e2e.test.ts": "", "apps/app/package.json": "{}", "apps/app/gen/a.ts": "", "apps/app/spec/lock.json": "{}", "apps/app/src/__tests__/b.ts": "", "apps/app/src/x.ts": "", "dist/x.js": "", "src/x.ts": "", x: "", "fix.diff": "",
       ".agents/claude-settings.json": '{"hooks":{"PreToolUse":[{"hooks":[{"command":"vibestack worktrees hook pre-tool"}]}]}}' });
     spawnSync("git", ["init", "-q"], { cwd: shell });
+    spawnSync("git", ["add", "gen", "test/a.test.ts"], { cwd: shell });
     fs.writeFileSync(path.join(shell, ".git/vibestack-hook"), "#!/bin/sh\n", { mode: 0o755 });
     const judged = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: shell, command }).kind]);
     const substitutions: [string, string][] = [
@@ -8454,6 +8544,17 @@ await win.close();
       ["find . -maxdepth 1 -name '*.ts' -delete", "allow"], ["find src -name '*.ts' -exec sed -i s/a/b/ {} +", "allow"], ["find dist -type f -delete", "allow"], ["find test -name '*.ts' -exec grep -l x {} \\;", "allow"],
     ];
     assert.deepEqual(judged(found), found, "find acts on the files its tests keep under its start paths, not on a path made of its patterns");
+    const pruned: [string, string][] = [
+      ["find . -name dist -prune -exec rm -rf {} +", "allow"], ["find . -type d -name dist -prune -exec rm -rf {} +", "allow"], ["find src -name dist -prune -exec rm -rf {} \\;", "allow"],
+      ["find . -name '*.test.ts' -prune -exec rm {} +", "ask"], ["find . -name dist -prune -o -name '*.test.ts' -exec rm {} +", "ask"], ["find . -path ./dist -prune -o -name '*.log' -delete", "allow"],
+    ];
+    assert.deepEqual(judged(pruned), pruned, "a test -prune ends acts on what it matches, and only a -prune before -o cuts what it matches off from the rest");
+    const scripted: [string, string][] = [
+      [`sed -i '' 's#from "../../gen/a.ts"#from "../../gen/b.ts"#' src/x.ts`, "allow"], ["sed -i.bak -e 's/CHANGELOG.md/CHANGES.md/' package.json", "allow"], ["perl -i -pe 's/See README.md/See NOTES.md/' src/x.ts", "allow"],
+      ["perl -0777 -i -pe 's/A.md/B.md/' src/x.ts", "allow"], ["sed -i --expression='s/A.md/B.md/' src/x.ts", "allow"],
+      ["sed -i '' 's/x/y/' gen/a.ts", "deny"], ["perl -pi -e 's/x/y/' gen/a.ts", "deny"], ["sed -i -e s/a/b/ -- NOTES.md", "deny"], ["sed -ni 's/a/b/p' gen/a.ts", "deny"], ["perl -i.bak fix.pl gen/a.ts", "deny"],
+    ];
+    assert.deepEqual(judged(scripted), scripted, "the script of sed -i or perl -i is not a file it writes, its file operands are");
     const positionals: [string, string][] = [
       ["find test -exec sh -c 'rm \"$1\"' _ {} \\;", "ask"], ["echo test/a.test.ts | xargs sh -c 'rm \"$@\"' _", "ask"], ["sh -c 'rm \"$1\"' _ test/a.test.ts", "ask"], ["sh -c 'rm $2' _ dist/x.js test/a.test.ts", "ask"],
       ["sh -c 'cat x > \"$1\"' _ gen/a.ts", "deny"], ["sh -c 'rm \"$1\"' _ dist/x.js", "allow"], ["sh -c 'echo $1' _ test/a.test.ts", "allow"],
@@ -8526,6 +8627,13 @@ await win.close();
       ['rm -rf "$TMPDIR/test"', "allow"], ['rm -rf "${TMPDIR}/test"', "allow"], ['rm -rf "$(mktemp -d)/test"', "allow"], ['cd "$TMPDIR" && rm -rf test', "allow"], ['rm -rf "$ROOT/test"', "ask"],
     ];
     assert.deepEqual(judged(others), others, "removing another checkout, untracking with --cached, clearing Python's caches under tests/ and deleting under $TMPDIR take nothing of this project's");
+    const ignoredOwn = scratch({ ".gitignore": "gen/\n.studio/\n", "package.json": "{}", "apps/app/package.json": "{}", "apps/app/gen/a.ts": "", "gen/b.ts": "", ".studio/x.json": "{}" });
+    spawnSync("git", ["init", "-q"], { cwd: ignoredOwn });
+    const ownedRoots: [string, string][] = [
+      ["find apps/app/gen -name '*.ts' -exec sed -i '' s/a/b/ {} +", "deny"], ["find gen -name '*.ts' | xargs sed -i '' s/a/b/", "deny"], ["find .studio -name '*.json' -exec sed -i '' s/a/b/ {} +", "deny"],
+      ["for f in $(find apps/app/gen -name '*.ts'); do sed -i '' s/a/b/ \"$f\"; done", "deny"], ["sed -i '' s/a/b/ $(find apps/app/gen -name '*.ts')", "deny"], ["find apps/app/gen -name '*.ts' -exec cat {} +", "allow"],
+    ];
+    assert.deepEqual(ownedRoots.map(([command]) => [command, decide({ tool: "Bash", cwd: ignoredOwn, command }).kind]), ownedRoots, "a find rooted in an ignored directory the tools own lists its files");
     const python = scratch({ ".gitignore": "__pycache__/\n", "tests/test_a.py": "", "tests/__pycache__/test_a.cpython-312.pyc": "" });
     spawnSync("git", ["init", "-q"], { cwd: python });
     spawnSync("git", ["add", "."], { cwd: python });
@@ -8537,31 +8645,77 @@ await win.close();
     assert.deepEqual(judged(moved), moved, "git mv is judged as mv is");
     const documents: [string, string][] = [
       ["cat > NOTES.md <<EOF\nhi\nEOF", "deny"], ['printf "# Notes\\n" > NOTES.md', "deny"], ["tee docs/DESIGN.md <<< x", "deny"], ["touch apps/app/NOTES.md", "deny"],
+      ["cat > notes.txt <<EOF\n# Notes\nEOF\nmv notes.txt NOTES.md", "deny"], ['printf "# x" > /tmp/n && mv /tmp/n docs/DESIGN.md', "deny"], ["git mv src/x.ts NOTES.md", "deny"], ["ln -s src/x.ts NOTES.md", "deny"],
+      ["cp README.md docs/plan.md", "deny"], ["install -m644 README.md docs/x.md", "deny"], ["rsync README.md docs/y.md", "deny"], ["cp README.md docs/CLAUDE.md", "allow"],
+      ["git mv README.md docs/README.md", "allow"], ["cp README.md CLAUDE.md", "allow"], ["ln -s README.md CLAUDE.md", "allow"], ["ln -s ../README.md docs/CLAUDE.md", "allow"],
       ["mv README.md docs/README.md", "allow"], ["echo x >> README.md", "allow"], ["echo x > spec/app/x.md", "allow"], [`cat > ${path.join(os.tmpdir(), "x.md")} <<EOF\nhi\nEOF`, "allow"], ["git checkout HEAD~1 -- docs/X.md", "allow"],
     ];
-    assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is");
+    assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is, a copy of one to any name but CLAUDE.md or AGENTS.md too");
+    const published = scratch({ "package.json": "{}", ".gitignore": "dist/\nbuild/\n", "README.md": "", LICENSE: "", "packages/kit/README.md": "" });
+    spawnSync("git", ["init", "-q"], { cwd: published });
+    const copied: [string, string][] = [
+      ["cp README.md LICENSE dist/", "allow"], ["cp README.md dist/README.md", "allow"], ["install -m 644 README.md dist/", "allow"], ["mkdir -p build && cp README.md build/", "allow"],
+      ["cp README.md dist/NOTES.md", "deny"], ["echo x > dist/REPORT.md", "deny"], ["cp README.md packages/kit/docs/README.md", "deny"],
+    ];
+    assert.deepEqual(copied.map(([command]) => [command, decide({ tool: "Bash", cwd: published, command }).kind]), copied, "a copy of a Markdown document under its own name into what git ignores, as a README into the dist/ a package is published from, adds no document; one to a new name or into what git keeps does");
     const variables: [string, string][] = [
       ['for f in test/*.test.ts; do rm "$f"; done', "ask"], ["for f in test/*.test.ts; do rm $f; done", "ask"], ['f=test/a.test.ts; rm "$f"', "ask"], ['for f in gen/*.ts; do sed -i "" s/a/b/ "$f"; done', "deny"],
       ['out=gen/a.ts; echo x > "$out"', "deny"], ["d=gen; cp x ${d}/b.ts", "deny"], ['find test -name "*.ts" | while read -r f; do rm "$f"; done', "ask"], ['for f in $(git ls-files test); do git rm "$f"; done', "ask"],
       ['f=test/a.test.ts rm "$f"', "allow"], ["for f in src/*.ts; do sed -i '' s/a/b/ \"$f\"; done", "allow"], ['tmp=$(mktemp -d); rm -rf "$tmp"', "allow"], ['for f in test/*.test.ts; do cat "$f"; done', "allow"],
       ['(f=test/a.test.ts); rm "$f"', "allow"],
+      ['D=apps/app; cd "$D" && echo x > NOTES.md', "deny"], ['for d in apps/*/; do (cd "$d" && echo x > NOTES.md); done', "deny"], ['D=.; cd "$D" && echo x > gen/a.ts', "deny"],
+      ['for d in spec src; do (cd "$d" && echo x > lock.json); done', "deny"], ['for d in src dist; do (cd "$d" && rm -rf x.ts); done', "allow"], ['cd "$OUTDIR" && echo x > report.md', "allow"],
+      ['D=$PWD/apps/app; cd "$D" && echo x > NOTES.md', "deny"], ['ROOT=$(git rev-parse --show-toplevel); echo x > "$ROOT/gen/a.ts"', "deny"], ['D=$(pwd); cd "$D" && echo x > gen/a.ts', "deny"],
+      ['cd "$X"; D=$PWD; cd /tmp; cd "$D" && echo x > gen/a.ts', "ask"],
     ];
-    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used");
+    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used, a cd through it too, $PWD and the top of the checkout in its value where the directory is known");
     const braces: [string, string][] = [
       ["rm -rf {test,dist}", "ask"], ["rm -rf te{st,mp}", "ask"], ["cd test && rm -rf {traces,x}", "ask"], ["rm -rf {dist,coverage}", "allow"], ["rm -f dist/x.{js,map}", "allow"], ["rm -rf test{}", "allow"],
+      ['sed -i "" s/a/b/ {gen,src}/a.ts', "deny"], ['sed -i "" s/a/b/ */a.ts', "deny"], ["perl -pi -e s/a/b/ apps/app/{spec/lock.json,src/x.ts}", "deny"], ["touch {gen,src}/b.ts", "deny"],
+      ["echo x | tee {test/traces/a.json,src/q}", "ask"], ['sed -i "" s/a/b/ {src,dist}/x.ts', "allow"], ["awk '{print $1,$2}' x", "allow"],
     ];
-    assert.deepEqual(judged(braces), braces, "a brace list deletes each word it expands to");
+    assert.deepEqual(judged(braces), braces, "a brace list or a glob deletes or writes each word it expands to");
     const printedPaths: [string, string][] = [
       ["git rm -r $(git ls-files test)", "ask"], ["rm $(find test -name '*.test.ts')", "ask"], ["rm `find test -name '*.test.ts'`", "ask"], ['rm "$(git ls-files test)"', "ask"], ["sed -i s/a/b/ $(git ls-files gen)", "deny"],
       ["rm $(cat test/list)", "allow"], ["grep -l x $(find . -name '*.ts')", "allow"], ['git worktree add "$(mktemp -d)"', "deny"],
+      ["git rm $(git ls-files)", "ask"], ['rm $(git ls-files "*.ts")', "ask"], ["rm $(git ls-files | grep test)", "ask"], ['rm "$(git ls-files "*.test.ts" | head -1)"', "ask"], ["git ls-files '*.ts' | xargs rm", "ask"],
+      ["git ls-files -z '*.ts' | xargs -0 rm", "ask"], ["git ls-files | xargs git rm", "ask"], ['sed -i "" s/a/b/ $(git ls-files "*.ts")', "deny"], ["git ls-files '*.md' | xargs rm", "allow"],
+      ["git ls-files | sed -n 1,500p | xargs rm", "ask"], ["git ls-files | awk '/test/' | xargs rm", "ask"], ["git ls-files | tr '\\n' '\\0' | xargs -0 rm", "ask"], ["rm $(git ls-files | cut -c1-)", "ask"],
+      ["git ls-files | sed s/x/y/ | xargs sed -i '' s/a/b/", "ask"], ["git ls-files | grep -f pats | xargs sed -i '' s/a/b/", "ask"], ["git ls-files | grep gen/ | xargs sed -i '' s/a/b/", "deny"], ["git ls-files | head -1 | xargs sed -i '' s/a/b/", "deny"],
+      ["git ls-files | tail -1 | xargs rm", "ask"], ["git ls-files | grep -v '^gen/' | xargs sed -i '' s/a/b/", "allow"], ["git ls-files | grep -Ev '^(gen|test)/' | xargs rm", "allow"], ["git ls-files | grep -v test | xargs rm", "allow"],
+      ["git ls-files | grep -F list | xargs sed -i '' s/a/b/", "deny"], ["git ls-files | grep -i '\\.TS$' | grep -v test | xargs sed -i '' s/a/b/", "deny"], ["git ls-files '*.md' | awk '/x/' | xargs rm", "allow"],
     ];
-    assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution an rm, git rm or sed -i is given is the paths its command prints");
+    assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution or pipe an rm, git rm or sed -i is given is the paths its command prints, past what a grep, head or tail keeps; through a sed, awk, cut or tr the guard cannot read, a path the tools own or a test asks");
     const programs: [string, string][] = [
       [`node -e "require('fs').writeFileSync('gen/a.ts', 'x')"`, "ask"], [`python3 -c "open('gen/a.ts','w').write('x')"`, "ask"], [`node -e "require('fs').rmSync('test', {recursive: true})"`, "ask"],
       ["python3 - <<'EOF'\nopen('spec/lock.json','w').write('{}')\nEOF", "ask"], ["python3 <<'EOF'\np = 'gen/a.ts'\nopen(p, 'w').write('x')\nEOF", "ask"], [`ruby -e "File.write('.claude/settings.json', '{}')"`, "ask"],
+      [`python3 -c "open('gen/a.ts', mode='w').write('x')"`, "ask"], [`python3 -c "from shutil import move; move('x', 'gen/a.ts')"`, "ask"], [`python3 -c "import os; os.replace('x', 'apps/app/gen/a.ts')"`, "ask"],
+      [`node -e "require('fs').writeFileSync('eslint.config.js', '')"`, "ask"], ["python3 - <<'EOF'\np = 'eslint.config.js'\nopen(p, 'w').write(open(p).read())\nEOF", "ask"], [`python3 -c "open('NOTES.md','w').write('x')"`, "ask"],
       [`python3 -c "print(open('spec/lock.json').read())"`, "allow"], [`python3 -c "open('test/new.test.ts','w').write('x')"`, "allow"], [`node -e "console.log(require('fs').readFileSync('gen/a.ts', 'utf8'))"`, "allow"], ["python3 -m pytest tests", "allow"],
+      [`python3 -c "import json; print(json.load(open('apps/app/spec/lock.json')))"`, "allow"], [`node -e "console.log(require('fs').readFileSync('apps/app/gen/a.ts','utf8').replace(/x/g,'y'))"`, "allow"],
+      [`ruby -e "puts File.open('apps/app/gen/a.ts').read"`, "allow"], [`python3 -c "d = json.load(open('spec/lock.json')); e = d.copy(); xs = [1]; xs.remove(1)"`, "allow"],
+      [`python3 -c "s = open('gen/a.ts').read(); open('/tmp/out.txt', 'w').write(s)"`, "allow"], [`python3 -c "open('spec/app/x.md','w').write('x')"`, "allow"], ["python3 - <<'EOF'\nimport glob\nfor f in glob.glob('**/*.md'): open(f + '.bak', 'w').write('')\nEOF", "allow"],
+      [`perl -e 'open(my $fh, ">", "gen/a.ts"); print $fh 1'`, "ask"], [`perl -e 'open(F, ">gen/a.ts"); print F 1'`, "ask"], [`perl -e 'open my $fh, ">", "NOTES.md"'`, "ask"], [`python3 -c "open('eslint.config.js','r+').write('x')"`, "ask"],
+      [`python3 -c "f = open('gen/a.ts', 'rb+')"`, "ask"], [`python3 -c "open('gen/a.ts', encoding='utf-8', mode='w').write('x')"`, "ask"], [`python3 -c "open('gen/a.ts', encoding=e, mode=m).write('x')"`, "ask"], [`python3 -c "open('gen/a.ts', **kw)"`, "ask"],
+      ["cat <<'EOF' | python3\nopen('eslint.config.js','w').write('')\nEOF", "ask"], ["cat <<'EOF' | node\nrequire('fs').writeFileSync('gen/a.ts', '')\nEOF", "ask"], ["cat <<'EOF' | bash\necho x > gen/a.ts\nEOF", "deny"],
+      [`ruby -e 'IO.write("gen/a.ts", "x")'`, "ask"], [`ruby -e 'FileUtils.cp("x", "gen/a.ts")'`, "ask"], [`deno eval 'Deno.writeTextFileSync("gen/a.ts", "x")'`, "ask"], [`bun -e 'await Bun.write("gen/a.ts", "x")'`, "ask"],
+      [`node -e "fs.writeSync(fs.openSync('gen/a.ts', 'w'), 'x')"`, "ask"], [`deno eval 'Deno.removeSync("test/a.test.ts")'`, "ask"],
+      [`uv run python -c "open('gen/a.ts','w').write('x')"`, "ask"], ["uv run --with rich python - <<'EOF'\nopen('gen/a.ts','w').write('x')\nEOF", "ask"], [`npx tsx -e "require('fs').writeFileSync('gen/a.ts', '')"`, "ask"],
+      [`pnpm exec tsx -e "require('fs').writeFileSync('gen/a.ts', '')"`, "ask"], [`python3 -I -c "open('gen/a.ts','w').write('x')"`, "ask"], [`node -r dotenv/config -e "require('fs').writeFileSync('gen/a.ts', '')"`, "ask"], ["pnpm exec bash -c 'echo x > gen/a.ts'", "deny"],
+      ["python3 - <<'EOF'\nimport glob\nfor p in glob.glob('apps/*/gen/*.ts'): open(p, 'w').write('x')\nEOF", "ask"], [`node -e "for (const f of fs.globSync('**/gen/*.ts')) fs.writeFileSync(f, '')"`, "ask"],
+      [`perl -e 'open(my $in, "<", "gen/a.ts"); open(my $out, ">", "/tmp/o"); print $out <$in>'`, "allow"], [`perl -e 'open(F, "<gen/a.ts"); open(O, ">/tmp/o")'`, "allow"], [`node -e "fs.openSync('gen/a.ts', 'r'); fs.writeFileSync('/tmp/x', '')"`, "allow"],
+      [`python3 -c "s = open('gen/a.ts', encoding='utf-8').read(); open('/tmp/o', 'w').write(s)"`, "allow"], [`python3 -c "import json; d = json.load(open('spec/lock.json', 'r', encoding='utf-8')); json.dump(d, open('/tmp/l.json', 'w'))"`, "allow"],
+      [`python3 -c "from pathlib import Path; s = Path('gen/a.ts').open(encoding='utf-8').read(); open('/tmp/o', 'w').write(s)"`, "allow"], [`python3 -c "import shutil; shutil.copy('test/traces/a.json', '/tmp/a.json')"`, "allow"],
+      [`node -e "require('fs').copyFileSync('test/traces/a.json', '/tmp/a.json')"`, "allow"], ["cat <<'EOF' | grep x\nopen('eslint.config.js','w')\nEOF", "allow"], [`uv run --no-sync python -c "print(open('gen/a.ts').read())"`, "allow"],
+      [`node -e "for (const f of fs.readdirSync('docs')) if (f.endsWith('.md')) fs.writeFileSync('docs/' + f, '')"`, "allow"], ["python3 - <<'EOF'\nfor p in Path('.').rglob('*'):\n    if p.suffix == '.md': p.write_text('x')\nEOF", "allow"],
+      [`python3 -c "p = 'src/x.ts'; open(p, 'w').write(open(p).read().replace('docs/setup.md', 'docs/install.md'))"`, "allow"], [`python3 -c "open('src/x.ts', 'w').write('see docs/setup.md')"`, "allow"],
+      [`python3 -c "print('*' * 40); open('/tmp/r.txt', 'w')"`, "allow"], [`python3 -c "import glob; [open(f, 'w') for f in glob.glob('apps/*/src/*.ts')]"`, "allow"],
+      [`python3 -c "import json; d = json.load(open('tsconfig.json')); d['exclude'] = ['**/gen/**']; json.dump(d, open('tsconfig.json', 'w'), indent=2)"`, "allow"],
+      ["python3 - <<'EOF'\np = 'vitest.config.ts'\ns = open(p).read().replace(\"exclude: ['**/node_modules/**']\", \"exclude: ['**/node_modules/**', '**/gen/**', '**/.spec-cache/**']\")\nopen(p, 'w').write(s)\nEOF", "allow"],
+      [`node -e "require('fs').writeFileSync('.prettierignore', ['dist', 'coverage', '**/gen/**'].join('\\n'))"`, "allow"],
+      ["python3 - <<'EOF'\nimport glob\npattern = '**/gen/*.ts'\nfor p in glob.glob(pattern, recursive=True): open(p, 'w').write('x')\nEOF", "ask"],
     ];
-    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby or perl program that writes beside a path the tools own, or deletes beside a test, asks");
+    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby, perl, deno or bun program, given by a runner such as uv run or npx or a heredoc piped through cat, that writes beside a path the tools own (or a glob that may match one), an ESLint config or a new Markdown document, or deletes beside a test, asks; one that only reads or copies from them, or names a .md only as text, passes");
     const nested = path.join(shell, "apps/app/src");
     const from = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: nested, command }).kind]);
     const projectDir = process.env.CLAUDE_PROJECT_DIR;
@@ -8590,7 +8744,13 @@ await win.close();
       assert.deepEqual([
         listed("find . -name '*.ts' -not -path '*/node_modules/*' | xargs grep -l TODO"), listed("find . -type f -exec grep -l TODO {} \\;"), listed("find . -name '*.test.ts' -exec grep -l describe {} +"),
         listed("rm -rf packages/*/dist", builds), listed("rm -rf packages/p1/dist packages/p2/dist", builds),
-      ], [["allow", 0, false], ["allow", 0, false], ["allow", 0, false], ["ask", 1, false], ["allow", 1, false]], "find and xargs list nothing for a command that only reads, and deleting many directories of one checkout lists them with one git call");
+        listed("for d in a b c d; do s=.cache/fix/$d; mkdir -p $s/spec/$d; cp README.md $s/spec/$d/; cp README.md $s/; done"),
+      ], [["allow", 0, false], ["allow", 0, false], ["allow", 0, false], ["ask", 1, false], ["allow", 1, false], ["allow", 0, false]],
+      "find and xargs list nothing for a command that only reads, deleting many directories of one checkout lists them with one git call, and git is asked whether it ignores a copied document only where the copy would otherwise add one");
+      const outside = scratch({ ...Object.fromEntries(Array.from({ length: 8 }, (_, n) => [`run-${n}/out.txt`, ""])), "clones/app/test/a.test.ts": "" });
+      spawnSync("git", ["init", "-q"], { cwd: path.join(outside, "clones/app") });
+      assert.deepEqual([listed(`rm -rf "${outside}"/run-*`, outside), listed(`rm -rf "${outside}"/*`, outside)[0]], [["allow", 0, false], "ask"],
+        "deleting directories outside git walks them without asking git, which could only fail there, and still finds a test in a checkout among them");
     } finally {
       childProcess.execFileSync = realExecFileSync;
       syncBuiltinESMExports();
@@ -8603,15 +8763,17 @@ await win.close();
       '  "apps/app/src/App.tsx": 4,',
       '  "apps/app/src/link.ts": 2,',
       "};",
+      'const loose = Object.fromEntries(["no-explicit-any"].map((rule) => [rule, "off"]));',
       "",
       "export default vibestackConfig({",
       "  root: import.meta.dirname,",
       "  plugins: {},",
       "  own,",
       '  ignores: ["examples/"],',
+      '  untyped: ["*.js"],',
       "  commented,",
       '  scheduled: { "apps/app/src/timer.ts": 1 },',
-      '  extra: [{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }],',
+      '  extra: [{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }, { files: ["packages/**"], rules: { ...loose } }, { files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }],',
       "});",
       "",
     ].join("\n");
@@ -8630,6 +8792,16 @@ await win.close();
       ['"no-alert": "error"', '"no-alert": 1', "ask"],
       ['"no-alert": "error"', "eqeqeq: \"off\"", "ask"],
       ["export default vibestackConfig({", "export default ({", "ask"],
+      ['["no-explicit-any"]', '["no-explicit-any", "no-floating-promises"]', "ask"],
+      ['{ "no-restricted-imports": "error" }', "{}", "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ files: ["packages/**"], rules: { ...loose } }, { files: ["apps/**"], rules: { ...loose } }', "ask"],
+      ['files: ["packages/**"], rules: { ...loose }', 'files: ["**"], rules: { ...loose }', "ask"],
+      ['files: ["apps/**", "packages/**"], rules: { "no-restricted', 'files: ["apps/**"], rules: { "no-restricted', "ask"],
+      ['files: ["selftest/**"]', 'files: ["**"]', "ask"],
+      ['untyped: ["*.js"]', 'untyped: ["*.js", "apps/**"]', "ask"],
+      ['untyped: ["*.js"]', "untyped: []", "allow"],
+      ['files: ["apps/**", "packages/**"], rules: { "no-restricted', 'files: ["apps/**", "packages/**", "tools/**"], rules: { "no-restricted', "allow"],
+      ['{ files: ["packages/**"], rules: { ...loose } }, ', "", "allow"],
       ['"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 3', "allow"],
       ['  "apps/app/src/link.ts": 2,\n', "", "allow"],
       ['  scheduled: { "apps/app/src/timer.ts": 1 },\n', "", "allow"],
@@ -8638,9 +8810,138 @@ await win.close();
       ['"max-lines-per-function": "off", "no-alert": "error"', '"no-alert": "error"', "allow"],
       ['"max-lines-per-function": "off"', '"max-lines-per-function": "off", "no-debugger": "error"', "allow"],
       ["const commented = {", '// "apps/app/src/App.tsx": 9, "no-console": "off"\nconst commented = {', "allow"],
+      ['{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }, { files: ["packages/**"], rules: { ...loose } }', '{ files: ["selftest/**"], rules: { "no-alert": "error" } }, { files: ["packages/**"], rules: { ...loose, "max-lines-per-function": "off" } }', "ask"],
+      ['{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', '{ files: ["apps/**", "packages/**"], rules: {} }, { files: ["apps/**"], rules: { "no-restricted-imports": "error" } }', "ask"],
+      ['{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', '{ files: ["apps/**", "packages/**"], ignores: ["**/*.tsx"], rules: { "no-restricted-imports": "error" } }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ files: ["packages/**"], ignores: ["**/*.tsx"], rules: { ...loose } }', "allow"],
+      ['{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', '{ rules: { "no-restricted-imports": "error" } }', "allow"],
+      ['{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }', '{ files: ["selftest/unit/**"], rules: { "max-lines-per-function": "off" } }, { files: ["selftest/**"], rules: { "no-alert": "error" } }', "allow"],
+      ['["no-explicit-any"]', "[]", "allow"],
+      ['{ "no-restricted-imports": "error" }', '{ "no-restricted-imports": ["error", { patterns: [] }] }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ files: ["apps/**"], rules: { "max-lines-per-function": ["error", { max: 5000 }] } }, { files: ["packages/**"], rules: { ...loose } }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ linterOptions: { reportUnusedDisableDirectives: false } }, { files: ["packages/**"], rules: { ...loose } }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ linterOptions: { reportUnusedDisableDirectives: "error" } }, { files: ["packages/**"], rules: { ...loose } }', "allow"],
     ];
     assert.deepEqual(loosening.map(([before, after]) => [before, after, editing(before, after).kind]), loosening,
-      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
+      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning by name or through a list it maps, drops a rule held at error, turns a rule off for files or leaves out of it files it did not, or holds fewer to one at error, even by moving it between entries, gives options of its own to a rule vibestackConfig sets with options, reports unused directives below error, lints more without types or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
+    const [{ default: js }, { default: tseslint }, { vibestackConfig }] = await Promise.all([import("@eslint/js"), import("typescript-eslint"), import("../packages/vibestack/src/eslint.ts")]);
+    const preset = new Set([...Object.keys(js.configs.recommended.rules), ...tseslint.configs.recommendedTypeChecked.flatMap((entry) => Object.keys(entry.rules ?? {}))]);
+    const optioned = [...new Set(vibestackConfig({ root: path.join(project, "template"), plugins: { js, tseslint }, design: "packages/design-system" }).flatMap((entry) => Object.entries(entry.rules ?? {}))
+      .filter(([rule, value]) => Array.isArray(value) && value.length > 1 && !preset.has(rule)).map(([rule]) => rule))];
+    assert.deepEqual(optioned.filter((rule) => editing('{ "no-restricted-imports": "error" }', `{ "no-restricted-imports": "error", ${JSON.stringify(rule)}: ["error", {}] }`).kind !== "ask"), [],
+      "giving a rule vibestackConfig sets with options options of its own asks, for every such rule");
+    const shared = (edits: { oldString: string; newString: string }[]) => decide({ tool: "MultiEdit", cwd: linted, filePath: "eslint.config.js", edits }).kind;
+    assert.deepEqual([
+      decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: "loose", new_string: "unsafeOff", replace_all: true }, cwd: linted }, linted)).kind,
+      shared([{ oldString: 'files: ["apps/**", "packages/**"], rules: { "no-restricted', newString: 'files: sources, rules: { "no-restricted' }, { oldString: "const commented", newString: 'const sources = ["apps/**", "packages/**"];\nconst commented' }]),
+      shared([{ oldString: 'rules: { "no-restricted-imports": "error" }', newString: "rules: restricted" }, { oldString: "const commented", newString: 'const restricted = { "no-restricted-imports": "error" };\nconst commented' }]),
+      shared([{ oldString: 'files: ["selftest/**"]', newString: "files: [...offTargets]" }, { oldString: "const commented", newString: 'const offTargets = ["selftest/**", "apps/**"];\nconst commented' }]),
+    ], ["allow", "allow", "allow", "ask"], "renaming the list that turns rules off, or moving an entry's files or rules into a const, changes nothing the guard compares; widening an entry's files through one asks");
+    const inline = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": 'import { vibestackConfig } from "vibestack/eslint";\n\nexport default vibestackConfig({\n  root: import.meta.dirname,\n  plugins: {},\n  extra: [\n    { files: ["scripts/**"], rules: Object.fromEntries(["@typescript-eslint/no-unsafe-call"].map((rule) => [rule, "off"])) },\n  ],\n});\n' });
+    const inlined = (oldString: string, newString: string) => decide({ tool: "Edit", cwd: inline, filePath: "eslint.config.js", edits: [{ oldString, newString }] }).kind;
+    assert.deepEqual([
+      inlined("  extra: [\n", '  extra: [\n    { files: ["apps/**"], rules: { "no-console": "error", eqeqeq: "error" } },\n'), inlined('files: ["scripts/**"]', 'files: ["scripts/build/**"]'), inlined("  plugins: {},", '  design: "packages/design-system",\n  plugins: {},'),
+      inlined('["@typescript-eslint/no-unsafe-call"]', '["@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-return"]'), inlined('files: ["scripts/**"]', 'files: ["**"]'),
+    ], ["allow", "allow", "allow", "ask", "ask"], "a list an entry maps to off in place is the rules it turns off for that entry's files, not every string of the config");
+    const optionConfig = [
+      'import { vibestackConfig } from "vibestack/eslint";',
+      'const terms = { terms: ["todo", "fixme", "legacy"], location: "anywhere" };',
+      'const loose = Object.fromEntries(["no-explicit-any", "no-unsafe-return"].map((rule) => [`@typescript-eslint/${rule}`, "off"]));',
+      "export default vibestackConfig({",
+      "  root: import.meta.dirname,",
+      "  plugins: {},",
+      "  extra: [",
+      '    { rules: { "no-warning-comments": ["error", terms] } },',
+      '    { files: ["src/legacy.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "fixme"], location: "anywhere" }] } },',
+      '    { files: ["apps/**"], rules: { "max-lines-per-function": ["error", { max: 80 }] } },',
+      '    { files: ["packages/**/*.{ts,tsx}"], rules: { ...loose, "@typescript-eslint/unbound-method": "off" } },',
+      '    { files: ["packages/**/*.{vibe,vibex}"], rules: { "no-redeclare": "off" } },',
+      '    { files: ["apps/**/src/**/*.{ts,tsx}"], rules: { "no-alert": "error" } },',
+      '    { files: ["tools/**"], rules: { "boundaries/dependencies": ["error", { default: "disallow", policies: [{ from: { element: { types: ["tool", "studio"] } }, allow: { to: { element: { types: ["tool", "studio"] } } } }] }] } },',
+      "  ],",
+      "});",
+      "",
+    ].join("\n");
+    const optionProject = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": optionConfig });
+    const optionEdits: [string, [string, string][], string][] = [
+      ["reflow", [['["error", terms]', '[\n      "error",\n      terms,\n    ]']], "allow"], ["quotes", [['["todo", "fixme", "legacy"]', "['todo', 'fixme', 'legacy']"]], "allow"],
+      ["const renamed", [["const terms =", "const warned ="], ['["error", terms]', '["error", warned]']], "allow"], ["const inlined", [['["error", terms]', '["error", { terms: ["todo", "fixme", "legacy"], location: "anywhere" }]']], "allow"],
+      ["term added", [['"fixme", "legacy"]', '"fixme", "legacy", "hack"]']], "allow"], ["term removed through the const", [['"fixme", "legacy"]', '"fixme"]']], "ask"], ["location", [['location: "anywhere" };', 'location: "start" };']], "ask"],
+      ["max lowered", [["max: 80", "max: 60"]], "allow"], ["max raised", [["max: 80", "max: 5000"]], "ask"], ["max dropped", [["{ max: 80 }", "{}"]], "ask"],
+      ["options for more files", [['files: ["apps/**"], rules: { "max', 'files: ["**"], rules: { "max']], "ask"], ["options of its own", [['"no-alert": "error"', '"no-alert": "error", "no-restricted-imports": ["error", { patterns: [] }]']], "ask"],
+      ["policy narrowed", [['types: ["tool", "studio"] } }, allow: { to: { element: { types: ["tool", "studio"]', 'types: ["tool"] } }, allow: { to: { element: { types: ["tool"]']], "allow"],
+      ["policy widened", [['allow: { to: { element: { types: ["tool", "studio"]', 'allow: { to: { element: { types: ["tool", "studio", "app"]']], "ask"], ["default allows", [['default: "disallow"', 'default: "allow"']], "ask"],
+      ["looser override removed", [['    { files: ["src/legacy.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "fixme"], location: "anywhere" }] } },\n', ""]], "allow"],
+      ["moved into the off list", [['"no-unsafe-return"]', '"no-unsafe-return", "unbound-method"]'], [', "@typescript-eslint/unbound-method": "off"', ""]], "allow"],
+      ["moved out of the off list", [['"no-explicit-any", "no-unsafe-return"]', '"no-explicit-any"]'], ['"@typescript-eslint/unbound-method": "off"', '"@typescript-eslint/unbound-method": "off", "@typescript-eslint/no-unsafe-return": "off"']], "allow"],
+      ["added to the off list", [['"no-unsafe-return"]', '"no-unsafe-return", "no-floating-promises"]']], "ask"],
+      ["off narrowed in braces", [['"packages/**/*.{vibe,vibex}"', '"packages/core/**/*.{vibe,vibex}"']], "allow"], ["off widened in braces", [['"packages/**/*.{vibe,vibex}"', '"packages/**/*.{vibe,vibex,ts}"']], "ask"],
+      ["error widened in braces", [['"apps/**/src/**/*.{ts,tsx}"', '"apps/**/*.{ts,tsx}"']], "allow"], ["error narrowed in braces", [['"apps/**/src/**/*.{ts,tsx}"', '"apps/**/src/**/*.ts"']], "ask"],
+      ["error narrowed to one level", [['"apps/**/src/**/*.{ts,tsx}"', '"apps/*/src/**/*.{ts,tsx}"']], "ask"],
+    ];
+    assert.deepEqual(optionEdits.map(([name, edits]) => [name, decide({ tool: "MultiEdit", cwd: optionProject, filePath: "eslint.config.js", edits: edits.map(([oldString, newString]) => ({ oldString, newString })) }).kind]), optionEdits.map(([name, , kind]) => [name, kind]),
+      "options read the same however they are spaced, quoted or named through a const; a stricter list, limit or allow list passes, and options that may let more through, or replace vibestackConfig's for more files, ask; a rule moved into or out of a list mapped to off, a glob of braces narrowed off or widened at error, and an override removed under a stricter entry pass");
+    const sel = (name: string) => String.raw`"${name}[value=/\\bMargaret\\b/]"`;
+    const tidyConfig = [
+      'import { STACK_IMPORT_PATTERNS, vibestackConfig } from "vibestack/eslint";',
+      'import react from "@eslint-react/eslint-plugin";',
+      'import reactHooks from "eslint-plugin-react-hooks";',
+      'const noReact = { patterns: [...STACK_IMPORT_PATTERNS, { regex: "^react(?:-dom)?(?:/|$)", message: "Tool code does not import React." }] };',
+      'const consoleCounts = { "packages/core/src/logger.vibe": 3, "packages/core/src/runtime.vibe": 2 };',
+      "export default vibestackConfig({",
+      "  root: import.meta.dirname,",
+      "  plugins: {},",
+      "  extra: [",
+      '    { files: ["packages/tool/**", "packages/cli/**"], rules: { "no-restricted-imports": ["error", noReact] } },',
+      `    { files: ["apps/app/src/**/*.{vibe,ts}"], rules: { "no-restricted-syntax": ["error", ...[${sel("Literal")}, ${sel("JSXText")}].map((selector) => ({ selector, message: "Name the person." }))] } },`,
+      '    { files: ["packages/core/**/*.{vibe,vibex}"], rules: { "no-empty": "error" } },',
+      '    { files: ["packages/core/**"], rules: Object.fromEntries(Object.keys(reactHooks.rules).filter((rule) => `@eslint-react/${rule}` in react.configs["recommended-type-checked"].rules).map((rule) => [`@eslint-react/${rule}`, "off"])) },',
+      '    { files: ["packages/core/**"], rules: { "code/console": ["error", { left: consoleCounts }] } },',
+      "  ],",
+      "});",
+      "",
+    ].join("\n");
+    const tidy = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": tidyConfig, "apps/app/src/main.ts": "" });
+    const tools = '["packages/tool/**", "packages/cli/**"]', selectors = `...[${sel("Literal")}, ${sel("JSXText")}].map((selector) => ({ selector, message: "Name the person." }))`;
+    const explicit = (names: string[]) => names.map((name) => `{ selector: ${sel(name)}, message: "Name the person." }`).join(", ");
+    const tidied: [string, string, string, string][] = [
+      ["files merged into braces", tools, '["packages/{tool,cli}/**"]', "allow"], ["a package added", tools, '["packages/tool/**", "packages/cli/**", "selftest/**"]', "allow"],
+      ["an application added", tools, '["packages/tool/**", "packages/cli/**", "apps/**"]', "ask"], ["the stack's patterns dropped", "[...STACK_IMPORT_PATTERNS, {", "[{", "ask"],
+      ["a ban as String.raw", 'regex: "^react(?:-dom)?(?:/|$)"', "regex: String.raw`^react(?:-dom)?(?:/|$)`", "allow"], ["a looser ban as String.raw", 'regex: "^react(?:-dom)?(?:/|$)"', "regex: String.raw`^preact$`", "ask"],
+      ["selectors as String.raw", sel("Literal"), "String.raw`" + String.raw`Literal[value=/\bMargaret\b/]` + "`", "allow"],
+      ["selectors written out", selectors, explicit(["Literal", "JSXText"]), "allow"], ["a selector dropped as they are written out", selectors, explicit(["Literal"]), "ask"],
+      ["a brace glob split", '["packages/core/**/*.{vibe,vibex}"]', '["packages/core/**/*.vibe", "packages/core/**/*.vibex"]', "allow"], ["a brace glob split short", '["packages/core/**/*.{vibe,vibex}"]', '["packages/core/**/*.vibe"]', "ask"],
+      ["the strict preset", 'react.configs["recommended-type-checked"]', 'react.configs["strict-type-checked"]', "allow"], ["a preset's rules off", "Object.keys(reactHooks.rules)", 'Object.keys(react.configs["all"].rules)', "ask"],
+      ["a count lowered to 1", '"packages/core/src/logger.vibe": 3', '"packages/core/src/logger.vibe": 1', "allow"], ["a count removed", ', "packages/core/src/runtime.vibe": 2', "", "allow"],
+      ["a count raised", '"packages/core/src/logger.vibe": 3', '"packages/core/src/logger.vibe": 5', "ask"],
+    ];
+    assert.deepEqual(tidied.map(([name, oldString, newString]) => [name, decide({ tool: "Edit", cwd: tidy, filePath: "eslint.config.js", edits: [{ oldString, newString }] }).kind]), tidied.map(([name, , , kind]) => [name, kind]),
+      "brace globs merged or split, an import ban that keeps vibestackConfig's for more packages, String.raw, selectors written out, a stricter preset in a filter and a lower count in any ratchet's left map pass; the same edits made looser ask");
+    const typed = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.ts": [
+      'import { vibestackConfig } from "vibestack/eslint";',
+      'const own: string[] = ["apps/**", "packages/**"];',
+      'const commented: Record<string, number> = { "apps/app/src/App.tsx": 4 };',
+      "export default vibestackConfig({ root: import.meta.dirname, plugins: {}, own, commented });",
+      "",
+    ].join("\n") });
+    const typing = (oldString: string, newString: string) => decide({ tool: "Edit", cwd: typed, filePath: "eslint.config.ts", edits: [{ oldString, newString }] }).kind;
+    assert.deepEqual([typing(": 4", ": 1"), typing("const own: string[] =", "const own ="), typing(": 4", ": 6"), typing(', "packages/**"]', "]")], ["allow", "allow", "ask", "ask"],
+      "a TypeScript config's consts are read past their type annotations");
+    const plain = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": [
+      "export default [",
+      '  { rules: { "no-warning-comments": ["error", { terms: ["todo"], location: "anywhere" }], "no-redeclare": "error", "max-lines-per-function": ["error", { max: 250 }] } },',
+      '  { files: ["src/a.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "legacy"], location: "anywhere" }] } },',
+      '  { files: ["**/*.vibe"], rules: { "no-redeclare": "off" } },',
+      '  { files: ["packages/core/**/*.vibe"], rules: { "no-redeclare": "error" } },',
+      "];",
+      "",
+    ].join("\n") });
+    const plainly = (oldString: string, newString: string) => decide({ tool: "Edit", cwd: plain, filePath: "eslint.config.js", edits: [{ oldString, newString }] }).kind;
+    assert.deepEqual([
+      plainly("max: 250", "max: 200"), plainly('terms: ["todo"]', 'terms: ["todo", "hack"]'),
+      plainly('  { files: ["src/a.ts"], rules: { "no-warning-comments": ["error", { terms: ["todo", "legacy"], location: "anywhere" }] } },\n', ""),
+      plainly('  { files: ["packages/core/**/*.vibe"], rules: { "no-redeclare": "error" } },\n', ""),
+    ], ["allow", "allow", "ask", "ask"], "a config that does not build with vibestackConfig replaces none of its options; removing an override stricter than the entry it falls back to, or one that holds a rule at error after an entry turns it off, still asks");
     const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
     assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
     assert.deepEqual([
@@ -9126,8 +9427,35 @@ await win.close();
       "  try { page = await open(); } finally { if (page !== undefined) { await end(() => (page as Page).look()); } }",
       "}",
       "export const read = (m: Map<string, number>, k: string) => m.has(k) ? m.get(k) as number : 0;",
-    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false"],
-      "a cast to a type parameter that may itself hold undefined passes; one in a callback whose check sits around it is told to copy the checked value into a const; a concrete Map read after has still fails the lint");
+      "export class Registry<T> { private items = new Map<string, T>(); require(id: string): T { return this.items.get(id) as T; } peek(id: string): T | undefined { return this.items.has(id) ? this.items.get(id) as T : undefined; } }",
+      "export function last<T>(xs: readonly T[]): T { return xs.at(-1) as T; }",
+      "export function getOrInsert<K, V>(m: Map<K, V>, k: K, make: () => V): V { if (!m.has(k)) m.set(k, make()); return m.get(k) as V; }",
+      "export function pick<K, V>(m: Map<K, V>, keys: K[]): V[] { const out: V[] = []; for (const k of keys) { if (!m.has(k)) continue; out.push(m.get(k) as V); } return out; }",
+      "export function once<T>(make: () => T): () => T { let value: T | undefined; let done = false; return () => { if (!done) { value = make(); done = true; } return value as T; }; }",
+      "export class Stack<T> { private items: T[] = []; pop(): T { if (this.items.length === 0) throw new Error(\"The stack is empty.\"); return this.items.pop() as T; } }",
+      "export function orFlag<K, V>(m: Map<K, V>, k: K, force: boolean): V | undefined { if (m.has(k) || force) return m.get(k) as V; return undefined; }",
+      "export function andEarly<K, V>(m: Map<K, V>, k: K, strict: boolean): V { if (!m.has(k) && strict) throw new Error(\"missing\"); return m.get(k) as V; }",
+      "export function hasFalse<K, V>(m: Map<K, V>, k: K): V | undefined { if (m.has(k) === false) return m.get(k) as V; return undefined; }",
+      "export function dropped<K, V>(m: Map<K, V>, k: K): V { if (!m.has(k)) throw new Error(\"missing\"); m.delete(k); return m.get(k) as V; }",
+      "export function other<K, V>(m: Map<K, V>, form: FormData, k: K): V { if (!m.has(k)) throw new Error(\"missing\"); form.delete(\"x\"); return m.get(k) as V; }",
+      "export function suffix<K, V>(cache: Map<K, V>, pagecache: Map<K, V>, k: K): V | undefined { if (cache.has(k)) { pagecache.delete(k); return cache.get(k) as V; } return undefined; }",
+      "export function item<K, V>(m: Map<K, V>, item: Set<K>, k: K): V { if (!m.has(k)) throw new Error(\"missing\"); item.delete(k); return m.get(k) as V; }",
+      "export function subscribe<K, H>(handlers: Map<K, H>, id: K): [H, () => void] { if (!handlers.has(id)) throw new Error(\"no handler\"); const off = () => { handlers.delete(id); }; return [handlers.get(id) as H, off]; }",
+      "export function said<K, V>(m: Map<K, V>, k: K, log: (s: string) => void): V | undefined { if (m.has(k)) { log(\"see m.delete(k) on expiry\"); return m.get(k) as V; } return undefined; }",
+      "export function noted<K, V>(m: Map<K, V>, k: K): V | undefined { if (m.has(k)) { /* m.delete(k) runs on expiry */ return m.get(k) as V; } return undefined; }",
+      "export function compared<T>(queue: T[], log: (s: string) => void): T | undefined { if (queue.length === 0) return undefined; if (queue.length === 1) log(\"last\"); return queue.shift() as T; }",
+      "export function each<K, V>(m: Map<K, V>, ks: K[], k: K): V | undefined { if (m.has(k)) { ks.forEach((x) => m.delete(x)); return m.get(k) as V; } return undefined; }",
+      "export function later<K, V>(m: Map<K, V>, k: K): V { if (!m.has(k)) throw new Error(\"missing\"); const off = () => m.delete(k); off(); return m.get(k) as V; }",
+      "export function cut<T>(queue: T[]): T | undefined { if (queue.length === 0) return undefined; queue.length = 0; return queue.shift() as T; }",
+      "export function voided<K, V>(m: Map<K, V>, k: K, drop: boolean): V { if (!m.has(k)) throw new Error(\"missing\"); if (drop) { void m.delete(k); } return m.get(k) as V; }",
+      "export function drain<T>(queue: T[], visit: (t: T) => T[]): number { let count = 0; while (queue.length > 0) { const item = queue.shift() as T; queue.push(...visit(item)); count += 1; } return count; }",
+      "export function chain<K, V>(next: Map<K, K>, start: K, value: Map<K, V>): V[] { const out: V[] = []; let at = start; while (next.has(at) && value.has(at)) { out.push(value.get(at) as V); at = next.get(at) as K; } return out; }",
+      "export function unwind<T>(stack: T[], visit: (t: T) => void): void { for (; stack.length > 0;) visit(stack.pop() as T); }",
+      "export function twice<T>(queue: T[]): T[] { const out: T[] = []; while (queue.length > 0) { queue.shift(); out.push(queue.shift() as T); } return out; }",
+      "export function stepped<T>(queue: T[]): T | undefined { let x: T | undefined; for (; queue.length > 0; x = queue.shift() as T) x = undefined; return x; }",
+      "export function done<T>(queue: T[]): T[] { const out: T[] = []; do { out.push(queue.shift() as T); } while (queue.length > 0); return out; }",
+    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false", "11 false", "12 false", "17 false", "18 false", "19 false", "20 false", "28 false", "29 false", "30 false", "31 false", "35 false", "36 false", "37 false"],
+      "a cast to a type parameter that may itself hold undefined passes after its collection's has or length checks the read, in the body of a while or for loop whose test does, after an if that leaves or fills the collection when it does not, and on a value that is no collection read; one in a callback whose check sits around it is told to copy the checked value into a const; an unchecked generic read, a has in a disjunction, a guard that may not leave, a has compared to false, a read after a delete and a concrete Map read after has still fail the lint; a delete of another collection whose name ends in this one's, one kept in a closure for later or named in a string or a comment, and a length only compared take nothing, while one in a callback run there, a closure called there, a length set or a delete in a branch still does, as does a take before the read in the loop's body, a read in a for loop's update or in a do-while's body");
     const injected = /SQL built by interpolation/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       "interface Tx { query(sql: string, values: unknown[]): Promise<unknown[]> }",
@@ -9157,19 +9485,29 @@ await win.close();
     const vibeRoot = scratch({
       "package.json": JSON.stringify({ name: "vibe-import-probe", type: "module" }),
       "apps/app/package.json": JSON.stringify({ name: "@probe/app", type: "module" }),
-      "apps/app/src/segments.vibe": 'export const SEGMENT_TABLE = "message_content_segments"\nexport let MOVING_TABLE = "moving"\n',
+      "apps/app/src/segments.vibe": 'export const SEGMENT_TABLE = "message_content_segments"\nexport let MOVING_TABLE = "moving"\nexport const FIXED_TABLE = "fixed" as const\n',
+      "apps/app/src/barrel.vibe": 'export {\n  type Row,\n  SEGMENT_TABLE as E_TABLE,\n  MOVING_TABLE as M_TABLE,\n} from "./segments.vibe"\n',
+      "apps/app/src/star.vibe": 'export * from "./barrel.vibe"\n',
     });
     const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig }] = await Promise.all([import("eslint"), import("@eslint/js"), import("typescript-eslint"), import("vibelang/eslint"), import("../packages/vibestack/src/eslint.ts")]);
     const vibeLint = new ESLint({ cwd: vibeRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: vibeRoot, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: ["apps/**"] }) as never });
     assert.deepEqual((await vibeLint.lintText([
-      'import { SEGMENT_TABLE, MOVING_TABLE } from "./segments.vibe"',
+      'import { SEGMENT_TABLE, MOVING_TABLE, FIXED_TABLE } from "./segments.vibe"',
+      'import * as Segments from "./segments.vibe"',
+      'import { E_TABLE, M_TABLE } from "./barrel.vibe"',
+      'import * as Star from "./star.vibe"',
       'import { DatabaseSync } from "node:sqlite"',
       "export function prune(db: DatabaseSync, ids: string) {",
       "  db.prepare(`DELETE FROM memories WHERE id IN (SELECT value FROM json_each(?1)) OR (scope = '${SEGMENT_TABLE}')`).run(ids)",
       "  db.prepare(`DELETE FROM memories WHERE scope = '${MOVING_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${Segments.SEGMENT_TABLE}' OR scope = '${FIXED_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${Segments.MOVING_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${E_TABLE}' OR scope = '${Star.E_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${M_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${Star.M_TABLE}'`).run()",
       "}",
-    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [5],
-      "a string constant a VibeLang module exports passes where it is spliced, and one it exports with let does not");
+    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [8, 10, 12, 13],
+      "a string constant a VibeLang module exports, as const or not, passes where it is spliced by name or through a namespace import, also when a barrel re-exports it under another name or with export *, and one it exports with let does not");
     const posted = /postMessage to "\*"/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       "declare const frame: Window; declare const origin: string | undefined;",
@@ -9212,21 +9550,45 @@ await win.close();
       "package.json": JSON.stringify({ name: "secret-json-probe", type: "module" }),
       "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, target: "es2023", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["gen/*.ts", "src/*.ts"] }),
       "gen/_machine.ts": read("packages/vibestack/src/machine.ts"),
-      "gen/auth.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretToken = Secret<"auth.SecretToken", string>;\nexport interface Session { token: SecretToken; user: string }\n',
+      "gen/auth.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretToken = Secret<"auth.SecretToken", string>;\nexport interface Session { token: SecretToken; user: string }\nexport interface Holder { user: string; auth: SecretToken }\nexport interface Vault { user: string; tokens: Record<string, SecretToken> }\n',
       "src/json.ts": [
-        'import type { SecretToken, Session } from "../gen/auth.ts";',
+        'import type { SecretToken, Session, Vault } from "../gen/auth.ts";',
         "declare const log: { error(s: string): void };",
         "export const a = (token: SecretToken) => { console.log(JSON.stringify({ token })); };",
         "export const b = (session: Session) => { log.error(`session ${JSON.stringify(session)}`); };",
         "export const c = (token: SecretToken) => { throw new Error(JSON.stringify([token])); };",
         "export const d = (session: Session) => JSON.stringify(session);",
         'export const e = (session: Session) => fetch("/v1", { body: JSON.stringify(session) });',
+        'export const f = (session: Session) => { log.error(`session ${JSON.stringify(session, ["user"])}`); };',
+        'export const g = (session: Session) => { log.error(`session ${JSON.stringify(session, ["user", "token"])}`); };',
+        'export const h = (session: Session) => { log.error(`session ${JSON.stringify(session, (_key, value: unknown) => value)}`); };',
+        'const userOnly = ["user"] as const; const loose = ["user"]; const both = ["user", "token"] as const;',
+        "export const i = (session: Session) => { log.error(`session ${JSON.stringify(session, userOnly)}`); };",
+        "export const j = (session: Session) => { log.error(`session ${JSON.stringify(session, [...userOnly])}`); };",
+        "export const k = (session: Session) => { log.error(`session ${JSON.stringify(session, loose)}`); };",
+        "export const l = (session: Session) => { log.error(`session ${JSON.stringify(session, both)}`); };",
+        'export const m = (vault: Vault) => { log.error(`vault ${JSON.stringify(vault.tokens, ["github"])}`); };',
+        'export const n = (vault: Vault) => { log.error(`vault ${JSON.stringify(vault, ["user", "tokens", "github"])}`); };',
+        'export const o = (vault: Vault) => { log.error(`vault ${JSON.stringify(vault, ["user"])}`); };',
+        "",
+      ].join("\n"),
+      "src/json.vibe": [
+        'import type { Holder, Session } from "../gen/auth.ts"',
+        "declare const log: { error(s: string): void }",
+        'export const d = (h: Holder) => { log.error(`h ${JSON.stringify(h, ["user", "auth"])}`) }',
+        'export const e = (h: Holder) => { log.error(`h ${JSON.stringify(h, ["user"])}`) }',
+        'const userOnly = ["user"] as const',
+        "export const f = (s: Session) => { log.error(`s ${JSON.stringify(s, userOnly)}`) }",
+        'export const g = (hs: Holder[]) => { log.error(`hs ${JSON.stringify(hs, ["auth"])}`) }',
         "",
       ].join("\n"),
     });
     const secretLint = new ESLint({ cwd: secrets, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: secrets, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
     const [json] = await secretLint.lintFiles([path.join(secrets, "src/json.ts")]);
-    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error; kept as state or sent as a body it is the shell's");
+    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5, 9, 10, 14, 15, 16, 17], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error, unless a list of keys leaves it out, written inline, held as const or spread from one, and keeps no key a record of secrets answers to; kept as state or sent as a body it is the shell's");
+    const untypedSecrets = new ESLint({ cwd: secrets, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: secrets, plugins: { js, tseslint, vibelang }, untyped: ["**/*.vibe"], own: [] }) as never });
+    const [vibeJson] = await untypedSecrets.lintFiles([path.join(secrets, "src/json.vibe")]);
+    assert.deepEqual(vibeJson!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 7], "without types, a list of keys that keeps a field the generated module declares secret, of a value or of the items of a list, speaks the secret whatever the field is named; one that leaves it out, inline or held as const, does not");
     const defaults = /No default for/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       'import { Config, Redacted } from "effect";',
@@ -9399,6 +9761,9 @@ await win.close();
     }
     const pinned = new ESLint({ cwd: presetRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: presetRoot, plugins: { js, tseslint, vibelang }, extra: [{ rules: { "code/comments": ["error", { left: { "apps/app/src/pinned.vibe": 3 } }] } }] }) as never });
     assert.deepEqual((await pinned.lintText("// a\n// b\nexport const ok = 1", { filePath: path.join(presetRoot, "apps/app/src/pinned.vibe") }))[0]!.messages.map((m) => `${m.line} ${m.ruleId}`), ["1 code/comments", "2 code/comments"], "extra cannot raise a ratchet the preset keeps");
+    const reopened = new ESLint({ cwd: presetRoot, overrideConfigFile: true, overrideConfig: [...vibestackConfig({ root: presetRoot, plugins: { js, tseslint, vibelang } }), { files: ["apps/**"], rules: { "code/comments": ["error", { jsdoc: true, left: { "apps/app/src/reopened.vibe": 9 } }], "code/effects": ["error", { left: { "apps/app/src/reopened.vibe": 2 } }] } }] as never });
+    assert.deepEqual((await reopened.lintText("/** Explains the answer. */\nexport const ok = 1", { filePath: path.join(presetRoot, "apps/app/src/reopened.vibe") }))[0]!.messages.filter((m) => m.ruleId?.startsWith("code/")).map((m) => `${m.ruleId} ${m.message.split(" ").slice(1, 4).join(" ")}`).sort(),
+      ["code/comments code comments: only", "code/comments takes its options", "code/effects takes its options"], "a config entry after vibestackConfig cannot turn on JSDoc or set the ratchets of code/comments and code/effects");
     assert.deepEqual((await found("template/apps/app/src/link.ts", [
       `const { "setTimeout": later } = globalThis;`,
       "const { [`setInterval`]: every } = window;",

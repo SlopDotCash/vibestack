@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { baseCheckWorkflow, json, writeFiles } from "./shared.ts";
+import { TS_ESLINT_CONFIG_JS, baseCheckWorkflow, json, writeFiles } from "./shared.ts";
 
 const EVERYTHING_DEV_RELEASE = "2.0.0-rc.48";
 
@@ -167,8 +167,7 @@ export type ContractType = typeof contract;
 }
 
 function buildApiIndex(): string {
-  return `import { ORPCError } from "@orpc/server";
-import { PGlite } from "@electric-sql/pglite";
+  return `import { PGlite } from "@electric-sql/pglite";
 import { Effect, Layer } from "effect";
 import { createPlugin } from "every-plugin";
 import { z } from "zod";
@@ -699,104 +698,25 @@ function CounterPage() {
 `;
 }
 
-export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
-  const area = "counter";
+function buildNodeTsconfig(include: readonly string[]): string {
+  return json({
+    compilerOptions: {
+      target: "ESNext",
+      module: "ESNext",
+      moduleResolution: "bundler",
+      allowImportingTsExtensions: true,
+      verbatimModuleSyntax: true,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: ["node"],
+    },
+    include,
+  });
+}
 
-  writeFiles(plan.targetDir, {
-    ".gitignore": `node_modules/
-dist/
-**/gen/
-.bos/
-.env
-.spec-cache/
-.studio/
-.cache/
-.DS_Store
-`,
-    ".github/workflows/check.yml": baseCheckWorkflow({
-      node: true,
-      ignoreScripts: true,
-      extraSpecCachePaths: ["api/.spec-cache"],
-    }),
-    ".env": `BETTER_AUTH_SECRET=dev-only-replace-before-deploy
-API_DATABASE_URL=
-AUTH_DATABASE_URL=
-COUNTER_DATABASE_URL=
-`,
-    ".env.example": `BETTER_AUTH_SECRET=
-API_DATABASE_URL=
-AUTH_DATABASE_URL=
-COUNTER_DATABASE_URL=
-`,
-    "package.json": json({
-      name: plan.projectName,
-      version: "0.1.0",
-      private: true,
-      type: "module",
-      packageManager: "pnpm@12.16.1",
-      scripts: {
-        dev: "spec gen && bos dev",
-        build: "spec gen && bos build",
-        deploy: "spec gen && bos deploy",
-        publish: "bos publish",
-        check: "spec check",
-        gen: "spec gen",
-        "types:gen": "bos types gen",
-        accept: "spec accept",
-        new: "spec new",
-        studio: "spec studio --open",
-        typecheck:
-          "spec gen && bos build --dry-run && tsc --noEmit && pnpm --dir api run typecheck && pnpm --dir ui run typecheck",
-        postinstall: "vibestack link",
-      },
-      dependencies: {
-        "@opentelemetry/api": "catalog:",
-        "every-plugin": "catalog:",
-        "everything-dev": "catalog:",
-        vibestack: plan.vibestackVersion,
-      },
-      devDependencies: {
-        "@types/node": "catalog:",
-        typescript: "catalog:",
-      },
-    }),
-    "pnpm-workspace.yaml": EVERYTHING_DEV_CATALOG,
-    "tsconfig.json": json({
-      compilerOptions: {
-        target: "ESNext",
-        module: "ESNext",
-        moduleResolution: "bundler",
-        allowImportingTsExtensions: true,
-        verbatimModuleSyntax: true,
-        strict: true,
-        noEmit: true,
-        skipLibCheck: true,
-        types: ["node"],
-      },
-      include: ["bos.app.ts"],
-    }),
-    "bos.app.ts": buildBosApp(plan.projectName),
-    "vibestack.json": json({
-      mode: "typescript",
-      stages: { types: "tsc", tests: "vitest", explore: "skip" },
-      spec: {
-        owners: {
-          [area]: {
-            dir: "api",
-            lang: "ts",
-            runtime: "effect",
-            faces: { effect: true, react: false },
-          },
-        },
-      },
-    }),
-    "spec/index.md": `# Counter service
-
-A count that a client moves through the app's typed API. Counts are whole
-numbers, one counter per ${plan.projectName}. The stories and rules live in
-[counter](counter/index.md).
-`,
-    [`spec/${area}/index.md`]: buildCounterSpec(plan.projectName),
+function buildApiFiles(area: string): Record<string, string> {
+  return {
     "api/package.json": json({
       name: "api",
       version: "0.1.0",
@@ -832,25 +752,17 @@ numbers, one counter per ${plan.projectName}. The stories and rules live in
         vitest: "catalog:",
       },
     }),
-    "api/tsconfig.json": json({
-      compilerOptions: {
-        target: "ESNext",
-        module: "ESNext",
-        moduleResolution: "bundler",
-        allowImportingTsExtensions: true,
-        verbatimModuleSyntax: true,
-        strict: true,
-        noEmit: true,
-        skipLibCheck: true,
-        types: ["node"],
-      },
-      include: ["src", "test", "gen"],
-    }),
+    "api/tsconfig.json": buildNodeTsconfig(["src", "test", "gen"]),
     "api/src/contract.ts": buildApiContract(),
     "api/src/index.ts": buildApiIndex(),
     "api/src/service.ts": buildApiService(),
     "api/test/app.test.ts": buildApiTest(area),
     [`api/test/drivers/${area}.ts`]: buildDriver(),
+  };
+}
+
+function buildUiFiles(): Record<string, string> {
+  return {
     "ui/package.json": json({
       name: "ui",
       version: "0.1.0",
@@ -941,7 +853,11 @@ numbers, one counter per ${plan.projectName}. The stories and rules live in
     "ui/src/routes/__root.tsx": buildUiRootRoute(),
     "ui/src/routes/_public.tsx": buildUiPublicLayout(),
     "ui/src/routes/_public/counter.tsx": buildUiCounterRoute(),
-    "README.md": `# ${plan.projectName}
+  };
+}
+
+function buildReadme(projectName: string): string {
+  return `# ${projectName}
 
 An everything.dev app whose business core is a vibestack spec: stories and
 rules in \`spec/counter/index.md\`, a generated, simulated and proved machine
@@ -980,6 +896,107 @@ through \`parseState\`, which refuses invariant-breaking state.
 
 Set \`account\`, \`domain\` and \`extends\` in \`bos.app.ts\` to your own runtime
 before publishing. Dev secrets live in \`.env\`.
+`;
+}
+
+export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
+  const area = "counter";
+
+  writeFiles(plan.targetDir, {
+    ".gitignore": `node_modules/
+dist/
+**/gen/
+.bos/
+.env
+.env.*
+!.env.example
+.spec-cache/
+.studio/
+.cache/
+.DS_Store
 `,
+    ".nvmrc": "26.13.0\n",
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: true,
+      ignoreScripts: true,
+      extraSpecCachePaths: ["api/.spec-cache"],
+    }),
+    ".env": `BETTER_AUTH_SECRET=dev-only-replace-before-deploy
+API_DATABASE_URL=
+AUTH_DATABASE_URL=
+COUNTER_DATABASE_URL=
+`,
+    ".env.example": `BETTER_AUTH_SECRET=
+API_DATABASE_URL=
+AUTH_DATABASE_URL=
+COUNTER_DATABASE_URL=
+`,
+    "package.json": json({
+      name: plan.projectName,
+      version: "0.1.0",
+      private: true,
+      type: "module",
+      packageManager: "pnpm@12.16.1",
+      scripts: {
+        dev: "spec gen && bos dev",
+        build: "spec gen && bos build",
+        deploy: "spec gen && bos deploy",
+        publish: "bos publish",
+        check: "spec check",
+        gen: "spec gen",
+        "types:gen": "bos types gen",
+        accept: "spec accept",
+        new: "spec new",
+        studio: "spec studio --open",
+        lint: "eslint .",
+        typecheck:
+          "spec gen && bos build --dry-run && tsc --noEmit && pnpm --dir api run typecheck && pnpm --dir ui run typecheck",
+        postinstall: "vibestack link",
+      },
+      dependencies: {
+        "@opentelemetry/api": "catalog:",
+        "every-plugin": "catalog:",
+        "everything-dev": "catalog:",
+        vibestack: plan.vibestackVersion,
+      },
+      devDependencies: {
+        "@eslint/js": "^10.0.1",
+        "@types/node": "catalog:",
+        eslint: "^10.14.0",
+        typescript: "catalog:",
+        "typescript-eslint": "^8.72.2",
+      },
+    }),
+    "pnpm-workspace.yaml": EVERYTHING_DEV_CATALOG,
+    "eslint.config.js": TS_ESLINT_CONFIG_JS.replace(
+      "plugins: { js, tseslint },",
+      'plugins: { js, tseslint },\n  own: ["api/**", "ui/**"],',
+    ),
+    "tsconfig.json": buildNodeTsconfig(["bos.app.ts"]),
+    "bos.app.ts": buildBosApp(plan.projectName),
+    "vibestack.json": json({
+      mode: "typescript",
+      stages: { types: "tsc", tests: "vitest", explore: "skip" },
+      spec: {
+        owners: {
+          [area]: {
+            dir: "api",
+            lang: "ts",
+            runtime: "effect",
+            faces: { effect: true, react: false },
+          },
+        },
+      },
+    }),
+    "spec/index.md": `# Counter service
+
+A count that a client moves through the app's typed API. Counts are whole
+numbers, one counter per ${plan.projectName}. The stories and rules live in
+[counter](counter/index.md).
+`,
+    [`spec/${area}/index.md`]: buildCounterSpec(plan.projectName),
+    ...buildApiFiles(area),
+    ...buildUiFiles(),
+    "README.md": buildReadme(plan.projectName),
   });
 }

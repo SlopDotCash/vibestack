@@ -2535,8 +2535,9 @@ export async function main(argv = process.argv.slice(2)) {
       const done = initProject(targetRoot, initOpts);
       console.log(done.length ? `added: ${done.join(", ")}` : "nothing to add: everything is already there");
     } else if (command === "link" && takes([])) {
-      const linked = linkAgents(root, (message) => console.warn(`note: ${message}`));
-      console.log(linked.length ? `linked: ${linked.join(", ")}` : "links are already up to date");
+      let noted = false;
+      const linked = linkAgents(root, (message) => { noted = true; console.warn(`note: ${message}`); });
+      console.log(linked.length ? `linked: ${linked.join(", ")}` : noted ? "no links changed: see the notes above for those left alone" : "links are already up to date");
     } else if (command === "upgrade") {
       const upgradeOpts = parseUpgradeArgs(args);
       const summary = await upgradeProject(root, upgradeOpts);

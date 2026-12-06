@@ -92,6 +92,15 @@ function pointsTo(destination: string, source: string): boolean {
 
 const realPath = (file: string) => { try { return fs.realpathSync(file); } catch { return undefined; } };
 
+/** A Markdown text without the lines that mark Vibestack's block, its line endings made one and its ends trimmed: a copy that only one of two files marked is the same text. */
+export const withoutMarkers = (text: string) => text.replace(/\r\n/g, "\n").split("\n").filter((line) => !/^<!-- vibestack:(?:start|end) -->$/.test(line.trim())).join("\n").trim();
+
+/** Vibestack's marked block in a Markdown text, with the blank lines after it. */
+const MARKED_BLOCK = /<!-- vibestack:start -->[\s\S]*?<!-- vibestack:end -->(?:\r?\n)*/;
+
+/** Whether a CLAUDE.md holds Vibestack's marked block, as one that copied AGENTS.md before AGENTS.md changed does. */
+export const holdsMarkedBlock = (text: string | undefined) => text !== undefined && MARKED_BLOCK.test(text);
+
 /**
  * How the project's CLAUDE.md brings Claude Code the AGENTS.md beside it: it is absent, it reads it (a link to it, the file
  * AGENTS.md links to, a copy of it, or a file that imports it), it is the project's own and does not, or it links elsewhere.
@@ -102,12 +111,25 @@ export function claudeMdReads(project: string): "absent" | "reads" | "own" | "el
   const entry = fs.lstatSync(claude, { throwIfNoEntry: false });
   if (!entry) return "absent";
   const text = readText(claude);
-  if (pointsTo(claude, agents) || (realPath(claude) !== undefined && realPath(claude) === realPath(agents)) || (text !== undefined && text === readText(agents))) return "reads";
+  const agentsText = readText(agents);
+  if (pointsTo(claude, agents) || (realPath(claude) !== undefined && realPath(claude) === realPath(agents)) || (text !== undefined && agentsText !== undefined && withoutMarkers(text) === withoutMarkers(agentsText))) return "reads";
   if (entry.isSymbolicLink()) {
     const target = realPath(claude);
     return text !== undefined && target !== undefined && importsAgentsMd(text, [path.dirname(target), project], agents) ? "reads" : "elsewhere";
   }
   return text !== undefined && importsAgentsMd(text, [project], agents) ? "reads" : "own";
+}
+
+/**
+ * Whether the project's CLAUDE.md is a file of its own that imports AGENTS.md but still holds an older copy of Vibestack's
+ * marked block, as init wrote one that copied AGENTS.md, so Claude Code reads both; a copy of AGENTS.md is upgrade's.
+ */
+export function claudeMdImportsOldBlock(project: string): boolean {
+  const claude = path.join(project, "CLAUDE.md");
+  const text = fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() ? readText(claude) : undefined;
+  const agentsText = readText(path.join(project, "AGENTS.md"));
+  return holdsMarkedBlock(text) && agentsText !== undefined && realPath(claude) !== realPath(path.join(project, "AGENTS.md"))
+    && withoutMarkers(text!) !== withoutMarkers(agentsText) && claudeMdReads(project) === "reads";
 }
 
 /** The import line that brings AGENTS.md into the file the project's CLAUDE.md links to, written from that file's directory. */
@@ -180,7 +202,7 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
         ensureLink(settingsPath, own, "file", missing.length ? `Preserved ${own}, so ${missing.join(" and ")}: merge them into it, or replace it with a link to .agents/claude-settings.json.` : "");
       }
     }
-    if (!claudeSettingsGenerated(project) && !optedOut(project)) linked.push(...editAgentHooks(project, warn, false, ["claude"]));
+    if (!claudeSettingsGenerated(project) && !optedOut(project)) linked.push(...editAgentHooks(project, warn, false, ["claude"], CLAUDE_LOCAL_SETTINGS));
   }
 
   const agentsFile = path.join(project, "AGENTS.md");
@@ -345,20 +367,39 @@ function claudeHookFile(project: string): string {
   return own && !ownClaudeSettingsHold(project).hooks ? CLAUDE_LOCAL_SETTINGS : AGENT_HOOKS.claude.file;
 }
 
-/** Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the link carries them, and every file does with `remove`. */
+/** The directory an agent's directory is a link to, or a file at its place: what `link` leaves alone and writes nothing through, since other projects may share it. */
+export function agentDirectoryNotOwn(project: string, agent: string): string | undefined {
+  const directory = path.join(project, agent);
+  const entry = fs.lstatSync(directory, { throwIfNoEntry: false });
+  if (!entry || entry.isDirectory()) return undefined;
+  return entry.isSymbolicLink() ? realPath(directory) ?? path.resolve(project, fs.readlinkSync(directory)) : directory;
+}
+
+/** The directory .claude is a link to, or a file at its place. */
+export const claudeNotDirectory = (project: string) => agentDirectoryNotOwn(project, ".claude");
+
+/**
+ * Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the
+ * link carries them, and every file does with `remove`; none in an agent's directory that is not the project's own.
+ */
 function hookFiles(project: string, remove: boolean, hosts: readonly AgentHost[]): [AgentHost, string, boolean][] {
   return hosts.flatMap((host): [AgentHost, string, boolean][] => {
     if (host !== "claude") return [[host, AGENT_HOOKS[host].file, remove]];
-    if (remove) return [[host, AGENT_HOOKS.claude.file, true], [host, CLAUDE_LOCAL_SETTINGS, true]];
-    const file = claudeHookFile(project);
-    return file === CLAUDE_LOCAL_SETTINGS ? [[host, file, false]] : [[host, file, false], [host, CLAUDE_LOCAL_SETTINGS, true]];
+    return remove ? [[host, AGENT_HOOKS.claude.file, true], [host, CLAUDE_LOCAL_SETTINGS, true]]
+      : claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS ? [[host, CLAUDE_LOCAL_SETTINGS, false]] : [[host, AGENT_HOOKS.claude.file, false], [host, CLAUDE_LOCAL_SETTINGS, true]];
+  }).filter(([, file]) => {
+    const agent = file.split("/")[0]!;
+    return !GENERATED_AGENT_DIRECTORIES.includes(agent) || agentDirectoryNotOwn(project, agent) === undefined;
   });
 }
 
-/** Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook file, or with `remove` take them out; the files changed. */
-function editAgentHooks(project: string, warn: (message: string) => void, remove: boolean, hosts: readonly AgentHost[] = AGENT_HOSTS): string[] {
+/**
+ * Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook
+ * file, or with `remove` take them out, in `only` that file when it is given; the files changed.
+ */
+function editAgentHooks(project: string, warn: (message: string) => void, remove: boolean, hosts: readonly AgentHost[] = AGENT_HOSTS, only?: string): string[] {
   const changed: string[] = [];
-  for (const [host, file, take] of hookFiles(project, remove, hosts)) {
+  for (const [host, file, take] of hookFiles(project, remove, hosts).filter(([, file]) => only === undefined || file === only)) {
     const { group, event, entry } = AGENT_HOOKS[host];
     const where = path.join(project, file);
     const text = readText(where);
@@ -708,14 +749,18 @@ export function setupProjectAgents(project: string, warn: (message: string) => v
   const entry = fs.lstatSync(claude, { throwIfNoEntry: false });
   const own = entry?.isFile() ? fs.readFileSync(claude, "utf8") : undefined;
   if (fs.existsSync(path.join(project, "AGENTS.md")) && realPath(claude) !== realPath(path.join(project, "AGENTS.md"))) {
-    if (own?.trim() === "" || own?.trim() === "@AGENTS.md") {
+    if (own !== undefined && claudeMdImportsOldBlock(project) && own.replace(MARKED_BLOCK, "").trim() !== "@AGENTS.md") {
+      fs.writeFileSync(claude, own.replace(MARKED_BLOCK, ""));
+      added.push("CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)");
+    } else if (own?.trim() === "" || own?.trim() === "@AGENTS.md" || (own !== undefined && claudeMdImportsOldBlock(project))) {
       fs.unlinkSync(claude);
       fs.symlinkSync("AGENTS.md", claude, "file");
       added.push("CLAUDE.md (symlink to AGENTS.md)");
     } else if (own !== undefined && claudeMdReads(project) === "own") {
       const eol = own.includes("\r\n") ? "\r\n" : "\n";
-      fs.writeFileSync(claude, `${own.trimEnd()}${eol}${eol}@AGENTS.md${eol}`);
-      added.push("CLAUDE.md (imports AGENTS.md)");
+      const kept = own.replace(MARKED_BLOCK, "").trimEnd();
+      fs.writeFileSync(claude, `${kept}${kept ? eol + eol : ""}@AGENTS.md${eol}`);
+      added.push(holdsMarkedBlock(own) ? "CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)" : "CLAUDE.md (imports AGENTS.md)");
     }
   }
 
