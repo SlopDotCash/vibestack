@@ -1,599 +1,1002 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { BASE_TSCONFIG, DEFAULT_GITIGNORE, TS_ESLINT_CONFIG_JS, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
+import { TS_ESLINT_CONFIG_JS, baseCheckWorkflow, json, writeFiles } from "./shared.ts";
 
-const EVERYTHING_DEV_PINS = {
-  orpcContract: "^1.12.0",
-  effect: "4.1.1",
-  effectVitest: "4.1.1",
-  react: "^19.3.1",
-  typesReact: "^19.3.0",
-  typescript: "^6.0.3",
-  vitest: "5.1.0",
-} as const;
+const EVERYTHING_DEV_RELEASE = "2.0.0-rc.48";
 
-function toSpecArea(projectName: string): string {
-  const camel = toIdent(projectName).replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
-  return /^[a-z][A-Za-z0-9]*$/.test(camel) ? camel : "plugin";
-}
+const EVERYTHING_DEV_CATALOG = `packages:
+  - api
+  - ui
 
-function buildPluginSpec(projectName: string, area: string): string {
-  return `# ${projectName}
+nodeLinker: hoisted
+linkWorkspacePackages: true
 
-Verified \`everything.dev\` plugin state machine, oRPC contract procedures, and UI mount routes.
+overrides:
+  react: 19.3.1
+  react-dom: 19.3.1
+  "@tanstack/react-router": 1.170.46
 
-## Story: Manage plugin counter
+catalog:
+  "@better-auth/api-key": 1.7.28
+  "@better-auth/core": 1.7.28
+  "@better-auth/passkey": 1.7.28
+  "@electric-sql/pglite": ^0.4.5
+  "@effect/vitest": 4.1.1
+  "@lingui/core": 5.9.0
+  "@lingui/message-utils": 5.9.0
+  "@lingui/react": 5.9.0
+  "@module-federation/enhanced": 2.9.5
+  "@module-federation/node": 2.7.55
+  "@module-federation/rsbuild-plugin": 2.9.5
+  "@module-federation/runtime": 2.9.5
+  "@module-federation/runtime-core": 2.9.5
+  "@module-federation/runtime-tools": 2.9.5
+  "@opentelemetry/api": ^1.9.0
+  "@orpc/client": 2.0.0-beta.45
+  "@orpc/contract": 2.0.0-beta.45
+  "@orpc/openapi": 2.0.0-beta.45
+  "@orpc/server": 2.0.0-beta.45
+  "@orpc/tanstack-query": 2.0.0-beta.45
+  "@rsbuild/core": 2.2.8
+  "@rsbuild/plugin-react": 2.1.0
+  "@rspack/cli": 2.2.6
+  "@rspack/core": 2.2.8
+  "@simplewebauthn/browser": ^13.3.0
+  "@tanstack/devtools-event-client": ^0.5.1
+  "@tanstack/react-query": 5.104.5
+  "@tanstack/react-router": 1.170.46
+  "@tanstack/router-plugin": 1.168.48
+  "@types/node": ^25.0.3
+  "@types/react": ^19.3.0
+  "@types/react-dom": ^19.3.0
+  better-auth: 1.7.28
+  better-near-auth: ^2.0.0-rc.10
+  effect: 4.1.4
+  every-plugin: 3.0.0-rc.20
+  everything-dev: ${EVERYTHING_DEV_RELEASE}
+  react: 19.3.1
+  react-dom: 19.3.1
+  sonner: 2.0.8
+  typescript: 7.0.2
+  vitest: ^4.1.8
+  zod: 4.6.7
+`;
 
-> As an authenticated organization member, I want to increment the plugin counter, and as an org admin, I want to reset it, while public readers can inspect the current value.
+function buildCounterSpec(projectName: string): string {
+  return `# Counter service
 
-### A plugin holds its counter value and admits callers by role
+A count that a client moves through the app's typed API. Counts are whole
+numbers, one counter per ${projectName}.
+
+## Story: Manage the counter
+
+> As a user, I want to move a single counter one bounded step at a time so a
+> total only changes when the rules allow it.
+
+### Counter
+
+A counter holds a **count**. Every event arrives through the API; the
+service applies it only when the rules allow.
 
 \`\`\`quint
-import plugin.* from "../everything/plugin"
+pure val maxCount = 10
 
-type Role = Anonymous | Member | Admin
-type State = { value: int }
-
-pure val initial: State = { value: 0 }
-pure val amountValues = Set(1, 2)
+type Counter = { count: int }
 \`\`\`
 
-### Members and admins can increment by a positive amount, and only admins can reset
+### A counter starts at zero and moves one step at a time
+
+The service starts fresh at zero. Increment, decrement and reset each move
+the count by one step; nothing else changes it.
 
 \`\`\`quint
-pure def canIncrement(s: State, amount: int, by: Role): bool =
-  amount > 0 and (by == Member or by == Admin)
+pure val initial: Counter = { count: 0 }
 
-pure def increment(s: State, amount: int, by: Role): State =
-  { value: s.value + amount }
-
-pure def canReset(s: State, by: Role): bool =
-  s.value > 0 and by == Admin
-
-pure def reset(s: State, by: Role): State =
-  { value: 0 }
+pure def increment(c: Counter): Counter = { count: c.count + 1 }
+pure def decrement(c: Counter): Counter = { count: c.count - 1 }
+pure def reset(c: Counter): Counter = { count: 0 }
 \`\`\`
 
-### The counter is never negative
+### Only a counter below its maximum can be incremented, only a positive one decremented, and only a nonzero one reset
 
 \`\`\`quint
-pure def alwaysNonNegative(s: State): bool = s.value >= 0
+pure def canIncrement(c: Counter): bool = c.count < maxCount
+pure def canDecrement(c: Counter): bool = c.count > 0
+pure def canReset(c: Counter): bool = c.count > 0
 \`\`\`
 
-### The counter can reach two
+### A count stays between zero and its maximum
 
 \`\`\`quint
-pure def sometimesReachedTwo(s: State): bool = s.value >= 2
-\`\`\`
-
-### oRPC procedures and UI mount routes
-
-\`\`\`quint
-pure val getEndpoint: EveryEndpoint = {
-  procedure: "${area}.get",
-  does: "",
-  auth: Public,
-  machine: reflected,
-}
-
-pure val incrementEndpoint: EveryEndpoint = {
-  procedure: "${area}.increment",
-  does: "increment",
-  auth: Role("Member"),
-  machine: reflected,
-}
-
-pure val resetEndpoint: EveryEndpoint = {
-  procedure: "${area}.reset",
-  does: "reset",
-  auth: OrgRole("Admin"),
-  machine: reflected,
-}
-
-pure val rootMount: EveryMount = {
-  route: "/${projectName}",
-  plugin: "${projectName}",
-  auth: Authenticated,
-  machine: reflected,
-}
+pure def inRange(c: Counter): bool = c.count >= 0 and c.count <= maxCount
 \`\`\`
 `;
 }
 
-function buildAuthTs(area: string): string {
-  return `// spec/${area}/index.md, "A plugin holds its counter value and admits callers by role"
-import { authenticated, type Sender } from "../gen/_machine.ts";
-import type { Role } from "../gen/${area}.effect.ts";
+function buildBosApp(projectName: string): string {
+  return `import { App, API, UI } from "everything-dev/descriptor";
 
-export interface BetterAuthSession {
-  readonly user: {
-    readonly id: string;
-    readonly role?: string | null;
-  };
-  readonly activeOrganizationRole?: string | null;
-}
-
-export interface PluginAuthContext {
-  readonly session: BetterAuthSession | null;
-}
-
-export function resolveSender(context: PluginAuthContext): Sender<Role> {
-  const session = context.session;
-  if (!session) {
-    return authenticated("Anonymous");
-  }
-  const role = session.activeOrganizationRole ?? session.user.role;
-  if (role === "admin" || role === "owner") {
-    return authenticated("Admin");
-  }
-  return authenticated("Member");
-}
-
-export function requireMember(context: PluginAuthContext): Sender<"Member" | "Admin"> {
-  const session = context.session;
-  if (!session) {
-    throw new Error("Unauthorized: verified Better Auth session required.");
-  }
-  const role = session.activeOrganizationRole ?? session.user.role;
-  return role === "admin" || role === "owner" ? authenticated("Admin") : authenticated("Member");
-}
-
-export function requireAdmin(context: PluginAuthContext): Sender<"Admin"> {
-  const session = context.session;
-  if (!session) {
-    throw new Error("Unauthorized: verified Better Auth session required.");
-  }
-  const role = session.activeOrganizationRole ?? session.user.role;
-  if (role !== "admin" && role !== "owner") {
-    throw new Error("Forbidden: Admin organization role required.");
-  }
-  return authenticated("Admin");
-}
+/**
+ * The authored app descriptor. \`bos\` canonicalizes it to JSON; dev-only
+ * overrides live in bos.dev.ts. Set account/domain/extends to your own
+ * runtime before publishing.
+ */
+export default App({
+  name: ${JSON.stringify(projectName)},
+  account: "dev.everything.near",
+  domain: ${JSON.stringify(projectName)},
+  extends: "bos://dev.everything.near/everything.dev",
+  release: ${JSON.stringify(EVERYTHING_DEV_RELEASE)},
+  api: API({
+    path: "api",
+    secrets: ["COUNTER_DATABASE_URL"],
+  }),
+  ui: UI({ path: "ui" }),
+});
 `;
 }
 
-function buildPluginTs(projectName: string, area: string): string {
-  return `// spec/${area}/index.md, "Story: Manage plugin counter"
+function buildApiContract(): string {
+  return `import "@orpc/openapi/extensions/route";
 import { oc } from "@orpc/contract";
-import { Data, Effect, Layer } from "effect";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
-import {
-  Machine,
-  NotAState,
-  StandardJsonSchemas,
-  StandardSchemas,
-  decodeState,
-  initial,
-  machineOver,
-  type State,
-} from "../gen/${area}.effect.ts";
-import { bindEveryEndpoints, EVERY_ENDPOINTS, EVERY_MOUNTS } from "../gen/${area}.kinds.ts";
-import { requireAdmin, requireMember, type PluginAuthContext } from "./auth.ts";
+import { BAD_REQUEST } from "every-plugin/errors";
+import { z } from "zod";
 
-export class StorageCorruptionError extends Data.TaggedError("StorageCorruptionError")<{
-  readonly key: string;
-  readonly cause: NotAState;
-}> {}
+const Count = z.object({ count: z.number().int() });
 
-export interface PluginStateStore {
-  readonly readRaw: (key: string) => Effect.Effect<string | undefined>;
-  readonly writeRaw: (key: string, serialized: string) => Effect.Effect<void>;
-}
+export const contract = oc.router({
+  status: oc.route({ method: "GET", path: "/counter" }).output(Count),
 
-export const procedures = bindEveryEndpoints({
-  "${area}.get": oc.output(StandardSchemas.State),
-  "${area}.increment": oc.input(StandardSchemas.Event).output(StandardSchemas.State),
-  "${area}.reset": oc.output(StandardSchemas.State),
+  increment: oc
+    .route({ method: "POST", path: "/counter/increment" })
+    .output(Count)
+    .errors({ BAD_REQUEST }),
+
+  decrement: oc
+    .route({ method: "POST", path: "/counter/decrement" })
+    .output(Count)
+    .errors({ BAD_REQUEST }),
+
+  reset: oc
+    .route({ method: "POST", path: "/counter/reset" })
+    .output(Count)
+    .errors({ BAD_REQUEST }),
 });
 
-export const contract = {
-  get: procedures["${area}.get"],
-  increment: procedures["${area}.increment"],
-  reset: procedures["${area}.reset"],
-} as const;
-
-export { EVERY_ENDPOINTS, EVERY_MOUNTS };
-export const openApiSchemas = StandardJsonSchemas;
-
-export function makeSerializedMachineLayer(
-  key: string,
-  store: PluginStateStore,
-): Layer.Layer<Machine, StorageCorruptionError> {
-  const load = (): Effect.Effect<State, StorageCorruptionError> =>
-    Effect.gen(function* () {
-      const raw = yield* store.readRaw(key);
-      if (raw === undefined) return initial;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        return yield* Effect.fail(new StorageCorruptionError({ key, cause: new NotAState({ input: raw }) }));
-      }
-      return yield* decodeState(parsed).pipe(
-        Effect.mapError((cause) => new StorageCorruptionError({ key, cause })),
-      );
-    });
-
-  const keep = (next: State): Effect.Effect<void> => store.writeRaw(key, JSON.stringify(next));
-  return Layer.effect(Machine, machineOver(load, keep));
-}
-
-export function keyValueStateStore(kv: KeyValueStore.KeyValueStore): PluginStateStore {
-  return {
-    readRaw: (key) => kv.get(key).pipe(Effect.orDie),
-    writeRaw: (key, serialized) => kv.set(key, serialized).pipe(Effect.orDie),
-  };
-}
-
-export interface DefineEveryPluginOptions {
-  readonly key?: string;
-  readonly store: PluginStateStore;
-}
-
-export function defineEveryPlugin(options: DefineEveryPluginOptions) {
-  const layer = makeSerializedMachineLayer(options.key ?? "${area}", options.store);
-  const run = <A, E>(effect: Effect.Effect<A, E, Machine>) => Effect.provide(effect, layer);
-
-  return {
-    name: "${projectName}",
-    contract,
-    openApiSchemas,
-    layer,
-    handlers: {
-      get: () =>
-        run(
-          Effect.gen(function* () {
-            const machine = yield* Machine;
-            return yield* machine.get;
-          }),
-        ),
-      increment: (input: unknown, context: PluginAuthContext) =>
-        run(
-          Effect.gen(function* () {
-            const sender = requireMember(context);
-            const machine = yield* Machine;
-            return yield* machine.receive(input, sender);
-          }),
-        ),
-      reset: (context: PluginAuthContext) =>
-        run(
-          Effect.gen(function* () {
-            const sender = requireAdmin(context);
-            const machine = yield* Machine;
-            return yield* machine.send({ type: "reset" }, sender);
-          }),
-        ),
-    },
-  };
-}
+export type ContractType = typeof contract;
 `;
 }
 
-function buildPluginServerTs(projectName: string, area: string): string {
-  return `// spec/${area}/index.md, "oRPC procedures and UI mount routes"
-import http, { type IncomingMessage, type ServerResponse } from "node:http";
-import net from "node:net";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+function buildApiIndex(): string {
+  return `import { PGlite } from "@electric-sql/pglite";
+import { Effect, Layer } from "effect";
+import { createPlugin } from "every-plugin";
+import { z } from "zod";
+import { contract } from "./contract";
+import { CounterService, makeCounterMachine } from "./service";
 
-const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export default createPlugin({
+  variables: z.object({}),
 
-function isLocalAddress(address: string | undefined): boolean {
-  const normalized = (address ?? "").replace(/^::ffff:/, "");
-  if (normalized === "::1" || normalized.startsWith("127.")) return true;
-  return Object.values(os.networkInterfaces()).some((entries) =>
-    (entries ?? []).some((entry) => entry.address === normalized),
-  );
-}
+  secrets: z.object({
+    COUNTER_DATABASE_URL: z
+      .string()
+      .default(":memory:")
+      .describe("PGlite data directory (or :memory:) holding the counter state."),
+  }),
 
-function isAllowedAppDirRequest(req: IncomingMessage): boolean {
-  if (req.method !== "GET") return false;
-  if (req.headers.origin !== undefined) return false;
-  const secFetch = req.headers["sec-fetch-site"];
-  if (secFetch !== undefined && secFetch !== "none") return false;
-  const hostName = URL.parse(\`http://\${req.headers.host ?? ""}\`)?.hostname.replace(/^\\[(.*)\\]$/, "$1") ?? "";
-  if (hostName !== "localhost" && net.isIP(hostName) === 0) return false;
-  return isLocalAddress(req.socket.remoteAddress);
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": String(Buffer.byteLength(payload)),
-  });
-  res.end(payload);
-}
-
-export function createPluginServer(): http.Server {
-  return http.createServer((req, res) => {
-    const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
-    if (pathname === "/__vibestack/app-dir") {
-      if (!isAllowedAppDirRequest(req)) {
-        sendJson(res, 404, { ok: false });
-        return;
-      }
-      sendJson(res, 200, { root: PLUGIN_ROOT, name: "${projectName}", lang: "ts" });
-      return;
-    }
-    if (pathname === "/health") {
-      sendJson(res, 200, { ok: true, plugin: "${projectName}" });
-      return;
-    }
-    sendJson(res, 404, { ok: false });
-  });
-}
-
-const isEntrypoint = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isEntrypoint) {
-  const host = process.env.HOST ?? "127.0.0.1";
-  const port = Number(process.env.PORT ?? 5173);
-  const server = createPluginServer();
-  server.listen(port, host, () => {
-    const announceHost = host === "0.0.0.0" ? "127.0.0.1" : host;
-    process.stdout.write(\`Local: http://\${announceHost}:\${port}\\n\`);
-  });
-}
-`;
-}
-
-function buildPackPluginScript(pluginDir: string): string {
-  return `import fs from "node:fs";
-import path from "node:path";
-import process from "node:process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const manifestPath = path.join(root, "${pluginDir}", "src", "bos.app.ts");
-if (!fs.existsSync(manifestPath)) {
-  throw new Error(\`Missing plugin manifest at \${manifestPath}\`);
-}
-const mod = await import(pathToFileURL(manifestPath).href);
-const manifest = mod.bosApp;
-if (!manifest || typeof manifest.id !== "string" || !Array.isArray(manifest.mounts) || manifest.mounts.length === 0) {
-  throw new Error("Invalid bosApp manifest: expected id and non-empty mounts.");
-}
-process.stdout.write(\`\${JSON.stringify({ ok: true, id: manifest.id, mounts: manifest.mounts.length })}\\n\`);
-`;
-}
-
-function buildPluginUiAndTests(projectName: string, area: string): {
-  readonly bosAppTs: string;
-  readonly uiAppTsx: string;
-  readonly driverTs: string;
-  readonly testTs: string;
-} {
-  return {
-    bosAppTs: `// spec/${area}/index.md, "oRPC procedures and UI mount routes"
-import { assertEveryMounts, EVERY_ENDPOINTS, EVERY_MOUNTS } from "../gen/${area}.kinds.ts";
-import { contract, openApiSchemas } from "./plugin.ts";
-
-export const bosApp = {
-  id: "${projectName}",
-  mountRoute: "/${projectName}",
-  mounts: assertEveryMounts([
-    {
-      route: "/${projectName}",
-      plugin: "${projectName}",
-      auth: "Authenticated",
-    },
-  ]),
-  endpoints: EVERY_ENDPOINTS,
-  declaredMounts: EVERY_MOUNTS,
   contract,
-  openApiSchemas,
-} as const;
-`,
-    uiAppTsx: `// spec/${area}/index.md, "Story: Manage plugin counter"
-import type { ManagedRuntime } from "effect";
-import type { Machine } from "../gen/${area}.effect.ts";
-import { useMachine } from "../gen/${area}.react.ts";
 
-export interface PluginAppProps {
-  readonly runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>;
-  readonly onIncrement: () => Promise<void>;
-  readonly onReset: () => Promise<void>;
+  initialize: (config) =>
+    Effect.gen(function* () {
+      const url = config.secrets.COUNTER_DATABASE_URL;
+      const db = yield* Effect.acquireRelease(
+        Effect.sync(() => (url === ":memory:" ? new PGlite() : new PGlite(url))),
+        (db) => Effect.promise(() => db.close().catch(() => undefined)),
+      );
+      yield* Effect.promise(() =>
+        db.exec("CREATE TABLE IF NOT EXISTS counter (key TEXT PRIMARY KEY, state JSONB)"),
+      );
+      return Layer.succeed(CounterService, makeCounterMachine(db));
+    }),
+
+  createRouter: (builder) => ({
+    status: builder.status.effect(function* () {
+      const counter = yield* CounterService;
+      return yield* counter.status;
+    }),
+
+    increment: builder.increment.effect(function* () {
+      const counter = yield* CounterService;
+      return yield* counter.dispatch({ type: "increment" });
+    }),
+
+    decrement: builder.decrement.effect(function* () {
+      const counter = yield* CounterService;
+      return yield* counter.dispatch({ type: "decrement" });
+    }),
+
+    reset: builder.reset.effect(function* () {
+      const counter = yield* CounterService;
+      return yield* counter.dispatch({ type: "reset" });
+    }),
+  }),
+});
+`;
 }
 
-export function PluginApp({ runtime, onIncrement, onReset }: PluginAppProps) {
-  const { state, cause, can } = useMachine(runtime);
-  if (cause) return <p role="alert">Stored plugin state is corrupted.</p>;
-  if (!state) return null;
+function buildApiService(): string {
+  return `import { ORPCError } from "@orpc/server";
+import { PGlite } from "@electric-sql/pglite";
+import { Context, Effect } from "effect";
+import * as machine from "../gen/counter.ts";
 
-  return (
-    <section>
-      <h1>${projectName}</h1>
-      <output aria-label="Plugin Counter">{state.value}</output>
-      <div>
-        <button type="button" disabled={!can({ type: "increment", amount: 1 }, "Member")} onClick={() => { void onIncrement(); }}>
-          Increment
-        </button>
-        <button type="button" disabled={!can({ type: "reset" }, "Admin")} onClick={() => { void onReset(); }}>
-          Reset
-        </button>
-      </div>
-    </section>
-  );
+export interface CounterMachine {
+  readonly status: Effect.Effect<{ count: number }>;
+  readonly dispatch: (event: machine.Event) => Effect.Effect<{ count: number }, Refused>;
+  readonly receive: (raw: unknown) => Effect.Effect<{ count: number }, Refused>;
 }
-`,
-    driverTs: `// spec/${area}/index.md, "Story: Manage plugin counter"
-import { Effect } from "effect";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
+
+const refusedBy = (event: { type: string }) =>
+  new ORPCError("BAD_REQUEST", { message: \`Refused by the rules: \${event.type}\` });
+const malformed = () => new ORPCError("BAD_REQUEST", { message: "Malformed event" });
+type Refused = ReturnType<typeof refusedBy>;
+
+export class CounterService extends Context.Service<CounterService, CounterMachine>()(
+  "counter/Machine",
+) {}
+
+export const makeCounterMachine = (db: PGlite): CounterMachine => {
+  const load: Effect.Effect<machine.Counter> = Effect.gen(function* () {
+    const rows = yield* Effect.promise(() =>
+      db.query<{ state: unknown }>("SELECT state FROM counter WHERE key = $1", ["counter"]),
+    );
+    const stored = rows.rows[0]?.state as unknown;
+    return stored === undefined ? machine.initial : (machine.parseState(stored) ?? machine.initial);
+  });
+
+  const persist = (state: machine.Counter): Effect.Effect<void> =>
+    Effect.promise(() =>
+      db
+        .query(
+          "INSERT INTO counter (key, state) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET state = $2",
+          ["counter", JSON.stringify(state)],
+        )
+        .then(() => undefined),
+    );
+
+  return {
+    status: Effect.map(load, (state) => ({ count: state.count })),
+
+    dispatch: (event) =>
+      Effect.gen(function* () {
+        const current = yield* load;
+        if (!machine.enabled(current, event)) {
+          return yield* Effect.fail(refusedBy(event));
+        }
+        const next = machine.step(current, event);
+        yield* persist(next);
+        return { count: next.count };
+      }),
+
+    receive: (raw) =>
+      Effect.suspend(() => {
+        const event = machine.parseEvent(raw);
+        if (event === undefined) {
+          return Effect.fail(malformed());
+        }
+        return Effect.gen(function* () {
+          const current = yield* load;
+          if (!machine.enabled(current, event)) {
+            return yield* Effect.fail(refusedBy(event));
+          }
+          const next = machine.step(current, event);
+          yield* persist(next);
+          return { count: next.count };
+        });
+      }),
+  };
+};
+`;
+}
+
+function buildApiTest(area: string): string {
+  return `// spec/${area}/index.md, "Story: Manage the counter"
+import { createPluginRuntime } from "every-plugin";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import Plugin from "../src/index.ts";
+
+describe("Counter plugin", () => {
+  const runtime = createPluginRuntime({ registry: { counter: { module: Plugin } } });
+  let loaded: Awaited<ReturnType<typeof runtime.usePlugin<"counter">>>;
+
+  beforeAll(async () => {
+    loaded = await runtime.usePlugin("counter", {
+      variables: {},
+      secrets: { COUNTER_DATABASE_URL: ":memory:" },
+    });
+  });
+
+  afterAll(async () => {
+    await runtime.shutdown();
+  });
+
+  it("the counter journey", async () => {
+    const client = loaded.createClient();
+
+    expect(await client.status()).toEqual({ count: 0 });
+    await expect(client.decrement()).rejects.toThrow("Refused by the rules: decrement");
+    await expect(client.reset()).rejects.toThrow("Refused by the rules: reset");
+
+    expect(await client.increment()).toEqual({ count: 1 });
+    expect(await client.increment()).toEqual({ count: 2 });
+    expect(await client.decrement()).toEqual({ count: 1 });
+
+    for (let count = 2; count <= 10; count += 1) {
+      expect(await client.increment()).toEqual({ count });
+    }
+    await expect(client.increment()).rejects.toThrow("Refused by the rules: increment");
+    expect(await client.status()).toEqual({ count: 10 });
+
+    expect(await client.reset()).toEqual({ count: 0 });
+    expect(await client.status()).toEqual({ count: 0 });
+  });
+});
+`;
+}
+
+function buildDriver(): string {
+  return `import { PGlite } from "@electric-sql/pglite";
+import { Effect, Layer } from "effect";
 import { effectDriver } from "vibestack/testing";
-import type { Event, State } from "../../gen/${area}.ts";
-import type { PluginAuthContext } from "../../src/auth.ts";
-import { defineEveryPlugin, keyValueStateStore } from "../../src/plugin.ts";
-
-function authForRole(by: unknown): PluginAuthContext {
-  if (by === "Admin") return { session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" } };
-  if (by === "Member") return { session: { user: { id: "u-member" }, activeOrganizationRole: "member" } };
-  return { session: null };
-}
+import type { Options } from "../../gen/counter.conformance.ts";
+import type { Counter, Event } from "../../gen/counter.ts";
+import { CounterService, makeCounterMachine } from "../../src/service.ts";
 
 const refused = () => Effect.succeed("refused" as const);
 
-const receive = (key: string, input: unknown, by?: unknown) =>
+const CounterTest = Layer.effect(
+  CounterService,
   Effect.gen(function* () {
-    const kv = yield* KeyValueStore.KeyValueStore;
-    const plugin = defineEveryPlugin({ key: \`${area}:\${key}\`, store: keyValueStateStore(kv) });
-    const auth = authForRole(by);
-    const event = input as { readonly type?: string };
-    const call = event?.type === "reset"
-      ? Effect.suspend(() => plugin.handlers.reset(auth))
-      : Effect.suspend(() => plugin.handlers.increment(input, auth));
-    return yield* call.pipe(
-      Effect.as("accepted" as const),
-      Effect.catchTags({ Rejected: refused, NotAnEvent: refused }),
-      Effect.catchDefect(() => refused()),
+    const db = yield* Effect.acquireRelease(
+      Effect.sync(() => new PGlite()),
+      (db) => Effect.promise(() => db.close().catch(() => undefined)),
     );
-  });
-
-const observe = (key: string) =>
-  Effect.gen(function* () {
-    const kv = yield* KeyValueStore.KeyValueStore;
-    const plugin = defineEveryPlugin({ key: \`${area}:\${key}\`, store: keyValueStateStore(kv) });
-    return yield* plugin.handlers.get();
-  });
-
-export const driver = effectDriver<Event, State, KeyValueStore.KeyValueStore, unknown>(
-  KeyValueStore.layerMemory,
-  { dispatch: receive, receive, observe },
+    yield* Effect.promise(() =>
+      db.exec("CREATE TABLE IF NOT EXISTS counter (key TEXT PRIMARY KEY, state JSONB)"),
+    );
+    return makeCounterMachine(db);
+  }),
 );
-`,
-    testTs: `// spec/${area}/index.md, "Story: Manage plugin counter"
-import { it } from "@effect/vitest";
-import { Effect } from "effect";
-import { describe, expect } from "vitest";
-import { defineEveryPlugin } from "../src/plugin.ts";
 
-describe("${projectName} everything.dev plugin", () => {
-  it.effect("propagates NotAState as StorageCorruptionError instead of wiping corrupted state", () =>
+export const driver = effectDriver<Event, Counter | null, CounterService, unknown>(CounterTest, {
+  dispatch: (_key, event) =>
     Effect.gen(function* () {
-      const store = {
-        readRaw: () => Effect.succeed("{not valid json"),
-        writeRaw: () => Effect.void,
-      };
-      const plugin = defineEveryPlugin({ key: "${area}", store });
-      const exit = yield* Effect.exit(plugin.handlers.get());
-      expect(exit._tag).toBe("Failure");
+      const counter = yield* CounterService;
+      return yield* counter.dispatch(event).pipe(Effect.map(() => "accepted" as const));
+    }).pipe(Effect.catch(() => refused())),
+  receive: (_key, raw) =>
+    Effect.gen(function* () {
+      const counter = yield* CounterService;
+      return yield* counter.receive(raw).pipe(Effect.map(() => "accepted" as const));
+    }).pipe(Effect.catch(() => refused())),
+  observe: (_key) =>
+    Effect.gen(function* () {
+      const counter = yield* CounterService;
+      return yield* counter.status.pipe(Effect.map(({ count }) => ({ count }) as Counter));
     }),
-  );
 });
-`,
+
+export const options: Options<Counter | null> = { keys: ["counter"], view: (c) => c };
+`;
+}
+
+function buildUiApp(): string {
+  return `import type { ApiConnectionErrorCopy } from "everything-dev/ui/api";
+import {
+  buildPublishedAccountHref,
+  buildPublishedGatewayHref,
+  buildRuntimeHref,
+  getCspNonce,
+  getRuntimeConfig,
+} from "everything-dev/ui/runtime";
+import type {
+  CreateRouterOptions as BaseCreateRouterOptions,
+  RouterContextWithApi as BaseRouterContextWithApi,
+} from "everything-dev/ui/types";
+import type { ApiClient } from "./lib/api";
+import type { AuthClient, SessionData } from "./lib/auth";
+
+type RuntimeConfigInput = Partial<import("everything-dev/types").ClientRuntimeConfig> | undefined;
+
+function readRuntimeConfig(config?: RuntimeConfigInput) {
+  if (config) return config;
+  if (typeof window === "undefined") return undefined;
+  try {
+    return getRuntimeConfig();
+  } catch {
+    return undefined;
+  }
+}
+
+export function getActiveRuntime(config?: RuntimeConfigInput) {
+  return readRuntimeConfig(config)?.runtime;
+}
+
+export function getGatewayId(config?: RuntimeConfigInput): string | null {
+  return readRuntimeConfig(config)?.runtime?.gatewayId ?? null;
+}
+
+export function getAccount(config?: RuntimeConfigInput): string {
+  return readRuntimeConfig(config)?.account ?? "every.near";
+}
+
+export function getRepository(config?: RuntimeConfigInput): string | undefined {
+  return readRuntimeConfig(config)?.repository;
+}
+
+export function getAppName(config?: RuntimeConfigInput): string {
+  return getActiveRuntime(config)?.title ?? getAccount(config);
+}
+
+export const appLocale = {
+  locales: ["en"] as const,
+  defaultLocale: "en" as const,
+  cookieName: "app_locale",
+};
+
+export const apiConnectionError: ApiConnectionErrorCopy = () => ({
+  title: "Can't reach the API",
+  description: "Check your connection and try again.",
+});
+
+export type { ApiClient } from "./lib/api";
+export { createApiClient, useApiClient, useOrpc } from "./lib/api";
+export type { AuthClient, AuthContext, Organization, Passkey, SessionData } from "./lib/auth";
+export {
+  clearAuthenticatedQueries,
+  createAuthClient,
+  refreshSessionCache,
+  requireAdmin,
+  requireSession,
+  sessionQueryKey,
+  sessionQueryOptions,
+  useAuthClient,
+} from "./lib/auth";
+
+export {
+  buildPublishedAccountHref,
+  buildPublishedGatewayHref,
+  buildRuntimeHref,
+  getCspNonce,
+  getRuntimeConfig,
+};
+
+export type { ClientRuntimeConfig, ClientRuntimeInfo } from "everything-dev/types";
+export type {
+  HeadData,
+  HeadLink,
+  HeadMeta,
+  HeadScript,
+  RenderResult,
+  RouterModule,
+} from "everything-dev/ui/types";
+
+export interface RouterContext
+  extends BaseRouterContextWithApi<ApiClient, SessionData> {
+  apiClient: ApiClient;
+  authClient: AuthClient;
+}
+
+export interface CreateRouterOptions
+  extends Omit<BaseCreateRouterOptions<ApiClient, SessionData>, "context"> {
+  context: RouterContext;
+}
+`;
+}
+
+function buildUiRouter(): string {
+  return `import { QueryClient } from "@tanstack/react-query";
+import { createRouter as createCoreRouter } from "everything-dev/ui/router-client";
+import type { ApiClient, CreateRouterOptions, SessionData } from "./app";
+import { routeTree } from "./routeTree.gen";
+
+export type {
+  ClientRuntimeConfig,
+  CreateRouterOptions,
+  RouterContext,
+  RouterModule,
+} from "./app";
+
+export function createRouter(opts: CreateRouterOptions) {
+  return createCoreRouter<ApiClient, SessionData, typeof routeTree>({
+    ...opts,
+    defaultRouteTree: routeTree,
+  });
+}
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 5 * 60 * 1000,
+        gcTime: 30 * 60 * 1000,
+        refetchOnWindowFocus: false,
+        retry: 1,
+      },
+    },
+  });
+}
+
+export { routeTree };
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof createRouter>["router"];
+  }
+}
+`;
+}
+
+function buildUiApiLib(): string {
+  return `import type { ContractRouterClient } from "@orpc/contract";
+import {
+  createApiClient as createFrameworkApiClient,
+  useApiClient as useFrameworkApiClient,
+  useOrpc as useFrameworkUseOrpc,
+} from "everything-dev/ui/api";
+import type { ApiContract } from "./api-types.gen";
+
+export type { ApiContract };
+export type ApiClient = ContractRouterClient<ApiContract>;
+
+export const createApiClient = createFrameworkApiClient<ApiContract>;
+export const useApiClient = useFrameworkApiClient<ApiContract>;
+export const useOrpc = useFrameworkUseOrpc<ApiContract>;
+`;
+}
+
+function buildUiAuthLib(): string {
+  return `export type {
+  AuthClient,
+  AuthContext,
+  CreateAuthClientOptions,
+  Organization,
+  Passkey,
+  SessionData,
+} from "everything-dev/ui/auth";
+
+export {
+  clearAuthenticatedQueries,
+  createAuthClient,
+  refreshSessionCache,
+  requireAdmin,
+  requireSession,
+  resolveSessionFromCache,
+  sessionQueryKey,
+  sessionQueryOptions,
+  useAuthClient,
+  useRelayHistory,
+} from "everything-dev/ui/auth";
+
+export type * from "./auth-types.gen";
+`;
+}
+
+function buildUiRootRoute(): string {
+  return `import {
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  Scripts,
+} from "@tanstack/react-router";
+import type { RouterContext } from "@/app";
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+  component: RootComponent,
+});
+
+function RootComponent() {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        <Outlet />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+`;
+}
+
+function buildUiButton(): string {
+  return `import type { ButtonHTMLAttributes } from "react";
+
+export function Button({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={\`rounded-md border px-3 py-1.5 text-sm disabled:opacity-50 \${className}\`}
+      {...props}
+    />
+  );
+}
+`;
+}
+
+function buildUiExpose(): string {
+  return `export { Button } from "./ui/button";
+`;
+}
+
+function buildUiPublicLayout(): string {
+  return `import { createFileRoute, Outlet } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/_public")({
+  component: PublicLayout,
+});
+
+function PublicLayout() {
+  return <Outlet />;
+}
+`;
+}
+
+function buildUiCounterRoute(): string {
+  return `import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useApiClient } from "@/app";
+import { Button } from "@/components/expose";
+
+export const Route = createFileRoute("/_public/counter")({
+  head: () => ({ meta: [{ title: "Counter" }] }),
+  component: CounterPage,
+});
+
+function CounterPage() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const count = useQuery({
+    queryKey: ["counter"],
+    queryFn: () => api.status(),
+  });
+  const move = useMutation({
+    mutationFn: (event: "increment" | "decrement" | "reset") => api[event](),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["counter"] }),
+  });
+
+  return (
+    <main className="mx-auto w-full max-w-md p-6">
+      <h1 className="mb-1 text-lg font-medium">Counter</h1>
+      <p className="mb-6 text-sm text-muted-foreground">
+        A proved count: what the API refuses, the rules refused.
+      </p>
+      <p className="text-4xl font-semibold" data-testid="counter.count">
+        {count.data?.count ?? "…"}
+      </p>
+      <div className="mt-6 flex gap-2">
+        <Button disabled={move.isPending} onClick={() => move.mutate("increment")}>
+          Increment
+        </Button>
+        <Button disabled={move.isPending} onClick={() => move.mutate("decrement")}>
+          Decrement
+        </Button>
+        <Button disabled={move.isPending} onClick={() => move.mutate("reset")}>
+          Reset
+        </Button>
+      </div>
+      {move.error ? (
+        <p role="alert" className="mt-3 text-sm text-muted-foreground">
+          {move.error.message}
+        </p>
+      ) : null}
+    </main>
+  );
+}
+`;
+}
+
+function buildNodeTsconfig(include: readonly string[]): string {
+  return json({
+    compilerOptions: {
+      target: "ESNext",
+      module: "ESNext",
+      moduleResolution: "bundler",
+      allowImportingTsExtensions: true,
+      verbatimModuleSyntax: true,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: ["node"],
+    },
+    include,
+  });
+}
+
+function buildApiFiles(area: string): Record<string, string> {
+  return {
+    "api/package.json": json({
+      name: "api",
+      version: "0.1.0",
+      private: true,
+      type: "module",
+      exports: {
+        ".": { types: "./src/index.ts", default: "./src/index.ts" },
+        "./contract": { types: "./src/contract.ts", default: "./src/contract.ts" },
+      },
+      scripts: {
+        dev: "every-plugin dev",
+        build: "every-plugin build",
+        test: "vitest run",
+        typecheck: "tsc --noEmit",
+      },
+      dependencies: {
+        "@electric-sql/pglite": "catalog:",
+        "@orpc/contract": "catalog:",
+        "@orpc/openapi": "catalog:",
+        "@orpc/server": "catalog:",
+        effect: "catalog:",
+        "every-plugin": "catalog:",
+        zod: "catalog:",
+      },
+      devDependencies: {
+        "@effect/vitest": "catalog:",
+        "@module-federation/node": "catalog:",
+        "@module-federation/runtime-tools": "catalog:",
+        "@rspack/cli": "catalog:",
+        "@rspack/core": "catalog:",
+        "@types/node": "catalog:",
+        typescript: "catalog:",
+        vitest: "catalog:",
+      },
+    }),
+    "api/tsconfig.json": buildNodeTsconfig(["src", "test", "gen"]),
+    "api/src/contract.ts": buildApiContract(),
+    "api/src/index.ts": buildApiIndex(),
+    "api/src/service.ts": buildApiService(),
+    "api/test/app.test.ts": buildApiTest(area),
+    [`api/test/drivers/${area}.ts`]: buildDriver(),
   };
 }
 
-export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
-  const area = toSpecArea(plan.projectName);
-  const pluginDir = `plugins/${plan.projectName}`;
-  const uiAndTests = buildPluginUiAndTests(plan.projectName, area);
-
-  writeFiles(plan.targetDir, {
-    ".gitignore": DEFAULT_GITIGNORE,
-    ".nvmrc": "26.13.0\n",
-    ".github/workflows/check.yml": baseCheckWorkflow({
-      node: true,
-      ignoreScripts: true,
-      extraSpecCachePaths: ["plugins/*/.spec-cache"],
-    }),
-    "pnpm-workspace.yaml": "packages:\n  - plugins/*\n",
-    "eslint.config.js": TS_ESLINT_CONFIG_JS.replace("plugins: { js, tseslint },", 'plugins: { js, tseslint },\n  own: ["plugins/**"],'),
-    "tsconfig.json": BASE_TSCONFIG,
-    "vibestack.json": json({
-      defaults: { lang: "ts", runtime: "effect" },
-      spec: {
-        owners: {
-          [area]: {
-            dir: pluginDir,
-            lang: "ts",
-            runtime: "effect",
-            faces: { effect: true, react: true },
-          },
-        },
-      },
-      studio: { dev: "pnpm dev:bos" },
-    }),
-    "package.json": json({
-      name: plan.projectName,
-      private: true,
-      type: "module",
-      engines: { node: ">=26" },
-      packageManager: "pnpm@10.24.0",
-      scripts: {
-        "dev:bos": `pnpm --filter @every/${plan.projectName} dev`,
-        dev: "pnpm dev:bos",
-        build: `pnpm --filter @every/${plan.projectName} build`,
-        "pack:plugin": "pnpm build && node --experimental-strip-types scripts/pack-plugin.mjs",
-        package: "vibestack package",
-        check: "spec check",
-        gen: "spec gen",
-        accept: "spec accept",
-        studio: "spec studio --open",
-        lint: "eslint .",
-        typecheck: `pnpm --filter @every/${plan.projectName} typecheck`,
-        test: `pnpm --filter @every/${plan.projectName} test`,
-        postinstall: "vibestack link",
-      },
-      devDependencies: {
-        "@eslint/js": "^10.0.1",
-        "@types/node": "^26.6.6",
-        eslint: "^10.14.0",
-        typescript: EVERYTHING_DEV_PINS.typescript,
-        "typescript-eslint": "^8.72.2",
-        vibestack: plan.vibestackVersion,
-      },
-    }),
-    "spec/index.md": `# Product\n\n- [${plan.projectName}](./${area}/)\n`,
-    [`spec/${area}/index.md`]: buildPluginSpec(plan.projectName, area),
-    [`${pluginDir}/package.json`]: json({
-      name: `@every/${plan.projectName}`,
+function buildUiFiles(): Record<string, string> {
+  return {
+    "ui/package.json": json({
+      name: "ui",
       version: "0.1.0",
       private: true,
       type: "module",
       scripts: {
-        dev: "node --experimental-strip-types src/server.ts",
-        build: "tsc --noEmit -p tsconfig.json",
-        typecheck: "tsc --noEmit -p tsconfig.json",
+        dev: "every-plugin dev",
+        build: "every-plugin build",
+        preview: "every-plugin preview",
         test: "vitest run",
+        typecheck: "tsc --noEmit",
       },
       dependencies: {
-        "@orpc/contract": EVERYTHING_DEV_PINS.orpcContract,
-        effect: EVERYTHING_DEV_PINS.effect,
-        react: EVERYTHING_DEV_PINS.react,
+        "@better-auth/api-key": "catalog:",
+        "@better-auth/core": "catalog:",
+        "@better-auth/passkey": "catalog:",
+        "@lingui/core": "catalog:",
+        "@lingui/react": "catalog:",
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
+        "@orpc/tanstack-query": "catalog:",
+        "@simplewebauthn/browser": "catalog:",
+        "@tanstack/devtools-event-client": "catalog:",
+        "@tanstack/react-query": "catalog:",
+        "@tanstack/react-router": "catalog:",
+        "better-auth": "catalog:",
+        "better-near-auth": "catalog:",
+        effect: "catalog:",
+        "everything-dev": "catalog:",
+        react: "catalog:",
+        "react-dom": "catalog:",
+        sonner: "catalog:",
+        zod: "catalog:",
       },
       devDependencies: {
-        "@effect/vitest": EVERYTHING_DEV_PINS.effectVitest,
-        "@types/node": "^26.6.6",
-        "@types/react": EVERYTHING_DEV_PINS.typesReact,
-        typescript: EVERYTHING_DEV_PINS.typescript,
-        vibestack: plan.vibestackVersion,
-        vitest: EVERYTHING_DEV_PINS.vitest,
+        "@module-federation/enhanced": "catalog:",
+        "@module-federation/node": "catalog:",
+        "@module-federation/runtime": "catalog:",
+        "@module-federation/runtime-tools": "catalog:",
+        "@module-federation/rsbuild-plugin": "catalog:",
+        "@rsbuild/core": "catalog:",
+        "@rsbuild/plugin-react": "catalog:",
+        "@tailwindcss/postcss": "^4.1.17",
+        "@tanstack/router-plugin": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "every-plugin": "catalog:",
+        tailwindcss: "^4.1.17",
+        typescript: "catalog:",
+        vitest: "catalog:",
       },
     }),
-    [`${pluginDir}/tsconfig.json`]: json({
-      extends: "../../tsconfig.json",
-      include: ["src", "ui", "test", "gen"],
+    "ui/tsconfig.json": json({
+      include: ["src/**/*.ts", "src/**/*.tsx"],
+      exclude: ["node_modules", "dist"],
+      compilerOptions: {
+        target: "ES2022",
+        jsx: "react-jsx",
+        module: "ESNext",
+        lib: ["ES2022", "DOM", "DOM.Iterable"],
+        types: ["node"],
+        moduleResolution: "bundler",
+        customConditions: ["development"],
+        allowImportingTsExtensions: true,
+        verbatimModuleSyntax: true,
+        noEmit: true,
+        resolveJsonModule: true,
+        skipLibCheck: true,
+        strict: true,
+        paths: { "@/*": ["./src/*"] },
+      },
     }),
-    [`${pluginDir}/vitest.config.ts`]: `import { project } from "vibestack/testing/vitest";\n\nexport default project({ root: import.meta.dirname });\n`,
-    [`${pluginDir}/src/auth.ts`]: buildAuthTs(area),
-    [`${pluginDir}/src/plugin.ts`]: buildPluginTs(plan.projectName, area),
-    [`${pluginDir}/src/bos.app.ts`]: uiAndTests.bosAppTs,
-    [`${pluginDir}/src/server.ts`]: buildPluginServerTs(plan.projectName, area),
-    [`${pluginDir}/ui/App.tsx`]: uiAndTests.uiAppTsx,
-    [`${pluginDir}/test/drivers/${area}.ts`]: uiAndTests.driverTs,
-    [`${pluginDir}/test/${area}.test.ts`]: uiAndTests.testTs,
-    "scripts/pack-plugin.mjs": buildPackPluginScript(pluginDir),
-    Dockerfile: `FROM node:26-slim AS runtime
-WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@10.24.0 --activate
-COPY package.json pnpm-workspace.yaml tsconfig.json ./
-COPY ${pluginDir} ./${pluginDir}
-COPY scripts ./scripts
-RUN pnpm install --no-frozen-lockfile && pnpm build
-USER node
-EXPOSE 5173
-CMD ["node", "--experimental-strip-types", "${pluginDir}/src/server.ts"]
+    "ui/postcss.config.mjs": `export default {
+  plugins: {
+    "@tailwindcss/postcss": {},
+  },
+};
 `,
-    "README.md": `# ${plan.projectName}\n\nVerified \`everything.dev\` plugin built with Vibestack.\n\n- Canonical \`gen/${area}.effect.ts\` + Standard Schema v1 (\`StandardSchemas\` / \`StandardJsonSchemas\`, zero Zod)\n- Exhaustive compile-time oRPC & UI mount bindings via \`gen/${area}.kinds.ts\` (\`bindEveryEndpoints\` / \`assertEveryMounts\`)\n- Verified Better Auth session -> \`Sender<Role>\` adapter in \`${pluginDir}/src/auth.ts\`\n- Serialized \`Machine\` with strict \`NotAState\` propagation (\`StorageCorruptionError\`)\n- Upstream custom target kit handoff: \`create-vibestack my-plugin --target npm:@everything-dev/vibestack-target --allow-external\`\n`,
+    "ui/src/styles.css": '@import "tailwindcss";\n',
+    "ui/public/.gitkeep": "",
+    "ui/src/components/ui/button.tsx": buildUiButton(),
+    "ui/src/components/expose.ts": buildUiExpose(),
+    "ui/src/app.ts": buildUiApp(),
+    "ui/src/router.tsx": buildUiRouter(),
+    "ui/src/lib/api.ts": buildUiApiLib(),
+    "ui/src/lib/auth.ts": buildUiAuthLib(),
+    "ui/src/routes/__root.tsx": buildUiRootRoute(),
+    "ui/src/routes/_public.tsx": buildUiPublicLayout(),
+    "ui/src/routes/_public/counter.tsx": buildUiCounterRoute(),
+  };
+}
+
+function buildReadme(projectName: string): string {
+  return `# ${projectName}
+
+An everything.dev app whose business core is a vibestack spec: stories and
+rules in \`spec/counter/index.md\`, a generated, simulated and proved machine
+in \`api/gen/\`, and the app doing what a model cannot — storage, the typed
+API surface (\`api/\`), pages (\`ui/\`), composition (\`bos.app.ts\`).
+
+## Commands
+
+\`\`\`
+pnpm check      prove the spec, typecheck, run tests and conformance drivers
+pnpm dev        boot the runtime (bos dev: host, auth, API, UI — SSR by default)
+pnpm build      build everything the deploy needs (bos build)
+pnpm deploy     deploy the app (bos deploy)
+pnpm gen        regenerate gen/ from the spec (never edit gen/)
+pnpm studio     read and edit the spec in Vibestack Studio
+\`\`\`
+
+The spec is the contract: change a rule in \`spec/counter/index.md\`, run
+\`pnpm check\`, and the lockfile records what moved for review (\`pnpm accept\`
+with sign-off). The API's routes dispatch through the generated machine
+(\`enabled\` guard → \`step\` transition), so the API can only do what the rules
+allow; refusals become typed \`BAD_REQUEST\` errors. Persisted state rehydrates
+through \`parseState\`, which refuses invariant-breaking state.
+
+## Layout
+
+- \`bos.app.ts\` — the authored \`App()\` descriptor: extends the base runtime,
+  pins its \`release\`, and mounts the \`api\` and \`ui\` workspaces
+- \`api/\` — the app's API workspace (an every-plugin module): \`src/contract.ts\`
+  declares the counter routes, \`src/index.ts\` is \`createPlugin\`, \`src/service.ts\`
+  wraps the generated machine with PGlite storage; \`gen/\` is the proved machine
+- \`ui/\` — the app's UI workspace (a Module Federation remote built by
+  \`every-plugin build\`): \`src/app.ts\` is the \`@/app\` surface, \`src/router.tsx\`
+  is the router policy seam, \`src/routes/\` holds the counter page
+- \`spec/\` — the stories and rules this app is proved against
+
+Set \`account\`, \`domain\` and \`extends\` in \`bos.app.ts\` to your own runtime
+before publishing. Dev secrets live in \`.env\`.
+`;
+}
+
+export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
+  const area = "counter";
+
+  writeFiles(plan.targetDir, {
+    ".gitignore": `node_modules/
+dist/
+**/gen/
+.bos/
+.env
+.env.*
+!.env.example
+.spec-cache/
+.studio/
+.cache/
+.DS_Store
+`,
+    ".nvmrc": "26.13.0\n",
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: true,
+      ignoreScripts: true,
+      extraSpecCachePaths: ["api/.spec-cache"],
+    }),
+    ".env": `BETTER_AUTH_SECRET=dev-only-replace-before-deploy
+API_DATABASE_URL=
+AUTH_DATABASE_URL=
+COUNTER_DATABASE_URL=
+`,
+    ".env.example": `BETTER_AUTH_SECRET=
+API_DATABASE_URL=
+AUTH_DATABASE_URL=
+COUNTER_DATABASE_URL=
+`,
+    "package.json": json({
+      name: plan.projectName,
+      version: "0.1.0",
+      private: true,
+      type: "module",
+      packageManager: "pnpm@12.16.1",
+      scripts: {
+        dev: "spec gen && bos dev",
+        build: "spec gen && bos build",
+        deploy: "spec gen && bos deploy",
+        publish: "bos publish",
+        check: "spec check",
+        gen: "spec gen",
+        "types:gen": "bos types gen",
+        accept: "spec accept",
+        new: "spec new",
+        studio: "spec studio --open",
+        lint: "eslint .",
+        typecheck:
+          "spec gen && bos build --dry-run && tsc --noEmit && pnpm --dir api run typecheck && pnpm --dir ui run typecheck",
+        postinstall: "vibestack link",
+      },
+      dependencies: {
+        "@opentelemetry/api": "catalog:",
+        "every-plugin": "catalog:",
+        "everything-dev": "catalog:",
+        vibestack: plan.vibestackVersion,
+      },
+      devDependencies: {
+        "@eslint/js": "^10.0.1",
+        "@types/node": "catalog:",
+        eslint: "^10.14.0",
+        typescript: "catalog:",
+        "typescript-eslint": "^8.72.2",
+      },
+    }),
+    "pnpm-workspace.yaml": EVERYTHING_DEV_CATALOG,
+    "eslint.config.js": TS_ESLINT_CONFIG_JS.replace(
+      "plugins: { js, tseslint },",
+      'plugins: { js, tseslint },\n  own: ["api/**", "ui/**"],',
+    ),
+    "tsconfig.json": buildNodeTsconfig(["bos.app.ts"]),
+    "bos.app.ts": buildBosApp(plan.projectName),
+    "vibestack.json": json({
+      mode: "typescript",
+      stages: { types: "tsc", tests: "vitest", explore: "skip" },
+      spec: {
+        owners: {
+          [area]: {
+            dir: "api",
+            lang: "ts",
+            runtime: "effect",
+            faces: { effect: true, react: false },
+          },
+        },
+      },
+    }),
+    "spec/index.md": `# Counter service
+
+A count that a client moves through the app's typed API. Counts are whole
+numbers, one counter per ${plan.projectName}. The stories and rules live in
+[counter](counter/index.md).
+`,
+    [`spec/${area}/index.md`]: buildCounterSpec(plan.projectName),
+    ...buildApiFiles(area),
+    ...buildUiFiles(),
+    "README.md": buildReadme(plan.projectName),
   });
 }

@@ -393,12 +393,17 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     }
   });
 
-  it("keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import", async () => {
-    const dir = makeTempDir("vs-upgrade-claude-copy-");
+  const setupClaudeCopy = (prefix: string) => {
+    const dir = makeTempDir(prefix);
     fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
     fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
     fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
     const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    return { dir, read };
+  };
+
+  it("keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import", async () => {
+    const { dir, read } = setupClaudeCopy("vs-upgrade-claude-copy-");
     const done = initProject(dir, { yes: true, warn: () => {} });
     expect(read("AGENTS.md")).toContain("<!-- vibestack:start -->");
     expect(read("CLAUDE.md")).toBe(read("AGENTS.md"));
@@ -417,11 +422,7 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
   });
 
   it("tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block", () => {
-    const dir = makeTempDir("vs-init-claude-stale-");
-    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
-    fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
-    fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
-    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    const { dir, read } = setupClaudeCopy("vs-init-claude-stale-");
     initProject(dir, { yes: true, warn: () => {} });
     fs.appendFileSync(path.join(dir, "AGENTS.md"), "\nMore rules.\n", "utf8");
     expect(checkSkillLinks(dir, false).detail).toMatch(/^CLAUDE\.md is an older copy of AGENTS\.md/);
