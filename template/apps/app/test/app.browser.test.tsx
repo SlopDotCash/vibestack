@@ -88,10 +88,21 @@ it("Say hello from a link, then one name after another, until the store is full"
   await expect.poll(storedGreeter).toEqual({ name: "Grace", count: 3 });
   await expect.element(page.getByRole("status", { name: "Shared greetings" })).toHaveTextContent("3");
 
+  const shown = page.getByRole("status", { name: "Greetings", exact: true });
+  localStorage.setItem("greeter", JSON.stringify({ name: "Grace", count: 4 }));
+  await act(() => Promise.resolve(window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }))));
+  await expect.element(shown).toHaveTextContent("3");
+  await act(() => Promise.resolve(window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))));
+  await expect.element(shown).toHaveTextContent("4");
+  localStorage.setItem("greeter", JSON.stringify({ name: "Grace", count: 5 }));
+  await act(() => Promise.resolve(window.dispatchEvent(new StorageEvent("storage", { key: "greeter" }))));
+  await expect.element(shown).toHaveTextContent("5");
+  await expect.element(page.getByRole("status", { name: "Shared greetings" })).toHaveTextContent("5");
+
   fill();
   await act(() => userEvent.keyboard("Margaret{Enter}"));
   await expect.element(page.getByRole("alert")).toBeVisible();
-  expect(storedGreeter()).toEqual({ name: "Grace", count: 3 });
+  expect(storedGreeter()).toEqual({ name: "Grace", count: 5 });
 });
 
 // spec/app/index.md, "Story: Say hello"; spec/app/index.md, "Only a name that is not empty can be greeted, and a link greets only a name not greeted last"; spec/app/index.md, "The greeter can give a second greeting"

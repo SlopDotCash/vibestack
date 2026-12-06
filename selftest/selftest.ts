@@ -43,7 +43,7 @@ import { explore, explored, pageInputs } from "../packages/vibestack/src/explore
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
-import { checkAlchemy, checkPnpm, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
+import { checkAlchemy, checkLint, checkPnpm, checkSkillLinks, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
@@ -4078,9 +4078,20 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const inside = run(path.join(at("feat"), "deep"), launcher, ["worktrees", "note", ".", "from inside"]);
     assert.deepEqual([inside.status, entry("feat")?.purpose], [0, "from inside"], `\`note .\` names the worktree from anywhere inside it: ${inside.stderr}`);
     assert.deepEqual([start(at("feat"), "claude"), start(at("feat"), "cursor"), start(repo, "claude")], ["", "{}", ""], "nothing to say once a purpose is recorded, or in the main worktree");
+    fs.mkdirSync(path.join(repo, "prototype"));
+    fs.writeFileSync(path.join(repo, "prototype/.notes.json"), JSON.stringify({ v: 1, notes: [{ id: "n1", file: "index.html", xy: [10, 20], note: "Make the button blue" }] }));
+    fs.mkdirSync(path.join(repo, "apps"));
+    assert.deepEqual([start(path.join(repo, "apps"), "claude"), grokStart("cursor")], [`1 note a person left in Studio waits in ${path.join(fs.realpathSync(repo), "prototype/.notes.json")}: apply each to the prototype and the spec, then remove it from the file.`, "{}"], "a session started in a project with notes left in Studio is told to apply them; Grok, which reads no SessionStart output, is not");
+    fs.writeFileSync(path.join(repo, "prototype/.notes.json"), JSON.stringify({ v: 1, notes: [] }));
+    assert.equal(start(repo, "claude"), "", "nothing to say once the notes are applied");
+    fs.rmSync(path.join(repo, "prototype"), { recursive: true });
+    fs.rmSync(path.join(repo, "apps"), { recursive: true });
     git(repo, ["worktree", "remove", "--force", at("feat")]);
     git(repo, ["worktree", "add", "-q", "-b", "again", at("feat")], { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-2" });
     assert.deepEqual(entry("feat"), { branch: "again", createdAt: entry("feat")?.createdAt, createdBy: { agent: "claude", session: "s-2" } }, "a worktree made again at the same path keeps nothing of the one before");
+    fs.writeFileSync(path.join(at("feat"), "prototype"), "a file, not Studio's folder\n");
+    assert.match(start(at("feat"), "claude"), /^This worktree, .*feat on branch again, has no purpose [^\n]*$/, "a file named prototype, where Studio's folder would be, leaves the hook saying what it would say without it");
+    fs.rmSync(path.join(at("feat"), "prototype"));
     git(repo, ["worktree", "add", "-q", "--no-checkout", "-b", "late", path.join(repo, "../late")]);
     for (const [where, branch] of [[at("feat"), "again"], [path.join(repo, "../late"), "late"]]) {
       assert.equal(run(where, launcher, ["worktrees", "note", ".", "keep this"]).status, 0);
@@ -4115,6 +4126,10 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     assert.match(doctorSays(), /vibestack-hook runs a Vibestack without the worktree hook or the tool guard: upgrade or rebuild it in the main worktree and run `pnpm exec vibestack link`/);
     fs.writeFileSync(path.join(installed, "bin/spec.js"), 'process.exit(process.argv[4] === "post-checkout" ? 0 : 1);\n');
     assert.match(doctorSays(), /vibestack-hook runs a Vibestack without the worktree hook or the tool guard/, "a Vibestack with the worktree hook but not the tool guard is found out too");
+    fs.writeFileSync(launcher, working);
+    assert.equal(link(), "vibestack-hook (worktree hook launcher)", "link replaces a launcher an older link wrote for the installed Vibestack, which has the worktree hook but not the tool guard");
+    assert.ok(read(".git/vibestack-hook", repo).includes(`entry='${cli}'`), read(".git/vibestack-hook", repo));
+    assert.match(doctorSays(), registered);
     fs.writeFileSync(path.join(installed, "bin/spec.js"), "process.exit(1);\n");
     const unguarded = path.join(home, "unguarded/spec.js");
     fs.mkdirSync(path.dirname(unguarded), { recursive: true });
@@ -4236,6 +4251,29 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
   test("a rule with no formal half is flagged", async () => {
     const failed = await failedStages("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n");
     assert.deepEqual(failed, ["review"]);
+  });
+
+  test("check fails while notes a person left on the prototype in Studio wait in prototype/.notes.json, says to apply and remove them, and names a notes file Studio cannot read", async () => {
+    const root = await copyOfProject();
+    const notes = path.join(root, "prototype/.notes.json");
+    fs.mkdirSync(path.dirname(notes), { recursive: true });
+    fs.writeFileSync(notes, JSON.stringify({ v: 1, notes: [{ id: "n1", file: "index.html", xy: [10, 20], note: "Make the button blue" }] }));
+    const waiting = await run(root);
+    assert.deepEqual(waiting.failed, ["prototype"], waiting.text);
+    assert.equal(waiting.said("prototype", /^1 note a person left in Studio waits in prototype\/\.notes\.json: apply each to the prototype and the spec, then remove it from the file\.\n/)?.detail, "index.html: Make the button blue", waiting.text);
+    assert.match(waiting.next, /^prototype \(prototype\/\.notes\.json\) is the first ✗: apply each note to the prototype and the spec, then remove it from the file/);
+    fs.writeFileSync(notes, JSON.stringify({ v: 1, notes: [] }));
+    const applied = await run(root);
+    assert.deepEqual(applied.failed, [], applied.text);
+    fs.writeFileSync(notes, JSON.stringify([{ id: "n1", file: "index.html", note: "Make the button blue" }]));
+    const unreadable = await run(root);
+    assert.deepEqual(unreadable.failed, ["prototype"], unreadable.text);
+    assert.match(unreadable.said("prototype", /^Studio cannot read/)?.summary ?? "", /it does not hold v: 1 and a notes array/, unreadable.text);
+    assert.match(unreadable.next, /^prototype \(prototype\/\.notes\.json\) is the first ✗: repair prototype\/\.notes\.json as \{"v":1,"notes":\[…\]\}, or remove it if it holds no notes still to apply, then run/, unreadable.text);
+    fs.rmSync(path.dirname(notes), { recursive: true });
+    fs.writeFileSync(path.join(root, "prototype"), "a file, not Studio's folder\n");
+    const plain = await run(root);
+    assert.deepEqual(plain.failed, [], `a file named prototype holds no notes: ${plain.text}`);
   });
 
   test("replay notices TypeScript that disagrees with Quint, in a step or in a definition", async () => {
@@ -6802,6 +6840,73 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
       ["warn", "warn", "fail", "warn", "fail"], "a typescript or specs-only project brings its own tools, so doctor only warns");
     assert.deepEqual(stackProblems(scratch({ "package.json": '{"dependencies":{"tailwindcss":"^3.0.0"},"devDependencies":{"tailwindcss":"^3.0.0"}}\n' })),
       ["package.json depends on tailwindcss ^3.0.0: the stack uses version 4"], "the same range in dependencies and devDependencies is one problem");
+    assert.deepEqual([
+      otherPackageManager(scratch({ "package.json": '{"workspaces":["apps/*"]}\n', "apps/a/package.json": "{}\n" })),
+      otherPackageManager(scratch({ "package.json": '{"workspaces":{"packages":["apps/*"]}}\n', "pnpm-workspace.yaml": "onlyBuiltDependencies:\n  - esbuild\n" })),
+      otherPackageManager(scratch({ "package.json": '{"workspaces":["apps/*"]}\n', "pnpm-workspace.yaml": "packages:\n  - apps/*\n" })),
+      otherPackageManager(scratch({ "package.json": '{"devEngines":{"packageManager":{"name":"yarn","version":"4.5.0"}}}\n' })),
+      otherPackageManager(scratch({ "package.json": '{"devEngines":{"packageManager":[{"name":"npm"},{"name":"pnpm"}]}}\n' })),
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"pnpm"}\n' })),
+      otherPackageManager(scratch({ "package.json": '{"packageManager":"pnpm@10.24.0+sha512.abc"}\n' })),
+      otherPackageManager(scratch({ "pnpm-workspace.yaml": "packages:\n  - apps/*\n", "package.json": "{}\n", "pnpm-lock.yaml": "", "apps/a/package.json": "{}\n", "apps/a/package-lock.json": "{}" })),
+    ], [
+      "package.json lists workspaces, which pnpm does not read: move them to pnpm-workspace.yaml packages:",
+      "package.json lists workspaces, which pnpm does not read: move them to pnpm-workspace.yaml packages:",
+      undefined,
+      "package.json devEngines names yarn as its packageManager: the stack uses pnpm alone; name pnpm there",
+      undefined,
+      "package.json names pnpm without a version as its packageManager, which pnpm refuses to run: write pnpm@<version>, as pnpm@10.24.0",
+      undefined,
+      "apps/a/package-lock.json is another package manager's lock file: the stack uses pnpm alone; delete it and run pnpm install",
+    ], "doctor names workspaces pnpm does not read, another package manager named in devEngines, pnpm named without a version, and another's lock file in a workspace package");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": 'overrides:\n  alchemy: 0.40.0\n  "@effect/platform-node-shared": 4.1.1\n  "pdfjs-dist>@napi-rs/canvas": "-"\n  cross-spawn: ">=7.1.0"\n  some-lib>tailwindcss: 3.4.17\n',
+      "package.json": JSON.stringify({ devDependencies: { tailwindcss: "^4.1.0", tw: "npm:tailwindcss@^3.4.0" }, optionalDependencies: { jest: "^29.7.0" }, pnpm: { overrides: { tailwindcss: "3.4.17", "@jest/core": "29.7.1", "tailwindcss@3": "3.4.17" } }, resolutions: { "**/alchemy": "1.9.0" } }),
+      "packages/ui/package.json": JSON.stringify({ peerDependencies: { tailwindcss: "^3", alchemy: "^1 || ^2", vitest: "*", jest: "*" }, peerDependenciesMeta: { jest: { optional: true } } }),
+      "packages/kit/package.json": JSON.stringify({ peerDependencies: { tailwindcss: "^3 || ^4" } }),
+    })), [
+      "package.json depends on jest: Vitest runs the tests",
+      "package.json depends on tw (tailwindcss) npm:tailwindcss@^3.4.0: the stack uses version 4",
+      "package.json pnpm.overrides tailwindcss 3.4.17: the stack uses version 4",
+      "package.json resolutions **/alchemy 1.9.0: the stack uses version 2",
+      "packages/ui/package.json asks for tailwindcss ^3 as a peer: the stack uses version 4",
+      "pnpm-workspace.yaml overrides alchemy 0.40.0: the stack uses version 2",
+    ], "an optional dependency, an alias, a peer and an override that forces every copy are read; a peer that also allows the stack's version, an override of one parent's copy or one version, and one of a package the stack does not name are not");
+    assert.deepEqual(stackProblems(scratch({ "package.json": JSON.stringify({
+      scripts: { pages: "wrangler pages deploy dist", ship: "wrangler versions upload && wrangler versions deploy", sst: "sst deploy --stage prod", cdk: "cdk deploy", vercel: "vercel deploy --prod", prod: "vercel --yes --prod", tofu: "tofu apply", infra: "terraform -chdir=infra apply", pulumi: "pulumi --cwd infra up",
+        dev: "wrangler pages dev", upload: "wrangler versions upload", plan: "pulumi preview", local: "sst dev", synth: "cdk synth", deploy: "alchemy deploy", check: "spec check" },
+      devDependencies: { sst: "^3", "aws-cdk-lib": "^2", vercel: "^39", "netlify-cli": "^17", jasmine: "^5", karma: "^6", tap: "^21", uvu: "^0.5", lage: "^2", wireit: "^0.14", "@microsoft/rush": "^5", "@vercel/analytics": "^1", "jasmine-core": "^5" },
+    }) })), [
+      "package.json depends on sst: Alchemy deploys", "package.json depends on aws-cdk-lib: Alchemy deploys", "package.json depends on vercel: Alchemy deploys", "package.json depends on netlify-cli: Alchemy deploys",
+      "package.json depends on jasmine: Vitest runs the tests", "package.json depends on karma: Vitest runs the tests", "package.json depends on tap: Vitest runs the tests", "package.json depends on uvu: Vitest runs the tests",
+      "package.json depends on lage: Turborepo runs the tasks", "package.json depends on wireit: Turborepo runs the tasks", "package.json depends on @microsoft/rush: Turborepo runs the tasks",
+      ...["pages", "ship", "sst", "cdk", "vercel", "prod", "tofu", "infra", "pulumi"].map((name) => `package.json script ${name} deploys without Alchemy`),
+    ], "doctor names the other common deploy tools, test runners and task runners, and not the commands that only run or plan locally");
+    assert.deepEqual(stackProblems(scratch({ "package.json": JSON.stringify({ scripts: {
+      deploy: "alchemy deploy", clean: "rm -rf dist .turbo .vercel .terraform", purge: "rimraf .vercel && rimraf dist", lint: "eslint . --ignore-pattern .vercel", seed: "node seed.js tofu milk",
+      ship: "pnpm build && npx vercel@latest --prod", infra: "cd infra && tofu apply", preview: "VERCEL_ORG_ID=x vercel", plan: "terraform plan" } }) })),
+    ["ship", "infra", "preview", "plan"].map((name) => `package.json script ${name} deploys without Alchemy`), "a script that deletes or ignores the .vercel or .terraform directory, or says the word tofu, deploys nothing; one that runs Vercel, OpenTofu or Terraform as a command does");
+    assert.deepEqual(stackProblems(scratch({
+      "pnpm-workspace.yaml": "catalog:\n  tw: npm:tailwindcss@^3.4.0\n  testrunner: npm:jest@^29\n",
+      "package.json": JSON.stringify({ devDependencies: { tw: "catalog:", testrunner: "catalog:" } }),
+    })), ["package.json depends on testrunner (jest): Vitest runs the tests", "package.json depends on tw (tailwindcss) npm:tailwindcss@^3.4.0: the stack uses version 4"], "an npm: alias the catalog gives a dependency is read as the package it names");
+    const claudeLinks = (claude: string) => {
+      const root = scratch({ ".agents/skills/x/SKILL.md": "x\n", "AGENTS.md": "the procedure\n", "CLAUDE.md": claude, ...Object.fromEntries(harnessSkillPaths.map((alias) => [`${alias}/.keep`, ""])) });
+      return checkSkillLinks(root, true);
+    };
+    assert.deepEqual([claudeLinks("My notes\n").status, claudeLinks("My notes\n").detail, claudeLinks("My notes\n\n@AGENTS.md\n").status, claudeLinks("the procedure\n").status],
+      ["warn", "CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run `pnpm exec vibestack init`, which adds the line @AGENTS.md to it", "ok", "ok"], "doctor names a CLAUDE.md that never brings Claude Code AGENTS.md");
+    assert.deepEqual(["# Notes\n\nFollow the instructions in @AGENTS.md.\n", "See @AGENTS.md for the procedure and @README.md for the overview.\n", "# Team\n\n- @AGENTS.md\n", "Write `@AGENTS.md` to import it.\n", "```\n@AGENTS.md\n```\n", "Mail me@AGENTS.md\n"].map((claude) => claudeLinks(claude).status),
+      ["ok", "ok", "ok", "warn", "warn", "warn"], "Claude Code reads an import of AGENTS.md in a sentence or a list item, and not one in code or inside a word");
+    const claudeLinksTo = (rules: string) => {
+      const root = scratch({ ".agents/skills/x/SKILL.md": "x\n", "AGENTS.md": "the procedure\n", "docs/CLAUDE.md": rules, ...Object.fromEntries(harnessSkillPaths.map((alias) => [`${alias}/.keep`, ""])) });
+      fs.symlinkSync("docs/CLAUDE.md", path.join(root, "CLAUDE.md"));
+      const { status, detail } = checkSkillLinks(root, true);
+      return status === "ok" ? status : detail;
+    };
+    assert.deepEqual(["# Team rules\n\n@../AGENTS.md\n", "# Team rules\n\n@AGENTS.md\n", "# Team rules\n", "# Team rules\n\n@../docs/AGENTS.md\n"].map(claudeLinksTo),
+      ["ok", "ok", ...Array(2).fill("CLAUDE.md links to another file than AGENTS.md, so Claude Code never reads AGENTS.md: point the link at AGENTS.md, or add the line @../AGENTS.md to the file it names")],
+      "a CLAUDE.md that links to a file importing AGENTS.md, from that file's directory or the link's, reads it; doctor names the import that resolves from the file the link names");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
@@ -6915,6 +7020,36 @@ function eachCheck() {
     assert.deepEqual(stackProblems(project), [], "the repository itself keeps the stack");
     assert.deepEqual(stackProblems(path.join(project, "template")), [], "and so does the template");
     assert.deepEqual([".env", ".env.*", "!.env.example"].map((entry) => GITIGNORE_ENTRIES.includes(entry) && read(".gitignore", path.join(project, "template")).split("\n").includes(entry)), [true, true, true], "secrets in .env files stay out of git, in every project and the template");
+  });
+
+  test("doctor fails when the project's ESLint config ignores its own code or does not hold it to the rules vibestackConfig sets there, and passes on the repository, the template and a new project", async () => {
+    const TS_ESLINT_CONFIG_JS = 'import js from "@eslint/js";\nimport tseslint from "typescript-eslint";\nimport { vibestackConfig } from "vibestack/eslint";\n\nexport default vibestackConfig({\n  root: import.meta.dirname,\n  uiPackage: "",\n  plugins: { js, tseslint },\n});\n';
+    const linted = (config: string, installed = true) => {
+      const root = scratch({ "package.json": '{"name":"linted","type":"module"}\n', "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n", "eslint.config.js": config,
+        "apps/app/package.json": '{"name":"@repo/app"}\n', "apps/app/src/main.ts": "export const answer = 42;\n", "packages/kit/package.json": '{"name":"@repo/kit"}\n', "packages/kit/src/index.ts": "export const kit = 1;\n" });
+      if (installed) fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
+      return root;
+    };
+    const created = scratch({});
+    copySources(path.join(project, "template"), created);
+    fs.symlinkSync(nodeModules, path.join(created, "node_modules"), "dir");
+    const options = 'uiPackage: "",\n  plugins: { js, tseslint },';
+    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened] = await Promise.all([
+      checkLint(project), checkLint(path.join(project, "template")), checkLint(created), checkLint(linted(TS_ESLINT_CONFIG_JS)), checkLint(linted(TS_ESLINT_CONFIG_JS, false)),
+      checkLint(linted('export default [{ files: ["**/*.ts"], rules: { "no-console": "error" } }];\n')),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["apps/app/src/"],`))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  own: ["apps/**"],`))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace("export default vibestackConfig({", "export default [...vibestackConfig({").replace("});", '}), { rules: { "code/secrets": "off", "no-console": ["warn"], "barrel/no-subpath-imports": 0 } }];'))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  extra: [{ rules: { "code/tests": "warn" } }],`))),
+    ]);
+    assert.deepEqual([repository, template, fresh, skeleton].map((check) => check?.status), ["ok", "ok", "ok", "ok"], JSON.stringify([repository, template, fresh, skeleton]));
+    assert.equal(uninstalled, undefined, "a project without ESLint installed is not judged");
+    const advice = 'apply vibestackConfig from vibestack/eslint to all of the project\'s own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at "error" (only the user may loosen the lint)';
+    assert.deepEqual([ignoring?.status, ignoring?.detail], ["fail", `apps/app/src/main.ts is ignored by eslint.config.js: ${advice}`], "an ignores entry that covers the project's own code fails, naming the file");
+    assert.deepEqual([narrowed?.status, narrowed?.detail], ["fail", `eslint.config.js lints packages/kit/src/index.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console, no-console not set: ${advice}`], "an own that leaves a package out fails, naming its file and the rules it misses");
+    assert.match(overridden?.detail ?? "", /^eslint\.config\.js lints apps\/app\/src\/main\.ts with code\/secrets, barrel\/no-subpath-imports off and no-console warn; eslint\.config\.js lints packages\/kit\/src\/index\.ts with /, "a rule turned off or to a warning after vibestackConfig fails");
+    assert.deepEqual([foreign?.status, foreign?.detail.startsWith("eslint.config.js lints apps/app/src/main.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console not set; ")], ["fail", true], "a config that does not use vibestackConfig fails");
+    assert.deepEqual([weakened?.status, weakened?.detail.startsWith("ESLint cannot read the project's config: vibestackConfig: extra sets code/tests to \"warn\"")], ["fail", true], "a config vibestackConfig refuses fails with its message");
   });
 
   test("install creates ignored agent aliases inside the checkout and recreates them on reinstall", () => {
@@ -7131,6 +7266,71 @@ function eachCheck() {
       assert.throws(() => init(root), /repair.*markers/);
       assert.equal(fs.readFileSync(agents, "utf8"), invalid);
     }
+
+    const procedure = read("AGENTS.md");
+    const headingCount = (text: string) => text.split("\n").filter((line) => line === "# Operating procedure for agents").length;
+    for (const unmarked of [procedure.replace("## Tests", "## Tests\n\nOur own note."), `# AGENTS.md\n\n${procedure.split("\n").slice(1).join("\n").replace("## Hard rules", "## Our rules")}`]) {
+      const copied = scratch({ "AGENTS.md": unmarked, "package.json": "{}" });
+      const notes: string[] = [];
+      init(copied, (message) => notes.push(message));
+      assert.deepEqual([read("AGENTS.md", copied), headingCount(read("AGENTS.md", copied))], [unmarked, headingCount(unmarked)], "an AGENTS.md that holds the procedure without markers gets no second copy");
+      assert.ok(notes.some((note) => note.includes("put <!-- vibestack:start --> before them and <!-- vibestack:end --> after them")), notes.join("\n"));
+    }
+
+    const linked = scratch({ "CLAUDE.md": "# Project notes\n\nUse pnpm.\n", "package.json": "{}" });
+    fs.symlinkSync("CLAUDE.md", path.join(linked, "AGENTS.md"));
+    init(linked);
+    const linkedText = read("CLAUDE.md", linked);
+    assert.deepEqual([fs.lstatSync(path.join(linked, "AGENTS.md")).isSymbolicLink(), linkedText.split("Project notes").length, linkedText.split("<!-- vibestack:start -->").length, /^@(?:\.\/)?AGENTS\.md$/m.test(linkedText)], [true, 2, 2, false],
+      "an AGENTS.md linked to CLAUDE.md stays a link: the procedure goes into the file it names, which does not import itself");
+    assert.deepEqual(init(linked), []);
+    const outsider = scratch({ "notes.md": "shared\n" });
+    const linkedOut = scratch({ "package.json": "{}" });
+    fs.symlinkSync(path.join(outsider, "notes.md"), path.join(linkedOut, "AGENTS.md"));
+    const outNotes: string[] = [];
+    init(linkedOut, (message) => outNotes.push(message));
+    assert.deepEqual([read("notes.md", outsider), fs.lstatSync(path.join(linkedOut, "AGENTS.md")).isSymbolicLink()], ["shared\n", true], "nor is a file outside the project written through a link");
+    assert.ok(outNotes.some((note) => /AGENTS\.md links to .*outside the project/.test(note)), outNotes.join("\n"));
+
+    const ownClaude = scratch({ "CLAUDE.md": "# Team rules\n\nAlways run make lint.\n", "package.json": "{}" });
+    spawnSync("git", ["init", "-q"], { cwd: ownClaude });
+    init(ownClaude);
+    assert.deepEqual([read("CLAUDE.md", ownClaude), spawnSync("git", ["check-ignore", "-q", "CLAUDE.md"], { cwd: ownClaude }).status], ["# Team rules\n\nAlways run make lint.\n\n@AGENTS.md\n", 1], "the project's own CLAUDE.md stays in git");
+    assert.ok(!ignoreLines(ownClaude).includes("/CLAUDE.md"));
+    for (const own of [() => "mine\n\n@./AGENTS.md\n", (copy: string) => read("AGENTS.md", copy)]) {
+      const copy = scratch({ "package.json": "{}" });
+      init(copy);
+      const content = own(copy);
+      fs.rmSync(path.join(copy, "CLAUDE.md"));
+      fs.writeFileSync(path.join(copy, "CLAUDE.md"), content);
+      init(copy);
+      assert.equal(read("CLAUDE.md", copy), content, "a CLAUDE.md that imports AGENTS.md as ./AGENTS.md, or is a copy of it, already brings it to Claude Code");
+      assert.equal(checkSkillLinks(copy, true).status, "ok");
+    }
+
+    const template = read("template/.gitignore");
+    const lacking = scratch({ ".gitignore": template.split("\n").filter((line) => line !== ".env").join("\n"), "package.json": "{}" });
+    init(lacking);
+    const entries = read(".gitignore", lacking).split("\n").filter((line) => line && !line.startsWith("#"));
+    assert.deepEqual(entries.filter((line, i) => entries.indexOf(line) !== i), ["!.env.example"], "a .gitignore that lacks one entry gains that one, and the exception after it");
+    assert.match(read(".gitignore", lacking), /# vibestack:start\n\.env\n!\.env\.example\n# vibestack:end\n$/);
+    assert.deepEqual(init(lacking), []);
+    fs.writeFileSync(path.join(lacking, ".gitignore"), read(".gitignore", lacking).replace("# vibestack:start\n.env\n", `# vibestack:start\n${GITIGNORE_ENTRIES.join("\n")}\n.env\n`).replace(/\n!\.env\.example\n# vibestack:end/, "\n# vibestack:end"));
+    init(lacking);
+    assert.match(read(".gitignore", lacking), /# vibestack:start\n\.env\n!\.env\.example\n# vibestack:end\n$/, "a block an older release wrote in full keeps only what the rest of the file lacks");
+    for (const inline of ["# Notes\n\nFollow the instructions in @AGENTS.md.\n", "See @AGENTS.md for the procedure and @README.md for the overview.\n", "# Team\n\n- @AGENTS.md\n"]) {
+      const copy = scratch({ "package.json": "{}" });
+      init(copy);
+      fs.rmSync(path.join(copy, "CLAUDE.md"));
+      fs.writeFileSync(path.join(copy, "CLAUDE.md"), inline);
+      init(copy);
+      assert.deepEqual([read("CLAUDE.md", copy), checkSkillLinks(copy, true).status], [inline, "ok"], "a CLAUDE.md that imports AGENTS.md in a sentence or a list item gains no second import");
+    }
+    const ownClaudeDir = scratch({ "package.json": "{}", ".claude/settings.json": '{"permissions":{"allow":["Bash(make lint)"]}}\n', ".claude/commands/deploy.md": "Deploy\n", ".claude/CLAUDE.md": "# Team rules\n" });
+    spawnSync("git", ["init", "-q"], { cwd: ownClaudeDir });
+    init(ownClaudeDir);
+    assert.deepEqual([".claude/settings.json", ".claude/commands/deploy.md", ".claude/CLAUDE.md", ".claude/settings.local.json", ".claude/skills", ".claude/worktrees/fix/README.md"].map((file) => spawnSync("git", ["check-ignore", "-q", file], { cwd: ownClaudeDir }).status),
+      [1, 1, 1, 0, 0, 0], "the project's own Claude Code settings, commands and instructions stay in git; the skills link, the local settings and Claude Code's worktrees do not");
   });
 
   test("init sets a package up for a VibeLang shell: compiler and test runner configuration, scripts, the pinned toolchain with one Effect; what the package already has is kept, and a second run adds nothing", () => {
@@ -7197,6 +7397,9 @@ function eachCheck() {
     assert.equal(json(customInstall, "package.json").scripts["pnpm:devPreinstall"], "my-preinstall");
     assert.equal(json(customInstall, "package.json").scripts.postinstall, "vibestack link");
     assert.deepEqual(init(customInstall), []);
+    const binScripts = scratch({ "package.json": JSON.stringify({ scripts: { check: "node node_modules/vibestack/bin/spec.js check", gen: "tsx ../vibestack/packages/vibestack/src/spec.ts gen", accept: "spec.cmd accept" } }) });
+    init(binScripts);
+    assert.deepEqual(Object.keys(json(binScripts, "package.json").scripts).filter((name) => name.startsWith("spec:")), [], "a script that runs Vibestack through its bin or source file is Vibestack's, and gains no spec: twin");
     const workspace = scratch({
       "package.json": read("template/package.json"),
       "pnpm-workspace.yaml": read("template/pnpm-workspace.yaml"),
@@ -7213,6 +7416,9 @@ function eachCheck() {
       assert.equal(read(file, workspace), read(file));
     }
     assert.deepEqual(init(workspace), []);
+    const openapi = scratch({ "package.json": JSON.stringify({ scripts: { check: "openapi-spec-validator api.yaml", gen: "node scripts/respect-codegen.js", new: "plop", accept: "tsc && vibestack accept", studio: "./node_modules/.bin/spec studio --open" } }) });
+    init(openapi);
+    assert.deepEqual(Object.keys(json(openapi, "package.json").scripts).filter((name) => name.startsWith("spec:")).sort(), ["spec:check", "spec:gen", "spec:new"], "a script that only mentions a spec still gets the namespaced command beside it; one that runs the command does not");
   });
 
   test("a rebuilt packaged command can generate a project from the repository root", async () => {
@@ -7901,6 +8107,87 @@ await win.close();
     assert.equal(verified.status, 0, verified.stdout + verified.stderr);
   });
 
+  test("useMachine over a stored machine shows what is stored when the page comes back from the back/forward cache, when another tab writes it, and when a component mounts again, and lets go of the page's events when unmounted", async () => {
+    const root = scratch({
+      "package.json": JSON.stringify({ name: "restored-hooks", type: "module", dependencies: { react: "19" } }),
+      "tsconfig.json": PACKAGE["tsconfig.json"],
+      "spec/board.md": ruleSpec(`type State = { count: int, note: str, tags: List[str] }
+pure val initial: State = { count: 0, note: "", tags: List() }
+pure def canInc(s: State): bool = s.count < 3
+pure def inc(s: State): State = { ...s, count: s.count + 1 }
+pure def alwaysValid(s: State): bool = 0 <= s.count and s.count <= 3`),
+    });
+    linkReactModules(root);
+    await genAll(root);
+    const verified = await exec(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `import assert from "node:assert/strict";
+import { Effect, Layer, ManagedRuntime } from "effect";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { Window } from "happy-dom";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Machine, stored } from "./gen/board.effect.vibe";
+import { useMachine } from "./gen/board.react.ts";
+
+const win = new Window();
+Object.assign(globalThis, { window: win, document: win.document, HTMLElement: win.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+const listening = { pageshow: 0, storage: 0 };
+const add = win.addEventListener.bind(win), remove = win.removeEventListener.bind(win);
+win.addEventListener = (type, listener, options) => { if (type in listening) listening[type] += 1; return add(type, listener, options); };
+win.removeEventListener = (type, listener, options) => { if (type in listening) listening[type] -= 1; return remove(type, listener, options); };
+const backing = new Map();
+const store = KeyValueStore.makeStringOnly({
+  get: (key) => Effect.sync(() => backing.get(key)),
+  set: (key, value) => Effect.sync(() => { backing.set(key, value); }),
+  remove: (key) => Effect.sync(() => { backing.delete(key); }),
+  clear: Effect.sync(() => { backing.clear(); }),
+  size: Effect.sync(() => backing.size),
+});
+const runtime = ManagedRuntime.make(stored("board").pipe(Layer.provide(Layer.succeed(KeyValueStore.KeyValueStore, store))));
+const shown = [];
+function Count() {
+  const { state } = useMachine(runtime);
+  shown.push(state?.count);
+  return React.createElement("span", null, String(state?.count ?? ""));
+}
+const container = win.document.createElement("div");
+win.document.body.appendChild(container);
+const settle = async () => { for (let i = 0; i < 4; i++) await act(async () => { await Promise.resolve(); }); };
+const written = (count) => backing.set("board", JSON.stringify({ count, note: "", tags: [] }));
+const fire = (type, persisted) => act(async () => { const event = new win.Event(type); if (persisted !== undefined) Object.defineProperty(event, "persisted", { value: persisted }); win.dispatchEvent(event); });
+const first = createRoot(container);
+await act(async () => { first.render(React.createElement(Count)); });
+await settle();
+await act(async () => { await runtime.runPromise(Machine.use((m) => m.send({ type: "inc" }))); });
+await settle();
+assert.equal(shown.at(-1), 1);
+assert.deepEqual(listening, { pageshow: 1, storage: 1 });
+written(2);
+await fire("pageshow", false);
+await settle();
+assert.equal(shown.at(-1), 1, "a page shown fresh, not from the back/forward cache, is not read again");
+await fire("pageshow", true);
+await settle();
+assert.equal(shown.at(-1), 2, "a page restored from the back/forward cache shows what is stored, not what it showed when it was left");
+written(3);
+await fire("storage");
+await settle();
+assert.equal(shown.at(-1), 3, "a greeting another tab stores shows here");
+await act(async () => { first.unmount(); });
+await settle();
+assert.deepEqual(listening, { pageshow: 0, storage: 0 }, "an unmounted store lets go of the page's events");
+written(0);
+const mounted = shown.length;
+const second = createRoot(container);
+await act(async () => { second.render(React.createElement(Count)); });
+await settle();
+assert.deepEqual([...new Set(shown.slice(mounted))], [0], "a component mounted again shows what is stored now, never the last state this page sent");
+await act(async () => { second.unmount(); });
+await runtime.dispose();
+await win.close();
+`], root);
+    assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+  });
+
   test("init gives a project the repository's guard on what the tools write, and each agent's SessionStart hook beside the project's own", async () => {
     const json = (root: string, file: string) => JSON.parse(read(file, root));
     const mine = { type: "command", command: "echo mine" };
@@ -7923,6 +8210,41 @@ await win.close();
     const own = scratch({ ".claude/settings.json": "{}\n" });
     assert.ok(!init(own).includes(".claude/settings.json"));
     assert.equal(read(".claude/settings.json", own), "{}\n");
+    const { linkProjectAgents, toolGuardStatus } = await import("../packages/vibestack/src/skill-links.ts");
+    const settings = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".claude/settings.json": '{"permissions":{"allow":["Bash(ls)"]}}\n', ".agents/claude-settings.json": "{}\n" });
+    spawnSync("git", ["init", "-q"], { cwd: settings });
+    const unguarded = toolGuardStatus(settings);
+    assert.deepEqual([unguarded?.ok, unguarded?.detail], [false, "not in .claude/settings.json or .claude/settings.local.json, so Claude Code runs each tool call unguarded: run `pnpm exec vibestack link`"], "doctor says when Claude Code reads no guard");
+    const told: string[] = [];
+    assert.ok(linkProjectAgents(settings, (message) => told.push(message)).includes(".claude/settings.local.json"));
+    const matcher = json(settings, ".claude/settings.local.json").hooks.PreToolUse[0].matcher as string;
+    assert.deepEqual([read(".claude/settings.json", settings), matcher, toolGuardStatus(settings)?.ok], ['{"permissions":{"allow":["Bash(ls)"]}}\n', hooks.PreToolUse[0].matcher, true], "beside a project's own .claude/settings.json the hooks go in the local settings Claude Code merges over it");
+    assert.deepEqual(["Monitor", "PowerShell", "Bash", "Read"].map((tool) => new RegExp(`^(?:${matcher})$`).test(tool)), [true, true, true, false], "every tool that runs a shell command passes the guard, as Claude Code's Monitor does");
+    assert.match(told.join("\n"), /hooks are in \.claude\/settings\.local\.json: merge them into it, or replace it with a link to \.agents\/claude-settings\.json/);
+    assert.deepEqual(linkProjectAgents(settings), []);
+    fs.rmSync(path.join(settings, ".claude/settings.json"));
+    linkProjectAgents(settings);
+    assert.deepEqual([fs.realpathSync(path.join(settings, ".claude/settings.json")), fs.existsSync(path.join(settings, ".claude/settings.local.json"))], [path.join(fs.realpathSync(settings), ".agents/claude-settings.json"), true]);
+    init(settings);
+    assert.deepEqual([fs.existsSync(path.join(settings, ".claude/settings.local.json")), toolGuardStatus(settings)?.ok], [false, true], "once the link carries the hooks, the local settings lose them");
+    const given = JSON.stringify({ permissions, hooks });
+    const merged = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": given, ".claude/settings.json": JSON.stringify({ permissions: { ...permissions, allow: ["Bash(ls)"] }, hooks }), ".claude/settings.local.json": JSON.stringify({ hooks }) });
+    spawnSync("git", ["init", "-q"], { cwd: merged });
+    const mergedTold: string[] = [];
+    linkProjectAgents(merged, (message) => mergedTold.push(message));
+    linkProjectAgents(merged, (message) => mergedTold.push(message));
+    assert.deepEqual([mergedTold, fs.existsSync(path.join(merged, ".claude/settings.local.json")), toolGuardStatus(merged)?.ok], [[], false, true], "a project's own .claude/settings.json that holds Vibestack's hooks and permissions gets no note and no second copy of the hooks");
+    const hooksOnly = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": given, ".claude/settings.json": JSON.stringify({ hooks }) });
+    spawnSync("git", ["init", "-q"], { cwd: hooksOnly });
+    const hooksOnlyTold: string[] = [];
+    linkProjectAgents(hooksOnly, (message) => hooksOnlyTold.push(message));
+    assert.deepEqual([hooksOnlyTold.length, /^Preserved \S+, so the permissions in \.agents\/claude-settings\.json do not apply: merge/.test(hooksOnlyTold[0] ?? ""), fs.existsSync(path.join(hooksOnly, ".claude/settings.local.json"))], [1, true, false], "one that holds the hooks but not the permissions is told only of the permissions");
+    const linkedClaude = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": given, "shared-claude/settings.json": '{"permissions":{"allow":["Bash(make lint)"]}}\n' });
+    fs.symlinkSync("shared-claude", path.join(linkedClaude, ".claude"));
+    spawnSync("git", ["init", "-q"], { cwd: linkedClaude });
+    linkProjectAgents(linkedClaude);
+    const throughLink = toolGuardStatus(linkedClaude);
+    assert.deepEqual([throughLink?.ok, throughLink?.detail.includes(`.claude is a link to ${fs.realpathSync(path.join(linkedClaude, "shared-claude"))}`), /: run `[^`]+`$/.test(throughLink?.detail ?? "")], [false, true, false], "doctor names a .claude that is a link, which link leaves alone, and does not send the user to link");
   });
 
   test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {
@@ -8004,6 +8326,335 @@ await win.close();
     const refused = hook(JSON.stringify({ tool_name: "Edit", tool_input: { file_path: path.join(root, "apps/app/gen/app.ts") }, cwd: root }));
     assert.deepEqual([refused.status, JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision], [0, "deny"], refused.stderr);
     assert.deepEqual([hook("{}").stdout, hook("not json").stdout, hook("not json").status], ["", "", 0], "a payload it cannot read lets the call through");
+    assert.equal(verdict({ tool: "Bash", command: "rm -rf apps/app" }), "ask", "deleting a directory that holds a test asks, outside git too");
+    const { readCall } = await import("../packages/vibestack/src/guard.ts");
+    const shell = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "tsconfig.json": "{}", "gen/a.ts": "", "gen/list": "", "spec/lock.json": "{}", "test/a.test.ts": "", "test/helpers.ts": "",
+      "test/traces/a.json": "{}", "tests/e2e/x.e2e.test.ts": "", "apps/app/package.json": "{}", "apps/app/src/__tests__/b.ts": "", "apps/app/src/x.ts": "", "dist/x.js": "", "src/x.ts": "", x: "", "fix.diff": "",
+      ".agents/claude-settings.json": '{"hooks":{"PreToolUse":[{"hooks":[{"command":"vibestack worktrees hook pre-tool"}]}]}}' });
+    spawnSync("git", ["init", "-q"], { cwd: shell });
+    fs.writeFileSync(path.join(shell, ".git/vibestack-hook"), "#!/bin/sh\n", { mode: 0o755 });
+    const judged = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: shell, command }).kind]);
+    const substitutions: [string, string][] = [
+      ['echo "$(rm test/a.test.ts)"', "ask"], ["x=$(rm test/a.test.ts)", "ask"], ["echo `rm test/a.test.ts`", "ask"], ['echo "$(echo {} > spec/lock.json)"', "deny"],
+      ["x=$(pnpm accept unproved)", "ask"], ["cat x | tee >(cat) gen/a.ts", "deny"], ["diff <(cat a) <(rm test/a.test.ts)", "ask"], ["cat <(rm test/a.test.ts)", "ask"],
+      ["diff <(sort a) <(sort b)", "allow"], ['git commit -m "$(echo rm test/x)"', "allow"], ["echo '$(rm test/a.test.ts)'", "allow"], ['echo "\\$(rm test/a.test.ts)"', "allow"],
+      ['echo $((1+2)) "$((3))"', "allow"], ["echo x > >(cat) gen/a.ts", "allow"], ['git worktree add "$(mktemp -d)"', "deny"],
+    ];
+    assert.deepEqual(judged(substitutions), substitutions, "the commands inside $(…), backticks and <(…) are checked; quoted, escaped and arithmetic ones are not commands");
+    const scripts: [string, string][] = [
+      ['bash -c "rm test/a.test.ts"', "ask"], ["sh -c 'rm test/a.test.ts'", "ask"], ['eval "rm test/a.test.ts"', "ask"], ["eval rm test/a.test.ts", "ask"],
+      ['bash -lc "echo {} > spec/lock.json"', "deny"], ["sh -c 'pnpm accept unproved'", "ask"], ["sudo bash -o pipefail -c 'rm test/a.test.ts'", "ask"], ["cd test && sh -c 'rm a.test.ts'", "ask"],
+      ["bash script.sh", "allow"], ["bash -c 'ls' rm test/a.test.ts", "allow"], ['eval "$(fnm env)"', "allow"], ["bash -c 'cd /tmp && rm -rf test'", "allow"],
+    ];
+    assert.deepEqual(judged(scripts), scripts, "a bash -c, sh -c or eval script is checked as the commands it runs");
+    const comments: [string, string][] = [
+      ["echo hi # don't\nrm test/a.test.ts", "ask"], ['echo hi # "quoted\nrm test/a.test.ts', "ask"], ["echo hi #) ; cd /tmp\nrm test/a.test.ts", "ask"],
+      ["(echo hi # comment )\ncd /tmp); rm test/a.test.ts", "ask"], ["echo $(echo hi # it's\n) ; rm test/a.test.ts", "ask"], ["echo hi # ; rm test/a.test.ts", "allow"], ["echo a#b ${#x} $#", "allow"],
+    ];
+    assert.deepEqual(judged(comments), comments, "a comment runs to the end of its line and no further");
+    const writers: [string, string][] = [
+      ["cp x gen/a.ts", "deny"], ["mv x spec/lock.json", "deny"], ["ln -sf x spec/lock.json", "deny"], ["install x gen/a.ts", "deny"], ["dd if=x of=gen/a.ts", "deny"],
+      ["truncate -s0 spec/lock.json", "deny"], ["touch .studio/x", "deny"], ["patch gen/a.ts < fix.diff", "deny"], ["rsync -a x/ gen/", "deny"], ["cat x | sponge gen/a.ts", "deny"],
+      ["awk -i inplace '{print}' gen/a.ts", "deny"], ["git checkout HEAD~3 -- spec/lock.json", "deny"], ["git restore --source HEAD~2 spec/lock.json", "deny"], ["cp x spec/", "allow"],
+      ["cp lock.json spec/", "deny"], ["cp /dev/null test/traces/a.json", "ask"], ["git checkout -- test/traces", "ask"], ["mv test/a.test.ts /tmp/x", "ask"],
+      ["cp gen/a.ts out.ts", "allow"], ["ln -s gen/a.ts", "allow"], ["rsync -a s/ d/ --exclude gen", "allow"], ["patch -i gen/x.diff src/x.ts", "allow"], ["touch -r gen/a.ts x", "allow"],
+      ["git checkout -- gen/a.ts", "allow"], ["git restore spec/lock.json", "allow"], ["git restore --staged spec/lock.json", "allow"], ["git checkout main", "allow"], ["git checkout -b x", "allow"],
+      ["awk -i inplace '{print}' x", "allow"], ["mv test/a.test.ts test/b.test.ts", "allow"],
+    ];
+    assert.deepEqual(judged(writers), writers, "cp, mv, ln, install, dd, truncate, touch, patch, rsync, sponge, awk -i inplace and git checkout or restore from another revision write what they name");
+    const parentheses: [string, string][] = [
+      ["(diff <(ls) x; cd /tmp); rm test/a.test.ts", "ask"], ["(a=(x y); cd /tmp); rm test/a.test.ts", "ask"], ["(echo @(a|b); cd /tmp); rm test/a.test.ts", "ask"],
+      ["(case x in x) cd /tmp;; esac); rm test/a.test.ts", "ask"], ["(case x in a|b) cd /tmp;; esac); rm test/a.test.ts", "ask"], ["(cd /tmp; echo ${x:-)}); rm test/a.test.ts", "ask"],
+      ["x=$(case y in y) cd /tmp;; esac); rm test/a.test.ts", "ask"], ["case x in x) rm test/a.test.ts;; esac", "ask"], ["(cd /tmp && diff <(ls) x && rm test/a.test.ts)", "allow"],
+      ["case $x in (a) ls;; *) echo hi;; esac", "allow"],
+    ];
+    assert.deepEqual(judged(parentheses), parentheses, "a parenthesis inside a word or a case pattern closes no subshell");
+    const hereStrings: [string, string][] = [
+      ["cat <<< hi\nrm test/a.test.ts", "ask"], ["bc <<< 1+1\necho {} > spec/lock.json", "deny"], ["x=$(tr a b <<< hi\n)\nrm test/a.test.ts", "ask"], ['grep x <<< "$v"', "allow"], ["tee f <<< gen/a.ts", "allow"],
+    ];
+    assert.deepEqual(judged(hereStrings), hereStrings, "a here-string is one word, not a heredoc that swallows the lines after it");
+    const functions: [string, string][] = [
+      ["f() { rm test/a.test.ts; }; f", "ask"], ["function f { rm test/a.test.ts; }; f", "ask"], ["f(){ rm test/a.test.ts; }; f", "ask"], ["f () { pnpm accept unproved; }; f", "ask"],
+      ["f() { ls; cd /tmp; }; rm test/a.test.ts", "ask"], ["f() { ls; }; f", "allow"], ["f() { cd test; }; ls", "allow"],
+    ];
+    assert.deepEqual(judged(functions), functions, "a function's body is checked where it is defined, and its cd stays inside it");
+    const indirect: [string, string][] = [
+      ["echo test/a.test.ts | xargs rm", "ask"], ["echo test/a.test.ts | xargs -I{} rm {}", "ask"], ["git ls-files test | xargs rm", "ask"], ["ls gen/*.ts | xargs sed -i s/a/b/", "deny"],
+      ["find test -name a.test.ts -delete", "ask"], ["find . -name '*.test.ts' -delete", "ask"], ["find test -name a.test.ts -exec rm {} +", "ask"], ["find gen -name '*.ts' -exec sed -i s/a/b/ {} +", "deny"],
+      ["find . -name '*.ts' -exec sh -c 'rm test/a.test.ts' \\;", "ask"], ["echo x | xargs pnpm accept unproved", "ask"], ["find . -name '*.log' -delete", "allow"], ["find dist -delete", "allow"],
+      ["find . -path ./test -prune -o -name '*.log' -delete", "allow"], ["find src -not -name '*.test.ts' -delete", "allow"], ["cat test/list | xargs rm", "allow"], ["grep -rl gen src | xargs sed -i s/a/b/", "allow"],
+    ];
+    assert.deepEqual(judged(indirect), indirect, "xargs runs its command on what is piped to it, and find -delete or -exec on what it finds");
+    const wrapped: [string, string][] = [
+      ["timeout 600 pnpm accept unproved", "ask"], ["timeout -k10 -s KILL 60 rm test/a.test.ts", "ask"], ["doas rm test/a.test.ts", "ask"], ["stdbuf -oL rm test/a.test.ts", "ask"],
+      ["caffeinate -i rm test/a.test.ts", "ask"], ["pnpm run --filter app accept unproved", "ask"], ["pnpm run -r accept unproved", "ask"], ["corepack pnpm accept unproved", "ask"],
+      ["npx -p vibestack vibestack accept unproved", "ask"], ["yarn workspace app accept unproved", "ask"], ["timeout 600 pnpm check", "allow"], ["pnpm run -r build", "allow"], ["npx -p typescript tsc", "allow"],
+    ];
+    assert.deepEqual(judged(wrapped), wrapped, "timeout, doas, stdbuf and caffeinate wrap a command, and a runner's options after run or exec are skipped");
+    const redirects: [string, string][] = [
+      ["echo x >& gen/a.ts", "deny"], ["echo x >&gen/a.ts", "deny"], ["echo {} > \\\n  spec/lock.json", "deny"], ["echo x >| gen/a.ts", "deny"], ["cd \\\n test && rm helpers.ts", "ask"],
+      ["echo x >&2; ls 2>&1 >&-; echo x >& 2", "allow"], ["cd \\\n  /tmp && rm -rf test", "allow"],
+    ];
+    assert.deepEqual(judged(redirects), redirects, ">& file writes the file, and a backslash at the end of a line continues it");
+    const directories: [string, string][] = [
+      ["cd /tmp | cat; rm test/a.test.ts", "ask"], ["cd /tmp & rm test/a.test.ts", "ask"], ["cd /tmp && ls & rm test/a.test.ts", "ask"], ["ls | cd /tmp && rm test/a.test.ts", "ask"],
+      ["cd -P test && rm helpers.ts", "ask"], ["cd -- test && rm helpers.ts", "ask"], ["pushd test && rm helpers.ts", "ask"], ["builtin cd test && rm helpers.ts", "ask"],
+      ["pushd /tmp; popd; rm test/a.test.ts", "ask"], ["cd -P /tmp && rm -rf test", "allow"], ["pushd /tmp >/dev/null && rm -rf test", "allow"], ["cd /tmp && ls | cat; rm -rf test", "allow"],
+      ['cd "$PWD/test" && rm a.test.ts', "ask"],
+    ];
+    assert.deepEqual(judged(directories), directories, "a cd in a pipeline or in the background moves nothing after it; cd's options, pushd and popd are read");
+    const inputs: [string, string][] = [
+      ["tee out.txt < gen/a.ts", "allow"], ["sed -i s/a/b/ src/x.ts < gen/list", "allow"], ["wc -l <gen/a.ts", "allow"], ["cat <&3 x", "allow"], ["rm x < test/a.test.ts", "allow"],
+      ["exec 3<> gen/a.ts", "deny"], ["cat <&3 > gen/a.ts", "deny"], ["rm <&3 test/a.test.ts", "ask"],
+    ];
+    assert.deepEqual(judged(inputs), inputs, "the file after < is read, not an operand");
+    const prefixed: [string, string][] = [
+      ['echo x > "$PWD/gen/a.ts"', "deny"], ['echo x > "${PWD}/gen/a.ts"', "deny"], ['echo x > "$(pwd)/gen/a.ts"', "deny"], ['cd "$PWD/gen" && echo x > a.ts', "deny"],
+      ['echo x > "$PWD/out.txt"', "allow"], ['echo x > "$PWDX/gen/a.ts"', "allow"],
+    ];
+    assert.deepEqual(judged(prefixed), prefixed, "$PWD and $(pwd) are the directory the command runs in");
+    const removals: [string, string][] = [
+      ["rm -rf tests", "ask"], ["rm -rf tests/e2e", "ask"], ["rm -rf apps/app/src/__tests__", "ask"], ["rm apps/app/src/__tests__/b.ts", "ask"], ["rm -rf .", "ask"], ["git rm -r tests", "ask"],
+      ["git clean -fd test", "ask"], ["git clean -fdx", "ask"], ["rm -rf dist", "allow"], ["rm -rf apps/app/src", "ask"], ["rm -rf node_modules", "allow"], ["git clean -n", "allow"], ["git clean -fd dist", "allow"],
+    ];
+    assert.deepEqual(judged(removals), removals, "deleting a directory that holds tests, or git clean over untracked ones, asks as deleting the test does");
+    const switches: [string, string][] = [
+      ["pnpm exec vibestack worktrees hook uninstall", "ask"], ["git config --local vibestack.worktreeHook false", "ask"], ["git config --local --remove-section hook.vibestack-worktrees", "ask"],
+      ["rm .git/vibestack-hook", "ask"], ["chmod -x .git/vibestack-hook", "ask"], ["echo {} > .agents/claude-settings.json", "ask"], ["rm .agents/claude-settings.json", "ask"],
+      ["cat .agents/claude-settings.json", "allow"], ["git config --get vibestack.worktreeHook", "allow"], ["git config --unset vibestack.worktreeHook", "allow"], ["chmod +x src/x.ts", "allow"],
+    ];
+    assert.deepEqual(judged(switches), switches, "uninstalling the hook, opting out of it, or removing its launcher or settings asks first");
+    const settings = (tool: string, file: string, toolInput: Record<string, unknown>) => decide(readCall({ tool_name: tool, cwd: shell, tool_input: { file_path: file, ...toolInput } }, shell)).kind;
+    assert.deepEqual([
+      settings("Write", ".agents/claude-settings.json", { content: "{}" }),
+      settings("Edit", ".agents/claude-settings.json", { old_string: '"PreToolUse":[{"hooks":[{"command":"vibestack worktrees hook pre-tool"}]}]', new_string: '"PreToolUse":[]' }),
+      settings("MultiEdit", ".claude/settings.local.json", { edits: [{ old_string: "{", new_string: '{"disableAllHooks":true,' }] }),
+      settings("Write", ".git/vibestack-hook", { content: "#!/bin/sh\n" }),
+      settings("Edit", ".agents/claude-settings.json", { old_string: '{"hooks"', new_string: '{"permissions":{"allow":["Bash(ls)"]},"hooks"' }),
+      settings("Write", ".claude/settings.local.json", { content: '{"permissions":{"allow":["Bash(ls)"]}}' }),
+    ], ["ask", "ask", "ask", "ask", "allow", "allow"], "an edit that takes the guard out of the agent settings or turns every hook off asks; one that keeps it does not");
+    for (const [file, text] of Object.entries({ "src/a.test.ts": "", "src/components/c.ts": "", "packages/core/package.json": "{}", ".spec-cache/x": "", ".claude/settings.json": "{}", "gen.diff": "--- a/gen/a.ts\n+++ b/gen/a.ts\n@@ -0,0 +1 @@\n+x\n" })) {
+      fs.mkdirSync(path.dirname(path.join(shell, file)), { recursive: true });
+      fs.writeFileSync(path.join(shell, file), text);
+    }
+    const orLists: [string, string][] = [
+      ["cd /tmp || exit 1; echo x > gen/a.ts", "allow"], ["cd /tmp || exit; cp src/x.ts gen/", "allow"], ["cd /tmp || exit 1; rm -rf test", "allow"], ["cd gen || exit 1; echo x > a.ts", "deny"], ["echo test/a.test.ts || xargs rm", "allow"],
+    ];
+    assert.deepEqual(judged(orLists), orLists, "a cd before || moves the commands after it, and || pipes nothing");
+    const moves: [string, string][] = [
+      ["mv src/a.test.ts src/components/", "allow"], ["mv src/a.test.ts src/components", "allow"], ["mv src/*.test.ts src/components/", "allow"], ["mv src packages/core/", "allow"], ["mv src/a.test.ts src/a.ts", "ask"],
+      ["mv gen /tmp/gen-before && pnpm gen && diff -r /tmp/gen-before gen", "allow"], ["mv .spec-cache /tmp/spec-cache-old", "allow"], ["mv test /tmp/old", "ask"],
+    ];
+    assert.deepEqual(judged(moves), moves, "a test moved where it is still a test is not deleted, and moving a directory the tools own aside is no edit of it");
+    const unreadable: [string, string][] = [["rm -f x/old; echo {} > spec/lock.json", "deny"], ["mv x/lock.json spec", "deny"], ["rm -rf x/old", "allow"], ["cp src/x.ts x/old", "allow"]];
+    assert.deepEqual(judged(unreadable), unreadable, "a path through a regular file is a path to nothing, not an error that lets the line through");
+    const found: [string, string][] = [
+      ["find . -type f -delete", "ask"], ["find . -mindepth 1 -delete", "ask"], ["find apps -type f -delete", "ask"], ["find . -name '*.ts' -delete", "ask"], ["find . -name '*.ts' -not -path './node_modules/*' -delete", "ask"],
+      ["find . -name '*.ts' -exec sed -i s/a/b/ {} +", "deny"], ["find . -name a.ts -exec sed -i s/a/b/ {} +", "deny"], ["find . -type d -name test -exec rm -rf {} +", "ask"], ["find . -path ./test -prune -o -name '*.ts' -delete", "ask"],
+      ["find . -maxdepth 1 -name '*.ts' -delete", "allow"], ["find src -name '*.ts' -exec sed -i s/a/b/ {} +", "allow"], ["find dist -type f -delete", "allow"], ["find test -name '*.ts' -exec grep -l x {} \\;", "allow"],
+    ];
+    assert.deepEqual(judged(found), found, "find acts on the files its tests keep under its start paths, not on a path made of its patterns");
+    const positionals: [string, string][] = [
+      ["find test -exec sh -c 'rm \"$1\"' _ {} \\;", "ask"], ["echo test/a.test.ts | xargs sh -c 'rm \"$@\"' _", "ask"], ["sh -c 'rm \"$1\"' _ test/a.test.ts", "ask"], ["sh -c 'rm $2' _ dist/x.js test/a.test.ts", "ask"],
+      ["sh -c 'cat x > \"$1\"' _ gen/a.ts", "deny"], ["sh -c 'rm \"$1\"' _ dist/x.js", "allow"], ["sh -c 'echo $1' _ test/a.test.ts", "allow"],
+    ];
+    assert.deepEqual(judged(positionals), positionals, "a sh -c script's $1, $@ and $* are the words after its $0");
+    const expansions: [string, string][] = [
+      ["echo ${y:-$(rm test/a.test.ts)}", "ask"], ["echo ${y:-`rm test/a.test.ts`}", "ask"], [": ${y:=$(rm test/a.test.ts)}", "ask"], ["x=${y:=$(rm test/a.test.ts)}", "ask"],
+      ["a=( $(rm test/a.test.ts) )", "ask"], ["a=( `rm test/a.test.ts` )", "ask"], ["declare -a a=( $(rm test/a.test.ts) )", "ask"], ["echo @( $(rm test/a.test.ts) )", "ask"], ["a=( $(echo hi > gen/a.ts) )", "deny"],
+      ["echo $(( $(rm test/a.test.ts) + 1 ))", "ask"], ['echo "$(( $(rm test/a.test.ts) + 1 ))"', "ask"], ["echo $(( `rm test/a.test.ts` + 1 ))", "ask"], ["cat <<EOF\n$(rm test/a.test.ts)\nEOF", "ask"],
+      ["echo ${y:-'$(rm test/a.test.ts)'}", "allow"], ["a=( '$(rm test/a.test.ts)' )", "allow"], ["cat <<'EOF'\n$(rm test/a.test.ts)\nEOF", "allow"], ["cat <<EOF\nrm test/a.test.ts\nEOF", "allow"], ["arr=( $(ls src) ); echo ${arr[@]:-$((1 + 2))}", "allow"],
+    ];
+    assert.deepEqual(judged(expansions), expansions, "the commands inside ${…}, an array's words, $((…)) and an unquoted heredoc's body are checked");
+    const fed: [string, string][] = [
+      ['bash <<< "rm test/a.test.ts"', "ask"], ['echo "rm test/a.test.ts" | bash', "ask"], ["bash -s <<'EOF'\nrm test/a.test.ts\nEOF", "ask"], ["sh <<EOF\nrm test/a.test.ts\nEOF", "ask"], ["bash <<EOF; ls\nrm test/a.test.ts\nEOF", "ask"],
+      ["bash script.sh <<< 'rm test/a.test.ts'", "allow"], ["grep x <<< 'rm test/a.test.ts'", "allow"], ["echo 'rm test/a.test.ts' | cat", "allow"], ["echo hi | bash -c 'cat'", "allow"],
+    ];
+    assert.deepEqual(judged(fed), fed, "a script fed to a shell on stdin is checked as the commands it runs");
+    const pathspecs: [string, string][] = [
+      ["git checkout HEAD~1 -- .", "deny"], ["git checkout HEAD~1 -- spec", "deny"], ["git checkout HEAD~1 -- spec/", "deny"], ["git restore --source HEAD~1 .", "deny"], ["git restore -s HEAD~1 -- spec", "deny"], ["git checkout HEAD~1 .", "deny"],
+      ["git checkout HEAD~1 -- src", "allow"], ["git checkout -- .", "allow"], ["git checkout HEAD -- .", "allow"],
+    ];
+    assert.deepEqual(judged(pathspecs), pathspecs, "restoring a directory from another revision restores what the tools own in it");
+    const clusters: [string, string][] = [
+      ["cp -rt gen x", "deny"], ["cp -vt gen x", "deny"], ["install -Dt gen x", "deny"], ["ln -st gen x", "deny"], ["mv -ft spec x/lock.json", "deny"], ["install -Dm 644 x gen/a.ts", "deny"], ["cp -rv x dist", "allow"],
+    ];
+    assert.deepEqual(judged(clusters), clusters, "-t at the end of a cluster of options takes the target directory");
+    const patches: [string, string][] = [
+      ["patch -p1 < gen.diff", "deny"], ["patch -p1 -i gen.diff", "deny"], ["git apply gen.diff", "deny"], ["git apply -p1 --index gen.diff", "deny"], ["git apply < gen.diff", "deny"],
+      ["git apply --check gen.diff", "allow"], ["patch -p1 < fix.diff", "allow"], ["git apply fix.diff", "allow"],
+    ];
+    assert.deepEqual(judged(patches), patches, "patch and git apply write the files their diff names");
+    const launchers: [string, string][] = [
+      ["pnpm exec spec worktrees hook uninstall", "ask"], ["spec worktrees hook uninstall", "ask"], ["node node_modules/vibestack/bin/spec.js worktrees hook uninstall", "ask"], [".git/vibestack-hook worktrees hook uninstall", "ask"],
+      ["rm -rf .agents", "ask"], ["rm -rf .claude", "ask"], ["mv .agents /tmp/x", "ask"], ["rm -rf .git", "ask"], ["rm -rf .agents/skills", "allow"], ["spec worktrees hook install", "allow"],
+    ];
+    assert.deepEqual(judged(launchers), launchers, "uninstalling through any of Vibestack's names, or removing the folder of the hook's settings or launcher, asks first");
+    const globs: [string, string][] = [["rm -rf *", "ask"], ["rm -rf apps/*", "ask"], ["rm -rf ./*", "ask"], ["rm -rf apps/app/*", "ask"], ["rm -rf dist/*", "allow"], ["rm -f dist/*.js", "allow"]];
+    assert.deepEqual(judged(globs), globs, "a glob deletes what it matches, directories of tests too");
+    const returns: [string, string][] = [
+      ["cd /tmp; cd -; rm test/a.test.ts", "ask"], ["cd /tmp; cd $OLDPWD; rm test/a.test.ts", "ask"], ['cd /tmp; cd "$OLDPWD"; rm test/a.test.ts', "ask"], ["cd ~ && cd - && rm test/a.test.ts", "ask"], ["cd /tmp; cd -- -; rm test/a.test.ts", "ask"],
+      ["cd /tmp; cd -; cd -; rm -rf test", "allow"], ["{ cd /tmp; } & rm test/a.test.ts", "ask"], ["{ cd /tmp; } | cat; rm test/a.test.ts", "ask"], ["if cd /tmp; then :; fi | cat; rm test/a.test.ts", "ask"],
+      ["while false; do cd /tmp; done | cat; rm test/a.test.ts", "ask"], ["ls | { ls; cd /tmp; }; rm test/a.test.ts", "ask"], ["{ cd /tmp; }; rm -rf test", "allow"], ["if cd /tmp; then :; fi; rm -rf test", "allow"],
+    ];
+    assert.deepEqual(judged(returns), returns, "cd - and $OLDPWD go back, and a cd in a group or compound command piped or in the background moves nothing after it");
+    const runners: [string, string][] = [
+      ["npm run -w app accept unproved", "ask"], ["npm exec vibestack -- accept unproved", "ask"], ["gtimeout 60 rm test/a.test.ts", "ask"], ["setsid rm test/a.test.ts", "ask"], ["flock /tmp/l rm test/a.test.ts", "ask"],
+      ["flock /tmp/l -c 'rm test/a.test.ts'", "ask"], ["flock -w 5 /tmp/l rm test/a.test.ts", "ask"], ["pnpm -w run accept unproved", "ask"], ["pnpm -w build", "allow"], ["flock /tmp/l pnpm build", "allow"],
+    ];
+    assert.deepEqual(judged(runners), runners, "npm -w, npm exec X --, gtimeout, setsid and flock run the command after them");
+    const regressions: [string, string][] = [
+      ['cd "$PWD/test" && rm helpers.ts', "ask"], ["pushd /tmp; rm -rf test", "allow"], ["f () { cd test; }; rm helpers.ts", "allow"], ["echo x >| out.txt rm test/a.test.ts", "allow"],
+    ];
+    assert.deepEqual(judged(regressions), regressions, "$PWD in a cd, pushd's move, a function's body and >| are read as the shell reads them");
+    const ignoring = scratch({ ".gitignore": "node_modules/\n.claude/\ndist/\n", ".claude/settings.json": "{}", "src/x.ts": "", "dist/x.test.js": "" });
+    spawnSync("git", ["init", "-q"], { cwd: ignoring });
+    spawnSync("git", ["add", "."], { cwd: ignoring });
+    const cleaning = (command: string) => decide({ tool: "Bash", cwd: ignoring, command }).kind;
+    assert.deepEqual(["git clean -fdx", "git clean -fdx -e .claude", "git clean -fdX", "git clean -fd"].map(cleaning), ["ask", "allow", "ask", "allow"], "git clean -x asks for the hook's settings it removes, and keeps what -e excludes");
+    fs.mkdirSync(path.join(ignoring, "test"));
+    fs.writeFileSync(path.join(ignoring, "test/new.test.ts"), "");
+    assert.deepEqual(["git clean -fd", "git clean -fd -e test", "git clean -fdx -e .claude"].map(cleaning), ["ask", "allow", "ask"], "git clean asks for the untracked tests it removes, and keeps what -e excludes");
+    for (const [file, text] of Object.entries({ "README.md": "", ".worktrees/feature/.git": "gitdir: ../../.git/worktrees/feature\n", ".worktrees/feature/.agents/claude-settings.json": "{}", "tests/__pycache__/conftest.cpython-312.pyc": "", ".pytest_cache/v/x": "" })) {
+      fs.mkdirSync(path.dirname(path.join(shell, file)), { recursive: true });
+      fs.writeFileSync(path.join(shell, file), text);
+    }
+    const others: [string, string][] = [
+      ["rm -rf .worktrees/feature", "allow"], ["git worktree remove .worktrees/feature; rm -rf .worktrees/feature", "allow"], ["rm .worktrees/feature/.agents/claude-settings.json", "ask"], ["rm -rf .agents", "ask"], ["rm -rf .", "ask"],
+      ["git rm -r --cached .", "allow"], ["git rm -r --cached . && git add -A", "allow"], ["git rm --cached test/a.test.ts", "allow"], ["git rm --cached .agents/claude-settings.json", "ask"], ["git rm -r .", "ask"], ["git rm -- --cached test/a.test.ts", "ask"],
+      ["rm -rf tests/__pycache__ .pytest_cache", "allow"], ["rm tests/__pycache__/conftest.cpython-312.pyc", "allow"], ["rm -rf tests", "ask"],
+      ['rm -rf "$TMPDIR/test"', "allow"], ['rm -rf "${TMPDIR}/test"', "allow"], ['rm -rf "$(mktemp -d)/test"', "allow"], ['cd "$TMPDIR" && rm -rf test', "allow"], ['rm -rf "$ROOT/test"', "ask"],
+    ];
+    assert.deepEqual(judged(others), others, "removing another checkout, untracking with --cached, clearing Python's caches under tests/ and deleting under $TMPDIR take nothing of this project's");
+    const python = scratch({ ".gitignore": "__pycache__/\n", "tests/test_a.py": "", "tests/__pycache__/test_a.cpython-312.pyc": "" });
+    spawnSync("git", ["init", "-q"], { cwd: python });
+    spawnSync("git", ["add", "."], { cwd: python });
+    assert.deepEqual(["git clean -fdX", "git clean -fdx", "rm tests/test_a.py"].map((command) => decide({ tool: "Bash", cwd: python, command }).kind), ["allow", "allow", "ask"], "git clean -X over Python's bytecode under tests/ takes no test");
+    const moved: [string, string][] = [
+      ["git mv src/x.ts gen/a.ts", "deny"], ["git -C apps/app mv src/x.ts gen/x.ts", "deny"], ["git mv -f x spec/lock.json", "deny"], ["git mv test/a.test.ts src/a.ts", "ask"], ["git mv test/traces/a.json old.json", "ask"],
+      ["git mv .agents/claude-settings.json x.json", "ask"], ["git mv test/a.test.ts test/b.test.ts", "allow"], ["git mv -n src/x.ts gen/a.ts", "allow"],
+    ];
+    assert.deepEqual(judged(moved), moved, "git mv is judged as mv is");
+    const documents: [string, string][] = [
+      ["cat > NOTES.md <<EOF\nhi\nEOF", "deny"], ['printf "# Notes\\n" > NOTES.md', "deny"], ["tee docs/DESIGN.md <<< x", "deny"], ["touch apps/app/NOTES.md", "deny"],
+      ["mv README.md docs/README.md", "allow"], ["echo x >> README.md", "allow"], ["echo x > spec/app/x.md", "allow"], [`cat > ${path.join(os.tmpdir(), "x.md")} <<EOF\nhi\nEOF`, "allow"], ["git checkout HEAD~1 -- docs/X.md", "allow"],
+    ];
+    assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is");
+    const variables: [string, string][] = [
+      ['for f in test/*.test.ts; do rm "$f"; done', "ask"], ["for f in test/*.test.ts; do rm $f; done", "ask"], ['f=test/a.test.ts; rm "$f"', "ask"], ['for f in gen/*.ts; do sed -i "" s/a/b/ "$f"; done', "deny"],
+      ['out=gen/a.ts; echo x > "$out"', "deny"], ["d=gen; cp x ${d}/b.ts", "deny"], ['find test -name "*.ts" | while read -r f; do rm "$f"; done', "ask"], ['for f in $(git ls-files test); do git rm "$f"; done', "ask"],
+      ['f=test/a.test.ts rm "$f"', "allow"], ["for f in src/*.ts; do sed -i '' s/a/b/ \"$f\"; done", "allow"], ['tmp=$(mktemp -d); rm -rf "$tmp"', "allow"], ['for f in test/*.test.ts; do cat "$f"; done', "allow"],
+      ['(f=test/a.test.ts); rm "$f"', "allow"],
+    ];
+    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used");
+    const braces: [string, string][] = [
+      ["rm -rf {test,dist}", "ask"], ["rm -rf te{st,mp}", "ask"], ["cd test && rm -rf {traces,x}", "ask"], ["rm -rf {dist,coverage}", "allow"], ["rm -f dist/x.{js,map}", "allow"], ["rm -rf test{}", "allow"],
+    ];
+    assert.deepEqual(judged(braces), braces, "a brace list deletes each word it expands to");
+    const printedPaths: [string, string][] = [
+      ["git rm -r $(git ls-files test)", "ask"], ["rm $(find test -name '*.test.ts')", "ask"], ["rm `find test -name '*.test.ts'`", "ask"], ['rm "$(git ls-files test)"', "ask"], ["sed -i s/a/b/ $(git ls-files gen)", "deny"],
+      ["rm $(cat test/list)", "allow"], ["grep -l x $(find . -name '*.ts')", "allow"], ['git worktree add "$(mktemp -d)"', "deny"],
+    ];
+    assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution an rm, git rm or sed -i is given is the paths its command prints");
+    const programs: [string, string][] = [
+      [`node -e "require('fs').writeFileSync('gen/a.ts', 'x')"`, "ask"], [`python3 -c "open('gen/a.ts','w').write('x')"`, "ask"], [`node -e "require('fs').rmSync('test', {recursive: true})"`, "ask"],
+      ["python3 - <<'EOF'\nopen('spec/lock.json','w').write('{}')\nEOF", "ask"], ["python3 <<'EOF'\np = 'gen/a.ts'\nopen(p, 'w').write('x')\nEOF", "ask"], [`ruby -e "File.write('.claude/settings.json', '{}')"`, "ask"],
+      [`python3 -c "print(open('spec/lock.json').read())"`, "allow"], [`python3 -c "open('test/new.test.ts','w').write('x')"`, "allow"], [`node -e "console.log(require('fs').readFileSync('gen/a.ts', 'utf8'))"`, "allow"], ["python3 -m pytest tests", "allow"],
+    ];
+    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby or perl program that writes beside a path the tools own, or deletes beside a test, asks");
+    const nested = path.join(shell, "apps/app/src");
+    const from = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: nested, command }).kind]);
+    const projectDir = process.env.CLAUDE_PROJECT_DIR;
+    process.env.CLAUDE_PROJECT_DIR = shell;
+    try {
+      const lostCd: [string, string][] = [
+        ['cd "$(git rev-parse --show-toplevel)" && echo x > gen/a.ts', "deny"], ["cd `git rev-parse --show-toplevel` && sed -i '' s/a/b/ gen/a.ts", "deny"], ['cd "$CLAUDE_PROJECT_DIR" && echo x > gen/a.ts', "deny"],
+        ['cd "$SOMEWHERE" && echo x > gen/a.ts', "ask"], ['cd "$SOMEWHERE" && rm test/a.test.ts', "ask"], ['cd "$SOMEWHERE"; cd sub && echo x > gen/a.ts', "ask"],
+        ['cd "$SOMEWHERE" && rm -rf dist', "allow"], ['cd "$SOMEWHERE" && cd /tmp && rm -rf test', "allow"], ['(cd "$SOMEWHERE"); echo x > gen/a.ts', "allow"],
+      ];
+      assert.deepEqual(from(lostCd), lostCd, "a cd to the top of the checkout is followed, and after one the guard cannot follow it asks rather than judge the wrong directory");
+    } finally {
+      if (projectDir === undefined) delete process.env.CLAUDE_PROJECT_DIR;
+      else process.env.CLAUDE_PROJECT_DIR = projectDir;
+    }
+    const childProcess = (await import("node:child_process")).default;
+    const { syncBuiltinESMExports } = await import("node:module");
+    const realExecFileSync = childProcess.execFileSync;
+    const listings: string[][] = [];
+    childProcess.execFileSync = ((file: string, args: string[], options: object) => { if (file === "git") listings.push(args); return realExecFileSync(file, args, options); }) as typeof childProcess.execFileSync;
+    syncBuiltinESMExports();
+    const builds = scratch({ "package.json": "{}", ...Object.fromEntries(Array.from({ length: 12 }, (_, n) => [`packages/p${n}/dist/x.js`, ""])), "packages/p3/dist/keep.test.ts": "" });
+    spawnSync("git", ["init", "-q"], { cwd: builds });
+    try {
+      const listed = (command: string, cwd = shell) => { listings.length = 0; const kind = decide({ tool: "Bash", cwd, command }).kind; return [kind, listings.length, listings.some((args) => args.includes("--exclude=node_modules"))]; };
+      assert.deepEqual([
+        listed("find . -name '*.ts' -not -path '*/node_modules/*' | xargs grep -l TODO"), listed("find . -type f -exec grep -l TODO {} \\;"), listed("find . -name '*.test.ts' -exec grep -l describe {} +"),
+        listed("rm -rf packages/*/dist", builds), listed("rm -rf packages/p1/dist packages/p2/dist", builds),
+      ], [["allow", 0, false], ["allow", 0, false], ["allow", 0, false], ["ask", 1, false], ["allow", 1, false]], "find and xargs list nothing for a command that only reads, and deleting many directories of one checkout lists them with one git call");
+    } finally {
+      childProcess.execFileSync = realExecFileSync;
+      syncBuiltinESMExports();
+    }
+    const lintConfig = [
+      'import { vibestackConfig } from "vibestack/eslint";',
+      "",
+      "const own = [\"apps/**\", \"packages/**\"];",
+      "const commented = {",
+      '  "apps/app/src/App.tsx": 4,',
+      '  "apps/app/src/link.ts": 2,',
+      "};",
+      "",
+      "export default vibestackConfig({",
+      "  root: import.meta.dirname,",
+      "  plugins: {},",
+      "  own,",
+      '  ignores: ["examples/"],',
+      "  commented,",
+      '  scheduled: { "apps/app/src/timer.ts": 1 },',
+      '  extra: [{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }],',
+      "});",
+      "",
+    ].join("\n");
+    const linted = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": lintConfig, "apps/app/eslint.config.mjs": "export default [];\n" });
+    const editing = (oldString: string, newString: string, file = "eslint.config.js") => decide({ tool: "Edit", cwd: linted, filePath: file, edits: [{ oldString, newString }] });
+    const loosening: [string, string, string][] = [
+      ['"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 5', "ask"],
+      ['"apps/app/src/link.ts": 2,', '"apps/app/src/link.ts": 2,\n  "apps/app/src/new.ts": 1,', "ask"],
+      ['"apps/app/src/timer.ts": 1', '"apps/app/src/timer.ts": 2', "ask"],
+      ['"apps/app/src/timer.ts": 1', '"apps/app/src/timer.ts": 1, "apps/app/src/poll.ts": 1', "ask"],
+      ['ignores: ["examples/"]', 'ignores: ["examples/", "apps/app/src/"]', "ask"],
+      ['files: ["selftest/**"]', 'files: ["selftest/**"], ignores: ["apps/**"]', "ask"],
+      ['"packages/**"]', "]", "ask"],
+      ['"no-alert": "error"', '"no-alert": "error", "code/secrets": "off"', "ask"],
+      ['"no-alert": "error"', '"no-alert": "error", "no-console": ["warn"]', "ask"],
+      ['"no-alert": "error"', '"no-alert": 1', "ask"],
+      ['"no-alert": "error"', "eqeqeq: \"off\"", "ask"],
+      ["export default vibestackConfig({", "export default ({", "ask"],
+      ['"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 3', "allow"],
+      ['  "apps/app/src/link.ts": 2,\n', "", "allow"],
+      ['  scheduled: { "apps/app/src/timer.ts": 1 },\n', "", "allow"],
+      ['ignores: ["examples/"]', "ignores: []", "allow"],
+      ['own = ["apps/**", "packages/**"]', 'own = ["apps/**", "packages/**", "tools/**"]', "allow"],
+      ['"max-lines-per-function": "off", "no-alert": "error"', '"no-alert": "error"', "allow"],
+      ['"max-lines-per-function": "off"', '"max-lines-per-function": "off", "no-debugger": "error"', "allow"],
+      ["const commented = {", '// "apps/app/src/App.tsx": 9, "no-console": "off"\nconst commented = {', "allow"],
+    ];
+    assert.deepEqual(loosening.map(([before, after]) => [before, after, editing(before, after).kind]), loosening,
+      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
+    const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
+    assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
+    assert.deepEqual([
+      decide({ tool: "Write", cwd: linted, filePath: "eslint.config.js", content: lintConfig.replace("own,", 'own: ["apps/app/src/main.ts"],') }).kind,
+      decide({ tool: "Write", cwd: linted, filePath: "eslint.config.js", content: lintConfig.replace('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 1') }).kind,
+      decide({ tool: "Write", cwd: linted, filePath: "apps/app/eslint.config.mjs", content: 'export default [{ rules: { "no-console": "off" } }];\n' }).kind,
+      decide({ tool: "Write", cwd: linted, filePath: "apps/web/eslint.config.ts", content: 'export default [{ rules: { "no-console": "off" } }];\n' }).kind,
+      decide({ tool: "MultiEdit", cwd: linted, filePath: "eslint.config.js", edits: [{ oldString: ": 4", newString: ": 3" }, { oldString: ": 2,", newString: ": 3," }] }).kind,
+      decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: ": 4", new_string: ": 1", replace_all: true }, cwd: linted }, linted)).kind,
+      decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: '"apps/', new_string: '"src/', replace_all: true }, cwd: linted }, linted)).kind,
+    ], ["ask", "allow", "ask", "allow", "ask", "allow", "ask"], "a Write is compared with the file it replaces, a MultiEdit and replace_all with the text they leave, and a new config file has nothing to loosen");
+    const lintShell = (command: string) => decide({ tool: "Bash", cwd: linted, command }).kind;
+    assert.deepEqual(["sed -i '' s/4/9/ eslint.config.js", "echo 'export default []' > apps/app/eslint.config.mjs", "cp /dev/null eslint.config.js", "rm eslint.config.js", "node -e \"fs.writeFileSync('eslint.config.js', 'export default []')\"", "cat eslint.config.js", "cp eslint.config.js /tmp/x.js"].map(lintShell),
+      ["ask", "ask", "ask", "ask", "ask", "allow", "allow"], "a shell command or inline program that writes or removes an ESLint config asks, since the guard cannot read what it leaves");
   });
 
   let sharedRepoEslint: Promise<ESLint> | undefined;
@@ -8102,6 +8753,112 @@ await win.close();
       `export const checked = () => { const w = window.open("https://example.com", "_blank"); if (!w) frame.focus(); else w.opener = null; };`,
     ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards", "27 code/hazards", "28 code/hazards", "29 code/hazards", "30 code/hazards", "34 code/hazards", "35 code/hazards", "36 code/hazards", "37 code/hazards", "38 code/hazards"],
       "a message to any embedder, a window that can navigate its opener thrown away, tested or handed to an on… handler, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener, kept in a promise, handed to the next then or opened noreferrer, a table or column name, a placeholder list numbered from an offset and bound SQL do not");
+    assert.deepEqual(await hazardsFound([
+      `declare const db: { prepare(q: string): unknown; query(q: string, b?: unknown[]): unknown; run(q: string): unknown }; declare const tx: { query(q: string, b?: unknown[]): unknown; unsafe(q: string): unknown; exec(q: string): unknown }; declare const knex: { raw(q: string): unknown }; declare const cache: Map<string, string>; declare const keyed: { map<T>(f: (v: string, k: string) => T): T[] }; declare const id: string, ids: string[], table: string, n: number, big: bigint, flag: boolean, loose: any, on: boolean, from: number, to: number, status: "open" | "closed";`,
+      `db.query(\`SELECT * FROM t WHERE id = \${id}\`);`,
+      `db.run(\`DELETE FROM t WHERE id = \${id}\`);`,
+      `tx.exec(\`DELETE FROM t WHERE id = \${id}\`);`,
+      `tx.unsafe(\`delete from t where id = '\${id}'\`);`,
+      `knex.raw(\`SELECT * FROM t WHERE id = \${id}\`);`,
+      `tx.query(\`SELECT * FROM t WHERE id = $1\${on ? " FOR UPDATE" : ""}\`, [id]);`,
+      `cache.get(\`values=\${id}\`); cache.get(\`Delete '\${id}'?\`);`,
+      `/db=(\\w+)/.exec(\`db=\${id}\`);`,
+      `const q = \`SELECT * FROM t WHERE id = \${id}\`;`,
+      `db.prepare(q); db.prepare(q);`,
+      `const q2 = \`SELECT * FROM \${table} WHERE id = ?\`; db.prepare(q2);`,
+      `const marks = ids.map(() => "?").join(","); db.prepare(\`SELECT * FROM t WHERE id IN (\${marks})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${"?,".repeat(ids.length).slice(0, -1)})\`);`,
+      `const listed = ids.join(","); db.prepare(\`SELECT * FROM t WHERE id IN (\${listed})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${"x,".repeat(n).slice(0, -1)})\`);`,
+      `db.prepare(\`SELECT * FROM t LIMIT \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t LIMIT 10 OFFSET \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t LIMIT \${n}, \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t LIMIT \${loose}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a = \${n} AND b > \${Date.now()} AND c = \${flag} AND d = \${big} AND e = '\${status}' LIMIT \${n}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a BETWEEN \${id} AND 5\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a BETWEEN 1 AND \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a IS NOT \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE name GLOB \${id}\`);`,
+      `db.prepare(\`SELECT json_extract(data, \${id}) FROM t\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE instr(name, \${id}) > 0\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE x = lower(\${id})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE (?, \${id}) IN (SELECT a, b FROM u)\`);`,
+      `db.prepare(\`SELECT max(\${table}), json_extract(\${table}, '$.a'), coalesce(\${table}, \${table}), strftime(?, \${table}) FROM t\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE d IS \${on ? "NOT NULL" : "NULL"} AND e IS \${on ? "NOT " : ""}NULL AND ts BETWEEN \${from} AND \${to}\`);`,
+      `db.prepare(\`SELECT "\${table}" FROM "\${table}" WHERE "\${table}" = ?\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE name = "\${id}"\`);`,
+      `db.prepare(\`INSERT INTO t VALUES (?, "\${id}")\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`$\${i + 1}\`).join(",")}) AND x IN (\${ids.map((_, i) => "$" + (n + i) + "::uuid").join(",")})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((x) => \`$\${x}\`).join(",")})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${keyed.map((_, k) => \`?\${k}\`).join(",")})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`?\${i + 1}\`).join(id)})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map(() => "?").join(\`,\${id}\`)})\`);`,
+    ]), [2, 3, 4, 5, 6, 10, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 33, 34, 36, 37, 38, 39].map((line) => `${line} code/hazards`),
+      "SQL text run by any driver's query, run, exec, unsafe or raw, or held in a const, is checked once, and a value spliced after LIMIT, OFFSET, BETWEEN, IS or GLOB, into a function's data argument, into a row that binds a placeholder or in double quotes after a comparison fails the lint, as does a list of placeholders numbered from a string key or joined by a value; a number, a boolean, a literal type, a double-quoted name, $N placeholders, a placeholder list held in a const or repeated, and text that only looks like SQL do not");
+    assert.deepEqual((await eslint.lintText([
+      `declare const tx: { query(q: string): unknown; unsafe(q: string): unknown }; declare const db: { exec(q: string): unknown; prepare(q: string): unknown }; declare const client: { escapeLiteral(s: string): string }; declare const id: string, ids: string[];`,
+      `tx.unsafe(\`set local app.app_id = '\${id}'\`);`,
+      `tx.query(\`ALTER ROLE app WITH LOGIN PASSWORD '\${id}'\`);`,
+      `tx.query(\`ALTER ROLE app WITH LOGIN PASSWORD \${client.escapeLiteral(id)}\`);`,
+      `db.exec(\`PRAGMA journal_mode = '\${id}'\`);`,
+      `tx.query(\`CREATE TABLE a (x int); INSERT INTO a VALUES ('\${id}')\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((x) => \`?\${x}\`).join(",")})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map(() => "?").join(id)})\`);`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
+      "2 SQL built by interpolation runs what the value says: in Postgres SET takes no bindings, so run select set_config('name', $1, true) with the value as a binding (false in place of true for a session setting); in MySQL write SET name = ? and pass the value as a binding.",
+      "3 SQL built by interpolation runs what the value says, and this statement takes no bindings: quote the value with the driver's escapeLiteral, or format('%L', $1) in Postgres, and splice what that returns in place of the quotes.",
+      "5 SQL built by interpolation runs what the value says, and PRAGMA takes no bindings: splice a number or a value from a fixed list of literals, or read it as a table-valued function, select * from pragma_table_info(?), which takes one.",
+      "6 SQL built by interpolation runs what the value says: write placeholders (? or $1) and pass the values as bindings.",
+      "7 SQL built by interpolation runs what the value says: number the placeholders from the index or a number.",
+      "8 SQL built by interpolation runs what the value says: join the placeholders with a literal separator, such as \",\".",
+    ], "a value spliced into a statement that takes no bindings is told how to quote it or bind it another way, one quoted by the driver passes, a statement after a semicolon is judged by itself, and a placeholder list is told to number its placeholders from a number or join them with a literal");
+    assert.deepEqual((await eslint.lintText([
+      `export function a(db: { prepare(q: string): unknown }, ids: string[], offset: number) { return db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`?\${i + offset}\`).join(",")})\`) }`,
+      `export function b(db: { prepare(q: string): unknown }, ids: string[]) { const base = 2; return db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`$\${base + i}\`).join(",")}) LIMIT \${ids.length * 2}\`) }`,
+      `export function c(db: { prepare(q: string): unknown }, ids: string[], offset: string) { return db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`?\${offset + i}\`).join(",")})\`) }`,
+      `export function d(db: { prepare(q: string): unknown }, ids: string[]) { let base = 2; return db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((_, i) => \`?\${base + i}\`).join(",")})\`) }`,
+      `export function e(db: { prepare(q: string): unknown }, keyed: { map<T>(f: (v: string, k: string) => T): T[] }) { return db.prepare(\`SELECT * FROM t WHERE id IN (\${keyed.map((_, k: string) => \`?\${k}\`).join(",")})\`) }`,
+      `export function g(tx: { query(q: string): unknown }, id: string) { return tx.query(\`SELECT * FROM t WHERE id = '\${id}'\`) }`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/sql.vibe") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${/number the placeholders from the index, a number literal or a name annotated as a number/.test(m.message)}`), ["3 true", "4 true", "5 true", "6 false"],
+      "in a .vibe file, with no type checker, placeholders numbered from a name annotated as a number or a const holding one pass, and ones numbered from a string, a let or a key annotated as a string are told what to number them from");
+    assert.deepEqual((await eslint.lintText([
+      `declare const db: { prepare(q: string): unknown; query(q: string, b?: unknown[]): unknown }; declare const tx: { query(q: string, b?: unknown[]): unknown }; declare const cy: { get(s: string): unknown }; declare const i18n: { get(s: string): string }; declare const agent: { run(s: string): unknown }; declare const conn: { escape(s: string): string }; declare const _: { escape(s: string): string }; declare const opts: { limit?: number; offset?: number; since?: number }; declare const id: string, ids: string[], value: string;`,
+      `db.prepare(\`SELECT * FROM t ORDER BY id LIMIT \${opts.limit ?? 50} OFFSET \${opts.offset || 0}\`); db.query(\`SELECT * FROM t WHERE ts > \${opts.since ?? 0}\`);`,
+      `cy.get(\`select option[value="\${value}"]\`); i18n.get(\`Select '\${value}'\`); agent.run(\`Update the profile and set name to '\${value}'.\`); agent.run(\`Set status to '\${value}' for every open ticket.\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a = \${conn.escape(id)}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a = \${_.escape(id)}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a = '\${conn.escape(id)}'\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE name LIKE '%foo \${id}%'\`);`,
+      `tx.query(\`UPDATE t SET note = 'by \${id}' WHERE x = 1\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id = "x\${id}"\`);`,
+      `db.prepare(\`SELECT * FROM "t_\${value}" JOIN u_\${value} ON u.id = t.id WHERE id = ?\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE a = \${"user:" + id}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE name ILIKE \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE name ~* \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE name SIMILAR TO \${id}\`);`,
+      `db.prepare(\`SELECT * FROM t FETCH FIRST \${id} ROWS ONLY\`);`,
+      `db.prepare(\`SELECT * FROM t LIMIT (\${id})\`);`,
+      `tx.query(\`SELECT* FROM t WHERE id = \${id}\`);`,
+      `tx.query(\`BEGIN; UPDATE t SET a = 1 WHERE id = \${id}; COMMIT\`);`,
+      `tx.query(\`CALL proc('\${id}')\`);`,
+      `tx.query(\`COPY t FROM '\${id}'\`);`,
+      `tx.query(\`SET TIME ZONE '\${id}'\`);`,
+      `tx.query(\`ATTACH DATABASE '\${id}' AS x\`);`,
+      `const marks = ids.map(() => "?"); marks.push(id); db.prepare(\`SELECT * FROM t WHERE id IN (\${marks.join(",")})\`);`,
+      `const held = Array(3).fill("?"); held[0] = id; db.prepare(\`SELECT * FROM t WHERE id IN (\${held.join(",")})\`);`,
+      `const kept = ids.map(() => "?"); db.prepare(\`SELECT * FROM t WHERE id IN (\${kept.join(",")})\`);`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line}${/takes no bindings/.test(m.message) ? " unbound" : ""}`),
+      ["5", "6", "7", "8", "9", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20 unbound", "21 unbound", "22", "23", "24"],
+      "a number fallback, opts.limit ?? 50, a driver's escape outside quotes, a name with text before it and a CSS selector or sentence that starts like SQL pass; a value anywhere in a quoted string or written onto other text, an HTML escape, a driver's escape inside quotes, ILIKE, ~*, SIMILAR TO, FETCH FIRST, LIMIT (…), SELECT*, a statement after BEGIN, CALL, COPY, SET TIME ZONE, ATTACH and a placeholder list changed after it is made fail the lint");
+    assert.deepEqual((await eslint.lintText([
+      `type Page = { size: number };`,
+      `export function a(db: { prepare(q: string): unknown }, opts: { limit: number; offset?: number }) { return db.prepare(\`SELECT * FROM t ORDER BY id LIMIT \${opts.limit} OFFSET \${opts.offset ?? 0}\`) }`,
+      `export function b(db: { prepare(q: string): unknown }, { limit }: { limit: number }) { return db.prepare(\`SELECT * FROM t ORDER BY id LIMIT \${limit}\`) }`,
+      `export function c(db: { prepare(q: string): unknown }, page: Page) { return db.prepare(\`SELECT * FROM t ORDER BY id LIMIT \${page.size}\`) }`,
+      `export function d(db: { prepare(q: string): unknown }, { limit = 10 }: { limit?: number }) { return db.prepare(\`SELECT * FROM t ORDER BY id LIMIT \${limit}\`) }`,
+      `export function e(db: { prepare(q: string): unknown }, opts: { limit: string }) { return db.prepare(\`SELECT * FROM t ORDER BY id LIMIT \${opts.limit}\`) }`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/sql.vibe") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.line), [6],
+      "in a .vibe file, with no type checker, a property or destructured name annotated as a number, in an object type or a type the file declares, and a number fallback pass after LIMIT and OFFSET, and one annotated as a string fails the lint");
     assert.deepEqual((await eslint.lintText([
       `if (!window.open("https://example.com", "_blank")) window.focus();`,
       `if (!window.open("https://example.com", "_blank", "noopener")) window.focus();`,
@@ -8117,6 +8874,370 @@ await win.close();
       `export const Later = () => <button type="button" onClick={() => fetch("https://example.com").then(() => window.open("https://example.com", "_blank"))}>open</button>;`,
     ].join("\n"), { filePath: path.join(project, "template/apps/app/src/App.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.line), [1, 2, 3], "a window opened from a click handler, directly or at the end of a promise it returns, or thrown away with void, is discarded too");
     assert.deepEqual((await eslint.lintText(`throw new Error("501 Not Implemented");`, { filePath: path.join(project, "template/apps/app/test/fake.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards"), [], "a test's fake may answer as a platform that has no such method");
+    assert.deepEqual(await hazardsFound([
+      `declare const url: string, ids: string[], button: HTMLButtonElement, args3: [string, string, "noopener"], rest: [string, string], state: { onboarding: unknown }, st: { onready: (() => void) | null }, logger: { warn(s: string): void }; import { Effect } from "effect";`,
+      `const openDocs = () => window.open(url, "_blank"); button.addEventListener("click", openDocs);`,
+      `const make = () => window.open(url, "_blank"); export const k = () => { const w = make(); if (w) w.opener = null; };`,
+      `function retry(n: number): Window | null { return n > 0 ? retry(n - 1) : window.open(url, "_blank"); } button.addEventListener("click", () => retry(2));`,
+      `ids.map((u) => window.open(u, "_blank"));`,
+      `ids.map((u) => window.open(u, "_blank")).forEach((w) => { if (w) w.opener = null; });`,
+      `(window.open(url, "_blank") satisfies Window | null);`,
+      `<Window>window.open(url, "_blank");`,
+      `window.open(url, "_blank")?.focus();`,
+      `export const k10 = () => { const w = window.open(url, "_blank"); if (w) w.opener = null; };`,
+      `export const k11 = () => { const d = window.open("", "_blank"); if (d) d.document.write("x"); };`,
+      `open(url, "_blank");`,
+      `globalThis.open(url, "_blank");`,
+      `self.open(url, "_blank");`,
+      `export const f15 = (open: (a: string, b: string) => void) => { open(url, "_blank"); };`,
+      `window.open(...args3);`,
+      `window.open(url, ...rest);`,
+      `const features = "width=600,height=400"; window.open(url, "share", features);`,
+      `window.open(url, "_blank", undefined);`,
+      `export const f20 = (given: string) => { window.open(url, "share", given); };`,
+      `state.onboarding = () => window.open(url, "_blank");`,
+      `st.onready = () => window.open(url, "_blank");`,
+      `window.top!.postMessage({ a: 1 }, "*");`,
+      `(window.opener as Window).postMessage({ a: 1 }, "*");`,
+      `window.parent.postMessage({ a: 1 }, { targetOrigin: "*" });`,
+      `const ANY = "*"; window.parent.postMessage({ a: 1 }, ANY);`,
+      `window.parent.postMessage({ a: 1 }, { targetOrigin: location.origin });`,
+      `window.eval(url);`,
+      `top?.eval(url);`,
+      `window["eval"](url);`,
+      `export const f31 = (parent: { eval(s: string): void }) => { parent.eval(url); };`,
+      `export const s1 = () => Effect.die("not implemented");`,
+      `export const s2 = () => { throw new Error("unimplemented"); };`,
+      `export const s3 = (): never => { throw "not implemented"; };`,
+      `export const s4 = () => { const e = new Error("not" + " implemented"); throw e; };`,
+      `export const s5 = () => Effect.fail(new Error("not implemented"));`,
+      `logger.warn("unimplemented features");`,
+      `export const w38 = await fetch(url).then(() => window.open(url, "_blank"));`,
+    ]), [2, 4, 5, 7, 8, 8, 9, 12, 13, 14, 18, 19, 22, 23, 23, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36].map((line) => `${line} code/hazards`),
+      "a window thrown away by every caller of the function that returns it, by a map whose list is thrown away, behind satisfies or <Window> (which also drops its null), or after a method used on it, and one opened by the global open, a features const or undefined, fail the lint, as do postMessage to \"*\" through a non-null (itself refused) or as, a targetOrigin or a const, eval read off the window, and a stub failed through Effect, said as unimplemented, thrown as a string or built before it is thrown; a window kept by a caller or its list, its opener cleared, a blank page written, a local open, spread arguments, features passed in, a property that is not an event handler, an origin named, a local's eval and a log line do not");
+    assert.deepEqual(await hazardsFound([
+      `declare const url: string, logger: { logError(s: string): void }; declare function toError(s: string): Error; declare function expect(f: () => unknown): { toThrowError(s: string): void };`,
+      `logger.logError("feature not implemented on this platform");`,
+      `expect(() => 1).toThrowError("not implemented");`,
+      `export const e4 = toError("unimplemented");`,
+      `export const e5 = () => { throw new TypeError("not implemented"); };`,
+      `export const e6 = () => NotImplementedException("unimplemented"); declare function NotImplementedException(s: string): Error;`,
+      `export const f7 = (x: string) => { window.open(url, "_blank", \`\${x}\`); };`,
+      `export const f8 = (x: string) => { window.open(url, "_blank", \`width=1,\${x}\`); };`,
+      `export const f9 = (x: string) => { window.open(url, "_blank", \`width=\${x}\`); };`,
+      `const opts = { targetOrigin: "*" }; window.parent.postMessage({ a: 1 }, opts);`,
+      `const mine = { targetOrigin: location.origin }; window.parent.postMessage({ a: 1 }, mine);`,
+      `export const f12 = (x: string) => { if (!window.open(url, "_blank", \`noopener,\${x}\`)) window.focus(); };`,
+    ]), [5, 6, 9, 10, 12].map((line) => `${line} code/hazards`),
+      "an error built by a constructor named for one with a stub's message fails the lint, as do features whose unknown parts are values, a const of options posting to \"*\" and a test of a window opened with noopener beside features not known; a function that only takes an error, such as logError, toThrowError or toError, features that may hold a feature not known, and a const of options naming an origin do not");
+    assert.deepEqual((await eslint.lintText([
+      `import { useState } from "react";`,
+      `export const Share = () => { const [error, setError] = useState(""); return <button type="button" onClick={() => { if (!navigator.share) { setError("Web Share is not implemented in this browser"); return; } void navigator.share({ url: location.href }); }}>{error}</button>; };`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/App.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards"), [],
+      "a state setter named setError that shows a browser feature is missing is not a stub");
+    assert.deepEqual((await eslint.lintText([
+      `declare const url: string, button: HTMLButtonElement;`,
+      `export const t2 = async () => { if (!(await fetch(url).then(() => window.open(url, "_blank")))) button.focus(); };`,
+      `export const t3 = async () => { if (!(await fetch(url).then(() => window.open(url, "_blank", "noopener")))) button.focus(); };`,
+      `export const t4 = () => fetch(url).then(() => window.open(url, "_blank", "noopener")).then((w) => { if (!w) button.focus(); });`,
+      `export const t5 = () => { const w = window.open(url, "_blank", "noopener"); if (!w) button.focus(); };`,
+      `export const t6 = () => { window.open(url, "_blank")!.focus(); };`,
+      `window.open(url, "_blank", "noopener")!.focus();`,
+      `const severed = "noopener"; export const t8 = () => { if (!window.open(url, "_blank", severed)) button.focus(); };`,
+      `export const t9 = () => { if (!(window.open(url, "_blank") satisfies Window | null)) button.focus(); };`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${[/this test would read as a blocked popup: keep the window/, /would fail: keep the window/, /always returns null, so testing/, /always returns null, so what this does with the window it returns never runs/, /pass "noopener,noreferrer"|end its features/].findIndex((r) => r.test(m.message))}`),
+      ["2 0", "3 2", "4 2", "5 2", "6 -1", "6 1", "7 -1", "7 3", "8 2", "9 0"],
+      "a window tested after a promise settles, in the next then or through a const is told to keep the window, or that noopener makes the test fail; a method used on the window through a non-null, itself refused, is told to keep it, or that noopener makes the method never run");
+    assert.deepEqual((await eslint.lintText([
+      `declare const url: string; declare const Popup: (p: { render: () => unknown }) => null; declare const List: (p: { children: () => unknown }) => null; import { useCallback } from "react"; import * as React from "react";`,
+      `const openDocs = () => window.open(url, "_blank"); export const A = () => <button type="button" onClick={openDocs}>o</button>;`,
+      `function openHelp() { return window.open(url, "_blank"); } export const B = () => <button type="button" onClick={openHelp}>o</button>;`,
+      `export const C = () => { const go = useCallback(() => window.open(url, "_blank"), []); return <button type="button" onClick={go}>o</button>; };`,
+      `export const D = () => { const go = React.useCallback(() => window.open(url, "_blank"), []); return <button type="button" onClick={go}>o</button>; };`,
+      `function a6(): Window | null { return b6(); } function b6(): Window | null { return url ? window.open(url, "_blank") : a6(); } export const E = () => <button type="button" onClick={a6}>o</button>;`,
+      `const make = () => window.open(url, "_blank"); export const F = () => <Popup render={make} />;`,
+      `export const G = () => <Popup render={() => window.open(url, "_blank")} />;`,
+      `export const H = () => <List>{() => window.open(url, "_blank")}</List>;`,
+      `export const I = () => <button type="button" onClick={() => window.open(url, "_blank")}>o</button>;`,
+      `const kept = () => window.open(url, "_blank"); export { kept };`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/App.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.line), [2, 3, 4, 5, 6, 10],
+      "a window returned by a named handler, a useCallback or functions that call each other is discarded by the click that runs it; one handed to a render prop, a function child or an exported function is not");
+    assert.deepEqual(await found("template/apps/app/test/app.browser.test.tsx", [
+      `import { describe, expect, it, test, vi, vitest } from "vitest";`,
+      `import * as link from "../src/link.ts";`,
+      "expect(() => link).toThrowErrorMatchingSnapshot();",
+      "expect(() => link).toThrowErrorMatchingInlineSnapshot();",
+      `expect(link)["toMatchSnapshot"]();`,
+      "vi.mock(`../src/link.ts`);",
+      `vi["mock"]("../src/link.ts");`,
+      `vitest.mock("@repo/ui");`,
+      `vi.mock(import("@repo/ui/button"));`,
+      `export const mocked = vi.importMock("../src/link.ts");`,
+      `vi.spyOn(link, "linkTo");`,
+      `it.skip("a", () => undefined);`,
+      `describe.skip("b", () => undefined);`,
+      `test.todo("c");`,
+      `it.skipIf(true)("d", () => undefined);`,
+      `it("e", (ctx) => { ctx.skip(); });`,
+      `export const runner = import("node:test");`,
+      `vi.spyOn(Date, "now");`,
+      `export const actual = vi.importActual("../src/link.ts");`,
+      `it.skipIf(process.platform === "win32")("f", () => undefined);`,
+      `it("g", (ctx) => { if (!process.env.CI) ctx.skip(); });`,
+      "vi.mock(`${link.linkTo(\"x\")}/link.ts`);",
+    ]), ["3 code/tests", "4 code/tests", "5 code/tests", "6 code/tests", "7 code/tests", "8 code/tests", "9 code/tests", "10 code/tests", "11 code/tests", "12 code/tests", "13 code/tests", "14 code/tests", "15 code/tests", "16 code/tests", "17 code/tests"],
+      "every snapshot matcher, a mock or a spy of the project's own module or workspace package however vi is spelled, a skipped or unwritten test and node:test loaded with import() fail the lint; a spy on a global, the real module, a test skipped on a platform or from inside on a condition do not");
+    assert.deepEqual(await found("template/apps/app/test/app.test.vibe", [
+      `import { it, layer } from "@effect/vitest"`,
+      `import { Effect, Layer } from "effect"`,
+      `it.effect.skip("a", () => Effect.void)`,
+      `layer(Layer.empty)((it) => { it.effect.skip("b", () => Effect.void) })`,
+    ]), ["3 code/tests", "4 code/tests"]);
+    assert.deepEqual(await hazardsFound([`export const store = () => import("zustand");`, `void import("@cloudflare/vite-plugin");`, `export const local = () => import("./greeting.ts");`]), ["1 code/hazards", "2 code/hazards"], "a library outside the stack loaded with import() fails the lint as its import does");
+    assert.deepEqual(await secretsFound("template/apps/app/src/link.ts", [
+      "const env = import.meta.env, { env: meta } = import.meta;",
+      "export const a = env.VITE_API_SECRET, b = meta.VITE_API_SECRET, c = import.meta.env[`VITE_API_SECRET`];",
+      "export const { VITE_API_SECRET, VITE_DB_PASSWORD: pw, VITE_API_URL } = import.meta.env;",
+      `process.env.API_SECRET ??= "dev";`,
+      `process.env.SESSION_SECRET ||= "dev";`,
+      `export const d = process.env.API_SECRET! || "dev", e = (process.env.API_SECRET as string | undefined) ?? "dev";`,
+      `export const f = process.env.API_SECRET ? process.env.API_SECRET : "dev", g = !process.env.API_SECRET ? "dev" : process.env.API_SECRET;`,
+      `export const h = process.env.API_SECRET?.trim() ?? "dev";`,
+      "const vars = process.env, s = process.env.API_SECRET;",
+      `export const i = vars.API_SECRET ?? "dev", j = s ?? "dev";`,
+      "declare const x: string;",
+      "export const k = import.meta.env[`VITE_${x}_SECRET`], l = process.env[`${x}_SECRET`] ?? \"dev\";",
+      "let reassigned = process.env.API_SECRET; reassigned = x;",
+      `export const m = reassigned ?? "dev", n = process.env.API_SECRET ?? "";`,
+    ]), [2, 2, 2, 3, 3, 4, 5, 6, 6, 7, 7, 8, 10, 10], "a secret for the page read through an alias, a destructuring or a template key, and a known default given by assignment, through !, as, a ternary, a trim or an alias fail the lint; a key built at runtime, a reassigned let and an empty default do not");
+    assert.deepEqual(await secretsFound("template/apps/app/test/app.test.vibe", [`process.env.JWT_SECRET ??= "test-secret"`, `export const k = process.env.API_SECRET ?? "test"`]), [], "a test sets the secret it runs with");
+    assert.deepEqual((await eslint.lintText([
+      `globalThis.console.info("x");`,
+      `self["console"].info("x");`,
+      "window[`console`].info(\"x\");",
+      "const { log } = console;",
+      "const c = console;",
+      `export const f = (console: { log(x: string): void }) => console.log("x");`,
+      "export type C = typeof console;",
+      "export const g = () => [log, c];",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/console").map((m) => m.line), [1, 2, 3, 4, 5], "the console reached through globalThis, window or self, or kept under another name, fails the lint; a parameter named console and its type do not");
+    assert.deepEqual(await found("template/apps/app/test/app.browser.test.tsx", [
+      `import { it, test, vi } from "vitest";`,
+      `import * as V from "vitest";`,
+      `import { App } from "../src/App.tsx";`,
+      `it("a", (ctx) => ctx.skip());`,
+      `it("b", ({ skip }) => skip());`,
+      `it("c", (ctx) => { return ctx.skip(); });`,
+      `it("d", (ctx) => { ctx.skip("not ready"); });`,
+      `it("later");`,
+      `const t = test.extend({});`,
+      `t.skip("e", () => undefined);`,
+      `vi.spyOn(await import("../src/link.ts"), "linkTo");`,
+      `vi.spyOn(App.prototype, "render");`,
+      `V.vi.mock("../src/link.ts");`,
+      `const { mock } = vi;`,
+      `mock("../src/greeting.ts");`,
+      `it("f", (ctx) => { if (!process.env.CI) ctx.skip("no browser"); });`,
+      `it("g", (ctx) => ctx.skip(process.platform === "win32"));`,
+      `t("h", () => undefined);`,
+      `vi.spyOn(console, "error").mockImplementation(() => undefined);`,
+    ]), ["4 code/tests", "5 code/tests", "6 code/tests", "7 code/tests", "8 code/tests", "10 code/tests", "11 code/tests", "12 code/tests", "13 code/tests", "15 code/tests"],
+      "a skip that runs at once however the test body is written, a test with no body, a skip on a runner made by test.extend, a spy on own code however it is reached and vi reached through a namespace or destructured fail the lint; a skip on a condition, a test of an extended runner and a spy on the console do not");
+    assert.deepEqual(await found("template/apps/app/test/app.test.vibe", [
+      `import { it, layer } from "@effect/vitest"`,
+      `import { Effect, Layer } from "effect"`,
+      `layer(Layer.empty)((t) => { t.effect.skip("a", () => Effect.void) })`,
+      `it.effect("b")`,
+      `layer(Layer.empty)((t) => { t.effect("c", () => Effect.void) })`,
+    ]), ["3 code/tests", "4 code/tests"], "a skip on the runner a layer gives, under any name, and an effect test with no body fail the lint");
+    assert.deepEqual(await secretsFound("template/apps/app/src/link.ts", [
+      `import { Config } from "effect";`,
+      "let env = import.meta.env;",
+      "const meta = import.meta, copy = { ...import.meta.env };",
+      "export const a = env.VITE_API_SECRET, b = meta.env.VITE_API_SECRET, c = copy.VITE_API_SECRET;",
+      "export const { env: { VITE_DB_PASSWORD } } = import.meta;",
+      "export function f({ VITE_API_SECRET } = import.meta.env) { return VITE_API_SECRET; }",
+      "let s = process.env.API_SECRET;",
+      `s ??= "dev";`,
+      `if (!process.env.SESSION_SECRET) process.env.SESSION_SECRET = "dev";`,
+      `const DEV = "dev";`,
+      `export const d = process.env.API_SECRET ?? process.env.OLD_API_SECRET ?? "dev", e = process.env.API_SECRET ?? DEV;`,
+      `export const g = process.env.API_SECRET !== undefined ? process.env.API_SECRET : "dev", h = process.env.API_SECRET ?? "dev" as string;`,
+      `export function i(k = process.env.API_SECRET) { return k ?? "dev"; }`,
+      `export const j = Config.string("API_SECRET").pipe(Config.withDefault("dev")), k = Config.withDefault(Config.string("DB_PASSWORD"), "dev"), l = Config.redacted("API_SECRET").pipe(Config.orElse(() => Config.succeed("dev")));`,
+      `export const m = Config.string("API_URL").pipe(Config.withDefault("http://localhost")), n = s;`,
+      `if (process.env.API_SECRET) process.env.API_SECRET = process.env.API_SECRET.trim();`,
+    ]), [4, 4, 4, 5, 6, 8, 9, 11, 11, 12, 12, 13, 14, 14, 14],
+      "a secret for the page read through a let, a spread copy, import.meta kept or destructured deeper, or a parameter's default, and a known default given after a let, by an if, a chained ??, an undefined test, a const, a parameter's default or Config.withDefault and orElse fail the lint; a default for what is not a secret and a secret trimmed do not");
+    assert.deepEqual((await eslint.lintText([
+      "const g = globalThis;",
+      `g.console.info("x");`,
+      "const { console: c } = globalThis;",
+      `Reflect.get(globalThis, "console");`,
+      `(globalThis as typeof globalThis).console.info("x");`,
+      `globalThis!.console.info("x");`,
+      `globalThis.window.console.info("x");`,
+      `import { log } from "node:console";`,
+      "export type LogArgs = Parameters<typeof console.log>;",
+      "export const h = () => [c, log];",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/console").map((m) => m.line), [2, 3, 4, 5, 6, 7, 8], "the console reached through the global object kept in a const, destructured, cast or nested, and node:console, fail the lint; a type of the console does not");
+    assert.deepEqual((await eslint.lintText(`import { vi } from "vitest";\nvi.spyOn(console, "error").mockImplementation(() => undefined);\n`, { filePath: path.join(project, "template/apps/app/test/app.browser.test.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/console"), [], "a test may silence or watch the console with a spy");
+  });
+
+  test("the lint judges what is written: a VibeLang loop's binding, a spread of a union, a read a check or a type parameter covers, a placeholder carrying its comma, a module's interface and a constant imported from a .vibe module pass; a secret in JSON.stringify spoken, a Redacted default, a frame window under another name or behind a fallback \"*\", a driver's escapeLiteral imported by name, MySQL's SET and a stub's class are judged as their plain forms", async () => {
+    const eslint = await getRepoEslint();
+    const found = async (file: string, lines: string[], rule = "code/hazards") => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => m.fatal || m.ruleId === rule).map((m) => `${m.line} ${m.fatal ? `fatal ${m.message}` : m.message}`);
+    const lines = (messages: string[], pattern: RegExp) => messages.filter((m) => pattern.test(m) || / fatal /.test(m)).map((m) => Number(m.split(" ")[0]));
+    const definite = /on a declaration claims it is assigned/;
+    assert.deepEqual(lines(await found("template/apps/app/src/loops.vibe", [
+      'import { Fiber, Stream } from "effect"',
+      "export effect function total(stream: Stream.Stream<number>) {",
+      "  let sum = 0",
+      "  for try (const n of stream) {",
+      "    sum += n",
+      "  }",
+      "  return sum",
+      "}",
+      "export effect function fan(fibers: Fiber.Fiber<number>[]) {",
+      "  for concurrent (const fiber of fibers) {",
+      "    try Fiber.join(fiber)",
+      "  }",
+      "}",
+    ]), definite), [], "a VibeLang for try or for concurrent loop's binding has no ! written");
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", ["export let z!: number;", "export class A { y!: string; [`k`]!: number; }", "for (const k of [1]) void k;"]), definite), [1, 2, 2], "a ! written on a declaration or a field still fails the lint");
+    const hides = /hides that the object has no/;
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      "interface Base { id: string; t: number }",
+      'export type Event = (Base & { type: "joined"; member: string; age: number | null }) | (Base & { type: "epoch"; week: number });',
+      'export type EventInput = Event extends infer E ? (E extends Event ? Omit<E, "id"> : never) : never;',
+      "export const emit = (queue: Event[], e: EventInput) => { queue.push({ id: `x${queue.length}`, ...e } as Event); };",
+      'export const short = (queue: Event[], e: { t: number; type: "joined"; member: string } | { t: number; type: "epoch" }) => { queue.push({ id: "x", ...e } as Event); };',
+    ])).filter((m) => hides.test(m)).map((m) => m.split(" ")[0]), ["5"], "a spread of a union each of whose members has its own variant's fields hides nothing, and one a member of which lacks a field still fails the lint");
+    const unchecked = /claims the value is there without checking/;
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      "export function createCache<K, V>() {",
+      "  const items = new Map<K, V>();",
+      "  return (key: K): V | undefined => { if (!items.has(key)) return undefined; const value = items.get(key) as V; items.set(key, value); return value; };",
+      "}",
+      "interface Page { look(): string }",
+      "export async function run(open: () => Promise<Page>, end: (look: () => string) => Promise<void>) {",
+      "  let page: Page | undefined;",
+      "  try { page = await open(); } finally { if (page !== undefined) { await end(() => (page as Page).look()); } }",
+      "}",
+      "export const read = (m: Map<string, number>, k: string) => m.has(k) ? m.get(k) as number : 0;",
+    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false"],
+      "a cast to a type parameter that may itself hold undefined passes; one in a callback whose check sits around it is told to copy the checked value into a const; a concrete Map read after has still fails the lint");
+    const injected = /SQL built by interpolation/;
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      "interface Tx { query(sql: string, values: unknown[]): Promise<unknown[]> }",
+      "export const insertRow = (tx: Tx, key: string, stored: string, extra: [string, unknown][]) => tx.query(`INSERT INTO machine_rows (key, state, revision) VALUES ($1, $2::jsonb, 1${extra.map((_, index) => `, $${index + 3}`).join(\"\")}) RETURNING revision`, [key, stored, ...extra.map(([, value]) => value)]);",
+      "export const tail = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES (${xs.map((_, i) => `$${i + 2}, `).join(\"\")}$1)`, xs);",
+      "export const marks = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES ($1${xs.map(() => \", ?\").join(\"\")})`, xs);",
+      "export const spliced = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES ($1${xs.map((v) => `, ${v}`).join(\"\")})`, xs);",
+      "export const both = (tx: Tx, xs: string[]) => tx.query(`INSERT INTO t (a) VALUES ($1${xs.map((_, i) => `, $${i + 2}, `).join(\"\")})`, xs);",
+    ]), injected), [5, 6], "a placeholder list item that carries the comma before or after it passes; a value spliced with a comma, or commas on both sides, still fails the lint");
+    assert.deepEqual(lines(await found("template/apps/app/src/pragma.vibe", [
+      "module node {",
+      '  import { DatabaseSync } from "node:sqlite"',
+      "  export interface SqliteMigration {",
+      "    readonly revision: number",
+      "    readonly sql: string",
+      "  }",
+      "  export interface Named { readonly name: string }",
+      "  export function applySqliteVersion(database: DatabaseSync, migration: SqliteMigration, named: Named): void {",
+      "    database.exec(migration.sql)",
+      '    database.exec("PRAGMA user_version = " + migration.revision)',
+      '    database.exec("PRAGMA user_version = " + named.name)',
+      "  }",
+      "}",
+      "import { applySqliteVersion } from node",
+      "export { applySqliteVersion }",
+    ]), injected), [11], "a field typed number in an interface a VibeLang module block declares is a number; one typed string is not");
+    const vibeRoot = scratch({
+      "package.json": JSON.stringify({ name: "vibe-import-probe", type: "module" }),
+      "apps/app/package.json": JSON.stringify({ name: "@probe/app", type: "module" }),
+      "apps/app/src/segments.vibe": 'export const SEGMENT_TABLE = "message_content_segments"\nexport let MOVING_TABLE = "moving"\n',
+    });
+    const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig }] = await Promise.all([import("eslint"), import("@eslint/js"), import("typescript-eslint"), import("vibelang/eslint"), import("../packages/vibestack/src/eslint.ts")]);
+    const vibeLint = new ESLint({ cwd: vibeRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: vibeRoot, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: ["apps/**"] }) as never });
+    assert.deepEqual((await vibeLint.lintText([
+      'import { SEGMENT_TABLE, MOVING_TABLE } from "./segments.vibe"',
+      'import { DatabaseSync } from "node:sqlite"',
+      "export function prune(db: DatabaseSync, ids: string) {",
+      "  db.prepare(`DELETE FROM memories WHERE id IN (SELECT value FROM json_each(?1)) OR (scope = '${SEGMENT_TABLE}')`).run(ids)",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${MOVING_TABLE}'`).run()",
+      "}",
+    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [5],
+      "a string constant a VibeLang module exports passes where it is spliced, and one it exports with let does not");
+    const posted = /postMessage to "\*"/;
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      "declare const frame: Window; declare const origin: string | undefined;",
+      'export const a = (token: string) => { const parentWindow = window.parent; parentWindow.postMessage({ token }, "*"); };',
+      'export const b = (code: string) => { const { opener: popupOpener } = window; popupOpener?.postMessage({ code }, "*"); };',
+      'export const c = (token: string) => { window.parent.postMessage({ token }, document.referrer || "*"); };',
+      'export const d = (token: string) => { window.parent.postMessage({ token }, origin ?? "*"); };',
+      'export const e = (token: string) => { const host: Window = window.top ?? window; host.postMessage({ token }, "*"); };',
+      'export const f = (token: string) => { window.parent.postMessage({ token }, document.referrer || location.origin); };',
+      'export const g = (token: string) => { frame.postMessage({ token }, "*"); };',
+    ]), posted), [2, 3, 4, 5, 6], "a parent, opener or top window kept under another name or tried in turn, and \"*\" as the fallback of || or ??, fail the lint; a fallback to a named origin and a window declared elsewhere do not");
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      'import { escapeLiteral, escapeIdentifier as ident } from "pg";',
+      'import { escape } from "./escape.ts";',
+      "declare const client: { query(q: string): unknown; escapeLiteral(s: string): string };",
+      "export const a = (tenant: string) => client.query(`CREATE POLICY p ON t USING (tenant_id = ${escapeLiteral(tenant)})`);",
+      "export const b = (table: string) => client.query(`ALTER TABLE ${ident(table)} ADD COLUMN x int`);",
+      "export const c = (tenant: string) => client.query(`CREATE POLICY p ON t USING (tenant_id = ${escape(tenant)})`);",
+      "export const d = (tenant: string) => client.query(`CREATE POLICY p ON t USING (tenant_id = ${client.escapeLiteral(tenant)})`);",
+    ]), injected), [6], "escapeLiteral or escapeIdentifier imported from the driver's module quotes as the driver's method does; an escape from elsewhere does not");
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      "declare const conn: { query(q: string, values?: unknown[]): unknown };",
+      "export const a = (tz: string) => conn.query(`SET time_zone = '${tz}'`);",
+      "export const b = (tenant: string) => conn.query(`SET @tenant_id = '${tenant}'`);",
+      "export const c = (tz: string) => conn.query(`SET @@session.time_zone = '${tz}'`);",
+      'export const d = (tz: string) => conn.query("SET time_zone = ?", [tz]);',
+    ])).map((m) => `${m.split(" ")[0]} ${/in Postgres SET takes no bindings[^]*in MySQL write SET name = \?/.test(m)} ${/MySQL's SET takes \? bindings/.test(m)}`), ["2 true false", "3 false true", "4 false true"],
+      "a value spliced into SET is told how to bind it in Postgres and in MySQL, and one spliced into a MySQL variable's SET fails the lint with MySQL's way");
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      'import { Data, Effect } from "effect";',
+      "class NotImplementedError extends Error {}",
+      'export const b = () => { throw new NotImplementedError("checkout"); };',
+      "export const p = () => { throw new NotImplementedError(); };",
+      'class NotImplemented extends Data.TaggedError("NotImplemented") {}',
+      "export const t = () => Effect.fail(new NotImplemented());",
+      'export const q = () => { throw new NotImplemented("not implemented"); };',
+      "export const known = (e: unknown) => e instanceof NotImplementedError;",
+    ]), /A stub is left/), [3, 4, 6, 7], "an error of a class named not implemented is a stub whatever its message, and is reported once");
+    const secrets = scratch({
+      "package.json": JSON.stringify({ name: "secret-json-probe", type: "module" }),
+      "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, target: "es2023", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["gen/*.ts", "src/*.ts"] }),
+      "gen/_machine.ts": read("packages/vibestack/src/machine.ts"),
+      "gen/auth.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretToken = Secret<"auth.SecretToken", string>;\nexport interface Session { token: SecretToken; user: string }\n',
+      "src/json.ts": [
+        'import type { SecretToken, Session } from "../gen/auth.ts";',
+        "declare const log: { error(s: string): void };",
+        "export const a = (token: SecretToken) => { console.log(JSON.stringify({ token })); };",
+        "export const b = (session: Session) => { log.error(`session ${JSON.stringify(session)}`); };",
+        "export const c = (token: SecretToken) => { throw new Error(JSON.stringify([token])); };",
+        "export const d = (session: Session) => JSON.stringify(session);",
+        'export const e = (session: Session) => fetch("/v1", { body: JSON.stringify(session) });',
+        "",
+      ].join("\n"),
+    });
+    const secretLint = new ESLint({ cwd: secrets, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: secrets, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
+    const [json] = await secretLint.lintFiles([path.join(secrets, "src/json.ts")]);
+    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error; kept as state or sent as a body it is the shell's");
+    const defaults = /No default for/;
+    assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
+      'import { Config, Redacted } from "effect";',
+      'export const a = Config.Redacted("SESSION_SECRET").pipe(Config.withDefault(Redacted.make("dev-session-secret")));',
+      'export const b = Config.Redacted("JWT_SECRET").pipe(Config.orElse(() => Config.succeed(Redacted.make("dev"))));',
+      'const dev = Redacted.make("dev");',
+      "export const c = Config.Redacted(\"API_SECRET\").pipe(Config.withDefault(dev));",
+      'declare const fromVault: string;',
+      "export const d = Config.Redacted(\"API_SECRET\").pipe(Config.withDefault(Redacted.make(fromVault)));",
+      'export const e = Config.Redacted("API_SECRET").pipe(Config.withDefault(Redacted.make("")));',
+    ], "code/secrets"), defaults), [2, 3, 5], "a known default for a secret wrapped in Redacted.make, directly, through orElse or a const, fails the lint as a bare string does");
   });
 
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {
@@ -8253,6 +9374,40 @@ await win.close();
         'code/effects: Stale scheduled ratchet (2) for "apps/app/src/ratchet.vibe": 0 remain; remove it so the ratchet tightens.',
       ],
     );
+    assert.deepEqual(await found("template/apps/app/src/probe.vibe", [
+      "const later = globalThis[`setTimeout`]",
+      'const wait = Reflect.get(globalThis, "setInterval")',
+      'import { scheduler } from "node:timers/promises"',
+      "export const pause = () => scheduler.wait(5)",
+      'import * as timers from "timers/promises"',
+      "export const nap = () => timers.scheduler.wait(5)",
+      "export const dynamic = [globalThis[`set${String(later)}`], wait]",
+      "globalThis.console.info(1)",
+      "const { info } = console",
+    ]), ["1 code/effects", "2 code/effects", "4 code/effects", "6 code/effects", "8 code/console", "9 code/console"]);
+    assert.deepEqual(await found("template/apps/app/src/main.tsx", [
+      'import { Component, type ErrorInfo, type ReactNode } from "react";',
+      'export class Titled extends Component { override componentDidMount(): void { document.title = "x"; } override componentWillUnmount(): void { document.title = ""; } override render() { return null; } }',
+      "export class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> { override state = { failed: false }; static getDerivedStateFromError() { return { failed: true }; } override componentDidCatch(_error: Error, _info: ErrorInfo): void { return; } override render() { return this.props.children; } }",
+    ]), ["2 code/effects", "2 code/effects"], "a class component's lifecycle runs effects as a hook does; an error boundary's does not");
+    assert.deepEqual(await found("template/apps/app/src/main.tsx", [`// spec/why-this.md, "We retry because the upstream is busy"`, `// spec/../why.md, "Free prose"`, `// spec/notes_v2.md, "Free prose"`, `// ${specFile}, "${storyHeading}"`]), ["1 code/comments", "2 code/comments", "3 code/comments"], "a comment shaped like a citation passes only in the shape the citation scanner reads, which pnpm check verifies");
+    const narrowed = new ESLint({ cwd: presetRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: presetRoot, plugins: { js, tseslint, vibelang }, own: ["apps/**/*.{ts,tsx}"] }) as never });
+    assert.deepEqual((await narrowed.lintText("// a note\nconsole.log(1)\nexport const f = () => setTimeout(() => undefined, 1)", { filePath: path.join(presetRoot, "apps/app/src/narrowed.vibe") }))[0]!.messages
+      .filter((m) => m.ruleId === "no-console" || m.ruleId?.startsWith("code/")).map((m) => `${m.line} ${m.ruleId}`), ["1 code/comments", "2 no-console", "3 code/effects"], "own named by extension still holds the .vibe files beside it to the rules");
+    for (const rules of [{ "code/effects": "off" }, { "no-console": ["warn"] }, { "machine/casts": 0 }]) {
+      assert.throws(() => vibestackConfig({ root: presetRoot, plugins: { js, tseslint }, extra: [{ rules }] }), /vibestackConfig: extra sets .* stay errors/);
+    }
+    const pinned = new ESLint({ cwd: presetRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: presetRoot, plugins: { js, tseslint, vibelang }, extra: [{ rules: { "code/comments": ["error", { left: { "apps/app/src/pinned.vibe": 3 } }] } }] }) as never });
+    assert.deepEqual((await pinned.lintText("// a\n// b\nexport const ok = 1", { filePath: path.join(presetRoot, "apps/app/src/pinned.vibe") }))[0]!.messages.map((m) => `${m.line} ${m.ruleId}`), ["1 code/comments", "2 code/comments"], "extra cannot raise a ratchet the preset keeps");
+    assert.deepEqual((await found("template/apps/app/src/link.ts", [
+      `const { "setTimeout": later } = globalThis;`,
+      "const { [`setInterval`]: every } = window;",
+      `import * as tp from "node:timers/promises";`,
+      "const { scheduler } = tp;",
+      "const { wait } = scheduler;",
+      `export const pause = async () => { const timers = await import("node:timers/promises"); const { scheduler: s } = timers; await s.wait(5); };`,
+      "export const all = [later, every, wait];",
+    ])).filter((hit) => hit.endsWith("code/effects")), ["1 code/effects", "2 code/effects", "5 code/effects", "6 code/effects"], "a timer destructured under a quoted or computed key, and scheduler.wait of node:timers/promises imported with import() or destructured, fail the lint");
   });
 
   test("the lint keeps proofs to generated code and senders to the sign-in module, refuses a cast to either, refuses a sender parsed from what a request carried, and keeps each package to its own copy of the runtime", async () => {
@@ -8417,6 +9572,106 @@ await win.close();
     const under = path.join(scratch({ "gen/app/package.json": JSON.stringify({ name: "under-gen", type: "module" }) }), "gen/app");
     const within = new ESLint({ cwd: under, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: under, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: [] }) as never });
     assert.deepEqual((await within.lintText('import { prove } from "../gen/_machine.ts";\nexport const made = prove;', { filePath: path.join(under, "src/shell.ts") }))[0]!.messages.map((m) => m.ruleId), ["machine/proofs"]);
+    assert.deepEqual(await hits("apps/app/src/spoken.vibe", [
+      'import { Effect, Schema } from "effect"',
+      'import type { SecretCard } from "../gen/card.ts"',
+      'import type * as T from "../gen/card.ts"',
+      'import { Schemas } from "../gen/card.effect.vibe"',
+      "export function a(card: SecretCard): string { return `card ${card}` }",
+      'export function b(card: T.SecretCard): string { return "card " + card }',
+      "export function c(card: SecretCard) { return [String(card), [card].join(), card as unknown as string] }",
+      "export effect function d(card: SecretCard) { try Effect.log({ card }) }",
+      "export effect function e(typed: string) {",
+      "  const card = try Schema.decodeUnknownEffect(Schemas.SecretCard)(typed)",
+      '  try Effect.annotateLogs(Effect.log(`got ${card}`), "card", card)',
+      "}",
+      'export function f(card: SecretCard) { globalThis.console.log(card); throw new Error("bad", { cause: card }) }',
+      "export effect function g(typed: string) {",
+      "  const ok = Schema.is(Schemas.SecretCard)(typed)",
+      "  try Effect.log(`valid ${ok}`)",
+      "}",
+      "export function h({ id, card }: { id: string; card: SecretCard }) { return `${id} ${String(card === card)}` }",
+      "export effect function i(card: SecretCard) { try remember(card) }",
+    ]), ["11 machine/casts", "11 machine/casts", "13 machine/casts", "13 machine/casts", "5 machine/casts", "6 machine/casts", "7 machine/casts", "7 machine/casts", "7 machine/casts", "8 machine/casts"],
+      "in a .vibe file a name declared secret, or decoded through Schemas.Secret…, is never spoken; a boolean checked by Schema.is, a field beside one and a secret handed on whole are not spoken");
+    fs.mkdirSync(path.join(root, "apps/app/gen"), { recursive: true });
+    fs.writeFileSync(path.join(root, "apps/app/gen/profile.ts"), 'import type { Secret } from "./_machine.ts";\nexport interface SecretProfile { revision: number }\nexport type SecretKey = Secret<"profile.SecretKey", string>;\n');
+    assert.deepEqual(await hits("apps/app/src/profile.vibe", [
+      'import type { SecretProfile, SecretKey } from "../gen/profile.ts"',
+      "interface SecretMatch { at: number }",
+      "export function a(profile: SecretProfile, key: SecretKey, found: SecretMatch) { return `${String(profile)} ${found.at} ${String(found)} ${key}` }",
+    ]), ["3 machine/casts"], "only a type its generated module declares Secret<…> is secret, whatever another is named");
+    const sinks = scratch({
+      "package.json": JSON.stringify({ name: "sink-probe", type: "module" }),
+      "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, target: "es2023", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["gen/*.ts", "src/*.ts"] }),
+      "gen/_machine.ts": read("packages/vibestack/src/machine.ts"),
+      "gen/card.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretCard = Secret<"card.SecretCard", string>;\n',
+      "src/sinks.ts": [
+        'import { Data, Effect } from "effect";',
+        'import type { SecretCard } from "../gen/card.ts";',
+        "export function sinks(card: SecretCard, got: Effect.Effect<SecretCard>, plain: Effect.Effect<string>) {",
+        "  globalThis.console.log(card);",
+        '  console["log"](card);',
+        "  const { warn } = console;",
+        "  warn(card);",
+        "  const kept = [got.pipe(Effect.tap(Effect.log)), got.pipe(Effect.map(String)), [card].map(String), Promise.resolve(card).then(console.log)];",
+        '  const told = [Effect.annotateLogs(Effect.void, "card", card), Effect.withSpan(Effect.void, "x", { attributes: { card } }), Effect.die(card), new Error("bad", { cause: card })];',
+        '  class CardFailed extends Data.TaggedError("CardFailed")<{ card: SecretCard }> {}',
+        '  const quiet = [plain.pipe(Effect.tap(Effect.log)), ["a"].map(String), Effect.fail(new CardFailed({ card })), Effect.withSpan(got, "x")];',
+        "  return [kept, told, quiet] as const;",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    fs.symlinkSync(nodeModules, path.join(sinks, "node_modules"), "dir");
+    const sinksLint = new ESLint({ cwd: sinks, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: sinks, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
+    const [sunk] = await sinksLint.lintFiles([path.join(sinks, "src/sinks.ts")]);
+    assert.deepEqual(sunk!.messages.filter((m) => !m.ruleId || m.ruleId.startsWith("machine/")).map((m) => `${m.line} ${m.ruleId ?? m.message}`), ["4 machine/casts", "5 machine/casts", "7 machine/casts", "8 machine/casts", "8 machine/casts", "8 machine/casts", "8 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts"],
+      "a secret given to the console however it is reached, to a log handed on as a function, to an annotation, a span's attributes, a defect or a built-in error's cause is spoken; a typed failure and a span around an effect that yields one are not");
+    fs.writeFileSync(path.join(root, "apps/app/gen/wallet.ts"), 'import type { Secret } from "./_machine.ts";\nexport type SecretPin = Secret<"wallet.SecretPin", string>;\nexport interface Wallet { pin: SecretPin; held: number; pins: SecretPin[] }\n');
+    assert.deepEqual(await hits("apps/app/src/wallet.vibe", [
+      'import { Effect, Schema } from "effect"',
+      'import type { SecretPin, Wallet } from "../gen/wallet.ts"',
+      'import { Schemas } from "../gen/wallet.effect.vibe"',
+      "export function a({ pin }: { pin: SecretPin }, [first]: [SecretPin], ...rest: SecretPin[]) { return `${pin} ${first} ${rest.join()}` }",
+      "export function b(pin: Pin) { let kept = pin; return `${kept}` }",
+      "export function c(w: Wallet) { return `${w.pin} ${w.held} ${w.pins.length}` }",
+      "export effect function d(typed: string) {",
+      "  let p = try Schema.decodeUnknownEffect(Schemas.SecretPin)(typed).pipe(Effect.orDie)",
+      "  const decode = Schema.decodeUnknownSync(Schemas.SecretPin)",
+      "  const q = decode(typed)",
+      "  try Effect.log(p, q)",
+      "}",
+      "type Pin = SecretPin",
+      "export function e(pin: SecretPin) { return `${pin.length}` }",
+    ]), ["11 machine/casts", "11 machine/casts", "4 machine/casts", "4 machine/casts", "4 machine/casts", "5 machine/casts", "6 machine/casts"],
+      "in a .vibe file a secret bound in a pattern or a rest, kept in a let, read from a state's field, typed by an alias declared later, or decoded through a pipe or a decoder kept in a const is spoken; a number read from one is not");
+    const billing = scratch({
+      "package.json": JSON.stringify({ name: "billing-probe", type: "module" }),
+      "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, target: "es2023", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["gen/*.ts", "src/*.ts"] }),
+      "gen/_machine.ts": read("packages/vibestack/src/machine.ts"),
+      "gen/card.ts": 'import type { Secret } from "./_machine.ts";\nexport type SecretCard = Secret<"card.SecretCard", string>;\n',
+      "src/billing.ts": [
+        'import { Cause, Context, Data, Effect, Exit, Effect as Fx } from "effect";',
+        'import * as Eff from "effect/Effect";',
+        'import { log } from "effect/Effect";',
+        'import type { SecretCard } from "../gen/card.ts";',
+        'export class Billing extends Context.Service<Billing, { readonly card: SecretCard }>()("Billing") {}',
+        'class CardFailed extends Data.TaggedError("CardFailed")<{ card: SecretCard }> {}',
+        "export function billing(card: SecretCard, charged: Effect.Effect<number, never, Billing>, charge: Effect.Effect<number, CardFailed>, bad: Effect.Effect<number, SecretCard>) {",
+        "  const quiet = [charged.pipe(Effect.map(String), Effect.flatMap(Effect.logInfo)), charge.pipe(Effect.map(String)), charge.pipe(Effect.tap(Effect.log))];",
+        '  const told = [bad.pipe(Effect.orDie), Effect.orDie(bad), Cause.die(card), Exit.die(card), Error("bad", { cause: card }), new globalThis.Error("bad", { cause: card })];',
+        "  const named = [Fx.log(card), Eff.log(card), log(card)];",
+        "  return [quiet, told, named] as const;",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    fs.symlinkSync(nodeModules, path.join(billing, "node_modules"), "dir");
+    const billingLint = new ESLint({ cwd: billing, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: billing, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
+    const [billed] = await billingLint.lintFiles([path.join(billing, "src/billing.ts")]);
+    assert.deepEqual(billed!.messages.filter((m) => !m.ruleId || m.ruleId.startsWith("machine/")).map((m) => `${m.line} ${m.ruleId ?? m.message}`), ["9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "9 machine/casts", "10 machine/casts", "10 machine/casts", "10 machine/casts"],
+      "a secret made a defect by orDie, Cause.die or Exit.die, given to Error called without new or reached through globalThis, or to a log imported under another name is spoken; a value whose effect only fails with or needs a secret is not");
   });
 
   test("the lint refuses a module that exports a component and anything else, which Fast Refresh reloads as a whole page", async () => {
@@ -8433,6 +9688,137 @@ await win.close();
     assert.deepEqual(await hits("apps/app/src/Greeter.tsx", mixed), ["1 react-refresh/only-export-components"]);
     assert.deepEqual(await hits("apps/app/src/Greeter.tsx", mixed.slice(1).map((line) => line.replace("greeting(\"you\")", "\"Hello\""))), []);
     assert.deepEqual([await hits("apps/app/test/Greeter.test.tsx", mixed), await hits("tools/page/Greeter.tsx", mixed)], [[], []]);
+  });
+
+  test("the lint refuses, in a project's own code, a non-null assertion, an object cast that hides a required field, an image without alt, a button or link with no name, and a switch that misses a case", async () => {
+    const eslint = await getRepoEslint();
+    const hits = async (file: string, lines: readonly string[], rules: RegExp) => (await eslint.lintText(lines.join("\n"), { filePath: path.join(project, file) }))[0]!.messages
+      .filter((m) => !m.ruleId || rules.test(m.ruleId)).map((m) => `${m.line} ${m.ruleId ?? "fatal"}`);
+    const asserted = ["export const g = (x: string | null) => x!.length;", "export const h = (x: string | null) => x?.length ?? 0;"];
+    assert.deepEqual({
+      ts: await hits("template/apps/app/src/link.ts", asserted, /^code\/hazards$/),
+      vibe: await hits("template/apps/app/src/probe.vibe", ["export const first = (xs: number[]): number => xs[0]!", "export const head = (xs: number[]): number => xs[0] ?? 0"], /^code\/hazards$/),
+      test: await hits("template/apps/app/test/app.browser.test.tsx", asserted, /^code\/hazards$/),
+    }, { ts: ["1 code/hazards"], vibe: ["1 code/hazards"], test: [] }, "a `!` in application code is refused; the same check written out, and a test's `!`, are not");
+    const [said] = (await eslint.lintText(asserted[0]!, { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => m.message);
+    assert.match(said ?? "", /test for null or undefined and handle it or throw/);
+
+    const cast = await eslint.lintText([
+      "type P = { a: number; b: string; c?: boolean };",
+      "export const missing = { a: 1 } as P;",
+      "export const whole = { a: 1, b: \"x\" } as P;",
+      "export const accumulator = {} as Record<\"a\" | \"b\", number>;",
+      "export const partly = { a: 1 } as Record<\"a\" | \"b\", number>;",
+      "declare const base: P;",
+      "export const spread = { ...base, a: 2 } as P;",
+      "export const extra = { a: 1, b: \"x\", z: 2 } as P;",
+      "type U = { kind: \"a\"; a: number } | { kind: \"b\"; b: number };",
+      "export const tagged = { kind: \"a\" } as U;",
+      "export const tagWhole = { kind: \"a\", a: 1 } as U;",
+      "export const frozen = { a: 1 } as const;",
+      "export function widen<T extends object>(x: T) { return { ...x, id: 1 } as T & { id: number }; }",
+      "export const options = { block: \"start\" } as ScrollIntoViewOptions;",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") });
+    assert.deepEqual(cast[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
+      "2 This cast to P hides that the object has no b: give it that field, so the compiler checks the value whole.",
+      "5 This cast to Record<\"a\" | \"b\", number> hides that the object has no b: give it that field, so the compiler checks the value whole.",
+      "10 This cast to U hides that the object has no a: give it that field, so the compiler checks the value whole.",
+    ], "a cast that hides a required field names it; a whole object, an empty accumulator, a spread that brings the fields, extra keys, `as const`, a generic spread and an all-optional type are left alone");
+    assert.deepEqual(await hits("template/apps/app/src/App.tsx", [
+      "import type { CSSProperties } from \"react\";",
+      "declare const top: number;",
+      "export const Arrow = () => <div style={{ top, \"--arrow\": \"1px\" } as CSSProperties} />;",
+      "export const arrow = { top, \"--arrow\": \"1px\" } as CSSProperties;",
+    ], /^code\/hazards$/), [], "a CSS custom property in a style object hides no field, so its cast stays");
+    const claims = (target: string) => `This cast to ${target} claims the value is there without checking: test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it.`;
+    const hides = (target: string, field: string) => `This cast to ${target} hides that the object has no ${field}: give it that field, so the compiler checks the value whole.`;
+    const lies = await eslint.lintText([
+      "type P = { a: number; b: string };",
+      "type Q = { inner: { a: number; b: string } };",
+      "type Receipt = { id: number; total: number };",
+      "export const g = (x: string | null) => (x as string).length;",
+      "export const at = (m: Map<string, number>) => m.get(\"a\") as number;",
+      "export const twice = (x: string | null) => x as unknown as string;",
+      "export const narrowed = (x: string | null) => x === null ? 0 : x.length;",
+      "export const typed = (e: Event) => (e.target as HTMLInputElement).value;",
+      "export const double = { a: 1 } as unknown as P;",
+      "export const list = [{ a: 1, b: \"x\" }, { a: 2 }] as P[];",
+      "export const nested = { inner: { a: 1 } } as Q;",
+      "export const receipt = { id: 1 } as Receipt;",
+      "export const options = { headers: { \"Content-Type\": \"text/plain\" } } as RequestInit;",
+      "export class Late { name!: string }",
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") });
+    assert.deepEqual(lies[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${m.message}`), [
+      `4 ${claims("string")}`,
+      `5 ${claims("number")}`,
+      `6 ${claims("string")}`,
+      `9 ${hides("P", "b")}`,
+      `10 ${hides("P[]", "b")}`,
+      `11 ${hides("Q", "inner.b")}`,
+      `12 ${hides("Receipt", "total")}`,
+      "14 A `!` on a declaration claims it is assigned before it is read, without checking: assign it where it is declared or in the constructor, or type it with undefined and check it where it is read.",
+    ], "a cast that drops null or undefined, a double cast through unknown, an array or a nested literal that lacks a field, a plain type named Receipt, and a declaration's `!` are refused; a narrowed value, a cast to a subtype and a literal whose nested type has a fitting member are not");
+
+    const named = (body: string) => hits("template/apps/app/src/App.tsx", [
+      "declare const f: () => void, u: string, t: string, p: object, XIcon: () => null, X: () => null, Row: (props: { asChild?: boolean; children?: unknown }) => null, Inlines: () => null;",
+      `export const C = () => ${body};`,
+    ], /^(no-restricted-syntax|a11y\/names)$/);
+    const refused = [
+      "<img src=\"/x.png\" />",
+      "<button type=\"button\" onClick={f}><svg aria-hidden /></button>",
+      "<a href={u}></a>",
+      "<button type=\"button\" onClick={f}><XIcon /></button>",
+      "<a href=\"/\"><img src=\"/logo.png\" alt=\"\" /></a>",
+      "<button type=\"button\">{/* later */}</button>",
+    ];
+    const kept = [
+      "<img src=\"/x.png\" alt=\"\" />",
+      "<button type=\"button\" aria-label=\"Close\" onClick={f}><svg aria-hidden /></button>",
+      "<a href={u}>{t}</a>",
+      "<button type=\"button\"><span>{t}</span></button>",
+      "<button type=\"button\" {...p} />",
+      "<Row asChild><button type=\"button\" /></Row>",
+      "<a href=\"/\"><img src=\"/logo.png\" alt=\"Home\" /></a>",
+      "<a href={u}><Inlines /></a>",
+      "<button type=\"button\" onClick={f}><X /><span className=\"sr-only\">Close</span></button>",
+      "<button type=\"button\" aria-hidden tabIndex={-1} onClick={f} />",
+    ];
+    assert.deepEqual(await Promise.all([...refused, ...kept].map(named)), [...refused.map((body) => [body.startsWith("<img") ? "2 no-restricted-syntax" : "2 a11y/names"]), ...kept.map(() => [])],
+      "an image without alt and a button or link with nothing to say are refused; alt=\"\", a label, text, an expression, spread props, an asChild slot, a named image, a text component and an aria-hidden control are not");
+    const iconed = (body: string) => hits("template/apps/app/src/App.tsx", [
+      "import { Popover } from \"@base-ui/react\"; import { Trans } from \"react-i18next\"; import { Search, Trash2, X } from \"lucide-react\"; import * as Icons from \"lucide-react\"; import { Button } from \"@repo/ui\";",
+      "declare const f: () => void, t: string;",
+      `export const C = () => ${body};`,
+    ], /^a11y\/names$/);
+    const iconRefused = [
+      "<button type=\"button\" onClick={f}><X /></button>",
+      "<button type=\"button\" onClick={f}><Trash2 /></button>",
+      "<button type=\"button\" onClick={f}><Search size={16} /></button>",
+      "<button type=\"button\" onClick={f}><Icons.Plus /></button>",
+      "<Button variant=\"ghost\" onClick={f}><svg /></Button>",
+      "<Button variant=\"ghost\" onClick={f} />",
+      "<Button asChild><a href=\"/x\"><X /></a></Button>",
+      "<div>{[<a key=\"x\" href=\"/x\" />]}</div>",
+    ];
+    const iconKept = [
+      "<Trans i18nKey=\"terms\" components={{ link: <a href=\"/terms\" /> }} />",
+      "<Trans i18nKey=\"terms\" components={[<a key=\"t\" href=\"/terms\" />]} />",
+      "<Popover.Trigger render={<a href=\"/x\" />}>Open menu</Popover.Trigger>",
+      "<button type=\"button\" onClick={f}><X aria-label=\"Close\" /></button>",
+      "<button type=\"button\" onClick={f}><Trash2 /><span className=\"sr-only\">Delete</span></button>",
+      "<Button variant=\"ghost\" onClick={f}>{t}</Button>",
+      "<Button asChild><a href=\"/x\">Home</a></Button>",
+      "<a id=\"top\" />",
+    ];
+    assert.deepEqual(await Promise.all([...iconRefused, ...iconKept].map(iconed)), [...iconRefused.map(() => ["3 a11y/names"]), ...iconKept.map(() => [])],
+      "a button, Button or link whose only content is an icon from an icon library, or nothing, is refused; an element a translation or a component fills through a prop, a labelled icon, a Button with text and an anchor with no href are not");
+
+    const switched = (file: string, cases: string) => hits(file, ["type K = \"a\" | \"b\";", `export function f(k: K): number { switch (k) { ${cases} } return 0; }`], /switch-exhaustiveness-check/);
+    assert.deepEqual(await Promise.all([
+      switched("template/apps/app/src/link.ts", "case \"a\": return 1;"),
+      switched("template/apps/app/src/App.tsx", "case \"a\": return 1;"),
+      switched("template/apps/app/src/link.ts", "case \"a\": return 1; case \"b\": return 2;"),
+    ]), [["2 @typescript-eslint/switch-exhaustiveness-check"], ["2 @typescript-eslint/switch-exhaustiveness-check"], []], "a switch on a union that misses a case is refused in .ts and .tsx");
   });
 
   test("the barrel lint refuses non-barrel workspace exports, subpath imports, inline disables and stale ratchets", async (context) => {
@@ -8706,6 +10092,43 @@ await win.close();
     const versionUpgrade = await runCli(cli, catalogWs, "upgrade", "0.2.0", "--dry-run");
     assert.equal(versionUpgrade.status, 0, versionUpgrade.stdout + versionUpgrade.stderr);
     assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
+    const memberSpec = /apps\/web\/package\.json devDependencies\.vibestack -> file:(\S+)/.exec(localUpgrade.stdout)?.[1];
+    assert.ok(memberSpec && fs.existsSync(path.join(catalogWs, "apps/web", memberSpec.replace(/,$/, ""), "package.json")), `a workspace package's file: path is read from its own directory: ${memberSpec}`);
+    for (const [workspace, bumped] of [
+      ["packages:\n  - apps/*\n\ncatalogs:\n  default:\n    vibestack: ^0.2.0\n  legacy:\n    vibestack: ^0.1.0\n", /bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m],
+      ["packages:\n  - apps/*\n\ncatalog:\n  vite: ^7.0.0\n", /bumped: pnpm-workspace\.yaml catalog\.vibestack -> \^0\.3\.0$/m],
+    ] as const) {
+      fs.writeFileSync(path.join(catalogWs, "pnpm-workspace.yaml"), workspace);
+      const caught = await runCli(cli, catalogWs, "upgrade", "^0.3.0", "--dry-run");
+      assert.equal(caught.status, 0, caught.stdout + caught.stderr);
+      assert.match(caught.stdout, bumped, "the default catalog is bumped when it is written as catalogs.default, and gains vibestack when a package takes it from there and it lacks it");
+    }
+    fs.writeFileSync(path.join(catalogWs, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n\ncatalog:\n  vibestack: ^0.2.0\n");
+    const quietPnpm = scratch({ pnpm: "#!/bin/sh\nexit 0\n" });
+    fs.chmodSync(path.join(quietPnpm, "pnpm"), 0o755);
+    for (const [workspace, upgraded] of [
+      ["catalogs:\n  default:\n    vibestack: ^0.2.0\n  legacy:\n    vibestack: ^0.1.0\n", "catalogs:\n  default:\n    vibestack: ^0.3.0\n  legacy:\n    vibestack: ^0.1.0\n"],
+      ["catalogs:\n  default:\n    react: ^19.0.0\n  legacy:\n    vibestack: ^0.1.0\n", "catalogs:\n  default:\n    react: ^19.0.0\n    vibestack: ^0.3.0\n  legacy:\n    vibestack: ^0.1.0\n"],
+    ] as const) {
+      const defaults = scratch({ "package.json": JSON.stringify({ name: "defaults", private: true, type: "module", devDependencies: { vibestack: "catalog:default" } }), "pnpm-workspace.yaml": workspace, "vibestack.json": '{"mode":"typescript"}\n' });
+      fs.mkdirSync(path.join(defaults, "node_modules"));
+      fs.symlinkSync(path.join(project, "packages/vibestack"), path.join(defaults, "node_modules/vibestack"), "dir");
+      const written = await exec(process.execPath, [cli, "upgrade", "^0.3.0"], defaults, { ...process.env, PATH: [quietPnpm, path.dirname(process.execPath)].join(path.delimiter) });
+      assert.match(written.stdout, /^ {2}bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m, written.stdout + written.stderr);
+      assert.deepEqual([read("pnpm-workspace.yaml", defaults), JSON.parse(read("package.json", defaults)).devDependencies.vibestack], [upgraded, "catalog:default"], "only the default catalog moves, and a missing entry joins the default catalog where it is written");
+    }
+    for (const [workspace, upgraded, note] of [
+      ["catalogs:\n  default: {vibestack: ^0.2.0, react: \"^19.0.0\"}\n  legacy: {vibestack: ^0.1.0}\n", "catalogs:\n  default:\n    vibestack: ^0.3.0\n    react: \"^19.0.0\"\n  legacy: {vibestack: ^0.1.0}\n", /^ {2}bumped: pnpm-workspace\.yaml catalogs\.default\.vibestack -> \^0\.3\.0$/m],
+      ["catalog: {}\n", "catalog:\n  vibestack: ^0.3.0\n", /^ {2}bumped: pnpm-workspace\.yaml catalog\.vibestack -> \^0\.3\.0$/m],
+      ["catalog: {\n  vibestack: ^0.2.0\n}\n", "catalog: {\n  vibestack: ^0.2.0\n}\n", /^note: pnpm-workspace\.yaml writes its default catalog in braces across lines or nested in catalogs, which an upgrade cannot edit, so it was left as it is: write it as a block of indented lines, or set vibestack: \^0\.3\.0 in it$/m],
+    ] as const) {
+      const flow = scratch({ "package.json": JSON.stringify({ name: "flow", private: true, type: "module", devDependencies: { vibestack: "catalog:" } }), "pnpm-workspace.yaml": workspace, "vibestack.json": '{"mode":"typescript"}\n' });
+      fs.mkdirSync(path.join(flow, "node_modules"));
+      fs.symlinkSync(path.join(project, "packages/vibestack"), path.join(flow, "node_modules/vibestack"), "dir");
+      const written = await exec(process.execPath, [cli, "upgrade", "^0.3.0"], flow, { ...process.env, PATH: [quietPnpm, path.dirname(process.execPath)].join(path.delimiter) });
+      assert.match(written.stdout + written.stderr, note, written.stdout + written.stderr);
+      assert.deepEqual([read("pnpm-workspace.yaml", flow), JSON.parse(read("package.json", flow)).devDependencies.vibestack], [upgraded, "catalog:"], "a default catalog written in braces on one line becomes a block of indented lines the upgrade edits, never a second default catalog; one across lines is left with a note");
+    }
 
     const v032Workspace = read("selftest/fixtures/v0.3.2-pnpm-workspace.yaml");
     const v032Package = (vibestack: string) => JSON.stringify({ name: "made-at-0.3.2", private: true, type: "module", devDependencies: { effect: "catalog:", vibelang: "catalog:", "vibelang-vite": "catalog:", vibestack } }, null, 2) + "\n";

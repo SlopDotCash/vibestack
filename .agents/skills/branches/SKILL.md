@@ -76,7 +76,7 @@ deleting tests or recorded traces:
 
 | Agent | File | Before it runs |
 |---|---|---|
-| Claude Code | `.agents/claude-settings.json`, linked as `.claude/settings.json` | `vibestack link` in that worktree, as its `pnpm install` runs, since the link is not committed |
+| Claude Code | `.agents/claude-settings.json`, linked as `.claude/settings.json`; beside a project's own `.claude/settings.json`, the `settings.local.json` next to it | `vibestack link` in that worktree, as its `pnpm install` runs, since neither is committed |
 | Codex | `.codex/hooks.json` | trust the project, then the hook in `/hooks` |
 | Antigravity | `.agents/hooks.json` | nothing |
 | Cursor and Grok Build's Agents Window | `.cursor/hooks.json` | trust the workspace |
@@ -92,7 +92,7 @@ registers every agent's worktrees, but where the session asks for nothing,
 in Grok Build, Grokbot and Muse, give a worktree its purpose yourself with
 `note` as soon as you are in one.
 
-To check it: `vibestack doctor` shows `worktree hook`; `vibestack worktrees`
+To check it: `vibestack doctor` shows `worktree hook` and `tool guard`; `vibestack worktrees`
 shows the agent of each worktree. `vibestack worktrees hook uninstall`
 removes the git hook, the launcher and Vibestack's entries in the agent
 hook files, the guard included, (commit the files it changed), and sets

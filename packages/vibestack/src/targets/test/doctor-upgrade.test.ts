@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkPolyglotToolchainExtras, checkTargetToolchains, doctor, installPolyglotToolchains, projectNeedsChromium } from "../../doctor.ts";
+import { checkLint, checkPolyglotToolchainExtras, checkTargetToolchains, doctor, installPolyglotToolchains, projectNeedsChromium } from "../../doctor.ts";
 import { parseAppDirResponse, planWebDevice, renderTerminalQr, runWebDevice } from "../../device-web.ts";
 import { planPackage, runPackage } from "../../package.ts";
 import { parseInitArgs } from "../../pipeline.ts";
@@ -377,6 +377,40 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(live.doctor?.checks.find((c) => c.name === "pnpm")).toBeUndefined();
     expect(live.doctor?.checks.find((c) => c.name === "stack")).toBeUndefined();
     expect(live.doctor?.checks.some((c) => c.name === "cargo")).toBe(true);
+  });
+
+  it("keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades", async () => {
+    const dir = makeTempDir("vs-upgrade-own-settings-");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    writeJson(path.join(dir, ".agents/claude-settings.json"), { permissions: { deny: ["Edit(/secrets/**)"] } });
+    initProject(dir, { yes: true, warn: () => {} });
+    expect(fs.readFileSync(path.join(dir, ".agents/claude-settings.json"), "utf8")).toContain("Edit(/secrets/**)");
+    for (const run of [1, 2]) {
+      const upgraded = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: false, warn: () => {} });
+      expect(upgraded.updated, `upgrade ${run}`).not.toContain(".agents/claude-settings.json");
+      expect(upgraded.conflicts, `upgrade ${run}`).toContain(".agents/claude-settings.json");
+      expect(fs.readFileSync(path.join(dir, ".agents/claude-settings.json"), "utf8"), `upgrade ${run}`).toContain("Edit(/secrets/**)");
+    }
+  });
+
+  it("keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import", async () => {
+    const dir = makeTempDir("vs-upgrade-claude-copy-");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
+    fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    const done = initProject(dir, { yes: true, warn: () => {} });
+    expect(read("AGENTS.md")).toContain("<!-- vibestack:start -->");
+    expect(read("CLAUDE.md")).toBe(read("AGENTS.md"));
+    expect(fs.lstatSync(path.join(dir, "CLAUDE.md")).isFile()).toBe(true);
+    expect(JSON.stringify(done)).not.toContain("imports AGENTS.md");
+    const stale = read("AGENTS.md").replace(/<!-- vibestack:start -->[\s\S]*?<!-- vibestack:end -->/, "<!-- vibestack:start -->\nAn older procedure.\n<!-- vibestack:end -->");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), stale, "utf8");
+    fs.writeFileSync(path.join(dir, "CLAUDE.md"), stale, "utf8");
+    const upgraded = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: false, warn: () => {} });
+    expect(upgraded.updated).toContain("CLAUDE.md (copy of AGENTS.md)");
+    expect(read("AGENTS.md")).not.toContain("An older procedure.");
+    expect(read("CLAUDE.md")).toBe(read("AGENTS.md"));
   });
 
   it("classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject", () => {
@@ -784,5 +818,26 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     expect(helpRes.stdout).toContain("package");
     expect(helpRes.stdout).toContain("--only");
     expect(helpRes.stdout).toContain("--lang");
+  });
+
+  it("skips checkLint on polyglot repos without ESLint config or dependency even under a parent with node_modules/eslint", async () => {
+    const parent = makeTempDir("vs-lint-parent-");
+    const repoNodeModules = path.resolve(VIBESTACK_PKG_DIR, "../../node_modules");
+    fs.symlinkSync(repoNodeModules, path.join(parent, "node_modules"), "dir");
+    fs.writeFileSync(path.join(parent, "eslint.config.js"), "export default [];\n", "utf8");
+
+    const polyglot = path.join(parent, "polyglot-app");
+    writeJson(path.join(polyglot, "package.json"), { name: "polyglot-evm", type: "module" });
+    fs.writeFileSync(path.join(polyglot, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n", "utf8");
+    writeJson(path.join(polyglot, "apps/web/package.json"), { name: "@poly/web", type: "module" });
+    fs.mkdirSync(path.join(polyglot, "apps/web/src"), { recursive: true });
+    fs.writeFileSync(path.join(polyglot, "apps/web/src/App.tsx"), "export function App() { return null; }\n", "utf8");
+
+    expect(await checkLint(polyglot)).toBeUndefined();
+
+    writeJson(path.join(polyglot, "package.json"), { name: "polyglot-evm", type: "module", devDependencies: { eslint: "^10.14.0" } });
+    const missingOwnConfig = await checkLint(polyglot);
+    expect(missingOwnConfig?.status).toBe("fail");
+    expect(missingOwnConfig?.detail).toContain("has no ESLint config in the project");
   });
 });
