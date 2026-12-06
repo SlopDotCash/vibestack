@@ -43,8 +43,6 @@ import { explore, explored, pageInputs } from "../packages/vibestack/src/explore
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
-import { parseArgs } from "../packages/create-vibestack/src/plan.ts";
-import { scaffoldEverythingDev } from "../packages/create-vibestack/src/skeletons/everything-dev.ts";
 import { checkAlchemy, checkLint, checkPnpm, checkSkillLinks, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
@@ -7041,9 +7039,8 @@ function eachCheck() {
     spawnSync("git", ["init", "-q"], { cwd: built });
     const away = linted(TS_ESLINT_CONFIG_JS.replace('import { vibestackConfig } from "vibestack/eslint";', 'import { vibestackConfig } from "vibestack/eslint";\nimport { readFileSync } from "node:fs";\nJSON.parse(readFileSync("apps/app/package.json", "utf8"));'));
     const plugin = scratch({});
-    const command = parseArgs(["probe", "--target", "everything-dev", "--no-install", "--no-dev"], plugin, "0.0.0");
-    assert.equal(command.kind, "create");
-    if (command.kind === "create") scaffoldEverythingDev(command);
+    const scaffolded = spawnSync(process.execPath, [path.join(project, "packages/create-vibestack/src/cli.ts"), "probe", "--target", "everything-dev", "--no-install", "--no-dev", "--vibestack-version", "0.0.0"], { cwd: plugin, encoding: "utf8" });
+    assert.equal(scaffolded.status, 0, scaffolded.stderr);
     fs.symlinkSync(nodeModules, path.join(plugin, "probe/node_modules"), "dir");
     const parent = scratch({ ".gitignore": "work/\n" });
     spawnSync("git", ["init", "-q"], { cwd: parent });
