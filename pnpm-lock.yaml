@@ -157,8 +157,8 @@ catalogs:
       specifier: 0.0.13
       version: 0.0.13
     vibestack:
-      specifier: ^0.3.0
-      version: 0.3.7
+      specifier: ^0.4.0
+      version: 0.4.0
     vite:
       specifier: 8.3.5
       version: 8.3.5

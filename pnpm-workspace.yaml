@@ -50,7 +50,7 @@ catalog:
   vibelang: 0.0.13
   vibelang-runtime: 0.0.13
   vibelang-vite: 0.0.13
-  vibestack: ^0.3.0
+  vibestack: ^0.4.0
   vite: 8.3.5
   vitest: 5.1.0
   # The component system: template/packages/ui, template/packages/design-system.
