@@ -120,6 +120,18 @@ export function claudeMdReads(project: string): "absent" | "reads" | "own" | "el
   return text !== undefined && importsAgentsMd(text, [project], agents) ? "reads" : "own";
 }
 
+/**
+ * Whether the project's CLAUDE.md is a file of its own that imports AGENTS.md but still holds an older copy of Vibestack's
+ * marked block, as init wrote one that copied AGENTS.md, so Claude Code reads both; a copy of AGENTS.md is upgrade's.
+ */
+export function claudeMdImportsOldBlock(project: string): boolean {
+  const claude = path.join(project, "CLAUDE.md");
+  const text = fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() ? readText(claude) : undefined;
+  const agentsText = readText(path.join(project, "AGENTS.md"));
+  return holdsMarkedBlock(text) && agentsText !== undefined && realPath(claude) !== realPath(path.join(project, "AGENTS.md"))
+    && withoutMarkers(text!) !== withoutMarkers(agentsText) && claudeMdReads(project) === "reads";
+}
+
 /** The import line that brings AGENTS.md into the file the project's CLAUDE.md links to, written from that file's directory. */
 export function agentsImportFor(project: string): string {
   const target = realPath(path.join(project, "CLAUDE.md"));
@@ -737,7 +749,10 @@ export function setupProjectAgents(project: string, warn: (message: string) => v
   const entry = fs.lstatSync(claude, { throwIfNoEntry: false });
   const own = entry?.isFile() ? fs.readFileSync(claude, "utf8") : undefined;
   if (fs.existsSync(path.join(project, "AGENTS.md")) && realPath(claude) !== realPath(path.join(project, "AGENTS.md"))) {
-    if (own?.trim() === "" || own?.trim() === "@AGENTS.md") {
+    if (own !== undefined && claudeMdImportsOldBlock(project) && own.replace(MARKED_BLOCK, "").trim() !== "@AGENTS.md") {
+      fs.writeFileSync(claude, own.replace(MARKED_BLOCK, ""));
+      added.push("CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)");
+    } else if (own?.trim() === "" || own?.trim() === "@AGENTS.md" || (own !== undefined && claudeMdImportsOldBlock(project))) {
       fs.unlinkSync(claude);
       fs.symlinkSync("AGENTS.md", claude, "file");
       added.push("CLAUDE.md (symlink to AGENTS.md)");

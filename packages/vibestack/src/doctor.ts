@@ -9,7 +9,7 @@ import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolve
 import { detectOwnerLang, loadConfig, parsePnpmWorkspacePackages, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
-import { agentsImportFor, claudeMdReads, GENERATED_AGENT_DIRECTORIES, holdsMarkedBlock, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
+import { agentsImportFor, claudeMdImportsOldBlock, claudeMdReads, GENERATED_AGENT_DIRECTORIES, holdsMarkedBlock, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
 import { readDafnyVersionFast, resolveSolver } from "./toolchain.ts";
 import { fileDigest } from "./util.ts";
 import {
@@ -546,6 +546,9 @@ export function checkSkillLinks(root: string, hasNode: boolean): DoctorCheck {
   }
   if (claude === "own" && holdsMarkedBlock(readOptional(path.join(root, "CLAUDE.md")))) {
     return { name: "skills", status: "warn", detail: `CLAUDE.md is an older copy of AGENTS.md, so Claude Code reads outdated instructions: copy AGENTS.md over it again to keep a copy, or run \`${cmdHint(hasNode, "init")}\`, which takes its Vibestack block out and adds the line @AGENTS.md to it` };
+  }
+  if (claudeMdImportsOldBlock(root)) {
+    return { name: "skills", status: "warn", detail: `CLAUDE.md imports AGENTS.md but still holds an older copy of Vibestack's block, so Claude Code reads outdated instructions beside the current ones: run \`${cmdHint(hasNode, "init")}\`, which takes the block out` };
   }
   if (claude === "own") {
     return { name: "skills", status: "warn", detail: `CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run \`${cmdHint(hasNode, "init")}\`, which adds the line @AGENTS.md to it` };

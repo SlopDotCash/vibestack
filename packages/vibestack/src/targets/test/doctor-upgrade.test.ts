@@ -430,6 +430,24 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(checkSkillLinks(dir, false).detail).not.toMatch(/CLAUDE\.md/);
   });
 
+  it("tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out", () => {
+    const dir = makeTempDir("vs-init-claude-imports-stale-");
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
+    initProject(dir, { yes: true, warn: () => {} });
+    const older = read("AGENTS.md").replace(/(<!-- vibestack:start -->\n)[\s\S]*?(<!-- vibestack:end -->)/, "$1# Vibestack (old)\n\nRun pnpm old-command before every commit.\n$2");
+    fs.rmSync(path.join(dir, "CLAUDE.md"));
+    fs.writeFileSync(path.join(dir, "CLAUDE.md"), `${older.trimEnd()}\n\n@AGENTS.md\n`, "utf8");
+    expect(checkSkillLinks(dir, false).detail).toMatch(/^CLAUDE\.md imports AGENTS\.md but still holds an older copy of Vibestack's block/);
+    expect(initProject(dir, { yes: true, warn: () => {} })).toContain("CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)");
+    expect([read("CLAUDE.md").includes("old-command"), read("CLAUDE.md").includes("Team rules."), read("CLAUDE.md").match(/@AGENTS\.md/g)?.length]).toEqual([false, true, 1]);
+    expect(checkSkillLinks(dir, false).detail).not.toMatch(/CLAUDE\.md/);
+    fs.writeFileSync(path.join(dir, "CLAUDE.md"), "<!-- vibestack:start -->\nAn older procedure.\n<!-- vibestack:end -->\n\n@AGENTS.md\n", "utf8");
+    expect(initProject(dir, { yes: true, warn: () => {} })).toContain("CLAUDE.md (symlink to AGENTS.md)");
+    expect(fs.readlinkSync(path.join(dir, "CLAUDE.md"))).toBe("AGENTS.md");
+  });
+
   it("keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers", async () => {
     const source = makeTempDir("vs-init-procedure-");
     fs.writeFileSync(path.join(source, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
