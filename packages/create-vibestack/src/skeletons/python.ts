@@ -209,6 +209,23 @@ export function scaffoldPython(plan: ScaffoldPlan): void {
     [`src/${pkgName}/service.py`]: buildPythonCounterService(),
     "tests/test_counter.py": buildPythonCounterTest(pkgName),
     "tests/drivers/counter.py": buildPythonCounterDriver(pkgName),
+    Dockerfile: `FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
+WORKDIR /app
+COPY pyproject.toml ./
+COPY gen ./gen
+COPY src ./src
+RUN uv sync --no-dev
+
+FROM python:3.13-slim-bookworm AS runtime
+WORKDIR /app
+RUN useradd --create-home --shell /usr/sbin/nologin app
+COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/gen /app/gen
+COPY --from=builder /app/src /app/src
+ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=".:src"
+USER app
+CMD ["python", "-m", "${pkgName}.service"]
+`,
     "README.md": `# ${plan.projectName}\n\nPure Python Vibestack project using \`uv\`, Pydantic v2, FastAPI, Textual, Pyright, Ruff, Hypothesis, and pytest (zero \`package.json\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
   });
 }

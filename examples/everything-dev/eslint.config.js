@@ -5,6 +5,6 @@ import { vibestackConfig } from "vibestack/eslint";
 export default vibestackConfig({
   root: import.meta.dirname,
   uiPackage: "",
-  untyped: ["*.{js,ts}", "**/*.config.{js,ts}", "emulators/**"],
+  untyped: ["*.{js,ts}", "**/*.config.{js,ts}", "emulators/**", "scripts/**"],
   plugins: { js, tseslint },
 });

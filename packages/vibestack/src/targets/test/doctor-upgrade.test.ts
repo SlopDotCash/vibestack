@@ -1,23 +1,29 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkTargetToolchains, doctor, projectNeedsChromium } from "../../doctor.ts";
+import { checkPolyglotToolchainExtras, checkTargetToolchains, doctor, installPolyglotToolchains, projectNeedsChromium } from "../../doctor.ts";
+import { parseAppDirResponse, planWebDevice, renderTerminalQr, runWebDevice } from "../../device-web.ts";
+import { planPackage, runPackage } from "../../package.ts";
+import { parseInitArgs } from "../../pipeline.ts";
+import { detectTargetPresets } from "../../remote/presets.ts";
 import {
   allCodeExtensions,
   allIgnoreDirs,
   allTargets,
   getTarget,
+  kotlinTarget,
   pythonTarget,
   requireTarget,
   rustTarget,
   solanaTarget,
   solidityTarget,
+  swiftTarget,
   tsTarget,
   vibelangTarget,
 } from "../index.ts";
-import { initProject, upgradeProject } from "../../upgrade.ts";
+import { gitignoreEntriesFor, initProject, upgradeProject } from "../../upgrade.ts";
 
 const tempDirs: string[] = [];
 const VIBESTACK_PKG_DIR = path.resolve(import.meta.dirname, "../../..");
@@ -48,9 +54,9 @@ afterAll(() => {
 });
 
 describe("targets/index.ts registry", () => {
-  it("registers and exports all 6 built-in targets", () => {
+  it("registers and exports all 8 built-in targets", () => {
     const ids = allTargets().map((t) => t.id).sort();
-    expect(ids).toEqual(["python", "rust", "solana", "solidity", "ts", "vibelang"]);
+    expect(ids).toEqual(["kotlin", "python", "rust", "solana", "solidity", "swift", "ts", "vibelang"]);
 
     expect(getTarget("vibelang")).toBe(vibelangTarget);
     expect(getTarget("ts")).toBe(tsTarget);
@@ -58,9 +64,13 @@ describe("targets/index.ts registry", () => {
     expect(getTarget("python")).toBe(pythonTarget);
     expect(getTarget("solidity")).toBe(solidityTarget);
     expect(getTarget("solana")).toBe(solanaTarget);
+    expect(getTarget("swift")).toBe(swiftTarget);
+    expect(getTarget("kotlin")).toBe(kotlinTarget);
 
     expect(requireTarget("solidity").mode).toBe("contract-conformance");
     expect(requireTarget("solana").mode).toBe("contract-conformance");
+    expect(requireTarget("swift").mode).toBe("native-core");
+    expect(requireTarget("kotlin").mode).toBe("native-core");
     expect(() => requireTarget("specs-only")).toThrow(/unsupported Vibestack target language/);
   });
 
@@ -205,8 +215,9 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
     expect(pyWithUv.map((c) => [c.name, c.status])).toEqual([
       ["uv", "ok"],
       ["python3", "warn"],
-      ["ruff", "warn"],
-      ["pyright", "warn"],
+      ["ruff", "fail"],
+      ["pyright", "fail"],
+      ["pytest", "fail"],
     ]);
     const pyNone = await checkTargetToolchains(pyDir, makeMockOptions({}));
     expect(pyNone.find((c) => c.name === "python3")?.status).toBe("fail");
@@ -216,9 +227,9 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
       spec: { owners: { vault: { dir: "contracts", lang: "solidity", verify: "halmos" } } },
     });
     const solLocal = await checkTargetToolchains(solDir, makeMockOptions({ forge: "forge 1.0.0" }, false));
-    expect(solLocal.map((c) => [c.name, c.status])).toEqual([["forge", "ok"], ["halmos", "warn"]]);
+    expect(solLocal.map((c) => [c.name, c.status])).toEqual([["forge", "ok"], ["solc", "warn"], ["halmos", "warn"]]);
     const solCi = await checkTargetToolchains(solDir, makeMockOptions({ forge: "forge 1.0.0" }, true));
-    expect(solCi.map((c) => [c.name, c.status])).toEqual([["forge", "ok"], ["halmos", "fail"]]);
+    expect(solCi.map((c) => [c.name, c.status])).toEqual([["forge", "ok"], ["solc", "warn"], ["halmos", "fail"]]);
 
     const solanaDir = makeTempDir("vs-tc-solana-");
     writeJson(path.join(solanaDir, "vibestack.json"), {
@@ -313,5 +324,375 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(live.doctor).toBeDefined();
     expect(live.doctor?.checks.find((c) => c.name === "chromium")).toBeUndefined();
     expect(live.doctor?.checks.some((c) => c.name === "cargo")).toBe(true);
+  });
+
+  it("classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject", () => {
+    const anchorDir = makeTempDir("vs-init-anchor-pkg-");
+    fs.writeFileSync(path.join(anchorDir, "Anchor.toml"), '[toolchain]\nanchor_version = "0.30.1"\n', "utf8");
+    const origPkg = { name: "anchor-ts-tests", private: true };
+    writeJson(path.join(anchorDir, "package.json"), origPkg);
+    initProject(anchorDir, { yes: true, warn: () => {} });
+    expect(JSON.parse(fs.readFileSync(path.join(anchorDir, "vibestack.json"), "utf8"))).toEqual({
+      defaults: { lang: "solana" },
+    });
+    expect(JSON.parse(fs.readFileSync(path.join(anchorDir, "package.json"), "utf8"))).toEqual(origPkg);
+    expect(fs.existsSync(path.join(anchorDir, "tsconfig.json"))).toBe(false);
+
+    const foundryDir = makeTempDir("vs-init-foundry-pkg-");
+    fs.writeFileSync(path.join(foundryDir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
+    writeJson(path.join(foundryDir, "package.json"), origPkg);
+    initProject(foundryDir, { yes: true, warn: () => {} });
+    expect(JSON.parse(fs.readFileSync(path.join(foundryDir, "vibestack.json"), "utf8"))).toEqual({
+      defaults: { lang: "solidity" },
+    });
+    expect(JSON.parse(fs.readFileSync(path.join(foundryDir, "package.json"), "utf8"))).toEqual(origPkg);
+    expect(fs.existsSync(path.join(foundryDir, "tsconfig.json"))).toBe(false);
+  });
+
+  it("honors explicit <version> on non-Node repos in upgradeProject", async () => {
+    const dir = makeTempDir("vs-upgrade-py-ver-");
+    fs.writeFileSync(path.join(dir, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    initProject(dir, { yes: true, warn: () => {} });
+
+    const fakePkgParent = makeTempDir("vs-fake-pkg-");
+    const fakePkg = path.join(fakePkgParent, "package");
+    writeJson(path.join(fakePkg, "package.json"), { name: "vibestack", version: "9.8.7" });
+    fs.writeFileSync(path.join(fakePkg, "SPEC.md"), "# Spec 9.8.7\n", "utf8");
+    fs.writeFileSync(path.join(fakePkg, "AGENTS.md"), "# Agents 9.8.7\n", "utf8");
+    fs.mkdirSync(path.join(fakePkg, ".agents", "skills", "sync"), { recursive: true });
+    fs.writeFileSync(path.join(fakePkg, ".agents", "skills", "sync", "SKILL.md"), "# Sync 9.8.7\n", "utf8");
+    const tgzPath = path.join(fakePkgParent, "vibestack-9.8.7.tgz");
+    execFileSync("tar", ["-czf", tgzPath, "-C", fakePkgParent, "package"]);
+
+    const upgraded = await upgradeProject(dir, { version: tgzPath, dryRun: true, warn: () => {} });
+    expect(upgraded.toVersion).toBe("9.8.7");
+    expect(upgraded.bumped).toContain("vibestack -> 9.8.7");
+  });
+});
+
+describe("doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard", () => {
+  it("requires Chromium in doctor whenever a Rust or Python owner enables explore", () => {
+    const rustExplore = makeTempDir("vs-doc-rust-explore-");
+    writeJson(path.join(rustExplore, "vibestack.json"), {
+      defaults: { lang: "rust" },
+      explore: { command: "cargo run --quiet -p game --bin game -- serve --port 0" },
+    });
+    expect(projectNeedsChromium(rustExplore)).toBe(true);
+
+    const pyExplore = makeTempDir("vs-doc-py-explore-");
+    writeJson(path.join(pyExplore, "vibestack.json"), {
+      defaults: { lang: "python" },
+      explore: { url: "http://127.0.0.1:8000", command: "uv run python -m app" },
+    });
+    expect(projectNeedsChromium(pyExplore)).toBe(true);
+
+    const rustOwnerExplore = makeTempDir("vs-doc-rust-owner-explore-");
+    writeJson(path.join(rustOwnerExplore, "vibestack.json"), {
+      spec: {
+        owners: {
+          game: { dir: ".", lang: "rust", explore: { command: "cargo run --bin game" } },
+        },
+      },
+    });
+    expect(projectNeedsChromium(rustOwnerExplore)).toBe(true);
+  });
+
+  it("reports optional rustfmt and ty hints in checkPolyglotToolchainExtras", async () => {
+    const makeMockOptions = (present: Record<string, string>) => ({
+      findBinary: (name: string) => (name in present ? `/mock/bin/${name}` : undefined),
+      readVersion: (bin: string) => Promise.resolve(present[path.basename(bin)]),
+    });
+
+    const rustDir = makeTempDir("vs-extra-rust-");
+    writeJson(path.join(rustDir, "vibestack.json"), { defaults: { lang: "rust" } });
+    const rustExtras = await checkPolyglotToolchainExtras(rustDir, makeMockOptions({}));
+    expect(rustExtras.find((c) => c.name === "rustfmt")?.status).toBe("warn");
+
+    const pyDir = makeTempDir("vs-extra-py-");
+    writeJson(path.join(pyDir, "vibestack.json"), { defaults: { lang: "python" } });
+    const pyExtrasWarn = await checkPolyglotToolchainExtras(pyDir, makeMockOptions({}));
+    expect(pyExtrasWarn.find((c) => c.name === "ty")?.status).toBe("warn");
+
+    const pyTyDir = makeTempDir("vs-extra-py-ty-");
+    writeJson(path.join(pyTyDir, "vibestack.json"), { defaults: { lang: "python" }, stages: { types: "ty" } });
+    const pyExtrasFail = await checkPolyglotToolchainExtras(pyTyDir, makeMockOptions({}));
+    expect(pyExtrasFail.find((c) => c.name === "ty")?.status).toBe("fail");
+  });
+
+  it("documents compare, mutate, and device in vibestack --help and accepts UniFFI flags on vibestack device", async () => {
+    const dir = makeTempDir("vs-cli-help-");
+    const helpRes = await runSpecCli(["--help"], dir);
+    expect(helpRes.code).toBe(0);
+    expect(helpRes.stdout).toContain("compare");
+    expect(helpRes.stdout).toContain("mutate");
+    expect(helpRes.stdout).toContain("device");
+
+    const devHelp = await runSpecCli(["device", "--help"], dir);
+    expect(devHelp.code).toBe(0);
+    expect(devHelp.stdout).toContain("--scheme");
+    expect(devHelp.stdout).toContain("--bundle-id");
+    expect(devHelp.stdout).toContain("--simulator");
+
+    const conflict = await runSpecCli(
+      ["device", "--uniffi", "--ios", "--target", "sim-a", "--simulator", "sim-b", "--scheme", "MyApp", "--bundle-id", "com.example.app", "--json"],
+      dir,
+    );
+    expect(conflict.code).toBe(2);
+    expect(JSON.parse(conflict.stdout)).toMatchObject({ ok: false, code: "INVALID_OPTION" });
+
+    const missingPlatform = await runSpecCli(
+      ["device", "--uniffi", "--scheme", "MyApp", "--bundle-id", "com.example.app", "--simulator", "sim-a", "--json"],
+      dir,
+    );
+    expect(missingPlatform.code).toBe(2);
+    expect(JSON.parse(missingPlatform.stdout).message).toContain("--ios or --android");
+  });
+
+  it("uses --locked/--frozen in remote detectTargetPresets only when Cargo.lock/uv.lock exist", () => {
+    const rustNoLock = makeTempDir("vs-remote-rust-nolock-");
+    fs.writeFileSync(path.join(rustNoLock, "Cargo.toml"), '[package]\nname = "demo"\n', "utf8");
+    expect(detectTargetPresets(rustNoLock).setup).toEqual(["cargo fetch"]);
+
+    const rustWithLock = makeTempDir("vs-remote-rust-lock-");
+    fs.writeFileSync(path.join(rustWithLock, "Cargo.toml"), '[package]\nname = "demo"\n', "utf8");
+    fs.writeFileSync(path.join(rustWithLock, "Cargo.lock"), "# lock\n", "utf8");
+    expect(detectTargetPresets(rustWithLock).setup).toEqual(["cargo fetch --locked"]);
+
+    const pyNoLock = makeTempDir("vs-remote-py-nolock-");
+    fs.writeFileSync(path.join(pyNoLock, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    expect(detectTargetPresets(pyNoLock).setup).toEqual(["uv sync"]);
+
+    const pyWithLock = makeTempDir("vs-remote-py-lock-");
+    fs.writeFileSync(path.join(pyWithLock, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    fs.writeFileSync(path.join(pyWithLock, "uv.lock"), "version = 1\n", "utf8");
+    expect(detectTargetPresets(pyWithLock).setup).toEqual(["uv sync --frozen"]);
+  });
+});
+
+describe("init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package", () => {
+  it("parses init --lang and writes ecosystem-specific .gitignore entries without JS boilerplate on non-Node repos", () => {
+    expect(parseInitArgs(["--lang", "rust", "--yes"])).toEqual({
+      dir: undefined,
+      options: { lang: "rust", yes: true },
+    });
+    expect(parseInitArgs(["--lang=python", "my-dir"])).toEqual({
+      dir: "my-dir",
+      options: { lang: "python" },
+    });
+    expect(() => parseInitArgs(["--lang", "rust", "--mode", "vibelang"])).toThrow(/cannot be combined/);
+    expect(() => parseInitArgs(["--lang", "bogus"])).toThrow(/--lang must be one of/);
+
+    const rustDir = makeTempDir("vs-init-lang-rust-");
+    initProject(rustDir, { lang: "rust", yes: true, warn: () => {} });
+    const rustIgnore = fs.readFileSync(path.join(rustDir, ".gitignore"), "utf8");
+    expect(rustIgnore).toContain("target/");
+    expect(rustIgnore).toContain(".spec-cache/");
+    expect(rustIgnore).not.toContain("node_modules/");
+    expect(rustIgnore).not.toContain(".vibe/");
+    expect(rustIgnore).not.toContain("test/__traces__/");
+    expect(JSON.parse(fs.readFileSync(path.join(rustDir, "vibestack.json"), "utf8"))).toEqual({
+      defaults: { lang: "rust" },
+    });
+
+    const pyDir = makeTempDir("vs-init-lang-py-");
+    initProject(pyDir, { lang: "python", yes: true, warn: () => {} });
+    const pyEntries = gitignoreEntriesFor(pyDir, "python");
+    expect(pyEntries).toEqual(expect.arrayContaining([".venv/", "__pycache__/", ".pytest_cache/", ".spec-cache/"]));
+    expect(pyEntries).not.toContain("node_modules/");
+
+    const solDir = makeTempDir("vs-init-lang-sol-");
+    const solEntries = gitignoreEntriesFor(solDir, "solidity");
+    expect(solEntries).toEqual(expect.arrayContaining(["out/", "cache/", "broadcast/", ".spec-cache/"]));
+    expect(solEntries).not.toContain("node_modules/");
+
+    const specsDir = makeTempDir("vs-init-lang-specs-");
+    initProject(specsDir, { lang: "specs-only", yes: true, warn: () => {} });
+    expect(JSON.parse(fs.readFileSync(path.join(specsDir, "vibestack.json"), "utf8"))).toEqual({ mode: "specs-only" });
+    expect(fs.readFileSync(path.join(specsDir, ".gitignore"), "utf8")).not.toContain("node_modules/");
+  });
+
+  it("uses non-Node command hints in doctor(), probes advisory tools, and installs Rust/Python toolchains on --install", async () => {
+    const rustDir = makeTempDir("vs-doc-nonnode-");
+    writeJson(path.join(rustDir, "vibestack.json"), { defaults: { lang: "rust" } });
+    const report = await doctor(rustDir);
+    const skills = report.checks.find((c) => c.name === "skills");
+    const manifest = report.checks.find((c) => c.name === "manifest");
+    expect(skills?.detail).toContain("vibestack init");
+    expect(skills?.detail).not.toContain("pnpm exec vibestack");
+    expect(manifest?.detail).toContain("vibestack init");
+    expect(manifest?.detail).not.toContain("pnpm exec vibestack");
+
+    const mockMissing = {
+      ci: false,
+      findBinary: () => undefined,
+      readVersion: () => Promise.resolve(undefined),
+    };
+    const pyCrosshairDir = makeTempDir("vs-doc-crosshair-");
+    writeJson(path.join(pyCrosshairDir, "vibestack.json"), {
+      defaults: { lang: "python" },
+      stages: { verify: "crosshair" },
+    });
+    const pyProbes = await checkTargetToolchains(pyCrosshairDir, mockMissing);
+    expect(pyProbes.find((c) => c.name === "crosshair")?.status).toBe("fail");
+
+    const solKontrolDir = makeTempDir("vs-doc-kontrol-");
+    writeJson(path.join(solKontrolDir, "vibestack.json"), {
+      spec: { owners: { vault: { dir: "contracts", lang: "solidity", verify: "kontrol" } } },
+    });
+    const solProbes = await checkTargetToolchains(solKontrolDir, { ...mockMissing, ci: true });
+    expect(solProbes.find((c) => c.name === "kontrol")?.status).toBe("fail");
+    const solExtras = await checkPolyglotToolchainExtras(solKontrolDir, mockMissing);
+    expect(solExtras.map((c) => c.name)).toEqual(expect.arrayContaining(["slither", "aderyn"]));
+
+    const solanaDir = makeTempDir("vs-doc-solana-extras-");
+    writeJson(path.join(solanaDir, "vibestack.json"), { defaults: { lang: "solana" } });
+    const solanaProbes = await checkTargetToolchains(solanaDir, mockMissing);
+    expect(solanaProbes.map((c) => c.name)).toEqual(expect.arrayContaining(["cargo", "solana", "cargo-build-sbf", "anchor"]));
+    const solanaExtras = await checkPolyglotToolchainExtras(solanaDir, mockMissing);
+    expect(solanaExtras.map((c) => c.name)).toEqual(expect.arrayContaining(["cargo-audit", "cargo-deny", "trident"]));
+
+    const installedCalls: { cmd: string; args: readonly string[]; cwd: string }[] = [];
+    const rustInstallActions = await installPolyglotToolchains(rustDir, {
+      findBinary: (name) => (name === "rustup" ? "/mock/rustup" : undefined),
+      readVersion: () => Promise.resolve(undefined),
+      runInstall: (cmd, args, cwd) => {
+        installedCalls.push({ cmd, args, cwd });
+        return Promise.resolve({ ok: true, output: "" });
+      },
+    });
+    expect(rustInstallActions).toEqual(["rustup component add clippy rustfmt"]);
+    expect(installedCalls[0]).toMatchObject({ cmd: "/mock/rustup", args: ["component", "add", "clippy", "rustfmt"] });
+
+    const pyInstallDir = makeTempDir("vs-doc-py-install-");
+    writeJson(path.join(pyInstallDir, "vibestack.json"), { defaults: { lang: "python" } });
+    fs.writeFileSync(path.join(pyInstallDir, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    const pyCalls: { cmd: string; args: readonly string[] }[] = [];
+    const pyActions = await installPolyglotToolchains(pyInstallDir, {
+      findBinary: (name) => (name === "uv" ? "/mock/uv" : undefined),
+      readVersion: () => Promise.resolve(undefined),
+      runInstall: (cmd, args) => {
+        pyCalls.push({ cmd, args });
+        return Promise.resolve({ ok: true, output: "" });
+      },
+    });
+    expect(pyActions.some((a) => a.startsWith("uv sync --dev"))).toBe(true);
+    expect(pyActions).toContain("uv tool install ruff");
+    expect(pyActions).toContain("uv tool install pyright");
+    expect(pyCalls.map((c) => c.args)).toEqual([
+      ["sync", "--dev"],
+      ["tool", "install", "ruff"],
+      ["tool", "install", "pyright"],
+    ]);
+  });
+
+  it("plans and runs device-web LAN/QR preview, parses JSON/plain app-dir responses, and preserves UNSUPPORTED_MODE on empty dirs", async () => {
+    expect(parseAppDirResponse(" /srv/web-app \n")).toEqual({ root: "/srv/web-app" });
+    expect(parseAppDirResponse('{"root":"/srv/mini-llm","name":"mini-llm","lang":"python"}')).toEqual({
+      root: "/srv/mini-llm",
+      name: "mini-llm",
+      lang: "python",
+    });
+    expect(parseAppDirResponse("")).toBeUndefined();
+
+    const qr = renderTerminalQr("http://192.168.1.42:8000");
+    expect(qr.split("\n").length).toBeGreaterThan(8);
+    expect(/[█▀▄]/.test(qr)).toBe(true);
+
+    const emptyDir = makeTempDir("vs-web-empty-");
+    expect(() => planWebDevice({ appDir: emptyDir })).toThrow(/No native app configuration or web server command/);
+
+    const pyWebDir = makeTempDir("vs-web-py-");
+    writeJson(path.join(pyWebDir, "vibestack.json"), {
+      defaults: { lang: "python" },
+      studio: { dev: "PYTHONPATH=.:src uv run --no-sync python -m mini_llm.server --port 8000" },
+    });
+    const lanPlan = planWebDevice({ appDir: pyWebDir, lanIps: ["192.168.1.50"] });
+    expect(lanPlan.mode).toBe("web");
+    expect(lanPlan.port).toBe(8000);
+    expect(lanPlan.host).toBe("0.0.0.0");
+    expect(lanPlan.networkUrls).toEqual(["http://192.168.1.50:8000"]);
+    expect(lanPlan.warning).toBeTruthy();
+    expect(lanPlan.qr).toBeTruthy();
+    expect(lanPlan.serverCommand?.command).toBe("uv");
+    expect(lanPlan.serverCommand?.env?.PYTHONPATH).toBe(".:src");
+    expect(lanPlan.serverCommand?.args).toContain("--host");
+
+    const androidSteps: string[] = [];
+    const reusedResult = await runWebDevice({
+      appDir: pyWebDir,
+      platform: "android",
+      target: "emulator-5554",
+      probeAppDir: () => Promise.resolve({ root: pyWebDir, name: "mini-llm", lang: "python" }),
+      executor: (step) => {
+        androidSteps.push(`${step.command} ${step.args.join(" ")}`);
+        return Promise.resolve({ ok: true, exitCode: 0, stdout: "", stderr: "" });
+      },
+    });
+    expect(reusedResult.reused).toBe(true);
+    expect(reusedResult.port).toBe(8000);
+    expect(androidSteps.some((s) => s.includes("reverse tcp:8000 tcp:8000"))).toBe(true);
+    expect(androidSteps.some((s) => s.includes("android.intent.action.VIEW"))).toBe(true);
+  });
+
+  it("plans and executes vibestack package --dry-run --json across polyglot targets and Dockerfiles", async () => {
+    const hybridDir = makeTempDir("vs-pkg-hybrid-");
+    writeJson(path.join(hybridDir, "vibestack.json"), {
+      spec: {
+        owners: {
+          api: { dir: "crates/api", lang: "rust" },
+          ml: { dir: "services/ml", lang: "python" },
+          contracts: { dir: "contracts", lang: "solidity" },
+          program: { dir: "programs/vault", lang: "solana" },
+        },
+      },
+    });
+    fs.mkdirSync(path.join(hybridDir, "crates", "api"), { recursive: true });
+    fs.writeFileSync(path.join(hybridDir, "crates", "api", "Cargo.toml"), '[package]\nname = "api"\n', "utf8");
+    fs.writeFileSync(path.join(hybridDir, "crates", "api", "Cargo.lock"), "version = 4\n", "utf8");
+    fs.mkdirSync(path.join(hybridDir, "services", "ml"), { recursive: true });
+    fs.writeFileSync(path.join(hybridDir, "services", "ml", "pyproject.toml"), '[project]\nname = "ml"\n', "utf8");
+    fs.mkdirSync(path.join(hybridDir, "contracts", "script"), { recursive: true });
+    fs.writeFileSync(path.join(hybridDir, "contracts", "foundry.toml"), "[profile.default]\n", "utf8");
+    fs.writeFileSync(path.join(hybridDir, "contracts", "script", "Deploy.s.sol"), "// deploy\n", "utf8");
+    fs.mkdirSync(path.join(hybridDir, "programs", "vault"), { recursive: true });
+    fs.writeFileSync(path.join(hybridDir, "programs", "vault", "Anchor.toml"), "[programs.localnet]\n", "utf8");
+    fs.writeFileSync(path.join(hybridDir, "Dockerfile"), "FROM debian:bookworm-slim\nCMD [\"true\"]\n", "utf8");
+
+    const planned = planPackage(hybridDir, { hasBin: (bin) => bin === "uv" || bin === "anchor" });
+    expect(planned.map((s) => `${s.target}:${s.label}`)).toEqual(expect.arrayContaining([
+      "rust:cargo build --release",
+      "python:uv build",
+      "solidity:forge build --sizes",
+      "solidity:forge script dry-run (script/Deploy.s.sol)",
+      "solana:anchor build",
+      "docker:verify Dockerfile",
+    ]));
+    expect(planned.find((s) => s.target === "rust")?.args).toContain("--locked");
+
+    const cliDry = await runSpecCli(["package", "--dry-run", "--json"], hybridDir);
+    expect(cliDry.code).toBe(0);
+    const parsedDry = JSON.parse(cliDry.stdout) as { ok: boolean; dryRun: boolean; steps: { step: { target: string } }[] };
+    expect(parsedDry.ok).toBe(true);
+    expect(parsedDry.dryRun).toBe(true);
+    expect(parsedDry.steps.map((s) => s.step.target)).toEqual(expect.arrayContaining(["rust", "python", "solidity", "solana", "docker"]));
+
+    const everyDir = makeTempDir("vs-pkg-every-");
+    writeJson(path.join(everyDir, "package.json"), { name: "every-demo", type: "module", scripts: { build: "echo ok" } });
+    fs.writeFileSync(
+      path.join(everyDir, "bos.app.ts"),
+      'export const bosApp = { id: "demo-plugin", contract: {}, mounts: [{ route: "/demo" }] };\n',
+      "utf8",
+    );
+    fs.writeFileSync(path.join(everyDir, "Dockerfile"), "FROM node:26-slim\n", "utf8");
+    const liveEvery = await runPackage(everyDir, {
+      runCommand: () => Promise.resolve({ ok: true, exitCode: 0, output: "built" }),
+    });
+    expect(liveEvery.ok).toBe(true);
+    expect(liveEvery.steps.map((s) => s.step.target)).toEqual(["everything-dev", "everything-dev", "docker"]);
+
+    const helpRes = await runSpecCli(["--help"], hybridDir);
+    expect(helpRes.stdout).toContain("package");
+    expect(helpRes.stdout).toContain("--only");
+    expect(helpRes.stdout).toContain("--lang");
   });
 });

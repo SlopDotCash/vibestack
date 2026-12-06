@@ -19,7 +19,7 @@ import { plainText } from "./scan.ts";
 import { getTarget } from "./targets/index.ts";
 import type { EmitContext, EvaluatedKindInstance } from "./targets/types.ts";
 import { codeDirOf, codeDirs, filesUnder, manifest, owner, readSrc, sha, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
-import { effectAdapterTs } from "./gen/effect-ts.ts";
+import { effectAdapterTs, everyKindsTs } from "./gen/effect-ts.ts";
 import { emitDafnyBundle, type DafnyBundle } from "./gen/dafny.ts";
 import { plainStoreTs } from "./gen/store-ts.ts";
 import { effectAdapterVibe } from "./gen/vibe.ts";
@@ -234,6 +234,8 @@ export function instantiated(root: string, spec: Spec, model: Model, held: Held,
   }
   put(root, path.join(dir, `${spec.name}.ts`), nextModel.ts, staged);
   put(root, path.join(dir, reflectFile(spec.name)), held.reflect, staged);
+  const kindsFile = everyKindsTs(spec.name, spec.file, held);
+  if (kindsFile) put(root, path.join(dir, `${spec.name}.kinds.ts`), kindsFile, staged);
   writeFaces(root, root, dir, spec, nextModel.ts, ownerConfigFor(root, ""), staged);
   return nextModel;
 }
@@ -377,7 +379,24 @@ export function mirrorGen(
   written.add(path.join(output, SIMULATIONS));
   written.add(path.join(output, "gen", "proof"));
   const from = path.join(output, "gen");
-  sweepTree(from, written, wrote);
+  const rootOwnerCfg = scope ? undefined : ownerConfigFor(root, "");
+  if (rootOwnerCfg && !isPureTsFamilyOwner(rootOwnerCfg)) {
+    if (fs.existsSync(from)) {
+      const keepTs = isTsFamilyOwner(rootOwnerCfg);
+      for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const isRootManaged = entry.name.endsWith(".qnt")
+          || (!keepTs && (entry.name.endsWith(".ts") || entry.name.endsWith(".vibe") || entry.name === "package.json"));
+        if (!isRootManaged) continue;
+        const full = path.join(from, entry.name);
+        if (written.has(full)) continue;
+        fs.rmSync(full, { force: true });
+        wrote.push(full);
+      }
+    }
+  } else {
+    sweepTree(from, written, wrote);
+  }
   const byName = new Map(specs.map((s) => [s.name, s]));
   const rootsByOwner = new Map<string, string[]>();
   for (const dir of scope ? [scope.ownerDir] : codeDirs(root).filter(Boolean)) rootsByOwner.set(dir, []);
@@ -397,7 +416,7 @@ export function mirrorGen(
     for (const name of roots) need(name);
     const to = path.join(root, dir, "gen");
     const ownerDir = path.join(root, dir);
-    const files = fromFiles.filter((f) => needed.has(f.match(/^(\w+)\.(?:ts|conformance\.ts)$/)?.[1] ?? ""));
+    const files = fromFiles.filter((f) => needed.has(f.match(/^(\w+)\.(?:ts|conformance\.ts|kinds\.ts)$/)?.[1] ?? ""));
     const ownerStaged = new Map<string, string>();
     const copied = new Map<string, string>();
     if (files.length) {
@@ -456,6 +475,10 @@ export async function emitTargetOwners(
     const genWritten = new Set<string>();
     const ownerRootWritten = new Set<string>();
     const ownerRootGenDirs = new Set<string>();
+    if (ownerCfg.targets.includes("python")) {
+      const pycache = path.join(to, "__pycache__");
+      if (fs.existsSync(pycache)) genWritten.add(pycache);
+    }
     if (dir === "") {
       genWritten.add(path.join(root, SIMULATIONS));
       genWritten.add(path.join(root, "gen", "proof"));

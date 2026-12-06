@@ -44,6 +44,8 @@ export interface SolidityEmitResult {
   readonly interfaceContent: string;
   readonly conformancePath: string;
   readonly conformanceContent: string;
+  readonly replayPath: string;
+  readonly replayContent: string;
   readonly files: readonly EmittedFile[];
 }
 
@@ -107,10 +109,29 @@ function isIndexableEventType(solType: string, plainEnums: ReadonlySet<string>):
   return solType === "address" || solType === "bytes32" || solType === "bool" || /^u?int/.test(solType) || plainEnums.has(solType);
 }
 
+interface StructFieldMeta {
+  readonly name: string;
+  readonly solName: string;
+  readonly solType: string;
+}
+
+interface TaggedUnionMeta {
+  readonly tagName: string;
+  readonly variants: readonly {
+    readonly name: string;
+    readonly solVariant: string;
+    readonly payloadStruct?: string;
+    readonly payloadField?: string;
+  }[];
+}
+
 interface TypeEmitContext {
   readonly ir: ModuleIR;
   readonly plainEnums: Set<string>;
+  readonly enumVariants: Map<string, readonly string[]>;
   readonly helperStructs: Map<string, string>;
+  readonly structFields: Map<string, readonly StructFieldMeta[]>;
+  readonly taggedUnions: Map<string, TaggedUnionMeta>;
   readonly emittedNamed: Set<string>;
 }
 
@@ -150,6 +171,10 @@ function mapSolidityType(ctx: TypeEmitContext, t0: Json, where: string, mapEntry
           `    }`,
         ].join("\n"),
       );
+      ctx.structFields.set(structName, [
+        { name: "key", solName: "key", solType: keyType },
+        { name: "value", solName: "value", solType: valType },
+      ]);
     }
     return `${structName}[]`;
   }
@@ -225,6 +250,7 @@ function emitTypedefs(ctx: TypeEmitContext): string[] {
     if (resolved.kind === "sum" && !ir.types.tagged(resolved)) {
       ctx.emittedNamed.add(solName);
       const variants = ir.types.fields(resolved).map((f) => solIdent(f.fieldName));
+      ctx.enumVariants.set(solName, variants);
       lines.push(`    enum ${solName} { ${variants.join(", ")} }`);
       lines.push("");
       continue;
@@ -234,22 +260,40 @@ function emitTypedefs(ctx: TypeEmitContext): string[] {
       ctx.emittedNamed.add(solName);
       const variants = ir.types.fields(resolved);
       const tagName = `${solName}Tag`;
+      const tagVariants = variants.map((v) => solIdent(v.fieldName));
       ctx.plainEnums.add(tagName);
-      lines.push(`    enum ${tagName} { ${variants.map((v) => solIdent(v.fieldName)).join(", ")} }`);
+      ctx.enumVariants.set(tagName, tagVariants);
+      lines.push(`    enum ${tagName} { ${tagVariants.join(", ")} }`);
       const structFields = [`        ${tagName} tag;`];
+      const taggedMeta: { name: string; solVariant: string; payloadStruct?: string; payloadField?: string }[] = [];
       for (const v of variants) {
         const carried = ir.types.payload(v);
-        if (!carried) continue;
+        if (!carried) {
+          taggedMeta.push({ name: v.fieldName, solVariant: solIdent(v.fieldName) });
+          continue;
+        }
         const payloadName = `${solName}_${toSolidityPascal(v.fieldName)}`;
+        const pMeta: StructFieldMeta[] = [];
         const pFields = ir.types.fields(carried).map((f) => {
           const ft = mapSolidityType(ctx, f.fieldType, `type ${base}.${v.fieldName}.${f.fieldName}`, `${base}_${f.fieldName}`);
-          return `        ${ft} ${solIdent(f.fieldName)};`;
+          const sn = solIdent(f.fieldName);
+          pMeta.push({ name: f.fieldName, solName: sn, solType: ft });
+          return `        ${ft} ${sn};`;
         });
+        ctx.structFields.set(payloadName, pMeta);
         lines.push(`    struct ${payloadName} {`);
         lines.push(...pFields);
         lines.push(`    }`);
-        structFields.push(`        ${payloadName} ${toSolidityCamel(v.fieldName)};`);
+        const payloadField = toSolidityCamel(v.fieldName);
+        structFields.push(`        ${payloadName} ${payloadField};`);
+        taggedMeta.push({
+          name: v.fieldName,
+          solVariant: solIdent(v.fieldName),
+          payloadStruct: payloadName,
+          payloadField,
+        });
       }
+      ctx.taggedUnions.set(solName, { tagName, variants: taggedMeta });
       lines.push(`    struct ${solName} {`);
       lines.push(...structFields);
       lines.push(`    }`);
@@ -259,10 +303,14 @@ function emitTypedefs(ctx: TypeEmitContext): string[] {
 
     if (resolved.kind === "rec") {
       ctx.emittedNamed.add(solName);
+      const rMeta: StructFieldMeta[] = [];
       const recFields = ir.types.fields(resolved).map((f) => {
         const ft = mapSolidityType(ctx, f.fieldType, `type ${base}.${f.fieldName}`, `${base}_${f.fieldName}`);
-        return `        ${ft} ${solIdent(f.fieldName)};`;
+        const sn = solIdent(f.fieldName);
+        rMeta.push({ name: f.fieldName, solName: sn, solType: ft });
+        return `        ${ft} ${sn};`;
       });
+      ctx.structFields.set(solName, rMeta);
       lines.push(`    struct ${solName} {`);
       lines.push(...recFields);
       lines.push(`    }`);
@@ -393,17 +441,22 @@ function emitStateSnapshot(ctx: TypeEmitContext): string[] {
   if (!ir.roles.stateType) return [];
   const resolved = declaredRec(ir, ir.roles.stateType);
   const lines: string[] = ["    struct StateSnapshot {"];
+  const snapFields: StructFieldMeta[] = [];
 
   if (resolved.kind === "rec") {
     for (const f of ir.types.fields(resolved)) {
       const ft = mapSolidityType(ctx, f.fieldType, `State.${f.fieldName}`, f.fieldName);
-      lines.push(`        ${ft} ${solIdent(f.fieldName)};`);
+      const sn = solIdent(f.fieldName);
+      snapFields.push({ name: f.fieldName, solName: sn, solType: ft });
+      lines.push(`        ${ft} ${sn};`);
     }
   } else {
     const ft = mapSolidityType(ctx, ir.roles.stateType, "State");
+    snapFields.push({ name: "value", solName: "value", solType: ft });
     lines.push(`        ${ft} value;`);
   }
 
+  ctx.structFields.set("StateSnapshot", snapFields);
   lines.push("    }");
   lines.push("");
   return lines;
@@ -575,6 +628,77 @@ function translateAlwaysInvariant(
   return translateSolidityExpr(fun.expr.expr, stateParam, interfaceName, variantToEnum, new Map());
 }
 
+function isDispatchableSolType(solType: string, plainEnums: ReadonlySet<string>): boolean {
+  return isSolidityValueType(solType) || solType === "string" || solType === "bytes" || plainEnums.has(solType);
+}
+
+function emitDispatchCounterexampleBody(ctx: TypeEmitContext, interfaceName: string): string[] {
+  const { ir } = ctx;
+  const branches: string[] = [];
+  let usesTrace = false;
+
+  for (const t of ir.roles.transitions) {
+    const fnName = toSolidityCamel(t.name);
+    const nonSender = t.params.filter((p) => p.name !== SENDER);
+    const mapped = nonSender.map((p) => ({
+      name: p.name,
+      solType: mapSolidityType(ctx, p.type, `transition ${t.name} parameter ${p.name}`, `${t.name}_${p.name}`),
+    }));
+    if (!mapped.every((p) => isDispatchableSolType(p.solType, ctx.plainEnums))) continue;
+    const prefix = branches.length === 0 ? "if" : "} else if";
+    branches.push(`        ${prefix} (eventHash == keccak256(bytes(${JSON.stringify(t.name)}))) {`);
+    const callArgs: string[] = [];
+    for (const p of mapped) {
+      usesTrace = true;
+      const argVar = `arg_${solIdent(p.name)}`;
+      if (ctx.plainEnums.has(p.solType)) {
+        branches.push(
+          `            ${interfaceName}.${p.solType} ${argVar} = ${interfaceName}.${p.solType}(abi.decode(vm.parseJson(traceJson, string.concat(stepPrefix, ${JSON.stringify(`.${p.name}`)})), (uint8)));`,
+        );
+      } else {
+        const memLoc = isSolidityValueType(p.solType) ? "" : " memory";
+        branches.push(
+          `            ${p.solType}${memLoc} ${argVar} = abi.decode(vm.parseJson(traceJson, string.concat(stepPrefix, ${JSON.stringify(`.${p.name}`)})), (${p.solType}));`,
+        );
+      }
+      callArgs.push(argVar);
+    }
+    branches.push(`            target.${fnName}(${callArgs.join(", ")});`);
+  }
+
+  if (!branches.length) {
+    return ["        eventType;", "        traceJson;", "        stepPrefix;"];
+  }
+  branches.push("        }");
+  return [
+    "        bytes32 eventHash = keccak256(bytes(eventType));",
+    ...(!usesTrace ? ["        traceJson;", "        stepPrefix;"] : []),
+    ...branches,
+  ];
+}
+
+function uintToStringHelperLines(): string[] {
+  return [
+    "    function _uintToString(uint256 value) internal pure returns (string memory) {",
+    '        if (value == 0) return "0";',
+    "        uint256 temp = value;",
+    "        uint256 digits;",
+    "        while (temp != 0) {",
+    "            digits++;",
+    "            temp /= 10;",
+    "        }",
+    "        bytes memory buffer = new bytes(digits);",
+    "        while (value != 0) {",
+    "            digits -= 1;",
+    "            // forge-lint: disable-next-line(unsafe-typecast)",
+    "            buffer[digits] = bytes1(uint8(48 + (value % 10)));",
+    "            value /= 10;",
+    "        }",
+    "        return string(buffer);",
+    "    }",
+  ];
+}
+
 function emitConformanceBase(ctx: TypeEmitContext, pascalName: string, interfaceName: string): string {
   const { ir } = ctx;
   const variantToEnum = buildVariantToEnumMap(ctx);
@@ -600,28 +724,10 @@ function emitConformanceBase(ctx: TypeEmitContext, pascalName: string, interface
     `        return "test/counterexamples/${ir.name}/latest.json";`,
     "    }",
     "",
-    "    function _uintToString(uint256 value) internal pure returns (string memory) {",
-    '        if (value == 0) return "0";',
-    "        uint256 temp = value;",
-    "        uint256 digits;",
-    "        while (temp != 0) {",
-    "            digits++;",
-    "            temp /= 10;",
-    "        }",
-    "        bytes memory buffer = new bytes(digits);",
-    "        while (value != 0) {",
-    "            digits -= 1;",
-    "            // forge-lint: disable-next-line(unsafe-typecast)",
-    "            buffer[digits] = bytes1(uint8(48 + (value % 10)));",
-    "            value /= 10;",
-    "        }",
-    "        return string(buffer);",
-    "    }",
+    ...uintToStringHelperLines(),
     "",
     "    function _dispatchCounterexampleStep(string memory eventType, string memory traceJson, string memory stepPrefix) internal virtual {",
-    "        eventType;",
-    "        traceJson;",
-    "        stepPrefix;",
+    ...emitDispatchCounterexampleBody(ctx, interfaceName),
     "    }",
     "",
     "    function _checkAllInvariants() internal view virtual {",
@@ -699,13 +805,269 @@ function emitConformanceBase(ctx: TypeEmitContext, pascalName: string, interface
   return lines.join("\n");
 }
 
+function qualifySolType(solType: string, interfaceName: string): string {
+  if (solType.endsWith("[]")) {
+    return `${qualifySolType(solType.slice(0, -2), interfaceName)}[]`;
+  }
+  if (isSolidityValueType(solType) || solType === "string" || solType === "bytes") {
+    return solType;
+  }
+  return `${interfaceName}.${solType}`;
+}
+
+function replayReturnType(solType: string, interfaceName: string, plainEnums: ReadonlySet<string>): string {
+  const qualified = qualifySolType(solType, interfaceName);
+  if (isSolidityValueType(solType) || plainEnums.has(solType)) return qualified;
+  return `${qualified} memory`;
+}
+
+function buildReplayDecoders(ctx: TypeEmitContext, interfaceName: string): string[] {
+  const helpers = new Map<string, string[]>();
+
+  const ensureDecoder = (solType: string): string => {
+    if (solType === "bool") return "VM.parseJsonBool";
+    if (solType === "string") return "VM.parseJsonString";
+    if (solType === "address") return "VM.parseJsonAddress";
+    if (solType === "bytes32") return "VM.parseJsonBytes32";
+    if (solType === "bytes") return "VM.parseJsonBytes";
+    if (solType === "uint256") return "VM.parseJsonUint";
+    if (solType === "int256") return "VM.parseJsonInt";
+
+    if (/^uint(?:8|16|32|64|128)$/.test(solType)) {
+      const fn = `_decode_${solType}`;
+      if (!helpers.has(fn)) {
+        helpers.set(fn, [
+          `    function ${fn}(string memory raw, string memory key) internal pure returns (${solType}) {`,
+          "        uint256 v = VM.parseJsonUint(raw, key);",
+          `        require(v <= type(${solType}).max, ${JSON.stringify(`${solType} overflow`)});`,
+          "        // forge-lint: disable-next-line(unsafe-typecast)",
+          `        return ${solType}(v);`,
+          "    }",
+        ]);
+      }
+      return fn;
+    }
+
+    if (/^int(?:8|16|32|64|128)$/.test(solType)) {
+      const fn = `_decode_${solType}`;
+      if (!helpers.has(fn)) {
+        helpers.set(fn, [
+          `    function ${fn}(string memory raw, string memory key) internal pure returns (${solType}) {`,
+          "        int256 v = VM.parseJsonInt(raw, key);",
+          `        require(v >= type(${solType}).min && v <= type(${solType}).max, ${JSON.stringify(`${solType} overflow`)});`,
+          "        // forge-lint: disable-next-line(unsafe-typecast)",
+          `        return ${solType}(v);`,
+          "    }",
+        ]);
+      }
+      return fn;
+    }
+
+    if (ctx.plainEnums.has(solType)) {
+      const fn = `_decode_enum_${solType}`;
+      if (!helpers.has(fn)) {
+        const count = ctx.enumVariants.get(solType)?.length ?? 1;
+        helpers.set(fn, [
+          `    function ${fn}(string memory raw, string memory key) internal pure returns (${interfaceName}.${solType}) {`,
+          "        uint256 ord = VM.parseJsonUint(raw, key);",
+          `        require(ord < ${count}, ${JSON.stringify(`${solType} enum out of range`)});`,
+          "        // forge-lint: disable-next-line(unsafe-typecast)",
+          `        return ${interfaceName}.${solType}(uint8(ord));`,
+          "    }",
+        ]);
+      }
+      return fn;
+    }
+
+    if (solType.endsWith("[]")) {
+      const elemType = solType.slice(0, -2);
+      const safeName = elemType.replace(/[^A-Za-z0-9_]/g, "_");
+      const fn = `_decode_arr_${safeName}`;
+      if (!helpers.has(fn)) {
+        helpers.set(fn, []);
+        const elemFn = ensureDecoder(elemType);
+        const qualifiedElem = qualifySolType(elemType, interfaceName);
+        helpers.set(fn, [
+          `    function ${fn}(string memory raw, string memory key, string memory lenKey) internal pure returns (${qualifiedElem}[] memory out) {`,
+          "        uint256 len = VM.parseJsonUint(raw, lenKey);",
+          `        out = new ${qualifiedElem}[](len);`,
+          "        for (uint256 j = 0; j < len; j++) {",
+          '            string memory itemKey = string.concat(key, "[", _uintToString(j), "]");',
+          elemType.endsWith("[]")
+            ? `            out[j] = ${elemFn}(raw, itemKey, string.concat(itemKey, "__len"));`
+            : `            out[j] = ${elemFn}(raw, itemKey);`,
+          "        }",
+          "    }",
+        ]);
+      }
+      return fn;
+    }
+
+    const tagged = ctx.taggedUnions.get(solType);
+    if (tagged) {
+      const fn = `_decode_${solType}`;
+      if (!helpers.has(fn)) {
+        helpers.set(fn, []);
+        const tagFn = ensureDecoder(tagged.tagName);
+        const body: string[] = [
+          `    function ${fn}(string memory raw, string memory key) internal pure returns (${interfaceName}.${solType} memory out) {`,
+          `        ${interfaceName}.${tagged.tagName} tag = ${tagFn}(raw, string.concat(key, ".tag"));`,
+          "        out.tag = tag;",
+        ];
+        for (const v of tagged.variants) {
+          if (!v.payloadStruct || !v.payloadField) continue;
+          const payloadFn = ensureDecoder(v.payloadStruct);
+          body.push(
+            `        if (tag == ${interfaceName}.${tagged.tagName}.${v.solVariant}) {`,
+            `            out.${v.payloadField} = ${payloadFn}(raw, string.concat(key, ${JSON.stringify(`.${v.payloadField}`)}));`,
+            "        }",
+          );
+        }
+        body.push("    }");
+        helpers.set(fn, body);
+      }
+      return fn;
+    }
+
+    const fields = ctx.structFields.get(solType);
+    if (fields) {
+      const fn = `_decode_${solType}`;
+      if (!helpers.has(fn)) {
+        helpers.set(fn, []);
+        const ret = replayReturnType(solType, interfaceName, ctx.plainEnums);
+        const body: string[] = [
+          `    function ${fn}(string memory raw, string memory key) internal pure returns (${ret} out) {`,
+        ];
+        if (!fields.length) {
+          body.push("        raw;", "        key;");
+        }
+        for (const f of fields) {
+          const fFn = ensureDecoder(f.solType);
+          if (f.solType.endsWith("[]")) {
+            body.push(
+              `        out.${f.solName} = ${fFn}(raw, string.concat(key, ${JSON.stringify(`.${f.name}`)}), string.concat(key, ${JSON.stringify(`.${f.name}__len`)}));`,
+            );
+          } else {
+            body.push(`        out.${f.solName} = ${fFn}(raw, string.concat(key, ${JSON.stringify(`.${f.name}`)}));`);
+          }
+        }
+        body.push("    }");
+        helpers.set(fn, body);
+      }
+      return fn;
+    }
+
+    return "VM.parseJsonString";
+  };
+
+  if (ctx.ir.roles.stateType && ctx.structFields.has("StateSnapshot")) {
+    ensureDecoder("StateSnapshot");
+  }
+
+  return [...helpers.values()].flatMap((block) => ["", ...block]);
+}
+
+function emitReplayContract(ctx: TypeEmitContext, pascalName: string, interfaceName: string): string {
+  const { ir } = ctx;
+  const variantToEnum = buildVariantToEnumMap(ctx);
+  const vmName = `I${pascalName}ReplayVm`;
+  const decoderLines = buildReplayDecoders(ctx, interfaceName);
+
+  const invariantChecks: string[] = [];
+  if (ir.roles.stateType) {
+    for (const rule of ir.roles.always) {
+      const translated = translateAlwaysInvariant(ctx, rule, interfaceName, variantToEnum);
+      if (translated) {
+        invariantChecks.push(`        require(${translated}, ${JSON.stringify(`${rule} violated`)});`);
+      }
+    }
+  }
+
+  const eventChecks = ir.roles.transitions.map(
+    (t) => `        if (h == keccak256(bytes(${JSON.stringify(t.name)}))) return true;`,
+  );
+
+  const lines: string[] = [
+    "// SPDX-License-Identifier: MIT",
+    `// Generated from ${ir.source}; do not edit.`,
+    "pragma solidity ^0.8.28;",
+    "",
+    `import {${interfaceName}} from "../../src/gen/${interfaceName}.sol";`,
+    "",
+    `interface ${vmName} {`,
+    "    function envOr(string calldata name, string calldata defaultValue) external view returns (string memory);",
+    "    function parseJsonUint(string calldata json, string calldata key) external pure returns (uint256);",
+    "    function parseJsonInt(string calldata json, string calldata key) external pure returns (int256);",
+    "    function parseJsonBool(string calldata json, string calldata key) external pure returns (bool);",
+    "    function parseJsonString(string calldata json, string calldata key) external pure returns (string memory);",
+    "    function parseJsonAddress(string calldata json, string calldata key) external pure returns (address);",
+    "    function parseJsonBytes32(string calldata json, string calldata key) external pure returns (bytes32);",
+    "    function parseJsonBytes(string calldata json, string calldata key) external pure returns (bytes memory);",
+    "}",
+    "",
+    `contract ${pascalName}ReplayTest {`,
+    `    ${vmName} private constant VM = ${vmName}(address(uint160(uint256(keccak256("hevm cheat code")))));`,
+    "",
+    ...uintToStringHelperLines(),
+    ...decoderLines,
+    "",
+    "    function _isKnownEvent(string memory eventType) internal pure returns (bool) {",
+    ...(eventChecks.length
+      ? ["        bytes32 h = keccak256(bytes(eventType));", ...eventChecks, "        return false;"]
+      : ["        eventType;", "        return false;"]),
+    "    }",
+  ];
+
+  if (ir.roles.stateType) {
+    lines.push(
+      "",
+      `    function _checkReplayInvariants(${interfaceName}.StateSnapshot memory snap) internal pure {`,
+      ...(invariantChecks.length ? invariantChecks : ["        snap;"]),
+      "    }",
+    );
+  }
+
+  lines.push(
+    "",
+    "    function test_replayQuintTraces() public view {",
+    '        string memory raw = VM.envOr("VIBESTACK_REPLAY_JSON", "");',
+    "        if (bytes(raw).length == 0) return;",
+    '        uint256 count = VM.parseJsonUint(raw, ".stepCount");',
+    '        require(count > 0, "empty replay fixture");',
+    "        for (uint256 i = 0; i < count; i++) {",
+    '            string memory prefix = string.concat(".steps[", _uintToString(i), "]");',
+    '            if (VM.parseJsonBool(raw, string.concat(prefix, ".hasEvent"))) {',
+    '                string memory eventType = VM.parseJsonString(raw, string.concat(prefix, ".eventType"));',
+    '                require(_isKnownEvent(eventType), "unknown transition event");',
+    "            }",
+    ...(ir.roles.stateType
+      ? [
+          `            ${interfaceName}.StateSnapshot memory snap = _decode_StateSnapshot(raw, string.concat(prefix, ".state"));`,
+          "            bytes memory encoded = abi.encode(snap);",
+          `            ${interfaceName}.StateSnapshot memory rt = abi.decode(encoded, (${interfaceName}.StateSnapshot));`,
+          '            require(keccak256(abi.encode(rt)) == keccak256(encoded), "ABI roundtrip mismatch");',
+          "            _checkReplayInvariants(rt);",
+        ]
+      : []),
+    "        }",
+    "    }",
+    "}",
+    "",
+  );
+
+  return lines.join("\n");
+}
+
 export function emitSolidityModule(ir: ModuleIR): SolidityEmitResult {
   const pascalName = toSolidityPascal(ir.name);
   const interfaceName = `I${pascalName}`;
   const ctx: TypeEmitContext = {
     ir,
     plainEnums: new Set<string>(),
+    enumVariants: new Map<string, readonly string[]>(),
     helperStructs: new Map<string, string>(),
+    structFields: new Map<string, readonly StructFieldMeta[]>(),
+    taggedUnions: new Map<string, TaggedUnionMeta>(),
     emittedNamed: new Set<string>(),
   };
 
@@ -733,8 +1095,10 @@ export function emitSolidityModule(ir: ModuleIR): SolidityEmitResult {
   ].join("\n");
 
   const conformanceContent = emitConformanceBase(ctx, pascalName, interfaceName);
+  const replayContent = emitReplayContract(ctx, pascalName, interfaceName);
   const interfacePath = `src/gen/${interfaceName}.sol`;
   const conformancePath = `test/gen/${pascalName}ConformanceBase.t.sol`;
+  const replayPath = `test/gen/${pascalName}Replay.t.sol`;
 
   return {
     interfaceName,
@@ -742,9 +1106,12 @@ export function emitSolidityModule(ir: ModuleIR): SolidityEmitResult {
     interfaceContent,
     conformancePath,
     conformanceContent,
+    replayPath,
+    replayContent,
     files: [
       { path: interfacePath, content: interfaceContent, ownerRoot: true },
       { path: conformancePath, content: conformanceContent, ownerRoot: true },
+      { path: replayPath, content: replayContent, ownerRoot: true },
     ],
   };
 }

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   cacheDirectory,
+  cargoWorkspaceMemberDirs,
   detectOwnerLang,
   isExcludedSpecPath,
   loadConfig,
@@ -17,15 +18,55 @@ import { findBin, findDafny, formatStamp, onPath, tryLock, writeWhole } from "./
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts";
 import { pythonTarget } from "./targets/python.ts";
 import { rustTarget } from "./targets/rust.ts";
+import { collectOwnerFiles, computeOwnerFastStamps, findBinaryIn } from "./targets/shared.ts";
 import { solanaTarget } from "./targets/solana.ts";
 import { solidityTarget } from "./targets/solidity.ts";
 import type { TargetBackend } from "./targets/types.ts";
 
-const POLYGLOT_BACKENDS: Partial<Record<TargetLang, TargetBackend>> = {
+type FastPolyglotBackend = Pick<TargetBackend, "manifestFiles" | "fastStamps">;
+
+const SWIFT_SKIP_DIRS = new Set([".build", ".swiftpm", "DerivedData", ".git", "node_modules"]);
+const KOTLIN_SKIP_DIRS = new Set([".gradle", "build", ".git", "node_modules"]);
+const KOTLIN_MANIFESTS = ["build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle"] as const;
+
+const swiftFastBackend: FastPolyglotBackend = {
+  manifestFiles: ["Package.swift"],
+  fastStamps(root, ownerDir, clock) {
+    const files = collectOwnerFiles(
+      ownerDir,
+      SWIFT_SKIP_DIRS,
+      (name) => name.endsWith(".swift") || name === "Package.swift" || name === "Package.resolved",
+    );
+    return computeOwnerFastStamps(root, files, clock, [
+      { name: "swift", path: findBinaryIn("swift") },
+      { name: "swiftc", path: findBinaryIn("swiftc") },
+    ]);
+  },
+};
+
+const kotlinFastBackend: FastPolyglotBackend = {
+  manifestFiles: KOTLIN_MANIFESTS,
+  fastStamps(root, ownerDir, clock) {
+    const files = collectOwnerFiles(
+      ownerDir,
+      KOTLIN_SKIP_DIRS,
+      (name) => name.endsWith(".kt") || name.endsWith(".kts") || name === "build.gradle" || name === "settings.gradle" || name === "gradle.lockfile",
+    );
+    return computeOwnerFastStamps(root, files, clock, [
+      { name: "gradle", path: findBinaryIn("gradle") },
+      { name: "kotlinc", path: findBinaryIn("kotlinc") },
+      { name: "java", path: findBinaryIn("java") },
+    ]);
+  },
+};
+
+const POLYGLOT_BACKENDS: Partial<Record<TargetLang, FastPolyglotBackend>> = {
   rust: rustTarget,
   python: pythonTarget,
   solidity: solidityTarget,
   solana: solanaTarget,
+  swift: swiftFastBackend,
+  kotlin: kotlinFastBackend,
 };
 
 const POLYGLOT_ROOT_FILES = [
@@ -39,7 +80,7 @@ const POLYGLOT_ROOT_FILES = [
 ] as const;
 
 const ext = path.extname(import.meta.filename);
-const TOOL_DIRS = ["", "gen", "testing", "stories", "design"] as const;
+const TOOL_DIRS = ["", "gen", "testing", "stories", "design", "targets", "qa", "emulate", "proof"] as const;
 const SKIP_DIRS = new Set<string>([
   ...TOOL_IGNORE_DIRS.filter((dir) => dir !== "gen"),
   ...Object.values(IN_REPO_WORKTREES).map((dir) => dir.split("/")[0]),
@@ -172,11 +213,6 @@ function manifestFilesFor(ownerCfg?: ResolvedOwnerConfig): readonly string[] {
       for (const name of backend.manifestFiles) files.add(name);
     } else if (lang === "vibelang" || lang === "ts") {
       files.add("package.json");
-    } else if (lang === "swift") {
-      files.add("Package.swift");
-    } else if (lang === "kotlin") {
-      files.add("build.gradle.kts");
-      files.add("build.gradle");
     }
   }
   return files.size > 0 ? [...files].sort() : OWNER_MANIFEST_FILES;
@@ -603,7 +639,7 @@ function snapshotTree(dir: string, recursive: boolean, skipNames: ReadonlySet<st
   const entries: [string, string][] = [];
   const walk = (folder: string, prefix: string): boolean => {
     for (const item of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (skipNames.has(item.name) || SKIP_DIRS.has(item.name)) continue;
+      if ((prefix === "" && skipNames.has(item.name)) || SKIP_DIRS.has(item.name)) continue;
       const full = path.join(folder, item.name);
       const rel = prefix ? `${prefix}/${item.name}` : item.name;
       if (item.isSymbolicLink()) {
@@ -700,7 +736,23 @@ function activeTargetOwners(root: string, config: ResolvedVibestackConfig): {
   return { langs, owners, hasExplore };
 }
 
-function collectToolchainStamps(root: string, includeExplore: boolean, clock?: { maxCtimeMs: number }): [string, string][] | undefined {
+function isGenOutputStampKey(key: string): boolean {
+  return key === "gen" || key.startsWith("gen/") || key.includes("/gen/");
+}
+
+function ctimeMsFromStamp(stamp: string): number {
+  const idx = stamp.lastIndexOf(":");
+  if (idx < 0) return 0;
+  const ns = Number(stamp.slice(idx + 1));
+  return Number.isFinite(ns) ? ns / 1e6 : 0;
+}
+
+function collectToolchainStamps(
+  root: string,
+  includeExplore: boolean,
+  clock?: { maxCtimeMs: number },
+  excludeOutputClock = false,
+): [string, string][] | undefined {
   const quint = quintFastStamps(root, clock);
   if (!quint) return undefined;
   const config = loadConfig(root);
@@ -729,8 +781,13 @@ function collectToolchainStamps(root: string, includeExplore: boolean, clock?: {
   for (const { lang, relDir, absDir } of owners.sort((a, b) => a.lang.localeCompare(b.lang) || a.relDir.localeCompare(b.relDir))) {
     const backend = POLYGLOT_BACKENDS[lang];
     if (!backend?.fastStamps || !fs.existsSync(absDir)) continue;
-    for (const [k, v] of backend.fastStamps(root, absDir, clock)) {
+    const stamps = backend.fastStamps(root, absDir, excludeOutputClock ? undefined : clock);
+    for (const [k, v] of stamps) {
       entries.push([`target:${lang}:${relDir || "."}:${k}`, v]);
+      if (clock && excludeOutputClock && !k.startsWith("bin:") && !isGenOutputStampKey(k)) {
+        const ctimeMs = ctimeMsFromStamp(v);
+        if (ctimeMs > clock.maxCtimeMs) clock.maxCtimeMs = ctimeMs;
+      }
     }
   }
 
@@ -758,18 +815,24 @@ function collectWatchedTargets(root: string, dirs: readonly string[], specConfig
   addTree(root, false);
   for (const container of containers) addTree(path.join(root, container), false);
   addTree(path.join(root, specDir), true);
-  addTree(path.join(root, "gen"), false);
+  addTree(path.join(root, "gen"), true);
   addTree(path.join(root, "gen", "proof"), true);
   const rootSpecTop = specDir.split("/")[0];
+  const declaredOwnerDirs = new Set(Object.values(specConfig.owners).filter(Boolean));
   for (const dir of dirs) {
     const base = path.join(root, dir);
     addTree(base, false);
-    if (dir) addTree(path.join(base, "gen"), false);
+    if (dir) addTree(path.join(base, "gen"), true);
     if (fs.existsSync(base)) {
+      const cargoMembers = cargoWorkspaceMemberDirs(base);
       for (const item of fs.readdirSync(base, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
         if (!item.isDirectory() || SKIP_DIRS.has(item.name) || item.name === "gen") continue;
         if (!dir && (containerSet.has(item.name) || item.name === rootSpecTop)) continue;
-        if (hasAnyOwnerManifest(path.join(base, item.name))) continue;
+        const relFromRoot = dir ? `${dir}${item.name}` : item.name;
+        const isCargoMember = cargoMembers.has(item.name)
+          && !declaredOwnerDirs.has(relFromRoot)
+          && !fs.existsSync(path.join(base, item.name, specDir));
+        if (!isCargoMember && hasAnyOwnerManifest(path.join(base, item.name))) continue;
         addTree(path.join(base, item.name), true);
       }
     }
@@ -827,7 +890,7 @@ export function writeCheckManifest(
     const realRoot = fs.realpathSync(root);
     const clock = { maxCtimeMs: 0 };
     const toolStamps = toolDirStamps(true, clock);
-    const toolchainStamps = collectToolchainStamps(realRoot, includeExplore, clock);
+    const toolchainStamps = collectToolchainStamps(realRoot, includeExplore, clock, true);
     if (!toolchainStamps) return;
     const { trees, extra } = collectWatchedTargets(realRoot, dirs, specConfig, workspaceDepDirs);
     const seenExtra = new Set(extra);

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { encode } from "uqr";
 import { loadConfig } from "../../vibestack/src/config.ts";
-import { EXPOSURE, accepts, appDirAt, detectNativeMode, lanAddresses, type NativeMode } from "../../vibestack/src/device.ts";
+import { EXPOSURE, accepts, appDirAt, detectNativeMode, lanAddresses, parseAppDirResponse, type NativeMode } from "../../vibestack/src/device.ts";
 import { packageScripts } from "../../vibestack/src/util.ts";
 
 type NonEmpty<T> = readonly [T, ...T[]];
@@ -30,11 +30,22 @@ function qrCodeOf(text: string): QrCode {
   return { size, modules: data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${String(x)} ${String(y)}h1v1h-1z`] : []))).join("") };
 }
 
+export { parseAppDirResponse };
+
 interface Served { readonly dir: string; readonly local?: string; readonly network: readonly string[]; readonly reusePort?: number }
 
 const VITE_PORT = 5173;
 const PORTS_TRIED = 20;
+const POLYGLOT_DEFAULT_PORTS = [8000, 3000, 8080] as const;
 const DEFAULT_APP = "apps/app";
+
+function parseCommandPort(command: string | undefined): number | undefined {
+  if (!command) return undefined;
+  const match = /(?:^|\s)(?:--port|-p)(?:\s+|=)(\d+)\b/.exec(command);
+  if (!match) return undefined;
+  const port = Number(match[1]);
+  return Number.isInteger(port) && port > 0 && port <= 65535 ? port : undefined;
+}
 
 const shellWord = (word: string) => (/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 const realDir = (dir: string) => { try { return fs.realpathSync(dir); } catch { return undefined; } };
@@ -46,7 +57,8 @@ async function servedAt(root: string, port: number, addresses: readonly string[]
     const at = (host: string) => `${protocol}://${host}:${String(port)}/`;
     const folderAt = async (host: string) => {
       const answered = await appDirAt(at(host));
-      return answered === undefined ? undefined : realDir(answered);
+      const parsed = answered === undefined ? undefined : parseAppDirResponse(answered);
+      return parsed === undefined ? undefined : realDir(parsed.root);
     };
     const endpoints = (await Promise.all(reachable.map(async (host) => {
       const dir = await folderAt(host);
@@ -106,7 +118,7 @@ function detectProjectNative(root: string, servedDir?: string): { mode: Exclude<
   return undefined;
 }
 
-/** Where an app of `project` answers, on Vite's ports or at `started`, the address of the app Studio runs. */
+/** Where an app of `project` answers, on Vite/polyglot ports or at `started`, the address of the app Studio runs. */
 export async function deviceView(
   project: string,
   started?: string,
@@ -114,9 +126,22 @@ export async function deviceView(
 ): Promise<DeviceView> {
   const root = realDir(project) ?? project;
   const platform = options?.platform ?? process.platform;
-  const tried = Array.from({ length: PORTS_TRIED }, (_, offset) => VITE_PORT + offset);
+  let studioDev: string | undefined;
+  let exploreCommand: string | undefined;
+  try {
+    const config = loadConfig(root);
+    studioDev = config.studio.dev;
+    exploreCommand = config.explore?.command;
+  } catch { /* ignore unreadable config */ }
+  const configuredPort = parseCommandPort(studioDev) ?? parseCommandPort(exploreCommand);
   const startedPort = started === undefined ? undefined : portOfUrl(started);
-  const ports = [...new Set([...(startedPort === undefined ? [] : [startedPort]), ...tried])];
+  const tried = Array.from({ length: PORTS_TRIED }, (_, offset) => VITE_PORT + offset);
+  const ports = [...new Set([
+    ...(startedPort !== undefined && Number.isInteger(startedPort) && startedPort > 0 ? [startedPort] : []),
+    ...(configuredPort !== undefined ? [configuredPort] : []),
+    ...POLYGLOT_DEFAULT_PORTS,
+    ...tried,
+  ])];
   const addresses = lanAddresses();
   const found = (await Promise.all(ports.map((port) => servedAt(root, port, addresses)))).filter((served) => served !== undefined);
   const shared = found.find((served) => served.network.length > 0);
@@ -151,11 +176,23 @@ export async function deviceView(
         { device: "android", command: `vibestack device --uniffi --android${appFlag}` },
       ];
     }
+  } else if (!hasCli) {
+    const hasWebServer = served !== undefined || Boolean(studioDev) || Boolean(exploreCommand);
+    if (!hasWebServer) {
+      commands = [];
+    } else {
+      const portFlag = shared?.reusePort !== undefined ? ` --port ${String(shared.reusePort)}` : "";
+      commands = [
+        ...(shared === undefined ? [{ device: "phone" as const, command: "vibestack device" }] : []),
+        ...(platform === "darwin" ? [{ device: "ios" as const, command: `vibestack device --ios${portFlag || " --host 127.0.0.1"}` }] : []),
+        { device: "android", command: `vibestack device --android${portFlag || " --host 127.0.0.1"}` },
+      ];
+    }
   } else {
     const named = served === undefined ? (fs.existsSync(path.join(root, DEFAULT_APP, "package.json")) ? DEFAULT_APP : undefined) : path.relative(root, served.dir) || ".";
     const chosen = named === undefined || named === DEFAULT_APP ? "" : ` --app ${shellWord(named)}`;
     const simulated = shared?.reusePort === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port ${String(shared.reusePort)}`;
-    commands = named === undefined || !hasCli ? [] : [
+    commands = named === undefined ? [] : [
       ...(shared === undefined ? [{ device: "phone" as const, command: `pnpm cli device${chosen}` }] : []),
       ...(platform === "darwin" ? [{ device: "ios" as const, command: `pnpm cli device --ios${simulated}` }] : []),
       { device: "android", command: `pnpm cli device --android${simulated}` },

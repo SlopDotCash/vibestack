@@ -100,7 +100,11 @@ impl VaultboundEngine {
         Ok(())
     }
 
-    pub async fn move_player(&self, player: &PlayerSender, dir: Dir) -> Result<GameState, AppError> {
+    pub async fn move_player(
+        &self,
+        player: &PlayerSender,
+        dir: Dir,
+    ) -> Result<GameState, AppError> {
         let out = self.machine.send_move_player(player, dir).await?;
         self.execute_effects(&out.out).await?;
         Ok(out.state)

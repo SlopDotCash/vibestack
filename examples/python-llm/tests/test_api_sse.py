@@ -158,3 +158,41 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         assert rst.json()["state"]["kvCacheLen"] == 0
         assert rst.json()["state"]["history"] == []
     svc.close()
+
+
+@pytest.mark.asyncio
+async def test_app_dir_endpoint_guards_origin_and_remote_clients(tmp_path: Path) -> None:
+    svc = NanoLoomService(checkpoint_dir=tmp_path)
+    app = create_app(service=svc)
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 1234)),
+            base_url="http://127.0.0.1:8000",
+        ) as client:
+            ok_resp = await client.get("/__vibestack/app-dir")
+            assert ok_resp.status_code == 200
+            payload = ok_resp.json()
+            assert payload["name"] == "mini-llm"
+            assert payload["lang"] == "python"
+            assert Path(payload["root"]).name == "python-llm"
+
+            origin_resp = await client.get(
+                "/__vibestack/app-dir",
+                headers={"Origin": "http://evil.example"},
+            )
+            assert origin_resp.status_code == 404
+
+            cross_site_resp = await client.get(
+                "/__vibestack/app-dir",
+                headers={"Sec-Fetch-Site": "cross-site"},
+            )
+            assert cross_site_resp.status_code == 404
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, client=("198.51.100.1", 4321)),
+            base_url="http://127.0.0.1:8000",
+        ) as remote_client:
+            remote_resp = await remote_client.get("/__vibestack/app-dir")
+            assert remote_resp.status_code == 404
+    finally:
+        svc.close()

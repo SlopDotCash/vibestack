@@ -11,7 +11,14 @@ import { applyAlchemyModule } from "./modules/alchemy.ts";
 import { applyCapacitorModule } from "./modules/capacitor.ts";
 import { applyDesignSystemModule } from "./modules/design-system.ts";
 import { applyWeb3Addons } from "./modules/web3-addons.ts";
-import { releaseTarball, type ExampleName, type ProjectMode, type ProjectSource, type ScaffoldPlan } from "./plan.ts";
+import {
+  releaseTarball,
+  TARGET_MANIFEST_FILES,
+  type ExampleName,
+  type ProjectMode,
+  type ProjectSource,
+  type ScaffoldPlan,
+} from "./plan.ts";
 import { scaffoldEverythingDev } from "./skeletons/everything-dev.ts";
 import { scaffoldEvm } from "./skeletons/evm.ts";
 import { scaffoldHybrid } from "./skeletons/hybrid.ts";
@@ -371,14 +378,17 @@ async function populateFromTemplateOrExample(
     return;
   }
   const localExampleDir = path.resolve(packageRoot, "..", "..", "examples", source.name);
-  if (fs.existsSync(path.join(localExampleDir, "package.json"))) {
+  const hasLocalManifest = TARGET_MANIFEST_FILES.some((file) => fs.existsSync(path.join(localExampleDir, file)));
+  if (hasLocalManifest) {
     await copyDirectory(localExampleDir, targetDir, { skipLockfile: true });
   } else {
     await downloadExampleFromGitHub(source.name, pkgVersion, targetDir);
   }
-  for (const file of EVERY_PROJECT_FROM_TEMPLATE) {
-    fs.mkdirSync(path.dirname(path.join(targetDir, file)), { recursive: true });
-    fs.copyFileSync(path.join(templateDir, file), path.join(targetDir, file));
+  if (fs.existsSync(path.join(targetDir, "package.json"))) {
+    for (const file of EVERY_PROJECT_FROM_TEMPLATE) {
+      fs.mkdirSync(path.dirname(path.join(targetDir, file)), { recursive: true });
+      fs.copyFileSync(path.join(templateDir, file), path.join(targetDir, file));
+    }
   }
 }
 

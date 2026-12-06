@@ -7,7 +7,7 @@ import { lintPolyglotOwner } from "../lint-polyglot.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { digest, fileDigestIfExists } from "../util.ts";
-import { probeToolVersion } from "./shared.ts";
+import { isFormatSkipped, probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
 import type {
   ReplayRequest,
   StageOutcome,
@@ -73,10 +73,23 @@ function collectOwnerFiles(ownerDir: string): string[] {
   return [...new Set(files)].sort();
 }
 
+function isPythonTestFile(relPosixPath: string): boolean {
+  return /^tests?\/(?:.*\/)?(?:test_.*\.py|.*_test\.py)$/.test(relPosixPath);
+}
+
+function isPythonDriverOrExploreFile(relPosixPath: string): boolean {
+  return /^tests?\/drivers\//.test(relPosixPath) || /^tests?\/bombadil\./.test(relPosixPath);
+}
+
 function computePythonFingerprint(ownerDir: string, kind: "types" | "tests" | "driver", mode: string): string | undefined {
   if (!fs.existsSync(ownerDir)) return undefined;
-  const files = collectOwnerFiles(ownerDir);
-  const parts = [`python-inputs-v2:${kind}:${mode}`];
+  let files = collectOwnerFiles(ownerDir);
+  if (kind === "driver") {
+    files = files.filter((rel) => !isPythonTestFile(rel));
+  } else if (kind === "tests") {
+    files = files.filter((rel) => !isPythonDriverOrExploreFile(rel));
+  }
+  const parts = [`python-inputs-v3:${kind}:${mode}`];
   for (const rel of files) {
     const abs = path.join(ownerDir, rel);
     parts.push(`${rel}:${fileDigestIfExists(abs)}`);
@@ -90,7 +103,7 @@ function collectPythonStamps(root: string, ownerDir: string, clock?: { maxCtimeM
     const abs = path.join(ownerDir, rel);
     try {
       const stat = fs.statSync(abs, { bigint: true });
-      if (clock) {
+      if (clock && !rel.startsWith("gen/")) {
         const ctimeMs = Number(stat.ctimeNs / 1_000_000n);
         if (ctimeMs > clock.maxCtimeMs) clock.maxCtimeMs = ctimeMs;
       }
@@ -111,6 +124,65 @@ function executableInVenv(baseDir: string, tool: string): string | undefined {
     return candidate;
   } catch {
     return undefined;
+  }
+}
+
+function venvSitePackagesDir(baseDir: string): string | undefined {
+  if (process.platform === "win32") {
+    const winDir = path.join(baseDir, ".venv", "Lib", "site-packages");
+    return fs.existsSync(winDir) ? winDir : undefined;
+  }
+  const libDir = path.join(baseDir, ".venv", "lib");
+  if (!fs.existsSync(libDir)) return undefined;
+  try {
+    for (const item of fs.readdirSync(libDir, { withFileTypes: true })) {
+      if (item.isDirectory() && item.name.startsWith("python")) {
+        const sp = path.join(libDir, item.name, "site-packages");
+        if (fs.existsSync(sp)) return sp;
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function readVenvDistVersion(baseDir: string, pkgName: string): string | undefined {
+  const sp = venvSitePackagesDir(baseDir);
+  if (!sp) return undefined;
+  const norm = pkgName.toLowerCase().replaceAll("-", "_");
+  try {
+    for (const item of fs.readdirSync(sp)) {
+      if (!item.endsWith(".dist-info")) continue;
+      const lower = item.toLowerCase();
+      if (!lower.startsWith(`${norm}-`)) continue;
+      const meta = path.join(sp, item, "METADATA");
+      if (!fs.existsSync(meta)) continue;
+      const match = /^Version:\s*(.+)$/m.exec(fs.readFileSync(meta, "utf8"));
+      if (match) return `${pkgName} ${match[1]!.trim()}`;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function hasPytestXdist(ownerDir: string, root?: string): boolean {
+  for (const base of [ownerDir, ...(root && path.resolve(root) !== path.resolve(ownerDir) ? [root] : [])]) {
+    const sp = venvSitePackagesDir(base);
+    if (sp && fs.existsSync(path.join(sp, "xdist"))) return true;
+  }
+  return false;
+}
+
+function hasPyrightConfig(ownerDir: string): boolean {
+  if (fs.existsSync(path.join(ownerDir, "pyrightconfig.json"))) return true;
+  const pyproj = path.join(ownerDir, "pyproject.toml");
+  if (!fs.existsSync(pyproj)) return false;
+  try {
+    return /^\s*\[tool\.(?:based)?pyright\]/m.test(fs.readFileSync(pyproj, "utf8"));
+  } catch {
+    return false;
   }
 }
 
@@ -145,6 +217,22 @@ function resolvePythonTool(tool: string, ownerDir: string, root?: string): Resol
   return undefined;
 }
 
+function resolvePythonInterpreter(ownerDir: string, root?: string): ResolvedPyTool | undefined {
+  const direct = executableInVenv(ownerDir, "python3") ?? executableInVenv(ownerDir, "python");
+  if (direct) return { exe: direct, prefix: [], viaUv: false };
+  if (root && path.resolve(root) !== path.resolve(ownerDir)) {
+    const rootPy = executableInVenv(root, "python3") ?? executableInVenv(root, "python");
+    if (rootPy) return { exe: rootPy, prefix: [], viaUv: false };
+  }
+  const onPathPy = onPath("python3") ?? onPath("python");
+  if (onPathPy) return { exe: onPathPy, prefix: [], viaUv: false };
+  const uvBin = onPath("uv");
+  if (uvBin && fs.existsSync(path.join(ownerDir, ".venv"))) {
+    return { exe: uvBin, prefix: ["run", "--no-sync", "python"], viaUv: true };
+  }
+  return undefined;
+}
+
 function resolvePytestCommand(ownerDir: string, root?: string): ResolvedPyTool | undefined {
   const direct = resolvePythonTool("pytest", ownerDir, root);
   if (direct) return direct;
@@ -165,7 +253,7 @@ function resolvePythonExecutable(ownerDir: string, root?: string): string | unde
   return onPath("python3") ?? onPath("python");
 }
 
-function buildPythonEnv(ownerDir: string, extra?: Record<string, string>, root?: string): NodeJS.ProcessEnv {
+export function buildPythonEnv(ownerDir: string, extra?: Record<string, string>, root?: string): NodeJS.ProcessEnv {
   const pathParts: string[] = [ownerDir];
   const srcDir = path.join(ownerDir, "src");
   if (fs.existsSync(srcDir)) pathParts.push(srcDir);
@@ -180,16 +268,46 @@ function buildPythonEnv(ownerDir: string, extra?: Record<string, string>, root?:
   return env;
 }
 
-async function probeResolvedVersion(tool: ResolvedPyTool | undefined, cwd: string): Promise<string | undefined> {
+async function probeResolvedVersion(
+  tool: ResolvedPyTool | undefined,
+  cwd: string,
+  distPkg?: { ownerDir: string; root?: string; name: string },
+): Promise<string | undefined> {
   if (!tool) return undefined;
+  if (distPkg) {
+    const fast = readVenvDistVersion(distPkg.ownerDir, distPkg.name)
+      ?? (distPkg.root && path.resolve(distPkg.root) !== path.resolve(distPkg.ownerDir)
+        ? readVenvDistVersion(distPkg.root, distPkg.name)
+        : undefined);
+    if (fast) return fast;
+  }
   return probeToolVersion(tool.exe, [...tool.prefix, "--version"], cwd);
 }
 
 const fingerprintCache = new Map<string, Promise<TargetFingerprint>>();
 const MAX_FINGERPRINT_CACHE = 64;
 
+function binStamp(bin: string | undefined): string {
+  if (!bin) return "";
+  try {
+    return `${bin}@${formatStamp(fs.statSync(bin, { bigint: true }))}`;
+  } catch {
+    return bin;
+  }
+}
+
 function toolSignature(tool: ResolvedPyTool | undefined): string {
-  return tool ? `${tool.exe}\0${tool.prefix.join(" ")}` : "";
+  return tool ? `${binStamp(tool.exe)}\0${tool.prefix.join(" ")}` : "";
+}
+
+function resolvePipAuditBin(ownerDir: string, root?: string): string | undefined {
+  const ownerVenv = executableInVenv(ownerDir, "pip-audit");
+  if (ownerVenv) return ownerVenv;
+  if (root && path.resolve(root) !== path.resolve(ownerDir)) {
+    const rootVenv = executableInVenv(root, "pip-audit");
+    if (rootVenv) return rootVenv;
+  }
+  return onPath("pip-audit");
 }
 
 async function fingerprintPython(ownerDir: string, root?: string): Promise<TargetFingerprint> {
@@ -197,34 +315,48 @@ async function fingerprintPython(ownerDir: string, root?: string): Promise<Targe
   const pyBin = resolvePythonExecutable(ownerDir, root);
   const uvBin = onPath("uv");
   const pyrightTool = resolvePythonTool("pyright", ownerDir, root);
+  const basedpyrightTool = resolvePythonTool("basedpyright", ownerDir, root);
+  const tyTool = resolvePythonTool("ty", ownerDir, root);
   const ruffTool = resolvePythonTool("ruff", ownerDir, root);
   const semgrepBin = onPath("semgrep");
   const crosshairTool = resolvePythonTool("crosshair", ownerDir, root);
+  const pipAuditBin = resolvePipAuditBin(ownerDir, root);
   const cacheKey = [
-    pyBin ?? "",
-    uvBin ?? "",
+    ownerDir,
+    root ?? "",
+    binStamp(pyBin),
+    binStamp(uvBin),
     toolSignature(pyrightTool),
+    toolSignature(basedpyrightTool),
+    toolSignature(tyTool),
     toolSignature(ruffTool),
-    semgrepBin ?? "",
+    binStamp(semgrepBin),
     toolSignature(crosshairTool),
+    binStamp(pipAuditBin),
   ].join("\x01");
   const cached = fingerprintCache.get(cacheKey);
   if (cached) return cached;
   const pending = (async (): Promise<TargetFingerprint> => {
-    const [pyVer, uvVer, pyrightVer, ruffVer, semgrepVer, crosshairVer] = await Promise.all([
+    const [pyVer, uvVer, pyrightVer, basedpyrightVer, tyVer, ruffVer, semgrepVer, crosshairVer, pipAuditVer] = await Promise.all([
       probeToolVersion(pyBin, ["--version"], cwd),
       probeToolVersion(uvBin, ["--version"], cwd),
-      probeResolvedVersion(pyrightTool, cwd),
-      probeResolvedVersion(ruffTool, cwd),
+      probeResolvedVersion(pyrightTool, cwd, { ownerDir, root, name: "pyright" }),
+      probeResolvedVersion(basedpyrightTool, cwd, { ownerDir, root, name: "basedpyright" }),
+      probeResolvedVersion(tyTool, cwd, { ownerDir, root, name: "ty" }),
+      probeResolvedVersion(ruffTool, cwd, { ownerDir, root, name: "ruff" }),
       probeToolVersion(semgrepBin, ["--version"], cwd),
-      probeResolvedVersion(crosshairTool, cwd),
+      probeResolvedVersion(crosshairTool, cwd, { ownerDir, root, name: "crosshair-tool" }),
+      probeToolVersion(pipAuditBin, ["--version"], cwd),
     ]);
     const extra: Record<string, string> = {};
     if (uvVer) extra.uv = uvVer;
     if (pyrightVer) extra.pyright = pyrightVer;
+    if (basedpyrightVer) extra.basedpyright = basedpyrightVer;
+    if (tyVer) extra.ty = tyVer;
     if (ruffVer) extra.ruff = ruffVer;
     if (semgrepVer) extra.semgrep = semgrepVer;
     if (crosshairVer) extra.crosshair = crosshairVer;
+    if (pipAuditVer) extra.pipAudit = pipAuditVer;
     return {
       id: "python",
       version: pyVer ?? "unknown",
@@ -237,16 +369,109 @@ async function fingerprintPython(ownerDir: string, root?: string): Promise<Targe
   return pending;
 }
 
-async function replayPythonOwner(req: ReplayRequest): Promise<StageOutcome> {
+interface PythonReplayItem {
+  readonly req: ReplayRequest;
+  readonly traceContent: string;
+  readonly kept: Awaited<ReturnType<typeof entry>> | undefined;
+  readonly okSummary: string;
+  readonly resolve: (outcome: StageOutcome) => void;
+}
+
+const pythonReplayQueues = new Map<string, { items: PythonReplayItem[]; scheduled: boolean }>();
+
+const DIRECT_REPLAY_SNIPPET = "from gen.test_replay import test_initial_invariants, test_replay_traces; test_initial_invariants(); test_replay_traces()";
+
+async function runPythonReplayItems(items: readonly PythonReplayItem[]): Promise<void> {
+  if (items.length === 0) return;
+  const first = items[0]!.req;
+  const pyCmd = resolvePythonInterpreter(first.ownerDir, first.root);
+  if (!pyCmd) {
+    for (const item of items) {
+      item.resolve({ ok: false, summary: "python3 is not installed; cannot replay Python core" });
+    }
+    return;
+  }
+
+  const combinedContent = items.map((i) => i.traceContent).join("");
+  const cacheDir = cacheDirectory(first.root);
+  const label = items.length === 1
+    ? first.spec.name
+    : `batch-${digest(items.map((i) => i.req.spec.name).join(",")).slice(0, 10)}`;
+  const traceFile = path.join(cacheDir, `replay-python-${label}.jsonl`);
+  writeWhole(traceFile, combinedContent);
+
+  const env = buildPythonEnv(first.ownerDir, {
+    VIBESTACK_REPLAY_TRACES: traceFile,
+    ...(first.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
+  }, first.root);
+  const outcome = await exec(
+    pyCmd.exe,
+    [...pyCmd.prefix, "-c", DIRECT_REPLAY_SNIPPET],
+    first.ownerDir,
+    env,
+    undefined,
+    first.memory.actionSignal,
+  );
+  const detail = `${outcome.stdout}${outcome.stderr}${outcome.stopped ? `\n${outcome.stopped}` : ""}`.trim();
+  const ok = outcome.status === 0 && !outcome.stopped;
+  if (ok) {
+    for (const item of items) {
+      if (item.kept) store(item.req.memory, item.kept, true);
+      item.resolve({ ok: true, summary: item.okSummary, detail, cacheable: true });
+    }
+    return;
+  }
+
+  if (items.length === 1) {
+    items[0]!.resolve({
+      ok: false,
+      summary: `generated Python disagreed with Quint during replay for ${first.spec.name}`,
+      detail,
+      cacheable: false,
+    });
+    return;
+  }
+
+  for (const item of items) {
+    const singleFile = path.join(cacheDirectory(item.req.root), `replay-python-${item.req.spec.name}.jsonl`);
+    writeWhole(singleFile, item.traceContent);
+    const singleEnv = buildPythonEnv(item.req.ownerDir, {
+      VIBESTACK_REPLAY_TRACES: singleFile,
+      ...(item.req.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
+    }, item.req.root);
+    const singleOut = await exec(
+      pyCmd.exe,
+      [...pyCmd.prefix, "-c", DIRECT_REPLAY_SNIPPET],
+      item.req.ownerDir,
+      singleEnv,
+      undefined,
+      item.req.memory.actionSignal,
+    );
+    const singleDetail = `${singleOut.stdout}${singleOut.stderr}${singleOut.stopped ? `\n${singleOut.stopped}` : ""}`.trim();
+    const singleOk = singleOut.status === 0 && !singleOut.stopped;
+    if (singleOk && item.kept) store(item.req.memory, item.kept, true);
+    item.resolve({
+      ok: singleOk,
+      summary: singleOk
+        ? item.okSummary
+        : `generated Python disagreed with Quint during replay for ${item.req.spec.name}`,
+      detail: singleDetail,
+      cacheable: singleOk,
+    });
+  }
+}
+
+async function preparePythonReplayItem(req: ReplayRequest): Promise<
+  | { readonly immediate: StageOutcome }
+  | { readonly traceContent: string; readonly kept: Awaited<ReturnType<typeof entry>> | undefined; readonly okSummary: string }
+> {
   const testFile = path.join(req.ownerDir, "gen", "test_replay.py");
   if (!fs.existsSync(testFile)) {
-    return { ok: false, summary: `no generated Python replay harness found at ${testFile}` };
+    return { immediate: { ok: false, summary: `no generated Python replay harness found at ${testFile}` } };
   }
-  const pyBin = resolvePythonExecutable(req.ownerDir, req.root);
-  const directMain = Boolean(pyBin && fs.readFileSync(testFile, "utf8").includes('if __name__ == "__main__":'));
-  const cmd = directMain ? undefined : resolvePytestCommand(req.ownerDir, req.root);
-  if (!directMain && !cmd) {
-    return { ok: false, summary: "pytest or python3 is not installed; cannot replay Python core" };
+  const pyCmd = resolvePythonInterpreter(req.ownerDir, req.root);
+  if (!pyCmd) {
+    return { immediate: { ok: false, summary: "python3 is not installed; cannot replay Python core" } };
   }
   const lines = req.traces.map((trace) => wireJson({ spec: req.spec.name, trace }));
   const traceContent = `${lines.join("\n")}\n`;
@@ -256,7 +481,7 @@ async function replayPythonOwner(req: ReplayRequest): Promise<StageOutcome> {
   const relOwner = path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/");
   const kept = genInputs
     ? await entry(req.root, "action", `py-replay:${relOwner}:${req.spec.name}`, {
-      format: "py-replay-v1",
+      format: "py-replay-v2",
       fp: JSON.stringify(fp),
       inputs: genInputs,
       traceHash,
@@ -265,31 +490,37 @@ async function replayPythonOwner(req: ReplayRequest): Promise<StageOutcome> {
     : undefined;
   const okSummary = `generated Python agrees with Quint on ${req.traces.length} traces`;
   if (kept && recall<boolean>(req.memory, kept)) {
-    return { ok: true, summary: `${okSummary} (cached)`, detail: "", cacheable: true };
+    return { immediate: { ok: true, summary: `${okSummary} (cached)`, detail: "", cacheable: true } };
   }
+  return { traceContent, kept, okSummary };
+}
 
-  const cacheDir = cacheDirectory(req.root);
-  const traceFile = path.join(cacheDir, `replay-python-${req.spec.name}.jsonl`);
-  writeWhole(traceFile, traceContent);
+export async function replayPythonBatch(reqs: readonly ReplayRequest[]): Promise<StageOutcome[]> {
+  return runGroupedReplayBatch(reqs, preparePythonReplayItem, runPythonReplayItems);
+}
 
-  const env = buildPythonEnv(req.ownerDir, {
-    VIBESTACK_REPLAY_TRACES: traceFile,
-    ...(req.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
-  }, req.root);
-  const outcome = directMain
-    ? await exec(pyBin!, ["-m", "gen.test_replay"], req.ownerDir, env, undefined, req.memory.actionSignal)
-    : await exec(cmd!.exe, [...cmd!.prefix, "-q", "gen/test_replay.py"], req.ownerDir, env, undefined, req.memory.actionSignal);
-  const detail = `${outcome.stdout}${outcome.stderr}${outcome.stopped ? `\n${outcome.stopped}` : ""}`.trim();
-  const ok = outcome.status === 0 && !outcome.stopped;
-  if (ok && kept) store(req.memory, kept, true);
-  return {
-    ok,
-    summary: ok
-      ? okSummary
-      : `generated Python disagreed with Quint during replay for ${req.spec.name}`,
-    detail,
-    cacheable: ok,
-  };
+async function replayPythonOwner(req: ReplayRequest): Promise<StageOutcome> {
+  const prep = await preparePythonReplayItem(req);
+  if ("immediate" in prep) return prep.immediate;
+  const key = `${path.resolve(req.ownerDir)}\0${Boolean(req.wireRoundtrip)}`;
+  return new Promise<StageOutcome>((resolve) => {
+    let queue = pythonReplayQueues.get(key);
+    if (!queue) {
+      queue = { items: [], scheduled: false };
+      pythonReplayQueues.set(key, queue);
+    }
+    queue.items.push({ req, ...prep, resolve });
+    if (!queue.scheduled) {
+      queue.scheduled = true;
+      setTimeout(() => {
+        const active = pythonReplayQueues.get(key);
+        pythonReplayQueues.delete(key);
+        if (active && active.items.length > 0) {
+          void runPythonReplayItems(active.items);
+        }
+      }, 0);
+    }
+  });
 }
 
 async function runToolStep(
@@ -313,14 +544,15 @@ async function lookupPythonStageCache(
   mode: TestProfile,
   memory: TypecheckRequest["memory"],
   fresh = false,
+  extraKey?: Record<string, string>,
 ): Promise<{ kept: Awaited<ReturnType<typeof entry>> | undefined; cached?: StageOutcome; fp: TargetFingerprint }> {
   const fpKind = stage === "tests" ? "tests" : "types";
   const inputs = computePythonFingerprint(ownerDir, fpKind, mode);
   const fp = await fingerprintPython(ownerDir, root);
   const kept = !fresh && inputs !== undefined
     ? await (stage === "tests"
-      ? withTestsTools(false, () => entry(root, stage, dirPrefix, { format, inputs, fp: JSON.stringify(fp) }, false))
-      : entry(root, stage, dirPrefix, { format, inputs, fp: JSON.stringify(fp) }, false))
+      ? withTestsTools(false, () => entry(root, stage, dirPrefix, { format, inputs, fp: JSON.stringify(fp), ...extraKey }, false))
+      : entry(root, stage, dirPrefix, { format, inputs, fp: JSON.stringify(fp), ...extraKey }, false))
     : undefined;
   const hit = kept && recall<PythonStageCache>(memory, kept);
   return {
@@ -330,76 +562,196 @@ async function lookupPythonStageCache(
   };
 }
 
+const PIP_AUDIT_VULN_RE = /Found\s+\d+\s+known\s+vulnerabilit|GHSA-[a-z0-9-]+|CVE-\d{4}-\d+|PYSEC-\d{4}-\d+/i;
+const PIP_AUDIT_OFFLINE_RE = /ConnectionError|MaxRetryError|Failed to establish a new connection|Temporary failure in name resolution|NameResolutionError|offline|unreachable|timed out|could not resolve|ServiceError/i;
+
 async function typecheckPythonOwner(req: TypecheckRequest): Promise<StageOutcome | undefined> {
-  if (req.owner.stages.types === "skip") return undefined;
+  const typesMode = req.owner.stages.types;
+  if (typesMode === "skip") return undefined;
+
+  const frozen = Boolean(req.frozen);
+  const skipLint = (req.owner.stages as { readonly lint?: string }).lint === "skip";
+  const skipFormat = isFormatSkipped(req.owner.stages);
+  const skipAudit = req.owner.stages.audit === "skip";
+
   const { kept, cached, fp } = await lookupPythonStageCache(
     req.root,
     "types",
     req.dirPrefix,
-    "py-types-v2",
+    "py-types-v4",
     req.ownerDir,
     "normal",
     req.memory,
+    false,
+    {
+      typesMode,
+      skipLint: String(skipLint),
+      skipFormat: String(skipFormat),
+      skipAudit: String(skipAudit),
+      frozen: String(frozen),
+    },
   );
   if (cached) return cached;
 
   const env = buildPythonEnv(req.ownerDir, undefined, req.root);
   const pyrightDirs = ["src", "tests", "test", "gen"].filter((d) => fs.existsSync(path.join(req.ownerDir, d)));
   const userCodeDirs = ["src", "tests", "test"].filter((d) => fs.existsSync(path.join(req.ownerDir, d)));
+  const tyDirs = ["src", "tests", "test", "emulators"].filter((d) => fs.existsSync(path.join(req.ownerDir, d)));
   const ruffDirs = userCodeDirs.length ? userCodeDirs : pyrightDirs;
-  const failures: string[] = [];
-  const ran: string[] = [];
+  const usesPyrightConfig = hasPyrightConfig(req.ownerDir);
 
-  const pyrightTool = resolvePythonTool("pyright", req.ownerDir, req.root);
-  const ruffTool = resolvePythonTool("ruff", req.ownerDir, req.root);
-  const semgrepBin = onPath("semgrep");
-  const semgrepConfig = path.join(req.ownerDir, "gen", "_vibestack.semgrep.yml");
-  const srcDir = path.join(req.ownerDir, "src");
-  const runSemgrep = Boolean(semgrepBin && fp.extra?.semgrep && fs.existsSync(semgrepConfig) && fs.existsSync(srcDir));
+  const runPolicyCheck = async (): Promise<{ ran: string; failure?: string }> => {
+    const policy = await lintPolyglotOwner(req.ownerDir, "python");
+    return {
+      ran: "policy",
+      ...(policy.ok ? {} : { failure: `[policy]\n${policy.issues.map((i) => `${i.file}:${i.line} [${i.rule}] ${i.message}`).join("\n")}` }),
+    };
+  };
 
-  const [policy, pyrightRes, ruffRes, semgrepRes] = await Promise.all([
-    lintPolyglotOwner(req.ownerDir, "python"),
-    pyrightTool && pyrightDirs.length
-      ? runToolStep(pyrightTool.exe, [...pyrightTool.prefix, ...pyrightDirs], req.ownerDir, env, req.memory.actionSignal)
-      : Promise.resolve(undefined),
-    ruffTool && ruffDirs.length
-      ? runToolStep(ruffTool.exe, [...ruffTool.prefix, "check", ...ruffDirs], req.ownerDir, env, req.memory.actionSignal)
-      : Promise.resolve(undefined),
-    runSemgrep
-      ? runToolStep(semgrepBin!, ["--config", "gen/_vibestack.semgrep.yml", "--error", "src"], req.ownerDir, env, req.memory.actionSignal)
-      : Promise.resolve(undefined),
+  const runTypeChecker = async (): Promise<{ ran?: string; failure?: string }> => {
+    if (typesMode === "ty") {
+      const tyTool = resolvePythonTool("ty", req.ownerDir, req.root);
+      if (!tyTool) {
+        return {
+          failure: '[ty]\nty is not installed (required when stages.types is "ty"). Install ty (`uv add --dev ty` or `uv tool install ty`), or set `stages.types` to `"pyright"` or `"skip"`.',
+        };
+      }
+      const targets = tyDirs.length ? tyDirs : pyrightDirs;
+      if (!targets.length) return {};
+      const venvArgs = fs.existsSync(path.join(req.ownerDir, ".venv")) ? ["--python", ".venv"] : [];
+      const r = await runToolStep(tyTool.exe, [...tyTool.prefix, "check", ...venvArgs, ...targets], req.ownerDir, env, req.memory.actionSignal);
+      const missingTool = tyTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(r.out);
+      if (missingTool) {
+        return { failure: `[ty]\n${r.out || 'ty is not installed in uv environment (required when stages.types is "ty"). Install ty (`uv add --dev ty`).'}` };
+      }
+      return { ran: "ty", ...(r.ok ? {} : { failure: `[ty]\n${r.out}` }) };
+    }
+
+    if (typesMode === "basedpyright") {
+      const bpTool = resolvePythonTool("basedpyright", req.ownerDir, req.root);
+      if (!bpTool) {
+        return {
+          failure: '[basedpyright]\nbasedpyright is not installed (required when stages.types is "basedpyright"). Install basedpyright (`uv add --dev basedpyright`), or set `stages.types` to `"pyright"` or `"skip"`.',
+        };
+      }
+      const args = usesPyrightConfig ? [...bpTool.prefix] : [...bpTool.prefix, ...pyrightDirs];
+      if (!usesPyrightConfig && !pyrightDirs.length) return {};
+      const r = await runToolStep(bpTool.exe, args, req.ownerDir, env, req.memory.actionSignal);
+      const missingTool = bpTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(r.out);
+      if (missingTool) {
+        return { failure: `[basedpyright]\n${r.out || 'basedpyright is not installed in uv environment.'}` };
+      }
+      return { ran: "basedpyright", ...(r.ok ? {} : { failure: `[basedpyright]\n${r.out}` }) };
+    }
+
+    if (typesMode === "mypy") {
+      const mypyTool = resolvePythonTool("mypy", req.ownerDir, req.root);
+      if (!mypyTool) {
+        return {
+          failure: '[mypy]\nmypy is not installed (required when stages.types is "mypy"). Install mypy (`uv add --dev mypy`), or set `stages.types` to `"pyright"` or `"skip"`.',
+        };
+      }
+      const targets = userCodeDirs.length ? userCodeDirs : pyrightDirs;
+      if (!targets.length) return {};
+      const r = await runToolStep(mypyTool.exe, [...mypyTool.prefix, ...targets], req.ownerDir, env, req.memory.actionSignal);
+      return { ran: "mypy", ...(r.ok ? {} : { failure: `[mypy]\n${r.out}` }) };
+    }
+
+    const pyrightTool = resolvePythonTool("pyright", req.ownerDir, req.root);
+    if (typesMode === "pyright" && !pyrightTool) {
+      return {
+        failure: '[pyright]\npyright is not installed (required when stages.types is "pyright"). Install pyright (`uv add --dev pyright` or `npm i -g pyright`), or set `stages.types` to `"skip"`.',
+      };
+    }
+    if (!pyrightTool || (!usesPyrightConfig && !pyrightDirs.length)) return {};
+    const pyrightArgs = usesPyrightConfig ? [...pyrightTool.prefix] : [...pyrightTool.prefix, ...pyrightDirs];
+    const r = await runToolStep(pyrightTool.exe, pyrightArgs, req.ownerDir, env, req.memory.actionSignal);
+    const missingTool = pyrightTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(r.out);
+    if (missingTool) {
+      if (typesMode === "pyright") {
+        return {
+          failure: `[pyright]\n${r.out || 'pyright is not installed in uv environment (required when stages.types is "pyright"). Install pyright (`uv add --dev pyright`) or set `stages.types` to `"skip"`.'}`,
+        };
+      }
+      return {};
+    }
+    return { ran: "pyright", ...(r.ok ? {} : { failure: `[pyright]\n${r.out}` }) };
+  };
+
+  const ruffTool = !skipLint && ruffDirs.length ? resolvePythonTool("ruff", req.ownerDir, req.root) : undefined;
+
+  const runRuffLint = async (): Promise<{ ran?: string; failure?: string }> => {
+    if (skipLint || !ruffDirs.length) return {};
+    if (!ruffTool) {
+      return {
+        failure: '[ruff]\nruff is not installed (required when stages.lint is not "skip"). Install ruff (`uv add --dev ruff` or `pip install ruff`), or set `stages.lint` to `"skip"`.',
+      };
+    }
+    const r = await runToolStep(ruffTool.exe, [...ruffTool.prefix, "check", ...ruffDirs], req.ownerDir, env, req.memory.actionSignal);
+    const missingTool = ruffTool.viaUv && /No such file or directory|Failed to spawn/i.test(r.out);
+    if (missingTool) {
+      return {
+        failure: `[ruff]\n${r.out || 'ruff is not installed in uv environment. Install ruff (`uv add --dev ruff`) or set `stages.lint` to `"skip"`.'}`,
+      };
+    }
+    return { ran: "ruff", ...(r.ok ? {} : { failure: `[ruff]\n${r.out}` }) };
+  };
+
+  const runRuffFormat = async (): Promise<{ ran?: string; failure?: string }> => {
+    if (skipFormat || !ruffDirs.length || !ruffTool) return {};
+    const r = await runToolStep(ruffTool.exe, [...ruffTool.prefix, "format", "--check", ...ruffDirs], req.ownerDir, env, req.memory.actionSignal);
+    const missingTool = ruffTool.viaUv && /No such file or directory|Failed to spawn/i.test(r.out);
+    if (missingTool) return {};
+    return { ran: "ruff-format", ...(r.ok ? {} : { failure: `[ruff-format]\n${r.out}` }) };
+  };
+
+  const runSemgrep = async (): Promise<{ ran?: string; failure?: string }> => {
+    const semgrepBin = onPath("semgrep");
+    const semgrepConfig = path.join(req.ownerDir, "gen", "_vibestack.semgrep.yml");
+    const srcDir = path.join(req.ownerDir, "src");
+    if (!semgrepBin || !fp.extra?.semgrep || !fs.existsSync(semgrepConfig) || !fs.existsSync(srcDir)) return {};
+    const r = await runToolStep(semgrepBin, ["--config", "gen/_vibestack.semgrep.yml", "--error", "src"], req.ownerDir, env, req.memory.actionSignal);
+    return { ran: "semgrep", ...(r.ok ? {} : { failure: `[semgrep]\n${r.out}` }) };
+  };
+
+  const runUvLockCheck = async (): Promise<{ ran?: string; failure?: string }> => {
+    if (!frozen || !fs.existsSync(path.join(req.ownerDir, "uv.lock"))) return {};
+    const uvBin = onPath("uv");
+    if (!uvBin) {
+      return {
+        ran: "uv-lock",
+        failure: "[uv-lock]\nuv is not installed; cannot verify uv.lock in --frozen mode",
+      };
+    }
+    const r = await runToolStep(uvBin, ["lock", "--check"], req.ownerDir, env, req.memory.actionSignal);
+    return { ran: "uv-lock", ...(r.ok ? {} : { failure: `[uv-lock]\n${r.out}` }) };
+  };
+
+  const runPipAudit = async (): Promise<{ ran?: string; failure?: string }> => {
+    if (skipAudit) return {};
+    const pipAuditBin = resolvePipAuditBin(req.ownerDir, req.root);
+    if (!pipAuditBin) return {};
+    const r = await runToolStep(pipAuditBin, ["--local"], req.ownerDir, env, req.memory.actionSignal);
+    if (r.ok) return { ran: "pip-audit" };
+    if (!PIP_AUDIT_VULN_RE.test(r.out) && PIP_AUDIT_OFFLINE_RE.test(r.out)) return {};
+    return { ran: "pip-audit", failure: `[pip-audit]\n${r.out}` };
+  };
+
+  const checks = await Promise.all([
+    runPolicyCheck(),
+    runTypeChecker(),
+    runRuffLint(),
+    runRuffFormat(),
+    runSemgrep(),
+    runUvLockCheck(),
+    runPipAudit(),
   ]);
 
-  ran.push("policy");
-  if (!policy.ok) {
-    failures.push(`[policy]\n${policy.issues.map((i) => `${i.file}:${i.line} [${i.rule}] ${i.message}`).join("\n")}`);
-  }
-
-  if (req.owner.stages.types === "pyright" && !pyrightTool) {
-    failures.push('[pyright]\npyright is not installed (required when stages.types is "pyright"). Install pyright (`uv add --dev pyright` or `npm i -g pyright`), or set `stages.types` to `"skip"`.');
-  }
-  if (pyrightTool && pyrightRes) {
-    const missingTool = pyrightTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(pyrightRes.out);
-    if (missingTool) {
-      if (req.owner.stages.types === "pyright") {
-        failures.push(`[pyright]\n${pyrightRes.out || 'pyright is not installed in uv environment (required when stages.types is "pyright"). Install pyright (`uv add --dev pyright`) or set `stages.types` to `"skip"`.'}`);
-      }
-    } else {
-      ran.push("pyright");
-      if (!pyrightRes.ok) failures.push(`[pyright]\n${pyrightRes.out}`);
-    }
-  }
-
-  if (ruffTool && ruffRes) {
-    if (!ruffTool.viaUv || !/No such file or directory|Failed to spawn/i.test(ruffRes.out)) {
-      ran.push("ruff");
-      if (!ruffRes.ok) failures.push(`[ruff]\n${ruffRes.out}`);
-    }
-  }
-
-  if (semgrepRes) {
-    ran.push("semgrep");
-    if (!semgrepRes.ok) failures.push(`[semgrep]\n${semgrepRes.out}`);
+  const ran: string[] = [];
+  const failures: string[] = [];
+  for (const check of checks) {
+    if (check.ran) ran.push(check.ran);
+    if (check.failure) failures.push(check.failure);
   }
 
   const ok = failures.length === 0;
@@ -411,10 +763,6 @@ async function typecheckPythonOwner(req: TypecheckRequest): Promise<StageOutcome
     store(req.memory, kept, { ok, summary, detail } satisfies PythonStageCache);
   }
   return { ok, summary, detail, cacheable: ok };
-}
-
-function isPythonTestFile(relPosixPath: string): boolean {
-  return /^tests?\/(?:.*\/)?(?:test_.*\.py|.*_test\.py)$/.test(relPosixPath);
 }
 
 async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefined> {
@@ -434,7 +782,7 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
     req.root,
     "tests",
     req.dirPrefix,
-    "py-tests-v2",
+    "py-tests-v3",
     req.ownerDir,
     req.mode,
     req.memory,
@@ -442,7 +790,11 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
   );
   if (cached) return cached;
 
-  const env = buildPythonEnv(req.ownerDir, undefined, req.root);
+  const env = buildPythonEnv(
+    req.ownerDir,
+    req.mode === "nightly" ? { VIBESTACK_NIGHTLY: "1" } : undefined,
+    req.root,
+  );
   const testTargets: string[] = [];
   if (testFiles.length) {
     for (const dirName of ["tests", "test"]) {
@@ -450,9 +802,16 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
     }
   }
   if (hasGenProps) testTargets.push("gen/test_properties.py");
-  const args = [...cmd.prefix, "--ignore=gen/test_replay.py", ...testTargets];
-  const r = await runToolStep(cmd.exe, args, req.ownerDir, env, req.memory.actionSignal);
   const totalFiles = testFiles.length + (hasGenProps ? 1 : 0);
+  const xdistArgs: string[] = [];
+  if (totalFiles >= 2 && hasPytestXdist(req.ownerDir, req.root)) {
+    const workers = req.maxWorkers && req.maxWorkers > 0
+      ? String(Math.min(req.maxWorkers, totalFiles))
+      : "auto";
+    xdistArgs.push("-n", workers, "--dist=loadfile");
+  }
+  const args = [...cmd.prefix, "-q", "--no-header", ...xdistArgs, "--ignore=gen/test_replay.py", ...testTargets];
+  const r = await runToolStep(cmd.exe, args, req.ownerDir, env, req.memory.actionSignal);
   const summary = r.ok ? `Python tests passed (${totalFiles} test target${totalFiles === 1 ? "" : "s"})` : "Python tests failed";
   if (r.ok && kept) {
     store(req.memory, kept, { ok: true, summary, detail: r.out } satisfies PythonStageCache);

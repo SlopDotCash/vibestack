@@ -3,9 +3,12 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import { startWebhookEmulator } from "../../../../emulators/webhook-emulator.mjs";
+import { bosApp } from "../../bos.app.ts";
 import { StandardSchemas } from "../gen/counter.effect.ts";
+import { EVERY_ENDPOINTS, EVERY_MOUNTS } from "../gen/counter.kinds.ts";
 import { decodeWebhookToken } from "../src/audit.egress.ts";
 import { AuthorizationError, type PluginAuthContext } from "../src/auth.ts";
+import { counterProcedures } from "../src/contract.ts";
 import { createCounterService, StorageCorruptionError } from "../src/service.ts";
 import { startCounterServer } from "../src/server.ts";
 import { createPgliteStateStore, type PgliteStateStore } from "../src/storage.ts";
@@ -114,6 +117,32 @@ describe("everything.dev verified counter plugin", () => {
         const refusedJson = (await refusedReset.json()) as { readonly ok: boolean; readonly error?: { readonly code: string } };
         expect(refusedJson.ok).toBe(false);
         expect(refusedJson.error?.code).toBe("FORBIDDEN");
+
+        expect(Object.keys(counterProcedures).toSorted()).toEqual(
+          EVERY_ENDPOINTS.map((endpoint) => endpoint.procedure).toSorted(),
+        );
+        expect(bosApp.mounts.map((mount) => mount.route)).toEqual(EVERY_MOUNTS.map((mount) => mount.route));
+
+        const appDirRes = await fetch(`${server.url}/__vibestack/app-dir`);
+        expect(appDirRes.status).toBe(200);
+        const appDirJson = (await appDirRes.json()) as {
+          readonly root: string;
+          readonly name: string;
+          readonly lang: string;
+        };
+        expect(appDirJson.root).toMatch(/apps\/app\/api$/);
+        expect(appDirJson.name).toBe("everything-dev");
+        expect(appDirJson.lang).toBe("ts");
+
+        const withOrigin = await fetch(`${server.url}/__vibestack/app-dir`, {
+          headers: { origin: "http://evil.example" },
+        });
+        expect(withOrigin.status).toBe(404);
+
+        const crossSite = await fetch(`${server.url}/__vibestack/app-dir`, {
+          headers: { "sec-fetch-site": "cross-site" },
+        });
+        expect(crossSite.status).toBe(404);
       } finally {
         await server.close();
       }

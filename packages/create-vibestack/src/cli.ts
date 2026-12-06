@@ -114,6 +114,113 @@ function commitProject(targetDir: string, projectName: string): void {
   }
 }
 
+function commandExists(bin: string): boolean {
+  const pathEnv = process.env.PATH ?? "";
+  const dirs = pathEnv.split(path.delimiter).filter((dir) => dir.length > 0);
+  const exts = process.platform === "win32"
+    ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter((ext) => ext.length > 0)
+    : [""];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const candidate = path.join(dir, `${bin}${ext}`);
+      try {
+        const stat = fs.statSync(candidate);
+        if (!stat.isFile()) continue;
+        if (process.platform !== "win32") fs.accessSync(candidate, fs.constants.X_OK);
+        return true;
+      } catch {
+        continue;
+      }
+    }
+  }
+  return false;
+}
+
+interface VibestackRunner {
+  readonly bin: string;
+  readonly prefixArgs: readonly string[];
+  readonly label: string;
+}
+
+function resolveVibestackCommand(vibestackVersion: string): VibestackRunner | undefined {
+  if (commandExists("vibestack")) {
+    return { bin: "vibestack", prefixArgs: [], label: "vibestack" };
+  }
+  if (commandExists("pnpm")) {
+    return {
+      bin: "pnpm",
+      prefixArgs: ["dlx", `--package=${vibestackVersion}`, "vibestack"],
+      label: `pnpm dlx --package=${vibestackVersion} vibestack`,
+    };
+  }
+  if (commandExists("npx")) {
+    return {
+      bin: "npx",
+      prefixArgs: ["--yes", "--package", vibestackVersion, "vibestack"],
+      label: `npx --yes --package ${vibestackVersion} vibestack`,
+    };
+  }
+  return undefined;
+}
+
+function parseWorkspaceMembers(cargoToml: string): readonly string[] {
+  const workspaceSection = /(?:^|\n)\[workspace\]([\s\S]*?)(?=\n\[|$)/.exec(cargoToml)?.[1];
+  if (!workspaceSection) return [];
+  const membersMatch = /\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(workspaceSection);
+  if (!membersMatch) return [];
+  return [...membersMatch[1]!.matchAll(/"([^"]+)"|'([^']+)'/g)]
+    .map((m) => (m[1] ?? m[2] ?? "").replace(/^\.\//, "").replace(/\/+$/, ""))
+    .filter((entry) => entry.length > 0);
+}
+
+function matchesWorkspaceMember(crateDir: string, memberPatterns: readonly string[]): boolean {
+  const normalized = crateDir.replace(/^\.\//, "").replace(/\/+$/, "");
+  for (const pattern of memberPatterns) {
+    if (pattern === normalized) return true;
+    if (pattern.includes("*")) {
+      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+");
+      if (new RegExp(`^${escaped}$`).test(normalized)) return true;
+    }
+  }
+  return false;
+}
+
+function discoverCargoManifests(targetDir: string): string[] {
+  const rootCargoPath = path.join(targetDir, "Cargo.toml");
+  const hasRootCargo = fs.existsSync(rootCargoPath);
+  const workspaceMembers = hasRootCargo
+    ? parseWorkspaceMembers(fs.readFileSync(rootCargoPath, "utf8"))
+    : [];
+
+  const candidates: string[] = [];
+  const addIfExists = (rel: string): void => {
+    if (fs.existsSync(path.join(targetDir, rel)) && !candidates.includes(rel)) {
+      candidates.push(rel);
+    }
+  };
+
+  addIfExists("Cargo.toml");
+  addIfExists("apps/api/Cargo.toml");
+  addIfExists("src-tauri/Cargo.toml");
+
+  for (const parent of ["crates", "programs"]) {
+    const parentAbs = path.join(targetDir, parent);
+    if (!fs.existsSync(parentAbs) || !fs.statSync(parentAbs).isDirectory()) continue;
+    const entries = fs.readdirSync(parentAbs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        addIfExists(`${parent}/${entry.name}/Cargo.toml`);
+      }
+    }
+  }
+
+  return candidates.filter((rel) => {
+    if (rel === "Cargo.toml" || workspaceMembers.length === 0) return true;
+    const crateDir = path.posix.dirname(rel);
+    return !matchesWorkspaceMember(crateDir, workspaceMembers);
+  });
+}
+
 async function runEcosystemSetup(bin: string, args: readonly string[], cwd: string, label: string): Promise<void> {
   try {
     const status = await runCommandAsync(bin, args, cwd);
@@ -126,11 +233,9 @@ async function runEcosystemSetup(bin: string, args: readonly string[], cwd: stri
 }
 
 async function installNonNodeEcosystems(targetDir: string): Promise<void> {
-  for (const rel of ["Cargo.toml", "apps/api/Cargo.toml"]) {
+  for (const rel of discoverCargoManifests(targetDir)) {
     const manifest = path.join(targetDir, rel);
-    if (fs.existsSync(manifest)) {
-      await runEcosystemSetup("cargo", ["fetch", "--manifest-path", manifest], targetDir, `cargo fetch --manifest-path ${rel}`);
-    }
+    await runEcosystemSetup("cargo", ["fetch", "--manifest-path", manifest], targetDir, `cargo fetch --manifest-path ${rel}`);
   }
   for (const rel of [".", "apps/api"]) {
     if (fs.existsSync(path.join(targetDir, rel, "pyproject.toml"))) {
@@ -146,7 +251,7 @@ async function installNonNodeEcosystems(targetDir: string): Promise<void> {
   }
 }
 
-async function installAndSetup(targetDir: string): Promise<void> {
+async function installAndSetup(targetDir: string, vibestackVersion: string): Promise<void> {
   const hasNodeManifest = fs.existsSync(path.join(targetDir, "package.json"));
 
   if (hasNodeManifest) {
@@ -180,8 +285,15 @@ async function installAndSetup(targetDir: string): Promise<void> {
       process.stderr.write(`\nWarning: ${INSTALL_TOOLS_COMMAND} exited with status ${toolsStatus}.\nRetry later with: ${INSTALL_TOOLS_COMMAND}\n`);
     }
   } else {
-    await runEcosystemSetup("vibestack", ["init", "--yes"], targetDir, "vibestack init --yes");
-    await runEcosystemSetup("vibestack", ["doctor", "--install"], targetDir, "vibestack doctor --install");
+    const runner = resolveVibestackCommand(vibestackVersion);
+    if (runner) {
+      await runEcosystemSetup(runner.bin, [...runner.prefixArgs, "init", "--yes"], targetDir, `${runner.label} init --yes`);
+      await runEcosystemSetup(runner.bin, [...runner.prefixArgs, "doctor", "--install"], targetDir, `${runner.label} doctor --install`);
+    } else {
+      process.stderr.write(
+        `\nWarning: vibestack, pnpm, and npx were not found on PATH; skipping init and doctor.\nRun later with: pnpm dlx --package=${vibestackVersion} vibestack init --yes\n`,
+      );
+    }
   }
 
   await installNonNodeEcosystems(targetDir);
@@ -220,6 +332,10 @@ const COMMIT_INSTALL_COMMAND = 'git add --all && git commit -m "Install"';
 function printNextSteps(command: CreateCommand, serves: DevServes, repository: Repository): void {
   const hasNodeManifest = fs.existsSync(path.join(command.targetDir, "package.json"));
   const { run, says } = SERVES[serves];
+  const hasGlobalVibestack = hasNodeManifest || commandExists("vibestack");
+  const fallbackRunner = hasGlobalVibestack
+    ? undefined
+    : (resolveVibestackCommand(command.vibestackVersion)?.label ?? `pnpm dlx --package=${command.vibestackVersion} vibestack`);
   const noInstallSteps = hasNodeManifest
     ? ["  pnpm install", `  ${INIT_COMMAND}`, "  pnpm install", `  ${INSTALL_TOOLS_COMMAND}`, ...(repository.kind === "made" ? [`  ${COMMIT_INSTALL_COMMAND}`] : [])]
     : ["  vibestack init --yes", "  vibestack doctor --install", "  vibestack check"];
@@ -232,7 +348,12 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
     ...(command.install ? [] : noInstallSteps),
     ...(hasNodeManifest ? [`  ${run}`] : ["  vibestack studio --open"]),
     "",
-    ...(hasNodeManifest ? [says] : ["vibestack check verifies the spec, generated code, and tests without a Node workspace."]),
+    ...(hasNodeManifest
+      ? [says]
+      : [
+          "vibestack check verifies the spec, generated code, and tests without a Node workspace.",
+          ...(fallbackRunner ? [`If \`vibestack\` is not installed globally, run it via: ${fallbackRunner} check`] : []),
+        ]),
     ...enclosingRepositoryCi(command.targetDir, repository, hasNodeManifest),
     ...(fs.existsSync(path.join(command.targetDir, "packages/cli/src/commands/device.ts"))
       ? ["pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload."]
@@ -328,7 +449,7 @@ async function main(): Promise<void> {
       }
       const repository = initRepository(command.targetDir);
       if (command.install) {
-        await installAndSetup(command.targetDir);
+        await installAndSetup(command.targetDir, command.vibestackVersion);
       }
       if (repository.kind === "made") commitProject(command.targetDir, command.projectName);
       const serves = devServes(command.targetDir);

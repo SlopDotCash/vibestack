@@ -16,7 +16,10 @@ export const TARGET_PRESETS: Readonly<Record<TargetPresetId, RemoteProject>> = {
     setup: ["cargo fetch --locked"],
     setupInputs: ["Cargo.toml", "Cargo.lock", "**/Cargo.toml", "rust-toolchain.toml"],
     lazyOutputs: ["target/**", "**/target/**", "gen/traces/**", "**/gen/traces/**"],
-    provision: ["which sccache || cargo install sccache --locked"],
+    provision: [
+      "which sccache || cargo install sccache --locked",
+      "rustup component add clippy rustfmt",
+    ],
     env: ["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"],
     memoryGb: 8,
   },
@@ -24,7 +27,11 @@ export const TARGET_PRESETS: Readonly<Record<TargetPresetId, RemoteProject>> = {
     setup: ["uv sync --frozen"],
     setupInputs: ["pyproject.toml", "uv.lock", ".python-version", "**/pyproject.toml"],
     lazyOutputs: [".venv/**", "**/.venv/**", "**/__pycache__/**", "gen/traces/**", "**/gen/traces/**"],
-    provision: ["which uv || curl -LsSf https://astral.sh/uv/install.sh | sh"],
+    provision: [
+      "which uv || curl -LsSf https://astral.sh/uv/install.sh | sh",
+      "which ruff || uv tool install ruff",
+      "which pyright || uv tool install pyright",
+    ],
     memoryGb: 6,
   },
   foundry: {
@@ -38,7 +45,12 @@ export const TARGET_PRESETS: Readonly<Record<TargetPresetId, RemoteProject>> = {
     setup: ["cargo fetch --locked"],
     setupInputs: ["Anchor.toml", "Cargo.toml", "Cargo.lock", "**/Cargo.toml"],
     lazyOutputs: ["target/**", "**/target/**", "gen/traces/**", "**/gen/traces/**"],
-    provision: ["which solana || true", "which cargo-build-sbf || true"],
+    provision: [
+      "which sccache || cargo install sccache --locked",
+      "rustup component add clippy rustfmt",
+      'which solana && which cargo-build-sbf || { echo "Solana CLI (solana / cargo-build-sbf) not installed on box; install Agave CLI: https://docs.anza.xyz/cli/install" >&2; exit 1; }',
+      'which anchor || echo "note: anchor CLI not installed (optional for Pinocchio; install via avm install latest)" >&2',
+    ],
     memoryGb: 10,
     cpus: 4,
   },
@@ -115,6 +127,8 @@ function configuredOwners(root: string): Record<string, unknown> {
 export function detectTargetPresets(root: string): RemoteProject {
   const resolvedRoot = path.resolve(root);
   const detected = new Set<TargetPresetId>();
+  let hasCargoLock = false;
+  let hasUvLock = false;
   const inspectDir = (dir: string) => {
     if (fs.existsSync(path.join(dir, "package.json")) || fs.existsSync(path.join(dir, "pnpm-lock.yaml"))) detected.add("node");
     const hasAnchor = fs.existsSync(path.join(dir, "Anchor.toml"));
@@ -122,6 +136,8 @@ export function detectTargetPresets(root: string): RemoteProject {
     if (fs.existsSync(path.join(dir, "foundry.toml"))) detected.add("foundry");
     if (fs.existsSync(path.join(dir, "Cargo.toml")) && !hasAnchor) detected.add("rust");
     if (fs.existsSync(path.join(dir, "pyproject.toml"))) detected.add("python");
+    if (fs.existsSync(path.join(dir, "Cargo.lock"))) hasCargoLock = true;
+    if (fs.existsSync(path.join(dir, "uv.lock"))) hasUvLock = true;
   };
 
   inspectDir(resolvedRoot);
@@ -140,7 +156,16 @@ export function detectTargetPresets(root: string): RemoteProject {
   }
 
   const order: readonly TargetPresetId[] = ["node", "rust", "python", "foundry", "solana"];
-  const selected = order.filter((id) => detected.has(id)).map((id) => TARGET_PRESETS[id]);
+  const selected = order.filter((id) => detected.has(id)).map((id): RemoteProject => {
+    const base = TARGET_PRESETS[id];
+    if ((id === "rust" || id === "solana") && !hasCargoLock && base.setup) {
+      return { ...base, setup: base.setup.map((cmd) => (cmd === "cargo fetch --locked" ? "cargo fetch" : cmd)) };
+    }
+    if (id === "python" && !hasUvLock && base.setup) {
+      return { ...base, setup: base.setup.map((cmd) => (cmd === "uv sync --frozen" ? "uv sync" : cmd)) };
+    }
+    return base;
+  });
   return mergePresetLayers(selected);
 }
 
