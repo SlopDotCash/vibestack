@@ -457,18 +457,17 @@ const quantile = (values: number[], q: number) => {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
 };
 
+function completedPeaks(runs: readonly Pick<RunRecord, "outcome" | "peakBytes" | "swapPeakBytes">[]): number[] {
+  return runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled")
+    .map((r) => r.peakBytes + (r.swapPeakBytes ?? 0)).filter((peak) => peak > 0);
+}
+
 /**
- * A command's limit in whole GB: the p95 of its sampled RSS peaks plus 30%, at
- * least 1. An oom only says the command needed more than its limit, so it counts
- * as a peak at that limit; a cancelled run says nothing. Never above FIT of the
- * largest box, since a larger limit could never be admitted.
+ * Pure. The memoryGb to suggest from a command's runs: its p95 peak including swap, plus 30%, capped to fit the largest
+ * box. A run killed at its own limit counts as a peak there. A run killed by shared pressure is omitted.
  */
-/**
- * Pure. The memoryGb to suggest from a command's runs: its p95 peak plus 30%, a run killed at its own limit counting as
- * a peak there. One killed because the runs together filled the box says nothing of its own need.
- */
-export function suggestLimit(runs: readonly (Pick<RunRecord, "outcome" | "peakBytes" | "limitBytes"> & Partial<Pick<RunRecord, "oomCause">>)[], largestBoxBytes: number | null): { gb: number; capped: boolean } | null {
-  const completed = runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled" && r.peakBytes > 0).map((r) => r.peakBytes);
+export function suggestLimit(runs: readonly Pick<RunRecord, "outcome" | "peakBytes" | "swapPeakBytes" | "limitBytes" | "oomCause">[], largestBoxBytes: number | null): { gb: number; capped: boolean } | null {
+  const completed = completedPeaks(runs);
   const oomLimit = Math.max(0, ...runs.filter((r) => r.outcome === "oom" && r.oomCause !== "slice").map((r) => r.limitBytes));
   if (!completed.length && !oomLimit) return null;
   const wanted = Math.max(1, Math.ceil((Math.max(quantile(completed, 0.95), oomLimit) * 1.3) / GB));
@@ -508,7 +507,7 @@ async function stats(args: string[], cwd: string): Promise<number> {
   const commands: Record<string, { memoryGb: number }> = {};
   let capped = false;
   for (const [name, list] of [...groups].sort()) {
-    const peaks = list.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled").map((r) => r.peakBytes).filter((p) => p > 0);
+    const peaks = completedPeaks(list);
     const suggestion = suggestLimit(list, largest?.bytes ?? null);
     capped ||= Boolean(suggestion?.capped);
     const script = list.find((r) => r.script)?.script;

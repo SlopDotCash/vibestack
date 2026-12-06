@@ -74,8 +74,10 @@ export interface RunRecord {
   readonly limitBytes: number;
   /** The highest RSS sum of the run's processes, sampled each second: what the command itself needs. */
   readonly peakBytes: number;
-  /** The run's cgroup memory.peak, page cache included; 0 when the run had no scope. */
+  /** The sum of the run's cgroup memory.peak and memory.swap.peak; 0 when the run had no scope. */
   readonly cgroupPeakBytes: number;
+  /** The run's cgroup memory.swap.peak in bytes, when compressed overflow was measured. */
+  readonly swapPeakBytes?: number;
   /** Processes of the run the kernel killed for memory, whatever ended the run. */
   readonly oomKills: number;
   /**

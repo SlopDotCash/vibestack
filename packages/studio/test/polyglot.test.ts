@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
 import { closeSimWorker, locateGenModule, simulateModule } from "../src/graph.ts";
-import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/studio.ts";
+import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
 import {
   appScript,

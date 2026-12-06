@@ -6,8 +6,9 @@ import { headingsAreSound } from "../../gen/outline.ts";
 import { SIGN, edits, nodesOfOutline } from "../markdown.ts";
 import type { DeviceCommand, DeviceView, QrCode as QrModules } from "../device.ts";
 import type { JobView } from "../project.ts";
+import { formatAppCommand } from "./projectView.ts";
 import {
-  S, can, dirtySpecs, discard, failing, findDevice, formatAppCommand, graphOf, locate, openComponent, openPrototype, openStateFocus, pipelineSteps, publish,
+  S, can, dirtySpecs, discard, failing, findDevice, graphOf, locate, openComponent, openPrototype, openStateFocus, pipelineSteps, publish,
   publishedText, redraw, reveal, select, setCmdOpen, setDrawer, setReviewOpen, specLabel, stagesOf, start, studioVersion, toast,
   type StageMark, type StageState,
 } from "./studio.ts";

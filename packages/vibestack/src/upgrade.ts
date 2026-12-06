@@ -340,7 +340,7 @@ const UNIVERSAL_GITIGNORE_ENTRIES = [
   `/${REGISTRY}*`,
 ] as const;
 
-export function gitignoreEntriesFor(root: string, explicitLang?: TargetLang): string[] {
+export function gitignoreEntriesFor(root: string, explicitLang?: TargetLang, explicitMode?: VibestackMode): string[] {
   const langs = new Set<TargetLang>();
   if (explicitLang) langs.add(explicitLang);
   if (fs.existsSync(path.join(root, "vibestack.json"))) {
@@ -363,8 +363,9 @@ export function gitignoreEntriesFor(root: string, explicitLang?: TargetLang): st
   const isExplicitNonJs = explicitLang !== undefined && NON_JS_TARGETS.has(explicitLang);
   const isNonJsOnly = isExplicitNonJs || (langs.size > 0 && [...langs].every((lang) => NON_JS_TARGETS.has(lang)));
   const isSpecsOnly = explicitLang === "specs-only" || (langs.has("specs-only") && !langs.has("vibelang") && !langs.has("ts"));
-  const isVibelangMode = explicitLang === "vibelang"
-    || (explicitLang === undefined && (langs.has("vibelang") || (langs.size === 0 && detectMode(root) === "vibelang")));
+  const isVibelangMode = explicitMode === undefined
+    ? explicitLang === "vibelang" || (explicitLang === undefined && (langs.has("vibelang") || (langs.size === 0 && detectMode(root) === "vibelang")))
+    : explicitMode === "vibelang";
   const includeJs = langs.has("vibelang")
     || langs.has("ts")
     || (hasNodeManifest(root) && !isNonJsOnly)
@@ -400,9 +401,9 @@ export function gitignoreEntriesFor(root: string, explicitLang?: TargetLang): st
   return entries;
 }
 
-function updateGitignore(root: string, dryRun = false, explicitLang?: TargetLang): boolean {
+function updateGitignore(root: string, dryRun = false, explicitLang?: TargetLang, explicitMode?: VibestackMode): boolean {
   const file = path.join(root, ".gitignore");
-  const entries = gitignoreEntriesFor(root, explicitLang);
+  const entries = gitignoreEntriesFor(root, explicitLang, explicitMode);
   const previous = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const existingLines = new Set(previous.split(/\r?\n/));
   if (!previous.includes("# vibestack:start") && entries.every((entry) => existingLines.has(entry))) {
@@ -572,7 +573,7 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
       done.push("AGENTS.md (Vibestack instructions)");
     }
   }
-  if (updateGitignore(root, false, explicitLang)) done.push(".gitignore");
+  if (updateGitignore(root, false, explicitLang, options.mode)) done.push(".gitignore");
 
   const skillFilter = makeSkillFilter(root, isNonJs, mode);
   const preExistingSkills = existingSkillFiles(root);

@@ -158,17 +158,20 @@ export function learnedAfter(previous: number | undefined, peak: number): number
   return Math.round(Math.max(peak, (previous ?? 0) * 0.85));
 }
 
-/** Pure. Parse PPid and VmRSS (bytes) from `/proc/<pid>/status`. */
-export function parseProcStatus(status: string): { ppid: number; rss: number } | undefined {
+interface ProcStatus { ppid: number; rss: number; swap: number }
+
+/** Pure. Parse the parent PID, resident bytes and swapped bytes from `/proc/<pid>/status`. */
+export function parseProcStatus(status: string): ProcStatus | undefined {
   const ppidMatch = /^PPid:\s+(\d+)/m.exec(status);
   if (!ppidMatch) return undefined;
-  const rssMatch = /^VmRSS:\s+(\d+)\s+kB/m.exec(status);
-  return { ppid: Number(ppidMatch[1]), rss: rssMatch ? Number(rssMatch[1]) * 1024 : 0 };
+  const rss = Number(/^VmRSS:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024;
+  const swap = Number(/^VmSwap:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024;
+  return { ppid: Number(ppidMatch[1]), rss, swap };
 }
 
-/** Every process's parent and resident memory, from /proc. */
-function processTable(): Map<number, { ppid: number; rss: number }> {
-  const table = new Map<number, { ppid: number; rss: number }>();
+/** Every process's parent and memory, from /proc. */
+function processTable(): Map<number, ProcStatus> {
+  const table = new Map<number, ProcStatus>();
   let names: string[];
   try { names = fs.readdirSync("/proc"); } catch { return table; }
   for (const name of names) {
@@ -179,43 +182,48 @@ function processTable(): Map<number, { ppid: number; rss: number }> {
   return table;
 }
 
-/** Pure. The sum of `rss` over `pid` and every process `children` leads to from it, each counted once. */
-function sumTree(pid: number, visit: (pid: number) => { rss: number; children: readonly number[] }): number {
-  let total = 0;
+/** Pure. Resident bytes for admission, and the task's resident and swapped bytes for peak learning, from one sample. */
+function sumTree(pid: number, leased: ReadonlySet<number>, visit: (pid: number) => { rss: number; swap: number; children: readonly number[] }) {
+  let resident = 0;
+  let own = 0;
   const visited = new Set<number>();
-  const pending = [pid];
+  const pending = [{ pid, own: true }];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (visited.has(next)) continue;
-    visited.add(next);
-    const { rss, children } = visit(next);
-    total += rss;
-    pending.push(...children);
+    if (visited.has(next.pid)) continue;
+    visited.add(next.pid);
+    const { rss, swap, children } = visit(next.pid);
+    resident += rss;
+    if (next.own) own += rss + swap;
+    for (const child of children) pending.push({ pid: child, own: next.own && !leased.has(child) });
   }
-  return total;
+  return { resident, own };
 }
 
-/** Pure. The resident memory of `pid` and everything under it. */
-export function treeRss(pid: number, table: ReadonlyMap<number, { ppid: number; rss: number }>): number {
+/** Pure. The memory of `pid` and everything under it. */
+export function treeMemory(pid: number, table: ReadonlyMap<number, ProcStatus>, leased: ReadonlySet<number>) {
   const children = new Map<number, number[]>();
   for (const [child, info] of table) {
     const list = children.get(info.ppid);
     if (list) list.push(child);
     else children.set(info.ppid, [child]);
   }
-  return sumTree(pid, (next) => ({ rss: table.get(next)?.rss ?? 0, children: children.get(next) ?? [] }));
+  return sumTree(pid, leased, (next) => {
+    const status = table.get(next);
+    return { rss: status?.rss ?? 0, swap: status?.swap ?? 0, children: children.get(next) ?? [] };
+  });
 }
 
 /**
- * Pure. The resident memory of `pid` and everything under it, read only along its tree: each process's children from
+ * Pure. The memory of `pid` and everything under it, read only along its tree: each process's children from
  * `/proc/<pid>/task/<tid>/children`.
  */
-export function subtreeRss(pid: number, readFile: (file: string) => string | undefined, list: (dir: string) => string[] | undefined): number {
-  return sumTree(pid, (next) => {
+export function subtreeMemory(pid: number, readFile: (file: string) => string | undefined, list: (dir: string) => string[] | undefined, leased: ReadonlySet<number>) {
+  return sumTree(pid, leased, (next) => {
     const status = parseProcStatus(readFile(`/proc/${next}/status`) ?? "");
-    if (!status) return { rss: 0, children: [] };
+    if (!status) return { rss: 0, swap: 0, children: [] };
     const children = (list(`/proc/${next}/task`) ?? []).flatMap((tid) =>
       (readFile(`/proc/${next}/task/${tid}/children`) ?? "").trim().split(/\s+/).filter(Boolean).map(Number));
-    return { rss: status.rss, children };
+    return { rss: status.rss, swap: status.swap, children };
   });
 }
 
@@ -225,7 +233,8 @@ const listDir = (dir: string): string[] | undefined => { try { return fs.readdir
 const LISTS_CHILDREN = process.platform === "linux" && read(`/proc/self/task/${process.pid}/children`) !== undefined;
 
 /** What `pid`'s tree holds now. */
-const residentTree = (pid: number): number => (LISTS_CHILDREN ? subtreeRss(pid, read, listDir) : treeRss(pid, processTable()));
+const measureTree = (pid: number, leased: ReadonlySet<number>) =>
+  LISTS_CHILDREN ? subtreeMemory(pid, read, listDir, leased) : treeMemory(pid, processTable(), leased);
 
 /** Pure. A process's start time, in clock ticks since boot, from its `/proc/<pid>/stat`; with the boot, it names one process for good. */
 export function startTimeOf(stat: string | undefined): string | undefined {
@@ -252,7 +261,7 @@ const BOOT = (read("/proc/sys/kernel/random/boot_id") ?? "").trim();
  * that process so a reused process id is not mistaken for it; `chain` is the owner and every process above it, so a
  * lease whose program is above another's owner holds that lease within it; `cgroup` is the owner's innermost limiting
  * cgroup. A lease `waiting` is not admitted yet, and `seen` says when it last asked. Once its program started, `pid` is
- * that program, and `rss` and `peak` what its tree holds now and held at most.
+ * that program, `rss` what its tree holds resident now, and `peak` what it held at most outside separately leased trees.
  */
 export interface LeaseRecord {
   readonly owner: number;
@@ -384,9 +393,15 @@ export function withoutPreload(options: string | undefined, url: string): string
   return kept.length ? kept.join(" ") : undefined;
 }
 
+/** Where a directory in no repository is: one place for all of them, as a scratch project's directory is new each time. */
+const LOOSE = "~";
+
+/** Pure. A word of a key: a script, subcommand or file name, and nothing else (inline code, a message), which would make every run's key new. */
+const keyWord = (word: string) => (/^[\w@.:+/-]{1,80}$/.test(word) ? word : "");
+
 /**
  * Pure. Where `dir` is: the repository it belongs to, named by its main checkout so that every worktree of it is the
- * same repository, and its path within its own checkout. A directory in no repository is its own.
+ * same repository, and its path within its own checkout. Directories in no repository are one place.
  */
 export function placeOf(dir: string, readFile: (file: string) => string | undefined, exists: (file: string) => boolean): { repo: string; within: string } {
   for (let at = dir; ; at = path.dirname(at)) {
@@ -398,7 +413,7 @@ export function placeOf(dir: string, readFile: (file: string) => string | undefi
       const repo = common ? (path.basename(common) === ".git" ? path.dirname(common) : common) : at;
       return { repo, within: path.relative(at, dir) || "." };
     }
-    if (path.dirname(at) === at) return { repo: dir, within: "." };
+    if (path.dirname(at) === at) return { repo: LOOSE, within: "." };
   }
 }
 
@@ -409,7 +424,7 @@ const placeHere = (dir: string) => places.get(dir) ?? places.set(dir, placeOf(di
 export function taskKey(place: { repo: string; within: string }, argv: readonly string[]): string {
   const run = argv.indexOf("run");
   const script = argv.slice(run < 0 ? 2 : run + 1).find((arg) => !arg.startsWith("-")) ?? "";
-  return `${place.repo}:${place.within}#${script}`;
+  return `${place.repo}:${place.within}#${keyWord(script)}`;
 }
 
 /** The name a turbo task running in `cwd` is learned under. */
@@ -418,7 +433,7 @@ export const taskKeyHere = (cwd: string, argv: readonly string[]) => taskKey(pla
 /** The name a program is learned under: the place it is run for (the check's own directory by default), the program and what it is asked to do. */
 export function programKey(tool: string, sub: string, dir = process.cwd()): string {
   const place = placeHere(dir);
-  return [`${place.repo}:${place.within}`, tool, sub].filter(Boolean).join(" ");
+  return [`${place.repo}:${place.within}`, keyWord(tool), keyWord(sub)].filter(Boolean).join(" ");
 }
 
 export interface Lease {
@@ -435,16 +450,42 @@ interface Holding { readonly file: string; record: LeaseRecord; peak: number; wr
 const holdings = new Set<Holding>();
 let sampler: NodeJS.Timeout | undefined;
 
-/** Measures one program's tree, and writes what it holds where the others read it when that moved or a while passed. */
-function sample(holding: Holding) {
+/** The programs admitted and tracked under leases in `dir`. */
+function leasedPrograms(dir: string): ReadonlySet<number> {
+  const programs = new Set<number>();
+  for (const name of listDir(dir) ?? []) {
+    if (!name.endsWith(".json")) continue;
+    try {
+      const record = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")) as LeaseRecord;
+      if (!record?.waiting && record?.pid !== undefined && holds(record)) programs.add(record.pid);
+    } catch { /* invalid or removed lease */ }
+  }
+  return programs;
+}
+
+/**
+ * Measures one program's tree, and writes what it holds where the others read it when that moved or a while passed. Its
+ * peak includes swap and excludes programs admitted under their own leases.
+ */
+function sample(holding: Holding, leased: ReadonlySet<number>) {
   if (holding.record.pid === undefined) return;
-  const rss = residentTree(holding.record.pid);
-  holding.peak = Math.max(holding.peak, rss);
+  const { resident: rss, own } = measureTree(holding.record.pid, leased);
+  holding.peak = Math.max(holding.peak, own);
   const now = Date.now();
-  if (Math.abs(rss - (holding.record.rss ?? 0)) < 64 * 1024 ** 2 && now - holding.written < 5_000) return;
-  holding.record = { ...holding.record, rss, peak: holding.peak };
-  holding.written = now;
-  try { writeWhole(holding.file, JSON.stringify(holding.record)); } catch { /* read again next second */ }
+  const change = Math.max(Math.abs(rss - (holding.record.rss ?? 0)), holding.peak - (holding.record.peak ?? 0));
+  if (change < 64 * 1024 ** 2 && now - holding.written < 5_000) return;
+  const record = { ...holding.record, rss, peak: holding.peak };
+  try {
+    writeWhole(holding.file, JSON.stringify(record));
+    holding.record = record;
+    holding.written = now;
+  } catch { /* try again next second */ }
+}
+
+/** Samples every lease this process holds, reading the lease files at most once. */
+function sampleAll(dir: string) {
+  const leased = leasedPrograms(dir);
+  for (const held of holdings) sample(held, leased);
 }
 
 /**
@@ -498,8 +539,8 @@ export async function lease(key: string, signal?: AbortSignal): Promise<Lease> {
       holding.record = { ...holding.record, pid };
       holding.written = 0;
       holdings.add(holding);
-      sample(holding);
-      sampler ??= setInterval(() => { for (const held of holdings) sample(held); }, SAMPLE_MS).unref();
+      sample(holding, leasedPrograms(where.leases));
+      sampler ??= setInterval(sampleAll, SAMPLE_MS, where.leases).unref();
     },
     release() {
       if (released) return;
