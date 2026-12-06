@@ -5,7 +5,14 @@ import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { emitSolidityModule } from "../../gen/solidity.ts";
 import type { Spec } from "../../parse.ts";
-import { checkWagmiAbiSync, parseForgeTestJson, parseHalmosOutput, solidityTarget } from "../solidity.ts";
+import {
+  checkWagmiAbiSync,
+  parseAderynJson,
+  parseForgeTestJson,
+  parseHalmosOutput,
+  parseSlitherJson,
+  solidityTarget,
+} from "../solidity.ts";
 import {
   compileSpecMarkdown,
   createTempTracker,
@@ -298,6 +305,82 @@ contract VaultTest is VaultConformanceBase {
 }
 `;
 
+function writeFoundryVaultProject(
+  contractsDir: string,
+  emittedFiles: readonly { readonly path: string; readonly content: string }[],
+  fsPermissionsLine: string,
+): void {
+  fs.mkdirSync(path.join(contractsDir, "lib", "forge-std", "src"), { recursive: true });
+  fs.writeFileSync(
+    path.join(contractsDir, "foundry.toml"),
+    [
+      "[profile.default]",
+      'src = "src"',
+      'test = "test"',
+      'script = "script"',
+      'out = "out"',
+      'libs = ["lib"]',
+      'remappings = ["forge-std/=lib/forge-std/src/"]',
+      fsPermissionsLine,
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  fs.writeFileSync(path.join(contractsDir, "lib", "forge-std", "src", "Test.sol"), FORGE_STD_TEST_STUB, "utf8");
+  for (const file of emittedFiles) {
+    const dest = path.join(contractsDir, file.path);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, file.content, "utf8");
+  }
+  fs.writeFileSync(path.join(contractsDir, "src", "Vault.sol"), VAULT_IMPL_SOL, "utf8");
+  fs.writeFileSync(path.join(contractsDir, "test", "Vault.t.sol"), VAULT_TEST_SOL, "utf8");
+}
+
+async function prepareVaultFoundryFixture(
+  prefix: string,
+  fsPermissionsLine: string,
+): Promise<{
+  readonly root: string;
+  readonly contractsDir: string;
+  readonly specs: Spec[];
+  readonly models: Map<string, Model>;
+  readonly model: Model;
+  readonly emittedFiles: readonly { readonly path: string; readonly content: string }[];
+  readonly owner: ResolvedOwnerConfig;
+  readonly mem: ReturnType<typeof makeMemory>;
+}> {
+  const { specs, models, model } = await compileSpecMd("vault", VAULT_SPEC_MD);
+  const root = makeTempDir(prefix);
+  const contractsDir = path.join(root, "contracts");
+  const owner = makeSolidityOwnerConfig();
+  const emitted = await solidityTarget.emitOwner({
+    root,
+    ownerDir: contractsDir,
+    namespace: "vault",
+    owner,
+    specs,
+    models,
+    needed: ["vault", "num"],
+  });
+  writeFoundryVaultProject(contractsDir, emitted.files, fsPermissionsLine);
+  return { root, contractsDir, specs, models, model, emittedFiles: emitted.files, owner, mem: makeMemory(root) };
+}
+
+function runFoundryVaultTests(
+  fx: { root: string; contractsDir: string; owner: ResolvedOwnerConfig; specs: Spec[]; mem: ReturnType<typeof makeMemory> },
+) {
+  return solidityTarget.runTests?.({
+    root: fx.root,
+    ownerDir: fx.contractsDir,
+    dirPrefix: "contracts",
+    owner: fx.owner,
+    specs: fx.specs,
+    mode: "normal",
+    fresh: true,
+    memory: fx.mem,
+  });
+}
+
 describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
   it("emits I<Name>.sol and <Name>ConformanceBase.t.sol with bounded types, events, errors, snapshot, and citations", async () => {
     const { specs, models, model } = await compileSpecMd("vault", VAULT_SPEC_MD);
@@ -353,7 +436,11 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     expect(ownerOut.files.map((f) => [f.path, f.ownerRoot])).toEqual([
       ["src/gen/IVault.sol", true],
       ["test/gen/VaultConformanceBase.t.sol", true],
+      ["test/gen/VaultReplay.t.sol", true],
     ]);
+    expect(emitted.replayPath).toBe("test/gen/VaultReplay.t.sol");
+    expect(emitted.replayContent).toContain('VM.envOr("VIBESTACK_REPLAY_JSON", "")');
+    expect(emitted.replayContent).not.toContain("forge-std/Test.sol");
   });
 
   it("hard-refuses raw unbounded Quint int in state structs and transition parameters", async () => {
@@ -365,65 +452,18 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
   });
 
   it("compiles emitted IVault.sol + ConformanceBase + implementing Vault contract with real forge build and forge test", async () => {
-    const { specs, models } = await compileSpecMd("vault", VAULT_SPEC_MD);
-    const root = makeTempDir("vs-sol-forge-");
-    const contractsDir = path.join(root, "contracts");
-    const emitted = await solidityTarget.emitOwner({
-      root,
-      ownerDir: contractsDir,
-      namespace: "vault",
-      owner: makeSolidityOwnerConfig(),
-      specs,
-      models,
-      needed: ["vault", "num"],
-    });
-
-    fs.mkdirSync(path.join(contractsDir, "lib", "forge-std", "src"), { recursive: true });
-    fs.writeFileSync(
-      path.join(contractsDir, "foundry.toml"),
-      [
-        "[profile.default]",
-        'src = "src"',
-        'test = "test"',
-        'out = "out"',
-        'libs = ["lib"]',
-        'remappings = ["forge-std/=lib/forge-std/src/"]',
-        'fs_permissions = [{ access = "read", path = "./test/counterexamples" }]',
-        "",
-      ].join("\n"),
-      "utf8",
-    );
-    fs.writeFileSync(path.join(contractsDir, "lib", "forge-std", "src", "Test.sol"), FORGE_STD_TEST_STUB, "utf8");
-    for (const file of emitted.files) {
-      const dest = path.join(contractsDir, file.path);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, file.content, "utf8");
-    }
-    fs.writeFileSync(path.join(contractsDir, "src", "Vault.sol"), VAULT_IMPL_SOL, "utf8");
-    fs.writeFileSync(path.join(contractsDir, "test", "Vault.t.sol"), VAULT_TEST_SOL, "utf8");
-
-    const mem = makeMemory(root);
-    const owner = makeSolidityOwnerConfig();
+    const fx = await prepareVaultFoundryFixture("vs-sol-forge-", 'fs_permissions = [{ access = "read", path = "./test/counterexamples" }]');
     const tc = await solidityTarget.typecheck({
-      root,
-      ownerDir: contractsDir,
+      root: fx.root,
+      ownerDir: fx.contractsDir,
       dirPrefix: "contracts",
-      owner,
-      memory: mem,
+      owner: fx.owner,
+      memory: fx.mem,
     });
     expect(tc?.ok, tc?.detail).toBe(true);
-    expect(fs.existsSync(path.join(contractsDir, "out", "Vault.sol", "Vault.abi.json"))).toBe(true);
+    expect(fs.existsSync(path.join(fx.contractsDir, "out", "Vault.sol", "Vault.abi.json"))).toBe(true);
 
-    const tests = await solidityTarget.runTests?.({
-      root,
-      ownerDir: contractsDir,
-      dirPrefix: "contracts",
-      owner,
-      specs,
-      mode: "normal",
-      fresh: true,
-      memory: mem,
-    });
+    const tests = await runFoundryVaultTests(fx);
     expect(tests?.ok, tests?.detail).toBe(true);
     expect(tests?.summary).toContain("passed");
   }, 120_000);
@@ -638,4 +678,186 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
       if (prevNightly !== undefined) process.env.VIBESTACK_NIGHTLY = prevNightly;
     }
   });
+
+  it("replays Quint traces natively via Foundry VaultReplay.t.sol, runs deploy script dry-run, and audits with Aderyn/Slither", async () => {
+    const fx = await prepareVaultFoundryFixture("vs-sol-replay-audit-", "fs_permissions = []");
+    const { root, contractsDir, specs, models, model, emittedFiles, owner, mem } = fx;
+    fs.mkdirSync(path.join(contractsDir, "script"), { recursive: true });
+    fs.writeFileSync(
+      path.join(contractsDir, "script", "Deploy.s.sol"),
+      [
+        "// SPDX-License-Identifier: MIT",
+        "pragma solidity ^0.8.28;",
+        "",
+        'import {Vault} from "../src/Vault.sol";',
+        "",
+        "interface IScriptVm {",
+        "    function startBroadcast() external;",
+        "    function stopBroadcast() external;",
+        "}",
+        "",
+        "contract DeployScript {",
+        '    IScriptVm private constant VM = IScriptVm(address(uint160(uint256(keccak256("hevm cheat code")))));',
+        "",
+        "    function run() external returns (Vault deployed) {",
+        "        VM.startBroadcast();",
+        "        deployed = new Vault();",
+        "        VM.stopBroadcast();",
+        "    }",
+        "}",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const vaultSpec = specs.find((s) => s.name === "vault")!;
+    const runReplay = (traces: Parameters<NonNullable<typeof solidityTarget.replay>>[0]["traces"], wireRoundtrip = false) =>
+      solidityTarget.replay?.({ root, ownerDir: contractsDir, owner, spec: vaultSpec, model, traces, wireRoundtrip, memory: mem });
+    const runVerify = (verify: string, audit?: string) =>
+      solidityTarget.verify?.({
+        root,
+        ownerDir: contractsDir,
+        dirPrefix: "contracts",
+        owner: makeSolidityOwnerConfig({
+          stages: {
+            types: "forge",
+            tests: "forge",
+            explore: "skip",
+            verify: verify as ResolvedOwnerConfig["stages"]["verify"],
+            ...(audit ? { audit } : {}),
+          } as ResolvedOwnerConfig["stages"],
+        }),
+        specs,
+        models,
+        memory: makeMemory(root),
+      });
+
+    const tc = await solidityTarget.typecheck({ root, ownerDir: contractsDir, dirPrefix: "contracts", owner, memory: mem });
+    expect(tc?.ok, tc?.detail).toBe(true);
+
+    const validTraces = [[
+      {
+        state: {
+          mode: "Active",
+          totalAssets: 0n,
+          netFlow: 0n,
+          feeBps: 25,
+          decimals: 18,
+          balances: {},
+          position: { tag: "Empty" },
+        },
+      },
+      {
+        event: { type: "deposit", amount: 100, by: "alice" },
+        state: {
+          mode: "Active",
+          totalAssets: 100n,
+          netFlow: 100n,
+          feeBps: 25,
+          decimals: 18,
+          balances: { alice: 100n },
+          position: { tag: "Locked", value: { amount: 50n, unlockAt: 1000n } },
+        },
+      },
+      {
+        event: { type: "withdraw", amount: 40, by: "alice" },
+        state: {
+          mode: "Active",
+          totalAssets: 60n,
+          netFlow: 60n,
+          feeBps: 25,
+          decimals: 18,
+          balances: { alice: 60n },
+          position: { tag: "Empty" },
+        },
+      },
+    ]];
+
+    const replay1 = await runReplay(validTraces, true);
+    expect(replay1?.ok, replay1?.detail).toBe(true);
+    expect(replay1?.summary).toContain("Foundry replay agrees with Quint");
+
+    const replay2 = await runReplay(validTraces, true);
+    expect(replay2?.ok, replay2?.detail).toBe(true);
+    expect(replay2?.summary).toContain("(cached)");
+
+    const oobReplay = await runReplay([[{
+      state: {
+        mode: "Active",
+        totalAssets: 0n,
+        netFlow: 0n,
+        feeBps: 25,
+        decimals: 300,
+        balances: {},
+        position: { tag: "Empty" },
+      },
+    }]]);
+    expect(oobReplay?.ok).toBe(false);
+    expect(oobReplay?.detail).toContain("U8");
+
+    const unknownEventReplay = await runReplay([[{
+      event: { type: "unknownAction" },
+      state: {
+        mode: "Active",
+        totalAssets: 0n,
+        netFlow: 0n,
+        feeBps: 25,
+        decimals: 18,
+        balances: {},
+        position: { tag: "Empty" },
+      },
+    }]]);
+    expect(unknownEventReplay?.ok).toBe(false);
+
+    writeFoundryVaultProject(
+      contractsDir,
+      emittedFiles,
+      'fs_permissions = [{ access = "read", path = "./test/counterexamples" }, { access = "read", path = "./out" }]',
+    );
+    const tests = await runFoundryVaultTests(fx);
+    expect(tests?.ok, tests?.detail).toBe(true);
+
+    const slitherBad = parseSlitherJson(JSON.stringify({
+      results: {
+        detectors: [
+          { impact: "High", check: "reentrancy-eth", description: "Reentrancy in withdraw" },
+          { impact: "Informational", check: "solc-version", description: "Pragma" },
+        ],
+      },
+    }));
+    expect(slitherBad.ok).toBe(false);
+    expect(slitherBad.findings).toHaveLength(1);
+    expect(slitherBad.findings[0]?.check).toBe("reentrancy-eth");
+
+    const aderynBad = parseAderynJson(JSON.stringify({
+      high_issues: {
+        issues: [{ title: "Arbitrary ETH Send", detector_name: "arbitrary-eth-send", description: "Unprotected send", instances: [{}] }],
+      },
+    }));
+    expect(aderynBad.ok).toBe(false);
+    expect(aderynBad.findings).toHaveLength(1);
+
+    const aderynRes = await runVerify("aderyn");
+    expect(aderynRes?.ok, aderynRes?.detail).toBe(true);
+    expect(aderynRes?.summary).toContain("Aderyn");
+    expect(fs.existsSync(path.join(contractsDir, "report.md"))).toBe(false);
+
+    const fakeBin = path.join(root, "fake-slither");
+    fs.mkdirSync(fakeBin, { recursive: true });
+    fs.writeFileSync(
+      path.join(fakeBin, "slither"),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "0.11.3"; exit 0; fi\necho '{"results":{"detectors":[{"impact":"High","check":"reentrancy-eth","description":"reentrancy"}]}}'\nexit 255\n`,
+      { mode: 0o755 },
+    );
+    const prevPath = process.env.PATH ?? "";
+    try {
+      process.env.PATH = `${fakeBin}${path.delimiter}${prevPath}`;
+      const slitherFail = await runVerify("slither");
+      expect(slitherFail?.ok).toBe(false);
+      expect(slitherFail?.detail).toContain("reentrancy-eth");
+      expect(await runVerify("slither", "skip")).toBeUndefined();
+    } finally {
+      process.env.PATH = prevPath;
+    }
+  }, 120_000);
 });

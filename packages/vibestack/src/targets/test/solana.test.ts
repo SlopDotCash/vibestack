@@ -10,12 +10,13 @@ import {
   validateCodamaParity,
   type CodamaRootNode,
 } from "../solana-idl.ts";
-import { solanaTarget } from "../solana.ts";
+import { checkAnchorIdlDrift, parseCargoAuditJson, solanaTarget } from "../solana.ts";
 import {
   compileSpecMarkdown,
   createTempTracker,
   makeTestMemory,
   makeTestOwnerConfig,
+  writeEmittedFiles,
 } from "./_helpers.ts";
 
 const temps = createTempTracker();
@@ -349,11 +350,28 @@ describe("Solana Codama IDL parity and TargetBackend", () => {
       models,
       needed: ["vault", "num"],
     });
-    expect(emitted.files.map((f) => f.path)).toEqual(["vault_spec_meta.json"]);
-    const metaFile = path.join(ownerDir, "gen", emitted.files[0].path);
-    fs.writeFileSync(metaFile, emitted.files[0].content, "utf8");
+    const emittedPaths = emitted.files.map((f) => f.path).sort();
+    expect(emittedPaths).toEqual([
+      "Cargo.toml",
+      "src/_conformance.rs",
+      "src/_machine.rs",
+      "src/lib.rs",
+      "src/num.rs",
+      "src/vault.rs",
+      "src/vault_spec.rs",
+      "tests/solana_properties.rs",
+      "tests/solana_replay.rs",
+      "vault_spec_meta.json",
+    ]);
+    writeEmittedFiles(path.join(ownerDir, "gen"), emitted.files);
+    const metaEntry = emitted.files.find((f) => f.path === "vault_spec_meta.json")!;
+    const specWrapper = emitted.files.find((f) => f.path === "src/vault_spec.rs")!;
+    expect(specWrapper.content).toContain("pub enum SpecError");
+    expect(specWrapper.content).toContain("pub trait SpecProgram");
+    expect(specWrapper.content).toContain("pub struct ReferenceSpecProgram");
+    expect(specWrapper.content).toContain("= 6000");
 
-    const parsedMeta = JSON.parse(emitted.files[0].content) as { instructions: { name: string; hasSigner: boolean }[] };
+    const parsedMeta = JSON.parse(metaEntry.content) as { instructions: { name: string; hasSigner: boolean }[] };
     expect(parsedMeta.instructions.map((i) => [i.name, i.hasSigner])).toEqual([
       ["deposit", true],
       ["withdraw", true],
@@ -532,4 +550,152 @@ describe("Solana Codama IDL parity and TargetBackend", () => {
       if (prevNightly !== undefined) process.env.VIBESTACK_NIGHTLY = prevNightly;
     }
   }, 60_000);
+
+  it("compiles generated Solana spec crate, runs native replay + proptest, checks Anchor IDL drift, and runs cargo-audit", async () => {
+    const { specs, models, model } = await compileSpecMd("vault", SOLANA_VAULT_SPEC);
+    const root = makeTempDir("vs-solana-full-");
+    const ownerDir = path.join(root, "programs", "vault");
+    const owner = makeSolanaOwnerConfig();
+
+    const emitted = await solanaTarget.emitOwner({
+      root,
+      ownerDir,
+      namespace: "solana_vault",
+      owner,
+      specs,
+      models,
+      needed: ["vault", "num"],
+    });
+    writeEmittedFiles(path.join(ownerDir, "gen"), emitted.files);
+
+    const vaultSpec = specs.find((s) => s.name === "vault")!;
+    const mem = makeMemory(root);
+    const validTraces = [[{ state: { vaults: {}, totalDeposited: "0" } }]];
+    const runAuditVerify = (audit?: string) =>
+      solanaTarget.verify?.({
+        root,
+        ownerDir,
+        dirPrefix: "programs/vault",
+        owner: makeSolanaOwnerConfig({
+          stages: {
+            types: "anchor",
+            tests: "cargo",
+            explore: "skip",
+            verify: "audit" as ResolvedOwnerConfig["stages"]["verify"],
+            ...(audit ? { audit } : {}),
+          } as ResolvedOwnerConfig["stages"],
+        }),
+        specs,
+        models,
+        memory: makeMemory(root),
+      });
+
+    const replay1 = await solanaTarget.replay?.({ root, ownerDir, owner, spec: vaultSpec, model, traces: validTraces, wireRoundtrip: true, memory: mem });
+    expect(replay1?.ok, replay1?.detail).toBe(true);
+    expect(replay1?.summary).toContain("generated Solana core agrees with Quint");
+
+    const replay2 = await solanaTarget.replay?.({ root, ownerDir, owner, spec: vaultSpec, model, traces: validTraces, wireRoundtrip: true, memory: mem });
+    expect(replay2?.ok, replay2?.detail).toBe(true);
+    expect(replay2?.summary).toContain("(cached)");
+
+    const badReplay = await solanaTarget.replay?.({
+      root,
+      ownerDir,
+      owner,
+      spec: vaultSpec,
+      model,
+      traces: [[{ state: { vaults: {}, totalDeposited: "999" } }]],
+      memory: mem,
+    });
+    expect(badReplay?.ok).toBe(false);
+    expect(badReplay?.summary).toContain("disagreed with Quint");
+
+    const propTests = await solanaTarget.runTests?.({
+      root,
+      ownerDir,
+      dirPrefix: "programs/vault",
+      owner,
+      specs,
+      mode: "normal",
+      fresh: true,
+      memory: mem,
+    });
+    expect(propTests?.ok, propTests?.detail).toBe(true);
+
+    const idlJson = JSON.stringify(validAnchor030Idl());
+    fs.writeFileSync(path.join(ownerDir, "Anchor.toml"), "[programs.localnet]\nvault = \"11111111111111111111111111111111\"\n", "utf8");
+    fs.writeFileSync(path.join(ownerDir, "idl.json"), idlJson, "utf8");
+    fs.writeFileSync(
+      path.join(ownerDir, "Cargo.toml"),
+      '[package]\nname = "pinocchio-vault"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\npinocchio = "0.8"\n',
+      "utf8",
+    );
+    expect(await checkAnchorIdlDrift(ownerDir, root)).toBeUndefined();
+
+    fs.writeFileSync(
+      path.join(ownerDir, "Cargo.toml"),
+      '[package]\nname = "anchor-vault"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nanchor-lang = "0.31"\n',
+      "utf8",
+    );
+    const fakeBin = path.join(root, "fake-anchor-audit");
+    fs.mkdirSync(fakeBin, { recursive: true });
+    const mockIdlSource = path.join(root, "mock-built-idl.json");
+    fs.writeFileSync(mockIdlSource, idlJson, "utf8");
+    fs.writeFileSync(
+      path.join(fakeBin, "anchor"),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "anchor-cli 0.32.1"; exit 0; fi\nif [ "$1" = "idl" ] && [ "$2" = "build" ] && [ "$3" = "--out" ]; then cp "${mockIdlSource}" "$4"; exit 0; fi\nexit 1\n`,
+      { mode: 0o755 },
+    );
+    const auditOutputFile = path.join(root, "mock-audit.json");
+    fs.writeFileSync(auditOutputFile, JSON.stringify({ vulnerabilities: { list: [] } }), "utf8");
+    fs.writeFileSync(
+      path.join(fakeBin, "cargo-audit"),
+      `#!/bin/sh\nif [ "$2" = "--version" ] || [ "$1" = "--version" ]; then echo "cargo-audit 0.22.0"; exit 0; fi\ncat "${auditOutputFile}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    fs.writeFileSync(path.join(ownerDir, "Cargo.lock"), "version = 4\n", "utf8");
+
+    const parsedAudit = parseCargoAuditJson(JSON.stringify({
+      vulnerabilities: {
+        list: [{ advisory: { id: "RUSTSEC-2025-0001", title: "Demo bug" }, package: { name: "foo", version: "0.1.0" } }],
+      },
+    }));
+    expect(parsedAudit.ok).toBe(false);
+    expect(parsedAudit.advisories[0]).toContain("RUSTSEC-2025-0001");
+
+    const prevPath = process.env.PATH ?? "";
+    try {
+      process.env.PATH = `${fakeBin}${path.delimiter}${prevPath}`;
+      const matchDrift = await checkAnchorIdlDrift(ownerDir, root);
+      expect(matchDrift?.ok, matchDrift?.detail).toBe(true);
+
+      const driftedIdl = structuredClone(validAnchor030Idl());
+      driftedIdl.instructions.push({ name: "drain", accounts: [], args: [] });
+      fs.writeFileSync(mockIdlSource, JSON.stringify(driftedIdl), "utf8");
+      const failDrift = await checkAnchorIdlDrift(ownerDir, root);
+      expect(failDrift?.ok).toBe(false);
+      expect(failDrift?.summary).toContain("drift");
+
+      fs.writeFileSync(mockIdlSource, idlJson, "utf8");
+      const auditPass = await runAuditVerify();
+      expect(auditPass?.ok, auditPass?.detail).toBe(true);
+      expect(auditPass?.summary).toContain("cargo-audit");
+
+      fs.writeFileSync(
+        auditOutputFile,
+        JSON.stringify({
+          vulnerabilities: {
+            list: [{ advisory: { id: "RUSTSEC-2025-9999", title: "Critical overflow" }, package: { name: "bad", version: "1.0.0" } }],
+          },
+        }),
+        "utf8",
+      );
+      const auditFail = await runAuditVerify();
+      expect(auditFail?.ok).toBe(false);
+      expect(auditFail?.detail).toContain("RUSTSEC-2025-9999");
+      expect(await runAuditVerify("skip")).toBeUndefined();
+    } finally {
+      process.env.PATH = prevPath;
+    }
+  }, 180_000);
 });
