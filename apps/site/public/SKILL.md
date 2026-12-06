@@ -42,7 +42,7 @@ pnpm exec vibestack doctor --install
 5. Write the product overview in `spec/index.md` and the application's stories, rules, and Quint models in `spec/app/index.md` (use `pnpm new <name>` for additional spec areas).
 6. Build the application in `apps/app`:
    - Shell effects and I/O in VibeLang (`src/*.vibe`) over the generated `gen/<name>.effect.vibe` `Machine` service.
-   - Interface in React (`src/*.tsx`) using `@repo/design-system` tokens and `@repo/ui` components.
+   - Interface in React (`src/*.tsx`) using tokens and components from the project's `packages/design-system` and `packages/ui` workspaces.
    - Whole-journey tests (`test/*.test.{vibe,tsx}`) against real services, citing the story or rule heading each test verifies.
 7. Run checks and iterate until they are green (with `"signOff": true`, until only user review remains):
 

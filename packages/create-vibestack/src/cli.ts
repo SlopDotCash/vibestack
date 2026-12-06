@@ -11,6 +11,7 @@ import {
   parseArgs,
   releaseTarball,
   TARGETS_DIR_ENV,
+  workspacePackagePrefix,
   type CreateCommand,
 } from "./plan.ts";
 
@@ -251,7 +252,8 @@ async function installNonNodeEcosystems(targetDir: string): Promise<void> {
   }
 }
 
-async function installAndSetup(targetDir: string, vibestackVersion: string): Promise<void> {
+async function installAndSetup(command: CreateCommand): Promise<void> {
+  const { targetDir, vibestackVersion } = command;
   const hasNodeManifest = fs.existsSync(path.join(targetDir, "package.json"));
 
   if (hasNodeManifest) {
@@ -274,12 +276,13 @@ async function installAndSetup(targetDir: string, vibestackVersion: string): Pro
     }
     if (manifest() !== installedManifest) await install();
     const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
+    const buildTokens = ["--filter", `${workspacePackagePrefix(command)}design-system`, "build"] as const;
     const [tokensStatus, toolsStatus] = await Promise.all([
-      hasTokens ? runPnpmAsync(["--filter", "@repo/design-system", "build"], targetDir) : Promise.resolve(0),
+      hasTokens ? runPnpmAsync(buildTokens, targetDir) : Promise.resolve(0),
       runPnpmAsync(INSTALL_TOOLS, targetDir),
     ]);
     if (tokensStatus !== 0) {
-      throw new Error(`pnpm --filter @repo/design-system build exited with status ${tokensStatus}.`);
+      throw new Error(`pnpm ${buildTokens.join(" ")} exited with status ${tokensStatus}.`);
     }
     if (toolsStatus !== 0) {
       process.stderr.write(`\nWarning: ${INSTALL_TOOLS_COMMAND} exited with status ${toolsStatus}.\nRetry later with: ${INSTALL_TOOLS_COMMAND}\n`);
@@ -449,7 +452,7 @@ async function main(): Promise<void> {
       }
       const repository = initRepository(command.targetDir);
       if (command.install) {
-        await installAndSetup(command.targetDir, command.vibestackVersion);
+        await installAndSetup(command);
       }
       if (repository.kind === "made") commitProject(command.targetDir, command.projectName);
       const serves = devServes(command.targetDir);

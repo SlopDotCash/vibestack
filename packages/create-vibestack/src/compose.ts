@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -14,6 +15,8 @@ import { applyWeb3Addons } from "./modules/web3-addons.ts";
 import {
   releaseTarball,
   TARGET_MANIFEST_FILES,
+  TEMPLATE_PACKAGE_PREFIX,
+  workspacePackagePrefix,
   type ExampleName,
   type ProjectMode,
   type ProjectSource,
@@ -606,13 +609,28 @@ export interface ComposeResult {
   readonly resolvedVibestackVersion: string;
 }
 
+function renderWorkspaceScope(dir: string, packagePrefix: string): void {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === ".git" || EXCLUDED_ENTRIES.has(entry.name)) continue;
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      renderWorkspaceScope(file, packagePrefix);
+    } else if (entry.isFile()) {
+      const bytes = fs.readFileSync(file);
+      if (bytes.includes(TEMPLATE_PACKAGE_PREFIX) && !bytes.includes(0) && isUtf8(bytes)) {
+        fs.writeFileSync(file, bytes.toString("utf8").replaceAll(TEMPLATE_PACKAGE_PREFIX, packagePrefix));
+      }
+    }
+  }
+}
+
 export async function composeProject(
   plan: ScaffoldPlan,
   packageRoot: string,
   pkgVersion: string,
   options?: ComposeProjectOptions,
 ): Promise<ComposeResult> {
-  if (plan.source.kind === "example" || plan.usesDefaultOmakase) {
+  if (plan.source.kind === "example") {
     fs.mkdirSync(plan.targetDir, { recursive: true });
     await populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir);
     applyCapacitorModule(plan.targetDir, plan);
@@ -711,6 +729,8 @@ export async function composeProject(
   applyAlchemyModule(plan.targetDir, plan);
   applyDesignSystemModule(plan.targetDir, plan);
   applyWeb3Addons(plan.targetDir, plan);
+  const packagePrefix = workspacePackagePrefix(plan);
+  if (packagePrefix !== TEMPLATE_PACKAGE_PREFIX) renderWorkspaceScope(plan.targetDir, packagePrefix);
   applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, plan.mode);
   return { resolvedVibestackVersion: plan.vibestackVersion };
 }

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +32,8 @@ export const TARGET_MANIFEST_FILES = ["package.json", "Cargo.toml", "pyproject.t
 export const TARGETS_DIR_ENV = "CREATE_VIBESTACK_TARGETS_DIR";
 
 const DEFAULT_PACKAGE_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const MAX_PROJECT_NAME_LENGTH = 214 - "@/design-system".length;
+export const TEMPLATE_PACKAGE_PREFIX = "@repo/";
 
 export type ExampleName = (typeof EXAMPLES)[number];
 export type ProjectMode = (typeof MODES)[number];
@@ -81,6 +84,12 @@ export type CliCommand =
 
 export type CreateCommand = Extract<CliCommand, { kind: "create" }>;
 
+export function workspacePackagePrefix(plan: ScaffoldPlan): string {
+  return plan.source.kind === "template" && plan.target.kind === "builtin"
+    ? `@${plan.projectName}/`
+    : TEMPLATE_PACKAGE_PREFIX;
+}
+
 function hasTargetManifest(dir: string): boolean {
   return TARGET_MANIFEST_FILES.some((file) => {
     const stat = fs.statSync(path.join(dir, file), { throwIfNoEntry: false });
@@ -125,7 +134,8 @@ export function availableTargetNames(discovered: ReadonlyMap<string, string>): r
 export function formatUsage(discovered: ReadonlyMap<string, string> = new Map()): string {
   const targetNames = availableTargetNames(discovered);
   return [
-    "Usage: create-vibestack <project-name> [options]",
+    "Usage: create-vibestack <project-directory> [options]",
+    "Built-in workspaces take their package scope from the project directory name.",
     "",
     "Options:",
     `  --target <${targetNames.join("|")}|npm:<pkg>>`,
@@ -166,8 +176,11 @@ export function sanitizeProjectName(raw: string): string {
     .replace(/[^a-z0-9._-]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^[._-]+/, "")
+    .slice(0, MAX_PROJECT_NAME_LENGTH)
     .replace(/[-.]+$/, "");
-  return cleaned.length > 0 ? cleaned : "my-vibestack-app";
+  if (!cleaned) return "my-vibestack-app";
+  if (cleaned === "node_modules" || cleaned === "favicon.ico" || isBuiltin(cleaned)) return `${cleaned}-app`;
+  return cleaned;
 }
 
 export function normalizeVersionSpec(raw: string, cwd: string): string {
