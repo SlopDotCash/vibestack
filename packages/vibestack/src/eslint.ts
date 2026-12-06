@@ -1381,12 +1381,14 @@ function createCodePlugin(root: string) {
           }
           if (method === "open" && named(callee.object, /^window$/) && !/^_(?:self|parent|top)$/.test(text(second) ?? "")) {
             const severed = third !== undefined && /noopener|noreferrer/.test(text(third) ?? "")
+            const keep = "keep the window it returns, test it, and set its opener to null unless the popup posts back to this page, as a sign-in popup does"
             if (severed && tested(node)) {
-              context.report({ node: third, message: "window.open with \"noopener\" or \"noreferrer\" always returns null, so testing what it returns cannot tell a blocked popup: drop the option, keep the window and set its opener to null." })
+              context.report({ node: third, message: `window.open with "noopener" or "noreferrer" always returns null, so testing what it returns cannot tell a blocked popup: drop the option, ${keep}.` })
             } else if ((third === undefined || (text(third) !== undefined && !severed)) && dropped(node)) {
+              const add = third === undefined ? "pass \"noopener,noreferrer\" as its third argument" : `add noopener,noreferrer to its features: "${text(third)},noopener,noreferrer"`
               context.report({ node: callee.property, message: tested(node)
-                ? "window.open without \"noopener\" lets the opened page navigate this one, and with it window.open returns null, which this test would read as a blocked popup: keep the window and set its opener to null."
-                : "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })
+                ? `window.open without "noopener" lets the opened page navigate this one, and with it window.open returns null, which this test would read as a blocked popup: ${keep}.`
+                : `window.open without "noopener" lets the opened page navigate this one: ${add}. A popup that posts back to this page, as a sign-in popup does, instead keeps the window it returns.` })
             }
           }
           const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name

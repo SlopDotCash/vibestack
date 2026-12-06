@@ -8100,8 +8100,9 @@ await win.close();
       `if (!window.open("https://example.com", "_blank", "noopener")) window.focus();`,
       `if (window.name && window.open("https://example.com", "_blank")) window.focus();`,
       `window.open("https://example.com", "_blank");`,
-    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${/keep the window and set its opener to null/.test(m.message)} ${/always returns null/.test(m.message)}`), ["1 true false", "2 true true", "3 true false", "4 false false"],
-      "a popup-blocked test is told to keep the window and clear its opener, since noopener makes window.open return null, and a test of one opened with noopener fails");
+      `window.open("https://example.com", "share", "width=600,height=400");`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/link.ts") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards").map((m) => `${m.line} ${/keep the window it returns, test it, and set its opener to null unless the popup posts back/.test(m.message)} ${/always returns null/.test(m.message)} ${/"width=600,height=400,noopener,noreferrer"/.test(m.message)}`), ["1 true false false", "2 true true false", "3 true false false", "4 false false false", "5 false false true"],
+      "a popup-blocked test is told to keep the window and clear its opener unless the popup posts back, since noopener makes window.open return null; a test of one opened with noopener fails; noopener joins the features a call already passes");
     assert.deepEqual((await eslint.lintText([
       `export const Open = () => <button type="button" onClick={() => window.open("https://example.com", "_blank")}>open</button>;`,
       `export const go = () => { void window.open("https://example.com", "_blank"); };`,
