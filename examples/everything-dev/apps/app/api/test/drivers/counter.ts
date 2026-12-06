@@ -9,9 +9,28 @@ import { createPgliteStateStore } from "../../src/storage.ts";
 const sharedStore = createPgliteStateStore();
 let traceSeq = 0;
 
-class TraceScope extends Context.Service<TraceScope, { readonly prefix: string }>()("TraceScope") {}
+type CounterServiceInstance = ReturnType<typeof createCounterService>;
 
-const traceScopeLayer = Layer.sync(TraceScope, () => ({ prefix: `t${++traceSeq}` }));
+class TraceScope extends Context.Service<TraceScope, {
+  readonly prefix: string;
+  readonly serviceFor: (key: string) => CounterServiceInstance;
+}>()("TraceScope") {}
+
+const traceScopeLayer = Layer.sync(TraceScope, () => {
+  const prefix = `t${++traceSeq}`;
+  const services = new Map<string, CounterServiceInstance>();
+  return {
+    prefix,
+    serviceFor: (key: string) => {
+      let svc = services.get(key);
+      if (!svc) {
+        svc = createCounterService({ key: `counter:${prefix}:${key}`, store: sharedStore });
+        services.set(key, svc);
+      }
+      return svc;
+    },
+  };
+});
 
 function authForRole(by: unknown): PluginAuthContext {
   if (by === "Admin") {
@@ -26,7 +45,7 @@ function authForRole(by: unknown): PluginAuthContext {
 const receive = (key: string, input: unknown, by?: unknown) =>
   Effect.gen(function* () {
     const scope = yield* TraceScope;
-    const service = createCounterService({ key: `counter:${scope.prefix}:${key}`, store: sharedStore });
+    const service = scope.serviceFor(key);
     const context = authForRole(by);
     const kind = typeof input === "object" && input !== null ? (input as { readonly type?: unknown }).type : undefined;
     return yield* Effect.promise(async () => {
@@ -50,7 +69,7 @@ const receive = (key: string, input: unknown, by?: unknown) =>
 const observe = (key: string) =>
   Effect.gen(function* () {
     const scope = yield* TraceScope;
-    const service = createCounterService({ key: `counter:${scope.prefix}:${key}`, store: sharedStore });
+    const service = scope.serviceFor(key);
     return yield* Effect.promise(() => service.rpc.get({ session: null }));
   });
 
