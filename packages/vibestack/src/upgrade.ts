@@ -254,7 +254,7 @@ function buildNonJsAgentsMd(lang: Exclude<TargetLang, "vibelang" | "ts">): strin
     "## Definition of done",
     "",
     "`vibestack check` is green, and your summary names every rule you changed or",
-    "removed. Skills in `.agents/skills/` (`prove`, `remote`, `worktrees`) load when",
+    "removed. Skills in `.agents/skills/` (`prove`, `remote`, `branches`) load when",
     "their work comes up.",
     "",
   ].join("\n");

@@ -1,9 +1,9 @@
 ---
-name: worktrees
-description: Create, find and clean up git worktrees, branches, PRs and the leftovers agents keep. Use before starting parallel work in a worktree, when deciding whether to merge directly or open a PR, after a pull request merges, at the end of a session, and whenever stale branches or disk usage pile up.
+name: branches
+description: Create, find and clean up git branches, PRs, worktrees and the leftovers agents keep. Use before starting parallel work in a worktree, when deciding whether to merge directly or open a PR, after a pull request merges, at the end of a session, and whenever stale branches or disk usage pile up.
 ---
 
-# Worktrees
+# Branches and worktrees
 
 Every worktree of a repository is listed in `.worktrees.json` at the main
 worktree's root, ignored by git: its path, branch, base, creation time,
