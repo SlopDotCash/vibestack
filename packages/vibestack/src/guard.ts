@@ -108,19 +108,37 @@ function endOfSubstitution(s: string, i: number): number {
   return s.length;
 }
 
-/** Words that run the command after them, each with the options it may take before that command. */
-const WRAPPERS: Record<string, RegExp> = { env: /^-[iu0]|^--(?:ignore-environment|unset)/, sudo: /^-/, command: /^-/, exec: /^-/, time: /^-/, nice: /^-/, nohup: /^$/, "!": /^$/, then: /^$/, do: /^$/, else: /^$/, elif: /^$/, if: /^$/, while: /^$/, until: /^$/, "{": /^$/ };
-/** The wrappers' options that take the next word as their value. */
-const WRAPPER_VALUES = new Set(["-u", "--unset", "-n", "-g", "-C", "-p", "-h", "-U", "-a"]);
+/**
+ * Words that run the command after them: each wrapper's options that take the next word as their value, and whether it
+ * takes options at all. Keywords such as `then` take none; `--` ends any wrapper's options.
+ */
+const WRAPPERS: Record<string, { options: boolean; values: Set<string>; letters: string }> = {
+  env: { options: true, values: new Set(["--unset", "--chdir", "--split-string"]), letters: "uCS" },
+  sudo: { options: true, values: new Set(["--user", "--group", "--prompt", "--host", "--chdir", "--other-user", "--role", "--type"]), letters: "ugphCUrtD" },
+  nice: { options: true, values: new Set(["--adjustment"]), letters: "n" },
+  exec: { options: true, values: new Set(), letters: "a" },
+  ...Object.fromEntries(["command", "time", "nohup"].map((name) => [name, { options: true, values: new Set<string>(), letters: "" }])),
+  ...Object.fromEntries(["!", "then", "do", "else", "elif", "if", "while", "until", "{"].map((name) => [name, { options: false, values: new Set<string>(), letters: "" }])),
+};
 
-/** A simple command as it runs: leading assignments, wrappers such as `sudo` and `env`, and keywords such as `then` taken off, and a path verb (`/bin/rm`) by its name. */
+/** Whether a wrapper's option takes the next word as its value: a long option it names, or a cluster of short ones that ends in a letter that takes one. */
+const takesValue = (option: string, { values, letters }: { values: Set<string>; letters: string }) =>
+  values.has(option) || (/^-[A-Za-z]+$/.test(option) && letters.includes(option.at(-1)!));
+
+/** A simple command as it runs: leading assignments, wrappers such as `sudo`, `/usr/bin/env` and `time -p`, and keywords such as `then` taken off, and a path verb (`/bin/rm`) by its name. */
 export function simple(words: string[]): string[] {
   let at = 0;
   for (;;) {
     if (/^[A-Za-z_]\w*=/.test(words[at] ?? "")) { at++; continue; }
-    const wrapper = WRAPPERS[words[at] ?? ""];
+    const wrapper = Object.hasOwn(WRAPPERS, path.basename(words[at] ?? "")) ? WRAPPERS[path.basename(words[at]!)]! : undefined;
     if (!wrapper) break;
-    for (at++; at < words.length && (/^[A-Za-z_]\w*=/.test(words[at]!) || (words[at]!.startsWith("-") && wrapper.test(words[at]!))); at++) if (WRAPPER_VALUES.has(words[at]!)) at++;
+    for (at++; at < words.length; at++) {
+      const word = words[at]!;
+      if (/^[A-Za-z_]\w*=/.test(word)) continue;
+      if (!wrapper.options || !word.startsWith("-")) break;
+      if (word === "--") { at++; break; }
+      if (takesValue(word, wrapper)) at++;
+    }
   }
   const rest = words.slice(at);
   if (rest[0]?.includes("/")) rest[0] = path.basename(rest[0]);
@@ -132,11 +150,12 @@ export interface Segment { words: string[]; dir: string; writes: string[] }
 
 /**
  * The simple commands of a shell line, split only on operators outside quotes, with heredoc bodies left out, `$(…)`
- * and backticks kept inside their word, and each command's directory after the `cd`s before it.
+ * and backticks kept inside their word, and each command's directory after the `cd`s before it, a subshell's `cd` kept inside it.
  */
 export function segments(command: string, cwd: string): Segment[] {
   const out: Segment[] = [];
   let dir: string = cwd, words: string[] = [], writes: string[] = [], word = "", quoted = false, redirect = false, heredocs: string[] = [];
+  const subshells: string[] = [];
   const endWord = () => {
     if (word !== "" || quoted) {
       if (redirect) { writes.push(word); redirect = false; } else words.push(word);
@@ -145,8 +164,7 @@ export function segments(command: string, cwd: string): Segment[] {
   };
   const endSegment = () => {
     endWord();
-    if (words[0]?.startsWith("(")) words[0] = words[0].slice(1);
-    words = simple(words.filter((word, i) => i > 0 || word !== ""));
+    words = simple(words);
     if (words.length || writes.length) out.push({ words, dir, writes });
     if (words[0] === "cd") {
       const target = words[1] === undefined ? os.homedir() : words[1].replace(/^~(?=$|\/)/, os.homedir());
@@ -195,6 +213,8 @@ export function segments(command: string, cwd: string): Segment[] {
       }
       continue;
     }
+    if (c === "(" && word === "" && !quoted) { endSegment(); subshells.push(dir); continue; }
+    if (c === ")" && subshells.length) { endSegment(); dir = subshells.pop()!; continue; }
     if (c === " " || c === "\t") { endWord(); continue; }
     word += c;
   }

@@ -1256,26 +1256,36 @@ function createCodePlugin(root: string) {
   }
   /** Where an interpolated value lands as data: in quotes, after a comparison or LIKE, or in an IN (…) or VALUES (…) list. A table or column name lands elsewhere. */
   const VALUE_POSITION = /(?:['"%]|[=<>]|\bLIKE|\bIN\s*\(|\bVALUES\s*\()\s*$/i
+  /** Whether a value after a comma is data: inside parentheses that are not a list of columns (`INTO t (`, `KEY (`), where a select or order list has none. */
   const inValueList = (sql: string) => {
     if (!/,\s*$/.test(sql)) return false
     for (let i = sql.length - 1, depth = 0; i >= 0; i--) {
       if (sql[i] === ")") depth++
-      else if (sql[i] === "(" && depth-- === 0) return /(?:\bVALUES|\bIN|\)\s*,)\s*$/i.test(sql.slice(0, i))
+      else if (sql[i] === "(" && depth-- === 0) return !/(?:\b(?:INTO|TABLE|EXISTS|ON|REFERENCES)\s+[\w."`[\]]+|\b(?:KEY|UNIQUE|USING))\s*$/i.test(sql.slice(0, i))
     }
     return false
   }
-  /** A list of `?` placeholders: `ids.map(() => "?").join(", ")`, `Array(n).fill("?").join(…)` or `["?", "?"].join(…)`. */
+  /** A `?` placeholder: `"?"`, or a numbered one, `` `?${i + 1}` `` or `"?" + (i + 1)`. */
+  const question = (v: any): boolean => (v?.type === "Literal" && v.value === "?")
+    || (v?.type === "TemplateLiteral" && v.quasis[0]?.value.cooked === "?" && v.quasis.slice(1).every((quasi: any) => quasi.value.cooked === ""))
+    || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left))
+  /** A function that makes a placeholder for each item. */
+  const makesQuestion = (made: any) => /^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") && made.body !== undefined
+    && (question(made.body) || (made.body.type === "BlockStatement" && made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" && question(made.body.body[0].argument)))
+  /** A list of `?` placeholders joined: `ids.map(() => "?")`, `Array.from({ length }, () => "?")`, `Array(n).fill("?")` or `["?", "?"]`. */
   const placeholders = (n: any) => {
     if (n?.type !== "CallExpression" || n.callee?.property?.name !== "join") return false
     const list = n.callee.object
-    const question = (v: any) => v?.type === "Literal" && v.value === "?"
     if (list?.type === "ArrayExpression") return list.elements.length > 0 && list.elements.every(question)
     if (list?.type !== "CallExpression") return false
-    const [made] = list.arguments ?? []
-    if (list.callee?.property?.name === "fill") return question(made)
-    return list.callee?.property?.name === "map" && /^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") && made.body !== undefined
-      && (question(made.body) || (made.body.type === "BlockStatement" && made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" && question(made.body.body[0].argument)))
+    const [first, second] = list.arguments ?? []
+    const method = list.callee?.property?.name
+    if (method === "fill") return question(first)
+    if (method === "from" && list.callee.object?.name === "Array") return makesQuestion(second)
+    return method === "map" && makesQuestion(first)
   }
+  /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
+  const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
   const hazardsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
@@ -1295,7 +1305,9 @@ function createCodePlugin(root: string) {
           if (method === "postMessage" && named(callee.object, /^(?:parent|opener|top)$/) && text(second) === "*") {
             context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
           }
-          const handler = node.parent?.type === "ArrowFunctionExpression" && node.parent.body === node && (node.parent.parent?.type === "JSXExpressionContainer" || (node.parent.parent?.type === "CallExpression" && node.parent.parent.arguments.includes(node.parent)))
+          const caller = node.parent?.parent
+          const handler = node.parent?.type === "ArrowFunctionExpression" && node.parent.body === node && (caller?.type === "JSXExpressionContainer"
+            || (caller?.type === "CallExpression" && caller.arguments.includes(node.parent) && DISCARDS_RESULT.test((caller.callee?.type === "MemberExpression" ? caller.callee.property?.name : caller.callee?.name) ?? "")))
           const discarded = node.parent?.type === "ExpressionStatement" || handler || (node.parent?.type === "UnaryExpression" && node.parent.operator === "void")
           if (method === "open" && named(callee.object, /^window$/) && discarded && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener|noreferrer/.test(text(third)!)))) {
             context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })

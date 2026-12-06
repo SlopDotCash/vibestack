@@ -286,7 +286,7 @@ export function stackProblems(root: string): string[] {
   const workspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml")) ? fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8") : "";
   const catalog = catalogs(workspace);
   const manifests = ["package.json", ...workspaceMemberDirs(root).map((dir) => path.join(dir, "package.json"))];
-  return manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
+  return [...new Set(manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
     let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
     try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as typeof manifest; } catch { return []; }
     const dependencies = [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {})];
@@ -300,7 +300,7 @@ export function stackProblems(root: string): string[] {
       }),
       ...Object.entries(manifest.scripts ?? {}).filter(([, script]) => /\bwrangler\s+(?:deploy|publish)\b|\bterraform\s/.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
     ];
-  });
+  }))];
 }
 
 /** Whether the project builds on the whole stack: `vibelang` mode, where a `typescript` or `specs-only` project brings its own runner and tools. */
@@ -314,7 +314,7 @@ export function checkStack(root: string): DoctorCheck {
   return { name: "stack", status: omakase(root) ? "fail" : "warn", detail: problems.join("; ") };
 }
 
-async function checkPnpm(root: string, required = true): Promise<DoctorCheck> {
+export async function checkPnpm(root: string, required = true): Promise<DoctorCheck> {
   const other = otherPackageManager(root);
   if (other) return { name: "pnpm", status: omakase(root) ? "fail" : "warn", detail: other };
   const pnpm = onPath("pnpm");
