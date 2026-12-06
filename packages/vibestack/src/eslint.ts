@@ -2189,18 +2189,37 @@ const stackImport = (context: any, node: any) => {
   if (outside) context.report({ node: node.source, message: outside.message })
 }
 
-function createCodePlugin(root: string) {
+/** The options vibestackConfig gives code/comments and code/effects, which the rules hold to whatever a later config entry passes them. */
+interface CodeSettings { commented: Record<string, number>; scheduled: Record<string, number>; uiPackage: string }
+
+/** Whether two ratchet maps allow the same counts for the same files. */
+const sameCounts = (a: Record<string, number> = {}, b: Record<string, number> = {}) =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([file, count]) => Object.hasOwn(b, file) && b[file] === count)
+
+function createCodePlugin(root: string, settings: CodeSettings) {
   const canonicalRoot = canonicalPath(root)
   const specDir = (() => { try { return loadConfig(canonicalRoot).spec.dir } catch { return "spec" } })()
   const codeDirectives = directivesFor(specDir)
   const withinFunction = (node: AstNode | undefined): boolean =>
     Boolean(node) && (/Function/.test(String(node?.type ?? "")) || withinFunction(node?.parent as AstNode | undefined))
+  const documented = (context: any) => {
+    const rel = relativePosixPath(canonicalRoot, context.cwd, context.filename)
+    return Boolean(settings.uiPackage && rel?.startsWith(`${settings.uiPackage}/src/components/`) && !rel.endsWith(".meta.tsx"))
+  }
   const isDocComment = (context: any, comment: any) =>
-    Boolean(context.options[0]?.jsdoc) && comment.type === "Block" && String(comment.value).startsWith("*")
+    documented(context) && comment.type === "Block" && String(comment.value).startsWith("*")
     && !withinFunction(context.sourceCode.getNodeByRangeIndex(comment.range[0]))
   const leftSchema = { type: "object", additionalProperties: { type: "integer", minimum: 1 } }
+  const reportOptions = (context: any, node: AstNode, kind: "commented" | "scheduled") => {
+    const given = context.options[0] as { jsdoc?: boolean; left?: Record<string, number> } | undefined
+    if (!given) return
+    const jsdoc = kind === "commented" && Boolean(given.jsdoc) !== documented(context)
+    if (!jsdoc && sameCounts(given.left, settings[kind])) return
+    context.report({ node, message: `${context.id} takes its options from vibestackConfig's ${kind}${kind === "commented" ? " and uiPackage" : ""}, not from a later config entry: change them there, which only the user may do (${WRITING_REF}).` })
+  }
   const reportIfExcess = (context: any, node: AstNode, found: any[], kind: "commented" | "scheduled") => {
-    const limits = context.options[0]?.left as Record<string, number> | undefined
+    reportOptions(context, node, kind)
+    const limits = settings[kind]
     if (!limits || Object.keys(limits).length === 0) {
       for (const problem of found) context.report(problem)
       return
@@ -3413,7 +3432,7 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
   entries.push(machineRules([...TS_FILES, ...(vibeParser ? ["**/*.{vibe,vibex}"] : [])], root))
 
   if (own.length) {
-    const codePlugin = createCodePlugin(root)
+    const codePlugin = createCodePlugin(root, { commented, scheduled, uiPackage })
     const ownVibe = vibeParser ? own.map(vibePattern) : []
     if (tsPlugin?.parser && isEslintParser(tsPlugin.parser)) {
       entries.push({ files: own, ignores: ["**/*.{vibe,vibex}"], languageOptions: { parser: createGuardedParser(tsPlugin.parser) } })

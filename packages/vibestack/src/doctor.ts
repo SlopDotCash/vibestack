@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -653,17 +654,38 @@ function checkToolGuard(root: string): DoctorCheck | undefined {
 /** The packages the stack itself publishes: in its own repository they are tools with a looser lint, and elsewhere never a workspace member. */
 const STACK_PACKAGES = new Set(["vibestack", "vibestack-studio", "create-vibestack"]);
 const LINTED_SOURCE = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
+const VIBE_SOURCE = "**/*.{vibe,vibex}";
 const UNLINTED = ["**/node_modules/**", "**/dist/**", "**/gen/**", "**/generated/**", "**/test/fixture/**", "**/test/fixtures/**", "**/storybook-static/**", "**/.*/**", "**/*.d.ts"];
 /** The rules vibestackConfig sets on a project's own code, which only the user may loosen. */
 const OWN_CODE_RULES = ["code/comments", "code/effects", "code/tests", "code/secrets", "code/hazards", "code/console", "no-console"];
 const UNWEAKENED_RULE = /^(?:code|barrel|machine)\/|^no-console$/;
 
-/** The part of ESLint's API doctor reads a project's effective config through. */
-interface EslintApi {
-  isPathIgnored(file: string): Promise<boolean>;
-  calculateConfigForFile(file: string): Promise<{ rules?: Record<string, unknown> } | undefined>;
-  findConfigFile?(file?: string): Promise<string | undefined>;
+/**
+ * What the probe reports of each file: the config file that judges it, ESLint's message when it lints none of it, and the
+ * severity of each rule that only the user may loosen.
+ */
+interface LintProbe { file: string; config?: string; ignored?: string; rules?: Record<string, unknown> }
+
+/** The program doctor runs in the project's own directory to ask its ESLint about each file, as `pnpm lint` loads the config there. */
+const LINT_PROBE = `
+import fs from "node:fs";
+const { entry, files, rules: pattern } = JSON.parse(fs.readFileSync(0, "utf8"));
+const { ESLint } = await import(entry);
+const eslint = new ESLint({ cwd: process.cwd() });
+const kept = new RegExp(pattern);
+const out = [];
+for (const file of files) {
+  const config = await eslint.findConfigFile?.(file);
+  if (await eslint.isPathIgnored(file)) {
+    const [result] = await eslint.lintText("", { filePath: file, warnIgnored: true });
+    out.push({ file, config, ignored: result?.messages[0]?.message ?? "" });
+    continue;
+  }
+  const rules = (await eslint.calculateConfigForFile(file))?.rules ?? {};
+  out.push({ file, config, rules: Object.fromEntries(Object.entries(rules).filter(([name]) => kept.test(name)).map(([name, setting]) => [name, Array.isArray(setting) ? setting[0] : setting])) });
 }
+process.stdout.write(JSON.stringify(out));
+`;
 
 /** A rule's severity as ESLint reads a setting: 0 off, 1 warn, 2 error. */
 const severityOf = (setting: unknown): number => {
@@ -671,23 +693,48 @@ const severityOf = (setting: unknown): number => {
   return typeof level === "number" ? level : ({ off: 0, warn: 1, error: 2 } as Record<string, number>)[String(level)] ?? 0;
 };
 
-/** One source file of each workspace member that is the project's own code, sorted, to ask the project's ESLint config about. */
+/**
+ * The files a project holds and git does not ignore under each of some directories, as git lists them; undefined outside
+ * git, where the caller globs instead.
+ */
+function unignoredUnder(root: string, dirs: string[]): string[] | undefined {
+  try {
+    return execFileSync("git", ["-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...dirs], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 30_000, maxBuffer: 256 << 20 })
+      .split("\0").filter(Boolean);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Every source file of each workspace member that is the project's own code, sorted, to ask the project's ESLint config
+ * about: its scripts, and its VibeLang modules when the project lints them; not what git ignores, such as build output.
+ */
 function ownSourceFiles(root: string): string[] {
-  return workspaceMemberDirs(root).flatMap((dir) => {
+  const members = workspaceMemberDirs(root).filter((dir) => {
     const manifest = readOptional(path.join(root, dir, "package.json"));
     let name: unknown;
     try { name = manifest === undefined ? undefined : (JSON.parse(manifest) as { name?: unknown }).name; } catch { name = undefined; }
-    if (typeof name === "string" && STACK_PACKAGES.has(name)) return [];
+    return !(typeof name === "string" && STACK_PACKAGES.has(name));
+  });
+  if (members.length === 0) return [];
+  let vibe: boolean;
+  try { createRequire(path.join(root, "package.json")).resolve("vibelang/eslint"); vibe = true; } catch { vibe = false; }
+  const patterns = vibe ? [LINTED_SOURCE, VIBE_SOURCE] : [LINTED_SOURCE];
+  const listed = unignoredUnder(root, members);
+  return members.flatMap((dir) => {
     const at = path.join(root, dir);
-    const found = (pattern: string) => fs.globSync(pattern, { cwd: at, exclude: UNLINTED }).sort();
-    const file = found(`src/${LINTED_SOURCE}`)[0] ?? found(LINTED_SOURCE)[0];
-    return file === undefined ? [] : [path.join(at, file)];
+    const found = listed === undefined
+      ? fs.globSync(patterns, { cwd: at, exclude: UNLINTED })
+      : listed.map((file) => path.relative(dir, file)).filter((file) => !file.startsWith("..") && patterns.some((pattern) => path.matchesGlob(file, pattern)) && !UNLINTED.some((pattern) => path.matchesGlob(file, pattern)));
+    return found.sort().map((file) => path.join(at, file));
   });
 }
 
 /**
- * Whether the project's ESLint config, as ESLint itself resolves it, lints each workspace member's own code with the rules
- * vibestackConfig sets there at "error": the edit that loosens it has no previous value in the config, so only the result shows it.
+ * Whether the project's ESLint config, as ESLint itself resolves it in the project's directory, lints all of each
+ * workspace member's own code with the rules vibestackConfig sets there at "error": the edit that loosens it has no
+ * previous value in the config, so only the result shows it. Files with the same problem are named together.
  */
 export async function checkLint(root: string): Promise<DoctorCheck | undefined> {
   let entry: string;
@@ -695,33 +742,38 @@ export async function checkLint(root: string): Promise<DoctorCheck | undefined> 
   const files = ownSourceFiles(root);
   if (files.length === 0) return undefined;
   const advice = "apply vibestackConfig from vibestack/eslint to all of the project's own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at \"error\" (only the user may loosen the lint)";
-  const problems: string[] = [];
-  try {
-    const { ESLint } = await import(pathToFileURL(entry).href) as { ESLint: new (options: { cwd: string }) => EslintApi };
-    const eslint = new ESLint({ cwd: root });
-    for (const file of files) {
-      const rel = path.relative(root, file).split(path.sep).join("/");
-      const config = await eslint.findConfigFile?.(file);
-      const where = config ? path.relative(root, config).split(path.sep).join("/") : "the ESLint config";
-      if (await eslint.isPathIgnored(file)) {
-        problems.push(`${rel} is ignored by ${where}`);
-        continue;
-      }
-      const rules = (await eslint.calculateConfigForFile(file))?.rules ?? {};
-      const byState = new Map<string, string[]>();
-      for (const rule of new Set([...OWN_CODE_RULES, ...Object.keys(rules).filter((name) => UNWEAKENED_RULE.test(name))])) {
-        const severity = severityOf(rules[rule]);
-        const state = rule in rules ? ["off", "warn", ""][severity] ?? "" : "not set";
-        if (state) byState.set(state, [...byState.get(state) ?? [], rule]);
-      }
-      if (byState.size) problems.push(`${where} lints ${rel} with ${[...byState].map(([state, names]) => `${names.join(", ")} ${state}`).join(" and ")}`);
-    }
-  } catch (error) {
-    return { name: "lint", status: "fail", detail: `ESLint cannot read the project's config: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]}` };
+  const outcome = await exec(process.execPath, ["--input-type=module", "-e", LINT_PROBE], root, process.env, JSON.stringify({ entry: pathToFileURL(entry).href, files, rules: UNWEAKENED_RULE.source }));
+  let probes: LintProbe[];
+  try { probes = JSON.parse(outcome.stdout) as LintProbe[]; } catch { probes = []; }
+  if (outcome.status !== 0 || probes.length !== files.length) {
+    const lines = outcome.stderr.split("\n").map((line) => line.trim()).filter(Boolean);
+    const thrown = lines.find((line) => /^\w*Error\b.*?: /.test(line))?.replace(/^\w*Error\b.*?: /, "");
+    const reason = thrown ?? lines[0] ?? `exit ${outcome.status}`;
+    return { name: "lint", status: "fail", detail: `ESLint cannot read the project's config: ${reason}` };
   }
+  const groups = new Map<string, { say: (list: string, many: boolean) => string; files: string[] }>();
+  const add = (key: string, say: (list: string, many: boolean) => string, rel: string) => { const group = groups.get(key) ?? { say, files: [] }; group.files.push(rel); groups.set(key, group); };
+  for (const probe of probes) {
+    const rel = path.relative(root, probe.file).split(path.sep).join("/");
+    const where = probe.config ? path.relative(root, probe.config).split(path.sep).join("/") : "the ESLint config";
+    if (probe.ignored !== undefined) {
+      if (/no matching configuration/i.test(probe.ignored)) add(`none ${where}`, (list, many) => `${list} ${many ? "match" : "matches"} no entry of ${where}, so ESLint lints none of ${many ? "them" : "it"}`, rel);
+      else add(`ignored ${where}`, (list, many) => `${list} ${many ? "are" : "is"} ignored by ${where}`, rel);
+      continue;
+    }
+    const rules = probe.rules ?? {};
+    const byState = new Map<string, string[]>();
+    for (const rule of new Set([...OWN_CODE_RULES, ...Object.keys(rules).filter((name) => UNWEAKENED_RULE.test(name))])) {
+      const state = rule in rules ? ["off", "warn", ""][severityOf(rules[rule])] ?? "" : "not set";
+      if (state) byState.set(state, [...byState.get(state) ?? [], rule]);
+    }
+    const summary = [...byState].map(([state, names]) => `${names.join(", ")} ${state}`).join(" and ");
+    if (summary) add(`rules ${where} ${summary}`, (list) => `${where} lints ${list} with ${summary}`, rel);
+  }
+  const problems = [...groups.values()].map(({ say, files: named }) => say(named.length > 3 ? `${named.slice(0, 3).join(", ")} and ${named.length - 3} more files` : named.join(", "), named.length > 1));
   return problems.length
     ? { name: "lint", status: "fail", detail: `${problems.join("; ")}: ${advice}` }
-    : { name: "lint", status: "ok", detail: `code/* and no-console are errors in the code of ${files.length} workspace package${files.length === 1 ? "" : "s"}` };
+    : { name: "lint", status: "ok", detail: `code/* and no-console are errors in the ${files.length} source file${files.length === 1 ? "" : "s"} of the workspace packages` };
 }
 
 interface ActiveTargetContext {

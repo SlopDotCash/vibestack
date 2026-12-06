@@ -7022,9 +7022,9 @@ function eachCheck() {
 
   test("doctor fails when the project's ESLint config ignores its own code or does not hold it to the rules vibestackConfig sets there, and passes on the repository, the template and a new project", async () => {
     const TS_ESLINT_CONFIG_JS = 'import js from "@eslint/js";\nimport tseslint from "typescript-eslint";\nimport { vibestackConfig } from "vibestack/eslint";\n\nexport default vibestackConfig({\n  root: import.meta.dirname,\n  uiPackage: "",\n  plugins: { js, tseslint },\n});\n';
-    const linted = (config: string, installed = true) => {
+    const linted = (config: string, installed = true, files: Record<string, string> = {}) => {
       const root = scratch({ "package.json": '{"name":"linted","type":"module"}\n', "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n", "eslint.config.js": config,
-        "apps/app/package.json": '{"name":"@repo/app"}\n', "apps/app/src/main.ts": "export const answer = 42;\n", "packages/kit/package.json": '{"name":"@repo/kit"}\n', "packages/kit/src/index.ts": "export const kit = 1;\n" });
+        "apps/app/package.json": '{"name":"@repo/app"}\n', "apps/app/src/main.ts": "export const answer = 42;\n", "packages/kit/package.json": '{"name":"@repo/kit"}\n', "packages/kit/src/index.ts": "export const kit = 1;\n", ...files });
       if (installed) fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
       return root;
     };
@@ -7032,21 +7032,34 @@ function eachCheck() {
     copySources(path.join(project, "template"), created);
     fs.symlinkSync(nodeModules, path.join(created, "node_modules"), "dir");
     const options = 'uiPackage: "",\n  plugins: { js, tseslint },';
-    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened] = await Promise.all([
+    const vibeConfig = TS_ESLINT_CONFIG_JS.replace('import tseslint from "typescript-eslint";', 'import tseslint from "typescript-eslint";\nimport vibelang from "vibelang/eslint";').replace("plugins: { js, tseslint },", "plugins: { js, tseslint, vibelang },");
+    const built = linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["**/build/"],`), true, { ".gitignore": "node_modules/\nbuild/\n", "packages/e2e/package.json": '{"name":"@repo/e2e"}\n', "packages/e2e/test/flow.test.ts": "export const flow = 1;\n", "packages/e2e/build/report.js": "export const report = 1;\n" });
+    spawnSync("git", ["init", "-q"], { cwd: built });
+    const away = linted(TS_ESLINT_CONFIG_JS.replace('import { vibestackConfig } from "vibestack/eslint";', 'import { vibestackConfig } from "vibestack/eslint";\nimport { readFileSync } from "node:fs";\nJSON.parse(readFileSync("apps/app/package.json", "utf8"));'));
+    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened, partly, unconfigured, vibeOnly, buildOutput, elsewhere] = await Promise.all([
       checkLint(project), checkLint(path.join(project, "template")), checkLint(created), checkLint(linted(TS_ESLINT_CONFIG_JS)), checkLint(linted(TS_ESLINT_CONFIG_JS, false)),
       checkLint(linted('export default [{ files: ["**/*.ts"], rules: { "no-console": "error" } }];\n')),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["apps/app/src/"],`))),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  own: ["apps/**"],`))),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace("export default vibestackConfig({", "export default [...vibestackConfig({").replace("});", '}), { rules: { "code/secrets": "off", "no-console": ["warn"], "barrel/no-subpath-imports": 0 } }];'))),
       checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  extra: [{ rules: { "code/tests": "warn" } }],`))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["apps/app/src/z.ts"],`), true, { "apps/app/src/z.ts": "export const z = 1;\n", "apps/app/test/z.test.ts": "export const t = 1;\n" })),
+      checkLint(linted('export default [{ files: ["apps/**/*.ts"], rules: { "no-console": "error" } }];\n')),
+      checkLint(linted(vibeConfig.replace(options.replace("tseslint }", "tseslint, vibelang }"), `${options.replace("tseslint }", "tseslint, vibelang }")}\n  ignores: ["packages/flows/src/"],`), true, { "packages/flows/package.json": '{"name":"@repo/flows"}\n', "packages/flows/src/greeter.vibe": "" })),
+      checkLint(built),
+      checkLint(away),
     ]);
     assert.deepEqual([repository, template, fresh, skeleton].map((check) => check?.status), ["ok", "ok", "ok", "ok"], JSON.stringify([repository, template, fresh, skeleton]));
     assert.equal(uninstalled, undefined, "a project without ESLint installed is not judged");
     const advice = 'apply vibestackConfig from vibestack/eslint to all of the project\'s own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at "error" (only the user may loosen the lint)';
     assert.deepEqual([ignoring?.status, ignoring?.detail], ["fail", `apps/app/src/main.ts is ignored by eslint.config.js: ${advice}`], "an ignores entry that covers the project's own code fails, naming the file");
     assert.deepEqual([narrowed?.status, narrowed?.detail], ["fail", `eslint.config.js lints packages/kit/src/index.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console, no-console not set: ${advice}`], "an own that leaves a package out fails, naming its file and the rules it misses");
-    assert.match(overridden?.detail ?? "", /^eslint\.config\.js lints apps\/app\/src\/main\.ts with code\/secrets, barrel\/no-subpath-imports off and no-console warn; eslint\.config\.js lints packages\/kit\/src\/index\.ts with /, "a rule turned off or to a warning after vibestackConfig fails");
-    assert.deepEqual([foreign?.status, foreign?.detail.startsWith("eslint.config.js lints apps/app/src/main.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console not set; ")], ["fail", true], "a config that does not use vibestackConfig fails");
+    assert.match(overridden?.detail ?? "", /^eslint\.config\.js lints apps\/app\/src\/main\.ts, packages\/kit\/src\/index\.ts with code\/secrets, barrel\/no-subpath-imports off and no-console warn: /, "a rule turned off or to a warning after vibestackConfig fails, naming the files it fails together");
+    assert.deepEqual([foreign?.status, foreign?.detail.startsWith("eslint.config.js lints apps/app/src/main.ts, packages/kit/src/index.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console not set: ")], ["fail", true], "a config that does not use vibestackConfig fails");
+    assert.deepEqual([partly?.status, partly?.detail], ["fail", `apps/app/src/z.ts is ignored by eslint.config.js: ${advice}`], "every own file is asked about, so ignoring one of a package's files fails");
+    assert.deepEqual([unconfigured?.status, unconfigured?.detail.includes("packages/kit/src/index.ts matches no entry of eslint.config.js, so ESLint lints none of it")], ["fail", true], "a file no config entry matches is named as such, not as ignored");
+    assert.deepEqual([vibeOnly?.status, vibeOnly?.detail], ["fail", `packages/flows/src/greeter.vibe is ignored by eslint.config.js: ${advice}`], "a package whose code is VibeLang is judged by its .vibe files");
+    assert.deepEqual([buildOutput?.status, elsewhere?.status], ["ok", "ok"], "build output git ignores is not the project's own code, and a config that reads files from its own directory loads there wherever doctor runs");
     assert.deepEqual([weakened?.status, weakened?.detail.startsWith("ESLint cannot read the project's config: vibestackConfig: extra sets code/tests to \"warn\"")], ["fail", true], "a config vibestackConfig refuses fails with its message");
   });
 
@@ -9404,6 +9417,9 @@ await win.close();
     }
     const pinned = new ESLint({ cwd: presetRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: presetRoot, plugins: { js, tseslint, vibelang }, extra: [{ rules: { "code/comments": ["error", { left: { "apps/app/src/pinned.vibe": 3 } }] } }] }) as never });
     assert.deepEqual((await pinned.lintText("// a\n// b\nexport const ok = 1", { filePath: path.join(presetRoot, "apps/app/src/pinned.vibe") }))[0]!.messages.map((m) => `${m.line} ${m.ruleId}`), ["1 code/comments", "2 code/comments"], "extra cannot raise a ratchet the preset keeps");
+    const reopened = new ESLint({ cwd: presetRoot, overrideConfigFile: true, overrideConfig: [...vibestackConfig({ root: presetRoot, plugins: { js, tseslint, vibelang } }), { files: ["apps/**"], rules: { "code/comments": ["error", { jsdoc: true, left: { "apps/app/src/reopened.vibe": 9 } }], "code/effects": ["error", { left: { "apps/app/src/reopened.vibe": 2 } }] } }] as never });
+    assert.deepEqual((await reopened.lintText("/** Explains the answer. */\nexport const ok = 1", { filePath: path.join(presetRoot, "apps/app/src/reopened.vibe") }))[0]!.messages.filter((m) => m.ruleId?.startsWith("code/")).map((m) => `${m.ruleId} ${m.message.split(" ").slice(1, 4).join(" ")}`).sort(),
+      ["code/comments code comments: only", "code/comments takes its options", "code/effects takes its options"], "a config entry after vibestackConfig cannot turn on JSDoc or set the ratchets of code/comments and code/effects");
     assert.deepEqual((await found("template/apps/app/src/link.ts", [
       `const { "setTimeout": later } = globalThis;`,
       "const { [`setInterval`]: every } = window;",
