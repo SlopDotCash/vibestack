@@ -169,6 +169,35 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(markdown.filter((file) => read(file).includes("Vibe Studio")), []);
   });
 
+  test("the remote skill's tables match the remote code: a row for each key vibestack.json takes and each command it names, a message behind each failure row, and a row for each way the box stops or fails a run", async () => {
+    const [{ KEYS, LIMITS }, { stopLine }] = await Promise.all([import("../../packages/vibestack/src/remote/project.ts"), import("../../packages/vibestack/src/remote/box.ts")]);
+    const skill = read(".agents/skills/remote/SKILL.md").split("\n");
+    const rows = (header: string) => {
+      const start = skill.indexOf(header);
+      assert.ok(start >= 0, `the remote skill has a table headed ${header}`);
+      const end = skill.findIndex((line, i) => i > start && !line.startsWith("|"));
+      return skill.slice(start + 2, end).map((line) => line.split("|").slice(1, -1).map((cell) => [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1]!)));
+    };
+    const keys = rows("| Key | Default | Means |");
+    assert.deepEqual(keys.flatMap(([named]) => named!.map((key) => key.replace(/\.<script>$/, ""))).sort(), [...KEYS].sort(), "the config table has a row for each key of remote, and no other");
+    assert.deepEqual(keys.find(([named]) => named!.includes("commands.<script>"))![2]!.filter((field) => /^[a-zA-Z]+$/.test(field)).sort(), ["watch", "local", ...Object.keys(LIMITS)].sort(), "the commands.<script> row lists what one command may set");
+    const source = filesUnder(project, "packages/vibestack/src/remote").filter((file) => file.endsWith(".ts") && !file.includes("/test/")).map((file) => read(file)).join("\n");
+    const verbs = rows("| When | Run |").flatMap(([, run]) => run!.map((command) => command.split(" ")[0]!)).filter((verb) => /^[a-z]+$/.test(verb) && verb !== "vsr");
+    assert.deepEqual(verbs.filter((verb) => !source.includes(`case "${verb}":`)), [], "each command the skill says to run is one the remote CLI takes");
+    const says = rows("| `[remote]` says | Do |").flatMap(([said]) => said!);
+    const placeholder = /…|\bN(?=s?\b)|\bX\b|\bY\b|<[^>]*>/;
+    const pieces = says.flatMap((said) => said.split(placeholder).map((piece) => piece.trim()).filter((piece) => piece.length >= 8));
+    const printed = (piece: string) => [piece, piece.replace(/^\S+ /, "")].some((text) => text.length >= 8 && source.includes(text))
+      || piece.split(/:\s*/).every((part) => part.length < 8 || source.includes(part));
+    assert.deepEqual(pieces.filter((piece) => !printed(piece)), [], "each failure row quotes what the remote code prints, its first word or a prefix before a colon perhaps filled in at run time");
+    const lifetime = (kind: "service" | "result") => ({ argv: ["pnpm", kind === "service" ? "dev" : "test"], script: kind === "service" ? "dev" : "test", needs: { lifetime: { kind, orphanMs: 12 * 3_600_000, ceilingMs: 1440 * 60_000, stallMs: 45 * 60_000 } } }) as never;
+    const stops = [...(["orphaned", "unclaimed", "preparing", "ceiling", "stalled", "listening", "cancelled", "superseded"] as const).map((reason) => stopLine(reason, lifetime("result"))), stopLine("orphaned", lifetime("service"))];
+    const failures = ["box error: ", "out of memory: the kernel killed a process of ", "live sync failed: ", "submodules not updated; the next run retries: ", "could not stop "];
+    assert.deepEqual(failures.filter((failure) => !source.includes(failure)), [], "each failure listed here is one the remote code prints");
+    const leads = says.map((said) => said.split(placeholder)[0]!.trim()).filter((lead) => lead.length >= 8);
+    assert.deepEqual([...stops, ...failures].filter((line) => !leads.some((lead) => line.startsWith(lead))), [], "each way the box stops or fails a run has a failure row saying what to do");
+  });
+
   test("each example pins Effect, VibeLang, Vite and Vitest where the tools do", () => {
     const pins = (dir: string) => Object.entries({ ...manifest(dir).dependencies, ...manifest(dir).devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
     const root = Object.fromEntries(pins(""));

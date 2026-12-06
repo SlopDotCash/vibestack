@@ -232,6 +232,14 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `out of memory: … used all … a run may have on this box` | run fewer tasks or test workers at once: `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
 | `stopped: nothing written and under N s of CPU used in N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
+| `stopped: the box was still preparing after N minutes …` | setup, provision or the wait for this worktree or for memory took over 3 hours, and the command never started: rerunning repeats it, so make `remote.setup` or `provision` faster, or check with `status` what holds the box; `timeoutMinutes` counts only from the command's start |
+| `stopped: it listened on a port with no client connected and did nothing for N minutes …` | a server meant to outlive its client sets `remote.commands.<script>.watch`; otherwise the command should exit instead of serving |
+| `no client for N h; stopping it` | a watched server nobody attached to for that long: reattach sooner, or raise `remote.detachHours` |
+| `no client confirmed this run within Ns`, `stopped before anything ran: …` | this machine went away before the run started and nothing ran: run the command again |
+| `cancelled by`, `stopped: a newer start of … replaced it` | nothing to do: read the result of the run that replaced it |
+| `out of memory: the kernel killed a process of … at the run's N GB limit` | what is left of the run goes on: raise `remote.commands.<script>.memoryGb` (`stats` suggests one) |
+| `submodules not updated; the next run retries: …` | nothing unless it repeats; then `gh auth login`, or fix the submodule's URL |
+| `box error: …` (exit 1), `live sync failed: …`, `could not stop …` | report it; after `could not stop`, its processes may still hold memory on the box |
 | `the shared cache at … does not accept this machine's boxToken` | deploy the cache worker with `CACHE_BOX_TOKEN` set to that token |
 | `cannot run X in …` (exit 127 or 126) | the program is not on the box's PATH |
 | `kept your local edits to …` | yours stayed; compare with the box's copy it names |
