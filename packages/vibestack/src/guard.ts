@@ -121,9 +121,16 @@ const WRAPPERS: Record<string, { options: boolean; values: Set<string>; letters:
   ...Object.fromEntries(["!", "then", "do", "else", "elif", "if", "while", "until", "{"].map((name) => [name, { options: false, values: new Set<string>(), letters: "" }])),
 };
 
-/** Whether a wrapper's option takes the next word as its value: a long option it names, or a cluster of short ones that ends in a letter that takes one. */
-const takesValue = (option: string, { values, letters }: { values: Set<string>; letters: string }) =>
-  values.has(option) || (/^-[A-Za-z]+$/.test(option) && letters.includes(option.at(-1)!));
+/**
+ * Whether a wrapper's option takes the next word as its value, read as getopt reads it: a long option it names, or a
+ * cluster of short ones whose first letter that takes a value is its last, since one before that takes the rest of the
+ * cluster (`-uroot`).
+ */
+const takesValue = (option: string, { values, letters }: { values: Set<string>; letters: string }) => {
+  if (option.startsWith("--")) return values.has(option);
+  const first = [...option.slice(1)].findIndex((letter) => letters.includes(letter));
+  return first !== -1 && first === option.length - 2;
+};
 
 /** A simple command as it runs: leading assignments, wrappers such as `sudo`, `/usr/bin/env` and `time -p`, and keywords such as `then` taken off, and a path verb (`/bin/rm`) by its name. */
 export function simple(words: string[]): string[] {

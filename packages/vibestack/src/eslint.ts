@@ -1256,22 +1256,40 @@ function createCodePlugin(root: string) {
   }
   /** Where an interpolated value lands as data: in quotes, after a comparison or LIKE, or in an IN (…) or VALUES (…) list. A table or column name lands elsewhere. */
   const VALUE_POSITION = /(?:['"%]|[=<>]|\bLIKE|\bIN\s*\(|\bVALUES\s*\()\s*$/i
-  /** Whether a value after a comma is data: inside parentheses that are not a list of columns (`INTO t (`, `KEY (`), where a select or order list has none. */
-  const inValueList = (sql: string) => {
+  /** Words that open parentheses of names, not data: a window, a subquery, a CTE, a view, an index or a table's columns. */
+  const NAMES_BEFORE = /^(?:OVER|USING|AS|KEY|UNIQUE|TABLE|INTO|EXISTS|ON|REFERENCES|VIEW|INDEX|SELECT|FROM|JOIN|BY|WITH|SET|WHERE|AND|OR)$/i
+  /** Whether the parentheses that open after `before` hold data: VALUES (…), IN (…), another row, or a row or call in a value position. */
+  const valueParen = (before: string): boolean => {
+    if (/(?:\bVALUES|\bIN|\)\s*,)\s*$/i.test(before)) return true
+    const call = /([A-Za-z_]\w*)\s*$/.exec(before)
+    if (call && NAMES_BEFORE.test(call[1]!)) return false
+    const outer = call ? before.slice(0, call.index) : before
+    return VALUE_POSITION.test(outer) || (/\(\s*$/.test(outer) && valueParen(outer.replace(/\(\s*$/, ""))) || inValueList(outer)
+  }
+  /** Whether a value after a comma is data: inside parentheses that hold data, not a select, order or column list. */
+  const inValueList = (sql: string): boolean => {
     if (!/,\s*$/.test(sql)) return false
     for (let i = sql.length - 1, depth = 0; i >= 0; i--) {
       if (sql[i] === ")") depth++
-      else if (sql[i] === "(" && depth-- === 0) return !/(?:\b(?:INTO|TABLE|EXISTS|ON|REFERENCES)\s+[\w."`[\]]+|\b(?:KEY|UNIQUE|USING))\s*$/i.test(sql.slice(0, i))
+      else if (sql[i] === "(" && depth-- === 0) return !/^\s*SELECT\b/i.test(sql.slice(i + 1)) && valueParen(sql.slice(0, i))
     }
     return false
   }
-  /** A `?` placeholder: `"?"`, or a numbered one, `` `?${i + 1}` `` or `"?" + (i + 1)`. */
-  const question = (v: any): boolean => (v?.type === "Literal" && v.value === "?")
-    || (v?.type === "TemplateLiteral" && v.quasis[0]?.value.cooked === "?" && v.quasis.slice(1).every((quasi: any) => quasi.value.cooked === ""))
-    || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left))
-  /** A function that makes a placeholder for each item. */
-  const makesQuestion = (made: any) => /^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") && made.body !== undefined
-    && (question(made.body) || (made.body.type === "BlockStatement" && made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" && question(made.body.body[0].argument)))
+  /** Whether an expression is a number made from the item's index: `i`, `i + 1`, `offset + i`. */
+  const fromIndex = (v: any, index: string | undefined): boolean => (v?.type === "Literal" && typeof v.value === "number")
+    || (v?.type === "Identifier" && index !== undefined && v.name === index)
+    || (v?.type === "BinaryExpression" && /^[-+*]$/.test(v.operator) && fromIndex(v.left, index) && fromIndex(v.right, index))
+  /** A `?` placeholder: `"?"`, or one numbered from the item's index, `` `?${i + 1}` `` or `"?" + (i + 1)`. */
+  const question = (v: any, index?: string): boolean => (v?.type === "Literal" && v.value === "?")
+    || (v?.type === "TemplateLiteral" && v.quasis[0]?.value.cooked === "?" && v.quasis.slice(1).every((quasi: any) => quasi.value.cooked === "") && v.expressions.every((e: any) => fromIndex(e, index)))
+    || (v?.type === "BinaryExpression" && v.operator === "+" && question(v.left, index) && fromIndex(v.right, index))
+  /** A function that makes a placeholder for each item, numbered, if at all, from its second parameter, the index. */
+  const makesQuestion = (made: any) => {
+    if (!/^(?:Arrow)?Function(?:Expression)?$/.test(made?.type ?? "") || made.body === undefined) return false
+    const index = made.params?.[1]?.type === "Identifier" ? made.params[1].name : undefined
+    const body = made.body.type === "BlockStatement" ? (made.body.body.length === 1 && made.body.body[0].type === "ReturnStatement" ? made.body.body[0].argument : undefined) : made.body
+    return question(body, index)
+  }
   /** A list of `?` placeholders joined: `ids.map(() => "?")`, `Array.from({ length }, () => "?")`, `Array(n).fill("?")` or `["?", "?"]`. */
   const placeholders = (n: any) => {
     if (n?.type !== "CallExpression" || n.callee?.property?.name !== "join") return false
@@ -1286,6 +1304,9 @@ function createCodePlugin(root: string) {
   }
   /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
   const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
+  /** A promise's `then`, `catch` or `finally` whose own promise nobody keeps. */
+  const SETTLES = /^(?:then|catch|finally)$/
+  const thrownAway = (call: any) => call?.parent?.type === "ExpressionStatement" || (call?.parent?.type === "UnaryExpression" && call.parent.operator === "void")
   const hazardsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
@@ -1307,7 +1328,8 @@ function createCodePlugin(root: string) {
           }
           const caller = node.parent?.parent
           const handler = node.parent?.type === "ArrowFunctionExpression" && node.parent.body === node && (caller?.type === "JSXExpressionContainer"
-            || (caller?.type === "CallExpression" && caller.arguments.includes(node.parent) && DISCARDS_RESULT.test((caller.callee?.type === "MemberExpression" ? caller.callee.property?.name : caller.callee?.name) ?? "")))
+            || (caller?.type === "CallExpression" && caller.arguments.includes(node.parent) && (DISCARDS_RESULT.test((caller.callee?.type === "MemberExpression" ? caller.callee.property?.name : caller.callee?.name) ?? "")
+              || (caller.callee?.type === "MemberExpression" && SETTLES.test(caller.callee.property?.name ?? "") && thrownAway(caller)))))
           const discarded = node.parent?.type === "ExpressionStatement" || handler || (node.parent?.type === "UnaryExpression" && node.parent.operator === "void")
           if (method === "open" && named(callee.object, /^window$/) && discarded && !/^_(?:self|parent|top)$/.test(text(second) ?? "") && (third === undefined || (text(third) !== undefined && !/noopener|noreferrer/.test(text(third)!)))) {
             context.report({ node: callee.property, message: "window.open without \"noopener\" lets the opened page navigate this one: pass \"noopener,noreferrer\" as its third argument." })

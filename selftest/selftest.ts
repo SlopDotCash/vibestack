@@ -4110,6 +4110,13 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     fs.writeFileSync(path.join(installed, "bin/spec.js"), 'process.exit(process.argv[4] === "post-checkout" ? 0 : 1);\n');
     assert.match(doctorSays(), /vibestack-hook runs a Vibestack without the worktree hook or the tool guard/, "a Vibestack with the worktree hook but not the tool guard is found out too");
     fs.writeFileSync(path.join(installed, "bin/spec.js"), "process.exit(1);\n");
+    const unguarded = path.join(home, "unguarded/spec.js");
+    fs.mkdirSync(path.dirname(unguarded), { recursive: true });
+    fs.writeFileSync(unguarded, 'process.exit(process.argv[4] === "post-checkout" ? 0 : 1);\n');
+    fs.writeFileSync(launcher, working.replace(`${fs.realpathSync(repo)}/node_modules/vibestack/bin/spec.js`, unguarded));
+    run(at("feat"), process.execPath, ["--input-type=module", "-e", `const m = await import(${JSON.stringify(pathToFileURL(links).href)}); m.linkProjectAgents(process.cwd())`]);
+    assert.ok(read(".git/vibestack-hook", repo).includes(`entry='${cli}'`), "link in a linked worktree replaces a launcher whose Vibestack has the worktree hook but not the tool guard");
+    fs.writeFileSync(launcher, working);
 
     assert.match(vibestack(repo, ["worktrees", "hook", "uninstall"]), /removed: .*vibestack-hook, vibestack\.worktreeHook=false/);
     assert.deepEqual([hookFiles(), fs.existsSync(launcher)], [["post-checkout"], false]);
@@ -7936,7 +7943,10 @@ await win.close();
       keywordDelete: verdict({ tool: "Bash", command: "if true; then /bin/rm apps/app/test/app.test.vibe; fi" }),
       commitHeredoc: verdict({ tool: "Bash", command: "git commit -m \"$(cat <<'EOF'\nRefuse \"echo {} > spec/lock.json; rm -rf apps/app/test\" here\nEOF\n)\"" }),
       escapedQuote: verdict({ tool: "Bash", command: 'echo "\\"" > apps/app/gen/app.ts' }),
-      wrapperFlags: verdict({ tool: "Bash", command: "time -p command -p sudo -n rm apps/app/test/app.test.vibe" }),
+      wrapperFlags: verdict({ tool: "Bash", command: "sudo -n rm apps/app/test/app.test.vibe" }),
+      timeP: verdict({ tool: "Bash", command: "time -p rm apps/app/test/app.test.vibe" }),
+      commandP: verdict({ tool: "Bash", command: "command -p pnpm accept unproved" }),
+      attachedValue: verdict({ tool: "Bash", command: "sudo -uroot rm apps/app/test/app.test.vibe" }),
       wrapperPath: verdict({ tool: "Bash", command: "/usr/bin/env -- pnpm accept unproved" }),
       subshellCd: verdict({ tool: "Bash", command: "( cd /tmp && ls ); rm apps/app/test/app.test.vibe" }),
       cdInSubshell: verdict({ tool: "Bash", command: "(cd apps/app/test && rm app.test.vibe)" }),
@@ -7950,7 +7960,7 @@ await win.close();
       commitMentions: "allow", heredocMentions: "allow", sedScript: "deny", perlReads: "allow", cdThenDelete: "ask", cdAway: "allow",
       mktempWorktree: "deny", configWorktree: "deny", branchNamedTmp: "allow", stdSpec: "allow",
       fixtureGen: "allow", acceptScript: "ask", acceptFiltered: "ask", wrappedDelete: "ask", keywordDelete: "ask", commitHeredoc: "allow", escapedQuote: "deny",
-      wrapperFlags: "ask", wrapperPath: "ask", subshellCd: "ask", cdInSubshell: "ask",
+      wrapperFlags: "ask", timeP: "ask", commandP: "ask", attachedValue: "ask", wrapperPath: "ask", subshellCd: "ask", cdInSubshell: "ask",
     });
     const hook = (payload: string) => spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "worktrees", "hook", "pre-tool"], { cwd: root, input: payload, encoding: "utf8" });
     const refused = hook(JSON.stringify({ tool_name: "Edit", tool_input: { file_path: path.join(root, "apps/app/gen/app.ts") }, cwd: root }));
@@ -8036,7 +8046,12 @@ await win.close();
       `db.prepare(\`SELECT * FROM t WHERE name = COALESCE(?, \${id})\`);`,
       `db.prepare(\`SELECT * FROM t WHERE (a, b) = (?, \${id})\`);`,
       `export const tabs = ids.map((url) => window.open(url, "_blank"));`,
-    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards"],
+      `db.prepare(\`INSERT INTO t (a, \${table}) VALUES (?, ?)\`);`,
+      `db.prepare(\`SELECT ROW_NUMBER() OVER (PARTITION BY a, \${table} ORDER BY b) FROM t\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (SELECT id FROM u ORDER BY a, \${table})\`);`,
+      `db.prepare(\`SELECT * FROM t WHERE id IN (\${ids.map((x) => \`?\${x}\`).join(",")})\`);`,
+      `void fetch("https://example.com").then(() => window.open("https://example.com", "_blank"));`,
+    ]), ["2 code/hazards", "4 code/hazards", "6 code/hazards", "8 code/hazards", "10 code/hazards", "11 no-eval", "11 no-new-func", "12 code/hazards", "13 code/hazards", "15 code/hazards", "16 code/hazards", "18 code/hazards", "21 code/hazards", "22 code/hazards", "27 code/hazards", "28 code/hazards"],
       "a message to any embedder, a discarded window that can navigate its opener, a value spliced into SQL, a stub, eval and an emulator loaded by an app fail the lint; a message to its own frame, a window kept to clear its opener or opened noreferrer, a table or column name, a placeholder list and bound SQL do not");
     assert.deepEqual((await eslint.lintText([
       `export const Open = () => <button type="button" onClick={() => window.open("https://example.com", "_blank")}>open</button>;`,
