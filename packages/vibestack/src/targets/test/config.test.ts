@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import path from "node:path";
-import { loadConfig, ownerConfigFor, validateOwnerDir } from "../../config.ts";
+import { loadConfig, ownerConfigFor, validateOwnerDir, type TargetLang } from "../../config.ts";
 import { createTempTracker, writeTestFiles } from "./_helpers.ts";
 import {
   allCodeExtensions,
@@ -378,6 +378,11 @@ describe("validateOwnerDir security and overlap checks", () => {
 
 describe("target registry and detectOwnerLang", () => {
   it("registers, retrieves, and enumerates target backends and extensions", () => {
+    const prevSwift = requireTarget("swift");
+    const kotlinBackend = requireTarget("kotlin");
+    expect(prevSwift.id).toBe("swift");
+    expect(kotlinBackend.id).toBe("kotlin");
+
     const stub: TargetBackend = {
       id: "swift",
       label: "Swift",
@@ -390,19 +395,24 @@ describe("target registry and detectOwnerLang", () => {
       typecheck: () => Promise.resolve(undefined),
       fingerprint: () => Promise.resolve({ id: "swift", version: "6.0" }),
     };
-    registerTarget(stub);
-    expect(getTarget("swift")).toBe(stub);
-    expect(requireTarget("swift")).toBe(stub);
-    expect(allTargets()).toContain(stub);
-    expect(allCodeExtensions().has(".swiftinterface")).toBe(true);
-    expect(allCodeExtensions().has(".rs")).toBe(true);
-    expect(allCodeExtensions().has(".py")).toBe(true);
-    expect(allCodeExtensions().has(".sol")).toBe(true);
-    expect(allCodeExtensions().has(".kt")).toBe(true);
-    expect(allIgnoreDirs().has(".swiftpm")).toBe(true);
-    expect(allIgnoreDirs().has("target")).toBe(true);
-    expect(allIgnoreDirs().has("__pycache__")).toBe(true);
-    expect(() => requireTarget("kotlin")).toThrow(/unsupported Vibestack target language "kotlin"/);
+    try {
+      registerTarget(stub);
+      expect(getTarget("swift")).toBe(stub);
+      expect(requireTarget("swift")).toBe(stub);
+      expect(allTargets()).toContain(stub);
+      expect(allTargets()).toContain(kotlinBackend);
+      expect(allCodeExtensions().has(".swiftinterface")).toBe(true);
+      expect(allCodeExtensions().has(".rs")).toBe(true);
+      expect(allCodeExtensions().has(".py")).toBe(true);
+      expect(allCodeExtensions().has(".sol")).toBe(true);
+      expect(allCodeExtensions().has(".kt")).toBe(true);
+      expect(allIgnoreDirs().has(".swiftpm")).toBe(true);
+      expect(allIgnoreDirs().has("target")).toBe(true);
+      expect(allIgnoreDirs().has("__pycache__")).toBe(true);
+      expect(() => requireTarget("nonexistent" as TargetLang)).toThrow(/unsupported Vibestack target language "nonexistent"/);
+    } finally {
+      registerTarget(prevSwift);
+    }
   });
 
   it("detects target languages from manifest files with Anchor taking precedence over Cargo", () => {

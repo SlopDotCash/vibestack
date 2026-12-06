@@ -15,7 +15,6 @@
     "spec": "tests/bombadil.ts"
   },
   "studio": {
-    "dev": "PYTHONPATH=.:src uv run --no-sync python -m mini_llm.server --port 8000",
-    "check": "PYTHONPATH=.:src uv run --no-sync pytest"
+    "dev": "PYTHONPATH=.:src uv run --no-sync python -m mini_llm.server --port 8000"
   }
 }

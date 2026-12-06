@@ -20,7 +20,7 @@ workflows only at a repository's root, and the next steps say that repository's 
 | Flag | Description |
 | --- | --- |
 | `--target <name\|npm:<pkg>>` | Select a target skeleton, a dynamically discovered directory under `targets/<name>/`, or a declarative external kit (`npm:<pkg>`); cannot be combined with `--example` |
-| `--example <name>` | Scaffold an example instead of the starter template (`order`, `dashboard`, `fullstack`, `assistant`, `everything-dev`), with the template's `.github/workflows/check.yml` and the `.nvmrc` it reads |
+| `--example <name>` | Scaffold an example instead of the starter template (`order`, `dashboard`, `fullstack`, `assistant`, `everything-dev`, `python-llm`, `rust-game`); Node examples also include the template's `.github/workflows/check.yml` and `.nvmrc` |
 | `--mode <mode>` | Set `mode` (`vibelang`, `typescript`, or `specs-only`) in `vibestack.json`, merging into an existing `vibestack.json` (preserving `spec.owners`, `defaults`, and `stages`) when present |
 | `--no-install` | Skip `pnpm install`, `vibestack init`, and `vibestack doctor --install` (which downloads Dafny 4.11 and its Z3, Quint's evaluator and Chromium once, where they are missing); the next steps it prints list them, with a second `pnpm install` for what `vibestack init` adds to `package.json`, and, where it made the repository, a `git add --all && git commit` of the lockfile and agent files they write, which the project's `.github/workflows/check.yml` installs from |
 | `--dev` / `--no-dev` | Start `pnpm dev` (Studio and the app) when done, or do not; by default a person in a terminal is asked |
@@ -37,3 +37,9 @@ Targets are an open set. Any subdirectory under `targets/<name>/` whose name mat
 Unknown target names are refused before anything is written, listing every available bundled and built-in target.
 
 When `--vibestack-version` is omitted, directory targets and `npm:<pkg>` kits keep their own verified `vibestack` pin from root `package.json` (`dependencies.vibestack` or `devDependencies.vibestack`), or from `catalog.vibestack` in `pnpm-workspace.yaml` when root uses `"catalog:"` (preserving sibling catalog entries). Targets that pin authoring-repo-only specifiers (`file:`, `link:`, `workspace:`, or paths starting with `.` or `/`) or contain malformed JSON in `package.json` or `vibestack.json` are refused before any files are written. Default starter scaffolds and `--example <name>` always resolve to the matching GitHub Release tarball when `--vibestack-version` is omitted.
+
+### Non-Node setups and release packaging
+
+- On non-Node repositories (`--target rust`, `--target python`, `--target native-uniffi`), setup uses global `vibestack` when present and otherwise falls back cleanly to `pnpm dlx --package=<vibestack-version> vibestack` (or `npx --yes --package <vibestack-version> vibestack`).
+- Cargo prefetching discovers root `Cargo.toml`, `apps/api/Cargo.toml`, `src-tauri/Cargo.toml`, `crates/*/Cargo.toml`, and `programs/*/Cargo.toml`, skipping crates already listed in root `[workspace]` `members`.
+- Target scaffolds include canonical packaging artifacts out of the box: multi-stage `Dockerfile`s (`rust`, `python`, `everything-dev`), `pack:plugin` (`everything-dev`), `contracts/script/Deploy.s.sol` + `contracts:deploy:dry-run` (`evm`), `program:build:verifiable` (`solana`), `package:release` + `.github/workflows/release.yml` (`tauri`), `scripts/package-native.sh` + `.github/workflows/release.yml` (`native-uniffi`), and `package:mobile` (`--with capacitor`).

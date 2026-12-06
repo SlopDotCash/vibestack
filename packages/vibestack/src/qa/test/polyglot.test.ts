@@ -20,14 +20,18 @@ import {
 } from "../index.ts";
 import {
   assertPathWithinRoot,
+  buildQaPytestEnv,
   cargoRunner,
   foundryRunner,
   gradleRunner,
+  parseCargoArtifactExecutables,
   parseCargoNextestJson,
   parseCargoTestOutput,
   parseFoundryTestJson,
   parseJunitXml,
   pytestRunner,
+  readCargoManifestPackageName,
+  resolveCargoFileTarget,
   resolveSafeGradlewPath,
   selectQaRunner,
   swiftRunner,
@@ -197,6 +201,54 @@ describe("qa/runners parsers and selection", () => {
 
     fs.chmodSync(gradlewPath, 0o755);
     expect(resolveSafeGradlewPath(root, path.join(root, "android"))).toBe(fs.realpathSync(gradlewPath));
+  });
+
+  it("resolves Cargo workspace package names, targets, compiled artifacts, and pytest PYTHONPYCACHEPREFIX env", () => {
+    const root = makeProject({
+      "Cargo.toml": '[workspace]\nmembers = ["crates/my-worker", "crates/api"]\ndefault-members = ["crates/api"]\n',
+      "crates/my-worker/Cargo.toml": '[package]\nname = "my-worker"\nversion = "0.1.0"\n',
+      "crates/my-worker/tests/flow.rs": "#[test]\nfn test_flow() {}\n",
+      "crates/my-worker/src/lib.rs": "pub fn run() {}\n",
+      "crates/api/Cargo.toml": '[package]\nname = "api"\nversion = "0.1.0"\n',
+      "crates/api/tests/http.rs": "#[test]\nfn test_http() {}\n",
+    });
+
+    expect(readCargoManifestPackageName(path.join(root, "crates/my-worker/Cargo.toml"))).toBe("my-worker");
+
+    const workerTest = resolveCargoFileTarget(root, root, "", "crates/my-worker/tests/flow.rs", [], "spec");
+    expect(workerTest.packageName).toBe("my-worker");
+    expect(workerTest.targetKind).toBe("test");
+    expect(workerTest.testTargetName).toBe("flow");
+
+    const workerLib = resolveCargoFileTarget(root, root, "", "crates/my-worker/src/lib.rs", [], "spec");
+    expect(workerLib.packageName).toBe("my-worker");
+    expect(workerLib.targetKind).toBe("lib");
+
+    const artifacts = parseCargoArtifactExecutables([
+      JSON.stringify({
+        reason: "compiler-artifact",
+        target: { kind: ["test"], name: "flow", src_path: "/tmp/crates/my-worker/tests/flow.rs" },
+        profile: { test: true },
+        executable: "/tmp/target/debug/deps/flow-1234",
+      }),
+      JSON.stringify({
+        reason: "compiler-artifact",
+        target: { kind: ["lib"], name: "my_worker", src_path: "/tmp/crates/my-worker/src/lib.rs" },
+        profile: { test: false },
+        executable: null,
+      }),
+    ].join("\n"));
+    expect(artifacts).toHaveLength(1);
+    expect(artifacts[0]).toMatchObject({ executable: "/tmp/target/debug/deps/flow-1234", targetName: "flow" });
+
+    const nextestPrefixed = parseCargoNextestJson(
+      JSON.stringify({ type: "test", event: "ok", name: "my-worker::flow$test_flow", exec_time: 0.005 }),
+    );
+    expect(nextestPrefixed[0]).toMatchObject({ fullName: "test_flow", title: "test_flow", status: "passed" });
+
+    const pyEnv = buildQaPytestEnv(root);
+    expect(pyEnv.PYTHONPYCACHEPREFIX).toBe(path.join(root, ".spec-cache", "pycache"));
+    expect(pyEnv.PYTHONDONTWRITEBYTECODE).toBeUndefined();
   });
 });
 
@@ -425,6 +477,65 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     expect(payload.ok).toBe(true);
     expect(payload.ranTestFiles).toEqual(["tests/sum_test.rs"]);
     expect(payload.recorded[0]!.status).toBe("pass");
+  }, 60_000);
+
+  it.skipIf(!hasCargo)("batches multi-file cargo workspace tests with -p <crate> including crates outside default-members", async () => {
+    const root = makeProject({
+      "Cargo.toml": [
+        "[workspace]",
+        'members = ["crates/alpha", "crates/beta-worker"]',
+        'default-members = ["crates/alpha"]',
+        'resolver = "2"',
+      ].join("\n"),
+      "crates/alpha/Cargo.toml": '[package]\nname = "alpha"\nversion = "0.1.0"\nedition = "2021"\n',
+      "crates/alpha/src/lib.rs": "pub fn double(x: u64) -> u64 { x * 2 }\n",
+      "crates/alpha/tests/first.rs": [
+        `// ${cite("spec/index.md", "Story: Alpha first")}`,
+        "#[test]",
+        "fn test_first_ok() { assert_eq!(alpha::double(3), 6); }",
+      ].join("\n"),
+      "crates/alpha/tests/second.rs": [
+        `// ${cite("spec/index.md", "Story: Alpha second")}`,
+        "#[test]",
+        "fn test_second_ok() { assert_eq!(alpha::double(5), 10); }",
+      ].join("\n"),
+      "crates/beta-worker/Cargo.toml": '[package]\nname = "beta-worker"\nversion = "0.1.0"\nedition = "2021"\n',
+      "crates/beta-worker/src/lib.rs": "pub fn triple(x: u64) -> u64 { x * 3 }\n",
+      "crates/beta-worker/tests/worker_flow.rs": [
+        `// ${cite("spec/index.md", "Story: Beta worker")}`,
+        "#[test]",
+        "fn test_beta_ok() { assert_eq!(beta_worker::triple(4), 12); }",
+      ].join("\n"),
+      "spec/index.md": [
+        "# Workspace Demo",
+        "",
+        "## Story: Alpha first",
+        "First alpha story.",
+        "",
+        "## Story: Alpha second",
+        "Second alpha story.",
+        "",
+        "## Story: Beta worker",
+        "Worker story outside default-members.",
+      ].join("\n"),
+    });
+
+    let stdout = "";
+    const code = await runQaCommand(
+      ["run", "--all", "--json"],
+      root,
+      { stdout: (s) => { stdout += s; }, stderr: () => {} },
+    );
+    expect(code).toBe(0);
+    const payload = JSON.parse(stdout) as { ok: boolean; ranTestFiles: string[]; recorded: Array<{ status: string }> };
+    expect(payload.ok).toBe(true);
+    expect([...payload.ranTestFiles].sort()).toEqual([
+      "crates/alpha/tests/first.rs",
+      "crates/alpha/tests/second.rs",
+      "crates/beta-worker/tests/worker_flow.rs",
+    ]);
+    expect(payload.recorded).toHaveLength(3);
+    expect(payload.recorded.every((r) => r.status === "pass")).toBe(true);
   }, 60_000);
 
   it.skipIf(!hasForge)("executes live forge tests via runQaCommand on a standalone Solidity contract", async () => {

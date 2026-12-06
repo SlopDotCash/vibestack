@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
-import { isExcludedSpecPath, loadConfig, OWNER_MANIFEST_FILES, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
+import { cargoWorkspaceMemberDirs, isExcludedSpecPath, loadConfig, OWNER_MANIFEST_FILES, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
 import { escapeRegex, formatStamp, writeWhole } from "./run.ts";
 import { currentCheckMemo, evaluatorIdentity, invalidateCheckInputs, lasting } from "./installed.ts";
 import { heading, type Spec } from "./parse.ts";
@@ -1197,12 +1197,16 @@ export function packageFiles(root: string, keep: (file: string) => boolean,
   { dir = "", fixtures = false, enters = () => true }: { dir?: string; fixtures?: boolean; enters?: (dir: string) => boolean } = {}): string[] {
   const out: string[] = [];
   let declaredOwners: Set<string> | undefined;
+  let specDir = "spec";
   if (fs.existsSync(path.join(root, "vibestack.json")) || fs.existsSync(path.join(root, "package.json"))) {
     try {
-      const owners = Object.values(loadConfig(root).spec.owners).filter(Boolean);
+      const cfg = loadConfig(root);
+      specDir = cfg.spec.dir;
+      const owners = Object.values(cfg.spec.owners).filter(Boolean);
       if (owners.length) declaredOwners = new Set(owners);
     } catch { /* ignore invalid config during raw file walks */ }
   }
+  const cargoMembers = cargoWorkspaceMemberDirs(root);
   const walk = (current: string) => {
     for (const e of fs.readdirSync(path.join(root, current), { withFileTypes: true })) {
       const rel = current ? `${current}/${e.name}` : e.name;
@@ -1213,7 +1217,9 @@ export function packageFiles(root: string, keep: (file: string) => boolean,
       }
       if (!e.isDirectory() || UNREAD.test(e.name)) continue;
       if (rel === "gen") continue;
-      const nested = Boolean(declaredOwners?.has(rel)) || OWNER_MANIFEST_FILES.some((file) => fs.existsSync(path.join(root, rel, file)));
+      const isDeclared = Boolean(declaredOwners?.has(rel));
+      const isCargoMember = cargoMembers.has(rel) && !isDeclared && !fs.existsSync(path.join(root, rel, specDir));
+      const nested = isDeclared || (!isCargoMember && OWNER_MANIFEST_FILES.some((file) => fs.existsSync(path.join(root, rel, file))));
       const skip = nested && (e.name === "gen" || !fixtures || !/(?:^|\/)test\//.test(rel));
       if (!skip && enters(rel)) walk(rel);
     }
@@ -1460,8 +1466,8 @@ export function packageManager(root: string): { name: string; lock?: string } {
   return result;
 }
 
-/** Read `[package] name` from a Cargo.toml file, normalized to Rust's underscore crate identifier. */
-export function readCargoPackageName(cargoTomlPath: string): string | undefined {
+/** Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file. */
+export function readRawCargoPackageName(cargoTomlPath: string): string | undefined {
   if (!fs.existsSync(cargoTomlPath)) return undefined;
   try {
     const text = fs.readFileSync(cargoTomlPath, "utf8");
@@ -1475,10 +1481,15 @@ export function readCargoPackageName(cargoTomlPath: string): string | undefined 
       }
       if (!inPkg) continue;
       const match = /^name\s*=\s*["']([^"']+)["']/.exec(line);
-      if (match) return match[1]!.trim().replaceAll("-", "_");
+      if (match?.[1]?.trim()) return match[1].trim();
     }
   } catch { /* ignore unreadable Cargo.toml */ }
   return undefined;
+}
+
+/** Read `[package] name` from a Cargo.toml file, normalized to Rust's underscore crate identifier. */
+export function readCargoPackageName(cargoTomlPath: string): string | undefined {
+  return readRawCargoPackageName(cargoTomlPath)?.replaceAll("-", "_");
 }
 
 /** Scan Python `def test_*` functions with 1-based start and end line spans. */

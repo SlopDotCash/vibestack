@@ -190,13 +190,15 @@ describe("plan.ts flag resolution", () => {
     }
   }));
 
-  test("tracks explicitVibestackVersion separately and accepts --example everything-dev", () => {
-    const implicit = parseArgs(["app", "--example", "everything-dev"], CWD, VERSION);
-    expect(implicit.kind).toBe("create");
-    if (implicit.kind === "create") {
-      expect(implicit.source).toEqual({ kind: "example", name: "everything-dev" });
-      expect(implicit.explicitVibestackVersion).toBeUndefined();
-      expect(implicit.vibestackVersion).toContain(`vibestack-${VERSION}.tgz`);
+  test("tracks explicitVibestackVersion separately and accepts --example everything-dev, python-llm, and rust-game", () => {
+    for (const example of ["everything-dev", "python-llm", "rust-game"] as const) {
+      const implicit = parseArgs(["app", "--example", example], CWD, VERSION);
+      expect(implicit.kind).toBe("create");
+      if (implicit.kind === "create") {
+        expect(implicit.source).toEqual({ kind: "example", name: example });
+        expect(implicit.explicitVibestackVersion).toBeUndefined();
+        expect(implicit.vibestackVersion).toContain(`vibestack-${VERSION}.tgz`);
+      }
     }
 
     const explicit = parseArgs(["app", "--vibestack-version", "0.9.0"], CWD, VERSION);

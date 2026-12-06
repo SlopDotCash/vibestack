@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { copyDirectory } from "../src/compose.ts";
 
 const cliPath = path.resolve(import.meta.dirname, "..", "dist", "cli.js");
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -144,6 +145,21 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(pluginSrc).toContain("StandardJsonSchemas");
     expect(pluginSrc).toContain("StorageCorruptionError");
     expect(pluginSrc).toContain("NotAState");
+    expect(pluginSrc).toContain("bindEveryEndpoints");
+    expect(pluginSrc).toContain("../gen/myPlugin.kinds.ts");
+    const bosAppSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/bos.app.ts"), "utf8");
+    expect(bosAppSrc).toContain("assertEveryMounts");
+    expect(bosAppSrc).toContain("EVERY_ENDPOINTS");
+    const serverSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/src/server.ts"), "utf8");
+    expect(serverSrc).toContain("/__vibestack/app-dir");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "pack:plugin": expect.stringContaining("pack-plugin.mjs"),
+        package: "vibestack package",
+      },
+    });
+    expect(fs.existsSync(path.join(target, "scripts/pack-plugin.mjs"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "Dockerfile"))).toBe(true);
     expect(fs.existsSync(path.join(target, "plugins/my-plugin/ui/App.tsx"))).toBe(true);
     const driverSrc = fs.readFileSync(path.join(target, "plugins/my-plugin/test/drivers/myPlugin.ts"), "utf8");
     expect(driverSrc).toContain("KeyValueStore.layerMemory");
@@ -163,6 +179,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(cargoToml).toContain("[workspace.lints.rust]");
     expect(cargoToml).toContain('unsafe_code = "forbid"');
     expect(cargoToml).toContain("[workspace.lints.clippy]");
+    expect(cargoToml).toContain('[profile.dev.package."*"]');
+    expect(cargoToml).toContain("debug = 0");
     expect(cargoToml).toContain('vs_spec_gen = { path = "gen" }');
     const libRs = fs.readFileSync(path.join(target, "src/lib.rs"), "utf8");
     const mainRs = fs.readFileSync(path.join(target, "src/main.rs"), "utf8");
@@ -180,6 +198,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(driverRs).not.toContain('"ok"');
     expect(testRs).toContain('spec/counter/index.md, "Story: Count up"');
     expect(testRs).toContain("use rust_core::CounterService");
+    const rustDockerfile = fs.readFileSync(path.join(target, "Dockerfile"), "utf8");
+    expect(rustDockerfile).toContain("AS builder");
+    expect(rustDockerfile).toContain("AS runtime");
+    expect(rustDockerfile).toContain("cargo build --release --bin rust_core");
+    expect(rustDockerfile).toContain("USER app");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       defaults: { lang: "rust" },
       spec: {
@@ -216,6 +239,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const testPy = fs.readFileSync(path.join(target, "tests/test_counter.py"), "utf8");
     expect(testPy).toContain('spec/counter/index.md, "Story: Count up"');
     expect(testPy).toContain("from py_service import CounterService");
+    const pyDockerfile = fs.readFileSync(path.join(target, "Dockerfile"), "utf8");
+    expect(pyDockerfile).toContain("AS builder");
+    expect(pyDockerfile).toContain("AS runtime");
+    expect(pyDockerfile).toContain("uv sync --no-dev");
+    expect(pyDockerfile).toContain("USER app");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       defaults: { lang: "python" },
       spec: {
@@ -236,6 +264,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const rustHybrid = path.join(cwd, "rust-web");
     const rustCargo = fs.readFileSync(path.join(rustHybrid, "apps/api/Cargo.toml"), "utf8");
     expect(rustCargo).toContain('members = ["gen"]');
+    expect(rustCargo).toContain('[profile.dev.package."*"]');
+    expect(rustCargo).toContain("debug = 0");
     expect(rustCargo).toContain('apps_api_gen = { path = "gen" }');
     expect(fs.readFileSync(path.join(rustHybrid, "apps/api/src/lib.rs"), "utf8")).toContain("#![forbid(unsafe_code)]");
     expect(fs.readFileSync(path.join(rustHybrid, "apps/api/src/lib.rs"), "utf8")).toContain("apps_api_gen::counter_machine");
@@ -285,12 +315,25 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
   test("--target evm with halmos and revm modules scaffolds Foundry, src/gen/IVault.sol, JSONL v2 drivers, wagmi, Halmos, and revm crate", () => withTempDir(async (cwd) => {
     await runCli(["vault-evm", "--target", "evm", "--with", "halmos,revm", "--no-install"], cwd);
     const target = path.join(cwd, "vault-evm");
-    expect(fs.existsSync(path.join(target, "contracts/foundry.toml"))).toBe(true);
+    const foundryToml = fs.readFileSync(path.join(target, "contracts/foundry.toml"), "utf8");
+    expect(foundryToml).toContain('script = "script"');
+    expect(foundryToml).toContain("fs_permissions");
+    const deploySol = fs.readFileSync(path.join(target, "contracts/script/Deploy.s.sol"), "utf8");
+    expect(deploySol).toContain("new VaultEvm(DEFAULT_OWNER)");
     expect(fs.existsSync(path.join(target, "contracts/src/gen/IVault.sol"))).toBe(true);
     expect(fs.readFileSync(path.join(target, "contracts/src/VaultEvm.sol"), "utf8")).toContain('import {IVault} from "./gen/IVault.sol";');
     const evmDriver = fs.readFileSync(path.join(target, "contracts/test/drivers/vault.driver.ts"), "utf8");
     expect(evmDriver).not.toContain("ok: true");
     expect(evmDriver).toContain('outcome: "accepted"');
+    expect(evmDriver).toContain("deployContract");
+    expect(evmDriver).toContain("stateSnapshot");
+    expect(evmDriver).toContain("ANVIL_RPC_URL");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "contracts:build": "forge build --root contracts",
+        "contracts:deploy:dry-run": "forge script script/Deploy.s.sol --root contracts --offline",
+      },
+    });
     expect(fs.existsSync(path.join(target, "contracts/test/VaultEvm.halmos.t.sol"))).toBe(true);
     expect(fs.existsSync(path.join(target, "crates/driver-revm/Cargo.toml"))).toBe(true);
     const revmDriver = fs.readFileSync(path.join(target, "crates/driver-revm/src/main.rs"), "utf8");
@@ -319,11 +362,26 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const idl = fs.readFileSync(path.join(target, "programs/vault_sol/idl.json"), "utf8");
     expect(idl).toContain("DepositRefused");
     expect(idl).toContain("WithdrawRefused");
-    expect(fs.readFileSync(path.join(target, "programs/vault_sol/src/lib.rs"), "utf8")).toContain("#![forbid(unsafe_code)]");
-    expect(fs.existsSync(path.join(target, "programs/vault_sol/tests/mollusk.rs"))).toBe(true);
+    const solCargo = fs.readFileSync(path.join(target, "Cargo.toml"), "utf8");
+    expect(solCargo).toContain('members = ["programs/vault_sol/gen", "programs/vault_sol"]');
+    expect(fs.readFileSync(path.join(target, "programs/vault_sol/Cargo.toml"), "utf8")).toContain('programs_vault_sol_gen = { path = "gen" }');
+    const solLibRs = fs.readFileSync(path.join(target, "programs/vault_sol/src/lib.rs"), "utf8");
+    expect(solLibRs).toContain("#![forbid(unsafe_code)]");
+    expect(solLibRs).toContain("impl SpecProgram for Vault");
+    expect(solLibRs).toContain("programs_vault_sol_gen::vault_spec");
+    const molluskRs = fs.readFileSync(path.join(target, "programs/vault_sol/tests/mollusk.rs"), "utf8");
+    expect(molluskRs).toContain("ReferenceSpecProgram");
     const solDriver = fs.readFileSync(path.join(target, "programs/vault_sol/test/drivers/vault.driver.ts"), "utf8");
     expect(solDriver).not.toContain("ok: true");
     expect(solDriver).toContain('outcome: "accepted"');
+    expect(solDriver).toContain("addProgramFromFile");
+    expect(solDriver).toContain("SOLANA_PROGRAM_SO");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "program:build": "cargo build-sbf --manifest-path programs/vault_sol/Cargo.toml",
+        "program:build:verifiable": "anchor build --verifiable",
+      },
+    });
     expect(fs.existsSync(path.join(target, "trident-tests/Cargo.toml"))).toBe(true);
     expect(fs.readFileSync(path.join(target, "apps/web/package.json"), "utf8")).toContain("@solana/kit");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
@@ -346,6 +404,22 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(capConfig).toContain("VIBESTACK_CAP_DEV_URL");
     expect(capConfig).toContain('process.env.NODE_ENV === "production"');
     expect(fs.readFileSync(path.join(target, "apps/app/package.json"), "utf8")).toContain("@capacitor/core");
+    expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({
+      scripts: {
+        "cap:sync": expect.stringContaining("cap sync"),
+        "cap:release": "node scripts/capacitor-release.mjs",
+        "package:mobile": "node scripts/capacitor-release.mjs",
+      },
+    });
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "package:mobile": expect.stringContaining("package:mobile"),
+      },
+    });
+    const capReleaseScript = fs.readFileSync(path.join(target, "apps/app/scripts/capacitor-release.mjs"), "utf8");
+    expect(capReleaseScript).toContain('NODE_ENV: "production"');
+    expect(capReleaseScript).toContain("VIBESTACK_CAP_DEV_URL");
+    expect(capReleaseScript).toContain('"cap", "sync"');
     expect(fs.readFileSync(path.join(target, ".gitignore"), "utf8")).toContain(".vibestack-cap-dev.json");
     expect(fs.readFileSync(path.join(target, "spec/nativeBridge.md"), "utf8")).toContain("./kinds/nativeBridge");
     expect(fs.existsSync(path.join(target, "alchemy.run.ts"))).toBe(false);
@@ -353,21 +427,145 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(target, "packages/ui"))).toBe(false);
   }));
 
-  test("--target tauri and --target native-uniffi scaffold desktop and mobile native workspaces", () => withTempDir(async (cwd) => {
+  test("--target tauri and --target native-uniffi scaffold desktop and mobile native workspaces with forbid(unsafe_code), gen/ crates, strict lints, and JSONL v2 drivers", () => withTempDir(async (cwd) => {
     await runCli(["desk-app", "--target", "tauri", "--no-install"], cwd);
     const tauri = path.join(cwd, "desk-app");
-    expect(fs.existsSync(path.join(tauri, "crates/core/Cargo.toml"))).toBe(true);
-    expect(fs.existsSync(path.join(tauri, "src-tauri/tauri.conf.json"))).toBe(true);
+    const tauriRootCargo = fs.readFileSync(path.join(tauri, "Cargo.toml"), "utf8");
+    expect(tauriRootCargo).toContain('members = ["crates/core/gen", "crates/core", "src-tauri"]');
+    expect(tauriRootCargo).toContain("[workspace.lints.rust]");
+    expect(tauriRootCargo).toContain('unsafe_code = "forbid"');
+    expect(tauriRootCargo).toContain("[workspace.lints.clippy]");
+    expect(tauriRootCargo).toContain('[profile.dev.package."*"]');
+    expect(tauriRootCargo).toContain("debug = 0");
+    const tauriCoreCargo = fs.readFileSync(path.join(tauri, "crates/core/Cargo.toml"), "utf8");
+    expect(tauriCoreCargo).toContain('crates_core_gen = { path = "gen" }');
+    expect(tauriCoreCargo).toContain("workspace = true");
+    const tauriCoreLib = fs.readFileSync(path.join(tauri, "crates/core/src/lib.rs"), "utf8");
+    const tauriDriver = fs.readFileSync(path.join(tauri, "crates/core/src/bin/driver.rs"), "utf8");
+    const tauriLib = fs.readFileSync(path.join(tauri, "src-tauri/src/lib.rs"), "utf8");
+    const tauriMain = fs.readFileSync(path.join(tauri, "src-tauri/src/main.rs"), "utf8");
+    for (const src of [tauriCoreLib, tauriDriver, tauriLib, tauriMain]) {
+      expect(src).toContain("#![forbid(unsafe_code)]");
+      expect(src).not.toContain(".unwrap()");
+      expect(src).not.toContain(".expect(");
+    }
+    expect(tauriCoreLib).toContain("crates_core_gen::counter_machine");
+    expect(tauriCoreLib).not.toMatch(/pub struct Counter\s*\{/);
+    expect(tauriDriver).toContain("crates_core_gen::_conformance");
+    expect(tauriDriver).toContain("run_jsonl_v2");
+    expect(fs.existsSync(path.join(tauri, "crates/core/tests/counter.rs"))).toBe(true);
+    expect(readJson(path.join(tauri, "src-tauri/tauri.conf.json"))).toMatchObject({
+      bundle: { active: true, targets: "all" },
+    });
+    expect(readJson(path.join(tauri, "package.json"))).toMatchObject({
+      scripts: {
+        "tauri:build": "cargo tauri build",
+        "package:release": "cargo tauri build",
+      },
+    });
+    expect(fs.readFileSync(path.join(tauri, ".github/workflows/release.yml"), "utf8")).toContain("pnpm package:release");
     expect(fs.existsSync(path.join(tauri, "src-tauri/capabilities/default.json"))).toBe(true);
     expect(fs.existsSync(path.join(tauri, "apps/web/package.json"))).toBe(true);
+    expect(readJson(path.join(tauri, "vibestack.json"))).toMatchObject({
+      spec: {
+        owners: {
+          counter: {
+            dir: "crates/core",
+            lang: "rust",
+            drivers: { counter: "cargo run --quiet -p desk_app_core --bin driver" },
+          },
+        },
+      },
+    });
 
     await runCli(["mobile-core", "--target", "native-uniffi", "--no-install"], cwd);
     const native = path.join(cwd, "mobile-core");
     expect(fs.globSync("**/package.json", { cwd: native })).toEqual([]);
+    const nativeRootCargo = fs.readFileSync(path.join(native, "Cargo.toml"), "utf8");
+    expect(nativeRootCargo).toContain('members = ["crates/core/gen", "crates/core"]');
+    expect(nativeRootCargo).toContain("[workspace.lints.rust]");
+    expect(nativeRootCargo).toContain('unsafe_code = "forbid"');
+    expect(nativeRootCargo).toContain("[workspace.lints.clippy]");
+    expect(nativeRootCargo).toContain('[profile.dev.package."*"]');
+    expect(nativeRootCargo).toContain("debug = 0");
+    const nativeCoreCargo = fs.readFileSync(path.join(native, "crates/core/Cargo.toml"), "utf8");
+    expect(nativeCoreCargo).toContain('crates_core_gen = { path = "gen" }');
+    expect(nativeCoreCargo).toContain("workspace = true");
+    const nativeCoreLib = fs.readFileSync(path.join(native, "crates/core/src/lib.rs"), "utf8");
+    const nativeDriver = fs.readFileSync(path.join(native, "crates/core/src/bin/driver.rs"), "utf8");
+    const nativeBindgen = fs.readFileSync(path.join(native, "crates/core/src/bin/uniffi-bindgen.rs"), "utf8");
+    for (const src of [nativeCoreLib, nativeDriver, nativeBindgen]) {
+      expect(src).toContain("#![forbid(unsafe_code)]");
+      expect(src).not.toContain(".unwrap()");
+      expect(src).not.toContain(".expect(");
+    }
+    expect(nativeCoreLib).toContain("crates_core_gen::counter_machine");
+    expect(nativeCoreLib).not.toMatch(/pub struct Counter\s*\{/);
+    expect(nativeDriver).toContain("crates_core_gen::_conformance");
+    expect(nativeDriver).toContain("run_jsonl_v2");
+    expect(fs.existsSync(path.join(native, "crates/core/tests/counter.rs"))).toBe(true);
     expect(fs.existsSync(path.join(native, "uniffi.toml"))).toBe(true);
-    expect(fs.existsSync(path.join(native, "crates/core/src/bin/uniffi-bindgen.rs"))).toBe(true);
     expect(fs.existsSync(path.join(native, "ios/Package.swift"))).toBe(true);
     expect(fs.existsSync(path.join(native, "android/settings.gradle.kts"))).toBe(true);
+    const nativePkgScript = fs.readFileSync(path.join(native, "scripts/package-native.sh"), "utf8");
+    expect(nativePkgScript).toContain("xcodebuild -create-xcframework");
+    expect(nativePkgScript).toContain("cargo ndk");
+    expect(nativePkgScript).toContain("assembleRelease");
+    if (process.platform !== "win32") {
+      await new Promise<void>((resolve, reject) => {
+        execFile("bash", ["-n", path.join(native, "scripts/package-native.sh")], (err) => (err ? reject(err) : resolve()));
+      });
+    }
+    expect(fs.readFileSync(path.join(native, ".github/workflows/release.yml"), "utf8")).toContain("scripts/package-native.sh");
+    expect(readJson(path.join(native, "vibestack.json"))).toMatchObject({
+      spec: {
+        owners: {
+          counter: {
+            dir: "crates/core",
+            lang: "rust",
+            faces: { uniffi: true },
+            drivers: { counter: "cargo run --quiet -p mobile_core_core --bin driver" },
+          },
+        },
+      },
+    });
+  }));
+
+  test("--example python-llm and --example rust-game scaffold non-Node examples without Node workflow files or build/cache dirs", () => withTempDir(async (cwd) => {
+    await runCli(["py-llm-demo", "--example", "python-llm", "--no-install"], cwd);
+    const pyDir = path.join(cwd, "py-llm-demo");
+    expect(fs.existsSync(path.join(pyDir, "pyproject.toml"))).toBe(true);
+    expect(fs.existsSync(path.join(pyDir, "vibestack.json"))).toBe(true);
+    expect(fs.existsSync(path.join(pyDir, "spec/index.md"))).toBe(true);
+    expect(fs.existsSync(path.join(pyDir, "package.json"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, ".github/workflows/check.yml"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, ".nvmrc"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, ".venv"))).toBe(false);
+    expect(fs.existsSync(path.join(pyDir, "__pycache__"))).toBe(false);
+
+    await runCli(["rust-game-demo", "--example", "rust-game", "--no-install"], cwd);
+    const rustDir = path.join(cwd, "rust-game-demo");
+    expect(fs.existsSync(path.join(rustDir, "Cargo.toml"))).toBe(true);
+    expect(fs.existsSync(path.join(rustDir, "vibestack.json"))).toBe(true);
+    expect(fs.existsSync(path.join(rustDir, "spec/index.md"))).toBe(true);
+    expect(fs.existsSync(path.join(rustDir, "package.json"))).toBe(false);
+    expect(fs.existsSync(path.join(rustDir, ".github/workflows/check.yml"))).toBe(false);
+    expect(fs.existsSync(path.join(rustDir, ".nvmrc"))).toBe(false);
+    expect(fs.existsSync(path.join(rustDir, "target"))).toBe(false);
+
+    const src = path.join(cwd, "copy-src");
+    const dst = path.join(cwd, "copy-dst");
+    fs.mkdirSync(src, { recursive: true });
+    fs.writeFileSync(path.join(src, "vibestack.json"), "{}\n");
+    for (const excluded of ["target", ".venv", ".hypothesis", ".pytest_cache", ".ruff_cache", "__pycache__"]) {
+      fs.mkdirSync(path.join(src, excluded), { recursive: true });
+      fs.writeFileSync(path.join(src, excluded, "artifact"), "skip\n");
+    }
+    await copyDirectory(src, dst, { skipLockfile: true });
+    expect(fs.existsSync(path.join(dst, "vibestack.json"))).toBe(true);
+    for (const excluded of ["target", ".venv", ".hypothesis", ".pytest_cache", ".ruff_cache", "__pycache__"]) {
+      expect(fs.existsSync(path.join(dst, excluded))).toBe(false);
+    }
   }));
 
   test("every polyglot target emits a valid, cached .github/workflows/check.yml with concurrency and toolchain caches", () => withTempDir(async (cwd) => {

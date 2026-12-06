@@ -164,8 +164,8 @@ pub fn render_frame(frame: &mut Frame<'_>, state: &GameState, log: &[String]) {
             state.player_pos.x, state.player_pos.y, state.score_submitted
         )),
     ];
-    let stats_widget = Paragraph::new(stats_lines)
-        .block(Block::default().title(" Status ").borders(Borders::ALL));
+    let stats_widget =
+        Paragraph::new(stats_lines).block(Block::default().title(" Status ").borders(Borders::ALL));
     frame.render_widget(stats_widget, right_chunks[1]);
 
     let log_items: Vec<ListItem<'_>> = log
@@ -174,8 +174,8 @@ pub fn render_frame(frame: &mut Frame<'_>, state: &GameState, log: &[String]) {
         .take(6)
         .map(|entry| ListItem::new(Line::from(entry.as_str())))
         .collect();
-    let log_widget = List::new(log_items)
-        .block(Block::default().title(" Combat Log ").borders(Borders::ALL));
+    let log_widget =
+        List::new(log_items).block(Block::default().title(" Combat Log ").borders(Borders::ALL));
     frame.render_widget(log_widget, right_chunks[2]);
 
     let controls = Paragraph::new(

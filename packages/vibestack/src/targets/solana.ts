@@ -2,26 +2,36 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { entry, recall, store } from "../cache.ts";
-import { SENDER } from "../gen/classify.ts";
-import type { Json } from "../gen/types.ts";
+import { cacheDirectory } from "../config.ts";
+import { emitSolanaOwner, type SolanaSpecMeta } from "../gen/solana.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
+import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import { fileDigestIfExists } from "../util.ts";
+import { digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
+import {
+  ensureClippyConfDir,
+  isWorkspaceManifest,
+  resolveUserCargoFmtArgs,
+  runKaniOrVerusVerify,
+  runStrictCargoClippy,
+  workspaceHasDoctests,
+} from "./rust.ts";
 import {
   collectOwnerFiles,
   computeOwnerFastStamps,
   computeOwnerFingerprint,
   findBinaryIn,
-  finishVerifyOutcome,
+  isFormatSkipped,
   probeToolVersion,
+  resolveCargoWorkspaceRoot,
   runCargoCommand,
+  runGroupedReplayBatch,
   runVerifyTool,
 } from "./shared.ts";
 import {
   BYTES_ALIASES,
   checkCodamaArrayNode,
   checkScalarCodamaParity,
-  collectQuintErrorVariants,
   computeIdlHash,
   indexDefinedTypes,
   normalizeName,
@@ -35,10 +45,7 @@ import {
   type CodamaTypeNode,
 } from "./solana-idl.ts";
 import type {
-  EmitContext,
-  EmitResult,
-  EmittedFile,
-  ModuleIR,
+  ReplayRequest,
   StageOutcome,
   TargetBackend,
   TargetFingerprint,
@@ -47,29 +54,13 @@ import type {
   VerifyRequest,
 } from "./types.ts";
 
+export { emitSolanaOwner };
+
 const SOLANA_EXTENSIONS = [".rs"] as const;
 const SOLANA_MANIFESTS = ["Anchor.toml", "Cargo.toml", "codama.json"] as const;
 const SOLANA_LOCKFILES = ["Cargo.lock"] as const;
 const SOLANA_IGNORE_DIRS = ["target", ".anchor", "test-ledger"] as const;
 const SKIP_DIRS = new Set(["target", ".anchor", "test-ledger", ".git", "node_modules", ".spec-cache", ".turbo"]);
-
-export interface SolanaSpecMeta {
-  readonly module: string;
-  readonly source: string;
-  readonly instructions: readonly {
-    readonly name: string;
-    readonly normalizedName: string;
-    readonly hasSigner: boolean;
-    readonly guard?: string;
-    readonly params: readonly { readonly name: string; readonly kind: string }[];
-  }[];
-  readonly accounts: readonly {
-    readonly name: string;
-    readonly fields: readonly { readonly name: string; readonly kind: string }[];
-  }[];
-  readonly errors: readonly string[];
-  readonly invariants: readonly { readonly name: string; readonly citation: string }[];
-}
 
 function cargoExtraDirs(): string[] {
   return [
@@ -80,103 +71,6 @@ function cargoExtraDirs(): string[] {
 
 function findBinary(name: string): string | undefined {
   return findBinaryIn(name, cargoExtraDirs());
-}
-
-function describeQuintMetaType(ir: ModuleIR, t: Json): string {
-  if (!t || typeof t !== "object") return "unknown";
-  if (t.kind === "const") {
-    const def = ir.typedefs.find((d) => d.name === t.name || d.base === t.name);
-    const base = def?.base ?? String(t.name).split("::").pop() ?? String(t.name);
-    return base;
-  }
-  const nk = ir.types.numericKind(t);
-  if (nk) return nk;
-  const resolved = ir.types.resolve(t);
-  if (resolved.kind === "list") return `List[${describeQuintMetaType(ir, resolved.elem)}]`;
-  if (resolved.kind === "set") return `Set[${describeQuintMetaType(ir, resolved.elem)}]`;
-  if (resolved.kind === "fun") return `Map[${describeQuintMetaType(ir, resolved.arg)}, ${describeQuintMetaType(ir, resolved.res)}]`;
-  return String(resolved.kind ?? "unknown");
-}
-
-export function buildSolanaSpecMeta(ir: ModuleIR): SolanaSpecMeta {
-  const instructions = ir.roles.transitions.map((t) => ({
-    name: t.name,
-    normalizedName: normalizeName(t.name),
-    hasSigner: t.params.some((p) => p.name === SENDER),
-    ...(t.guard ? { guard: t.guard } : {}),
-    params: t.params
-      .filter((p) => p.name !== SENDER)
-      .map((p) => ({ name: p.name, kind: describeQuintMetaType(ir, p.type) })),
-  }));
-
-  const accounts: { name: string; fields: { name: string; kind: string }[] }[] = [];
-  if (ir.roles.stateType) {
-    const stateDecl = ir.roles.stateType.kind === "const"
-      ? ir.types.typedef(ir.roles.stateType.name)
-      : ir.types.named(ir.roles.stateType, "rec");
-    const resolvedState = stateDecl ? ir.types.resolve(stateDecl.type) : ir.types.resolve(ir.roles.stateType);
-    if (resolvedState.kind === "rec") {
-      for (const f of ir.types.fields(resolvedState)) {
-        const fRes = ir.types.resolve(f.fieldType);
-        if (fRes.kind === "fun") {
-          const valDecl = fRes.res.kind === "const"
-            ? ir.types.typedef(fRes.res.name)
-            : ir.types.named(fRes.res, "rec");
-          const valRes = valDecl ? ir.types.resolve(valDecl.type) : ir.types.resolve(fRes.res);
-          if (valRes.kind === "rec") {
-            accounts.push({
-              name: valDecl?.base ?? valDecl?.name ?? f.fieldName,
-              fields: ir.types.fields(valRes).map((af) => ({ name: af.fieldName, kind: describeQuintMetaType(ir, af.fieldType) })),
-            });
-          }
-        }
-      }
-      if (!accounts.length) {
-        accounts.push({
-          name: ir.name,
-          fields: ir.types.fields(resolvedState).map((sf) => ({ name: sf.fieldName, kind: describeQuintMetaType(ir, sf.fieldType) })),
-        });
-      }
-    }
-  }
-
-  const errors: string[] = [
-    ...ir.roles.transitions.flatMap((t) => (t.guard ? [t.guard] : [])),
-    ...collectQuintErrorVariants(ir).map((e) => e.variant),
-  ];
-
-  const invariants = ir.roles.always.map((rule) => {
-    const orig = ir.origin(rule);
-    return {
-      name: rule,
-      citation: orig ? `${ir.source}, "${orig.rule}"` : `${ir.source}, "${rule}"`,
-    };
-  });
-
-  return {
-    module: ir.name,
-    source: ir.source,
-    instructions,
-    accounts,
-    errors: [...new Set(errors)],
-    invariants,
-  };
-}
-
-export function emitSolanaOwner(ctx: EmitContext): EmitResult {
-  const files: EmittedFile[] = [];
-  const specs = new Map(ctx.specs.map((s) => [s.name, s]));
-  for (const name of ctx.needed) {
-    const spec = specs.get(name);
-    const model = ctx.models.get(name);
-    if (!spec || !model || model.kind || name === "num") continue;
-    const meta = buildSolanaSpecMeta(model.ir);
-    files.push({
-      path: `${name}_spec_meta.json`,
-      content: `${JSON.stringify(meta, null, 2)}\n`,
-    });
-  }
-  return { files };
 }
 
 const isSolanaFile = (name: string): boolean =>
@@ -406,7 +300,7 @@ function solanaFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: 
     root,
     [...collectSolanaFiles(ownerDir), ...discoverIdlFiles(ownerDir)],
     clock,
-    ["rustc", "cargo", "cargo-build-sbf", "anchor", "cargo-kani"].map((name) => ({ name, path: findBinary(name) })),
+    ["rustc", "cargo", "cargo-build-sbf", "anchor", "cargo-kani", "cargo-audit", "cargo-deny"].map((name) => ({ name, path: findBinary(name) })),
   );
 }
 
@@ -420,18 +314,22 @@ function toolVersion(name: string, args: string[], cwd: string): Promise<string 
 
 async function fingerprintSolidityOrSolanaToolVersions(ownerDir: string): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
-  const [rustcVer, cargoVer, anchorVer, sbfVer, kaniVer] = await Promise.all([
+  const [rustcVer, cargoVer, anchorVer, sbfVer, kaniVer, auditVer, denyVer] = await Promise.all([
     toolVersion("rustc", ["--version"], cwd),
     toolVersion("cargo", ["--version"], cwd),
     toolVersion("anchor", ["--version"], cwd),
     toolVersion("cargo-build-sbf", ["--version"], cwd),
     findBinary("cargo-kani") ? toolVersion("cargo", ["kani", "--version"], cwd) : Promise.resolve(undefined),
+    findBinary("cargo-audit") ? toolVersion("cargo", ["audit", "--version"], cwd) : Promise.resolve(undefined),
+    findBinary("cargo-deny") ? toolVersion("cargo", ["deny", "--version"], cwd) : Promise.resolve(undefined),
   ]);
   const extra: Record<string, string> = {};
   if (cargoVer) extra.cargo = cargoVer;
   if (anchorVer) extra.anchor = anchorVer;
   if (sbfVer) extra.sbf = sbfVer;
   if (kaniVer) extra.kani = kaniVer;
+  if (auditVer) extra.audit = auditVer;
+  if (denyVer) extra.deny = denyVer;
   for (const manifest of ["Anchor.toml", "Cargo.toml", "Cargo.lock", "codama.json"]) {
     const full = path.join(ownerDir, manifest);
     if (fs.existsSync(full)) extra[manifest] = fileDigestIfExists(full);
@@ -441,14 +339,6 @@ async function fingerprintSolidityOrSolanaToolVersions(ownerDir: string): Promis
     version: rustcVer ?? anchorVer ?? "unknown",
     extra,
   };
-}
-
-function runCargo(
-  args: string[],
-  cwd: string,
-  cancellation?: AbortSignal,
-): Promise<{ ok: boolean; output: string }> {
-  return runCargoCommand(args, cwd, undefined, cancellation);
 }
 
 function runCodamaTypecheckParity(ownerDir: string): StageOutcome | undefined {
@@ -503,10 +393,16 @@ async function typecheckSolanaOwner(req: TypecheckRequest): Promise<StageOutcome
   const hasManifest = SOLANA_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)));
   if (!hasManifest) return undefined;
 
+  const skipFormat = isFormatSkipped(req.owner.stages);
   const fp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
   const inputs = solanaInputFingerprint(req.ownerDir, "types", "normal");
   const kept = inputs
-    ? await entry(req.root, "types", req.dirPrefix, { format: "solana-types-v2", fp: JSON.stringify(fp), inputs })
+    ? await entry(req.root, "types", req.dirPrefix, {
+      format: "solana-types-v3",
+      fp: JSON.stringify(fp),
+      inputs,
+      skipFormat: String(skipFormat),
+    })
     : undefined;
   if (kept && recall<boolean>(req.memory, kept)) {
     return {
@@ -517,24 +413,43 @@ async function typecheckSolanaOwner(req: TypecheckRequest): Promise<StageOutcome
     };
   }
 
-  const policyFailure = await policyLintStageFailure(req.ownerDir, "solana");
-  if (policyFailure) return policyFailure;
-
-  const parityFailure = runCodamaTypecheckParity(req.ownerDir);
-  if (parityFailure) return parityFailure;
-
   const cargoToml = path.join(req.ownerDir, "Cargo.toml");
-  if (fs.existsSync(cargoToml)) {
-    const clippy = await runCargo(["clippy", "--workspace", "--", "-D", "warnings"], req.ownerDir, req.memory.actionSignal);
-    if (!clippy.ok) {
-      return {
-        ok: false,
-        summary: "Solana program failed cargo clippy",
-        detail: clippy.output,
-        cacheable: false,
-      };
-    }
+  const hasCargo = fs.existsSync(cargoToml);
+  const targetFlags = hasCargo
+    ? (isWorkspaceManifest(cargoToml) ? ["--workspace"] : ["--manifest-path", cargoToml])
+    : [];
+  const fmtArgs = !skipFormat && hasCargo && findBinary("rustfmt")
+    ? resolveUserCargoFmtArgs(req.ownerDir, cargoToml)
+    : undefined;
+  const clippyConfDir = hasCargo ? ensureClippyConfDir(req.root, req.ownerDir) : undefined;
+
+  const [policyFailure, parityFailure, fmtRes, clippyFailure] = await Promise.all([
+    policyLintStageFailure(req.ownerDir, "solana"),
+    Promise.resolve(runCodamaTypecheckParity(req.ownerDir)),
+    fmtArgs ? runCargoCommand(fmtArgs, req.ownerDir, undefined, req.memory.actionSignal) : Promise.resolve(undefined),
+    hasCargo
+      ? runStrictCargoClippy({
+        targetFlags,
+        ownerDir: req.ownerDir,
+        clippyConfDir,
+        subject: "Solana program",
+        testSubject: "Solana tests",
+        signal: req.memory.actionSignal,
+      })
+      : Promise.resolve(undefined),
+  ]);
+
+  if (policyFailure) return policyFailure;
+  if (parityFailure) return parityFailure;
+  if (fmtRes && !fmtRes.ok) {
+    return {
+      ok: false,
+      summary: "Solana program failed cargo fmt --check",
+      detail: fmtRes.output,
+      cacheable: false,
+    };
   }
+  if (clippyFailure) return clippyFailure;
 
   if (kept) store(req.memory, kept, true);
   return {
@@ -545,27 +460,371 @@ async function typecheckSolanaOwner(req: TypecheckRequest): Promise<StageOutcome
   };
 }
 
+function isSolanaGenInWorkspace(ownerDir: string, cargoToml: string): boolean {
+  if (!fs.existsSync(cargoToml) || !isWorkspaceManifest(cargoToml)) return false;
+  try {
+    const content = fs.readFileSync(cargoToml, "utf8");
+    const membersBlock = /\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(content)?.[1] ?? "";
+    const genAbs = path.resolve(ownerDir, "gen");
+    for (const match of membersBlock.matchAll(/["']([^"']+)["']/g)) {
+      const pattern = match[1]!;
+      if (!pattern.includes("*") && path.resolve(ownerDir, pattern) === genAbs) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function buildSolanaReplayCargoArgs(ownerDir: string): string[] | undefined {
+  const genManifest = path.join(ownerDir, "gen", "Cargo.toml");
+  if (!fs.existsSync(genManifest)) return undefined;
+  const ownerManifest = path.join(ownerDir, "Cargo.toml");
+  if (isSolanaGenInWorkspace(ownerDir, ownerManifest)) {
+    const pkg = readRawCargoPackageName(genManifest);
+    if (pkg) return ["test", "-p", pkg, "--test", "solana_replay", "--", "--nocapture"];
+  }
+  return ["test", "--manifest-path", genManifest, "--test", "solana_replay", "--", "--nocapture"];
+}
+
+interface SolanaReplayPrep {
+  readonly payload: string;
+  readonly cacheEntry: Awaited<ReturnType<typeof entry>> | undefined;
+  readonly passMessage: string;
+}
+
+function encodeTraceJsonl(moduleName: string, traces: ReplayRequest["traces"]): string {
+  return `${traces.map((trace) => JSON.stringify({ module: moduleName, trace }, (_k, v) => (typeof v === "bigint" ? v.toString() : v))).join("\n")}\n`;
+}
+
+async function prepareSolanaReplay(req: ReplayRequest): Promise<{ readonly immediate: StageOutcome } | SolanaReplayPrep> {
+  const genManifest = path.join(req.ownerDir, "gen", "Cargo.toml");
+  if (!fs.existsSync(genManifest)) {
+    return { immediate: { ok: false, summary: `missing generated Solana crate at ${genManifest}`, cacheable: false } };
+  }
+  const payload = encodeTraceJsonl(req.spec.name, req.traces);
+  const genDir = path.join(req.ownerDir, "gen");
+  const genFiles = collectOwnerFiles(genDir, SKIP_DIRS, (n) => n.endsWith(".rs") || n === "Cargo.toml");
+  const genFp = computeOwnerFingerprint(genDir, genFiles, "solana-replay-v1", "tests", "normal");
+  const toolFp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
+  const relOwner = path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/");
+  const cacheEntry = genFp
+    ? await entry(req.root, "action", `solana-replay:${relOwner}:${req.spec.name}`, {
+      format: "solana-replay-v1",
+      fp: JSON.stringify(toolFp),
+      inputs: genFp,
+      traceHash: digest(payload),
+      wire: String(Boolean(req.wireRoundtrip)),
+    }, false)
+    : undefined;
+  const passMessage = `generated Solana core agrees with Quint on ${req.traces.length} traces${req.wireRoundtrip ? " (with JSON wire roundtrip)" : ""}`;
+  if (cacheEntry && recall<boolean>(req.memory, cacheEntry)) {
+    return { immediate: { ok: true, summary: `${passMessage} (cached)`, cacheable: true } };
+  }
+  return { payload, cacheEntry, passMessage };
+}
+
+async function executeSolanaReplayGroup(
+  items: readonly ({ readonly req: ReplayRequest; readonly resolve: (outcome: StageOutcome) => void } & SolanaReplayPrep)[],
+): Promise<void> {
+  if (!items.length) return;
+  const lead = items[0]!.req;
+  const cargoArgs = buildSolanaReplayCargoArgs(lead.ownerDir);
+  if (!cargoArgs) {
+    for (const item of items) {
+      item.resolve({ ok: false, summary: "missing generated Solana crate", cacheable: false });
+    }
+    return;
+  }
+
+  const runBatch = async (subset: typeof items, suffix: string) => {
+    const file = path.join(cacheDirectory(lead.root), `replay-solana-${suffix}.jsonl`);
+    writeWhole(file, subset.map((i) => i.payload).join(""));
+    return runCargoCommand(
+      cargoArgs,
+      lead.ownerDir,
+      {
+        VIBESTACK_REPLAY_TRACES: file,
+        ...(lead.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
+      },
+      lead.memory.actionSignal,
+    );
+  };
+
+  const tag = items.length === 1
+    ? lead.spec.name
+    : `grp-${digest(items.map((i) => i.req.spec.name).join(",")).slice(0, 10)}`;
+  const combined = await runBatch(items, tag);
+  if (combined.ok) {
+    for (const item of items) {
+      if (item.cacheEntry) store(item.req.memory, item.cacheEntry, true);
+      item.resolve({ ok: true, summary: item.passMessage, cacheable: true });
+    }
+    return;
+  }
+
+  if (items.length === 1) {
+    items[0]!.resolve({
+      ok: false,
+      summary: `generated Solana core disagreed with Quint on ${lead.spec.name}`,
+      detail: combined.output,
+      cacheable: false,
+    });
+    return;
+  }
+
+  for (const item of items) {
+    const single = await runBatch([item], item.req.spec.name);
+    if (single.ok) {
+      if (item.cacheEntry) store(item.req.memory, item.cacheEntry, true);
+      item.resolve({ ok: true, summary: item.passMessage, cacheable: true });
+    } else {
+      item.resolve({
+        ok: false,
+        summary: `generated Solana core disagreed with Quint on ${item.req.spec.name}`,
+        detail: single.output,
+        cacheable: false,
+      });
+    }
+  }
+}
+
+export async function replaySolanaBatch(reqs: readonly ReplayRequest[]): Promise<StageOutcome[]> {
+  return runGroupedReplayBatch(reqs, prepareSolanaReplay, executeSolanaReplayGroup);
+}
+
+async function replaySolanaOwner(req: ReplayRequest): Promise<StageOutcome> {
+  const [outcome] = await replaySolanaBatch([req]);
+  return outcome ?? { ok: false, summary: `Solana replay produced no outcome for ${req.spec.name}`, cacheable: false };
+}
+
 async function testSolanaOwner(req: TestRequest): Promise<StageOutcome | undefined> {
   const cargoToml = path.join(req.ownerDir, "Cargo.toml");
-  if (!fs.existsSync(cargoToml)) return undefined;
+  const genManifest = path.join(req.ownerDir, "gen", "Cargo.toml");
+  const hasOwner = fs.existsSync(cargoToml);
+  const proptestEnabled = req.owner.faces.proptest !== false;
+  const hasGenProps = proptestEnabled && fs.existsSync(genManifest) && fs.existsSync(path.join(req.ownerDir, "gen", "tests", "solana_properties.rs"));
+  if (!hasOwner && !hasGenProps) return undefined;
 
-  const fp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
-  const inputs = solanaInputFingerprint(req.ownerDir, "tests", req.mode);
-  const kept = !req.fresh && inputs
-    ? await entry(req.root, "tests", req.dirPrefix, { format: "solana-tests-v1", fp: JSON.stringify(fp), inputs, mode: req.mode })
+  const toolFp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
+  const inputHash = solanaInputFingerprint(req.ownerDir, "tests", req.mode);
+  const cacheRec = !req.fresh && inputHash
+    ? await entry(req.root, "tests", req.dirPrefix, {
+      format: "solana-tests-v3",
+      fp: JSON.stringify(toolFp),
+      inputs: inputHash,
+      mode: req.mode,
+      proptest: String(proptestEnabled),
+    })
     : undefined;
-  if (kept && recall<boolean>(req.memory, kept)) {
+  if (cacheRec && recall<boolean>(req.memory, cacheRec)) {
     return { ok: true, summary: "Solana Mollusk/unit tests pass (cached)", detail: "", cacheable: true };
   }
 
-  const r = await runCargo(["test", "--manifest-path", cargoToml], req.ownerDir, req.memory.actionSignal);
-  if (r.ok && kept) store(req.memory, kept, true);
+  const useNextest = Boolean(findBinary("cargo-nextest"));
+  const runner = useNextest ? ["nextest", "run"] : ["test"];
+  const wsMode = hasOwner && isWorkspaceManifest(cargoToml);
+  const suites: { readonly args: string[]; readonly failMsg: string }[] = [];
+
+  if (hasOwner) {
+    const ownerArgs = wsMode ? [...runner, "--workspace"] : [...runner, "--manifest-path", cargoToml];
+    if (!useNextest && !workspaceHasDoctests(req.ownerDir)) ownerArgs.push("--all-targets");
+    suites.push({ args: ownerArgs, failMsg: "Solana Mollusk/unit tests failed" });
+  }
+  if (hasGenProps && !(wsMode && isSolanaGenInWorkspace(req.ownerDir, cargoToml))) {
+    suites.push({
+      args: [...runner, "--manifest-path", genManifest, "--test", "solana_properties"],
+      failMsg: "Solana generated property tests failed",
+    });
+  }
+
+  for (const suite of suites) {
+    const res = await runCargoCommand(suite.args, req.ownerDir, undefined, req.memory.actionSignal);
+    if (!res.ok) return { ok: false, summary: suite.failMsg, detail: res.output, cacheable: false };
+  }
+
+  if (cacheRec) store(req.memory, cacheRec, true);
   return {
-    ok: r.ok,
-    summary: r.ok ? "Solana Mollusk/unit tests pass" : "Solana Mollusk/unit tests failed",
-    detail: r.ok ? "" : r.output,
-    cacheable: r.ok,
+    ok: true,
+    summary: `Solana Mollusk/unit tests pass${useNextest ? " (nextest)" : ""}`,
+    detail: "",
+    cacheable: true,
   };
+}
+
+function findAnchorRoot(ownerDir: string): string | undefined {
+  if (fs.existsSync(path.join(ownerDir, "Anchor.toml"))) return ownerDir;
+  const wsRoot = resolveCargoWorkspaceRoot(ownerDir);
+  if (fs.existsSync(path.join(wsRoot, "Anchor.toml"))) return wsRoot;
+  return undefined;
+}
+
+function cargoUsesAnchorLang(ownerDir: string): boolean {
+  const cargoToml = path.join(ownerDir, "Cargo.toml");
+  if (!fs.existsSync(cargoToml)) return false;
+  try {
+    return /\banchor-lang\b/.test(fs.readFileSync(cargoToml, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+export async function checkAnchorIdlDrift(
+  ownerDir: string,
+  root: string,
+  signal?: AbortSignal,
+): Promise<StageOutcome | undefined> {
+  const anchorRoot = findAnchorRoot(ownerDir);
+  if (!anchorRoot || !cargoUsesAnchorLang(ownerDir)) return undefined;
+  const anchorExe = findBinary("anchor");
+  if (!anchorExe) return undefined;
+  const committedFiles = discoverIdlFiles(ownerDir);
+  if (!committedFiles.length) return undefined;
+
+  const outDir = cacheDirectory(root);
+  fs.mkdirSync(outDir, { recursive: true });
+  const builtPath = path.join(outDir, `anchor-idl-${digest(ownerDir).slice(0, 8)}.json`);
+  if (fs.existsSync(builtPath)) fs.rmSync(builtPath, { force: true });
+
+  const r = await exec(anchorExe, ["idl", "build", "--out", builtPath], anchorRoot, process.env, undefined, signal);
+  if (r.status !== 0 || r.stopped || !fs.existsSync(builtPath)) {
+    const out = `${r.stdout}\n${r.stderr}`.trim();
+    return {
+      ok: false,
+      summary: "Anchor IDL build failed during drift check",
+      detail: r.stopped ? `${r.stopped}\n${out}`.trim() : out,
+      cacheable: false,
+    };
+  }
+
+  let builtHash: string;
+  try {
+    builtHash = computeIdlHash(JSON.parse(fs.readFileSync(builtPath, "utf8")) as unknown);
+  } catch (error) {
+    return {
+      ok: false,
+      summary: "Anchor IDL build produced invalid JSON",
+      detail: error instanceof Error ? error.message : String(error),
+      cacheable: false,
+    };
+  }
+
+  for (const idlFile of committedFiles) {
+    try {
+      const committedHash = computeIdlHash(JSON.parse(fs.readFileSync(idlFile, "utf8")) as unknown);
+      if (committedHash === builtHash) {
+        return { ok: true, summary: "Anchor IDL matches committed IDL", detail: "", cacheable: true };
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return {
+    ok: false,
+    summary: "Anchor IDL drift detected: committed IDL does not match `anchor idl build`",
+    detail: `Rebuild and commit the updated IDL with \`anchor idl build --out ${path.relative(anchorRoot, committedFiles[0]!)}\`.`,
+    cacheable: false,
+  };
+}
+
+export function parseCargoAuditJson(stdout: string): { readonly ok: boolean; readonly advisories: readonly string[] } {
+  const start = stdout.indexOf("{");
+  if (start < 0) return { ok: true, advisories: [] };
+  try {
+    const parsed = JSON.parse(stdout.slice(start)) as {
+      vulnerabilities?: {
+        list?: { advisory?: { id?: string; title?: string }; package?: { name?: string; version?: string } }[];
+      };
+    };
+    const list = Array.isArray(parsed.vulnerabilities?.list) ? parsed.vulnerabilities.list : [];
+    const advisories = list.map((v) => {
+      const id = v.advisory?.id ?? "RUSTSEC";
+      const title = v.advisory?.title ?? "vulnerability";
+      const pkg = v.package?.name ? ` (${v.package.name}@${v.package.version ?? "?"})` : "";
+      return `[${id}]${pkg} ${title}`;
+    });
+    return { ok: advisories.length === 0, advisories };
+  } catch {
+    return { ok: true, advisories: [] };
+  }
+}
+
+function findCargoLockfile(ownerDir: string): string | undefined {
+  const local = path.join(ownerDir, "Cargo.lock");
+  if (fs.existsSync(local)) return local;
+  const ws = path.join(resolveCargoWorkspaceRoot(ownerDir), "Cargo.lock");
+  if (fs.existsSync(ws)) return ws;
+  return undefined;
+}
+
+export async function runCargoSecurityAudit(req: VerifyRequest, explicit: boolean): Promise<StageOutcome | undefined> {
+  const lockfile = findCargoLockfile(req.ownerDir);
+  if (!lockfile) {
+    if (!explicit) return undefined;
+    return { ok: true, summary: "Cargo security audit skipped (no Cargo.lock found)", detail: "", cacheable: false };
+  }
+
+  const hasDenyCfg = fs.existsSync(path.join(req.ownerDir, "deny.toml"))
+    || fs.existsSync(path.join(resolveCargoWorkspaceRoot(req.ownerDir), "deny.toml"));
+  const denyExe = hasDenyCfg ? findBinary("cargo-deny") : undefined;
+  const auditExe = findBinary("cargo-audit");
+
+  if (!denyExe && !auditExe) {
+    if (!explicit) return undefined;
+    const strict = Boolean(process.env.CI);
+    return {
+      ok: !strict,
+      summary: strict
+        ? "cargo-audit is not installed (required when verify is \"audit\" in CI)"
+        : "Cargo security audit skipped (cargo-audit / cargo-deny not installed)",
+      detail: "Install with `cargo install cargo-audit` or `cargo install cargo-deny`.",
+      cacheable: false,
+    };
+  }
+
+  const summaries: string[] = [];
+  if (denyExe) {
+    const r = await runCargoCommand(["deny", "check", "advisories"], req.ownerDir, undefined, req.memory.actionSignal);
+    if (!r.ok) {
+      return { ok: false, summary: "cargo-deny advisory check failed", detail: r.output, cacheable: false };
+    }
+    summaries.push("cargo-deny passed");
+  }
+
+  if (auditExe) {
+    const offlineArgs = ["audit", "-f", lockfile, "--json", "--no-fetch"];
+    const baseArgs = process.env.VIBESTACK_OFFLINE === "1" ? offlineArgs : ["audit", "-f", lockfile, "--json"];
+    let r = await exec(auditExe, baseArgs, req.ownerDir, process.env, undefined, req.memory.actionSignal);
+    const firstOut = `${r.stdout}\n${r.stderr}`;
+    if (r.status !== 0 && !r.stdout.includes('"vulnerabilities"') && !baseArgs.includes("--no-fetch") && /network|fetch|git|connect|resolve/i.test(firstOut)) {
+      r = await exec(auditExe, offlineArgs, req.ownerDir, process.env, undefined, req.memory.actionSignal);
+    }
+    const parsed = parseCargoAuditJson(r.stdout);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        summary: `cargo-audit found ${parsed.advisories.length} advisory(ies)`,
+        detail: parsed.advisories.join("\n"),
+        cacheable: false,
+      };
+    }
+    if (r.stopped || (r.status !== 0 && !r.stdout.includes('"vulnerabilities"'))) {
+      const out = `${r.stdout}\n${r.stderr}`.trim();
+      if (!explicit && /advisory database|couldn't fetch|not found/i.test(out)) {
+        return undefined;
+      }
+      return {
+        ok: false,
+        summary: "cargo-audit failed",
+        detail: r.stopped ? `${r.stopped}\n${out}`.trim() : out,
+        cacheable: false,
+      };
+    }
+    summaries.push("cargo-audit passed (0 advisories)");
+  }
+
+  return { ok: true, summary: summaries.join("; "), detail: "", cacheable: true };
 }
 
 async function verifySolanaOwner(req: VerifyRequest): Promise<StageOutcome | undefined> {
@@ -589,37 +848,43 @@ async function verifySolanaOwner(req: VerifyRequest): Promise<StageOutcome | und
     }
   }
 
+  const isNightly = (req as VerifyRequest & { readonly mode?: TestProfile }).mode === "nightly"
+    || process.env.VIBESTACK_NIGHTLY === "1";
   const mode = req.owner.stages.verify;
+  const auditMode = req.owner.stages.audit;
   const fp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
-  const inputs = solanaInputFingerprint(req.ownerDir, "types", "normal");
+  const inputs = solanaInputFingerprint(req.ownerDir, "types", isNightly ? "nightly" : "normal");
 
-  if (mode === "kani") {
-    if (!findBinary("cargo-kani")) {
-      const strict = Boolean(process.env.CI);
-      return {
-        ok: !strict,
-        summary: strict
-          ? "cargo-kani is not installed"
-          : "Kani skipped (not installed; install with `cargo install --locked kani-verifier && cargo kani setup`)",
-        detail: "Install Kani with `cargo install --locked kani-verifier && cargo kani setup`.",
-        cacheable: false,
-      };
-    }
-    const kept = inputs
-      ? await entry(req.root, "action", `solana-verify-kani:${req.dirPrefix}`, { format: "solana-verify-kani-v1", fp: JSON.stringify(fp), inputs }, false)
+  if (idlFiles.length && findAnchorRoot(req.ownerDir) && cargoUsesAnchorLang(req.ownerDir) && findBinary("anchor")) {
+    const idlKept = inputs
+      ? await entry(req.root, "action", `solana-verify-anchor-idl:${req.dirPrefix}`, {
+        format: "solana-verify-anchor-idl-v1",
+        fp: JSON.stringify(fp),
+        inputs,
+      }, false)
       : undefined;
-    if (kept && recall<boolean>(req.memory, kept)) {
-      return { ok: true, summary: "Kani proofs verified (cached)", detail: "", cacheable: true };
+    if (!idlKept || !recall<boolean>(req.memory, idlKept)) {
+      const drift = await checkAnchorIdlDrift(req.ownerDir, req.root, req.memory.actionSignal);
+      if (drift && !drift.ok) return drift;
+      if (drift?.ok && idlKept) store(req.memory, idlKept, true);
     }
-    const r = await runCargo(["kani", "--workspace"], req.ownerDir, req.memory.actionSignal);
-    return finishVerifyOutcome(r.ok, r.output, "Kani proofs verified", "Kani verification failed", () => {
-      if (kept) store(req.memory, kept, true);
-    });
+  }
+
+  if (mode === "audit") {
+    if (auditMode === "skip") return undefined;
+    return runCargoSecurityAudit(req, true);
+  }
+
+  if (mode === "kani" || mode === "verus") {
+    const kept = inputs
+      ? await entry(req.root, "action", `solana-verify-${mode}:${req.dirPrefix}`, { format: `solana-verify-${mode}-v1`, fp: JSON.stringify(fp), inputs }, false)
+      : undefined;
+    return runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: true, kaniArgs: ["kani", "--workspace"] });
   }
 
   const hasTrident = fs.existsSync(path.join(req.ownerDir, "Trident.toml"))
     || fs.existsSync(path.join(req.ownerDir, "trident-tests"));
-  if (hasTrident && process.env.VIBESTACK_NIGHTLY === "1") {
+  if (hasTrident && isNightly) {
     const tridentExe = findBinary("trident");
     if (!tridentExe) {
       return {
@@ -646,6 +911,10 @@ async function verifySolanaOwner(req: VerifyRequest): Promise<StageOutcome | und
     );
   }
 
+  if (auditMode !== "skip" && auditMode !== undefined) {
+    return runCargoSecurityAudit(req, false);
+  }
+
   return undefined;
 }
 
@@ -658,6 +927,7 @@ export const solanaTarget: TargetBackend = {
   lockFiles: SOLANA_LOCKFILES,
   ignoreDirs: SOLANA_IGNORE_DIRS,
   emitOwner: emitSolanaOwner,
+  replay: replaySolanaOwner,
   typecheck: typecheckSolanaOwner,
   runTests: testSolanaOwner,
   verify: verifySolanaOwner,

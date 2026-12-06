@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
+import ipaddress
 import json
 from pathlib import Path
 import socket
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
@@ -22,6 +23,7 @@ from gen._machine import Sender
 from .actors_auth import authenticate_role
 from .service import NanoLoomService
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
@@ -293,6 +295,18 @@ def create_app(
             raise HTTPException(status_code=409, detail=res.error or "refused")
         return {"state": await svc.chat_state_wire(), "out": res.out}
 
+    @app.get("/__vibestack/app-dir")
+    async def get_app_dir(request: Request) -> dict[str, str]:
+        if request.headers.get("origin") is not None:
+            raise HTTPException(status_code=404, detail="Not found")
+        sec_fetch = request.headers.get("sec-fetch-site")
+        if sec_fetch is not None and sec_fetch != "none":
+            raise HTTPException(status_code=404, detail="Not found")
+        client_host = request.client.host if request.client else ""
+        if not (client_host in ("127.0.0.1", "::1", "localhost") or client_host.startswith("127.")):
+            raise HTTPException(status_code=404, detail="Not found")
+        return {"root": str(PROJECT_ROOT), "name": "mini-llm", "lang": "python"}
+
     @app.get("/", response_class=HTMLResponse)
     async def serve_index() -> HTMLResponse:
         return HTMLResponse((WEB_DIR / "index.html").read_text(encoding="utf-8"))
@@ -319,7 +333,8 @@ def main(argv: list[str] | None = None) -> None:
     sock.bind((args.host, args.port))
     sock.listen(64)
     bound_host, bound_port = sock.getsockname()[:2]
-    url = f"http://{bound_host}:{bound_port}"
+    announce_host = "127.0.0.1" if ipaddress.ip_address(bound_host).is_unspecified else bound_host
+    url = f"http://{announce_host}:{bound_port}"
 
     app = create_app(announce_url=url)
     config = uvicorn.Config(app, host=bound_host, port=bound_port, log_level="warning")

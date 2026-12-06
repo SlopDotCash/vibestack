@@ -1,12 +1,14 @@
 import { detectOwnerLang, type TargetLang } from "../config.ts";
+import { kotlinTarget } from "./kotlin.ts";
 import { pythonTarget } from "./python.ts";
 import { rustTarget } from "./rust.ts";
 import { solanaTarget } from "./solana.ts";
 import { solidityTarget } from "./solidity.ts";
+import { swiftTarget } from "./swift.ts";
 import { tsTarget, vibelangTarget } from "./ts.ts";
 import type { TargetBackend } from "./types.ts";
 
-export { detectOwnerLang, pythonTarget, rustTarget, solanaTarget, solidityTarget, tsTarget, vibelangTarget };
+export { detectOwnerLang, kotlinTarget, pythonTarget, rustTarget, solanaTarget, solidityTarget, swiftTarget, tsTarget, vibelangTarget };
 export type * from "./types.ts";
 
 const registry = new Map<TargetLang, TargetBackend>([
@@ -16,6 +18,8 @@ const registry = new Map<TargetLang, TargetBackend>([
   [pythonTarget.id, pythonTarget],
   [solidityTarget.id, solidityTarget],
   [solanaTarget.id, solanaTarget],
+  [swiftTarget.id, swiftTarget],
+  [kotlinTarget.id, kotlinTarget],
 ]);
 
 const BASE_CODE_EXTENSIONS = [

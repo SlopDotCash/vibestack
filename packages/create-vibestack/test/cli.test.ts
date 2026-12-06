@@ -305,4 +305,62 @@ registerHooks({ load(url, context, next) {
     await expect(runNode(["--import", failingFetch, path.join(published, "dist", "cli.js"), "failed-example", "--example", "order", "--no-install"], cwd)).rejects.toThrow("Failed to download example");
     expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
   }));
+
+  test.skipIf(process.platform === "win32")("discovers standalone Cargo manifests and falls back to pnpm dlx / npx when vibestack is absent on non-Node repos", () => withTempDir(async (cwd) => {
+    const calls = path.join(cwd, "tool-calls.log");
+    const binDir = path.join(cwd, "stub-bin");
+    fs.mkdirSync(binDir, { recursive: true });
+    for (const tool of ["pnpm", "cargo", "forge"]) {
+      fs.writeFileSync(
+        path.join(binDir, tool),
+        `#!/bin/sh\necho "${tool} $*" >> ${shellQuote(calls)}\n`,
+        { mode: 0o755 },
+      );
+    }
+    const baseBins = ["/usr/bin", "/bin", path.dirname(process.execPath)].join(path.delimiter);
+    const stubPath = `${binDir}${path.delimiter}${baseBins}`;
+
+    const rustOut = await runNode(
+      [cliPath, "rust-fallback", "--target", "rust", "--vibestack-version", "0.3.4", "--no-dev"],
+      cwd,
+      { PATH: stubPath },
+    );
+    const rustCalls = fs.readFileSync(calls, "utf8").trim().split("\n");
+    expect(rustCalls).toContain("pnpm dlx --package=0.3.4 vibestack init --yes");
+    expect(rustCalls).toContain("pnpm dlx --package=0.3.4 vibestack doctor --install");
+    expect(rustCalls.some((line) => line.startsWith("cargo fetch --manifest-path ") && line.endsWith("/rust-fallback/Cargo.toml"))).toBe(true);
+    expect(rustOut).toContain("pnpm dlx --package=0.3.4 vibestack check");
+
+    fs.writeFileSync(calls, "");
+    await runNode(
+      [cliPath, "evm-revm-app", "--target", "evm", "--with", "revm", "--no-dev"],
+      cwd,
+      { PATH: stubPath },
+    );
+    const evmCalls = fs.readFileSync(calls, "utf8").trim().split("\n");
+    expect(evmCalls.some((line) => line.startsWith("cargo fetch --manifest-path ") && line.endsWith("/evm-revm-app/crates/driver-revm/Cargo.toml"))).toBe(true);
+
+    const npxBinDir = path.join(cwd, "npx-only-bin");
+    fs.mkdirSync(npxBinDir, { recursive: true });
+    const npxCallsFile = path.join(cwd, "npx-calls.log");
+    for (const tool of ["npx", "cargo"]) {
+      fs.writeFileSync(
+        path.join(npxBinDir, tool),
+        `#!/bin/sh\necho "${tool} $*" >> ${shellQuote(npxCallsFile)}\n`,
+        { mode: 0o755 },
+      );
+    }
+    const npxOut = await runNode(
+      [cliPath, "uniffi-npx", "--target", "native-uniffi", "--vibestack-version", "0.3.4", "--no-dev"],
+      cwd,
+      { PATH: `${npxBinDir}${path.delimiter}${baseBins}` },
+    );
+    const npxCalls = fs.readFileSync(npxCallsFile, "utf8").trim().split("\n");
+    expect(npxCalls).toContain("npx --yes --package 0.3.4 vibestack init --yes");
+    expect(npxCalls).toContain("npx --yes --package 0.3.4 vibestack doctor --install");
+    const cargoFetches = npxCalls.filter((line) => line.startsWith("cargo fetch --manifest-path "));
+    expect(cargoFetches).toHaveLength(1);
+    expect(cargoFetches[0]).toMatch(/\/uniffi-npx\/Cargo\.toml$/);
+    expect(npxOut).toContain("npx --yes --package 0.3.4 vibestack check");
+  }));
 });

@@ -12,7 +12,10 @@ use vaultbound::server::serve;
 use vaultbound::tui::run_tui;
 
 #[derive(Debug, Parser)]
-#[command(name = "vaultbound", about = "Vaultbound — Formally Verified 7x7 Dungeon Roguelike")]
+#[command(
+    name = "vaultbound",
+    about = "Vaultbound — Formally Verified 7x7 Dungeon Roguelike"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -24,7 +27,10 @@ enum Command {
     Play,
     /// Serve the Axum REST + WebSocket API and embedded HTML5 Canvas web viewer.
     Serve {
-        /// TCP port on 127.0.0.1 (use 0 for an ephemeral free port).
+        /// Bind host address.
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        /// TCP port (use 0 for an ephemeral free port).
         #[arg(long, default_value_t = 5173)]
         port: u16,
     },
@@ -49,9 +55,9 @@ async fn main() -> Result<(), AppError> {
             let engine = Arc::new(VaultboundEngine::new(LeaderboardConfig::default()));
             run_tui(engine).await
         }
-        Command::Serve { port } => {
+        Command::Serve { host, port } => {
             let engine = Arc::new(VaultboundEngine::new(LeaderboardConfig::default()));
-            serve(port, engine).await
+            serve(&host, port, engine).await
         }
         Command::Emulator { port } => serve_emulator(port).await,
     }

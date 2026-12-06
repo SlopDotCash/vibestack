@@ -13,6 +13,8 @@
     "studio": "spec studio --open",
     "build:ui": "pnpm --filter @every/counter-ui build",
     "build": "pnpm --filter @every/counter-ui build && pnpm --filter @every/counter-api build",
+    "pack:plugin": "pnpm build && node --experimental-strip-types scripts/pack-plugin.mjs",
+    "package": "vibestack package",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @every/counter-api typecheck && pnpm --filter @every/counter-ui typecheck",
     "lint": "eslint .",
     "test": "pnpm --filter @every/counter-api test",
