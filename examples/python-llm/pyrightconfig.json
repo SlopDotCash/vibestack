@@ -1,6 +1,5 @@
 {
-  "include": ["src", "tests", "emulators"],
-  "ignore": ["gen"],
+  "include": ["src", "tests", "emulators", "gen"],
   "exclude": [".venv", "__pycache__", ".spec-cache"],
   "venvPath": ".",
   "venv": ".venv",
