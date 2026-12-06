@@ -13,6 +13,18 @@
           "effect": true,
           "react": false
         }
+      },
+      "ui": {
+        "dir": "apps/app/ui",
+        "lang": "ts",
+        "runtime": "plain",
+        "faces": {
+          "effect": false,
+          "react": false
+        },
+        "stages": {
+          "tests": "skip"
+        }
       }
     }
   },
