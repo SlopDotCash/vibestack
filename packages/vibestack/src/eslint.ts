@@ -1,7 +1,7 @@
-import { existsSync, globSync, readFileSync, realpathSync } from "node:fs"
+import { existsSync, globSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { createRequire } from "node:module"
 import { basename, dirname, join, matchesGlob, posix, relative, resolve, sep } from "node:path"
-import { loadConfig, workspaceGlobs, workspaceMemberDirs } from "./config.ts"
+import { CITED_SPEC_PATH, loadConfig, workspaceGlobs, workspaceMemberDirs } from "./config.ts"
 import { designSystem } from "./design/eslint.ts"
 import { parseTokens } from "./design/tokens.ts"
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts"
@@ -1063,7 +1063,7 @@ export const STACK_IMPORT_PATTERNS = [
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const citedReFor = (specDir: string) => {
-  const citation = `${escapeRegex(specDir)}\\/\\S+\\.md, "(?:[^"]|"(?=[^\\s"';),\`])[^"]*")+"`
+  const citation = `${escapeRegex(specDir)}\\/${CITED_SPEC_PATH}, "(?:[^"]|"(?=[^\\s"';),\`])[^"]*")+"`
   return new RegExp(String.raw`^\s*${citation}(?:; ${citation})*\s*$`)
 }
 const SUPPRESSIBLE_RE = String.raw`(?!code\/|barrel\/|machine\/|no-console\b)[\w@/-]+`
@@ -1179,6 +1179,281 @@ const dropped = (e: any): boolean => {
   return FUNCTION.test(kept.type) && kept.params.length === 0
 }
 
+type Visitors = Record<string, (node: any) => void>
+/** Visitors joined: where two handle the same node, both run. */
+const mergeVisitors = (...all: Visitors[]): Visitors => {
+  const merged: Visitors = {}
+  for (const visitors of all) for (const [key, visit] of Object.entries(visitors)) {
+    const before = merged[key]
+    merged[key] = before ? (node) => { before(node); visit(node) } : visit
+  }
+  return merged
+}
+/** The variable a name reads, found from where it is read outward. */
+const variableOf = (context: any, name: any): any => {
+  let scope = context.sourceCode.getScope(name)
+  while (scope && !scope.set.has(name.name)) scope = scope.upper
+  return scope?.set.get(name.name)
+}
+/** Whether a name reads the global of that name: nothing in the file declares it. */
+const isGlobal = (context: any, name: any): boolean => {
+  const variable = variableOf(context, name)
+  return !variable || variable.defs.length === 0
+}
+/** The `const` a name is bound by, alone: its declarator and, when it is destructured, the key it is read from. */
+const constBinding = (context: any, name: any): { init: any; key?: string; defaulted?: boolean } | undefined => {
+  const variable = name?.type === "Identifier" ? variableOf(context, name) : undefined
+  const def = variable?.defs.length === 1 ? variable.defs[0] : undefined
+  if (def?.type !== "Variable" || def.parent?.kind !== "const" || !def.node.init) return undefined
+  if (def.node.id === def.name) return { init: def.node.init }
+  const property = def.node.id.type === "ObjectPattern" && def.node.id.properties.find((p: any) => p.type === "Property" && (p.value === def.name || p.value?.left === def.name))
+  const key = property && (property.computed ? extractStaticString(property.key) : property.key?.name ?? extractStaticString(property.key))
+  return key ? { init: def.node.init, key, defaulted: property.value?.type === "AssignmentPattern" } : undefined
+}
+/** An expression without what only the types see: `!`, `as`, `satisfies`, `?.`. */
+const bare = (node: any): any => /^(?:TSNonNullExpression|TSAsExpression|TSSatisfiesExpression|TSTypeAssertion|ChainExpression)$/.test(node?.type ?? "") ? bare(node.expression) : node
+
+const EFFECT_HOOK_MSG = `No effect hooks: shared state lives in the spec-backed Machine (${WRITING_REF}).`
+const TIMER_MSG = `No timers: wait with Effect in VibeLang, or let the Machine say when (${WRITING_REF}).`
+const BANNED_SCHEDULING = new Map<string, string>([
+  ...["useEffect", "useLayoutEffect", "useInsertionEffect"].map((name) => [name, EFFECT_HOOK_MSG] as const),
+  ...["setTimeout", "setInterval", "setImmediate", "queueMicrotask", "requestAnimationFrame", "requestIdleCallback"].map((name) => [name, TIMER_MSG] as const),
+])
+/** A class component's methods that run after it renders, as an effect hook does; an error boundary's are not among them. */
+const LIFECYCLE = /^(?:componentDidMount|componentDidUpdate|componentWillUnmount|getSnapshotBeforeUpdate|(?:UNSAFE_)?componentWill(?:Mount|Update|ReceiveProps))$/
+/** Timers reached other than by name: a computed key, `Reflect.get`, a class component's lifecycle, `scheduler.wait` of node:timers/promises. */
+const schedulingVisitors = (found: any[]): Visitors => {
+  const schedulers = new Set<string>()
+  const modules = new Set<string>()
+  const banned = (key: any) => {
+    const message = BANNED_SCHEDULING.get(extractStaticString(key) ?? "")
+    if (message) found.push({ node: key, message })
+  }
+  return {
+    ImportDeclaration(node) {
+      if (!/^(?:node:)?timers\/promises$/.test(node.source?.value ?? "")) return
+      for (const specifier of node.specifiers ?? []) {
+        if (specifier.type !== "ImportSpecifier") modules.add(specifier.local.name)
+        else if ((specifier.imported?.name ?? specifier.imported?.value) === "scheduler") schedulers.add(specifier.local.name)
+      }
+    },
+    MemberExpression(node) {
+      if (node.computed) banned(node.property)
+      const object = node.object
+      if (memberPropName(node) === "wait" && ((object?.type === "Identifier" && schedulers.has(object.name))
+        || (object?.type === "MemberExpression" && memberPropName(object) === "scheduler" && object.object?.type === "Identifier" && modules.has(object.object.name)))) {
+        found.push({ node: node.property, message: TIMER_MSG })
+      }
+    },
+    CallExpression(node) {
+      const callee = node.callee
+      if (callee?.type === "MemberExpression" && callee.object?.type === "Identifier" && callee.object.name === "Reflect" && memberPropName(callee) === "get") banned(node.arguments?.[1])
+    },
+    "MethodDefinition, PropertyDefinition"(node) {
+      const name = !node.computed && node.key?.type === "Identifier" ? node.key.name : extractStaticString(node.key)
+      if (!node.static && LIFECYCLE.test(name ?? "") && node.parent?.parent?.superClass) found.push({ node: node.key, message: EFFECT_HOOK_MSG })
+    },
+  }
+}
+
+const SNAPSHOT_MATCHERS = new Set(["toMatchSnapshot", "toMatchInlineSnapshot", "toMatchFileSnapshot", "toHaveScreenshot", "toMatchScreenshot", "toThrowErrorMatchingSnapshot", "toThrowErrorMatchingInlineSnapshot"])
+const TEST_LIBRARIES = /^(?:vitest|@effect\/vitest)$/
+const RUNNERS = /^(?:it|test|describe|suite)$/
+const MOCK_MSG = `No mocks of your own code: run it, and fake only a service at its network boundary (${TESTS_REF}).`
+const NODE_TEST_MSG = `Tests run on Vitest, not node:test (${STACK_REF}).`
+const SKIP_MSG = `A test is never skipped: fix what it finds, or say in your summary which test should go and why (${TESTS_REF}).`
+const TODO_MSG = `A todo placeholder is not a test: write the test that walks the story, or leave the story uncited (${TESTS_REF}).`
+const workspaceNamesCache = new Map<string, Set<string>>()
+/** The names of the packages of the workspace: what a test imports by one of them is the project's own code. */
+const workspaceNames = (root: string): Set<string> => {
+  let names = workspaceNamesCache.get(root)
+  if (!names) {
+    names = new Set()
+    for (const dir of workspaceMemberDirs(root)) {
+      try {
+        const name = (JSON.parse(readFileSync(join(root, dir, "package.json"), "utf8")) as { name?: unknown }).name
+        if (typeof name === "string") names.add(name)
+      } catch { continue }
+    }
+    workspaceNamesCache.set(root, names)
+  }
+  return names
+}
+/** Whether a module a test names is the project's own: a path, a `#` import, or a package of the workspace. */
+const ownModule = (specifier: any, own: Set<string>): boolean => {
+  const source = bare(specifier?.type === "ImportExpression" ? specifier.source : specifier)
+  const named = extractStaticString(source) ?? extractDynamicPrefix(source) ?? ""
+  const pkg = named.startsWith("@") ? named.split("/").slice(0, 2).join("/") : named.split("/")[0]!
+  return /^(?:\.\.?)?\/|^#/.test(named) || own.has(pkg)
+}
+/** The properties of a call's callee, root first, through the calls that make it: `it.skip.each([…])` gives it, skip, each. */
+const calleeChain = (callee: any): { root: any; links: { name: string | undefined; args?: any[] }[] } => {
+  const links: { name: string | undefined; args?: any[] }[] = []
+  let at = bare(callee)
+  let args: any[] | undefined
+  for (;;) {
+    if (at?.type === "CallExpression") { args = at.arguments; at = bare(at.callee); continue }
+    if (at?.type !== "MemberExpression") break
+    links.unshift({ name: memberPropName(at), ...(args ? { args } : {}) })
+    args = undefined
+    at = bare(at.object)
+  }
+  return { root: at, links }
+}
+/** What a test file may not do: compare a snapshot, mock the project's own code, skip a test or leave one unwritten, run on node:test. */
+const testsVisitors = (context: any, root: string): Visitors => {
+  const vis = new Set(["vi", "vitest"])
+  const runners = new Set<string>()
+  const ownImports = new Set<string>()
+  const own = workspaceNames(root)
+  const runner = (node: any) => node?.type === "Identifier" && (RUNNERS.test(node.name) || runners.has(node.name))
+  const skipsAtOnce = (node: any) => {
+    const [first, ...rest] = node.arguments ?? []
+    if (rest.length > 0 || (first !== undefined && !(first.type === "Literal" && first.value === true))) return false
+    const statement = node.parent
+    const fn = statement?.type === "ExpressionStatement" && statement.parent?.type === "BlockStatement" ? statement.parent.parent : undefined
+    const param = fn && /Function/.test(fn.type) ? fn.params?.[0] : undefined
+    const callee = node.callee
+    const named = callee?.type === "Identifier" ? callee.name === "skip" && param?.type === "ObjectPattern" && param.properties.some((p: any) => p.value?.type === "Identifier" && p.value.name === "skip" && (p.key?.name ?? p.key?.value) === "skip")
+      : callee?.type === "MemberExpression" && memberPropName(callee) === "skip" && callee.object?.type === "Identifier" && param?.type === "Identifier" && param.name === callee.object.name
+    return Boolean(named) && fn.parent?.type === "CallExpression" && fn.parent.arguments.includes(fn) && runner(calleeChain(fn.parent.callee).root)
+  }
+  return {
+    ImportDeclaration(node) {
+      const source = node.source?.value
+      if (source === "node:test") context.report({ node: node.source, message: NODE_TEST_MSG })
+      for (const specifier of node.specifiers ?? []) {
+        const imported = specifier.imported?.name ?? specifier.imported?.value
+        if (TEST_LIBRARIES.test(source ?? "") && specifier.type === "ImportSpecifier") {
+          if (imported === "vi" || imported === "vitest") vis.add(specifier.local.name)
+          if (RUNNERS.test(imported ?? "")) runners.add(specifier.local.name)
+        }
+        if (specifier.type !== "ImportSpecifier" && ownModule(node.source, own)) ownImports.add(specifier.local.name)
+      }
+    },
+    ImportExpression(node) {
+      if (extractStaticString(node.source) === "node:test") context.report({ node: node.source, message: NODE_TEST_MSG })
+    },
+    CallExpression(node) {
+      const callee = bare(node.callee)
+      const name = callee?.type === "MemberExpression" ? memberPropName(callee) : undefined
+      if (name && SNAPSHOT_MATCHERS.has(name)) {
+        context.report({ node: callee.property, message: `No snapshots or screenshots: assert what a user can observe (${TESTS_REF}).` })
+      }
+      const [first] = node.arguments ?? []
+      if (name && callee.object?.type === "Identifier" && vis.has(callee.object.name)) {
+        if (/^(?:mock|doMock|importMock)$/.test(name) && ownModule(first, own)) context.report({ node: first.type === "ImportExpression" ? first.source : first, message: MOCK_MSG })
+        if (name === "spyOn" && first?.type === "Identifier" && ownImports.has(first.name)) context.report({ node: first, message: MOCK_MSG })
+      }
+      if (skipsAtOnce(node)) context.report({ node, message: SKIP_MSG })
+      if (node.parent?.type === "CallExpression" && node.parent.callee === node) return
+      const chain = calleeChain(node.callee)
+      if (!runner(chain.root)) return
+      const constant = (link: { name: string | undefined; args?: any[] }, value: boolean) => link.args?.length === 1 && link.args[0].type === "Literal" && link.args[0].value === value
+      const skipped = chain.links.find((link) => link.name === "skip" || link.name === "todo" || (link.name === "skipIf" && constant(link, true)) || (link.name === "runIf" && constant(link, false)))
+      if (skipped) context.report({ node: node.callee, message: skipped.name === "todo" ? TODO_MSG : SKIP_MSG })
+    },
+  }
+}
+
+const VITE_SECRET_MSG = "A VITE_ variable is compiled into the page anyone can read: keep the secret in the server's environment."
+/** Methods that give back the string they are called on, or one made of it alone. */
+const SAME_TEXT = /^(?:trim|trimStart|trimEnd|toString|normalize|toLowerCase|toUpperCase)$/
+/** A known default for a secret read from the environment, and a secret that `import.meta.env` would compile into the page. */
+const secretsVisitors = (context: any): Visitors => {
+  const inTest = /(^|[\\/])test[\\/]|\.(?:test|spec)\.[^\\/]+$|(?:^|[\\/])(?:vitest|test)\.setup\.[^\\/]+$/.test(relative(context.cwd, context.filename))
+  const keyOf = (member: any): string | undefined => member.computed ? extractStaticString(member.property) : member.property?.name
+  const isMetaEnv = (node: any, depth = 3): boolean => {
+    const at = bare(node)
+    if (at?.type === "MemberExpression") return keyOf(at) === "env" && at.object?.type === "MetaProperty"
+    const bound = depth > 0 ? constBinding(context, at) : undefined
+    return Boolean(bound) && (bound!.key === undefined ? isMetaEnv(bound!.init, depth - 1) : bound!.key === "env" && bare(bound!.init)?.type === "MetaProperty")
+  }
+  const envObject = (node: any, depth = 3): boolean => {
+    const at = bare(node)
+    if (at?.type === "MemberExpression") return keyOf(at) === "env"
+    if (at?.type !== "Identifier") return false
+    if (at.name === "env") return true
+    const bound = depth > 0 ? constBinding(context, at) : undefined
+    return Boolean(bound) && (bound!.key === undefined ? envObject(bound!.init, depth - 1) : bound!.key === "env")
+  }
+  const envSecret = (node: any, depth = 3): string | undefined => {
+    const at = bare(node)
+    if (at?.type === "CallExpression" && at.arguments.length === 0 && at.callee?.type === "MemberExpression" && SAME_TEXT.test(memberPropName(at.callee) ?? "")) return envSecret(at.callee.object, depth)
+    const name = at?.type === "MemberExpression" && envObject(at.object) ? keyOf(at) : undefined
+    if (name !== undefined) return SECRET_NAME.test(name) ? name : undefined
+    const bound = depth > 0 ? constBinding(context, at) : undefined
+    if (!bound || bound.defaulted) return undefined
+    return bound.key === undefined ? envSecret(bound.init, depth - 1) : envObject(bound.init) && SECRET_NAME.test(bound.key) ? bound.key : undefined
+  }
+  const noDefault = (name: string | undefined, fallback: any) => {
+    if (inTest || name === undefined) return
+    if ((fallback?.type === "Literal" && typeof fallback.value === "string" && fallback.value !== "") || (fallback?.type === "TemplateLiteral" && fallback.quasis.some((q: any) => q.value.cooked))) {
+      context.report({ node: fallback, message: `No default for ${name}: a missing secret fails at startup instead of running with a known value.` })
+    }
+  }
+  const vite = (name: unknown) => typeof name === "string" && /^VITE_/.test(name) && SECRET_NAME.test(name)
+  return {
+    MemberExpression(node) {
+      if (vite(keyOf(node)) && isMetaEnv(node.object)) context.report({ node: node.property, message: VITE_SECRET_MSG })
+    },
+    LogicalExpression(node) {
+      if (node.operator === "??" || node.operator === "||") noDefault(envSecret(node.left), node.right)
+    },
+    AssignmentExpression(node) {
+      if (node.operator === "??=" || node.operator === "||=") noDefault(envSecret(node.left), node.right)
+    },
+    ConditionalExpression(node) {
+      const test = bare(node.test)
+      const negated = test?.type === "UnaryExpression" && test.operator === "!"
+      const name = envSecret(negated ? test.argument : test)
+      if (name !== undefined && envSecret(negated ? node.alternate : node.consequent) === name) noDefault(name, negated ? node.consequent : node.alternate)
+    },
+    VariableDeclarator(node) {
+      if (node.id?.type !== "ObjectPattern") return
+      const env = envObject(node.init)
+      const page = isMetaEnv(node.init)
+      for (const property of node.id.properties) {
+        if (property.type !== "Property") continue
+        const name = property.computed ? extractStaticString(property.key) : property.key?.type === "Identifier" ? property.key.name : property.key?.value
+        if (page && vite(name)) context.report({ node: property.key, message: VITE_SECRET_MSG })
+        if (env && property.value?.type === "AssignmentPattern" && typeof name === "string" && SECRET_NAME.test(name)) noDefault(name, property.value.right)
+      }
+    },
+  }
+}
+
+const CONSOLE_MSG = `No console: report through the Machine or Effect (${WRITING_REF}).`
+/** The console reached other than as `console.<method>`, which no-console refuses: through globalThis, window or self, or kept under another name. */
+const consoleRule = {
+  meta: { type: "problem" as const, schema: [] },
+  create(context: any) {
+    return {
+      "Program:exit"(program: any) {
+        const global = context.sourceCode.getScope(program)
+        const reads = (name: string): any[] => {
+          const variable = global.set.get(name)
+          return (variable && variable.defs.length === 0 ? variable.references : global.through.filter((reference: any) => reference.identifier.name === name)).map((reference: any) => reference.identifier)
+        }
+        for (const read of reads("console")) {
+          const parent = read.parent
+          if ((parent?.type === "MemberExpression" && parent.object === read) || parent?.type === "TSTypeQuery" || (parent?.type === "UnaryExpression" && parent.operator === "typeof")) continue
+          context.report({ node: read, message: CONSOLE_MSG })
+        }
+        for (const read of ["globalThis", "window", "self"].flatMap(reads)) {
+          if (read.parent?.type === "MemberExpression" && read.parent.object === read && memberPropName(read.parent) === "console") context.report({ node: read.parent, message: CONSOLE_MSG })
+        }
+      },
+    }
+  },
+}
+/** A library outside the stack loaded with `import()`, which no-restricted-imports does not read. */
+const stackImport = (context: any, node: any) => {
+  const source = extractStaticString(node.source)
+  const outside = source === undefined ? undefined : STACK_IMPORT_PATTERNS.find((pattern) => new RegExp(pattern.regex).test(source))
+  if (outside) context.report({ node: node.source, message: outside.message })
+}
+
 function createCodePlugin(root: string) {
   const canonicalRoot = canonicalPath(root)
   const specDir = (() => { try { return loadConfig(canonicalRoot).spec.dir } catch { return "spec" } })()
@@ -1221,26 +1496,13 @@ function createCodePlugin(root: string) {
       }
     },
   }
-  const effectHookMsg = `No effect hooks: shared state lives in the spec-backed Machine (${WRITING_REF}).`
-  const timerMsg = `No timers: wait with Effect in VibeLang, or let the Machine say when (${WRITING_REF}).`
-  const bannedScheduling = new Map<string, string>([
-    ["useEffect", effectHookMsg],
-    ["useLayoutEffect", effectHookMsg],
-    ["useInsertionEffect", effectHookMsg],
-    ["setTimeout", timerMsg],
-    ["setInterval", timerMsg],
-    ["setImmediate", timerMsg],
-    ["queueMicrotask", timerMsg],
-    ["requestAnimationFrame", timerMsg],
-    ["requestIdleCallback", timerMsg],
-  ])
   const effectsRule = {
     meta: { type: "problem" as const, schema: [{ type: "object", properties: { left: leftSchema }, additionalProperties: false }] },
     create(context: any) {
       const found: any[] = []
-      return {
+      return mergeVisitors(schedulingVisitors(found), {
         Identifier(node: any) {
-          const message = bannedScheduling.get(node.name)
+          const message = BANNED_SCHEDULING.get(node.name)
           if (!message) return
           const parent = node.parent
           if (parent?.type === "ImportSpecifier" && parent.local === node && parent.imported?.name === node.name) return
@@ -1248,72 +1510,15 @@ function createCodePlugin(root: string) {
           if ((parent?.type === "TSPropertySignature" || parent?.type === "TSMethodSignature") && parent.key === node && !parent.computed) return
           found.push({ node, message })
         },
-        MemberExpression(node: any) {
-          if (!node.computed || node.property?.type !== "Literal" || typeof node.property.value !== "string") return
-          const message = bannedScheduling.get(node.property.value)
-          if (message) found.push({ node: node.property, message })
-        },
         "Program:exit": (node: AstNode) => reportIfExcess(context, node, found, "scheduled"),
-      }
+      })
     },
   }
-  const snapshotMatchers = new Set(["toMatchSnapshot", "toMatchInlineSnapshot", "toMatchFileSnapshot", "toHaveScreenshot", "toMatchScreenshot"])
   const testsRule = {
     meta: { type: "problem" as const, schema: [] },
-    create(context: any) {
-      if (!/(^|[\\/])test[\\/]/.test(relative(root, context.filename))) return {}
-      return {
-        CallExpression(node: any) {
-          const callee = node.callee
-          if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.type !== "Identifier") return
-          if (snapshotMatchers.has(callee.property.name)) {
-            context.report({ node: callee.property, message: `No snapshots or screenshots: assert what a user can observe (${TESTS_REF}).` })
-          }
-          const argument = node.arguments?.[0]
-          const specifier = argument?.type === "ImportExpression" ? argument.source : argument
-          if (callee.object?.type === "Identifier" && callee.object.name === "vi" && /^(?:mock|doMock)$/.test(callee.property.name)
-            && specifier?.type === "Literal" && typeof specifier.value === "string" && /^(?:\.\.?)?\//.test(specifier.value)) {
-            context.report({ node: specifier, message: `No mocks of your own code: run it, and fake only a service at its network boundary (${TESTS_REF}).` })
-          }
-        },
-        ImportDeclaration(node: any) {
-          if (node.source?.value === "node:test") context.report({ node: node.source, message: `Tests run on Vitest, not node:test (${STACK_REF}).` })
-        },
-      }
-    },
+    create: (context: any) => /(^|[\\/])test[\\/]/.test(relative(root, context.filename)) ? testsVisitors(context, root) : {},
   }
-  const isEnv = (node: any): boolean => node?.type === "MemberExpression" && !node.computed && node.property?.name === "env"
-  const envObject = (node: any): boolean => node?.type === "Identifier" ? node.name === "env" : isEnv(node)
-  const secretsRule = {
-    meta: { type: "problem" as const, schema: [] },
-    create(context: any) {
-      const noDefault = (name: string, fallback: any) => {
-        if ((fallback?.type === "Literal" && typeof fallback.value === "string" && fallback.value !== "") || (fallback?.type === "TemplateLiteral" && fallback.quasis.some((q: any) => q.value.cooked))) {
-          context.report({ node: fallback, message: `No default for ${name}: a missing secret fails at startup instead of running with a known value.` })
-        }
-      }
-      return {
-        MemberExpression(node: any) {
-          const name = node.computed ? (node.property?.type === "Literal" ? node.property.value : undefined) : node.property?.name
-          if (typeof name === "string" && /^VITE_/.test(name) && SECRET_NAME.test(name) && isEnv(node.object) && node.object.object?.type === "MetaProperty") {
-            context.report({ node: node.property, message: "A VITE_ variable is compiled into the page anyone can read: keep the secret in the server's environment." })
-          }
-        },
-        LogicalExpression(node: any) {
-          const left = node.left
-          const name = left?.type !== "MemberExpression" ? undefined : left.computed ? (left.property?.type === "Literal" ? left.property.value : undefined) : left.property?.name
-          if ((node.operator === "??" || node.operator === "||") && typeof name === "string" && SECRET_NAME.test(name) && envObject(left.object)) noDefault(name, node.right)
-        },
-        VariableDeclarator(node: any) {
-          if (node.id?.type !== "ObjectPattern" || !envObject(node.init)) return
-          for (const property of node.id.properties) {
-            const name = property.key?.type === "Identifier" ? property.key.name : property.key?.value
-            if (property.value?.type === "AssignmentPattern" && typeof name === "string" && SECRET_NAME.test(name)) noDefault(name, property.value.right)
-          }
-        },
-      }
-    },
-  }
+  const secretsRule = { meta: { type: "problem" as const, schema: [] }, create: secretsVisitors }
   const named = (node: any, names: RegExp): boolean => node?.type === "Identifier" ? names.test(node.name)
     : node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier" && /^(?:window|globalThis|self)$/.test(node.object.name) && names.test(node.property?.name)
   const text = (node: any): string | undefined => node?.type === "Literal" && typeof node.value === "string" ? node.value
@@ -1367,6 +1572,7 @@ function createCodePlugin(root: string) {
       }
       return {
         ImportExpression(node: any) {
+          stackImport(context, node)
           if (appSource && /^vibestack\/emulate(?:\/|$)/.test(text(node.source) ?? "")) {
             context.report({ node: node.source, message: `An emulator stands in for a service in tests and the project CLI; an application's src/ talks to the real service (${TESTS_REF}).` })
           }
@@ -1411,7 +1617,7 @@ function createCodePlugin(root: string) {
       }
     },
   }
-  return { rules: { comments: commentsRule, effects: effectsRule, tests: testsRule, secrets: secretsRule, hazards: hazardsRule } }
+  return { rules: { comments: commentsRule, effects: effectsRule, tests: testsRule, secrets: secretsRule, hazards: hazardsRule, console: consoleRule } }
 }
 
 /** Whether an import names a copy of the machine runtime, under any extension it resolves by: the rules hold every spelling to them. */
@@ -1426,8 +1632,10 @@ const CHECKS_REF = 'SPEC.md, "Checked values"'
 const CHECKED_TYPE = /^Valid[A-Z0-9_]/
 /** Whether an import is of a generated module, whose `Valid…` types are checks. */
 const isGenerated = (source: unknown): boolean => typeof source === "string" && /(?:^|\/)gen\/[^/]+$/.test(source)
-/** Where a value goes out as text: a log, or a string made of it. */
-const SPOKEN = /^(?:console|Console)\.\w+$|^Effect\.log\w*$|^String$/
+/** Where a value goes out as text: a log, a log's or a span's annotation, a defect, or a string made of it. */
+const SPOKEN = /^(?:console|Console)\.\w+$|^Effect\.(?:log\w*|annotate\w*|withSpan\w*|makeSpan\w*|useSpan|die\w*)$|^String$/
+/** The errors the platform prints with their message and cause; an error class of the program's own is a typed failure, as `Effect.fail` is. */
+const BUILTIN_ERRORS = /^(?:Error|TypeError|RangeError|SyntaxError|ReferenceError|EvalError|URIError|AggregateError)$/
 /** What makes text of a list or a record by its elements: a secret among them goes out with it. */
 const TEXT_OF = new Set(["join", "toString", "toLocaleString"])
 /** A declassify function that hands what a secret holds to one sink, which its name says: `declassifyToAuthorization`. */
@@ -1581,6 +1789,134 @@ function createMachineOnlyRule(
   }
 }
 
+/** What a callee or a value is called where it comes from, through `const` aliases and destructuring and without a leading globalThis, window or self: `const { log } = console` makes `log` console.log. */
+const dottedName = (context: any, node: any, seen = new Set<unknown>()): string | undefined => {
+  const at = node?.type === "ChainExpression" ? node.expression : node
+  if (at?.type === "Identifier") {
+    const def = variableOf(context, at)?.defs[0]
+    const declarator = def?.type === "Variable" && def.node.parent?.kind === "const" && def.node.init && !seen.has(def.node) ? def.node : undefined
+    if (!declarator) return at.name
+    seen.add(declarator)
+    if (declarator.id === def.name) return /^(?:Identifier|MemberExpression|ChainExpression)$/.test(declarator.init.type) ? dottedName(context, declarator.init, seen) : at.name
+    const bound = constBinding(context, at)
+    const object = bound?.key !== undefined && !bound.defaulted ? dottedName(context, bound.init, seen) : undefined
+    return object ? (/^(?:globalThis|window|self)$/.test(object) ? bound!.key : `${object}.${bound!.key}`) : at.name
+  }
+  const object = at?.type === "MemberExpression" ? dottedName(context, at.object, seen) : undefined
+  const property = object && memberPropName(at)
+  return property && (/^(?:globalThis|window|self)$/.test(object) ? property : `${object}.${property}`)
+}
+const genSecretsCache = new Map<string, { mtime: number; names: Set<string> }>()
+/** The secret types a generated module declares, `export type SecretCard = Secret<…>` in its gen/<name>.ts; nothing when that cannot be read. */
+const genSecrets = (file: string, source: string): Set<string> | undefined => {
+  const target = `${resolve(dirname(file), source).replace(/\.effect\.vibe$|\.[cm]?[jt]s$|\.vibe$/, "")}.ts`
+  try {
+    const mtime = statSync(target).mtimeMs
+    const cached = genSecretsCache.get(target)
+    if (cached?.mtime === mtime) return cached.names
+    const names = new Set([...readFileSync(target, "utf8").matchAll(/^export type (\w+) = Secret</gm)].map((match) => match[1]!))
+    genSecretsCache.set(target, { mtime, names })
+    return names
+  } catch {
+    return undefined
+  }
+}
+/** Generic types whose arguments a value of them holds, so that one of secrets is spoken with them. */
+const HOLDERS = /^(?:Array|ReadonlyArray|Set|ReadonlySet|Map|ReadonlyMap|Record|Readonly|Partial|Required|Option|NonEmptyArray|NonEmptyReadonlyArray)$/
+/**
+ * Where a file has no types, as a `.vibe` file has not, what holds a secret by what it says: a name declared with a
+ * type its generated module declares secret, a `const` decoded through `Schemas.Secret…`, and a list or a record of
+ * one. A secret read from a field of a state is not seen.
+ */
+const syntacticSecrets = (context: any) => {
+  const types = new Set<string>()
+  const spaces = new Map<string, Set<string> | undefined>()
+  const schemas = new Map<string, Set<string> | undefined>()
+  const secret = (names: Set<string> | undefined, name: string | undefined) => name !== undefined && (names ? names.has(name) : SECRET_TYPE.test(name))
+  const secretType = (type: any): boolean => {
+    switch (type?.type) {
+      case "TSTypeAnnotation": case "TSTypeOperator": case "TSOptionalType": case "TSRestType": return secretType(type.typeAnnotation)
+      case "TSArrayType": return secretType(type.elementType)
+      case "TSNamedTupleMember": return secretType(type.elementType)
+      case "TSUnionType": case "TSIntersectionType": return type.types.some(secretType)
+      case "TSTupleType": return type.elementTypes.some(secretType)
+      case "TSTypeLiteral": return type.members.some((member: any) => member.type === "TSPropertySignature" && secretType(member.typeAnnotation))
+      case "TSTypeReference": {
+        const name = type.typeName
+        if (name?.type === "Identifier" && types.has(name.name)) return true
+        if (name?.type === "TSQualifiedName" && name.left?.type === "Identifier" && spaces.has(name.left.name) && secret(spaces.get(name.left.name), name.right?.name)) return true
+        const last = name?.type === "TSQualifiedName" ? name.right?.name : name?.name
+        return HOLDERS.test(last ?? "") && ((type.typeArguments ?? type.typeParameters)?.params ?? []).some(secretType)
+      }
+      default: return false
+    }
+  }
+  const schemaOf = (node: any): boolean => {
+    if (node?.type !== "MemberExpression") return false
+    const object = node.object
+    if (object?.type === "Identifier" && schemas.has(object.name)) return secret(schemas.get(object.name), memberPropName(node))
+    return object?.type === "MemberExpression" && memberPropName(object) === "Schemas" && object.object?.type === "Identifier" && spaces.has(object.object.name) && secret(spaces.get(object.object.name), memberPropName(node))
+  }
+  const decoded = (init: any): boolean => {
+    const at = init?.type === "AwaitExpression" ? init.argument : bare(init)
+    if (at?.type !== "CallExpression") return false
+    const inner = at.callee?.type === "CallExpression" ? at.callee : at
+    return inner.callee?.type === "MemberExpression" && /^(?:decode|validate)/.test(memberPropName(inner.callee) ?? "") && schemaOf(inner.arguments?.[0]) && (inner !== at || at.arguments.length > 1)
+  }
+  const holds = (node: any, depth = 3): boolean => {
+    switch (node?.type) {
+      case "Identifier": {
+        const def = variableOf(context, node)?.defs[0]
+        if (!def || (def.type !== "Parameter" && def.type !== "Variable")) return false
+        if (def.name.typeAnnotation) return secretType(def.name.typeAnnotation)
+        return def.type === "Variable" && def.node.id === def.name && def.parent?.kind === "const" && (decoded(def.node.init) || (depth > 0 && holds(def.node.init, depth - 1)))
+      }
+      case "ArrayExpression": return node.elements.some((element: any) => holds(element, depth))
+      case "ObjectExpression": return node.properties.some((property: any) => holds(property, depth))
+      case "Property": return holds(node.value, depth)
+      case "SpreadElement": return holds(node.argument, depth)
+      case "ConditionalExpression": return holds(node.consequent, depth) || holds(node.alternate, depth)
+      case "LogicalExpression": return holds(node.left, depth) || holds(node.right, depth)
+      case "ChainExpression": case "TSNonNullExpression": return holds(node.expression, depth)
+      case "AwaitExpression": return holds(node.argument, depth)
+      default: return false
+    }
+  }
+  const visitors: Visitors = {
+    ImportDeclaration(node) {
+      const source = node.source?.value
+      if (!isGenerated(source)) return
+      const names = genSecrets(context.filename, source)
+      for (const specifier of node.specifiers ?? []) {
+        const imported = specifier.imported?.name ?? specifier.imported?.value
+        if (specifier.type === "ImportNamespaceSpecifier") spaces.set(specifier.local.name, names)
+        else if (specifier.type === "ImportSpecifier" && imported === "Schemas") schemas.set(specifier.local.name, names)
+        else if (specifier.type === "ImportSpecifier" && secret(names, imported)) types.add(specifier.local.name)
+      }
+    },
+    TSTypeAliasDeclaration(node) {
+      if (secretType(node.typeAnnotation)) types.add(node.id.name)
+    },
+  }
+  return { holds, visitors }
+}
+
+/** Whether a function given as a value, a log or String, is called with a secret: what the call it is given to passes it, or, in a pipe, what flows into its stage. */
+const sinkTakesSecret = (checker: any, services: any, secretIn: (type: any, depth: number) => boolean, call: any, sink: any): boolean => {
+  const at = services.esTreeNodeToTSNodeMap.get(sink)
+  const inputs = (type: any): any[] => (type ? (type.isUnion?.() ? type.types : [type]) : [])
+    .flatMap((member: any) => checker.getSignaturesOfType(checker.getNonNullableType(member), 0))
+    .flatMap((signature: any) => signature.parameters.map((parameter: any) => checker.getTypeOfSymbolAtLocation(parameter, at)))
+  const given = inputs(checker.getContextualType(at))
+  if (given.some((type: any) => secretIn(type, 3))) return true
+  const pipe = call.parent
+  const piped = pipe?.type === "CallExpression" && pipe.arguments.includes(call) && /^(?:pipe|.*\.pipe)$/.test(pipe.callee?.type === "Identifier" ? pipe.callee.name : `.${memberPropName(pipe.callee) ?? ""}`)
+  if (!piped || !given.every((type: any) => type.flags & 3)) return false
+  return inputs(checker.getContextualType(services.esTreeNodeToTSNodeMap.get(call)))
+    .flatMap((type: any) => [type, ...(checker.getTypeArguments && type.objectFlags & 4 ? checker.getTypeArguments(type) : [])])
+    .some((type: any) => secretIn(type, 3))
+}
+
 /**
  * What only the types cannot hold the machine runtime to, which each package imports from its own gen/_machine.ts
  * (units.ts). A proof is made by generated code alone, and a sender by a module named `*.auth.*` alone; neither a
@@ -1619,7 +1955,8 @@ function createMachinePlugin(root?: string) {
       const checkedIn = checker ? createRuntimeTypeMatcher(checker, RUNTIME_CHECKED_SYMBOLS) : undefined
       const brandedIn = checker ? createRuntimeTypeMatcher(checker, RUNTIME_BRAND_SYMBOLS) : undefined
       const typed = (node: any) => Boolean(checker && services.esTreeNodeToTSNodeMap?.has(node))
-      const holds = (node: any) => Boolean(secretIn && typed(node) && secretIn(checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node)), 3))
+      const syntax = checker ? undefined : syntacticSecrets(context)
+      const holds = (node: any) => syntax ? syntax.holds(node) : Boolean(secretIn && typed(node) && secretIn(checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node)), 3))
       const holdsType = (type: any) => Boolean(secretIn && typed(type) && secretIn(checker.getTypeFromTypeNode(services.esTreeNodeToTSNodeMap.get(type)), 3))
       const brandedTo = (type: any) => branded(type) || Boolean(brandedIn && typed(type) && brandedIn(checker.getTypeFromTypeNode(services.esTreeNodeToTSNodeMap.get(type)), 3))
       const checkNames = new Set<string>()
@@ -1638,7 +1975,7 @@ function createMachinePlugin(root?: string) {
         else if (secretType(node.typeAnnotation) || holds(node.expression) || holdsType(node.typeAnnotation)) context.report({ node, message: secretMessage })
       }
       const spoken = (node: any) => context.report({ node, message: secretMessage })
-      return {
+      return mergeVisitors(syntax?.visitors ?? {}, {
         ImportDeclaration(node: any) {
           for (const specifier of node.specifiers ?? []) if (specifier.type === "ImportSpecifier" && SECRET_TYPE.test(specifier.imported?.name ?? specifier.imported?.value ?? "")) secretNames.add(specifier.local.name)
           if (isGenerated(node.source?.value)) for (const specifier of node.specifiers ?? []) {
@@ -1664,8 +2001,12 @@ function createMachinePlugin(root?: string) {
           else if (target && checkedTo(target)) context.report({ node, message: checkMessage })
         },
         CallExpression(node: any) {
-          if (checker && SPOKEN.test(context.sourceCode.getText(node.callee))) for (const argument of node.arguments) if (holds(argument)) spoken(argument)
+          if (SPOKEN.test(dottedName(context, node.callee) ?? "")) for (const argument of node.arguments) if (holds(argument)) spoken(argument)
           if (node.callee?.type === "MemberExpression" && TEXT_OF.has(memberPropName(node.callee) ?? "") && holds(node.callee.object)) spoken(node.callee)
+          if (secretIn) for (const argument of node.arguments) if (/^(?:Identifier|MemberExpression|ChainExpression)$/.test(argument.type) && typed(argument) && SPOKEN.test(dottedName(context, argument) ?? "") && sinkTakesSecret(checker, services, secretIn, node, argument)) spoken(argument)
+        },
+        NewExpression(node: any) {
+          if (node.callee?.type === "Identifier" && BUILTIN_ERRORS.test(node.callee.name) && isGlobal(context, node.callee)) for (const argument of node.arguments) if (holds(argument)) spoken(argument)
         },
         TemplateLiteral(node: any) {
           for (const expression of node.expressions) if (holds(expression)) spoken(expression)
@@ -1673,7 +2014,7 @@ function createMachinePlugin(root?: string) {
         BinaryExpression(node: any) {
           if (node.operator === "+") for (const side of [node.left, node.right]) if (holds(side)) spoken(side)
         },
-      }
+      })
     },
   }
   const requestsRule = {
@@ -1721,14 +2062,7 @@ function createMachinePlugin(root?: string) {
         const def = scope?.set.get(name.name).defs[0]
         return def?.type === "FunctionName" ? def.node : def?.node.parent?.kind === "const" && def.node.id.type === "Identifier" ? def.node.init : undefined
       }
-      const dotted = (node: any, seen = new Set<unknown>()): string | undefined => {
-        const at = node?.type === "ChainExpression" ? node.expression : node
-        const alias = at?.type === "Identifier" ? definition(at) : undefined
-        if (at?.type === "Identifier") return /^(?:Identifier|MemberExpression|ChainExpression)$/.test(alias?.type) && !seen.has(alias) ? dotted(alias, seen.add(alias)) : at.name
-        const object = at?.type === "MemberExpression" ? dotted(at.object, seen) : undefined
-        const property = object && memberPropName(at)
-        return property && (/^(?:globalThis|window|self)$/.test(object) ? property : `${object}.${property}`)
-      }
+      const dotted = (node: any) => dottedName(context, node)
       const says = (node: any): boolean => UNSAID.test(dotted(node) ?? "") || (node?.type === "CallExpression" && unsaid(node))
       const unsaid = (call: any) => (call.type === "CallExpression" || call.type === "NewExpression") && (says(call.callee) || call.arguments.some((argument: any) => says(argument) && !/Error$/.test(dotted(argument) ?? "")))
       const helper = (call: any, at: any) => {
@@ -1903,6 +2237,24 @@ function scopeToCn(patterns: readonly string[]): string[] {
   return [...new Set(out)]
 }
 
+/** The `.vibe` and `.vibex` files beside what an `own` pattern names. */
+const vibePattern = (pattern: string): string => pattern.endsWith("/**") ? `${pattern}/*.{vibe,vibex}`
+  : pattern.endsWith("/**/*") ? `${pattern}.{vibe,vibex}`
+  : /\.\{[^}]*\}$/.test(pattern) ? pattern.replace(/\.\{[^}]*\}$/, ".{vibe,vibex}")
+  : /\.[a-z]+$/i.test(pattern) ? pattern.replace(/\.[a-z]+$/i, ".{vibe,vibex}")
+  : `${pattern.replace(/\/+$/, "")}/**/*.{vibe,vibex}`
+/** The rules an entry of `extra` may not turn down: vibestackConfig applies them after it, so it can neither turn them off nor change their options. */
+const UNWEAKENED = /^(?:code|machine|barrel)\/|^no-console$/
+/** Refuses an `extra` entry that sets one of those rules to anything but an error. */
+const refuseWeakened = (extra: readonly FlatConfig[]) => {
+  for (const entry of extra) for (const [rule, setting] of Object.entries((entry?.rules ?? {}) as Record<string, unknown>)) {
+    const severity = Array.isArray(setting) ? setting[0] : setting
+    if (UNWEAKENED.test(rule) && severity !== "error" && severity !== 2) {
+      throw new Error(`vibestackConfig: extra sets ${rule} to ${JSON.stringify(severity)}. code/*, machine/*, barrel/* and no-console stay errors (${WRITING_REF}): fix what they report, or change the commented or scheduled ratchet only when the user asks.`)
+    }
+  }
+}
+
 /**
  * Reusable ESLint flat-config preset for Vibestack repositories. Consumers pass the ESLint plugins
  * installed in their own project, keeping `eslint.config.js` concise while enforcing stack rules,
@@ -1910,6 +2262,7 @@ function scopeToCn(patterns: readonly string[]): string[] {
  */
 export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
   const { root, plugins, design, extra = [] } = options
+  refuseWeakened(extra)
   const tsx = options.tsx ?? ["packages/ui/**/*.{ts,tsx}", "apps/**/*.{ts,tsx}"]
   const own = options.own ?? ["apps/**", "packages/**"]
   const uiPackage = options.uiPackage ?? "packages/ui"
@@ -2029,29 +2382,21 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
     })
   }
 
+  entries.push(...extra)
   entries.push(machineRules([...TS_FILES, ...(vibeParser ? ["**/*.{vibe,vibex}"] : [])], root))
 
   if (own.length) {
     const codePlugin = createCodePlugin(root)
+    const ownVibe = vibeParser ? own.map(vibePattern) : []
     if (tsPlugin?.parser && isEslintParser(tsPlugin.parser)) {
       entries.push({ files: own, ignores: ["**/*.{vibe,vibex}"], languageOptions: { parser: createGuardedParser(tsPlugin.parser) } })
     }
-    if (vibeParser) {
-      const ownVibe = own.map((pattern) =>
-        pattern.endsWith("/**") ? `${pattern}/*.{vibe,vibex}`
-          : pattern.endsWith("/**/*") ? `${pattern}.{vibe,vibex}`
-          : /\.\{[^}]*\}$/.test(pattern) ? pattern.replace(/\.\{[^}]*\}$/, ".{vibe,vibex}")
-          : /\.[a-z]+$/i.test(pattern) ? pattern.replace(/\.[a-z]+$/i, ".{vibe,vibex}")
-          : `${pattern.replace(/\/+$/, "")}/**/*.{vibe,vibex}`,
-      )
-      entries.push({ files: ownVibe, languageOptions: { parser: createGuardedParser(vibeParser) } })
-    }
-    entries.push({ files: own, plugins: { code: codePlugin }, rules: { "no-console": "error", "code/comments": ["error", { left: commented }], "code/effects": ["error", { left: scheduled }], "code/tests": "error", "code/secrets": "error", "code/hazards": "error" } })
+    if (vibeParser) entries.push({ files: ownVibe, languageOptions: { parser: createGuardedParser(vibeParser) } })
+    entries.push({ files: [...new Set([...own, ...ownVibe])], plugins: { code: codePlugin }, rules: { "no-console": "error", "code/comments": ["error", { left: commented }], "code/effects": ["error", { left: scheduled }], "code/tests": "error", "code/secrets": "error", "code/hazards": "error", "code/console": "error" } })
     if (uiPackage) {
       entries.push({ files: [`${uiPackage}/src/components/**`], ignores: ["**/*.meta.tsx"], rules: { "code/comments": ["error", { jsdoc: true, left: commented }] } })
     }
   }
 
-  entries.push(...extra)
   return withWorkspaceBarrels(entries, { root, allowExports: options.allowExports, allowImports: options.allowImports })
 }

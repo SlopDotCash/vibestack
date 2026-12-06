@@ -153,6 +153,9 @@ export interface ResolvedVibestackConfig {
   signOff: boolean;
 }
 
+/** The path of a spec under the spec directory as a citation names it, which parse.ts's badSpecName admits: the lint passes a citation only in the shape the citation scanner reads. */
+export const CITED_SPEC_PATH = "(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]+\\.md";
+
 export const OWNER_MANIFEST_FILES = [
   "Anchor.toml",
   "foundry.toml",

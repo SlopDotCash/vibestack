@@ -329,11 +329,16 @@ it: `try Schema.decodeUnknownEffect(Schemas.SecretCard)(typed)`. The lint
 outside `gen/`; where the file has the program's types, as a TypeScript
 module of `vibestackConfig` does, it also refuses an `as` of a value, or to a
 type, that holds a secret in a field or a list, and such a value in a
-template, beside a `+`, given to `console`, `Console`, `Effect.log…` or
-`String`, or made text by its `join`, `toString` or `toLocaleString`. A
-`.vibe` file has no such types: there the compiler refuses only what it
-refuses everywhere, and a secret in a template or beside a `+` is the
-shell's to keep out. Anything else that takes `unknown`, such as
+template, beside a `+`, given to `console`, `Console`, `Effect.log…`, a log's
+or a span's annotation or attributes, `Effect.die…`, `String` or a built-in
+error such as `Error` (as its message or its `cause`), whether called or
+handed on as a function (`Effect.tap(Effect.log)`, `.map(String)`), or made
+text by its `join`, `toString` or `toLocaleString`. A `.vibe` file has no
+such types: there the lint follows, by what the code says, a name declared
+with a type its generated module declares `Secret<…>`, a `const` decoded
+through `Schemas.Secret…`, and a list or a record of one, into the same
+places; a secret read from a field of a state is the shell's to keep out.
+Anything else that takes `unknown`, such as
 `JSON.stringify`, takes a secret as its text: keep the state that holds one
 where it belongs.
 
