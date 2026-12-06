@@ -93,6 +93,19 @@ const DOOR = { "spec/index.md": "# Door\n", "app.js": APP, "package.json": JSON.
   name: "door", scripts: { start: "node app.js", cli: "node -e 0", build: "node -e \"require('node:fs').writeFileSync('built.txt', 'door')\"" },
 }) }
 
+const HELD_DOOR_MODEL = `import { watch, writeFileSync } from "node:fs";
+export * from "../../gen/door.ts";
+const root = new URL("../../", import.meta.url);
+await new Promise((resolve) => {
+  const watcher = watch(root, (_, file) => {
+    if (file !== "release-simulation") return;
+    watcher.close();
+    resolve(undefined);
+  });
+  writeFileSync(new URL("simulation-started", root), "");
+});
+`
+
 /** What `/api/device` answered, with only the first network address, and whether a QR code of it was drawn. */
 const firstOnNetwork = (found: any) => ({ ...found, network: { urls: found.network?.urls.slice(0, 1), warning: found.network?.warning, drawn: found.network?.qr.size > 0 && found.network?.qr.modules !== "" } })
 
@@ -259,13 +272,23 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try until(studio.project, (p) => p.session.job === "Checking", (p) => p.session)
     const reread = try studio.settled()
     const door = reread.specs[0]
-    const previewed = (try studio.post("sim", { module: door.module })).body
+    try fs.makeDirectory(`${unsigned}/.spec-cache/oracle`, { recursive: true })
+    try fs.writeFileString(`${unsigned}/.spec-cache/oracle/door.ts`, HELD_DOOR_MODEL)
+    const scope = try Scope.Scope
+    const simulation = try scoped(effect {
+      try studioOn(try scratch(DOOR))
+      const running = try Effect.forkIn(studio.post("sim", { module: door.module }), scope)
+      try timeout(until(effect () => try fs.exists(`${unsigned}/simulation-started`), Boolean, (started) => started), "10 seconds")
+      return running
+    })
+    try fs.writeFileString(`${unsigned}/release-simulation`, "")
+    const previewed = (join simulation).body
     const publishedHere = (try studio.post("publish", { files: [{ file: door.file, base: door.hash, text: model }], origins: (try Effect.try(() => nodesOf(door.file, model))).map((n) => [n.id, n.id]) })).status
     try check(() => assert.deepStrictEqual(
       [recheck, recorded.signOff, recorded.session.verdict, recorded.review, recordedLedger, refused,
         unread.check!.finished === recorded.check!.finished, reread.check!.finished! > recorded.check!.finished!, reread.session.verdict,
-        door.module, reread.graphs[door.file].module, [previewed.available, previewed.activeNode], publishedHere],
-      [200, false, "Green", [], true, 409, true, true, "Green", "door", "door", [true, "Closed"], 200],
+        door.module, reread.graphs[door.file].module, [previewed.available, previewed.activeNode, previewed.error], publishedHere],
+      [200, false, "Green", [], true, 409, true, true, "Green", "door", "door", [true, "Closed", undefined], 200],
     ))
   }) } }, 7 * 120_000)
 

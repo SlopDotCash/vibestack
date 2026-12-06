@@ -12,9 +12,10 @@ import { Machine, enabled, machine } from "../gen/index.effect.vibe"
 import type { Event, Session, Verdict } from "../gen/index.ts"
 import { deviceView } from "./device.ts"
 import { promptFor } from "./doc.ts"
+import { Simulator } from "./graph.ts"
 import {
-  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeSimWorker, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
-  planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, simulateModule, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ParsedCommand, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
+  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
+  planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ParsedCommand, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
 } from "./project.ts"
 import {
   PROTO_NOTES_MAX_BYTES, PrototypeError, listPrototypes, makeProtoToken, matchesProtoToken, mutateProtoNotes, resolvePrototypeAsset, watchPrototypeTree,
@@ -177,7 +178,7 @@ effect function makeSpawner(root: string) {
 }
 
 /** Handle read-only POST endpoints that do not mutate session state. */
-effect function handleReadOnlyPost(tree: ProjectTree, route: string, body: any) {
+effect function handleReadOnlyPost(tree: ProjectTree, simulator: Simulator, route: string, body: any) {
   if (route === "/api/graph") {
     if (typeof body.file !== "string" || typeof body.text !== "string") throw new Refused({ status: 400, message: "file and text are required" })
     return json(200, graphOfDraft(tree, body.file, body.text))
@@ -185,7 +186,7 @@ effect function handleReadOnlyPost(tree: ProjectTree, route: string, body: any) 
   if (route === "/api/sim") {
     if (typeof body.module !== "string") throw new Refused({ status: 400, message: "module is required" })
     const result = try tryPromise({
-      try: () => simulateModule(tree.root, body.module, { state: body.state, event: body.event, by: body.by }),
+      try: () => simulator.simulate(tree.root, body.module, { state: body.state, event: body.event, by: body.by }),
       catch: (e) => new Refused({ status: 500, message: messageOf(e) }),
     })
     return json(200, result)
@@ -381,7 +382,7 @@ function makeTrackedEventStream(
 }
 
 /** One project's studio: its session, its jobs, and the HTTP handler its page talks to. Lives as long as the scope. */
-effect function studio(project: Project, slot: number, agents: Record<string, Agent>, tree: ProjectTree, protoToken: string) {
+effect function studio(project: Project, slot: number, agents: Record<string, Agent>, tree: ProjectTree, protoToken: string, simulator: Simulator) {
   const { root } = project
   const files = try FileSystem.FileSystem
   const path = try Path.Path
@@ -665,7 +666,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
         return try protoLock.withPermits(1)(handlePrototypeNotePost(root, slot, protoToken, body, protoTouched))
       }
       const body = try parseJsonBody(request)
-      const direct = try handleReadOnlyPost(tree, route, body)
+      const direct = try handleReadOnlyPost(tree, simulator, route, body)
       if (direct) return direct
       return json(200, try lock.withPermits(1)(post(route, body)))
     },
@@ -678,9 +679,9 @@ const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\]):\d+$/
 /** The studio's HTTP server on 127.0.0.1, at `port` or the next free one after it. `open` is the project shown first. */
 export effect function startStudio({ projects, open = projects[0].id, port = 4321, agents = AGENTS }: { projects: Project[]; open?: string; port?: number; agents?: Record<string, Agent> }) {
   const protoToken = makeProtoToken()
-  try Scope.addFinalizer(try Scope.Scope, Effect.sync(() => closeSimWorker()))
+  const simulator = try acquireRelease(sync(() => new Simulator()), (simulator) => promise(() => simulator.close()))
   const lives = new Map<string, Effect.Success<ReturnType<typeof studio>>>()
-  for (const [slot, p] of projects.entries()) lives.set(p.id, try studio(p, slot, agents, { root: p.root }, protoToken))
+  for (const [slot, p] of projects.entries()) lives.set(p.id, try studio(p, slot, agents, { root: p.root }, protoToken, simulator))
   const files = try FileSystem.FileSystem
   const path = try Path.Path
   try tryPromise({ try: () => buildPage(), catch: (e) => new Refused({ status: 500, message: `the page did not build: ${messageOf(e)}` }) })
