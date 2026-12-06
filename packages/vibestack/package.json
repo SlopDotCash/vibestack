@@ -1,6 +1,6 @@
 {
   "name": "vibestack",
-  "version": "0.3.6",
+  "version": "0.3.8",
   "description": "Stories, rules and Quint in a Markdown spec tree; verified TypeScript out.",
   "license": "MIT",
   "type": "module",
@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@informalsystems/quint": "^0.33.1",
-    "lemmascript": "0.6.9",
+    "lemmascript": "0.6.18",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
@@ -158,6 +158,10 @@
     "./eslint": {
       "types": "./dist/eslint.d.ts",
       "default": "./dist/eslint.js"
+    },
+    "./remote-cache": {
+      "types": "./dist/remote-cache.d.ts",
+      "default": "./dist/remote-cache.js"
     },
     "./chromium": {
       "types": "./dist/chromium.d.ts",

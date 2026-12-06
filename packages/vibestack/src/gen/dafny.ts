@@ -442,7 +442,10 @@ function emitVariantExpr(ctx: EmitCtx, st: ExprState, emitExpr: (e: Json) => str
 function emitMatchVariantExpr(ctx: EmitCtx, st: ExprState, emitExpr: (e: Json) => string, a: Json[]): string {
   if (a[0].kind !== "name") fail("`match` must be on a name; bind the value with `val` first");
   const subject = emitExpr(a[0]);
-  const sumDecl = ctx.ir.types.named(ctx.ir.typeOf(a[0].id), "sum");
+  const subjType = ctx.ir.typeOf(a[0].id);
+  const sumDecl = ctx.ir.types.tagged(ctx.ir.types.resolve(subjType))
+    ? (subjType.kind === "const" ? ctx.ir.types.typedef(subjType.name) : ctx.ir.types.named(subjType, "sum"))
+    : undefined;
   const ownerName = sumDecl ? ctx.dafnyTypeName(sumDecl) : "";
   const arms: { test?: string; body: string }[] = [];
   for (let i = 1; i < a.length; i += 2) {
@@ -700,10 +703,27 @@ function emitDatatypes(ctx: EmitCtx): string[] {
   }
 
   if (stateType) {
+    const paramTypes = new Map<string, Set<string>>();
+    for (const t of transitions) {
+      for (const p of t.params) {
+        if (p.name === SENDER) continue;
+        const name = escapeDafny(p.name);
+        const seen = paramTypes.get(name) ?? new Set<string>();
+        seen.add(dafnyType(p.type));
+        paramTypes.set(name, seen);
+      }
+    }
     const ctors = transitions.map((t) => {
       const ps = t.params.filter((p) => p.name !== SENDER);
       const c = dafnyCtorName(t.name);
-      return ps.length ? `${c}(${ps.map((p) => `${escapeDafny(p.name)}: ${dafnyType(p.type)}`).join(", ")})` : c;
+      return ps.length
+        ? `${c}(${ps.map((p) => {
+            const base = escapeDafny(p.name);
+            const dt = dafnyType(p.type);
+            const field = (paramTypes.get(base)?.size ?? 0) > 1 ? escapeDafny(`${t.name}_${p.name}`) : base;
+            return `${field}: ${dt}`;
+          }).join(", ")})`
+        : c;
     }).join(" | ");
     datatypes.push(`datatype ${local("Event")} = ${ctors}`);
   }

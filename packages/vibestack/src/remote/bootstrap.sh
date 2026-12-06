@@ -53,8 +53,9 @@ memory_overflow() {
     note "zswap, cgroup controls or passwordless sudo unavailable: memory overflow cannot be compressed"
     return 0
   fi
-  # zsmalloc packs compressed pages densely (the zbud default holds two to a page); with no shrinker, zswap never
-  # writes a page to the disk on its own.
+  # zsmalloc packs compressed pages densely (the zbud default holds two to a page). With no shrinker zswap moves
+  # nothing to the disk on its own; a page it cannot hold goes to the disk only from a cgroup that allows that, and
+  # each run's scope does not, while the rest of the box may.
   printf 'w /sys/module/zswap/parameters/%s\n' 'zpool - - - - zsmalloc' 'compressor - - - - zstd' 'max_pool_percent - - - - 25' 'shrinker_enabled - - - - N' 'enabled - - - - Y' \
     | sudo -n tee /etc/tmpfiles.d/vibestack-zswap.conf >/dev/null || note "could not keep zswap on across boots"
   sudo -n systemd-tmpfiles --create /etc/tmpfiles.d/vibestack-zswap.conf 2>/dev/null || note "could not apply the zswap settings"
@@ -65,6 +66,8 @@ memory_overflow() {
   local want file=/swapfile-vibestack free swap
   want=$(awk '/^MemTotal:/ { ram = $2 } /^SwapTotal:/ { swap = $2 } END { printf "%.0f\n", (ram - swap) * 1024 }' /proc/meminfo)
   free=$(df -Pk / | awk 'NR == 2 { printf "%.0f\n", $4 * 1024 }') || free=0
+  # A bootstrap stopped before swapon leaves a file no swap uses; it is made again.
+  if [ -e "$file" ] && ! grep -q "^$file " /proc/swaps && ! sudo -n swapon "$file" 2>/dev/null; then sudo -n rm -f "$file" || true; fi
   if [ "$want" -gt $(( 1024 * 1024 * 1024 )) ] && ! [ -e "$file" ] && [ "${free:-0}" -gt $(( want * 4 )) ]; then
     if sudo -n fallocate -l "$want" "$file" && sudo -n chmod 600 "$file" && sudo -n mkswap -q "$file" >/dev/null && sudo -n swapon "$file"; then
       grep -q "^$file " /etc/fstab || echo "$file none swap sw 0 0" | sudo -n tee -a /etc/fstab >/dev/null || note "could not keep the swap slots across boots"

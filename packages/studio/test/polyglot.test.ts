@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
-import { closeSimWorker, locateGenModule, simulateModule } from "../src/graph.ts";
+import { Simulator, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
 import {
@@ -37,8 +37,7 @@ function makeTempDir(prefix: string): string {
   return dir;
 }
 
-afterEach(async () => {
-  await closeSimWorker();
+afterEach(() => {
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -357,7 +356,7 @@ describe('polyglot Studio deviceView (spec/index.md, "Story: Preview the app")',
 });
 
 describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the app")', () => {
-  it("prefers the oracle, keeps model files inside the project, and preserves wide integers", async () => {
+  it("prefers the oracle, keeps model files inside the project, and preserves wide integers", async ({ onTestFinished }) => {
     const root = makeTempDir("studio-oracle-");
     const outside = makeTempDir("studio-outside-");
     writeFiles(outside, { "secret.ts": "export const secret = 42;\n" });
@@ -394,12 +393,14 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     fs.symlinkSync(path.join(outside, "secret.ts"), path.join(oracleDir, "escaped.ts"));
     expect(locateGenModule(root, "escaped")).toBeUndefined();
 
-    const simInit = await simulateModule(root, "vault", {});
+    const simulator = new Simulator();
+    onTestFinished(() => simulator.close());
+    const simInit = await simulator.simulate(root, "vault", {});
     expect(simInit.available).toBe(true);
     expect(simInit.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639930" });
     expect(() => JSON.stringify(simInit)).not.toThrow();
 
-    const simStep = await simulateModule(root, "vault", {
+    const simStep = await simulator.simulate(root, "vault", {
       state: simInit.state,
       event: { type: "bump", delta: "5" },
     });
