@@ -303,6 +303,8 @@ export interface CheckWorkflowOptions {
   readonly solana?: SolanaWorkflowConfig;
   readonly extraSpecCachePaths?: readonly string[];
   readonly runCommand?: string;
+  /** Commands run after the tools are installed and before `pnpm check --frozen`. */
+  readonly beforeCheck?: readonly string[];
 }
 
 const VIBESTACK_LATEST_TARBALL = "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz";
@@ -546,6 +548,7 @@ ${formatIndentedPaths(specCachePaths, "            ")}
       if (options.python) steps.push(formatPythonSyncStep(options.python));
       steps.push(
         "      - run: pnpm exec vibestack doctor --install",
+        ...(options.beforeCheck ?? []).map((command) => `      - run: ${command}`),
         "      - run: pnpm check --frozen",
       );
     }

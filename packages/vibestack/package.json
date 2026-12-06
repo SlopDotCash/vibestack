@@ -131,6 +131,10 @@
       "types": "./dist/testing/generate.d.ts",
       "default": "./dist/testing/generate.js"
     },
+    "./testing/conformance": {
+      "types": "./dist/testing/conformance.d.ts",
+      "default": "./dist/testing/conformance.js"
+    },
     "./testing/plain-properties": {
       "types": "./dist/testing/plain-properties.d.ts",
       "default": "./dist/testing/plain-properties.js"

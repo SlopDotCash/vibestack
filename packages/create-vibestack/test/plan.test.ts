@@ -96,6 +96,8 @@ describe("plan.ts flag resolution", () => {
       [["app", "--mode", "vibelang", "--runtime", "plain"], "--runtime plain"],
       [["app", "--target", "rust", "--runtime", "plain"], "--runtime plain"],
       [["app", "--target", "everything-dev", "--runtime", "plain"], "--runtime plain"],
+      [["app", "--target", "everything-dev", "--with", "design-system"], "--with design-system does not apply to --target everything-dev"],
+      [["app", "--target", "everything-dev", "--without", "alchemy"], "--without alchemy does not apply to --target everything-dev"],
       [["app", "--target", "rust", "--lang", "python"], "incompatible"],
       [["app", "--mode", "typescript", "--lang", "rust"], "conflicts"],
       [["app", "--example", "order", "--target", "rust"], "--example cannot be combined"],

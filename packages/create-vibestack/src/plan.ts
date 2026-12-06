@@ -336,6 +336,14 @@ function resolveModules(
       return { ok: false, message: `Module "${mod}" cannot be passed to both --with and --without.` };
     }
   }
+  if (target.kind === "builtin" && target.name === "everything-dev") {
+    // The shell is everything.dev's own `bos init`, which brings its own infrastructure (its alchemy `infra:*` scripts)
+    // and UI kit; vibestack's alchemy and design-system modules assume a vibestack-written workspace.
+    const framework = [...withSet, ...withoutSet].find((mod) => mod === "alchemy" || mod === "design-system");
+    if (framework !== undefined) {
+      return { ok: false, message: `--${withSet.has(framework) ? "with" : "without"} ${framework} does not apply to --target everything-dev: everything.dev's bos init shell brings its own infrastructure and UI kit.` };
+    }
+  }
   if (target.kind === "builtin") {
     for (const mod of withSet) {
       if ((mod === "halmos" || mod === "revm") && target.name !== "evm") {

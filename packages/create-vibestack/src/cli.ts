@@ -5,6 +5,7 @@ import path from "node:path";
 import readline from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { composeProject } from "./compose.ts";
+import { commandExists, commandSpec, THROUGH_SHELL } from "./process.ts";
 import {
   discoverDirectoryTargets,
   formatUsage,
@@ -19,13 +20,14 @@ const DOCS_URL = "https://vibestack.fun/docs";
 const EXPLAINER_URL = "https://vibestack.fun/#explainer";
 const STUDIO_URL = "http://localhost:4321";
 const APP_URL = "http://localhost:5173";
-const THROUGH_SHELL = process.platform === "win32";
 const MIN_NODE = 26;
 
 const INSTALL_TOOLS = ["exec", "vibestack", "doctor", "--install"] as const;
 const INSTALL_TOOLS_COMMAND = `pnpm ${INSTALL_TOOLS.join(" ")}`;
 const INIT = ["exec", "vibestack", "init", "--yes"] as const;
 const INIT_COMMAND = `pnpm ${INIT.join(" ")}`;
+const BOS_TYPES = ["run", "types:gen"] as const;
+const BOS_TYPES_COMMAND = `pnpm ${BOS_TYPES.join(" ")}`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -60,14 +62,11 @@ function validateTargetDir(targetDir: string): boolean {
   return false;
 }
 
-function quoteWinArg(arg: string): string {
-  if (arg.length > 0 && !/[\s"&|<>^%]/.test(arg)) return arg;
-  return `"${arg.replace(/"/g, '""')}"`;
-}
-
-
-function commandSpec(bin: string, args: readonly string[]): readonly [file: string, args: readonly string[]] {
-  return THROUGH_SHELL ? [[bin, ...args.map(quoteWinArg)].join(" "), []] : [bin, args];
+/** Whether `targetDir` is an everything.dev app whose UI's API types `bos types gen` writes (types:gen). */
+function generatesBosTypes(targetDir: string): boolean {
+  if (!fs.existsSync(path.join(targetDir, "bos.app.ts"))) return false;
+  const parsed: unknown = JSON.parse(fs.readFileSync(path.join(targetDir, "package.json"), "utf8"));
+  return isRecord(parsed) && isRecord(parsed.scripts) && typeof parsed.scripts["types:gen"] === "string";
 }
 
 function runCommandAsync(bin: string, args: readonly string[], cwd: string): Promise<number> {
@@ -113,28 +112,6 @@ function commitProject(targetDir: string, projectName: string): void {
   if (failed) {
     process.stderr.write(`\nWarning: git could not make the project's first commit: ${failed.stderr.trim()}\nMake it with: git add --all && git commit\n`);
   }
-}
-
-function commandExists(bin: string): boolean {
-  const pathEnv = process.env.PATH ?? "";
-  const dirs = pathEnv.split(path.delimiter).filter((dir) => dir.length > 0);
-  const exts = process.platform === "win32"
-    ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter((ext) => ext.length > 0)
-    : [""];
-  for (const dir of dirs) {
-    for (const ext of exts) {
-      const candidate = path.join(dir, `${bin}${ext}`);
-      try {
-        const stat = fs.statSync(candidate);
-        if (!stat.isFile()) continue;
-        if (process.platform !== "win32") fs.accessSync(candidate, fs.constants.X_OK);
-        return true;
-      } catch {
-        continue;
-      }
-    }
-  }
-  return false;
 }
 
 interface VibestackRunner {
@@ -275,6 +252,12 @@ async function installAndSetup(command: CreateCommand): Promise<void> {
       throw new Error(`${INIT_COMMAND} exited with status ${initStatus}.`);
     }
     if (manifest() !== installedManifest) await install();
+    if (generatesBosTypes(targetDir)) {
+      const typesStatus = await runPnpmAsync(BOS_TYPES, targetDir);
+      if (typesStatus !== 0) {
+        process.stderr.write(`\nWarning: ${BOS_TYPES_COMMAND} exited with status ${typesStatus}; the UI's API types stay a stub until it succeeds.\nRetry with: ${BOS_TYPES_COMMAND}\n`);
+      }
+    }
     const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
     const buildTokens = ["--filter", `${workspacePackagePrefix(command)}design-system`, "build"] as const;
     const [tokensStatus, toolsStatus] = await Promise.all([
@@ -340,7 +323,14 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
     ? undefined
     : (resolveVibestackCommand(command.vibestackVersion)?.label ?? `pnpm dlx --package=${command.vibestackVersion} vibestack`);
   const noInstallSteps = hasNodeManifest
-    ? ["  pnpm install", `  ${INIT_COMMAND}`, "  pnpm install", `  ${INSTALL_TOOLS_COMMAND}`, ...(repository.kind === "made" ? [`  ${COMMIT_INSTALL_COMMAND}`] : [])]
+    ? [
+        "  pnpm install",
+        `  ${INIT_COMMAND}`,
+        "  pnpm install",
+        ...(generatesBosTypes(command.targetDir) ? [`  ${BOS_TYPES_COMMAND}`] : []),
+        `  ${INSTALL_TOOLS_COMMAND}`,
+        ...(repository.kind === "made" ? [`  ${COMMIT_INSTALL_COMMAND}`] : []),
+      ]
     : ["  vibestack init --yes", "  vibestack doctor --install", "  vibestack check"];
   const lines = [
     "",

@@ -26,12 +26,12 @@ async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
-function runNode(args: string[], cwd: string): Promise<string> {
+function runNode(args: string[], cwd: string, env: Readonly<Record<string, string>> = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
       args,
-      { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity } },
+      { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity, ...env } },
       (err, stdout) => (err ? reject(err) : resolve(stdout)),
     );
   });
@@ -125,105 +125,101 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(driverSrc).not.toContain("ok: true");
   }));
 
-  test("--target everything-dev scaffolds a real everything-dev app: App() descriptor, every-plugin api, MF ui, bos scripts, rc pins", () => withTempDir(async (cwd) => {
-    await runCli(["my-counter", "--target", "everything-dev", "--no-install", "--vibestack-version", "./local-vs.tgz"], cwd);
+  test("--target everything-dev lays the vibestack overlay over everything.dev's own bos init shell", () => withTempDir(async (cwd) => {
+    const log = path.join(cwd, "bos.log");
+    const fixture = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures/everything-dev-shell.json"), "utf8")) as {
+      readonly args: readonly string[];
+      readonly files: Readonly<Record<string, string>>;
+    };
+    await runNode([cliPath, "my-counter", "--target", "everything-dev", "--no-install", "--no-dev", "--vibestack-version", "./local-vs.tgz"], cwd, { BOS_STUB_LOG: log });
     const target = path.join(cwd, "my-counter");
+    const read = (rel: string) => fs.readFileSync(path.join(target, rel), "utf8");
 
-    const bosApp = fs.readFileSync(path.join(target, "bos.app.ts"), "utf8");
-    expect(bosApp).toContain('// spec/counter/index.md, "Story: Manage the counter"');
-    expect(bosApp).not.toContain("/**");
-    expect(bosApp).toContain('import { App, API, UI } from "everything-dev/descriptor"');
-    expect(bosApp).toContain("export default App({");
-    expect(bosApp).toContain('release: "2.0.0-rc.48"');
-    expect(bosApp).toContain('extends: "bos://dev.everything.near/everything.dev"');
-    expect(bosApp).toContain("api: API({");
-    expect(bosApp).toContain('ui: UI({ path: "ui" })');
+    // bos init ran once, pinned, non-interactive, with the project's own domain.
+    expect(fs.readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as unknown)).toEqual([fixture.args]);
 
-    const apiIndex = fs.readFileSync(path.join(target, "api/src/index.ts"), "utf8");
-    expect(apiIndex).toContain('import { createPlugin } from "every-plugin"');
-    expect(apiIndex).toContain("export default createPlugin({");
-    expect(apiIndex).toContain("createRouter: (builder) =>");
-    expect(fs.readFileSync(path.join(target, "api/src/contract.ts"), "utf8")).toContain("oc.router({");
-    expect(fs.readFileSync(path.join(target, "api/src/service.ts"), "utf8")).toContain('from "../gen/counter.ts"');
-    expect(fs.readFileSync(path.join(target, "api/test/drivers/counter.ts"), "utf8")).toContain('from "../../gen/counter.ts"');
-    for (const citedFile of [
-      "api/src/contract.ts",
-      "api/src/index.ts",
-      "api/src/service.ts",
-      "api/test/drivers/counter.ts",
-      "ui/src/app.ts",
-      "ui/src/router.tsx",
-      "ui/src/lib/api.ts",
-      "ui/src/lib/auth.ts",
-      "ui/src/components/ui/button.tsx",
-      "ui/src/components/expose.ts",
-      "ui/src/routes/__root.tsx",
-      "ui/src/routes/_public.tsx",
-      "ui/src/routes/_public/counter.tsx",
-      "ui/test/app.test.ts",
-    ]) {
-      expect(
-        fs.readFileSync(path.join(target, citedFile), "utf8"),
-        `${citedFile} missing story citation`,
-      ).toContain('// spec/counter/index.md, "Story: Manage the counter"');
+    // The shell is everything.dev's: files the overlay does not edit are byte for byte what bos init wrote.
+    for (const rel of ["ui/src/app.ts", "ui/src/components/expose.ts", ".gitignore", ".env.example", ".bos/sync-snapshot.json", "pnpm-workspace.yaml", "api/package.json", "ui/package.json"]) {
+      expect(read(rel), rel).toBe(fixture.files[rel]);
+    }
+    // CI writes the types bos generates, which git ignores, before checking.
+    expect(read(".github/workflows/check.yml")).toMatch(/- run: pnpm exec vibestack doctor --install\n {6}- run: pnpm run types:gen\n {6}- run: pnpm check --frozen\n/);
+    const bosApp = read("bos.app.ts");
+    expect(bosApp).toContain('domain: "my-counter"');
+    expect(bosApp).toContain('  api: {\n    path: "api",\n');
+    const ui = '  // The app\'s own UI workspace.\n  ui: {\n    path: "ui",\n  },\n';
+    expect(bosApp).toContain(`${ui}  // Attached plugins`);
+    expect(bosApp.replace('    path: "api",\n', "").replace(ui, "")).toBe(fixture.files["bos.app.ts"]);
+
+    // The shell's files the overlay edits keep what they had and gain the counter.
+    const contract = read("api/src/contract.ts");
+    expect(contract).toContain("ping:");
+    expect(contract).toContain("testError:");
+    expect(contract).toContain("export const contract = oc.router({\n  ...counterContract,\n");
+    expect(contract).toContain('import { counterContract } from "./counter/contract";');
+    const index = read("api/src/index.ts");
+    expect(index).toContain("ping: builder.ping.handler");
+    expect(index).toContain('import { Effect, Layer } from "effect";');
+    expect(index).toContain("COUNTER_DATABASE_URL: z");
+    expect(index).toContain("return Layer.merge(DatabaseLive(config), CounterLive(config.secrets.COUNTER_DATABASE_URL));");
+    expect(index).toContain("increment: builder.increment.effect(function* () {");
+    expect(read("api/vitest.config.ts")).toContain('include: ["tests/**/*.test.ts", "test/**/*.test.ts"],');
+    const apiTsconfig = readJson(path.join(target, "api/tsconfig.json")) as { include: string[]; compilerOptions: Record<string, unknown> };
+    expect(apiTsconfig.include).toEqual(expect.arrayContaining(["src/**/*", "tests/**/*", "test/**/*", "gen/**/*"]));
+    expect(apiTsconfig.compilerOptions.allowImportingTsExtensions).toBe(true);
+    // The overlay's own code cites the story it implements.
+    for (const rel of ["api/src/counter/contract.ts", "api/src/counter/service.ts", "api/src/counter/layer.ts", "api/test/counter.test.ts", "api/test/drivers/counter.ts", "ui/src/routes/_public/counter.tsx"]) {
+      expect(read(rel), `${rel} cites its story`).toMatch(/^\/\/ spec\/counter\/index\.md, "Story: Manage the counter"\n/);
     }
 
-    const apiPkg = readJson(path.join(target, "api/package.json"));
-    expect(apiPkg.scripts).toMatchObject({ dev: "every-plugin dev", build: "every-plugin build" });
-    expect(apiPkg.dependencies).toMatchObject({ "every-plugin": "catalog:", effect: "catalog:" });
-
-    const uiPkg = readJson(path.join(target, "ui/package.json"));
-    expect(uiPkg.scripts).toMatchObject({ dev: "every-plugin dev", build: "every-plugin build" });
-    expect(uiPkg.dependencies).toMatchObject({ "everything-dev": "catalog:", react: "catalog:" });
-    expect(fs.existsSync(path.join(target, "ui/src/app.ts"))).toBe(true);
-    expect(fs.existsSync(path.join(target, "ui/src/router.tsx"))).toBe(true);
-    expect(fs.existsSync(path.join(target, "ui/test/app.test.ts"))).toBe(true);
-    expect(fs.existsSync(path.join(target, "ui/index.html"))).toBe(false);
-
-    const rootPkg = readJson(path.join(target, "package.json"));
-    expect(rootPkg).toMatchObject({
-      engines: { node: ">=26" },
-      packageManager: "pnpm@10.24.0",
-    });
-    expect(rootPkg.scripts).toMatchObject({
-      dev: "spec gen && bos dev",
-      build: "spec gen && bos build",
-      deploy: "spec gen && bos deploy",
-      check: "spec check",
-      lint: "spec gen && bos types gen && eslint .",
-      typecheck:
-        "spec gen && bos types gen && bos build --dry-run && tsc --noEmit && pnpm --dir api run typecheck && pnpm --dir ui run typecheck",
-    });
-    expect(rootPkg.dependencies).toMatchObject({
-      "everything-dev": "catalog:",
-      "every-plugin": "catalog:",
-      vibestack: `file:${path.join(cwd, "local-vs.tgz")}`,
-    });
-
-    const workspace = fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8");
-    expect(workspace).toContain("everything-dev: 2.0.0-rc.48");
-    expect(workspace).toContain("every-plugin: 3.0.0-rc.20");
-    expect(workspace).toContain('"@orpc/contract": 2.0.0-beta.45');
-    expect(workspace).toContain("typescript: ^6.0.3");
-    expect(workspace).toContain("effect: 4.1.1");
-    expect(workspace).toContain("vitest: 5.1.0");
-    expect(workspace).toContain('"@types/node": ^26.6.6');
-    expect(workspace).not.toContain("typescript: 7.0.2");
-    expect(workspace).not.toContain("effect: 4.1.4");
-    expect(fs.readFileSync(path.join(target, "eslint.config.js"), "utf8")).toContain('ui/src/**/*.gen.ts');
-
+    // The overlay's own files.
+    expect(read("api/src/counter/service.ts")).toContain('from "../../gen/counter.ts"');
+    expect(read("api/src/counter/layer.ts")).toContain("export const CounterLive");
+    expect(read("api/test/counter.test.ts")).toContain('// spec/counter/index.md, "Story: Manage the counter"');
+    expect(read("api/test/drivers/counter.ts")).toContain('from "../../gen/counter.ts"');
+    expect(read("ui/src/routes/_public/counter.tsx")).toContain('createFileRoute("/_public/counter")');
+    expect(read("spec/.gitignore")).toBe("!*.md\n");
+    expect(read("api/.gitignore")).toBe("gen/\n.spec-cache/\n");
+    expect(fs.existsSync(path.join(target, "eslint.config.js"))).toBe(false);
+    expect(read("docs/vibestack.md")).toContain("bos init");
+    expect(fs.existsSync(path.join(target, "spec/counter/index.md"))).toBe(true);
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       spec: {
         owners: {
           counter: { dir: "api", lang: "ts", runtime: "effect", faces: { effect: true, react: false } },
-          ui: { dir: "ui", lang: "ts", runtime: "effect", faces: { effect: false, react: true } },
         },
       },
     });
-    expect(fs.existsSync(path.join(target, "spec/counter/index.md"))).toBe(true);
 
-    for (const invented of ["plugins", "scripts/pack-plugin.mjs", "Dockerfile", "api/src/server.ts", "ui/index.html", "ui/src/main.tsx", "ui/vite.config.ts"]) {
-      expect(fs.existsSync(path.join(target, invented)), `everything-dev scaffold should not contain ${invented}`).toBe(false);
+    // Root scripts wrap the shell's; the shell's own lint and typecheck stay reachable.
+    const rootPkg = readJson(path.join(target, "package.json")) as {
+      name: string;
+      scripts: Record<string, string>;
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    const templateScripts = (JSON.parse(fixture.files["package.json"] ?? "{}") as { scripts: Record<string, string> }).scripts;
+    expect(rootPkg.name).toBe("my-counter");
+    expect(rootPkg.scripts).toMatchObject({
+      dev: `spec gen && ${templateScripts.dev}`,
+      build: `spec gen && ${templateScripts.build}`,
+      deploy: `spec gen && ${templateScripts.deploy}`,
+      check: "spec check",
+      gen: "spec gen",
+      lint: templateScripts.lint,
+      "typecheck:bos": templateScripts.typecheck,
+      "vibestack:link": "vibestack link",
+      "types:gen": templateScripts["types:gen"],
+    });
+    expect(rootPkg.scripts.postinstall).toBeUndefined();
+    expect(rootPkg.dependencies.vibestack).toBe(`file:${path.join(cwd, "local-vs.tgz")}`);
+    expect(rootPkg.dependencies["everything-dev"]).toBe("catalog:");
+    expect(rootPkg.devDependencies).toEqual((JSON.parse(fixture.files["package.json"] ?? "{}") as { devDependencies: unknown }).devDependencies);
+
+    // vibestack restates none of the framework: no catalog, descriptor or shell of its own.
+    const skeleton = fs.readFileSync(path.join(import.meta.dirname, "../src/skeletons/everything-dev.ts"), "utf8");
+    for (const restated of ["catalog:\n", "export default App(", "every-plugin: 3.", "createRootRouteWithContext"]) {
+      expect(skeleton, restated).not.toContain(restated);
     }
   }));
 
@@ -778,7 +774,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         dir: "ci-everything-dev",
         args: ["ci-everything-dev", "--target", "everything-dev", "--no-install"],
         node: true,
-        expectContains: ["api/.spec-cache", "ui/.spec-cache"],
+        expectContains: ["api/.spec-cache", "pnpm run types:gen"],
       },
       {
         dir: "ci-rust",

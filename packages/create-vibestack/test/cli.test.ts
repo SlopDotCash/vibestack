@@ -391,3 +391,80 @@ registerHooks({ load(url, context, next) {
     expect(npxOut).toContain("npx --yes --package 0.3.4 vibestack check");
   }));
 });
+
+describe("--target everything-dev runs everything.dev's bos init", () => {
+  const failing = (args: string[], cwd: string, env: NodeJS.ProcessEnv) =>
+    execFileAsync(process.execPath, [cliPath, ...args], { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity, ...env } }).then(
+      () => { throw new Error("create-vibestack succeeded"); },
+      (error: { code?: number; stdout: string; stderr: string }) => error,
+    );
+
+  test("a bos init that cannot reach the network says so, and leaves no project behind", () => withTempDir(async (cwd) => {
+    const failed = await failing(["offline", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, { BOS_STUB_MODE: "fail" });
+    expect(failed.code).toBe(1);
+    expect(failed.stdout).toContain("Scaffolding the everything.dev shell: bos init (");
+    expect(failed.stderr).toContain("exited with status 1.");
+    expect(failed.stderr).toContain("getaddrinfo ENOTFOUND api.github.com");
+    expect(failed.stderr).toContain("bos init needs the network: registry.npmjs.org, FastKV and api.github.com.");
+    expect(failed.stderr).toContain(`Nothing was written to ${path.join(cwd, "offline")}.`);
+    expect(fs.existsSync(path.join(cwd, "offline"))).toBe(false);
+
+    fs.mkdirSync(path.join(cwd, "kept"));
+    await failing(["kept", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, { BOS_STUB_MODE: "empty" }).then((error) => {
+      expect(error.stderr).toContain("bos init exited 0 but wrote no bos.app.ts");
+    });
+    expect(fs.readdirSync(path.join(cwd, "kept"))).toEqual([]);
+  }));
+
+  test("a bos init that hangs is stopped", () => withTempDir(async (cwd) => {
+    const failed = await failing(["stuck", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, { BOS_STUB_MODE: "hang", CREATE_VIBESTACK_BOS_TIMEOUT_MS: "500" });
+    expect(failed.stderr).toContain("did not finish in 500 ms.");
+    expect(fs.existsSync(path.join(cwd, "stuck"))).toBe(false);
+  }));
+
+  test.skipIf(process.platform === "win32")("stopping a hung bos init stops what it started", () => withTempDir(async (cwd) => {
+    const pids = path.join(cwd, "pids.log");
+    await failing(["stuck", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, {
+      BOS_STUB_MODE: "orphan",
+      BOS_STUB_PIDS: pids,
+      CREATE_VIBESTACK_BOS_TIMEOUT_MS: "1000",
+    });
+    const started = fs.readFileSync(pids, "utf8").trim().split("\n").map(Number);
+    expect(started).toHaveLength(1);
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (let tries = 0; tries < 20 && started.some(alive); tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(started.filter(alive)).toEqual([]);
+  }));
+
+  test.skipIf(process.platform === "win32")("without pnpm, and no bos named, it says how to get one", () => withTempDir(async (cwd) => {
+    // A PATH with nothing on it: no pnpm, whatever this machine has installed where.
+    const empty = fs.mkdtempSync(path.join(cwd, "bin-"));
+    const failed = await failing(["no-runner", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, {
+      CREATE_VIBESTACK_BOS: "",
+      CREATE_VIBESTACK_BOS_TIMEOUT_MS: "20000",
+      PATH: empty,
+    });
+    expect(failed.stderr).toContain("run through pnpm dlx, and pnpm is not on PATH. Install pnpm (corepack enable pnpm) or set CREATE_VIBESTACK_BOS to a bos executable.");
+    expect(fs.existsSync(path.join(cwd, "no-runner"))).toBe(false);
+  }));
+
+  test.skipIf(process.platform === "win32")("installing generates the UI's API types, and a failure to only warns", () => withTempDir(async (cwd) => {
+    const calls = path.join(cwd, "pnpm-calls.log");
+    const PATH = stubPnpm(cwd, [`echo "$*" >> ${shellQuote(calls)}`, 'if [ "$1 $2" = "run types:gen" ]; then exit 3; fi'].join("\n"));
+    const out = await execFileAsync(process.execPath, [cliPath, "typed", "--target", "everything-dev", "--no-dev"], { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity, PATH } });
+    const ran = fs.readFileSync(calls, "utf8").trim().split("\n");
+    expect(ran.indexOf("run types:gen")).toBeGreaterThan(ran.indexOf("exec vibestack init --yes"));
+    expect(ran).toContain("exec vibestack doctor --install");
+    expect(out.stderr).toContain("Warning: pnpm run types:gen exited with status 3; the UI's API types stay a stub until it succeeds.");
+
+    const listed = await runNode([cliPath, "untyped", "--target", "everything-dev", "--no-install", "--no-dev"], cwd);
+    expect(listed).toContain("  pnpm install\n  pnpm run types:gen\n  pnpm exec vibestack doctor --install\n");
+  }));
+});
