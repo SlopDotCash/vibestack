@@ -43,7 +43,7 @@ import { explore, explored, pageInputs } from "../packages/vibestack/src/explore
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
-import { checkAlchemy, checkPnpm, checkSkillLinks, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
+import { checkAlchemy, checkLint, checkPnpm, checkSkillLinks, checkStack, installQuintEvaluator, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
@@ -7010,6 +7010,36 @@ function eachCheck() {
     assert.deepEqual([".env", ".env.*", "!.env.example"].map((entry) => GITIGNORE_ENTRIES.includes(entry) && read(".gitignore", path.join(project, "template")).split("\n").includes(entry)), [true, true, true], "secrets in .env files stay out of git, in every project and the template");
   });
 
+  test("doctor fails when the project's ESLint config ignores its own code or does not hold it to the rules vibestackConfig sets there, and passes on the repository, the template and a new project", async () => {
+    const TS_ESLINT_CONFIG_JS = 'import js from "@eslint/js";\nimport tseslint from "typescript-eslint";\nimport { vibestackConfig } from "vibestack/eslint";\n\nexport default vibestackConfig({\n  root: import.meta.dirname,\n  uiPackage: "",\n  plugins: { js, tseslint },\n});\n';
+    const linted = (config: string, installed = true) => {
+      const root = scratch({ "package.json": '{"name":"linted","type":"module"}\n', "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n", "eslint.config.js": config,
+        "apps/app/package.json": '{"name":"@repo/app"}\n', "apps/app/src/main.ts": "export const answer = 42;\n", "packages/kit/package.json": '{"name":"@repo/kit"}\n', "packages/kit/src/index.ts": "export const kit = 1;\n" });
+      if (installed) fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir");
+      return root;
+    };
+    const created = scratch({});
+    copySources(path.join(project, "template"), created);
+    fs.symlinkSync(nodeModules, path.join(created, "node_modules"), "dir");
+    const options = 'uiPackage: "",\n  plugins: { js, tseslint },';
+    const [repository, template, fresh, skeleton, uninstalled, foreign, ignoring, narrowed, overridden, weakened] = await Promise.all([
+      checkLint(project), checkLint(path.join(project, "template")), checkLint(created), checkLint(linted(TS_ESLINT_CONFIG_JS)), checkLint(linted(TS_ESLINT_CONFIG_JS, false)),
+      checkLint(linted('export default [{ files: ["**/*.ts"], rules: { "no-console": "error" } }];\n')),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  ignores: ["apps/app/src/"],`))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  own: ["apps/**"],`))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace("export default vibestackConfig({", "export default [...vibestackConfig({").replace("});", '}), { rules: { "code/secrets": "off", "no-console": ["warn"], "barrel/no-subpath-imports": 0 } }];'))),
+      checkLint(linted(TS_ESLINT_CONFIG_JS.replace(options, `${options}\n  extra: [{ rules: { "code/tests": "warn" } }],`))),
+    ]);
+    assert.deepEqual([repository, template, fresh, skeleton].map((check) => check?.status), ["ok", "ok", "ok", "ok"], JSON.stringify([repository, template, fresh, skeleton]));
+    assert.equal(uninstalled, undefined, "a project without ESLint installed is not judged");
+    const advice = 'apply vibestackConfig from vibestack/eslint to all of the project\'s own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at "error" (only the user may loosen the lint)';
+    assert.deepEqual([ignoring?.status, ignoring?.detail], ["fail", `apps/app/src/main.ts is ignored by eslint.config.js: ${advice}`], "an ignores entry that covers the project's own code fails, naming the file");
+    assert.deepEqual([narrowed?.status, narrowed?.detail], ["fail", `eslint.config.js lints packages/kit/src/index.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console, no-console not set: ${advice}`], "an own that leaves a package out fails, naming its file and the rules it misses");
+    assert.match(overridden?.detail ?? "", /^eslint\.config\.js lints apps\/app\/src\/main\.ts with code\/secrets, barrel\/no-subpath-imports off and no-console warn; eslint\.config\.js lints packages\/kit\/src\/index\.ts with /, "a rule turned off or to a warning after vibestackConfig fails");
+    assert.deepEqual([foreign?.status, foreign?.detail.startsWith("eslint.config.js lints apps/app/src/main.ts with code/comments, code/effects, code/tests, code/secrets, code/hazards, code/console not set; ")], ["fail", true], "a config that does not use vibestackConfig fails");
+    assert.deepEqual([weakened?.status, weakened?.detail.startsWith("ESLint cannot read the project's config: vibestackConfig: extra sets code/tests to \"warn\"")], ["fail", true], "a config vibestackConfig refuses fails with its message");
+  });
+
   test("install creates ignored agent aliases inside the checkout and recreates them on reinstall", () => {
     const { packageManager, scripts } = JSON.parse(read("package.json"));
     const hook = "pnpm:devPreinstall";
@@ -8455,6 +8485,66 @@ await win.close();
     fs.mkdirSync(path.join(ignoring, "test"));
     fs.writeFileSync(path.join(ignoring, "test/new.test.ts"), "");
     assert.deepEqual(["git clean -fd", "git clean -fd -e test", "git clean -fdx -e .claude"].map(cleaning), ["ask", "allow", "ask"], "git clean asks for the untracked tests it removes, and keeps what -e excludes");
+    const lintConfig = [
+      'import { vibestackConfig } from "vibestack/eslint";',
+      "",
+      "const own = [\"apps/**\", \"packages/**\"];",
+      "const commented = {",
+      '  "apps/app/src/App.tsx": 4,',
+      '  "apps/app/src/link.ts": 2,',
+      "};",
+      "",
+      "export default vibestackConfig({",
+      "  root: import.meta.dirname,",
+      "  plugins: {},",
+      "  own,",
+      '  ignores: ["examples/"],',
+      "  commented,",
+      '  scheduled: { "apps/app/src/timer.ts": 1 },',
+      '  extra: [{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }],',
+      "});",
+      "",
+    ].join("\n");
+    const linted = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": lintConfig, "apps/app/eslint.config.mjs": "export default [];\n" });
+    const editing = (oldString: string, newString: string, file = "eslint.config.js") => decide({ tool: "Edit", cwd: linted, filePath: file, edits: [{ oldString, newString }] });
+    const loosening: [string, string, string][] = [
+      ['"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 5', "ask"],
+      ['"apps/app/src/link.ts": 2,', '"apps/app/src/link.ts": 2,\n  "apps/app/src/new.ts": 1,', "ask"],
+      ['"apps/app/src/timer.ts": 1', '"apps/app/src/timer.ts": 2', "ask"],
+      ['"apps/app/src/timer.ts": 1', '"apps/app/src/timer.ts": 1, "apps/app/src/poll.ts": 1', "ask"],
+      ['ignores: ["examples/"]', 'ignores: ["examples/", "apps/app/src/"]', "ask"],
+      ['files: ["selftest/**"]', 'files: ["selftest/**"], ignores: ["apps/**"]', "ask"],
+      ['"packages/**"]', "]", "ask"],
+      ['"no-alert": "error"', '"no-alert": "error", "code/secrets": "off"', "ask"],
+      ['"no-alert": "error"', '"no-alert": "error", "no-console": ["warn"]', "ask"],
+      ['"no-alert": "error"', '"no-alert": 1', "ask"],
+      ['"no-alert": "error"', "eqeqeq: \"off\"", "ask"],
+      ["export default vibestackConfig({", "export default ({", "ask"],
+      ['"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 3', "allow"],
+      ['  "apps/app/src/link.ts": 2,\n', "", "allow"],
+      ['  scheduled: { "apps/app/src/timer.ts": 1 },\n', "", "allow"],
+      ['ignores: ["examples/"]', "ignores: []", "allow"],
+      ['own = ["apps/**", "packages/**"]', 'own = ["apps/**", "packages/**", "tools/**"]', "allow"],
+      ['"max-lines-per-function": "off", "no-alert": "error"', '"no-alert": "error"', "allow"],
+      ['"max-lines-per-function": "off"', '"max-lines-per-function": "off", "no-debugger": "error"', "allow"],
+      ["const commented = {", '// "apps/app/src/App.tsx": 9, "no-console": "off"\nconst commented = {', "allow"],
+    ];
+    assert.deepEqual(loosening.map(([before, after]) => [before, after, editing(before, after).kind]), loosening,
+      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
+    const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
+    assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
+    assert.deepEqual([
+      decide({ tool: "Write", cwd: linted, filePath: "eslint.config.js", content: lintConfig.replace("own,", 'own: ["apps/app/src/main.ts"],') }).kind,
+      decide({ tool: "Write", cwd: linted, filePath: "eslint.config.js", content: lintConfig.replace('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 1') }).kind,
+      decide({ tool: "Write", cwd: linted, filePath: "apps/app/eslint.config.mjs", content: 'export default [{ rules: { "no-console": "off" } }];\n' }).kind,
+      decide({ tool: "Write", cwd: linted, filePath: "apps/web/eslint.config.ts", content: 'export default [{ rules: { "no-console": "off" } }];\n' }).kind,
+      decide({ tool: "MultiEdit", cwd: linted, filePath: "eslint.config.js", edits: [{ oldString: ": 4", newString: ": 3" }, { oldString: ": 2,", newString: ": 3," }] }).kind,
+      decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: ": 4", new_string: ": 1", replace_all: true }, cwd: linted }, linted)).kind,
+      decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: '"apps/', new_string: '"src/', replace_all: true }, cwd: linted }, linted)).kind,
+    ], ["ask", "allow", "ask", "allow", "ask", "allow", "ask"], "a Write is compared with the file it replaces, a MultiEdit and replace_all with the text they leave, and a new config file has nothing to loosen");
+    const lintShell = (command: string) => decide({ tool: "Bash", cwd: linted, command }).kind;
+    assert.deepEqual(["sed -i '' s/4/9/ eslint.config.js", "echo 'export default []' > apps/app/eslint.config.mjs", "cp /dev/null eslint.config.js", "rm eslint.config.js", "cat eslint.config.js", "cp eslint.config.js /tmp/x.js"].map(lintShell),
+      ["ask", "ask", "ask", "ask", "allow", "allow"], "a shell command that writes or removes an ESLint config asks, since the guard cannot read what it leaves");
   });
 
   let sharedRepoEslint: Promise<ESLint> | undefined;

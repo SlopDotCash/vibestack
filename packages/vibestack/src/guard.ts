@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 
 /** One replacement an Edit or MultiEdit call makes. */
-export interface EditPair { oldString: string; newString: string }
+export interface EditPair { oldString: string; newString: string; replaceAll?: boolean }
 
 /** A tool call an agent host is about to make, as its PreToolUse hook receives it: a Write's new text and an Edit's replacements too. */
 export interface ToolCall {
@@ -1005,6 +1005,123 @@ function turnsGuardOff(file: string, call: ToolCall): boolean {
   return call.edits ? call.edits.some(({ oldString, newString }) => drops(oldString, newString)) : true;
 }
 
+/** A project's ESLint config, where an agent could loosen the lint that judges its own code. */
+const ESLINT_CONFIG = /(?:^|[\\/])eslint\.config\.[cm]?[jt]s$/;
+const isEslintConfig = (file: string) => ESLINT_CONFIG.test(file) && !file.split(/[\\/]/).includes("node_modules");
+const LINT_REASON = (what: string) => `This loosens the lint: ${what}. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry.`;
+const LINT_SHELL_REASON = "This command changes an ESLint config the guard cannot read the result of, and so may loosen the lint, which only the user may do: make the change with an edit, or run it only when the user asked.";
+
+/** A config's text with its comments blanked out and its strings, templates and code kept where they were. */
+function uncommented(text: string): string {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      const end = text[i + 1] === "/" ? endOfLine(text, i) : (text.indexOf("*/", i + 2) + 1 || text.length) + 1;
+      out += text.slice(i, Math.min(end, text.length)).replace(/[^\n]/g, " ");
+      i = Math.min(end, text.length) - 1;
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      let end = i + 1;
+      while (end < text.length && text[end] !== ch && (ch === "`" || text[end] !== "\n")) end += text[end] === "\\" ? 2 : 1;
+      out += text.slice(i, end + 1);
+      i = end;
+    } else out += ch;
+  }
+  return out;
+}
+
+/** The array or object literal that opens at `at`, through its matching bracket, strings skipped. */
+function literalAt(text: string, at: number): string {
+  let depth = 0;
+  for (let i = at; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") {
+      for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
+    } else if (ch === "[" || ch === "{") depth++;
+    else if ((ch === "]" || ch === "}") && --depth === 0) return text.slice(at, i + 1);
+  }
+  return text.slice(at);
+}
+
+/** The literals a config gives an option of this name, or a variable of this name it reads, directly or through a `const` it names, each once. */
+function literalsOf(text: string, name: string): string[] {
+  const found = new Map<number, string>();
+  const take = (at: number) => { if (!found.has(at)) found.set(at, literalAt(text, at)); };
+  const read = new RegExp(String.raw`(?<![\w$.])${name}\b(?!\s*(?::|=(?!=)))`).test(text);
+  const pattern = name === "ignores" ? String.raw`\b(?:ignores\s*(:|=(?!=))|globalIgnores\s*\()\s*` : String.raw`\b${name}\s*(:|=(?!=))\s*`;
+  for (const match of text.matchAll(new RegExp(`${pattern}(?:([[{])|([A-Za-z_$][\\w$]*))`, "g"))) {
+    if (match[1] === "=" && !read) continue;
+    if (match[2]) take(match.index + match[0].length - 1);
+    else for (const decl of text.matchAll(new RegExp(String.raw`\b(?:const|let|var)\s+${match[3]}\s*=\s*[[{]`, "g"))) take(decl.index + decl[0].length - 1);
+  }
+  return [...found.values()];
+}
+
+/** The globs vibestackConfig reads as the project's own code when a config names none. */
+const DEFAULT_OWN = ["apps/**", "packages/**"];
+const STRING = /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
+const strings = (literal: string) => [...literal.matchAll(STRING)].map((match) => match[2]!);
+
+/** What one config text says that the guard compares: its ratchet counts, its own and ignores entries, and its loosened rules. */
+function lintTerms(raw: string) {
+  const text = uncommented(raw);
+  const ratchets = new Map<string, number>();
+  let rest = text;
+  for (const map of ["commented", "scheduled"]) for (const literal of literalsOf(text, map)) {
+    rest = rest.replace(literal, " ".repeat(literal.length));
+    for (const [, , file, count] of literal.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1\s*:\s*(\d+)/g)) {
+      ratchets.set(`${map} ${file}`, Math.max(ratchets.get(`${map} ${file}`) ?? 0, Number(count)));
+    }
+  }
+  const loosened = [
+    ...[...rest.matchAll(/(["'`])([^"'`\s]+)\1\s*:\s*(?:\[\s*)?(?:(["'`])(?:off|warn)\3|[01](?![\w.]))/g)].map((match) => match[2]!),
+    ...[...rest.matchAll(/(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])(?:off|warn)\2/g)].map((match) => match[1]!),
+  ];
+  return {
+    ratchets,
+    own: literalsOf(text, "own").length || !/\bvibestackConfig\s*\(/.test(text) ? literalsOf(text, "own").flatMap(strings) : DEFAULT_OWN,
+    ignores: literalsOf(text, "ignores").flatMap(strings),
+    loosened,
+    severities: [...rest.matchAll(/(["'`])(?:off|warn)\1/g)].length,
+    vibestack: /\bvibestackConfig\s*\(/.test(text),
+  };
+}
+
+/** The entries of `after` that `before` has fewer of. */
+const gained = (before: readonly string[], after: readonly string[]) => {
+  const left = [...before];
+  return after.filter((entry) => { const at = left.indexOf(entry); if (at === -1) return true; left.splice(at, 1); return false; });
+};
+
+/** How an edit of an ESLint config loosens the lint, when it does: a ratchet raised or added, an ignore added, own narrowed, a rule turned off or to a warning, vibestackConfig dropped. */
+function loosensLint(file: string, call: ToolCall): string | undefined {
+  let before: string;
+  try { before = fs.readFileSync(file, "utf8"); } catch { return undefined; }
+  let after = call.content;
+  if (after === undefined) {
+    if (!call.edits) return undefined;
+    after = before;
+    for (const { oldString, newString, replaceAll } of call.edits) after = replaceAll ? after.split(oldString).join(newString) : after.replace(oldString, () => newString);
+  }
+  const was = lintTerms(before), is = lintTerms(after);
+  const what: string[] = [];
+  for (const [entry, count] of is.ratchets) {
+    const [map, ratcheted] = [entry.slice(0, entry.indexOf(" ")), entry.slice(entry.indexOf(" ") + 1)];
+    const old = was.ratchets.get(entry);
+    if (old === undefined) what.push(`it adds ${ratcheted} to ${map}`);
+    else if (count > old) what.push(`it raises ${ratcheted} in ${map} from ${old} to ${count}`);
+  }
+  const ignored = gained(was.ignores, is.ignores);
+  if (ignored.length) what.push(`it ignores ${ignored.join(", ")}`);
+  const narrowed = gained(is.own, was.own);
+  if (narrowed.length) what.push(`it takes ${narrowed.join(", ")} out of own`);
+  const off = [...new Set(gained(was.loosened, is.loosened))];
+  if (off.length) what.push(`it turns ${off.join(", ")} off or to a warning`);
+  else if (is.severities > was.severities) what.push("it turns a rule off or to a warning");
+  if (was.vibestack && !is.vibestack) what.push("it no longer builds the config with vibestackConfig");
+  return what.length ? what.join("; ") : undefined;
+}
+
 /** Where `git … worktree add` puts its worktree, and the directory git runs in; undefined when the segment adds none. */
 function worktreeTarget(words: string[], dir: string): { target: string; base: string } | undefined {
   if (words[0] !== "git") return undefined;
@@ -1042,12 +1159,14 @@ function decideCommand(line: string, cwd: string): Verdict {
   for (const { file, restore, mode } of writesOf(parts)) {
     if (hookFile(file)) verdicts.push({ kind: "ask", reason: HOOK_REASON });
     if (mode) continue;
+    if (isEslintConfig(file)) verdicts.push({ kind: "ask", reason: LINT_SHELL_REASON });
     const owned = restore === "head" ? undefined : ownedReason(file);
     if (owned) verdicts.push({ kind: "deny", reason: `Not editable: ${owned}.` });
     else if (EVIDENCE.test(file)) verdicts.push({ kind: "ask", reason: EVIDENCE_REASON });
   }
   for (const { file, to, listed } of deletesOf(parts)) {
     if (hookFile(file) || holdsHook(file)) verdicts.push({ kind: "ask", reason: HOOK_REASON });
+    if (isEslintConfig(file)) verdicts.push({ kind: "ask", reason: LINT_SHELL_REASON });
     const lost = (gone: string) => to !== undefined && removesTest(path.join(to, path.relative(file, gone))) ? undefined : removesTest(gone);
     let reason = lost(file);
     for (const gone of reason || listed ? [] : filesUnder(file, cwd)) if ((reason = lost(gone))) break;
@@ -1066,6 +1185,8 @@ export function decide(call: ToolCall): Verdict {
       return { kind: "deny", reason: "No new Markdown documents: put this in the spec, an existing document, a test or the tool's own output." };
     }
     if (/^(?:write|create|edit|multiedit)$/i.test(call.tool) && hookFile(file) && turnsGuardOff(file, call)) return { kind: "ask", reason: HOOK_REASON };
+    const loosened = /^(?:write|create|edit|multiedit)$/i.test(call.tool) && isEslintConfig(file) ? loosensLint(file, call) : undefined;
+    if (loosened) return { kind: "ask", reason: LINT_REASON(loosened) };
     if (EVIDENCE.test(file) && fs.existsSync(file)) return { kind: "ask", reason: EVIDENCE_REASON };
   }
   return call.command ? decideCommand(call.command, call.cwd) : ALLOW;
@@ -1079,7 +1200,7 @@ export function readCall(input: Record<string, unknown>, fallbackCwd: string): T
     if (typeof value !== "object" || value === null) return [];
     const edit = value as Record<string, unknown>;
     const oldString = edit.old_string ?? edit.old_str, newString = edit.new_string ?? edit.new_str;
-    return typeof oldString === "string" && typeof newString === "string" ? [{ oldString, newString }] : [];
+    return typeof oldString === "string" && typeof newString === "string" ? [{ oldString, newString, ...(edit.replace_all === true ? { replaceAll: true } : {}) }] : [];
   };
   const edits = Array.isArray(toolInput.edits) ? toolInput.edits.flatMap(pair) : pair(toolInput);
   return {
