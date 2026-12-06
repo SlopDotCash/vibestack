@@ -596,4 +596,3 @@ function writePeakLocked(peaksFile: string, key: string, peak: number) {
     release();
   }
 }
-
