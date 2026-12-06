@@ -114,7 +114,8 @@ it runs:
 - Inside a run, `vibestack check`'s programs and turbo's tasks start in turn once the
   memory left covers each one's peak, learned per program and task under
   `$XDG_CACHE_HOME/vibestack/memory`, beside what started ones may still grow by and the
-  one that has waited longest; the first in a run always starts.
+  one that has waited longest; the first in a run always starts. A task learns only what
+  it holds beside the programs it starts under their own leases, swapped pages included.
 - Numbers are positive and bounded, globs relative without `..`, `env`
   entries a valid variable name or `NAME=value`.
 - **Target-aware auto-presets (`packages/vibestack/src/remote/presets.ts`):**

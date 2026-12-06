@@ -162,8 +162,9 @@ export function learnedAfter(previous: number | undefined, peak: number): number
 export function parseProcStatus(status: string): { ppid: number; rss: number } | undefined {
   const ppidMatch = /^PPid:\s+(\d+)/m.exec(status);
   if (!ppidMatch) return undefined;
-  const rssMatch = /^VmRSS:\s+(\d+)\s+kB/m.exec(status);
-  return { ppid: Number(ppidMatch[1]), rss: rssMatch ? Number(rssMatch[1]) * 1024 : 0 };
+  // What it has swapped out, compressed or not, is still its own: a peak learned without it would be too low.
+  const kB = (field: string) => Number(new RegExp(`^${field}:\\s+(\\d+)\\s+kB`, "m").exec(status)?.[1] ?? 0) * 1024;
+  return { ppid: Number(ppidMatch[1]), rss: kB("VmRSS") + kB("VmSwap") };
 }
 
 /** Every process's parent and resident memory, from /proc. */
@@ -312,6 +313,17 @@ export function admitsNow(me: Asking, leases: readonly (LeaseRecord & { file: st
   });
 }
 
+/**
+ * Pure. What the tree of the program `pid` holds, `rss`, beyond the programs admitted within it under leases of their
+ * own: those are learned under their own keys, so a turbo task running `vibestack check` learns only what is its own.
+ * Leases within leases within it are already in those.
+ */
+export function ownShare(pid: number, rss: number, leases: readonly LeaseRecord[]): number {
+  const within = leases.filter((lease) => !lease.waiting && lease.pid !== undefined && lease.pid !== pid && lease.chain.includes(pid));
+  const outermost = within.filter((inner) => !within.some((outer) => outer !== inner && inner.chain.includes(outer.pid!)));
+  return Math.max(0, rss - outermost.reduce((sum, lease) => sum + (lease.rss ?? 0), 0));
+}
+
 /** Pure. How long a waiting lease sleeps before asking again: longer the more wait, so many waiters do not crowd /proc and the lease files. */
 export const pollDelay = (waiting: number) => Math.min(5_000, 500 + 50 * waiting);
 
@@ -384,9 +396,15 @@ export function withoutPreload(options: string | undefined, url: string): string
   return kept.length ? kept.join(" ") : undefined;
 }
 
+/** Where a directory in no repository is: one place for all of them, as a scratch project's directory is new each time. */
+const LOOSE = "~";
+
+/** Pure. A word of a key: a script, subcommand or file name, and nothing else (inline code, a message), which would make every run's key new. */
+const keyWord = (word: string) => (/^[\w@.:+/-]{1,80}$/.test(word) ? word : "");
+
 /**
  * Pure. Where `dir` is: the repository it belongs to, named by its main checkout so that every worktree of it is the
- * same repository, and its path within its own checkout. A directory in no repository is its own.
+ * same repository, and its path within its own checkout. Directories in no repository are one place.
  */
 export function placeOf(dir: string, readFile: (file: string) => string | undefined, exists: (file: string) => boolean): { repo: string; within: string } {
   for (let at = dir; ; at = path.dirname(at)) {
@@ -398,7 +416,7 @@ export function placeOf(dir: string, readFile: (file: string) => string | undefi
       const repo = common ? (path.basename(common) === ".git" ? path.dirname(common) : common) : at;
       return { repo, within: path.relative(at, dir) || "." };
     }
-    if (path.dirname(at) === at) return { repo: dir, within: "." };
+    if (path.dirname(at) === at) return { repo: LOOSE, within: "." };
   }
 }
 
@@ -409,7 +427,7 @@ const placeHere = (dir: string) => places.get(dir) ?? places.set(dir, placeOf(di
 export function taskKey(place: { repo: string; within: string }, argv: readonly string[]): string {
   const run = argv.indexOf("run");
   const script = argv.slice(run < 0 ? 2 : run + 1).find((arg) => !arg.startsWith("-")) ?? "";
-  return `${place.repo}:${place.within}#${script}`;
+  return `${place.repo}:${place.within}#${keyWord(script)}`;
 }
 
 /** The name a turbo task running in `cwd` is learned under. */
@@ -418,7 +436,7 @@ export const taskKeyHere = (cwd: string, argv: readonly string[]) => taskKey(pla
 /** The name a program is learned under: the place it is run for (the check's own directory by default), the program and what it is asked to do. */
 export function programKey(tool: string, sub: string, dir = process.cwd()): string {
   const place = placeHere(dir);
-  return [`${place.repo}:${place.within}`, tool, sub].filter(Boolean).join(" ");
+  return [`${place.repo}:${place.within}`, keyWord(tool), keyWord(sub)].filter(Boolean).join(" ");
 }
 
 export interface Lease {
@@ -431,20 +449,39 @@ export interface Lease {
 const GRANTED: Lease = { track() {}, release() {} };
 
 /** A lease this process holds on a started program, with what it measured. */
-interface Holding { readonly file: string; record: LeaseRecord; peak: number; written: number }
+interface Holding { readonly file: string; readonly leases: string; record: LeaseRecord; peak: number; written: number }
 const holdings = new Set<Holding>();
 let sampler: NodeJS.Timeout | undefined;
 
-/** Measures one program's tree, and writes what it holds where the others read it when that moved or a while passed. */
-function sample(holding: Holding) {
+/** The leases in `dir` as they were last written, whoever holds them. */
+function leaseRecords(dir: string): LeaseRecord[] {
+  return (listDir(dir) ?? []).filter((name) => name.endsWith(".json")).flatMap((name) => {
+    try {
+      const record = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")) as LeaseRecord;
+      return record && typeof record === "object" && Array.isArray(record.chain) ? [record] : [];
+    } catch { return []; }
+  });
+}
+
+/**
+ * Measures one program's tree, and writes what it holds where the others read it when that moved or a while passed. Its
+ * peak is what it held of its own, beside the programs admitted within it (`ownShare`).
+ */
+function sample(holding: Holding, records: () => readonly LeaseRecord[]) {
   if (holding.record.pid === undefined) return;
   const rss = residentTree(holding.record.pid);
-  holding.peak = Math.max(holding.peak, rss);
+  holding.peak = Math.max(holding.peak, ownShare(holding.record.pid, rss, records()));
   const now = Date.now();
   if (Math.abs(rss - (holding.record.rss ?? 0)) < 64 * 1024 ** 2 && now - holding.written < 5_000) return;
   holding.record = { ...holding.record, rss, peak: holding.peak };
   holding.written = now;
   try { writeWhole(holding.file, JSON.stringify(holding.record)); } catch { /* read again next second */ }
+}
+
+/** Samples every lease this process holds, reading the lease files at most once. */
+function sampleAll() {
+  let records: readonly LeaseRecord[] | undefined;
+  for (const held of holdings) sample(held, () => (records ??= leaseRecords(held.leases)));
 }
 
 /**
@@ -490,7 +527,7 @@ export async function lease(key: string, signal?: AbortSignal): Promise<Lease> {
     fs.rmSync(file, { force: true });
     return GRANTED;
   }
-  const holding: Holding = { file, record, peak: 0, written: Date.now() };
+  const holding: Holding = { file, leases: where.leases, record, peak: 0, written: Date.now() };
   let released = false;
   return {
     track(pid) {
@@ -498,8 +535,8 @@ export async function lease(key: string, signal?: AbortSignal): Promise<Lease> {
       holding.record = { ...holding.record, pid };
       holding.written = 0;
       holdings.add(holding);
-      sample(holding);
-      sampler ??= setInterval(() => { for (const held of holdings) sample(held); }, SAMPLE_MS).unref();
+      sample(holding, () => leaseRecords(holding.leases));
+      sampler ??= setInterval(sampleAll, SAMPLE_MS).unref();
     },
     release() {
       if (released) return;

@@ -16,6 +16,7 @@ import {
   limitedLevels,
   type LeaseRecord,
   marginAt,
+  ownShare,
   parseProcStatus,
   placeOf,
   pollDelay,
@@ -75,6 +76,7 @@ describe("memory & process safety", () => {
       "VmRSS:\t65536 kB",
     ].join("\n");
     expect(parseProcStatus(status)).toEqual({ ppid: 1000, rss: 65536 * 1024 });
+    expect(parseProcStatus(`${status}\nVmSwap:\t1024 kB`)).toEqual({ ppid: 1000, rss: 66560 * 1024 });
     expect(parseProcStatus("Name:\tzombie\nPPid:\t1\n")).toEqual({ ppid: 1, rss: 0 });
     expect(parseProcStatus("Name:\tcorrupt\n")).toBeUndefined();
   });
@@ -173,6 +175,18 @@ describe("memory & process safety", () => {
     expect(pollDelay(1000)).toBe(5000);
   });
 
+  it("learns of a task only what is its own, beside the programs admitted within it under their own leases", () => {
+    const GB = 1024 ** 3;
+    const lease = (pid: number, chain: number[], rss: number, waiting?: true): LeaseRecord =>
+      ({ owner: chain[0]!, started: "1", boot: "b", key: "k", estimate: GB, cgroup: "/cg", chain, since: 0, pid, rss, ...(waiting ? { waiting } : {}) });
+    // A task (pid 10) runs a check (owner 11) that leases eslint (pid 12) and, within that, a helper (owner 13, pid 14).
+    const leases = [lease(10, [10, 1], 9 * GB), lease(12, [11, 10, 1], 6 * GB), lease(14, [13, 12, 11, 10, 1], 2 * GB), lease(15, [11, 10, 1], 0, true), lease(20, [19, 1], 4 * GB)];
+    expect(ownShare(10, 9 * GB, leases)).toBe(3 * GB);
+    expect(ownShare(12, 6 * GB, leases)).toBe(4 * GB);
+    expect(ownShare(20, 4 * GB, leases)).toBe(4 * GB);
+    expect(ownShare(10, GB, leases)).toBe(0);
+  });
+
   it("names a task by where it runs, and keeps a task's processes from loading the preload again", () => {
     expect(taskKey({ repo: "/w/eliza", within: "packages/a" }, ["node", "pnpm", "run", "test", "--", "-x"])).toBe("/w/eliza:packages/a#test");
     const files: Record<string, string> = {
@@ -187,8 +201,9 @@ describe("memory & process safety", () => {
     expect([place("/w/eliza/packages/a"), place("/w/eliza/.worktrees/x/packages/a"), place("/b/eliza-copy/.worktrees/y/packages/a"), place("/w/other/packages/a"), place("/tmp/loose")])
       .toEqual([
         { repo: "/w/eliza", within: "packages/a" }, { repo: "/w/eliza", within: "packages/a" }, { repo: "/w/eliza", within: "packages/a" },
-        { repo: "/w/other", within: "packages/a" }, { repo: "/tmp/loose", within: "." },
+        { repo: "/w/other", within: "packages/a" }, { repo: "~", within: "." },
       ]);
+    expect(taskKey({ repo: "~", within: "." }, ["node", "pnpm", "run", "console.log(\"x\")"])).toBe("~:.#");
     const url = "file:///opt/vs/memory-preload.ts?dir=%2Fdepot%2Fcache";
     expect(withoutPreload(`--max-old-space-size=8192 --import=${url}`, url)).toBe("--max-old-space-size=8192");
     expect(withoutPreload(`--import=${url}`, url)).toBeUndefined();
