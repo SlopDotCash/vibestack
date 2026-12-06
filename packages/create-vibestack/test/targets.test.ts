@@ -163,8 +163,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       deploy: "spec gen && bos deploy",
       check: "spec check",
     });
-    expect(rootPkg.dependencies).toMatchObject({ "everything-dev": "catalog:", "every-plugin": "catalog:" });
-    expect(rootPkg.dependencies.vibestack).toBe(`file:${path.join(cwd, "local-vs.tgz")}`);
+    expect(rootPkg.dependencies).toMatchObject({
+      "everything-dev": "catalog:",
+      "every-plugin": "catalog:",
+      vibestack: `file:${path.join(cwd, "local-vs.tgz")}`,
+    });
 
     const workspace = fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8");
     expect(workspace).toContain("everything-dev: 2.0.0-rc.48");
