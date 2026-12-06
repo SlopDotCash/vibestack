@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, toPascal, webOwnerEntry, writeFiles } from "./shared.ts";
+import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, toPascal, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
 
 const EVM_VAULT_SPEC_MD = `# Vault
 
@@ -531,7 +531,7 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
         },
       },
       studio: {
-        dev: "pnpm --filter @repo/web dev",
+        dev: `pnpm --filter ${webPackageName(plan)} dev`,
         build: "forge build --root contracts",
       },
     }),
@@ -550,7 +550,7 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
     "spec/vault/index.md": EVM_VAULT_SPEC_MD,
     ...buildContractFiles(contractName),
     "apps/web/package.json": json({
-      name: "@repo/web",
+      name: webPackageName(plan),
       version: "0.1.0",
       private: true,
       type: "module",

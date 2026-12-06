@@ -668,13 +668,14 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       },
       {
         dir: "ci-python",
-        args: ["ci-python", "--target", "python", "--no-install"],
+        args: ["ci-python", "--target", "python", "--no-install", "--vibestack-version", "https://registry.example/@repo/tools/vibestack.tgz"],
         node: false,
         expectContains: [
           "astral-sh/setup-uv@v6",
           "enable-cache: true",
           "PYTHONPYCACHEPREFIX: .spec-cache/pycache",
           "uv sync --frozen",
+          "https://registry.example/@repo/tools/vibestack.tgz",
         ],
         expectNotContains: ["vibestack-cli-${{ runner.os }}-${{ runner.arch }}-vibestack"],
       },

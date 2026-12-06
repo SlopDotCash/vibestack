@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { ScaffoldPlan } from "../plan.ts";
+import { workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
 
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -101,6 +101,10 @@ export function webOwnerEntry(runtime: ScaffoldPlan["runtime"]) {
   };
 }
 
+export function webPackageName(plan: ScaffoldPlan): string {
+  return `${workspacePackagePrefix(plan)}web`;
+}
+
 export function polyglotRootPackageJson(
   plan: ScaffoldPlan,
   extraDevDependencies: Readonly<Record<string, string>> = {},
@@ -113,7 +117,7 @@ export function polyglotRootPackageJson(
     engines: { node: ">=26" },
     packageManager: "pnpm@10.24.0",
     scripts: {
-      dev: "pnpm --filter @repo/web dev",
+      dev: `pnpm --filter ${webPackageName(plan)} dev`,
       ...extraScripts,
       check: "spec check",
       gen: "spec gen",
@@ -130,11 +134,11 @@ export function polyglotRootPackageJson(
 }
 
 export function reactWebPackageJson(
-  vibestackVersion: string,
+  plan: ScaffoldPlan,
   extraDependencies: Readonly<Record<string, string>> = {},
 ): string {
   return json({
-    name: "@repo/web",
+    name: webPackageName(plan),
     version: "0.1.0",
     private: true,
     type: "module",
@@ -155,7 +159,7 @@ export function reactWebPackageJson(
       "@types/react-dom": "^19.3.0",
       "@vitejs/plugin-react": "^6.3.0",
       typescript: "^6.0.3",
-      vibestack: vibestackVersion,
+      vibestack: plan.vibestackVersion,
       vite: "8.3.5",
       vitest: "5.1.0",
     },

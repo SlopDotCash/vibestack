@@ -10,7 +10,7 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 The project directory supplies the npm-style name. For example, `"My App"` creates a root package named `my-app`
 and built-in workspace packages such as `@my-app/app` and `@my-app/ui`. Examples, directory targets, and external
-kits keep their own workspace names. Starter packages are private. To publish a scoped package, set it up for
+kits keep their workspace members' names. Starter packages are private. To publish a scoped package, set it up for
 publication and use an [npm scope you can publish to](https://docs.npmjs.com/about-scopes/).
 
 It needs Node 26 or later, and refuses an older Node before it writes anything. It runs `git init` in the new

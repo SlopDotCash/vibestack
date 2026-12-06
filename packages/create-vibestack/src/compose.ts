@@ -730,7 +730,9 @@ export async function composeProject(
   applyDesignSystemModule(plan.targetDir, plan);
   applyWeb3Addons(plan.targetDir, plan);
   const packagePrefix = workspacePackagePrefix(plan);
-  if (packagePrefix !== TEMPLATE_PACKAGE_PREFIX) renderWorkspaceScope(plan.targetDir, packagePrefix);
+  if (targetName === "standard" && packagePrefix !== TEMPLATE_PACKAGE_PREFIX) {
+    renderWorkspaceScope(plan.targetDir, packagePrefix);
+  }
   applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, plan.mode);
   return { resolvedVibestackVersion: plan.vibestackVersion };
 }

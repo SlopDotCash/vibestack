@@ -1,4 +1,4 @@
-import type { ScaffoldPlan } from "../plan.ts";
+import { workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
 import {
   BASE_TSCONFIG,
   COUNTER_SPEC_INDEX_MD,
@@ -286,6 +286,7 @@ export function App({ runtime }: AppProps) {
 }
 
 export function scaffoldTypeScript(plan: ScaffoldPlan): void {
+  const appPackage = `${workspacePackagePrefix(plan)}app`;
   const isApi = plan.target.kind === "builtin" && plan.target.name === "ts-api";
   const isPlain = plan.runtime === "plain";
   const hasReact = !isApi;
@@ -352,14 +353,14 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
       engines: { node: ">=26" },
       packageManager: "pnpm@10.24.0",
       scripts: {
-        ...(hasReact ? { dev: "pnpm --filter @repo/app dev" } : {}),
+        ...(hasReact ? { dev: `pnpm --filter ${appPackage} dev` } : {}),
         check: "spec check",
         gen: "spec gen",
         accept: "spec accept",
         studio: "spec studio --open",
         lint: "eslint .",
-        typecheck: "pnpm --filter @repo/app typecheck",
-        test: "pnpm --filter @repo/app test",
+        typecheck: `pnpm --filter ${appPackage} typecheck`,
+        test: `pnpm --filter ${appPackage} test`,
         postinstall: "vibestack link",
       },
       devDependencies: rootDevDeps,
@@ -367,7 +368,7 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
     "spec/index.md": COUNTER_SPEC_INDEX_MD,
     "spec/counter/index.md": COUNTER_SPEC_MD,
     "apps/app/package.json": json({
-      name: "@repo/app",
+      name: appPackage,
       version: "0.1.0",
       private: true,
       type: "module",
