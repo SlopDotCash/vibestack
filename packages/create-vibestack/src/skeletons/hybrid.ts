@@ -20,6 +20,7 @@ import {
   baseCheckWorkflow,
   json,
   polyglotRootPackageJson,
+  reactWebPackageJson,
   toIdent,
   webOwnerEntry,
   writeFiles,
@@ -28,25 +29,6 @@ import {
 export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): void {
   const apiIdent = toIdent(plan.projectName);
   const apiPkg = `${apiIdent}_api`;
-  const isPlain = plan.runtime === "plain";
-
-  const webDeps: Record<string, string> = {
-    react: "^19.3.1",
-    "react-dom": "^19.3.1",
-  };
-  if (!isPlain) webDeps.effect = "4.1.1";
-
-  const webDevDeps: Record<string, string> = {
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    typescript: "^6.0.3",
-    vibestack: plan.vibestackVersion,
-    vite: "8.3.5",
-    vitest: "5.1.0",
-  };
-  if (!isPlain) webDevDeps["@effect/vitest"] = "4.1.1";
 
   const apiOwner = backend === "rust"
     ? {
@@ -63,8 +45,12 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
         drivers: { counter: "uv run python tests/drivers/counter.py" },
       };
 
+  const backendIgnore = backend === "rust"
+    ? "target/\n"
+    : ".venv/\n__pycache__/\n.pytest_cache/\n.ruff_cache/\n";
+
   const files: Record<string, string> = {
-    ".gitignore": `${DEFAULT_GITIGNORE}target/\n.venv/\n__pycache__/\n`,
+    ".gitignore": `${DEFAULT_GITIGNORE}${backendIgnore}`,
     ".nvmrc": "26.13.0\n",
     ".github/workflows/check.yml": baseCheckWorkflow({
       node: true,
@@ -91,20 +77,7 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
     "package.json": polyglotRootPackageJson(plan),
     "spec/index.md": COUNTER_SPEC_INDEX_MD,
     "spec/counter/index.md": COUNTER_SPEC_MD,
-    "apps/web/package.json": json({
-      name: "@repo/web",
-      version: "0.1.0",
-      private: true,
-      type: "module",
-      scripts: {
-        dev: "vite",
-        build: "vite build",
-        typecheck: "tsc --noEmit -p tsconfig.json",
-        test: "vitest run",
-      },
-      dependencies: webDeps,
-      devDependencies: webDevDeps,
-    }),
+    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
     "apps/web/tsconfig.json": json({
       extends: "../../tsconfig.json",
       include: ["src", "test", "gen"],

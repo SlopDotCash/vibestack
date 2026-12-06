@@ -39,7 +39,7 @@ export interface ProtoPickDraft {
   readonly vp?: PrototypeViewport;
 }
 
-const startupParams = new URLSearchParams(location.search);
+const startupParams = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 const startupProto = startupParams.get("proto") || undefined;
 const startupView = (): StudioView => {
   const raw = startupParams.get("view");
@@ -731,9 +731,42 @@ export function postGraph(file: string, text: string): Promise<SpecModelGraph> {
   return api("graph", { file, text }) as Promise<SpecModelGraph>;
 }
 
+const NON_REACT_APP_COMMAND = /^(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:cargo|uv|python3?|forge|anchor|swift|gradle|\.\/gradlew)\b/;
+const missingComponentsProjects = new Set<string>();
+
+/** Display a package.json script with `pnpm ` and a full configured `studio.dev` command as-is. */
+export function formatAppCommand(script: string): string {
+  const trimmed = script.trim();
+  return /[\s=/]/.test(trimmed) ? trimmed : `pnpm ${trimmed}`;
+}
+
+/** Whether Studio should request `/api/components` for `snap` (false for non-React repos or projects known to lack a catalog). */
+export function shouldFetchComponents(snap: Snapshot): boolean {
+  const projectId = snap.project.id;
+  if (Object.values(snap.graphs).some((graph) => graph.components.length > 0)) {
+    missingComponentsProjects.delete(projectId);
+    return true;
+  }
+  if (missingComponentsProjects.has(projectId)) return false;
+  const script = snap.app.script?.trim();
+  if (script && NON_REACT_APP_COMMAND.test(script)) return false;
+  return true;
+}
+
+/** Remember that `projectId` returned 404 for `/api/components` so later refreshes do not re-poll it. */
+export function markComponentsUnavailable(projectId: string): void {
+  missingComponentsProjects.add(projectId);
+}
+
 export async function refresh(published?: { specs: Map<string, { text: string | null; outline: Outline }>; history: number }) {
   if (S.publishing && !published) return;
-  const [snap, components]: [Snapshot, ComponentIndex | undefined] = await Promise.all([api("project"), api("components").catch(() => undefined)]);
+  const snap: Snapshot = await api("project");
+  const components: ComponentIndex | undefined = shouldFetchComponents(snap)
+    ? await api("components").catch((err: { status?: number }) => {
+      if (err?.status === 404) markComponentsUnavailable(snap.project.id);
+      return undefined;
+    })
+    : undefined;
   if (S.publishing && !published) return;
   const acknowledge = (specs: Working[]) => specs.filter((spec) => {
     const sent = published?.specs.get(spec.file);

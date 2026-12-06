@@ -538,7 +538,6 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
     "package.json": polyglotRootPackageJson(
       plan,
       {
-        "@wagmi/cli": "^2.3.0",
         viem: "^2.23.0",
       },
       {
@@ -565,8 +564,6 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
       dependencies: {
         react: "^19.3.1",
         "react-dom": "^19.3.1",
-        viem: "^2.23.0",
-        wagmi: "^2.14.0",
       },
       devDependencies: {
         "@types/node": "^26.6.6",

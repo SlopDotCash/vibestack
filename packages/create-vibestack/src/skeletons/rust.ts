@@ -39,7 +39,6 @@ workspace = true
 
 [dependencies]
 ${options.genCrateName} = { path = "gen" }
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 `;
 }

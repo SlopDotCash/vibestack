@@ -248,10 +248,6 @@ crate-type = ["cdylib", "lib"]
 
 [dependencies]
 ${genCrateName} = { path = "gen" }
-pinocchio = "0.8"
-
-[dev-dependencies]
-mollusk-svm = "0.1"
 `,
     [`${programDir}/codama.json`]: json({
       idl: "idl.json",
@@ -412,7 +408,6 @@ debug = 0
     "package.json": polyglotRootPackageJson(
       plan,
       {
-        "@solana/kit": "^2.1.0",
         codama: "^1.1.0",
         litesvm: "^0.2.0",
       },
@@ -426,12 +421,12 @@ debug = 0
     "spec/index.md": "# Product\n\n- [Vault](./vault/)\n",
     "spec/vault/index.md": SOLANA_VAULT_SPEC_MD,
     ...buildProgramFiles(programName, programDir, genCrateName),
-    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion, { "@solana/kit": "^2.1.0" }),
+    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
     "apps/web/tsconfig.json": json({ extends: "../../tsconfig.json", include: ["src"] }),
     "apps/web/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
     "apps/web/index.html": `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><title>${plan.projectName}</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n`,
-    "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw lamports"\nexport function App() {\n  return <main><h1>${plan.projectName}</h1><p>Solana Anchor/Pinocchio + Codama + LiteSVM + @solana/kit workspace.</p></main>;\n}\n`,
+    "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw lamports"\nexport function App() {\n  return <main><h1>${plan.projectName}</h1><p>Solana + Codama + LiteSVM workspace.</p></main>;\n}\n`,
     "apps/web/src/main.tsx": `import { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\ncreateRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);\n`,
-    "README.md": `# ${plan.projectName}\n\nMode-2 Solana Vibestack workspace (Anchor/Pinocchio + Codama + LiteSVM + Mollusk + \`@solana/kit\`).\n`,
+    "README.md": `# ${plan.projectName}\n\nMode-2 Solana Vibestack workspace (Codama + LiteSVM; add Pinocchio/Anchor, Mollusk, or \`@solana/kit\` when wiring live RPC and on-chain instructions).\n`,
   });
 }

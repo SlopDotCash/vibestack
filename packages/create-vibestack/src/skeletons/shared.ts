@@ -6,6 +6,73 @@ export function isPlainRecord(value: unknown): value is Record<string, unknown> 
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function updateTextFile(filePath: string, transform: (content: string) => string): void {
+  if (!fs.existsSync(filePath)) return;
+  const current = fs.readFileSync(filePath, "utf8");
+  const updated = transform(current);
+  if (updated !== current) fs.writeFileSync(filePath, updated);
+}
+
+export function stripWorkspaceCatalogKeys(workspacePath: string, keys: readonly string[]): void {
+  const keySet = new Set(keys);
+  updateTextFile(workspacePath, (current) => {
+    let inCatalog = false;
+    return current
+      .split("\n")
+      .filter((rawLine) => {
+        const line = rawLine.replace(/\r$/, "");
+        if (/^catalog\s*:\s*(?:#.*)?$/.test(line)) {
+          inCatalog = true;
+          return true;
+        }
+        if (!inCatalog) return true;
+        if (/^\S/.test(line)) {
+          inCatalog = false;
+          return true;
+        }
+        const match = /^\s+(?:"([^"]+)"|'([^']+)'|([^:\s#]+))\s*:/.exec(line);
+        const key = match?.[1] ?? match?.[2] ?? match?.[3];
+        return key === undefined || !keySet.has(key);
+      })
+      .join("\n");
+  });
+}
+
+export function stripTurboReferences(
+  turboPath: string,
+  options: {
+    readonly removeTasks?: readonly string[];
+    readonly removeInputs?: readonly string[];
+    readonly removeDependsOn?: readonly string[];
+    readonly removeGlobalEnv?: readonly string[];
+  },
+): void {
+  if (!fs.existsSync(turboPath)) return;
+  const parsed: unknown = JSON.parse(fs.readFileSync(turboPath, "utf8"));
+  if (!isPlainRecord(parsed)) return;
+  if (options.removeGlobalEnv && Array.isArray(parsed.globalPassThroughEnv)) {
+    const dropEnv = new Set(options.removeGlobalEnv);
+    parsed.globalPassThroughEnv = parsed.globalPassThroughEnv.filter(
+      (entry) => typeof entry !== "string" || !dropEnv.has(entry),
+    );
+  }
+  if (isPlainRecord(parsed.tasks)) {
+    for (const taskName of options.removeTasks ?? []) delete parsed.tasks[taskName];
+    const dropInputs = new Set(options.removeInputs ?? []);
+    const dropDeps = new Set(options.removeDependsOn ?? []);
+    for (const task of Object.values(parsed.tasks)) {
+      if (!isPlainRecord(task)) continue;
+      if (dropInputs.size > 0 && Array.isArray(task.inputs)) {
+        task.inputs = task.inputs.filter((entry) => typeof entry !== "string" || !dropInputs.has(entry));
+      }
+      if (dropDeps.size > 0 && Array.isArray(task.dependsOn)) {
+        task.dependsOn = task.dependsOn.filter((entry) => typeof entry !== "string" || !dropDeps.has(entry));
+      }
+    }
+  }
+  fs.writeFileSync(turboPath, `${JSON.stringify(parsed, null, 2)}\n`);
+}
+
 export function stripPackageJsonEntries(
   pkgPath: string,
   depKeys: readonly string[],
@@ -172,8 +239,6 @@ gen/
 .cache/
 .spec-cache/
 .studio/
-.turbo/
-.vibestack-cap-dev.json
 .DS_Store
 `;
 
@@ -188,20 +253,24 @@ export default vibestackConfig({
 });
 `;
 
-export const BASE_TSCONFIG = json({
-  compilerOptions: {
-    target: "es2023",
-    module: "esnext",
-    moduleResolution: "bundler",
-    strict: true,
-    noEmit: true,
-    skipLibCheck: true,
-    erasableSyntaxOnly: true,
-    allowImportingTsExtensions: true,
-    jsx: "react-jsx",
-    types: ["node"],
-  },
-});
+export function buildBaseTsconfig(options: { readonly jsx?: boolean } = {}): string {
+  return json({
+    compilerOptions: {
+      target: "es2023",
+      module: "esnext",
+      moduleResolution: "bundler",
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      erasableSyntaxOnly: true,
+      allowImportingTsExtensions: true,
+      ...(options.jsx !== false ? { jsx: "react-jsx" } : {}),
+      types: ["node"],
+    },
+  });
+}
+
+export const BASE_TSCONFIG = buildBaseTsconfig({ jsx: true });
 
 export interface RustWorkflowConfig {
   readonly targetDirs: readonly string[];

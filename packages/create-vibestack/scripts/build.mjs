@@ -7,17 +7,24 @@ import { EXCLUDED_ENTRIES } from "../src/excluded.ts";
 
 function syncDirectory(srcDir, destDir, options = {}) {
   const { exclude = new Set(), mapName = (name) => name } = options;
-  fs.mkdirSync(destDir, { recursive: true });
   const keep = new Set();
+  let ensuredDir = false;
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (exclude.has(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     const destName = mapName(entry.name);
     const destPath = path.join(destDir, destName);
-    keep.add(destName);
     if (entry.isDirectory()) {
-      syncDirectory(srcPath, destPath, options);
+      if (syncDirectory(srcPath, destPath, options)) {
+        keep.add(destName);
+        ensuredDir = true;
+      }
     } else if (entry.isFile()) {
+      if (!ensuredDir) {
+        fs.mkdirSync(destDir, { recursive: true });
+        ensuredDir = true;
+      }
+      keep.add(destName);
       const destStat = fs.statSync(destPath, { throwIfNoEntry: false });
       const srcStat = fs.statSync(srcPath);
       const same = destStat !== undefined
@@ -27,11 +34,18 @@ function syncDirectory(srcDir, destDir, options = {}) {
       if (!same) fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE);
     }
   }
-  for (const existing of fs.readdirSync(destDir, { withFileTypes: true })) {
-    if (!keep.has(existing.name)) {
-      fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true });
+  if (keep.size === 0) {
+    fs.rmSync(destDir, { recursive: true, force: true });
+    return false;
+  }
+  if (fs.existsSync(destDir)) {
+    for (const existing of fs.readdirSync(destDir, { withFileTypes: true })) {
+      if (!keep.has(existing.name)) {
+        fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true });
+      }
     }
   }
+  return true;
 }
 
 const pkgDir = path.resolve(import.meta.dirname, "..");
