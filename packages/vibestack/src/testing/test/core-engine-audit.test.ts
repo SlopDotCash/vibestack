@@ -17,6 +17,7 @@ import {
   type LeaseRecord,
   marginAt,
   parseProcStatus,
+  placeOf,
   pollDelay,
   STALE_WAITER_MS,
   startTimeOf,
@@ -145,7 +146,8 @@ describe("memory & process safety", () => {
 
     it("counts another run's programs only at the levels they share with mine", () => {
       const theirs = lease("theirs", { pid: 7, chain: [7, 1], cgroup: other, estimate: 6 * GB, rss: 0 });
-      expect(admitsNow(me, [theirs], levels(1 * GB, 1 * GB), 10)).toBe(true);
+      expect(admitsNow(me, [theirs], levels(1 * GB, 100 * GB), 10)).toBe(true);
+      expect(admitsNow(me, [theirs], levels(1 * GB, 1 * GB), 10)).toBe(false);
       const mine = lease("mine", { pid: 8, chain: [8, 1], estimate: 1 * GB, rss: 1 * GB });
       const scopeRoom = me.estimate + marginAt(14 * GB);
       expect(admitsNow(me, [theirs, mine], levels(scopeRoom, scopeRoom + 6 * GB), 10)).toBe(true);
@@ -172,7 +174,21 @@ describe("memory & process safety", () => {
   });
 
   it("names a task by where it runs, and keeps a task's processes from loading the preload again", () => {
-    expect(taskKey("/w/eliza/packages/a", ["node", "pnpm", "run", "test", "--", "-x"])).toBe("/w/eliza/packages/a#test");
+    expect(taskKey({ repo: "/w/eliza", within: "packages/a" }, ["node", "pnpm", "run", "test", "--", "-x"])).toBe("/w/eliza:packages/a#test");
+    const files: Record<string, string> = {
+      "/w/eliza/.git": "",
+      "/w/eliza/.worktrees/x/.git": "gitdir: /w/eliza/.git/worktrees/x\n",
+      "/w/eliza/.git/worktrees/x/commondir": "../..\n",
+      "/b/eliza-copy/.worktrees/y/.git": "gitdir: /w/eliza/.git/worktrees/y\n",
+      "/w/eliza/.git/worktrees/y/commondir": "../..\n",
+      "/w/other/.git": "",
+    };
+    const place = (dir: string) => placeOf(dir, (file) => files[file] || undefined, (file) => file in files);
+    expect([place("/w/eliza/packages/a"), place("/w/eliza/.worktrees/x/packages/a"), place("/b/eliza-copy/.worktrees/y/packages/a"), place("/w/other/packages/a"), place("/tmp/loose")])
+      .toEqual([
+        { repo: "/w/eliza", within: "packages/a" }, { repo: "/w/eliza", within: "packages/a" }, { repo: "/w/eliza", within: "packages/a" },
+        { repo: "/w/other", within: "packages/a" }, { repo: "/tmp/loose", within: "." },
+      ]);
     const url = "file:///opt/vs/memory-preload.ts?dir=%2Fdepot%2Fcache";
     expect(withoutPreload(`--max-old-space-size=8192 --import=${url}`, url)).toBe("--max-old-space-size=8192");
     expect(withoutPreload(`--import=${url}`, url)).toBeUndefined();

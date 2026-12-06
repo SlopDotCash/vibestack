@@ -254,7 +254,7 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `N files … stayed on the box` | `vsr pull '<glob>'` brings back the ones you need to read |
 | `another command moved this worktree to other files on the box` | that run goes on, on a mix of both, and its files are not brought back: run it again for a verdict on the files you have |
 | `cannot reach boat (…); trying again for a minute` | this machine has no network yet; it retries by itself |
-| `… the largest your boat plan allows, it runs alone …`, `sandbox … is X; this project wants Y` | nothing to change: the command runs alone with the whole box; lower `memoryGb` to let it share, or `destroy` to recreate the box at the new size |
+| `… the largest your boat plan allows, it runs alone …`, `sandbox … is X; this project wants Y` | nothing to change: the command runs alone with the whole box, its tasks waiting for room; `destroy` recreates the box at the new size |
 | `ssh boxes are always on`, `ssh boxes are not created by vibestack` | `stop` and `destroy` are boat's; manage SSH boxes with their host |
 | `vibestack.json: remote …` | fix the block, then `doctor` |
 

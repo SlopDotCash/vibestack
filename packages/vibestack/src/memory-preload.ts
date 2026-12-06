@@ -2,7 +2,7 @@
 // Turbo starts each task with Node (pnpm), so that process waits here until memory admits the task, and holds its lease
 // for the whole task. Turbo passes its tasks only the variables it is told to, so where leases and learned peaks are
 // kept comes in this module's own address, and the processes the task starts inherit it without this module.
-import { lease, MEMORY_DIR, taskKey, withoutPreload } from "./memory.ts";
+import { lease, MEMORY_DIR, taskKeyHere, withoutPreload } from "./memory.ts";
 
 const dir = new URL(import.meta.url).searchParams.get("dir");
 if (dir) process.env[MEMORY_DIR] = dir;
@@ -13,7 +13,7 @@ else process.env.NODE_OPTIONS = options;
 if (process.env.TURBO_HASH && !process.env.VIBESTACK_TASK) {
   process.env.VIBESTACK_TASK = "1";
   try {
-    const held = await lease(taskKey(process.cwd(), process.argv));
+    const held = await lease(taskKeyHere(process.cwd(), process.argv));
     held.track(process.pid);
     process.once("exit", () => held.release());
   } catch { /* a task memory could not admit still runs */ }

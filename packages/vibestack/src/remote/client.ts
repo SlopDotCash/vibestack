@@ -886,7 +886,6 @@ function explain(record: RunRecord) {
   if (record.waitedMs > 5000) note(`waited ${(record.waitedMs / 1000).toFixed(0)}s for memory on the box`);
 }
 
-const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 export const indexFileOf = (worktree: Worktree) => path.join(worktree.gitDir, "vibestack-remote.index");
 
 function boxContext(worktree: Worktree): { provider: Provider; want: BoxWant; machine: MachineConfig } {

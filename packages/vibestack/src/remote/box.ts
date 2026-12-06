@@ -30,7 +30,7 @@ import {
 import { appendJsonlRotated, withLock as lockAt, writeAtomically } from "./lock.ts";
 import { refused, type PackRemote } from "./packs.ts";
 import { ensureNode, prepare, restored } from "./prepare.ts";
-import { BOX_SHARE, heldByRuns, isOutput, oomAdvice, returnsToLaptop, spareLimit, workingSet, type Requirements } from "./project.ts";
+import { admitsRun, BOX_SHARE, heldByRuns, isOutput, oomAdvice, returnsToLaptop, spareLimit, workingSet, type Requirements } from "./project.ts";
 import { applyDelta, git, IDENTITY, overlay, safePath, snapshot, withAdded, type PathDelta } from "./tree.ts";
 import { around, pullPool, seedPool } from "./warm.ts";
 import {
@@ -809,6 +809,23 @@ export function capacity(): number {
 interface Reservation { pid: number; group?: number; boot?: string; bytes: number; asked?: number; worktree: string; argv: readonly string[]; started: number }
 
 const reservations = () => path.join(ROOT, "reservations");
+/** Runs waiting to be admitted, each `<run>.json` with what it would reserve and when it asked. */
+const waitingRuns = () => path.join(ROOT, "waiting");
+
+/** The runs still waiting whose agents still run, oldest first; the others' files are removed. */
+function liveWaiters(): Array<{ runId: string; pid: number; bytes: number; started: number }> {
+  fs.mkdirSync(waitingRuns(), { recursive: true });
+  return fs.readdirSync(waitingRuns()).flatMap((name) => {
+    const file = path.join(waitingRuns(), name);
+    try {
+      const waiter = JSON.parse(fs.readFileSync(file, "utf8")) as { pid: number; bytes: number; started: number };
+      const runId = path.basename(name, ".json");
+      if (runs(waiter.pid, runId)) return [{ ...waiter, runId }];
+      fs.rmSync(file, { force: true });
+    } catch { /* being written */ }
+    return [];
+  }).sort((a, b) => a.started - b.started || (a.runId < b.runId ? -1 : 1));
+}
 
 function liveReservations(): Array<Reservation & { runId: string }> {
   fs.mkdirSync(reservations(), { recursive: true });
@@ -863,8 +880,9 @@ async function raiseLimits() {
 }
 
 /**
- * Waits until what the live runs take (each its reservation or what it holds,
- * whichever is more) plus this reservation fits. A run alone always starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left
+ * Waits its turn, until what the live runs take (each its reservation or what it
+ * holds, whichever is more) plus this reservation, and that of the run that has
+ * waited longest, fits. A run alone with none ahead of it always starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left
  * (at least 1 GB), so it cannot push the runs already going out of memory.
  * Resolves with the time waited and the limit the run starts with.
  */
@@ -873,13 +891,16 @@ async function admit(session: Session, runId: string, reservation: Reservation, 
   const total = ceiling();
   let granted = limit;
   let told = "";
+  const waiting = path.join(waitingRuns(), `${runId}.json`);
+  try {
   for (;;) {
     if (session.cancelled) return { waitedMs: Date.now() - started, limit };
     const admitted = await withLock(ROOT, () => {
       const live = liveReservations();
       const reserved = heldBy(live, true);
       const overdue = Date.now() - started > MEMORY_WAIT_MS;
-      if (live.length === 0 || reserved + reservation.bytes <= total || overdue) {
+      const ahead = liveWaiters().find((waiter) => waiter.started < started || (waiter.started === started && waiter.runId < runId));
+      if (admitsRun({ held: reserved, total, bytes: reservation.bytes, running: live.length, ahead: ahead?.bytes, overdue })) {
         if (overdue && live.length && reserved + reservation.bytes > total) {
           granted = Math.min(limit, Math.max(total - reserved, 1024 ** 3));
           say(`[remote] no room after ${Math.round(MEMORY_WAIT_MS / 60_000)} min (${gb(reserved)} of ${gb(total)} GB held or reserved); starting with a ${gb(granted)} GB limit\n`);
@@ -887,6 +908,7 @@ async function admit(session: Session, runId: string, reservation: Reservation, 
         writeAtomically(path.join(reservations(), `${runId}.json`), JSON.stringify({ ...reservation, bytes: Math.min(reservation.bytes, granted), asked: granted }));
         return true;
       }
+      if (!fs.existsSync(waiting)) writeAtomically(waiting, JSON.stringify({ pid: process.pid, bytes: reservation.bytes, started }));
       const detail = `need ${gb(reservation.bytes)} GB; ${gb(reserved)} of ${gb(total)} GB held or reserved by ${live.length} run(s)`;
       if (detail !== told) {
         told = detail;
@@ -896,6 +918,9 @@ async function admit(session: Session, runId: string, reservation: Reservation, 
     });
     if (admitted) return { waitedMs: Date.now() - started, limit: granted };
     await sleep(1000);
+  }
+  } finally {
+    fs.rmSync(waiting, { force: true });
   }
 }
 
@@ -1401,8 +1426,11 @@ async function serve(session: Session) {
   if (unprepared) {
     if (down()) return;
     const outOfMemory = sliceOomKills() > killedBefore;
+    const crowded = heldBy(liveReservations().filter((r) => r.runId !== runId), false) + setupLimit > ceiling();
     say(outOfMemory
-      ? `[remote] ${unprepared.phase} ran out of memory at its ${gb(setupLimit)} GB limit (exit ${unprepared.code}); raise remote.memoryGb, or the memoryGb of the project's largest command, in vibestack.json\n`
+      ? crowded
+        ? `[remote] ${unprepared.phase} ran out of memory (exit ${unprepared.code}) while other runs held the rest of this box's ${gb(ceiling())} GB; run it again once fewer run, or raise remote.memoryGb in vibestack.json so it waits until its ${gb(setupLimit)} GB is free\n`
+        : `[remote] ${unprepared.phase} ran out of memory at its ${gb(setupLimit)} GB limit (exit ${unprepared.code}); raise remote.memoryGb, or the memoryGb of the project's largest command, in vibestack.json\n`
       : `[remote] ${unprepared.phase} failed with exit ${unprepared.code}: \`${unprepared.command}\` (remote.${unprepared.phase}); its output is above\n`);
     send({ t: "exit", record: record("failed", unprepared.code) });
     return;

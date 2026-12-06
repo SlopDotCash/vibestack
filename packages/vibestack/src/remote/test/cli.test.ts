@@ -19,12 +19,11 @@ describe("suggestLimit", () => {
     expect(suggestLimit([run("exited", 2), run("oom", 1, 10)], null)).toEqual({ gb: 13, capped: false });
   });
 
-  it("asks no more for a run killed after it grew past what it asked into spare room, and nothing for one the slice killed", () => {
-    const spared = { ...run("oom", 12, 14), requestedBytes: 6 * GB, oomCause: "limit" as const };
-    const squeezed = { ...run("oom", 6, 6), requestedBytes: 6 * GB, oomCause: "limit" as const };
-    const crowded = { ...run("oom", 3, 14), requestedBytes: 4 * GB, oomCause: "slice" as const };
-    expect([suggestLimit([spared], null), suggestLimit([squeezed], null), suggestLimit([crowded], null), suggestLimit([run("exited", 2), crowded], null)])
-      .toEqual([{ gb: 6, capped: false }, { gb: 8, capped: false }, null, { gb: 3, capped: false }]);
+  it("learns nothing of a command's need from a run killed because the runs together filled the box", () => {
+    const crowded = { ...run("oom", 3, 14), oomCause: "slice" as const };
+    const own = { ...run("oom", 6, 6), oomCause: "limit" as const };
+    expect([suggestLimit([crowded], null), suggestLimit([run("exited", 2), crowded], null), suggestLimit([own, crowded], null)])
+      .toEqual([null, { gb: 3, capped: false }, { gb: 8, capped: false }]);
   });
 
   it("never suggests more than 90% of the largest box, and says so", () => {
