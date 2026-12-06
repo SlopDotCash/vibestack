@@ -15,6 +15,14 @@ that section.
 - Open with the user's goal and the smallest change that meets it, and go on
   without waiting. If the evidence rules the change out, show it and stop.
 - Proceed on reversible work. Give your real judgment; "no" is an answer.
+- Keep branches and PRs moving (see the `worktrees` skill): merge easy, obvious
+  changes and CI fixes directly to `develop` (or `main` where there is no
+  `develop`), ensure every pushed branch is merged or has an open PR, wait for
+  CI and merge your PRs when you have no other work (or merge immediately when
+  obviously green), prune branches when done, and audit/clean leftover LLM
+  branches (`fix/*`, `fix-*`, `claude/*`, `codex/*`, etc.) while leaving
+  `develop`, `main`, `main-old`, `develop-v3`, archive, and in-use branches
+  untouched.
 - Notes a person left on a prototype in Studio are in `prototype/.notes.json`:
   apply each to the prototype and the spec, then remove it.
 
