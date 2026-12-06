@@ -265,6 +265,9 @@ describe("memory & process safety", () => {
     expect(withoutPreload(`--max-old-space-size=8192 --import=${url}`, url)).toBe("--max-old-space-size=8192");
     expect(withoutPreload(`--import=${url}`, url)).toBeUndefined();
     expect(withoutPreload("--import=file:///other.ts", url)).toBe("--import=file:///other.ts");
+    // The rest stays as written: a quoted value's spacing, and options on either side.
+    expect(withoutPreload(`--title="verify  fixture" --import=${url} --no-warnings`, url)).toBe('--title="verify  fixture" --no-warnings');
+    expect(withoutPreload(`--import=${url}  --no-warnings`, "/opt/vs/memory-preload.ts")).toBe("--no-warnings");
   });
 
   it("writes files atomically via writeWhole with mode and recovers stale/corrupt locks", () => {

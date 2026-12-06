@@ -394,8 +394,9 @@ export function withPreload(env: NodeJS.ProcessEnv, preload: string): NodeJS.Pro
 /** Pure. `NODE_OPTIONS` without the import of the module at `url`, so the processes a task starts do not load it again. */
 export function withoutPreload(options: string | undefined, url: string): string | undefined {
   const path = (specifier: string) => { try { return new URL(specifier).pathname; } catch { return specifier; } };
-  const kept = (options ?? "").split(/\s+/).filter((option) => option && !(option.startsWith("--import=") && path(option.slice("--import=".length)) === path(url)));
-  return kept.length ? kept.join(" ") : undefined;
+  // Only the preload's own import goes: every other option stays as written, its quoting and spacing too.
+  const kept = (options ?? "").replace(/(^|\s+)--import=(\S+)(?=\s|$)/g, (whole, _space: string, specifier: string) => path(specifier) === path(url) ? "" : whole).trim();
+  return kept || undefined;
 }
 
 /** Where a directory in no repository is: one place for all of them, as a scratch project's directory is new each time. */
