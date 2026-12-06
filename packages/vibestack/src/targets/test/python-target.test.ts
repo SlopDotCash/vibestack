@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -41,10 +41,27 @@ function writeEmittedFiles(ownerDir: string, ctx: EmitContext): void {
   writeFilesToGen(path.join(ownerDir, "gen"), res.files);
 }
 
-function runPython(cwd: string, script: string): string {
-  const r = spawnSync("python3", ["-c", script], {
+function runCommandAsync(
+  cmd: string,
+  args: readonly string[],
+  options: { cwd: string; env?: NodeJS.ProcessEnv },
+): Promise<{ status: number; stdout: string; stderr: string; missing?: boolean }> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { ...options, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) {
+        const missing = (err as NodeJS.ErrnoException).code === "ENOENT";
+        const status = typeof err.code === "number" ? err.code : 1;
+        resolve({ status, stdout: stdout ?? "", stderr: stderr ?? err.message, missing });
+        return;
+      }
+      resolve({ status: 0, stdout: stdout ?? "", stderr: stderr ?? "" });
+    });
+  });
+}
+
+async function runPython(cwd: string, script: string): Promise<string> {
+  const r = await runCommandAsync("python3", ["-c", script], {
     cwd,
-    encoding: "utf8",
     env: { ...process.env, PYTHONPATH: cwd, PYTHONDONTWRITEBYTECODE: "1" },
   });
   if (r.status !== 0) {
@@ -53,15 +70,15 @@ function runPython(cwd: string, script: string): string {
   return r.stdout;
 }
 
-function runRuff(cwd: string, target = "gen"): void {
-  const r = spawnSync("ruff", ["check", target], { cwd, encoding: "utf8" });
+async function runRuff(cwd: string, target = "gen"): Promise<void> {
+  const r = await runCommandAsync("ruff", ["check", target], { cwd });
   if (r.status !== 0) {
     throw new Error(`ruff check failed (exit ${r.status}):\n${r.stdout}\n${r.stderr}`);
   }
 }
 
 describe("Mode-1 Python native emitter and TargetBackend", () => {
-  it("emits rich spec with numerics, maps, sets, lists, tagged sums, sender, output and passes ruff + replay + wire checks", async () => {
+  it.concurrent("emits rich spec with numerics, maps, sets, lists, tagged sums, sender, output and passes ruff + replay + wire checks", async () => {
     const numSpec = parseSpec("", "spec/num.md", fs.readFileSync(STD_NUM_PATH, "utf8"));
     const ledgerMd = [
       "# Ledger",
@@ -140,7 +157,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(fs.existsSync(path.join(ownerDir, "gen", "_vibestack.semgrep.yml"))).toBe(true);
     expect(fs.existsSync(path.join(ownerDir, "gen", "test_replay.py"))).toBe(true);
 
-    runRuff(ownerDir, "gen");
+    await runRuff(ownerDir, "gen");
 
     const script = [
       "import json",
@@ -222,7 +239,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "    stepped2.state.meta.foo = 1  # type: ignore[attr-defined]",
       "print('ALL_OK')",
     ].join("\n");
-    expect(runPython(ownerDir, script).trim()).toBe("ALL_OK");
+    expect((await runPython(ownerDir, script)).trim()).toBe("ALL_OK");
 
     const traces: Step[][] = [[
       {
@@ -272,7 +289,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(replayOutcome.summary).toContain("1 traces");
   });
 
-  it("enforces Secret confidentiality (TypeError on str/format/JSON, redacted repr) and valid Semgrep rules", async () => {
+  it.concurrent("enforces Secret confidentiality (TypeError on str/format/JSON, redacted repr) and valid Semgrep rules", async () => {
     const secretMd = [
       "# Vault",
       "",
@@ -304,7 +321,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       needed: ["vault"],
     });
 
-    runRuff(ownerDir, "gen");
+    await runRuff(ownerDir, "gen");
 
     const script = [
       "import json",
@@ -348,13 +365,12 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "    assert 'pattern' in r or 'pattern-either' in r",
       "print('SECRET_OK')",
     ].join("\n");
-    expect(runPython(ownerDir, script).trim()).toBe("SECRET_OK");
+    expect((await runPython(ownerDir, script)).trim()).toBe("SECRET_OK");
 
-    const semgrepVer = spawnSync("semgrep", ["--version"], { cwd: ownerDir, encoding: "utf8" });
-    if (!semgrepVer.error && semgrepVer.status === 0) {
-      const semgrepCheck = spawnSync("semgrep", ["--validate", "--config", "gen/_vibestack.semgrep.yml"], {
+    const semgrepVer = await runCommandAsync("semgrep", ["--version"], { cwd: ownerDir });
+    if (!semgrepVer.missing && semgrepVer.status === 0) {
+      const semgrepCheck = await runCommandAsync("semgrep", ["--validate", "--config", "gen/_vibestack.semgrep.yml"], {
         cwd: ownerDir,
-        encoding: "utf8",
       });
       expect(semgrepCheck.status, `${semgrepCheck.stdout}\n${semgrepCheck.stderr}`).toBe(0);
     }
@@ -377,7 +393,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(replayRes.ok, replayRes.detail).toBe(true);
   });
 
-  it("supports opaque functions via Protocol, typecheck/tests/fingerprint/stamps, and isTestFile", async () => {
+  it.concurrent("supports opaque functions via Protocol, typecheck/tests/fingerprint/stamps, and isTestFile", async () => {
     const opaqueMd = [
       "# Pricer",
       "",
@@ -506,7 +522,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(pythonTarget.isTestFile!("src/pricer.py")).toBe(false);
   });
 
-  it("fixes the 3 Python bugs and emits _conformance, _machine, _kinds, _emulate, test_properties, and enforces unconditional policy lint", async () => {
+  it.concurrent("fixes the 3 Python bugs and emits _conformance, _machine, _kinds, _emulate, test_properties, and enforces unconditional policy lint", async () => {
     const specMd = [
       "# Jobs",
       "",
@@ -580,7 +596,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(fs.existsSync(path.join(ownerDir, "gen", "_emulate.py"))).toBe(true);
     expect(fs.existsSync(path.join(ownerDir, "gen", "test_properties.py"))).toBe(true);
 
-    runRuff(ownerDir, "gen");
+    await runRuff(ownerDir, "gen");
 
     const script = [
       "import asyncio, io, json, os, tempfile",
@@ -682,7 +698,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "assert _emulate.telemetry_url('http://real.example') == 'http://real.example'",
       "print('PYTHON_PARITY_OK')",
     ].join("\n");
-    expect(runPython(ownerDir, script).trim()).toBe("PYTHON_PARITY_OK");
+    expect((await runPython(ownerDir, script)).trim()).toBe("PYTHON_PARITY_OK");
 
     const mem = makeMemory(ownerDir);
     const propTests = await pythonTarget.runTests!({

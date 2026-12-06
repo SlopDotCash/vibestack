@@ -238,7 +238,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       [["selftest:tools:a", "selftest:tools:b", "selftest:tools:c", "selftest:tools:d", "selftest:tools:e", "selftest:tools:f", "selftest:tools:rest"], nodeExampleDirs.map((name) => `selftest:examples:${name}`), exampleTasks.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`)], "pnpm selftest, pnpm selftest:examples and pnpm verify run every Node selftest task");
     const ciText = read(".github/workflows/ci.yml");
     for (const task of [...polyglotExampleTasks, ...targetSelftests]) {
-      assert.ok(ciText.includes(`pnpm ${task}`), `CI runs ${task}`);
+      assert.ok(ciText.includes(`pnpm ${task}`) || ciText.includes(`//#${task}`), `CI runs ${task}`);
     }
     const each = "the tools each check catches its own kind of mistake";
     const inShards = Object.fromEntries(Object.entries(toolShards).map(([id, shard]) => [`${each} ${shard}`, `selftest:tools:${id}`]));
@@ -296,7 +296,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.match(release, /^ +- run: pnpm selftest --only(?: --concurrency=\d+)?$/m);
     const releasePrerequisites = release.match(/^ +- run: pnpm all (.+?)(?: --concurrency=\d+)?$/m)?.[1].split(" ").sort();
     assert.match(scripts.prepare, /^node packages\/vibestack\/src\/spec\.ts gen --install --skip-gen-on-pack vibestack#build(?: |$)/);
-    assert.deepEqual(releasePrerequisites, ["create-vibestack#test", "create-vibestack#typecheck", "vibestack#test", "vibestack#typecheck", "vibestack-studio#test", "vibestack-studio#typecheck"], "release verifies vibestack, studio and create-vibestack before running selftests");
+    assert.deepEqual(releasePrerequisites, ["create-vibestack#test", "create-vibestack#typecheck", "vibestack#test:1", "vibestack#test:2", "vibestack#test:3", "vibestack#typecheck", "vibestack-studio#test", "vibestack-studio#typecheck"], "release verifies vibestack, studio and create-vibestack before running selftests");
     const fuzz = read(".github/workflows/fuzz.yml");
     const nightly = fuzz.match(/^  vibestack-nightly-check:\n((?: {4}.*\n|\n)*)/m)?.[1] ?? "";
     assert.match(nightly, /^ +- run: pnpm all check --continue -- --nightly$/m);

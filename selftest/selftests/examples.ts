@@ -6,8 +6,9 @@ import { after, describe, test } from "node:test";
 import { parse as parseYaml } from "yaml";
 import { act } from "../../packages/vibestack/src/action.ts";
 import { entry, recall, store } from "../../packages/vibestack/src/cache.ts";
+import { parseIrJson } from "../../packages/vibestack/src/gen/types.ts";
 import { modules } from "../../packages/vibestack/src/parse.ts";
-import { generated, readSpecs, typecheckAll } from "../../packages/vibestack/src/pipeline.ts";
+import { generated, readSpecs } from "../../packages/vibestack/src/pipeline.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import { harnessFiles, simulate } from "../../packages/vibestack/src/simulate.ts";
 import { sha } from "../../packages/vibestack/src/util.ts";
@@ -74,14 +75,9 @@ export async function verifySimulatorParity(label: string, root: string, quint: 
     .map((f) => [f.slice(prefix.length), fs.readFileSync(path.join(dir, f), "utf8").replace(/"description":"[^"]*","timestamp":\d+/, "")]));
   const memory = { root, fresh: true, used: new Set<string>() };
   const specs = readSpecs(root);
-  const typed = typecheckAll(memory, specs);
-  const models = new Map();
-  const prepared = [];
-  for (const spec of specs) {
-    const model = generated(root, spec, await typed.get(spec.name)!, models);
-    prepared.push({ spec, model });
-  }
-  const counts = await Promise.all(prepared.map(async ({ spec, model }) => {
+  fs.mkdirSync(path.join(root, "gen"), { recursive: true });
+  for (const spec of specs) fs.writeFileSync(path.join(root, "gen", `${spec.name}.qnt`), spec.qnt);
+  const checked = await Promise.all(specs.map(async (spec) => {
     const files = modules(spec, specs);
     const args = ["typecheck", "--out", "ir.json", `${spec.name}.qnt`];
     const dir = apart(files);
@@ -89,7 +85,17 @@ export async function verifySimulatorParity(label: string, root: string, quint: 
       exec(quint, args, dir),
       act(memory, "simulator", args, { tempPrefix: "vibestack-typecheck-" }, files),
     ]);
-    assert.deepEqual([worker.status, worker.files["ir.json"] === fs.readFileSync(path.join(dir, "ir.json"), "utf8")], [cli.status, true], `${label}: ${spec.name}`);
+    const irText = worker.files["ir.json"];
+    assert.deepEqual([worker.status, irText === fs.readFileSync(path.join(dir, "ir.json"), "utf8")], [cli.status, true], `${label}: ${spec.name}`);
+    return { spec, ir: parseIrJson(irText) };
+  }));
+  const models = new Map();
+  const prepared = [];
+  for (const { spec, ir } of checked) {
+    const model = generated(root, spec, ir, models);
+    prepared.push({ spec, model });
+  }
+  const counts = await Promise.all(prepared.map(async ({ spec, model }) => {
     if (!model.harness.includes("val inv")) return { typechecked: 1, simulated: 0 };
     const harness = { memory, model, files: harnessFiles(spec, specs, model) };
     const run = await simulate(harness, "inv", 5, 50);
@@ -151,6 +157,7 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         const installArgs = [
           "install",
           "--frozen-lockfile",
+          "--prefer-offline",
           ...(hasOwnWorkspace ? [] : ["--ignore-workspace"]),
           ...(storeDir ? ["--store-dir", storeDir] : []),
         ];
@@ -166,21 +173,30 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         const checked = await exec(process.execPath, [specCli, "check", "--frozen"], example);
         assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
       }
+      const postChecks: Promise<void>[] = [];
       if (fs.existsSync(path.join(example, "emulators/manifest.json"))) {
-        const emuStatus = await runVibestack(["emulate", "status", "--json"]);
-        assert.equal(emuStatus.status, 0, `${emuStatus.stdout}${emuStatus.stderr}`);
-        const parsed = JSON.parse(emuStatus.stdout) as { ok?: boolean; summary?: { stale?: number } };
-        assert.equal(parsed.ok, true, `${name} emulate status: ${emuStatus.stdout}`);
-        assert.equal(parsed.summary?.stale, 0, `${name} has stale emulators: ${emuStatus.stdout}`);
-        const emuAudit = await runVibestack(["emulate", "audit", "--json"]);
-        assert.equal(emuAudit.status, 0, `${emuAudit.stdout}${emuAudit.stderr}`);
-        assert.equal((JSON.parse(emuAudit.stdout) as { ok?: boolean }).ok, true, `${name} emulate audit: ${emuAudit.stdout}`);
+        postChecks.push(
+          runVibestack(["emulate", "status", "--json"]).then((emuStatus) => {
+            assert.equal(emuStatus.status, 0, `${emuStatus.stdout}${emuStatus.stderr}`);
+            const parsed = JSON.parse(emuStatus.stdout) as { ok?: boolean; summary?: { stale?: number } };
+            assert.equal(parsed.ok, true, `${name} emulate status: ${emuStatus.stdout}`);
+            assert.equal(parsed.summary?.stale, 0, `${name} has stale emulators: ${emuStatus.stdout}`);
+          }),
+          runVibestack(["emulate", "audit", "--json"]).then((emuAudit) => {
+            assert.equal(emuAudit.status, 0, `${emuAudit.stdout}${emuAudit.stderr}`);
+            assert.equal((JSON.parse(emuAudit.stdout) as { ok?: boolean }).ok, true, `${name} emulate audit: ${emuAudit.stdout}`);
+          }),
+        );
       }
       if (!isNodeExample || fs.existsSync(path.join(example, "vibestack.json"))) {
-        const qa = await runVibestack(["qa", "run", "--json"]);
-        assert.equal(qa.status, 0, `${qa.stdout}${qa.stderr}`);
-        assert.equal((JSON.parse(qa.stdout) as { ok?: boolean }).ok, true, `${name} qa run: ${qa.stdout}`);
+        postChecks.push(
+          runVibestack(["qa", "run", "--json"]).then((qa) => {
+            assert.equal(qa.status, 0, `${qa.stdout}${qa.stderr}`);
+            assert.equal((JSON.parse(qa.stdout) as { ok?: boolean }).ok, true, `${name} qa run: ${qa.stdout}`);
+          }),
+        );
       }
+      await Promise.all(postChecks);
       if (receipt && key) completed.push({ name, key, memory, receipt });
     });
     if (name !== "order") {

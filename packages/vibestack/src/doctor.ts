@@ -242,7 +242,7 @@ const REPLACED = [
 /** The lowest major version of the stack's parts that a project may depend on. */
 const MAJORS: Record<string, number> = { tailwindcss: 4, alchemy: 2 };
 
-/** The versions pnpm-workspace.yaml's catalogs give each dependency: "" for the default `catalog:`, a name for each of `catalogs:`. */
+/** The versions pnpm-workspace.yaml's catalogs give each dependency: "" for the default (`catalog:` or `catalogs.default`), a name for each other of `catalogs:`. */
 function catalogs(workspace: string): Map<string, Map<string, string>> {
   const found = new Map<string, Map<string, string>>();
   let block: "catalog" | "catalogs" | undefined, current: Map<string, string> | undefined, depth = 0;
@@ -250,14 +250,15 @@ function catalogs(workspace: string): Map<string, Map<string, string>> {
     const line = raw.replace(/\s+#.*$/, "");
     if (!line.trim() || line.trimStart().startsWith("#")) continue;
     const indent = line.length - line.trimStart().length;
-    const entry = /^\s*["']?([^"'\s:]+(?:\/[^"'\s:]+)?)["']?\s*:\s*["']?([^"'\s]*)["']?\s*$/.exec(line);
+    const entry = /^\s*["']?([^"'\s:]+(?:\/[^"'\s:]+)?)["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^"'\s]*))\s*$/.exec(line);
+    const value = entry && (entry[2] ?? entry[3] ?? entry[4]);
     if (indent === 0) {
       block = line.startsWith("catalog:") ? "catalog" : line.startsWith("catalogs:") ? "catalogs" : undefined;
       current = block === "catalog" ? found.set("", found.get("") ?? new Map()).get("") : undefined;
       continue;
     }
-    if (block === "catalogs" && entry && !entry[2]) { depth = indent; current = new Map(); found.set(entry[1]!, current); continue; }
-    if (current && entry?.[2] && (block === "catalog" || indent > depth)) current.set(entry[1]!, entry[2]);
+    if (block === "catalogs" && entry && !value) { depth = indent; const name = entry[1] === "default" ? "" : entry[1]!; current = found.get(name) ?? new Map(); found.set(name, current); continue; }
+    if (current && entry && value && (block === "catalog" || indent > depth)) current.set(entry[1]!, value);
   }
   return found;
 }
@@ -268,6 +269,8 @@ export function highestMajor(range: string): number | undefined {
   if (/[:/]/.test(spec) || /^\s*(?:\*|x|latest|next)?\s*$/i.test(spec)) return undefined;
   const majors = spec.split("||").map((branch) => {
     const bounds = branch.trim();
+    const hyphen = /^v?\d[^\s]*\s+-\s+v?(\d+)/.exec(bounds);
+    if (hyphen) return Number(hyphen[1]);
     if (/(?:^|\s)>=?\s*v?\d/.test(bounds) && !/</.test(bounds)) return Infinity;
     const upper = /<(=?)\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(bounds);
     if (upper) return Number(upper[2]) - (upper[1] === "" && !Number(upper[3] ?? 0) && !Number(upper[4] ?? 0) ? 1 : 0);
@@ -283,12 +286,12 @@ export function stackProblems(root: string): string[] {
   const workspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml")) ? fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8") : "";
   const catalog = catalogs(workspace);
   const manifests = ["package.json", ...workspaceMemberDirs(root).map((dir) => path.join(dir, "package.json"))];
-  return manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
+  return [...new Set(manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
     let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
     try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as typeof manifest; } catch { return []; }
-    const dependencies = Object.entries({ ...manifest.dependencies, ...manifest.devDependencies });
+    const dependencies = [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {})];
     return [
-      ...dependencies.flatMap(([name]) => REPLACED.filter((part) => part.name.test(name)).map(({ by }) => `${file} depends on ${name}: ${by}`)),
+      ...[...new Set(dependencies.map(([name]) => name))].flatMap((name) => REPLACED.filter((part) => part.name.test(name)).map(({ by }) => `${file} depends on ${name}: ${by}`)),
       ...dependencies.flatMap(([name, range]) => {
         const named = /^catalog:(.*)$/.exec(range)?.[1];
         const version = named === undefined ? range : catalog.get(named === "default" ? "" : named)?.get(name);
@@ -297,17 +300,23 @@ export function stackProblems(root: string): string[] {
       }),
       ...Object.entries(manifest.scripts ?? {}).filter(([, script]) => /\bwrangler\s+(?:deploy|publish)\b|\bterraform\s/.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
     ];
-  });
+  }))];
 }
 
-function checkStack(root: string): DoctorCheck {
+/** Whether the project builds on the whole stack: `vibelang` mode, where a `typescript` or `specs-only` project brings its own runner and tools. */
+function omakase(root: string): boolean {
+  try { return loadConfig(root).mode === "vibelang"; } catch { return true; }
+}
+
+export function checkStack(root: string): DoctorCheck {
   const problems = stackProblems(root);
-  return problems.length ? { name: "stack", status: "fail", detail: problems.join("; ") } : { name: "stack", status: "ok", detail: "no dependency replaces a part of the stack" };
+  if (!problems.length) return { name: "stack", status: "ok", detail: "no dependency replaces a part of the stack" };
+  return { name: "stack", status: omakase(root) ? "fail" : "warn", detail: problems.join("; ") };
 }
 
-async function checkPnpm(root: string, required = true): Promise<DoctorCheck> {
+export async function checkPnpm(root: string, required = true): Promise<DoctorCheck> {
   const other = otherPackageManager(root);
-  if (other) return { name: "pnpm", status: "fail", detail: other };
+  if (other) return { name: "pnpm", status: omakase(root) ? "fail" : "warn", detail: other };
   const pnpm = onPath("pnpm");
   if (!pnpm) {
     return {

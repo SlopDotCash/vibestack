@@ -41,7 +41,6 @@ export default {
         "xz"
       ],
       "ignoreDependencies": [
-        "@antithesishq/bombadil",
         "@effect/platform-node",
         "@effect/vitest",
         "@informalsystems/quint",

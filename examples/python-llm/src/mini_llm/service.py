@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 import tempfile
 from typing import Any
@@ -32,6 +33,14 @@ class DispatchResult:
     state: Any
     out: list[dict[str, Any]]
     error: str | None = None
+
+
+@lru_cache(maxsize=1)
+def _default_tokenizer_and_corpus() -> tuple[BPETokenizer, tuple[tuple[int, ...], ...]]:
+    texts = corpus_texts()
+    tokenizer = BPETokenizer.train(texts, target_vocab_size=64)
+    encoded = tuple(tokenizer.encode(text, add_bos=True, add_eos=True) for text in texts)
+    return tokenizer, encoded
 
 
 class NanoLoomService:
@@ -66,7 +75,7 @@ class NanoLoomService:
             key="chat",
         )
 
-        self.tokenizer = BPETokenizer.train(corpus_texts(), target_vocab_size=64)
+        self.tokenizer, self._corpus_sequences = _default_tokenizer_and_corpus()
         self.lm = MicroTransformerLM(
             TransformerConfig(
                 vocab_size=self.tokenizer.vocab_size,
@@ -76,9 +85,6 @@ class NanoLoomService:
                 d_ff=40,
                 seed=seed,
             )
-        )
-        self._corpus_sequences: tuple[tuple[int, ...], ...] = tuple(
-            self.tokenizer.encode(text, add_bos=True, add_eos=True) for text in corpus_texts()
         )
         self._batch_cursor: int = 0
         self._loss_history: list[dict[str, Any]] = []

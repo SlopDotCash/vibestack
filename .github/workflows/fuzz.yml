@@ -32,6 +32,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-verification: "false"
+          ignore-scripts: "true"
       # --nightly bypasses the inner verification cache and always exercises the real application.
       - run: pnpm all check --continue -- --nightly
       - if: failure()
@@ -91,6 +92,7 @@ jobs:
           job: diff-fuzz-nightly
           verification: "false"
           cache-verification: "false"
+          ignore-scripts: "true"
           install-rust: "true"
           install-python: "true"
       - run: pnpm selftest:diff-fuzz
@@ -102,7 +104,7 @@ jobs:
       contents: read
     env:
       TURBO_TELEMETRY_DISABLED: "1"
-      VIBESTACK_WEB3_DEEP_VERIFY: "1"
+      VIBESTACK_NIGHTLY: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -110,6 +112,7 @@ jobs:
           job: web3-deep-verify
           verification: "false"
           cache-verification: "false"
+          ignore-scripts: "true"
           install-rust: "true"
           install-python: "true"
           install-foundry: "true"
@@ -142,6 +145,7 @@ jobs:
           job: native-macos
           verification: "false"
           cache-verification: "false"
+          ignore-scripts: "true"
           install-rust: "true"
       - name: Verify macOS native toolchains (SwiftUI / UniFFI / Capacitor iOS)
         run: |
