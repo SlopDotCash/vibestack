@@ -8455,6 +8455,86 @@ await win.close();
     fs.mkdirSync(path.join(ignoring, "test"));
     fs.writeFileSync(path.join(ignoring, "test/new.test.ts"), "");
     assert.deepEqual(["git clean -fd", "git clean -fd -e test", "git clean -fdx -e .claude"].map(cleaning), ["ask", "allow", "ask"], "git clean asks for the untracked tests it removes, and keeps what -e excludes");
+    for (const [file, text] of Object.entries({ "README.md": "", ".worktrees/feature/.git": "gitdir: ../../.git/worktrees/feature\n", ".worktrees/feature/.agents/claude-settings.json": "{}", "tests/__pycache__/conftest.cpython-312.pyc": "", ".pytest_cache/v/x": "" })) {
+      fs.mkdirSync(path.dirname(path.join(shell, file)), { recursive: true });
+      fs.writeFileSync(path.join(shell, file), text);
+    }
+    const others: [string, string][] = [
+      ["rm -rf .worktrees/feature", "allow"], ["git worktree remove .worktrees/feature; rm -rf .worktrees/feature", "allow"], ["rm .worktrees/feature/.agents/claude-settings.json", "ask"], ["rm -rf .agents", "ask"], ["rm -rf .", "ask"],
+      ["git rm -r --cached .", "allow"], ["git rm -r --cached . && git add -A", "allow"], ["git rm --cached test/a.test.ts", "allow"], ["git rm --cached .agents/claude-settings.json", "ask"], ["git rm -r .", "ask"], ["git rm -- --cached test/a.test.ts", "ask"],
+      ["rm -rf tests/__pycache__ .pytest_cache", "allow"], ["rm tests/__pycache__/conftest.cpython-312.pyc", "allow"], ["rm -rf tests", "ask"],
+      ['rm -rf "$TMPDIR/test"', "allow"], ['rm -rf "${TMPDIR}/test"', "allow"], ['rm -rf "$(mktemp -d)/test"', "allow"], ['cd "$TMPDIR" && rm -rf test', "allow"], ['rm -rf "$ROOT/test"', "ask"],
+    ];
+    assert.deepEqual(judged(others), others, "removing another checkout, untracking with --cached, clearing Python's caches under tests/ and deleting under $TMPDIR take nothing of this project's");
+    const python = scratch({ ".gitignore": "__pycache__/\n", "tests/test_a.py": "", "tests/__pycache__/test_a.cpython-312.pyc": "" });
+    spawnSync("git", ["init", "-q"], { cwd: python });
+    spawnSync("git", ["add", "."], { cwd: python });
+    assert.deepEqual(["git clean -fdX", "git clean -fdx", "rm tests/test_a.py"].map((command) => decide({ tool: "Bash", cwd: python, command }).kind), ["allow", "allow", "ask"], "git clean -X over Python's bytecode under tests/ takes no test");
+    const moved: [string, string][] = [
+      ["git mv src/x.ts gen/a.ts", "deny"], ["git -C apps/app mv src/x.ts gen/x.ts", "deny"], ["git mv -f x spec/lock.json", "deny"], ["git mv test/a.test.ts src/a.ts", "ask"], ["git mv test/traces/a.json old.json", "ask"],
+      ["git mv .agents/claude-settings.json x.json", "ask"], ["git mv test/a.test.ts test/b.test.ts", "allow"], ["git mv -n src/x.ts gen/a.ts", "allow"],
+    ];
+    assert.deepEqual(judged(moved), moved, "git mv is judged as mv is");
+    const documents: [string, string][] = [
+      ["cat > NOTES.md <<EOF\nhi\nEOF", "deny"], ['printf "# Notes\\n" > NOTES.md', "deny"], ["tee docs/DESIGN.md <<< x", "deny"], ["touch apps/app/NOTES.md", "deny"],
+      ["mv README.md docs/README.md", "allow"], ["echo x >> README.md", "allow"], ["echo x > spec/app/x.md", "allow"], [`cat > ${path.join(os.tmpdir(), "x.md")} <<EOF\nhi\nEOF`, "allow"], ["git checkout HEAD~1 -- docs/X.md", "allow"],
+    ];
+    assert.deepEqual(judged(documents), documents, "a new Markdown document written through the shell is refused as the Write tool's is");
+    const variables: [string, string][] = [
+      ['for f in test/*.test.ts; do rm "$f"; done', "ask"], ["for f in test/*.test.ts; do rm $f; done", "ask"], ['f=test/a.test.ts; rm "$f"', "ask"], ['for f in gen/*.ts; do sed -i "" s/a/b/ "$f"; done', "deny"],
+      ['out=gen/a.ts; echo x > "$out"', "deny"], ["d=gen; cp x ${d}/b.ts", "deny"], ['find test -name "*.ts" | while read -r f; do rm "$f"; done', "ask"], ['for f in $(git ls-files test); do git rm "$f"; done', "ask"],
+      ['f=test/a.test.ts rm "$f"', "allow"], ["for f in src/*.ts; do sed -i '' s/a/b/ \"$f\"; done", "allow"], ['tmp=$(mktemp -d); rm -rf "$tmp"', "allow"], ['for f in test/*.test.ts; do cat "$f"; done', "allow"],
+      ['(f=test/a.test.ts); rm "$f"', "allow"],
+    ];
+    assert.deepEqual(judged(variables), variables, "a variable an assignment, a for list or a read loop gives is put in where it is used");
+    const braces: [string, string][] = [
+      ["rm -rf {test,dist}", "ask"], ["rm -rf te{st,mp}", "ask"], ["cd test && rm -rf {traces,x}", "ask"], ["rm -rf {dist,coverage}", "allow"], ["rm -f dist/x.{js,map}", "allow"], ["rm -rf test{}", "allow"],
+    ];
+    assert.deepEqual(judged(braces), braces, "a brace list deletes each word it expands to");
+    const printedPaths: [string, string][] = [
+      ["git rm -r $(git ls-files test)", "ask"], ["rm $(find test -name '*.test.ts')", "ask"], ["rm `find test -name '*.test.ts'`", "ask"], ['rm "$(git ls-files test)"', "ask"], ["sed -i s/a/b/ $(git ls-files gen)", "deny"],
+      ["rm $(cat test/list)", "allow"], ["grep -l x $(find . -name '*.ts')", "allow"], ['git worktree add "$(mktemp -d)"', "deny"],
+    ];
+    assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution an rm, git rm or sed -i is given is the paths its command prints");
+    const programs: [string, string][] = [
+      [`node -e "require('fs').writeFileSync('gen/a.ts', 'x')"`, "ask"], [`python3 -c "open('gen/a.ts','w').write('x')"`, "ask"], [`node -e "require('fs').rmSync('test', {recursive: true})"`, "ask"],
+      ["python3 - <<'EOF'\nopen('spec/lock.json','w').write('{}')\nEOF", "ask"], ["python3 <<'EOF'\np = 'gen/a.ts'\nopen(p, 'w').write('x')\nEOF", "ask"], [`ruby -e "File.write('.claude/settings.json', '{}')"`, "ask"],
+      [`python3 -c "print(open('spec/lock.json').read())"`, "allow"], [`python3 -c "open('test/new.test.ts','w').write('x')"`, "allow"], [`node -e "console.log(require('fs').readFileSync('gen/a.ts', 'utf8'))"`, "allow"], ["python3 -m pytest tests", "allow"],
+    ];
+    assert.deepEqual(judged(programs), programs, "an inline node, python, ruby or perl program that writes beside a path the tools own, or deletes beside a test, asks");
+    const nested = path.join(shell, "apps/app/src");
+    const from = (cases: [string, string][]) => cases.map(([command]) => [command, decide({ tool: "Bash", cwd: nested, command }).kind]);
+    const projectDir = process.env.CLAUDE_PROJECT_DIR;
+    process.env.CLAUDE_PROJECT_DIR = shell;
+    try {
+      const lostCd: [string, string][] = [
+        ['cd "$(git rev-parse --show-toplevel)" && echo x > gen/a.ts', "deny"], ["cd `git rev-parse --show-toplevel` && sed -i '' s/a/b/ gen/a.ts", "deny"], ['cd "$CLAUDE_PROJECT_DIR" && echo x > gen/a.ts', "deny"],
+        ['cd "$SOMEWHERE" && echo x > gen/a.ts', "ask"], ['cd "$SOMEWHERE" && rm test/a.test.ts', "ask"], ['cd "$SOMEWHERE"; cd sub && echo x > gen/a.ts', "ask"],
+        ['cd "$SOMEWHERE" && rm -rf dist', "allow"], ['cd "$SOMEWHERE" && cd /tmp && rm -rf test', "allow"], ['(cd "$SOMEWHERE"); echo x > gen/a.ts', "allow"],
+      ];
+      assert.deepEqual(from(lostCd), lostCd, "a cd to the top of the checkout is followed, and after one the guard cannot follow it asks rather than judge the wrong directory");
+    } finally {
+      if (projectDir === undefined) delete process.env.CLAUDE_PROJECT_DIR;
+      else process.env.CLAUDE_PROJECT_DIR = projectDir;
+    }
+    const childProcess = (await import("node:child_process")).default;
+    const { syncBuiltinESMExports } = await import("node:module");
+    const realExecFileSync = childProcess.execFileSync;
+    const listings: string[][] = [];
+    childProcess.execFileSync = ((file: string, args: string[], options: object) => { if (file === "git") listings.push(args); return realExecFileSync(file, args, options); }) as typeof childProcess.execFileSync;
+    syncBuiltinESMExports();
+    const builds = scratch({ "package.json": "{}", ...Object.fromEntries(Array.from({ length: 12 }, (_, n) => [`packages/p${n}/dist/x.js`, ""])), "packages/p3/dist/keep.test.ts": "" });
+    spawnSync("git", ["init", "-q"], { cwd: builds });
+    try {
+      const listed = (command: string, cwd = shell) => { listings.length = 0; const kind = decide({ tool: "Bash", cwd, command }).kind; return [kind, listings.length, listings.some((args) => args.includes("--exclude=node_modules"))]; };
+      assert.deepEqual([
+        listed("find . -name '*.ts' -not -path '*/node_modules/*' | xargs grep -l TODO"), listed("find . -type f -exec grep -l TODO {} \\;"), listed("find . -name '*.test.ts' -exec grep -l describe {} +"),
+        listed("rm -rf packages/*/dist", builds), listed("rm -rf packages/p1/dist packages/p2/dist", builds),
+      ], [["allow", 0, false], ["allow", 0, false], ["allow", 0, false], ["ask", 1, false], ["allow", 1, false]], "find and xargs list nothing for a command that only reads, and deleting many directories of one checkout lists them with one git call");
+    } finally {
+      childProcess.execFileSync = realExecFileSync;
+      syncBuiltinESMExports();
+    }
   });
 
   let sharedRepoEslint: Promise<ESLint> | undefined;
