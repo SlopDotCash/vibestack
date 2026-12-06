@@ -34,7 +34,7 @@ import { admitsRun, BOX_SHARE, heldByRuns, isOutput, oomAdvice, returnsToLaptop,
 import { applyDelta, git, IDENTITY, overlay, safePath, snapshot, withAdded, type PathDelta } from "./tree.ts";
 import { around, pullPool, seedPool } from "./warm.ts";
 import {
-  decodeToBox, encode, isJobKey, LEASE_MS, lineReader, PING_MS, type FromBox, type JobKey, type Link, type Outcome, type RunRecord, type RunRequest, type Sha, type ToBox,
+  decodeToBox, encode, isJobKey, LEASE_MS, lineReader, PING_MS, type FromBox, type JobKey, type Link, type Outcome, type RunRecord, type RunRequest, type Sha, type StayOn, type ToBox,
 } from "./wire.ts";
 
 const HOME = os.homedir();
@@ -429,6 +429,9 @@ class Session {
         if (this.run) break;
         this.run = frame.run;
         this.save();
+        // boat's `self` (shuttingDown, restored) needs BOAT_ID, which a box's own shell does not always set: the run
+        // names the sandbox it renews.
+        if (frame.run.stayOn && !process.env.BOAT_ID) process.env.BOAT_ID = sandboxOf(frame.run.stayOn);
         if (frame.run.stayOn) this.stayedOn = keepOn(frame.run.stayOn, this.released, (by, why) => this.send({ t: "stay-on", by, why }));
         this.startWaiter?.(frame.run);
         break;
@@ -1058,6 +1061,10 @@ function shuttingDown(): string | null {
 }
 
 const SLICE = "vs.slice";
+
+/** Pure. The sandbox a stay-on command renews by name (`boat extend <id>`), if it names one. */
+export const sandboxOf = (stayOn: StayOn): string | undefined =>
+  (stayOn.argv[1] === "extend" && stayOn.argv[2] && /^[\w-]+$/.test(stayOn.argv[2]) && stayOn.argv[2] !== "self" ? stayOn.argv[2] : undefined);
 /** Processes the kernel has killed for memory in the slice every run's scope sits in; 0 where there is no slice. */
 const sliceOomKills = () => {
   const user = os.userInfo();

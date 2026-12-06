@@ -1062,7 +1062,7 @@ export async function runRemote(inv: Invocation): Promise<number> {
     agent, repoKey: inv.worktree.repoKey, key: inv.worktree.key, worktree: inv.worktree.path, home: os.homedir(), cwd: cwdOf(inv),
     origin: originOf(inv.worktree), upstream, state: snap.commit, tree: snap.tree, head: snap.head,
     delivered: readState<string>("delivered", inv.worktree.key) ?? null, argv: inv.argv, script: inv.script, env, needs,
-    job: jobKey(inv, snap, env), stayOn: provider.stayOn(), packs: packRemote(machine),
+    job: jobKey(inv, snap, env), stayOn: provider.stayOn(box), packs: packRemote(machine),
   };
   try {
     // Each cure is tried once: a box that is shutting down is woken, a box without this agent gets it.
