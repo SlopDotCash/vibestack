@@ -677,7 +677,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test.concurrent("device in a project of its own builds it, forwards the ports its Vite config proxies to, regenerates gen/ when a spec is saved, keeps its port and that watch across a Vite restart, removes its forwards when opening fails or it is interrupted, shows the addresses of --host 0.0.0.0, and does not reuse that server for --host 127.0.0.1", async () => {
+  test("device in a project of its own builds it, forwards the ports its Vite config proxies to, regenerates gen/ when a spec is saved, keeps its port and that watch across a Vite restart, removes its forwards when opening fails or it is interrupted, shows the addresses of --host 0.0.0.0, and does not reuse that server for --host 127.0.0.1", async () => {
     const devices = fakeDevices();
     const proxied = await freePort();
     const { root, main } = scratchProject(proxied);
@@ -744,7 +744,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test.concurrent("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the page does not reload and keeps what was typed and where focus was while the machine's state comes from the new layer, and a broken tokens.json shows as an error until it is fixed", async () => {
+  test.concurrent("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the page does not reload and keeps what was typed and where focus was while the machine's state comes from the new layer, and a broken tokens.json shows as an error until it is fixed", async ({ expect }) => {
     const { root, app, tokens } = scratchApp();
     const { createServer } = await import("vite");
     const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
