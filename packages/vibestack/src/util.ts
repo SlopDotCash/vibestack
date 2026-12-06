@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
-import { isExcludedSpecPath, loadConfig, OWNER_MANIFEST_FILES, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
+import { CITED_SPEC_PATH, isExcludedSpecPath, loadConfig, OWNER_MANIFEST_FILES, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
 import { escapeRegex, formatStamp, writeWhole } from "./run.ts";
 import { currentCheckMemo, evaluatorIdentity, invalidateCheckInputs, lasting } from "./installed.ts";
 import { heading, type Spec } from "./parse.ts";
@@ -1118,7 +1118,7 @@ const citationMatchers = new Map<string, { global: RegExp; test: RegExp }>();
 function citationMatcher(specDir: string) {
   let entry = citationMatchers.get(specDir);
   if (!entry) {
-    const source = `(?<![\\w/.-])(${escapeRegex(specDir)}\\/(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]+\\.md), "(${QUOTED_HEADING})"`;
+    const source = `(?<![\\w/.-])(${escapeRegex(specDir)}\\/${CITED_SPEC_PATH}), "(${QUOTED_HEADING})"`;
     entry = { global: new RegExp(source, "g"), test: new RegExp(source) };
     citationMatchers.set(specDir, entry);
   }

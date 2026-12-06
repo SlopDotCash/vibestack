@@ -5,7 +5,7 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type * as TS from "typescript";
 import { withTestsTools } from "../cache.ts";
-import { loadConfig, type ResolvedOwnerConfig } from "../config.ts";
+import { CITED_SPEC_PATH, loadConfig, type ResolvedOwnerConfig } from "../config.ts";
 import { InstallationChanged } from "../installed.ts";
 import { heading, isKind, isStd, type Spec } from "../parse.ts";
 import { escapeRegex, exec, relativeTo } from "../run.ts";
@@ -248,7 +248,7 @@ function citationSpansIn(text: string, specDir: string): [start: number, end: nu
   if (!text.includes(`${specDir}/`)) return [];
   let pattern = citationSpanRegexes.get(specDir);
   if (!pattern) {
-    pattern = new RegExp(`(?<![\\w/.-])(${escapeRegex(specDir)}\\/(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]+\\.md), "(${QUOTED_HEADING})"`, "g");
+    pattern = new RegExp(`(?<![\\w/.-])(${escapeRegex(specDir)}\\/${CITED_SPEC_PATH}), "(${QUOTED_HEADING})"`, "g");
     citationSpanRegexes.set(specDir, pattern);
   }
   const spans: [number, number][] = [];
