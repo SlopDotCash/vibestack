@@ -1230,8 +1230,21 @@ const SWAP_PRELUDE = 'cg="/sys/fs/cgroup$(awk -F: \'$1 == "0" { print $3; exit }
   + '{ [ "$(cat /sys/module/zswap/parameters/enabled)" = Y ] && echo 0 > "$cg/memory.zswap.writeback" && [ "$(cat "$cg/memory.zswap.writeback")" = 0 ] '
   + '&& systemctl --user set-property --runtime "${cg##*/}" MemorySwapMax=infinity; } >/dev/null 2>&1; exec "$@"';
 
+/** What bootstrap.sh (memory_overflow) sets so a run past its limit is compressed rather than killed. */
+const ZSWAP_CONF = "/etc/tmpfiles.d/vibestack-zswap.conf";
+
+/**
+ * Turns zswap on again where bootstrap set it up and the box came up without it. Boat boxes resumed from a stop came up
+ * with zswap off though systemd-tmpfiles-setup had run, and their runs past a limit were killed rather than compressed.
+ */
+function keepZswap() {
+  if (readTrimmed("/sys/module/zswap/parameters/enabled") === "Y" || !fs.existsSync(ZSWAP_CONF)) return;
+  spawnSync("sudo", ["-n", "systemd-tmpfiles", "--create", ZSWAP_CONF], { stdio: "ignore", timeout: 10_000 });
+}
+
 /** OOMPolicy=continue keeps systemd from SIGTERMing the rest of the scope when the kernel kills a process. */
 function inScope(limit: number, argv: readonly string[], unit?: string): string[] {
+  keepZswap();
   // The slice's share of the box, and swap for each scope to allow itself (SWAP_PRELUDE), set before every scope so
   // an agent of an earlier version on this box, which forbade swap, cannot leave it so.
   spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${ceiling()}`, "MemorySwapMax=infinity"], { stdio: "ignore", timeout: 10_000 });
