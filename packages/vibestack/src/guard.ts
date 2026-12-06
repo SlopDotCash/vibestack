@@ -1653,17 +1653,28 @@ function openers(text: string, positions: number[]): Map<number, number[]> {
   return out;
 }
 
-/** The top-level statements of a config, split at a `;` or at a line that starts a declaration, an import or an export, outside brackets. */
-function statements(text: string): string[] {
-  const out: string[] = [];
-  let depth = 0, from = 0;
-  for (let i = 0; i < text.length; i++) {
+/** Visits each top-level character (depth 0, outside quoted strings) in `text[from..to)`; stops early if `visit` returns true. */
+function walkTopLevel(text: string, from: number, to: number, visit: (ch: string, index: number) => boolean | void): void {
+  let depth = 0;
+  for (let i = from; i < to; i++) {
     const ch = text[i]!;
     if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
     else if (ch === "[" || ch === "{" || ch === "(") depth++;
     else if (ch === "]" || ch === "}" || ch === ")") depth--;
-    else if (depth === 0 && (ch === ";" || (ch === "\n" && /^\s*(?:const|let|var|export|import|function)\b/.test(text.slice(i + 1, i + 40))))) { out.push(text.slice(from, i + 1)); from = i + 1; }
+    else if (depth === 0 && visit(ch, i) === true) return;
   }
+}
+
+/** The top-level statements of a config, split at a `;` or at a line that starts a declaration, an import or an export, outside brackets. */
+function statements(text: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  walkTopLevel(text, 0, text.length, (ch, i) => {
+    if (ch === ";" || (ch === "\n" && /^\s*(?:const|let|var|export|import|function)\b/.test(text.slice(i + 1, i + 40)))) {
+      out.push(text.slice(from, i + 1));
+      from = i + 1;
+    }
+  });
   return [...out, text.slice(from)];
 }
 
@@ -1737,20 +1748,16 @@ function computedOff(text: string): { strings: string[]; lists: Map<string, stri
 /** The top-level properties of an object literal: each key's value as text, and the names it spreads. */
 function properties(literal: string): { values: Map<string, string>; spreads: string[] } {
   const values = new Map<string, string>(), spreads: string[] = [];
-  let depth = 0, from = 1;
+  let from = 1;
   const take = (to: number) => {
     const piece = literal.slice(from, to).trim();
     const pair = /^(["'`]?)([\w$-]+)\1\s*:\s*([^]*)$/.exec(piece);
     if (pair) values.set(pair[2]!, pair[3]!.trim());
     else if (piece.startsWith("...")) spreads.push(piece.slice(3).trim());
   };
-  for (let i = 1; i < literal.length - 1; i++) {
-    const ch = literal[i]!;
-    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < literal.length && literal[i] !== ch; i += literal[i] === "\\" ? 2 : 1);
-    else if (ch === "[" || ch === "{" || ch === "(") depth++;
-    else if (ch === "]" || ch === "}" || ch === ")") depth--;
-    else if (ch === "," && depth === 0) { take(i); from = i + 1; }
-  }
+  walkTopLevel(literal, 1, literal.length - 1, (ch, i) => {
+    if (ch === ",") { take(i); from = i + 1; }
+  });
   take(literal.length - 1);
   return { values, spreads };
 }
@@ -2120,14 +2127,10 @@ const PRESET_PATH = /(?<![\w$.])[A-Za-z_$][\w$]*\s*\.\s*configs\b(?:\s*\.\s*[\w$
 /** The items of an array literal, as text. */
 function listItems(literal: string): string[] {
   const out: string[] = [];
-  let depth = 0, from = 1;
-  for (let i = 1; i < literal.length - 1; i++) {
-    const ch = literal[i]!;
-    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < literal.length && literal[i] !== ch; i += literal[i] === "\\" ? 2 : 1);
-    else if (ch === "[" || ch === "{" || ch === "(") depth++;
-    else if (ch === "]" || ch === "}" || ch === ")") depth--;
-    else if (ch === "," && depth === 0) { out.push(literal.slice(from, i).trim()); from = i + 1; }
-  }
+  let from = 1;
+  walkTopLevel(literal, 1, literal.length - 1, (ch, i) => {
+    if (ch === ",") { out.push(literal.slice(from, i).trim()); from = i + 1; }
+  });
   out.push(literal.slice(from, -1).trim());
   return out.filter(Boolean);
 }
@@ -2150,15 +2153,11 @@ function declaredExpression(text: string, name: string): string | undefined {
   const match = new RegExp(String.raw`\b(?:const|let|var)\s+${name.replaceAll("$", "\\$")}${ANNOTATION}?\s*=\s*`).exec(text);
   if (!match) return undefined;
   const from = match.index + match[0].length;
-  let depth = 0;
-  for (let i = from; i < text.length; i++) {
-    const ch = text[i]!;
-    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
-    else if (ch === "[" || ch === "{" || ch === "(") depth++;
-    else if (ch === "]" || ch === "}" || ch === ")") depth--;
-    else if (depth === 0 && (ch === ";" || ch === "\n")) return text.slice(from, i).trim();
-  }
-  return text.slice(from).trim();
+  let end = text.length;
+  walkTopLevel(text, from, text.length, (ch, i) => {
+    if (ch === ";" || ch === "\n") { end = i; return true; }
+  });
+  return text.slice(from, end).trim();
 }
 
 /** What a preset's rules say of a rule, as the guard can tell: held at error, turned off or to a warning, not set, or `unknown` where it cannot read the preset. */
