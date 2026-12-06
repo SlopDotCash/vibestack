@@ -1080,7 +1080,7 @@ function canScope(): boolean {
   if (scopes !== null) return scopes;
   const boot = bootId();
   const limit = ceiling();
-  const cacheFile = boot ? path.join(ROOT, `scoped-${boot}-${limit}-swap`) : "";
+  const cacheFile = boot ? path.join(ROOT, `scoped-${boot}-${limit}`) : "";
   if (cacheFile) {
     try {
       const cached = fs.readFileSync(cacheFile, "utf8").trim();
@@ -1090,10 +1090,6 @@ function canScope(): boolean {
   }
   const lingers = fs.existsSync(path.join(LINGER_DIR, os.userInfo().username));
   scopes = lingers && spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
-  if (scopes) {
-    // Each scope decides for itself whether it may swap (SWAP_PRELUDE); the slice lets it.
-    spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${limit}`, "MemorySwapMax=infinity"], { stdio: "ignore", timeout: 10_000 });
-  }
   // A lingering user whose scope failed may be on a box that is shutting down, or whose manager is not up yet: probe again in a while.
   if (cacheFile) {
     try {
@@ -1199,6 +1195,9 @@ const SWAP_PRELUDE = 'cg="/sys/fs/cgroup$(awk -F: \'$1 == "0" { print $3; exit }
 
 /** OOMPolicy=continue keeps systemd from SIGTERMing the rest of the scope when the kernel kills a process. */
 function inScope(limit: number, argv: readonly string[], unit?: string): string[] {
+  // The slice's share of the box, and swap for each scope to allow itself (SWAP_PRELUDE), set before every scope so
+  // an agent of an earlier version on this box, which forbade swap, cannot leave it so.
+  spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${ceiling()}`, "MemorySwapMax=infinity"], { stdio: "ignore", timeout: 10_000 });
   supportsLiteralScopeArgs ??= spawnSync("systemd-run", ["--help"], { encoding: "utf8", timeout: 10_000 }).stdout?.includes("--expand-environment=") ?? false;
   return [
     "systemd-run", "--user", "--scope", "--quiet", "--collect", `--slice=${SLICE}`,
