@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, reactWebPackageJson, toIdent, webOwnerEntry, writeFiles } from "./shared.ts";
+import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, reactWebPackageJson, toIdent, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
 
 const SOLANA_VAULT_SPEC_MD = `# Vault
 
@@ -403,7 +403,7 @@ debug = 0
           web: webOwnerEntry(plan.runtime),
         },
       },
-      studio: { dev: "pnpm --filter @repo/web dev" },
+      studio: { dev: `pnpm --filter ${webPackageName(plan)} dev` },
     }),
     "package.json": polyglotRootPackageJson(
       plan,
@@ -421,7 +421,7 @@ debug = 0
     "spec/index.md": "# Product\n\n- [Vault](./vault/)\n",
     "spec/vault/index.md": SOLANA_VAULT_SPEC_MD,
     ...buildProgramFiles(programName, programDir, genCrateName),
-    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
+    "apps/web/package.json": reactWebPackageJson(plan),
     "apps/web/tsconfig.json": json({ extends: "../../tsconfig.json", include: ["src"] }),
     "apps/web/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
     "apps/web/index.html": `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><title>${plan.projectName}</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n`,

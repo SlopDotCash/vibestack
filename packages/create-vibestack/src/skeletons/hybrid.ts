@@ -23,6 +23,7 @@ import {
   reactWebPackageJson,
   toIdent,
   webOwnerEntry,
+  webPackageName,
   writeFiles,
 } from "./shared.ts";
 
@@ -71,13 +72,13 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
         },
       },
       studio: {
-        dev: "pnpm --filter @repo/web dev",
+        dev: `pnpm --filter ${webPackageName(plan)} dev`,
       },
     }),
     "package.json": polyglotRootPackageJson(plan),
     "spec/index.md": COUNTER_SPEC_INDEX_MD,
     "spec/counter/index.md": COUNTER_SPEC_MD,
-    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
+    "apps/web/package.json": reactWebPackageJson(plan),
     "apps/web/tsconfig.json": json({
       extends: "../../tsconfig.json",
       include: ["src", "test", "gen"],

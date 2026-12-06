@@ -2165,8 +2165,8 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
       files: tsx,
       ignores: [`${uiPackage}/**`],
       rules: {
-        "no-restricted-globals": ["error", ...["alert", "confirm", "prompt"].map((name) => ({ name, message: "Use Dialog or Alert from @repo/ui." }))],
-        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from @repo/ui." }],
+        "no-restricted-globals": ["error", ...["alert", "confirm", "prompt"].map((name) => ({ name, message: "Use Dialog or Alert from the workspace UI package." }))],
+        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from the workspace UI package." }],
       },
     })
   }
