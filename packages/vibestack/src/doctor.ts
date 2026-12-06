@@ -696,23 +696,51 @@ function ownSourceFiles(root: string): string[] {
   });
 }
 
+const ESLINT_CONFIG_FILES = ["eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts"];
+
+function canonicalDir(dir: string): string {
+  try { return fs.realpathSync(dir); } catch { return path.resolve(dir); }
+}
+
+/** Whether this project uses ESLint itself (an eslint.config.* in it or a package/catalog entry for eslint), rather than inheriting a parent directory's node_modules. */
+function projectUsesEslint(root: string): boolean {
+  const dirs = [".", ...workspaceMemberDirs(root)];
+  if (dirs.some((dir) => ESLINT_CONFIG_FILES.some((file) => fs.existsSync(path.join(root, dir, file))))) return true;
+  const workspace = readOptional(path.join(root, "pnpm-workspace.yaml"));
+  if (workspace !== undefined && [...catalogs(workspace).values()].some((map) => map.has("eslint"))) return true;
+  const manifest = readOptional(path.join(root, "package.json"));
+  if (manifest !== undefined) {
+    try {
+      const pkg = JSON.parse(manifest) as Manifest;
+      if ("eslint" in (pkg.dependencies ?? {}) || "eslint" in (pkg.devDependencies ?? {})) return true;
+    } catch { /* ignore */ }
+  }
+  return false;
+}
+
 /**
  * Whether the project's ESLint config, as ESLint itself resolves it, lints each workspace member's own code with the rules
  * vibestackConfig sets there at "error": the edit that loosens it has no previous value in the config, so only the result shows it.
  */
 export async function checkLint(root: string): Promise<DoctorCheck | undefined> {
+  if (!projectUsesEslint(root)) return undefined;
   let entry: string;
   try { entry = createRequire(path.join(root, "package.json")).resolve("eslint"); } catch { return undefined; }
   const files = ownSourceFiles(root);
   if (files.length === 0) return undefined;
   const advice = "apply vibestackConfig from vibestack/eslint to all of the project's own code, ignore none of it, and keep the code/*, barrel/*, machine/* and no-console rules at \"error\" (only the user may loosen the lint)";
   const problems: string[] = [];
+  const realRoot = canonicalDir(root);
   try {
     const { ESLint } = await import(pathToFileURL(entry).href) as { ESLint: new (options: { cwd: string }) => EslintApi };
     const eslint = new ESLint({ cwd: root });
     for (const file of files) {
       const rel = path.relative(root, file).split(path.sep).join("/");
       const config = await eslint.findConfigFile?.(file);
+      if (config && path.relative(realRoot, canonicalDir(config)).startsWith("..")) {
+        problems.push(`${rel} has no ESLint config in the project`);
+        continue;
+      }
       const where = config ? path.relative(root, config).split(path.sep).join("/") : "the ESLint config";
       if (await eslint.isPathIgnored(file)) {
         problems.push(`${rel} is ignored by ${where}`);

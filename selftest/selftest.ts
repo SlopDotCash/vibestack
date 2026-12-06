@@ -8653,8 +8653,8 @@ await win.close();
       decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: '"apps/', new_string: '"src/', replace_all: true }, cwd: linted }, linted)).kind,
     ], ["ask", "allow", "ask", "allow", "ask", "allow", "ask"], "a Write is compared with the file it replaces, a MultiEdit and replace_all with the text they leave, and a new config file has nothing to loosen");
     const lintShell = (command: string) => decide({ tool: "Bash", cwd: linted, command }).kind;
-    assert.deepEqual(["sed -i '' s/4/9/ eslint.config.js", "echo 'export default []' > apps/app/eslint.config.mjs", "cp /dev/null eslint.config.js", "rm eslint.config.js", "cat eslint.config.js", "cp eslint.config.js /tmp/x.js"].map(lintShell),
-      ["ask", "ask", "ask", "ask", "allow", "allow"], "a shell command that writes or removes an ESLint config asks, since the guard cannot read what it leaves");
+    assert.deepEqual(["sed -i '' s/4/9/ eslint.config.js", "echo 'export default []' > apps/app/eslint.config.mjs", "cp /dev/null eslint.config.js", "rm eslint.config.js", "node -e \"fs.writeFileSync('eslint.config.js', 'export default []')\"", "cat eslint.config.js", "cp eslint.config.js /tmp/x.js"].map(lintShell),
+      ["ask", "ask", "ask", "ask", "ask", "allow", "allow"], "a shell command or inline program that writes or removes an ESLint config asks, since the guard cannot read what it leaves");
   });
 
   let sharedRepoEslint: Promise<ESLint> | undefined;
