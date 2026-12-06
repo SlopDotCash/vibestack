@@ -1492,6 +1492,7 @@ async function serve(session: Session) {
   let cachedCgDir = "";
   // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
   let polled: ScopeMemory = { peak: 0, oomKills: 0, limitHits: 0 };
+  let crowded = false;
   const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
@@ -1504,7 +1505,12 @@ async function serve(session: Session) {
       const raised = readNumber(path.join(cachedCgDir, "memory.max"));
       if (raised !== null && raised > limit) limit = raised;
       const now = readScopeMemory(cachedCgDir);
-      if (now.oomKills > polled.oomKills) say(`[remote] ${oomNote(run, now.limitHits > polled.limitHits ? "limit" : "slice", limit)} (${now.oomKills} killed so far); what is left of it goes on\n`);
+      if (now.oomKills > polled.oomKills) {
+        // The slice filling is others' doing only while other runs share it; alone, this run filled it.
+        const cause = now.limitHits > polled.limitHits || !liveReservations().some((r) => r.runId !== runId) ? "limit" : "slice";
+        if (cause === "slice") crowded = true;
+        say(`[remote] ${oomNote(run, cause, limit)} (${now.oomKills} killed so far); what is left of it goes on\n`);
+      }
       polled = { peak: Math.max(polled.peak, now.peak), oomKills: Math.max(polled.oomKills, now.oomKills), limitHits: Math.max(polled.limitHits, now.limitHits) };
     }
     if (watchPorts || Date.now() - startedRun > 3000) {
@@ -1580,7 +1586,7 @@ async function serve(session: Session) {
 
   const final = record(outcome, outcome === "cancelled" ? 130 : exitCode, {
     waitedMs, setupMs, durationMs: Date.now() - startedRun, peakBytes: peak, cgroupPeakBytes: measured.peak, oomKills: measured.oomKills,
-    ...(measured.oomKills > 0 && scoped ? { oomCause: measured.limitHits > 0 ? "limit" as const : "slice" as const } : {}), warm,
+    ...(measured.oomKills > 0 && scoped ? { oomCause: crowded && measured.limitHits === 0 ? "slice" as const : "limit" as const } : {}), warm,
     facts: boxFacts({ stateDir, depot, repoKey: run.repoKey, node: run.needs.node }),
   });
   await appendRunsLog(path.join(ROOT, "runs.jsonl"), { ...final, scoped });
