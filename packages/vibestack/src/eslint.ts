@@ -1276,9 +1276,12 @@ function createCodePlugin(root: string) {
     return false
   }
   /** Whether an expression is a number made from the item's index: `i`, `i + 1`, `offset + i`. */
+  const isIndex = (v: any, index: string | undefined) => v?.type === "Identifier" && index !== undefined && v.name === index
+  const offset = (v: any) => v?.type === "Identifier" || (v?.type === "MemberExpression" && !v.computed)
   const fromIndex = (v: any, index: string | undefined): boolean => (v?.type === "Literal" && typeof v.value === "number")
-    || (v?.type === "Identifier" && index !== undefined && v.name === index)
+    || isIndex(v, index)
     || (v?.type === "BinaryExpression" && /^[-+*]$/.test(v.operator) && fromIndex(v.left, index) && fromIndex(v.right, index))
+    || (v?.type === "BinaryExpression" && v.operator === "+" && ((offset(v.left) && isIndex(v.right, index)) || (isIndex(v.left, index) && offset(v.right))))
   /** A `?` placeholder: `"?"`, or one numbered from the item's index, `` `?${i + 1}` `` or `"?" + (i + 1)`. */
   const question = (v: any, index?: string): boolean => (v?.type === "Literal" && v.value === "?")
     || (v?.type === "TemplateLiteral" && v.quasis[0]?.value.cooked === "?" && v.quasis.slice(1).every((quasi: any) => quasi.value.cooked === "") && v.expressions.every((e: any) => fromIndex(e, index)))
@@ -1304,9 +1307,14 @@ function createCodePlugin(root: string) {
   }
   /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
   const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
-  /** A promise's `then`, `catch` or `finally` whose own promise nobody keeps. */
+  /** A promise's `then`, `catch` or `finally`: thrown away when the end of its chain, awaited or not, is a statement or `void`. */
   const SETTLES = /^(?:then|catch|finally)$/
-  const thrownAway = (call: any) => call?.parent?.type === "ExpressionStatement" || (call?.parent?.type === "UnaryExpression" && call.parent.operator === "void")
+  const thrownAway = (call: any) => {
+    let last = call
+    while (last?.parent?.type === "MemberExpression" && last.parent.object === last && SETTLES.test(last.parent.property?.name ?? "") && last.parent.parent?.type === "CallExpression" && last.parent.parent.callee === last.parent) last = last.parent.parent
+    if (last?.parent?.type === "AwaitExpression") last = last.parent
+    return last?.parent?.type === "ExpressionStatement" || (last?.parent?.type === "UnaryExpression" && last.parent.operator === "void")
+  }
   const hazardsRule = {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
