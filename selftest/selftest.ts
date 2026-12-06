@@ -8151,6 +8151,26 @@ await win.close();
       `export const w38 = await fetch(url).then(() => window.open(url, "_blank"));`,
     ]), [2, 4, 5, 7, 8, 9, 12, 13, 14, 18, 19, 22, 23, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36].map((line) => `${line} code/hazards`),
       "a window thrown away by every caller of the function that returns it, by a map whose list is thrown away, behind satisfies or <Window>, or after a method used on it, and one opened by the global open, a features const or undefined, fail the lint, as do postMessage to \"*\" through a non-null or as, a targetOrigin or a const, eval read off the window, and a stub failed through Effect, said as unimplemented, thrown as a string or built before it is thrown; a window kept by a caller or its list, its opener cleared, a blank page written, a local open, spread arguments, features passed in, a property that is not an event handler, an origin named, a local's eval and a log line do not");
+    assert.deepEqual(await hazardsFound([
+      `declare const url: string, logger: { logError(s: string): void }; declare function toError(s: string): Error; declare function expect(f: () => unknown): { toThrowError(s: string): void };`,
+      `logger.logError("feature not implemented on this platform");`,
+      `expect(() => 1).toThrowError("not implemented");`,
+      `export const e4 = toError("unimplemented");`,
+      `export const e5 = () => { throw new TypeError("not implemented"); };`,
+      `export const e6 = () => NotImplementedException("unimplemented"); declare function NotImplementedException(s: string): Error;`,
+      `export const f7 = (x: string) => { window.open(url, "_blank", \`\${x}\`); };`,
+      `export const f8 = (x: string) => { window.open(url, "_blank", \`width=1,\${x}\`); };`,
+      `export const f9 = (x: string) => { window.open(url, "_blank", \`width=\${x}\`); };`,
+      `const opts = { targetOrigin: "*" }; window.parent.postMessage({ a: 1 }, opts);`,
+      `const mine = { targetOrigin: location.origin }; window.parent.postMessage({ a: 1 }, mine);`,
+      `export const f12 = (x: string) => { if (!window.open(url, "_blank", \`noopener,\${x}\`)) window.focus(); };`,
+    ]), [5, 6, 9, 10, 12].map((line) => `${line} code/hazards`),
+      "an error built by a constructor named for one with a stub's message fails the lint, as do features whose unknown parts are values, a const of options posting to \"*\" and a test of a window opened with noopener beside features not known; a function that only takes an error, such as logError, toThrowError or toError, features that may hold a feature not known, and a const of options naming an origin do not");
+    assert.deepEqual((await eslint.lintText([
+      `import { useState } from "react";`,
+      `export const Share = () => { const [error, setError] = useState(""); return <button type="button" onClick={() => { if (!navigator.share) { setError("Web Share is not implemented in this browser"); return; } void navigator.share({ url: location.href }); }}>{error}</button>; };`,
+    ].join("\n"), { filePath: path.join(project, "template/apps/app/src/App.tsx") }))[0]!.messages.filter((m) => m.ruleId === "code/hazards"), [],
+      "a state setter named setError that shows a browser feature is missing is not a stub");
     assert.deepEqual((await eslint.lintText([
       `declare const url: string, button: HTMLButtonElement;`,
       `export const t2 = async () => { if (!(await fetch(url).then(() => window.open(url, "_blank")))) button.focus(); };`,

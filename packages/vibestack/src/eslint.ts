@@ -1319,6 +1319,12 @@ const opensWindow = (sourceCode: any, node: any): boolean => {
   const object = unwrap(callee.object)
   return object?.type === "Identifier" ? /^(?:window|globalThis|self)$/.test(object.name) && !variableAt(sourceCode, object) : named(object, /^window$/)
 }
+/** The features a `window.open` call passes; undefined when a part not known could be a feature, where a template's part not after `=` is not known. */
+const featuresOf = (sourceCode: any, node: any): string | undefined => {
+  const at = unwrap(node)
+  const whole = at?.type !== "TemplateLiteral" || at.expressions.every((value: any, i: number) => /=\s*$/.test(at.quasis[i].value.cooked ?? "") || known(sourceCode, value) !== undefined)
+  return whole ? known(sourceCode, node, true) : undefined
+}
 /** The `window.open` hazards: a window that can navigate this page thrown away, and noopener with a test or use of the window it makes null. */
 const checkWindowOpen = (context: any, flow: ReturnType<typeof valueFlow>, node: any) => {
   const sourceCode = context.sourceCode
@@ -1327,8 +1333,8 @@ const checkWindowOpen = (context: any, flow: ReturnType<typeof valueFlow>, node:
   const [url, target, given] = args
   if (/^_(?:self|parent|top)$/.test(known(sourceCode, target, true) ?? "")) return
   const third = omitted(sourceCode, given) ? undefined : given
-  const features = third === undefined ? "" : known(sourceCode, third, true)
-  const severed = /noopener|noreferrer/.test(features ?? "")
+  const severed = /noopener|noreferrer/.test(third === undefined ? "" : known(sourceCode, third, true) ?? "")
+  const features = third === undefined ? "" : featuresOf(sourceCode, third)
   const tested = flow.reaches(node, testedHere)
   const used = flow.reaches(node, usedHere)
   const blank = url === undefined || /^(?:about:blank)?$/.test(known(sourceCode, url) ?? "-")
@@ -1349,11 +1355,19 @@ const checkWindowOpen = (context: any, flow: ReturnType<typeof valueFlow>, node:
       : `window.open without "noopener" lets the opened page navigate this one: ${add}. A popup that posts back to this page, as a sign-in popup does, instead keeps the window it returns.` })
   }
 }
+/** The expression a value is, or the one a `const` given it once holds. */
+const heldValue = (sourceCode: any, node: any): any => {
+  const at = unwrap(node)
+  if (at?.type !== "Identifier") return at
+  const defs = variableAt(sourceCode, at)?.defs ?? []
+  const def = defs.length === 1 ? defs[0] : undefined
+  return def?.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" && def.node.init ? unwrap(def.node.init) : at
+}
 /** A message posted to `"*"` from a frame or popup, which any page that embeds or opened it reads. */
 const checkPostMessage = (context: any, node: any) => {
   const callee = unwrap(node.callee)
   if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.name !== "postMessage" || !named(callee.object, /^(?:parent|opener|top)$/)) return
-  const given = unwrap(node.arguments?.[1])
+  const given = heldValue(context.sourceCode, node.arguments?.[1])
   const origin = given?.type === "ObjectExpression"
     ? given.properties.find((p: any) => p.type === "Property" && !p.computed && (p.key?.name ?? p.key?.value) === "targetOrigin")?.value
     : given
@@ -1366,8 +1380,8 @@ const STUB = /\b(?:not (?:yet )?implemented|unimplemented)\b/i
 /** The text an argument spells out, its unknown parts read as empty. */
 const said = (sourceCode: any, node: any): string => node?.type === "BinaryExpression" && node.operator === "+"
   ? said(sourceCode, node.left) + said(sourceCode, node.right) : known(sourceCode, node, true) ?? ""
-/** Whether a call or `new` makes an error: its callee is `Error` or named for one, `…Error` or `…Exception`. */
-const makesError = (node: any): boolean => /^(?:NewExpression|CallExpression)$/.test(node?.type ?? "") && /(?:Error|Exception)$/.test(calleeName(node.callee))
+/** Whether a call or `new` makes an error: its callee is a constructor named for one, `Error`, `…Error` or `…Exception`, not a function such as `setError` that only takes one. */
+const makesError = (node: any): boolean => /^(?:NewExpression|CallExpression)$/.test(node?.type ?? "") && /^(?:[A-Z]\w*)?(?:Error|Exception)$/.test(calleeName(node.callee))
 /** Whether a node fails as a stub: an error made with a message saying it is not implemented, `Effect.die` or `Effect.fail` with one, or such a message thrown. */
 const stubbed = (sourceCode: any, node: any): boolean => {
   if (node.type === "ThrowStatement") {
