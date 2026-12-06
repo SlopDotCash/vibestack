@@ -15,6 +15,7 @@
 //   ~/.vibestack/stopped/<run>           why a job the box stopped and forgot is gone
 //   ~/.vibestack/box                     the name this box's client calls it (adopt.ts)
 import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { flushCompileCache } from "node:module";
 import net from "node:net";
@@ -853,7 +854,7 @@ const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 /** The cgroup every run's scope sits in, and one run's scope. */
 const sliceDir = () => {
   const user = os.userInfo();
-  return path.join("/sys/fs/cgroup/user.slice", `user-${user.uid}.slice`, `user@${user.uid}.service`, SLICE);
+  return path.join("/sys/fs/cgroup/user.slice", `user-${user.uid}.slice`, `user@${user.uid}.service`, ...SLICE_PATH);
 };
 const scopeDirOf = (runId: string) => path.join(sliceDir(), `vs-${runId}.scope`);
 
@@ -1063,7 +1064,12 @@ function shuttingDown(): string | null {
   return fs.existsSync(path.join(runtime, "systemd", "private")) || fs.existsSync(path.join(runtime, "bus")) ? null : "the box is shutting down: its user services are gone";
 }
 
-const SLICE = "vs.slice";
+/**
+ * The slice every run's scope sits in: `vs.slice`, for the agent of the box's user. An agent with a home of its own (a
+ * test's) gets a slice of its own within it, so what it sets on its slice never reaches the runs of the real one.
+ */
+const SLICE = HOME === os.userInfo().homedir ? "vs.slice" : `vs-t${createHash("sha256").update(HOME).digest("hex").slice(0, 10)}.slice`;
+const SLICE_PATH = SLICE === "vs.slice" ? [SLICE] : ["vs.slice", SLICE];
 
 /** Pure. The sandbox a stay-on command renews by name (`boat extend <id>`), if it names one. */
 export function sandboxOf(stayOn: StayOn): string | undefined {
@@ -1073,7 +1079,7 @@ export function sandboxOf(stayOn: StayOn): string | undefined {
 /** Processes the kernel has killed for memory in the slice every run's scope sits in; 0 where there is no slice. */
 const sliceOomKills = () => {
   const user = os.userInfo();
-  const file = path.join("/sys/fs/cgroup/user.slice", `user-${user.uid}.slice`, `user@${user.uid}.service`, SLICE, "memory.events");
+  const file = path.join("/sys/fs/cgroup/user.slice", `user-${user.uid}.slice`, `user@${user.uid}.service`, ...SLICE_PATH, "memory.events");
   return Number(readText(file).match(/^oom_kill (\d+)/m)?.[1] ?? 0);
 };
 /** Most a single run may use, and all runs together: the rest stays for sshd and the agent. */
