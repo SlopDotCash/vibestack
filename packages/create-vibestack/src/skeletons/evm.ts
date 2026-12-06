@@ -248,11 +248,18 @@ contract ${contractName}Test {
 export function scaffoldEvm(plan: ScaffoldPlan): void {
   const contractName = toPascal(plan.projectName);
   const hasHalmos = plan.modules.includes("halmos");
+  const hasRevm = plan.modules.includes("revm");
 
   writeFiles(plan.targetDir, {
     ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontracts/cache/\ncontracts/broadcast/\n`,
     ".nvmrc": "26.13.0\n",
-    ".github/workflows/check.yml": baseCheckWorkflow("pnpm install --frozen-lockfile && pnpm check --frozen"),
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: true,
+      ignoreScripts: true,
+      evm: { contractsDir: "contracts", halmos: hasHalmos },
+      ...(hasRevm ? { rust: { targetDirs: ["crates/driver-revm/target"] } } : {}),
+      extraSpecCachePaths: ["contracts/.spec-cache", "contracts/cache", "apps/*/.spec-cache"],
+    }),
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "vibestack.json": json({

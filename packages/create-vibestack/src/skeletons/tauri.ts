@@ -19,7 +19,12 @@ export function scaffoldTauri(plan: ScaffoldPlan): void {
   writeFiles(plan.targetDir, {
     ".gitignore": `${DEFAULT_GITIGNORE}target/\nsrc-tauri/target/\n`,
     ".nvmrc": "26.13.0\n",
-    ".github/workflows/check.yml": baseCheckWorkflow("pnpm install --frozen-lockfile && pnpm check --frozen"),
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: true,
+      ignoreScripts: true,
+      rust: { targetDirs: ["target", "src-tauri/target"] },
+      extraSpecCachePaths: ["crates/*/.spec-cache", "apps/*/.spec-cache"],
+    }),
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "Cargo.toml": `[workspace]

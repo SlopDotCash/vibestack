@@ -392,7 +392,11 @@ export function scaffoldEverythingDev(plan: ScaffoldPlan): void {
   writeFiles(plan.targetDir, {
     ".gitignore": DEFAULT_GITIGNORE,
     ".nvmrc": "26.13.0\n",
-    ".github/workflows/check.yml": baseCheckWorkflow("pnpm install --frozen-lockfile && pnpm check --frozen"),
+    ".github/workflows/check.yml": baseCheckWorkflow({
+      node: true,
+      ignoreScripts: true,
+      extraSpecCachePaths: ["plugins/*/.spec-cache"],
+    }),
     "pnpm-workspace.yaml": "packages:\n  - plugins/*\n",
     "eslint.config.js": TS_ESLINT_CONFIG_JS,
     "tsconfig.json": BASE_TSCONFIG,
