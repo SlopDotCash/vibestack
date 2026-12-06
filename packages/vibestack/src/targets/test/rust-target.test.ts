@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { emitRustOwner } from "../../gen/rust.ts";
@@ -18,8 +19,19 @@ import {
 
 const temps = createTempTracker();
 const makeTempDir = temps.makeTempDir;
+const prevCargoTargetDir = process.env.CARGO_TARGET_DIR;
+const sharedCargoTargetDir = prevCargoTargetDir || path.join(os.tmpdir(), "vibestack-rust-test-target");
 
-afterAll(() => temps.cleanup());
+beforeAll(() => {
+  fs.mkdirSync(sharedCargoTargetDir, { recursive: true });
+  process.env.CARGO_TARGET_DIR = sharedCargoTargetDir;
+});
+
+afterAll(() => {
+  if (prevCargoTargetDir === undefined) delete process.env.CARGO_TARGET_DIR;
+  else process.env.CARGO_TARGET_DIR = prevCargoTargetDir;
+  temps.cleanup();
+});
 
 function makeRustOwnerConfig(overrides: Partial<ResolvedOwnerConfig> = {}): ResolvedOwnerConfig {
   return makeTestOwnerConfig("rust", "cargo", "cargo", { runtime: "effect", ...overrides });
