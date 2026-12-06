@@ -5,11 +5,12 @@ export type VibestackMode = "vibelang" | "typescript" | "specs-only";
 export type TargetLang = "vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin" | "specs-only";
 export type TsRuntime = "effect" | "plain";
 type OwnerRuntimeDefault = TsRuntime | "legacy-ts";
-export type TypesStageMode = "auto" | "vibelang" | "tsc" | "cargo" | "pyright" | "basedpyright" | "ty" | "mypy" | "forge" | "anchor" | "skip";
-export type TestsStageMode = "auto" | "vitest" | "cargo" | "pytest" | "forge" | "custom" | "skip";
+export type TypesStageMode = "auto" | "vibelang" | "tsc" | "cargo" | "pyright" | "basedpyright" | "ty" | "mypy" | "forge" | "anchor" | "swift" | "kotlin" | "gradle" | "skip";
+export type TestsStageMode = "auto" | "vitest" | "cargo" | "pytest" | "forge" | "swift" | "kotlin" | "gradle" | "custom" | "skip";
 export type ExploreStageMode = "auto" | "skip";
-export type VerifyStageMode = "none" | "kani" | "verus" | "halmos" | "kontrol" | "crosshair" | "custom";
+export type VerifyStageMode = "none" | "kani" | "verus" | "halmos" | "kontrol" | "slither" | "aderyn" | "audit" | "crosshair" | "custom";
 export type FormatStageMode = "auto" | "skip";
+export type AuditStageMode = "auto" | "skip";
 
 export interface OwnerFacesConfig {
   effect?: boolean;
@@ -34,6 +35,7 @@ export interface OwnerStagesConfig {
   explore?: ExploreStageMode;
   verify?: VerifyStageMode;
   format?: FormatStageMode;
+  audit?: AuditStageMode;
 }
 
 export type VibestackStagesConfig = OwnerStagesConfig;
@@ -124,6 +126,7 @@ export interface ResolvedOwnerConfig {
     explore: ExploreStageMode;
     verify: VerifyStageMode;
     format?: FormatStageMode;
+    audit?: AuditStageMode;
   };
   drivers: Record<string, ResolvedDriverConfig>;
   explore?: OwnerExploreConfig;
@@ -151,6 +154,7 @@ export interface ResolvedVibestackConfig {
     explore: ExploreStageMode;
     verify: VerifyStageMode;
     format?: FormatStageMode;
+    audit?: AuditStageMode;
   };
   explore?: OwnerExploreConfig;
   studio: VibestackStudioConfig;
@@ -171,11 +175,12 @@ export const OWNER_MANIFEST_FILES = [
 const MODES = new Set<string>(["vibelang", "typescript", "specs-only"]);
 const TARGET_LANGS = new Set<string>(["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"]);
 const TS_RUNTIMES = new Set<string>(["effect", "plain"]);
-const TYPES_MODES = new Set<string>(["auto", "vibelang", "tsc", "cargo", "pyright", "basedpyright", "ty", "mypy", "forge", "anchor", "skip"]);
-const TESTS_MODES = new Set<string>(["auto", "vitest", "cargo", "pytest", "forge", "custom", "skip"]);
+const TYPES_MODES = new Set<string>(["auto", "vibelang", "tsc", "cargo", "pyright", "basedpyright", "ty", "mypy", "forge", "anchor", "swift", "kotlin", "gradle", "skip"]);
+const TESTS_MODES = new Set<string>(["auto", "vitest", "cargo", "pytest", "forge", "swift", "kotlin", "gradle", "custom", "skip"]);
 const EXPLORE_MODES = new Set<string>(["auto", "skip"]);
-const VERIFY_MODES = new Set<string>(["none", "kani", "verus", "halmos", "kontrol", "crosshair", "custom"]);
+const VERIFY_MODES = new Set<string>(["none", "kani", "verus", "halmos", "kontrol", "slither", "aderyn", "audit", "crosshair", "custom"]);
 const FORMAT_MODES = new Set<string>(["auto", "skip"]);
+const AUDIT_MODES = new Set<string>(["auto", "skip"]);
 
 const DEFAULT_DRIVER_TIMEOUT_MS = 10_000;
 const MAX_DRIVER_TIMEOUT_MS = 300_000;
@@ -345,6 +350,12 @@ function parseStages(raw: unknown, field: string, source: string): OwnerStagesCo
       throw new Error(`${source}: ${field}.format must be one of "auto" or "skip"`);
     }
     stages.format = raw.format as FormatStageMode;
+  }
+  if (raw.audit !== undefined) {
+    if (typeof raw.audit !== "string" || !AUDIT_MODES.has(raw.audit)) {
+      throw new Error(`${source}: ${field}.audit must be one of "auto" or "skip"`);
+    }
+    stages.audit = raw.audit as AuditStageMode;
   }
   return stages;
 }
@@ -579,8 +590,8 @@ function defaultTypesFor(lang: TargetLang): Exclude<TypesStageMode, "auto"> {
     case "python": return "pyright";
     case "solidity": return "forge";
     case "solana": return "anchor";
-    case "swift":
-    case "kotlin":
+    case "swift": return "swift";
+    case "kotlin": return "gradle";
     case "specs-only": return "skip";
   }
 }
@@ -593,8 +604,8 @@ function defaultTestsFor(lang: TargetLang, absDir: string): Exclude<TestsStageMo
     case "solana": return "cargo";
     case "python": return "pytest";
     case "solidity": return "forge";
-    case "swift":
-    case "kotlin": return "custom";
+    case "swift": return "swift";
+    case "kotlin": return "gradle";
     case "specs-only": return "skip";
   }
 }
@@ -637,7 +648,7 @@ function resolveOwnerConfig(
     react: ownerCfg?.faces?.react ?? defaultFaces?.react ?? defaultReact,
     uniffi: ownerCfg?.faces?.uniffi ?? defaultFaces?.uniffi ?? false,
     hypothesis: ownerCfg?.faces?.hypothesis ?? defaultFaces?.hypothesis ?? (lang === "python"),
-    proptest: ownerCfg?.faces?.proptest ?? defaultFaces?.proptest ?? (lang === "rust"),
+    proptest: ownerCfg?.faces?.proptest ?? defaultFaces?.proptest ?? (lang === "rust" || lang === "solana"),
   };
 
   const explore = ownerCfg?.explore;
@@ -646,6 +657,7 @@ function resolveOwnerConfig(
   const rawExplore = ownerCfg?.stages?.explore ?? defaultStages?.explore;
   const rawVerify = ownerCfg?.stages?.verify ?? ownerCfg?.verify ?? defaultStages?.verify ?? "none";
   const rawFormat = ownerCfg?.stages?.format ?? defaultStages?.format;
+  const rawAudit = ownerCfg?.stages?.audit ?? defaultStages?.audit;
 
   const stages = {
     types: rawTypes === "auto" ? defaultTypesFor(lang) : rawTypes,
@@ -653,6 +665,7 @@ function resolveOwnerConfig(
     explore: rawExplore ?? defaultExploreFor(lang, explore),
     verify: rawVerify,
     ...(rawFormat !== undefined ? { format: rawFormat } : {}),
+    ...(rawAudit !== undefined ? { audit: rawAudit } : {}),
   };
 
   return {
@@ -813,6 +826,7 @@ function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; expli
       explore: rootOwner.stages.explore,
       verify: rootOwner.stages.verify,
       ...(rootOwner.stages.format !== undefined ? { format: rootOwner.stages.format } : {}),
+      ...(rootOwner.stages.audit !== undefined ? { audit: rootOwner.stages.audit } : {}),
     },
     ...(rootOwner.explore ? { explore: rootOwner.explore } : {}),
     studio: { ...(rawConfig.studio ?? {}) },

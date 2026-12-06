@@ -3,13 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "@effect/vitest";
+import { copyLocalImports } from "../../compare.ts";
 import { loadConfig, ownerConfigFor, validateOwnerDir } from "../../config.ts";
 import { isExploreExcludedPath, nonTsExploreInputs, resolveExplorePlan } from "../../explore.ts";
 import { CHECK_MANIFEST_VERSION, GEN_MANIFEST_VERSION, genManifestInputs, writeCheckManifest, writeGenManifest } from "../../gen-fast.ts";
 import type { Model } from "../../gen.ts";
 import type { Held } from "../../kinds.ts";
+import { mutateSpec } from "../../mutate.ts";
 import type { Spec } from "../../parse.ts";
-import { nextStep, runOwnerTestsStages, runOwnerVerifyStages } from "../../pipeline.ts";
+import { check, nextStep, parseCheckArgs, runOwnerTestsStages, runOwnerVerifyStages } from "../../pipeline.ts";
 import { emitTargetOwners, mirrorGen, publishGen } from "../../units.ts";
 import { codeDirs, owner, packageCode, servedAt } from "../../util.ts";
 import { getTarget, registerTarget, type EmitContext, type TargetBackend, type VerifyRequest } from "../index.ts";
@@ -674,5 +676,197 @@ console.log("pyright 1.1.400");
     } finally {
       if (priorSwift) registerTarget(priorSwift);
     }
+  });
+
+  it("supports stages.audit, slither/aderyn/audit verify modes, swift/kotlin defaults, and gen-fast swift/kotlin stamps", () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({
+        spec: {
+          owners: {
+            ios: { dir: "ios", lang: "swift" },
+            android: { dir: "android", lang: "kotlin" },
+            vault: { dir: "contracts", lang: "solidity", stages: { verify: "slither", audit: "skip" } },
+            prog: { dir: "programs/vault", lang: "solana", stages: { verify: "audit", audit: "auto" } },
+          },
+        },
+      }),
+      "spec/index.md": "# Multi\n",
+      "ios/Package.swift": "// swift\n",
+      "ios/Sources/App.swift": "public let x = 1\n",
+      "android/build.gradle.kts": "// gradle\n",
+      "android/src/App.kt": "val x = 1\n",
+      "contracts/foundry.toml": "[profile.default]\n",
+      "programs/vault/Anchor.toml": "[programs.localnet]\n",
+    });
+
+    const cfg = loadConfig(root);
+    expect(ownerConfigFor(root, "ios/").stages.types).toBe("swift");
+    expect(ownerConfigFor(root, "ios/").stages.tests).toBe("swift");
+    expect(ownerConfigFor(root, "android/").stages.types).toBe("gradle");
+    expect(ownerConfigFor(root, "android/").stages.tests).toBe("gradle");
+    expect(ownerConfigFor(root, "contracts/").stages.verify).toBe("slither");
+    expect(ownerConfigFor(root, "contracts/").stages.audit).toBe("skip");
+    expect(ownerConfigFor(root, "programs/vault/").stages.verify).toBe("audit");
+    expect(ownerConfigFor(root, "programs/vault/").stages.audit).toBe("auto");
+    expect(ownerConfigFor(root, "programs/vault/").faces.proptest).toBe(true);
+
+    const pastMs = Date.now() + 60_000;
+    const inputs = genManifestInputs(root);
+    expect(inputs).toBeDefined();
+    writeCheckManifest(root, inputs!.dirs, cfg.spec, [], [{ ok: true, stage: "model", summary: "ok", detail: "" }], "all green", pastMs, [], false);
+    const saved = JSON.parse(fs.readFileSync(path.join(root, ".spec-cache/check-manifest.json"), "utf8")) as {
+      toolchainStamps: [string, string][];
+    };
+    expect(saved.toolchainStamps.some(([k]) => k.startsWith("target:swift:ios:"))).toBe(true);
+    expect(saved.toolchainStamps.some(([k]) => k.startsWith("target:kotlin:android:"))).toBe(true);
+  });
+
+  it("parses check --only, filters stages/owners without mutating spec/lock.json, and threads frozen into backends", async () => {
+    expect(parseCheckArgs(["--only", "types,tests", "--json", "--frozen"])).toEqual({
+      dir: undefined,
+      json: true,
+      nightly: false,
+      frozen: true,
+      timings: false,
+      only: ["types", "tests"],
+    });
+    expect(parseCheckArgs(["--only=types", "--only", "counter", "proj"])).toEqual({
+      dir: "proj",
+      json: false,
+      nightly: false,
+      frozen: false,
+      timings: false,
+      only: ["types", "counter"],
+    });
+    expect(() => parseCheckArgs(["--only"])).toThrow(/requires a comma-separated list/);
+    expect(() => parseCheckArgs(["--only", "types,"])).toThrow(/empty target/);
+
+    const priorSwift = getTarget("swift");
+    let seenTypeFrozen: boolean | undefined;
+    let seenTestFrozen: boolean | undefined;
+    let typeCalls = 0;
+    let testCalls = 0;
+    registerTarget({
+      id: "swift",
+      label: "Swift",
+      mode: "native-core",
+      extensions: [".swift"],
+      manifestFiles: ["Package.swift"],
+      lockFiles: [],
+      ignoreDirs: [".build"],
+      emitOwner: () => ({ files: [] }),
+      typecheck: (req) => {
+        typeCalls++;
+        seenTypeFrozen = req.frozen;
+        return Promise.resolve({ ok: true, summary: "swift types ok", cacheable: true });
+      },
+      runTests: (req) => {
+        testCalls++;
+        seenTestFrozen = req.frozen;
+        return Promise.resolve({ ok: true, summary: "swift tests ok", cacheable: true });
+      },
+      fingerprint: () => Promise.resolve({ id: "swift", version: "6.0" }),
+    });
+    try {
+      const root = makeProject({
+        "vibestack.json": JSON.stringify({
+          defaults: { lang: "swift" },
+          spec: { owners: { app: { dir: ".", lang: "swift" } } },
+        }),
+        "Package.swift": "// swift\n",
+        "spec/index.md": [
+          "# Tally",
+          "",
+          "## Story: Count",
+          "",
+          "> As a user, I want to count.",
+          "",
+          "### Starts at zero",
+          "",
+          "```quint",
+          "type S = { n: int }",
+          "pure val initial: S = { n: 0 }",
+          "pure def canInc(s: S): bool = s.n < 5",
+          "pure def inc(s: S): S = { n: s.n + 1 }",
+          "pure def alwaysNonNeg(s: S): bool = s.n >= 0",
+          "```",
+          "",
+        ].join("\n"),
+      });
+
+      const unknownRes = await check(root, false, undefined, "normal", { only: ["notastage"] });
+      expect(unknownRes.ok).toBe(false);
+      expect(unknownRes.results[0]?.summary).toContain('unknown --only target "notastage"');
+
+      const typesOnly = await check(root, "frozen", undefined, "normal", { only: ["types"] });
+      expect(typesOnly.ok).toBe(true);
+      expect(typeCalls).toBe(1);
+      expect(testCalls).toBe(0);
+      expect(seenTypeFrozen).toBe(true);
+      expect(typesOnly.results.some((r) => r.stage === "types" && r.ok)).toBe(true);
+      expect(typesOnly.results.some((r) => r.stage === "skipped" && r.summary.includes("filtered by --only"))).toBe(true);
+      expect(fs.existsSync(path.join(root, "spec/lock.json"))).toBe(false);
+      expect(fs.existsSync(path.join(root, ".spec-cache/check-manifest.json"))).toBe(false);
+
+      const testsOnly = await check(root, "frozen", undefined, "normal", { only: ["tests"] });
+      expect(testsOnly.ok).toBe(true);
+      expect(typeCalls).toBe(1);
+      expect(testCalls).toBe(1);
+      expect(seenTestFrozen).toBe(true);
+      expect(fs.existsSync(path.join(root, "spec/lock.json"))).toBe(false);
+    } finally {
+      if (priorSwift) registerTarget(priorSwift);
+    }
+  });
+
+  it("handles nested local imports and index.md resolution in copyLocalImports and mutateSpec", async () => {
+    const root = makeProject({
+      "spec/shared/index.md": [
+        "# Shared",
+        "",
+        "## Story: Limits",
+        "",
+        "> Shared limit.",
+        "",
+        "### Max is 3",
+        "",
+        "```quint",
+        "pure val MAX = 3",
+        "```",
+        "",
+      ].join("\n"),
+      "spec/counter/index.md": [
+        "# Counter",
+        "",
+        "## Story: Count",
+        "",
+        "> Keep count bounded.",
+        "",
+        "### Bounded increment",
+        "",
+        "```quint",
+        'import shared as Shared from "../shared"',
+        "type S = { n: int }",
+        "pure val initial: S = { n: 0 }",
+        "pure def canInc(s: S, delta: int): bool = delta > 0 and s.n + delta <= Shared::MAX",
+        "pure def inc(s: S, delta: int): S = { n: s.n + delta }",
+        "pure def alwaysBounded(s: S): bool = s.n >= 0 and s.n <= Shared::MAX",
+        "```",
+        "",
+      ].join("\n"),
+    });
+
+    const scratch = temps.makeTempDir("vs-copy-imports-");
+    const scratchSpec = path.join(scratch, "spec");
+    const destCounterDir = path.join(scratchSpec, "counter");
+    fs.mkdirSync(destCounterDir, { recursive: true });
+    const counterText = fs.readFileSync(path.join(root, "spec/counter/index.md"), "utf8");
+    copyLocalImports(counterText, path.join(root, "spec/counter"), destCounterDir, new Set(), scratchSpec);
+    expect(fs.existsSync(path.join(scratchSpec, "shared/index.md"))).toBe(true);
+
+    const mutated = await mutateSpec("spec/counter/index.md", { cwd: root, samples: 200, steps: 8, checkInvariants: false });
+    expect(mutated.total).toBe(2);
+    expect(mutated.killed).toBe(2);
+    expect(mutated.survived).toBe(0);
   });
 });

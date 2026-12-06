@@ -29,7 +29,7 @@ const fastDir = (args: string[], allowed: readonly string[]): { root: string; fl
   }
   return { root, flags: cleaned };
 };
-const DEVICE_USAGE = "usage: vibestack device [<dir>] [--capacitor|--tauri|--uniffi] [--ios|--android] [--target <id>] [--simulator <id>] [--scheme <name>] [--bundle-id <id>] [--activity <component>] [--crate-dir <dir>] [--library <name>] [--port <n>] [--host <h>] [--allow-exposure] [--json]";
+const DEVICE_USAGE = "usage: vibestack device [<dir>] [--capacitor|--tauri|--uniffi] [--ios|--android] [--target <id>] [--simulator <id>] [--scheme <name>] [--bundle-id <id>] [--activity <component>] [--crate-dir <dir>] [--library <name>] [--port <n>] [--host <h>] [--url <url>] [--allow-exposure] [--json]";
 
 interface ParsedDeviceArgs {
   readonly help: boolean;
@@ -183,6 +183,54 @@ async function runDeviceCommand(argv: readonly string[], cwd: string): Promise<n
 
   try {
     const resolvedTarget = parsed.target ?? parsed.simulator;
+    if (mode === "web") {
+      const web = await import("./device-web.ts");
+      const webResult = await web.runWebDevice({
+        appDir,
+        ...(parsed.platform ? { platform: parsed.platform } : {}),
+        ...(parsed.host ? { host: parsed.host } : {}),
+        ...(parsed.port !== undefined ? { port: parsed.port } : {}),
+        ...(resolvedTarget ? { target: resolvedTarget } : {}),
+        ...(parsed.url ? { serverUrl: parsed.url } : {}),
+      });
+      if (parsed.json) {
+        console.log(JSON.stringify({
+          ok: true,
+          mode: webResult.mode,
+          platform: webResult.platform,
+          appDir: webResult.appDir,
+          localUrl: webResult.localUrl,
+          networkUrls: webResult.networkUrls,
+          port: webResult.port,
+          reused: webResult.reused,
+          ...(webResult.warning ? { warning: webResult.warning } : {}),
+          steps: webResult.steps.map((r) => ({ label: r.step.label, command: r.step.command, args: r.step.args, exitCode: r.exitCode })),
+        }));
+        webResult.child?.kill("SIGTERM");
+      } else {
+        if (webResult.warning) console.warn(webResult.warning);
+        console.log(`Local:   ${webResult.localUrl}`);
+        for (const netUrl of webResult.networkUrls) console.log(`Network: ${netUrl}`);
+        if (webResult.qr) console.log(`\n${webResult.qr}\n`);
+        for (const stepResult of webResult.steps) {
+          console.log(`✓ ${stepResult.step.label}`);
+          if (stepResult.stdout.trim()) console.log(stepResult.stdout.trimEnd());
+        }
+        if (webResult.child && !parsed.platform) {
+          await new Promise<void>((resolve) => {
+            const stop = () => {
+              webResult.child?.kill("SIGTERM");
+              resolve();
+            };
+            process.once("SIGINT", stop);
+            process.once("SIGTERM", stop);
+            webResult.child?.once("exit", () => resolve());
+          });
+        }
+      }
+      return 0;
+    }
+
     const result = await native.runNativeDevice({
       appDir,
       mode,
@@ -289,6 +337,15 @@ if (command === "stories" || command === "tokens") {
   if (!needsNode26()) {
     try {
       process.exitCode = await (await import("./mutate.ts")).runMutateCommand(rest, process.cwd());
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    }
+  }
+} else if (command === "package") {
+  if (!needsNode26()) {
+    try {
+      process.exitCode = await (await import("./package.ts")).runPackageCommand(rest, process.cwd());
     } catch (e) {
       console.error((e as Error).message);
       process.exitCode = 1;

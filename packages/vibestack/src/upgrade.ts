@@ -7,7 +7,7 @@ import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type 
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
-import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, type PackageAssets } from "./skill-links.ts";
+import { GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, WORKTREE_DIR, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 
 export const MANIFEST_PATH = ".agents/.vibestack-manifest.json";
@@ -68,6 +68,7 @@ export interface ManagedManifest {
 }
 
 export interface InitOptions {
+  lang?: TargetLang;
   mode?: VibestackMode;
   exclude?: string[];
   yes?: boolean;
@@ -168,14 +169,79 @@ function updateMarkedBlock(
   return true;
 }
 
-function updateGitignore(root: string, dryRun = false): boolean {
+const JS_GITIGNORE_ENTRIES = ["node_modules/", "dist/", ".vibe/", ".turbo/", ".alchemy/", ".wrangler/", "test/__traces__/"] as const;
+const TARGET_GITIGNORE_ENTRIES: Readonly<Record<Exclude<TargetLang, "vibelang" | "ts">, readonly string[]>> = {
+  rust: ["target/"],
+  python: [".venv/", "__pycache__/", ".pytest_cache/", ".ruff_cache/", ".mypy_cache/", ".hypothesis/", "dist/", "build/"],
+  solidity: ["out/", "cache/", "broadcast/"],
+  solana: ["target/", ".anchor/", "test-ledger/"],
+  swift: [".build/", ".swiftpm/", "DerivedData/"],
+  kotlin: [".gradle/", "build/"],
+  "specs-only": [],
+};
+const UNIVERSAL_GITIGNORE_ENTRIES = [
+  "gen/",
+  ".spec-cache/",
+  ".studio/",
+  ".cache/",
+  `${WORKTREE_DIR}/`,
+  ...GENERATED_AGENT_IGNORES,
+  `/${REGISTRY}*`,
+] as const;
+
+export function gitignoreEntriesFor(root: string, explicitLang?: TargetLang): string[] {
+  const langs = new Set<TargetLang>();
+  if (explicitLang) langs.add(explicitLang);
+  if (fs.existsSync(path.join(root, "vibestack.json"))) {
+    try {
+      const cfg = loadConfig(root);
+      langs.add(cfg.defaults.lang);
+      for (const owner of Object.values(cfg.spec.ownerConfigs)) {
+        for (const t of owner.targets) langs.add(t);
+      }
+    } catch { /* ignore unreadable config */ }
+  }
+  const hasAnchor = fs.existsSync(path.join(root, "Anchor.toml"));
+  if (hasAnchor) langs.add("solana");
+  if (fs.existsSync(path.join(root, "Cargo.toml")) && !hasAnchor) langs.add("rust");
+  if (fs.existsSync(path.join(root, "pyproject.toml"))) langs.add("python");
+  if (fs.existsSync(path.join(root, "foundry.toml"))) langs.add("solidity");
+  if (fs.existsSync(path.join(root, "Package.swift"))) langs.add("swift");
+  if (fs.existsSync(path.join(root, "build.gradle.kts")) || fs.existsSync(path.join(root, "build.gradle"))) langs.add("kotlin");
+
+  const isExplicitNonJs = explicitLang !== undefined && NON_JS_TARGETS.has(explicitLang);
+  const includeJs = langs.has("vibelang")
+    || langs.has("ts")
+    || (hasNodeManifest(root) && !isExplicitNonJs)
+    || langs.size === 0;
+
+  const entries: string[] = [];
+  const seen = new Set<string>();
+  const add = (list: readonly string[]) => {
+    for (const item of list) {
+      if (!seen.has(item)) {
+        seen.add(item);
+        entries.push(item);
+      }
+    }
+  };
+  if (includeJs) add(JS_GITIGNORE_ENTRIES);
+  for (const lang of ["rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"] as const) {
+    if (langs.has(lang)) add(TARGET_GITIGNORE_ENTRIES[lang]);
+  }
+  add(UNIVERSAL_GITIGNORE_ENTRIES);
+  return entries;
+}
+
+function updateGitignore(root: string, dryRun = false, explicitLang?: TargetLang): boolean {
   const file = path.join(root, ".gitignore");
+  const entries = gitignoreEntriesFor(root, explicitLang);
   const previous = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const existingLines = new Set(previous.split(/\r?\n/));
-  if (!previous.includes("# vibestack:start") && GITIGNORE_ENTRIES.every((entry) => existingLines.has(entry))) {
+  if (!previous.includes("# vibestack:start") && entries.every((entry) => existingLines.has(entry))) {
     return false;
   }
-  return updateMarkedBlock(file, "# vibestack:start", "# vibestack:end", GITIGNORE_ENTRIES.join("\n"), dryRun);
+  return updateMarkedBlock(file, "# vibestack:start", "# vibestack:end", entries.join("\n"), dryRun);
 }
 
 function toolchainPins(assets: PackageAssets): Record<string, string> {
@@ -283,29 +349,49 @@ function addMissingScripts(json: Record<string, any>, mode: VibestackMode, isWor
 export function initProject(root: string, options: InitOptions = {}): string[] {
   const warn = options.warn ?? ((message: string) => console.warn(`note: ${message}`));
   const assets = resolvePackageAssets();
-  const nonJsLang = detectNonJsTarget(root) ?? (options.mode === "specs-only" ? "specs-only" : undefined);
+  const explicitLang = options.lang;
+  const nonJsLang = explicitLang !== undefined
+    ? (NON_JS_TARGETS.has(explicitLang) ? explicitLang : undefined)
+    : (detectNonJsTarget(root) ?? (options.mode === "specs-only" ? "specs-only" : undefined));
   const isNonJs = nonJsLang !== undefined;
-  const mode = options.mode ?? detectMode(root);
+  const mode: VibestackMode = options.mode
+    ?? (explicitLang === "specs-only" ? "specs-only"
+      : explicitLang === "ts" ? "typescript"
+      : explicitLang === "vibelang" ? "vibelang"
+      : detectMode(root));
   const done: string[] = [];
   const isWorkspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml"));
 
   const configPath = path.join(root, "vibestack.json");
   const hasConfigFile = fs.existsSync(configPath);
-  const shouldWriteConfig = isNonJs || mode !== "vibelang" || (options.exclude && options.exclude.length > 0);
+  const shouldWriteConfig = isNonJs || explicitLang !== undefined || mode !== "vibelang" || (options.exclude && options.exclude.length > 0);
   if (shouldWriteConfig) {
     const existingRaw = hasConfigFile ? fs.readFileSync(configPath, "utf8") : undefined;
     const existing: VibestackConfig = existingRaw ? JSON.parse(existingRaw) : {};
     const excludeBlock = options.exclude?.length
       ? { spec: { ...(existing.spec ?? {}), exclude: [...new Set([...(existing.spec?.exclude ?? []), ...options.exclude])] } }
       : {};
-    const nextConfig: VibestackConfig = isNonJs
-      ? {
-          ...existing,
-          ...(options.mode ? { mode: options.mode } : !hasConfigFile && nonJsLang === "specs-only" ? { mode: "specs-only" } : {}),
-          ...(!hasConfigFile && nonJsLang !== "specs-only" ? { defaults: { ...(existing.defaults ?? {}), lang: nonJsLang } } : {}),
-          ...excludeBlock,
-        }
-      : { ...existing, mode, ...excludeBlock };
+    let nextConfig: VibestackConfig;
+    if (isNonJs) {
+      const writeMode = options.mode
+        ? { mode: options.mode }
+        : (nonJsLang === "specs-only" && (!hasConfigFile || explicitLang === "specs-only"))
+          ? { mode: "specs-only" as const }
+          : {};
+      const writeDefaults = nonJsLang !== "specs-only" && (!hasConfigFile || explicitLang !== undefined)
+        ? { defaults: { ...(existing.defaults ?? {}), lang: nonJsLang } }
+        : {};
+      nextConfig = { ...existing, ...writeMode, ...writeDefaults, ...excludeBlock };
+    } else if (explicitLang === "ts" || explicitLang === "vibelang") {
+      nextConfig = {
+        ...existing,
+        mode,
+        defaults: { ...(existing.defaults ?? {}), lang: explicitLang },
+        ...excludeBlock,
+      };
+    } else {
+      nextConfig = { ...existing, mode, ...excludeBlock };
+    }
     const nextRaw = `${JSON.stringify(nextConfig, null, 2)}\n`;
     if (!hasConfigFile || existingRaw !== nextRaw) {
       writeWhole(configPath, nextRaw);
@@ -319,7 +405,7 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
       done.push("AGENTS.md (Vibestack instructions)");
     }
   }
-  if (updateGitignore(root)) done.push(".gitignore");
+  if (updateGitignore(root, false, explicitLang)) done.push(".gitignore");
 
   const agentAdded = setupProjectAgents(root, warn);
   if (agentAdded.length) done.push(...agentAdded);

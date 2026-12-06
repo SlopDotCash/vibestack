@@ -18,15 +18,55 @@ import { findBin, findDafny, formatStamp, onPath, tryLock, writeWhole } from "./
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts";
 import { pythonTarget } from "./targets/python.ts";
 import { rustTarget } from "./targets/rust.ts";
+import { collectOwnerFiles, computeOwnerFastStamps, findBinaryIn } from "./targets/shared.ts";
 import { solanaTarget } from "./targets/solana.ts";
 import { solidityTarget } from "./targets/solidity.ts";
 import type { TargetBackend } from "./targets/types.ts";
 
-const POLYGLOT_BACKENDS: Partial<Record<TargetLang, TargetBackend>> = {
+type FastPolyglotBackend = Pick<TargetBackend, "manifestFiles" | "fastStamps">;
+
+const SWIFT_SKIP_DIRS = new Set([".build", ".swiftpm", "DerivedData", ".git", "node_modules"]);
+const KOTLIN_SKIP_DIRS = new Set([".gradle", "build", ".git", "node_modules"]);
+const KOTLIN_MANIFESTS = ["build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle"] as const;
+
+const swiftFastBackend: FastPolyglotBackend = {
+  manifestFiles: ["Package.swift"],
+  fastStamps(root, ownerDir, clock) {
+    const files = collectOwnerFiles(
+      ownerDir,
+      SWIFT_SKIP_DIRS,
+      (name) => name.endsWith(".swift") || name === "Package.swift" || name === "Package.resolved",
+    );
+    return computeOwnerFastStamps(root, files, clock, [
+      { name: "swift", path: findBinaryIn("swift") },
+      { name: "swiftc", path: findBinaryIn("swiftc") },
+    ]);
+  },
+};
+
+const kotlinFastBackend: FastPolyglotBackend = {
+  manifestFiles: KOTLIN_MANIFESTS,
+  fastStamps(root, ownerDir, clock) {
+    const files = collectOwnerFiles(
+      ownerDir,
+      KOTLIN_SKIP_DIRS,
+      (name) => name.endsWith(".kt") || name.endsWith(".kts") || name === "build.gradle" || name === "settings.gradle" || name === "gradle.lockfile",
+    );
+    return computeOwnerFastStamps(root, files, clock, [
+      { name: "gradle", path: findBinaryIn("gradle") },
+      { name: "kotlinc", path: findBinaryIn("kotlinc") },
+      { name: "java", path: findBinaryIn("java") },
+    ]);
+  },
+};
+
+const POLYGLOT_BACKENDS: Partial<Record<TargetLang, FastPolyglotBackend>> = {
   rust: rustTarget,
   python: pythonTarget,
   solidity: solidityTarget,
   solana: solanaTarget,
+  swift: swiftFastBackend,
+  kotlin: kotlinFastBackend,
 };
 
 const POLYGLOT_ROOT_FILES = [
@@ -173,11 +213,6 @@ function manifestFilesFor(ownerCfg?: ResolvedOwnerConfig): readonly string[] {
       for (const name of backend.manifestFiles) files.add(name);
     } else if (lang === "vibelang" || lang === "ts") {
       files.add("package.json");
-    } else if (lang === "swift") {
-      files.add("Package.swift");
-    } else if (lang === "kotlin") {
-      files.add("build.gradle.kts");
-      files.add("build.gradle");
     }
   }
   return files.size > 0 ? [...files].sort() : OWNER_MANIFEST_FILES;

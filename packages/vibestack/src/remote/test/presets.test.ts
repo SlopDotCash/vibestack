@@ -60,6 +60,7 @@ describe("detectTargetPresets & remote layering", () => {
     expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["Cargo.toml", "Cargo.lock", "**/Cargo.toml", "rust-toolchain.toml"]));
     expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "**/target/**", "gen/traces/**"]));
     expect(unlocked.provision).toContain("which sccache || cargo install sccache --locked");
+    expect(unlocked.provision).toContain("rustup component add clippy rustfmt");
     expect(unlocked.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
     expect(unlocked.memoryGb).toBe(8);
 
@@ -78,6 +79,8 @@ describe("detectTargetPresets & remote layering", () => {
     expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["pyproject.toml", "uv.lock", ".python-version"]));
     expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining([".venv/**", "**/.venv/**", "**/__pycache__/**", "gen/traces/**"]));
     expect(unlocked.provision).toContain("which uv || curl -LsSf https://astral.sh/uv/install.sh | sh");
+    expect(unlocked.provision).toContain("which ruff || uv tool install ruff");
+    expect(unlocked.provision).toContain("which pyright || uv tool install pyright");
     expect(unlocked.memoryGb).toBe(6);
 
     writeFiles(root, { "uv.lock": "version = 1\n" });
@@ -109,6 +112,12 @@ describe("detectTargetPresets & remote layering", () => {
     expect(unlocked.setup).toEqual(["cargo fetch"]);
     expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["Anchor.toml", "Cargo.toml", "Cargo.lock"]));
     expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "gen/traces/**"]));
+    expect(unlocked.provision).toEqual(expect.arrayContaining([
+      "which sccache || cargo install sccache --locked",
+      "rustup component add clippy rustfmt",
+    ]));
+    expect(unlocked.provision?.some((cmd) => cmd.includes("cargo-build-sbf"))).toBe(true);
+    expect(unlocked.provision?.some((cmd) => cmd.includes("anchor"))).toBe(true);
     expect(unlocked.memoryGb).toBe(10);
     expect(unlocked.cpus).toBe(4);
 
@@ -196,6 +205,17 @@ describe("detectTargetPresets & remote layering", () => {
 
   it("merges empty preset layers cleanly", () => {
     expect(mergePresetLayers([])).toEqual({});
+  });
+
+  it("keeps every file under src/remote/ self-contained with zero parent imports", () => {
+    const remoteDir = path.resolve(import.meta.dirname, "..");
+    const files = fs.readdirSync(remoteDir).filter((name) => name.endsWith(".ts")).sort();
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(remoteDir, file), "utf8");
+      const parentImports = [...content.matchAll(/^\s*(?:import|export)\b[^;\n]*\bfrom\s+["'](\.\.[^"']*)["']/gm)];
+      expect(parentImports, `${file} must not import outside src/remote/`).toEqual([]);
+    }
   });
 });
 
