@@ -125,10 +125,55 @@ describe("memory & process safety", () => {
       expect(admitsNow(me, [sibling, program], levels(room - 1), 10)).toBe(false);
     });
 
-    it("does not wait on a task whose only program within it is waiting too", () => {
+    it("does not count a task whose only program within it is waiting, and keeps room for that program", () => {
       const task = lease("task", { pid: 900, chain: [900, 1], estimate: 10 * GB, rss: 1 * GB });
       const blocked = lease("blocked", { chain: [950, 900, 1], since: 20, waiting: true, seen: 10 });
-      expect(admitsNow(me, [task, blocked], levels(1 * GB), 10)).toBe(true);
+      const room = me.estimate + blocked.estimate + marginAt(14 * GB);
+      expect(admitsNow(me, [task, blocked], levels(room), 10)).toBe(true);
+      expect(admitsNow(me, [task, blocked], levels(room - 1), 10)).toBe(false);
+    });
+
+    // A test that starts a run of its own inside a turbo task: tasks that asked before it must not hold it, or the test times out.
+    it("lets a program an admitted task waits on go before tasks not started, and still asks it to fit", () => {
+      const task = lease("task", { pid: 400, chain: [400, 1], estimate: 10 * GB, rss: 1 * GB });
+      const queued = lease("queued", { estimate: 8 * GB, since: 5, waiting: true, seen: 10, chain: [600, 1] });
+      const sibling = lease("sibling", { pid: 7, chain: [7, 1], estimate: 3 * GB, rss: 1 * GB });
+      const room = me.estimate + 2 * GB + marginAt(14 * GB);
+      expect(admitsNow(me, [task, queued, sibling], levels(room), 10)).toBe(true);
+      expect(admitsNow(me, [task, queued, sibling], levels(room - 1), 10)).toBe(false);
+      expect(admitsNow(me, [task, queued, sibling], levels(-1 * GB), 10)).toBe(false);
+      expect(admitsNow(me, [task, queued], levels(-1 * GB), 10)).toBe(true);
+    });
+
+    it("makes programs not inside admitted ones keep room for the first that is, and for the oldest of their own", () => {
+      const task = lease("task", { pid: 400, chain: [400, 1], estimate: 10 * GB, rss: 1 * GB });
+      const nested = lease("nested", { chain: [500, 400, 1], since: 15, waiting: true, seen: 10, estimate: 2 * GB });
+      const big = lease("big", { estimate: 8 * GB, since: 5, waiting: true, seen: 10, chain: [600, 1] });
+      const sibling = lease("sibling", { pid: 7, chain: [7, 1], estimate: 3 * GB, rss: 1 * GB });
+      const older = { estimate: 1 * GB, chain: [700, 1], since: 1, file: "older" };
+      const later = { ...older, since: 20, file: "later" };
+      const forNested = 1 * GB + 2 * GB + nested.estimate + marginAt(14 * GB);
+      expect(admitsNow(older, [task, nested, sibling], levels(forNested), 10)).toBe(true);
+      expect(admitsNow(older, [task, nested, sibling], levels(forNested - 1), 10)).toBe(false);
+      expect(admitsNow(later, [big, task, nested, sibling], levels(forNested), 10)).toBe(false);
+      expect(admitsNow(later, [big, task, nested, sibling], levels(forNested + big.estimate), 10)).toBe(true);
+      expect(admitsNow(later, [big, task, nested, sibling], levels(forNested + big.estimate - 1), 10)).toBe(false);
+    });
+
+    it("orders programs inside admitted ones the deepest first, then the first to ask", () => {
+      const task = lease("task", { pid: 400, chain: [400, 1], estimate: 10 * GB, rss: 1 * GB });
+      const check = lease("check", { pid: 450, chain: [450, 400, 1], estimate: 4 * GB, rss: 1 * GB });
+      const deep = lease("deep", { chain: [460, 450, 400, 1], since: 30, waiting: true, seen: 10, estimate: 3 * GB });
+      const first = lease("first", { chain: [470, 400, 1], since: 1, waiting: true, seen: 10, estimate: 5 * GB });
+      const fits = (bytes: number) => levels(bytes + marginAt(14 * GB));
+      expect(admitsNow(first, [task, check, deep, first], fits(first.estimate + deep.estimate), 10)).toBe(true);
+      expect(admitsNow(first, [task, check, deep, first], fits(first.estimate + deep.estimate - 1), 10)).toBe(false);
+      expect(admitsNow(deep, [task, check, deep, first], levels(-1 * GB), 10)).toBe(true);
+      const later = lease("later", { chain: [480, 400, 1], since: 20, waiting: true, seen: 10, estimate: 2 * GB });
+      const owed = check.estimate - check.rss!;
+      expect(admitsNow(later, [task, check, first, later], fits(later.estimate + owed + first.estimate), 10)).toBe(true);
+      expect(admitsNow(later, [task, check, first, later], fits(later.estimate + owed + first.estimate - 1), 10)).toBe(false);
+      expect(admitsNow(first, [task, check, first, later], fits(first.estimate + owed), 10)).toBe(true);
     });
 
     it("keeps room for the program that has waited longest, and lets it go first when nothing runs", () => {
