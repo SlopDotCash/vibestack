@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { ScaffoldPlan } from "../plan.ts";
+import { workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
 import {
   json,
   stripPackageJsonEntries,
@@ -62,7 +62,7 @@ export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): 
     fs.writeFileSync(
       path.join(dsDir, "package.json"),
       json({
-        name: "@repo/design-system",
+        name: `${workspacePackagePrefix(plan)}design-system`,
         version: "0.1.0",
         private: true,
         type: "module",

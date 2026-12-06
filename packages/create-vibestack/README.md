@@ -8,6 +8,11 @@ Create a new [Vibestack](https://github.com/lalalune/vibestack) project from the
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
 ```
 
+The project directory supplies the npm-style name. For example, `"My App"` creates a root package named `my-app`
+and built-in workspace packages such as `@my-app/app` and `@my-app/ui`. Examples, directory targets, and external
+kits keep their workspace members' names. Starter packages are private. To publish a scoped package, set it up for
+publication and use an [npm scope you can publish to](https://docs.npmjs.com/about-scopes/).
+
 It needs Node 26 or later, and refuses an older Node before it writes anything. It runs `git init` in the new
 project unless the project is already inside a git repository, so the install's `vibestack link` gives it the hook
 that registers each `git worktree add`, and commits the new project once setup is done, so what changes next shows

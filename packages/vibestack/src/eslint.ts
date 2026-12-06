@@ -3544,8 +3544,8 @@ export function vibestackConfig(options: VibestackConfigOptions): FlatConfig[] {
       ignores: [`${uiPackage}/**`],
       plugins: { a11y: { rules: { names: namesRule } } },
       rules: {
-        "no-restricted-globals": ["error", ...["alert", "confirm", "prompt"].map((name) => ({ name, message: "Use Dialog or Alert from @repo/ui." }))],
-        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from @repo/ui." }, IMAGE_ALT],
+        "no-restricted-globals": ["error", ...["alert", "confirm", "prompt"].map((name) => ({ name, message: "Use Dialog or Alert from the workspace UI package." }))],
+        "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]", message: "Use Input, Textarea or Checkbox from the workspace UI package." }, IMAGE_ALT],
         "a11y/names": "error",
       },
     })

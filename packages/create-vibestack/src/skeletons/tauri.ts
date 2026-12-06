@@ -15,6 +15,7 @@ import {
   reactWebPackageJson,
   toIdent,
   webOwnerEntry,
+  webPackageName,
   writeFiles,
 } from "./shared.ts";
 
@@ -147,9 +148,9 @@ tauri = { version = "2", features = [] }
       version: "0.1.0",
       identifier: `dev.vibestack.${ident}`,
       build: {
-        beforeDevCommand: "pnpm --filter @repo/web dev",
+        beforeDevCommand: `pnpm --filter ${webPackageName(plan)} dev`,
         devUrl: "http://127.0.0.1:5173",
-        beforeBuildCommand: "pnpm --filter @repo/web build",
+        beforeBuildCommand: `pnpm --filter ${webPackageName(plan)} build`,
         frontendDist: "../apps/web/dist",
       },
       bundle: {
@@ -203,7 +204,7 @@ fn main() {
     ${tauriName}::run();
 }
 `,
-    "apps/web/package.json": reactWebPackageJson(plan.vibestackVersion),
+    "apps/web/package.json": reactWebPackageJson(plan),
     "apps/web/tsconfig.json": json({
       extends: "../../tsconfig.json",
       include: ["src"],

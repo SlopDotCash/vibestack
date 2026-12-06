@@ -95,7 +95,7 @@ function assertValidCachedWorkflow(targetDir: string, options: { readonly node: 
 
 describe.concurrent("create-vibestack multi-target skeletons and overlays", () => {
   test("--lang ts --runtime plain emits gen/counter.store.ts with zero effect, zero .vibe files, eslint.config.js, vibestack/testing/vitest, and JSONL v2 driver", () => withTempDir(async (cwd) => {
-    await runCli(["plain-store", "--lang", "ts", "--runtime", "plain", "--no-install"], cwd);
+    await runCli(["plain-store", "--lang", "ts", "--runtime", "plain", "--with", "design-system", "--no-install"], cwd);
     const target = path.join(cwd, "plain-store");
     expect(fs.globSync("**/*.vibe*", { cwd: target })).toEqual([]);
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
@@ -104,6 +104,12 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     });
     const rootPkg = fs.readFileSync(path.join(target, "package.json"), "utf8");
     const appPkg = fs.readFileSync(path.join(target, "apps/app/package.json"), "utf8");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      name: "plain-store",
+      scripts: { dev: "pnpm --filter @plain-store/app dev", test: "pnpm --filter @plain-store/app test" },
+    });
+    expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({ name: "@plain-store/app" });
+    expect(readJson(path.join(target, "packages/design-system/package.json"))).toMatchObject({ name: "@plain-store/design-system" });
     expect(rootPkg).not.toContain('"effect"');
     expect(appPkg).not.toContain('"effect"');
     expect(rootPkg).toContain('"eslint"');
@@ -128,6 +134,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
 
     expect(pluginPkgRaw).not.toContain("zod");
     expect(pluginPkg).toMatchObject({
+      name: "@every/my-plugin",
       scripts: { dev: "node --experimental-strip-types src/server.ts" },
       dependencies: { "@orpc/contract": expect.any(String), react: expect.any(String), effect: expect.any(String) },
       devDependencies: { vibestack: `file:${path.join(cwd, "local-vs.tgz")}` },
@@ -449,10 +456,10 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     });
     const strippedCheck = fs.readFileSync(path.join(target, ".github/workflows/check.yml"), "utf8");
     expect(strippedCheck).not.toContain("test:deploy");
-    expect(strippedCheck).not.toContain("@repo/design-system#check");
+    expect(strippedCheck).not.toContain("/design-system#check");
     expect(strippedCheck).not.toContain("packages/design-system/tokens.json");
     const strippedTurbo = fs.readFileSync(path.join(target, "turbo.json"), "utf8");
-    for (const staleTurbo of ["test:deploy", "@repo/design-system#build", "@repo/design-system#check", "@repo/ui#gen", "alchemy.run.ts"]) {
+    for (const staleTurbo of ["test:deploy", "/design-system#build", "/design-system#check", "/ui#gen", "alchemy.run.ts"]) {
       expect(strippedTurbo, `stripped turbo.json should not contain ${staleTurbo}`).not.toContain(staleTurbo);
     }
     expect(fs.readFileSync(path.join(target, "eslint.config.js"), "utf8")).not.toContain("packages/design-system");
@@ -486,8 +493,10 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(tauriDriver).toContain("run_jsonl_v2");
     expect(fs.existsSync(path.join(tauri, "crates/core/tests/counter.rs"))).toBe(true);
     expect(readJson(path.join(tauri, "src-tauri/tauri.conf.json"))).toMatchObject({
+      build: { beforeDevCommand: "pnpm --filter @desk-app/web dev", beforeBuildCommand: "pnpm --filter @desk-app/web build" },
       bundle: { active: true, targets: "all" },
     });
+    expect(readJson(path.join(tauri, "apps/web/package.json"))).toMatchObject({ name: "@desk-app/web" });
     expect(readJson(path.join(tauri, "package.json"))).toMatchObject({
       scripts: {
         "tauri:build": "cargo tauri build",
@@ -611,6 +620,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
   }));
 
   test("every polyglot target emits a valid, cached .github/workflows/check.yml with concurrency and toolchain caches", () => withTempDir(async (cwd) => {
+    const pythonTarball = "https://registry.example/@repo/tools/v0.3.8/vibestack.tgz";
     const cases: readonly {
       readonly dir: string;
       readonly args: readonly string[];
@@ -659,13 +669,14 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       },
       {
         dir: "ci-python",
-        args: ["ci-python", "--target", "python", "--no-install"],
+        args: ["ci-python", "--target", "python", "--no-install", "--vibestack-version", pythonTarball],
         node: false,
         expectContains: [
           "astral-sh/setup-uv@v6",
           "enable-cache: true",
           "PYTHONPYCACHEPREFIX: .spec-cache/pycache",
           "uv sync --frozen",
+          pythonTarball,
         ],
         expectNotContains: ["vibestack-cli-${{ runner.os }}-${{ runner.arch }}-vibestack"],
       },

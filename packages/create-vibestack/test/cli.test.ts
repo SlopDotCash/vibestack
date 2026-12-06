@@ -105,16 +105,18 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
       name: "my-cool-app",
       scripts: { cli: "node packages/cli/src/main.ts" },
-      devDependencies: { vibestack: "catalog:" },
+      devDependencies: { "@my-cool-app/design-system": "workspace:*", vibestack: "catalog:" },
     });
     expect(workspace).toContain("vibestack: 0.2.0");
     expect(workspace).toContain("effect: 4.1.1");
     expect(workspace).toContain("vibelang: 0.0.13");
     expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({
-      dependencies: { effect: "catalog:", "vibelang-runtime": "catalog:" },
+      name: "@my-cool-app/app",
+      dependencies: { "@my-cool-app/design-system": "workspace:*", "@my-cool-app/ui": "workspace:*", effect: "catalog:", "vibelang-runtime": "catalog:" },
       devDependencies: { "@effect/vitest": "catalog:", "@antithesishq/bombadil": "catalog:", vibelang: "catalog:", "vibelang-vite": "catalog:" },
     });
     expect(readJson(path.join(target, "packages/ui/package.json"))).toMatchObject({
+      name: "@my-cool-app/ui",
       devDependencies: { typescript: "catalog:", vibestack: "catalog:" },
     });
     expect(readme).toContain("# my-cool-app");
@@ -131,6 +133,12 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(await commitsIn(target)).toEqual(["Create my-cool-app with create-vibestack"]);
     const { stdout: workflow } = await execFileAsync("git", ["show", "HEAD:.github/workflows/check.yml"], { cwd: target, encoding: "utf8" });
     expect(workflow).toMatch(/^ +- run: pnpm check --frozen$/m);
+    expect(workflow).toContain("pnpm exec spec tasks @my-cool-app/design-system#check");
+    const { stdout: names } = await execFileAsync("git", ["grep", "-l", "@repo/"], { cwd: target, encoding: "utf8" }).catch((error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === 1) return { stdout: "" };
+      throw error;
+    });
+    expect(names).toBe("");
     const [cliStatus, cliHelp] = await Promise.all([
       runNode([path.join(target, "packages/cli/src/main.ts"), "status", "--json"], target),
       runNode([path.join(target, "packages/cli/src/main.ts"), "--help"], target),
@@ -140,10 +148,12 @@ describe.concurrent("create-vibestack CLI", () => {
       command: "status",
       data: {
         project: "my-cool-app",
-        packages: expect.arrayContaining([
-          expect.objectContaining({ name: "@repo/app" }),
-          expect.objectContaining({ name: "@repo/cli" }),
-        ]),
+        packages: [
+          expect.objectContaining({ name: "@my-cool-app/app" }),
+          expect.objectContaining({ name: "@my-cool-app/cli" }),
+          expect.objectContaining({ name: "@my-cool-app/design-system" }),
+          expect.objectContaining({ name: "@my-cool-app/ui" }),
+        ],
       },
     });
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
@@ -158,8 +168,8 @@ describe.concurrent("create-vibestack CLI", () => {
     await runNode([cliPath, "declared-app", "--no-install"], cwd);
     const target = path.join(cwd, "declared-app");
     const { devDependencies } = readJson(path.join(target, "package.json")) as { devDependencies: Record<string, string> };
-    for (const name of Object.keys(devDependencies)) {
-      const installed = path.join(repoRoot, "node_modules", name);
+    for (const [name, spec] of Object.entries(devDependencies)) {
+      const installed = spec === "workspace:*" ? path.join(target, "packages", "design-system") : path.join(repoRoot, "node_modules", name);
       if (!fs.existsSync(installed)) continue;
       fs.mkdirSync(path.dirname(path.join(target, "node_modules", name)), { recursive: true });
       fs.symlinkSync(installed, path.join(target, "node_modules", name), "dir");
@@ -259,10 +269,27 @@ globalThis.fetch = async (url) => url === "https://github.com/lalalune/vibestack
       expect(runNode([cliPath, "app", "--example", "nonexistent", "--no-install"], cwd)).rejects.toThrow(),
       expect(runNode([cliPath, "app", "--dev", "--no-install"], cwd)).rejects.toThrow("--dev starts the project"),
     ]);
+    expect(fs.readdirSync(existing)).toEqual(["file.txt"]);
+    expect(fs.readFileSync(path.join(existing, "file.txt"), "utf8")).toBe("occupied\n");
+  }));
+
+  test.skipIf(process.platform === "win32")("leaves a directory kit's custom design package build to the kit", () => withTempDir(async (cwd) => {
+    const targets = path.join(cwd, "targets");
+    const kit = path.join(targets, "named-kit");
+    const design = path.join(kit, "packages", "design-system");
+    fs.mkdirSync(design, { recursive: true });
+    fs.writeFileSync(path.join(kit, "package.json"), JSON.stringify({ name: "named-kit", private: true }));
+    fs.writeFileSync(path.join(kit, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
+    fs.writeFileSync(path.join(design, "package.json"), JSON.stringify({ name: "@kit/tokens", private: true }));
+    fs.writeFileSync(path.join(design, "tokens.json"), "{}");
+    const PATH = stubPnpm(cwd, 'if [ "$1" = --filter ] && [ "$2" != @repo/design-system ]; then exit 1; fi');
+
+    await runNode([cliPath, "kit-project", "--target", "named-kit", "--no-dev"], cwd, { PATH, CREATE_VIBESTACK_TARGETS_DIR: targets });
+    expect(readJson(path.join(cwd, "kit-project", "packages", "design-system", "package.json"))).toMatchObject({ name: "@kit/tokens" });
   }));
 
   test.skipIf(process.platform === "win32")("asks a person at a terminal whether to start Studio and the app, and starts pnpm dev only on yes", async () => {
-    const setup = ["install, in a git repository", "exec vibestack init --yes", "--filter @repo/design-system build", "exec vibestack doctor --install"];
+    const setup = ["install, in a git repository", "exec vibestack init --yes", "--filter @tty-app/design-system build", "exec vibestack doctor --install"];
     const normalize = (calls: readonly string[]) => [...calls.slice(0, 2), ...calls.slice(2, 4).toSorted(), ...calls.slice(4)];
     const [yes, no, endOfInput] = await Promise.all(["\r", "n\r", "\x04"].map((answer) => withTempDir((cwd) => answerDevPrompt(cwd, answer))));
     expect(yes.out).toMatch(/Docs: https:\/\/vibestack\.fun\/docs[\s\S]*Start Studio and the app now\? \(Y\/n\)[\s\S]*Running pnpm dev in [\s\S]*\[exit 0\]/);
