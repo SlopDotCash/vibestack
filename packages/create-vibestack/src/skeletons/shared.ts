@@ -257,6 +257,18 @@ function formatHashFiles(patterns: readonly string[]): string {
   return patterns.map((pattern) => `'${pattern}'`).join(", ");
 }
 
+function formatPythonSyncStep(python: PythonWorkflowConfig): string {
+  const lockPath = python.dir === "." ? "uv.lock" : `${python.dir}/uv.lock`;
+  const syncPrefix = python.dir === "." ? "uv sync" : `uv sync --directory ${python.dir}`;
+  return `      - name: Sync Python dependencies
+        run: |
+          if [ -f ${lockPath} ]; then
+            ${syncPrefix} --frozen
+          else
+            ${syncPrefix}
+          fi`;
+}
+
 export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptions): string {
   const options: CheckWorkflowOptions = typeof optionsOrCommand === "string"
     ? { node: true, ignoreScripts: true, runCommand: optionsOrCommand }
@@ -447,38 +459,14 @@ ${formatIndentedPaths(specCachePaths, "            ")}
         ? "pnpm install --frozen-lockfile"
         : "pnpm install --frozen-lockfile --ignore-scripts";
       steps.push(`      - run: ${installCmd}`);
-      if (options.python) {
-        const lockPath = options.python.dir === "." ? "uv.lock" : `${options.python.dir}/uv.lock`;
-        const syncPrefix = options.python.dir === "." ? "uv sync" : `uv sync --directory ${options.python.dir}`;
-        steps.push(
-          `      - name: Sync Python dependencies
-        run: |
-          if [ -f ${lockPath} ]; then
-            ${syncPrefix} --frozen
-          else
-            ${syncPrefix}
-          fi`,
-        );
-      }
+      if (options.python) steps.push(formatPythonSyncStep(options.python));
       steps.push(
         "      - run: pnpm exec vibestack doctor --install",
         "      - run: pnpm check --frozen",
       );
     }
   } else {
-    if (options.python) {
-      const lockPath = options.python.dir === "." ? "uv.lock" : `${options.python.dir}/uv.lock`;
-      const syncPrefix = options.python.dir === "." ? "uv sync" : `uv sync --directory ${options.python.dir}`;
-      steps.push(
-        `      - name: Sync Python dependencies
-        run: |
-          if [ -f ${lockPath} ]; then
-            ${syncPrefix} --frozen
-          else
-            ${syncPrefix}
-          fi`,
-      );
-    }
+    if (options.python) steps.push(formatPythonSyncStep(options.python));
     steps.push(
       "      - run: vibestack doctor --install",
       "      - run: vibestack check --frozen",
