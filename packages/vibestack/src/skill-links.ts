@@ -90,6 +90,23 @@ function pointsTo(destination: string, source: string): boolean {
     && path.resolve(path.dirname(destination), fs.readlinkSync(destination)) === source;
 }
 
+const realPath = (file: string) => { try { return fs.realpathSync(file); } catch { return undefined; } };
+
+/**
+ * How the project's CLAUDE.md brings Claude Code the AGENTS.md beside it: it is absent, it reads it (a link to it, the file
+ * AGENTS.md links to, a copy of it, or a file that imports it), it is the project's own and does not, or it links elsewhere.
+ */
+export function claudeMdReads(project: string): "absent" | "reads" | "own" | "elsewhere" {
+  const claude = path.join(project, "CLAUDE.md");
+  const agents = path.join(project, "AGENTS.md");
+  const entry = fs.lstatSync(claude, { throwIfNoEntry: false });
+  if (!entry) return "absent";
+  const text = readText(claude);
+  if (pointsTo(claude, agents) || (realPath(claude) !== undefined && realPath(claude) === realPath(agents)) || (text !== undefined && text === readText(agents))) return "reads";
+  if (entry.isSymbolicLink()) return "elsewhere";
+  return text !== undefined && /^@(?:\.\/)?AGENTS\.md\s*$/m.test(text) ? "reads" : "own";
+}
+
 /**
  * Fast, postinstall-safe symlink refresher (`vibestack link`).
  * Creates/updates only gitignored local links for AI coding agents and CLAUDE.md.
@@ -100,7 +117,7 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
   const linked: string[] = [];
   const record = (file: string) => linked.push(path.relative(project, file).split(path.sep).join("/"));
 
-  function ensureLink(source: string, destination: string, type: "dir" | "file") {
+  function ensureLink(source: string, destination: string, type: "dir" | "file", preserved = `Preserved ${destination}. Expected a link to ${source}.`) {
     if (pointsTo(destination, source)) return;
     if (source === canonical && pointsTo(destination, path.join(project, ".claude/skills"))) fs.unlinkSync(destination);
     if (!fs.lstatSync(destination, { throwIfNoEntry: false })) {
@@ -111,9 +128,9 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
         record(destination);
       } catch (error) {
         if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
-        if (!pointsTo(destination, source)) warn(`Preserved ${destination}. Expected a link to ${source}.`);
+        if (!pointsTo(destination, source)) warn(preserved);
       }
-    } else warn(`Preserved ${destination}. Expected a link to ${source}.`);
+    } else warn(preserved);
   }
 
   if (fs.lstatSync(canonical, { throwIfNoEntry: false })?.isDirectory()) {
@@ -134,8 +151,11 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
         }
         for (const name of skills) ensureLink(path.join(canonical, name), path.join(destination, name), "dir");
       } else ensureLink(canonical, destination, "dir");
-      if (agent === ".claude" && fs.existsSync(settingsPath)) ensureLink(settingsPath, path.join(parent, "settings.json"), "file");
+      if (agent === ".claude" && fs.existsSync(settingsPath)) {
+        ensureLink(settingsPath, path.join(parent, "settings.json"), "file", `Preserved ${path.join(parent, "settings.json")}, so Vibestack's hooks are in ${CLAUDE_LOCAL_SETTINGS} and the permissions in .agents/claude-settings.json do not apply: merge them into it, or replace it with a link to .agents/claude-settings.json.`);
+      }
     }
+    if (claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS && !optedOut(project)) linked.push(...editAgentHooks(project, warn, false, ["claude"]));
   }
 
   const agentsFile = path.join(project, "AGENTS.md");
@@ -193,8 +213,8 @@ const POST_CHECKOUT = `#!/bin/sh\n${OUR_LINES.join("\n")}\n`;
 const sessionStartCommand = (host: AgentHost) => throughLauncher(`worktrees hook session-start --host ${host}`);
 /** The guard every tool call passes first (guard.ts): it refuses edits to what the tools own and new Markdown documents, and asks before `accept unproved`. */
 const PRE_TOOL_COMMAND = throughLauncher("worktrees hook pre-tool");
-/** The tools whose calls the guard sees, in Claude Code's and Factory Droid's names. */
-const GUARDED_TOOLS = "Edit|Write|MultiEdit|NotebookEdit|Create|Bash|Execute";
+/** The tools whose calls the guard sees, in Claude Code's and Factory Droid's names: each that writes a file or runs a shell command. */
+const GUARDED_TOOLS = "Edit|Write|MultiEdit|NotebookEdit|Create|Bash|Execute|Monitor|PowerShell";
 
 /**
  * The launcher: any `vibestack` command through this clone's Node and Vibestack. A hook's call does nothing where that
@@ -265,14 +285,35 @@ function placeOurHook(items: unknown[], fresh: Record<string, unknown> | undefin
   return placed ? kept : [...kept, fresh];
 }
 
+/** The settings Claude Code merges over a project's own .claude/settings.json, where Vibestack's hooks go when that is not the link to .agents/claude-settings.json. */
+const CLAUDE_LOCAL_SETTINGS = ".claude/settings.local.json";
+
+/** The file Claude Code reads Vibestack's hooks from: .agents/claude-settings.json through the link `link` makes, else the local settings beside the project's own .claude/settings.json. */
+function claudeHookFile(project: string): string {
+  const settings = path.join(project, ".claude/settings.json");
+  const own = fs.lstatSync(path.join(project, ".claude"), { throwIfNoEntry: false })?.isDirectory()
+    && fs.lstatSync(settings, { throwIfNoEntry: false }) && !pointsTo(settings, path.join(project, AGENT_HOOKS.claude.file));
+  return own ? CLAUDE_LOCAL_SETTINGS : AGENT_HOOKS.claude.file;
+}
+
+/** Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the link carries them, and every file does with `remove`. */
+function hookFiles(project: string, remove: boolean, hosts: readonly AgentHost[]): [AgentHost, string, boolean][] {
+  return hosts.flatMap((host): [AgentHost, string, boolean][] => {
+    if (host !== "claude") return [[host, AGENT_HOOKS[host].file, remove]];
+    if (remove) return [[host, AGENT_HOOKS.claude.file, true], [host, CLAUDE_LOCAL_SETTINGS, true]];
+    const file = claudeHookFile(project);
+    return file === CLAUDE_LOCAL_SETTINGS ? [[host, file, false]] : [[host, file, false], [host, CLAUDE_LOCAL_SETTINGS, true]];
+  });
+}
+
 /** Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook file, or with `remove` take them out; the files changed. */
-function editAgentHooks(project: string, warn: (message: string) => void, remove: boolean): string[] {
+function editAgentHooks(project: string, warn: (message: string) => void, remove: boolean, hosts: readonly AgentHost[] = AGENT_HOSTS): string[] {
   const changed: string[] = [];
-  for (const host of AGENT_HOSTS) {
-    const { file, group, event, entry } = AGENT_HOOKS[host];
+  for (const [host, file, take] of hookFiles(project, remove, hosts)) {
+    const { group, event, entry } = AGENT_HOOKS[host];
     const where = path.join(project, file);
     const text = readText(where);
-    if (text === undefined && remove) continue;
+    if (text === undefined && take) continue;
     let json: unknown;
     try { json = text === undefined ? (host === "cursor" ? { version: 1 } : {}) : JSON.parse(text); } catch { json = undefined; }
     const holder = !isObject(json) ? undefined : group === undefined ? json : json[group] ?? {};
@@ -288,7 +329,7 @@ function editAgentHooks(project: string, warn: (message: string) => void, remove
       continue;
     }
     for (const [name, fresh] of events) {
-      const kept = placeOurHook((holder[name] ?? []) as unknown[], remove ? undefined : fresh);
+      const kept = placeOurHook((holder[name] ?? []) as unknown[], take ? undefined : fresh);
       if (kept.length) holder[name] = kept;
       else delete holder[name];
     }
@@ -363,25 +404,32 @@ function ownEntry(): string | undefined {
   return fs.existsSync(entry) && manifest !== undefined && (JSON.parse(manifest) as { name?: unknown }).name === "vibestack" ? entry : undefined;
 }
 
+/** What `runsHook` found of each entry, as it was when it ran, in this process. */
+const hookRuns = new Map<string, boolean>();
+
 /**
  * Whether the Vibestack at `entry` has the worktree hook and the tool guard: a `post-checkout` told of no checkout and a
  * `pre-tool` given no call do nothing there, and fail in a Vibestack from before them, or one built before them.
  */
-const runsHook = (entry: string) => ["post-checkout", "pre-tool"].every((hook) =>
-  spawnSync(process.execPath, [entry, "worktrees", "hook", hook], { input: "", stdio: ["pipe", "ignore", "ignore"], timeout: 60_000 }).status === 0);
+const runsHook = (entry: string) => {
+  const key = `${entry}\0${fs.statSync(entry, { throwIfNoEntry: false })?.mtimeMs}`;
+  const known = hookRuns.get(key);
+  if (known !== undefined) return known;
+  const runs = ["post-checkout", "pre-tool"].every((hook) =>
+    spawnSync(process.execPath, [entry, "worktrees", "hook", hook], { input: "", stdio: ["pipe", "ignore", "ignore"], timeout: 60_000 }).status === 0);
+  hookRuns.set(key, runs);
+  return runs;
+};
 
 /**
- * The launcher's text, always for a Vibestack that is there and has the hook: the `vibestack` the main worktree has
- * installed, which outlives any linked worktree; else this package, from the main worktree or when the launcher runs
- * nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The installed one is run to see, only when the launcher does
- * not name it already.
+ * The launcher's text, always for a Vibestack that is there and has the hook and the guard: the `vibestack` the main
+ * worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the
+ * launcher runs nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The
+ * installed one is run to see, also when the launcher names it already, as an older link wrote it.
  */
 function wantedLauncher(place: HookPlace): string | undefined {
   const installed = path.join(path.dirname(place.common), "node_modules/vibestack/bin/spec.js");
-  if (path.basename(place.common) === ".git" && fs.existsSync(installed)) {
-    const text = launcherText(installed);
-    if (readText(place.launcher) === text || runsHook(installed)) return text;
-  }
+  if (path.basename(place.common) === ".git" && fs.existsSync(installed) && runsHook(installed)) return launcherText(installed);
   const current = launcherEntry(place.launcher);
   const own = place.inMain || !current || !runsHook(current) ? ownEntry() : undefined;
   return own && launcherText(own);
@@ -480,6 +528,26 @@ export function worktreeHookStatus(project: string): { ok: boolean; detail: stri
     ok: false,
     detail: `${place.inside ? `${theirs} is another tool's` : `core.hooksPath is ${place.hooks}`} and git before 2.54 runs no hook beside it: upgrade git and run \`${vibestackCommand("link")}\`, or add \`${POST_CHECKOUT_LINE}\` to ${place.inside ? "it" : theirs}`,
   };
+}
+
+/** Whether Vibestack's PreToolUse entry for every guarded tool is in the Claude Code settings file `file`, read through any link. */
+function guards(project: string, file: string): "all" | "some" | undefined {
+  let json: unknown;
+  try { json = JSON.parse(readText(path.join(project, file)) ?? ""); } catch { return undefined; }
+  const list = isObject(json) && isObject(json.hooks) && Array.isArray(json.hooks.PreToolUse) ? json.hooks.PreToolUse as unknown[] : [];
+  const ours = list.filter((item) => isObject(item) && Array.isArray(item.hooks) && item.hooks.some(isOurHook)) as Record<string, unknown>[];
+  return ours.some((item) => item.matcher === GUARDED_TOOLS) ? "all" : ours.length ? "some" : undefined;
+}
+
+/** Whether Claude Code passes each tool call through the guard in this project, and if not, what puts it there; nothing outside a git repository, before init, or in a clone that opted out. */
+export function toolGuardStatus(project: string): { ok: boolean; detail: string } | undefined {
+  if (!hookPlace(project) || optedOut(project) || !fs.lstatSync(path.join(project, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const found = [".claude/settings.json", CLAUDE_LOCAL_SETTINGS].map((file) => guards(project, file));
+  if (found.includes("all")) return { ok: true, detail: "Claude Code passes each tool call through it" };
+  const local = claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS;
+  const fix = local || guards(project, AGENT_HOOKS.claude.file) === "all" ? vibestackCommand("link") : vibestackCommand("init");
+  const where = local ? `.claude/settings.json or ${CLAUDE_LOCAL_SETTINGS}` : ".claude/settings.json";
+  return { ok: false, detail: found.includes("some") ? `the tool guard in ${where} misses tools this Vibestack guards (${GUARDED_TOOLS}): run \`${fix}\`` : `not in ${where}, so Claude Code runs each tool call unguarded: run \`${fix}\`` };
 }
 
 /** Remove the worktree hook from this clone and record that `link` installs it no more, then take Vibestack's SessionStart entries out of the project's agent hook files. */
@@ -586,12 +654,12 @@ export function setupProjectAgents(project: string, warn: (message: string) => v
   const claude = path.join(project, "CLAUDE.md");
   const entry = fs.lstatSync(claude, { throwIfNoEntry: false });
   const own = entry?.isFile() ? fs.readFileSync(claude, "utf8") : undefined;
-  if (fs.existsSync(path.join(project, "AGENTS.md"))) {
+  if (fs.existsSync(path.join(project, "AGENTS.md")) && realPath(claude) !== realPath(path.join(project, "AGENTS.md"))) {
     if (own?.trim() === "" || own?.trim() === "@AGENTS.md") {
       fs.unlinkSync(claude);
       fs.symlinkSync("AGENTS.md", claude, "file");
       added.push("CLAUDE.md (symlink to AGENTS.md)");
-    } else if (own !== undefined && !/^@AGENTS\.md\s*$/m.test(own)) {
+    } else if (own !== undefined && claudeMdReads(project) === "own") {
       const eol = own.includes("\r\n") ? "\r\n" : "\n";
       fs.writeFileSync(claude, `${own.trimEnd()}${eol}${eol}@AGENTS.md${eol}`);
       added.push("CLAUDE.md (imports AGENTS.md)");
