@@ -1,7 +1,7 @@
 import type { ScaffoldPlan } from "../plan.ts";
 import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
 
-export function buildPythonPyproject(projectName: string): string {
+export function buildPythonPyproject(projectName: string, pkgName = toIdent(projectName)): string {
   return `[project]
 name = "${projectName}"
 version = "0.1.0"
@@ -13,20 +13,29 @@ dependencies = [
 [dependency-groups]
 dev = [
   "pytest>=8.3.0",
+  "pytest-xdist>=3.6.0",
   "hypothesis>=6.122.0",
   "pyright>=1.1.390",
   "ruff>=0.9.0",
 ]
 
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/${pkgName}"]
+
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF"]
+select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF", "C901"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
@@ -36,6 +45,7 @@ select = ["E", "F", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF"]
 include = ["src", "tests", "gen"]
 typeCheckingMode = "strict"
 extraPaths = [".", "src"]
+reportUnnecessaryTypeIgnoreComment = "error"
 `;
 }
 
@@ -174,13 +184,13 @@ export function scaffoldPython(plan: ScaffoldPlan): void {
   const pkgName = toIdent(plan.projectName);
 
   writeFiles(plan.targetDir, {
-    ".gitignore": `.venv/\n__pycache__/\n.pytest_cache/\n.ruff_cache/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
+    ".gitignore": `.venv/\n__pycache__/\n*.pyc\n*.egg-info/\n.pytest_cache/\n.ruff_cache/\n.mypy_cache/\n.ty_cache/\n.hypothesis/\n.coverage\ndist/\nbuild/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
     ".github/workflows/check.yml": baseCheckWorkflow({
       node: false,
       vibestackVersion: plan.vibestackVersion,
       python: { dir: "." },
     }),
-    "pyproject.toml": buildPythonPyproject(plan.projectName),
+    "pyproject.toml": buildPythonPyproject(plan.projectName, pkgName),
     "vibestack.json": json({
       defaults: { lang: "python" },
       spec: {
@@ -190,7 +200,10 @@ export function scaffoldPython(plan: ScaffoldPlan): void {
             lang: "python",
             faces: { hypothesis: true },
             drivers: {
-              counter: "uv run python tests/drivers/counter.py",
+              counter: {
+                command: "uv run python tests/drivers/counter.py",
+                probeRaw: true,
+              },
             },
           },
         },

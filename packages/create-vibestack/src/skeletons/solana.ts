@@ -1,4 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
+import { RUST_DENY_TOML, RUST_TOOLCHAIN_TOML, buildRustWorkspaceCargoHeader } from "./rust.ts";
 import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, reactWebPackageJson, toIdent, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
 
 const SOLANA_VAULT_SPEC_MD = `# Vault
@@ -46,6 +47,7 @@ pure def alwaysWithinU64(v: Vault): bool = isU64(v.balance)
 
 function buildLiteSvmDriverTs(programName: string): string {
   return `// spec/vault/index.md, "Story: Deposit and withdraw lamports"
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -67,64 +69,156 @@ interface WireRequest {
   readonly by?: unknown;
 }
 
+interface LiteSvmAccount {
+  readonly lamports: number | bigint;
+  readonly data: Uint8Array;
+  readonly owner: unknown;
+  readonly executable: boolean;
+  readonly rentEpoch?: number | bigint;
+}
+
 interface LiteSvmRuntime {
   addProgramFromFile(programId: unknown, soPath: string): void;
+  setAccount(address: unknown, account: LiteSvmAccount): void;
+  getAccount(address: unknown): LiteSvmAccount | null | undefined;
+  airdrop(address: unknown, lamports: bigint): unknown;
+  latestBlockhash(): string;
+  sendTransaction(tx: unknown): unknown;
+}
+
+interface PublicKeyLike {
+  toBytes(): Uint8Array;
+  toBase58(): string;
+}
+
+interface KeypairLike {
+  readonly publicKey: PublicKeyLike;
+}
+
+interface Web3Runtime {
+  readonly PublicKey: new (value: string | Uint8Array) => PublicKeyLike;
+  readonly Keypair: {
+    fromSeed(seed: Uint8Array): KeypairLike;
+  };
+  readonly Transaction: new () => {
+    recentBlockhash?: string;
+    feePayer?: PublicKeyLike;
+    add(ix: unknown): unknown;
+    sign(...signers: readonly KeypairLike[]): void;
+  };
+  readonly TransactionInstruction: new (fields: {
+    readonly programId: PublicKeyLike;
+    readonly keys: readonly { readonly pubkey: PublicKeyLike; readonly isSigner: boolean; readonly isWritable: boolean }[];
+    readonly data: Buffer;
+  }) => unknown;
+}
+
+interface LiveContext {
+  readonly svm: LiteSvmRuntime;
+  readonly web3: Web3Runtime;
+  readonly programId: PublicKeyLike;
+  readonly authorityKeypair: KeypairLike;
+  readonly vaults: Map<string, PublicKeyLike>;
 }
 
 const DEFAULT_AUTHORITY = "Authority111111111111111111111111111111111";
 const PROGRAM_ID = "11111111111111111111111111111111";
 const MAX_U64 = (1n << 64n) - 1n;
+const VAULT_ACCOUNT_LEN = 40;
+const INITIAL_LAMPORTS = 1_000_000_000n;
 const DRIVER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SO_PATH = path.resolve(DRIVER_DIR, "../../../../target/deploy/${programName}.so");
 
-let modePromise: Promise<"litesvm" | "offline"> | undefined;
-const entities = new Map<string, VaultState>();
+let liveContext: LiveContext | undefined;
 
-function initDriverMode(): Promise<"litesvm" | "offline"> {
-  if (modePromise) return modePromise;
-  modePromise = (async () => {
-    const explicitSo = process.env.SOLANA_PROGRAM_SO?.trim();
-    const soPath = explicitSo || DEFAULT_SO_PATH;
-    const hasSo = fs.existsSync(soPath);
-    if (explicitSo && !hasSo) {
-      throw new Error(\`SOLANA_PROGRAM_SO is set, but compiled program binary is missing at \${soPath}.\`);
-    }
-    if (!hasSo) {
-      process.stderr.write("[vault.driver] offline fallback (compiled .so or litesvm unavailable)\\n");
-      return "offline";
-    }
-    try {
-      const mod = (await import("litesvm")) as { readonly LiteSVM?: new () => LiteSvmRuntime };
-      if (!mod.LiteSVM) {
-        if (explicitSo) throw new Error("litesvm package does not export LiteSVM.");
-        process.stderr.write("[vault.driver] offline fallback (litesvm unavailable)\\n");
-        return "offline";
-      }
-      const svm = new mod.LiteSVM();
-      svm.addProgramFromFile(PROGRAM_ID, soPath);
-      return "litesvm";
-    } catch (error) {
-      if (explicitSo) {
-        throw new Error(\`SOLANA_PROGRAM_SO is set, but litesvm failed to initialize: \${String(error)}\`);
-      }
-      process.stderr.write("[vault.driver] offline fallback (compiled .so or litesvm unavailable)\\n");
-      return "offline";
-    }
-  })();
-  return modePromise;
+function deriveSeed(label: string): Uint8Array {
+  return new Uint8Array(createHash("sha256").update(label).digest().subarray(0, 32));
 }
 
-function initialState(): VaultState {
-  return { authority: DEFAULT_AUTHORITY, balance: "0" };
+function encodeVaultData(authorityBytes: Uint8Array, balance: bigint): Uint8Array {
+  const buf = Buffer.alloc(VAULT_ACCOUNT_LEN);
+  Buffer.from(authorityBytes.subarray(0, 32)).copy(buf, 0);
+  buf.writeBigUInt64LE(balance, 32);
+  return new Uint8Array(buf);
 }
 
-function entity(key: string): VaultState {
-  let state = entities.get(key);
-  if (!state) {
-    state = initialState();
-    entities.set(key, state);
+function decodeVaultState(account: LiteSvmAccount | null | undefined, fallbackAuthority: string): VaultState {
+  if (!account || account.data.length < VAULT_ACCOUNT_LEN) {
+    throw new Error("LiteSVM vault account state is missing or truncated.");
   }
-  return state;
+  const balance = Buffer.from(account.data).readBigUInt64LE(32);
+  return { authority: fallbackAuthority, balance: balance.toString() };
+}
+
+function encodeInstructionData(opcode: 0 | 1, amount: bigint): Buffer {
+  const buf = Buffer.alloc(9);
+  buf.writeUInt8(opcode, 0);
+  buf.writeBigUInt64LE(amount, 1);
+  return buf;
+}
+
+function isFailedTx(result: unknown): boolean {
+  if (typeof result !== "object" || result === null) return true;
+  if ("err" in result && typeof (result as { err?: unknown }).err === "function") return true;
+  return false;
+}
+
+async function createLiveContext(): Promise<LiveContext> {
+  const soPath = process.env.SOLANA_PROGRAM_SO?.trim() || DEFAULT_SO_PATH;
+  if (!fs.existsSync(soPath)) {
+    throw new Error(\`Compiled Solana program binary is missing at \${soPath}. Run \\\`pnpm run program:build\\\` or set SOLANA_PROGRAM_SO.\`);
+  }
+  const [svmMod, web3Mod] = await Promise.all([
+    import("litesvm") as Promise<{ readonly LiteSVM?: new () => LiteSvmRuntime }>,
+    import("@solana/web3.js") as Promise<Partial<Web3Runtime>>,
+  ]);
+  if (!svmMod.LiteSVM) {
+    throw new Error("litesvm package does not export LiteSVM.");
+  }
+  if (!web3Mod.PublicKey || !web3Mod.Keypair || !web3Mod.Transaction || !web3Mod.TransactionInstruction) {
+    throw new Error("@solana/web3.js is required to submit real transactions to LiteSVM.");
+  }
+  const web3 = web3Mod as Web3Runtime;
+  const svm = new svmMod.LiteSVM();
+  const programId = new web3.PublicKey(PROGRAM_ID);
+  svm.addProgramFromFile(programId, soPath);
+  const authorityKeypair = web3.Keypair.fromSeed(deriveSeed(\`authority:\${DEFAULT_AUTHORITY}\`));
+  svm.airdrop(authorityKeypair.publicKey, INITIAL_LAMPORTS);
+  return { svm, web3, programId, authorityKeypair, vaults: new Map() };
+}
+
+async function ensureContext(): Promise<LiveContext> {
+  if (!liveContext) {
+    liveContext = await createLiveContext();
+  }
+  return liveContext;
+}
+
+function ensureVaultAccount(ctx: LiveContext, key: string): PublicKeyLike {
+  const existing = ctx.vaults.get(key);
+  if (existing) return existing;
+  const vaultPubkey = ctx.web3.Keypair.fromSeed(deriveSeed(\`vault:\${key}\`)).publicKey;
+  ctx.svm.setAccount(vaultPubkey, {
+    lamports: Number(INITIAL_LAMPORTS),
+    data: encodeVaultData(ctx.authorityKeypair.publicKey.toBytes(), 0n),
+    owner: ctx.programId,
+    executable: false,
+    rentEpoch: 0,
+  });
+  ctx.vaults.set(key, vaultPubkey);
+  return vaultPubkey;
+}
+
+function readVaultState(ctx: LiveContext, vaultPubkey: PublicKeyLike): VaultState {
+  return decodeVaultState(ctx.svm.getAccount(vaultPubkey), DEFAULT_AUTHORITY);
+}
+
+function resolveSigner(ctx: LiveContext, rawBy: unknown): KeypairLike {
+  if (rawBy === DEFAULT_AUTHORITY) return ctx.authorityKeypair;
+  const label = typeof rawBy === "string" && rawBy.length > 0 ? rawBy : "anonymous";
+  const kp = ctx.web3.Keypair.fromSeed(deriveSeed(\`signer:\${label}\`));
+  ctx.svm.airdrop(kp.publicKey, INITIAL_LAMPORTS);
+  return kp;
 }
 
 function parseAmount(raw: unknown): bigint | undefined {
@@ -138,43 +232,44 @@ function parseAmount(raw: unknown): bigint | undefined {
 
 async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undefined> {
   if (cmd.op === "close" || cmd.close === true) return undefined;
-  await initDriverMode();
   if (Object.keys(cmd).length === 0 || cmd.reset === true || cmd.op === "init" || cmd.op === "reset") {
-    entities.clear();
+    liveContext = await createLiveContext();
     const first = cmd.keys?.[0] ?? "default";
-    return { state: entity(first) };
+    const vaultPubkey = ensureVaultAccount(liveContext, first);
+    return { state: readVaultState(liveContext, vaultPubkey) };
   }
+  const ctx = await ensureContext();
   const key = typeof cmd.key === "string" ? cmd.key : "default";
-  const current = entity(key);
-  if ("raw" in cmd) {
-    return { state: current, outcome: "refused" };
+  const vaultPubkey = ensureVaultAccount(ctx, key);
+  if ("raw" in cmd || !("event" in cmd) || !cmd.event || typeof cmd.event !== "object") {
+    return { state: readVaultState(ctx, vaultPubkey), outcome: "refused" };
   }
-  if ("event" in cmd && cmd.event && typeof cmd.event === "object") {
-    if (cmd.event.duplicateMutable) {
-      return { state: current, outcome: "refused" };
-    }
-    const amount = parseAmount(cmd.event.amount);
-    const bal = BigInt(current.balance);
-    if (cmd.event.type === "deposit" && amount !== undefined && amount > 0n && bal + amount <= MAX_U64) {
-      const next: VaultState = { ...current, balance: (bal + amount).toString() };
-      entities.set(key, next);
-      return { state: next, outcome: "accepted" };
-    }
-    if (
-      cmd.event.type === "withdraw"
-      && typeof cmd.by === "string"
-      && cmd.by === current.authority
-      && amount !== undefined
-      && amount > 0n
-      && amount <= bal
-    ) {
-      const next: VaultState = { ...current, balance: (bal - amount).toString() };
-      entities.set(key, next);
-      return { state: next, outcome: "accepted" };
-    }
-    return { state: current, outcome: "refused" };
+  const amount = parseAmount(cmd.event.amount);
+  const opcode = cmd.event.type === "deposit" ? 0 : cmd.event.type === "withdraw" ? 1 : undefined;
+  if (opcode === undefined || amount === undefined) {
+    return { state: readVaultState(ctx, vaultPubkey), outcome: "refused" };
   }
-  return { state: current, outcome: "refused" };
+  const signer = resolveSigner(ctx, cmd.by);
+  const accounts = [
+    { pubkey: signer.publicKey, isSigner: true, isWritable: false },
+    { pubkey: vaultPubkey, isSigner: false, isWritable: true },
+  ];
+  if (cmd.event.duplicateMutable) {
+    accounts.push({ pubkey: vaultPubkey, isSigner: false, isWritable: true });
+  }
+  const ix = new ctx.web3.TransactionInstruction({
+    programId: ctx.programId,
+    keys: accounts,
+    data: encodeInstructionData(opcode, amount),
+  });
+  const tx = new ctx.web3.Transaction();
+  tx.recentBlockhash = ctx.svm.latestBlockhash();
+  tx.feePayer = signer.publicKey;
+  tx.add(ix);
+  tx.sign(signer);
+  const result = ctx.svm.sendTransaction(tx);
+  const outcome = isFailedTx(result) ? "refused" : "accepted";
+  return { state: readVaultState(ctx, vaultPubkey), outcome };
 }
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -259,7 +354,7 @@ ${genCrateName} = { path = "gen" }
     [`${programDir}/src/lib.rs`]: `#![forbid(unsafe_code)]
 // spec/vault/index.md, "Story: Deposit and withdraw lamports"
 
-use ${genCrateName}::vault_spec::{SpecError, SpecProgram, SpecState, initial};
+use ${genCrateName}::vault_spec::{Event, SpecError, SpecProgram, SpecState, initial};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vault {
@@ -272,7 +367,7 @@ impl Default for Vault {
         let init = initial();
         Self {
             authority: init.authority,
-            balance: u64::try_from(init.balance).unwrap_or(0),
+            balance: init.balance,
         }
     }
 }
@@ -297,30 +392,31 @@ impl SpecProgram for Vault {
     fn state(&self) -> SpecState {
         SpecState {
             authority: self.authority.clone(),
-            balance: self.balance.into(),
+            balance: self.balance,
         }
     }
 
-    fn deposit(&mut self, amount: i64, _by: String) -> Result<SpecState, Self::Error> {
-        let amt = u64::try_from(amount).map_err(|_| SpecError::CanDeposit)?;
-        let next = checked_deposit(self.balance, amt).ok_or(SpecError::CanDeposit)?;
-        self.balance = next;
-        Ok(self.state())
-    }
-
-    fn withdraw(&mut self, amount: i64, by: String) -> Result<SpecState, Self::Error> {
-        if by != self.authority {
-            return Err(SpecError::CanWithdraw);
+    fn apply(&mut self, event: &Event, by: &String) -> Result<(), Self::Error> {
+        match *event {
+            Event::Deposit { amount } => {
+                let next = checked_deposit(self.balance, amount).ok_or(SpecError::CanDeposit)?;
+                self.balance = next;
+                Ok(())
+            }
+            Event::Withdraw { amount } => {
+                if by.as_str() != self.authority.as_str() {
+                    return Err(SpecError::CanWithdraw);
+                }
+                let next = checked_withdraw(self.balance, amount).ok_or(SpecError::CanWithdraw)?;
+                self.balance = next;
+                Ok(())
+            }
         }
-        let amt = u64::try_from(amount).map_err(|_| SpecError::CanWithdraw)?;
-        let next = checked_withdraw(self.balance, amt).ok_or(SpecError::CanWithdraw)?;
-        self.balance = next;
-        Ok(self.state())
     }
 }
 `,
     [`${programDir}/tests/mollusk.rs`]: `// spec/vault/index.md, "Story: Deposit and withdraw lamports"
-use ${genCrateName}::vault_spec::{ReferenceSpecProgram, SpecProgram};
+use ${genCrateName}::vault_spec::{Event, ReferenceSpecProgram, SpecError, SpecProgram};
 use ${programName}::{Vault, checked_deposit, checked_withdraw};
 
 #[test]
@@ -335,16 +431,23 @@ fn vault_agrees_with_generated_spec_program() {
     let mut vault = Vault::default();
     let mut reference = ReferenceSpecProgram::new();
     let authority = vault.authority.clone();
+    let other = String::from("Other111111111111111111111111111111111111");
 
-    let v_after = vault.deposit(5, authority.clone());
-    let r_after = reference.deposit(5, authority.clone());
-    assert_eq!(v_after, r_after);
-    assert!(vault.check_invariants());
+    let deposit = Event::Deposit { amount: 5 };
+    let before_deposit = vault.state();
+    assert_eq!(vault.apply(&deposit, &authority), reference.apply(&deposit, &authority));
+    assert_eq!(vault.state(), reference.state());
+    assert!(vault.check_transition(&before_deposit));
 
-    let v_withdraw = vault.withdraw(2, authority.clone());
-    let r_withdraw = reference.withdraw(2, authority);
-    assert_eq!(v_withdraw, r_withdraw);
-    assert!(vault.check_invariants());
+    let unauthorized = Event::Withdraw { amount: 2 };
+    assert_eq!(vault.apply(&unauthorized, &other), Err(SpecError::CanWithdraw));
+    assert_eq!(reference.apply(&unauthorized, &other), Err(SpecError::CanWithdraw));
+
+    let withdraw = Event::Withdraw { amount: 2 };
+    let before_withdraw = vault.state();
+    assert_eq!(vault.apply(&withdraw, &authority), reference.apply(&withdraw, &authority));
+    assert_eq!(vault.state(), reference.state());
+    assert!(vault.check_transition(&before_withdraw));
 }
 `,
     [`${programDir}/test/drivers/vault.driver.ts`]: buildLiteSvmDriverTs(programName),
@@ -370,27 +473,9 @@ export function scaffoldSolana(plan: ScaffoldPlan): void {
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "Anchor.toml": `[toolchain]\nanchor_version = "0.31.0"\n\n[programs.localnet]\n${programName} = "11111111111111111111111111111111"\n`,
-    "Cargo.toml": `[workspace]
-members = ["${programDir}/gen", "${programDir}"]
-resolver = "2"
-
-[workspace.lints.rust]
-unsafe_code = "forbid"
-
-[workspace.lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
-todo = "deny"
-unimplemented = "deny"
-dbg_macro = "deny"
-
-[profile.dev]
-debug = "line-tables-only"
-
-[profile.dev.package."*"]
-debug = 0
-`,
+    "rust-toolchain.toml": RUST_TOOLCHAIN_TOML,
+    "deny.toml": RUST_DENY_TOML,
+    "Cargo.toml": `${buildRustWorkspaceCargoHeader([`${programDir}/gen`, programDir], "2")}\n`,
     "vibestack.json": json({
       defaults: { lang: "solana", runtime: plan.runtime },
       spec: {

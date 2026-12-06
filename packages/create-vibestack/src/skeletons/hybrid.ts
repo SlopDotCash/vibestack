@@ -7,6 +7,8 @@ import {
   buildPythonPyproject,
 } from "./python.ts";
 import {
+  RUST_DENY_TOML,
+  RUST_TOOLCHAIN_TOML,
   buildRustCounterCargoToml,
   buildRustCounterDriverRs,
   buildRustCounterLibRs,
@@ -43,12 +45,17 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
         lang: "python" as const,
         targets: ["python" as const, "ts" as const],
         faces: { hypothesis: true },
-        drivers: { counter: "uv run python tests/drivers/counter.py" },
+        drivers: {
+          counter: {
+            command: "uv run python tests/drivers/counter.py",
+            probeRaw: true,
+          },
+        },
       };
 
   const backendIgnore = backend === "rust"
     ? "target/\n"
-    : ".venv/\n__pycache__/\n.pytest_cache/\n.ruff_cache/\n";
+    : ".venv/\n__pycache__/\n*.pyc\n*.egg-info/\n.pytest_cache/\n.ruff_cache/\n.mypy_cache/\n.ty_cache/\n.hypothesis/\n.coverage\nbuild/\n";
 
   const files: Record<string, string> = {
     ".gitignore": `${DEFAULT_GITIGNORE}${backendIgnore}`,
@@ -124,6 +131,8 @@ createRoot(container).render(
 
   if (backend === "rust") {
     const genCrateName = "apps_api_gen";
+    files["rust-toolchain.toml"] = RUST_TOOLCHAIN_TOML;
+    files["apps/api/deny.toml"] = RUST_DENY_TOML;
     files["apps/api/Cargo.toml"] = buildRustCounterCargoToml({
       packageName: apiPkg,
       genCrateName,
@@ -132,7 +141,7 @@ createRoot(container).render(
     files["apps/api/src/bin/driver.rs"] = buildRustCounterDriverRs(apiPkg, genCrateName);
     files["apps/api/tests/counter.rs"] = buildRustCounterTestRs(apiPkg);
   } else {
-    files["apps/api/pyproject.toml"] = buildPythonPyproject(`${plan.projectName}-api`);
+    files["apps/api/pyproject.toml"] = buildPythonPyproject(`${plan.projectName}-api`, apiPkg);
     files[`apps/api/src/${apiPkg}/__init__.py`] = buildPythonCounterInit();
     files[`apps/api/src/${apiPkg}/service.py`] = buildPythonCounterService();
     files["apps/api/tests/test_counter.py"] = buildPythonCounterTest(apiPkg);

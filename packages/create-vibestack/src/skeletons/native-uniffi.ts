@@ -1,8 +1,32 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ScaffoldPlan } from "../plan.ts";
-import { buildRustCounterDriverRs, buildRustCounterTestRs } from "./rust.ts";
+import {
+  RUST_DENY_TOML,
+  RUST_TOOLCHAIN_TOML,
+  buildRustCounterDriverRs,
+  buildRustCounterTestRs,
+  buildRustWorkspaceCargoHeader,
+} from "./rust.ts";
 import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, toPascal, writeFiles } from "./shared.ts";
+
+const GRADLEW_SH = `#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+WRAPPER_JAR="$SCRIPT_DIR/gradle/wrapper/gradle-wrapper.jar"
+
+if [ -f "$WRAPPER_JAR" ]; then
+  exec java -classpath "$WRAPPER_JAR" org.gradle.wrapper.GradleWrapperMain "$@"
+fi
+
+if command -v gradle >/dev/null 2>&1; then
+  exec gradle "$@"
+fi
+
+echo "Gradle wrapper JAR is not generated yet and 'gradle' is not on PATH. Install Gradle or run 'gradle wrapper' in android/." >&2
+exit 1
+`;
 
 function buildPackageNativeSh(coreName: string, appPascal: string): string {
   return `#!/usr/bin/env bash
@@ -36,7 +60,7 @@ package_ios() {
   run_cmd cargo build --release --target aarch64-apple-ios -p "${coreName}" --features uniffi
   run_cmd cargo build --release --target aarch64-apple-ios-sim -p "${coreName}" --features uniffi
   run_cmd mkdir -p ios/Generated dist
-  run_cmd cargo run -p "${coreName}" --bin uniffi-bindgen -- generate \\
+  run_cmd cargo run -p "${coreName}" --features uniffi --bin uniffi-bindgen -- generate \\
     --library "target/aarch64-apple-ios/release/lib${coreName}.a" \\
     --language swift \\
     --out-dir ios/Generated
@@ -50,7 +74,7 @@ package_ios() {
 package_android() {
   run_cmd mkdir -p android/app/src/main/jniLibs android/app/src/main/java/generated
   run_cmd cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release -p "${coreName}" --features uniffi
-  run_cmd cargo run -p "${coreName}" --bin uniffi-bindgen -- generate \\
+  run_cmd cargo run -p "${coreName}" --features uniffi --bin uniffi-bindgen -- generate \\
     --library "android/app/src/main/jniLibs/arm64-v8a/lib${coreName}.so" \\
     --language kotlin \\
     --out-dir android/app/src/main/java/generated
@@ -70,7 +94,7 @@ fi
 `;
 }
 
-function buildUniffiReleaseWorkflow(): string {
+function buildUniffiReleaseWorkflow(coreName: string): string {
   return `name: Release Native Artifacts
 on:
   push:
@@ -85,7 +109,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
-      - run: cargo test --workspace
+      - run: cargo test --workspace && cargo check -p ${coreName} --features uniffi
       - run: bash scripts/package-native.sh --ios
 
   android-aar:
@@ -95,7 +119,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
-      - run: cargo test --workspace
+      - run: cargo test --workspace && cargo check -p ${coreName} --features uniffi
       - run: bash scripts/package-native.sh --android
 `;
 }
@@ -114,28 +138,10 @@ export function scaffoldNativeUniffi(plan: ScaffoldPlan): void {
       rust: { targetDirs: ["target"] },
       extraSpecCachePaths: ["crates/*/.spec-cache"],
     }),
-    "Cargo.toml": `[workspace]
-members = ["crates/core/gen", "crates/core"]
-resolver = "3"
-
-[workspace.lints.rust]
-unsafe_code = "forbid"
-
-[workspace.lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
-todo = "deny"
-unimplemented = "deny"
-dbg_macro = "deny"
-
-[profile.dev]
-debug = "line-tables-only"
-
-[profile.dev.package."*"]
-debug = 0
-`,
-    "uniffi.toml": `[bindings.swift]
+    "rust-toolchain.toml": RUST_TOOLCHAIN_TOML,
+    "deny.toml": RUST_DENY_TOML,
+    "Cargo.toml": `${buildRustWorkspaceCargoHeader(["crates/core/gen", "crates/core"])}\n`,
+    "crates/core/uniffi.toml": `[bindings.swift]
 module_name = "${appPascal}Core"
 
 [bindings.kotlin]
@@ -175,6 +181,7 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
+name = "${coreName}"
 crate-type = ["cdylib", "staticlib", "lib"]
 
 [lints]
@@ -182,7 +189,7 @@ workspace = true
 
 [features]
 default = []
-uniffi = ["crates_core_gen/uniffi"]
+uniffi = ["${genCrateName}/uniffi"]
 
 [dependencies]
 ${genCrateName} = { path = "gen" }
@@ -292,11 +299,23 @@ final class CounterTests: XCTestCase {
     }
 }
 `,
-    "android/settings.gradle.kts": `rootProject.name = "${plan.projectName}"
+    "android/gradlew": GRADLEW_SH,
+    "android/settings.gradle.kts": `pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "${plan.projectName}"
 include(":app")
 `,
     "android/app/build.gradle.kts": `plugins {
     id("org.jetbrains.kotlin.jvm") version "2.1.0"
+}
+
+repositories {
+    mavenCentral()
 }
 
 dependencies {
@@ -334,8 +353,9 @@ class CounterTest {
 }
 `,
     "scripts/package-native.sh": buildPackageNativeSh(coreName, appPascal),
-    ".github/workflows/release.yml": buildUniffiReleaseWorkflow(),
+    ".github/workflows/release.yml": buildUniffiReleaseWorkflow(coreName),
     "README.md": `# ${plan.projectName}\n\nRust core + UniFFI native iOS (SwiftUI) and Android (Jetpack Compose) Vibestack workspace.\n`,
   });
   fs.chmodSync(path.join(plan.targetDir, "scripts/package-native.sh"), 0o755);
+  fs.chmodSync(path.join(plan.targetDir, "android/gradlew"), 0o755);
 }
