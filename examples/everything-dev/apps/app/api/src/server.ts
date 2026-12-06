@@ -9,7 +9,7 @@ import { ORPCError } from "@orpc/server";
 import type { State } from "../gen/counter.effect.ts";
 import { AuthorizationError, type PluginAuthContext } from "./auth.ts";
 import { CounterRefusalError, createCounterService, StorageCorruptionError } from "./service.ts";
-import { createPgliteStateStore, type PluginStateStore } from "./storage.ts";
+import { createPgliteStateStore, type PgliteStateStore, type PluginStateStore } from "./storage.ts";
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -138,8 +138,14 @@ function isAllowedAppDirRequest(req: IncomingMessage): boolean {
 }
 
 export async function startCounterServer(options: CounterServerOptions = {}): Promise<RunningCounterServer> {
-  const store = options.store ?? createPgliteStateStore();
-  const ownedStore = options.store ? undefined : store;
+  let ownedStore: PgliteStateStore | undefined;
+  let store: PluginStateStore;
+  if (options.store) {
+    store = options.store;
+  } else {
+    ownedStore = createPgliteStateStore();
+    store = ownedStore;
+  }
   const service = createCounterService({
     store,
     webhook: options.webhookBaseUrl ? { baseUrl: options.webhookBaseUrl } : undefined,
