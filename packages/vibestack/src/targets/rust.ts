@@ -3,9 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { entry, recall, store } from "../cache.ts";
 import { cacheDirectory } from "../config.ts";
-import { emitRustOwner } from "../gen/rust.ts";
+import { emitRustOwner, isGenInWorkspace, isWorkspaceManifest, parseWorkspaceMemberDirs } from "../gen/rust.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
-import { writeWhole } from "../run.ts";
+import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { digest, readRawCargoPackageName } from "../util.ts";
 import {
@@ -68,53 +68,7 @@ function findRustBin(name: string): string | undefined {
   return findBinaryIn(name, cargoExtraDirs());
 }
 
-export function isWorkspaceManifest(manifestPath: string): boolean {
-  try {
-    return /^\s*\[workspace\]/m.test(fs.readFileSync(manifestPath, "utf8"));
-  } catch {
-    return false;
-  }
-}
-
-function parseWorkspaceMemberDirs(ownerDir: string, manifestPath: string): string[] {
-  let text: string;
-  try {
-    text = fs.readFileSync(manifestPath, "utf8");
-  } catch {
-    return [];
-  }
-  const wsSection = /\[workspace\]([\s\S]*?)(?:\n\[|$)/.exec(text);
-  if (!wsSection) return [];
-  const membersMatch = /\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(wsSection[1]!);
-  if (!membersMatch) return [];
-  const rawEntries = [...membersMatch[1]!.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!);
-  const dirs: string[] = [];
-  for (const entryPattern of rawEntries) {
-    if (!entryPattern.includes("*")) {
-      const abs = path.resolve(ownerDir, entryPattern);
-      if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
-      continue;
-    }
-    const base = entryPattern.replace(/\/\*.*$/, "");
-    const baseDir = path.resolve(ownerDir, base);
-    if (!fs.existsSync(baseDir)) continue;
-    try {
-      for (const item of fs.readdirSync(baseDir, { withFileTypes: true })) {
-        if (!item.isDirectory()) continue;
-        const abs = path.join(baseDir, item.name);
-        if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
-      }
-    } catch {
-      continue;
-    }
-  }
-  return [...new Set(dirs)].sort();
-}
-
-function isGenInWorkspace(ownerDir: string, ownerManifest: string): boolean {
-  const genDir = path.resolve(ownerDir, "gen");
-  return parseWorkspaceMemberDirs(ownerDir, ownerManifest).some((d) => path.resolve(d) === genDir);
-}
+export { isWorkspaceManifest };
 
 export function resolveUserCargoFmtArgs(ownerDir: string, ownerManifest: string): string[] | undefined {
   if (!isWorkspaceManifest(ownerManifest)) {
@@ -219,13 +173,17 @@ function toolVersion(cmd: string, args: string[], cwd: string): Promise<string |
 
 async function fingerprintRust(ownerDir: string): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
-  const [rustcVer, cargoVer, clippyVer, nextestVer, kaniVer, verusVer] = await Promise.all([
+  const auditBin = findRustBin("cargo-audit");
+  const denyBin = findRustBin("cargo-deny");
+  const [rustcVer, cargoVer, clippyVer, nextestVer, kaniVer, verusVer, auditVer, denyVer] = await Promise.all([
     toolVersion("rustc", ["--version"], cwd),
     toolVersion("cargo", ["--version"], cwd),
     toolVersion("cargo", ["clippy", "--version"], cwd),
     findRustBin("cargo-nextest") ? toolVersion("cargo", ["nextest", "--version"], cwd) : Promise.resolve(undefined),
     findRustBin("cargo-kani") ? toolVersion("cargo", ["kani", "--version"], cwd) : Promise.resolve(undefined),
     findRustBin("verus") ? toolVersion("verus", ["--version"], cwd) : Promise.resolve(undefined),
+    auditBin ? probeToolVersion(auditBin, ["audit", "--version"], cwd) : Promise.resolve(undefined),
+    denyBin ? probeToolVersion(denyBin, ["deny", "--version"], cwd) : Promise.resolve(undefined),
   ]);
   const extra: Record<string, string> = {};
   if (cargoVer) extra.cargo = cargoVer;
@@ -233,6 +191,8 @@ async function fingerprintRust(ownerDir: string): Promise<TargetFingerprint> {
   if (nextestVer) extra.nextest = nextestVer;
   if (kaniVer) extra.kani = kaniVer;
   if (verusVer) extra.verus = verusVer;
+  if (auditVer) extra.audit = auditVer;
+  if (denyVer) extra.deny = denyVer;
   return {
     id: "rust",
     version: rustcVer ?? "unknown",
@@ -515,19 +475,67 @@ export async function runKaniOrVerusVerify(opts: {
   });
 }
 
+const RUST_ADVISORY_RE = /RUSTSEC-\d+-\d+|vulnerabilit(?:y|ies)\s+found|advisories\s+FAILED|\bCrate:\s|\bTitle:\s|\bunsound\b|\byanked\b/i;
+const RUST_AUDIT_OFFLINE_RE = /couldn't fetch|failed to fetch|could not resolve|unable to connect|network|advisory[- ]db|git error|no advisory|couldn't open|failed to load advisory|offline/i;
+
+function isRustAuditOfflineSkip(output: string): boolean {
+  return !RUST_ADVISORY_RE.test(output) && RUST_AUDIT_OFFLINE_RE.test(output);
+}
+
+async function runRustAdvisoryTool(
+  bin: string,
+  args: string[],
+  ownerDir: string,
+  summary: string,
+  signal?: AbortSignal,
+): Promise<StageOutcome | undefined> {
+  const r = await exec(bin, args, ownerDir, process.env, undefined, signal);
+  const out = `${r.stdout}\n${r.stderr}${r.stopped ? `\n${r.stopped}` : ""}`.trim();
+  if ((r.status !== 0 || r.stopped) && !isRustAuditOfflineSkip(out)) {
+    return { ok: false, summary, detail: out, cacheable: false };
+  }
+  return undefined;
+}
+
+async function runRustAuditCheck(ownerDir: string, signal?: AbortSignal): Promise<StageOutcome | undefined> {
+  const auditBin = findRustBin("cargo-audit");
+  if (auditBin) {
+    const cargoHome = process.env.CARGO_HOME || path.join(os.homedir(), ".cargo");
+    const hasLocalDb = fs.existsSync(path.join(cargoHome, "advisory-db"));
+    const args = ["audit", ...(hasLocalDb || process.env.VIBESTACK_OFFLINE ? ["--no-fetch"] : [])];
+    const failure = await runRustAdvisoryTool(auditBin, args, ownerDir, "Rust crate failed cargo audit", signal);
+    if (failure) return failure;
+  }
+
+  const denyBin = findRustBin("cargo-deny");
+  if (denyBin && (!auditBin || fs.existsSync(path.join(ownerDir, "deny.toml")))) {
+    const args = ["deny", "check", "advisories", ...(process.env.VIBESTACK_OFFLINE ? ["--offline"] : [])];
+    const failure = await runRustAdvisoryTool(denyBin, args, ownerDir, "Rust crate failed cargo deny check advisories", signal);
+    if (failure) return failure;
+  }
+
+  return undefined;
+}
+
 async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome | undefined> {
   const { ownerManifest, genManifest, hasOwner, hasGen } = resolveRustManifests(req.ownerDir);
   if (!hasOwner && !hasGen) return undefined;
 
+  const frozen = Boolean((req as { readonly frozen?: boolean }).frozen);
   const skipFormat = isFormatSkipped(req.owner.stages);
+  const skipAudit = (req.owner.stages as { readonly audit?: string }).audit === "skip";
+  const hasCargoLock = hasOwner && fs.existsSync(path.join(req.ownerDir, "Cargo.lock"));
+  const useLocked = frozen && hasCargoLock;
   const fp = await fingerprintRust(req.ownerDir);
   const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
   const kept = inputs
     ? await entry(req.root, "types", req.dirPrefix, {
-      format: "rust-types-v3",
+      format: "rust-types-v4",
       fp: JSON.stringify(fp),
       inputs,
       skipFormat: String(skipFormat),
+      skipAudit: String(skipAudit),
+      frozen: String(frozen),
     })
     : undefined;
   if (kept && recall<boolean>(req.memory, kept)) {
@@ -539,16 +547,19 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
     };
   }
 
-  const targetFlags = hasOwner
-    ? (isWorkspaceManifest(ownerManifest) ? ["--workspace"] : ["--manifest-path", ownerManifest])
-    : ["--manifest-path", genManifest];
+  const targetFlags = [
+    ...(hasOwner
+      ? (isWorkspaceManifest(ownerManifest) ? ["--workspace"] : ["--manifest-path", ownerManifest])
+      : ["--manifest-path", genManifest]),
+    ...(useLocked ? ["--locked"] : []),
+  ];
 
   const fmtArgs = !skipFormat && hasOwner && findRustBin("rustfmt")
     ? resolveUserCargoFmtArgs(req.ownerDir, ownerManifest)
     : undefined;
   const clippyConfDir = ensureClippyConfDir(req.root, req.ownerDir);
 
-  const [policyFailure, fmtRes, clippyFailure] = await Promise.all([
+  const [policyFailure, fmtRes, clippyFailure, auditFailure] = await Promise.all([
     policyLintStageFailure(req.ownerDir, "rust"),
     fmtArgs ? runCargoCommand(fmtArgs, req.ownerDir, undefined, req.memory.actionSignal) : Promise.resolve(undefined),
     runStrictCargoClippy({
@@ -559,6 +570,7 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
       testSubject: "Rust tests",
       signal: req.memory.actionSignal,
     }),
+    !skipAudit && hasCargoLock ? runRustAuditCheck(req.ownerDir, req.memory.actionSignal) : Promise.resolve(undefined),
   ]);
 
   if (policyFailure) return policyFailure;
@@ -571,6 +583,7 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
     };
   }
   if (clippyFailure) return clippyFailure;
+  if (auditFailure) return auditFailure;
 
   if (kept) store(req.memory, kept, true);
   return {
@@ -591,15 +604,20 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   const hasGenProps = hasGen && wantsProptest && fs.existsSync(path.join(req.ownerDir, "gen", "tests", "properties.rs"));
   if (!hasOwner && !hasGenProps) return undefined;
 
+  const frozen = Boolean((req as { readonly frozen?: boolean }).frozen);
+  const hasCargoLock = hasOwner && fs.existsSync(path.join(req.ownerDir, "Cargo.lock"));
+  const useLocked = frozen && hasCargoLock;
+
   const fp = await fingerprintRust(req.ownerDir);
   const inputs = rustInputFingerprint(req.ownerDir, "tests", req.mode);
   const kept = !req.fresh && inputs
     ? await entry(req.root, "tests", req.dirPrefix, {
-      format: "rust-tests-v3",
+      format: "rust-tests-v4",
       fp: JSON.stringify(fp),
       inputs,
       mode: req.mode,
       proptest: String(wantsProptest),
+      frozen: String(frozen),
     })
     : undefined;
   if (kept && recall<boolean>(req.memory, kept)) {
@@ -613,6 +631,7 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
 
   if (hasOwner) {
     const args = isWorkspace ? [...subcmd, "--workspace"] : [...subcmd, "--manifest-path", ownerManifest];
+    if (useLocked) args.push("--locked");
     if (!isNextest && !workspaceHasDoctests(req.ownerDir)) {
       args.push("--all-targets");
     }
@@ -623,8 +642,9 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   }
 
   if (hasGenProps && !genIncludedInWorkspace) {
+    const genLocked = frozen && fs.existsSync(path.join(req.ownerDir, "gen", "Cargo.lock"));
     const propRes = await runCargoCommand(
-      [...subcmd, "--manifest-path", genManifest, "--test", "properties"],
+      [...subcmd, "--manifest-path", genManifest, ...(genLocked ? ["--locked"] : []), "--test", "properties"],
       req.ownerDir,
       undefined,
       req.memory.actionSignal,

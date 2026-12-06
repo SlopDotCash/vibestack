@@ -291,6 +291,16 @@ function toolSignature(tool: ResolvedPyTool | undefined): string {
   return tool ? `${tool.exe}\0${tool.prefix.join(" ")}` : "";
 }
 
+function resolvePipAuditBin(ownerDir: string, root?: string): string | undefined {
+  const ownerVenv = executableInVenv(ownerDir, "pip-audit");
+  if (ownerVenv) return ownerVenv;
+  if (root && path.resolve(root) !== path.resolve(ownerDir)) {
+    const rootVenv = executableInVenv(root, "pip-audit");
+    if (rootVenv) return rootVenv;
+  }
+  return onPath("pip-audit");
+}
+
 async function fingerprintPython(ownerDir: string, root?: string): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
   const pyBin = resolvePythonExecutable(ownerDir, root);
@@ -301,6 +311,7 @@ async function fingerprintPython(ownerDir: string, root?: string): Promise<Targe
   const ruffTool = resolvePythonTool("ruff", ownerDir, root);
   const semgrepBin = onPath("semgrep");
   const crosshairTool = resolvePythonTool("crosshair", ownerDir, root);
+  const pipAuditBin = resolvePipAuditBin(ownerDir, root);
   const cacheKey = [
     ownerDir,
     root ?? "",
@@ -312,11 +323,12 @@ async function fingerprintPython(ownerDir: string, root?: string): Promise<Targe
     toolSignature(ruffTool),
     semgrepBin ?? "",
     toolSignature(crosshairTool),
+    pipAuditBin ?? "",
   ].join("\x01");
   const cached = fingerprintCache.get(cacheKey);
   if (cached) return cached;
   const pending = (async (): Promise<TargetFingerprint> => {
-    const [pyVer, uvVer, pyrightVer, basedpyrightVer, tyVer, ruffVer, semgrepVer, crosshairVer] = await Promise.all([
+    const [pyVer, uvVer, pyrightVer, basedpyrightVer, tyVer, ruffVer, semgrepVer, crosshairVer, pipAuditVer] = await Promise.all([
       probeToolVersion(pyBin, ["--version"], cwd),
       probeToolVersion(uvBin, ["--version"], cwd),
       probeResolvedVersion(pyrightTool, cwd, { ownerDir, root, name: "pyright" }),
@@ -325,6 +337,7 @@ async function fingerprintPython(ownerDir: string, root?: string): Promise<Targe
       probeResolvedVersion(ruffTool, cwd, { ownerDir, root, name: "ruff" }),
       probeToolVersion(semgrepBin, ["--version"], cwd),
       probeResolvedVersion(crosshairTool, cwd, { ownerDir, root, name: "crosshair-tool" }),
+      probeToolVersion(pipAuditBin, ["--version"], cwd),
     ]);
     const extra: Record<string, string> = {};
     if (uvVer) extra.uv = uvVer;
@@ -334,6 +347,7 @@ async function fingerprintPython(ownerDir: string, root?: string): Promise<Targe
     if (ruffVer) extra.ruff = ruffVer;
     if (semgrepVer) extra.semgrep = semgrepVer;
     if (crosshairVer) extra.crosshair = crosshairVer;
+    if (pipAuditVer) extra.pipAudit = pipAuditVer;
     return {
       id: "python",
       version: pyVer ?? "unknown",
@@ -539,23 +553,34 @@ async function lookupPythonStageCache(
   };
 }
 
+const PIP_AUDIT_VULN_RE = /Found\s+\d+\s+known\s+vulnerabilit|GHSA-[a-z0-9-]+|CVE-\d{4}-\d+|PYSEC-\d{4}-\d+/i;
+const PIP_AUDIT_OFFLINE_RE = /ConnectionError|MaxRetryError|Failed to establish a new connection|Temporary failure in name resolution|NameResolutionError|offline|unreachable|timed out|could not resolve|ServiceError/i;
+
 async function typecheckPythonOwner(req: TypecheckRequest): Promise<StageOutcome | undefined> {
   const typesMode = req.owner.stages.types;
   if (typesMode === "skip") return undefined;
 
+  const frozen = Boolean((req as { readonly frozen?: boolean }).frozen);
   const skipLint = (req.owner.stages as { readonly lint?: string }).lint === "skip";
   const skipFormat = isFormatSkipped(req.owner.stages);
+  const skipAudit = (req.owner.stages as { readonly audit?: string }).audit === "skip";
 
   const { kept, cached, fp } = await lookupPythonStageCache(
     req.root,
     "types",
     req.dirPrefix,
-    "py-types-v3",
+    "py-types-v4",
     req.ownerDir,
     "normal",
     req.memory,
     false,
-    { typesMode, skipLint: String(skipLint), skipFormat: String(skipFormat) },
+    {
+      typesMode,
+      skipLint: String(skipLint),
+      skipFormat: String(skipFormat),
+      skipAudit: String(skipAudit),
+      frozen: String(frozen),
+    },
   );
   if (cached) return cached;
 
@@ -680,12 +705,37 @@ async function typecheckPythonOwner(req: TypecheckRequest): Promise<StageOutcome
     return { ran: "semgrep", ...(r.ok ? {} : { failure: `[semgrep]\n${r.out}` }) };
   };
 
+  const runUvLockCheck = async (): Promise<{ ran?: string; failure?: string }> => {
+    if (!frozen || !fs.existsSync(path.join(req.ownerDir, "uv.lock"))) return {};
+    const uvBin = onPath("uv");
+    if (!uvBin) {
+      return {
+        ran: "uv-lock",
+        failure: "[uv-lock]\nuv is not installed; cannot verify uv.lock in --frozen mode",
+      };
+    }
+    const r = await runToolStep(uvBin, ["lock", "--check"], req.ownerDir, env, req.memory.actionSignal);
+    return { ran: "uv-lock", ...(r.ok ? {} : { failure: `[uv-lock]\n${r.out}` }) };
+  };
+
+  const runPipAudit = async (): Promise<{ ran?: string; failure?: string }> => {
+    if (skipAudit) return {};
+    const pipAuditBin = resolvePipAuditBin(req.ownerDir, req.root);
+    if (!pipAuditBin) return {};
+    const r = await runToolStep(pipAuditBin, ["--local"], req.ownerDir, env, req.memory.actionSignal);
+    if (r.ok) return { ran: "pip-audit" };
+    if (!PIP_AUDIT_VULN_RE.test(r.out) && PIP_AUDIT_OFFLINE_RE.test(r.out)) return {};
+    return { ran: "pip-audit", failure: `[pip-audit]\n${r.out}` };
+  };
+
   const checks = await Promise.all([
     runPolicyCheck(),
     runTypeChecker(),
     runRuffLint(),
     runRuffFormat(),
     runSemgrep(),
+    runUvLockCheck(),
+    runPipAudit(),
   ]);
 
   const ran: string[] = [];

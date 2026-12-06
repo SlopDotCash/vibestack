@@ -898,4 +898,140 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(tcBp?.summary).toContain("basedpyright");
     expect(fs.readFileSync(bpArgsLog, "utf8")).toBe("");
   });
+
+  it("enforces uv lock --check on frozen and runs optional pip-audit with skip and offline handling", async () => {
+    const ownerDir = makeTempDir("vs-py-sec-audit-");
+    fs.mkdirSync(path.join(ownerDir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(ownerDir, "src", "app.py"), "def ok() -> int:\n    return 1\n", "utf8");
+    fs.writeFileSync(
+      path.join(ownerDir, "pyproject.toml"),
+      '[project]\nname = "audit-demo"\nversion = "0.1.0"\nrequires-python = ">=3.12"\ndependencies = []\n',
+      "utf8",
+    );
+
+    const venvBin = path.join(ownerDir, ".venv", "bin");
+    fs.mkdirSync(venvBin, { recursive: true });
+    fs.writeFileSync(
+      path.join(venvBin, "pyright"),
+      '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyright 1.1.400"; exit 0; fi\nexit 0\n',
+      { mode: 0o755 },
+    );
+    fs.writeFileSync(
+      path.join(venvBin, "ruff"),
+      '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ruff 0.11.0"; exit 0; fi\nexit 0\n',
+      { mode: 0o755 },
+    );
+
+    const owner = defaultPythonOwner();
+    const lockPath = path.join(ownerDir, "uv.lock");
+    const mockUvBinDir = makeTempDir("vs-py-uv-bin-");
+    const origPath = process.env.PATH ?? "";
+    const uvArgsLog = path.join(ownerDir, "uv-args.txt");
+    const fakeUv = path.join(mockUvBinDir, "uv");
+    const fakePipAudit = path.join(venvBin, "pip-audit");
+
+    try {
+      process.env.PATH = `${mockUvBinDir}${path.delimiter}${origPath}`;
+      fs.writeFileSync(lockPath, "version = 1\n", "utf8");
+
+      // 1. frozen: true runs `uv lock --check` and succeeds when lockfile matches
+      fs.writeFileSync(
+        fakeUv,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "uv 0.7.0-mock"; exit 0; fi\nprintf '%s' "$*" > "${uvArgsLog}"\nexit 0\n`,
+        { mode: 0o755 },
+      );
+      const tcFrozenOk = await pythonTarget.typecheck({
+        root: ownerDir,
+        ownerDir,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(ownerDir),
+        frozen: true,
+      } as Parameters<typeof pythonTarget.typecheck>[0]);
+      expect(tcFrozenOk?.ok, tcFrozenOk?.detail).toBe(true);
+      expect(tcFrozenOk?.summary).toContain("uv-lock");
+      expect(fs.readFileSync(uvArgsLog, "utf8")).toBe("lock --check");
+
+      // 2. frozen: true fails when `uv lock --check` reports drift
+      fs.writeFileSync(
+        fakeUv,
+        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "uv 0.7.1-mock"; exit 0; fi\necho "The lockfile at `uv.lock` needs to be updated" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
+      const tcFrozenDrift = await pythonTarget.typecheck({
+        root: ownerDir,
+        ownerDir,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(ownerDir),
+        frozen: true,
+      } as Parameters<typeof pythonTarget.typecheck>[0]);
+      expect(tcFrozenDrift?.ok).toBe(false);
+      expect(tcFrozenDrift?.detail).toContain("[uv-lock]");
+
+      // 3. pip-audit reporting vulnerability fails typecheck
+      fs.writeFileSync(
+        fakePipAudit,
+        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pip-audit 2.9.0-mock"; exit 0; fi\necho "Found 1 known vulnerability in 1 package: CVE-2026-1234" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
+      const tcAuditFail = await pythonTarget.typecheck({
+        root: ownerDir,
+        ownerDir,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(ownerDir),
+      });
+      expect(tcAuditFail?.ok).toBe(false);
+      expect(tcAuditFail?.detail).toContain("[pip-audit]");
+      expect(tcAuditFail?.detail).toContain("CVE-2026-1234");
+
+      // 4. stages.audit = "skip" skips pip-audit
+      const skipAuditOwner: ResolvedOwnerConfig = {
+        ...owner,
+        stages: { ...owner.stages, audit: "skip" } as ResolvedOwnerConfig["stages"],
+      };
+      const tcAuditSkip = await pythonTarget.typecheck({
+        root: ownerDir,
+        ownerDir,
+        dirPrefix: "",
+        owner: skipAuditOwner,
+        memory: makeMemory(ownerDir),
+      });
+      expect(tcAuditSkip?.ok, tcAuditSkip?.detail).toBe(true);
+
+      // 5. pip-audit offline error gracefully skips
+      fs.writeFileSync(
+        fakePipAudit,
+        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pip-audit 2.9.1-mock"; exit 0; fi\necho "ConnectionError: Failed to establish a new connection" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
+      const tcAuditOffline = await pythonTarget.typecheck({
+        root: ownerDir,
+        ownerDir,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(ownerDir),
+      });
+      expect(tcAuditOffline?.ok, tcAuditOffline?.detail).toBe(true);
+
+      // 6. pip-audit clean pass includes pip-audit in summary
+      fs.writeFileSync(
+        fakePipAudit,
+        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pip-audit 2.9.2-mock"; exit 0; fi\necho "No known vulnerabilities found"\nexit 0\n',
+        { mode: 0o755 },
+      );
+      const tcAuditOk = await pythonTarget.typecheck({
+        root: ownerDir,
+        ownerDir,
+        dirPrefix: "",
+        owner,
+        memory: makeMemory(ownerDir),
+      });
+      expect(tcAuditOk?.ok, tcAuditOk?.detail).toBe(true);
+      expect(tcAuditOk?.summary).toContain("pip-audit");
+    } finally {
+      process.env.PATH = origPath;
+    }
+  });
 });

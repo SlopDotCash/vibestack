@@ -343,13 +343,13 @@ export const devCommand = trusted(function devCommand(root: string): ParsedComma
   return script ? { command: "pnpm", args: ["run", script], env: {} } : undefined;
 }, [Error]);
 
-/** Whether the project can be built: it has a `studio.build` command, a `build` script, or a Cargo/Foundry manifest (spec/index.md, "The app is built from published specs, when no job runs"). A trusted call. */
+/** Whether the project can be built: it has a `studio.build` command, a `build` script, or a Cargo/Foundry/Python manifest (spec/index.md, "The app is built from published specs, when no job runs"). A trusted call. */
 export const buildable = trusted((root: string) => buildCommand(root) !== undefined, [Error]);
 
 /**
  * How the project is built (spec/index.md, "The app is built from published specs, when no job runs"): `studio.build`
  * when configured, else at a workspace root every app under `apps/` with a `build` script, else the project's own
- * `build` script, else `cargo build` / `forge build` when those manifests exist. A trusted call.
+ * `build` script, else `cargo build` / `forge build` / `uv build` when those manifests exist. A trusted call.
  */
 export const buildCommand = trusted(function buildCommand(root: string): ParsedCommand | undefined {
   const configured = readStudioConfig(root).build;
@@ -361,6 +361,7 @@ export const buildCommand = trusted(function buildCommand(root: string): ParsedC
   if (packageScripts(root).build) return { command: "pnpm", args: ["run", "build"], env: {} };
   if (fs.existsSync(path.join(root, "Cargo.toml"))) return { command: "cargo", args: ["build"], env: {} };
   if (fs.existsSync(path.join(root, "foundry.toml"))) return { command: "forge", args: ["build"], env: {} };
+  if (fs.existsSync(path.join(root, "pyproject.toml"))) return { command: "uv", args: ["build"], env: {} };
   return undefined;
 }, [Error]);
 

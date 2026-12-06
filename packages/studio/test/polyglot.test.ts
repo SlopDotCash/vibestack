@@ -1,8 +1,9 @@
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { deviceView } from "../src/device.ts";
+import { deviceView, parseAppDirResponse } from "../src/device.ts";
 import { closeSimWorker, locateGenModule, simulateModule } from "../src/graph.ts";
 import { ensurePreview } from "../src/preview.ts";
 import {
@@ -136,6 +137,13 @@ describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the a
     });
     expect(buildCommand(foundryDir)).toEqual({ command: "forge", args: ["build"], env: {} });
     expect(checkCommand(foundryDir)).toBe("vibestack check");
+
+    const pyDir = makeTempDir("studio-python-auto-");
+    writeFiles(pyDir, {
+      "pyproject.toml": '[project]\nname = "mini-llm"\nversion = "0.1.0"\n',
+    });
+    expect(buildCommand(pyDir)).toEqual({ command: "uv", args: ["build"], env: {} });
+    expect(checkCommand(pyDir)).toBe("vibestack check");
   });
 
   it("hides Components and returns mode 'none' preview when no React owner exists or studio.components is false", async () => {
@@ -225,6 +233,65 @@ describe('polyglot Studio deviceView (spec/index.md, "Story: Preview the app")',
     expect(linuxView.commands).toEqual([
       { device: "android", command: "vibestack device --uniffi --android" },
     ]);
+  });
+
+  it("parses both legacy plain-text and JSON /__vibestack/app-dir responses", () => {
+    expect(parseAppDirResponse("/tmp/my-app\n")).toEqual({ root: "/tmp/my-app" });
+    expect(parseAppDirResponse('{"root":"/tmp/vault","name":"vaultbound","lang":"rust"}')).toEqual({
+      root: "/tmp/vault",
+      name: "vaultbound",
+      lang: "rust",
+    });
+    expect(parseAppDirResponse("   ")).toBeUndefined();
+    expect(parseAppDirResponse("{not json")).toBeUndefined();
+    expect(parseAppDirResponse('{"name":"missing-root"}')).toBeUndefined();
+  });
+
+  it("scans configured studio.dev port, parses JSON app-dir, and emits vibestack device commands when !hasCli", async () => {
+    const root = makeTempDir("studio-polyglot-web-");
+    const server = http.createServer((req, res) => {
+      if (req.url === "/__vibestack/app-dir") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ root, name: "mini-llm", lang: "python" }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const addr = server.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+
+    try {
+      writeFiles(root, {
+        "pyproject.toml": '[project]\nname = "mini-llm"\nversion = "0.1.0"\n',
+        "vibestack.json": JSON.stringify({
+          defaults: { lang: "python" },
+          studio: { dev: `PYTHONPATH=.:src uv run --no-sync python -m mini_llm.server --port ${port}` },
+        }),
+      });
+
+      const macView = await deviceView(root, undefined, { platform: "darwin" });
+      expect(macView.local).toBe(`http://localhost:${port}/`);
+      expect(macView.commands).toEqual([
+        { device: "phone", command: "vibestack device" },
+        { device: "ios", command: "vibestack device --ios --host 127.0.0.1" },
+        { device: "android", command: "vibestack device --android --host 127.0.0.1" },
+      ]);
+
+      const linuxView = await deviceView(root, undefined, { platform: "linux" });
+      expect(linuxView.local).toBe(`http://localhost:${port}/`);
+      expect(linuxView.commands).toEqual([
+        { device: "phone", command: "vibestack device" },
+        { device: "android", command: "vibestack device --android --host 127.0.0.1" },
+      ]);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+
+    const emptyRoot = makeTempDir("studio-empty-nocli-");
+    const emptyView = await deviceView(emptyRoot, undefined, { platform: "darwin" });
+    expect(emptyView.commands).toEqual([]);
   });
 });
 

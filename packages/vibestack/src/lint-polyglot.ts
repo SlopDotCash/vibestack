@@ -167,6 +167,39 @@ def type_expr_has_capability(node):
             return True
     return False
 
+def expr_is_capability(node, cap_vars):
+    if node is None:
+        return False
+    if type_expr_has_capability(node):
+        return True
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Name) and sub.id in cap_vars:
+            return True
+    return False
+
+def value_produces_capability(val, cap_vars):
+    if val is None:
+        return False
+    if isinstance(val, ast.Call):
+        fn = call_name(val.func)
+        if fn in PROOF_CALLS or fn in SENDER_CALLS or fn in SENDER_PARSERS or (fn and CAP_TYPE_RE.search(fn)):
+            return True
+        if type_expr_has_capability(val.func):
+            return True
+    if isinstance(val, ast.Name) and val.id in cap_vars:
+        return True
+    return False
+
+def target_mutates_cap_dict(target, cap_vars):
+    if isinstance(target, ast.Subscript):
+        if isinstance(target.value, ast.Attribute) and target.value.attr == "__dict__" and expr_is_capability(target.value.value, cap_vars):
+            return True
+        if isinstance(target.value, ast.Call) and call_name(target.value.func) == "vars" and len(target.value.args) >= 1 and expr_is_capability(target.value.args[0], cap_vars):
+            return True
+    if isinstance(target, ast.Attribute) and target.attr == "__dict__" and expr_is_capability(target.value, cap_vars):
+        return True
+    return False
+
 def check_egress_scope(stmts, rel, issues):
     released = set()
 
@@ -181,9 +214,14 @@ def check_egress_scope(stmts, rel, issues):
         fn = call_name(call.func)
         full = dotted_name(call.func) or ""
         is_sink_violation = (
-            fn in {"print", "str", "repr"}
-            or full in {"json.dumps", "builtins.print", "builtins.str", "builtins.repr"}
+            fn in {"print", "str", "repr", "write_text", "write_bytes"}
+            or full in {
+                "json.dumps", "builtins.print", "builtins.str", "builtins.repr",
+                "sys.stdout.write", "sys.stderr.write",
+                "sys.stdout.writelines", "sys.stderr.writelines",
+            }
             or (fn == "dumps" and ("json" in full or full == "dumps"))
+            or (isinstance(call.func, ast.Attribute) and fn in {"write", "writelines"})
             or (isinstance(call.func, ast.Attribute) and fn in LOG_METHODS and (
                 full.startswith("logging.") or "log" in full.lower()
             ))
@@ -335,7 +373,14 @@ def check_file(owner_dir, rel, own_machines, local_pkgs):
     yaml_aliases = {"yaml"}
     os_aliases = {"os"}
     marshal_aliases = {"marshal"}
+    dataclasses_aliases = {"dataclasses"}
+    dc_replace_names = set()
+    shelve_aliases = {"shelve"}
+    shelve_open_names = set()
+    importlib_aliases = {"importlib"}
+    import_module_names = set()
     cast_names = {"cast"}
+    cap_vars = set()
 
     def check_machine_own_parts(parts, lineno, target_label):
         if not parts:
@@ -390,6 +435,18 @@ def check_file(owner_dir, rel, own_machines, local_pkgs):
                 for alias in node.names:
                     if alias.name == "cast":
                         cast_names.add(alias.asname or alias.name)
+            elif mod == "dataclasses":
+                for alias in node.names:
+                    if alias.name == "replace":
+                        dc_replace_names.add(alias.asname or alias.name)
+            elif mod == "shelve":
+                for alias in node.names:
+                    if alias.name == "open":
+                        shelve_open_names.add(alias.asname or alias.name)
+            elif mod == "importlib":
+                for alias in node.names:
+                    if alias.name == "import_module":
+                        import_module_names.add(alias.asname or alias.name)
             if node.level == 0:
                 if any(p.endswith("_machine") for p in mod_parts):
                     check_machine_own_parts(mod_parts, node.lineno, mod)
@@ -417,6 +474,12 @@ def check_file(owner_dir, rel, own_machines, local_pkgs):
                     marshal_aliases.add(bound)
                 elif alias.name == "ctypes":
                     ctypes_aliases.add(bound)
+                elif alias.name == "dataclasses":
+                    dataclasses_aliases.add(bound)
+                elif alias.name == "shelve":
+                    shelve_aliases.add(bound)
+                elif alias.name == "importlib":
+                    importlib_aliases.add(bound)
                 parts = alias.name.split(".")
                 if any(p.endswith("_machine") for p in parts):
                     check_machine_own_parts(parts, node.lineno, alias.name)
@@ -429,8 +492,52 @@ def check_file(owner_dir, rel, own_machines, local_pkgs):
                             "message": "unittest.mock is forbidden in tests without '# vibestack-allow: python/no-mock -- <reason>'",
                         })
 
+    for _ in range(2):
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                all_args = list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)
+                if node.args.vararg is not None:
+                    all_args.append(node.args.vararg)
+                if node.args.kwarg is not None:
+                    all_args.append(node.args.kwarg)
+                for arg in all_args:
+                    if type_expr_has_capability(arg.annotation):
+                        cap_vars.add(arg.arg)
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                if type_expr_has_capability(node.annotation) or value_produces_capability(node.value, cap_vars):
+                    cap_vars.add(node.target.id)
+            elif isinstance(node, ast.Assign):
+                if value_produces_capability(node.value, cap_vars):
+                    for target in node.targets:
+                        if isinstance(target, ast.Name):
+                            cap_vars.add(target.id)
+
     for node in ast.walk(tree):
-        if isinstance(node, ast.ExceptHandler) and node.type is None:
+        if isinstance(node, ast.Assign):
+            if any(target_mutates_cap_dict(t, cap_vars) for t in node.targets):
+                issues.append({
+                    "rule": "machine/casts",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": "mutating __dict__ on a machine capability or secret value is forbidden outside gen/",
+                })
+        elif isinstance(node, ast.AugAssign):
+            if target_mutates_cap_dict(node.target, cap_vars):
+                issues.append({
+                    "rule": "machine/casts",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": "mutating __dict__ on a machine capability or secret value is forbidden outside gen/",
+                })
+        elif isinstance(node, ast.Delete):
+            if any(target_mutates_cap_dict(t, cap_vars) for t in node.targets):
+                issues.append({
+                    "rule": "machine/casts",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": "mutating __dict__ on a machine capability or secret value is forbidden outside gen/",
+                })
+        elif isinstance(node, ast.ExceptHandler) and node.type is None:
             issues.append({
                 "rule": "python/safety",
                 "file": rel,
@@ -496,6 +603,65 @@ def check_file(owner_dir, rel, own_machines, local_pkgs):
                     "file": rel,
                     "line": node.lineno,
                     "message": f"{full} is forbidden outside gen/",
+                })
+
+            is_dc_replace = (
+                (root_mod in dataclasses_aliases and fn == "replace")
+                or (isinstance(node.func, ast.Name) and node.func.id in dc_replace_names)
+            )
+            if is_dc_replace:
+                bad_kw = any(kw.arg in {"_Secret__value", "_proof", "_witness"} for kw in node.keywords)
+                if (len(node.args) >= 1 and expr_is_capability(node.args[0], cap_vars)) or bad_kw:
+                    issues.append({
+                        "rule": "machine/casts",
+                        "file": rel,
+                        "line": node.lineno,
+                        "message": "dataclasses.replace() on a machine capability or secret value is forbidden outside gen/",
+                    })
+
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "__new__":
+                if expr_is_capability(node.func.value, cap_vars) or (
+                    full == "object.__new__" and len(node.args) >= 1 and expr_is_capability(node.args[0], cap_vars)
+                ):
+                    issues.append({
+                        "rule": "machine/casts",
+                        "file": rel,
+                        "line": node.lineno,
+                        "message": "bypassing capability/secret construction via __new__ is forbidden outside gen/",
+                    })
+
+            if isinstance(node.func, ast.Attribute) and node.func.attr in {"update", "setdefault", "pop", "popitem", "clear"}:
+                recv = node.func.value
+                is_dict_mut = (
+                    (isinstance(recv, ast.Attribute) and recv.attr == "__dict__" and expr_is_capability(recv.value, cap_vars))
+                    or (isinstance(recv, ast.Call) and call_name(recv.func) == "vars" and len(recv.args) >= 1 and expr_is_capability(recv.args[0], cap_vars))
+                )
+                if is_dict_mut:
+                    issues.append({
+                        "rule": "machine/casts",
+                        "file": rel,
+                        "line": node.lineno,
+                        "message": "mutating __dict__ on a machine capability or secret value is forbidden outside gen/",
+                    })
+
+            if (root_mod in shelve_aliases and fn == "open") or (isinstance(node.func, ast.Name) and node.func.id in shelve_open_names):
+                issues.append({
+                    "rule": "python/safety",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": "shelve.open() uses pickle internally and is forbidden",
+                })
+
+            if (
+                full in {"__import__", "builtins.__import__"}
+                or (root_mod in importlib_aliases and fn == "import_module")
+                or (isinstance(node.func, ast.Name) and node.func.id in import_module_names)
+            ):
+                issues.append({
+                    "rule": "python/safety",
+                    "file": rel,
+                    "line": node.lineno,
+                    "message": "dynamic import (__import__/importlib.import_module) is forbidden",
                 })
 
             if fn in {"getattr", "setattr", "delattr"} and len(node.args) >= 2:

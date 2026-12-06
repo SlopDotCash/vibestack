@@ -3513,7 +3513,81 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
   return lines.join("\n");
 }
 
-function emitCargoToml(crateName: string, usesRuint: boolean, uniffi: boolean, emitProptest: boolean): string {
+export function isWorkspaceManifest(manifestPath: string): boolean {
+  try {
+    return /^\s*\[workspace\]/m.test(fs.readFileSync(manifestPath, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+function parseWorkspaceArrayEntries(manifestPath: string, key: "members" | "exclude"): string[] {
+  let text: string;
+  try {
+    text = fs.readFileSync(manifestPath, "utf8");
+  } catch {
+    return [];
+  }
+  const wsHeader = /^\s*\[workspace\][^\n]*/m.exec(text);
+  if (!wsHeader) return [];
+  const rest = text.slice(wsHeader.index + wsHeader[0].length);
+  const nextSection = /\n\s*\[/.exec(rest);
+  const body = nextSection ? rest.slice(0, nextSection.index) : rest;
+  const match = new RegExp(`\\b${key}\\s*=\\s*\\[([\\s\\S]*?)\\]`).exec(body);
+  if (!match) return [];
+  return [...match[1]!.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!);
+}
+
+export function parseWorkspaceMemberDirs(ownerDir: string, manifestPath: string): string[] {
+  const rawEntries = parseWorkspaceArrayEntries(manifestPath, "members");
+  const dirs: string[] = [];
+  for (const entryPattern of rawEntries) {
+    if (!entryPattern.includes("*")) {
+      const abs = path.resolve(ownerDir, entryPattern);
+      if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
+      continue;
+    }
+    const base = entryPattern.replace(/\/\*.*$/, "");
+    const baseDir = path.resolve(ownerDir, base);
+    if (!fs.existsSync(baseDir)) continue;
+    try {
+      for (const item of fs.readdirSync(baseDir, { withFileTypes: true })) {
+        if (!item.isDirectory()) continue;
+        const abs = path.join(baseDir, item.name);
+        if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return [...new Set(dirs)].sort();
+}
+
+export function isGenInWorkspace(ownerDir: string, ownerManifest: string): boolean {
+  if (!isWorkspaceManifest(ownerManifest)) return false;
+  const genDir = path.resolve(ownerDir, "gen");
+  const excludes = parseWorkspaceArrayEntries(ownerManifest, "exclude");
+  if (excludes.some((pat) => !pat.includes("*") && path.resolve(ownerDir, pat) === genDir)) {
+    return false;
+  }
+  const members = parseWorkspaceArrayEntries(ownerManifest, "members");
+  for (const entryPattern of members) {
+    if (!entryPattern.includes("*")) {
+      if (path.resolve(ownerDir, entryPattern) === genDir) return true;
+      continue;
+    }
+    if (entryPattern === "*" || entryPattern === "./*") return true;
+  }
+  return parseWorkspaceMemberDirs(ownerDir, ownerManifest).some((d) => path.resolve(d) === genDir);
+}
+
+function emitCargoToml(
+  crateName: string,
+  usesRuint: boolean,
+  uniffi: boolean,
+  emitProptest: boolean,
+  standaloneWorkspace = false,
+): string {
   const deps = [
     `serde = { version = "1", default-features = false, features = ["derive", "alloc"] }`,
     `serde_json = { version = "1", default-features = false, features = ["alloc"], optional = true }`,
@@ -3553,6 +3627,7 @@ function emitCargoToml(crateName: string, usesRuint: boolean, uniffi: boolean, e
     ``,
     `[dev-dependencies]`,
     ...devDeps,
+    ...(standaloneWorkspace ? [``, `[workspace]`] : []),
     ``,
   ].join("\n");
 }
@@ -4070,7 +4145,9 @@ export function emitRustOwner(ctx: EmitContext): EmitResult {
     }
   }
 
-  files.push({ path: "Cargo.toml", content: emitCargoToml(crateName, usesRuint, uniffi, emitProptest) });
+  const ownerManifest = path.join(ctx.ownerDir, "Cargo.toml");
+  const standaloneWorkspace = isWorkspaceManifest(ownerManifest) && !isGenInWorkspace(ctx.ownerDir, ownerManifest);
+  files.push({ path: "Cargo.toml", content: emitCargoToml(crateName, usesRuint, uniffi, emitProptest, standaloneWorkspace) });
   files.push({
     path: "src/lib.rs",
     content: emitLibRs(modelsToEmit.map((m) => m.name), machineModNames, kindsModNames, hasEmulate, uniffi),
