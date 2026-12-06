@@ -8718,9 +8718,39 @@ await win.close();
       ['"max-lines-per-function": "off", "no-alert": "error"', '"no-alert": "error"', "allow"],
       ['"max-lines-per-function": "off"', '"max-lines-per-function": "off", "no-debugger": "error"', "allow"],
       ["const commented = {", '// "apps/app/src/App.tsx": 9, "no-console": "off"\nconst commented = {', "allow"],
+      ['{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }, { files: ["packages/**"], rules: { ...loose } }', '{ files: ["selftest/**"], rules: { "no-alert": "error" } }, { files: ["packages/**"], rules: { ...loose, "max-lines-per-function": "off" } }', "ask"],
+      ['{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', '{ files: ["apps/**", "packages/**"], rules: {} }, { files: ["apps/**"], rules: { "no-restricted-imports": "error" } }', "ask"],
+      ['{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', '{ files: ["apps/**", "packages/**"], ignores: ["**/*.tsx"], rules: { "no-restricted-imports": "error" } }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ files: ["packages/**"], ignores: ["**/*.tsx"], rules: { ...loose } }', "allow"],
+      ['{ files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }', '{ rules: { "no-restricted-imports": "error" } }', "allow"],
+      ['{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }', '{ files: ["selftest/unit/**"], rules: { "max-lines-per-function": "off" } }, { files: ["selftest/**"], rules: { "no-alert": "error" } }', "allow"],
+      ['["no-explicit-any"]', "[]", "allow"],
+      ['{ "no-restricted-imports": "error" }', '{ "no-restricted-imports": ["error", { patterns: [] }] }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ files: ["apps/**"], rules: { "max-lines-per-function": ["error", { max: 5000 }] } }, { files: ["packages/**"], rules: { ...loose } }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ linterOptions: { reportUnusedDisableDirectives: false } }, { files: ["packages/**"], rules: { ...loose } }', "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ linterOptions: { reportUnusedDisableDirectives: "error" } }, { files: ["packages/**"], rules: { ...loose } }', "allow"],
     ];
     assert.deepEqual(loosening.map(([before, after]) => [before, after, editing(before, after).kind]), loosening,
-      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning by name or through a list it maps, drops a rule held at error, turns rules off for more files or holds fewer to them, lints more without types or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
+      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning by name or through a list it maps, drops a rule held at error, turns a rule off for files or leaves out of it files it did not, or holds fewer to one at error, even by moving it between entries, gives options of its own to a rule vibestackConfig sets with options, reports unused directives below error, lints more without types or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
+    const [{ default: js }, { default: tseslint }, { vibestackConfig }] = await Promise.all([import("@eslint/js"), import("typescript-eslint"), import("../packages/vibestack/src/eslint.ts")]);
+    const preset = new Set([...Object.keys(js.configs.recommended.rules), ...tseslint.configs.recommendedTypeChecked.flatMap((entry) => Object.keys(entry.rules ?? {}))]);
+    const optioned = [...new Set(vibestackConfig({ root: path.join(project, "template"), plugins: { js, tseslint }, design: "packages/design-system" }).flatMap((entry) => Object.entries(entry.rules ?? {}))
+      .filter(([rule, value]) => Array.isArray(value) && value.length > 1 && !preset.has(rule)).map(([rule]) => rule))];
+    assert.deepEqual(optioned.filter((rule) => editing('{ "no-restricted-imports": "error" }', `{ "no-restricted-imports": "error", ${JSON.stringify(rule)}: ["error", {}] }`).kind !== "ask"), [],
+      "giving a rule vibestackConfig sets with options options of its own asks, for every such rule");
+    const shared = (edits: { oldString: string; newString: string }[]) => decide({ tool: "MultiEdit", cwd: linted, filePath: "eslint.config.js", edits }).kind;
+    assert.deepEqual([
+      decide(readCall({ tool_name: "Edit", tool_input: { file_path: "eslint.config.js", old_string: "loose", new_string: "unsafeOff", replace_all: true }, cwd: linted }, linted)).kind,
+      shared([{ oldString: 'files: ["apps/**", "packages/**"], rules: { "no-restricted', newString: 'files: sources, rules: { "no-restricted' }, { oldString: "const commented", newString: 'const sources = ["apps/**", "packages/**"];\nconst commented' }]),
+      shared([{ oldString: 'rules: { "no-restricted-imports": "error" }', newString: "rules: restricted" }, { oldString: "const commented", newString: 'const restricted = { "no-restricted-imports": "error" };\nconst commented' }]),
+      shared([{ oldString: 'files: ["selftest/**"]', newString: "files: [...offTargets]" }, { oldString: "const commented", newString: 'const offTargets = ["selftest/**", "apps/**"];\nconst commented' }]),
+    ], ["allow", "allow", "allow", "ask"], "renaming the list that turns rules off, or moving an entry's files or rules into a const, changes nothing the guard compares; widening an entry's files through one asks");
+    const inline = scratch({ "pnpm-workspace.yaml": "", "package.json": "{}", "eslint.config.js": 'import { vibestackConfig } from "vibestack/eslint";\n\nexport default vibestackConfig({\n  root: import.meta.dirname,\n  plugins: {},\n  extra: [\n    { files: ["scripts/**"], rules: Object.fromEntries(["@typescript-eslint/no-unsafe-call"].map((rule) => [rule, "off"])) },\n  ],\n});\n' });
+    const inlined = (oldString: string, newString: string) => decide({ tool: "Edit", cwd: inline, filePath: "eslint.config.js", edits: [{ oldString, newString }] }).kind;
+    assert.deepEqual([
+      inlined("  extra: [\n", '  extra: [\n    { files: ["apps/**"], rules: { "no-console": "error", eqeqeq: "error" } },\n'), inlined('files: ["scripts/**"]', 'files: ["scripts/build/**"]'), inlined("  plugins: {},", '  design: "packages/design-system",\n  plugins: {},'),
+      inlined('["@typescript-eslint/no-unsafe-call"]', '["@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-return"]'), inlined('files: ["scripts/**"]', 'files: ["**"]'),
+    ], ["allow", "allow", "allow", "ask", "ask"], "a list an entry maps to off in place is the rules it turns off for that entry's files, not every string of the config");
     const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
     assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
     assert.deepEqual([

@@ -1608,23 +1608,92 @@ const OFF_KEY = /(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])(?:off|
 const ERROR_PAIR = /(["'`])([^"'`\s]+)\1\s*:\s*(?:\[\s*)?(?:(["'`])error\3|2(?![\w.]))/g;
 const ERROR_KEY = /(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])error\2/g;
 
-/**
- * The rules a severity turns off that the guard cannot pair with a name, as `Object.fromEntries(list.map((rule) =>
- * [rule, "off"]))` does: every string of each statement holding one, and the name a declaration gives it.
- */
-function computedOff(text: string): { strings: string[]; names: string[] } {
-  const found: string[] = [], names: string[] = [];
-  for (const statement of statements(text)) {
-    const bare = [...statement.matchAll(/(["'`])(?:off|warn)\1/g)].some((match) => !/(?:(["'`])[^"'`\s]+\1|[A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?$/.test(statement.slice(0, match.index)));
-    if (!bare) continue;
-    found.push(...strings(statement).filter((value) => value !== "off" && value !== "warn"));
-    const declared = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(statement);
-    if (declared) names.push(declared[1]!);
+/** The call, array or object literal that opens at `at`, through its matching bracket, strings skipped. */
+function spanAt(text: string, at: number): string {
+  let depth = 0;
+  for (let i = at; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
+    else if (ch === "[" || ch === "{" || ch === "(") depth++;
+    else if ((ch === "]" || ch === "}" || ch === ")") && --depth === 0) return text.slice(at, i + 1);
   }
-  return { strings: found, names };
+  return text.slice(at);
 }
 
-/** What one config text says that the guard compares: its ratchet counts, its own, ignores and untyped entries, the rules it turns off and holds at error, and the files of each entry that does either. */
+/**
+ * The rules a severity turns off that the guard cannot pair with a name, as `Object.fromEntries(list.map((rule) =>
+ * [rule, "off"]))` does: the strings of the call or list around it inside the nearest object, or of the whole statement
+ * where no object holds it, under the name a declaration gives that list.
+ */
+function computedOff(text: string): { strings: string[]; lists: Map<string, string[]> } {
+  const found: string[] = [], lists = new Map<string, string[]>();
+  for (const statement of statements(text)) {
+    const bare = [...statement.matchAll(/(["'`])(?:off|warn)\1/g)].map((match) => match.index).filter((at) => !/(?:(["'`])[^"'`\s]+\1|[A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?$/.test(statement.slice(0, at)));
+    if (!bare.length) continue;
+    const enclosing = openers(statement, bare);
+    const declared = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(statement);
+    const spans = new Map<number, string>();
+    for (const at of bare) {
+      const stack = enclosing.get(at) ?? [];
+      const object = stack.findLastIndex((open) => statement[open] === "{" && !/=>\s*$/.test(statement.slice(0, open)));
+      const open = object === -1 ? -1 : stack[object + 1] ?? stack[object]!;
+      if (!spans.has(open)) spans.set(open, open === -1 ? statement : spanAt(statement, open));
+    }
+    for (const [open, span] of spans) {
+      const off = strings(span).filter((value) => value !== "off" && value !== "warn");
+      found.push(...off);
+      if (open === -1 && declared) lists.set(declared[1]!, [...lists.get(declared[1]!) ?? [], ...off]);
+    }
+  }
+  return { strings: found, lists };
+}
+
+/** The top-level properties of an object literal: each key's value as text, and the names it spreads. */
+function properties(literal: string): { values: Map<string, string>; spreads: string[] } {
+  const values = new Map<string, string>(), spreads: string[] = [];
+  let depth = 0, from = 1;
+  const take = (to: number) => {
+    const piece = literal.slice(from, to).trim();
+    const pair = /^(["'`]?)([\w$-]+)\1\s*:\s*([^]*)$/.exec(piece);
+    if (pair) values.set(pair[2]!, pair[3]!.trim());
+    else if (piece.startsWith("...")) spreads.push(piece.slice(3).trim());
+  };
+  for (let i = 1; i < literal.length - 1; i++) {
+    const ch = literal[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < literal.length && literal[i] !== ch; i += literal[i] === "\\" ? 2 : 1);
+    else if (ch === "[" || ch === "{" || ch === "(") depth++;
+    else if (ch === "]" || ch === "}" || ch === ")") depth--;
+    else if (ch === "," && depth === 0) { take(i); from = i + 1; }
+  }
+  take(literal.length - 1);
+  return { values, spreads };
+}
+
+/** The array or object literal a `const`, `let` or `var` of this name holds, where it holds one. */
+function declaredAs(text: string, name: string): string | undefined {
+  const match = new RegExp(String.raw`\b(?:const|let|var)\s+${name.replaceAll("$", "\\$")}\s*=\s*[[{]`).exec(text);
+  return match ? literalAt(text, match.index + match[0].length - 1) : undefined;
+}
+
+/** The rules vibestackConfig sets with options, which an entry after its own replaces rather than adds to: its import bans, comment terms, function length, UI bans, type imports, ratchets and version check. */
+const OPTIONED_RULES = new Set(["no-restricted-imports", "no-restricted-globals", "no-restricted-syntax", "no-warning-comments", "max-lines-per-function", "@typescript-eslint/consistent-type-imports", "code/comments", "code/effects", "vibestack/version", "boundaries/dependencies"]);
+const OPTIONED = /(["'`]?)([\w@/-]+)\1\s*:\s*\[\s*(?:(["'`])(?:error|warn|off)\3|[012])\s*,/g;
+
+/** Whether `glob` names only files `within` names, as a narrower glob does. */
+const covered = (glob: string, within: string) => glob === within || path.posix.matchesGlob(glob, within);
+
+/** A rule a config entry sets to a severity, for one of the entry's globs, past the globs it ignores. */
+interface Reach { rule: string; glob: string; ignores: string[] }
+
+/** The reaches in `after` that no reach in `before` of the same rule takes in: one for a glob it did not cover, or that leaves out less than it did. */
+const uncovered = (before: readonly Reach[], after: readonly Reach[]) => after.filter((reach) => !before.some((other) => other.rule === reach.rule && covered(reach.glob, other.glob)
+  && other.ignores.every((ignored) => reach.ignores.some((ignore) => covered(ignored, ignore)))));
+
+/**
+ * What one config text says that the guard compares: its ratchet counts, its own and untyped entries, what the whole config ignores, the rules
+ * it turns off and holds at error, each with the files of every entry that does it and the files that entry leaves out
+ * (through consts and spreads too), the options it gives a rule vibestackConfig sets with its own, and its linter options.
+ */
 function lintTerms(raw: string) {
   const text = uncommented(raw);
   const ratchets = new Map<string, number>();
@@ -1638,27 +1707,45 @@ function lintTerms(raw: string) {
   const named = (pair: RegExp, key: RegExp, within: string) => [...[...within.matchAll(pair)].map((match) => match[2]!), ...[...within.matchAll(key)].map((match) => match[1]!)];
   const computed = computedOff(rest);
   const uses = (name: string, within: string) => [...within.matchAll(new RegExp(String.raw`(?:(?<=\.\.\.)|(?<![\w$.]))${name.replaceAll("$", "\\$")}(?![\w$])`, "g"))].length;
-  const keys = [...rest.matchAll(/(?<![\w$."'`])files\s*:\s*\[/g)].map((match) => match.index);
+  const globs = (value: string | undefined, depth = 0): string[] | undefined => {
+    if (value === undefined) return undefined;
+    const resolved = (name: string) => { const literal = depth < 4 ? declaredAs(rest, name) : undefined; return literal ? globs(literal, depth + 1) ?? [] : [name]; };
+    if (value.startsWith("[")) return [...strings(value.replace(/\.\.\.\s*[A-Za-z_$][\w$]*/g, "")), ...[...value.matchAll(/\.\.\.\s*([A-Za-z_$][\w$]*)/g)].flatMap((match) => resolved(match[1]!))];
+    return /^[A-Za-z_$][\w$]*$/.test(value) ? resolved(value) : [value];
+  };
+  const keys = [...rest.matchAll(/(?<![\w$."'`])(?:files|rules|ignores)\s*:/g)].map((match) => match.index);
   const enclosing = openers(rest, keys);
-  const offFiles: string[] = [], errorFiles: string[] = [], offIgnores: string[] = [];
-  for (const at of keys) {
-    const open = enclosing.get(at)?.findLast((index) => rest[index] === "{");
-    if (open === undefined) continue;
-    const block = literalAt(rest, open);
-    const listed = (name: string) => { const match = new RegExp(String.raw`(?<![\w$."'\`])${name}\s*:\s*\[`).exec(block); return match ? strings(literalAt(block, match.index + match[0].length - 1)) : []; };
-    const off = named(OFF_PAIR, OFF_KEY, block).length > 0 || computed.names.some((name) => uses(name, block) > 0);
-    if (off) { offFiles.push(...listed("files")); offIgnores.push(...listed("ignores")); }
-    if (named(ERROR_PAIR, ERROR_KEY, block).length) errorFiles.push(...listed("files"));
+  const blocks = new Set(keys.filter((at) => !rest.startsWith("ignores", at)).map((at) => enclosing.get(at)?.at(-1)).filter((open): open is number => open !== undefined && rest[open] === "{"));
+  let global = text;
+  for (const at of keys.filter((key) => rest.startsWith("ignores", key) && blocks.has(enclosing.get(key)?.at(-1) ?? -1))) {
+    const value = rest.indexOf(":", at) + 1, start = value + (/^\s*/.exec(rest.slice(value))?.[0].length ?? 0);
+    const end = start + (rest[start] === "[" ? literalAt(rest, start).length : (/^[\w$]*/.exec(rest.slice(start))?.[0].length ?? 0));
+    global = global.slice(0, at) + " ".repeat(end - at) + global.slice(end);
   }
+  const offReach: Reach[] = [], errorReach: Reach[] = [];
+  for (const open of blocks) {
+    const { values } = properties(literalAt(rest, open));
+    const files = globs(values.get("files")) ?? ["**"], ignores = globs(values.get("ignores")) ?? [];
+    const value = values.get("rules") ?? "";
+    let scanned = /^[A-Za-z_$][\w$]*$/.test(value) ? declaredAs(rest, value) ?? "" : value;
+    const lists = [value, ...[...scanned.matchAll(/\.\.\.\s*([A-Za-z_$][\w$]*)/g)].map((match) => match[1]!)];
+    for (const name of lists) if (!computed.lists.has(name) && /^[A-Za-z_$][\w$]*$/.test(name) && name !== value) scanned += ` ${declaredAs(rest, name) ?? ""}`;
+    const off = new Set([...named(OFF_PAIR, OFF_KEY, scanned), ...computedOff(scanned).strings, ...lists.flatMap((name) => computed.lists.get(name) ?? [])]);
+    for (const rule of off) offReach.push(...files.map((glob) => ({ rule, glob, ignores })));
+    for (const rule of new Set(named(ERROR_PAIR, ERROR_KEY, scanned))) errorReach.push(...files.map((glob) => ({ rule, glob, ignores })));
+  }
+  const spreads = new Map<string, number>();
+  for (const [name, list] of computed.lists) for (const rule of list) spreads.set(rule, (spreads.get(rule) ?? 0) + uses(name, rest) - 1);
+  const options = [...rest.matchAll(OPTIONED)].filter((match) => OPTIONED_RULES.has(match[2]!)).map((match) => `${match[2]}\0${literalAt(rest, rest.indexOf("[", match.index + match[0].indexOf(":"))).replace(/\s+/g, " ")}`);
+  const linter = [...rest.matchAll(/\b(reportUnusedDisableDirectives|reportUnusedInlineConfigs)\s*:\s*([^,}\s]+)/g)].filter((match) => !/^(?:(["'`])error\1|2)$/.test(match[2]!)).map((match) => match[1]!);
   return {
     ratchets,
     own: literalsOf(text, "own").length || !/\bvibestackConfig\s*\(/.test(text) ? literalsOf(text, "own").flatMap(strings) : DEFAULT_OWN,
-    ignores: literalsOf(text, "ignores").flatMap(strings),
+    ignores: literalsOf(global, "ignores").flatMap(strings),
     untyped: literalsOf(text, "untyped").flatMap(strings),
     loosened: [...named(OFF_PAIR, OFF_KEY, rest), ...computed.strings],
     held: named(ERROR_PAIR, ERROR_KEY, rest),
-    spreads: new Map(computed.names.map((name) => [name, uses(name, rest) - 1])),
-    offFiles, errorFiles, offIgnores,
+    spreads, offReach, errorReach, options, linter,
     severities: [...rest.matchAll(/(["'`])(?:off|warn)\1/g)].length,
     vibestack: /\bvibestackConfig\s*\(/.test(text),
   };
@@ -1670,7 +1757,18 @@ const gained = (before: readonly string[], after: readonly string[]) => {
   return after.filter((entry) => { const at = left.indexOf(entry); if (at === -1) return true; left.splice(at, 1); return false; });
 };
 
-/** How an edit of an ESLint config loosens the lint, when it does: a ratchet raised or added, an ignore added, own narrowed, a rule turned off or to a warning, vibestackConfig dropped. */
+/** Reaches said rule by rule: `it turns max-lines-per-function off for apps/**, packages/** as well`. */
+const byRule = (reaches: Reach[], what: string) => {
+  const rules = new Map<string, string[]>();
+  for (const { rule, glob } of reaches) rules.set(rule, [...new Set([...rules.get(rule) ?? [], glob])]);
+  return [...rules].map(([rule, list]) => what.replace("R", rule).replace("G", list.join(", ")));
+};
+
+/**
+ * How an edit of an ESLint config loosens the lint, when it does: a ratchet raised or added, an ignore added, own
+ * narrowed, a rule turned off or to a warning, or for more files, or held at error for fewer, the options of a rule
+ * vibestackConfig sets replaced, unused directives reported less, vibestackConfig dropped.
+ */
 function loosensLint(file: string, call: ToolCall): string | undefined {
   let before: string;
   try { before = fs.readFileSync(file, "utf8"); } catch { return undefined; }
@@ -1697,14 +1795,15 @@ function loosensLint(file: string, call: ToolCall): string | undefined {
   else if (is.severities > was.severities) what.push("it turns a rule off or to a warning");
   const dropped = [...new Set(gained(is.held, was.held))];
   if (dropped.length) what.push(`it no longer holds ${dropped.join(", ")} at error`);
-  const spread = [...is.spreads].filter(([name, count]) => count > (was.spreads.get(name) ?? 0)).map(([name]) => name);
-  if (spread.length) what.push(`it uses ${spread.join(", ")}, which turns rules off, in more of the config`);
-  const widened = gained(was.offFiles, is.offFiles);
-  if (widened.length) what.push(`it turns rules off for ${widened.join(", ")} as well`);
-  const unheld = gained(is.errorFiles, was.errorFiles);
-  if (unheld.length) what.push(`it no longer holds ${unheld.join(", ")} to the rules it set at error there`);
-  const unignored = gained(is.offIgnores, was.offIgnores);
-  if (unignored.length) what.push(`it turns rules off for ${unignored.join(", ")}, which it left out before`);
+  const spread = [...is.spreads].filter(([rule, count]) => !off.includes(rule) && count > (was.spreads.get(rule) ?? 0)).map(([rule]) => rule);
+  if (spread.length) what.push(`it uses the list that turns ${spread.join(", ")} off in more of the config`);
+  const fresh = ({ rule }: Reach) => !off.includes(rule) && !dropped.includes(rule);
+  what.push(...byRule(uncovered(was.offReach, is.offReach).filter(fresh), "it turns R off for more of G than before"));
+  what.push(...byRule(uncovered(is.errorReach, was.errorReach).filter(fresh), "it holds less of G to R at error"));
+  const options = [...new Set(gained(was.options, is.options).map((pair) => pair.split("\0")[0]!))];
+  if (options.length) what.push(`it gives ${options.join(", ")} options of its own, which replace the ones vibestackConfig sets rather than add to them`);
+  const linter = [...new Set(gained(was.linter, is.linter))];
+  if (linter.length) what.push(`it sets ${linter.join(", ")} below error, so unused eslint-disable comments stay`);
   const untyped = gained(was.untyped, is.untyped);
   if (untyped.length) what.push(`it lints ${untyped.join(", ")} without types`);
   if (was.vibestack && !is.vibestack) what.push("it no longer builds the config with vibestackConfig");
