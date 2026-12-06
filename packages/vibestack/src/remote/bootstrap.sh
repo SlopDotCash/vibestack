@@ -41,6 +41,38 @@ install_node() {
   )
 }
 
+# ------------------------------------------------------------------ memory
+# memory_overflow: a run that outgrows its memory limit is slowed, its coldest
+# pages compressed in RAM (zswap), rather than killed. zswap is turned on at
+# every boot; the user's runs may swap (a box image may forbid it to every
+# user); and there are swap slots for as much as the box has RAM, in a file
+# that is reserved but never written, since the box agent keeps zswap from
+# writing to it. Needs passwordless sudo; without it runs stay as they were.
+memory_overflow() {
+  if ! { [ -d /sys/module/zswap ] && command -v systemctl >/dev/null && sudo -n true 2>/dev/null; }; then
+    note "no zswap or passwordless sudo: a run past its memory limit is killed, not slowed"
+    return 0
+  fi
+  printf '%s\n' 'w /sys/module/zswap/parameters/compressor - - - - zstd' 'w /sys/module/zswap/parameters/max_pool_percent - - - - 25' 'w /sys/module/zswap/parameters/enabled - - - - Y' \
+    | sudo -n tee /etc/tmpfiles.d/vibestack-zswap.conf >/dev/null || note "could not keep zswap on across boots"
+  sudo -n systemd-tmpfiles --create /etc/tmpfiles.d/vibestack-zswap.conf 2>/dev/null || note "could not turn zswap on"
+  sudo -n systemctl set-property user.slice MemorySwapMax=infinity 2>/dev/null || note "could not let runs swap"
+  local ram swap want file=/swapfile-vibestack free
+  ram=$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)
+  swap=$(awk '/^SwapTotal:/ { print $2 * 1024 }' /proc/meminfo)
+  want=$(( ram - swap ))
+  free=$(df --output=avail -B1 / | tail -1)
+  if [ "$want" -gt $(( 1024 * 1024 * 1024 )) ] && ! [ -e "$file" ] && [ "$free" -gt $(( want * 4 )) ]; then
+    if sudo -n fallocate -l "$want" "$file" && sudo -n chmod 600 "$file" && sudo -n mkswap -q "$file" >/dev/null && sudo -n swapon "$file"; then
+      grep -q "^$file " /etc/fstab || echo "$file none swap sw 0 0" | sudo -n tee -a /etc/fstab >/dev/null || note "could not keep the swap slots across boots"
+    else
+      sudo -n swapoff "$file" 2>/dev/null || true
+      sudo -n rm -f "$file" || true
+      note "could not add swap slots"
+    fi
+  fi
+}
+
 # ---------------------------------------------------------------- bootstrap
 # bootstrap <node-version>: install the shared toolchain once per box.
 cmd_bootstrap() {
@@ -109,6 +141,7 @@ cmd_bootstrap() {
       note "could not install corepack"
     fi
   fi
+  memory_overflow
   # Services and `systemd-run --user` need a user manager that outlives SSH sessions.
   if command -v loginctl >/dev/null && [ -d /run/systemd/system ]; then
     sudo -n loginctl enable-linger "$USER" >/dev/null 2>&1 || true

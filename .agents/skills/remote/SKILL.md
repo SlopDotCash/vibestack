@@ -243,7 +243,8 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `setup ran out of memory at its N GB limit` (or `provision`, `start`) | they run under the project's largest command's `memoryGb`: raise `remote.memoryGb` or that command's |
 | `out of memory: … hit its … limit while other runs held the rest` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) so it waits for that much |
 | `out of memory: the runs on this box together filled the memory they share` | nothing in the command: run it again; a new run waits for what the others hold |
-| `out of memory: … used all … a run may have on this box` | run fewer tasks or test workers at once: `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
+| `out of memory: … used all … a run may have on this box` | it outgrew even what zswap could compress: run fewer tasks or test workers at once, `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
+| `box: no zswap or passwordless sudo: a run past its memory limit is killed, not slowed` | the box cannot compress memory past a limit; learned peaks still keep runs within it |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
 | `stopped: nothing written and under N s of CPU used in N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
 | `the shared cache at … does not accept this machine's boxToken` | deploy the cache worker with `CACHE_BOX_TOKEN` set to that token |

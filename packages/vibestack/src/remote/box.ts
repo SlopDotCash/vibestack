@@ -1073,7 +1073,7 @@ function canScope(): boolean {
   if (scopes !== null) return scopes;
   const boot = bootId();
   const limit = ceiling();
-  const cacheFile = boot ? path.join(ROOT, `scoped-${boot}-${limit}`) : "";
+  const cacheFile = boot ? path.join(ROOT, `scoped-${boot}-${limit}-swap`) : "";
   if (cacheFile) {
     try {
       const cached = fs.readFileSync(cacheFile, "utf8").trim();
@@ -1083,7 +1083,13 @@ function canScope(): boolean {
   }
   const lingers = fs.existsSync(path.join(LINGER_DIR, os.userInfo().username));
   scopes = lingers && spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
-  if (scopes) spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${limit}`, "MemorySwapMax=0"], { stdio: "ignore", timeout: 10_000 });
+  if (scopes) {
+    // Memory past a limit is compressed in RAM (zswap, which bootstrap.sh turns on), which slows a run rather than
+    // killing it, and is never written to the disk a stopped box keeps: every cgroup the user manager makes from now
+    // takes its writeback setting.
+    try { fs.writeFileSync(path.join(path.dirname(sliceDir()), "memory.zswap.writeback"), "0"); } catch { /* an older kernel: no zswap to keep */ }
+    spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${limit}`, "MemorySwapMax=infinity"], { stdio: "ignore", timeout: 10_000 });
+  }
   // A lingering user whose scope failed may be on a box that is shutting down, or whose manager is not up yet: probe again in a while.
   if (cacheFile) {
     try {
@@ -1183,7 +1189,7 @@ function inScope(limit: number, argv: readonly string[], unit?: string): string[
     "systemd-run", "--user", "--scope", "--quiet", "--collect", `--slice=${SLICE}`,
     ...(supportsLiteralScopeArgs ? ["--expand-environment=no"] : []),
     ...(unit ? [`--unit=${unit}`, "-p", "TimeoutStopSec=3s"] : []),
-    "-p", `MemoryMax=${limit}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue", "--", ...argv,
+    "-p", `MemoryMax=${limit}`, "-p", "OOMPolicy=continue", "--", ...argv,
   ];
 }
 
