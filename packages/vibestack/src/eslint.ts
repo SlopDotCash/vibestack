@@ -1132,51 +1132,258 @@ const placeholders = (n: any, numeric: (v: any) => boolean) => {
 /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
 const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
 const FUNCTION = /^(?:Arrow)?Function(?:Expression|Declaration)$/
-/** Whether an expression's value is tested: negated, compared, a condition, or the left side of `&&`, `||` or `??`, directly or as the value of an enclosing `&&`, `||`, `??` or `?:`. */
-const tested = (e: any): boolean => {
-  const up = e.parent
-  if (up?.type === "ChainExpression" || up?.type === "TSNonNullExpression" || up?.type === "TSAsExpression") return tested(up)
-  if ((up?.type === "LogicalExpression" && up.right === e) || (up?.type === "ConditionalExpression" && up.test !== e) || (up?.type === "SequenceExpression" && up.expressions.at(-1) === e)) return tested(up)
-  return (up?.type === "UnaryExpression" && up.operator !== "void") || up?.type === "BinaryExpression" || (up?.type === "LogicalExpression" && up.left === e)
-    || (/^(?:(?:If|While|DoWhile)Statement|ConditionalExpression)$/.test(up?.type ?? "") && up.test === e)
+/** Wrappers that change an expression's type, or skip it when nullish, but pass its value on. */
+const SEE_THROUGH = /^(?:ChainExpression|TSNonNullExpression|TSAsExpression|TSSatisfiesExpression|TSTypeAssertion)$/
+/** Hooks that hand back the function they are given. */
+const KEEPS_CALLBACK = /^(?:useCallback|useEvent|useEffectEvent)$/
+/** An expression without the type-only wrappers around it. */
+const unwrap = (node: any): any => SEE_THROUGH.test(node?.type ?? "") ? unwrap(node.expression) : node
+/** The name a call is made by: `f` in `f()` and `x.f()`. */
+const calleeName = (callee: any): string => (callee?.type === "MemberExpression" ? (callee.computed ? undefined : callee.property?.name) : callee?.name) ?? ""
+/** Whether `up` calls method `names` on `e`: `e.then(…)` for /^then$/. */
+const callsOn = (up: any, e: any, names: RegExp): boolean => up?.type === "MemberExpression" && up.object === e && !up.computed && names.test(up.property?.name ?? "")
+  && up.parent?.type === "CallExpression" && up.parent.callee === up
+/** A window property or a bare global, `top` or `window.top` for /^top$/; type-only wrappers are seen through. */
+const named = (node: any, names: RegExp): boolean => {
+  const at = unwrap(node)
+  const object = unwrap(at?.object)
+  return at?.type === "Identifier" ? names.test(at.name)
+    : at?.type === "MemberExpression" && !at.computed && object?.type === "Identifier" && /^(?:window|globalThis|self)$/.test(object.name) && names.test(at.property?.name)
 }
-/** Whether a function's caller throws away what it returns: a JSX or `on…` handler, a listener or timer, a promise's `finally`, or a `then` or `catch` whose own promise is thrown away. */
-const returnDropped = (fn: any): boolean => {
-  const caller = fn.parent
-  if (caller?.type === "JSXExpressionContainer") return true
-  if (caller?.type === "AssignmentExpression" && caller.right === fn && caller.left?.type === "MemberExpression" && /^on[a-z]+$/.test(caller.left.property?.name ?? "")) return true
-  if (caller?.type !== "CallExpression" || !caller.arguments.includes(fn)) return false
-  const name = (caller.callee?.type === "MemberExpression" ? caller.callee.property?.name : caller.callee?.name) ?? ""
-  if (DISCARDS_RESULT.test(name)) return true
-  if (caller.callee?.type !== "MemberExpression") return false
-  return name === "finally" || ((name === "then" || name === "catch") && dropped(caller))
-}
-/**
- * Whether an expression's value, or the value its promise settles to, is thrown away: a statement, `void`, a
- * test or comparison, a function whose caller drops what it returns, or a promise chain that does. A later `then` whose callback takes
- * a parameter keeps the value; `catch` and `finally` pass it on.
- */
-const dropped = (e: any): boolean => {
-  const up = e.parent
-  if (up?.type === "ExpressionStatement") return true
-  if (up?.type === "UnaryExpression" || up?.type === "BinaryExpression" || ((up?.type === "IfStatement" || up?.type === "WhileStatement" || up?.type === "DoWhileStatement") && up.test === e)) return true
-  if (up?.type === "ChainExpression" || up?.type === "AwaitExpression" || up?.type === "TSNonNullExpression" || up?.type === "TSAsExpression") return dropped(up)
-  if (up?.type === "LogicalExpression") return (up.operator === "&&" && up.left === e) || dropped(up)
-  if (up?.type === "ConditionalExpression") return up.test === e || dropped(up)
-  if (up?.type === "SequenceExpression") return up.expressions.at(-1) !== e || dropped(up)
-  if (up?.type === "ArrowFunctionExpression" && up.body === e) return returnDropped(up)
-  if (up?.type === "ReturnStatement") {
-    let fn = up.parent
-    while (fn && !FUNCTION.test(fn.type)) fn = fn.parent
-    return fn !== undefined && fn !== null && returnDropped(fn)
+/** The variable a name refers to where it stands, or undefined for a global that no file declares. */
+const variableAt = (sourceCode: any, id: any): any => {
+  for (let scope = sourceCode.getScope(id); scope; scope = scope.upper) {
+    const variable = scope.set.get(id.name)
+    if (variable) return variable.defs.length > 0 ? variable : undefined
   }
-  if (up?.type !== "MemberExpression" || up.object !== e || up.computed || up.parent?.type !== "CallExpression" || up.parent.callee !== up) return false
-  const method = up.property?.name
-  if (method === "catch" || method === "finally") return dropped(up.parent)
-  if (method !== "then") return false
-  const [kept] = up.parent.arguments
-  if (kept === undefined || (kept.type === "Identifier" && kept.name === "undefined") || (kept.type === "Literal" && kept.value === null)) return dropped(up.parent)
-  return FUNCTION.test(kept.type) && kept.params.length === 0
+  return undefined
+}
+/** The string an expression always holds: a string, a template or `+` chain of them, or a `const` given one; with `loose`, a template's other values read as empty. */
+const known = (sourceCode: any, node: any, loose = false, depth = 0): string | undefined => {
+  const at = unwrap(node)
+  if (at?.type === "Literal") return typeof at.value === "string" ? at.value : undefined
+  if (at?.type === "TemplateLiteral") {
+    const values = at.expressions.map((value: any) => known(sourceCode, value, false, depth + 1) ?? (loose ? "" : undefined))
+    return values.includes(undefined) ? undefined : at.quasis.map((quasi: any, i: number) => (quasi.value.cooked ?? "") + (values[i] ?? "")).join("")
+  }
+  if (at?.type === "BinaryExpression" && at.operator === "+") {
+    const [left, right] = [known(sourceCode, at.left, false, depth + 1), known(sourceCode, at.right, false, depth + 1)]
+    return left === undefined || right === undefined ? undefined : left + right
+  }
+  if (at?.type !== "Identifier" || depth > 8) return undefined
+  const defs = variableAt(sourceCode, at)?.defs ?? []
+  const def = defs.length === 1 ? defs[0] : undefined
+  return def?.type === "Variable" && def.parent?.kind === "const" && def.node.id?.type === "Identifier" ? known(sourceCode, def.node.init, false, depth + 1) : undefined
+}
+/** Whether an argument is left out: missing, `undefined` or `void 0`. */
+const omitted = (sourceCode: any, node: any): boolean => node === undefined || (node.type === "Identifier" && node.name === "undefined" && !variableAt(sourceCode, node))
+  || (node.type === "UnaryExpression" && node.operator === "void" && node.argument?.type === "Literal")
+/** Where a name is read, when it is given its value once. */
+const readsOf = (sourceCode: any, declaration: any, id: any): any[] => {
+  const variable = sourceCode.getDeclaredVariables(declaration).find((v: any) => v.identifiers.includes(id))
+  if (!variable || variable.references.filter((r: any) => r.isWrite()).length > 1) return []
+  return variable.references.filter((r: any) => r.isRead() && r.identifier !== id).map((r: any) => r.identifier)
+}
+/** Where a function declared or kept in a `const`, directly or through `useCallback`, is read; undefined when it is exported or nowhere read, so its callers are unknown. */
+const functionReads = (sourceCode: any, fn: any): any[] | undefined => {
+  let held = fn
+  if (fn.type !== "FunctionDeclaration" && fn.parent?.type === "CallExpression" && fn.parent.arguments[0] === fn && KEEPS_CALLBACK.test(calleeName(fn.parent.callee))) held = fn.parent
+  const at = fn.type === "FunctionDeclaration" ? fn : held.parent
+  const id = at?.type === "FunctionDeclaration" ? at.id : at?.type === "VariableDeclarator" && at.init === held && at.id?.type === "Identifier" ? at.id : undefined
+  if (!id || /^Export/.test((at.type === "VariableDeclarator" ? at.parent?.parent : at.parent)?.type ?? "")) return undefined
+  const reads = readsOf(sourceCode, at, id)
+  return reads.length > 0 ? reads : undefined
+}
+/** Whether a value is tested: negated, compared, a condition, or the left side of `&&`, `||` or `??`. */
+const testedHere = (up: any, e: any): boolean => (up?.type === "UnaryExpression" && up.operator !== "void") || up?.type === "BinaryExpression" || (up?.type === "LogicalExpression" && up.left === e)
+  || (/^(?:(?:If|While|DoWhile|For)Statement|ConditionalExpression)$/.test(up?.type ?? "") && up.test === e)
+/** Whether a value has a method or property used on it, other than its opener cleared. */
+const usedHere = (up: any, e: any): boolean => up?.type === "MemberExpression" && up.object === e && !up.computed && !callsOn(up, e, /^(?:then|catch|finally)$/)
+  && !(up.property?.name === "opener" && up.parent?.type === "AssignmentExpression" && up.parent.left === up)
+
+/**
+ * Where a value goes once it is made: whether it is thrown away, and whether it reaches a test or a use. Both follow it through
+ * type-only wrappers, `await`, the value of `&&`, `||`, `??`, `?:` and `,`, promise steps, and the callers of a function
+ * that returns it, by name too.
+ */
+const valueFlow = (context: any) => {
+  const sourceCode = context.sourceCode
+  const services = sourceCode.parserServices
+  const checker = services?.program?.getTypeChecker()
+  const followed = new Set<any>()
+  const resolving = new Set<any>()
+  /** Whether an `on…` property is a handler: one the DOM declares, one typed to return nothing, or one the checker cannot see. */
+  const handlerProperty = (member: any): boolean => {
+    if (!checker || !services.esTreeNodeToTSNodeMap?.has(member)) return true
+    const at = services.esTreeNodeToTSNodeMap.get(member)
+    const symbol = checker.getSymbolAtLocation(at.name ?? at)
+    const declarations = symbol?.declarations ?? []
+    if (declarations.length === 0 || declarations.some((d: any) => services.program.isSourceFileDefaultLibrary(d.getSourceFile()))) return true
+    const signatures = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(symbol, at)).getCallSignatures()
+    return signatures.length > 0 && signatures.every((s: any) => checker.typeToString(checker.getReturnTypeOfSignature(s)) === "void")
+  }
+  /** Whether what a callback returns is thrown away where it is passed: a JSX `on…` prop, an `on…` handler, a listener or timer, `finally`, or a `then`, `catch` or `map` whose own value is. */
+  const slotDrops = (fn: any): boolean => {
+    const caller = fn.parent
+    if (caller?.type === "JSXExpressionContainer") {
+      const attribute = caller.parent?.type === "JSXAttribute" ? caller.parent.name : undefined
+      return /^on(?:[A-Za-z]|$)/.test(attribute?.type === "JSXNamespacedName" ? attribute.namespace?.name : attribute?.name ?? "")
+    }
+    if (caller?.type === "AssignmentExpression" && caller.right === fn && caller.left?.type === "MemberExpression" && /^on[a-z]+$/.test(caller.left.property?.name ?? "")) return handlerProperty(caller.left)
+    if (caller?.type !== "CallExpression" || !caller.arguments.includes(fn)) return false
+    const name = calleeName(caller.callee)
+    if (DISCARDS_RESULT.test(name)) return true
+    if (caller.callee?.type !== "MemberExpression") return false
+    if (name === "map" || name === "flatMap") return caller.arguments[0] === fn && dropped(caller, false)
+    return name === "finally" || ((name === "then" || name === "catch") && dropped(caller))
+  }
+  /** Whether every caller of a function throws away what it returns, where it passes or calls the function by name. */
+  const returnDropped = (fn: any): boolean => {
+    if (slotDrops(fn)) return true
+    const reads = functionReads(sourceCode, fn)
+    if (reads === undefined) return false
+    if (resolving.has(fn)) return true
+    resolving.add(fn)
+    try {
+      return reads.every((id) => slotDrops(id) || (id.parent?.type === "CallExpression" && id.parent.callee === id && dropped(id.parent)))
+    } finally {
+      resolving.delete(fn)
+    }
+  }
+  /**
+   * Whether an expression's value, or the value its promise settles to, is thrown away: a statement, `void`, a test or comparison,
+   * a property used on it, a function whose callers drop what it returns, or a promise chain that does. A later `then` whose callback
+   * takes a parameter keeps the value; `catch` and `finally` pass it on. A list of values is not thrown away by a property used on it.
+   */
+  const dropped = (e: any, one = true): boolean => {
+    const up = e.parent
+    if (up?.type === "ExpressionStatement") return true
+    if (up?.type === "UnaryExpression" || up?.type === "BinaryExpression" || ((up?.type === "IfStatement" || up?.type === "WhileStatement" || up?.type === "DoWhileStatement") && up.test === e)) return true
+    if (up?.type === "AwaitExpression" || SEE_THROUGH.test(up?.type ?? "")) return dropped(up, one)
+    if (up?.type === "LogicalExpression") return (up.operator === "&&" && up.left === e) || dropped(up, one)
+    if (up?.type === "ConditionalExpression") return up.test === e || dropped(up, one)
+    if (up?.type === "SequenceExpression") return up.expressions.at(-1) !== e || dropped(up, one)
+    if (up?.type === "ArrowFunctionExpression" && up.body === e) return returnDropped(up)
+    if (up?.type === "ReturnStatement") {
+      let fn = up.parent
+      while (fn && !FUNCTION.test(fn.type)) fn = fn.parent
+      return fn !== undefined && fn !== null && returnDropped(fn)
+    }
+    if (one && usedHere(up, e)) return true
+    if (callsOn(up, e, /^(?:catch|finally)$/)) return dropped(up.parent, one)
+    if (!callsOn(up, e, /^then$/)) return false
+    const [kept] = up.parent.arguments
+    if (kept === undefined || (kept.type === "Identifier" && kept.name === "undefined") || (kept.type === "Literal" && kept.value === null)) return dropped(up.parent, one)
+    return FUNCTION.test(kept.type) && kept.params.length === 0
+  }
+  /** Whether what a function returns reaches `end` where it is passed to `then` or `catch` or called, by name too. */
+  const returns = (fn: any, end: (up: any, e: any) => boolean): boolean => {
+    const caller = fn.parent
+    if (caller?.type === "CallExpression" && caller.arguments.includes(fn) && /^(?:then|catch)$/.test(calleeName(caller.callee)) && caller.callee.type === "MemberExpression") return reaches(caller, end)
+    if (!FUNCTION.test(fn.type) || followed.has(fn)) return false
+    followed.add(fn)
+    try {
+      return (functionReads(sourceCode, fn) ?? []).some((id) => returns(id, end) || (id.parent?.type === "CallExpression" && id.parent.callee === id && reaches(id.parent, end)))
+    } finally {
+      followed.delete(fn)
+    }
+  }
+  /** Whether an expression's value, or the value its promise settles to, reaches `end`, through what passes it on and the names that hold it. */
+  const reaches = (e: any, end: (up: any, e: any) => boolean): boolean => {
+    const up = e.parent
+    if (end(up, e)) return true
+    if (up?.type === "AwaitExpression" || SEE_THROUGH.test(up?.type ?? "")) return reaches(up, end)
+    if ((up?.type === "LogicalExpression" && up.right === e) || (up?.type === "ConditionalExpression" && up.test !== e) || (up?.type === "SequenceExpression" && up.expressions.at(-1) === e)) return reaches(up, end)
+    if (callsOn(up, e, /^(?:catch|finally)$/)) return reaches(up.parent, end)
+    if (callsOn(up, e, /^then$/)) {
+      const [next] = up.parent.arguments
+      if (next === undefined || (next.type === "Identifier" && next.name === "undefined") || (next.type === "Literal" && next.value === null)) return reaches(up.parent, end)
+      const param = FUNCTION.test(next.type) ? next.params[0] : undefined
+      return param?.type === "Identifier" && readsOf(sourceCode, next, param).some((id) => reaches(id, end))
+    }
+    if (up?.type === "ArrowFunctionExpression" && up.body === e) return returns(up, end)
+    if (up?.type === "ReturnStatement") {
+      let fn = up.parent
+      while (fn && !FUNCTION.test(fn.type)) fn = fn.parent
+      return Boolean(fn) && returns(fn, end)
+    }
+    return up?.type === "VariableDeclarator" && up.init === e && up.id?.type === "Identifier" && readsOf(sourceCode, up, up.id).some((id) => reaches(id, end))
+  }
+  return { dropped, reaches }
+}
+/** Whether a call is the browser's `window.open`: `open`, `window.open`, `self.open` or `globalThis.open`, none of them a name the file declares. */
+const opensWindow = (sourceCode: any, node: any): boolean => {
+  const callee = unwrap(node.callee)
+  if (callee?.type === "Identifier") return callee.name === "open" && !variableAt(sourceCode, callee)
+  if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.name !== "open") return false
+  const object = unwrap(callee.object)
+  return object?.type === "Identifier" ? /^(?:window|globalThis|self)$/.test(object.name) && !variableAt(sourceCode, object) : named(object, /^window$/)
+}
+/** The `window.open` hazards: a window that can navigate this page thrown away, and noopener with a test or use of the window it makes null. */
+const checkWindowOpen = (context: any, flow: ReturnType<typeof valueFlow>, node: any) => {
+  const sourceCode = context.sourceCode
+  const args = node.arguments ?? []
+  if (!opensWindow(sourceCode, node) || args.slice(0, 3).some((a: any) => a.type === "SpreadElement")) return
+  const [url, target, given] = args
+  if (/^_(?:self|parent|top)$/.test(known(sourceCode, target, true) ?? "")) return
+  const third = omitted(sourceCode, given) ? undefined : given
+  const features = third === undefined ? "" : known(sourceCode, third, true)
+  const severed = /noopener|noreferrer/.test(features ?? "")
+  const tested = flow.reaches(node, testedHere)
+  const used = flow.reaches(node, usedHere)
+  const blank = url === undefined || /^(?:about:blank)?$/.test(known(sourceCode, url) ?? "-")
+  if (blank && flow.reaches(node, (up, e) => usedHere(up, e) && up.property?.name === "document")) return
+  const keep = "keep the window it returns, test it, and set its opener to null unless the popup posts back to this page, as a sign-in popup does"
+  if (severed && (tested || used)) {
+    context.report({ node: third, message: tested
+      ? `window.open with "noopener" or "noreferrer" always returns null, so testing what it returns cannot tell a blocked popup: drop the option, ${keep}.`
+      : `window.open with "noopener" or "noreferrer" always returns null, so what this does with the window it returns never runs, or throws: drop the option, ${keep}.` })
+  } else if (features !== undefined && !severed && flow.dropped(node)) {
+    const add = third === undefined || features === "" ? "pass \"noopener,noreferrer\" as its third argument"
+      : third.type !== "Literal" ? "end its features with \",noopener,noreferrer\""
+      : `add noopener,noreferrer to its features: ${JSON.stringify(`${features},noopener,noreferrer`)}`
+    const callee = unwrap(node.callee)
+    context.report({ node: callee.type === "Identifier" ? callee : callee.property, message: tested
+      ? `window.open without "noopener" lets the opened page navigate this one, and with it window.open returns null, which this test would read as a blocked popup: ${keep}.`
+      : used ? `window.open without "noopener" lets the opened page navigate this one, and with it window.open returns null, so what this does with the window it returns would fail: ${keep}.`
+      : `window.open without "noopener" lets the opened page navigate this one: ${add}. A popup that posts back to this page, as a sign-in popup does, instead keeps the window it returns.` })
+  }
+}
+/** A message posted to `"*"` from a frame or popup, which any page that embeds or opened it reads. */
+const checkPostMessage = (context: any, node: any) => {
+  const callee = unwrap(node.callee)
+  if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.name !== "postMessage" || !named(callee.object, /^(?:parent|opener|top)$/)) return
+  const given = unwrap(node.arguments?.[1])
+  const origin = given?.type === "ObjectExpression"
+    ? given.properties.find((p: any) => p.type === "Property" && !p.computed && (p.key?.name ?? p.key?.value) === "targetOrigin")?.value
+    : given
+  if (known(context.sourceCode, origin) === "*") {
+    context.report({ node: origin, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
+  }
+}
+/** Words that say a function is a stub. */
+const STUB = /\b(?:not (?:yet )?implemented|unimplemented)\b/i
+/** The text an argument spells out, its unknown parts read as empty. */
+const said = (sourceCode: any, node: any): string => node?.type === "BinaryExpression" && node.operator === "+"
+  ? said(sourceCode, node.left) + said(sourceCode, node.right) : known(sourceCode, node, true) ?? ""
+/** Whether a call or `new` makes an error: its callee is `Error` or named for one, `…Error` or `…Exception`. */
+const makesError = (node: any): boolean => /^(?:NewExpression|CallExpression)$/.test(node?.type ?? "") && /(?:Error|Exception)$/.test(calleeName(node.callee))
+/** Whether a node fails as a stub: an error made with a message saying it is not implemented, `Effect.die` or `Effect.fail` with one, or such a message thrown. */
+const stubbed = (sourceCode: any, node: any): boolean => {
+  if (node.type === "ThrowStatement") {
+    const thrown = unwrap(node.argument)
+    return !makesError(thrown) && STUB.test(said(sourceCode, /^(?:NewExpression|CallExpression)$/.test(thrown?.type ?? "") ? thrown.arguments?.[0] : thrown))
+  }
+  const callee = node.callee
+  const effect = node.type === "CallExpression" && callee?.type === "MemberExpression" && !callee.computed && /^(?:Effect|Exit)$/.test(callee.object?.name ?? "") && /^(?:die|dieMessage|fail)$/.test(callee.property?.name ?? "")
+  return (effect || makesError(node)) && STUB.test(said(sourceCode, node.arguments?.[0]))
+}
+/** Whether a member reads `eval` from the window, `window.eval` or `top["eval"]`, outside what no-eval sees. */
+const windowEval = (sourceCode: any, node: any): boolean => {
+  if ((node.computed ? node.property?.value : node.property?.name) !== "eval") return false
+  const object = unwrap(node.object)
+  const frames = /^(?:window|self|top|parent|frames)$/
+  return object?.type === "Identifier" ? frames.test(object.name) && !variableAt(sourceCode, object) : named(object, frames)
 }
 
 function createCodePlugin(root: string) {
@@ -1314,8 +1521,6 @@ function createCodePlugin(root: string) {
       }
     },
   }
-  const named = (node: any, names: RegExp): boolean => node?.type === "Identifier" ? names.test(node.name)
-    : node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier" && /^(?:window|globalThis|self)$/.test(node.object.name) && names.test(node.property?.name)
   const text = (node: any): string | undefined => node?.type === "Literal" && typeof node.value === "string" ? node.value
     : node?.type === "TemplateLiteral" ? node.quasis.map((quasi: any) => quasi.value.cooked ?? "").join("") : undefined
   /** The values of a template or a `+` chain, each with the SQL written before it, earlier values standing as `?`. */
@@ -1357,6 +1562,8 @@ function createCodePlugin(root: string) {
     meta: { type: "problem" as const, schema: [] },
     create(context: any) {
       const inTest = /(^|[\\/])test[\\/]/.test(relative(root, context.filename))
+      const flow = valueFlow(context)
+      const stubMsg = "A stub is left: implement it, or remove what calls it."
       const appSource = /(^|[\\/])apps[\\/][^\\/]+[\\/]src[\\/]/.test(relative(root, context.filename))
       const services = context.sourceCode.parserServices
       const checker = services?.program?.getTypeChecker()
@@ -1372,28 +1579,13 @@ function createCodePlugin(root: string) {
           }
         },
         CallExpression(node: any) {
+          checkWindowOpen(context, flow, node)
+          checkPostMessage(context, node)
+          if (!inTest && stubbed(context.sourceCode, node)) context.report({ node, message: stubMsg })
           const callee = node.callee
           if (callee?.type !== "MemberExpression" || callee.computed) return
           const method = callee.property?.name
-          const [first, second, third] = node.arguments ?? []
-          if (method === "postMessage" && named(callee.object, /^(?:parent|opener|top)$/) && text(second) === "*") {
-            context.report({ node: second, message: "postMessage to \"*\" hands the message to whatever page embeds or opened this one: name its origin." })
-          }
-          if (method === "open" && named(callee.object, /^window$/) && !/^_(?:self|parent|top)$/.test(text(second) ?? "")) {
-            const severed = third !== undefined && /noopener|noreferrer/.test(text(third) ?? "")
-            const keep = "keep the window it returns, test it, and set its opener to null unless the popup posts back to this page, as a sign-in popup does"
-            if (severed && tested(node)) {
-              context.report({ node: third, message: `window.open with "noopener" or "noreferrer" always returns null, so testing what it returns cannot tell a blocked popup: drop the option, ${keep}.` })
-            } else if ((third === undefined || (text(third) !== undefined && !severed)) && dropped(node)) {
-              const features = third?.type === "Literal" ? text(third) : undefined
-              const add = third === undefined || features === "" ? "pass \"noopener,noreferrer\" as its third argument"
-                : features === undefined ? "end its features with \",noopener,noreferrer\""
-                : `add noopener,noreferrer to its features: ${JSON.stringify(`${features},noopener,noreferrer`)}`
-              context.report({ node: callee.property, message: tested(node)
-                ? `window.open without "noopener" lets the opened page navigate this one, and with it window.open returns null, which this test would read as a blocked popup: ${keep}.`
-                : `window.open without "noopener" lets the opened page navigate this one: ${add}. A popup that posts back to this page, as a sign-in popup does, instead keeps the window it returns.` })
-            }
-          }
+          const [first] = node.arguments ?? []
           const receiver = callee.object?.type === "Identifier" ? callee.object.name : callee.object?.property?.name
           const sql = method === "prepare" || (method === "exec" && /sql|db|database/i.test(receiver ?? ""))
           const injected = sql ? sqlParts(first)?.find(({ sql: before, value }) => (VALUE_POSITION.test(before) || inValueList(before)) && !placeholders(value, numeric)) : undefined
@@ -1402,11 +1594,13 @@ function createCodePlugin(root: string) {
           }
         },
         ThrowStatement(node: any) {
-          if (inTest) return
-          const made = node.argument
-          if ((made?.type === "NewExpression" || made?.type === "CallExpression") && /\bnot (?:yet )?implemented\b/i.test(text(made.arguments?.[0]) ?? "")) {
-            context.report({ node, message: "A stub is left: implement it, or remove what calls it." })
-          }
+          if (!inTest && stubbed(context.sourceCode, node)) context.report({ node, message: stubMsg })
+        },
+        NewExpression(node: any) {
+          if (!inTest && stubbed(context.sourceCode, node)) context.report({ node, message: stubMsg })
+        },
+        MemberExpression(node: any) {
+          if (windowEval(context.sourceCode, node)) context.report({ node, message: "eval runs a string as code: call a function instead." })
         },
       }
     },
