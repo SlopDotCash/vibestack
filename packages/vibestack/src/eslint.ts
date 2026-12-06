@@ -1205,15 +1205,23 @@ const importedModuleText = (from: string, source: string): string | undefined =>
   moduleTextCache.set(base, text)
   return text
 }
-/** Whether a name is imported from a module of the project's own that exports it as a `const` given a string with nothing spliced in, which a file linted without types cannot see. */
+/** A key a JSON.stringify replacer may keep that names a secret, where no types say which keys hold one. */
+const SECRET_KEY = /secret|token|password|passwd|credential|api_?key|private/i
+/**
+ * Whether a name is imported from a module of the project's own that exports it as a `const` given a string with nothing
+ * spliced in, which a file linted without types cannot see: `T` of `import { T } from "./x.vibe"`, or `X.T` of `import * as X`.
+ */
 const importedLiteral = (v: any, context: any): boolean => {
-  const def = v?.type === "Identifier" ? definitionOf(v, context.sourceCode) : undefined
-  const source = def?.type === "ImportBinding" && def.node?.type === "ImportSpecifier" ? def.parent?.source?.value : undefined
-  if (typeof source !== "string" || !/^\.\.?\//.test(source)) return false
-  const name = def.node.imported?.name ?? def.node.imported?.value
+  const named = v?.type === "Identifier" ? definitionOf(v, context.sourceCode) : undefined
+  const space = v?.type === "MemberExpression" && v.object?.type === "Identifier" ? definitionOf(v.object, context.sourceCode) : undefined
+  const property = v?.computed ? (typeof v.property?.value === "string" ? v.property.value : undefined) : v?.property?.name
+  const [def, name] = named?.type === "ImportBinding" && named.node?.type === "ImportSpecifier" ? [named, named.node.imported?.name ?? named.node.imported?.value]
+    : space?.type === "ImportBinding" && space.node?.type === "ImportNamespaceSpecifier" ? [space, property] : [undefined, undefined]
+  const source = def?.parent?.source?.value
+  if (typeof source !== "string" || !/^\.\.?\//.test(source) || typeof name !== "string" || !/^[\w$]+$/.test(name)) return false
   const text = importedModuleText(context.filename, source)
-  return typeof name === "string" && text !== undefined
-    && new RegExp(`^export\\s+const\\s+${name}\\s*(?::\\s*string\\s*)?=\\s*(?:"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`[^\`$\\\\]*\`)\\s*;?\\s*$`, "m").test(text)
+  return text !== undefined
+    && new RegExp(`^export\\s+const\\s+${name.replaceAll("$", "\\$")}\\s*(?::\\s*string\\s*)?=\\s*(?:"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`[^\`$\\\\]*\`)(?:\\s+as\\s+const)?\\s*;?\\s*$`, "m").test(text)
 }
 /** The modules of SQL drivers that export their quoting functions by name: `import { escapeLiteral } from "pg"`. */
 const DRIVER_MODULE = /^(?:pg|postgres|mysql|mysql2(?:\/promise)?|sqlstring|pg-format)$/
@@ -2497,8 +2505,12 @@ function hiddenFields(checker: any, map: any, node: any, target: any, prefix: st
   })
 }
 
-/** Whether a cast drops null or undefined from a value that may hold one, as a `!` does, without a check: the value, less null and undefined, already fits the target. */
-function dropsNullish(checker: any, from: any, target: any): boolean {
+/**
+ * Whether a cast drops null or undefined from a value that may hold one, as a `!` does, without a check: the value, less
+ * null and undefined, already fits the target. A target that may itself hold undefined, a type parameter left open,
+ * passes only when `member` says the value is a read its collection's `has` checked.
+ */
+function dropsNullish(checker: any, from: any, target: any, member = false): boolean {
   const loose = checker.getAnyType().flags | checker.getUnknownType().flags
   const nullish = checker.getNullType().flags | checker.getUndefinedType().flags | checker.getVoidType().flags
   const members = (type: any): any[] => type.isUnion?.() ? type.types : [type]
@@ -2507,9 +2519,31 @@ function dropsNullish(checker: any, from: any, target: any): boolean {
     const constraint = checker.getBaseConstraintOfType(member)
     return !constraint || (constraint.flags & loose) !== 0 || members(constraint).some((part) => part.flags & nullish)
   }
-  if ((from.flags & loose) || members(target).some((member) => (member.flags & (loose | nullish)) || open(member))) return false
+  if ((from.flags & loose) || members(target).some((part) => (part.flags & (loose | nullish)) || (member && open(part)))) return false
   const [absent, present] = [members(from).filter((member) => member.flags & nullish), members(from).filter((member) => !(member.flags & nullish))]
   return absent.length > 0 && present.length > 0 && checker.isTypeAssignableTo(checker.getNonNullableType(from), target)
+}
+
+/**
+ * Whether a value is `c.get(k)` read where `c.has(k)` holds: on the branch of an `if`, a `?:` or an `&&` whose test says
+ * so, or after an `if (!c.has(k))` that returns or throws earlier in a block around it.
+ */
+function membershipChecked(sourceCode: any, node: any, value: any): boolean {
+  const callee = value?.type === "CallExpression" ? value.callee : undefined
+  if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.name !== "get" || value.arguments.length !== 1) return false
+  const squash = (text: string) => text.replace(/\s+/g, "")
+  const has = squash(`${sourceCode.getText(callee.object)}.has(${sourceCode.getText(value.arguments[0])})`)
+  const holds = (test: any) => { const text = squash(sourceCode.getText(test)); return text.includes(has) && !text.includes(`!${has}`) }
+  const fails = (test: any) => squash(sourceCode.getText(test)).includes(`!${has}`)
+  const leaves = (statement: any): boolean => statement?.type === "ReturnStatement" || statement?.type === "ThrowStatement" || (statement?.type === "BlockStatement" && leaves(statement.body.at(-1)))
+  for (let at = node, parent = node.parent; parent; at = parent, parent = parent.parent) {
+    if ((parent.type === "IfStatement" || parent.type === "ConditionalExpression") && ((at === parent.consequent && holds(parent.test)) || (at === parent.alternate && fails(parent.test)))) return true
+    if (parent.type === "LogicalExpression" && parent.operator === "&&" && at === parent.right && holds(parent.left)) return true
+    if (/^(?:Arrow)?Function(?:Expression|Declaration)$/.test(parent.type)) return false
+    const body = parent.type === "BlockStatement" || parent.type === "Program" ? parent.body : parent.type === "SwitchCase" ? parent.consequent : undefined
+    if (body?.slice(0, body.indexOf(at)).some((statement: any) => statement.type === "IfStatement" && fails(statement.test) && leaves(statement.consequent))) return true
+  }
+  return false
 }
 
 /** Whether a value cast inside a callback was checked by a condition around the callback: `if (x !== undefined) run(() => x as T)`. */
@@ -2537,7 +2571,7 @@ function reportCast(context: any, node: any): void {
   if (written === "const") return
   const value = underLooseCasts(node.expression)
   const targetType = checker.getTypeFromTypeNode(map.get(target))
-  if (map.has(value) && dropsNullish(checker, checker.getTypeAtLocation(map.get(value)), targetType)) {
+  if (map.has(value) && dropsNullish(checker, checker.getTypeAtLocation(map.get(value)), targetType, membershipChecked(context.sourceCode, node, value))) {
     const remedy = checkedOutside(context.sourceCode, node, value)
       ? "the check around the callback does not reach into it, since what it checked may change before the callback runs: copy the checked value into a const before the callback and use that"
       : "test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it"
@@ -2921,7 +2955,18 @@ function createMachinePlugin(root?: string) {
       const typed = (node: any) => Boolean(checker && services.esTreeNodeToTSNodeMap?.has(node))
       const syntax = checker ? undefined : syntacticSecrets(context)
       const holds = (node: any) => syntax ? syntax.holds(node) : Boolean(secretIn && typed(node) && secretIn(checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node)), 3))
-      const heard = (node: any) => holds(node) || (node?.type === "CallExpression" && dottedName(context, node.callee) === "JSON.stringify" && node.arguments.length > 0 && holds(node.arguments[0]))
+      const keptSecret = (type: any, keys: Set<string>, depth: number): boolean => {
+        if (!type || depth > 3) return false
+        if (secretIn?.(type, 0)) return true
+        return (type.isUnion?.() || type.isIntersection?.() ? type.types as any[] : [type]).some((part) => keptSecret(part.getNumberIndexType?.(), keys, depth + 1)
+          || [...keys].some((key) => { const property = checker.getPropertyOfType(part, key); return Boolean(property) && keptSecret(checker.getTypeOfSymbol(property), keys, depth + 1) }))
+      }
+      const leftOut = (value: any, replacer: any) => {
+        if (replacer?.type !== "ArrayExpression" || !replacer.elements.every((element: any) => element?.type === "Literal" && (typeof element.value === "string" || typeof element.value === "number"))) return false
+        const keys = new Set<string>(replacer.elements.map((element: any) => String(element.value)))
+        return typed(value) ? !keptSecret(checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(value)), keys, 0) : ![...keys].some((key) => SECRET_KEY.test(key))
+      }
+      const heard = (node: any) => holds(node) || (node?.type === "CallExpression" && dottedName(context, node.callee) === "JSON.stringify" && node.arguments.length > 0 && holds(node.arguments[0]) && !leftOut(node.arguments[0], node.arguments[1]))
       const holdsType = (type: any) => Boolean(secretIn && typed(type) && secretIn(checker.getTypeFromTypeNode(services.esTreeNodeToTSNodeMap.get(type)), 3))
       const brandedTo = (type: any) => branded(type) || Boolean(brandedIn && typed(type) && brandedIn(checker.getTypeFromTypeNode(services.esTreeNodeToTSNodeMap.get(type)), 3))
       const checkNames = new Set<string>()

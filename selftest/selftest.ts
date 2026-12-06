@@ -9170,8 +9170,10 @@ await win.close();
       "  try { page = await open(); } finally { if (page !== undefined) { await end(() => (page as Page).look()); } }",
       "}",
       "export const read = (m: Map<string, number>, k: string) => m.has(k) ? m.get(k) as number : 0;",
-    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false"],
-      "a cast to a type parameter that may itself hold undefined passes; one in a callback whose check sits around it is told to copy the checked value into a const; a concrete Map read after has still fails the lint");
+      "export class Registry<T> { private items = new Map<string, T>(); require(id: string): T { return this.items.get(id) as T; } peek(id: string): T | undefined { return this.items.has(id) ? this.items.get(id) as T : undefined; } }",
+      "export function last<T>(xs: readonly T[]): T { return xs.at(-1) as T; }",
+    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false", "11 false", "12 false"],
+      "a cast to a type parameter that may itself hold undefined passes after its collection's has checks the read; one in a callback whose check sits around it is told to copy the checked value into a const; an unchecked generic read and a concrete Map read after has still fail the lint");
     const injected = /SQL built by interpolation/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       "interface Tx { query(sql: string, values: unknown[]): Promise<unknown[]> }",
@@ -9201,19 +9203,22 @@ await win.close();
     const vibeRoot = scratch({
       "package.json": JSON.stringify({ name: "vibe-import-probe", type: "module" }),
       "apps/app/package.json": JSON.stringify({ name: "@probe/app", type: "module" }),
-      "apps/app/src/segments.vibe": 'export const SEGMENT_TABLE = "message_content_segments"\nexport let MOVING_TABLE = "moving"\n',
+      "apps/app/src/segments.vibe": 'export const SEGMENT_TABLE = "message_content_segments"\nexport let MOVING_TABLE = "moving"\nexport const FIXED_TABLE = "fixed" as const\n',
     });
     const [{ ESLint }, { default: js }, { default: tseslint }, { default: vibelang }, { vibestackConfig }] = await Promise.all([import("eslint"), import("@eslint/js"), import("typescript-eslint"), import("vibelang/eslint"), import("../packages/vibestack/src/eslint.ts")]);
     const vibeLint = new ESLint({ cwd: vibeRoot, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: vibeRoot, plugins: { js, tseslint, vibelang }, untyped: ["**"], own: ["apps/**"] }) as never });
     assert.deepEqual((await vibeLint.lintText([
-      'import { SEGMENT_TABLE, MOVING_TABLE } from "./segments.vibe"',
+      'import { SEGMENT_TABLE, MOVING_TABLE, FIXED_TABLE } from "./segments.vibe"',
+      'import * as Segments from "./segments.vibe"',
       'import { DatabaseSync } from "node:sqlite"',
       "export function prune(db: DatabaseSync, ids: string) {",
       "  db.prepare(`DELETE FROM memories WHERE id IN (SELECT value FROM json_each(?1)) OR (scope = '${SEGMENT_TABLE}')`).run(ids)",
       "  db.prepare(`DELETE FROM memories WHERE scope = '${MOVING_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${Segments.SEGMENT_TABLE}' OR scope = '${FIXED_TABLE}'`).run()",
+      "  db.prepare(`DELETE FROM memories WHERE scope = '${Segments.MOVING_TABLE}'`).run()",
       "}",
-    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [5],
-      "a string constant a VibeLang module exports passes where it is spliced, and one it exports with let does not");
+    ].join("\n"), { filePath: path.join(vibeRoot, "apps/app/src/prune.vibe") }))[0]!.messages.filter((m) => m.fatal || m.ruleId === "code/hazards").map((m) => m.line), [6, 8],
+      "a string constant a VibeLang module exports, as const or not, passes where it is spliced by name or through a namespace import, and one it exports with let does not");
     const posted = /postMessage to "\*"/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       "declare const frame: Window; declare const origin: string | undefined;",
@@ -9265,12 +9270,15 @@ await win.close();
         "export const c = (token: SecretToken) => { throw new Error(JSON.stringify([token])); };",
         "export const d = (session: Session) => JSON.stringify(session);",
         'export const e = (session: Session) => fetch("/v1", { body: JSON.stringify(session) });',
+        'export const f = (session: Session) => { log.error(`session ${JSON.stringify(session, ["user"])}`); };',
+        'export const g = (session: Session) => { log.error(`session ${JSON.stringify(session, ["user", "token"])}`); };',
+        'export const h = (session: Session) => { log.error(`session ${JSON.stringify(session, (_key, value: unknown) => value)}`); };',
         "",
       ].join("\n"),
     });
     const secretLint = new ESLint({ cwd: secrets, overrideConfigFile: true, overrideConfig: vibestackConfig({ root: secrets, plugins: { js, tseslint, vibelang }, untyped: [], own: [] }) as never });
     const [json] = await secretLint.lintFiles([path.join(secrets, "src/json.ts")]);
-    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error; kept as state or sent as a body it is the shell's");
+    assert.deepEqual(json!.messages.filter((m) => m.fatal || m.ruleId === "machine/casts").map((m) => m.line), [3, 4, 5, 9, 10], "a secret JSON.stringify makes text of is spoken where that text is logged, put in a string or an error, unless a list of keys leaves it out; kept as state or sent as a body it is the shell's");
     const defaults = /No default for/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       'import { Config, Redacted } from "effect";',
