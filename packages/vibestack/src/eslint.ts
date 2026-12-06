@@ -1132,10 +1132,11 @@ const placeholders = (n: any, numeric: (v: any) => boolean) => {
 /** Calls that run a callback and throw away what it returns: an event listener, a timer, `forEach`. */
 const DISCARDS_RESULT = /^(?:addEventListener|forEach|setTimeout|setInterval|requestAnimationFrame|queueMicrotask|on|once)$/
 const FUNCTION = /^(?:Arrow)?Function(?:Expression|Declaration)$/
-/** Whether an expression's value is tested: negated, compared, a condition, or the left side of `&&`, `||` or `??`. */
+/** Whether an expression's value is tested: negated, compared, a condition, or the left side of `&&`, `||` or `??`, directly or as the value of an enclosing `&&`, `||`, `??` or `?:`. */
 const tested = (e: any): boolean => {
   const up = e.parent
   if (up?.type === "ChainExpression" || up?.type === "TSNonNullExpression" || up?.type === "TSAsExpression") return tested(up)
+  if ((up?.type === "LogicalExpression" && up.right === e) || (up?.type === "ConditionalExpression" && up.test !== e) || (up?.type === "SequenceExpression" && up.expressions.at(-1) === e)) return tested(up)
   return (up?.type === "UnaryExpression" && up.operator !== "void") || up?.type === "BinaryExpression" || (up?.type === "LogicalExpression" && up.left === e)
     || (/^(?:(?:If|While|DoWhile)Statement|ConditionalExpression)$/.test(up?.type ?? "") && up.test === e)
 }
