@@ -287,8 +287,17 @@ async function probeResolvedVersion(
 const fingerprintCache = new Map<string, Promise<TargetFingerprint>>();
 const MAX_FINGERPRINT_CACHE = 64;
 
+function binStamp(bin: string | undefined): string {
+  if (!bin) return "";
+  try {
+    return `${bin}@${formatStamp(fs.statSync(bin, { bigint: true }))}`;
+  } catch {
+    return bin;
+  }
+}
+
 function toolSignature(tool: ResolvedPyTool | undefined): string {
-  return tool ? `${tool.exe}\0${tool.prefix.join(" ")}` : "";
+  return tool ? `${binStamp(tool.exe)}\0${tool.prefix.join(" ")}` : "";
 }
 
 function resolvePipAuditBin(ownerDir: string, root?: string): string | undefined {
@@ -315,15 +324,15 @@ async function fingerprintPython(ownerDir: string, root?: string): Promise<Targe
   const cacheKey = [
     ownerDir,
     root ?? "",
-    pyBin ?? "",
-    uvBin ?? "",
+    binStamp(pyBin),
+    binStamp(uvBin),
     toolSignature(pyrightTool),
     toolSignature(basedpyrightTool),
     toolSignature(tyTool),
     toolSignature(ruffTool),
-    semgrepBin ?? "",
+    binStamp(semgrepBin),
     toolSignature(crosshairTool),
-    pipAuditBin ?? "",
+    binStamp(pipAuditBin),
   ].join("\x01");
   const cached = fingerprintCache.get(cacheKey);
   if (cached) return cached;

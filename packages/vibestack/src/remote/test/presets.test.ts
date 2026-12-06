@@ -179,7 +179,11 @@ describe("detectTargetPresets & remote layering", () => {
       return [doctor];
     };
     const implicit = requirementsFor(readProjectLayers(worktree, defaults), "check");
-    expect(implicit.provision).toEqual(["which sccache || cargo install sccache --locked", doctor]);
+    expect(implicit.provision).toEqual([
+      "which sccache || cargo install sccache --locked",
+      "rustup component add clippy rustfmt",
+      doctor,
+    ]);
 
     const failIfDefaultRead = () => { throw new Error("the explicit provision should override the fallback"); };
     writeFiles(root, { "vibestack-remote.json": JSON.stringify({ project: { provision: ["install-from-marker"] } }) });

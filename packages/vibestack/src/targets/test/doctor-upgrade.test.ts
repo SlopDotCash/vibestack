@@ -7,7 +7,7 @@ import { checkPolyglotToolchainExtras, checkTargetToolchains, doctor, installPol
 import { parseAppDirResponse, planWebDevice, renderTerminalQr, runWebDevice } from "../../device-web.ts";
 import { planPackage, runPackage } from "../../package.ts";
 import { parseInitArgs } from "../../pipeline.ts";
-import { detectTargetPresets } from "../../remote/project.ts";
+import { detectTargetPresets } from "../../remote/presets.ts";
 import {
   allCodeExtensions,
   allIgnoreDirs,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type * as EffectNS from "effect/Effect";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -639,7 +639,7 @@ export const meta = {
       const kindsFile = emittedWithHeld.files.find((f) => f.path === "counter.kinds.ts");
       expect(kindsFile).toBeDefined();
 
-      emitAndTypecheckGen(dir, {
+      await emitAndTypecheckGen(dir, {
         "gen/counter.kinds.ts": kindsFile!.content,
         "src/ok.ts": [
           'import { assertEveryMounts, bindEveryEndpoints, EVERY_ENDPOINTS, EVERY_MOUNTS } from "../gen/counter.kinds.ts";',

@@ -728,14 +728,16 @@ console.log("pyright 1.1.400");
       nightly: false,
       frozen: true,
       timings: false,
+      skipTests: false,
       only: ["types", "tests"],
     });
-    expect(parseCheckArgs(["--only=types", "--only", "counter", "proj"])).toEqual({
+    expect(parseCheckArgs(["--only=types", "--only", "counter", "--skip-tests", "proj"])).toEqual({
       dir: "proj",
       json: false,
       nightly: false,
       frozen: false,
       timings: false,
+      skipTests: true,
       only: ["types", "counter"],
     });
     expect(() => parseCheckArgs(["--only"])).toThrow(/requires a comma-separated list/);

@@ -792,7 +792,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const confPy = fs.readFileSync(path.join(ownerDir, "gen", "_conformance.py"), "utf8");
     expect(confPy).not.toContain("# type: ignore");
 
-    const lazyCheck = runPython(
+    const lazyCheck = await runPython(
       ownerDir,
       [
         "import sys",

@@ -258,9 +258,12 @@ describe('polyglot Studio deviceView (spec/index.md, "Story: Preview the app")',
       res.writeHead(404);
       res.end();
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const addr = server.address();
-    const port = typeof addr === "object" && addr ? addr.port : 0;
+    const port = await new Promise<number>((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address();
+        resolve(address && typeof address === "object" ? address.port : 0);
+      });
+    });
 
     try {
       writeFiles(root, {
