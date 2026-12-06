@@ -116,7 +116,7 @@ export function nextStep(
       tests: "fix the application or its tests",
       traces: "fix the program where it departs from the spec, or the spec if the program is right",
       explore: "fix the page where it breaks the property, or test/bombadil.ts if the property no longer says what the rules ask",
-      prototype: "apply each note to the prototype and the spec, then remove it from the file",
+      prototype: first.detail === "" ? `repair ${first.where} as {"v":1,"notes":[…]}, or remove it if it holds no notes still to apply` : "apply each note to the prototype and the spec, then remove it from the file",
     };
     // A counterexample the traces stage saved is replayed first from now on, until one side changes.
     const saved = first.stage === "traces" && first.detail.match(/Saved as (\S+), which/)?.[1];

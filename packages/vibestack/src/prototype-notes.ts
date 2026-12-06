@@ -44,7 +44,7 @@ export function pendingNotes(root: string): { readonly notes: readonly string[] 
 export function notesLine(root: string, shown = PROTOTYPE_NOTES): string | undefined {
   const pending = pendingNotes(root);
   if (!pending) return undefined;
-  if ("unreadable" in pending) return `Studio cannot read ${shown}: ${pending.unreadable}. Write it as {"v":1,"notes":[…]}, or remove it once its notes are applied.`;
+  if ("unreadable" in pending) return `Studio cannot read ${shown}: ${pending.unreadable}. Write it as {"v":1,"notes":[…]}, or remove it if it holds no notes still to apply.`;
   const waiting = pending.notes.length === 1 ? "1 note a person left in Studio waits" : `${pending.notes.length} notes a person left in Studio wait`;
   return `${waiting} in ${shown}: apply each to the prototype and the spec, then remove it from the file.`;
 }

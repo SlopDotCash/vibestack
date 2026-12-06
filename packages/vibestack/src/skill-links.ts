@@ -103,14 +103,29 @@ export function claudeMdReads(project: string): "absent" | "reads" | "own" | "el
   if (!entry) return "absent";
   const text = readText(claude);
   if (pointsTo(claude, agents) || (realPath(claude) !== undefined && realPath(claude) === realPath(agents)) || (text !== undefined && text === readText(agents))) return "reads";
-  if (entry.isSymbolicLink()) return "elsewhere";
-  return text !== undefined && importsAgentsMd(text) ? "reads" : "own";
+  if (entry.isSymbolicLink()) {
+    const target = realPath(claude);
+    return text !== undefined && target !== undefined && importsAgentsMd(text, [path.dirname(target), project], agents) ? "reads" : "elsewhere";
+  }
+  return text !== undefined && importsAgentsMd(text, [project], agents) ? "reads" : "own";
 }
 
-/** Whether a CLAUDE.md imports AGENTS.md as Claude Code reads an import: `@AGENTS.md` or `@./AGENTS.md` after a space or at a line's start, in a sentence or on its own line, outside code. */
-function importsAgentsMd(text: string): boolean {
+/** The import line that brings AGENTS.md into the file the project's CLAUDE.md links to, written from that file's directory. */
+export function agentsImportFor(project: string): string {
+  const target = realPath(path.join(project, "CLAUDE.md"));
+  const agents = path.join(project, "AGENTS.md");
+  return `@${target === undefined ? "AGENTS.md" : path.relative(path.dirname(target), realPath(agents) ?? agents).split(path.sep).join("/")}`;
+}
+
+/**
+ * Whether a CLAUDE.md imports AGENTS.md as Claude Code reads an import: `@` and a path naming an AGENTS.md that, from one
+ * of `bases`, is the project's, after a space or at a line's start, in a sentence or on its own line, outside code.
+ */
+function importsAgentsMd(text: string, bases: readonly string[], agents: string): boolean {
   const prose = text.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, "").replace(/(`+)[\s\S]*?\1/g, "");
-  return /(?:^|\s)@(?:\.\/)?AGENTS\.md(?=$|\s|[.,;:!?)\]])/m.test(prose);
+  const real = realPath(agents);
+  return [...prose.matchAll(/(?:^|\s)@((?:[^\s@()[\]]*\/)?AGENTS\.md)(?=$|\s|[.,;:!?)\]])/gm)]
+    .some(([, file]) => bases.some((base) => realPath(path.resolve(base, file!)) === real));
 }
 
 /**
@@ -124,6 +139,7 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
   const record = (file: string) => linked.push(path.relative(project, file).split(path.sep).join("/"));
 
   function ensureLink(source: string, destination: string, type: "dir" | "file", preserved = `Preserved ${destination}. Expected a link to ${source}.`) {
+    const note = () => { if (preserved) warn(preserved); };
     if (pointsTo(destination, source)) return;
     if (source === canonical && pointsTo(destination, path.join(project, ".claude/skills"))) fs.unlinkSync(destination);
     if (!fs.lstatSync(destination, { throwIfNoEntry: false })) {
@@ -134,9 +150,9 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
         record(destination);
       } catch (error) {
         if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
-        if (!pointsTo(destination, source)) warn(preserved);
+        if (!pointsTo(destination, source)) note();
       }
-    } else warn(preserved);
+    } else note();
   }
 
   if (fs.lstatSync(canonical, { throwIfNoEntry: false })?.isDirectory()) {
@@ -158,10 +174,13 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
         for (const name of skills) ensureLink(path.join(canonical, name), path.join(destination, name), "dir");
       } else ensureLink(canonical, destination, "dir");
       if (agent === ".claude" && fs.existsSync(settingsPath)) {
-        ensureLink(settingsPath, path.join(parent, "settings.json"), "file", `Preserved ${path.join(parent, "settings.json")}, so Vibestack's hooks are in ${CLAUDE_LOCAL_SETTINGS} and the permissions in .agents/claude-settings.json do not apply: merge them into it, or replace it with a link to .agents/claude-settings.json.`);
+        const own = path.join(parent, "settings.json");
+        const holds = ownClaudeSettingsHold(project);
+        const missing = [...holds.hooks ? [] : [`Vibestack's hooks are in ${CLAUDE_LOCAL_SETTINGS}`], ...holds.permissions ? [] : ["the permissions in .agents/claude-settings.json do not apply"]];
+        ensureLink(settingsPath, own, "file", missing.length ? `Preserved ${own}, so ${missing.join(" and ")}: merge them into it, or replace it with a link to .agents/claude-settings.json.` : "");
       }
     }
-    if (claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS && !optedOut(project)) linked.push(...editAgentHooks(project, warn, false, ["claude"]));
+    if (!claudeSettingsGenerated(project) && !optedOut(project)) linked.push(...editAgentHooks(project, warn, false, ["claude"]));
   }
 
   const agentsFile = path.join(project, "AGENTS.md");
@@ -176,7 +195,7 @@ export function linkProjectAgents(project: string, warn: (message: string) => vo
         if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
         if (!pointsTo(claudeFile, agentsFile)) warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`);
       }
-    } else if (existing.isSymbolicLink() && !pointsTo(claudeFile, agentsFile)) {
+    } else if (existing.isSymbolicLink() && claudeMdReads(project) === "elsewhere") {
       warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`);
     }
   }
@@ -300,12 +319,30 @@ export function claudeSettingsGenerated(project: string): boolean {
   return !fs.lstatSync(settings, { throwIfNoEntry: false }) || pointsTo(settings, path.join(project, AGENT_HOOKS.claude.file));
 }
 
-/** The file Claude Code reads Vibestack's hooks from: .agents/claude-settings.json through the link `link` makes, else the local settings beside the project's own .claude/settings.json. */
+/**
+ * What the project's own .claude/settings.json holds of what .agents/claude-settings.json gives Claude Code: Vibestack's
+ * SessionStart entry and the guard for every guarded tool, and every deny and ask rule.
+ */
+function ownClaudeSettingsHold(project: string): { hooks: boolean; permissions: boolean } {
+  let own: unknown;
+  let given: unknown;
+  try { own = JSON.parse(readText(path.join(project, ".claude/settings.json")) ?? ""); } catch { return { hooks: false, permissions: false }; }
+  try { given = JSON.parse(readText(path.join(project, AGENT_HOOKS.claude.file)) ?? "{}"); } catch { given = {}; }
+  const listAt = (json: unknown, group: string, key: string) => isObject(json) && isObject(json[group]) && Array.isArray(json[group][key]) ? json[group][key] as unknown[] : [];
+  const starts = listAt(own, "hooks", "SessionStart").some((item) => isOurHook(item) || (isObject(item) && Array.isArray(item.hooks) && item.hooks.some(isOurHook)));
+  const permissions = ["deny", "ask"].every((key) => listAt(given, "permissions", key).every((rule) => listAt(own, "permissions", key).includes(rule)));
+  return { hooks: starts && guards(project, ".claude/settings.json") === "all", permissions };
+}
+
+/**
+ * The file Claude Code reads Vibestack's hooks from: .agents/claude-settings.json through the link `link` makes, or where
+ * the project's own .claude/settings.json already holds them, else the local settings beside it.
+ */
 function claudeHookFile(project: string): string {
   const settings = path.join(project, ".claude/settings.json");
   const own = fs.lstatSync(path.join(project, ".claude"), { throwIfNoEntry: false })?.isDirectory()
     && fs.lstatSync(settings, { throwIfNoEntry: false }) && !pointsTo(settings, path.join(project, AGENT_HOOKS.claude.file));
-  return own ? CLAUDE_LOCAL_SETTINGS : AGENT_HOOKS.claude.file;
+  return own && !ownClaudeSettingsHold(project).hooks ? CLAUDE_LOCAL_SETTINGS : AGENT_HOOKS.claude.file;
 }
 
 /** Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the link carries them, and every file does with `remove`. */
@@ -556,10 +593,14 @@ export function toolGuardStatus(project: string): { ok: boolean; detail: string 
   if (!hookPlace(project) || optedOut(project) || !fs.lstatSync(path.join(project, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) return undefined;
   const found = [".claude/settings.json", CLAUDE_LOCAL_SETTINGS].map((file) => guards(project, file));
   if (found.includes("all")) return { ok: true, detail: "Claude Code passes each tool call through it" };
+  const directory = path.join(project, ".claude");
+  const linkedTo = fs.lstatSync(directory, { throwIfNoEntry: false })?.isSymbolicLink() ? realPath(directory) ?? fs.readlinkSync(directory) : undefined;
   const local = claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS;
-  const fix = local || guards(project, AGENT_HOOKS.claude.file) === "all" ? vibestackCommand("link") : vibestackCommand("init");
+  const command = local || guards(project, AGENT_HOOKS.claude.file) === "all" ? vibestackCommand("link") : vibestackCommand("init");
+  const fix = linkedTo === undefined ? `run \`${command}\``
+    : `.claude is a link to ${linkedTo}, which \`${vibestackCommand("link")}\` leaves alone, so add the SessionStart and PreToolUse entries of ${AGENT_HOOKS.claude.file} to ${path.join(linkedTo, "settings.local.json")}, or replace the link with a directory and run \`${vibestackCommand("link")}\``;
   const where = local ? `.claude/settings.json or ${CLAUDE_LOCAL_SETTINGS}` : ".claude/settings.json";
-  return { ok: false, detail: found.includes("some") ? `the tool guard in ${where} misses tools this Vibestack guards (${GUARDED_TOOLS}): run \`${fix}\`` : `not in ${where}, so Claude Code runs each tool call unguarded: run \`${fix}\`` };
+  return { ok: false, detail: found.includes("some") ? `the tool guard in ${where} misses tools this Vibestack guards (${GUARDED_TOOLS}): ${fix}` : `not in ${where}, so Claude Code runs each tool call unguarded: ${fix}` };
 }
 
 /** Remove the worktree hook from this clone and record that `link` installs it no more, then take Vibestack's SessionStart entries out of the project's agent hook files. */

@@ -6,7 +6,7 @@ import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolve
 import { detectOwnerLang, loadConfig, parsePnpmWorkspacePackages, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
-import { claudeMdReads, GENERATED_AGENT_DIRECTORIES, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
+import { agentsImportFor, claudeMdReads, GENERATED_AGENT_DIRECTORIES, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
 import { readDafnyVersionFast, resolveSolver } from "./toolchain.ts";
 import { fileDigest } from "./util.ts";
 import { formatBytes, staleWorktrees } from "./worktrees.ts";
@@ -529,7 +529,7 @@ export function checkSkillLinks(root: string, hasNode: boolean): DoctorCheck {
     return { name: "skills", status: "warn", detail: `CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run \`${cmdHint(hasNode, "init")}\`, which adds the line @AGENTS.md to it` };
   }
   if (claude === "elsewhere") {
-    return { name: "skills", status: "warn", detail: "CLAUDE.md links to another file than AGENTS.md, so Claude Code never reads AGENTS.md: point the link at AGENTS.md, or add the line @AGENTS.md to the file it names" };
+    return { name: "skills", status: "warn", detail: `CLAUDE.md links to another file than AGENTS.md, so Claude Code never reads AGENTS.md: point the link at AGENTS.md, or add the line ${agentsImportFor(root)} to the file it names` };
   }
   return { name: "skills", status: "ok", detail: `all ${GENERATED_AGENT_DIRECTORIES.length} agent skill links present` };
 }

@@ -361,6 +361,26 @@ function updateAgentsProcedure(root: string, procedure: string, dryRun: boolean,
   return updateMarkedBlock(file, AGENTS_START, AGENTS_END, procedure, dryRun) ? "updated" : undefined;
 }
 
+/** Whether CLAUDE.md is a file of the project's own that copies AGENTS.md, but for Vibestack's marked block, which either may lack or hold in an older form. */
+function claudeMdCopiesAgents(root: string): boolean {
+  const claude = path.join(root, "CLAUDE.md");
+  const agents = path.join(root, "AGENTS.md");
+  if (!fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() || !fs.existsSync(agents) || fs.realpathSync(agents) === fs.realpathSync(claude)) return false;
+  const bare = (file: string) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/<!-- vibestack:start -->[\s\S]*?<!-- vibestack:end -->\n*/, "").trim();
+  const text = bare(claude);
+  return text !== "" && text === bare(agents);
+}
+
+/** CLAUDE.md, which copied AGENTS.md before Vibestack's block in it changed, made the copy again; whether it changed. */
+function refreshClaudeMdCopy(root: string, copies: boolean): boolean {
+  if (!copies) return false;
+  const claude = path.join(root, "CLAUDE.md");
+  const text = fs.readFileSync(path.join(root, "AGENTS.md"));
+  if (text.equals(fs.readFileSync(claude))) return false;
+  writeWhole(claude, text);
+  return true;
+}
+
 /** Whether CLAUDE.md is what `link` makes, or nothing yet: the link to AGENTS.md, or a file that holds only its import. */
 function claudeMdGenerated(root: string): boolean {
   const file = path.join(root, "CLAUDE.md");
@@ -636,9 +656,11 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
   }
 
   const procedure = agentsProcedureFor(assets, nonJsLang);
+  const claudeCopies = claudeMdCopiesAgents(root);
   if (procedure !== undefined && updateAgentsProcedure(root, procedure, false, warn) === "updated") {
     done.push("AGENTS.md (Vibestack instructions)");
   }
+  if (refreshClaudeMdCopy(root, claudeCopies)) done.push("CLAUDE.md (copy of AGENTS.md)");
 
   const skillFilter = makeSkillFilter(root, isNonJs, mode);
   const preExistingSkills = existingSkillFiles(root);
@@ -670,10 +692,10 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
   if (fs.lstatSync(path.join(root, ".agents"), { throwIfNoEntry: false })?.isDirectory()) {
     const prevManifest = readManifest(root);
     const manifestFiles: Record<string, string> = { ...(prevManifest?.files ?? {}) };
-    for (const [rel] of managed) {
+    for (const [rel, content] of managed) {
       if (manifestFiles[rel]) continue;
       const target = path.join(root, rel);
-      if (fs.existsSync(target) && fs.lstatSync(target).isFile()) manifestFiles[rel] = sha256(fs.readFileSync(target));
+      if (fs.existsSync(target) && fs.lstatSync(target).isFile() && fs.readFileSync(target).equals(content)) manifestFiles[rel] = sha256(content);
     }
     const nextManifest: ManagedManifest = { version: assets.version, files: manifestFiles };
     const nextSorted = JSON.stringify({ version: nextManifest.version, files: Object.fromEntries(Object.entries(nextManifest.files).sort(([a], [b]) => a.localeCompare(b))) }, null, 2) + "\n";
@@ -1321,7 +1343,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
         nextFiles[rel] = nextHash;
       } else {
         conflicts.push(rel);
-        nextFiles[rel] = prevHash ?? currentHash;
+        if (prevHash) nextFiles[rel] = prevHash;
         warn(`Preserved locally modified ${rel} (pass --force to overwrite)`);
       }
     }
@@ -1356,8 +1378,10 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     }
 
     const procedure = agentsProcedureFor(assets, nonJsLang);
+    const claudeCopies = claudeMdCopiesAgents(root);
     const agents = procedure === undefined ? undefined : updateAgentsProcedure(root, procedure, dryRun, warn);
     if (agents === "updated") updated.push("AGENTS.md (Vibestack instructions)");
+    if (!dryRun && refreshClaudeMdCopy(root, claudeCopies)) updated.push("CLAUDE.md (copy of AGENTS.md)");
     if (agents === "unmarked") conflicts.push("AGENTS.md (Vibestack instructions without markers)");
     if (updateGitignore(root, dryRun, warn)) updated.push(".gitignore");
     if (!dryRun && fs.lstatSync(path.join(root, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) updated.push(...linkAgentHooks(root, warn));

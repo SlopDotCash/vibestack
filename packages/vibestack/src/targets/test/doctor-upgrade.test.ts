@@ -379,6 +379,40 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(live.doctor?.checks.some((c) => c.name === "cargo")).toBe(true);
   });
 
+  it("keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades", async () => {
+    const dir = makeTempDir("vs-upgrade-own-settings-");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    writeJson(path.join(dir, ".agents/claude-settings.json"), { permissions: { deny: ["Edit(/secrets/**)"] } });
+    initProject(dir, { yes: true, warn: () => {} });
+    expect(fs.readFileSync(path.join(dir, ".agents/claude-settings.json"), "utf8")).toContain("Edit(/secrets/**)");
+    for (const run of [1, 2]) {
+      const upgraded = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: false, warn: () => {} });
+      expect(upgraded.updated, `upgrade ${run}`).not.toContain(".agents/claude-settings.json");
+      expect(upgraded.conflicts, `upgrade ${run}`).toContain(".agents/claude-settings.json");
+      expect(fs.readFileSync(path.join(dir, ".agents/claude-settings.json"), "utf8"), `upgrade ${run}`).toContain("Edit(/secrets/**)");
+    }
+  });
+
+  it("keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import", async () => {
+    const dir = makeTempDir("vs-upgrade-claude-copy-");
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
+    fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    const done = initProject(dir, { yes: true, warn: () => {} });
+    expect(read("AGENTS.md")).toContain("<!-- vibestack:start -->");
+    expect(read("CLAUDE.md")).toBe(read("AGENTS.md"));
+    expect(fs.lstatSync(path.join(dir, "CLAUDE.md")).isFile()).toBe(true);
+    expect(JSON.stringify(done)).not.toContain("imports AGENTS.md");
+    const stale = read("AGENTS.md").replace(/<!-- vibestack:start -->[\s\S]*?<!-- vibestack:end -->/, "<!-- vibestack:start -->\nAn older procedure.\n<!-- vibestack:end -->");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), stale, "utf8");
+    fs.writeFileSync(path.join(dir, "CLAUDE.md"), stale, "utf8");
+    const upgraded = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: false, warn: () => {} });
+    expect(upgraded.updated).toContain("CLAUDE.md (copy of AGENTS.md)");
+    expect(read("AGENTS.md")).not.toContain("An older procedure.");
+    expect(read("CLAUDE.md")).toBe(read("AGENTS.md"));
+  });
+
   it("classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject", () => {
     const anchorDir = makeTempDir("vs-init-anchor-pkg-");
     fs.writeFileSync(path.join(anchorDir, "Anchor.toml"), '[toolchain]\nanchor_version = "0.30.1"\n', "utf8");

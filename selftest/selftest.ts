@@ -4267,6 +4267,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const unreadable = await run(root);
     assert.deepEqual(unreadable.failed, ["prototype"], unreadable.text);
     assert.match(unreadable.said("prototype", /^Studio cannot read/)?.summary ?? "", /it does not hold v: 1 and a notes array/, unreadable.text);
+    assert.match(unreadable.next, /^prototype \(prototype\/\.notes\.json\) is the first ✗: repair prototype\/\.notes\.json as \{"v":1,"notes":\[…\]\}, or remove it if it holds no notes still to apply, then run/, unreadable.text);
     fs.rmSync(path.dirname(notes), { recursive: true });
     fs.writeFileSync(path.join(root, "prototype"), "a file, not Studio's folder\n");
     const plain = await run(root);
@@ -6895,6 +6896,15 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
       ["warn", "CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run `pnpm exec vibestack init`, which adds the line @AGENTS.md to it", "ok", "ok"], "doctor names a CLAUDE.md that never brings Claude Code AGENTS.md");
     assert.deepEqual(["# Notes\n\nFollow the instructions in @AGENTS.md.\n", "See @AGENTS.md for the procedure and @README.md for the overview.\n", "# Team\n\n- @AGENTS.md\n", "Write `@AGENTS.md` to import it.\n", "```\n@AGENTS.md\n```\n", "Mail me@AGENTS.md\n"].map((claude) => claudeLinks(claude).status),
       ["ok", "ok", "ok", "warn", "warn", "warn"], "Claude Code reads an import of AGENTS.md in a sentence or a list item, and not one in code or inside a word");
+    const claudeLinksTo = (rules: string) => {
+      const root = scratch({ ".agents/skills/x/SKILL.md": "x\n", "AGENTS.md": "the procedure\n", "docs/CLAUDE.md": rules, ...Object.fromEntries(harnessSkillPaths.map((alias) => [`${alias}/.keep`, ""])) });
+      fs.symlinkSync("docs/CLAUDE.md", path.join(root, "CLAUDE.md"));
+      const { status, detail } = checkSkillLinks(root, true);
+      return status === "ok" ? status : detail;
+    };
+    assert.deepEqual(["# Team rules\n\n@../AGENTS.md\n", "# Team rules\n\n@AGENTS.md\n", "# Team rules\n", "# Team rules\n\n@../docs/AGENTS.md\n"].map(claudeLinksTo),
+      ["ok", "ok", ...Array(2).fill("CLAUDE.md links to another file than AGENTS.md, so Claude Code never reads AGENTS.md: point the link at AGENTS.md, or add the line @../AGENTS.md to the file it names")],
+      "a CLAUDE.md that links to a file importing AGENTS.md, from that file's directory or the link's, reads it; doctor names the import that resolves from the file the link names");
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
@@ -8178,13 +8188,31 @@ await win.close();
     const matcher = json(settings, ".claude/settings.local.json").hooks.PreToolUse[0].matcher as string;
     assert.deepEqual([read(".claude/settings.json", settings), matcher, toolGuardStatus(settings)?.ok], ['{"permissions":{"allow":["Bash(ls)"]}}\n', hooks.PreToolUse[0].matcher, true], "beside a project's own .claude/settings.json the hooks go in the local settings Claude Code merges over it");
     assert.deepEqual(["Monitor", "PowerShell", "Bash", "Read"].map((tool) => new RegExp(`^(?:${matcher})$`).test(tool)), [true, true, true, false], "every tool that runs a shell command passes the guard, as Claude Code's Monitor does");
-    assert.match(told.join("\n"), /hooks are in \.claude\/settings\.local\.json .*replace it with a link to \.agents\/claude-settings\.json/);
+    assert.match(told.join("\n"), /hooks are in \.claude\/settings\.local\.json: merge them into it, or replace it with a link to \.agents\/claude-settings\.json/);
     assert.deepEqual(linkProjectAgents(settings), []);
     fs.rmSync(path.join(settings, ".claude/settings.json"));
     linkProjectAgents(settings);
     assert.deepEqual([fs.realpathSync(path.join(settings, ".claude/settings.json")), fs.existsSync(path.join(settings, ".claude/settings.local.json"))], [path.join(fs.realpathSync(settings), ".agents/claude-settings.json"), true]);
     init(settings);
     assert.deepEqual([fs.existsSync(path.join(settings, ".claude/settings.local.json")), toolGuardStatus(settings)?.ok], [false, true], "once the link carries the hooks, the local settings lose them");
+    const given = JSON.stringify({ permissions, hooks });
+    const merged = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": given, ".claude/settings.json": JSON.stringify({ permissions: { ...permissions, allow: ["Bash(ls)"] }, hooks }), ".claude/settings.local.json": JSON.stringify({ hooks }) });
+    spawnSync("git", ["init", "-q"], { cwd: merged });
+    const mergedTold: string[] = [];
+    linkProjectAgents(merged, (message) => mergedTold.push(message));
+    linkProjectAgents(merged, (message) => mergedTold.push(message));
+    assert.deepEqual([mergedTold, fs.existsSync(path.join(merged, ".claude/settings.local.json")), toolGuardStatus(merged)?.ok], [[], false, true], "a project's own .claude/settings.json that holds Vibestack's hooks and permissions gets no note and no second copy of the hooks");
+    const hooksOnly = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": given, ".claude/settings.json": JSON.stringify({ hooks }) });
+    spawnSync("git", ["init", "-q"], { cwd: hooksOnly });
+    const hooksOnlyTold: string[] = [];
+    linkProjectAgents(hooksOnly, (message) => hooksOnlyTold.push(message));
+    assert.deepEqual([hooksOnlyTold.length, /^Preserved \S+, so the permissions in \.agents\/claude-settings\.json do not apply: merge/.test(hooksOnlyTold[0] ?? ""), fs.existsSync(path.join(hooksOnly, ".claude/settings.local.json"))], [1, true, false], "one that holds the hooks but not the permissions is told only of the permissions");
+    const linkedClaude = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": given, "shared-claude/settings.json": '{"permissions":{"allow":["Bash(make lint)"]}}\n' });
+    fs.symlinkSync("shared-claude", path.join(linkedClaude, ".claude"));
+    spawnSync("git", ["init", "-q"], { cwd: linkedClaude });
+    linkProjectAgents(linkedClaude);
+    const throughLink = toolGuardStatus(linkedClaude);
+    assert.deepEqual([throughLink?.ok, throughLink?.detail.includes(`.claude is a link to ${fs.realpathSync(path.join(linkedClaude, "shared-claude"))}`), /: run `[^`]+`$/.test(throughLink?.detail ?? "")], [false, true, false], "doctor names a .claude that is a link, which link leaves alone, and does not send the user to link");
   });
 
   test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {
