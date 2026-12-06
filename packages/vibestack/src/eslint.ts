@@ -2524,7 +2524,7 @@ function hiddenFields(checker: any, map: any, node: any, target: any, prefix: st
 /**
  * Whether a cast drops null or undefined from a value that may hold one, as a `!` does, without a check: the value, less
  * null and undefined, already fits the target. A target that may itself hold undefined, a type parameter left open,
- * passes only when `member` says the value is a read its collection's `has` checked.
+ * passes only when `member` says the value is not a collection read or is one its collection was checked for.
  */
 function dropsNullish(checker: any, from: any, target: any, member = false): boolean {
   const loose = checker.getAnyType().flags | checker.getUnknownType().flags
@@ -2540,24 +2540,67 @@ function dropsNullish(checker: any, from: any, target: any, member = false): boo
   return absent.length > 0 && present.length > 0 && checker.isTypeAssignableTo(checker.getNonNullableType(from), target)
 }
 
+const COLLECTION_READS = new Set(["get", "at", "pop", "shift", "find", "findLast"])
+
+/** The callee of a value that reads one item from a collection, `c.get(k)`, `c.at(i)`, `c.pop()`, `c.shift()`, `c.find(f)` or `c.findLast(f)`. */
+function collectionRead(value: any): any {
+  const callee = value?.type === "CallExpression" ? value.callee : undefined
+  return callee?.type === "MemberExpression" && !callee.computed && COLLECTION_READS.has(callee.property?.name) ? callee : undefined
+}
+
 /**
- * Whether a value is `c.get(k)` read where `c.has(k)` holds: on the branch of an `if`, a `?:` or an `&&` whose test says
- * so, or after an `if (!c.has(k))` that returns or throws earlier in a block around it.
+ * Whether a collection read is checked where it is made: `c.get(k)` where `c.has(k)` holds, or `c.pop()`, `c.shift()`,
+ * `c.at(0)` or `c.at(-1)` where `c.length` is above zero. It holds on the branch of an `if`, a `?:`, an `&&` or an `||`
+ * whose test implies it, or after an earlier `if` whose test implies it does not and whose branch leaves with return,
+ * throw, continue or break, or fills the collection with `c.set(k, …)` or `c.push(…)`, when nothing between takes from it.
  */
 function membershipChecked(sourceCode: any, node: any, value: any): boolean {
-  const callee = value?.type === "CallExpression" ? value.callee : undefined
-  if (callee?.type !== "MemberExpression" || callee.computed || callee.property?.name !== "get" || value.arguments.length !== 1) return false
+  const callee = collectionRead(value)
   const squash = (text: string) => text.replace(/\s+/g, "")
-  const has = squash(`${sourceCode.getText(callee.object)}.has(${sourceCode.getText(value.arguments[0])})`)
-  const holds = (test: any) => { const text = squash(sourceCode.getText(test)); return text.includes(has) && !text.includes(`!${has}`) }
-  const fails = (test: any) => squash(sourceCode.getText(test)).includes(`!${has}`)
-  const leaves = (statement: any): boolean => statement?.type === "ReturnStatement" || statement?.type === "ThrowStatement" || (statement?.type === "BlockStatement" && leaves(statement.body.at(-1)))
+  const [name, args] = [callee?.property.name, (value?.arguments ?? []).map((arg: any) => squash(sourceCode.getText(arg)))]
+  const keyed = name === "get" && args.length === 1
+  const end = (name === "pop" || name === "shift") && args.length === 0 || name === "at" && (args[0] === "0" || args[0] === "-1")
+  if (!keyed && !end) return false
+  const object = squash(sourceCode.getText(callee.object))
+  const same = (at: any) => squash(sourceCode.getText(at)) === object
+  const call = (at: any, method: RegExp) => at?.type === "CallExpression" && at.callee.type === "MemberExpression" && !at.callee.computed && method.test(at.callee.property.name) && same(at.callee.object)
+  const length = (at: any) => at?.type === "MemberExpression" && !at.computed && at.property.name === "length" && same(at.object)
+  const ZERO: Record<string, [number, boolean]> = { ">": [0, true], "!==": [0, true], "!=": [0, true], ">=": [1, true], "===": [0, false], "==": [0, false], "<": [1, false], "<=": [0, false] }
+  const polarity = (test: any): boolean | undefined => {
+    if (keyed) return call(test, /^has$/) && test.arguments.length === 1 && squash(sourceCode.getText(test.arguments[0])) === args[0] ? true : undefined
+    if (length(test)) return true
+    const [bound, above] = test.type === "BinaryExpression" && length(test.left) && test.right.type === "Literal" ? ZERO[test.operator] ?? [] : []
+    return bound !== undefined && test.right.value === bound ? above : undefined
+  }
+  const says = (test: any, outcome: boolean): boolean | undefined => {
+    if (test.type === "TSNonNullExpression" || test.type === "TSAsExpression" || test.type === "ChainExpression") return says(test.expression, outcome)
+    if (test.type === "UnaryExpression" && test.operator === "!") return says(test.argument, !outcome)
+    if (test.type === "LogicalExpression" && (test.operator === "&&" || test.operator === "||")) {
+      const [left, right] = [says(test.left, outcome), says(test.right, outcome)]
+      return outcome === (test.operator === "&&") ? left ?? right : left === right ? left : undefined
+    }
+    const literal = test.type === "BinaryExpression" && /^[!=]==?$/.test(test.operator) ? [test.left, test.right].findIndex((side) => side.type === "Literal" && typeof side.value === "boolean") : -1
+    if (literal >= 0) {
+      const [side, other] = literal === 0 ? [test.left, test.right] : [test.right, test.left]
+      return says(other, outcome === test.operator.startsWith("=") ? side.value : !side.value)
+    }
+    const at = polarity(test)
+    return at === undefined ? undefined : outcome === at
+  }
+  const takes = (from: number) => {
+    const between = squash(sourceCode.text.slice(from, node.range[0]))
+    return (keyed ? ["delete(", "clear("] : ["pop(", "shift(", "splice(", "length="]).some((method) => between.includes(`${object}.${method}`))
+  }
+  const fills = (statement: any): boolean => statement?.type === "BlockStatement" ? statement.body.some(fills)
+    : statement?.type === "ExpressionStatement" && (keyed ? call(statement.expression, /^set$/) && squash(sourceCode.getText(statement.expression.arguments[0] ?? statement)) === args[0] : call(statement.expression, /^(?:push|unshift)$/) && statement.expression.arguments.length > 0)
+  const leaves = (statement: any): boolean => /^(?:Return|Throw|Continue|Break)Statement$/.test(statement?.type ?? "") || (statement?.type === "BlockStatement" && leaves(statement.body.at(-1)))
   for (let at = node, parent = node.parent; parent; at = parent, parent = parent.parent) {
-    if ((parent.type === "IfStatement" || parent.type === "ConditionalExpression") && ((at === parent.consequent && holds(parent.test)) || (at === parent.alternate && fails(parent.test)))) return true
-    if (parent.type === "LogicalExpression" && parent.operator === "&&" && at === parent.right && holds(parent.left)) return true
+    const test = parent.type === "IfStatement" || parent.type === "ConditionalExpression" ? parent.test : parent.type === "LogicalExpression" && at === parent.right ? parent.left : undefined
+    const outcome = parent.type === "LogicalExpression" ? { "&&": true, "||": false }[parent.operator as string] : at === parent.consequent ? true : at === parent.alternate ? false : undefined
+    if (test && test !== at && outcome !== undefined && says(test, outcome) === true && !takes(test.range[1])) return true
     if (/^(?:Arrow)?Function(?:Expression|Declaration)$/.test(parent.type)) return false
     const body = parent.type === "BlockStatement" || parent.type === "Program" ? parent.body : parent.type === "SwitchCase" ? parent.consequent : undefined
-    if (body?.slice(0, body.indexOf(at)).some((statement: any) => statement.type === "IfStatement" && fails(statement.test) && leaves(statement.consequent))) return true
+    if (body?.slice(0, body.indexOf(at)).some((statement: any) => statement.type === "IfStatement" && says(statement.test, false) === true && (leaves(statement.consequent) || fills(statement.consequent)) && !takes(statement.range[1]))) return true
   }
   return false
 }
@@ -2587,10 +2630,13 @@ function reportCast(context: any, node: any): void {
   if (written === "const") return
   const value = underLooseCasts(node.expression)
   const targetType = checker.getTypeFromTypeNode(map.get(target))
-  if (map.has(value) && dropsNullish(checker, checker.getTypeAtLocation(map.get(value)), targetType, membershipChecked(context.sourceCode, node, value))) {
+  const from = map.has(value) ? checker.getTypeAtLocation(map.get(value)) : undefined
+  if (from && dropsNullish(checker, from, targetType, !collectionRead(value) || membershipChecked(context.sourceCode, node, value))) {
     const remedy = checkedOutside(context.sourceCode, node, value)
       ? "the check around the callback does not reach into it, since what it checked may change before the callback runs: copy the checked value into a const before the callback and use that"
-      : "test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it"
+      : dropsNullish(checker, from, targetType, true)
+        ? "test for null or undefined and handle it or throw an error that says what was missing, or parse the value into a type that has it"
+        : "the type parameter may itself hold undefined, so check the collection rather than the value: read it where has() or a length above zero holds, or after an if that returns, continues or fills it when they do not"
     context.report({ node, message: `This cast to ${written} claims the value is there without checking: ${remedy}.` })
     return
   }

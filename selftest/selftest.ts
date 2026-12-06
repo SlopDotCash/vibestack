@@ -9238,8 +9238,16 @@ await win.close();
       "export const read = (m: Map<string, number>, k: string) => m.has(k) ? m.get(k) as number : 0;",
       "export class Registry<T> { private items = new Map<string, T>(); require(id: string): T { return this.items.get(id) as T; } peek(id: string): T | undefined { return this.items.has(id) ? this.items.get(id) as T : undefined; } }",
       "export function last<T>(xs: readonly T[]): T { return xs.at(-1) as T; }",
-    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false", "11 false", "12 false"],
-      "a cast to a type parameter that may itself hold undefined passes after its collection's has checks the read; one in a callback whose check sits around it is told to copy the checked value into a const; an unchecked generic read and a concrete Map read after has still fail the lint");
+      "export function getOrInsert<K, V>(m: Map<K, V>, k: K, make: () => V): V { if (!m.has(k)) m.set(k, make()); return m.get(k) as V; }",
+      "export function pick<K, V>(m: Map<K, V>, keys: K[]): V[] { const out: V[] = []; for (const k of keys) { if (!m.has(k)) continue; out.push(m.get(k) as V); } return out; }",
+      "export function once<T>(make: () => T): () => T { let value: T | undefined; let done = false; return () => { if (!done) { value = make(); done = true; } return value as T; }; }",
+      "export class Stack<T> { private items: T[] = []; pop(): T { if (this.items.length === 0) throw new Error(\"The stack is empty.\"); return this.items.pop() as T; } }",
+      "export function orFlag<K, V>(m: Map<K, V>, k: K, force: boolean): V | undefined { if (m.has(k) || force) return m.get(k) as V; return undefined; }",
+      "export function andEarly<K, V>(m: Map<K, V>, k: K, strict: boolean): V { if (!m.has(k) && strict) throw new Error(\"missing\"); return m.get(k) as V; }",
+      "export function hasFalse<K, V>(m: Map<K, V>, k: K): V | undefined { if (m.has(k) === false) return m.get(k) as V; return undefined; }",
+      "export function dropped<K, V>(m: Map<K, V>, k: K): V { if (!m.has(k)) throw new Error(\"missing\"); m.delete(k); return m.get(k) as V; }",
+    ])).filter((m) => unchecked.test(m)).map((m) => `${m.split(" ")[0]} ${/copy the checked value into a const before the callback/.test(m)}`), ["8 true", "10 false", "11 false", "12 false", "17 false", "18 false", "19 false", "20 false"],
+      "a cast to a type parameter that may itself hold undefined passes after its collection's has or length checks the read, after an if that leaves or fills the collection when it does not, and on a value that is no collection read; one in a callback whose check sits around it is told to copy the checked value into a const; an unchecked generic read, a has in a disjunction, a guard that may not leave, a has compared to false, a read after a delete and a concrete Map read after has still fail the lint");
     const injected = /SQL built by interpolation/;
     assert.deepEqual(lines(await found("template/apps/app/src/link.ts", [
       "interface Tx { query(sql: string, values: unknown[]): Promise<unknown[]> }",
