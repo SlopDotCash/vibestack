@@ -86,7 +86,6 @@ class BPETokenizer:
             merges.append((best_pair[0], best_pair[1], new_id))
             sequences = [_apply_merge(seq, best_pair[0], best_pair[1], new_id) for seq in sequences]
 
-        # Pad remaining slots if corpus was tiny so vocab_size matches target exactly.
         pad_idx = 0
         while len(vocab) < target_vocab_size:
             vocab.append(f"<extra_{pad_idx}>")
@@ -137,14 +136,14 @@ class BPETokenizer:
         raw_merges: Any = data.get("merges")
         if not isinstance(raw_vocab, list) or not isinstance(raw_merges, list):
             raise ValueError("invalid tokenizer payload")
-        vocab_items: list[Any] = list(raw_vocab)  # pyright: ignore[reportUnknownArgumentType]
-        merge_items: list[Any] = list(raw_merges)  # pyright: ignore[reportUnknownArgumentType]
+        vocab_items: list[Any] = list(raw_vocab)  # pyright: ignore[reportUnknownArgumentType] -- raw JSON list
+        merge_items: list[Any] = list(raw_merges)  # pyright: ignore[reportUnknownArgumentType] -- raw JSON list
         vocab = tuple(str(x) for x in vocab_items)
         merges: list[tuple[int, int, int]] = []
         for item in merge_items:
             if not isinstance(item, list):
                 raise ValueError("invalid BPE merge entry")
-            triple: list[Any] = list(item)  # pyright: ignore[reportUnknownArgumentType]
+            triple: list[Any] = list(item)  # pyright: ignore[reportUnknownArgumentType] -- raw JSON triple
             if len(triple) != 3:
                 raise ValueError("invalid BPE merge entry")
             merges.append((int(triple[0]), int(triple[1]), int(triple[2])))

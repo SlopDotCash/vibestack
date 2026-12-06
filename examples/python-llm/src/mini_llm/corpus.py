@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from typing import Final
 
-# Compact, deterministic micro-corpus for offline training and chat inference.
-# Uses a clean ASCII subset so a 64-token BPE vocabulary achieves rich subword merges.
 CORPUS_DIALOGUES: Final[tuple[tuple[str, str], ...]] = (
     ("what is nanoloom", "nanoloom is a verified pure python micro llm."),
     ("how does training work", "training runs analytic backprop with adamw."),

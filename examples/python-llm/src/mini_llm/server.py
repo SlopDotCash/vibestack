@@ -9,6 +9,7 @@ import ipaddress
 import json
 from pathlib import Path
 import socket
+import sys
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -87,7 +88,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         if announce_url:
-            print(f"Local: {announce_url}", flush=True)
+            sys.stdout.write(f"Local: {announce_url}\n")
+            sys.stdout.flush()
         yield
         if owns_service:
             svc.close()
@@ -226,7 +228,6 @@ def create_app(
         body: ChatStreamBody,
         x_actor_role: str = Header(default="Chatter", alias="X-Actor-Role"),
     ) -> StreamingResponse:
-        # Validate readiness & role eagerly so HTTP status reflects refusals before SSE headers.
         current_model = await svc.model_state()
         try:
             sender = authenticate_role(x_actor_role)

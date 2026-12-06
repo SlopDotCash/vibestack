@@ -29,7 +29,6 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
     let engine = Arc::new(VaultboundEngine::default());
     let app = build_router(Arc::clone(&engine))?;
 
-    // Embedded HTML5 Canvas viewer is served at /.
     let home_res = app
         .clone()
         .oneshot(Request::builder().uri("/").body(Body::empty())?)
@@ -40,7 +39,6 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
     assert!(html.contains("<canvas id=\"board\""));
     assert!(html.contains("VAULTBOUND"));
 
-    // Spectator may read GET /api/game.
     let read_res = app
         .clone()
         .oneshot(
@@ -55,7 +53,6 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
     assert_eq!(read_json["state"]["hp"], 10);
     assert_eq!(read_json["state"]["turn"], 0);
 
-    // Spectator is forbidden on POST /api/game/move.
     let spec_move = app
         .clone()
         .oneshot(
@@ -69,7 +66,6 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
         .await?;
     assert_eq!(spec_move.status(), StatusCode::FORBIDDEN);
 
-    // Player moves Down via POST /api/game/move.
     let player_move = app
         .clone()
         .oneshot(
@@ -86,7 +82,6 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
     assert_eq!(moved_json["state"]["turn"], 1);
     assert_eq!(moved_json["state"]["playerPos"]["y"], 2);
 
-    // Player is forbidden on POST /api/game/reset.
     let player_reset = app
         .clone()
         .oneshot(
@@ -99,7 +94,6 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
         .await?;
     assert_eq!(player_reset.status(), StatusCode::FORBIDDEN);
 
-    // Admin resets via POST /api/game/reset.
     let admin_reset = app
         .oneshot(
             Request::builder()

@@ -71,7 +71,6 @@ def test_checkpoint_atomic_roundtrip_and_tamper_detection(tmp_path: Path) -> Non
     prompt = tok.encode("u: what is nanoloom a:", add_bos=True)
     assert restored.forward(prompt) == lm.forward(prompt)
 
-    # Tampering with persisted weights must fail SHA-256 verification.
     corrupted = json.loads(saved.path.read_text(encoding="utf-8"))
     corrupted["body"]["step"] = 999
     saved.path.write_text(json.dumps(corrupted), encoding="utf-8")

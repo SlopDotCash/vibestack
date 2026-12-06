@@ -24,7 +24,6 @@ class SavedCheckpoint:
 def _canonical_digest(body: dict[str, Any]) -> tuple[str, int]:
     raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
     hex_digest = hashlib.sha256(raw).hexdigest()
-    # Strictly positive 31-bit integer matching spec/model.md `ckptHash > 0`.
     hash_int = (int(hex_digest[:8], 16) % 2_000_000_000) + 1
     return hex_digest, hash_int
 
@@ -70,12 +69,12 @@ def load_checkpoint_verified(
     raw: Any = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError("checkpoint file must contain a JSON object")
-    envelope: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+    envelope: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON envelope
     expected_sha = envelope.get("sha256")
     raw_body = envelope.get("body")
     if not isinstance(expected_sha, str) or not isinstance(raw_body, dict):
         raise ValueError("checkpoint missing sha256 or body")
-    body: dict[str, Any] = {str(k): v for k, v in raw_body.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+    body: dict[str, Any] = {str(k): v for k, v in raw_body.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON body
     actual_sha, hash_int = _canonical_digest(body)
     if actual_sha != expected_sha:
         raise ValueError(f"checkpoint integrity mismatch: expected {expected_sha}, got {actual_sha}")
@@ -83,10 +82,10 @@ def load_checkpoint_verified(
     raw_tok = body.get("tokenizer")
     if not isinstance(raw_tok, dict):
         raise ValueError("checkpoint missing tokenizer")
-    tok_dict: dict[str, Any] = {str(k): v for k, v in raw_tok.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+    tok_dict: dict[str, Any] = {str(k): v for k, v in raw_tok.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON tokenizer
     tokenizer = BPETokenizer.from_dict(tok_dict)
     raw_model = body.get("model")
     if not isinstance(raw_model, dict):
         raise ValueError("checkpoint missing model weights")
-    model_payload: dict[str, Any] = {str(k): v for k, v in raw_model.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+    model_payload: dict[str, Any] = {str(k): v for k, v in raw_model.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON weights
     return step, actual_sha, hash_int, tokenizer, model_payload

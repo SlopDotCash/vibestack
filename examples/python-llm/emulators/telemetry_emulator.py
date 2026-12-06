@@ -49,8 +49,8 @@ def _make_handler(state: _EmulatorState) -> type[BaseHTTPRequestHandler]:
             parsed: Any = json.loads(raw)
             if isinstance(parsed, dict):
                 out: dict[str, Any] = {}
-                for k, v in parsed.items():  # pyright: ignore[reportUnknownVariableType]
-                    out[str(k)] = v  # pyright: ignore[reportUnknownArgumentType]
+                for k, v in parsed.items():  # pyright: ignore[reportUnknownVariableType] -- dynamic JSON object
+                    out[str(k)] = v  # pyright: ignore[reportUnknownArgumentType] -- dynamic JSON key
                 return out
             return {}
 
