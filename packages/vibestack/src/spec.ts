@@ -500,8 +500,9 @@ if (!command) {
     try {
       const { linkAgents } = await import("./upgrade.ts");
       const target = rest[0] ? (await import("./util.ts")).projectRoot(rest[0]) : process.cwd();
-      const linked = linkAgents(target, (message) => console.warn(`note: ${message}`));
-      console.log(linked.length ? `linked: ${linked.join(", ")}` : "links are already up to date");
+      let noted = false;
+      const linked = linkAgents(target, (message) => { noted = true; console.warn(`note: ${message}`); });
+      console.log(linked.length ? `linked: ${linked.join(", ")}` : noted ? "no links changed: see the notes above for those left alone" : "links are already up to date");
     } catch (e) {
       console.error((e as Error).message);
       process.exitCode = 1;

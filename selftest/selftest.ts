@@ -8256,6 +8256,19 @@ await win.close();
     linkProjectAgents(linkedClaude);
     const throughLink = toolGuardStatus(linkedClaude);
     assert.deepEqual([throughLink?.ok, throughLink?.detail.includes(`.claude is a link to ${fs.realpathSync(path.join(linkedClaude, "shared-claude"))}`), /: run `[^`]+`$/.test(throughLink?.detail ?? "")], [false, true, false], "doctor names a .claude that is a link, which link leaves alone, and does not send the user to link");
+    const advised = JSON.stringify({ hooks: { SessionStart: hooks.SessionStart, PreToolUse: hooks.PreToolUse } });
+    fs.writeFileSync(path.join(linkedClaude, "shared-claude/settings.local.json"), advised);
+    linkProjectAgents(linkedClaude);
+    assert.deepEqual([read("shared-claude/settings.local.json", linkedClaude), toolGuardStatus(linkedClaude)?.ok], [advised, true], "link keeps the hooks doctor told a linked .claude to hold, and writes nothing through the link");
+    const { checkSkillLinks } = await import("../packages/vibestack/src/doctor.ts");
+    const linkedSkills = checkSkillLinks(linkedClaude, true).detail;
+    assert.deepEqual([/missing links: [^;]*\.claude\/skills/.test(linkedSkills), linkedSkills.includes(`.claude is a link to ${fs.realpathSync(path.join(linkedClaude, "shared-claude"))}, which`)], [false, true], "doctor's skills row names a linked .claude, which link leaves alone, and does not send the user to link");
+    const linkSays = spawnSync(process.execPath, [path.join(project, "packages/vibestack/src/spec.ts"), "link"], { cwd: linkedClaude, encoding: "utf8" });
+    assert.deepEqual([linkSays.status, /^note: Preserved \S+\.claude\b/m.test(linkSays.stderr), linkSays.stdout.trim()], [0, true, "no links changed: see the notes above for those left alone"], "link that leaves a linked .claude alone does not call the links up to date");
+    const ownHooks = scratch({ ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": JSON.stringify({ permissions }), ".claude/settings.json": JSON.stringify({ permissions: { ...permissions, allow: ["Bash(ls)"] }, hooks }) });
+    spawnSync("git", ["init", "-q"], { cwd: ownHooks });
+    const tracked = read(".agents/claude-settings.json", ownHooks);
+    assert.deepEqual([linkProjectAgents(ownHooks).includes(".agents/claude-settings.json"), read(".agents/claude-settings.json", ownHooks), toolGuardStatus(ownHooks)?.ok], [false, tracked, true], "link leaves the tracked .agents/claude-settings.json as it is while the project's own .claude/settings.json holds the hooks");
   });
 
   test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {

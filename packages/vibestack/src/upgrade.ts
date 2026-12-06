@@ -7,7 +7,7 @@ import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type 
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
-import { claudeSettingsGenerated, GENERATED_AGENT_IGNORES, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, WORKTREE_DIR, type PackageAssets } from "./skill-links.ts";
+import { claudeSettingsGenerated, GENERATED_AGENT_IGNORES, withoutMarkers, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, WORKTREE_DIR, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 
 export const MANIFEST_PATH = ".agents/.vibestack-manifest.json";
@@ -296,6 +296,7 @@ function updateMarkedBlock(
   endMarker: string,
   body: string,
   dryRun = false,
+  prospect?: { text?: string },
 ): boolean {
   const previous = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
   const eol = previous.includes("\r\n") ? "\r\n" : "\n";
@@ -312,6 +313,7 @@ function updateMarkedBlock(
     : previous.trim() === normalizedBody
       ? `${block}${eol}`
       : `${previous.trimEnd()}${previous.trim() ? eol + eol : ""}${block}${eol}`;
+  if (prospect) prospect.text = updated;
   if (updated === previous) return false;
   if (!dryRun) writeWhole(filePath, updated);
   return true;
@@ -342,10 +344,11 @@ function throughLinks(root: string, file: string, warn: (message: string) => voi
 const headingLines = (text: string) => text.split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => /^##? /.test(line));
 
 /**
- * AGENTS.md, through any link, with Vibestack's procedure in its marked block. A file that holds the procedure without
- * the markers, by its title or five of its sections, is left as it is with a warning, so it never gets a second copy.
+ * AGENTS.md, through any link, with Vibestack's procedure in its marked block, its text as it will be in `prospect`. A
+ * file that holds the procedure without the markers, by its title or five of its sections, is left as it is with a
+ * warning that names CLAUDE.md too where that `copies` it, so it never gets a second copy.
  */
-function updateAgentsProcedure(root: string, procedure: string, dryRun: boolean, warn: (message: string) => void): "updated" | "unmarked" | undefined {
+function updateAgentsProcedure(root: string, procedure: string, dryRun: boolean, warn: (message: string) => void, copies = false, prospect?: { text?: string }): "updated" | "unmarked" | undefined {
   const file = throughLinks(root, path.join(root, "AGENTS.md"), warn);
   if (!file) return undefined;
   const previous = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
@@ -354,30 +357,35 @@ function updateAgentsProcedure(root: string, procedure: string, dryRun: boolean,
     const have = new Set(headingLines(previous));
     const [title, ...sections] = headingLines(procedure);
     if ((title?.startsWith("# ") && have.has(title)) || sections.filter((line) => have.has(line)).length >= 5) {
-      warn(`AGENTS.md holds Vibestack's instructions without markers: put ${AGENTS_START} before them and ${AGENTS_END} after them (or delete them), then run \`${vibestackCommand("upgrade")}\` again`);
+      warn(copies
+        ? `AGENTS.md and CLAUDE.md, which copies it, hold Vibestack's instructions without markers: in both, put ${AGENTS_START} before them and ${AGENTS_END} after them (or delete them), then run \`${vibestackCommand("upgrade")}\` again`
+        : `AGENTS.md holds Vibestack's instructions without markers: put ${AGENTS_START} before them and ${AGENTS_END} after them (or delete them), then run \`${vibestackCommand("upgrade")}\` again`);
       return "unmarked";
     }
   }
-  return updateMarkedBlock(file, AGENTS_START, AGENTS_END, procedure, dryRun) ? "updated" : undefined;
+  return updateMarkedBlock(file, AGENTS_START, AGENTS_END, procedure, dryRun, prospect) ? "updated" : undefined;
 }
 
-/** Whether CLAUDE.md is a file of the project's own that copies AGENTS.md, but for Vibestack's marked block, which either may lack or hold in an older form. */
+/**
+ * Whether CLAUDE.md is a file of the project's own that copies AGENTS.md, but for Vibestack's marked block, which either
+ * may lack or hold in an older form, or but for the marker lines alone, which one of them may have gained.
+ */
 function claudeMdCopiesAgents(root: string): boolean {
   const claude = path.join(root, "CLAUDE.md");
   const agents = path.join(root, "AGENTS.md");
   if (!fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() || !fs.existsSync(agents) || fs.realpathSync(agents) === fs.realpathSync(claude)) return false;
   const bare = (file: string) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/<!-- vibestack:start -->[\s\S]*?<!-- vibestack:end -->\n*/, "").trim();
   const text = bare(claude);
-  return text !== "" && text === bare(agents);
+  return (text !== "" && text === bare(agents)) || (withoutMarkers(fs.readFileSync(claude, "utf8")) !== "" && withoutMarkers(fs.readFileSync(claude, "utf8")) === withoutMarkers(fs.readFileSync(agents, "utf8")));
 }
 
-/** CLAUDE.md, which copied AGENTS.md before Vibestack's block in it changed, made the copy again; whether it changed. */
-function refreshClaudeMdCopy(root: string, copies: boolean): boolean {
+/** CLAUDE.md, which copied AGENTS.md before Vibestack's block in it changed, made the copy again of AGENTS.md as it is or, given, as it will be; whether it changed, or would under `dryRun`. */
+function refreshClaudeMdCopy(root: string, copies: boolean, dryRun = false, agentsText?: string): boolean {
   if (!copies) return false;
   const claude = path.join(root, "CLAUDE.md");
-  const text = fs.readFileSync(path.join(root, "AGENTS.md"));
+  const text = agentsText === undefined ? fs.readFileSync(path.join(root, "AGENTS.md")) : Buffer.from(agentsText);
   if (text.equals(fs.readFileSync(claude))) return false;
-  writeWhole(claude, text);
+  if (!dryRun) writeWhole(claude, text);
   return true;
 }
 
@@ -657,7 +665,7 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
 
   const procedure = agentsProcedureFor(assets, nonJsLang);
   const claudeCopies = claudeMdCopiesAgents(root);
-  if (procedure !== undefined && updateAgentsProcedure(root, procedure, false, warn) === "updated") {
+  if (procedure !== undefined && updateAgentsProcedure(root, procedure, false, warn, claudeCopies) === "updated") {
     done.push("AGENTS.md (Vibestack instructions)");
   }
   if (refreshClaudeMdCopy(root, claudeCopies)) done.push("CLAUDE.md (copy of AGENTS.md)");
@@ -1379,9 +1387,10 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 
     const procedure = agentsProcedureFor(assets, nonJsLang);
     const claudeCopies = claudeMdCopiesAgents(root);
-    const agents = procedure === undefined ? undefined : updateAgentsProcedure(root, procedure, dryRun, warn);
+    const prospect: { text?: string } = {};
+    const agents = procedure === undefined ? undefined : updateAgentsProcedure(root, procedure, dryRun, warn, claudeCopies, prospect);
     if (agents === "updated") updated.push("AGENTS.md (Vibestack instructions)");
-    if (!dryRun && refreshClaudeMdCopy(root, claudeCopies)) updated.push("CLAUDE.md (copy of AGENTS.md)");
+    if (refreshClaudeMdCopy(root, claudeCopies, dryRun, prospect.text)) updated.push("CLAUDE.md (copy of AGENTS.md)");
     if (agents === "unmarked") conflicts.push("AGENTS.md (Vibestack instructions without markers)");
     if (updateGitignore(root, dryRun, warn)) updated.push(".gitignore");
     if (!dryRun && fs.lstatSync(path.join(root, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()) updated.push(...linkAgentHooks(root, warn));

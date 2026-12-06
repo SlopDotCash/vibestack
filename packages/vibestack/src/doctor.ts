@@ -9,7 +9,7 @@ import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolve
 import { detectOwnerLang, loadConfig, parsePnpmWorkspacePackages, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
-import { agentsImportFor, claudeMdReads, GENERATED_AGENT_DIRECTORIES, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
+import { agentsImportFor, claudeMdReads, GENERATED_AGENT_DIRECTORIES, holdsMarkedBlock, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
 import { readDafnyVersionFast, resolveSolver } from "./toolchain.ts";
 import { fileDigest } from "./util.ts";
 import { formatBytes, staleWorktrees } from "./worktrees.ts";
@@ -519,14 +519,24 @@ export function checkSkillLinks(root: string, hasNode: boolean): DoctorCheck {
     return { name: "skills", status: "warn", detail: `.agents/skills not present (run \`${cmdHint(hasNode, "init")}\`)` };
   }
   const missing: string[] = [];
+  const elsewhere: string[] = [];
   for (const agent of GENERATED_AGENT_DIRECTORIES) {
     const dest = path.join(root, agent, "skills");
-    if (!fs.lstatSync(dest, { throwIfNoEntry: false })) missing.push(`${agent}/skills`);
+    if (fs.lstatSync(dest, { throwIfNoEntry: false })) continue;
+    const parent = fs.lstatSync(path.join(root, agent), { throwIfNoEntry: false });
+    if (!parent || parent.isDirectory()) { missing.push(`${agent}/skills`); continue; }
+    const target = parent.isSymbolicLink() ? (() => { try { return fs.realpathSync(path.join(root, agent)); } catch { return undefined; } })() : undefined;
+    elsewhere.push(target === undefined
+      ? `${agent} is not a directory, so \`${cmdHint(hasNode, "link")}\` leaves it alone: replace it with a directory and run \`${cmdHint(hasNode, "link")}\``
+      : `${agent} is a link to ${target}, which \`${cmdHint(hasNode, "link")}\` leaves alone: if only this project uses it, link ${path.join(target, "skills")} to ${canonical}, or replace the link with a directory and run \`${cmdHint(hasNode, "link")}\``);
   }
   const claude = fs.existsSync(path.join(root, "AGENTS.md")) ? claudeMdReads(root) : "reads";
   if (claude === "absent") missing.push("CLAUDE.md");
-  if (missing.length) {
-    return { name: "skills", status: "warn", detail: `missing links: ${missing.join(", ")} (run \`${cmdHint(hasNode, "link")}\`)` };
+  if (missing.length || elsewhere.length) {
+    return { name: "skills", status: "warn", detail: [...missing.length ? [`missing links: ${missing.join(", ")} (run \`${cmdHint(hasNode, "link")}\`)`] : [], ...elsewhere].join("; ") };
+  }
+  if (claude === "own" && holdsMarkedBlock(readOptional(path.join(root, "CLAUDE.md")))) {
+    return { name: "skills", status: "warn", detail: `CLAUDE.md is an older copy of AGENTS.md, so Claude Code reads outdated instructions: copy AGENTS.md over it again to keep a copy, or run \`${cmdHint(hasNode, "init")}\`, which takes its Vibestack block out and adds the line @AGENTS.md to it` };
   }
   if (claude === "own") {
     return { name: "skills", status: "warn", detail: `CLAUDE.md neither links to nor imports AGENTS.md, so Claude Code never reads it: run \`${cmdHint(hasNode, "init")}\`, which adds the line @AGENTS.md to it` };
