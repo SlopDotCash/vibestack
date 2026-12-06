@@ -428,9 +428,10 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   uses the whole box and a bigger box gives it more. Inside a run, `vibestack
   check`'s programs and turbo's tasks start only when the memory left covers each one's
   peak, learned from earlier runs, so a run holds as many at once as fit, with no
-  concurrency to set. What still outgrows its limit is compressed in RAM (zswap, which a
-  box with passwordless sudo turns on), so the run slows rather than losing a process,
-  and nothing is written to the disk a stopped box keeps. The box is sized for the largest reservation. `vibestack-remote stats`
+  concurrency to set. On supported boxes, zswap can compress memory overflow in RAM.
+  Bootstrap enables swap for the system-wide `user.slice`. Scoped Vibestack runs block
+  swap writes to disk while zswap stays enabled. Other processes follow the box's swap
+  policy. The box is sized for the largest reservation. `vibestack-remote stats`
   reports peak memory per command and `--write` records suggested limits in
   `vibestack.json`, never more than the largest box your plan offers.
 

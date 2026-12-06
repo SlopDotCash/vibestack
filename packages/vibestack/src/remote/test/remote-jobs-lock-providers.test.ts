@@ -288,7 +288,9 @@ describe("providers", () => {
       expect(boatProvider("boat", { kind: "boat" }).stayOn(box)).toEqual({ argv: ["boat", "extend", "bx_abc123", "--ttl", "1800"], everyMs: 240_000, idleMs: 1_800_000 });
       expect(boatProvider("boat", { kind: "boat", idleMinutes: 12 }).stayOn(box)).toEqual({ argv: ["boat", "extend", "bx_abc123", "--ttl", "720"], everyMs: 240_000, idleMs: 720_000 });
       expect(sandboxOf({ argv: ["boat", "extend", "bx_abc123", "--ttl", "720"], everyMs: 1, idleMs: 1 })).toBe("bx_abc123");
+      expect(sandboxOf({ argv: ["/usr/local/bin/boat", "extend", "bx_abc123"], everyMs: 1, idleMs: 1 })).toBe("bx_abc123");
       expect(sandboxOf({ argv: ["boat", "extend", "self"], everyMs: 1, idleMs: 1 })).toBeUndefined();
+      expect(sandboxOf({ argv: ["other", "extend", "bx_abc123"], everyMs: 1, idleMs: 1 })).toBeUndefined();
       expect(providerFor({ defaultProvider: "pool", providers: { pool: { kind: "ssh", boxes: [] } }, homeFiles: [], onUnavailable: "fail" }, null).stayOn(box)).toBeNull();
     } finally {
       vi.unstubAllEnvs();

@@ -45,26 +45,27 @@ install_node() {
 # memory_overflow: a run that outgrows its memory limit is slowed, its coldest
 # pages compressed in RAM (zswap), rather than killed. zswap is turned on at
 # every boot; the user's runs may swap (a box image may forbid it to every
-# user); and there are swap slots for as much as the box has RAM, in a file
-# that is reserved but never written, since each run's scope keeps zswap from
-# writing to it, or does not swap where it cannot. Needs passwordless sudo; without it runs stay as they were.
+# user); and, when disk space allows, swap slots are reserved up to the amount
+# of RAM on the box. Each Vibestack scope enables swap only with writeback disabled.
+# Needs passwordless sudo; without it runs stay as they were.
 memory_overflow() {
-  if ! { [ -d /sys/module/zswap ] && command -v systemctl >/dev/null && sudo -n true 2>/dev/null; }; then
-    note "no zswap or passwordless sudo: a run past its memory limit is killed, not slowed"
+  if ! { [ -d /sys/module/zswap ] && [ -f /sys/fs/cgroup/user.slice/memory.zswap.writeback ] && command -v systemctl >/dev/null && sudo -n true 2>/dev/null; }; then
+    note "zswap, cgroup controls or passwordless sudo unavailable: memory overflow cannot be compressed"
     return 0
   fi
   # zsmalloc packs compressed pages densely (the zbud default holds two to a page); with no shrinker, zswap never
   # writes a page to the disk on its own.
   printf 'w /sys/module/zswap/parameters/%s\n' 'zpool - - - - zsmalloc' 'compressor - - - - zstd' 'max_pool_percent - - - - 25' 'shrinker_enabled - - - - N' 'enabled - - - - Y' \
     | sudo -n tee /etc/tmpfiles.d/vibestack-zswap.conf >/dev/null || note "could not keep zswap on across boots"
-  sudo -n systemd-tmpfiles --create /etc/tmpfiles.d/vibestack-zswap.conf 2>/dev/null || note "could not turn zswap on"
-  sudo -n systemctl set-property user.slice MemorySwapMax=infinity 2>/dev/null || note "could not let runs swap"
-  local ram swap want file=/swapfile-vibestack free
-  ram=$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)
-  swap=$(awk '/^SwapTotal:/ { print $2 * 1024 }' /proc/meminfo)
-  want=$(( ram - swap ))
-  free=$(df --output=avail -B1 / | tail -1)
-  if [ "$want" -gt $(( 1024 * 1024 * 1024 )) ] && ! [ -e "$file" ] && [ "$free" -gt $(( want * 4 )) ]; then
+  sudo -n systemd-tmpfiles --create /etc/tmpfiles.d/vibestack-zswap.conf 2>/dev/null || note "could not apply the zswap settings"
+  if [ "$(cat /sys/module/zswap/parameters/enabled 2>/dev/null)" != Y ]; then
+    note "could not turn zswap on"
+    return 0
+  fi
+  local want file=/swapfile-vibestack free swap
+  want=$(awk '/^MemTotal:/ { ram = $2 } /^SwapTotal:/ { swap = $2 } END { printf "%.0f\n", (ram - swap) * 1024 }' /proc/meminfo)
+  free=$(df -Pk / | awk 'NR == 2 { printf "%.0f\n", $4 * 1024 }') || free=0
+  if [ "$want" -gt $(( 1024 * 1024 * 1024 )) ] && ! [ -e "$file" ] && [ "${free:-0}" -gt $(( want * 4 )) ]; then
     if sudo -n fallocate -l "$want" "$file" && sudo -n chmod 600 "$file" && sudo -n mkswap -q "$file" >/dev/null && sudo -n swapon "$file"; then
       grep -q "^$file " /etc/fstab || echo "$file none swap sw 0 0" | sudo -n tee -a /etc/fstab >/dev/null || note "could not keep the swap slots across boots"
     else
@@ -72,6 +73,12 @@ memory_overflow() {
       sudo -n rm -f "$file" || true
       note "could not add swap slots"
     fi
+  fi
+  swap=$(awk '/^SwapTotal:/ { print $2 }' /proc/meminfo)
+  if [ "${swap:-0}" -gt 0 ]; then
+    sudo -n systemctl set-property user.slice MemorySwapMax=infinity 2>/dev/null || note "could not let runs swap"
+  else
+    note "no swap slots for compressed overflow"
   fi
 }
 

@@ -90,6 +90,8 @@ async function installAgent(box: Box, machine: MachineConfig, force: boolean, ke
       const bootstrap = fs.readFileSync(files.find((file) => path.basename(file) === "bootstrap.sh")!);
       const boot = await sshRun(box.ssh, shellQuote(["bash", "-s", "--", `v${BOX_NODE}`, os.homedir()]), { input: bootstrap });
       if (boot.code !== 0) throw new Error(`box bootstrap failed: ${boot.stderr.trim().split("\n").slice(-3).join(" ")}`);
+      const bootMessages = boot.stderr.replaceAll("\u001b[2m", "").replaceAll("\u001b[0m", "");
+      for (const message of bootMessages.matchAll(/^\[remote\] (box: .*)$/gm)) note(message[1]!);
     }
     const uploads: Promise<void>[] = [];
     if (needs.upload) {

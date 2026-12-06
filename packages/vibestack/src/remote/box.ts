@@ -431,8 +431,11 @@ class Session {
         this.save();
         // boat's `self` (shuttingDown, restored) needs BOAT_ID, which a box's own shell does not always set: the run
         // names the sandbox it renews.
-        if (frame.run.stayOn && !process.env.BOAT_ID) process.env.BOAT_ID = sandboxOf(frame.run.stayOn);
-        if (frame.run.stayOn) this.stayedOn = keepOn(frame.run.stayOn, this.released, (by, why) => this.send({ t: "stay-on", by, why }));
+        if (frame.run.stayOn) {
+          const sandbox = sandboxOf(frame.run.stayOn);
+          if (sandbox && !process.env.BOAT_ID) process.env.BOAT_ID = sandbox;
+          this.stayedOn = keepOn(frame.run.stayOn, this.released, (by, why) => this.send({ t: "stay-on", by, why }));
+        }
         this.startWaiter?.(frame.run);
         break;
       case "pushed": this.onPushed(frame.state, frame.ref); break;
@@ -1063,8 +1066,10 @@ function shuttingDown(): string | null {
 const SLICE = "vs.slice";
 
 /** Pure. The sandbox a stay-on command renews by name (`boat extend <id>`), if it names one. */
-export const sandboxOf = (stayOn: StayOn): string | undefined =>
-  (stayOn.argv[1] === "extend" && stayOn.argv[2] && /^[\w-]+$/.test(stayOn.argv[2]) && stayOn.argv[2] !== "self" ? stayOn.argv[2] : undefined);
+export function sandboxOf(stayOn: StayOn): string | undefined {
+  const [command, verb, sandbox] = stayOn.argv;
+  if (command && path.basename(command) === "boat" && verb === "extend" && sandbox && sandbox !== "self" && /^\w[\w-]*$/.test(sandbox)) return sandbox;
+}
 /** Processes the kernel has killed for memory in the slice every run's scope sits in; 0 where there is no slice. */
 const sliceOomKills = () => {
   const user = os.userInfo();
@@ -1190,15 +1195,11 @@ async function runBoxMaintenance(bare: string, currentRunId: string) {
 let supportsLiteralScopeArgs: boolean | undefined;
 
 /**
- * Runs first in each scope, in its own cgroup, whose files are the user's. Memory past the scope's limit is compressed
- * in RAM (zswap, which bootstrap.sh turns on at every boot), so the run slows rather than losing a process, and never
- * written to the swap file on the disk a stopped box keeps: the scope keeps zswap from writing back. A cgroup does not
- * take that from the slice, so each scope sets it; where zswap is off, or the setting does not take, the scope may not
- * swap at all.
+ * Each scope starts with swap disabled. Allow zswap only once its cgroup confirms that writeback is disabled.
  */
 const SWAP_PRELUDE = 'cg="/sys/fs/cgroup$(awk -F: \'$1 == "0" { print $3; exit }\' /proc/self/cgroup 2>/dev/null)"; '
-  + '{ [ "$(cat /sys/module/zswap/parameters/enabled 2>/dev/null)" = Y ] && echo 0 > "$cg/memory.zswap.writeback" && [ "$(cat "$cg/memory.zswap.writeback")" = 0 ]; } 2>/dev/null '
-  + '|| echo 0 > "$cg/memory.swap.max" 2>/dev/null; exec "$@"';
+  + '{ [ "$(cat /sys/module/zswap/parameters/enabled)" = Y ] && echo 0 > "$cg/memory.zswap.writeback" && [ "$(cat "$cg/memory.zswap.writeback")" = 0 ] '
+  + '&& systemctl --user set-property --runtime "${cg##*/}" MemorySwapMax=infinity; } >/dev/null 2>&1; exec "$@"';
 
 /** OOMPolicy=continue keeps systemd from SIGTERMing the rest of the scope when the kernel kills a process. */
 function inScope(limit: number, argv: readonly string[], unit?: string): string[] {
@@ -1210,7 +1211,7 @@ function inScope(limit: number, argv: readonly string[], unit?: string): string[
     "systemd-run", "--user", "--scope", "--quiet", "--collect", `--slice=${SLICE}`,
     ...(supportsLiteralScopeArgs ? ["--expand-environment=no"] : []),
     ...(unit ? [`--unit=${unit}`, "-p", "TimeoutStopSec=3s"] : []),
-    "-p", `MemoryMax=${limit}`, "-p", "OOMPolicy=continue", "--", "/bin/sh", "-c", SWAP_PRELUDE, "vs-swap", ...argv,
+    "-p", `MemoryMax=${limit}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue", "--", "/bin/sh", "-c", SWAP_PRELUDE, "vs-swap", ...argv,
   ];
 }
 
@@ -1520,6 +1521,8 @@ async function serve(session: Session) {
   // What the scope's own counters said last: a run that is cancelled takes the wrapper that would report them with it.
   let polled: ScopeMemory = { peak: 0, swapped: 0, oomKills: 0, limitHits: 0 };
   let crowded = false;
+  const sharesSlice = () => liveReservations().some((r) => r.runId !== runId && r.group !== undefined);
+  const reportSwap = () => say(`[remote] ${run.script ?? run.argv[0]} outgrew its ${gb(limit)} GB limit: what it holds past it is compressed in RAM, so it runs slower\n`);
   const watchPorts = run.needs.watch;
   const pollMs = watchPorts || !scoped ? 1000 : 3000;
   const monitor = setInterval(() => {
@@ -1534,11 +1537,11 @@ async function serve(session: Session) {
       const now = readScopeMemory(cachedCgDir);
       if (now.oomKills > polled.oomKills) {
         // The slice filling is others' doing only while other runs share it; alone, this run filled it.
-        const cause = now.limitHits > polled.limitHits || !liveReservations().some((r) => r.runId !== runId) ? "limit" : "slice";
+        const cause = now.limitHits > polled.limitHits || !sharesSlice() ? "limit" : "slice";
         if (cause === "slice") crowded = true;
         say(`[remote] ${oomNote(run, cause, limit)} (${now.oomKills} killed so far); what is left of it goes on\n`);
       }
-      if (now.swapped > 0 && polled.swapped === 0) say(`[remote] ${run.script ?? run.argv[0]} outgrew its ${gb(limit)} GB limit: what it holds past it is compressed in RAM, so it runs slower rather than losing a process\n`);
+      if (now.swapped > 0 && polled.swapped === 0) reportSwap();
       polled = { peak: Math.max(polled.peak, now.peak), swapped: Math.max(polled.swapped, now.swapped), oomKills: Math.max(polled.oomKills, now.oomKills), limitHits: Math.max(polled.limitHits, now.limitHits) };
     }
     if (watchPorts || Date.now() - startedRun > 3000) {
@@ -1565,6 +1568,13 @@ async function serve(session: Session) {
   clearInterval(monitor);
   const cgDir = cachedCgDir || (scoped ? readTrimmed(`${accounting}.cg`) : "");
   const atExit = cgDir ? readScopeMemory(cgDir) : polled;
+  const written = readAccounting(accounting);
+  const measured: ScopeMemory = {
+    peak: Math.max(written.peak, polled.peak, atExit.peak), swapped: Math.max(written.swapped, polled.swapped, atExit.swapped),
+    oomKills: Math.max(written.oomKills, polled.oomKills, atExit.oomKills), limitHits: Math.max(written.limitHits, polled.limitHits, atExit.limitHits),
+  };
+  if (measured.oomKills > polled.oomKills && measured.limitHits === 0 && sharesSlice()) crowded = true;
+  if (measured.swapped > 0 && polled.swapped === 0) reportSwap();
   if (scopeUnit) {
     const failure = await new Promise<Error | null>((resolve) => {
       execFile("systemctl", ["--user", "stop", scopeUnit], { timeout: 10_000 }, (error) => resolve(error));
@@ -1582,11 +1592,6 @@ async function serve(session: Session) {
   const exitCode = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
   // A box that went down between the last look and the spawn fails the scope at once: nothing ran, and the client wakes the box.
   if (scoped && exitCode !== 0 && !session.cancelled && Date.now() - startedRun < SCOPE_FAILS_MS && down()) return;
-  const written = readAccounting(accounting);
-  const measured: ScopeMemory = {
-    peak: Math.max(written.peak, polled.peak, atExit.peak), swapped: Math.max(written.swapped, polled.swapped, atExit.swapped), oomKills: Math.max(written.oomKills, polled.oomKills, atExit.oomKills),
-    limitHits: Math.max(written.limitHits, polled.limitHits, atExit.limitHits),
-  };
   const outcome: Outcome = session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode === 137 && peak >= limit * 0.85) ? "oom" : "exited";
 
   // Outputs: what the box worktree now holds beyond the laptop state it was last moved to. That state is the

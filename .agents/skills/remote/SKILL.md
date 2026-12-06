@@ -49,7 +49,7 @@ and run them only when asked.
   2 vCPU and 4 GB, `default` 4 and 8, `large` 8 and 16 (twice the `default`
   rate), `xlarge` 16 and 32. The $20 plan reaches `large`; `xlarge` needs the
   $100 plan. A sandbox stops after 30 idle minutes unless `--idle-minutes`
-  says otherwise; running jobs renew it on the box with `boat extend self`.
+  says otherwise; running jobs renew it on the box with `boat extend <id>`.
 - **`add ssh <host> [--name N] [--user U] [--port P] [--identity FILE] [--provider NAME]`**
   adds a box to the `pool` provider (or `--provider`) and probes its
   architecture, CPUs and memory. The box needs `apt-get` with passwordless
@@ -244,7 +244,7 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `out of memory: … hit its … limit while other runs held the rest` | raise `remote.commands.<script>.memoryGb` (`stats` suggests one) so it waits for that much |
 | `out of memory: the runs on this box together filled the memory they share` | nothing in the command: run it again; a new run waits for what the others hold |
 | `out of memory: … used all … a run may have on this box` | it outgrew even what zswap could compress: run fewer tasks or test workers at once, `TURBO_CONCURRENCY`, `VITEST_MAX_WORKERS` in `remote.env` |
-| `box: no zswap or passwordless sudo: a run past its memory limit is killed, not slowed` | the box cannot compress memory past a limit; learned peaks still keep runs within it |
+| `box: zswap, cgroup controls or passwordless sudo unavailable: memory overflow cannot be compressed` | the box cannot compress memory past a limit; learned peaks still keep runs within it |
 | `timed out after N minutes` | raise `remote.commands.<script>.timeoutMinutes`, or the top-level `remote.timeoutMinutes` for every command |
 | `stopped: nothing written and under N s of CPU used in N minutes` | raise `remote.commands.<script>.stallMinutes`, or `remote.stallMinutes` for every command |
 | `the shared cache at … does not accept this machine's boxToken` | deploy the cache worker with `CACHE_BOX_TOKEN` set to that token |
