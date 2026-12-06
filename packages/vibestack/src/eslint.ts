@@ -2562,7 +2562,9 @@ function collectionRead(value: any): any {
  * Whether a collection read is checked where it is made: `c.get(k)` where `c.has(k)` holds, or `c.pop()`, `c.shift()`,
  * `c.at(0)` or `c.at(-1)` where `c.length` is above zero. It holds on the branch of an `if`, a `?:`, an `&&` or an `||`
  * whose test implies it, or after an earlier `if` whose test implies it does not and whose branch leaves with return,
- * throw, continue or break, or fills the collection with `c.set(k, …)` or `c.push(…)`, when nothing between takes from it.
+ * throw, continue or break, or fills the collection with `c.set(k, …)` or `c.push(…)`, when no code that runs between takes
+ * from that collection: a delete, clear, pop, shift or splice of it or a length set on it, there or in a function called
+ * there, and not in a string, a comment or a function only kept for later.
  */
 function membershipChecked(sourceCode: any, node: any, value: any): boolean {
   const callee = collectionRead(value)
@@ -2598,8 +2600,20 @@ function membershipChecked(sourceCode: any, node: any, value: any): boolean {
     return at === undefined ? undefined : outcome === at
   }
   const takes = (from: number) => {
-    const between = squash(sourceCode.text.slice(from, node.range[0]))
-    return (keyed ? ["delete(", "clear("] : ["pop(", "shift(", "splice(", "length="]).some((method) => between.includes(`${object}.${method}`))
+    const to = node.range[0], methods = keyed ? /^(?:delete|clear)$/ : /^(?:pop|shift|splice)$/
+    const inside = (at: any) => at && typeof at.type === "string" && at.range[1] > from && at.range[0] < to
+    const children = (at: any): any[] => (sourceCode.visitorKeys[at.type] ?? []).flatMap((key: string) => [at[key]].flat()).filter(inside)
+    const called = new Set<string>()
+    const collect = (at: any): void => { if (at.type === "CallExpression" && at.callee.type === "Identifier" && at.range[0] >= from) called.add(at.callee.name); children(at).forEach(collect) }
+    collect(sourceCode.ast)
+    const runs = (fn: any) => fn.range[0] < from || ((fn.parent?.type === "CallExpression" || fn.parent?.type === "NewExpression") && (fn.parent.callee === fn || fn.parent.arguments.includes(fn)))
+      || called.has(fn.id?.name ?? (fn.parent?.type === "VariableDeclarator" && fn.parent.init === fn ? fn.parent.id.name : ""))
+    const visit = (at: any): boolean => {
+      if (/^(?:Arrow)?Function(?:Expression|Declaration)$/.test(at.type) && !runs(at)) return false
+      if (at.range[0] >= from && (call(at, methods) || (!keyed && (at.type === "AssignmentExpression" ? length(at.left) : at.type === "UpdateExpression" && length(at.argument))))) return true
+      return children(at).some(visit)
+    }
+    return visit(sourceCode.ast)
   }
   const fills = (statement: any): boolean => statement?.type === "BlockStatement" ? statement.body.some(fills)
     : statement?.type === "ExpressionStatement" && (keyed ? call(statement.expression, /^set$/) && squash(sourceCode.getText(statement.expression.arguments[0] ?? statement)) === args[0] : call(statement.expression, /^(?:push|unshift)$/) && statement.expression.arguments.length > 0)
