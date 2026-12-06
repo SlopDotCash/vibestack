@@ -1418,7 +1418,57 @@ const DEFAULT_OWN = ["apps/**", "packages/**"];
 const STRING = /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
 const strings = (literal: string) => [...literal.matchAll(STRING)].map((match) => match[2]!);
 
-/** What one config text says that the guard compares: its ratchet counts, its own and ignores entries, and its loosened rules. */
+/** Where each bracket that encloses a position opens, for the positions asked about, strings skipped. */
+function openers(text: string, positions: number[]): Map<number, number[]> {
+  const out = new Map<number, number[]>(), wanted = new Set(positions), stack: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (wanted.has(i)) out.set(i, [...stack]);
+    const ch = text[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
+    else if (ch === "[" || ch === "{" || ch === "(") stack.push(i);
+    else if (ch === "]" || ch === "}" || ch === ")") stack.pop();
+  }
+  return out;
+}
+
+/** The top-level statements of a config, split at a `;` or at a line that starts a declaration, an import or an export, outside brackets. */
+function statements(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
+    else if (ch === "[" || ch === "{" || ch === "(") depth++;
+    else if (ch === "]" || ch === "}" || ch === ")") depth--;
+    else if (depth === 0 && (ch === ";" || (ch === "\n" && /^\s*(?:const|let|var|export|import|function)\b/.test(text.slice(i + 1, i + 40))))) { out.push(text.slice(from, i + 1)); from = i + 1; }
+  }
+  return [...out, text.slice(from)];
+}
+
+/** A rule set to off or a warning by a literal after its name, as `"rule": "off"`, `rule: ["warn", …]` or `"rule": 0`. */
+const OFF_PAIR = /(["'`])([^"'`\s]+)\1\s*:\s*(?:\[\s*)?(?:(["'`])(?:off|warn)\3|[01](?![\w.]))/g;
+const OFF_KEY = /(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])(?:off|warn)\2/g;
+/** A rule held at error by a literal after its name. */
+const ERROR_PAIR = /(["'`])([^"'`\s]+)\1\s*:\s*(?:\[\s*)?(?:(["'`])error\3|2(?![\w.]))/g;
+const ERROR_KEY = /(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])error\2/g;
+
+/**
+ * The rules a severity turns off that the guard cannot pair with a name, as `Object.fromEntries(list.map((rule) =>
+ * [rule, "off"]))` does: every string of each statement holding one, and the name a declaration gives it.
+ */
+function computedOff(text: string): { strings: string[]; names: string[] } {
+  const found: string[] = [], names: string[] = [];
+  for (const statement of statements(text)) {
+    const bare = [...statement.matchAll(/(["'`])(?:off|warn)\1/g)].some((match) => !/(?:(["'`])[^"'`\s]+\1|[A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?$/.test(statement.slice(0, match.index)));
+    if (!bare) continue;
+    found.push(...strings(statement).filter((value) => value !== "off" && value !== "warn"));
+    const declared = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(statement);
+    if (declared) names.push(declared[1]!);
+  }
+  return { strings: found, names };
+}
+
+/** What one config text says that the guard compares: its ratchet counts, its own, ignores and untyped entries, the rules it turns off and holds at error, and the files of each entry that does either. */
 function lintTerms(raw: string) {
   const text = uncommented(raw);
   const ratchets = new Map<string, number>();
@@ -1429,15 +1479,30 @@ function lintTerms(raw: string) {
       ratchets.set(`${map} ${file}`, Math.max(ratchets.get(`${map} ${file}`) ?? 0, Number(count)));
     }
   }
-  const loosened = [
-    ...[...rest.matchAll(/(["'`])([^"'`\s]+)\1\s*:\s*(?:\[\s*)?(?:(["'`])(?:off|warn)\3|[01](?![\w.]))/g)].map((match) => match[2]!),
-    ...[...rest.matchAll(/(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])(?:off|warn)\2/g)].map((match) => match[1]!),
-  ];
+  const named = (pair: RegExp, key: RegExp, within: string) => [...[...within.matchAll(pair)].map((match) => match[2]!), ...[...within.matchAll(key)].map((match) => match[1]!)];
+  const computed = computedOff(rest);
+  const uses = (name: string, within: string) => [...within.matchAll(new RegExp(String.raw`(?:(?<=\.\.\.)|(?<![\w$.]))${name.replaceAll("$", "\\$")}(?![\w$])`, "g"))].length;
+  const keys = [...rest.matchAll(/(?<![\w$."'`])files\s*:\s*\[/g)].map((match) => match.index);
+  const enclosing = openers(rest, keys);
+  const offFiles: string[] = [], errorFiles: string[] = [], offIgnores: string[] = [];
+  for (const at of keys) {
+    const open = enclosing.get(at)?.findLast((index) => rest[index] === "{");
+    if (open === undefined) continue;
+    const block = literalAt(rest, open);
+    const listed = (name: string) => { const match = new RegExp(String.raw`(?<![\w$."'\`])${name}\s*:\s*\[`).exec(block); return match ? strings(literalAt(block, match.index + match[0].length - 1)) : []; };
+    const off = named(OFF_PAIR, OFF_KEY, block).length > 0 || computed.names.some((name) => uses(name, block) > 0);
+    if (off) { offFiles.push(...listed("files")); offIgnores.push(...listed("ignores")); }
+    if (named(ERROR_PAIR, ERROR_KEY, block).length) errorFiles.push(...listed("files"));
+  }
   return {
     ratchets,
     own: literalsOf(text, "own").length || !/\bvibestackConfig\s*\(/.test(text) ? literalsOf(text, "own").flatMap(strings) : DEFAULT_OWN,
     ignores: literalsOf(text, "ignores").flatMap(strings),
-    loosened,
+    untyped: literalsOf(text, "untyped").flatMap(strings),
+    loosened: [...named(OFF_PAIR, OFF_KEY, rest), ...computed.strings],
+    held: named(ERROR_PAIR, ERROR_KEY, rest),
+    spreads: new Map(computed.names.map((name) => [name, uses(name, rest) - 1])),
+    offFiles, errorFiles, offIgnores,
     severities: [...rest.matchAll(/(["'`])(?:off|warn)\1/g)].length,
     vibestack: /\bvibestackConfig\s*\(/.test(text),
   };
@@ -1474,6 +1539,18 @@ function loosensLint(file: string, call: ToolCall): string | undefined {
   const off = [...new Set(gained(was.loosened, is.loosened))];
   if (off.length) what.push(`it turns ${off.join(", ")} off or to a warning`);
   else if (is.severities > was.severities) what.push("it turns a rule off or to a warning");
+  const dropped = [...new Set(gained(is.held, was.held))];
+  if (dropped.length) what.push(`it no longer holds ${dropped.join(", ")} at error`);
+  const spread = [...is.spreads].filter(([name, count]) => count > (was.spreads.get(name) ?? 0)).map(([name]) => name);
+  if (spread.length) what.push(`it uses ${spread.join(", ")}, which turns rules off, in more of the config`);
+  const widened = gained(was.offFiles, is.offFiles);
+  if (widened.length) what.push(`it turns rules off for ${widened.join(", ")} as well`);
+  const unheld = gained(is.errorFiles, was.errorFiles);
+  if (unheld.length) what.push(`it no longer holds ${unheld.join(", ")} to the rules it set at error there`);
+  const unignored = gained(is.offIgnores, was.offIgnores);
+  if (unignored.length) what.push(`it turns rules off for ${unignored.join(", ")}, which it left out before`);
+  const untyped = gained(was.untyped, is.untyped);
+  if (untyped.length) what.push(`it lints ${untyped.join(", ")} without types`);
   if (was.vibestack && !is.vibestack) what.push("it no longer builds the config with vibestackConfig");
   return what.length ? what.join("; ") : undefined;
 }

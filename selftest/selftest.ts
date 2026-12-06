@@ -8622,15 +8622,17 @@ await win.close();
       '  "apps/app/src/App.tsx": 4,',
       '  "apps/app/src/link.ts": 2,',
       "};",
+      'const loose = Object.fromEntries(["no-explicit-any"].map((rule) => [rule, "off"]));',
       "",
       "export default vibestackConfig({",
       "  root: import.meta.dirname,",
       "  plugins: {},",
       "  own,",
       '  ignores: ["examples/"],',
+      '  untyped: ["*.js"],',
       "  commented,",
       '  scheduled: { "apps/app/src/timer.ts": 1 },',
-      '  extra: [{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }],',
+      '  extra: [{ files: ["selftest/**"], rules: { "max-lines-per-function": "off", "no-alert": "error" } }, { files: ["packages/**"], rules: { ...loose } }, { files: ["apps/**", "packages/**"], rules: { "no-restricted-imports": "error" } }],',
       "});",
       "",
     ].join("\n");
@@ -8649,6 +8651,16 @@ await win.close();
       ['"no-alert": "error"', '"no-alert": 1', "ask"],
       ['"no-alert": "error"', "eqeqeq: \"off\"", "ask"],
       ["export default vibestackConfig({", "export default ({", "ask"],
+      ['["no-explicit-any"]', '["no-explicit-any", "no-floating-promises"]', "ask"],
+      ['{ "no-restricted-imports": "error" }', "{}", "ask"],
+      ['{ files: ["packages/**"], rules: { ...loose } }', '{ files: ["packages/**"], rules: { ...loose } }, { files: ["apps/**"], rules: { ...loose } }', "ask"],
+      ['files: ["packages/**"], rules: { ...loose }', 'files: ["**"], rules: { ...loose }', "ask"],
+      ['files: ["apps/**", "packages/**"], rules: { "no-restricted', 'files: ["apps/**"], rules: { "no-restricted', "ask"],
+      ['files: ["selftest/**"]', 'files: ["**"]', "ask"],
+      ['untyped: ["*.js"]', 'untyped: ["*.js", "apps/**"]', "ask"],
+      ['untyped: ["*.js"]', "untyped: []", "allow"],
+      ['files: ["apps/**", "packages/**"], rules: { "no-restricted', 'files: ["apps/**", "packages/**", "tools/**"], rules: { "no-restricted', "allow"],
+      ['{ files: ["packages/**"], rules: { ...loose } }, ', "", "allow"],
       ['"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 3', "allow"],
       ['  "apps/app/src/link.ts": 2,\n', "", "allow"],
       ['  scheduled: { "apps/app/src/timer.ts": 1 },\n', "", "allow"],
@@ -8659,7 +8671,7 @@ await win.close();
       ["const commented = {", '// "apps/app/src/App.tsx": 9, "no-console": "off"\nconst commented = {', "allow"],
     ];
     assert.deepEqual(loosening.map(([before, after]) => [before, after, editing(before, after).kind]), loosening,
-      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
+      "an edit of the ESLint config that raises or adds a ratchet, ignores more, narrows own, turns a rule off or to a warning by name or through a list it maps, drops a rule held at error, turns rules off for more files or holds fewer to them, lints more without types or drops vibestackConfig asks; lowering or removing a ratchet entry and any other edit pass");
     const raised = editing('"apps/app/src/App.tsx": 4', '"apps/app/src/App.tsx": 6');
     assert.deepEqual([raised.kind, raised.kind === "ask" && raised.reason], ["ask", "This loosens the lint: it raises apps/app/src/App.tsx in commented from 4 to 6. Only the user may loosen the lint: fix what it reports instead, and when a file keeps fewer comments or timers than its ratchet allows, lower its count or remove its entry."]);
     assert.deepEqual([
