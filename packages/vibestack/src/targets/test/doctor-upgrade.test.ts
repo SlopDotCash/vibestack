@@ -13,11 +13,13 @@ import {
   allIgnoreDirs,
   allTargets,
   getTarget,
+  kotlinTarget,
   pythonTarget,
   requireTarget,
   rustTarget,
   solanaTarget,
   solidityTarget,
+  swiftTarget,
   tsTarget,
   vibelangTarget,
 } from "../index.ts";
@@ -52,9 +54,9 @@ afterAll(() => {
 });
 
 describe("targets/index.ts registry", () => {
-  it("registers and exports all 6 built-in targets", () => {
+  it("registers and exports all 8 built-in targets", () => {
     const ids = allTargets().map((t) => t.id).sort();
-    expect(ids).toEqual(["python", "rust", "solana", "solidity", "ts", "vibelang"]);
+    expect(ids).toEqual(["kotlin", "python", "rust", "solana", "solidity", "swift", "ts", "vibelang"]);
 
     expect(getTarget("vibelang")).toBe(vibelangTarget);
     expect(getTarget("ts")).toBe(tsTarget);
@@ -62,9 +64,13 @@ describe("targets/index.ts registry", () => {
     expect(getTarget("python")).toBe(pythonTarget);
     expect(getTarget("solidity")).toBe(solidityTarget);
     expect(getTarget("solana")).toBe(solanaTarget);
+    expect(getTarget("swift")).toBe(swiftTarget);
+    expect(getTarget("kotlin")).toBe(kotlinTarget);
 
     expect(requireTarget("solidity").mode).toBe("contract-conformance");
     expect(requireTarget("solana").mode).toBe("contract-conformance");
+    expect(requireTarget("swift").mode).toBe("native-core");
+    expect(requireTarget("kotlin").mode).toBe("native-core");
     expect(() => requireTarget("specs-only")).toThrow(/unsupported Vibestack target language/);
   });
 
@@ -580,13 +586,13 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
   });
 
   it("plans and runs device-web LAN/QR preview, parses JSON/plain app-dir responses, and preserves UNSUPPORTED_MODE on empty dirs", async () => {
-    expect(parseAppDirResponse("/tmp/my-app\n")).toEqual({ root: "/tmp/my-app" });
-    expect(parseAppDirResponse('{"root":"/tmp/vault","name":"vaultbound","lang":"rust"}')).toEqual({
-      root: "/tmp/vault",
-      name: "vaultbound",
-      lang: "rust",
+    expect(parseAppDirResponse(" /srv/web-app \n")).toEqual({ root: "/srv/web-app" });
+    expect(parseAppDirResponse('{"root":"/srv/mini-llm","name":"mini-llm","lang":"python"}')).toEqual({
+      root: "/srv/mini-llm",
+      name: "mini-llm",
+      lang: "python",
     });
-    expect(parseAppDirResponse("   ")).toBeUndefined();
+    expect(parseAppDirResponse("")).toBeUndefined();
 
     const qr = renderTerminalQr("http://192.168.1.42:8000");
     expect(qr.split("\n").length).toBeGreaterThan(8);

@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { loadConfig, type ResolvedVibestackConfig } from "./config.ts";
-import { accepts, appDirAt, lanAddresses } from "./device.ts";
+import { accepts, appDirAt, lanAddresses, parseAppDirResponse, type AppDirInfo } from "./device.ts";
 import {
   execNativeStep,
   EXPOSURE,
@@ -15,11 +15,7 @@ import {
 import { onPath, parseCommandString } from "./run.ts";
 import { packageScripts, servedAt } from "./util.ts";
 
-export interface AppDirInfo {
-  readonly root: string;
-  readonly name?: string;
-  readonly lang?: string;
-}
+export { parseAppDirResponse, type AppDirInfo };
 
 export interface WebDeviceOptions {
   readonly appDir: string;
@@ -73,27 +69,6 @@ export interface WebDeviceResult {
 const DEFAULT_WEB_PORT = 5173;
 const READY_TIMEOUT_MS = 30_000;
 const READY_POLL_MS = 150;
-
-export function parseAppDirResponse(raw: string): AppDirInfo | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-      if (typeof parsed.root === "string" && parsed.root.trim()) {
-        return {
-          root: parsed.root.trim(),
-          ...(typeof parsed.name === "string" && parsed.name.trim() ? { name: parsed.name.trim() } : {}),
-          ...(typeof parsed.lang === "string" && parsed.lang.trim() ? { lang: parsed.lang.trim() } : {}),
-        };
-      }
-      return undefined;
-    } catch {
-      return undefined;
-    }
-  }
-  return { root: trimmed };
-}
 
 export async function appInfoAt(baseUrl: string): Promise<AppDirInfo | undefined> {
   const raw = await appDirAt(baseUrl);

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { entry, recall, store } from "../cache.ts";
 import { cacheDirectory } from "../config.ts";
-import { buildSolanaSpecMeta, emitSolanaOwner, type SolanaSpecMeta } from "../gen/solana.ts";
+import { emitSolanaOwner, type SolanaSpecMeta } from "../gen/solana.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
@@ -54,7 +54,7 @@ import type {
   VerifyRequest,
 } from "./types.ts";
 
-export { buildSolanaSpecMeta, emitSolanaOwner, type SolanaSpecMeta };
+export { emitSolanaOwner };
 
 const SOLANA_EXTENSIONS = [".rs"] as const;
 const SOLANA_MANIFESTS = ["Anchor.toml", "Cargo.toml", "codama.json"] as const;
@@ -850,8 +850,8 @@ async function verifySolanaOwner(req: VerifyRequest): Promise<StageOutcome | und
 
   const isNightly = (req as VerifyRequest & { readonly mode?: TestProfile }).mode === "nightly"
     || process.env.VIBESTACK_NIGHTLY === "1";
-  const mode = req.owner.stages.verify as string;
-  const auditMode = (req.owner.stages as { readonly audit?: string }).audit;
+  const mode = req.owner.stages.verify;
+  const auditMode = req.owner.stages.audit;
   const fp = await fingerprintSolidityOrSolanaToolVersions(req.ownerDir);
   const inputs = solanaInputFingerprint(req.ownerDir, "types", isNightly ? "nightly" : "normal");
 

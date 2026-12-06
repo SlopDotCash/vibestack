@@ -560,10 +560,10 @@ async function typecheckPythonOwner(req: TypecheckRequest): Promise<StageOutcome
   const typesMode = req.owner.stages.types;
   if (typesMode === "skip") return undefined;
 
-  const frozen = Boolean((req as { readonly frozen?: boolean }).frozen);
+  const frozen = Boolean(req.frozen);
   const skipLint = (req.owner.stages as { readonly lint?: string }).lint === "skip";
   const skipFormat = isFormatSkipped(req.owner.stages);
-  const skipAudit = (req.owner.stages as { readonly audit?: string }).audit === "skip";
+  const skipAudit = req.owner.stages.audit === "skip";
 
   const { kept, cached, fp } = await lookupPythonStageCache(
     req.root,

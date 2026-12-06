@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { encode } from "uqr";
 import { loadConfig } from "../../vibestack/src/config.ts";
-import { EXPOSURE, accepts, appDirAt, detectNativeMode, lanAddresses, type NativeMode } from "../../vibestack/src/device.ts";
+import { EXPOSURE, accepts, appDirAt, detectNativeMode, lanAddresses, parseAppDirResponse, type NativeMode } from "../../vibestack/src/device.ts";
 import { packageScripts } from "../../vibestack/src/util.ts";
 
 type NonEmpty<T> = readonly [T, ...T[]];
@@ -30,32 +30,7 @@ function qrCodeOf(text: string): QrCode {
   return { size, modules: data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${String(x)} ${String(y)}h1v1h-1z`] : []))).join("") };
 }
 
-export interface AppDirInfo {
-  readonly root: string;
-  readonly name?: string;
-  readonly lang?: string;
-}
-
-export function parseAppDirResponse(raw: string): AppDirInfo | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-      if (typeof parsed.root === "string" && parsed.root.trim()) {
-        return {
-          root: parsed.root.trim(),
-          ...(typeof parsed.name === "string" && parsed.name.trim() ? { name: parsed.name.trim() } : {}),
-          ...(typeof parsed.lang === "string" && parsed.lang.trim() ? { lang: parsed.lang.trim() } : {}),
-        };
-      }
-      return undefined;
-    } catch {
-      return undefined;
-    }
-  }
-  return { root: trimmed };
-}
+export { parseAppDirResponse };
 
 interface Served { readonly dir: string; readonly local?: string; readonly network: readonly string[]; readonly reusePort?: number }
 

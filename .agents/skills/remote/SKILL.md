@@ -120,19 +120,25 @@ it runs:
   layer deterministic non-secret presets (union-merged in hybrid repos):
   - **Rust (`Cargo.toml` / `lang: "rust"`):** `cargo fetch --locked` when
     `Cargo.lock` exists (otherwise `cargo fetch`),
-    `lazyOutputs: ["target/**", "**/target/**"]`, `sccache` provisioning,
+    `lazyOutputs: ["target/**", "**/target/**"]`, `sccache` +
+    `rustup component add clippy rustfmt` provisioning,
     `env: ["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]`, `memoryGb: 8`.
   - **Python (`pyproject.toml` / `lang: "python"`):** `uv sync --frozen` when
     `uv.lock` exists (otherwise `uv sync`),
-    `lazyOutputs: [".venv/**", "**/.venv/**", "**/__pycache__/**"]`, `uv`
-    provisioning, `memoryGb: 6`.
+    `lazyOutputs: [".venv/**", "**/.venv/**", "**/__pycache__/**"]`, `uv` +
+    `ruff` + `pyright` provisioning, `memoryGb: 6`.
   - **EVM / Foundry (`foundry.toml` / `lang: "solidity"`):**
     `forge install --no-commit`, `lazyOutputs: ["out/**", "cache/**"]`,
     `foundryup`/`halmos` provisioning, `memoryGb: 8`.
   - **Solana (`Anchor.toml` / `lang: "solana"`):** `cargo fetch --locked` when
     `Cargo.lock` exists (otherwise `cargo fetch`),
-    `lazyOutputs: ["target/**"]`, `memoryGb: 10`, `cpus: 4`.
-  - Run polyglot checks, QA, and emulator audits remotely with `vsr vibestack check`,
+    `lazyOutputs: ["target/**"]`, `sccache` + `rustup component add clippy rustfmt`
+    + `solana`/`cargo-build-sbf` presence check (noting optional `anchor`),
+    `memoryGb: 10`, `cpus: 4`.
+  - Run polyglot checks, packaging, QA, and emulator audits remotely with
+    `vsr vibestack check [--only <stage|owner>] [--frozen]`,
+    `vsr vibestack package --dry-run --json`,
+    `vsr vibestack doctor --install`,
     `vsr vibestack qa run --changed --json`, `vsr vibestack emulate audit --json`,
     `vsr cargo …`, `vsr uv …`, or `vsr forge …`.
 - **Linux vs macOS boundary:** Remote boxes are Linux x86_64. `vibestack device`

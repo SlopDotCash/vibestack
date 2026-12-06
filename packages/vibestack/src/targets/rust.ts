@@ -521,9 +521,9 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
   const { ownerManifest, genManifest, hasOwner, hasGen } = resolveRustManifests(req.ownerDir);
   if (!hasOwner && !hasGen) return undefined;
 
-  const frozen = Boolean((req as { readonly frozen?: boolean }).frozen);
+  const frozen = Boolean(req.frozen);
   const skipFormat = isFormatSkipped(req.owner.stages);
-  const skipAudit = (req.owner.stages as { readonly audit?: string }).audit === "skip";
+  const skipAudit = req.owner.stages.audit === "skip";
   const hasCargoLock = hasOwner && fs.existsSync(path.join(req.ownerDir, "Cargo.lock"));
   const useLocked = frozen && hasCargoLock;
   const fp = await fingerprintRust(req.ownerDir);
@@ -604,7 +604,7 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   const hasGenProps = hasGen && wantsProptest && fs.existsSync(path.join(req.ownerDir, "gen", "tests", "properties.rs"));
   if (!hasOwner && !hasGenProps) return undefined;
 
-  const frozen = Boolean((req as { readonly frozen?: boolean }).frozen);
+  const frozen = Boolean(req.frozen);
   const hasCargoLock = hasOwner && fs.existsSync(path.join(req.ownerDir, "Cargo.lock"));
   const useLocked = frozen && hasCargoLock;
 

@@ -1017,8 +1017,8 @@ async function lookupSolidityVerifyCache(
 }
 
 async function verifySolidityOwner(req: VerifyRequest): Promise<StageOutcome | undefined> {
-  const verifyMode = req.owner.stages.verify as string;
-  const auditMode = (req.owner.stages as { readonly audit?: string }).audit;
+  const verifyMode = req.owner.stages.verify;
+  const auditMode = req.owner.stages.audit;
 
   if (verifyMode === "slither" || verifyMode === "aderyn") {
     if (auditMode === "skip") return undefined;
