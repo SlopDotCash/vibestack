@@ -113,15 +113,17 @@ const duration = (ms: number) => (ms < 1000 ? `${ms} ms` : `${Math.round(ms / 10
 
 /** Sends `signal` to `child` and everything it started: its process group on POSIX, its tree on Windows. */
 function killTree(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (child.pid === undefined || child.exitCode !== null) return;
+  if (child.pid === undefined) return;
+  // Even once the child itself has exited: what it started may still be running, in its group, holding its output.
   if (process.platform === "win32") {
+    if (child.exitCode !== null) return;
     spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
     return;
   }
   try {
     process.kill(-child.pid, signal);
   } catch {
-    child.kill(signal);
+    if (child.exitCode === null) child.kill(signal);
   }
 }
 

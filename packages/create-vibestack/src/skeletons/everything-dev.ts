@@ -101,7 +101,7 @@ function buildCounterService(): string {
   return `${STORY_CITATION}
 import type { PGlite } from "@electric-sql/pglite";
 import { ORPCError } from "@orpc/server";
-import { Context, Effect } from "effect";
+import { Context, Effect, Semaphore } from "effect";
 import * as machine from "../../gen/counter.ts";
 
 export interface CounterMachine {
@@ -120,6 +120,9 @@ export class CounterService extends Context.Service<CounterService, CounterMachi
 ) {}
 
 export const makeCounterMachine = (db: PGlite): CounterMachine => {
+  // One event at a time: two requests that read the same count must not both write the next one.
+  const oneAtATime = Semaphore.makeUnsafe(1);
+
   const load: Effect.Effect<machine.Counter> = Effect.gen(function* () {
     const rows = yield* Effect.promise(() =>
       db.query<{ state: unknown }>("SELECT state FROM counter WHERE key = $1", ["counter"]),
@@ -139,15 +142,17 @@ export const makeCounterMachine = (db: PGlite): CounterMachine => {
     );
 
   const apply = (event: machine.Event) =>
-    Effect.gen(function* () {
-      const current = yield* load;
-      if (!machine.enabled(current, event)) {
-        return yield* Effect.fail(refusedBy(event));
-      }
-      const next = machine.step(current, event);
-      yield* persist(next);
-      return { count: next.count };
-    });
+    oneAtATime.withPermit(
+      Effect.gen(function* () {
+        const current = yield* load;
+        if (!machine.enabled(current, event)) {
+          return yield* Effect.fail(refusedBy(event));
+        }
+        const next = machine.step(current, event);
+        yield* persist(next);
+        return { count: next.count };
+      }),
+    );
 
   return {
     status: Effect.map(load, (state) => ({ count: state.count })),
@@ -220,6 +225,13 @@ const journey = Effect.gen(function* () {
 
   expect(yield* move("reset")).toBe(0);
   expect(yield* counter.status).toEqual({ count: 0 });
+
+  // Requests at once each move the count: none reads a count another is about to change.
+  const together = yield* Effect.all([move("increment"), move("increment"), move("increment")], {
+    concurrency: "unbounded",
+  });
+  expect([...together].sort()).toEqual([1, 2, 3]);
+  expect(yield* counter.status).toEqual({ count: 3 });
 });
 
 describe("Counter service", () => {

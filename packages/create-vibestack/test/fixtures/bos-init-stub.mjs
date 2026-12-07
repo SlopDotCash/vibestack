@@ -5,6 +5,7 @@
 //   empty      exit 0 having written nothing, as bos init does when it would have prompted
 //   hang       never exit
 //   orphan     start a process that never exits (its pid appended to BOS_STUB_PIDS), then never exit
+//   leave      start a process that never exits and keeps this one's output open (pid to BOS_STUB_PIDS), then exit 0
 //   release    scaffold a bos.app.ts of release 3.0.0
 //   drift      scaffold an api/src/index.ts the overlay cannot attach to
 //   ships      scaffold a shell that already has vibestack.json
@@ -34,6 +35,12 @@ if (mode === "fail") {
   process.exit(1);
 }
 if (mode === "empty") process.exit(0);
+if (mode === "leave") {
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" });
+  fs.appendFileSync(process.env.BOS_STUB_PIDS ?? "/dev/null", `${child.pid}\n`);
+  child.unref();
+  process.exit(0);
+}
 if (mode === "orphan") {
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
   fs.appendFileSync(process.env.BOS_STUB_PIDS ?? "/dev/null", `${child.pid}\n`);
