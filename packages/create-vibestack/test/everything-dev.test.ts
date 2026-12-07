@@ -21,11 +21,9 @@ import {
   patchBosApp,
   patchVitestConfig,
 } from "../src/skeletons/everything-dev.ts";
+import { loadEverythingDevShellFixture } from "./everything-dev-fixture.ts";
 
-const fixture = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures/everything-dev-shell.json"), "utf8")) as {
-  readonly args: readonly string[];
-  readonly files: Readonly<Record<string, string>>;
-};
+const fixture = loadEverythingDevShellFixture();
 const shellFile = (rel: string): string => {
   const content = fixture.files[rel];
   if (content === undefined) throw new Error(`the fixture has no ${rel}`);

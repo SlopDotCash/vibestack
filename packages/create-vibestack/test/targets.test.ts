@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { loadEverythingDevShellFixture } from "./everything-dev-fixture.ts";
 import { copyDirectory } from "../src/compose.ts";
 
 const cliPath = path.resolve(import.meta.dirname, "..", "dist", "cli.js");
@@ -127,10 +128,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
 
   test("--target everything-dev lays the vibestack overlay over everything.dev's own bos init shell", () => withTempDir(async (cwd) => {
     const log = path.join(cwd, "bos.log");
-    const fixture = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures/everything-dev-shell.json"), "utf8")) as {
-      readonly args: readonly string[];
-      readonly files: Readonly<Record<string, string>>;
-    };
+    const fixture = loadEverythingDevShellFixture();
     await runNode([cliPath, "my-counter", "--target", "everything-dev", "--no-install", "--no-dev", "--vibestack-version", "./local-vs.tgz"], cwd, { BOS_STUB_LOG: log });
     const target = path.join(cwd, "my-counter");
     const read = (rel: string) => fs.readFileSync(path.join(target, rel), "utf8");
