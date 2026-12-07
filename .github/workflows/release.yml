@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
-          install-chromium: full
+          install-chromium: both
           ignore-scripts: "true"
           install-dafny: "true"
       - name: Verify package versions match tag
