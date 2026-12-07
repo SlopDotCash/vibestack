@@ -201,12 +201,12 @@ function existingSkillFiles(root: string): Set<string> {
 }
 
 const NON_JS_TOOLCHAIN_DESC: Readonly<Record<Exclude<TargetLang, "vibelang" | "ts">, string>> = {
-  rust: "Cargo (`cargo test`), strict Clippy (`cargo clippy --all-targets -- -D warnings`), and `cargo fmt --check`",
-  python: "`uv`, Pyright (`pyright`/`basedpyright`/`ty`/`mypy`), Ruff lint/format, and `pytest`",
-  solidity: "Foundry (`forge build`, `forge test`) and conformance verification",
-  solana: "Cargo, Solana SBF (`cargo build-sbf`), and Anchor/native program tests",
-  swift: "SwiftPM (`swift build`, `swift test`)",
-  kotlin: "Gradle (`./gradlew test`)",
+  rust: "Cargo (`cargo nextest run` / `cargo test`), strict Clippy (`cargo clippy --all-targets -- -D warnings`), `cargo fmt --check`, `cargo-audit`, and policy lints",
+  python: "`uv`, strict Pyright (`pyright`/`basedpyright`/`ty`/`mypy`), Ruff lint/format, `pytest`, and policy lints",
+  solidity: "Foundry (`forge build`, `forge test`), static audits (`slither`/`aderyn`), and conformance verification",
+  solana: "Cargo, Solana SBF (`cargo build-sbf`), Anchor/Pinocchio tests, Codama IDL parity, and policy lints",
+  swift: "SwiftPM (`swift build`, `swift test`), `swiftlint`/`swift-format`, and policy lints",
+  kotlin: "Gradle (`./gradlew test`), `ktlint`/`detekt`, and policy lints",
   "specs-only": "Quint model checking and Dafny proofs",
 };
 
@@ -410,7 +410,7 @@ function claudeMdGenerated(root: string): boolean {
 const JS_GITIGNORE_ENTRIES = ["node_modules/", "dist/", ".vibe/", ".turbo/", ".alchemy/", ".wrangler/", "test/__traces__/"] as const;
 const TARGET_GITIGNORE_ENTRIES: Readonly<Record<Exclude<TargetLang, "vibelang" | "ts">, readonly string[]>> = {
   rust: ["target/"],
-  python: [".venv/", "__pycache__/", ".pytest_cache/", ".ruff_cache/", ".mypy_cache/", ".hypothesis/", "dist/", "build/"],
+  python: [".venv/", "__pycache__/", "*.pyc", "*.egg-info/", ".coverage", ".pytest_cache/", ".ruff_cache/", ".mypy_cache/", ".ty_cache/", ".hypothesis/", "dist/", "build/"],
   solidity: ["out/", "cache/", "broadcast/"],
   solana: ["target/", ".anchor/", "test-ledger/"],
   swift: [".build/", ".swiftpm/", "DerivedData/"],
@@ -736,6 +736,69 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
   }
   const specDir = loadConfig(root).spec.dir;
   if (!fs.existsSync(path.join(root, specDir))) addIfMissing(`${specDir}/index.md`, () => "");
+
+  if (nonJsLang === "python") {
+    const pkgSlug = path.basename(path.resolve(root)).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+    addIfMissing("pyproject.toml", () => [
+      "[build-system]",
+      'requires = ["hatchling"]',
+      'build-backend = "hatchling.build"',
+      "",
+      "[project]",
+      `name = ${JSON.stringify(pkgSlug)}`,
+      'version = "0.1.0"',
+      'requires-python = ">=3.12"',
+      'dependencies = ["pydantic>=2.10"]',
+      "",
+      "[dependency-groups]",
+      'dev = ["pytest>=8.3", "pytest-xdist>=3.6", "ruff>=0.9", "pyright>=1.1.390"]',
+      "",
+      "[tool.ruff]",
+      "line-length = 100",
+      'target-version = "py312"',
+      "",
+      "[tool.ruff.lint]",
+      'select = ["E", "F", "W", "I", "UP", "B", "S", "T20", "RUF"]',
+      "",
+      "[tool.ruff.lint.per-file-ignores]",
+      '"tests/**" = ["S101"]',
+      "",
+      "[tool.pytest.ini_options]",
+      'testpaths = ["tests"]',
+      "",
+    ].join("\n"));
+    addIfMissing("pyrightconfig.json", () => `${JSON.stringify({
+      typeCheckingMode: "strict",
+      pythonVersion: "3.12",
+      include: ["src", "gen", "tests"],
+    }, null, 2)}\n`);
+  } else if (nonJsLang === "rust") {
+    const crateSlug = path.basename(path.resolve(root)).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+    addIfMissing("Cargo.toml", () => [
+      "[package]",
+      `name = ${JSON.stringify(crateSlug)}`,
+      'version = "0.1.0"',
+      'edition = "2024"',
+      "",
+      "[lints.rust]",
+      'unsafe_code = "forbid"',
+      "",
+      "[lints.clippy]",
+      'unwrap_used = "deny"',
+      'expect_used = "deny"',
+      'panic = "deny"',
+      'todo = "deny"',
+      'unimplemented = "deny"',
+      'dbg_macro = "deny"',
+      "",
+    ].join("\n"));
+    addIfMissing("rust-toolchain.toml", () => [
+      "[toolchain]",
+      'channel = "stable"',
+      'components = ["clippy", "rustfmt"]',
+      "",
+    ].join("\n"));
+  }
 
   if (isNonJs) return done;
 
@@ -1188,10 +1251,12 @@ function repairWorkspaceRoot(root: string, assets: PackageAssets, mode: Vibestac
 
 /** The last release a project may come from without having been told that `signOff` defaults to false since 0.3.0. */
 const SIGN_OFF_NOTICE_THROUGH = [0, 3, 0];
-const signOffNotice = (trees: string[]) => {
+const signOffNotice = (trees: string[], nonJs = false) => {
   const names = trees.map((tree) => (tree === "." ? "this project" : tree));
   const one = names.length === 1;
-  return `signOff now defaults to false: ${names.join(" and ")} ${one ? "records reviews in its" : "record reviews in their"} spec lock.json and name${one ? "s" : ""} no "signOff", so \`pnpm check\` now records each review itself once every other stage passes, and \`pnpm accept\` is no longer asked for. To keep signing off each review with \`pnpm accept\`, set "signOff": true in ${one ? "its" : "each one's"} vibestack.json (or under "vibestack" in its package.json).`;
+  const checkCmd = nonJs ? "vibestack check" : "pnpm check";
+  const acceptCmd = nonJs ? "vibestack accept" : "pnpm accept";
+  return `signOff now defaults to false: ${names.join(" and ")} ${one ? "records reviews in its" : "record reviews in their"} spec lock.json and name${one ? "s" : ""} no "signOff", so \`${checkCmd}\` now records each review itself once every other stage passes, and \`${acceptCmd}\` is no longer asked for. To keep signing off each review with \`${acceptCmd}\`, set "signOff": true in ${one ? "its" : "each one's"} vibestack.json${nonJs ? "" : ' (or under "vibestack" in its package.json)'}.`;
 };
 
 const releaseParts = (version: string) => version.replace(/^v/, "").split(/[-+]/)[0].split(".").map(Number);
@@ -1528,7 +1593,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     }
 
     const unchosen = !fromVersion || atMost(fromVersion, SIGN_OFF_NOTICE_THROUGH) ? recordsReviewsUnchosen(root) : [];
-    if (unchosen.length) warn(signOffNotice(unchosen));
+    if (unchosen.length) warn(signOffNotice(unchosen, isNonJs));
 
     if (!dryRun) updateCachedLatestAfterUpgrade(assets.version, upgradedToLatest);
 

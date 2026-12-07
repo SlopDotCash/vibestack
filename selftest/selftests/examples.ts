@@ -196,6 +196,17 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
           }),
         );
       }
+      if (isNodeExample && name === "everything-dev") {
+        const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+        postChecks.push(
+          exec(pnpm, ["run", "typecheck"], example).then((tc) => {
+            assert.equal(tc.status, 0, `${name} typecheck:\n${tc.stdout}${tc.stderr}`);
+          }),
+          exec(pnpm, ["run", "lint"], example).then((lint) => {
+            assert.equal(lint.status, 0, `${name} lint:\n${lint.stdout}${lint.stderr}`);
+          }),
+        );
+      }
       await Promise.all(postChecks);
       if (receipt && key) completed.push({ name, key, memory, receipt });
     });

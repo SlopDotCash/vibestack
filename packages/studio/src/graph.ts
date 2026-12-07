@@ -6,7 +6,7 @@ import { Worker } from "node:worker_threads";
 import { specName } from "../../vibestack/src/parse.ts";
 import { escapeRegex } from "../../vibestack/src/run.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
-import { codeDirs, short, type Citation } from "../../vibestack/src/util.ts";
+import { codeDirs, isTestFile, short, type Citation } from "../../vibestack/src/util.ts";
 import { itemsOf, outlineOf, ruleKey, storyKey } from "./markdown.ts";
 
 export type RuleRole =
@@ -809,7 +809,9 @@ function roleOfRule(block: ParsedRuleBlock, transitions: Set<string>, guards: Se
 
 function isTestPath(at: string): boolean {
   const file = at.replace(/:\d+$/, "");
-  return /(?:^|\/)test\//.test(file) || /\.test\./.test(file);
+  return isTestFile(file)
+    || /(?:^|\/)(?:test|tests|Tests)\//.test(file)
+    || /\.test\.|\.t\.sol$|_test\.(?:rs|py)$|(?:^|\/)test_[^/]+\.py$|Tests\.swift$|Test\.kt$/.test(file);
 }
 
 function enrichMeta(
