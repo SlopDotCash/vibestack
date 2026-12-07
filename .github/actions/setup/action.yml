@@ -68,21 +68,24 @@ runs:
         NODE_VERSION_FILE: ${{ inputs.node-version-file }}
       run: |
         has_node=false
+        want_node=26
+        if [[ -n $NODE_VERSION_FILE && -f $NODE_VERSION_FILE ]]; then
+          want_node=$(tr -d '[:space:]v' < "$NODE_VERSION_FILE")
+        fi
         if command -v node >/dev/null 2>&1; then
-          want_node=26
-          if [[ -n $NODE_VERSION_FILE && -f $NODE_VERSION_FILE ]]; then
-            want_node=$(tr -d '[:space:]v' < "$NODE_VERSION_FILE")
-          fi
           cur_node=$(node -v 2>/dev/null | sed 's/^v//')
           if [[ $cur_node == "$want_node" || ($want_node == 26 && $cur_node == 26.*) ]]; then
             has_node=true
           fi
         fi
         has_pnpm=false
-        if command -v pnpm >/dev/null 2>&1 && [[ -f package.json ]]; then
+        want_pnpm=""
+        if [[ -f package.json ]]; then
           want_pnpm=$(sed -n 's/.*"packageManager"[[:space:]]*:[[:space:]]*"pnpm@\([^"]*\)".*/\1/p' package.json | head -n 1)
+        fi
+        if command -v pnpm >/dev/null 2>&1 && [[ -n $want_pnpm ]]; then
           cur_pnpm=$(pnpm -v 2>/dev/null || true)
-          if [[ -n $want_pnpm && $cur_pnpm == "$want_pnpm" ]]; then
+          if [[ $cur_pnpm == "$want_pnpm" ]]; then
             has_pnpm=true
           fi
         fi
@@ -93,10 +96,39 @@ runs:
         {
           echo "node=$has_node"
           echo "pnpm=$has_pnpm"
+          echo "want-node=$want_node"
+          echo "want-pnpm=$want_pnpm"
           echo "dafny=$has_dafny"
         } >> "$GITHUB_OUTPUT"
+    - id: restore-node-pnpm
+      if: (steps.preinstalled.outputs.node != 'true' || steps.preinstalled.outputs.pnpm != 'true') && steps.preinstalled.outputs.want-pnpm != ''
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/node-pnpm
+        key: node-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.preinstalled.outputs.want-node }}-${{ steps.preinstalled.outputs.want-pnpm }}
+    - id: use-cached-node-pnpm
+      if: steps.restore-node-pnpm.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        base="$RUNNER_TEMP/node-pnpm"
+        has_node=false
+        has_pnpm=false
+        if [[ -x "$base/node/bin/node" ]]; then
+          echo "$base/node/bin" >> "$GITHUB_PATH"
+          has_node=true
+        fi
+        if [[ -x "$base/pnpm/node_modules/.bin/pnpm" ]]; then
+          echo "$base/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "PNPM_HOME=$base/pnpm/node_modules/.bin" >> "$GITHUB_ENV"
+          has_pnpm=true
+        fi
+        {
+          echo "node=$has_node"
+          echo "pnpm=$has_pnpm"
+        } >> "$GITHUB_OUTPUT"
     - id: setup-pnpm
-      if: steps.preinstalled.outputs.pnpm != 'true'
+      if: steps.preinstalled.outputs.pnpm != 'true' && steps.use-cached-node-pnpm.outputs.pnpm != 'true'
       uses: pnpm/action-setup@v6
     - id: resolve-options
       shell: bash
@@ -154,6 +186,10 @@ runs:
         if [[ $VERIFICATION == true && $CACHE_VERIFICATION == true && $JOB != verify-core && $JOB != verify-static && $JOB != verify-app-tests && $JOB != verify-tools* && $JOB != target-rust && $JOB != target-ts && $JOB != target-web3 && $JOB != diff-fuzz-pr ]]; then
           needs_spec_cache=true
         fi
+        needs_quint=false
+        if [[ $VERIFICATION == true && $JOB != verify-core && $JOB != verify-static ]]; then
+          needs_quint=true
+        fi
         {
           echo "install-dafny=$dafny"
           echo "install-chromium=$chromium"
@@ -161,6 +197,7 @@ runs:
           echo "has-nvmrc=$has_nvmrc"
           echo "key-prefix=$prefix"
           echo "needs-spec-cache=$needs_spec_cache"
+          echo "needs-quint=$needs_quint"
         } >> "$GITHUB_OUTPUT"
     - id: restore-dafny
       if: steps.resolve-options.outputs.install-dafny == 'true' && steps.preinstalled.outputs.dafny != 'true'
@@ -192,35 +229,61 @@ runs:
       with:
         path: ${{ runner.temp }}/dafny
         key: dafny-extracted-v1-${{ runner.os }}-${{ runner.arch }}-a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179
-    - if: steps.preinstalled.outputs.node != 'true' && steps.resolve-options.outputs.has-nvmrc == 'true'
+    - if: steps.preinstalled.outputs.node != 'true' && steps.use-cached-node-pnpm.outputs.node != 'true' && steps.resolve-options.outputs.has-nvmrc == 'true'
       uses: actions/setup-node@v7
       with:
         node-version-file: ${{ inputs.node-version-file }}
         package-manager-cache: false
-    - if: steps.preinstalled.outputs.node != 'true' && steps.resolve-options.outputs.has-nvmrc != 'true'
+    - if: steps.preinstalled.outputs.node != 'true' && steps.use-cached-node-pnpm.outputs.node != 'true' && steps.resolve-options.outputs.has-nvmrc != 'true'
       uses: actions/setup-node@v7
       with:
         node-version: "26"
         package-manager-cache: false
+    - id: stage-node-pnpm
+      if: >-
+        steps.restore-node-pnpm.outputs.cache-hit != 'true' &&
+        steps.preinstalled.outputs.want-pnpm != '' &&
+        steps.preinstalled.outputs.node != 'true' &&
+        ((inputs.job == 'verify' || inputs.job == 'verify-core') || (inputs.job == 'native-macos' && runner.os == 'macOS'))
+      continue-on-error: true
+      shell: bash
+      env:
+        PNPM_SETUP_DIR: ${{ steps.setup-pnpm.outputs.dest }}
+      run: |
+        node_bin=$(command -v node || true)
+        [[ -n $node_bin && -n $PNPM_SETUP_DIR && -d $PNPM_SETUP_DIR ]] || exit 0
+        node_root=$(dirname "$(dirname "$node_bin")")
+        base="$RUNNER_TEMP/node-pnpm"
+        rm -rf "$base"
+        mkdir -p "$base"
+        cp -a "$node_root" "$base/node"
+        cp -a "$PNPM_SETUP_DIR" "$base/pnpm"
+        if [[ -x "$base/node/bin/node" && -x "$base/pnpm/node_modules/.bin/pnpm" ]]; then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: steps.stage-node-pnpm.outputs.ready == 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/node-pnpm
+        key: node-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.preinstalled.outputs.want-node }}-${{ steps.preinstalled.outputs.want-pnpm }}
     - id: pnpm-store
       if: hashFiles('pnpm-lock.yaml') != ''
       shell: bash
       env:
         PNPM_SETUP_DIR: ${{ steps.setup-pnpm.outputs.dest }}
-        PREINSTALLED_PNPM: ${{ steps.preinstalled.outputs.pnpm }}
+        PREINSTALLED_PNPM: ${{ steps.preinstalled.outputs.pnpm == 'true' || steps.use-cached-node-pnpm.outputs.pnpm == 'true' }}
         LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
         KEY_PREFIX: ${{ steps.resolve-options.outputs.key-prefix }}
       run: |
+        store_base="$HOME/.local/share/pnpm/store"
+        echo "npm_config_store_dir=$store_base" >> "$GITHUB_ENV"
+        export npm_config_store_dir="$store_base"
         store=$(pnpm store path --silent) || exit 0
-        if [[ $RUNNER_OS == macOS ]]; then
-          [[ $store == "$HOME"/Library/pnpm/store/v* || ($PNPM_SETUP_DIR == /* && $store == "$PNPM_SETUP_DIR"/*) ]] || exit 0
-        elif [[ $PREINSTALLED_PNPM != true ]]; then
-          [[ $PNPM_SETUP_DIR == /* && ${store#"$PNPM_SETUP_DIR"/node_modules/.bin/store/v} =~ ^[0-9]+$ ]] || exit 0
-        fi
         resolved_store=$(node -e 'const fs=require("node:fs"),p=require("node:path");let s=p.resolve(process.argv[1]);try{s=fs.realpathSync(s);}catch{}process.stdout.write(s);' "$store")
         [[ $LOCK_HASH =~ ^[a-f0-9]{64}$ && $resolved_store == "$store" ]] || exit 0
         arch=$(node -p 'process.arch')
-        prefix="${KEY_PREFIX}node-cache-${RUNNER_OS}-${arch}-pnpm-"
+        prefix="${KEY_PREFIX}node-cache-v2-${RUNNER_OS}-${arch}-pnpm-"
         printf 'path=%s\nprefix=%s\nkey=%s%s\n' "$store" "$prefix" "$prefix" "$LOCK_HASH" >> "$GITHUB_OUTPUT"
     - id: restore-pnpm-store
       if: steps.pnpm-store.outputs.key != ''
@@ -408,15 +471,18 @@ runs:
       env:
         PUBLISH_GEN_SEED: ${{ inputs.verification == 'true' && steps.gen-seed.outputs.prefix != '' }}
         IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
+        STORE_HIT: ${{ steps.restore-pnpm-store.outputs.cache-hit }}
       run: |
         if [[ $PUBLISH_GEN_SEED == true ]]; then export TURBO_RUN_SUMMARY=true; fi
+        offline_flag=()
+        if [[ $STORE_HIT == true ]]; then offline_flag=(--offline); else offline_flag=(--prefer-offline); fi
         if [[ $IGNORE_SCRIPTS == true ]]; then
-          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm install --frozen-lockfile --ignore-scripts "${offline_flag[@]}"
           if [[ -f packages/vibestack/src/skill-links.ts ]]; then
             node packages/vibestack/src/skill-links.ts
           fi
         else
-          pnpm install --frozen-lockfile
+          pnpm install --frozen-lockfile "${offline_flag[@]}"
         fi
     - id: publish-gen-seed
       if: inputs.run-install == 'true' && inputs.verification == 'true' && steps.gen-seed.outputs.prefix != ''
@@ -476,7 +542,7 @@ runs:
         key: ${{ steps.pnpm-store.outputs.key }}
     - name: Read the pinned Quint evaluator version
       id: quint-evaluator
-      if: inputs.verification == 'true'
+      if: steps.resolve-options.outputs.needs-quint == 'true'
       shell: bash
       run: |
         version=$(node --input-type=module <<'JS'
@@ -507,7 +573,7 @@ runs:
           echo "preinstalled=true" >> "$GITHUB_OUTPUT"
         fi
     - id: quint-cache
-      if: inputs.verification == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true'
+      if: steps.resolve-options.outputs.needs-quint == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true'
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -517,7 +583,7 @@ runs:
     # Fetch its pinned release directly before concurrent checks need it and verify its SHA-256.
     - name: Install Quint evaluator
       id: install-quint-evaluator
-      if: inputs.verification == 'true'
+      if: steps.resolve-options.outputs.needs-quint == 'true'
       env:
         EVALUATOR_VERSION: ${{ steps.quint-evaluator.outputs.version }}
         SPEC_CACHE_MATCHED: >-
@@ -549,7 +615,7 @@ runs:
         fi
         "$evaluator_dir/quint_evaluator" --help
       shell: bash
-    - if: inputs.verification == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true' && (inputs.job == 'verify' || inputs.job == 'verify-check') && steps.quint-cache.outputs.cache-primary-key != '' && steps.quint-cache.outputs.cache-hit != 'true'
+    - if: steps.resolve-options.outputs.needs-quint == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true' && (inputs.job == 'verify' || inputs.job == 'verify-check') && steps.quint-cache.outputs.cache-primary-key != '' && steps.quint-cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -585,7 +651,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-${{ steps.resolve-options.outputs.playwright-set }}
+        key: playwright-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-${{ steps.resolve-options.outputs.playwright-set }}
     - name: Install Chromium
       if: steps.resolve-options.outputs.install-chromium != 'none' && steps.playwright-version.outputs.preinstalled != 'true'
       env:
@@ -623,21 +689,69 @@ runs:
             "${spec[@]}" ci chromium "$CHROMIUM_MODE"
             ;;
         esac
-    - name: Install Rust toolchain
+    - id: rust-preinstalled
       if: inputs.install-rust == 'true'
+      shell: bash
+      run: |
+        ready=false
+        if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1 && cargo clippy --version >/dev/null 2>&1 && rustfmt --version >/dev/null 2>&1; then
+          ready=true
+        fi
+        echo "ready=$ready" >> "$GITHUB_OUTPUT"
+    - name: Install Rust toolchain
+      if: inputs.install-rust == 'true' && steps.rust-preinstalled.outputs.ready != 'true'
       uses: dtolnay/rust-toolchain@stable
       with:
         components: clippy, rustfmt
+    - id: rust-tools-cache
+      if: inputs.install-rust == 'true'
+      continue-on-error: true
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/rust-tools
+        key: rust-tools-v1-${{ runner.os }}-${{ runner.arch }}-sccache-0.10.0-nextest-0.9.95
+    - name: Install prebuilt sccache and cargo-nextest
+      if: inputs.install-rust == 'true'
+      shell: bash
+      run: |
+        tools_dir="$RUNNER_TEMP/rust-tools"
+        mkdir -p "$tools_dir"
+        if [[ ! -x "$tools_dir/sccache" || ! -x "$tools_dir/cargo-nextest" ]]; then
+          if [[ $RUNNER_OS == Linux && $RUNNER_ARCH == X64 ]]; then
+            sc_target="x86_64-unknown-linux-musl"
+            nt_target="x86_64-unknown-linux-gnu"
+          elif [[ $RUNNER_OS == macOS && $RUNNER_ARCH == ARM64 ]]; then
+            sc_target="aarch64-apple-darwin"
+            nt_target="aarch64-apple-darwin"
+          else
+            sc_target=""
+            nt_target=""
+          fi
+          if [[ -n $sc_target && ! -x "$tools_dir/sccache" ]]; then
+            curl -fsSL --retry 3 "https://github.com/mozilla/sccache/releases/download/v0.10.0/sccache-v0.10.0-${sc_target}.tar.gz" \
+              | tar -xz --strip-components=1 -C "$tools_dir" "sccache-v0.10.0-${sc_target}/sccache" || true
+          fi
+          if [[ -n $nt_target && ! -x "$tools_dir/cargo-nextest" ]]; then
+            curl -fsSL --retry 3 "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.95/cargo-nextest-0.9.95-${nt_target}.tar.gz" \
+              | tar -xz -C "$tools_dir" cargo-nextest || true
+          fi
+        fi
+        echo "$tools_dir" >> "$GITHUB_PATH"
     - name: Configure Rust cache environment
       id: rust-info
       if: inputs.install-rust == 'true'
       shell: bash
       run: |
-        if command -v sccache >/dev/null 2>&1; then
+        if [[ -x "$RUNNER_TEMP/rust-tools/sccache" ]]; then
+          echo "RUSTC_WRAPPER=$RUNNER_TEMP/rust-tools/sccache" >> "$GITHUB_ENV"
+          echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
+        elif command -v sccache >/dev/null 2>&1; then
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
           echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
         fi
         echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+        echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
+        echo "NEXTEST_NO_TESTS=pass" >> "$GITHUB_ENV"
         echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target" >> "$GITHUB_ENV"
         mkdir -p "$RUNNER_TEMP/cargo-target"
         ver=$(rustc --version | node --input-type=module -e 'import { createHash } from "node:crypto"; import fs from "node:fs"; process.stdout.write(createHash("sha256").update(fs.readFileSync(0)).digest("hex").slice(0, 12));')
@@ -655,14 +769,17 @@ runs:
           ~/.cargo/git/db
           ~/.cache/sccache
           ${{ runner.temp }}/cargo-target
-          examples/rust-game/target
-        key: ${{ steps.resolve-options.outputs.key-prefix }}rust-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-${{ steps.rust-info.outputs.version }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', 'packages/vibestack/src/gen/rust.ts') }}
+        key: ${{ steps.resolve-options.outputs.key-prefix }}rust-v3-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-${{ steps.rust-info.outputs.version }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', 'packages/vibestack/src/gen/rust.ts') }}
         restore-keys: |
-          ${{ steps.resolve-options.outputs.key-prefix }}rust-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-${{ steps.rust-info.outputs.version }}-
-          ${{ steps.resolve-options.outputs.key-prefix }}rust-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-
-          ${{ steps.resolve-options.outputs.key-prefix }}rust-v2-${{ runner.os }}-${{ runner.arch }}-
-    - name: Install uv for Python
+          ${{ steps.resolve-options.outputs.key-prefix }}rust-v3-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-${{ steps.rust-info.outputs.version }}-
+          ${{ steps.resolve-options.outputs.key-prefix }}rust-v3-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-
+    - id: uv-preinstalled
       if: inputs.install-python == 'true'
+      shell: bash
+      run: |
+        if command -v uv >/dev/null 2>&1; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+    - name: Install uv for Python
+      if: inputs.install-python == 'true' && steps.uv-preinstalled.outputs.ready != 'true'
       uses: astral-sh/setup-uv@v6
       with:
         enable-cache: false
@@ -674,9 +791,10 @@ runs:
         path: |
           ${{ runner.temp }}/uv-cache
           ${{ runner.temp }}/vibestack-python
-        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', '.github/actions/setup/action.yml') }}
+          ~/.local/share/uv/python
+        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock', '**/pyproject.toml', '.github/actions/setup/action.yml') }}
         restore-keys: |
-          ${{ steps.resolve-options.outputs.key-prefix }}uv-v3-${{ runner.os }}-${{ runner.arch }}-
+          ${{ steps.resolve-options.outputs.key-prefix }}uv-v4-${{ runner.os }}-${{ runner.arch }}-
     - name: Install Python verification environment
       if: inputs.install-python == 'true'
       shell: bash

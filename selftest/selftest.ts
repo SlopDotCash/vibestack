@@ -2613,13 +2613,11 @@ pure def selected(which: bool): Set[Field] = {
 }
 
 function eachCheckB() {
-  test("lists, nested helpers, an imported library, laws, step rules and the proof ledger work together", async () => {
+  test("lists, nested helpers, an imported library, laws and step rules work together", async () => {
     const shop = (edit?: (files: Record<string, string>) => void) => fixtures(["lib", "shop"], edit);
     const plainRoot = shop();
-    const recorded = shop((f) => { f["src/count.ts"] = 'import { type Cart } from "../gen/shop.ts";\n//@ pure\nexport function count(c: Cart): number {\n  //@ ensures \\result === c.count\n  return c.count;\n}\n'; });
-    const [plain, recording, wrongStep, wrongLaw, importsMachine, circle] = await Promise.all([
+    const [plain, wrongStep, wrongLaw, importsMachine, circle] = await Promise.all([
       run(plainRoot),
-      run(recorded, "unproved"),
       run(shop((f) => { f["spec/shop.md"] = f["spec/shop.md"].replace("count: c.count }", "count: c.count - 1 }"); })),
       run(shop((f) => { f["spec/lib.md"] = f["spec/lib.md"].replace("total(List(n)) == n", "total(List(n)) == n + 1"); })),
       run(shop((f) => { f["spec/other.md"] = ruleSpec('import shop.* from "./shop"\npure val two = 2', "Uses a machine", "Other", "Group"); })),
@@ -2631,6 +2629,15 @@ function eachCheckB() {
     // `every` reaches Dafny as a quantifier over the members, as `some` does, not as Std.Collections.Seq.All (print.ts, LIST_HELPERS).
     assert.match(fs.readFileSync(path.join(plainRoot, "gen/proof/shop/shop.dfy"), "utf8"), /\n  !\(\(exists l :: l in c\.lines && !\(\(exists t :: t in l\.tags && \(exists m :: m in c\.lines/);
     assert.match(read("gen/proof/shop/shop.scaffold.dfy", plainRoot), /^lemma (\w+)_ensures\((\w+): Cart(?:, (\w+): \w+)*\)\n(?:  ensures .*\n)+\{\n  if inv\(\2\)(?: && \w+\(.*\))? \{\n    var after := \1\(\2.*\);\n  \}\n\}$/m, plain.text);
+    assert.equal(wrongStep.said("always", /^a step breaks/)?.ok, false, wrongStep.text);
+    assert.equal(wrongLaw.said("always", /^the law .* is false for \{"n":/)?.ok, false, wrongLaw.text);
+    assert.ok(importsMachine.said("model", /is imported under a name/), importsMachine.text);
+    assert.ok(circle.said("model", /import each other in a circle/), circle.text);
+  });
+
+  test("the proof ledger records unproved shop obligations, propagates them to src contracts, and invalidates on spec edits", async () => {
+    const recorded = fixtures(["lib", "shop"], (f) => { f["src/count.ts"] = 'import { type Cart } from "../gen/shop.ts";\n//@ pure\nexport function count(c: Cart): number {\n  //@ ensures \\result === c.count\n  return c.count;\n}\n'; });
+    const recording = await run(recorded, "unproved");
     // Once the unproved obligations are recorded, only the review is left.
     // Hand-written code proved against the shop says that it rests on what is simulated only there.
     assert.match(recording.said("proof", /^spec\/lock\.json: [1-9]\d* added, 0 removed\n/)?.detail ?? "", /^    \+ shop\.ts: /m, recording.text);
@@ -2644,10 +2651,6 @@ function eachCheckB() {
     fs.appendFileSync(path.join(recorded, "spec/lib.md"), `\n### Two\n\n${F}quint\npure val two = 2\n${F}\n`);
     const moved = await run(recorded);
     assert.equal(moved.said("proof", /^shop\.ts: \d+ of \d+ obligations not proved; the \d+ accepted earlier were accepted for another text/)?.ok, false, moved.text);
-    assert.equal(wrongStep.said("always", /^a step breaks/)?.ok, false, wrongStep.text);
-    assert.equal(wrongLaw.said("always", /^the law .* is false for \{"n":/)?.ok, false, wrongLaw.text);
-    assert.ok(importsMachine.said("model", /is imported under a name/), importsMachine.text);
-    assert.ok(circle.said("model", /import each other in a circle/), circle.text);
   });
 
   test("a proof cannot be forged through what an earlier check left in gen/proof", async () => {
@@ -10637,7 +10640,7 @@ await win.close();
   test("vibestack emulate and qa CLI commands audit, capture, verify, plan, record, and invalidate cache", verifyEmulateAndQaCli);
 }
 
-const LANES = process.env.CI ? Math.min(4, os.availableParallelism()) : Math.max(4, Math.min(8, os.availableParallelism()));
+const LANES = process.env.CI ? Math.max(4, Math.min(6, os.availableParallelism() * 2)) : Math.max(4, Math.min(8, os.availableParallelism()));
 const REST_LANES = LANES;
 const SHARDS = { [toolShards.a]: eachCheckA, [toolShards.b]: eachCheckB, [toolShards.c]: eachCheckC, [toolShards.d]: eachCheckD, [toolShards.e]: eachCheckE, [toolShards.f]: eachCheckF };
 describe("the tools", { concurrency: true }, () => {

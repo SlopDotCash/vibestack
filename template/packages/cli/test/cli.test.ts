@@ -497,7 +497,7 @@ describe("project CLI", () => {
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
   });
 
-  test("the app's own dev server, as pnpm dev starts it, tells its folder only to a request from this computer that names it by an address or localhost and that no page sent", async () => {
+  test.concurrent("the app's own dev server, as pnpm dev starts it, tells its folder only to a request from this computer that names it by an address or localhost and that no page sent", async () => {
     const appDir = path.join(templateRoot, "apps/app");
     const dev = await (await import("vite")).createServer({ root: appDir, configFile: path.join(appDir, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: await freePort(), strictPort: true, allowedHosts: true } });
     try {
@@ -514,7 +514,7 @@ describe("project CLI", () => {
     }
   }, 120_000);
 
-  test("device refuses a port another project's server of the same app name holds and serves over HTTPS", async () => {
+  test.concurrent("device refuses a port another project's server of the same app name holds and serves over HTTPS", async () => {
     const deviceArgs = (port: string) => [mainPath, "device", "--json", "--host", "127.0.0.1", "--port", port];
     const devices = fakeDevices();
     try {
@@ -744,7 +744,7 @@ describe("project CLI", () => {
     }
   }, 600_000);
 
-  test("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the page does not reload and keeps what was typed and where focus was while the machine's state comes from the new layer, and a broken tokens.json shows as an error until it is fixed", async () => {
+  test.concurrent("a design token edit restyles the served app without a restart, a .vibe edit reaches the page as a hot update that its entry takes without running again, so the page does not reload and keeps what was typed and where focus was while the machine's state comes from the new layer, and a broken tokens.json shows as an error until it is fixed", async ({ expect }) => {
     const { root, app, tokens } = scratchApp();
     const { createServer } = await import("vite");
     const server = await createServer({ root: app, configFile: path.join(app, "vite.config.ts"), logLevel: "silent", server: { port: await freePort(), strictPort: true, watch: { usePolling: true, interval: 50 } } });
@@ -821,7 +821,7 @@ describe("project CLI", () => {
     }
   }, 120_000);
 
-  test("deploy validates conflicting flags and verifies explicit endpoints", async () => {
+  test.concurrent("deploy validates conflicting flags and verifies explicit endpoints", async () => {
     for (const conflictArgv of [
       ["deploy", "--dry-run", "--destroy", "--json"],
       ["deploy", "--dry-run", "--verify", "--json"],
@@ -884,7 +884,7 @@ describe("project CLI", () => {
     }
   });
 
-  test("emulate and qa delegate to vibestack/emulate and vibestack/qa", async () => {
+  test.concurrent("emulate and qa delegate to vibestack/emulate and vibestack/qa", async () => {
     const emulateRes = createRecorder();
     expect(await runCli({
       argv: ["emulate", "status", "--json"],
@@ -937,7 +937,7 @@ describe("project CLI", () => {
     expect(Array.isArray(qaSummaryParsed.data.selectedStoryIds)).toBe(true);
   });
 
-  test("preserves repeated multiple flags for --header and --ignore-key in emulate", async () => {
+  test.concurrent("preserves repeated multiple flags for --header and --ignore-key in emulate", async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cli-emulate-multi-"));
     const seenHeaders: Record<string, string | undefined>[] = [];
     const liveServer = http.createServer((req, res) => {

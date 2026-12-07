@@ -254,9 +254,14 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const toolInput = (file: string) => ![docsSource, examplesSource].includes(file)
       && !vibestackUnitTest.test(file)
       && ((!workspace(file) && !file.startsWith("patches/") && PACKED.includes(file)) || /^(packages\/vibestack\/|packages\/studio\/|selftest\/|examples\/order\/|\.agents\/skills\/)/.test(file));
+    const exampleVibestackExcluded = (name: string, file: string) =>
+      /^packages\/vibestack\/(?:assets\/|README\.md$|LICENSE$|src\/(?:(?:testing|stories|design|emulate|qa|targets)\/test\/|remote\/|(?:eslint|guard|doctor|upgrade|worktrees|device|device-native|device-web|package|compare|mutate)\.ts$))/.test(file)
+      || (name !== "rust-game" && /^packages\/vibestack\/src\/(?:gen|targets)\/rust\.ts$/.test(file))
+      || (name !== "python-llm" && /^packages\/vibestack\/src\/(?:gen|targets)\/python\.ts$/.test(file))
+      || /^packages\/vibestack\/src\/(?:gen\/(?:solidity|solana)|targets\/(?:solidity|solana|solana-idl|swift|kotlin))\.ts$/.test(file);
     assert.deepEqual({
       docs: missed(docs, () => true),
-      examples: exampleDirs.flatMap((name) => missed(examplesByName[name], (file) => ![toolSource, docsSource, toolMetadata].includes(file) && (file.startsWith(`examples/${name}/`) || /^packages\/vibestack\/(?!src\/(?:(?:testing|stories|design|emulate|qa)\/test\/|remote\/))/.test(file)))),
+      examples: exampleDirs.flatMap((name) => missed(examplesByName[name], (file) => ![toolSource, docsSource, toolMetadata].includes(file) && (file.startsWith(`examples/${name}/`) || (file.startsWith("packages/vibestack/") && !exampleVibestackExcluded(name, file))))),
       otherExamplesInExample: exampleDirs.flatMap((name) => [...examplesByName[name]].filter((file) => file.startsWith("examples/") && !file.startsWith(`examples/${name}/`))),
       shards: fixtureShards.flatMap((hashed) => missed(hashed, shardInput)),
       packed: missed(packed, (file) => file === ".gitignore" || toolInput(file) || PACKED.includes(file) || /^(template\/|packages\/create-vibestack\/)/.test(file)),
@@ -334,7 +339,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(releasePrerequisites, ["create-vibestack#test", "create-vibestack#typecheck", "vibestack#test:1", "vibestack#test:2", "vibestack#test:3", "vibestack#typecheck", "vibestack-studio#test", "vibestack-studio#typecheck"], "release verifies vibestack, studio and create-vibestack before running selftests");
     const fuzz = read(".github/workflows/fuzz.yml");
     const nightly = fuzz.match(/^  vibestack-nightly-check:\n((?: {4}.*\n|\n)*)/m)?.[1] ?? "";
-    assert.match(nightly, /^ +- run: pnpm all check --continue -- --nightly$/m);
+    assert.match(nightly, /task: ["']?\/\/#check["']?/);
+    assert.match(nightly, /task: ["']?vibestack-studio#check["']?/);
+    assert.match(nightly, /^ +- run: pnpm all \$\{\{ matrix\.task \}\} --only --continue -- --nightly$/m);
     assert.deepEqual(fuzz.match(/^ +shard: \[(.+)\]$/m)?.[1].split(", "), shards.map((task) => task.split(":")[2]), "the nightly run names every shard");
     const turboTasks = JSON.parse(read("turbo.json")).tasks;
     for (const task of targetSelftests) {
@@ -652,7 +659,7 @@ async function verifyGenerationInputs(root: string) {
         changed(attached, await generationPlan(consumer, selected), "a generation task with a project-defined command or hook");
       }),
     ];
-    await runPool(4, jobs);
+    await runPool(Math.min(8, Math.max(4, os.availableParallelism() * 2)), jobs);
   } finally {
     for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -1471,9 +1471,9 @@ export const withTracesTools = <T>(runsTools: boolean, run: () => T): T => trace
 const EXPLORE_CODE = ["explore", "chromium", "testing/profile", "run", "util"] as const;
 const PLAIN_TESTS_ROOTS = [
   "testing/check", "testing/generate", "testing/vitest", "testing/index", "conformance",
-  "machine", "vite", "alchemy", "chromium", "eslint",
+  "machine", "vite", "alchemy", "chromium",
   "stories/meta", "stories/storybook", "stories/cli",
-  "design/eslint", "design/tokens", "design/project", "design/cli",
+  "design/tokens", "design/project", "design/cli",
 ] as const;
 const PLAIN_TRACES_ROOTS = ["conform", "conform-worker", "conformance", "machine", "testing/index", "testing/conformance"] as const;
 const existingTools = (names: readonly string[]) => names.map((f) => f + ext).filter((f) => tools.has(f));

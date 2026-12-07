@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   vibestack-nightly-check:
-    name: fuzz
+    name: fuzz (${{ matrix.target }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment: turbo-cache-read
@@ -27,18 +27,28 @@ jobs:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
       TURBO_TELEMETRY_DISABLED: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: template
+            task: //#check
+          - target: studio
+            task: vibestack-studio#check
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
+          job: verify-check
           cache-verification: "false"
           ignore-scripts: "true"
+      - run: node packages/vibestack/src/spec.ts tasks vibestack#build vibestack-studio#build @repo/app#build --log-order=stream --concurrency=4
       # --nightly bypasses the inner verification cache and always exercises the real application.
-      - run: pnpm all check --continue -- --nightly
+      - run: pnpm all ${{ matrix.task }} --only --continue -- --nightly
       - if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: fuzz/${{ github.run_id }}-${{ github.run_attempt }}
+          BRANCH: fuzz/${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
           BASE_BRANCH: ${{ github.ref_type == 'branch' && github.ref_name || github.event.repository.default_branch }}
         run: |
           counterexamples=':(glob)**/test/counterexamples/**'
@@ -48,10 +58,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git commit -m "Counterexamples from nightly profile run $GITHUB_RUN_ID"
+          git commit -m "Counterexamples from nightly profile run $GITHUB_RUN_ID (${{ matrix.target }})"
           git push origin "$BRANCH"
-          gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "Fuzz counterexamples, nightly profile" \
-            --body "The nightly fuzz run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID failed and saved these shrunk traces. Each is a regression test: decide whether the application or the spec is wrong, fix that, and keep the trace."
+          gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "Fuzz counterexamples (${{ matrix.target }}), nightly profile" \
+            --body "The nightly fuzz run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (${{ matrix.target }}) failed and saved these shrunk traces. Each is a regression test: decide whether the application or the spec is wrong, fix that, and keep the trace."
   vibestack-fixture-selftests:
     name: selftest (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -152,5 +162,4 @@ jobs:
           swift --version
           xcodebuild -version || true
           rustc --version
-      - run: pnpm --filter create-vibestack build
       - run: pnpm selftest:targets:native
