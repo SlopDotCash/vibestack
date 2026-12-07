@@ -388,7 +388,6 @@ class NanoLoomService:
                 break
             await asyncio.sleep(0)
 
-        # Ensure chat returns cleanly to Idle if generation stopped early.
         if (await self.chat_state()).phase == "Generating":
             await self.dispatch_chat_event({"type": "cancelGeneration"})
 

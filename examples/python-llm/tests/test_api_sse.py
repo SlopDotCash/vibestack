@@ -44,7 +44,6 @@ async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Pa
             transport=httpx.ASGITransport(app=app),
             base_url="http://nanoloom.test",
         ) as client:
-            # RBAC: Chatter cannot start training; Trainer cannot configure telemetry key.
             denied_train = await client.post(
                 "/api/train/start",
                 json={"steps": 2},
@@ -59,7 +58,6 @@ async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Pa
             )
             assert denied_key.status_code == 403
 
-            # Admin configures secret telemetry key; public state never exposes raw key.
             secret_token = "sk-nanoloom-live-987654"
             ok_key = await client.post(
                 "/api/model/telemetry",
@@ -70,7 +68,6 @@ async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Pa
             assert ok_key.json()["state"]["telemetryConfigured"] is True
             assert secret_token not in ok_key.text
 
-            # Trainer runs 4 steps via SSE stream.
             sse_resp = await client.get(
                 "/api/train/stream?steps=4",
                 headers={"X-Actor-Role": "Trainer"},
@@ -82,13 +79,11 @@ async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Pa
             assert step_events[-1]["phase"] == "Ready"
             assert step_events[-1]["stepCount"] == 4
 
-            # Verify loopback emulator recorded 4 authenticated deliveries and redacted secret.
             recorded = ctl.recorded_requests()
             assert len(recorded["metrics"]) == 4
             assert all(req["authenticated"] for req in recorded["requests"])
             assert secret_token not in json.dumps(recorded)
 
-            # Save and reload atomic SHA-256 checkpoint.
             saved_resp = await client.post(
                 "/api/checkpoints/save",
                 headers={"X-Actor-Role": "Trainer"},
@@ -116,7 +111,6 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         transport=httpx.ASGITransport(app=app),
         base_url="http://nanoloom.test",
     ) as client:
-        # Untrained model refuses chat.
         before = await client.post(
             "/api/chat/stream",
             json={"prompt": "what is nanoloom", "maxTokens": 8},
@@ -124,7 +118,6 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         )
         assert before.status_code == 409
 
-        # Train 3 steps, then stream chat tokens over SSE.
         tr = await client.post(
             "/api/train/start",
             json={"steps": 3},
@@ -147,12 +140,10 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         assert done_events[0]["chat"]["completedTurns"] == 1
         assert done_events[0]["model"]["inferenceCount"] == 1
 
-        # Web console HTML + static assets load cleanly.
         idx = await client.get("/")
         assert idx.status_code == 200
         assert "NanoLoom Studio" in idx.text
 
-        # Reset clears history and KV cache.
         rst = await client.post("/api/chat/reset")
         assert rst.status_code == 200
         assert rst.json()["state"]["kvCacheLen"] == 0

@@ -118,7 +118,6 @@ class MicroTransformerLM:
         self.rms_f_g: list[float] = [1.0] * c.d_model
         self.b_out: list[float] = [0.0] * c.vocab_size
 
-        # AdamW moment buffers matched by index to _param_tables().
         self._opt_step: int = 0
         self._m: list[list[float]] = [([0.0] * len(buf)) for buf in self._flat_param_buffers()]
         self._v: list[list[float]] = [([0.0] * len(buf)) for buf in self._flat_param_buffers()]
@@ -267,7 +266,6 @@ class MicroTransformerLM:
             t_len = len(inputs)
             logits, cache = self._forward_with_cache(inputs)
 
-            # Cross-entropy loss & d_logits
             d_logits: list[list[float]] = []
             for t in range(t_len):
                 probs = _softmax(logits[t])
@@ -277,7 +275,6 @@ class MicroTransformerLM:
                 d_logits.append(probs)
             total_tokens += t_len
 
-            # Backprop through tied LM head: logits = xf @ E_tok^T + b_out
             xf: list[list[float]] = cache["xf"]
             d_xf = _matmul(d_logits, self.e_tok)
             _accumulate_outer(d_logits, xf, g_e_tok)
@@ -285,10 +282,8 @@ class MicroTransformerLM:
                 for v_idx in range(c.vocab_size):
                     g_b_out[v_idx] += dl[v_idx]
 
-            # Final RMSNorm
             d_x2 = _rmsnorm_backward(d_xf, cache["x2"], self.rms_f_g, cache["inv_rms_f"], g_rms_f)
 
-            # FFN residual branch
             ff_act: list[list[float]] = cache["ff_act"]
             ff_pre: list[list[float]] = cache["ff_pre"]
             xn2: list[list[float]] = cache["xn2"]
@@ -311,12 +306,10 @@ class MicroTransformerLM:
             d_x1_from_ff = _rmsnorm_backward(d_xn2, cache["x1"], self.rms2_g, cache["inv_rms2"], g_rms2)
             d_x1 = [[d_x2[t][j] + d_x1_from_ff[t][j] for j in range(d)] for t in range(t_len)]
 
-            # Attention output projection
             attn_ctx: list[list[float]] = cache["attn_ctx"]
             d_attn_ctx = _matmul_right_t(d_x1, self.w_o)
             _accumulate_outer(attn_ctx, d_x1, g_w_o)
 
-            # Multi-head causal self-attention backward
             q: list[list[float]] = cache["q"]
             k_mat: list[list[float]] = cache["k"]
             v_mat: list[list[float]] = cache["v"]
@@ -398,7 +391,6 @@ class MicroTransformerLM:
             sq_norm += math.sumprod(gbuf, gbuf)
         grad_norm = math.sqrt(sq_norm)
 
-        # Clip gradients at 2.0 for crisp stability.
         clip_scale = 2.0 / grad_norm if grad_norm > 2.0 else 1.0
 
         self._opt_step += 1
@@ -506,8 +498,8 @@ class MicroTransformerLM:
         weights_raw: Any = payload.get("weights")
         if not isinstance(cfg_raw, dict) or not isinstance(weights_raw, dict):
             raise ValueError("invalid model state_dict")
-        cfg: dict[str, Any] = {str(k): v for k, v in cfg_raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
-        weights: dict[str, Any] = {str(k): v for k, v in weights_raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+        cfg: dict[str, Any] = {str(k): v for k, v in cfg_raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON config
+        weights: dict[str, Any] = {str(k): v for k, v in weights_raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON weights
         loaded_cfg = TransformerConfig(
             vocab_size=int(cfg["vocab_size"]),
             context_len=int(cfg["context_len"]),
@@ -554,14 +546,14 @@ class MicroTransformerLM:
 def _copy_vec(raw: Any) -> list[float]:
     if not isinstance(raw, list):
         raise ValueError("expected float vector list")
-    items: list[Any] = list(raw)  # pyright: ignore[reportUnknownArgumentType]
+    items: list[Any] = list(raw)  # pyright: ignore[reportUnknownArgumentType] -- raw JSON vector
     return [float(x) for x in items]
 
 
 def _copy_mat(raw: Any) -> list[list[float]]:
     if not isinstance(raw, list):
         raise ValueError("expected matrix list")
-    rows: list[Any] = list(raw)  # pyright: ignore[reportUnknownArgumentType]
+    rows: list[Any] = list(raw)  # pyright: ignore[reportUnknownArgumentType] -- raw JSON matrix
     return [_copy_vec(row) for row in rows]
 
 

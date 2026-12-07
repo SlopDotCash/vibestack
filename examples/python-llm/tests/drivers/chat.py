@@ -11,11 +11,11 @@ for _p in (str(_ROOT), str(_ROOT / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import httpx  # noqa: E402
+import httpx  # noqa: E402 -- sys.path bootstrap before local imports
 
-from gen._conformance import Outcome, run_async_driver  # noqa: E402
-from mini_llm.server import create_app  # noqa: E402
-from mini_llm.service import NanoLoomService  # noqa: E402
+from gen._conformance import Outcome, run_async_driver  # noqa: E402 -- sys.path bootstrap
+from mini_llm.server import create_app  # noqa: E402 -- sys.path bootstrap
+from mini_llm.service import NanoLoomService  # noqa: E402 -- sys.path bootstrap
 
 
 class ChatConformanceDriver:
@@ -61,7 +61,7 @@ class ChatConformanceDriver:
             self._last_out = []
             self._cached_state = None
             return "refused"
-        event_dict: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+        event_dict: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON wire object
         return await self.dispatch(key, event_dict, by)
 
     async def observe(self, key: str) -> dict[str, Any]:
