@@ -333,7 +333,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(jobs.filter(({ task }) => !splitOnce(jobs.filter((job) => job.task === task))), [],
       "each task of verify runs in one job of CI, or in two whose filters split the packages between them");
     const release = read(".github/workflows/release.yml");
-    assert.match(release, /^ +- run: pnpm selftest --only(?: --concurrency=\d+)?$/m);
+    const releaseSelftests = [
+      ...[...release.matchAll(/^ +- run: pnpm all ((?:\/\/#selftest:\S+\s*)+)--only(?: --concurrency=\d+)?$/gm)]
+        .flatMap(([, list]) => list.trim().split(/\s+/).map((task) => task.slice(3))),
+      ...(/^ +- run: pnpm selftest:examples --only(?: --concurrency=\d+)?$/m.test(release) ? exampleTasks : []),
+    ].sort();
+    assert.deepEqual(releaseSelftests, selftests.toSorted(), "release runs every selftest shard, docs, and examples with --only");
     const releasePrerequisites = release.match(/^ +- run: pnpm all (.+?)(?: --concurrency=\d+)?$/m)?.[1].split(" ").sort();
     assert.match(scripts.prepare, /^node packages\/vibestack\/src\/spec\.ts gen --install --skip-gen-on-pack vibestack#build(?: |$)/);
     assert.deepEqual(releasePrerequisites, ["create-vibestack#test", "create-vibestack#typecheck", "vibestack#test:1", "vibestack#test:2", "vibestack#test:3", "vibestack#typecheck", "vibestack-studio#test", "vibestack-studio#typecheck"], "release verifies vibestack, studio and create-vibestack before running selftests");
