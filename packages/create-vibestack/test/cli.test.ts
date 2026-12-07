@@ -422,10 +422,11 @@ describe("--target everything-dev runs everything.dev's bos init", () => {
     expect(fs.existsSync(path.join(cwd, "stuck"))).toBe(false);
   }));
 
-  test.skipIf(process.platform === "win32")("stopping a hung bos init stops what it started", () => withTempDir(async (cwd) => {
+  // orphan: bos hangs, and so does what it started; leave: bos exits, and what it started keeps its output open.
+  test.skipIf(process.platform === "win32").each(["orphan", "leave"])("stopping a hung bos init stops what it started (%s)", (mode) => withTempDir(async (cwd) => {
     const pids = path.join(cwd, "pids.log");
     await failing(["stuck", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, {
-      BOS_STUB_MODE: "orphan",
+      BOS_STUB_MODE: mode,
       BOS_STUB_PIDS: pids,
       CREATE_VIBESTACK_BOS_TIMEOUT_MS: "1000",
     });
