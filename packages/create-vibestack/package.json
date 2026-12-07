@@ -38,6 +38,7 @@
     "build": "node scripts/build.mjs",
     "prepack": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "fixtures:everything-dev": "node scripts/everything-dev-fixture.mjs",
     "test": "vitest run"
   },
   "devDependencies": {

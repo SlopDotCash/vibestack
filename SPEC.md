@@ -814,7 +814,9 @@ package's own: an owner of `spec/app/cart.md` writes
 `test/drivers/app__cart.ts` on `gen/app__cart.conformance.ts`, records
 `test/traces/app__cart.jsonl` or names its script `driver:app__cart`, all in
 `apps/app`. `examples/order/test/drivers/index.ts` is a worked
-driver; `effectDriver` from `vibestack/testing` builds one from a `Layer`.
+driver; `effectDriver` from `vibestack/testing` builds one from a `Layer` (also
+`vibestack/testing/conformance`, which loads no test runner, for a project on a
+Vitest that `@effect/vitest` does not support).
 Run conformance standalone with `pnpm exec spec conformance [<module>] [--nightly]`.
 
 A `Driver`'s members and its `options` are documented where they are typed,

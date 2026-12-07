@@ -1,0 +1,36 @@
+name: everything-dev-live
+
+# --target everything-dev takes its shell from everything.dev's own `bos init`, which needs the network and follows
+# the parent app's latest published release, so pull-request CI runs it as a recorded stub
+# (packages/create-vibestack/test/fixtures/bos-init-stub.mjs). Weekly, this runs the real one: it scaffolds, installs,
+# type-checks, tests and checks a project against this repository's vibestack, and fails when everything.dev moved
+# under the overlay or the recorded shell is out of date.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: everything-dev-live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: everything-dev-live
+          install-chromium: "false"
+      - name: Build create-vibestack and vibestack
+        run: pnpm --filter create-vibestack --filter vibestack build
+      - name: Scaffold, install and check with the real bos init
+        env:
+          CREATE_VIBESTACK_LIVE_BOS: full
+          CREATE_VIBESTACK_LIVE_VIBESTACK: ${{ github.workspace }}/packages/vibestack
+        run: pnpm --filter create-vibestack exec vitest run test/everything-dev.live.test.ts

@@ -23,6 +23,7 @@ import {
   type ScaffoldPlan,
 } from "./plan.ts";
 import { scaffoldEverythingDev } from "./skeletons/everything-dev.ts";
+import type { BosInitRunner } from "./everything-dev/bos-init.ts";
 import { scaffoldEvm } from "./skeletons/evm.ts";
 import { scaffoldHybrid } from "./skeletons/hybrid.ts";
 import { scaffoldNativeUniffi } from "./skeletons/native-uniffi.ts";
@@ -602,6 +603,8 @@ export function applyProjectCustomizations(
 
 export interface ComposeProjectOptions {
   readonly unpacker?: LoadExternalTargetOptions["unpacker"];
+  /** Runs everything.dev's `bos init` for --target everything-dev; tests pass one that copies a recorded shell. */
+  readonly bosInit?: BosInitRunner;
 }
 
 export interface ComposeResult {
@@ -693,7 +696,7 @@ export async function composeProject(
       scaffoldTypeScript(plan);
       break;
     case "everything-dev":
-      scaffoldEverythingDev(plan);
+      await scaffoldEverythingDev(plan, options?.bosInit ? { bosInit: options.bosInit } : {});
       break;
     case "rust":
       scaffoldRust(plan);
