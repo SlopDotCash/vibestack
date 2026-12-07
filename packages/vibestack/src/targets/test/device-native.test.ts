@@ -18,6 +18,8 @@ import {
   runNativeDevice,
   type NativeCommandStep,
 } from "../../device.ts";
+import { findUniffiCrateDir } from "../../device-native.ts";
+import { planPackage, runPackage } from "../../package.ts";
 import { kindOf } from "../../gen/kinds.ts";
 import { parseIrJson } from "../../gen/types.ts";
 import { readSpecs } from "../../parse.ts";
@@ -136,7 +138,7 @@ describe("std/kinds/nativeBridge.md", () => {
 });
 
 describe("detectNativeMode", () => {
-  it("detects Capacitor (.ts, .js, .json), Tauri, UniFFI (uniffi.toml and .udl), and web", () => {
+  it.concurrent("detects Capacitor (.ts, .js, .json), Tauri, UniFFI (uniffi.toml and .udl), and web", () => {
     for (const file of ["capacitor.config.ts", "capacitor.config.js", "capacitor.config.json"]) {
       const dir = makeTempDir("vs-cap-detect-");
       fs.writeFileSync(path.join(dir, file), "{}\n", "utf8");
@@ -318,7 +320,7 @@ describe("planCapacitorDev and runNativeDevice (Capacitor)", () => {
 });
 
 describe("planTauriDev and planUniffiDev", () => {
-  it("plans Tauri desktop, iOS (macOS-only), and Android with adb reverse and shell: false", () => {
+  it.concurrent("plans Tauri desktop, iOS (macOS-only), and Android with adb reverse and shell: false", () => {
     const dir = makeTempDir("vs-tauri-plan-");
     fs.mkdirSync(path.join(dir, "src-tauri"), { recursive: true });
     fs.writeFileSync(path.join(dir, "src-tauri", "tauri.conf.json"), "{}\n", "utf8");
@@ -456,7 +458,7 @@ describe("planTauriDev and planUniffiDev", () => {
     expect(android.steps.every((s) => s.shell === false)).toBe(true);
   });
 
-  it("plans production release builds for Capacitor, Tauri, and UniFFI (XCFramework / AAR)", () => {
+  it.concurrent("plans production release builds for Capacitor, Tauri, and UniFFI (XCFramework / AAR)", () => {
     const capDir = makeTempDir("vs-cap-rel-");
     fs.writeFileSync(path.join(capDir, "capacitor.config.ts"), "export default { appId: 'dev.vs.app' };\n");
     const capPlan = planCapacitorRelease({ appDir: capDir, platform: "android", runtimePlatform: "linux" });
@@ -491,5 +493,84 @@ describe("planTauriDev and planUniffiDev", () => {
       "uniffi-bindgen (kotlin release)",
       "gradlew assembleRelease",
     ]);
+  });
+
+  it("resolves workspace-root uniffi.toml to crates/core with --features uniffi and honors CARGO_TARGET_DIR, Anchor workspace root, Swift/Kotlin, and pnpm exec cap sync in package.ts", async () => {
+    const wsDir = makeTempDir("vs-uniffi-ws-");
+    fs.writeFileSync(path.join(wsDir, "uniffi.toml"), '[bindings.swift]\nmodule_name = "DemoCore"\n', "utf8");
+    fs.writeFileSync(path.join(wsDir, "Cargo.toml"), '[workspace]\nmembers = ["crates/core"]\n', "utf8");
+    const coreDir = path.join(wsDir, "crates", "core");
+    fs.mkdirSync(path.join(coreDir, "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(coreDir, "Cargo.toml"),
+      [
+        "[package]",
+        'name = "demo-core"',
+        'version = "0.1.0"',
+        "[features]",
+        'uniffi = ["dep:uniffi"]',
+        "[dependencies]",
+        'uniffi = { version = "0.29", optional = true }',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    expect(findUniffiCrateDir(wsDir)).toBe(coreDir);
+    const iosPlan = planUniffiDev({ appDir: wsDir, platform: "ios", runtimePlatform: "darwin" });
+    expect(iosPlan.steps[0]?.args).toEqual(["build", "--features", "uniffi", "--target", "aarch64-apple-ios-sim"]);
+    expect(iosPlan.steps[1]?.args).toContain(path.join("..", "..", "target", "aarch64-apple-ios-sim", "debug", "libdemo_core.a"));
+    const androidPlan = planUniffiDev({ appDir: wsDir, platform: "android", runtimePlatform: "linux" });
+    expect(androidPlan.steps[0]?.args).toContain("--features");
+    expect(androidPlan.steps[0]?.args).toContain("uniffi");
+
+    const capDir = makeTempDir("vs-pkg-cap-");
+    fs.writeFileSync(path.join(capDir, "capacitor.config.ts"), "export default {};\n", "utf8");
+    const capSteps = planPackage(capDir);
+    expect(capSteps[0]?.command).toBe("pnpm");
+    expect(capSteps[0]?.args).toEqual(["exec", "cap", "sync"]);
+
+    const solWs = makeTempDir("vs-pkg-solana-ws-");
+    fs.writeFileSync(path.join(solWs, "Anchor.toml"), "[programs.localnet]\n", "utf8");
+    fs.writeFileSync(
+      path.join(solWs, "vibestack.json"),
+      JSON.stringify({ spec: { owners: { vault: { dir: "programs/vault", lang: "solana" }, ios: { dir: "ios", lang: "swift" }, android: { dir: "android", lang: "kotlin" } } } }),
+      "utf8",
+    );
+    fs.mkdirSync(path.join(solWs, "programs", "vault"), { recursive: true });
+    fs.writeFileSync(path.join(solWs, "programs", "vault", "Cargo.toml"), '[package]\nname = "vault"\n', "utf8");
+    fs.mkdirSync(path.join(solWs, "ios"), { recursive: true });
+    fs.writeFileSync(path.join(solWs, "ios", "Package.swift"), "// swift-tools-version: 6.0\n", "utf8");
+    fs.mkdirSync(path.join(solWs, "android"), { recursive: true });
+    fs.writeFileSync(path.join(solWs, "android", "build.gradle.kts"), "plugins {}\n", "utf8");
+
+    const prevTarget = process.env.CARGO_TARGET_DIR;
+    const customTarget = makeTempDir("vs-cargo-target-");
+    try {
+      process.env.CARGO_TARGET_DIR = customTarget;
+      const wsSteps = planPackage(solWs, { hasBin: (b) => b === "anchor" });
+      const anchorStep = wsSteps.find((s) => s.target === "solana");
+      expect(anchorStep?.command).toBe("anchor");
+      expect(anchorStep?.cwd).toBe(solWs);
+      expect(anchorStep?.expectedArtifacts?.some((a) => a.startsWith(customTarget.replaceAll(path.sep, "/")))).toBe(true);
+      expect(wsSteps.some((s) => s.target === "swift" && s.label === "swift build -c release")).toBe(true);
+      expect(wsSteps.some((s) => s.target === "kotlin" && s.label === "gradle assemble")).toBe(true);
+
+      const uniffiSteps = planPackage(wsDir);
+      const uniffiStep = uniffiSteps.find((s) => s.target === "uniffi");
+      expect(uniffiStep?.args).toEqual(["build", "--release", "--features", "uniffi"]);
+      expect(uniffiStep?.expectedArtifacts?.[0]).toBe(`${customTarget.replaceAll(path.sep, "/")}/release/lib*`);
+
+      fs.mkdirSync(path.join(customTarget, "release"), { recursive: true });
+      fs.writeFileSync(path.join(customTarget, "release", "libdemo_core.a"), "stub", "utf8");
+      const ran = await runPackage(wsDir, {
+        runCommand: () => Promise.resolve({ ok: true, exitCode: 0, output: "ok" }),
+      });
+      expect(ran.ok).toBe(true);
+      expect(ran.steps[0]?.artifacts[0]).toContain("libdemo_core.a");
+    } finally {
+      if (prevTarget === undefined) delete process.env.CARGO_TARGET_DIR;
+      else process.env.CARGO_TARGET_DIR = prevTarget;
+    }
   });
 });
