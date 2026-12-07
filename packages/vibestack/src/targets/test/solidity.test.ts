@@ -1176,7 +1176,7 @@ pure def inc(s: State, delta: U64, by: Address): State = { count: s.count + delt
         ownerDir: contractsDir,
         dirPrefix: "contracts",
         owner: makeSolidityOwnerConfig({
-          stages: { types: "forge", tests: "forge", explore: "skip", verify: "halmos", audit: "aderyn" } as ResolvedOwnerConfig["stages"],
+          stages: { types: "forge", tests: "forge", explore: "skip", verify: "halmos", audit: "auto" },
         }),
         specs: [],
         models: new Map(),
@@ -1190,7 +1190,7 @@ pure def inc(s: State, delta: U64, by: Address): State = { count: s.count + delt
         ownerDir: contractsDir,
         dirPrefix: "contracts",
         owner: makeSolidityOwnerConfig({
-          stages: { types: "forge", tests: "forge", explore: "skip", verify: "none", audit: "aderyn" } as ResolvedOwnerConfig["stages"],
+          stages: { types: "forge", tests: "forge", explore: "skip", verify: "none", audit: "auto" },
         }),
         specs: [],
         models: new Map(),

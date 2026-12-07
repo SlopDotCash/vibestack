@@ -479,19 +479,22 @@ pure def alwaysValid(s: State): bool = s.level >= 0
       );
       process.env.PATH = `${fakeBin}${path.delimiter}${prevPath}`;
 
-      const runKtReplay = (expectedCount: number) => kotlinTarget.replay?.({
-        root,
-        ownerDir,
-        owner,
-        spec: counterSpec,
-        model,
-        traces: [[
+      const runKtReplay = (expectedCount: number) => {
+        const ktTraces = [[
           { state: { mode: "Ready", count: 0 } },
           { event: { type: "increment", delta: 3 }, state: { mode: "Ready", count: expectedCount } },
-        ]],
-        wireRoundtrip: true,
-        memory: mem,
-      });
+        ]];
+        return kotlinTarget.replay?.({
+          root,
+          ownerDir,
+          owner,
+          spec: counterSpec,
+          model,
+          traces: ktTraces,
+          wireRoundtrip: true,
+          memory: mem,
+        });
+      };
 
       const replayOk = await runKtReplay(3);
       expect(replayOk?.ok, replayOk?.detail).toBe(true);

@@ -729,7 +729,7 @@ describe("Solana Codama IDL parity and TargetBackend", () => {
     expect(readRecordedSdkHash(sdkDir)).toBeUndefined();
     fs.writeFileSync(path.join(sdkDir, ".vibestack-idl-hash"), "deadbeef\n", "utf8");
     expect(readRecordedSdkHash(sdkDir)).toBe("deadbeef");
-    const stale = checkCodamaSdkHash(validCodamaIdl(), { sdkDir });
+    const stale = checkCodamaSdkHash(validCodamaIdl(), { sdkDir, subject: "idl.json" });
     expect(stale?.code).toBe("sdk-stale");
   });
 
@@ -772,7 +772,7 @@ describe("Solana Codama IDL parity and TargetBackend", () => {
     expect(tcStale?.detail).toContain("sdk-stale");
 
     const skipVerifyOwner = makeSolanaOwnerConfig({
-      stages: { types: "anchor", tests: "cargo", explore: "skip", verify: "skip", audit: "skip" } as ResolvedOwnerConfig["stages"],
+      stages: { types: "anchor", tests: "cargo", explore: "skip", verify: "none", audit: "skip" },
     });
     const runVerify = (cfg = skipVerifyOwner) => solanaTarget.verify?.({
       root,
@@ -832,7 +832,7 @@ describe("Solana Codama IDL parity and TargetBackend", () => {
         ownerDir,
         dirPrefix: "programs/vault",
         owner: makeSolanaOwnerConfig({
-          stages: { types: "anchor", tests: "cargo", explore: "skip", verify: "kani", audit: "cargo-audit" } as ResolvedOwnerConfig["stages"],
+          stages: { types: "anchor", tests: "cargo", explore: "skip", verify: "kani", audit: "auto" },
         }),
         specs: [],
         models: new Map(),
