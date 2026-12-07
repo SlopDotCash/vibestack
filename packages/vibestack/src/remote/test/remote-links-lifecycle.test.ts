@@ -11,7 +11,7 @@ registerCleanup();
 
 describe("run links: lifecycle", () => {
   const hasScopes = process.platform === "linux" && spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0;
-  it.skipIf(!hasScopes).concurrent("empties a failed check's scope while a disconnected sibling run stays attachable", async ({ onTestFinished }) => {
+  it.skipIf(!hasScopes)("empties a failed check's scope while a disconnected sibling run stays attachable", async ({ onTestFinished }) => {
     const { home, request, worktree } = boxFor(`setsid sh -c 'trap "" TERM; echo $$ > service.pid; exec sleep 120' </dev/null >/dev/null 2>&1 & ${GATE}; kill -KILL "$$"`);
     const failedId = `${path.basename(home)}-failed`;
     const siblingId = `${path.basename(home)}-sibling`;
@@ -69,7 +69,7 @@ describe("run links: lifecycle", () => {
     await Promise.all([attached.closed, failed.closed]);
   }, 60_000);
 
-  it.concurrent("keeps a run going through a dropped link and replays exactly what the client missed", async () => {
+  it("keeps a run going through a dropped link and replays exactly what the client missed", async () => {
     const { home, request, worktree } = boxFor("for i in 1 2 3 4 5 6; do echo $i; sleep 0.3; done; echo done > out.txt");
     const first = await startRun(home, "drop-1", request);
     await until(() => (text(first.frames()).includes("2\n") ? true : undefined), "output 2");
@@ -94,7 +94,7 @@ describe("run links: lifecycle", () => {
     await until(() => (runsLeft(home).length === 0 ? true : undefined), "the owner to exit and forget the job");
   }, 300_000);
 
-  it.concurrent("keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left", async () => {
+  it("keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left", async () => {
     const { home, request, worktree } = boxFor(`for i in 1 2 3; do echo $i; done; ${GATE}; for i in 4 5 6; do echo $i; done; echo done > out.txt`);
     const job = { ...request, job: jobKey("1") };
     const attached = (run: ReturnType<typeof link>) => run.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached");
@@ -167,7 +167,7 @@ describe("run links: lifecycle", () => {
     await fifth.closed;
   }, 300_000);
 
-  it.concurrent("runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it", async () => {
+  it("runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it", async () => {
     const { home, request, worktree } = boxFor(`echo run; ${GATE}`);
     const job = { ...request, job: jobKey("7") };
     const attached = (run: ReturnType<typeof link>) => run.lines.find((line): line is Extract<Link, { t: "attached" }> => !("frame" in line) && line.t === "attached");
@@ -199,7 +199,7 @@ describe("run links: lifecycle", () => {
     await third.closed;
   }, 300_000);
 
-  it.concurrent("stops a dev server whose client went silent for its orphan window, and forgets it", async () => {
+  it("stops a dev server whose client went silent for its orphan window, and forgets it", async () => {
     const { home, request, worktree } = boxFor("echo started; sleep 20; touch late");
     const lifetime: Lifetime = { kind: "service", orphanMs: 2000 };
     const first = await startRun(home, "silent-1", { ...request, needs: { ...request.needs, watch: true, lifetime } });
@@ -216,7 +216,7 @@ describe("run links: lifecycle", () => {
     expect(again.lines).toEqual([{ t: "gone", why: "stopped", detail: "no client for 0 h; stopping it (remote.detachHours in vibestack.json)" }]);
   }, 300_000);
 
-  it.concurrent("replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again", async () => {
+  it("replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again", async () => {
     const { dir, home, bare, request } = boxFor("true", [], { "sub/a.txt": "sub\n" });
     const pushed = (branch: string) => {
       execFileSync("git", ["push", "-q", bare, `HEAD:refs/heads/${branch}`], { cwd: dir });
@@ -283,7 +283,7 @@ describe("run links: lifecycle", () => {
     ]);
   }, 300_000);
 
-  it.concurrent("stops a dev server left without a client when its script is started again, and starts the new one only once the old one is gone", async () => {
+  it("stops a dev server left without a client when its script is started again, and starts the new one only once the old one is gone", async () => {
     const { home, request } = boxFor("true");
     const lifetime: Lifetime = { kind: "service", orphanMs: 3_600_000 };
     const dev = { ...request, script: "dev", needs: { ...request.needs, watch: true, lifetime } };
@@ -309,7 +309,7 @@ describe("run links: lifecycle", () => {
     expect(records(home).map((r) => [r.runId, r.outcome])).toEqual([["dev-1", "cancelled"], ["dev-2", "cancelled"]]);
   }, 300_000);
 
-  it.concurrent("starts a check at once when the job the box records for its key died and another process has its pid", async () => {
+  it("starts a check at once when the job the box records for its key died and another process has its pid", async () => {
     const { home, request } = boxFor("echo ran");
     const job = jobKey("9");
     const stale: JobState = {
