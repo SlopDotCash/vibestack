@@ -208,16 +208,20 @@ export function cargoHasUniffiFeature(dir: string): boolean {
   return Boolean(featuresBlock && /^\s*uniffi\s*=/m.test(featuresBlock));
 }
 
-function resolveUniffiTargetDir(crateDir: string, appDir: string): string {
+function resolveUniffiTargetBase(crateDir: string, appDir: string): string {
   const envTarget = process.env.CARGO_TARGET_DIR?.trim();
-  if (envTarget) return path.resolve(crateDir, envTarget);
+  if (envTarget) {
+    return path.isAbsolute(envTarget)
+      ? envTarget
+      : (path.relative(crateDir, path.resolve(crateDir, envTarget)) || "target");
+  }
   if (crateDir !== appDir) {
     const rootToml = readCargoTomlText(appDir);
     if (rootToml && /^\s*\[workspace\]/m.test(rootToml)) {
-      return path.join(appDir, "target");
+      return path.relative(crateDir, path.join(appDir, "target")) || "target";
     }
   }
-  return path.join(crateDir, "target");
+  return "target";
 }
 
 export function findUniffiCrateDir(appDir: string): string | undefined {
@@ -559,8 +563,7 @@ export function planUniffiDev(opts: UniffiDevOptions): NativeDevicePlan {
   const cargoBin = opts.cargoBin ?? "cargo";
   const adbBin = opts.adbBin ?? "adb";
   const featureArgs = cargoHasUniffiFeature(detectedCrateDir) ? ["--features", "uniffi"] : [];
-  const targetBase = resolveUniffiTargetDir(detectedCrateDir, appDir);
-  const relTargetBase = path.relative(detectedCrateDir, targetBase) || "target";
+  const targetBase = resolveUniffiTargetBase(detectedCrateDir, appDir);
   const steps: NativeCommandStep[] = [];
 
   if (opts.platform === "ios") {
@@ -584,7 +587,7 @@ export function planUniffiDev(opts: UniffiDevOptions): NativeDevicePlan {
         "uniffi-bindgen (swift)",
         cargoBin,
         detectedCrateDir,
-        path.join(relTargetBase, "aarch64-apple-ios-sim", "debug", `lib${libName}.a`),
+        path.join(targetBase, "aarch64-apple-ios-sim", "debug", `lib${libName}.a`),
         "swift",
         path.join(appDir, "ios", "Generated"),
       ),
@@ -758,12 +761,11 @@ export function planUniffiRelease(opts: UniffiReleaseOptions): NativeDevicePlan 
     "UniFFI --ios release requires macOS with Xcode.",
   );
   const cargoBin = opts.cargoBin ?? "cargo";
-  const targetBase = resolveUniffiTargetDir(detectedCrateDir, appDir);
-  const relTargetBase = path.relative(detectedCrateDir, targetBase) || "target";
+  const targetBase = resolveUniffiTargetBase(detectedCrateDir, appDir);
   const steps: NativeCommandStep[] = [];
   if (opts.platform === "ios") {
-    const deviceLib = path.join(relTargetBase, "aarch64-apple-ios", "release", `lib${libName}.a`);
-    const simLib = path.join(relTargetBase, "aarch64-apple-ios-sim", "release", `lib${libName}.a`);
+    const deviceLib = path.join(targetBase, "aarch64-apple-ios", "release", `lib${libName}.a`);
+    const simLib = path.join(targetBase, "aarch64-apple-ios-sim", "release", `lib${libName}.a`);
     const headersDir = path.join(appDir, "ios", "Generated");
     steps.push(
       {
@@ -779,8 +781,8 @@ export function planUniffiRelease(opts: UniffiReleaseOptions): NativeDevicePlan 
         command: "xcodebuild",
         args: [
           "-create-xcframework",
-          "-library", path.join(detectedCrateDir, deviceLib), "-headers", headersDir,
-          "-library", path.join(detectedCrateDir, simLib), "-headers", headersDir,
+          "-library", path.resolve(detectedCrateDir, deviceLib), "-headers", headersDir,
+          "-library", path.resolve(detectedCrateDir, simLib), "-headers", headersDir,
           "-output", path.join(appDir, "dist", `${libName}.xcframework`),
         ],
         cwd: appDir,

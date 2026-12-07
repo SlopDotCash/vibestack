@@ -360,102 +360,109 @@ describe("planTauriDev and planUniffiDev", () => {
   });
 
   it("plans UniFFI iOS (macOS-only) and Android pipelines with exact arg arrays and shell: false", () => {
-    const dir = makeTempDir("vs-uniffi-plan-");
-    const crateDir = path.join(dir, "crates", "core");
-    fs.mkdirSync(path.join(crateDir, "src"), { recursive: true });
-    fs.writeFileSync(path.join(crateDir, "Cargo.toml"), '[package]\nname = "my-core"\n', "utf8");
-    fs.writeFileSync(path.join(crateDir, "src", "core.udl"), "namespace my_core {};\n", "utf8");
-
+    const prevCargoTarget = process.env.CARGO_TARGET_DIR;
+    delete process.env.CARGO_TARGET_DIR;
     try {
-      planUniffiDev({ appDir: dir, platform: "ios", runtimePlatform: "linux" });
-      expect.unreachable("should refuse UniFFI iOS on Linux");
-    } catch (error) {
-      expect(error).toBeInstanceOf(NativeDeviceError);
-      expect((error as NativeDeviceError).code).toBe("UNSUPPORTED_OS");
+      const dir = makeTempDir("vs-uniffi-plan-");
+      const crateDir = path.join(dir, "crates", "core");
+      fs.mkdirSync(path.join(crateDir, "src"), { recursive: true });
+      fs.writeFileSync(path.join(crateDir, "Cargo.toml"), '[package]\nname = "my-core"\n', "utf8");
+      fs.writeFileSync(path.join(crateDir, "src", "core.udl"), "namespace my_core {};\n", "utf8");
+
+      try {
+        planUniffiDev({ appDir: dir, platform: "ios", runtimePlatform: "linux" });
+        expect.unreachable("should refuse UniFFI iOS on Linux");
+      } catch (error) {
+        expect(error).toBeInstanceOf(NativeDeviceError);
+        expect((error as NativeDeviceError).code).toBe("UNSUPPORTED_OS");
+      }
+
+      const ios = planUniffiDev({
+        appDir: dir,
+        platform: "ios",
+        target: "SIM-UDID-123",
+        scheme: "MyApp",
+        bundleId: "dev.vibestack.myapp",
+        runtimePlatform: "darwin",
+      });
+      expect(ios.steps.map((s) => [s.command, ...s.args])).toEqual([
+        ["cargo", "build", "--target", "aarch64-apple-ios-sim"],
+        [
+          "cargo",
+          "run",
+          "--bin",
+          "uniffi-bindgen",
+          "--",
+          "generate",
+          "--library",
+          path.join("target", "aarch64-apple-ios-sim", "debug", "libmy_core.a"),
+          "--language",
+          "swift",
+          "--out-dir",
+          path.join(dir, "ios", "Generated"),
+        ],
+        [
+          "xcodebuild",
+          "-scheme",
+          "MyApp",
+          "-destination",
+          "platform=iOS Simulator,id=SIM-UDID-123",
+          "-derivedDataPath",
+          path.join(".cache", "ios-build"),
+          "build",
+        ],
+        [
+          "xcrun",
+          "simctl",
+          "install",
+          "SIM-UDID-123",
+          path.join(dir, "ios", ".cache", "ios-build", "Build", "Products", "Debug-iphonesimulator", "MyApp.app"),
+        ],
+        ["xcrun", "simctl", "launch", "SIM-UDID-123", "dev.vibestack.myapp"],
+      ]);
+      expect(ios.steps.every((s) => s.shell === false)).toBe(true);
+
+      const android = planUniffiDev({
+        appDir: dir,
+        platform: "android",
+        target: "emulator-5554",
+        androidActivity: "dev.vibestack.myapp/.MainActivity",
+        runtimePlatform: "linux",
+      });
+      expect(android.steps.map((s) => [s.command, ...s.args])).toEqual([
+        [
+          "cargo",
+          "ndk",
+          "-t",
+          "arm64-v8a",
+          "-t",
+          "x86_64",
+          "-o",
+          path.join(dir, "android", "app", "src", "main", "jniLibs"),
+          "build",
+        ],
+        [
+          "cargo",
+          "run",
+          "--bin",
+          "uniffi-bindgen",
+          "--",
+          "generate",
+          "--library",
+          path.join(dir, "android", "app", "src", "main", "jniLibs", "arm64-v8a", "libmy_core.so"),
+          "--language",
+          "kotlin",
+          "--out-dir",
+          path.join(dir, "android", "app", "src", "main", "java", "generated"),
+        ],
+        ["./gradlew", ":app:installDebug"],
+        ["adb", "-s", "emulator-5554", "shell", "am", "start", "-n", "dev.vibestack.myapp/.MainActivity"],
+      ]);
+      expect(android.steps.every((s) => s.shell === false)).toBe(true);
+    } finally {
+      if (prevCargoTarget === undefined) delete process.env.CARGO_TARGET_DIR;
+      else process.env.CARGO_TARGET_DIR = prevCargoTarget;
     }
-
-    const ios = planUniffiDev({
-      appDir: dir,
-      platform: "ios",
-      target: "SIM-UDID-123",
-      scheme: "MyApp",
-      bundleId: "dev.vibestack.myapp",
-      runtimePlatform: "darwin",
-    });
-    expect(ios.steps.map((s) => [s.command, ...s.args])).toEqual([
-      ["cargo", "build", "--target", "aarch64-apple-ios-sim"],
-      [
-        "cargo",
-        "run",
-        "--bin",
-        "uniffi-bindgen",
-        "--",
-        "generate",
-        "--library",
-        path.join("target", "aarch64-apple-ios-sim", "debug", "libmy_core.a"),
-        "--language",
-        "swift",
-        "--out-dir",
-        path.join(dir, "ios", "Generated"),
-      ],
-      [
-        "xcodebuild",
-        "-scheme",
-        "MyApp",
-        "-destination",
-        "platform=iOS Simulator,id=SIM-UDID-123",
-        "-derivedDataPath",
-        path.join(".cache", "ios-build"),
-        "build",
-      ],
-      [
-        "xcrun",
-        "simctl",
-        "install",
-        "SIM-UDID-123",
-        path.join(dir, "ios", ".cache", "ios-build", "Build", "Products", "Debug-iphonesimulator", "MyApp.app"),
-      ],
-      ["xcrun", "simctl", "launch", "SIM-UDID-123", "dev.vibestack.myapp"],
-    ]);
-    expect(ios.steps.every((s) => s.shell === false)).toBe(true);
-
-    const android = planUniffiDev({
-      appDir: dir,
-      platform: "android",
-      target: "emulator-5554",
-      androidActivity: "dev.vibestack.myapp/.MainActivity",
-      runtimePlatform: "linux",
-    });
-    expect(android.steps.map((s) => [s.command, ...s.args])).toEqual([
-      [
-        "cargo",
-        "ndk",
-        "-t",
-        "arm64-v8a",
-        "-t",
-        "x86_64",
-        "-o",
-        path.join(dir, "android", "app", "src", "main", "jniLibs"),
-        "build",
-      ],
-      [
-        "cargo",
-        "run",
-        "--bin",
-        "uniffi-bindgen",
-        "--",
-        "generate",
-        "--library",
-        path.join(dir, "android", "app", "src", "main", "jniLibs", "arm64-v8a", "libmy_core.so"),
-        "--language",
-        "kotlin",
-        "--out-dir",
-        path.join(dir, "android", "app", "src", "main", "java", "generated"),
-      ],
-      ["./gradlew", ":app:installDebug"],
-      ["adb", "-s", "emulator-5554", "shell", "am", "start", "-n", "dev.vibestack.myapp/.MainActivity"],
-    ]);
-    expect(android.steps.every((s) => s.shell === false)).toBe(true);
   });
 
   it.concurrent("plans production release builds for Capacitor, Tauri, and UniFFI (XCFramework / AAR)", () => {
@@ -517,37 +524,45 @@ describe("planTauriDev and planUniffiDev", () => {
     );
 
     expect(findUniffiCrateDir(wsDir)).toBe(coreDir);
-    const iosPlan = planUniffiDev({ appDir: wsDir, platform: "ios", runtimePlatform: "darwin" });
-    expect(iosPlan.steps[0]?.args).toEqual(["build", "--features", "uniffi", "--target", "aarch64-apple-ios-sim"]);
-    expect(iosPlan.steps[1]?.args).toContain(path.join("..", "..", "target", "aarch64-apple-ios-sim", "debug", "libdemo_core.a"));
-    const androidPlan = planUniffiDev({ appDir: wsDir, platform: "android", runtimePlatform: "linux" });
-    expect(androidPlan.steps[0]?.args).toContain("--features");
-    expect(androidPlan.steps[0]?.args).toContain("uniffi");
-
-    const capDir = makeTempDir("vs-pkg-cap-");
-    fs.writeFileSync(path.join(capDir, "capacitor.config.ts"), "export default {};\n", "utf8");
-    const capSteps = planPackage(capDir);
-    expect(capSteps[0]?.command).toBe("pnpm");
-    expect(capSteps[0]?.args).toEqual(["exec", "cap", "sync"]);
-
-    const solWs = makeTempDir("vs-pkg-solana-ws-");
-    fs.writeFileSync(path.join(solWs, "Anchor.toml"), "[programs.localnet]\n", "utf8");
-    fs.writeFileSync(
-      path.join(solWs, "vibestack.json"),
-      JSON.stringify({ spec: { owners: { vault: { dir: "programs/vault", lang: "solana" }, ios: { dir: "ios", lang: "swift" }, android: { dir: "android", lang: "kotlin" } } } }),
-      "utf8",
-    );
-    fs.mkdirSync(path.join(solWs, "programs", "vault"), { recursive: true });
-    fs.writeFileSync(path.join(solWs, "programs", "vault", "Cargo.toml"), '[package]\nname = "vault"\n', "utf8");
-    fs.mkdirSync(path.join(solWs, "ios"), { recursive: true });
-    fs.writeFileSync(path.join(solWs, "ios", "Package.swift"), "// swift-tools-version: 6.0\n", "utf8");
-    fs.mkdirSync(path.join(solWs, "android"), { recursive: true });
-    fs.writeFileSync(path.join(solWs, "android", "build.gradle.kts"), "plugins {}\n", "utf8");
-
     const prevTarget = process.env.CARGO_TARGET_DIR;
     const customTarget = makeTempDir("vs-cargo-target-");
     try {
+      delete process.env.CARGO_TARGET_DIR;
+      const iosPlan = planUniffiDev({ appDir: wsDir, platform: "ios", runtimePlatform: "darwin" });
+      expect(iosPlan.steps[0]?.args).toEqual(["build", "--features", "uniffi", "--target", "aarch64-apple-ios-sim"]);
+      expect(iosPlan.steps[1]?.args).toContain(path.join("..", "..", "target", "aarch64-apple-ios-sim", "debug", "libdemo_core.a"));
+      const androidPlan = planUniffiDev({ appDir: wsDir, platform: "android", runtimePlatform: "linux" });
+      expect(androidPlan.steps[0]?.args).toContain("--features");
+      expect(androidPlan.steps[0]?.args).toContain("uniffi");
+
       process.env.CARGO_TARGET_DIR = customTarget;
+      const customIosDev = planUniffiDev({ appDir: wsDir, platform: "ios", runtimePlatform: "darwin" });
+      expect(customIosDev.steps[1]?.args).toContain(path.join(customTarget, "aarch64-apple-ios-sim", "debug", "libdemo_core.a"));
+      const customIosRel = planUniffiRelease({ appDir: wsDir, platform: "ios", runtimePlatform: "darwin" });
+      expect(customIosRel.steps[1]?.args).toContain(path.join(customTarget, "aarch64-apple-ios", "release", "libdemo_core.a"));
+      expect(customIosRel.steps[2]?.args).toContain(path.join(customTarget, "aarch64-apple-ios", "release", "libdemo_core.a"));
+      expect(customIosRel.steps[2]?.args).toContain(path.join(customTarget, "aarch64-apple-ios-sim", "release", "libdemo_core.a"));
+
+      const capDir = makeTempDir("vs-pkg-cap-");
+      fs.writeFileSync(path.join(capDir, "capacitor.config.ts"), "export default {};\n", "utf8");
+      const capSteps = planPackage(capDir);
+      expect(capSteps[0]?.command).toBe("pnpm");
+      expect(capSteps[0]?.args).toEqual(["exec", "cap", "sync"]);
+
+      const solWs = makeTempDir("vs-pkg-solana-ws-");
+      fs.writeFileSync(path.join(solWs, "Anchor.toml"), "[programs.localnet]\n", "utf8");
+      fs.writeFileSync(
+        path.join(solWs, "vibestack.json"),
+        JSON.stringify({ spec: { owners: { vault: { dir: "programs/vault", lang: "solana" }, ios: { dir: "ios", lang: "swift" }, android: { dir: "android", lang: "kotlin" } } } }),
+        "utf8",
+      );
+      fs.mkdirSync(path.join(solWs, "programs", "vault"), { recursive: true });
+      fs.writeFileSync(path.join(solWs, "programs", "vault", "Cargo.toml"), '[package]\nname = "vault"\n', "utf8");
+      fs.mkdirSync(path.join(solWs, "ios"), { recursive: true });
+      fs.writeFileSync(path.join(solWs, "ios", "Package.swift"), "// swift-tools-version: 6.0\n", "utf8");
+      fs.mkdirSync(path.join(solWs, "android"), { recursive: true });
+      fs.writeFileSync(path.join(solWs, "android", "build.gradle.kts"), "plugins {}\n", "utf8");
+
       const wsSteps = planPackage(solWs, { hasBin: (b) => b === "anchor" });
       const anchorStep = wsSteps.find((s) => s.target === "solana");
       expect(anchorStep?.command).toBe("anchor");
