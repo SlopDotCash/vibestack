@@ -172,18 +172,21 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(markdown.filter((file) => read(file).includes("Vibe Studio")), []);
   });
 
-  test("AGENTS.md and the cleanup, proof, and published skills tell agents to read out changes needing acceptance with an explanation and prompt the user to accept at the end of the run", () => {
-    const explainsAndPrompts = (file: string) => {
-      const text = read(file).replace(/\s+/g, " ");
-      return /read out[^.]*?(?:explanation|explain)[^.]*?prompt the user to accept[^.]*?to finish/i.test(text);
+  test("AGENTS.md and the cleanup, proof, and published skills tell agents to read out rule changes with an explanation, auto-accept only explicit matching requests, and prompt the user to accept otherwise", () => {
+    const readText = (file: string) => read(file).replace(/\s+/g, " ");
+    const hasAcceptPolicy = (file: string) => {
+      const text = readText(file);
+      return /always read out[^.]*?explanation/i.test(text)
+        && /explicitly asked to change a feature or how it works[^.]*?accurately reflect/i.test(text)
+        && /do not auto-accept[^.]*?prompt the user to accept to finish/i.test(text);
     };
     const required = [
       "AGENTS.md",
       ".agents/skills/branches/SKILL.md",
-      ".agents/skills/prove/SKILL.md",
       "apps/site/public/SKILL.md",
     ];
-    assert.deepEqual(required.filter((file) => !explainsAndPrompts(file)), []);
+    assert.deepEqual(required.filter((file) => !hasAcceptPolicy(file)), []);
+    assert.match(readText(".agents/skills/prove/SKILL.md"), /read out[^.]*?explain[^.]*?prompt the user to accept[^.]*?to finish/i);
   });
 
   test("the remote skill's tables match the remote code: a row for each key vibestack.json takes and each command it names, a message behind each failure row, and a row for each way the box stops or fails a run", async () => {
