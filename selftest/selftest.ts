@@ -1737,6 +1737,55 @@ function eachCheckD() {
       }), /tool installation changed/);
     `], left.root);
     assert.equal(publication.status, 0, publication.stderr);
+    const hardlinked = install("first");
+    const managerFile = path.join(hardlinked.root, "node_modules/@informalsystems/quint/dist/src/rust/binaryManager.js");
+    fs.mkdirSync(path.dirname(managerFile), { recursive: true });
+    fs.writeFileSync(managerFile, 'export const QUINT_EVALUATOR_VERSION = "0.1.0";\n');
+    const quintHome = scratch({ "rust-evaluator-0.1.0/quint_evaluator": "#!/bin/sh\nexit 0\n" });
+    fs.chmodSync(path.join(quintHome, "rust-evaluator-0.1.0/quint_evaluator"), 0o755);
+    const xdgCache = scratch({});
+    const peerDir = scratch({});
+    for (const pass of ["fresh", "warm"] as const) {
+      const linkRun = await exec(process.execPath, ["--input-type=module", "--eval", `
+        import assert from "node:assert/strict";
+        import fs from "node:fs";
+        import path from "node:path";
+        import { entry, installedProgram, recall, steady, store } from "./vibestack/cache.ts";
+        import { installedEvaluator } from "./vibestack/installed.ts";
+        const memory = { root: ".", fresh: false, used: new Set() };
+        const source = fs.realpathSync("node_modules/@informalsystems/quint/cli.cjs");
+        const manager = fs.realpathSync("node_modules/@informalsystems/quint/dist/src/rust/binaryManager.js");
+        const peerDir = ${JSON.stringify(peerDir)};
+        const item = await entry(".", "action", ${JSON.stringify(`hardlink-${pass}`)}, { key: ${JSON.stringify(pass)} });
+        const evaluator = installedEvaluator(".");
+        assert.ok(evaluator);
+        await steady(async () => {
+          const program = installedProgram(".", "quint");
+          assert.ok(program.id);
+          store(memory, item, ${JSON.stringify(`ok-${pass}`)}, { program, began: performance.now() });
+          const peerCli = path.join(peerDir, ${JSON.stringify(`peer-cli-${pass}.cjs`)});
+          const peerMgr = path.join(peerDir, ${JSON.stringify(`peer-mgr-${pass}.js`)});
+          fs.linkSync(source, peerCli);
+          fs.linkSync(manager, peerMgr);
+          assert.equal(evaluator.unchanged(), true, "a hardlink ctime bump on binaryManager.js keeps the evaluator unchanged");
+        });
+        assert.equal(recall(memory, item), ${JSON.stringify(`ok-${pass}`)}, "a hardlink ctime bump on a pnpm store file keeps the program certified");
+        if (${JSON.stringify(pass)} === "warm") {
+          const peerCli = path.join(peerDir, "peer-cli-tamper.cjs");
+          fs.linkSync(source, peerCli);
+          await assert.rejects(steady(async () => {
+            installedProgram(".", "quint");
+            fs.chmodSync(source, 0o700);
+          }), /tool installation changed/);
+          fs.chmodSync(source, 0o644);
+          const eval2 = installedEvaluator(".");
+          assert.ok(eval2);
+          fs.appendFileSync(manager, "// edited\\n");
+          assert.equal(eval2.unchanged(), false, "editing binaryManager.js invalidates the evaluator");
+        }
+      `], hardlinked.root, { ...process.env, QUINT_HOME: quintHome, XDG_CACHE_HOME: xdgCache });
+      assert.equal(linkRun.status, 0, linkRun.stderr);
+    }
     const results = [];
     for (const selection of ["left", "right"]) {
       const project = install("first", selection);
