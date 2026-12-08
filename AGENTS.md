@@ -95,9 +95,14 @@ the compiler and the type-checked lint carry the rest.
 
 ## Definition of done
 
-`pnpm check` and `pnpm lint` are green, and your summary names every rule you
-changed or removed. In the vibestack repository, a change to the tools passes
-`pnpm selftest`, with a case for each new kind of mistake it catches.
+`pnpm check` and `pnpm lint` are green (or only user acceptance remains), and
+your summary names every rule you changed or removed. If new or changed
+stories, rules, or contracts need acceptance (`pnpm accept` with
+`"signOff": true`, or `pnpm accept unproved` for simulated-only obligations),
+read out what the changes are with an explanation at the end of the run and
+prompt the user to accept to finish — never run `pnpm accept` without being
+asked. In the vibestack repository, a change to the tools passes `pnpm selftest`,
+with a case for each new kind of mistake it catches.
 
 ## Where the rest is
 

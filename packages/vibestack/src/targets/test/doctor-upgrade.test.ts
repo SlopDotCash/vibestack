@@ -378,6 +378,9 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(fs.existsSync(path.join(dir, "package.json"))).toBe(false);
     expect(fs.existsSync(path.join(dir, ".agents/skills/alchemy/SKILL.md"))).toBe(false);
     expect(fs.existsSync(path.join(dir, ".agents/skills/benchmark-checklist/SKILL.md"))).toBe(false);
+    const agentsText = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8").replace(/\s+/g, " ");
+    expect(agentsText).toMatch(/read out[^.]*?explanation[^.]*?prompt the user to accept to finish/i);
+    expect(agentsText).toContain("vibestack accept");
     expect(live.doctor).toBeDefined();
     expect(live.doctor?.checks.find((c) => c.name === "chromium")).toBeUndefined();
     expect(live.doctor?.checks.find((c) => c.name === "pnpm")).toBeUndefined();

@@ -253,9 +253,13 @@ function buildNonJsAgentsMd(lang: Exclude<TargetLang, "vibelang" | "ts">): strin
     "",
     "## Definition of done",
     "",
-    "`vibestack check` is green, and your summary names every rule you changed or",
-    "removed. Skills in `.agents/skills/` (`prove`, `remote`, `branches`) load when",
-    "their work comes up.",
+    "`vibestack check` is green (or only user acceptance remains), and your summary",
+    "names every rule you changed or removed. If new or changed stories, rules, or",
+    "contracts need acceptance (`vibestack accept` with `\"signOff\": true`, or",
+    "`vibestack accept unproved` for simulated-only obligations), read out what the",
+    "changes are with an explanation at the end of the run and prompt the user to",
+    "accept to finish — never run `vibestack accept` without being asked. Skills in",
+    "`.agents/skills/` (`prove`, `remote`, `branches`) load when their work comes up.",
     "",
   ].join("\n");
 }
