@@ -1,6 +1,6 @@
 {
   "name": "create-vibestack",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": false,
   "description": "Create a new Vibestack project from the starter template or an example.",
   "license": "MIT",
