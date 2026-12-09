@@ -1385,7 +1385,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "d4f179ae43e270f997d02ce72a61341076c18f698b3d9c515c68834e9c84aded" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "ad811f450a3d72ed0a89b56dfa9d7b3441e6341cf7644407cb6a69541007adbd" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 }
@@ -1752,6 +1752,7 @@ function eachCheckD() {
     `], left.root);
     assert.equal(publication.status, 0, publication.stderr);
     const hardlinked = install("first");
+    fs.symlinkSync("cli.cjs", path.join(hardlinked.root, "node_modules/@informalsystems/quint/linked-cli.cjs"));
     const managerFile = path.join(hardlinked.root, "node_modules/@informalsystems/quint/dist/src/rust/binaryManager.js");
     fs.mkdirSync(path.dirname(managerFile), { recursive: true });
     fs.writeFileSync(managerFile, 'export const QUINT_EVALUATOR_VERSION = "0.1.0";\n');
@@ -1765,7 +1766,9 @@ function eachCheckD() {
         import fs from "node:fs";
         import path from "node:path";
         import { entry, installedProgram, recall, steady, store } from "./vibestack/cache.ts";
-        import { installedEvaluator } from "./vibestack/installed.ts";
+        import { installedEvaluator, stampsMatchRestored } from "./vibestack/installed.ts";
+        import { formatStamp } from "./vibestack/run.ts";
+        import { sameFiles } from "./vibestack/toolchain.ts";
         const memory = { root: ".", fresh: false, used: new Set() };
         const source = fs.realpathSync("node_modules/@informalsystems/quint/cli.cjs");
         const manager = fs.realpathSync("node_modules/@informalsystems/quint/dist/src/rust/binaryManager.js");
@@ -1785,19 +1788,38 @@ function eachCheckD() {
         });
         assert.equal(recall(memory, item), ${JSON.stringify(`ok-${pass}`)}, "a hardlink ctime bump on a pnpm store file keeps the program certified");
         if (${JSON.stringify(pass)} === "warm") {
+          const original = installedProgram(".", "quint");
+          assert.ok(original.id);
+          const previous = fs.statSync(source, { bigint: true });
           const peerCli = path.join(peerDir, "peer-cli-tamper.cjs");
           fs.linkSync(source, peerCli);
           await assert.rejects(steady(async () => {
             installedProgram(".", "quint");
             fs.chmodSync(source, 0o700);
           }), /tool installation changed/);
-          fs.chmodSync(source, 0o644);
+          const current = fs.statSync(source, { bigint: true });
+          const sameTick = formatStamp({ ...current, mode: previous.mode });
+          assert.equal(sameFiles([[source, sameTick]], []), false, "a mode change is observed even within one filesystem timestamp");
+          const actual = formatStamp(current);
+          const restored = { ...current, ino: current.ino + 1n };
+          assert.equal(stampsMatchRestored(formatStamp(restored), actual), true);
+          assert.equal(stampsMatchRestored(formatStamp({ ...restored, mode: previous.mode }), actual), false);
+          assert.equal(sameFiles([[source, actual.split(":").slice(0, 5).join(":")]], []), false, "historical stamps must reobserve permissions");
+          const executable = installedProgram(".", "quint");
+          assert.ok(executable.id);
+          assert.notEqual(executable.id, original.id, "a changed source mode selects a new installation");
+          assert.equal(fs.statSync(executable.isolated.entry).mode & 0o700, 0o700);
+          const linked = path.join(path.dirname(executable.isolated.entry), "linked-cli.cjs");
+          assert.equal(fs.realpathSync(linked), fs.realpathSync(executable.isolated.entry));
+          assert.equal(fs.statSync(linked).mode & 0o700, 0o700);
+          fs.chmodSync(source, Number(previous.mode & 0o777n));
+          assert.equal(installedProgram(".", "quint").id, original.id);
           const eval2 = installedEvaluator(".");
           assert.ok(eval2);
           fs.appendFileSync(manager, "// edited\\n");
           assert.equal(eval2.unchanged(), false, "editing binaryManager.js invalidates the evaluator");
         }
-      `], hardlinked.root, { ...process.env, QUINT_HOME: quintHome, XDG_CACHE_HOME: xdgCache });
+      `], hardlinked.root, { ...process.env, CI: "true", QUINT_HOME: quintHome, XDG_CACHE_HOME: xdgCache });
       assert.equal(linkRun.status, 0, linkRun.stderr);
     }
     const results = [];
