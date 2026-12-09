@@ -1000,6 +1000,20 @@ pure def sometimesMarked(n: int): bool = n == -1`);
     assert.deepEqual(alive(), [], "no worker outlives the process that started it");
   });
 
+  test("a program in the only command slot can start its child while the next worker waits", { skip: process.platform !== "linux" }, async () => {
+    const root = scratch({
+      "run.ts": read("packages/vibestack/src/run.ts").replace(/^const SLOTS = .*;$/m, "const SLOTS = 1;"),
+      "memory.ts": read("packages/vibestack/src/memory.ts").replace('limitedLevels(read("/proc/self/cgroup") ?? "", read)', 'limitedLevels("0::/", read, path.join(import.meta.dirname, "group"))'),
+      "remote/project.ts": read("packages/vibestack/src/remote/project.ts"),
+      "scenario.mjs": read("selftest/fixtures/nested-memory.mjs"),
+      "group/memory.max": String(1536 * 1024 ** 2),
+      "group/memory.current": "0",
+      "memory/peaks.json": JSON.stringify({ parent: 16 * 1024 ** 2, queued: 520 * 1024 ** 2, child: 520 * 1024 ** 2 }),
+    });
+    const result = await exec(process.execPath, ["scenario.mjs"], root, { ...process.env, VIBESTACK_MEMORY_DIR: path.join(root, "memory"), XDG_CACHE_HOME: path.join(root, "cache") });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
   test("a check that is interrupted, or that exits, ends each tool it started and what the tool started, in its process group or out of it, as it ends a tool that writes too much", { skip: process.platform === "win32" }, async () => {
     const root = scratch({
       "short-watchdog.ts": read("packages/vibestack/src/run.ts")
@@ -1371,7 +1385,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "5c489f5bcd31d0b60ac48be6c9754b07a2c377578e97246ab2da9fca59642ee3" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "d4f179ae43e270f997d02ce72a61341076c18f698b3d9c515c68834e9c84aded" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 }
