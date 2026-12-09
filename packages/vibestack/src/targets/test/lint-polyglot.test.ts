@@ -9,6 +9,7 @@ import { auditExternalServices } from "../../emulate/registry.ts";
 import { machineRules, vibestackConfig } from "../../eslint.ts";
 import { lintPolyglotOwner } from "../../lint-polyglot.ts";
 import { readSpecs } from "../../parse.ts";
+import { buildReplaySteps } from "../../pipeline.ts";
 import { computeStoryFingerprint, createQaFingerprintMemo, extractDirectImports } from "../../qa/cache.ts";
 import { runQaCommand } from "../../qa/cli.ts";
 import { buildPytestPythonPath, buildSwiftTestFilter, matchAssertionToTestName, parseCargoTestOutput, resolvePolyglotStoryTests } from "../../qa/runners.ts";
@@ -535,6 +536,89 @@ describe("lintPolyglotOwner (Rust & Solana lexer linter)", () => {
     expect(solRes.ok).toBe(false);
     expect(solRes.issues.filter((i) => i.rule === "solana/account-check").length).toBe(1);
     expect(solRes.issues.filter((i) => i.rule === "solana/unchecked-math").length).toBe(1);
+  });
+
+  it("expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution", async () => {
+    const dir = makeProject("vs-lint-rs-glob-", {
+      "Cargo.toml": [
+        "[workspace]",
+        'members = ["gen", "crates/*"]',
+        'resolver = "2"',
+      ].join("\n"),
+      "gen/Cargo.toml": '[package]\nname = "demo-gen"\nversion = "0.1.0"\n',
+      "gen/src/lib.rs": "pub mod counter_machine {}\n",
+      "crates/worker/Cargo.toml": [
+        "[package]",
+        'name = "demo-worker"',
+        'version = "0.1.0"',
+        "[dependencies]",
+        'aliased_gen = { path = "../../gen" }',
+        "[lints.rust]",
+        'unsafe_code = "warn"',
+        "[lints.clippy]",
+        'unwrap_used = { level = "warn", priority = 1 }',
+      ].join("\n"),
+      "crates/worker/src/lib.rs": [
+        "#![forbid(unsafe_code)]",
+        "use aliased_gen::counter_machine;",
+        "use foreign_gen::orders_machine;",
+      ].join("\n"),
+    });
+
+    const res = await lintPolyglotOwner(dir, "rust");
+    expect(res.ok).toBe(false);
+    expect(res.issues.some((i) => i.file === "crates/worker/Cargo.toml" && i.rule === "rust/unsafe")).toBe(true);
+    expect(res.issues.some((i) => i.file === "crates/worker/Cargo.toml" && i.rule === "rust/hygiene")).toBe(true);
+    const ownIssues = res.issues.filter((i) => i.file === "crates/worker/src/lib.rs" && i.rule === "machine/own");
+    expect(ownIssues).toHaveLength(1);
+    expect(ownIssues[0]!.message).toContain("foreign_gen");
+  });
+
+  it("threads opaque tables through buildReplaySteps via standIn for cross-target replay", async () => {
+    const domain = {
+      initial: { total: 0 },
+      opaque: {
+        fee: (_x: number): number => {
+          throw new Error("opaque fee not bound");
+        },
+      },
+      step(state: { total: number }, ev: { type: string; amount: number }) {
+        return { total: state.total + ev.amount + domain.opaque.fee(ev.amount) };
+      },
+    };
+    const model = {
+      name: "pricer",
+      opaques: [{ name: "fee", params: [{ name: "x", type: { kind: "int" } }], result: { kind: "int" } }],
+      output: undefined,
+    } as Parameters<typeof buildReplaySteps>[0];
+    const tested = {
+      spec: "pricer",
+      source: "spec/pricer.md",
+      sender: false,
+      shape: {},
+      transitions: ["charge"],
+      events: [],
+      journeys: [],
+      traces: [[{ type: "charge", amount: 10 }]],
+    } as Parameters<typeof buildReplaySteps>[1];
+    const tableA = { fee: { rows: [[[10], 2]] as [unknown[], unknown][], otherwise: 1 } };
+    const tableB = { fee: { rows: [[[10], 5]] as [unknown[], unknown][], otherwise: 0 } };
+
+    const built = await buildReplaySteps(
+      model,
+      tested,
+      () => Promise.resolve(domain),
+      [
+        { tables: tableA, events: [{ type: "charge", amount: 10 } as { type: string }] },
+        { tables: tableB, events: [{ type: "charge", amount: 10 } as { type: string }] },
+      ],
+    );
+
+    expect(built).toHaveLength(2);
+    expect(built[0]![0]).toEqual({ state: { total: 0 }, tables: tableA });
+    expect(built[0]![1]).toEqual({ event: { type: "charge", amount: 10 }, state: { total: 12 } });
+    expect(built[1]![0]).toEqual({ state: { total: 0 }, tables: tableB });
+    expect(built[1]![1]).toEqual({ event: { type: "charge", amount: 10 }, state: { total: 15 } });
   });
 });
 
