@@ -660,6 +660,17 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
         "    fn prop_multi_b(x in 0i64..10) { assert!(x >= 0); }",
         "}",
       ].join("\n"),
+      "tests/attrs_edge.rs": [
+        `// ${cite("spec/index.md", "Story: Deposit")}`,
+        "#[test]",
+        "#[should_panic(",
+        '    expected = "boom [ok]"',
+        ")]",
+        "fn test_multiline_outer_attr() {}",
+        "",
+        `// ${cite("spec/index.md", "Story: Reset")}`,
+        "proptest! { #![proptest_config(ProptestConfig::with_cases(4))] #[test] fn prop_inline_inner_attr(x in 0i64..5) { assert!(x >= 0); } }",
+      ].join("\n"),
     });
 
     const stories = discoverStories(root);
@@ -673,6 +684,9 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
 
     expect(resolveCargoFileTarget(root, root, "", "tests/inline_and_multi.rs", [deposit], "spec").surgicalFns).toEqual(["prop_inline_deposit"]);
     expect(resolveCargoFileTarget(root, root, "", "tests/inline_and_multi.rs", [withdraw], "spec").surgicalFns).toBeUndefined();
+
+    expect(resolveCargoFileTarget(root, root, "", "tests/attrs_edge.rs", [deposit], "spec").surgicalFns).toEqual(["test_multiline_outer_attr"]);
+    expect(resolveCargoFileTarget(root, root, "", "tests/attrs_edge.rs", [reset], "spec").surgicalFns).toEqual(["prop_inline_inner_attr"]);
   });
 
   it.skipIf(!hasPytest)("fails when all pytest tests are skipped and uses exact node IDs without prefix collisions", async () => {

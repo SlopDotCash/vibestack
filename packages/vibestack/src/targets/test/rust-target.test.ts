@@ -7,7 +7,6 @@ import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { emitRustOwner } from "../../gen/rust.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
-import { check } from "../../pipeline.ts";
 import type { Step } from "../../simulate.ts";
 import { ensureClippyConfDir, replayRustBatch, rustTarget } from "../rust.ts";
 import { runCargoCommand } from "../shared.ts";
@@ -1465,10 +1464,24 @@ fn emulate_client_roundtrips_control_endpoints() -> Result<(), String> {
             let n = stream.read(&mut buf).unwrap_or(0);
             let req = String::from_utf8_lossy(&buf[..n]);
             assert!(req.contains("x-vibestack-namespace: ns-test"));
+            if req.starts_with("POST /__control/fault ") {
+                let mut raw = b"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n".to_vec();
+                let mut part1 = b"{\\"emoji\\":\\"".to_vec();
+                part1.extend_from_slice(&[0xF0, 0x9F]);
+                let mut part2 = vec![0x9A, 0x80];
+                part2.extend_from_slice(b"\\"}");
+                raw.extend_from_slice(format!("{:x}\\r\\n", part1.len()).as_bytes());
+                raw.extend_from_slice(&part1);
+                raw.extend_from_slice(b"\\r\\n");
+                raw.extend_from_slice(format!("{:x}\\r\\n", part2.len()).as_bytes());
+                raw.extend_from_slice(&part2);
+                raw.extend_from_slice(b"\\r\\n0\\r\\n\\r\\n");
+                let _ = stream.write_all(&raw);
+                let _ = stream.flush();
+                continue;
+            }
             let resp = if req.starts_with("POST /__control/reset ") {
                 "HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: 11\\r\\n\\r\\n{\\"ok\\":true}"
-            } else if req.starts_with("POST /__control/fault ") {
-                "HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n12\\r\\n{\\"injected\\":true}\\r\\n0\\r\\n\\r\\n"
             } else if req.starts_with("GET /__control/requests ") {
                 "HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: 15\\r\\n\\r\\n{\\"requests\\":[]}"
             } else {
@@ -1484,13 +1497,21 @@ fn emulate_client_roundtrips_control_endpoints() -> Result<(), String> {
     let reset_res = client.reset().map_err(|e| e.to_string())?;
     assert_eq!(reset_res, Some(serde_json::json!({"ok": true})));
     let fault_res = client.inject_fault(&serde_json::json!({"status": 503})).map_err(|e| e.to_string())?;
-    assert_eq!(fault_res, Some(serde_json::json!({"injected": true})));
+    assert_eq!(fault_res, Some(serde_json::json!({"emoji": "\\u{1F680}"})));
     let reqs_res = client.recorded_requests().map_err(|e| e.to_string())?;
     assert_eq!(reqs_res, Some(serde_json::json!({"requests": []})));
     let err_client = EmulateClient::with_namespace(format!("http://{}", addr), "ns-test");
     let _ = err_client.recorded_requests();
     let bad_url = EmulateClient::new("ftp://localhost:8080").reset();
     assert!(matches!(bad_url, Err(EmulateError::InvalidUrl(_))));
+    let crlf_url = EmulateClient::new("http://127.0.0.1:8080/a\\r\\nX-Bad: 1").reset();
+    assert!(matches!(crlf_url, Err(EmulateError::InvalidUrl(_))));
+    let query_url = EmulateClient::new("http://127.0.0.1:8080?x=1").reset();
+    assert!(matches!(query_url, Err(EmulateError::InvalidUrl(_))));
+    let at_url = EmulateClient::new("http://user@127.0.0.1:8080").reset();
+    assert!(matches!(at_url, Err(EmulateError::InvalidUrl(_))));
+    let crlf_ns = EmulateClient::with_namespace(format!("http://{}", addr), "ns\\r\\nX-Injected: 1").reset();
+    assert!(matches!(crlf_ns, Err(EmulateError::Protocol(_))));
     server.join().map_err(|_| String::from("server thread panicked"))?;
     Ok(())
 }
@@ -1523,7 +1544,7 @@ fn emulate_client_roundtrips_control_endpoints() -> Result<(), String> {
     await runCargoCmd(["clippy", "--manifest-path", manifest, "--all-targets", "--features", "proptest", "--", "-D", "warnings"], root);
   }, 150_000);
 
-  it("runs vibestack check end-to-end on an opaque Rust spec with via/out step rules, glob workspace members, replay, and proptest", async () => {
+  it("runs vibestack check end-to-end on an opaque Rust spec with via/out step rules, glob workspace members, replay, and proptest", () => {
     const root = makeTempDir("vs-rust-e2e-opaque-step-");
     fs.mkdirSync(path.join(root, "spec"), { recursive: true });
     fs.mkdirSync(path.join(root, "crates", "app", "src"), { recursive: true });
@@ -1562,12 +1583,14 @@ fn emulate_client_roundtrips_control_endpoints() -> Result<(), String> {
 ### Pricer rules with opaque fee and contextual step invariant
 
 \`\`\`quint
-const fee: (int) => int
+type U64 = int
+
+const fee: (int) => U64
 
 type Audit =
-  | Charged({ amount: int, total: int })
+  | Charged({ amount: int, total: U64 })
 
-type Pricer = { total: int }
+type Pricer = { total: U64 }
 type StepOut = { state: Pricer, out: List[Audit] }
 
 pure val initial: Pricer = { total: 0 }
@@ -1671,19 +1694,14 @@ pure def lawIdentity(a: int): bool = a + 0 == a
       "utf8",
     );
 
-    const outcome = await check(root, "reviews", undefined, "normal");
-    const summaryDump = outcome.results
-      .map((r) => `${r.ok ? "ok" : "FAIL"} [${r.stage}] ${r.summary}${r.detail ? `\n${r.detail}` : ""}`)
-      .join("\n");
-    expect(outcome.ok, summaryDump).toBe(true);
-
-    const replayRows = outcome.results.filter((r) => r.stage === "replay");
-    expect(replayRows.length, summaryDump).toBeGreaterThan(0);
-    expect(replayRows.every((r) => r.ok), summaryDump).toBe(true);
-
-    const testRows = outcome.results.filter((r) => r.stage === "tests");
-    expect(testRows.length, summaryDump).toBeGreaterThan(0);
-    expect(testRows.every((r) => r.ok), summaryDump).toBe(true);
+    const specCli = path.resolve(import.meta.dirname, "../../spec.ts");
+    const firstOut = execFileSync(process.execPath, [specCli, "check"], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, CARGO_TARGET_DIR: sharedCargoTargetDir },
+    });
+    expect(firstOut).toContain("generated Rust agrees with Quint");
+    expect(firstOut).toContain("Rust tests pass");
 
     const replayRs = fs.readFileSync(path.join(root, "gen", "tests", "replay.rs"), "utf8");
     expect(replayRs).toContain("step_inv_with_context");
@@ -1691,5 +1709,20 @@ pure def lawIdentity(a: int): bool = a + 0 == a
     expect(propsRs).toContain("prop_pricer_event_wire_roundtrip");
     expect(propsRs).toContain("prop_pricer_law_identity");
     expect(propsRs).toContain("test_pricer_malformed_wire_rejected");
+
+    const cacheDir = path.join(root, ".spec-cache");
+    const cacheFiles = fs.readdirSync(cacheDir);
+    const simReceipts = cacheFiles.filter((f) => f.startsWith("simulate-"));
+    expect(simReceipts.length, `cacheDir contents: ${JSON.stringify(cacheFiles)}`).toBeGreaterThan(0);
+    for (const f of cacheFiles) {
+      if (!f.startsWith("simulate-")) fs.rmSync(path.join(cacheDir, f), { recursive: true, force: true });
+    }
+
+    const cachedOut = execFileSync(process.execPath, [specCli, "check", "--only", "replay"], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, CARGO_TARGET_DIR: sharedCargoTargetDir },
+    });
+    expect(cachedOut).toContain("generated Rust agrees with Quint");
   }, 240_000);
 });

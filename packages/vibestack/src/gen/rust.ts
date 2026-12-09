@@ -7,6 +7,7 @@ import { sealing, type Sealing } from "./secrecy.ts";
 import { fail, type Json, type NumericKind, type Types } from "./types.ts";
 import type { Model } from "../gen.ts";
 import type { EmitContext, EmitResult, EmittedFile, EvaluatedKindInstance, ModuleIR } from "../targets/types.ts";
+import { discoverCargoWorkspaceMembers } from "../util.ts";
 
 const RUST_KEYWORDS = new Set([
   "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
@@ -4131,7 +4132,11 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
       ``,
     );
   }
-  lines.push(
+  lines.push(...EMULATE_CLIENT_LINES);
+  return lines.join("\n");
+}
+
+const EMULATE_CLIENT_LINES: readonly string[] = [
     `#[cfg(feature = "json")]`,
     `#[derive(Debug)]`,
     `pub enum EmulateError {`,
@@ -4166,7 +4171,23 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
     `}`,
     ``,
     `#[cfg(feature = "json")]`,
+    `fn has_http_forbidden_chars(value: &str) -> bool {`,
+    `    value.bytes().any(|b| b <= 0x20 || b == 0x7f)`,
+    `}`,
+    ``,
+    `#[cfg(feature = "json")]`,
+    `fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {`,
+    `    if needle.is_empty() || haystack.len() < needle.len() {`,
+    `        return None;`,
+    `    }`,
+    `    haystack.windows(needle.len()).position(|window| window == needle)`,
+    `}`,
+    ``,
+    `#[cfg(feature = "json")]`,
     `fn parse_http_base_url(base_url: &str) -> Result<(String, String, String), EmulateError> {`,
+    `    if has_http_forbidden_chars(base_url) || base_url.contains('?') || base_url.contains('#') {`,
+    `        return Err(EmulateError::InvalidUrl(String::from(base_url)));`,
+    `    }`,
     `    let rest = base_url`,
     `        .strip_prefix("http://")`,
     `        .ok_or_else(|| EmulateError::InvalidUrl(String::from(base_url)))?;`,
@@ -4174,7 +4195,7 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
     `        Some(idx) => (&rest[..idx], rest[idx..].trim_end_matches('/')),`,
     `        None => (rest, ""),`,
     `    };`,
-    `    if authority.is_empty() {`,
+    `    if authority.is_empty() || authority.contains('@') {`,
     `        return Err(EmulateError::InvalidUrl(String::from(base_url)));`,
     `    }`,
     `    let has_port = if let Some(after_bracket) = authority.strip_prefix('[') {`,
@@ -4191,28 +4212,33 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
     `}`,
     ``,
     `#[cfg(feature = "json")]`,
-    `fn decode_chunked_body(raw: &str) -> Result<String, EmulateError> {`,
-    `    let mut out = String::new();`,
+    `fn decode_chunked_body(raw: &[u8]) -> Result<alloc::vec::Vec<u8>, EmulateError> {`,
+    `    let mut out = alloc::vec::Vec::new();`,
     `    let mut cursor = raw;`,
     `    loop {`,
-    `        let Some(crlf) = cursor.find("\\r\\n") else {`,
+    `        let Some(crlf) = find_subslice(cursor, b"\\r\\n") else {`,
     `            return Err(EmulateError::Protocol(String::from("incomplete chunk header")));`,
     `        };`,
-    `        let size_token = cursor[..crlf].split(';').next().unwrap_or("").trim();`,
+    `        let header_line = core::str::from_utf8(&cursor[..crlf])`,
+    `            .map_err(|_| EmulateError::Protocol(String::from("invalid chunk header encoding")))?;`,
+    `        let size_token = header_line.split(';').next().unwrap_or("").trim();`,
     `        let size = usize::from_str_radix(size_token, 16)`,
     `            .map_err(|_| EmulateError::Protocol(String::from("invalid chunk size")))?;`,
     `        cursor = &cursor[crlf + 2..];`,
     `        if size == 0 {`,
     `            break;`,
     `        }`,
-    `        if cursor.len() < size {`,
+    `        let Some(end) = size.checked_add(2) else {`,
+    `            return Err(EmulateError::Protocol(String::from("chunk size overflow")));`,
+    `        };`,
+    `        if cursor.len() < end {`,
     `            return Err(EmulateError::Protocol(String::from("truncated chunk body")));`,
     `        }`,
-    `        out.push_str(&cursor[..size]);`,
-    `        cursor = &cursor[size..];`,
-    `        if let Some(next) = cursor.strip_prefix("\\r\\n") {`,
-    `            cursor = next;`,
+    `        if &cursor[size..end] != b"\\r\\n" {`,
+    `            return Err(EmulateError::Protocol(String::from("missing CRLF after chunk body")));`,
     `        }`,
+    `        out.extend_from_slice(&cursor[..size]);`,
+    `        cursor = &cursor[end..];`,
     `    }`,
     `    Ok(out)`,
     `}`,
@@ -4253,6 +4279,12 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
     `    ) -> Result<Option<serde_json::Value>, EmulateError> {`,
     `        use std::io::{Read, Write};`,
     `        let (addr, host, prefix) = parse_http_base_url(&self.base_url)?;`,
+    `        if self.namespace.bytes().any(|b| b < 0x20 || b == 0x7f) {`,
+    `            return Err(EmulateError::Protocol(String::from("invalid namespace header value")));`,
+    `        }`,
+    `        if has_http_forbidden_chars(endpoint) {`,
+    `            return Err(EmulateError::Protocol(String::from("invalid request path")));`,
+    `        }`,
     `        let payload = match body {`,
     `            Some(val) => Some(serde_json::to_string(val).map_err(EmulateError::Json)?),`,
     `            None => None,`,
@@ -4277,13 +4309,12 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
     `        stream.flush().map_err(EmulateError::Io)?;`,
     `        let mut raw_resp = alloc::vec::Vec::new();`,
     `        stream.read_to_end(&mut raw_resp).map_err(EmulateError::Io)?;`,
-    `        let resp_str = String::from_utf8(raw_resp)`,
-    `            .map_err(|_| EmulateError::Protocol(String::from("non-UTF-8 HTTP response")))?;`,
-    `        let Some(split_idx) = resp_str.find("\\r\\n\\r\\n") else {`,
+    `        let Some(split_idx) = find_subslice(&raw_resp, b"\\r\\n\\r\\n") else {`,
     `            return Err(EmulateError::Protocol(String::from("missing HTTP header terminator")));`,
     `        };`,
-    `        let head = &resp_str[..split_idx];`,
-    `        let raw_body = &resp_str[split_idx + 4..];`,
+    `        let head = core::str::from_utf8(&raw_resp[..split_idx])`,
+    `            .map_err(|_| EmulateError::Protocol(String::from("non-UTF-8 HTTP response headers")))?;`,
+    `        let raw_body = &raw_resp[split_idx + 4..];`,
     `        let status_line = head.lines().next().unwrap_or("");`,
     `        let status: u16 = status_line`,
     `            .split_whitespace()`,
@@ -4294,7 +4325,9 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
     `            .lines()`,
     `            .skip(1)`,
     `            .any(|line| line.to_ascii_lowercase().starts_with("transfer-encoding:") && line.to_ascii_lowercase().contains("chunked"));`,
-    `        let body_text = if is_chunked { decode_chunked_body(raw_body)? } else { String::from(raw_body) };`,
+    `        let decoded_body = if is_chunked { decode_chunked_body(raw_body)? } else { raw_body.to_vec() };`,
+    `        let body_text = String::from_utf8(decoded_body)`,
+    `            .map_err(|_| EmulateError::Protocol(String::from("non-UTF-8 HTTP response body")))?;`,
     `        if !(200..300).contains(&status) {`,
     `            return Err(EmulateError::HttpStatus { status, body: body_text });`,
     `        }`,
@@ -4318,9 +4351,7 @@ function emitEmulateRs(entries: readonly ManifestEmulateEntry[]): string {
     `    }`,
     `}`,
     ``,
-  );
-  return lines.join("\n");
-}
+];
 
 function emitReplayJsonlHelpersRs(
   modPath: string,
@@ -4640,45 +4671,34 @@ function parseWorkspaceArrayEntries(manifestPath: string, key: "members" | "excl
   return [...match[1]!.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!);
 }
 
+function matchesSingleSegmentPattern(pattern: string, target: string): boolean {
+  const norm = pattern.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
+  if (!norm || norm.includes("/")) return false;
+  if (!norm.includes("*")) return norm === target;
+  const re = new RegExp(`^${norm.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*")}$`);
+  return re.test(target);
+}
+
 export function parseWorkspaceMemberDirs(ownerDir: string, manifestPath: string): string[] {
-  const rawEntries = parseWorkspaceArrayEntries(manifestPath, "members");
-  const dirs: string[] = [];
-  for (const entryPattern of rawEntries) {
-    if (!entryPattern.includes("*")) {
-      const abs = path.resolve(ownerDir, entryPattern);
-      if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
-      continue;
-    }
-    const base = entryPattern.replace(/\/\*.*$/, "");
-    const baseDir = path.resolve(ownerDir, base);
-    if (!fs.existsSync(baseDir)) continue;
-    try {
-      for (const item of fs.readdirSync(baseDir, { withFileTypes: true })) {
-        if (!item.isDirectory()) continue;
-        const abs = path.join(baseDir, item.name);
-        if (fs.existsSync(path.join(abs, "Cargo.toml"))) dirs.push(abs);
-      }
-    } catch {
-      continue;
-    }
-  }
-  return [...new Set(dirs)].sort();
+  const rels = discoverCargoWorkspaceMembers(ownerDir, {
+    manifestPath,
+    includeGen: true,
+    requireCargoToml: true,
+  });
+  const rootAbs = path.resolve(ownerDir);
+  return rels.map((rel) => (rel === "." ? rootAbs : path.resolve(rootAbs, rel))).sort();
 }
 
 export function isGenInWorkspace(ownerDir: string, ownerManifest: string): boolean {
   if (!isWorkspaceManifest(ownerManifest)) return false;
   const genDir = path.resolve(ownerDir, "gen");
   const excludes = parseWorkspaceArrayEntries(ownerManifest, "exclude");
-  if (excludes.some((pat) => !pat.includes("*") && path.resolve(ownerDir, pat) === genDir)) {
+  if (excludes.some((pat) => matchesSingleSegmentPattern(pat, "gen"))) {
     return false;
   }
   const members = parseWorkspaceArrayEntries(ownerManifest, "members");
-  for (const entryPattern of members) {
-    if (!entryPattern.includes("*")) {
-      if (path.resolve(ownerDir, entryPattern) === genDir) return true;
-      continue;
-    }
-    if (entryPattern === "*" || entryPattern === "./*") return true;
+  if (members.some((pat) => matchesSingleSegmentPattern(pat, "gen"))) {
+    return true;
   }
   return parseWorkspaceMemberDirs(ownerDir, ownerManifest).some((d) => path.resolve(d) === genDir);
 }

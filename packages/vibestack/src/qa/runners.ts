@@ -1108,57 +1108,82 @@ export function parseCargoTestOutput(stdout: string, stderr = ""): QaAssertionRe
   return assertions;
 }
 
-const RUST_TEST_ATTR_RE = /^#\[(?:\s*[A-Za-z0-9_]+::)*(?:test|rstest|proptest)\b[^\]]*\]\s*/;
+const RUST_TEST_ATTR_RE = /^#\[(?:\s*[A-Za-z0-9_]+::)*(?:test|rstest|proptest)\b/;
 const RUST_PROPTEST_OPEN_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*::)*proptest!\s*\{\s*/;
 const RUST_FN_DECL_RE = /^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/;
 
+function advanceRustAttrBrackets(text: string, initialDepth: number): { depth: number; rest: string } {
+  let depth = initialDepth;
+  let inStr = false;
+  let escaped = false;
+  for (let idx = 0; idx < text.length; idx += 1) {
+    const ch = text[idx]!;
+    if (inStr) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === "\"") inStr = false;
+      continue;
+    }
+    if (ch === "\"") {
+      inStr = true;
+      continue;
+    }
+    if (ch === "[") depth += 1;
+    else if (ch === "]") {
+      depth -= 1;
+      if (depth <= 0) return { depth: 0, rest: text.slice(idx + 1).trim() };
+    }
+  }
+  return { depth, rest: "" };
+}
+
 function resolveRustSurgicalFunctions(absFile: string, stories: readonly QaStory[], specDir: string): string[] | undefined {
   const singleTestProptestLines = new Set<number>();
-  const innerAttrLines = new Set<number>();
+  const attrContinuationLines = new Set<number>();
   return extractCitedTestNames(absFile, stories, specDir, {
     allTests: (lines) => {
       const map = new Map<number, string>();
       const proptestBlocks: { startLine: number; endLine: number }[] = [];
       let sawTestAttr = false;
       let innerAttrDepth = 0;
+      let outerAttrDepth = 0;
       for (let i = 0; i < lines.length; i++) {
         const ln = i + 1;
         let rest = lines[i]!.trim();
-        if (innerAttrDepth > 0) {
-          innerAttrLines.add(ln);
-          for (const ch of rest) {
-            if (ch === "[") innerAttrDepth += 1;
-            else if (ch === "]") innerAttrDepth -= 1;
-          }
-          if (innerAttrDepth < 0) innerAttrDepth = 0;
-          continue;
+        if (innerAttrDepth > 0 || outerAttrDepth > 0) {
+          attrContinuationLines.add(ln);
+          const activeDepth = innerAttrDepth > 0 ? innerAttrDepth : outerAttrDepth;
+          const res = advanceRustAttrBrackets(rest, activeDepth);
+          if (innerAttrDepth > 0) innerAttrDepth = res.depth;
+          else outerAttrDepth = res.depth;
+          if (res.depth > 0) continue;
+          rest = res.rest;
+          if (!rest) continue;
         }
         if (RUST_PROPTEST_OPEN_RE.test(rest)) {
           proptestBlocks.push({ startLine: ln, endLine: findCodeBraceBlockEnd(lines, i, ".rs") });
           rest = rest.replace(RUST_PROPTEST_OPEN_RE, "").trim();
           if (!rest) continue;
         }
-        if (rest.startsWith("#![")) {
-          innerAttrLines.add(ln);
-          let depth = 0;
-          for (const ch of rest.slice(2)) {
-            if (ch === "[") depth += 1;
-            else if (ch === "]") depth -= 1;
-          }
-          innerAttrDepth = Math.max(0, depth);
-          continue;
-        }
-        while (rest.startsWith("#[")) {
-          if (RUST_TEST_ATTR_RE.test(rest)) {
-            sawTestAttr = true;
-            rest = rest.replace(RUST_TEST_ATTR_RE, "").trim();
-          } else {
-            const closeBracket = rest.indexOf("]");
-            if (closeBracket < 0) {
+        while (rest.startsWith("#![") || rest.startsWith("#[")) {
+          if (rest.startsWith("#![")) {
+            attrContinuationLines.add(ln);
+            const res = advanceRustAttrBrackets(rest.slice(3), 1);
+            if (res.depth > 0) {
+              innerAttrDepth = res.depth;
               rest = "";
               break;
             }
-            rest = rest.slice(closeBracket + 1).trim();
+            rest = res.rest;
+          } else {
+            if (RUST_TEST_ATTR_RE.test(rest)) sawTestAttr = true;
+            const res = advanceRustAttrBrackets(rest.slice(2), 1);
+            if (res.depth > 0) {
+              outerAttrDepth = res.depth;
+              rest = "";
+              break;
+            }
+            rest = res.rest;
           }
         }
         if (!rest) continue;
@@ -1188,7 +1213,7 @@ function resolveRustSurgicalFunctions(absFile: string, stories: readonly QaStory
       || t.startsWith("*")
       || t.startsWith("#[")
       || t.startsWith("#![")
-      || innerAttrLines.has(lineNum)
+      || attrContinuationLines.has(lineNum)
       || singleTestProptestLines.has(lineNum),
     validateName: (n) => SAFE_IDENT_RE.test(n),
   });

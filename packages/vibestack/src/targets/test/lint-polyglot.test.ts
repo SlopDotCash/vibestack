@@ -7,7 +7,8 @@ import { conformance, shelled } from "../../conform.ts";
 import { checkPolyglotToolchainExtras, checkTargetToolchains } from "../../doctor.ts";
 import { auditExternalServices } from "../../emulate/registry.ts";
 import { machineRules, vibestackConfig } from "../../eslint.ts";
-import { lintPolyglotOwner } from "../../lint-polyglot.ts";
+import { parseWorkspaceMemberDirs } from "../../gen/rust.ts";
+import { auditCargoTomlLints, lintPolyglotOwner } from "../../lint-polyglot.ts";
 import { readSpecs } from "../../parse.ts";
 import { buildReplaySteps } from "../../pipeline.ts";
 import { computeStoryFingerprint, createQaFingerprintMemo, extractDirectImports } from "../../qa/cache.ts";
@@ -17,6 +18,8 @@ import { discoverStories, isRunnableTestPath } from "../../qa/stories.ts";
 import { checkPolyglotTestFiles } from "../../testing/check.ts";
 import { generateTests } from "../../testing/generate.ts";
 import { describeStoreProperties, type PlainStoreModule } from "../../testing/plain-properties.ts";
+import { discoverCargoWorkspaceMembers } from "../../util.ts";
+import { resolveKaniTargetInvocations } from "../rust.ts";
 import { fixtureCitation } from "./_helpers.ts";
 
 const tempDirs: string[] = [];
@@ -1228,5 +1231,53 @@ describe("Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks", () =
     expect(stackWarn?.status).toBe("warn");
     expect(stackWarn?.detail).toContain("fastapi");
     expect(stackWarn?.detail).toContain("flask");
+  });
+
+  it("blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting", () => {
+    const outer = makeProject("vs-ws-outer-", {
+      "escaped/Cargo.toml": '[package]\nname = "escaped"\nversion = "0.1.0"\n[lints.rust]\nunsafe_code = "allow"\n',
+      "escaped/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
+    });
+    const ws = path.join(outer, "ws");
+    for (const [rel, content] of Object.entries({
+      "Cargo.toml": [
+        "[workspace]",
+        'members = ["*", "crates/app-*", "../*", "crates/../../escaped", "/tmp/evil"]',
+        'exclude = ["crates/app-excluded-*", "skipped-*"]',
+        'resolver = "2"',
+      ].join("\n"),
+      "gen/Cargo.toml": '[package]\nname = "ws_gen"\nversion = "0.1.0"\n',
+      "gen/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
+      "top-crate/Cargo.toml": '[package]\nname = "top_crate"\nversion = "0.1.0"\n[lints.clippy]\nunwrap_used = "warn"\n',
+      "top-crate/src/lib.rs": "pub fn ok() {}\n",
+      "skipped-dir/Cargo.toml": '[package]\nname = "skipped_dir"\nversion = "0.1.0"\n[lints.rust]\nunsafe_code = "allow"\n',
+      "skipped-dir/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
+      "crates/app-one/Cargo.toml": '[package]\nname = "app_one"\nversion = "0.1.0"\n',
+      "crates/app-one/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
+      "crates/app-excluded-two/Cargo.toml": '[package]\nname = "app_excluded_two"\nversion = "0.1.0"\n[lints.rust]\nunsafe_code = "allow"\n',
+      "crates/app-excluded-two/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
+    })) {
+      const dest = path.join(ws, rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, content);
+    }
+
+    const discovered = discoverCargoWorkspaceMembers(ws);
+    expect(discovered).toEqual(["crates/app-one", "top-crate"]);
+
+    const memberDirs = parseWorkspaceMemberDirs(ws, path.join(ws, "Cargo.toml"));
+    expect(memberDirs.map((d) => path.relative(ws, d).replaceAll("\\", "/"))).toEqual([
+      "crates/app-one",
+      "gen",
+      "top-crate",
+    ]);
+
+    const lintIssues = auditCargoTomlLints(ws);
+    expect(lintIssues.map((i) => i.file)).toEqual(["top-crate/Cargo.toml"]);
+
+    const kaniTargets = resolveKaniTargetInvocations(ws);
+    expect(kaniTargets).toHaveLength(1);
+    expect(kaniTargets[0]?.label).toBe("app_one, ws_gen");
+    expect(kaniTargets[0]?.args).toEqual(["kani", "-p", "app_one", "-p", "ws_gen"]);
   });
 });

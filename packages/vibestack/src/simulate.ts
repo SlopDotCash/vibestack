@@ -458,12 +458,60 @@ export interface Simulation {
   opaqueTraces?: OpaqueReplayTrace[];
 }
 
-const opaqueTraceKey = (value: unknown) => JSON.stringify(value, (_k, v) => {
-  if (typeof v === "bigint") return `${v.toString()}n`;
-  if (v instanceof Map) return { $map: [...v.entries()] };
-  if (v instanceof Set) return { $set: [...v.values()] };
-  return v;
-});
+const BIGINT_TAG = "$vsBigInt";
+const MAP_TAG = "$vsMap";
+const SET_TAG = "$vsSet";
+const OBJ_TAG = "$vsObj";
+
+function encodeCachedValue(value: unknown): unknown {
+  if (typeof value === "bigint") return { [BIGINT_TAG]: value.toString() };
+  if (Array.isArray(value)) return value.map(encodeCachedValue);
+  if (value instanceof Map) {
+    return { [MAP_TAG]: [...value.entries()].map(([k, v]) => [encodeCachedValue(k), encodeCachedValue(v)]) };
+  }
+  if (value instanceof Set) {
+    return { [SET_TAG]: [...value.values()].map(encodeCachedValue) };
+  }
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value);
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of entries) out[k] = encodeCachedValue(v);
+    if (entries.length === 1 && (entries[0]![0] === BIGINT_TAG || entries[0]![0] === MAP_TAG || entries[0]![0] === SET_TAG || entries[0]![0] === OBJ_TAG)) {
+      return { [OBJ_TAG]: out };
+    }
+    return out;
+  }
+  return value;
+}
+
+function decodeCachedValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(decodeCachedValue);
+  if (value !== null && typeof value === "object") {
+    const rec = value as Record<string, unknown>;
+    const keys = Object.keys(rec);
+    if (keys.length === 1) {
+      const only = keys[0]!;
+      if (only === BIGINT_TAG && typeof rec[only] === "string") return BigInt(rec[only]);
+      if (only === MAP_TAG && Array.isArray(rec[only])) {
+        return new Map((rec[only] as [unknown, unknown][]).map(([k, v]) => [decodeCachedValue(k), decodeCachedValue(v)]));
+      }
+      if (only === SET_TAG && Array.isArray(rec[only])) {
+        return new Set((rec[only] as unknown[]).map(decodeCachedValue));
+      }
+      if (only === OBJ_TAG && rec[only] !== null && typeof rec[only] === "object") {
+        const inner: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(rec[only] as Record<string, unknown>)) inner[k] = decodeCachedValue(v);
+        return inner;
+      }
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(rec)) out[k] = decodeCachedValue(v);
+    return out;
+  }
+  return value;
+}
+
+const opaqueTraceKey = (value: unknown) => JSON.stringify(encodeCachedValue(value));
 
 function selectOpaqueReplayTraces(traces: readonly Step[][], maxTraces = 100): OpaqueReplayTrace[] {
   const candidates = traces
@@ -596,7 +644,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     spec: spec.file,
     rules: spec.rules.map((r) => `${r.key}\0${r.defs.join(" ")}`).join("\n"),
     profile: String([SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
-    ...(model.opaques.length ? { opaqueReplay: "v1" } : {}),
+    ...(model.opaques.length ? { opaqueReplay: "v2" } : {}),
   };
   return remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (memory) => {
     const domain = typeof domainOrLoad === "function" ? await domainOrLoad() : domainOrLoad;
@@ -799,7 +847,11 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
       const mismatch = (e as Error).message.startsWith("TypeScript and Quint disagree");
       say(false, mismatch ? "replay" : "always", mismatch ? "this is a bug in the generator (vibestack/gen.ts, vibestack/gen/), not in the spec" : COULD_NOT_RUN, indent((e as Error).message));
     }
-    return { said, tested, ...(opaqueTraces ? { opaqueTraces } : {}) };
+    return {
+      said,
+      ...(tested ? { tested: encodeCachedValue(tested) as Simulated } : {}),
+      ...(opaqueTraces ? { opaqueTraces: encodeCachedValue(opaqueTraces) as OpaqueReplayTrace[] } : {}),
+    };
   }, ({ said }) => reusable && !said.some((r) => r.summary === COULD_NOT_RUN), inTurn).then(async ({ said, tested, opaqueTraces }) => {
     let replayReady = true;
     if (said.some((row) => row.detail.includes(replayCommand))) {
@@ -820,8 +872,8 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     const detail = (text: string) => replayReady ? text : text.split("\n").map((line) => line.includes(replayCommand) ? "      Could not restore the Quint inputs for replay." : line).join("\n");
     return {
       said: said.map((r) => ({ ...r, summary: placed(r.summary), detail: placed(detail(r.detail)) })),
-      tested,
-      ...(opaqueTraces ? { opaqueTraces } : {}),
+      ...(tested ? { tested: decodeCachedValue(tested) as Simulated } : {}),
+      ...(opaqueTraces ? { opaqueTraces: decodeCachedValue(opaqueTraces) as OpaqueReplayTrace[] } : {}),
     };
   });
 }
