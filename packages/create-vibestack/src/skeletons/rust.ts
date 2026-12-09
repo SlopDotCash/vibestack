@@ -136,10 +136,14 @@ export function buildRustCounterDriverRs(packageName: string, genCrateName: stri
   return `#![forbid(unsafe_code)]
 // spec/counter/index.md, "Story: Count up"
 
-use ${packageName}::CounterService;
+use core::convert::Infallible;
 use std::collections::BTreeMap;
 use std::io;
-use ${genCrateName}::_conformance::{ConformanceDriver, StepResult, run_jsonl_v2};
+use ${packageName}::CounterService;
+use ${genCrateName}::counter_conformance::{
+    Driver, Event, Out, Sender, State, TypedStepResult, run_typed_jsonl_v2,
+};
+use ${genCrateName}::counter_machine::MachineError;
 
 struct CounterDriver {
     entities: BTreeMap<String, CounterService>,
@@ -155,57 +159,70 @@ impl CounterDriver {
     fn entity(&mut self, key: &str) -> &CounterService {
         self.entities.entry(key.to_string()).or_default()
     }
-
-    fn state_json(&mut self, key: &str) -> serde_json::Value {
-        self.entity(key)
-            .state()
-            .ok()
-            .and_then(|s| serde_json::to_value(s).ok())
-            .unwrap_or(serde_json::Value::Null)
-    }
 }
 
-impl ConformanceDriver for CounterDriver {
-    fn init(&mut self, keys: Option<&[String]>) -> serde_json::Value {
+impl Driver for CounterDriver {
+    type Error = MachineError<Infallible>;
+
+    fn reset(&mut self) -> Result<State, Self::Error> {
+        self.reset_keys(None)
+    }
+
+    fn reset_keys(&mut self, keys: Option<&[String]>) -> Result<State, Self::Error> {
         self.entities.clear();
+        if let Some(ks) = keys {
+            for k in ks {
+                self.entities.entry(k.clone()).or_default();
+            }
+        }
         let first = keys
             .and_then(|ks| ks.first())
-            .map(String::as_str)
-            .unwrap_or("default");
-        self.state_json(first)
+            .map_or("default", String::as_str);
+        self.entity(first).state()
     }
 
     fn step(
         &mut self,
+        event: Event,
+        by: Option<Sender>,
+    ) -> Result<TypedStepResult<State, Out>, Self::Error> {
+        self.step_for("default", event, by)
+    }
+
+    fn step_for(
+        &mut self,
         key: &str,
-        event: serde_json::Value,
-        _by: Option<serde_json::Value>,
-    ) -> StepResult {
-        match self.entity(key).receive(&event) {
-            Ok(next) => StepResult::applied(
-                serde_json::to_value(next).unwrap_or(serde_json::Value::Null),
-            ),
-            Err(_) => StepResult::refused(self.state_json(key), "rejected", "event refused"),
+        event: Event,
+        _by: Option<Sender>,
+    ) -> Result<TypedStepResult<State, Out>, Self::Error> {
+        let result = match event {
+            Event::Increment { amount } => self.entity(key).increment(amount),
+            Event::Reset => self.entity(key).reset(),
+        };
+        match result {
+            Ok(next) => Ok(TypedStepResult::applied(next)),
+            Err(_) => Ok(TypedStepResult::refused(
+                self.entity(key).state()?,
+                "rejected",
+                "event refused",
+            )),
         }
     }
 
-    fn raw(
-        &mut self,
-        key: &str,
-        raw: serde_json::Value,
-        by: Option<serde_json::Value>,
-    ) -> StepResult {
-        self.step(key, raw, by)
+    fn state(&self) -> Result<State, Self::Error> {
+        self.state_for("default")
     }
 
-    fn observe(&mut self, key: &str) -> Option<serde_json::Value> {
-        Some(self.state_json(key))
+    fn state_for(&self, key: &str) -> Result<State, Self::Error> {
+        match self.entities.get(key) {
+            Some(service) => service.state(),
+            None => CounterService::new().state(),
+        }
     }
 }
 
 fn main() -> io::Result<()> {
-    let mut driver = CounterDriver::new();
-    run_jsonl_v2(&mut driver)
+    run_typed_jsonl_v2(CounterDriver::new())
 }
 `;
 }

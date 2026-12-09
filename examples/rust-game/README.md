@@ -24,12 +24,12 @@ cargo run -p vaultbound -- serve --port 5173
 |---|---|
 | `spec/index.md`, `spec/grid.md`, `spec/game.md` | Stories, rules, 7×7 grid predicates, Quint state machine, `Role`, `SecretLeaderboardToken`, and `std/kinds/endpoint.md` routes |
 | `spec/game.proof.dfy` | Direct Dafny proof verifying all 65 inductive obligations |
-| `gen/` | Generated `#![no_std]` Rust core (`game`, `grid`, `game_machine`, `game_kinds`, `_conformance`, `_emulate`, `tests/replay.rs`, `tests/properties.rs`) |
+| `gen/` | Generated `#![no_std]` Rust core (`game`, `grid`, `game_machine`, `game_conformance`, `game_strategies`, `game_kinds`, `_conformance`, `_emulate`, `tests/replay.rs`, `tests/properties.rs`) |
 | `crates/vaultbound/src/auth.rs` | Sole sender authentication site (`machine/senders`) |
 | `crates/vaultbound/src/egress.rs` | Sole secret declassification site (`machine/egress`) posting to the emulated leaderboard |
 | `crates/vaultbound/src/engine.rs` | Thin async shell over `AsyncMachine` executing `CombatLog` and `SubmitScore` effects |
 | `crates/vaultbound/src/server.rs` | Axum 0.8 router bound from `game_kinds::EndpointRouter`, WebSocket `/ws`, and embedded `assets/index.html` |
 | `crates/vaultbound/src/tui.rs` | Ratatui 0.30 terminal UI with pure `render_frame` tested via `TestBackend` |
-| `crates/vaultbound/src/bin/driver.rs` | JSONL v2 conformance driver wrapping `VaultboundEngine` via `run_jsonl_v2_async` |
+| `crates/vaultbound/src/bin/driver.rs` | Typed JSONL v2 conformance driver wrapping `VaultboundEngine` via `game_conformance::run_typed_jsonl_v2` |
 | `emulators/manifest.json` | Registers the stateful loopback leaderboard emulator (`leaderboard_emulate.rs`) |
 | `test/bombadil.ts` | Bombadil headless Chromium temporal invariants for the web HUD |
