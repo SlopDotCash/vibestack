@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1558,7 +1558,7 @@ fn emulate_client_roundtrips_control_endpoints() -> Result<(), String> {
           faces: { proptest: true },
         },
         stages: {
-          proof: "skip",
+          audit: "skip",
           verify: "none",
           explore: "skip",
         },
@@ -1695,11 +1695,18 @@ pure def lawIdentity(a: int): bool = a + 0 == a
     );
 
     const specCli = path.resolve(import.meta.dirname, "../../spec.ts");
-    const firstOut = execFileSync(process.execPath, [specCli, "check"], {
-      cwd: root,
-      encoding: "utf8",
-      env: { ...process.env, CARGO_TARGET_DIR: sharedCargoTargetDir },
-    });
+    const runSpecCli = (args: string[]): string => {
+      const res = spawnSync(process.execPath, [specCli, ...args], {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, CARGO_TARGET_DIR: sharedCargoTargetDir },
+      });
+      const combined = `${res.stdout ?? ""}${res.stderr ?? ""}`;
+      expect(res.status, `vibestack ${args.join(" ")} failed:\n${combined}`).toBe(0);
+      return combined;
+    };
+
+    const firstOut = runSpecCli(["check", "--only", "model,always,sometimes,replay,types,tests"]);
     expect(firstOut).toContain("generated Rust agrees with Quint");
     expect(firstOut).toContain("Rust tests pass");
 
@@ -1718,11 +1725,7 @@ pure def lawIdentity(a: int): bool = a + 0 == a
       if (!f.startsWith("simulate-")) fs.rmSync(path.join(cacheDir, f), { recursive: true, force: true });
     }
 
-    const cachedOut = execFileSync(process.execPath, [specCli, "check", "--only", "replay"], {
-      cwd: root,
-      encoding: "utf8",
-      env: { ...process.env, CARGO_TARGET_DIR: sharedCargoTargetDir },
-    });
+    const cachedOut = runSpecCli(["check", "--only", "replay"]);
     expect(cachedOut).toContain("generated Rust agrees with Quint");
   }, 240_000);
 });

@@ -473,7 +473,7 @@ function encodeCachedValue(value: unknown): unknown {
     return { [SET_TAG]: [...value.values()].map(encodeCachedValue) };
   }
   if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value);
+    const entries = Object.entries(value).filter(([, v]) => v !== undefined);
     const out: Record<string, unknown> = {};
     for (const [k, v] of entries) out[k] = encodeCachedValue(v);
     if (entries.length === 1 && (entries[0]![0] === BIGINT_TAG || entries[0]![0] === MAP_TAG || entries[0]![0] === SET_TAG || entries[0]![0] === OBJ_TAG)) {

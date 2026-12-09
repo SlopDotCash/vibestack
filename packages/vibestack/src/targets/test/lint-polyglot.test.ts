@@ -603,7 +603,7 @@ describe("lintPolyglotOwner (Rust & Solana lexer linter)", () => {
       events: [],
       journeys: [],
       traces: [[{ type: "charge", amount: 10 }]],
-    } as Parameters<typeof buildReplaySteps>[1];
+    } as unknown as Parameters<typeof buildReplaySteps>[1];
     const tableA = { fee: { rows: [[[10], 2]] as [unknown[], unknown][], otherwise: 1 } };
     const tableB = { fee: { rows: [[[10], 5]] as [unknown[], unknown][], otherwise: 0 } };
 
