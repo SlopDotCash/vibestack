@@ -3740,6 +3740,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { ...credentials, ...boxCopy }), trusted, "the machine that holds the write token publishes with it");
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl }), {}, "credentials without a token supply none");
     const root = scratch({});
+    const fixtureEnv = { ...process.env, HOME: root, XDG_CACHE_HOME: path.join(root, "cache") };
     const names = ["first", "moved", "changed", "assemblies"];
     for (const name of names) {
       const directory = path.join(root, name);
@@ -3754,7 +3755,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const said = path.join(root, "cache/vibestack/toolchain.json");
     const keyed = async (name: string, reinstall?: string) => {
       const result = await exec(process.execPath, ["--input-type=module", "--eval", script], root,
-        { ...process.env, XDG_CACHE_HOME: path.join(root, "cache"), PATH: `${path.join(root, name)}${path.delimiter}${process.env.PATH ?? ""}`, ...reinstall ? { REINSTALL: reinstall } : {} });
+        { ...fixtureEnv, PATH: `${path.join(root, name)}${path.delimiter}${process.env.PATH ?? ""}`, ...reinstall ? { REINSTALL: reinstall } : {} });
       assert.equal(result.status, 0, result.stderr);
       return JSON.parse(result.stdout);
     };
@@ -3767,7 +3768,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
       'const task = await toolchainFingerprint();',
       'const proof = await entry(".", "prove", "same obligation", { key: "same obligation" }).then(() => "accepted", (error) => error.message);',
       'console.log(JSON.stringify({ task, proof }));',
-    ].join("\n")], root, { ...process.env, PATH: path.join(root, "without-verifiers") });
+    ].join("\n")], root, { ...fixtureEnv, PATH: path.join(root, "without-verifiers") });
     assert.equal(unavailable.status, 0, unavailable.stderr);
     const omitted = JSON.parse(unavailable.stdout);
     assert.equal(omitted.task.dafny, null);
@@ -3832,7 +3833,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
       'const fallback = await choose(); install("4.12.0"); const preferred = await choose(); install("4.12.2"); const replaced = await choose(); fs.unlinkSync(bundled);',
       'const removed = await choose(); fs.renameSync("audit/z3", "audit/z3.away"); const onPath = await choose(); fs.renameSync("audit/z3.away", "audit/z3");',
       'console.log(JSON.stringify({ within, after, changedDuring, restored, warm, published, kept: [rewritten, keptAfter], selected: [fallback, preferred, replaced, removed, onPath] }));',
-    ].join("\n")], root, { ...process.env, XDG_CACHE_HOME: path.join(root, "cache"), PATH: [decoy, audit, process.env.PATH ?? ""].join(path.delimiter) });
+    ].join("\n")], root, { ...fixtureEnv, PATH: [decoy, audit, process.env.PATH ?? ""].join(path.delimiter) });
     assert.equal(checked.status, 0, checked.stderr);
     const steadily = JSON.parse(checked.stdout);
     assert.equal(steadily.within[1], steadily.within[0], "a check reads Dafny's installation once");
