@@ -1752,6 +1752,7 @@ function eachCheckD() {
     `], left.root);
     assert.equal(publication.status, 0, publication.stderr);
     const hardlinked = install("first");
+    fs.symlinkSync("cli.cjs", path.join(hardlinked.root, "node_modules/@informalsystems/quint/linked-cli.cjs"));
     const managerFile = path.join(hardlinked.root, "node_modules/@informalsystems/quint/dist/src/rust/binaryManager.js");
     fs.mkdirSync(path.dirname(managerFile), { recursive: true });
     fs.writeFileSync(managerFile, 'export const QUINT_EVALUATOR_VERSION = "0.1.0";\n');
@@ -1808,6 +1809,9 @@ function eachCheckD() {
           assert.ok(executable.id);
           assert.notEqual(executable.id, original.id, "a changed source mode selects a new installation");
           assert.equal(fs.statSync(executable.isolated.entry).mode & 0o700, 0o700);
+          const linked = path.join(path.dirname(executable.isolated.entry), "linked-cli.cjs");
+          assert.equal(fs.realpathSync(linked), fs.realpathSync(executable.isolated.entry));
+          assert.equal(fs.statSync(linked).mode & 0o700, 0o700);
           fs.chmodSync(source, Number(previous.mode & 0o777n));
           assert.equal(installedProgram(".", "quint").id, original.id);
           const eval2 = installedEvaluator(".");

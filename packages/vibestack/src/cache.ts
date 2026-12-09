@@ -772,7 +772,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
               const target = path.join(staged, "packages", String(index));
               const finalRoot = path.join(view, "packages", String(index));
               const entries: string[] = [];
-              const pendingFileSymlinks: [string, string][] = [];
+              const pendingFileSymlinks: { dstFile: string; finalFile: string; rel: string; linkTarget: string }[] = [];
               let sawDirSymlink = false;
               const copyWalk = (srcDir: string, dstDir: string, finalDir: string, ancestors: Set<string>) => {
                 fs.mkdirSync(dstDir, { recursive: true });
@@ -793,16 +793,14 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
                     const resolved = fs.realpathSync(srcFile);
                     const resolvedRel = path.relative(dir, resolved);
                     if (path.isAbsolute(linkTarget) || path.isAbsolute(resolvedRel) || resolvedRel.split(path.sep).includes("..")) throw new Error("a package link escapes its isolated installation");
-                    const symStat = fs.statSync(srcFile, { bigint: true });
+                    const symStat = fs.statSync(srcFile);
                     if (!symStat.isDirectory() && isSkippedToolFile(pkgName, item.name)) continue;
                     fs.symlinkSync(linkTarget, dstFile);
                     stagedLinks.set(finalFile, fileStamp(dstFile, false));
                     if (symStat.isDirectory()) {
                       sawDirSymlink = true;
                     } else {
-                      const bytes = fs.readFileSync(srcFile);
-                      entries.push(packageFileEntry(rel, linkTarget, formatStamp(symStat), createHash("sha256").update(bytes).digest("hex")));
-                      pendingFileSymlinks.push([finalFile, dstFile]);
+                      pendingFileSymlinks.push({ dstFile, finalFile, rel, linkTarget });
                     }
                     continue;
                   }
@@ -822,7 +820,11 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
                 }
               };
               copyWalk(dir, target, finalRoot, new Set());
-              for (const [finalFile, dstFile] of pendingFileSymlinks) stagedFiles.set(finalFile, fileStamp(dstFile));
+              for (const { dstFile, finalFile, rel, linkTarget } of pendingFileSymlinks) {
+                const copied = fileStamp(dstFile);
+                entries.push(packageFileEntry(rel, linkTarget, copied, hashFileBytes(dstFile)));
+                stagedFiles.set(finalFile, copied);
+              }
               if (!sawDirSymlink && sha(...entries.sort()) !== expected[index]) throw new Error("an isolated package differs from its source");
               if (sawDirSymlink) anyDirSymlink = true;
               const modules = path.join(target, "node_modules");
