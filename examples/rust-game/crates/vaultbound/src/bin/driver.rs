@@ -2,120 +2,126 @@
 
 use std::collections::BTreeMap;
 
-use examples_rust_game_gen::_conformance::{
-    AsyncConformanceDriver, StepResult, run_jsonl_v2_async,
+use examples_rust_game_gen::game_conformance::{
+    Driver, Event, Out, Sender, State, TypedStepResult, run_typed_jsonl_v2,
 };
-use vaultbound::auth::authenticate_wire_role;
+use tokio::runtime::Runtime;
+use vaultbound::auth::mint_sender;
 use vaultbound::engine::VaultboundEngine;
+use vaultbound::error::AppError;
 use vaultbound::leaderboard_emulate::{RunningLeaderboardEmulator, spawn_loopback};
 
 struct VaultboundDriver {
+    runtime: Runtime,
     engines: BTreeMap<String, VaultboundEngine>,
     leaderboard_url: String,
-    _emulator: Option<RunningLeaderboardEmulator>,
+    emulator: Option<RunningLeaderboardEmulator>,
 }
 
 impl VaultboundDriver {
-    async fn start() -> std::io::Result<Self> {
-        let emu = spawn_loopback()
-            .await
+    fn start() -> std::io::Result<Self> {
+        let runtime = Runtime::new()?;
+        let emu = runtime
+            .block_on(spawn_loopback())
             .map_err(|err| std::io::Error::other(err.to_string()))?;
         let leaderboard_url = emu.base_url.clone();
         Ok(Self {
+            runtime,
             engines: BTreeMap::new(),
             leaderboard_url,
-            _emulator: Some(emu),
+            emulator: Some(emu),
         })
     }
 
-    fn engine_for(&mut self, key: &str) -> &VaultboundEngine {
-        let url = self.leaderboard_url.clone();
-        let ns = Some(format!("driver-{key}"));
-        self.engines
-            .entry(String::from(key))
-            .or_insert_with(|| VaultboundEngine::with_leaderboard_url(url, ns))
-    }
-
-    async fn current_state_json(&mut self, key: &str) -> serde_json::Value {
-        match self.engine_for(key).state().await {
-            Ok(state) => serde_json::to_value(&state).unwrap_or(serde_json::Value::Null),
-            Err(_) => serde_json::Value::Null,
-        }
+    fn new_engine(&self, key: &str) -> VaultboundEngine {
+        VaultboundEngine::with_leaderboard_url(
+            self.leaderboard_url.clone(),
+            Some(format!("driver-{key}")),
+        )
     }
 }
 
-impl AsyncConformanceDriver for VaultboundDriver {
-    async fn init(&mut self, keys: Option<&[String]>) -> serde_json::Value {
+impl Driver for VaultboundDriver {
+    type Error = AppError;
+
+    fn reset(&mut self) -> Result<State, Self::Error> {
+        self.reset_keys(None)
+    }
+
+    fn reset_keys(&mut self, keys: Option<&[String]>) -> Result<State, Self::Error> {
         self.engines.clear();
+        if let Some(ks) = keys {
+            for k in ks {
+                let engine = self.new_engine(k);
+                self.engines.insert(k.clone(), engine);
+            }
+        }
         let first_key = keys
             .and_then(|ks| ks.first())
             .map_or("default", String::as_str);
-        self.current_state_json(first_key).await
+        self.state_for(first_key)
     }
 
-    async fn step(
+    fn step(
+        &mut self,
+        event: Event,
+        by: Option<Sender>,
+    ) -> Result<TypedStepResult<State, Out>, Self::Error> {
+        self.step_for("default", event, by)
+    }
+
+    fn step_for(
         &mut self,
         key: &str,
-        event: serde_json::Value,
-        by: Option<serde_json::Value>,
-    ) -> StepResult {
-        let sender = match authenticate_wire_role(by.as_ref()) {
-            Ok(s) => s,
-            Err(err) => {
-                let state = self.current_state_json(key).await;
-                return StepResult::refused(state, "not_a_sender", err.to_string());
-            }
+        event: Event,
+        by: Option<Sender>,
+    ) -> Result<TypedStepResult<State, Out>, Self::Error> {
+        let Some(role) = by else {
+            let state = self.state_for(key)?;
+            return Ok(TypedStepResult::refused(
+                state,
+                "not_a_sender",
+                "missing sender role",
+            ));
         };
-        match self.engine_for(key).dispatch_raw(&event, &sender).await {
-            Ok(out) => {
-                let state = serde_json::to_value(&out.state).unwrap_or(serde_json::Value::Null);
-                StepResult::applied(state)
-            }
+        let sender = mint_sender(role);
+        let url = self.leaderboard_url.clone();
+        let ns = Some(format!("driver-{key}"));
+        let engine = self
+            .engines
+            .entry(String::from(key))
+            .or_insert_with(|| VaultboundEngine::with_leaderboard_url(url, ns));
+        match self
+            .runtime
+            .block_on(engine.dispatch_event(&event, &sender))
+        {
+            Ok(step_out) => Ok(TypedStepResult::applied(step_out.state).with_out(step_out.out)),
             Err(err) => {
-                let state = self.current_state_json(key).await;
-                StepResult::refused(state, "rejected", err.to_string())
+                let state = self.runtime.block_on(engine.state())?;
+                Ok(TypedStepResult::refused(state, "rejected", err.to_string()))
             }
         }
     }
 
-    async fn raw(
-        &mut self,
-        key: &str,
-        raw: serde_json::Value,
-        by: Option<serde_json::Value>,
-    ) -> StepResult {
-        let sender = match authenticate_wire_role(by.as_ref()) {
-            Ok(s) => s,
-            Err(err) => {
-                let state = self.current_state_json(key).await;
-                return StepResult::refused(state, "not_a_sender", err.to_string());
-            }
-        };
-        match self.engine_for(key).dispatch_raw(&raw, &sender).await {
-            Ok(out) => {
-                let state = serde_json::to_value(&out.state).unwrap_or(serde_json::Value::Null);
-                StepResult::applied(state)
-            }
-            Err(err) => {
-                let state = self.current_state_json(key).await;
-                StepResult::refused(state, "not_an_event", err.to_string())
-            }
+    fn state(&self) -> Result<State, Self::Error> {
+        self.state_for("default")
+    }
+
+    fn state_for(&self, key: &str) -> Result<State, Self::Error> {
+        match self.engines.get(key) {
+            Some(engine) => self.runtime.block_on(engine.state()),
+            None => self.runtime.block_on(self.new_engine(key).state()),
         }
     }
 
-    async fn observe(&mut self, key: &str) -> Option<serde_json::Value> {
-        Some(self.current_state_json(key).await)
-    }
-
-    async fn close(&mut self) {
-        if let Some(emu) = self._emulator.take() {
+    fn close(&mut self) {
+        if let Some(emu) = self.emulator.take() {
             emu.stop();
         }
     }
 }
 
-#[tokio::main]
-async fn main() -> std::io::Result<()> {
-    let mut driver = VaultboundDriver::start().await?;
-    run_jsonl_v2_async(&mut driver).await
+fn main() -> std::io::Result<()> {
+    let driver = VaultboundDriver::start()?;
+    run_typed_jsonl_v2(driver)
 }

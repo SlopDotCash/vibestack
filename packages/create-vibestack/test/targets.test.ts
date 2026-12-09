@@ -255,8 +255,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     }
     expect(libRs).toContain("vs_spec_gen::counter_machine");
     expect(libRs).not.toMatch(/pub struct Counter\s*\{/);
-    expect(driverRs).toContain("vs_spec_gen::_conformance");
-    expect(driverRs).toContain("run_jsonl_v2");
+    expect(driverRs).toContain("vs_spec_gen::counter_conformance");
+    expect(driverRs).toContain("run_typed_jsonl_v2");
     expect(driverRs).not.toContain('"ok"');
     expect(testRs).toContain('spec/counter/index.md, "Story: Count up"');
     expect(testRs).toContain("use rust_core::CounterService");
@@ -341,8 +341,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.readFileSync(path.join(rustHybrid, "apps/api/src/lib.rs"), "utf8")).toContain("apps_api_gen::counter_machine");
     const rustDriver = fs.readFileSync(path.join(rustHybrid, "apps/api/src/bin/driver.rs"), "utf8");
     expect(rustDriver).toContain("#![forbid(unsafe_code)]");
-    expect(rustDriver).toContain("apps_api_gen::_conformance");
-    expect(rustDriver).toContain("run_jsonl_v2");
+    expect(rustDriver).toContain("apps_api_gen::counter_conformance");
+    expect(rustDriver).toContain("run_typed_jsonl_v2");
     expect(rustDriver).not.toContain('"ok"');
     expect(fs.existsSync(path.join(rustHybrid, "apps/web/package.json"))).toBe(true);
     expect(readJson(path.join(rustHybrid, "vibestack.json"))).toMatchObject({
@@ -594,8 +594,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(tauri, "deny.toml"))).toBe(true);
     expect(tauriCoreLib).toContain("crates_core_gen::counter_machine");
     expect(tauriCoreLib).not.toMatch(/pub struct Counter\s*\{/);
-    expect(tauriDriver).toContain("crates_core_gen::_conformance");
-    expect(tauriDriver).toContain("run_jsonl_v2");
+    expect(tauriDriver).toContain("crates_core_gen::counter_conformance");
+    expect(tauriDriver).toContain("run_typed_jsonl_v2");
     expect(fs.existsSync(path.join(tauri, "crates/core/tests/counter.rs"))).toBe(true);
     expect(readJson(path.join(tauri, "src-tauri/tauri.conf.json"))).toMatchObject({
       build: { beforeDevCommand: "pnpm --filter @desk-app/web dev", beforeBuildCommand: "pnpm --filter @desk-app/web build" },
@@ -652,8 +652,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     }
     expect(nativeCoreLib).toContain("crates_core_gen::counter_machine");
     expect(nativeCoreLib).not.toMatch(/pub struct Counter\s*\{/);
-    expect(nativeDriver).toContain("crates_core_gen::_conformance");
-    expect(nativeDriver).toContain("run_jsonl_v2");
+    expect(nativeDriver).toContain("crates_core_gen::counter_conformance");
+    expect(nativeDriver).toContain("run_typed_jsonl_v2");
     expect(fs.existsSync(path.join(native, "crates/core/tests/counter.rs"))).toBe(true);
     expect(fs.existsSync(path.join(native, "crates/core/uniffi.toml"))).toBe(true);
     expect(fs.existsSync(path.join(native, "uniffi.toml"))).toBe(false);

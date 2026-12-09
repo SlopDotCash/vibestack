@@ -7,6 +7,7 @@ import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { emitRustOwner } from "../../gen/rust.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
+import { check } from "../../pipeline.ts";
 import type { Step } from "../../simulate.ts";
 import { ensureClippyConfDir, replayRustBatch, rustTarget } from "../rust.ts";
 import { runCargoCommand } from "../shared.ts";
@@ -1521,4 +1522,174 @@ fn emulate_client_roundtrips_control_endpoints() -> Result<(), String> {
     await runCargoCmd(["check", "--manifest-path", manifest, "--no-default-features"], root);
     await runCargoCmd(["clippy", "--manifest-path", manifest, "--all-targets", "--features", "proptest", "--", "-D", "warnings"], root);
   }, 150_000);
+
+  it("runs vibestack check end-to-end on an opaque Rust spec with via/out step rules, glob workspace members, replay, and proptest", async () => {
+    const root = makeTempDir("vs-rust-e2e-opaque-step-");
+    fs.mkdirSync(path.join(root, "spec"), { recursive: true });
+    fs.mkdirSync(path.join(root, "crates", "app", "src"), { recursive: true });
+    fs.mkdirSync(path.join(root, "crates", "app", "tests"), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(root, "vibestack.json"),
+      JSON.stringify({
+        defaults: {
+          lang: "rust",
+          faces: { proptest: true },
+        },
+        stages: {
+          proof: "skip",
+          verify: "none",
+          explore: "skip",
+        },
+      }, null, 2),
+      "utf8",
+    );
+
+    fs.writeFileSync(
+      path.join(root, "spec", "index.md"),
+      "# Pricer App\n\n- [Pricer](./pricer.md)\n",
+      "utf8",
+    );
+
+    fs.writeFileSync(
+      path.join(root, "spec", "pricer.md"),
+      `# Pricer
+
+## Story: Quote and charge orders
+
+> As a user, I want to charge orders using an external fee schedule and record an audit event.
+
+### Pricer rules with opaque fee and contextual step invariant
+
+\`\`\`quint
+const fee: (int) => int
+
+type Audit =
+  | Charged({ amount: int, total: int })
+
+type Pricer = { total: int }
+type StepOut = { state: Pricer, out: List[Audit] }
+
+pure val initial: Pricer = { total: 0 }
+pure val amountValues = Set(0, 10, 20)
+pure val feeValues = Set(0, 1, 2)
+
+pure def alwaysNonNeg(s: Pricer): bool = s.total >= 0
+
+pure def canCharge(s: Pricer, amount: int): bool =
+  amount > 0 and amount <= 100 and fee(amount) >= 0
+
+pure def charge(s: Pricer, amount: int): StepOut =
+  val nextTotal = s.total + amount + fee(amount)
+  { state: { total: nextTotal }, out: List(Charged({ amount: amount, total: nextTotal })) }
+
+pure def stepChargeAudit(before: Pricer, via: str, after: Pricer, out: List[Audit]): bool =
+  if (via == "charge") after.total > before.total and out.length() == 1
+  else after.total == before.total
+
+pure def sometimesCharged(s: Pricer): bool = s.total > 0
+\`\`\`
+
+### Arithmetic identity law
+
+\`\`\`quint
+pure def lawIdentity(a: int): bool = a + 0 == a
+\`\`\`
+`,
+      "utf8",
+    );
+
+    fs.writeFileSync(
+      path.join(root, "Cargo.toml"),
+      [
+        "[workspace]",
+        'members = ["gen", "crates/*"]',
+        'resolver = "2"',
+        "",
+        "[workspace.lints.rust]",
+        'unsafe_code = "forbid"',
+        "",
+        "[workspace.lints.clippy]",
+        'unwrap_used = "deny"',
+        'expect_used = "deny"',
+        'panic = "deny"',
+        'todo = "deny"',
+        'unimplemented = "deny"',
+        'dbg_macro = "deny"',
+        'exit = "deny"',
+        'mem_forget = "deny"',
+        'await_holding_lock = "deny"',
+        'undocumented_unsafe_blocks = "deny"',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "Cargo.toml"),
+      [
+        "[package]",
+        'name = "pricer-app"',
+        'version = "0.1.0"',
+        'edition = "2024"',
+        "",
+        "[lints]",
+        "workspace = true",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "src", "lib.rs"),
+      [
+        "#![forbid(unsafe_code)]",
+        '// spec/pricer.md, "Story: Quote and charge orders"',
+        "",
+        "pub fn flat_fee(amount: i64) -> i64 {",
+        "    if amount > 0 { 2 } else { 0 }",
+        "}",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    fs.writeFileSync(
+      path.join(root, "crates", "app", "tests", "pricer.rs"),
+      [
+        '// spec/pricer.md, "Story: Quote and charge orders"',
+        "",
+        "use pricer_app::flat_fee;",
+        "",
+        "#[test]",
+        "fn flat_fee_is_non_negative() {",
+        "    assert_eq!(flat_fee(10), 2);",
+        "    assert_eq!(flat_fee(0), 0);",
+        "}",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const outcome = await check(root, "reviews", undefined, "normal");
+    const summaryDump = outcome.results
+      .map((r) => `${r.ok ? "ok" : "FAIL"} [${r.stage}] ${r.summary}${r.detail ? `\n${r.detail}` : ""}`)
+      .join("\n");
+    expect(outcome.ok, summaryDump).toBe(true);
+
+    const replayRows = outcome.results.filter((r) => r.stage === "replay");
+    expect(replayRows.length, summaryDump).toBeGreaterThan(0);
+    expect(replayRows.every((r) => r.ok), summaryDump).toBe(true);
+
+    const testRows = outcome.results.filter((r) => r.stage === "tests");
+    expect(testRows.length, summaryDump).toBeGreaterThan(0);
+    expect(testRows.every((r) => r.ok), summaryDump).toBe(true);
+
+    const replayRs = fs.readFileSync(path.join(root, "gen", "tests", "replay.rs"), "utf8");
+    expect(replayRs).toContain("step_inv_with_context");
+    const propsRs = fs.readFileSync(path.join(root, "gen", "tests", "properties.rs"), "utf8");
+    expect(propsRs).toContain("prop_pricer_event_wire_roundtrip");
+    expect(propsRs).toContain("prop_pricer_law_identity");
+    expect(propsRs).toContain("test_pricer_malformed_wire_rejected");
+  }, 240_000);
 });
