@@ -793,15 +793,12 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
                     const resolved = fs.realpathSync(srcFile);
                     const resolvedRel = path.relative(dir, resolved);
                     if (path.isAbsolute(linkTarget) || path.isAbsolute(resolvedRel) || resolvedRel.split(path.sep).includes("..")) throw new Error("a package link escapes its isolated installation");
-                    const symStat = fs.statSync(srcFile);
-                    if (!symStat.isDirectory() && isSkippedToolFile(pkgName, item.name)) continue;
+                    const linksDirectory = fs.statSync(srcFile).isDirectory();
+                    if (!linksDirectory && isSkippedToolFile(pkgName, item.name)) continue;
                     fs.symlinkSync(linkTarget, dstFile);
                     stagedLinks.set(finalFile, fileStamp(dstFile, false));
-                    if (symStat.isDirectory()) {
-                      sawDirSymlink = true;
-                    } else {
-                      pendingFileSymlinks.push({ dstFile, finalFile, rel, linkTarget });
-                    }
+                    if (linksDirectory) sawDirSymlink = true;
+                    else pendingFileSymlinks.push({ dstFile, finalFile, rel, linkTarget });
                     continue;
                   }
                   if (isDir) {
