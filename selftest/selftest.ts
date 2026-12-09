@@ -1000,6 +1000,20 @@ pure def sometimesMarked(n: int): bool = n == -1`);
     assert.deepEqual(alive(), [], "no worker outlives the process that started it");
   });
 
+  test("a program in the only command slot can start its child while the next worker waits", { skip: process.platform !== "linux" }, async () => {
+    const root = scratch({
+      "run.ts": read("packages/vibestack/src/run.ts").replace(/^const SLOTS = .*;$/m, "const SLOTS = 1;"),
+      "memory.ts": read("packages/vibestack/src/memory.ts").replace('limitedLevels(read("/proc/self/cgroup") ?? "", read)', 'limitedLevels("0::/", read, path.join(import.meta.dirname, "group"))'),
+      "remote/project.ts": read("packages/vibestack/src/remote/project.ts"),
+      "scenario.mjs": read("selftest/fixtures/nested-memory.mjs"),
+      "group/memory.max": String(1536 * 1024 ** 2),
+      "group/memory.current": "0",
+      "memory/peaks.json": JSON.stringify({ parent: 16 * 1024 ** 2, queued: 520 * 1024 ** 2, child: 520 * 1024 ** 2 }),
+    });
+    const result = await exec(process.execPath, ["scenario.mjs"], root, { ...process.env, VIBESTACK_MEMORY_DIR: path.join(root, "memory"), XDG_CACHE_HOME: path.join(root, "cache") });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
   test("a check that is interrupted, or that exits, ends each tool it started and what the tool started, in its process group or out of it, as it ends a tool that writes too much", { skip: process.platform === "win32" }, async () => {
     const root = scratch({
       "short-watchdog.ts": read("packages/vibestack/src/run.ts")
