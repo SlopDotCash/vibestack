@@ -11,6 +11,7 @@ import { parseWorkspaceMemberDirs } from "../../gen/rust.ts";
 import { auditCargoTomlLints, lintPolyglotOwner } from "../../lint-polyglot.ts";
 import { readSpecs } from "../../parse.ts";
 import { buildReplaySteps } from "../../pipeline.ts";
+import { decodeCachedValue, encodeCachedValue } from "../../simulate.ts";
 import { computeStoryFingerprint, createQaFingerprintMemo, extractDirectImports } from "../../qa/cache.ts";
 import { runQaCommand } from "../../qa/cli.ts";
 import { buildPytestPythonPath, buildSwiftTestFilter, matchAssertionToTestName, parseCargoTestOutput, resolvePolyglotStoryTests } from "../../qa/runners.ts";
@@ -622,6 +623,24 @@ describe("lintPolyglotOwner (Rust & Solana lexer linter)", () => {
     expect(built[0]![1]).toEqual({ event: { type: "charge", amount: 10 }, state: { total: 12 } });
     expect(built[1]![0]).toEqual({ state: { total: 0 }, tables: tableB });
     expect(built[1]![1]).toEqual({ event: { type: "charge", amount: 10 }, state: { total: 15 } });
+
+    const bigPayload = [{
+      tables: { fee: { rows: [[[10], 9_007_199_254_740_995n]] as [unknown[], unknown][], otherwise: 2n } },
+      events: [{ type: "charge", amount: 10n, optional: undefined }],
+    }];
+    const encoded = encodeCachedValue(bigPayload);
+    const fromJson = decodeCachedValue(JSON.parse(JSON.stringify(encoded))) as typeof bigPayload;
+    const fromMem = decodeCachedValue(encoded) as typeof bigPayload;
+    expect(fromJson).toEqual(fromMem);
+    expect(fromJson[0]?.tables.fee?.rows[0]?.[1]).toBe(9_007_199_254_740_995n);
+    expect(Object.hasOwn(fromMem[0]!.events[0]!, "optional")).toBe(false);
+    const bigDomain = {
+      initial: { total: 0n },
+      opaque: { fee: (_x: number): bigint => 0n },
+      step: (s: { total: bigint }, ev: { amount: bigint }) => ({ total: s.total + ev.amount + bigDomain.opaque.fee(Number(ev.amount)) }),
+    };
+    const bigSteps = await buildReplaySteps(model, tested, () => Promise.resolve(bigDomain), fromJson as Parameters<typeof buildReplaySteps>[3]);
+    expect(bigSteps[0]?.[1]?.state).toEqual({ total: 9_007_199_254_741_005n });
   });
 });
 

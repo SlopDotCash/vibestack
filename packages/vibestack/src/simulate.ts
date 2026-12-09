@@ -463,7 +463,7 @@ const MAP_TAG = "$vsMap";
 const SET_TAG = "$vsSet";
 const OBJ_TAG = "$vsObj";
 
-function encodeCachedValue(value: unknown): unknown {
+export function encodeCachedValue(value: unknown): unknown {
   if (typeof value === "bigint") return { [BIGINT_TAG]: value.toString() };
   if (Array.isArray(value)) return value.map(encodeCachedValue);
   if (value instanceof Map) {
@@ -484,7 +484,7 @@ function encodeCachedValue(value: unknown): unknown {
   return value;
 }
 
-function decodeCachedValue(value: unknown): unknown {
+export function decodeCachedValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(decodeCachedValue);
   if (value !== null && typeof value === "object") {
     const rec = value as Record<string, unknown>;
