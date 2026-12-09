@@ -65,7 +65,7 @@ export function relativeTo(root: string, text: string): string {
   return text.replace(pattern, (at) => /[\\/]$/.test(at) ? "" : ".");
 }
 /** Format stat fields that change whenever a file or link is written again. */
-export const formatStamp = (s: fs.BigIntStats) => `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
+export const formatStamp = (s: fs.BigIntStats) => `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}:${s.mode & 0o700n}`;
 
 /** Installed files as they are: a reinstall writes them again, at a new inode, size or modification or change time, which a copy or an archive cannot set back. */
 export const stamp = (files: string[]) => files.map((f) => formatStamp(fs.statSync(f, { bigint: true }))).join(" ");
