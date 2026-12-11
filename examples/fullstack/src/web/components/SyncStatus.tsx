@@ -17,12 +17,14 @@ export function SyncStatus({ client, onOnline }: SyncStatusProps) {
   return (
     <div className="flex items-center gap-2">
       {refusals > 0 && (
-        <span role="status" aria-label={`${refusals} ${refusals === 1 ? "edit" : "edits"} refused`} className="font-semibold text-warn">
+        <span data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveRefusal" role="status" aria-label={`${refusals} ${refusals === 1 ? "edit" : "edits"} refused`} className="font-semibold text-warn">
           <span aria-hidden="true">⚠</span> {refusals}
         </span>
       )}
       <button type="button" title={online ? "Online" : "Offline"} aria-label="Online" aria-pressed={online} disabled={!(online ? canGoOffline(client) : canGoOnline(client))} onClick={() => onOnline(!online)} className={cn(focusRing, "grid size-9 place-items-center rounded-md")}>
-        <span className={cn("size-4 rounded-full border-2 border-ok", online && "bg-ok")} />
+        {online
+          ? <span data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOffline" className="size-4 rounded-full border-2 border-ok bg-ok" />
+          : <span data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOnline" className="size-4 rounded-full border-2 border-ok" />}
       </button>
     </div>
   );

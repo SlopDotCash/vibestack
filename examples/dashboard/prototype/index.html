@@ -4,18 +4,80 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Your tasks</title>
 <style>
+  * { box-sizing:border-box }
   body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
-  main { width:min(21rem,72vw); padding:2rem; border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
+  main { width:min(26rem,92vw); margin:1rem auto; padding:clamp(1rem,5vw,2rem); border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
   h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
-  summary { cursor:pointer; background:#264faf; padding:.75rem 1rem; border-radius:.5rem; color:white; font-weight:600 }
-  details p { margin-bottom:0 }
+  button, select { font:inherit; font-weight:600; cursor:pointer; padding:.65rem; border:none; border-radius:.55rem; color:#264faf; background:#edf2ff; margin:.25rem 0; width:100% }
+  button.primary { background:#264faf; color:white }
+  button:disabled { opacity:.5; cursor:default }
+  button:enabled:hover { filter:brightness(.95) }
+  details { margin-top:1rem; border-top:1px solid #dbe1eb; padding-top:.75rem }
+  summary { cursor:pointer; font-weight:600 }
+  output { display:block; margin:1rem 0; color:#126250; font-weight:600 }
+  .row { display:flex; gap:.5rem }
 </style>
 <main>
   <h1>Your tasks</h1>
   <p>Website launch</p>
-  <details data-story='spec/tracker.md, "Story: Be told what changed and what is due"' data-quint="notify">
-    <summary>View reminder</summary>
-    <p><strong>Review the release checklist</strong><br>Due today</p>
+  <section id="task">
+    <strong>#1 · Review the release checklist</strong>
+    <p id="owners">Owners · Ana and Ama</p>
+    <section id="warning">
+      <p data-story='spec/tracker.md, "Story: See what is wrong with the data"' data-quint="problems">The sheet lists Ama, who isn’t on the team.</p>
+      <button data-story='spec/tracker.md, "Story: Edit the spreadsheet directly"' data-quint="fix">Remove Ama from this task</button>
+    </section>
+    <label>Status
+      <select data-story='spec/tracker.md, "Story: Edit through the dashboard"' data-quint="setStatus">
+        <option>To do</option><option>Doing</option><option>Review</option><option>Blocked</option><option>Done</option>
+      </select>
+    </label>
+    <button class="primary" data-story='spec/tracker.md, "Story: Be told what changed and what is due"' data-quint="notify">View reminder</button>
+    <output id="notice"></output>
+  </section>
+  <details>
+    <summary>Project settings</summary>
+    <p>Launch checklist spreadsheet</p>
+    <button data-story='spec/projects.md, "Story: Connect a sheet as a project"' data-quint="disconnect">Disconnect project</button>
+    <button data-story='spec/projects.md, "Story: Connect a sheet as a project"' data-quint="connect">Reconnect project</button>
+    <label>Chat channel
+      <select data-story='spec/projects.md, "Story: Know which project a channel means"' data-quint="setChannel">
+        <option>#launch</option><option>#website</option>
+      </select>
+    </label>
+    <output id="channel"></output>
   </details>
 </main>
+<script>
+  const action = name => document.querySelector('[data-quint="' + name + '"]')
+  const notice = document.getElementById("notice")
+  action("fix").onclick = () => {
+    document.getElementById("owners").textContent = "Owner · Ana"
+    document.getElementById("warning").hidden = true
+    notice.textContent = "Owner list fixed."
+  }
+  let reminded = false
+  action("notify").onclick = () => {
+    notice.textContent = "Ana’s reminder · #1 due today"
+    reminded = true
+    action("notify").disabled = true
+  }
+  action("setStatus").onchange = event => {
+    const done = event.target.value === "Done"
+    action("notify").disabled = reminded || done
+    notice.textContent = done ? "Task finished. Reminders stopped." : "Status saved."
+  }
+  function project(connected) {
+    document.getElementById("task").hidden = !connected
+    action("connect").hidden = connected
+    action("disconnect").hidden = !connected
+    action("setChannel").disabled = !connected
+    document.getElementById("channel").textContent = connected
+      ? "Use /tasks in " + action("setChannel").value + " for Website launch."
+      : "Project disconnected. The spreadsheet is unchanged."
+  }
+  action("connect").onclick = action("setChannel").onchange = () => project(true)
+  action("disconnect").onclick = () => project(false)
+  project(true)
+</script>
 </html>

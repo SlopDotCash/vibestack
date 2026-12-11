@@ -33,7 +33,7 @@ import { generateTests } from "../packages/vibestack/src/testing/generate.ts";
 import { depsInstaller, installChromium } from "../packages/vibestack/src/chromium.ts";
 import { hostedCachedFixture, isolatedInstalls } from "./selftests/install.ts";
 import { verifyEmulateAndQaCli } from "./selftests/emulate-qa.ts";
-import { verifySimulatorParity } from "./selftests/examples.ts";
+import { verifyReferenceLinks, verifySimulatorParity } from "./selftests/examples.ts";
 import { PACKED, toolShards } from "./selftests/tools.ts";
 import { bigNumberInteger } from "../packages/vibestack/src/gen/types.ts";
 import { canonical, check as conformanceCheck, ConformanceError, departure, planModel, replay as replayTrace } from "../packages/vibestack/src/conformance.ts";
@@ -4397,6 +4397,9 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
   });
 
   test("prototype links bind an exact story to its own Quint, implementation and active journeys even after a cached check", async () => {
+    const template = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), path.join(project, "template"), "qa", "trace", "--json");
+    assert.equal(template.status, 0, template.stdout + template.stderr);
+    verifyReferenceLinks("template", template.stdout);
     const root = await copyOfProject();
     const page = path.join(root, "prototype/index.html");
     fs.mkdirSync(path.dirname(page));

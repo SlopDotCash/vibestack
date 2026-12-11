@@ -2,20 +2,86 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NanoLoom</title>
+<title>NanoLoom Studio</title>
 <style>
-  body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
-  main { width:min(21rem,72vw); padding:2rem; border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
-  h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
-  summary { cursor:pointer; background:#264faf; padding:.75rem 1rem; border-radius:.5rem; color:white; font-weight:600 }
-  details p { margin-bottom:0 }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; background:#0b1120; color:#e5e7eb; font:1rem/1.5 system-ui,sans-serif }
+  main { width:min(100%,32rem); padding:1rem }
+  header,form { display:flex; justify-content:space-between; gap:.5rem; align-items:center }
+  section { background:#111827; border:1px solid #2b374d; border-radius:1rem; margin-top:1rem; padding:1rem }
+  h1,h2,p { margin:0 }
+  h1 { font-size:1.35rem; letter-spacing:-.04em }
+  h2 { font-size:1rem }
+  p,output { color:#b8c6d7 }
+  output { display:block; margin-top:.75rem; min-height:3em }
+  button,input { font:inherit; border:1px solid #34465e; border-radius:.6rem; padding:.55rem .75rem; color:inherit; background:#162136; min-height:44px }
+  button:enabled { cursor:pointer; background:#7dd3fc; color:#091e32; font-weight:650 }
+  button:disabled { color:#99a9be }
+  input { min-width:0; width:100%; background:#0b1120 }
+  #phase { color:#facc82 }
+  svg { width:100%; height:5rem; display:block; margin:.75rem 0; background:repeating-linear-gradient(#26334a 0 1px,transparent 1px 25%) }
+  #checkpoint { margin-top:.6rem }
+  #messages { margin:.75rem 0; min-height:4rem; white-space:pre-wrap; overflow-wrap:anywhere }
+  #actions { display:flex; gap:.4rem }
+  #actions button { flex:1; padding-inline:.35rem }
 </style>
 <main>
-  <h1>NanoLoom</h1>
-  <p>Ready · 8 tokens available</p>
-  <details data-story='spec/chat.md, "Story: Stream a bounded chat generation"' data-quint="startGeneration">
-    <summary>Start generation</summary>
-    <p><strong>Generating…</strong><br>The first token arrives.</p>
-  </details>
+  <header><h1>NanoLoom Studio</h1><strong id="phase">Untrained</strong></header>
+  <section>
+    <header><h2>Training loss</h2><span id="loss">0 steps</span></header>
+    <svg viewBox="0 0 240 80" preserveAspectRatio="none" aria-label="Cross-entropy loss by step" role="img">
+      <polyline fill="none" stroke="#38bdf8" stroke-width="3" points=""/>
+    </svg>
+    <div id="actions">
+      <button data-quint="startTraining" data-story='spec/model.md, "Story: Train the micro-transformer"'>Train 5 steps</button>
+      <button disabled data-quint="saveCheckpoint" data-story='spec/model.md, "Story: Save and load verified checkpoints"'>Save checkpoint</button>
+    </div>
+    <p id="checkpoint">No checkpoints yet.</p>
+  </section>
+  <section>
+    <header><h2>Chat preview</h2><button data-quint="resetChat" data-story='spec/chat.md, "Story: Cancel generation or reset the chat session"'>Reset</button></header>
+    <p id="messages" aria-live="polite">Train the model to try a sample prompt.</p>
+    <form data-quint="startGeneration" data-story='spec/chat.md, "Story: Stream a bounded chat generation"'>
+      <input aria-label="Sample prompt" readonly value="what proves safety">
+      <button disabled>Send</button>
+    </form>
+  </section>
+  <output>Preview a five-step training run, save a checkpoint and try chat.</output>
 </main>
+<script>
+  const action = name => document.querySelector('[data-quint="' + name + '"]');
+  const train = action("startTraining");
+  const save = action("saveCheckpoint");
+  const chat = action("startGeneration");
+  const send = chat.querySelector("button");
+  const messages = document.querySelector("#messages");
+  const status = document.querySelector("output");
+  train.onclick = () => {
+    train.disabled = true;
+    save.disabled = send.disabled = false;
+    const phase = document.querySelector("#phase");
+    phase.textContent = "Ready";
+    phase.style.color = "#34d399";
+    document.querySelector("#loss").textContent = "5 steps · 3.652 nats";
+    document.querySelector("polyline").setAttribute("points","3,6 61,33 120,43 179,60 237,74");
+    messages.textContent = "Model ready. Send the sample prompt.";
+    status.textContent = "Training complete. Loss fell from 4.764 to 3.652 nats.";
+  };
+  save.onclick = () => {
+    save.disabled = true;
+    document.querySelector("#checkpoint").textContent = "Checkpoint · Step 5";
+    status.textContent = "Step 5 added to the checkpoint list.";
+  };
+  chat.onsubmit = event => {
+    event.preventDefault();
+    send.disabled = true;
+    messages.textContent = "You · " + chat.querySelector("input").value + "\nNanoLoom · eto  eon   m t";
+    status.textContent = "Sample complete · 16 tokens · KV cache 31/32";
+  };
+  action("resetChat").onclick = () => {
+    send.disabled = !train.disabled;
+    messages.textContent = train.disabled ? "Model ready. Send the sample prompt." : "Train the model to try a sample prompt.";
+    status.textContent = "Chat reset · KV cache 0/32";
+  };
+</script>
 </html>

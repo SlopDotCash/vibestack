@@ -114,7 +114,7 @@ export function App() {
         </div>
         <div className="metric-card">
           <span className="metric-label">Total Updates</span>
-          <output className="metric-value" aria-label="Total Updates" data-testid="total-updates">
+          <output data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="stepUpdatesMonotonic" className="metric-value" aria-label="Total Updates" data-testid="total-updates">
             {state.totalUpdates}
           </output>
         </div>
@@ -145,6 +145,7 @@ export function App() {
           <button
             type="button"
             disabled={pending}
+            data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="increment"
             aria-label="Increment by 1"
             onClick={() => {
               void callRpc(role, { type: "increment", amount: 1 });
@@ -155,6 +156,7 @@ export function App() {
           <button
             type="button"
             disabled={pending}
+            data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="increment"
             aria-label="Increment by 2"
             onClick={() => {
               void callRpc(role, { type: "increment", amount: 2 });
@@ -165,6 +167,7 @@ export function App() {
           <button
             type="button"
             disabled={pending}
+            data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="decrement"
             aria-label="Decrement by 1"
             onClick={() => {
               void callRpc(role, { type: "decrement", amount: 1 });
@@ -175,6 +178,7 @@ export function App() {
           <button
             type="button"
             disabled={pending}
+            data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="reset"
             aria-label="Reset Counter"
             onClick={() => {
               void callRpc(role, { type: "reset" });

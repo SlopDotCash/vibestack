@@ -28,7 +28,7 @@ export function TodoList({ client, todos: providedTodos, pendingIds: providedPen
   );
   const liveTodos = useMemo(() => todos.filter((todo) => !todo.deleted), [todos]);
   return (
-    <ul>
+    <ul data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible">
       {liveTodos.map((todo) => (
         <TodoRow
           key={todo.id}

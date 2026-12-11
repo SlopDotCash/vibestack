@@ -5,17 +5,45 @@
 <title>Shared list</title>
 <style>
   body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
-  main { width:min(21rem,72vw); padding:2rem; border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
+  main { box-sizing:border-box; width:min(25rem,94vw); padding:clamp(1rem,5vw,2rem); border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
   h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
   summary { cursor:pointer; background:#264faf; padding:.75rem 1rem; border-radius:.5rem; color:white; font-weight:600 }
-  details p { margin-bottom:0 }
+  details { margin-top:.75rem }
+  details p { margin:.75rem 0 0 }
+  summary:focus-visible { outline:3px solid #ce6811; outline-offset:3px }
+  details details summary, details + details summary { color:#163d92; background:#edf2ff }
+  output { font-variant-numeric:tabular-nums; font-weight:600 }
 </style>
 <main>
   <h1>Shared list</h1>
-  <p>Offline · One item</p>
-  <details data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue">
-    <summary>Add “Buy apples”</summary>
-    <p><strong>Buy apples</strong><br>Waiting for a connection</p>
+  <details open>
+    <summary data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOffline">Work offline</summary>
+    <p>Offline · No items</p>
+    <details>
+      <summary data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue">Add “Buy apples”</summary>
+      <ul data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible"><li>Buy apples</li></ul>
+      <p>Waiting for a connection</p>
+      <details>
+        <summary data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOnline">Go online</summary>
+        <p data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveAck">Buy apples is synced.</p>
+        <details name="edit">
+          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Mark Buy apples done</summary>
+          <p>✓ <s>Buy apples</s></p>
+        </details>
+        <details name="edit">
+          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Rename Buy apples</summary>
+          <p>Buy green apples</p>
+        </details>
+        <details name="edit">
+          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Remove Buy apples</summary>
+          <p>The list is empty.</p>
+        </details>
+        <details name="edit">
+          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Try a rename that gets refused</summary>
+          <p data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveRefusal" role="status">1 edit refused. Your new title was not saved.</p>
+        </details>
+      </details>
+    </details>
   </details>
 </main>
 </html>

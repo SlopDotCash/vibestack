@@ -5,17 +5,38 @@
 <title>Verified counter</title>
 <style>
   body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
-  main { width:min(21rem,72vw); padding:2rem; border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
+  main { box-sizing:border-box; width:min(25rem,94vw); padding:clamp(1rem,5vw,2rem); border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
   h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
   summary { cursor:pointer; background:#264faf; padding:.75rem 1rem; border-radius:.5rem; color:white; font-weight:600 }
-  details p { margin-bottom:0 }
+  details { margin-top:.75rem }
+  details p { margin:.75rem 0 0 }
+  summary:focus-visible { outline:3px solid #ce6811; outline-offset:3px }
+  details details summary, details + details summary { color:#163d92; background:#edf2ff }
+  output { font-variant-numeric:tabular-nums; font-weight:600 }
 </style>
 <main>
   <h1>Verified counter</h1>
-  <p>Current value · 2</p>
-  <details data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="increment">
-    <summary>Increment</summary>
-    <p><strong>New value · 3</strong><br>One update recorded</p>
+  <p>Current value · 2<br>Total updates · 1</p>
+  <p>Members can add or subtract. Only an admin can reset the counter.</p>
+  <details name="counter">
+    <summary data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="increment">Increment by 1</summary>
+    <p>New value · <strong>3</strong></p>
+    <output data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="stepUpdatesMonotonic">Total updates · 2</output>
+  </details>
+  <details name="counter">
+    <summary data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="increment">Increment by 2</summary>
+    <p>New value · <strong>4</strong></p>
+    <output data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="stepUpdatesMonotonic">Total updates · 2</output>
+  </details>
+  <details name="counter">
+    <summary data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="decrement">Decrement by 1</summary>
+    <p>New value · <strong>1</strong></p>
+    <output data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="stepUpdatesMonotonic">Total updates · 2</output>
+  </details>
+  <details name="counter">
+    <summary data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="reset">Reset as admin</summary>
+    <p>New value · <strong>0</strong></p>
+    <output data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="stepUpdatesMonotonic">Total updates · 2</output>
   </details>
 </main>
 </html>
