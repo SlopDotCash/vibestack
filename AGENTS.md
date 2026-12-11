@@ -114,8 +114,12 @@ configuration and the reference projects under
   A skipped case, a helper and a proof each give different evidence from a
   passing shell journey. Report those separately.
 - After editing a linked path, run `pnpm exec vibestack qa run --changed`
-  and the full check. Follow the first failure's instructions, repair the
-  source and rerun without waiting for another prompt. Preserve the approval
+  and the full check. Rerun `pnpm exec vibestack qa trace --json` and check
+  each affected story for `links: "linked"` and `qa.status: "cached"`.
+  Resolve every reported problem. For a new, stale or failed result, follow
+  the first failure's instructions, repair the source and run again without
+  waiting for another prompt. For an uncovered implementation add a real
+  journey. Keep manual observations separate. Preserve the approval
   and unproved-obligation boundaries above.
 - Run real services; fake only one that costs money or cannot be reset
   locally, once, at its network boundary. Never mock your own code or compare

@@ -1,5 +1,5 @@
 export const PYTEST_CONFIG_FILES: ReadonlySet<string> = new Set([
-  "conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg",
+  "pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg",
 ]);
 
 interface PythonSource {
@@ -84,7 +84,9 @@ interface PythonTestSpan {
   inactive?: boolean;
 }
 
-const inactiveDecorator = /^@(?:(?:pytest\.)?mark\.(?:skip\b|xfail\b|skipif\(\s*(?:condition\s*=\s*)?True\s*[,)])|(?:unittest\.)?skip(?:\b|If\(\s*True\s*[,)]|Unless\(\s*False\s*[,)]))/;
+const inactiveMark = /(?:^|,|\[)\s*(?:pytest\.)?mark\.(?:skip\b|xfail\b(?!\(\s*(?:condition\s*=\s*)?False\s*[,)])|skipif\(\s*(?:condition\s*=\s*)?True\s*[,)])/;
+const unittestSkip = /^(?:unittest\.)?skip(?:\b|If\(\s*True\s*[,)]|Unless\(\s*False\s*[,)])/;
+const skipsTest = /(?:^|;)\s*(?:(?:pytest\.(?:skip|xfail)|self\.skipTest)\s*\(|raise\s+unittest\.SkipTest\b)/;
 const indentation = (text: string) => text.length - text.trimStart().length;
 
 function inlineBody(definition: string): string {
@@ -102,9 +104,16 @@ export function scanPythonTestDefs(lines: readonly string[], code: readonly stri
   const statements = pythonStatements(code);
   const spans: PythonTestSpan[] = [];
   const parents: { indent: number; name: string; inactive: boolean }[] = [];
+  const aliases = new Map<string, string>();
+  for (const { line, module, member, binding } of pythonImports(code)) {
+    if (!/^(?:pytest|pytest_asyncio|unittest)$/.test(module) || indentation(code[line - 1]!)) continue;
+    aliases.set(binding, member ? module + "." + member : module);
+  }
+  const canonical = (s: string) => aliases.size ? s.replace(/(?<![.\w])[A-Za-z_]\w*/g, (name) => aliases.get(name) ?? name) : s;
   let decoratorStart: number | undefined;
   let disabled = false;
-  const moduleDisabled = statements.some(({ text }) => /^(?:pytestmark\s*=\s*(?:\[\s*)?pytest\.mark\.(?:skip|xfail)\b|__test__\s*=\s*False\b)/.test(text));
+  let fixture = false;
+  let moduleDisabled = false;
   const declared = new Map<string, PythonTestSpan>();
   for (let i = 0; i < statements.length; i++) {
     const { line, end, text } = statements[i]!;
@@ -113,11 +122,28 @@ export function scanPythonTestDefs(lines: readonly string[], code: readonly stri
     while (parents.length && parents.at(-1)!.indent >= indent) parents.pop();
     if (trimmed.startsWith("@")) {
       decoratorStart ??= line;
-      disabled ||= inactiveDecorator.test(trimmed);
+      const decorator = canonical(trimmed.slice(1).trim());
+      disabled ||= inactiveMark.exec(decorator)?.index === 0 || unittestSkip.test(decorator);
+      fixture ||= /^(?:pytest|pytest_asyncio)\.fixture\b/.test(decorator);
       continue;
     }
-    if (parents.length && /^__test__\s*=\s*False\b/.test(trimmed)) parents.at(-1)!.inactive = true;
+    const flag = /^(?:(\w+(?:\.\w+)*)\.)?__test__\s*=\s*False\b/.exec(trimmed);
+    const mark = /^pytestmark\s*=\s*(.*)/.exec(trimmed)?.[1];
+    if (flag || (mark && inactiveMark.test(canonical(mark)))) {
+      const scope = parents.map((p) => p.name);
+      if (flag?.[1]) scope.push(...flag[1].split("."));
+      else if (parents.length) parents.at(-1)!.inactive = true;
+      else moduleDisabled = true;
+      const prefix = scope.join("::");
+      for (const span of spans) if (!prefix || span.name === prefix || span.name.startsWith(prefix + "::")) span.inactive = true;
+    }
+    if (/^if\s+(?:False|0|(?:typing\.)?TYPE_CHECKING)\s*:/.test(trimmed)) {
+      while (i + 1 < statements.length && indentation(statements[i + 1]!.text) > indent) i++;
+      continue;
+    }
     const startLine = decoratorStart ?? line;
+    const isFixture = fixture;
+    fixture = false;
     const inactive = disabled || moduleDisabled || parents.some((p) => p.inactive);
     decoratorStart = undefined;
     disabled = false;
@@ -128,21 +154,24 @@ export function scanPythonTestDefs(lines: readonly string[], code: readonly stri
     }
     const fn = /^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/.exec(trimmed);
     if (!fn) continue;
-    if (!fn[1]!.startsWith("test")) {
+    if (isFixture || !fn[1]!.startsWith("test")) {
       parents.push({ indent, name: fn[1]!, inactive: true });
       continue;
     }
     const parts = [inlineBody(trimmed)];
+    const bodyIndent = indentation(statements[i + 1]?.text ?? "");
+    let skipped = skipsTest.test(canonical(parts[0]!));
     let endLine = end;
     for (let j = i + 1; j < statements.length && indentation(statements[j]!.text) > indent; j++) {
       endLine = statements[j]!.end;
-      parts.push(statements[j]!.text.trim());
+      const statement = statements[j]!.text;
+      parts.push(statement.trim());
+      if (indentation(statement) === bodyIndent) skipped ||= skipsTest.test(canonical(statement));
       i = j;
     }
     while (endLine < lines.length && indentation(lines[endLine]!) > indent && lines[endLine]!.trimStart().startsWith("#")) endLine++;
     const body = parts.filter(Boolean);
     const empty = body.every((s) => /^(?:pass|\.\.\.|return(?: None)?|assert\s+True(?:\s*,.*)?|assert\s+([0-9]+)\s*==\s*\1)\s*;?$/.test(s));
-    const skipped = /^(?:pytest\.(?:skip|xfail)|self\.skipTest)\s*\(/.test(body[0] ?? "");
     const name = [...parents.map((p) => p.name), fn[1]!].join("::");
     const previous = declared.get(name);
     if (previous) previous.inactive = true;
@@ -172,6 +201,18 @@ export function pythonImports(code: readonly string[]) {
     }
   }
   return imports;
+}
+
+export function pytestPlugins(lines: readonly string[], code: readonly string[]): string[] {
+  if (!code.some((s) => s.startsWith("pytest_plugins"))) return [];
+  const modules: string[] = [];
+  for (const { line, end, text } of pythonStatements(code)) {
+    if (!/^pytest_plugins\s*=\s*[[\](),\s]*$/.test(text)) continue;
+    for (const source of lines.slice(line - 1, end)) {
+      for (const match of source.split("#", 1)[0]!.matchAll(/(["'])([\w.]+)\1/g)) modules.push(match[2]!);
+    }
+  }
+  return modules;
 }
 
 export function pythonTestReach(code: readonly string[], ignored: ReadonlySet<string>) {

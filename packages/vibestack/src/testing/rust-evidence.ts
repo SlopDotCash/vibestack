@@ -11,7 +11,8 @@ export function rustOracleIssues(code: readonly string[], generated?: string): s
     const [crate, mod] = parts;
     if (!crate || !matchesGenerated(crate, generated)) return;
     if (mod === "_conformance" || mod?.endsWith("_conformance") || mod === "_emulate") return;
-    if (parts.length >= 3 && /^[A-Z]/.test(parts.at(-1)!)) return;
+    const executable = mod?.endsWith("_machine") && (parts[2] === "Machine" || parts[2] === "AsyncMachine");
+    if (!executable && parts.length >= 3 && /^[A-Z]/.test(parts.at(-1)!)) return;
     issues.add(line + ": imports oracle from " + parts.join("::"));
   }
   for (const item of rustPaths(source, true)) check(item.path, item.line);
@@ -23,6 +24,7 @@ export function rustTestReach(
   generated: string | undefined,
   appCrates: ReadonlySet<string>,
   ignored: ReadonlySet<string>,
+  inlineModules: readonly { body: number; end: number }[],
 ): (start: number, end: number) => boolean {
   const model = new Set<string>();
   const shell = new Set([...appCrates, "crate", "super"]);
@@ -41,17 +43,26 @@ export function rustTestReach(
     const seen = new Set<string>();
     const ranges: [number, number][] = [[start, end]];
     for (const [from, to] of ranges) {
+      const scope = inlineModules.find((m) => from >= m.body && from <= m.end);
       const text = code.slice(from - 1, to).join("\n").replace(/\buse\s+[^;]+;/g, "");
-      const body = text.slice(text.indexOf("{") + 1);
-      for (const [id] of body.matchAll(/(?<![.\w])[A-Za-z_]\w*/g)) {
-        if (seen.has(id)) continue;
-        seen.add(id);
+      const body = text.slice(text.indexOf("{") + 1).replace(/\br#(?=[A-Za-z_])/g, "");
+      for (const ref of body.matchAll(/(?<![.\w])([A-Za-z_]\w*)(?:\s*::\s*[A-Za-z_]\w*)*/g)) {
+        const id = ref[1]!;
+        if (model.has(id) || matchesGenerated(id, generated)) {
+          usesGen = true;
+          continue;
+        }
         if (shell.has(id)) return false;
-        if (model.has(id) || matchesGenerated(id, generated)) usesGen = true;
         const helper = helpers.get(id);
-        if (helper) ranges.push(helper);
+        const outside = !helper || (scope && (helper[0] < scope.body || helper[0] > scope.end));
+        if (outside && shell.has("*") && !ignored.has(id) && (ref[0] !== id || /^[a-z_]/.test(id))
+          && /^\s*\(/.test(body.slice(ref.index + ref[0].length))) return false;
+        if (helper && !seen.has(id)) {
+          seen.add(id);
+          ranges.push(helper);
+        }
       }
     }
-    return usesGen && !shell.has("*");
+    return usesGen;
   };
 }

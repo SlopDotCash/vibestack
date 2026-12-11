@@ -457,8 +457,12 @@ function isSupportFile(file: string) {
   return /(?:^|\/)(?:src\/bin\/driver[^/]*|tests?|__tests__|emulators|fixtures|prototype|drivers|generated|gen)\/|(?:^|\/)(?:driver(?:_[^/]+)?|bombadil)\.[^/]+$/.test(file);
 }
 
-export function storyLinkProblems(root: string, stories: readonly QaStory[], markup: StoryMarkup, auditAll = false): string[] {
+export function storyLinkProblems(root: string, stories: readonly QaStory[], markup: StoryMarkup, auditAll = false, invalid = new Set<string>()): string[] {
   const problems = [...markup.errors];
+  const report = (id: string, message: string) => {
+    invalid.add(id);
+    problems.push(message);
+  };
   const byId = new Map(stories.map((story) => [story.id, story]));
   for (const { file, line, id, quint } of markup.bindings) {
     const story = byId.get(id);
@@ -468,27 +472,33 @@ export function storyLinkProblems(root: string, stories: readonly QaStory[], mar
       continue;
     }
     if (quint !== undefined && !story.rules.some((rule) => rule.defs.includes(quint))) {
-      problems.push(at + " data-quint " + JSON.stringify(quint) + " is not defined under " + id + ". Choose " + story.rules.flatMap((rule) => rule.defs).join(", "));
+      report(id, at + " data-quint " + JSON.stringify(quint) + " is not defined under " + id + ". Choose " + story.rules.flatMap((rule) => rule.defs).join(", "));
     }
   }
   for (const story of stories) {
     if (story.bindings.length === 0 && (!auditAll || (!story.srcFiles.length && !story.testFiles.length))) continue;
     const at = story.spec + ":" + story.line + " " + story.title;
-    if (story.rules.length === 0 || story.rules.some((rule) => !rule.code.trim())) problems.push(at + " needs rules with Quint");
+    if (story.rules.length === 0 || story.rules.some((rule) => !rule.code.trim())) report(story.id, at + " needs rules with Quint");
     const cfg = ownerConfigFor(root, story.owner ? story.owner + "/" : "");
     if (cfg.lang === "specs-only") continue;
-    if (!story.srcFiles.length) problems.push(at + " cite " + story.id + " in the implementation");
-    if (!story.journeyFiles.length) problems.push(at + " exercise the shell in an active test citing " + story.id);
+    if (!story.srcFiles.length) report(story.id, at + " cite " + story.id + " in the implementation");
+    if (!story.journeyFiles.length) report(story.id, at + " exercise the shell in an active test citing " + story.id);
+    const prototype = new Set<string>();
+    const ui = new Set<string>();
     for (const mark of story.bindings) {
-      if (!isPrototype(mark.file) || mark.quint === undefined) continue;
-      if (!story.uiFiles.length) {
-        if (cfg.explore?.page || story.srcFiles.some((file) => /\.(?:[jt]sx|vibex)$/.test(file))) {
-          problems.push(mark.file + ":" + mark.line + " add matching data-story and data-quint to the rendered interface for " + story.id);
+      if (mark.quint) (isPrototype(mark.file) ? prototype : ui).add(mark.quint);
+    }
+    const needsUi = cfg.explore?.page || markup.hiddenUi?.has(story.id) || story.srcFiles.some((file) => /\.(?:[jt]sx|vibex)$/.test(file));
+    for (const { file, line, quint } of story.bindings) {
+      const location = file + ":" + line;
+      if (isPrototype(file)) {
+        if (!story.uiFiles.length && needsUi) {
+          report(story.id, location + " add matching data-story" + (quint ? " and data-quint" : "") + " to the rendered interface for " + story.id);
+        } else if (story.uiFiles.length && quint && !ui.has(quint)) {
+          report(story.id, location + " match data-quint " + quint + " in " + story.uiFiles.join(", "));
         }
-        continue;
-      }
-      if (!story.bindings.some((ui) => !isPrototype(ui.file) && ui.quint === mark.quint)) {
-        problems.push(mark.file + ":" + mark.line + " match data-quint " + mark.quint + " in " + story.uiFiles.join(", "));
+      } else if (story.prototypeFiles.length && quint && !prototype.has(quint)) {
+        report(story.id, location + " match data-quint " + quint + " in the prototype for " + story.id + " (" + story.prototypeFiles.join(", ") + ")");
       }
     }
   }

@@ -14,11 +14,29 @@ export interface StoryBinding {
 export interface StoryMarkup {
   bindings: StoryBinding[];
   errors: string[];
+  hiddenUi?: Set<string>;
 }
 
 export const isPrototype = (file: string) => /(?:^|\/)prototype\//.test(file);
 
 const inertElement = /^(?:head|title|link|style|script|meta|base|template|noscript)$/i;
+
+function displayNone(style: string) {
+  let hidden = false;
+  let important = false;
+  for (const declaration of style.replace(/\/\*[\s\S]*?\*\//g, " ").split(";")) {
+    const display = /^\s*display\s*:\s*([^!]+?)(?:\s*(!\s*important))?\s*$/i.exec(declaration);
+    if (!display || important && !display[2]) continue;
+    important = !!display[2];
+    hidden = display[1].trim().toLowerCase() === "none";
+  }
+  return hidden;
+}
+
+function bind(result: StoryMarkup, mark: StoryBinding, hidden: boolean) {
+  if (!hidden) result.bindings.push(mark);
+  else if (!isPrototype(mark.file)) (result.hiddenUi ??= new Set()).add(mark.id);
+}
 
 export function htmlBindings(file: string, text: string, result: StoryMarkup) {
   const doc = parse(text, {
@@ -29,16 +47,18 @@ export function htmlBindings(file: string, text: string, result: StoryMarkup) {
       }
     },
   });
-  const visit = (node: DefaultTreeAdapterMap["node"]) => {
-    if ("attrs" in node && (inertElement.test(node.tagName) || node.attrs.some((a) =>
-      a.name === "hidden" || (node.tagName === "input" && a.name === "type" && a.value.toLowerCase() === "hidden")))) return;
+  const visit = (node: DefaultTreeAdapterMap["node"], inactive = false) => {
+    if ("attrs" in node && inertElement.test(node.tagName)) return;
+    const hidden = inactive || "attrs" in node && node.attrs.some((a) =>
+      a.name === "hidden" || a.name === "style" && displayNone(a.value)
+      || (node.tagName === "input" && a.name === "type" && a.value.toLowerCase() === "hidden"));
     if ("attrs" in node && node.sourceCodeLocation) {
       const attrs = new Map(node.attrs.map((attr) => [attr.name, attr.value]));
       const loc = node.sourceCodeLocation.attrs;
       const mark = loc?.["data-story"] ?? loc?.["data-quint"];
-      if (mark) result.bindings.push({ file, line: mark.startLine, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") });
+      if (mark) bind(result, { file, line: mark.startLine, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") }, hidden);
     }
-    if ("childNodes" in node) for (const child of node.childNodes) visit(child);
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child, hidden);
   };
   visit(doc);
 }
@@ -46,13 +66,70 @@ export function htmlBindings(file: string, text: string, result: StoryMarkup) {
 function jsxBindings(file: string, text: string, result: StoryMarkup) {
   const ts = tsApi();
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
-  const visit = (node: TS.Node) => {
-    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
-      const tag = ts.isJsxElement(node) ? node.openingElement : node;
-      if (inertElement.test(tag.tagName.getText(source)) || tag.attributes.properties.some((attr) =>
-        ts.isJsxAttribute(attr) && attr.name.getText(source) === "hidden" && (!attr.initializer || ts.isStringLiteral(attr.initializer)
-          || ts.isJsxExpression(attr.initializer) && attr.initializer.expression?.kind === ts.SyntaxKind.TrueKeyword))) return;
+  const unwrap = (node: TS.Node | undefined) => {
+    while (node && (ts.isParenthesizedExpression(node) || ts.isJsxExpression(node) || ts.isAsExpression(node)
+      || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node))) node = node.expression;
+    return node;
+  };
+  const literal = (node: TS.Node | undefined): string | boolean | undefined => {
+    const expr = unwrap(node);
+    if (!expr) return undefined;
+    if (ts.isStringLiteralLike(expr)) return expr.text;
+    if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
+    if (expr.kind === ts.SyntaxKind.FalseKeyword || expr.kind === ts.SyntaxKind.NullKeyword) return false;
+    if (ts.isNumericLiteral(expr)) return Number(expr.text) !== 0;
+    if (ts.isPrefixUnaryExpression(expr) && expr.operator === ts.SyntaxKind.ExclamationToken) {
+      const value = literal(expr.operand);
+      if (value !== undefined) return !value;
     }
+    return undefined;
+  };
+  const props = (node: TS.Node | undefined, values: Map<string, TS.Node>) => {
+    const obj = unwrap(node);
+    if (!obj || !(ts.isObjectLiteralExpression(obj) || ts.isJsxAttributes(obj))) {
+      values.clear();
+      return;
+    }
+    for (const attr of obj.properties) {
+      if (ts.isSpreadAssignment(attr) || ts.isJsxSpreadAttribute(attr)) props(attr.expression, values);
+      else if (ts.isJsxAttribute(attr)) values.set(attr.name.getText(source), attr.initializer ?? attr);
+      else if (ts.isIdentifier(attr.name) || ts.isStringLiteral(attr.name)) {
+        if (ts.isPropertyAssignment(attr)) values.set(attr.name.text, attr.initializer);
+        else values.delete(attr.name.text);
+      }
+    }
+  };
+  const hidden = (tag: TS.JsxOpeningLikeElement) => {
+    const name = tag.tagName.getText(source);
+    if (inertElement.test(name)) return true;
+    const attrs = new Map<string, TS.Node>();
+    props(tag.attributes, attrs);
+    const flag = attrs.get("hidden");
+    if (flag && (ts.isJsxAttribute(flag) || literal(flag))) return true;
+    const type = literal(attrs.get("type"));
+    if (name === "input" && typeof type === "string" && type.toLowerCase() === "hidden") return true;
+    const style = new Map<string, TS.Node>();
+    props(attrs.get("style"), style);
+    const display = literal(style.get("display"));
+    return typeof display === "string" && display.trim().toLowerCase() === "none";
+  };
+  const visit = (node: TS.Node, inactive = false) => {
+    if (!inactive && (ts.isConditionalExpression(node) || ts.isIfStatement(node))) {
+      const condition = literal(ts.isIfStatement(node) ? node.expression : node.condition);
+      if (condition !== undefined) {
+        const yes = ts.isIfStatement(node) ? node.thenStatement : node.whenTrue;
+        const no = ts.isIfStatement(node) ? node.elseStatement : node.whenFalse;
+        visit(yes, !condition);
+        if (no) visit(no, !!condition);
+        return;
+      }
+    }
+    if (ts.isBinaryExpression(node)) {
+      const left = literal(node.left);
+      if (left !== undefined && (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && !left
+        || node.operatorToken.kind === ts.SyntaxKind.BarBarToken && left)) inactive = true;
+    }
+    if (ts.isJsxElement(node) && hidden(node.openingElement) || ts.isJsxSelfClosingElement(node) && hidden(node)) inactive = true;
     if (ts.isJsxAttributes(node)) {
       const attrs = new Map<string, string>();
       let line = 0;
@@ -61,15 +138,13 @@ function jsxBindings(file: string, text: string, result: StoryMarkup) {
         const name = attr.name.getText(source);
         if (name !== "data-story" && name !== "data-quint") continue;
         line = source.getLineAndCharacterOfPosition(attr.getStart(source)).line + 1;
-        const init = attr.initializer;
-        const literal = init && ts.isJsxExpression(init) ? init.expression : init;
+        const value = literal(attr.initializer);
         if (attrs.has(name)) result.errors.push(file + ":" + line + " duplicate " + name);
-        const value = literal && ts.isStringLiteralLike(literal) ? literal.text : "";
-        attrs.set(name, value);
+        attrs.set(name, typeof value === "string" ? value : "");
       }
-      if (line) result.bindings.push({ file, line, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") });
+      if (line) bind(result, { file, line, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") }, inactive);
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, inactive));
   };
   visit(source);
 }

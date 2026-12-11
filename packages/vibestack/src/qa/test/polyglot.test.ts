@@ -348,6 +348,86 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     }
   });
 
+  it("invalidates Python receipts for sibling helpers, imported packages and pytest plugins", () => {
+    const root = makeProject({
+      "pyproject.toml": '[project]\nname = "calc"\nversion = "0.1.0"\n[tool.pytest.ini_options]\npythonpath = ["custom"]\n',
+      "spec/index.md": "# Demo\n\n## Story: Add\n\nAdd numbers.\n",
+      "tests/conftest.py": [
+        "pytest_plugins = (",
+        '    "support.fixtures",  # "ignored"',
+        ")",
+        'text = """',
+        'pytest_plugins = ["ignored"]',
+        '"""',
+      ].join("\n"),
+      "support/__init__.py": "",
+      "support/fixtures.py": "import pytest\nfrom support.coefficients import DEFAULT\n@pytest.fixture\ndef scale(): return DEFAULT\n",
+      "support/coefficients.py": "from settings import DEFAULT\n",
+      "custom/settings.py": "DEFAULT = 1\n",
+      "settings.py": "DEFAULT = 0\n",
+      "ignored.py": "",
+      "tests/helpers.py": "from counts import total\n",
+      "tests/counts.py": "def total(): return 1\n",
+      "tests/test_calc.py": [
+        "from helpers import total",
+        `# ${cite("spec/index.md", "Story: Add")}`,
+        "def test_counts(scale): assert scale * total() == 1",
+      ].join("\n"),
+    });
+    const initial = planQa(root).stories[0]!;
+    expect(initial.closureFiles).toEqual(expect.arrayContaining([
+      "tests/helpers.py", "tests/counts.py", "support/__init__.py", "support/fixtures.py", "support/coefficients.py", "custom/settings.py",
+    ]));
+    expect(initial.closureFiles).not.toContain("ignored.py");
+    expect(initial.closureFiles).not.toContain("settings.py");
+    const index = path.join(root, QA_INDEX_FILE);
+    const disk = JSON.parse(fs.readFileSync(index, "utf8")) as { files: Record<string, { settled: boolean }> };
+    for (const entry of Object.values(disk.files)) entry.settled = true;
+    fs.writeFileSync(index, JSON.stringify(disk));
+    fs.mkdirSync(path.join(root, "tests/counts"));
+    fs.writeFileSync(path.join(root, "tests/counts/__init__.py"), "def total(): return 2\n");
+    const shadow = planQa(root).stories[0]!;
+    expect(shadow.closureFiles).toContain("tests/counts/__init__.py");
+    expect(shadow.closureFiles).not.toContain("tests/counts.py");
+    expect(shadow.fingerprint).not.toBe(initial.fingerprint);
+    let prev = shadow.fingerprint;
+    for (const file of ["tests/counts/__init__.py", "custom/settings.py", "tests/__init__.py"]) {
+      fs.appendFileSync(path.join(root, file), "\nCHANGED = True\n");
+      const current = planQa(root).stories[0]!;
+      expect(current.trackedFiles).toContain(file);
+      expect(current.fingerprint).not.toBe(prev);
+      prev = current.fingerprint;
+    }
+  });
+
+  it.each(["pytest.ini", ".pytest.ini", "setup.cfg", "tox.ini", "tests/pytest.ini"])(
+    "resolves pytest pythonpath and invalidates settled imports after changes in %s", (config) => {
+      const section = config === "setup.cfg" ? "[tool:pytest]" : "[pytest]";
+      const settings = (dir: string) => section + "\npythonpath =\n  missing\n  \"" + dir + "\"\naddopts = -q\n";
+      const prefix = config.startsWith("tests/") ? "../" : "";
+      const root = makeProject({
+        "spec/index.md": "# Task\n\n## Story: Read\n\nRead.\n",
+        "tests/test_task.py": ["from task import read", '# spec/index.md, "Story: Read"', "def test_read(): assert read()"].join("\n"),
+        "first path/task.py": "def read(): return True\n",
+        "second/task.py": "def read(): return False\n",
+        [config]: settings(prefix + "first path"),
+      });
+      const plan = () => planQa(root).stories[0]!;
+      const initial = plan();
+      expect(initial.closureFiles).toContain("first path/task.py");
+      const index = path.join(root, QA_INDEX_FILE);
+      const disk = JSON.parse(fs.readFileSync(index, "utf8")) as { files: Record<string, { settled: boolean }> };
+      for (const entry of Object.values(disk.files)) entry.settled = true;
+      fs.writeFileSync(index, JSON.stringify(disk));
+      fs.writeFileSync(path.join(root, config), settings(prefix + "second"));
+      const updated = plan();
+      expect(updated.closureFiles).toContain("second/task.py");
+      expect(updated.closureFiles).not.toContain("first path/task.py");
+      expect(updated.fingerprint).not.toBe(initial.fingerprint);
+      expect(plan().fingerprint).toBe(updated.fingerprint);
+    },
+  );
+
   it("extracts direct imports across Rust, Python, Solidity (with remappings), Swift, and Kotlin and hashes polyglot locks", () => {
     const root = makeProject({
       "Cargo.toml": '[package]\nname = "my-crate"\nversion = "0.1.0"\n',
@@ -359,10 +439,16 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
         'pub const DATA: &[u8] = include_bytes!("../assets/data.bin");',
         'const NOTE: &str = r#"include_str!("../assets/ignored.txt")"#;',
         '/* include_str!("../assets/ignored.txt") */',
+        '#[path = r#"../shared/display.rs"#]',
+        "mod view;",
+        'const PATH: &str = r#"#[path = "../shared/unused.rs"] mod unused;"#;',
       ].join("\n"),
       "assets/page.html": "Initial",
       "assets/data.bin": "1234",
       "assets/ignored.txt": "Ignored",
+      "shared/display.rs": "pub const DISPLAY: u8 = 1;",
+      "shared/unused.rs": "pub const UNUSED: u8 = 0;",
+      "src/math/view.rs": "pub const OTHER: u8 = 2;",
       "tests/calc.rs": "use my_crate::math::add;\n",
       "pyapp/pyproject.toml": '[project]\nname = "pyapp"\n',
       "pyapp/uv.lock": "version = 1\n",
@@ -418,9 +504,9 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const ktTest = extractDirectImports(realRoot, path.join(realRoot, "android/src/test/kotlin/CounterTest.kt"), "");
     expect(ktTest.files).toEqual(["android/src/main/kotlin/Counter.kt"]);
 
-    // Verify QA schema v1 + index v2 + Cargo.lock invalidation
+    // Verify QA schema v1 + index v3 + Cargo.lock invalidation
     expect(QA_SCHEMA_VERSION).toBe(1);
-    expect(QA_INDEX_VERSION).toBe(2);
+    expect(QA_INDEX_VERSION).toBe(3);
 
     fs.writeFileSync(
       path.join(root, "tests/calc.rs"),
@@ -438,9 +524,16 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(fp1.closureFiles).toContain("assets/page.html");
     expect(fp1.closureFiles).toContain("assets/data.bin");
     expect(fp1.closureFiles).not.toContain("assets/ignored.txt");
+    expect(fp1.closureFiles).toContain("shared/display.rs");
+    expect(fp1.closureFiles).not.toContain("shared/unused.rs");
+    expect(fp1.closureFiles).not.toContain("src/math/view.rs");
+    fs.writeFileSync(path.join(root, "shared/display.rs"), "pub const DISPLAY: u8 = 2;");
+    const afterModule = computeStoryFingerprint(root, stories[0]!);
+    expect(afterModule.fingerprint).not.toBe(fp1.fingerprint);
     fs.writeFileSync(path.join(root, "assets/page.html"), "Updated");
     const afterAsset = computeStoryFingerprint(root, stories[0]!);
     expect(afterAsset.fingerprint).not.toBe(fp1.fingerprint);
+    expect(afterAsset.fingerprint).not.toBe(afterModule.fingerprint);
 
     fs.writeFileSync(path.join(root, "Cargo.lock"), "# lock v2\n", "utf8");
     const fp2 = computeStoryFingerprint(root, stories[0]!);
@@ -450,7 +543,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const plan = planQa(root);
     expect(plan.stories).toHaveLength(1);
     const rawIndex = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as { version: number };
-    expect(rawIndex.version).toBe(2);
+    expect(rawIndex.version).toBe(3);
   });
 });
 

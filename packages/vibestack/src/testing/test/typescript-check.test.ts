@@ -186,6 +186,125 @@ describe("TypeScript test evidence", () => {
     expect((await check()).find(([ok]) => !ok)?.[2]).toContain("3 tests have no body");
   });
 
+  it("tracks extended Vitest fixtures and scoped Effect layer aliases through titles and skip modifiers", () => {
+    const fixture = project([
+      'import { test as base } from "vitest";',
+      'import { greet } from "../src/greet.ts";',
+      'const scenario = base.extend<{ name: string }>({ name: "Ada" });',
+      `scenario.skip('later (${story})', ({ name }) => greet(name));`,
+      `scenario('now (${story})', ({ name }) => greet(name));`,
+    ]);
+    expect(fixture.evidence()).toEqual([5]);
+    expect(project([
+      'import * as fixtures from "vitest";',
+      'const scenario = fixtures.test.extend({ name: "Ada" });',
+      cite,
+      'scenario("greets", ({ name }) => greet(name));',
+    ]).evidence()).toEqual([3]);
+    expect(project([
+      'import { layer } from "@effect/vitest"',
+      'import { api, greet } from "../src/greeter.vibe"',
+      'layer(api)((journey) => {',
+      cite,
+      '  journey.effect("works", () => effect { try greet() })',
+      '})',
+      cite,
+      'journey("unrelated", () => greet())',
+    ], "test/greet.test.vibe").evidence()).toEqual([4]);
+  });
+
+  it("excludes typed empty tables, quoted disabled options and literal conditional skips", () => {
+    const { evidence } = project([
+      'import { it } from "vitest";',
+      'import { greet } from "../src/greet.ts";',
+      cite,
+      'it.each<string>([])("nobody", (name) => greet(name));',
+      cite,
+      'it.for([] as const)("no rows", () => greet("Ada"));',
+      cite,
+      'it("later", { "skip": (true) }, () => greet("Ada"));',
+      cite,
+      'it.runIf((false))("off", () => greet("Ada"));',
+      cite,
+      'it.skipIf(!false)("disabled", () => greet("Ada"));',
+      cite,
+      'it.each<string>(["Ada"])("enabled", (name) => greet(name));',
+    ]);
+    expect(evidence()).toEqual([13]);
+  });
+
+  it("does not count registrations in unused callbacks and unreachable branches", () => {
+    const { evidence } = project([
+      'import { it } from "vitest";',
+      'import { greet } from "../src/greet.ts";',
+      'function unused() {',
+      cite,
+      '  it("never registered", () => greet("Ada"));',
+      '}',
+      'const later = () => {',
+      cite,
+      '  it("deferred", () => greet("Bob"));',
+      '};',
+      'if (false) {',
+      cite,
+      '  it("unreachable", () => greet("Ada"));',
+      '}',
+      'function register() {',
+      cite,
+      '  it("runs", () => greet("Grace"));',
+      '}',
+      'register();',
+      cite,
+      'if (false) it("disabled", () => greet("Ada"));',
+      cite,
+      'false && it("unreachable", () => greet("Bob"));',
+      cite,
+      'true || it("dead", () => greet("Grace"));',
+      'if (true) {} else {',
+      cite,
+      '  it("unreachable fallback", () => greet("Ada"));',
+      '}',
+      cite,
+      'if (ready) it("conditional", () => greet("Ada"));',
+      cite,
+      'if (false) it.each`a | b\n${1} | ${2}`("disabled $a", () => greet("Ada"));',
+    ]);
+    expect(evidence()).toEqual([16, 30]);
+  });
+
+  it("rejects inert named callbacks and unreachable work after return without rejecting real helpers", async () => {
+    const { check, evidence } = project([
+      'import { it } from "vitest";',
+      'import { greet } from "../src/greet.ts";',
+      'const empty = async () => {};',
+      'function nothing() { return; }',
+      'const active = () => greet("Ada");',
+      cite,
+      'it("empty arrow", empty);',
+      cite,
+      'it("empty declaration", nothing);',
+      cite,
+      'it("dead code", () => { return; greet("Grace"); });',
+      cite,
+      'it("no promise", () => Promise.resolve());',
+      cite,
+      'it("greets", active);',
+    ]);
+    expect(evidence()).toEqual([14]);
+    expect((await check()).find(([ok]) => !ok)?.[2]).toContain("4 tests have no body");
+  });
+
+  it("does not count an aliased type-only import as a runtime path past gen", () => {
+    const { evidence } = project([
+      'import { it, expect } from "vitest";',
+      'import { type Greeter as Shell } from "../src/greet.ts";',
+      'import { initial } from "../gen/greeter.ts";',
+      cite,
+      'it("model", () => expect(initial as Shell).toBeDefined());',
+    ]);
+    expect(evidence()).toEqual([]);
+  });
+
   it("only suggests consolidating tests in the same Vitest configuration", async () => {
     const { abs, check } = project([cite, 'import { it } from "vitest";', 'it("first", () => greet("Ada"));']);
     const dir = path.join(path.dirname(abs), "service");
