@@ -973,7 +973,11 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     && packageRunsFormalTools(root, read === "driver" ? "traces" : "tests");
   const evaluator = needsEvaluator ? evaluatorIdentity(root) : undefined;
   if (needsEvaluator && !evaluator) return undefined;
-  const hash = createHash("sha256").update(JSON.stringify(["tests-v7", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
+  const hash = createHash("sha256").update(JSON.stringify(["tests-v8", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
+  if (read !== "types") hash.update(JSON.stringify([
+    process.env.NODE_ENV ?? "test", process.env.NODE_OPTIONS ?? "", process.env.NODE_PATH ?? "",
+    process.env.NODE_PRESERVE_SYMLINKS, process.env.NODE_PRESERVE_SYMLINKS_MAIN, process.env.TZ, process.env.CI,
+  ]));
   const served = (file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((dir) => file.startsWith(`${dir}/`));
   const update = (from: string, file: string, checkGenImport: boolean): boolean => {
     const full = path.join(from, file);

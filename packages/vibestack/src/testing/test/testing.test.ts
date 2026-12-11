@@ -459,6 +459,21 @@ it("built", () => expect([kit.transformed, shell.transformed, shell.state === st
       expect(run.status, run.said).toBe(0);
       expect(fs.existsSync(receipt)).toBe(false);
     }
+    const filtered = await vitest(dir, { SPEC_TESTS: dir }, undefined, "normal", ["-t", "missing"]);
+    expect(filtered.status, filtered.said).toBe(1);
+    expect(filtered.said).toContain("check needs the full Node suite");
+    expect(fs.existsSync(receipt)).toBe(false);
+    const skipped = fixture("skipped-suite");
+    fs.rmSync(path.join(skipped, "src"), { recursive: true });
+    fs.mkdirSync(path.join(skipped, "test"));
+    fs.writeFileSync(path.join(skipped, "test/only.test.ts"), 'import { it } from "vitest"; it.skip("deferred", () => {});\n');
+    const direct = await vitest(skipped);
+    expect(direct.status, direct.said).toBe(0);
+    expect(fs.existsSync(testReceipt(skipped))).toBe(false);
+    const checked = await vitest(skipped, { SPEC_TESTS: skipped });
+    expect(checked.status, checked.said).toBe(1);
+    expect(checked.said).toContain("Vitest ran no tests");
+    expect(fs.existsSync(testReceipt(skipped))).toBe(false);
   }, 120_000);
 
   it("handles shorthand adapter Schemas, reloads changed transitive ESM imports, and rejects empty exports in built()", async () => {

@@ -57,6 +57,24 @@ describe("U1: sharded test receipts, typecheck receipts, and remote spec-cache s
     expect(hasCompleteTestReceipt(dir, "nightly", fp)).toBe(true);
   });
 
+  it("invalidates test and driver results when Node resolution or the runtime environment changes", () => {
+    const dir = makeTempDir();
+    fs.writeFileSync(path.join(dir, "package.json"), "{}");
+    const inputs = () => (["tests", "driver", "types"] as const).map((read) => testInputs(dir, "normal", read));
+    const before = inputs();
+    for (const key of ["NODE_ENV", "NODE_PATH", "NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]) {
+      const old = process.env[key];
+      try {
+        process.env[key] = key === "TZ" ? (old === "UTC" ? "America/New_York" : "UTC") : "changed";
+        expect(inputs().map((value, i) => value !== before[i]), key).toEqual([true, true, false]);
+      } finally {
+        if (old === undefined) delete process.env[key];
+        else process.env[key] = old;
+      }
+    }
+    expect(inputs()).toEqual(before);
+  });
+
   it("writes and validates typecheck receipts and invalidates on source edits", () => {
     const dir = makeTempDir();
     fs.mkdirSync(path.join(dir, "src"), { recursive: true });

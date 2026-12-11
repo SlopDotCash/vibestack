@@ -86,7 +86,8 @@ export const project = ({ root, tests = TESTS, plugins = [] }: Project): ReturnT
       onInit(ctx) {
         const config = ctx.config as typeof ctx.config & { _cliFilters?: readonly string[]; standalone?: boolean };
         vitestCtx = ctx as typeof ctx & { filenamePattern?: readonly string[] };
-        if ((mode !== "test" && mode !== "nightly") || config.project.some((name) => name !== "node" && name !== "!browser")) return;
+        const otherProject = config.project.some((name) => name !== "node" && name !== "!browser");
+        if (!underSpecCheck && (otherProject || (mode !== "test" && mode !== "nightly"))) return;
         const shard = config.shard;
         if (shard && Number.isInteger(shard.index) && Number.isInteger(shard.count) && shard.count >= 1 && shard.index >= 1 && shard.index <= shard.count) {
           activeShard = { index: shard.index, count: shard.count };
@@ -96,9 +97,10 @@ export const project = ({ root, tests = TESTS, plugins = [] }: Project): ReturnT
           activeReceipt = defaultReceipt;
         }
         fs.rmSync(activeReceipt, { force: true });
-        if (underSpecCheck || config.allowOnly || config.watch || config.standalone || config.filters?.length || config._cliFilters?.length || vitestCtx.filenamePattern?.length
-          || config.testNamePattern || config.related?.length || config.changed || config.cliExclude?.length || config.tagsFilter?.length
-          || (shard && !activeShard)) return;
+        const filtered = config.allowOnly || config.watch || config.standalone || config.filters?.length || config._cliFilters?.length || vitestCtx.filenamePattern?.length
+          || config.testNamePattern || config.related?.length || config.changed || config.cliExclude?.length || config.tagsFilter?.length;
+        if (underSpecCheck && (otherProject || filtered || shard)) throw new Error("check needs the full Node suite. Remove filters and sharding from the test script and rerun check.");
+        if (underSpecCheck || filtered || (shard && !activeShard)) return;
         fingerprint = withCheckMemo(() => testInputs(root, selected));
       },
       onTestRunStart(specifications) {
@@ -108,7 +110,12 @@ export const project = ({ root, tests = TESTS, plugins = [] }: Project): ReturnT
         for (const specification of specifications) scheduled.add(specification.moduleId);
       },
       onTestRunEnd(modules, errors, reason) {
-        if (!complete || reason !== "passed" || errors.length || modules.length !== scheduled.size
+        if (reason !== "passed" || errors.length) return;
+        if (modules.length && !modules.some((module) => !module.children.allTests("passed").next().done)) {
+          if (underSpecCheck) throw new Error("Vitest ran no tests. Restore executable tests in the selected files and rerun check.");
+          return;
+        }
+        if (!complete || !modules.length || modules.length !== scheduled.size
           || modules.some((module) => !module.ok() || !scheduled.has(module.moduleId))
           || fingerprint !== withCheckMemo(() => testInputs(root, selected))) return;
         writeWhole(activeReceipt, JSON.stringify(activeShard ? { fingerprint, shard: activeShard } : { fingerprint }));

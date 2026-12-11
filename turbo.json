@@ -79,7 +79,14 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_EVALUATOR",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "test:browser": {
@@ -90,7 +97,14 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_EVALUATOR",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "check": {
@@ -152,7 +166,14 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_EVALUATOR",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "vibestack#test:1": {
@@ -168,7 +189,14 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_EVALUATOR",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "vibestack#test:2": {
@@ -184,7 +212,14 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_EVALUATOR",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "vibestack#test:3": {
@@ -200,7 +235,14 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_EVALUATOR",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "create-vibestack#build": {
@@ -238,6 +280,15 @@
       ],
       "outputs": [
         ".cache/test-result-*.json"
+      ],
+      "env": [
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "vibestack-studio#check": {
@@ -264,6 +315,9 @@
         "template/packages/*/spec/**",
         "!template/packages/*/spec/**/*.proof.dfy",
         "template/package.json",
+        "template/vibestack.json",
+        "template/{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}",
+        "template/{apps,packages}/*/{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}",
         "package.json",
         "packages/vibestack/src/spec.ts",
         "packages/vibestack/src/commands.ts",
@@ -1250,7 +1304,14 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_EVALUATOR",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "@repo/app#build": {
@@ -1364,6 +1425,15 @@
       ],
       "outputs": [
         ".cache/test-result-*.json"
+      ],
+      "env": [
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "@repo/site#repository": {
@@ -1393,6 +1463,15 @@
       ],
       "outputs": [
         ".cache/test-result-*.json"
+      ],
+      "env": [
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "NODE_PRESERVE_SYMLINKS",
+        "NODE_PRESERVE_SYMLINKS_MAIN",
+        "TZ",
+        "CI"
       ]
     },
     "@repo/site#typecheck": {

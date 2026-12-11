@@ -798,7 +798,11 @@ install Kani and run `vibestack check --only verify`. Check the harnesses
 in the generated Rust crate for bounds on integers, strings, collection
 sizes, opaque calls and loop unwinding. A successful run requires positive
 harness counts and confirmation of every expected generated initialization,
-transition and law harness. Kani discovers handwritten harnesses separately.
+transition and law harness. Each selected crate must report verification.
+Kani discovers handwritten harnesses separately. Symbolic strings range
+over `""`, `"a"` and `"b"`. Lists, sets and maps have at most one entry
+and are empty past nesting depth three, counting from zero. Read each
+generated `#[kani::unwind]` attribute for its loop bound.
 The fixed-width Rust shim for `std/num.md` has model proofs for its BigInt
 laws. Those laws have no generated Kani harnesses.
 With `"verus"`, author Verus proofs in the checked source.

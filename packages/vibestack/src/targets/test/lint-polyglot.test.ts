@@ -1311,8 +1311,9 @@ describe("Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks", () =
     expect(lintIssues.map((i) => i.file)).toEqual(["top-crate/Cargo.toml"]);
 
     const kaniTargets = resolveKaniTargetInvocations(ws);
-    expect(kaniTargets).toHaveLength(1);
-    expect(kaniTargets[0]?.label).toBe("app_one, ws_gen");
-    expect(kaniTargets[0]?.args).toEqual(["kani", "-p", "app_one", "-p", "ws_gen"]);
+    expect(kaniTargets).toEqual([
+      { args: ["kani", "-p", "app_one"], label: "app_one" },
+      { args: ["kani", "-p", "ws_gen"], label: "ws_gen" },
+    ]);
   });
 });

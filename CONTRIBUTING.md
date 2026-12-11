@@ -135,7 +135,7 @@ model proof alone leaves the generator, codec, driver and runtime to check.
 | Translation | Compare sampled states, transitions, refusals, laws and selected evaluations with Quint | Replay those observations against the generated crate and exercise the JSON codec | Replay those observations against generated Python and exercise the JSON codec |
 | Shell | Type-checked ESLint rules, Effect or plain-store boundaries, TS or VibeLang compiler | Policy lint, strict Clippy and rustfmt on user packages, including a workspace root package | AST policy lint, Ruff lint and format, Pyright or the configured checker |
 | Tests | Vitest, properties, recorded traces, model walks and journeys | Cargo or nextest, generated proptest suites, native driver | pytest, generated Hypothesis suites, native driver |
-| Handwritten proofs | LemmaScript contracts in `src/**/*.ts` | Kani harnesses or authored Verus proofs when configured | Direct Dafny for the [restricted Python subset](SPEC.md#native-verification-and-python-contracts), optional CrossHair for its own contracts |
+| Handwritten proofs | LemmaScript contracts in `src/**/*.ts` | Kani harnesses or authored Verus proofs when configured | Direct Dafny for the [restricted Python subset](SPEC.md#native-verification-and-python-contracts), optional CrossHair on original functions and native contracts |
 | Residual risk | Effects, concurrency, serialization and actual callers | Undefined behavior outside the harness, allocation, scheduling and FFI | Dynamic dispatch, package initialization, I/O and numerical libraries |
 
 Read the lines naming unprobed definitions and assumed laws. A module can
@@ -191,8 +191,18 @@ itself remains trusted. [PastaLean](https://arxiv.org/abs/2610.34205) offers
 an AST-to-Lean research route, and [Nagini](https://github.com/marcoeilers/nagini)
 uses Viper for annotated Python. Require a supported grammar, executable
 differential tests and equivalent proof auditing before adopting either.
-[CrossHair's limitations](https://crosshair.readthedocs.io/en/latest/limitations.html)
-also matter when interpreting symbolic exploration.
+With CrossHair enabled, each translated postcondition needs a confirmation
+on a wrapper that calls the original Python function. The check maps
+failures back to the source. Read [CrossHair's limitations](https://crosshair.readthedocs.io/en/latest/limitations.html)
+when interpreting symbolic exploration.
+
+Verify that the intended tests executed. A filtered Vitest run cannot
+stand in for a full Node test receipt. A check that discovers only skipped
+Vitest tests fails. The native runners inspect Cargo or nextest output
+and pytest's JUnit report for executed tests. Check the generated
+properties as well as the application's own tests. Replay counts belong
+to the replay stage. Cached successes depend on the run profile and the
+relevant tool and environment inputs.
 
 ### Performance and cache review
 

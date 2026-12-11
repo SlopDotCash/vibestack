@@ -1531,6 +1531,10 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(tomlOmitted?.detail).toContain("gen/");
 
     const project = path.join(ownerDir, "pyproject.toml");
+    fs.writeFileSync(project, `[tool.pyright]\ntypeCheckingMode = "strict"\n"include" = ["gen"]\n`);
+    const quoted = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(quoted?.ok).toBe(false);
+    expect(quoted?.detail).toContain("src/app.py");
     const pyright = [
       "[tool.basedpyright]",
       "typeCheckingMode = 'basic'",

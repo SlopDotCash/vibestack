@@ -746,8 +746,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       independentOwner: true, leftovers: [],
     }, "the owners' tasks, @repo/kit's among them, wait for the root's gen, and install's vibestack#build does not, so `gen --if-valid` after it keeps a half-edited spec from failing install");
 
-    await context.test("prior proof exclusions cannot preserve stale generation and build keys", () => verifyGenerationInputs(root));
   });
+
+  test("prior proof exclusions cannot preserve stale generation and build keys", () => verifyGenerationInputs(project));
 });
 
 async function verifyGenerationInputs(root: string) {
@@ -780,8 +781,9 @@ async function verifyGenerationInputs(root: string) {
       fs.cpSync(base, dir, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
       return dir;
     };
-    const generationPlan = async (consumer: string, options: string[] = [], env: NodeJS.ProcessEnv = {}) => {
-      const dry = await exec(process.execPath, [path.join(consumer, "packages/vibestack/src/spec.ts"), "tasks", "//#gen", "@repo/kit#build", "//#lint:css", "--dry=json", "--cache=local:w", ...options], consumer, {
+    const generationPlan = async (consumer: string, options: string[] = [], env: NodeJS.ProcessEnv = {}, direct = false) => {
+      const command = direct ? ["run"] : [path.join(consumer, "packages/vibestack/src/spec.ts"), "tasks"];
+      const dry = await exec(direct ? bin("turbo", project) : process.execPath, [...command, "//#gen", "@repo/kit#build", "//#lint:css", "--dry=json", "--cache=local:w", ...options], consumer, {
         ...process.env, TURBO_TOKEN: "", TURBO_ROOT_TURBO_JSON: undefined, GITHUB_ACTIONS: "true", GITHUB_JOB: "verify", GITHUB_WORKSPACE: consumer,
         GITHUB_REPOSITORY: "lalalune/vibestack", GITHUB_WORKFLOW_REF: "lalalune/vibestack/.github/workflows/ci.yml@refs/heads/main", ...env,
       });
@@ -792,7 +794,7 @@ async function verifyGenerationInputs(root: string) {
       const css = tasks.find(({ taskId }) => taskId === "//#lint:css");
       assert.ok(generation && build && css);
       assert.ok(build.resolvedTaskDefinition.cache);
-      return { gen: generation.hash, build: build.hash, cssEnv: css.resolvedTaskDefinition.env };
+      return { gen: generation.hash, build: build.hash, css: css.hash, cssEnv: css.resolvedTaskDefinition.env };
     };
     const changed = (before: { gen: string; build: string }, after: { gen: string; build: string }, file: string) => {
       assert.notEqual(after.gen, before.gen, `generation key for ${file}`);
@@ -809,6 +811,28 @@ async function verifyGenerationInputs(root: string) {
     };
 
     const jobs: (() => Promise<void>)[] = [
+      ...[true, false].map((direct) => async () => {
+        const consumer = cloneConsumer();
+        if (!direct) {
+          const config = JSON.parse(read("turbo.json", consumer));
+          const gen = config.tasks["//#gen"];
+          gen.inputs = gen.inputs.filter((file: string) => file !== "vibestack.json" && !file.includes("Cargo.toml"));
+          fs.writeFileSync(path.join(consumer, "turbo.json"), JSON.stringify(config));
+        }
+        const plan = () => generationPlan(consumer, [], { GITHUB_ACTIONS: undefined }, direct);
+        const configure = (react: boolean) => fs.writeFileSync(path.join(consumer, "vibestack.json"), JSON.stringify({
+          mode: "typescript", spec: { owners: { kit: { dir: "packages/kit", lang: "ts", faces: { react } } } },
+        }));
+        configure(false);
+        const original = await plan();
+        configure(true);
+        const withReact = await plan();
+        changed(original, withReact, "vibestack.json owner faces");
+        fs.writeFileSync(path.join(consumer, "packages/kit/Cargo.toml"), '[package]\nname = "kit"\n');
+        const withManifest = await plan();
+        changed(withReact, withManifest, "packages/kit/Cargo.toml");
+        assert.equal(withManifest.css, original.css);
+      }),
       async () => {
         const consumer = cloneConsumer();
         const canonical = await generationPlan(consumer);

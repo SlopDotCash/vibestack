@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { entry } from "../cache.ts";
 import { cacheDirectory, type ResolvedOwnerConfig } from "../config.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
@@ -11,6 +12,19 @@ import type { ReplayRequest, StageOutcome } from "./types.ts";
 
 export function isFormatSkipped(stages: ResolvedOwnerConfig["stages"]): boolean {
   return stages.format === "skip" || (stages as { readonly lint?: string }).lint === "skip";
+}
+
+interface PreparedTrace {
+  readonly traceContent: string;
+  readonly kept: Awaited<ReturnType<typeof entry>> | undefined;
+  readonly okSummary: string;
+}
+
+export type PreparedReplay = { readonly immediate: StageOutcome } | PreparedTrace;
+
+export interface ReplayItem extends PreparedTrace {
+  readonly req: ReplayRequest;
+  readonly resolve: (outcome: StageOutcome) => void;
 }
 
 export function missingReplayEvidence(req: ReplayRequest): StageOutcome | undefined {

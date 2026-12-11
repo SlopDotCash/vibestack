@@ -252,6 +252,33 @@ describe("Mode-1 Rust native emitter & TargetBackend", () => {
     expect(origins.get("order::kani_proofs::proof_pay_preserves_inv")).toMatch(/spec\/order\.md:\d+ .*Pay an order/);
   });
 
+  it("can reach every variant of a large symbolic enum and isolates proof counts per crate", async () => {
+    const root = createMinimalWorkspace("vs-kani-tags-", "consumer", "#[cfg(kani)]\nmod dormant {}\n");
+    fs.writeFileSync(path.join(root, "Cargo.toml"), '[workspace]\nmembers = ["crates/app", "gen"]\nresolver = "3"\n');
+    const tags = Array.from({ length: 257 }, (_, i) => `Choice${i}`);
+    const specs = readSpecs(root, { "spec/choices.md": `# Choices
+
+## Rules
+
+### Choice equality
+
+\`\`\`quint
+type Choice = ${tags.join(" | ")}
+pure def lawEqual(x: Choice): bool = x == x
+\`\`\`
+` });
+    const models = await compileSpecs(specs);
+    const emitted = emitRustOwner({ root, ownerDir: root, namespace: "choices", owner: makeRustOwnerConfig(), specs, models, needed: ["choices"] });
+    writeEmittedCrate(root, emitted.files);
+    const choices = emitted.files.find((f) => f.path === "src/choices.rs")!.content;
+    expect(choices).toContain("let tag: usize = kani::any()");
+    expect(choices).toContain("(tag as usize) < 257");
+    expect(choices).toContain("_ => super::Choice::Choice256");
+    expect(resolveKaniTargetInvocations(root).map(({ args }) => args)).toEqual([
+      ["kani", "-p", "consumer"], ["kani", "-p", "choices_gen"],
+    ]);
+  });
+
   it("reads Copy fields directly and clones only the owned field from a borrowed Rust record", async () => {
     const { emitted } = await emitOrderFixture("vs-rust-fields-", "fields");
     const order = emitted.files.find((f) => f.path === "src/order.rs")!.content;
@@ -809,6 +836,8 @@ pure def lawStable(x: int): bool = permitted(x) == permitted(x)
     expect(verified?.ok, verified?.detail ?? verified?.summary).toBe(true);
     expect(verified?.summary).toContain("Kani verified 4 harnesses");
     expect(verified?.summary).toContain("32 distinct inputs");
+    expect(verified?.summary).toContain("empty beyond type depth 3");
+    expect(verified?.summary).toContain("Guards may be unreachable");
     const partial = await runKaniOrVerusVerify({
       mode: "kani",
       req: { ...safe, frozen: false },
@@ -1192,6 +1221,37 @@ function createMinimalWorkspace(prefix: string, pkgName: string, libRs: string):
 }
 
 describe("Rust frozen, toolchain parity, Verus workspace, and nextest checks", () => {
+  it("requires positive Rust execution evidence and invalidates it when the test profile changes", async () => {
+    const root = createMinimalWorkspace("vs-rust-count-", "execution", "pub fn plus(x: u8) -> u8 { x + 1 }\n");
+    const owner = makeRustOwnerConfig();
+    const run = () => rustTarget.runTests!({
+      root, ownerDir: root, dirPrefix: "", owner, specs: [], mode: "normal", fresh: false, memory: makeMemory(root),
+    });
+    expect(await run()).toMatchObject({ ok: false, cacheable: false, summary: expect.stringContaining("execution of project tests") });
+    fs.appendFileSync(path.join(root, "crates/app/src/lib.rs"), "#[test]\nfn increments() { assert_eq!(plus(1), 2); }\n");
+    const real = await run();
+    expect(real?.ok, real?.detail).toBe(true);
+    expect(real?.summary).toContain("1 passed");
+    expect((await run())?.summary).toContain("cached");
+    const fingerprint = (stage: "types" | "tests") => rustTarget.inputFingerprint!(root, stage, "normal");
+    const tests = fingerprint("tests");
+    const types = fingerprint("types");
+    const original = process.env.NEXTEST_PROFILE;
+    try {
+      process.env.NEXTEST_PROFILE = "coverage";
+      expect(fingerprint("tests")).not.toBe(tests);
+      expect(fingerprint("types")).toBe(types);
+    } finally {
+      if (original === undefined) delete process.env.NEXTEST_PROFILE;
+      else process.env.NEXTEST_PROFILE = original;
+    }
+    fs.mkdirSync(path.join(root, ".config"));
+    fs.writeFileSync(path.join(root, ".config/nextest.toml"), '[profile.default]\ndefault-filter = "none()"\n');
+    expect(fingerprint("tests")).not.toBe(tests);
+    expect(fingerprint("types")).toBe(types);
+    if (findBinaryIn("cargo-nextest")) expect((await run())?.ok).toBe(false);
+  }, 90_000);
+
   it("keeps version probes distinct across shared launchers and Cargo plugin updates", async () => {
     const root = makeTempDir("vs-rust-probes-");
     const bin = path.join(root, "bin");
@@ -1591,7 +1651,7 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
       fs.rmSync(path.join(mockBinDir, "cargo"));
       fs.writeFileSync(
         path.join(mockBinDir, "cargo"),
-        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "cargo 1.88.0-mock"; exit 0; fi\nif [ "$1" = "nextest" ] && [ "$2" = "--version" ]; then echo "cargo-nextest 0.9.0-mock"; exit 0; fi\necho "cargo:$*|PROPTEST_CASES=$PROPTEST_CASES|VIBESTACK_NIGHTLY=$VIBESTACK_NIGHTLY" >> "${logFile}"\nexit 0\n`,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "cargo 1.88.0-mock"; exit 0; fi\nif [ "$1" = "nextest" ] && [ "$2" = "--version" ]; then echo "cargo-nextest 0.9.0-mock"; exit 0; fi\necho "cargo:$*|PROPTEST_CASES=$PROPTEST_CASES|VIBESTACK_NIGHTLY=$VIBESTACK_NIGHTLY" >> "${logFile}"\nif [ "$1" = "nextest" ]; then echo "Summary [ 0.013s] 1 test run: 1 passed, 0 skipped"; else echo "test result: ok. 1 passed; 0 failed;"; fi\n`,
         { mode: 0o755 },
       );
       fs.writeFileSync(

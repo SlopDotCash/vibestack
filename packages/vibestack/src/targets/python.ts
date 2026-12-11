@@ -1,16 +1,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { parse as parseToml } from "smol-toml";
 import { entry, recall, store, withTestsTools } from "../cache.ts";
-import { cacheDirectory } from "../config.ts";
+import { cacheDirectory, isRecord } from "../config.ts";
 import { emitPythonOwner } from "../gen/python.ts";
 import { lintPolyglotOwner } from "../lint-polyglot.ts";
 import { pythonContract } from "../python-contracts.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
+import { parseJunitXml } from "../testing/junit.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { PYTEST_CONFIG_FILES } from "../testing/python-evidence.ts";
 import { digest, fileDigestIfExists, filesUnder, readSrc, type SrcFile } from "../util.ts";
-import { missingReplayEvidence, probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
+import { missingReplayEvidence, type PreparedReplay, type ReplayItem, probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
 import { targetEnvironment } from "./stamps.ts";
 import type {
   ReplayRequest,
@@ -205,25 +207,10 @@ function discoverPythonPackages(ownerDir: string): string[] {
 }
 
 function pyrightTomlConfig(text: string, checker: "pyright" | "basedpyright"): Record<string, unknown> | undefined {
-  const sections = new Map<string, string[]>();
-  let body: string[] | undefined;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/"(?:[^"\\]|\\.)*"|'[^']*'|#.*$/g, (part) => part.startsWith("#") ? "" : part).trim();
-    if (line.startsWith("[")) {
-      const header = /^\[\s*tool\s*\.\s*((?:based)?pyright)\s*\]$/.exec(line)?.[1];
-      body = header ? [] : undefined;
-      if (header && body) sections.set(header, body);
-    } else body?.push(line);
-  }
-  const section = (sections.get(checker) ?? sections.get("pyright"))?.join("\n");
-  if (section === undefined) return undefined;
-  const config: Record<string, unknown> = {
-    typeCheckingMode: /^typeCheckingMode\s*=\s*["']([^"']+)["']/m.exec(section)?.[1],
-  };
-  for (const [, key, values] of section.matchAll(/^(include|exclude|ignore)\s*=\s*\[((?:[^"'\]]|"(?:[^"\\]|\\.)*"|'[^']*')*)\]/gm)) {
-    config[key!] = [...values!.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map((m) => m[1] ?? m[2]);
-  }
-  return config;
+  const { tool } = parseToml(text);
+  if (!isRecord(tool)) return undefined;
+  const section = tool[checker] ?? tool.pyright;
+  return isRecord(section) ? section : undefined;
 }
 
 function omittedPythonInput(ownerDir: string, include: readonly unknown[] | undefined, exclude: readonly unknown[]): string | undefined {
@@ -503,15 +490,7 @@ async function fingerprintPython(
   return pending;
 }
 
-interface PythonReplayItem {
-  readonly req: ReplayRequest;
-  readonly traceContent: string;
-  readonly kept: Awaited<ReturnType<typeof entry>> | undefined;
-  readonly okSummary: string;
-  readonly resolve: (outcome: StageOutcome) => void;
-}
-
-const pythonReplayQueues = new Map<string, { items: PythonReplayItem[]; scheduled: boolean }>();
+const pythonReplayQueues = new Map<string, { items: ReplayItem[]; scheduled: boolean }>();
 
 const DIRECT_REPLAY_SNIPPET = [
   "import sys",
@@ -521,7 +500,7 @@ const DIRECT_REPLAY_SNIPPET = [
   "    raise ValueError('incomplete Python replay')",
 ].join("\n");
 
-async function runPythonReplayItems(items: readonly PythonReplayItem[]): Promise<void> {
+async function runPythonReplayItems(items: readonly ReplayItem[]): Promise<void> {
   if (items.length === 0) return;
   const first = items[0]!.req;
   const pyCmd = resolvePythonInterpreter(first.ownerDir, first.root);
@@ -565,10 +544,7 @@ async function runPythonReplayItems(items: readonly PythonReplayItem[]): Promise
   for (const item of items) await runPythonReplayItems([item]);
 }
 
-async function preparePythonReplayItem(req: ReplayRequest, fingerprints?: Map<string, string>): Promise<
-  | { readonly immediate: StageOutcome }
-  | { readonly traceContent: string; readonly kept: Awaited<ReturnType<typeof entry>> | undefined; readonly okSummary: string }
-> {
+async function preparePythonReplayItem(req: ReplayRequest, fingerprints?: Map<string, string>): Promise<PreparedReplay> {
   const missing = missingReplayEvidence(req);
   if (missing) return { immediate: missing };
   const testFile = path.join(req.ownerDir, "gen", "test_replay.py");
@@ -735,7 +711,7 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
     req.root,
     "types",
     req.dirPrefix,
-    "py-types-v7",
+    "py-types-v8",
     req.ownerDir,
     "normal",
     req.memory,
@@ -969,7 +945,6 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
     return { ok: false, summary: "pytest is unavailable", detail: `${r.out}\n${installPythonTool("pytest", "tests")}`, cacheable: false };
   }
   if (r.ok) {
-    const { parseJunitXml } = await import("../qa/runners.ts");
     const cases = fs.existsSync(reportPath) ? parseJunitXml(fs.readFileSync(reportPath, "utf8")) : [];
     const passed = cases.filter((item) => item.status === "passed");
     const generated = passed.filter((item) => /(?:^|\.)gen\.test_properties$/.test(item.classname)).length;

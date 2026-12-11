@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { entry, recall, store } from "../cache.ts";
 import { cacheDirectory } from "../config.ts";
 import { emitRustOwner, isGenInWorkspace, isWorkspaceManifest, parseWorkspaceMemberDirs, rustKaniOrigins } from "../gen/rust.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import { rustIncludes } from "../testing/rust-lex.ts";
+import { rustCodeLines, rustIncludes } from "../testing/rust-lex.ts";
 import { cachedFileData, digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
 import {
   collectOwnerFiles,
@@ -16,7 +17,7 @@ import {
   computeOwnerFingerprint,
   findBinaryIn,
   isFormatSkipped,
-  missingReplayEvidence,
+  missingReplayEvidence, type PreparedReplay, type ReplayItem,
   probeToolVersion,
   runCargoCommand,
   runGroupedReplayBatch,
@@ -231,7 +232,7 @@ function collectRustFiles(dir: string, includeTests = true): string[] {
 }
 
 function rustEnvironment(ownerDir: string, tests: boolean): string {
-  const settings = rustSettingsFiles(ownerDir).map((file) => [path.basename(file), fileDigestIfExists(file)]);
+  const settings = rustSettingsFiles(ownerDir, tests).map((file) => [path.basename(file), fileDigestIfExists(file)]);
   return digest(JSON.stringify([targetEnvironment("rust", tests), settings]));
 }
 
@@ -297,14 +298,6 @@ async function fingerprintRust(ownerDir: string, stage?: "types" | "tests" | "ka
   };
 }
 
-interface RustReplayItem {
-  readonly req: ReplayRequest;
-  readonly traceContent: string;
-  readonly kept: Awaited<ReturnType<typeof entry>> | undefined;
-  readonly okSummary: string;
-  readonly resolve: (outcome: StageOutcome) => void;
-}
-
 function resolveRustReplayArgs(ownerDir: string, frozen: boolean): string[] | undefined {
   const { ownerManifest, genManifest, hasOwner, hasGen } = resolveRustManifests(ownerDir);
   if (!hasGen) return undefined;
@@ -313,7 +306,7 @@ function resolveRustReplayArgs(ownerDir: string, frozen: boolean): string[] | un
     "--test", "replay", "--", "--nocapture", "--color", "never"];
 }
 
-async function runRustReplayItems(items: readonly RustReplayItem[]): Promise<void> {
+async function runRustReplayItems(items: readonly ReplayItem[]): Promise<void> {
   if (items.length === 0) return;
   const first = items[0]!.req;
   const resolved = resolveRustReplayArgs(first.ownerDir, Boolean(first.frozen));
@@ -331,9 +324,11 @@ async function runRustReplayItems(items: readonly RustReplayItem[]): Promise<voi
     VIBESTACK_REPLAY_TRACES: tracePath,
     VIBESTACK_WIRE_ROUNDTRIP: first.wireRoundtrip ? "1" : "0",
   }, first.memory.actionSignal).finally(() => fs.rmSync(tracePath, { force: true }));
-  if (r.ok && !/test result: ok\. 1 passed; 0 failed/.test(r.output)) {
+  const expected = items.reduce((total, item) => total + item.req.traces.length, 0);
+  const replayed = /^VibeStack replayed (\d+) traces$/m.exec(r.output);
+  if (r.ok && (!/test result: ok\. 1 passed; 0 failed/.test(stripVTControlCharacters(r.output)) || Number(replayed?.[1]) !== expected)) {
     for (const item of items) {
-      item.resolve({ ok: false, summary: "cargo did not confirm execution of the Rust replay test", detail: r.output, cacheable: false });
+      item.resolve({ ok: false, summary: `cargo did not confirm execution of all ${expected} Rust replay traces`, detail: r.output, cacheable: false });
     }
     return;
   }
@@ -367,15 +362,12 @@ async function rustReplayInputs(ownerDir: string) {
     const candidate = path.join(ownerDir, file);
     if (fs.existsSync(candidate)) files.push(candidate);
   }
-  const inputs = computeOwnerFingerprint(ownerDir, files, `rust-replay-v2:${rustEnvironment(ownerDir, true)}`, "tests", "normal");
+  const inputs = computeOwnerFingerprint(ownerDir, files, `rust-replay-v3:${rustEnvironment(ownerDir, true)}`, "tests", "normal");
   const [rustc, cargo] = await Promise.all(["rustc", "cargo"].map((cmd) => toolVersion(cmd, ["--version"], ownerDir)));
   return inputs && rustc && cargo ? { inputs, rustc, cargo } : undefined;
 }
 
-async function prepareRustReplayItem(req: ReplayRequest, batch: Map<string, ReturnType<typeof rustReplayInputs>>): Promise<
-  | { readonly immediate: StageOutcome }
-  | { readonly traceContent: string; readonly kept: Awaited<ReturnType<typeof entry>> | undefined; readonly okSummary: string }
-> {
+async function prepareRustReplayItem(req: ReplayRequest, batch: Map<string, ReturnType<typeof rustReplayInputs>>): Promise<PreparedReplay> {
   const missing = missingReplayEvidence(req);
   if (missing) return { immediate: missing };
   const manifest = path.join(req.ownerDir, "gen", "Cargo.toml");
@@ -392,7 +384,7 @@ async function prepareRustReplayItem(req: ReplayRequest, batch: Map<string, Retu
   const relOwner = path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/");
   const kept = genInputs
     ? await entry(req.root, "action", `rust-replay:${relOwner}:${req.spec.name}`, {
-      format: "rust-replay-v2",
+      format: "rust-replay-v3",
       ...genInputs,
       traceHash,
       frozen: String(Boolean(req.frozen)),
@@ -982,10 +974,30 @@ function rustTestSubcommand(): string[] {
   return findRustBin("cargo-nextest") ? ["nextest", "run", "--no-tests=warn"] : ["test"];
 }
 
+function rustTestEvidence(output: string, nextest: boolean) {
+  const plain = stripVTControlCharacters(output);
+  const result = nextest
+    ? /^ *Summary +\[[^\]]+\] +\d+ tests? run: (\d+) passed\b/gm
+    : /^test result: ok\. (\d+) passed; 0 failed;/gm;
+  const passed = [...plain.matchAll(result)].reduce((n, m) => n + Number(m[1]), 0);
+  const names = nextest
+    ? /^ *(?:PASS|LEAK|FLAKY(?: \d+\/\d+)?|TRY \d+ PASS) +\[.*\] .+ (\w+)$/gm
+    : /^test (\w+) \.\.\. ok$/gm;
+  return { passed, names: new Set([...plain.matchAll(names)].map((m) => m[1])) };
+}
+
+function hasAuthoredRustTests(ownerDir: string): boolean {
+  return collectOwnerFiles(ownerDir, new Set([...SKIP_DIRS, "gen"]), (f) => f.endsWith(".rs")).some((file) => {
+    const text = fs.readFileSync(file, "utf8");
+    return text.includes("test") && /#\s*\[\s*(?:\w+::)*test\s*[\](]/.test(rustCodeLines(text).join("\n"));
+  });
+}
+
 async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined> {
   const { ownerManifest, genManifest, hasOwner, hasGen } = resolveRustManifests(req.ownerDir);
   const wantsProptest = req.owner.faces.proptest !== false;
-  const hasGenProps = hasGen && wantsProptest && fs.existsSync(path.join(req.ownerDir, "gen", "tests", "properties.rs"));
+  const propertyFile = path.join(req.ownerDir, "gen", "tests", "properties.rs");
+  const hasGenProps = hasGen && wantsProptest && fs.existsSync(propertyFile);
   if (!hasOwner && !hasGenProps) return undefined;
 
   const frozen = Boolean(req.frozen);
@@ -997,7 +1009,7 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   const inputs = req.fresh ? undefined : rustInputFingerprint(req.ownerDir, "tests", req.mode);
   const kept = inputs
     ? await entry(req.root, "tests", req.dirPrefix, {
-      format: "rust-tests-v5",
+      format: "rust-tests-v6",
       fp: JSON.stringify(await fingerprintRust(req.ownerDir, "tests")),
       inputs,
       mode: req.mode,
@@ -1006,8 +1018,9 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
       frozen: String(frozen),
     })
     : undefined;
-  if (kept && recall<boolean>(req.memory, kept)) {
-    return { ok: true, summary: "Rust tests pass (cached)", detail: "", cacheable: true };
+  const cached = kept && recall<number>(req.memory, kept);
+  if (cached && Number.isSafeInteger(cached) && cached > 0) {
+    return { ok: true, summary: `Rust tests pass (cached, ${cached} passed)`, detail: "", cacheable: true };
   }
 
   const subcmd = rustTestSubcommand();
@@ -1015,6 +1028,15 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   const isWorkspace = hasOwner && isWorkspaceManifest(ownerManifest);
   const genIncludedInWorkspace = isWorkspace && isGenInWorkspace(req.ownerDir, ownerManifest);
   const hasDoctests = hasOwner && workspaceHasDoctests(req.ownerDir);
+  const properties = hasGenProps ? [...fs.readFileSync(propertyFile, "utf8").matchAll(/#\[test\]\s*fn (\w+)\(/g)].map((m) => m[1]) : [];
+  let authored = 0;
+  const confirmed = new Set<string>();
+  const count = (output: string, generated: boolean) => {
+    const { passed, names } = rustTestEvidence(output, isNextest);
+    if (generated) for (const name of properties) if (names.has(name)) confirmed.add(name);
+    const replay = generated && names.has("replay_traces") ? 1 : 0;
+    authored += passed - confirmed.size - replay;
+  };
 
   if (hasOwner) {
     const args = isWorkspace ? [...subcmd, "--workspace"] : [...subcmd, "--manifest-path", ownerManifest];
@@ -1022,11 +1044,13 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
     if (!isNextest && !hasDoctests) {
       args.push("--all-targets");
     }
+    if (isNextest && genIncludedInWorkspace) args.push("--status-level", "pass");
     appendRustWorkerArgs(args, isNextest, req.maxWorkers);
     const r = await runCargoCommand(args, req.ownerDir, testEnv, req.memory.actionSignal);
     if (!r.ok) {
       return { ok: false, summary: "Rust tests failed", detail: r.output, cacheable: false };
     }
+    count(r.output, genIncludedInWorkspace);
     if (isNextest && hasDoctests) {
       const docArgs = isWorkspace ? ["test", "--workspace", "--doc"] : ["test", "--manifest-path", ownerManifest, "--doc"];
       if (useLocked) docArgs.push("--locked");
@@ -1035,6 +1059,7 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
       if (!docRes.ok) {
         return { ok: false, summary: "Rust doctests failed", detail: docRes.output, cacheable: false };
       }
+      authored += rustTestEvidence(docRes.output, false).passed;
     }
   }
 
@@ -1042,17 +1067,35 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
     const hasGenLock = fs.existsSync(path.join(req.ownerDir, "gen", "Cargo.lock"));
     if (frozen && !hasGenLock) return missingFrozenCargoLockOutcome("gen/Cargo.lock");
     const genArgs = [...subcmd, "--manifest-path", genManifest, ...(frozen && hasGenLock ? ["--locked"] : []), "--test", "properties"];
+    if (isNextest) genArgs.push("--status-level", "pass");
     appendRustWorkerArgs(genArgs, isNextest, req.maxWorkers);
     const propRes = await runCargoCommand(genArgs, req.ownerDir, testEnv, req.memory.actionSignal);
     if (!propRes.ok) {
       return { ok: false, summary: "Rust generated property tests failed", detail: propRes.output, cacheable: false };
     }
+    count(propRes.output, true);
   }
 
-  if (kept) store(req.memory, kept, true);
+  if (hasGenProps && (!properties.length || confirmed.size !== properties.length)) {
+    const missing = properties.filter((name) => !confirmed.has(name));
+    return {
+      ok: false, summary: "Rust did not confirm every generated property test",
+      detail: `Check the Cargo test targets and nextest profile filters. Rerun vibestack gen if the property suite is missing.\n${missing.join("\n")}`,
+      cacheable: false,
+    };
+  }
+  const passed = authored + confirmed.size;
+  if (authored < 0 || !passed || (!authored && hasOwner && hasAuthoredRustTests(req.ownerDir))) {
+    return {
+      ok: false, summary: "Rust did not confirm execution of project tests",
+      detail: "Check for ignored tests, Cargo target settings and nextest profile filters. Ensure at least one project test or doctest runs.",
+      cacheable: false,
+    };
+  }
+  if (kept) store(req.memory, kept, passed);
   return {
     ok: true,
-    summary: `Rust tests pass${isNextest ? (hasDoctests ? " (nextest + doctests)" : " (nextest)") : ""}`,
+    summary: `Rust tests pass${isNextest ? (hasDoctests ? " (nextest + doctests)" : " (nextest)") : ""} · ${passed} passed`,
     detail: "",
     cacheable: true,
   };

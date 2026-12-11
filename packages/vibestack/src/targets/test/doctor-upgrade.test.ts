@@ -1037,7 +1037,8 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
 
     const targeted = resolveKaniTargetInvocations(wsDir);
     expect(targeted).toEqual([
-      { args: ["kani", "-p", "demo-core", "-p", "demo-gen"], label: "demo-core, demo-gen" },
+      { args: ["kani", "-p", "demo-core"], label: "demo-core" },
+      { args: ["kani", "-p", "demo-gen"], label: "demo-gen" },
     ]);
 
     const standaloneDir = makeTempDir("vs-kani-standalone-gen-");
@@ -1063,7 +1064,7 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     fs.writeFileSync(path.join(fakeBin, "cargo-kani"), "#!/bin/sh\necho 'cargo-kani 0.56.0'\n", { mode: 0o755 });
     fs.writeFileSync(
       path.join(fakeBin, "cargo"),
-      `#!/bin/sh\necho "$*" >> "${logFile}"\necho "Complete - 2 successfully verified harnesses, 0 failures, 2 total."\n`,
+      `#!/bin/sh\necho "$*" >> "${logFile}"\nn=1\nif [ "$3" = demo-gen ] && [ -f "${fakeBin}/empty" ]; then n=0; fi\necho "Complete - $n successfully verified harnesses, 0 failures, $n total."\n`,
       { mode: 0o755 },
     );
     const prevPath = process.env.PATH;
@@ -1084,7 +1085,7 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
 
       writeJson(path.join(wsDir, "vibestack.json"), { defaults: { lang: "rust" }, stages: { verify: "kani" } });
       const wsMemory = { root: wsDir, dir: openCache(wsDir), used: new Set<string>(), wrote: false, fresh: true };
-      const wsRes = await rustTarget.verify!({
+      const verifyWorkspace = () => rustTarget.verify!({
         root: wsDir,
         ownerDir: wsDir,
         dirPrefix: "",
@@ -1093,12 +1094,18 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
         models: new Map(),
         memory: wsMemory,
       });
+      const wsRes = await verifyWorkspace();
       expect(wsRes?.ok).toBe(true);
       expect(wsRes?.summary).toContain("Kani verified 2 harnesses");
       expect(wsRes?.summary).toContain("demo-core, demo-gen");
       const logged = fs.readFileSync(logFile, "utf8");
-      expect(logged).toContain("kani -p demo-core -p demo-gen");
+      expect(logged).toContain("kani -p demo-core --output-format terse");
+      expect(logged).toContain("kani -p demo-gen --output-format terse");
       expect(logged).not.toContain("demo-cli");
+      fs.writeFileSync(path.join(fakeBin, "empty"), "");
+      const partial = await verifyWorkspace();
+      expect(partial?.ok).toBe(false);
+      expect(partial?.summary).toContain("Kani did not confirm any complete proof run (demo-gen)");
     } finally {
       process.env.PATH = prevPath;
     }
