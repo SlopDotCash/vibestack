@@ -261,7 +261,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       mode !== "160000" && fs.lstatSync(path.join(project, file), { throwIfNoEntry: false })?.isFile()).map(({ file }) => file);
     const missed = (hashed: Set<string>, read: (file: string) => boolean) => tracked.filter((file) => read(file) && !hashed.has(file));
     const workspace = (file: string) => /^(template\/|packages\/create-vibestack\/|apps\/)/.test(file);
-    const fixtureShards = Object.keys(toolShards).map((id) => inputsOf(`selftest:tools:${id}`));
+    const fixtureShards = Object.keys(toolShards).map((id) => ({ id, hashed: inputsOf(`selftest:tools:${id}`) }));
     const cli = inputsOf("selftest:tools:cli");
     const packed = inputsOf("selftest:tools:rest");
     const vibestackUnitTest = /^packages\/vibestack\/src\/(?:testing|stories|design|emulate|qa|remote)\/test\//;
@@ -281,18 +281,18 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       docs: missed(docs, () => true),
       examples: exampleDirs.flatMap((name) => missed(examplesByName[name], (file) => ![toolSource, docsSource, toolMetadata].includes(file) && (file.startsWith(`examples/${name}/`) || (file.startsWith("packages/vibestack/") && !exampleVibestackExcluded(name, file))))),
       otherExamplesInExample: exampleDirs.flatMap((name) => [...examplesByName[name]].filter((file) => file.startsWith("examples/") && !file.startsWith(`examples/${name}/`))),
-      shards: fixtureShards.flatMap((hashed) => missed(hashed, shardInput)),
+      shards: fixtureShards.flatMap(({ id, hashed }) => missed(hashed, (file) => shardInput(file) || (id === "e" && file.startsWith("template/")))),
       cli: missed(cli, (file) => shardInput(file) || /^(template\/|\.agents\/|eslint\.config\.js$|(?:apps|packages)\/[^/]+\/package\.json$)/.test(file)),
       packed: missed(packed, (file) => file === ".gitignore" || toolInput(file) || PACKED.includes(file) || /^(template\/|packages\/create-vibestack\/)/.test(file)),
       unstagedAppFiles: [...packed].filter((file) => file.startsWith("apps/") && !PACKED.includes(file)),
-      readmeInFixtures: fixtureShards.some((hashed) => hashed.has("README.md")),
-      irrelevantInFixtures: fixtureShards.flatMap((hashed) => [...hashed].filter((file) => /^(packages\/studio\/|\.agents\/|AGENTS\.md$|SPEC\.md$|LICENSE$)/.test(file))),
-      workspaceInFixtures: fixtureShards.flatMap((hashed) => [...hashed].filter(workspace)),
+      readmeInFixtures: fixtureShards.some(({ hashed }) => hashed.has("README.md")),
+      irrelevantInFixtures: fixtureShards.flatMap(({ hashed }) => [...hashed].filter((file) => /^(packages\/studio\/|\.agents\/|AGENTS\.md$|SPEC\.md$|LICENSE$)/.test(file))),
+      workspaceInFixtures: fixtureShards.flatMap(({ id, hashed }) => [...hashed].filter((file) => workspace(file) && !(id === "e" && file.startsWith("template/")))),
       examplesInTools: tools.flatMap((hashed) => [...hashed]).filter((file) => /^examples\/(?!order\/)/.test(file)),
       selftestInGlobal: global.filter((file) => /^(selftest\/|packages\/vibestack\/src\/remote-cache\.ts$)|\/test\//.test(file)),
-      independentSourcesInTools: tools.flatMap((hashed) => [docsSource, examplesSource].filter((file) => hashed.has(file))),
+      independentSourcesInTools: tools.flatMap((hashed, i) => [docsSource, examplesSource].filter((file) => hashed.has(file)).map((file) => [shards[i], file])),
       independentSourcesInExamples: Object.values(examplesByName).flatMap((hashed) => [toolSource, docsSource, toolMetadata].filter((file) => hashed.has(file))),
-    }, { docs: [], examples: [], otherExamplesInExample: [], shards: [], cli: [], packed: [], unstagedAppFiles: [], readmeInFixtures: false, irrelevantInFixtures: [], workspaceInFixtures: [], examplesInTools: [], selftestInGlobal: [], independentSourcesInTools: [], independentSourcesInExamples: [] });
+    }, { docs: [], examples: [], otherExamplesInExample: [], shards: [], cli: [], packed: [], unstagedAppFiles: [], readmeInFixtures: false, irrelevantInFixtures: [], workspaceInFixtures: [], examplesInTools: [], selftestInGlobal: [], independentSourcesInTools: [["selftest:tools:a", examplesSource], ["selftest:tools:e", examplesSource]], independentSourcesInExamples: [] });
     assert.deepEqual([shards, exampleTasks, listed("selftest:examples").sort(), listed("selftest").sort(), listed("verify").filter((task) => task.includes("selftest")).sort()],
       [["selftest:tools:a", "selftest:tools:b", "selftest:tools:c", "selftest:tools:cli", "selftest:tools:d", "selftest:tools:e", "selftest:tools:f", "selftest:tools:rest"], nodeExampleDirs.map((name) => `selftest:examples:${name}`), exampleTasks.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`)], "pnpm selftest, pnpm selftest:examples and pnpm verify run every Node selftest task");
     const ciText = read(".github/workflows/ci.yml");
@@ -546,7 +546,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const order = path.join(EXAMPLES, "order");
     const [
       [patchChanged, prose, selftest, fixture],
-      [frameworkTest, docsOnly, examplesOnly, readme],
+      [frameworkTest, docsOnly, exampleChecks, readme, prototype],
       [independentOwnerChanged, leftovers, exTool, exDocs],
       [exOrderVibe, exOrderLock, exRunTs, exExamplesSrc],
     ] = await Promise.all([
@@ -561,6 +561,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         await r1.changedBy(r1.append(docsSource, "\n")),
         await r1.changedBy(r1.append(examplesSource, "\n")),
         await r1.changedBy(r1.append("README.md")),
+        await r1.changedBy(r1.append("template/prototype/index.html", "\n")),
       ] as const)(),
       (async () => [
         await r2.changedBy(() => {
@@ -585,7 +586,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     ]);
     assert.ok(patchChanged.includes("//#selftest:tools:rest"));
     assert.deepEqual(selftests(docsOnly), ["//#selftest:docs"]);
-    assert.deepEqual(selftests(examplesOnly), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game"]);
+    assert.deepEqual(selftests(exampleChecks), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "//#selftest:tools:a", "//#selftest:tools:e"]);
+    assert.deepEqual(selftests(prototype), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:e", "//#selftest:tools:rest"]);
     const exampleChanges = [exTool, exDocs, exOrderVibe, exOrderLock, exRunTs, exExamplesSrc];
     const names = exampleNames(root);
     assert.deepEqual(exampleChanges, [[], [], ["order"], ["order"], names, names]);
