@@ -216,16 +216,33 @@ an idle host and in the packaged CLI before claiming a speedup. Warm CPU
 profiles put module loading, TS stripping and manifest checks first.
 
 An independent generation check using the Sloperator spec at `056c985`
-produced 168 byte-identical files with the baseline and candidate. Its
-model and proof stages passed with 1,378 proved obligations. This check
-used the source CLI and a snapshot of the spec and manifests. The
-application, drivers and installed release need separate qualification.
+produced 168 byte-identical files with the baseline, the candidate source
+CLI and a fresh install of the candidate tarball. Both candidate runs
+passed the model and proof stages with 1,378 proved obligations. This
+check used a snapshot of the spec and manifests. The application, drivers
+and published release need separate qualification.
 
 Driver fingerprints hash the same tagged values as the simulation
 cache. On Node 26, 120 reads of one 85,541-byte game observation produced
 three V8 serialization digests and one tagged JSON digest. Keep V8 bytes
 for the worker transport. Check the keys across a structured clone and a
 disk round trip, including maps, sets, large integers and tag-like records.
+
+For a Rust allocation check, build the game core in release mode on
+arm64 with Rust 1.100. In a separate binary, wrap the system allocator
+to count allocation calls and requested bytes. Construct the initial
+state once, reset both counters and call `inv(black_box(&state))` 1,000
+times, checking all 1,000 results. Across seven alternating pairs of
+builds, the old field projection requested 45,000 allocations and
+4,096,000 bytes per batch. Direct field reads requested 5,000 and
+320,000 bytes. Both used the same game spec from `a87bbfe`. These counts
+exclude state construction, the shell, rendering and subsequent rule edits.
+
+Measure queue time separately from tool CPU time on shared machines.
+One local run observed 21 waiting processes with all 18 global tool slots
+occupied. Compare time to first grant and longest wait per process under
+concurrent workspaces before changing capacity. Check cancellation, stale
+owner recovery and throughput for a lone workspace as well.
 
 | Layer | Reuse and invalidation | Next measurement or acceptance test |
 |---|---|---|

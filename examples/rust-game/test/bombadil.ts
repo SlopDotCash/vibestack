@@ -28,7 +28,7 @@ export const hpWithinBounds = always(() => {
 /** Displayed score is never negative or NaN. */
 export const scoreNeverNegative = always(() => {
   const s = hudSnapshot.current;
-  return !s.loaded || (Number.isFinite(s.score) && s.score >= 0);
+  return !s.loaded || (Number.isSafeInteger(s.score) && s.score >= 0);
 });
 
 /** Movement controls are disabled once a run reaches Won or Lost. */

@@ -8,26 +8,17 @@ clients still need implementation tests.
 
 ### Integer limits
 
-The mathematical model uses unbounded integers. The generated core checks
-each operation against the safe integer range. The ordinary example check
-has native verification disabled. To reproduce the gap, take `initial()`,
-clear the guardians and items, set `turn` to `9_007_199_254_740_991` and
-use the player role. Each case below independently passes `inv` and
-`enabled` before `step` panics on a checked operation.
+The model bounds turn, keys, gold and score at 9,007,199,254,740,991.
+An action that would exceed the limit is refused without changing state
+or emitting effects. At the limit, actions that add nothing to that
+counter can still succeed. The vault speed bonus reaches zero at turn
+125, so a large turn count never needs to be doubled.
 
-| Action | Additional state changes | Operation |
-|---|---|---|
-| Move down | None | Increment turn |
-| Attack down | Put the first guardian at (1, 2) | Increment turn |
-| Pick up | Put the key at (1, 1) | Increment turn |
-| Drink a potion | Set HP to 9 and potions to 1 | Increment turn |
-| Unlock the vault | Move to (6, 6), set keys to 1 and turn to 4,503,599,627,370,496 | Double the turn for the speed bonus |
-
-These are counterexamples to closure over invariant-valid states. Their
-reachability from a new game is unknown. A fix needs representable rewards
-and turn increments, a bonus calculation that avoids doubling large values,
-and checks at both sides of each boundary. Restricting the proof harness
-would hide the cases.
+The boundary tests in `crates/vaultbound/tests/gameplay.rs` exercise
+states that satisfy the invariants, including states that might never
+arise during ordinary play. They cover movement, attack, picking up a
+whole tile, drinking a potion and unlocking the vault. The ordinary
+example check leaves native Kani verification disabled.
 
 ### Running the example
 

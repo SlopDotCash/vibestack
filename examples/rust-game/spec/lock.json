@@ -41,8 +41,8 @@
         "f5210bb7f770"
       ],
       "Domain / Constants and initial dungeon state": [
-        "ab7e00a3b63a",
-        "fd27a0a64134",
+        "a12ddd2fd44f",
+        "44e453ce83e4",
         "739421d7a030"
       ],
       "Domain / What the simulator tries": [
@@ -53,15 +53,15 @@
       "Domain / Guardian pursuit and enemy turn resolution": [
         "819947ab0b1d",
         "2480d9c25fec",
-        "2850c4b94b90"
+        "ebeee05100df"
       ],
       "## Story: Explore the dungeon and survive traps and guardians": [
         "95baf5a8e039"
       ],
       "Story: Explore the dungeon and survive traps and guardians / A player moves one passable, unoccupied tile per turn and triggers spike traps": [
-        "0629ef74f10f",
-        "a75791715c4d",
-        "5884348097d6"
+        "3d018a85f916",
+        "8570399d1aea",
+        "81a6bc9b107a"
       ],
       "Story: Explore the dungeon and survive traps and guardians / The player is always in bounds and never on a wall": [
         "e3b0c44298fc",
@@ -71,7 +71,7 @@
       "Story: Explore the dungeon and survive traps and guardians / Health stays within bounds and Lost holds if and only if health is zero": [
         "e3b0c44298fc",
         "0f5d87676560",
-        "4abb4fcf4266"
+        "76bc3c235aed"
       ],
       "Story: Explore the dungeon and survive traps and guardians / Every living guardian stays on a distinct passable tile away from the player": [
         "e3b0c44298fc",
@@ -87,37 +87,37 @@
         "9443bd3c7f36"
       ],
       "Story: Fight guardians, gather supplies and heal / Attacking strikes an adjacent guardian and rewards slaying it": [
-        "96449f399f1e",
-        "caa2c0d863a9",
-        "5884348097d6"
+        "0539172cf738",
+        "987d17261997",
+        "81a6bc9b107a"
       ],
       "Story: Fight guardians, gather supplies and heal / Picking up collects items on the player's current tile": [
-        "e3b0c44298fc",
-        "354197f8d8e3",
-        "5884348097d6"
+        "29a523c57a4d",
+        "1e7e57ba52a0",
+        "81a6bc9b107a"
       ],
       "Story: Fight guardians, gather supplies and heal / Drinking a potion heals up to max HP and consumes one potion": [
-        "e3b0c44298fc",
-        "69be93bb6876",
-        "5884348097d6"
+        "0a21eb371a16",
+        "f5e1bf9762b1",
+        "81a6bc9b107a"
       ],
       "Story: Fight guardians, gather supplies and heal / Inventory counters, score and turn stay non-negative and bounded": [
-        "e3b0c44298fc",
-        "5d6094db9aa9",
-        "4abb4fcf4266"
+        "ebbbc7a8b816",
+        "76f9bd885b0a",
+        "76bc3c235aed"
       ],
       "Story: Fight guardians, gather supplies and heal / The key can be collected and a guardian can be slain": [
         "e3b0c44298fc",
         "3a60c8511f03",
-        "4abb4fcf4266"
+        "76bc3c235aed"
       ],
       "## Story: Unlock the vault to win and submit a leaderboard score": [
         "88f94eb14572"
       ],
       "Story: Unlock the vault to win and submit a leaderboard score / Unlocking the vault requires standing on the vault tile with at least one key": [
-        "e3b0c44298fc",
-        "14d0e9be39af",
-        "98bbc77edd6a"
+        "b49d465c99e2",
+        "557ac906a3c8",
+        "23b65ecc788b"
       ],
       "Story: Unlock the vault to win and submit a leaderboard score / Victory always requires a key, the vault tile and positive health": [
         "e3b0c44298fc",
@@ -145,7 +145,7 @@
       "Story: Reset the run as admin and preserve turn monotonicity / Only an admin may reset the dungeon to its initial state": [
         "e3b0c44298fc",
         "9c4bd030c401",
-        "4abb4fcf4266"
+        "76bc3c235aed"
       ],
       "Story: Reset the run as admin and preserve turn monotonicity / Turns never move backward during play and terminal runs stay frozen until reset": [
         "e3b0c44298fc",
