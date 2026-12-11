@@ -54,7 +54,7 @@ outputs:
     description: Whether the fixture job reused its pinned evaluator from a spec cache for the same lockfile.
     value: ${{ steps.install-quint-evaluator.outputs.spec-evaluator-restored }}
   fixture-turbo-inventory:
-    description: Inventory of the bulk cache restored from this fixture job's pull request.
+    description: Inventory of the Turbo cache restored for this job on the same pull request.
     value: ${{ steps.fixture-turbo-inventory.outputs.path }}
   turbo-cache-key:
     description: The key for Turborepo's local cache on pull requests and local-only branch pushes, unique to this run attempt.
@@ -325,7 +325,6 @@ runs:
         pr_prefix=
         if [[ $JOB == selftest-* && $GITHUB_EVENT_NAME == pull_request && $GITHUB_REF =~ ^refs/pull/([1-9][0-9]*)/merge$ ]]; then
           pr_prefix="${named}pr-${BASH_REMATCH[1]}-${lock}-"
-          echo "fixture-pr=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
         fi
         key="${pr_prefix:-$prefix}${{ github.sha }}-${{ github.run_attempt }}"
         [[ $key == "${KEY_PREFIX}spec-"*-"$JOB"-*-${{ github.sha }}-${{ github.run_attempt }} ]] || { echo "::error::Malformed spec cache key '$key'"; exit 1; }
@@ -379,16 +378,18 @@ runs:
         fi
         echo "path=$inventory" >> "$GITHUB_OUTPUT"
     - id: turbo-cache
-      if: env.TURBO_CACHE == 'local:rw' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch'))
+      if: >-
+        (github.event_name == 'pull_request' && (env.TURBO_CACHE == 'local:rw' || env.TURBO_CACHE == 'local:rw,remote:r')) ||
+        (github.event_name == 'push' && github.ref_type == 'branch' && env.TURBO_CACHE == 'local:rw')
       shell: bash
       env:
         JOB: ${{ inputs.job }}
-        FIXTURE_PR: ${{ steps.spec-cache.outputs.fixture-pr }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
         KEY_PREFIX: ${{ steps.resolve-options.outputs.key-prefix }}
       run: |
         prefix="${KEY_PREFIX}turbo-$RUNNER_OS-$RUNNER_ARCH-$JOB-"
-        scope=${FIXTURE_PR:+"${prefix}pr-${FIXTURE_PR}-"}
-        echo "fixture-prefix=$scope" >> "$GITHUB_OUTPUT"
+        scope=${PR_NUMBER:+"${prefix}pr-${PR_NUMBER}-"}
+        echo "pr-prefix=$scope" >> "$GITHUB_OUTPUT"
         echo "key=${scope:-$prefix}$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
     - id: restore-turbo-cache
       if: steps.turbo-cache.outputs.key != ''
@@ -397,10 +398,10 @@ runs:
         path: .turbo/cache
         key: ${{ steps.turbo-cache.outputs.key }}
         restore-keys: |
-          ${{ steps.turbo-cache.outputs.fixture-prefix }}
+          ${{ steps.turbo-cache.outputs.pr-prefix }}
           ${{ steps.resolve-options.outputs.key-prefix }}turbo-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-
     - id: fixture-turbo-inventory
-      if: steps.turbo-cache.outputs.fixture-prefix != '' && startsWith(steps.restore-turbo-cache.outputs.cache-matched-key, steps.turbo-cache.outputs.fixture-prefix)
+      if: steps.turbo-cache.outputs.pr-prefix != '' && startsWith(steps.restore-turbo-cache.outputs.cache-matched-key, steps.turbo-cache.outputs.pr-prefix)
       shell: bash
       run: |
         inventory=$(mktemp)

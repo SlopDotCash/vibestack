@@ -221,6 +221,30 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual([...stops, ...failures].filter((line) => !leads.some((lead) => line.startsWith(lead))), [], "each way the box stops or fails a run has a failure row saying what to do");
   });
 
+  test("read-only Turbo access still keeps each pull request's own task results", async (t) => {
+    const steps: { id: string; if: string; run: string; env: Record<string, string> }[] =
+      parseDocument(read(".github/actions/setup/action.yml")).toJS().runs.steps;
+    const cache = steps.find((step) => step.id === "turbo-cache");
+    assert.ok(cache);
+    assert.equal(cache.if.trim(), "(github.event_name == 'pull_request' && (env.TURBO_CACHE == 'local:rw' || env.TURBO_CACHE == 'local:rw,remote:r')) || " +
+      "(github.event_name == 'push' && github.ref_type == 'branch' && env.TURBO_CACHE == 'local:rw')");
+    assert.equal(cache.env.PR_NUMBER, "${{ github.event.pull_request.number }}");
+    if (process.platform === "win32") return;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "spec-job-cache-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    for (const pr of ["91", "92", ""]) {
+      const output = path.join(root, pr || "push");
+      const run = await exec("bash", ["-eu", "-c", cache.run], root, {
+        ...process.env, JOB: "target-rust", PR_NUMBER: pr, KEY_PREFIX: "demo-", RUNNER_OS: "Linux", RUNNER_ARCH: "X64",
+        GITHUB_SHA: "abcdef", GITHUB_RUN_ATTEMPT: "2", GITHUB_OUTPUT: output,
+      });
+      assert.equal(run.status, 0, run.stderr);
+      const prefix = "demo-turbo-Linux-X64-target-rust-";
+      const scope = pr ? `${prefix}pr-${pr}-` : "";
+      assert.equal(fs.readFileSync(output, "utf8"), `pr-prefix=${scope}\nkey=${scope || prefix}abcdef-2\n`);
+    }
+  });
+
   test("each example pins Effect, VibeLang, Vite and Vitest where the tools do", () => {
     const pins = (dir: string) => Object.entries({ ...manifest(dir).dependencies, ...manifest(dir).devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
     const root = Object.fromEntries(pins(""));
