@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "@effect/vitest";
+import { entry } from "../../cache.ts";
 import { copyLocalImports } from "../../compare.ts";
 import { cacheDirectory, loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, ownerConfigsFor, validateOwnerDir } from "../../config.ts";
 import { isExploreExcludedPath, nonTsExploreInputs, resolveExplorePlan } from "../../explore.ts";
@@ -741,6 +742,39 @@ console.log("pyright 1.1.400");
       path.join(root, "custom-target", "debug", `driver${ext}`),
     );
   });
+
+  it("keeps static analysis separate from tests with linked, changing or stable inputs", async () => {
+    const root = makeProject({
+      "package.json": JSON.stringify({
+        dependencies: { local: "link:../external" },
+        scripts: { test: "node -e \"process.exit(0)\"" },
+      }),
+      "src/value.ts": "export const value = 0;\n",
+    });
+    const config = loadConfig(root);
+    const staticEntry = await entry(root, "tests", "", { inputs: "static-v4:fixture" });
+    expect(staticEntry.why.subject).toBe("#static");
+    expect(staticEntry.why.parts).not.toHaveProperty("evaluator");
+    expect(staticEntry.why.parts["toolchain.verifier"]).toBeUndefined();
+    const run = async () => {
+      const results: string[] = [];
+      const cacheable = await runOwnerTestsStages({
+        root, config, dirs: [""], ownerConfigs: new Map([["", config.rootOwner]]), specs: [],
+        memory: { root, fresh: false, used: new Set<string>() }, mode: "normal",
+        manifestExtraFiles: new Set(), onCitations: () => {}, within: (_dir, r) => r,
+        toResult: ([ok, stage, summary, detail = ""]) => ({ ok, stage, summary, detail }),
+        report: (r) => results.push(r.ok ? r.summary : r.detail), skip: () => {},
+      });
+      expect(results).toContain("pass");
+      return cacheable;
+    };
+    expect(await run()).toBe(false);
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
+      scripts: { test: "node -e \"require('node:fs').writeFileSync('src/value.ts','export const value = 1;')\"" },
+    }));
+    expect(await run()).toBe(false);
+    expect(await run()).toBe(true);
+  }, 60_000);
 
   it("accepts ty, basedpyright, mypy, and stages.format in config and executes testCommand, verifyCommand, and --nightly mode", async () => {
     const root = makeProject({

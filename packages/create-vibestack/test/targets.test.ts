@@ -767,14 +767,17 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(rustWorkflow).toContain("if: steps.rust-cache.outputs.kani == 'generated'");
     expect(rustWorkflow).toContain("cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml");
     expect(rustWorkflow).toContain('sha256sum --check "$report.lock"');
-    const proof = new RegExp(rustWorkflow.match(/grep -Eq '([^']+)' "\$report"/)?.[1] ?? "(?!)");
-    expect("Complete - 3 successfully verified harnesses, 0 failures, 3 total.").toMatch(proof);
-    expect("Complete - 0 successfully verified harnesses, 0 failures, 0 total.").not.toMatch(proof);
-    expect("Complete - 2 successfully verified harnesses, 0 failures, 3 total.").not.toMatch(proof);
+    const proof = rustWorkflow.match(/grep -Fxq "([^"]+)" "\$report"/)?.[1].replaceAll("$expected", "3");
+    expect(proof).toBe("Complete - 3 successfully verified harnesses, 0 failures, 3 total.");
+    expect(proof).not.toBe("Complete - 0 successfully verified harnesses, 0 failures, 0 total.");
+    expect(proof).not.toBe("Complete - 2 successfully verified harnesses, 0 failures, 3 total.");
+    expect(proof).not.toBe("Complete - 1 successfully verified harnesses, 0 failures, 1 total.");
     if (process.env.GITHUB_ACTIONS || spawnSync("jq", ["--version"]).status === 0) {
-      const filter = rustWorkflow.match(/jq -r '([^']+)' vibestack\.json/)?.[1] ?? "";
-      expect(filter).toContain("kani=generated");
-      const selection = (config: unknown) => execFileSync("jq", ["-r", filter], { input: JSON.stringify(config), encoding: "utf8" }).trim();
+      const selection = (config: unknown, workflow = rustWorkflow) => {
+        const filter = workflow.match(/jq -r '([^']+)' vibestack\.json/)?.[1] ?? "";
+        expect(filter).toContain("kani=generated");
+        return execFileSync("jq", ["-r", filter], { input: JSON.stringify(config), encoding: "utf8" }).trim();
+      };
       expect(selection(readJson(path.join(rustDir, "vibestack.json")))).toBe("kani=none");
       await runCli(["proof-demo", "--target", "rust", "--no-install"], cwd);
       const starter = readJson(path.join(cwd, "proof-demo", "vibestack.json"));
@@ -782,6 +785,15 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       expect(selection({ ...starter, stages: { verify: "kani" } })).toBe("kani=configured");
       expect(selection({ ...starter, defaults: { lang: "rust", stages: { verify: "none" } } })).toBe("kani=none");
       expect(selection({ ...starter, spec: { owners: { counter: { dir: ".", stages: { verify: "verus" } } } } })).toBe("kani=none");
+      await runCli(["hybrid-proof-demo", "--target", "hybrid-rust-ts", "--no-install"], cwd);
+      const hybridDir = path.join(cwd, "hybrid-proof-demo");
+      const hybrid = readJson(path.join(hybridDir, "vibestack.json"));
+      const hybridWorkflow = assertValidCachedWorkflow(hybridDir, { node: true });
+      expect(selection(hybrid, hybridWorkflow)).toBe("kani=generated");
+      expect(selection({ ...hybrid, stages: { verify: "kani" } }, hybridWorkflow)).toBe("kani=configured");
+      expect(selection({ ...hybrid, stages: { verify: "none" } }, hybridWorkflow)).toBe("kani=none");
+      expect(selection(starter, hybridWorkflow)).toBe("kani=none");
+      expect(selection(hybrid)).toBe("kani=none");
     }
     expect(fs.existsSync(path.join(rustDir, "Cargo.lock"))).toBe(true);
     expect(fs.existsSync(path.join(rustDir, ".nvmrc"))).toBe(false);
@@ -893,6 +905,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         expectContains: [
           "dtolnay/rust-toolchain@stable",
           "apps/api/target",
+          "working-directory: apps/api",
           "apps/*/.spec-cache",
           "pnpm --dir apps/web run build",
         ],
@@ -992,7 +1005,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         expect(toolchain).toContain('channel = "stable"');
         expect(toolchain).not.toMatch(/channel\s*=\s*"\d+\./);
         expect(yaml).toContain("taiki-e/install-action@v2");
-        expect(yaml).toContain("tool: nextest, sccache");
+        expect(yaml).toContain("tool: nextest, sccache, cargo-deny");
         expect(yaml).toContain("RUSTC_WRAPPER: sccache");
         expect(yaml).toContain("~/.cache/sccache");
         expect(yaml).not.toContain("SCCACHE_DIR: ~/.cache/sccache");
@@ -1004,6 +1017,9 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         expect(yaml).toContain("if: steps.rust-cache.outputs.kani == 'generated'");
         expect(yaml).toContain("cargo kani --manifest-path gen/Cargo.toml --output-format terse");
         expect(yaml).toContain("No generated Kani proof harness found");
+        expect(yaml).toContain("(( expected > 0 ))");
+        expect(yaml).toContain("expected=$(grep -rhE --include='*.rs' '^[[:space:]]*#\\[kani::proof\\][[:space:]]*$' gen/src | wc -l");
+        expect(yaml).toContain("Kani did not verify all $expected generated harnesses");
       } else {
         expect(fs.existsSync(toolchainPath), `${entry.dir} should not emit rust-toolchain.toml`).toBe(false);
       }
@@ -1079,6 +1095,13 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const stdDir = path.join(cwd, "std-clean");
     expect(fs.existsSync(path.join(stdDir, "packages/ui/template"))).toBe(false);
     expect(fs.globSync("**/{Cargo.toml,pyproject.toml,foundry.toml,Anchor.toml,uniffi.toml}", { cwd: stdDir })).toEqual([]);
+
+    for (const dir of ["web-effect", "api-effect"]) {
+      const shell = fs.readFileSync(path.join(cwd, dir, "apps/app/src/counter.ts"), "utf8");
+      const driver = fs.readFileSync(path.join(cwd, dir, "apps/app/test/drivers/counter.ts"), "utf8");
+      expect(shell).toContain('stored("counter")');
+      expect(driver).toContain('export const options: Options = { keys: ["counter"] };');
+    }
 
     const nestedSrc = path.join(cwd, "nested-empty-src");
     const nestedDst = path.join(cwd, "nested-empty-dst");

@@ -1336,7 +1336,6 @@ export async function runOwnerTestsStages(ctx: {
     return true;
   }
   const tested = observe?.("tests");
-  const testsRemembered = new Set<string>();
   let cacheSafe = true;
   const maxWorkers = Math.max(1, Math.floor(os.availableParallelism() / Math.max(1, dirs.length * activePeerCount())));
   const usable = Math.min(os.totalmem(), process.constrainedMemory() || Number.POSITIVE_INFINITY);
@@ -1396,17 +1395,16 @@ export async function runOwnerTestsStages(ctx: {
         if (!willRunTsTests) onCitations(polyCheck.citations);
       }
       if (willRunTsTests) {
-        const tsRows = await tests(root, dir, specs, (key, ran, keep) => {
-          if (!key.startsWith("static-v1:")) testsRemembered.add(dir);
-          return remembered(memory, entry(root, "tests", dir, { inputs: key }), ran, keep);
-        }, mode, memory.fresh, ownerCfg.stages.tests === "vitest", { maxWorkers, skipRun: skipTests, onCitations });
+        const tsRows = await tests(root, dir, specs, (key, ran, keep) =>
+          remembered(memory, entry(root, "tests", dir, { inputs: key }), ran, keep),
+        mode, memory.fresh, ownerCfg.stages.tests === "vitest", {
+          maxWorkers, skipRun: skipTests, onCitations, onUncacheable: () => { cacheSafe = false; },
+        });
         rows.push(...tsRows);
       }
       return rows;
     }, packagesAtOnce));
     for (let i = 0; i < dirs.length; i++) {
-      const ranSuite = allTestRows[i].some(([ok, , summary, , where]) => ok && summary === "pass" && where?.endsWith("run test"));
-      if (ranSuite && !testsRemembered.has(dirs[i])) cacheSafe = false;
       for (const r of allTestRows[i]) report(within(dirs[i], toResult(r)));
     }
     return cacheSafe;

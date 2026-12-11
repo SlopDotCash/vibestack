@@ -22,6 +22,7 @@ export const VITEST_CONFIG = `import { project } from "vibestack/testing/vitest"
 export interface TestsOptions {
   maxWorkers?: number;
   onCitations?: (citations: readonly Citation[]) => void;
+  onUncacheable?: () => void;
   skipRun?: boolean;
 }
 
@@ -214,10 +215,19 @@ export async function tests(
         : [...lines.slice(first, first + 200), ...lines.length > first + 200 ? [`… ${lines.length - first - 200} more lines`] : []].join("\n");
       return [ok, "tests", ok ? "pass" : "fail", indent((shown + (t.stopped ? `\n${t.stopped}` : "")).trim()), `${manager.name} run test`];
     };
+    if (fingerprint === undefined) {
+      options?.onUncacheable?.();
+      said.push(await runTests());
+      return said;
+    }
     const { withTestsTools } = await import("../cache.ts");
     const runsTools = packageRunsFormalTools(root, "tests");
-    said.push(await (fingerprint === undefined ? runTests()
-      : withTestsTools(runsTools, () => remember(fingerprint, runTests, ([ok]) => ok && testInputs(root, mode, "tests", { fresh: true }) === fingerprint))));
+    said.push(await withTestsTools(runsTools, () => remember(fingerprint, runTests, ([ok]) => {
+      if (!ok) return false;
+      if (testInputs(root, mode, "tests", { fresh: true }) === fingerprint) return true;
+      options?.onUncacheable?.();
+      return false;
+    })));
   } catch (e) {
     if (e instanceof InstallationChanged) throw e;
     said.push([false, "tests", (e as Error).message]);

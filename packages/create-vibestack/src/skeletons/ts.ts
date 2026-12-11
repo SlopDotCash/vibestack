@@ -163,6 +163,7 @@ export const dispatchCounter = (input: unknown) =>
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";
+import type { Options } from "../../gen/counter.conformance.ts";
 import type { Counter, Event } from "../../gen/counter.ts";
 import type { Machine } from "../../gen/counter.effect.ts";
 import { counterLayer, dispatchCounter } from "../../src/counter.ts";
@@ -184,6 +185,8 @@ export const driver = effectDriver<Event, Counter, Machine | KeyValueStore.KeyVa
   Layer.provideMerge(counterLayer, KeyValueStore.layerMemory),
   { dispatch: receive, receive, observe },
 );
+
+export const options: Options = { keys: ["counter"] };
 `,
     testCode: `// spec/counter/index.md, "Story: Count up"
 import { it } from "@effect/vitest";

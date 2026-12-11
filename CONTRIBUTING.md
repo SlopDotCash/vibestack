@@ -232,6 +232,12 @@ passed the model and proof stages with 1,378 proved obligations. This
 check used a snapshot of the spec and manifests. The application, drivers
 and published release need separate qualification.
 
+After the TypeScript fix for a prose-only index, the same snapshot passed
+all 1,378 obligations. Three formerly empty modules gained only
+`export {};` so the Effect and plain-store adapters could import them.
+The other 165 files matched byte for byte. Compare the entire output tree
+including owner mirrors when checking a generator change.
+
 Driver fingerprints hash the same tagged values as the simulation
 cache. On Node 26, 120 reads of one 85,541-byte game observation produced
 three V8 serialization digests and one tagged JSON digest. Keep V8 bytes
@@ -284,6 +290,16 @@ job start to last job finish went from 167 to 151 seconds. These figures
 include setup and come from two different commits. Count each Turbo
 summary once, including preparatory builds. Check that a changed input
 still reruns its consumers before interpreting higher reuse as an improvement.
+
+For a generated workspace, change only a face in `vibestack.json`, then
+only a nested Cargo manifest. Check that the generation task misses and
+an unrelated stylesheet task still hits. Existing projects using
+`vibestack tasks` get the layout fingerprint. For direct Turbo invocations
+in older workspaces, copy the configuration and owner manifest inputs from
+the template's `//#gen` task, adapting the paths to the workspace.
+Run the full check and then repeat it with `--frozen`. The first frozen
+run must enforce the lock and dependency checks even if the normal run
+passed. An unchanged second frozen run can reuse the result.
 
 Highest priority is eliminating unsupported coverage claims. Require a
 negative case for every new proof backend and compare the same failing
