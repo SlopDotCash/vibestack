@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultbound</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; color:#ebf0ff; background:#0c0e13; font:1rem/1.4 system-ui,sans-serif }
+  main { width:min(100%,30rem); padding:1rem }
+  header, #hud { display:flex; align-items:center; justify-content:space-between; gap:.4rem; flex-wrap:wrap }
+  h1 { font-size:1.35rem; margin:0; letter-spacing:.03em }
+  #hud, #board { font:bold 1rem/1.4 ui-monospace,monospace }
+  #hud { margin:.8rem 0; color:#c6d2e6 }
+  #board { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; max-width:23rem; margin:auto }
+  #board span { display:grid; place-items:center; aspect-ratio:1; border-radius:.3rem; background:#1c2532; color:#f9c963 }
+  #board .wall { background:#445169 }
+  #board .danger { color:#ff8d83; background:#42242d }
+  #board .player { background:#71ccef; color:#101923 }
+  p { margin:.5rem 0 }
+  small { color:#becadb; display:block; text-align:center; margin-top:.6rem }
+  #note { min-height:3em }
+  section { display:grid; grid-template-columns:1fr 1fr; gap:.45rem }
+  button,select { background:#202933; border:1px solid #43516a; border-radius:.55rem; padding:.6rem; min-height:44px; color:inherit; font:inherit; cursor:pointer }
+  button:enabled { color:#071826; background:#74d4f7; font-weight:700 }
+  button:disabled { color:#99a4b5; cursor:default }
+</style>
+<main>
+  <header>
+    <h1>Vaultbound</h1>
+    <select id="role" aria-label="Role" data-story='spec/game.md, "Story: Control and observe the dungeon over HTTP"' data-quint="readGameRoute">
+      <option>Player</option><option>Spectator</option><option>Admin</option>
+    </select>
+  </header>
+  <p id="hud" aria-live="polite"></p>
+  <div id="board" role="img"></div>
+  <small>@ You · G Guardian · ^ Trap · + Potion · K Key · $ Gold · V Vault</small>
+  <p id="note" role="status"></p>
+  <section aria-label="Guided run">
+    <button data-story='spec/game.md, "Story: Explore the dungeon and survive traps and guardians"' data-quint="movePlayer">Move</button>
+    <button data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-quint="attack">Attack</button>
+    <button data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-quint="pickup">Pick up</button>
+    <button data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-quint="usePotion">Drink potion</button>
+    <button data-story='spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"' data-quint="unlockVault">Unlock vault</button>
+    <button data-story='spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"' data-quint="resetGame">Admin reset</button>
+  </section>
+</main>
+<script>
+  const run = [
+    [0,10,0,8,[17,33],"movePlayer","Move ↑ →","Guided run · Take the upper path to meet a guardian."],
+    [2,10,0,2,[3,25],"attack","Attack → twice","The guardian blocks your path. Strike twice."],
+    [4,8,100,2,[23],"movePlayer","Move → ↓","One guardian left. Reach the potion below."],
+    [6,8,100,10,[17],"pickup","Pick up potion","A potion lies underfoot."],
+    [7,6,110,10,[17],"usePotion","Drink potion","The guardian hits you. Drink the potion to recover."],
+    [8,8,110,10,[17],"attack","Attack ↓ twice","Back to 8 HP after the counterattack."],
+    [10,6,210,10,[],"movePlayer","Move to key","Both guardians are down. Cross the spike trap."],
+    [16,4,210,36,[],"pickup","Pick up key","The trap cost 2 HP. Take the vault key."],
+    [17,4,260,36,[],"movePlayer","Move to vault","Key collected. Follow the bottom row east."],
+    [23,4,260,48,[],"unlockVault","Unlock vault","The key fits. Unlock the vault to win."],
+    [24,4,514,48,[],null,null,"Vault unlocked! You won. Switch to Admin to reset."]
+  ];
+  const role = document.querySelector("#role");
+  const board = document.querySelector("#board");
+  const buttons = [...document.querySelectorAll("button[data-quint]")];
+  const labels = new Map(buttons.map(button => [button,button.textContent]));
+  let step = 0;
+  function render() {
+    const [turn,hp,score,player,guards,next,label,message] = run[step];
+    document.querySelector("#hud").textContent = "Turn " + turn + " · " + hp + "/10 HP · " + score + " pts";
+    board.setAttribute("aria-label", "You are at (" + player % 7 + ", " + Math.floor(player / 7) + "). Guardians left: " + guards.length);
+    const items = {10:turn < 7 ? "+" : "",26:"+",36:turn < 17 ? "K" : "",40:"$",48:"V",12:"^",24:"^"};
+    board.replaceChildren();
+    for (let tile = 0; tile < 49; tile++) {
+      const cell = document.createElement("span");
+      cell.textContent = tile === player ? "@" : guards.includes(tile) ? "G" : items[tile] || "";
+      cell.className = tile === player ? "player" : [9,16,30,18,32,39].includes(tile) ? "wall" : ["G","^"].includes(cell.textContent) ? "danger" : "";
+      board.append(cell);
+    }
+    document.querySelector("#note").textContent = role.value === "Spectator" ? "Read-only view · " + guards.length + " guardians left." :
+      role.value === "Admin" ? "Reset the dungeon to turn 0 or switch back to Player." : message;
+    for (const button of buttons) {
+      const action = button.dataset.quint;
+      button.disabled = action === "resetGame" ? role.value !== "Admin" : role.value !== "Player" || action !== next;
+      button.textContent = action === next ? label : labels.get(button);
+    }
+  }
+  for (const button of buttons) button.onclick = () => {
+    if (button.dataset.quint === "resetGame") { step = 0; role.value = "Player"; }
+    else step++;
+    render();
+  };
+  role.onchange = render;
+  render();
+</script>
+</html>

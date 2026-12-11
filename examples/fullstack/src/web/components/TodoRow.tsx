@@ -62,10 +62,10 @@ export const TodoRow = memo(function TodoRow({
     stop(refocus);
   };
   return (
-    <li className={cn("flex items-center gap-2 border-b py-2", pending && "opacity-50")}>
-      <Checkbox checked={done} disabled={!canTick} aria-label={`Mark ${title} ${done ? "not done" : "done"}`} onCheckedChange={() => onEdit(tick)} />
+    <li data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveAck" className={cn("flex items-center gap-2 border-b py-2", pending && "opacity-50")}>
+      <Checkbox data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit" checked={done} disabled={!canTick} aria-label={`Mark ${title} ${done ? "not done" : "done"}`} onCheckedChange={() => onEdit(tick)} />
       {draft === undefined ? (
-        <button ref={renameButtonRef} type="button" disabled={!canRenameCurrent} aria-label={`Rename ${title}`} onClick={() => setDraft(title)} className={cn(focusRing, "flex-1 rounded-sm text-left", done && "text-muted-foreground line-through")}>
+        <button data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit" ref={renameButtonRef} type="button" disabled={!canRenameCurrent} aria-label={`Rename ${title}`} onClick={() => setDraft(title)} className={cn(focusRing, "flex-1 rounded-sm text-left", done && "text-muted-foreground line-through")}>
           {title}
         </button>
       ) : (
@@ -92,7 +92,7 @@ export const TodoRow = memo(function TodoRow({
           />
         </form>
       )}
-      <Button variant="ghost" aria-label={`Remove ${title}`} disabled={!canRemove} onClick={() => onEdit(remove)}>
+      <Button data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit" variant="ghost" aria-label={`Remove ${title}`} disabled={!canRemove} onClick={() => onEdit(remove)}>
         ×
       </Button>
     </li>

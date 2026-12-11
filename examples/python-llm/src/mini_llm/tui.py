@@ -1,3 +1,5 @@
+# spec/model.md, "Story: Save and load verified checkpoints"
+# spec/chat.md, "Story: Cancel generation or reset the chat session"
 # spec/model.md, "Story: Train the micro-transformer"
 # spec/chat.md, "Story: Stream a bounded chat generation"
 from __future__ import annotations

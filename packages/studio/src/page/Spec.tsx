@@ -9,7 +9,7 @@ import type { Component } from "../../../vibestack/src/stories/emit.ts";
 import { ROLE_GLYPH_META } from "./componentsModel.ts";
 import {
   S, addRule, addStory, cssEscape, deleteSpec, doneEditing, dragging, editNode, editRule, editStory, failures, find, focusLater, graphOf,
-  keepMine, makeEditableItem, move, nudge, openComponent, openStateFocus, peekComponent, quoteBody, redraw, removeNode, retitle, reveal,
+  keepMine, makeEditableItem, move, nudge, openComponent, openPrototype, openStateFocus, peekComponent, quoteBody, redraw, removeNode, retitle, reveal,
   reviewCount, reviewOf, ruleBodyVisible, ruleChanged, setAllStoriesOpen, setDragging, setView, soleHeading, specLabel,
   storyChanged, stripQuote, structureVersion, takeTheirs, toggle, toggleRuleBody, ui, useStudioSelector, type EditableItem, type Working,
 } from "./studio.ts";
@@ -174,7 +174,7 @@ function ModelSummaryStrip({ spec, graph, failingCount }: { spec: Working; graph
       <span className="ml-auto font-medium">
         {failingCount > 0 ? <span className="text-destructive">✗ {failingCount} failing</span>
           : review > 0 ? <span className="text-warn">{review} to review</span>
-          : verdict === "Green" && totalRules > 0 ? <span className="text-ok">✓ {totalRules} proved</span>
+          : verdict === "Green" && totalRules > 0 ? <span className="text-ok">✓ {totalRules} rules checked</span>
           : totalRules > 0 ? <span className="text-muted-foreground tabular-nums">{totalRules} rules</span> : null}
       </span>
     </div>
@@ -225,7 +225,7 @@ function StoryTraceStrip({ spec, meta, review }: { spec: Working; meta: StoryMet
       {meta.tests.length > 0 && (
         <>
           <span aria-hidden>·</span>
-          <span>Tests: <span className="font-mono text-foreground">{meta.tests.map((t) => t.split("/").pop()).join(", ")}</span></span>
+          <span>Cited tests <span className="font-mono text-foreground">{meta.tests.map((t) => t.split("/").pop()).join(", ")}</span></span>
         </>
       )}
       {review && <span className="ml-auto text-warn">{review}</span>}
@@ -280,6 +280,8 @@ const StoryCard = memo(function StoryCard({ spec, was: _was, stories, story, s, 
   const drag = useDrag(id, "story", (k) => k === "story" || k === "rule");
   const unique = soleHeading(stories.map((x) => x.title.trim()), story.title.trim());
   const storyMeta = graph?.stories[key];
+  const prototypes = useStudioSelector(() => S.prototypes?.files);
+  const citation = spec.file + ', "' + story.title.trim() + '"';
 
   return (
     <section data-uid={id} aria-label={story.title || "Rules"} {...drag.props}
@@ -310,6 +312,12 @@ const StoryCard = memo(function StoryCard({ spec, was: _was, stories, story, s, 
               <Markdown text={story.body} file={spec.file} />
             </div>
           )}
+          {prototypes?.filter((file) => file.stories?.includes(citation)).map((file) => (
+            <button type="button" key={file.file} className={cn(focusRing, "mb-2 ml-9 inline-flex items-center gap-1 rounded-sm text-xs text-primary hover:underline")}
+              onClick={() => openPrototype(file.file)} title={file.file}>
+              <Icon name="prototype" className="size-3" />Open prototype {file.title || file.file}
+            </button>
+          ))}
           <StoryTraceStrip spec={spec} meta={storyMeta} review={review} />
         </>
       )}

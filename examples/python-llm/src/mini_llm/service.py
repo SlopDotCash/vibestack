@@ -38,7 +38,7 @@ class DispatchResult:
 @lru_cache(maxsize=1)
 def _default_tokenizer_and_corpus() -> tuple[BPETokenizer, tuple[tuple[int, ...], ...]]:
     texts = corpus_texts()
-    tokenizer = BPETokenizer.train(texts, target_vocab_size=64)
+    tokenizer = BPETokenizer.train(texts, target_vocab_size=model_spec.initial.vocabSize)
     encoded = tuple(tokenizer.encode(text, add_bos=True, add_eos=True) for text in texts)
     return tokenizer, encoded
 
@@ -79,7 +79,7 @@ class NanoLoomService:
         self.lm = MicroTransformerLM(
             TransformerConfig(
                 vocab_size=self.tokenizer.vocab_size,
-                context_len=32,
+                context_len=model_spec.initial.contextLen,
                 d_model=20,
                 n_heads=2,
                 d_ff=40,
@@ -289,6 +289,8 @@ class NanoLoomService:
 
     async def save_checkpoint(self, *, role: str = "Trainer") -> tuple[model_spec.ModelState, SavedCheckpoint]:
         """Atomically persist weights + tokenizer and record the verified hash in model_machine."""
+        if role not in model_spec.ADMITS["saveCheckpoint"]:
+            raise PermissionError(f"role {role!r} is not admitted to saveCheckpoint")
         current = await self.model_state()
         if current.phase != "Ready" or current.stepCount <= 0:
             raise ValueError("model must be Ready with stepCount > 0 before saving a checkpoint")
@@ -306,6 +308,8 @@ class NanoLoomService:
 
     async def load_checkpoint(self, ckpt_step: int, *, role: str = "Admin") -> model_spec.ModelState:
         """SHA-256 verify and reload a previously saved checkpoint into the live model."""
+        if role not in model_spec.ADMITS["loadCheckpoint"]:
+            raise PermissionError(f"role {role!r} is not admitted to loadCheckpoint")
         ckpt_path = self.checkpoint_dir / f"step_{ckpt_step}.ckpt.json"
         if not ckpt_path.exists():
             raise FileNotFoundError(f"checkpoint for step {ckpt_step} not found")

@@ -7,6 +7,7 @@ import { emitPythonOwner } from "../gen/python.ts";
 import { lintPolyglotOwner } from "../lint-polyglot.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
+import { PYTEST_CONFIG_FILES } from "../testing/python-evidence.ts";
 import { digest, fileDigestIfExists } from "../util.ts";
 import { probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
 import { targetEnvironment } from "./stamps.ts";
@@ -31,7 +32,7 @@ const PY_IGNORE_DIRS = [
 const PY_IGNORE_SET = new Set<string>(PY_IGNORE_DIRS);
 const PY_CONFIG_FILES = [
   "pyrightconfig.json", "ruff.toml", ".ruff.toml",
-  "mypy.ini", ".mypy.ini", "pytest.ini", "setup.cfg", "conftest.py", "ty.toml",
+  "mypy.ini", ".mypy.ini", "ty.toml",
 ] as const;
 const RUFF_BASELINE_SELECT = "E,F,B,S,UP,SIM,BLE,ARG,RUF";
 
@@ -65,7 +66,7 @@ function walkPythonFiles(dir: string, relBase: string, out: string[]): void {
       walkPythonFiles(path.join(dir, item.name), relBase ? `${relBase}/${item.name}` : item.name, out);
     } else if (item.isFile()) {
       const rel = relBase ? `${relBase}/${item.name}` : item.name;
-      if (item.name.endsWith(".py") || item.name.endsWith(".pyi") || item.name === "_vibestack.semgrep.yml") {
+      if (/\.(?:pyi?|html?|[cm]?js|css|jinja2?|j2)$/i.test(item.name) || PYTEST_CONFIG_FILES.has(item.name) || item.name === "_vibestack.semgrep.yml") {
         out.push(rel);
       }
     }
@@ -82,12 +83,12 @@ function collectOwnerFiles(ownerDir: string): string[] {
 }
 
 function isPythonTestFile(relPosixPath: string): boolean {
-  if (relPosixPath.startsWith("gen/")) return false;
+  if (relPosixPath.startsWith("gen/") || isPythonDriverOrExploreFile(relPosixPath)) return false;
   return /(?:^|\/)(?:test_[^/]+\.py|[^/]+_test\.py)$/.test(relPosixPath);
 }
 
 function isPythonDriverOrExploreFile(relPosixPath: string): boolean {
-  return /^tests?\/drivers\//.test(relPosixPath) || /^tests?\/bombadil\./.test(relPosixPath);
+  return /(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) || /^tests?\/bombadil\./.test(relPosixPath);
 }
 
 function computePythonFingerprint(ownerDir: string, kind: "types" | "tests" | "driver", mode: string, knownFiles?: string[]): string | undefined {
@@ -96,9 +97,9 @@ function computePythonFingerprint(ownerDir: string, kind: "types" | "tests" | "d
   if (kind === "driver") {
     files = files.filter((rel) => !isPythonTestFile(rel));
   } else if (kind === "tests") {
-    files = files.filter((rel) => !isPythonDriverOrExploreFile(rel) || isPythonTestFile(rel));
+    files = files.filter((rel) => !isPythonDriverOrExploreFile(rel));
   }
-  const parts = [`python-inputs-v4:${kind}:${mode}`, targetEnvironment("python", kind === "tests")];
+  const parts = [`python-inputs-v5:${kind}:${mode}`, targetEnvironment("python", kind === "tests")];
   for (const rel of files) {
     const abs = path.join(ownerDir, rel);
     parts.push(`${rel}:${fileDigestIfExists(abs)}`);
@@ -202,81 +203,64 @@ function discoverPythonPackages(ownerDir: string): string[] {
   return pkgs;
 }
 
-function extractTomlSection(text: string, headerRe: RegExp): string | undefined {
-  const lines = text.split(/\r?\n/);
-  let inSection = false;
-  const body: string[] = [];
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("[")) {
-      if (inSection) break;
-      if (headerRe.test(trimmed)) inSection = true;
-      continue;
-    }
-    if (inSection) body.push(line);
+function pyrightTomlConfig(text: string, checker: "pyright" | "basedpyright"): Record<string, unknown> | undefined {
+  const sections = new Map<string, string[]>();
+  let body: string[] | undefined;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/"(?:[^"\\]|\\.)*"|'[^']*'|#.*$/g, (part) => part.startsWith("#") ? "" : part).trim();
+    if (line.startsWith("[")) {
+      const header = /^\[\s*tool\s*\.\s*((?:based)?pyright)\s*\]$/.exec(line)?.[1];
+      body = header ? [] : undefined;
+      if (header && body) sections.set(header, body);
+    } else body?.push(line);
   }
-  return inSection ? body.join("\n") : undefined;
+  const section = (sections.get(checker) ?? sections.get("pyright"))?.join("\n");
+  if (section === undefined) return undefined;
+  const config: Record<string, unknown> = {
+    typeCheckingMode: /^typeCheckingMode\s*=\s*["']([^"']+)["']/m.exec(section)?.[1],
+  };
+  for (const [, key, values] of section.matchAll(/^(include|exclude|ignore)\s*=\s*\[((?:[^"'\]]|"(?:[^"\\]|\\.)*"|'[^']*')*)\]/gm)) {
+    config[key!] = [...values!.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map((m) => m[1] ?? m[2]);
+  }
+  return config;
 }
 
-function skipsGeneratedFiles(ownerDir: string, key: string, entries: readonly unknown[]): boolean {
-  const patterns = entries.filter((e): e is string => typeof e === "string")
-    .map((e) => path.posix.normalize(e.trim().replaceAll("\\", "/")).replace(/\/$/, ""));
-  if (key !== "include" && patterns.some((p) => /^\/?gen(?:\/.*)?$/.test(p))) return true;
-  const dir = path.join(ownerDir, "gen");
-  if (!fs.existsSync(dir)) return false;
-  return fs.readdirSync(dir).some((file) => {
-    if (!/\.pyi?$/.test(file)) return false;
-    const matches = patterns.some((p) => p === "." || path.posix.matchesGlob("gen", p) || path.posix.matchesGlob(`gen/${file}`, p));
-    return key === "include" ? !matches : matches;
-  });
+function omittedGeneratedInput(ownerDir: string, include: readonly unknown[] | undefined, exclude: readonly unknown[]): string | undefined {
+  const files: string[] = [];
+  walkPythonFiles(path.join(ownerDir, "gen"), "gen", files);
+  const matches = (file: string, pattern: unknown): boolean => {
+    if (typeof pattern !== "string") return false;
+    const glob = path.posix.normalize(pattern.trim().replaceAll("\\", "/")).replace(/\/+$/, "");
+    return glob === "." || path.posix.matchesGlob(file, glob) || path.posix.matchesGlob(file, glob + "/**");
+  };
+  return files.find((file) => /\.pyi?$/.test(file) && (exclude.some((glob) => matches(file, glob))
+    || (include !== undefined && !include.some((glob) => matches(file, glob)))));
 }
 
-function validatePyrightConfig(ownerDir: string, checker: "pyright" | "basedpyright"): string | undefined {
-  const allowedModes = checker === "basedpyright" ? new Set(["strict", "all"]) : new Set(["strict"]);
-  const jsonPath = path.join(ownerDir, "pyrightconfig.json");
-  if (fs.existsSync(jsonPath)) {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(jsonPath, "utf8")) as Record<string, unknown>;
-      for (const key of ["include", "ignore", "exclude"]) {
-        const values = cfg[key];
-        if (Array.isArray(values) && skipsGeneratedFiles(ownerDir, key, values)) {
-          return `[${checker}]\npyrightconfig.json ${key} skips modules in gen/ that must be typechecked in strict mode.`;
-        }
-      }
-      const mode = typeof cfg.typeCheckingMode === "string" ? cfg.typeCheckingMode : undefined;
-      if (!mode || !allowedModes.has(mode)) {
-        return `[${checker}]\npyrightconfig.json must set "typeCheckingMode": "strict" (got ${mode ? JSON.stringify(mode) : "unset/basic"}).`;
-      }
-      return undefined;
-    } catch (error) {
-      return `[${checker}]\nfailed to parse pyrightconfig.json: ${error instanceof Error ? error.message : String(error)}`;
-    }
-  }
-  const pyprojPath = path.join(ownerDir, "pyproject.toml");
-  if (!fs.existsSync(pyprojPath)) return undefined;
+function readPyrightConfig(ownerDir: string, checker: "pyright" | "basedpyright"): { error?: string } | undefined {
+  const json = fs.existsSync(path.join(ownerDir, "pyrightconfig.json"));
+  const file = json ? "pyrightconfig.json" : "pyproject.toml";
+  const abs = path.join(ownerDir, file);
+  if (!fs.existsSync(abs)) return undefined;
   try {
-    const text = fs.readFileSync(pyprojPath, "utf8");
-    const section = (checker === "basedpyright" ? extractTomlSection(text, /^\[tool\.basedpyright\]$/) : undefined)
-      ?? extractTomlSection(text, /^\[tool\.pyright\]$/);
-    if (!section) return undefined;
-    const modeMatch = /^\s*typeCheckingMode\s*=\s*["']([^"']+)["']/m.exec(section);
-    const mode = modeMatch?.[1];
-    if (!mode || !allowedModes.has(mode)) {
-      return `[${checker}]\n[tool.pyright] in pyproject.toml must set typeCheckingMode = "strict" (got ${mode ? JSON.stringify(mode) : "unset/basic"}).`;
+    const text = fs.readFileSync(abs, "utf8");
+    const config = json ? JSON.parse(text) as Record<string, unknown> : pyrightTomlConfig(text, checker);
+    if (config === undefined) return undefined;
+    const mode = config.typeCheckingMode;
+    if (mode !== "strict" && !(checker === "basedpyright" && mode === "all")) {
+      return { error: `[${checker}]\n${file} must set typeCheckingMode to "strict" (got ${mode ? JSON.stringify(mode) : "unset/basic"}).` };
     }
-    for (const key of ["include", "ignore", "exclude"]) {
-      const arrMatch = new RegExp(`^\\s*${key}\\s*=\\s*\\[([^\\]]*)\\]`, "ms").exec(section);
-      if (arrMatch) {
-        const items = [...arrMatch[1]!.matchAll(/"([^"]+)"|'([^']+)'/g)].map((m) => m[1] ?? m[2] ?? "");
-        if (skipsGeneratedFiles(ownerDir, key, items)) {
-          return `[${checker}]\npyproject.toml ${key} skips modules in gen/ that must be typechecked in strict mode.`;
-        }
-      }
+    const include = Array.isArray(config.include) ? config.include : undefined;
+    const exclude = [config.ignore, config.exclude].flatMap((value) => Array.isArray(value) ? value : []);
+    if (exclude.some((entry) => typeof entry === "string" && /^(?:\.\/)?gen\/?$/.test(entry.trim().replaceAll("\\", "/")))) {
+      return { error: `[${checker}]\n${file} must not ignore or exclude gen/. Restore generated modules to strict typechecking.` };
     }
-  } catch {
-    return undefined;
+    const omitted = omittedGeneratedInput(ownerDir, include, exclude);
+    if (omitted) return { error: `[${checker}]\n${file} leaves ${omitted} unchecked. Include gen/ and remove matching ignore or exclude globs, then rerun check.` };
+    return {};
+  } catch (error) {
+    return { error: `[${checker}]\nfailed to parse ${file}: ${error instanceof Error ? error.message : String(error)}` };
   }
-  return undefined;
 }
 
 function writeStrictPyrightConfig(root: string, ownerDir: string, dirs: readonly string[]): string {
@@ -295,18 +279,6 @@ function writeStrictPyrightConfig(root: string, ownerDir: string, dirs: readonly
   const cfgPath = path.join(cacheDirectory(root), `pyright-strict-${digest(absOwner).slice(0, 10)}.json`);
   writeWhole(cfgPath, `${JSON.stringify(cfg, null, 2)}\n`);
   return cfgPath;
-}
-
-function hasPyrightConfig(ownerDir: string, based: boolean): boolean {
-  if (fs.existsSync(path.join(ownerDir, "pyrightconfig.json"))) return true;
-  const pyproj = path.join(ownerDir, "pyproject.toml");
-  if (!fs.existsSync(pyproj)) return false;
-  try {
-    const text = fs.readFileSync(pyproj, "utf8");
-    return /^\s*\[tool\.pyright\]/m.test(text) || (based && /^\s*\[tool\.basedpyright\]/m.test(text));
-  } catch {
-    return false;
-  }
 }
 
 function pyprojectMentions(ownerDir: string, tool: string): boolean {
@@ -780,7 +752,6 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
   const tyDirs = [...new Set([...userCodeDirs, ...existingExtra(["emulators", "gen"])])];
   const semgrepDirs = [...new Set([...userCodeDirs, ...existingExtra(["emulators"])])];
   const ruffDirs = userCodeDirs.length ? userCodeDirs : pyrightDirs;
-  const usesPyrightConfig = hasPyrightConfig(req.ownerDir, typesMode === "basedpyright");
 
   const runPolicyCheck = async (): Promise<{ ran: string; failure?: string }> => {
     const policy = await lintPolyglotOwner(req.ownerDir, "python");
@@ -816,13 +787,10 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
           failure: '[basedpyright]\nbasedpyright is not installed (required when stages.types is "basedpyright"). Install basedpyright (`uv add --dev basedpyright`), or set `stages.types` to `"pyright"` or `"skip"`.',
         };
       }
-      if (usesPyrightConfig) {
-        const cfgErr = validatePyrightConfig(req.ownerDir, "basedpyright");
-        if (cfgErr) return { ran: "basedpyright", failure: cfgErr };
-      } else if (!pyrightDirs.length) {
-        return {};
-      }
-      const args = usesPyrightConfig
+      const config = readPyrightConfig(req.ownerDir, "basedpyright");
+      if (config?.error) return { ran: "basedpyright", failure: config.error };
+      if (!config && !pyrightDirs.length) return {};
+      const args = config
         ? [...bpTool.prefix]
         : [...bpTool.prefix, "-p", writeStrictPyrightConfig(req.root, req.ownerDir, pyrightDirs)];
       const r = await runToolStep(bpTool.exe, args, req.ownerDir, env, req.memory.actionSignal);
@@ -857,13 +825,10 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
       };
     }
     if (!pyrightTool) return {};
-    if (usesPyrightConfig) {
-      const cfgErr = validatePyrightConfig(req.ownerDir, "pyright");
-      if (cfgErr) return { ran: "pyright", failure: cfgErr };
-    } else if (!pyrightDirs.length) {
-      return {};
-    }
-    const pyrightArgs = usesPyrightConfig
+    const config = readPyrightConfig(req.ownerDir, "pyright");
+    if (config?.error) return { ran: "pyright", failure: config.error };
+    if (!config && !pyrightDirs.length) return {};
+    const pyrightArgs = config
       ? [...pyrightTool.prefix]
       : [...pyrightTool.prefix, "-p", writeStrictPyrightConfig(req.root, req.ownerDir, pyrightDirs)];
     const r = await runToolStep(pyrightTool.exe, pyrightArgs, req.ownerDir, env, req.memory.actionSignal);
@@ -1030,11 +995,15 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
     for (const dirName of ["tests", "test"]) {
       if (fs.existsSync(path.join(req.ownerDir, dirName))) testTargets.push(dirName);
     }
-    for (const rel of testFiles) if (!/^tests?\//.test(rel)) testTargets.push(`./${rel}`);
   }
+  for (const file of testFiles) if (!/^tests?\//.test(file)) testTargets.push(file);
   if (hasGenProps) testTargets.push("gen/test_properties.py");
   const xdistArgs = xdist ? ["-n", String(workers), "--dist=loadfile"] : [];
-  const args = [...cmd.prefix, "-q", "--no-header", ...xdistArgs, "--ignore=gen/test_replay.py", ...testTargets];
+  const ignored = allFiles.filter((file) => /^tests?\/.*\.py$/.test(file) && isPythonDriverOrExploreFile(file));
+  const args = [
+    ...cmd.prefix, "-q", "--no-header", ...xdistArgs, "--ignore=gen/test_replay.py",
+    ...ignored.map((file) => `--ignore=${file}`), "--", ...testTargets,
+  ];
   const r = await runToolStep(cmd.exe, args, req.ownerDir, env, req.memory.actionSignal);
   const summary = r.ok ? `Python tests passed (${totalFiles} test target${totalFiles === 1 ? "" : "s"})` : "Python tests failed";
   if (r.ok && kept) {

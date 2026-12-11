@@ -28,6 +28,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack));
 afterAll(destroy(Stack));
 
+// spec/index.md, "Story: Reach the shop over HTTP"
 test(
   "serves inspector page and health check with security headers in local workerd",
   Effect.gen(function* () {
@@ -48,6 +49,7 @@ test(
   }),
 );
 
+// spec/index.md, "Story: Check out"
 test(
   "persists verified order transitions and rejects overpayment in SQLite DO",
   Effect.gen(function* () {

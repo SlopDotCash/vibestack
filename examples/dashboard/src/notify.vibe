@@ -6,6 +6,7 @@ import { signedIn } from "./sign-in.auth.vibe"
 
 export interface Message { to: string; handle: string; text: string }
 
+// spec/kernel.md, "Story: Owners hear about an edit once it has settled"; spec/kernel.md, "Story: A due date is reminded about once"
 function line(n: Note): string {
   return match (n.kind) {
     when "Update": `✎ #${n.task} changed`;

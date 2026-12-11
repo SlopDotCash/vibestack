@@ -14,6 +14,8 @@ import { exec, startGroup } from "./run.ts";
 import type { Step } from "./simulate.ts";
 import { resolveDirectCargoCommand } from "./targets/shared.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
+import { pythonImports, scanPythonLines } from "./testing/python-evidence.ts";
+import { rustCodeLines, rustPaths } from "./testing/rust-lex.ts";
 import { traceDigest } from "./trace-values.ts";
 import { cachedFileData, COUNTEREXAMPLES, discoverCargoWorkspaceMembers, DRIVERS, fileDigest, filesUnder, indent, invalidateCheckInputs, packageRunsFormalTools, readCargoPackageName, testInputs, TRACES, workspacePackages, type Remember, type Reported } from "./util.ts";
 
@@ -711,8 +713,7 @@ function normalizeShellModuleName(raw: string): string | undefined {
   return raw;
 }
 
-function stripSimpleComments(text: string, kind: "c" | "py"): string {
-  if (kind === "py") return text.replace(/#[^\n]*/g, "");
+function stripSimpleComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, "");
 }
 
@@ -765,57 +766,36 @@ export function shelled(root: string): Set<string> {
     ...srcFiles.filter((f) => f.endsWith(".rs")),
     ...cargoMembers.flatMap((member) => filesUnder(root, `${member}/src`).filter((f) => f.endsWith(".rs"))),
   ];
-  const rustFiles = [...new Set(rustCandidates)].filter((f) => !/(?:^|\/)src\/bin\/driver[^/]*\.rs$/.test(f)).sort();
+  const rustFiles = [...new Set(rustCandidates)].filter((f) => !/(?:^|\/)src\/bin\/driver[^/]*(?:\/main)?\.rs$/.test(f)).sort();
   if (rustFiles.length > 0) {
     const genCrate = readCargoCrateName(path.join(root, "gen", "Cargo.toml"));
     const isGenCrate = (crate: string) => crate === "gen" || crate === genCrate || crate.endsWith("_gen");
     for (const file of rustFiles) {
-      const clean = stripSimpleComments(fs.readFileSync(path.join(root, file), "utf8"), "c");
-      for (const m of clean.matchAll(/\buse\s+([A-Za-z_][A-Za-z0-9_]*)::(?:\{([^}]+)\}|([A-Za-z_][A-Za-z0-9_]*))/g)) {
-        if (!isGenCrate(m[1]!)) continue;
-        if (m[2]) {
-          for (const part of m[2].split(",")) {
-            const seg = part.trim().split("::")[0]?.split(/\s+as\s+/)[0]?.trim();
-            const norm = seg ? normalizeShellModuleName(seg) : undefined;
-            if (norm) names.add(norm);
-          }
-        } else if (m[3]) {
-          const norm = normalizeShellModuleName(m[3]);
-          if (norm) names.add(norm);
-        }
-      }
-      for (const m of clean.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)::([A-Za-z_][A-Za-z0-9_]*)::/g)) {
-        if (!isGenCrate(m[1]!)) continue;
-        const norm = normalizeShellModuleName(m[2]!);
-        if (norm) names.add(norm);
-      }
-      for (const m of clean.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)_machine::/g)) {
-        const norm = normalizeShellModuleName(`${m[1]!}_machine`);
+      const code = rustCodeLines(fs.readFileSync(path.join(root, file), "utf8")).join("\n");
+      const aliases = new Set<string>();
+      for (const { path: [crate, module], name } of rustPaths(code, true)) {
+        if (!crate) continue;
+        const generated = isGenCrate(crate) || aliases.has(crate);
+        if (generated && !module) aliases.add(name);
+        const raw = generated ? module : crate.endsWith("_machine") ? crate : undefined;
+        if (!raw || raw === "*" || raw.endsWith("_conformance")) continue;
+        const norm = normalizeShellModuleName(raw);
         if (norm) names.add(norm);
       }
     }
   }
 
   for (const file of collectPythonShellFiles(root)) {
+    if (/(?:^|\/)(?:tests?\/|test_[^/]+\.py$|[^/]+_test\.py$|driver_[^/]+\.py$)/.test(file)) continue;
     const found = cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => {
       const raw = bytes.toString("utf8");
       if (!raw.includes("gen")) return [];
-      const clean = stripSimpleComments(raw, "py");
       const out: string[] = [];
-      for (const m of clean.matchAll(/^\s*from\s+gen\.([A-Za-z_][A-Za-z0-9_]*)\s+import\b/gm)) {
-        const norm = normalizeShellModuleName(m[1]!);
+      for (const { module } of pythonImports(scanPythonLines(raw.split("\n")).code)) {
+        const [pkg, item] = module.split(".");
+        if (pkg !== "gen" || !item || item === "*" || item.endsWith("_conformance")) continue;
+        const norm = normalizeShellModuleName(item);
         if (norm) out.push(norm);
-      }
-      for (const m of clean.matchAll(/^\s*import\s+gen\.([A-Za-z_][A-Za-z0-9_]*)/gm)) {
-        const norm = normalizeShellModuleName(m[1]!);
-        if (norm) out.push(norm);
-      }
-      for (const m of clean.matchAll(/^\s*from\s+gen\s+import\s+([^\n]+)/gm)) {
-        for (const part of m[1]!.replace(/[()]/g, "").split(",")) {
-          const item = part.trim().split(/\s+as\s+/i, 1)[0]?.trim();
-          const norm = item ? normalizeShellModuleName(item) : undefined;
-          if (norm) out.push(norm);
-        }
       }
       return [...new Set(out)];
     });
@@ -824,7 +804,7 @@ export function shelled(root: string): Set<string> {
 
   for (const file of srcFiles.filter((f) => f.endsWith(".sol") && !f.startsWith("src/gen/"))) {
     const found = cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => {
-      const clean = stripSimpleComments(bytes.toString("utf8"), "c");
+      const clean = stripSimpleComments(bytes.toString("utf8"));
       const out: string[] = [];
       for (const m of clean.matchAll(/\bcontract\s+[A-Za-z_][A-Za-z0-9_]*\s+is\s+([^{]+)/g)) {
         for (const base of m[1]!.split(",")) {

@@ -5,7 +5,7 @@ use examples_rust_game_gen::game::{
     Effect, Event, GameState, Role, SecretLeaderboardToken, StepOut,
 };
 use examples_rust_game_gen::game_machine::AsyncMachine;
-use examples_rust_game_gen::grid::Dir;
+use examples_rust_game_gen::grid::{Dir, key_pos, vault_pos};
 use tokio::sync::{Mutex, broadcast};
 
 use crate::auth::{AdminSender, PlayerSender};
@@ -31,8 +31,11 @@ impl Default for VaultboundEngine {
 impl VaultboundEngine {
     pub fn new(leaderboard: LeaderboardConfig) -> Self {
         let mut initial_log = VecDeque::with_capacity(MAX_LOG_ENTRIES);
-        initial_log.push_back(String::from(
-            "Entered Vaultbound. Find the Key at (1,5) and unlock the Vault at (6,6).",
+        let key = key_pos();
+        let vault = vault_pos();
+        initial_log.push_back(format!(
+            "Entered Vaultbound. Find the Key at ({},{}) and unlock the Vault at ({},{}).",
+            key.x, key.y, vault.x, vault.y
         ));
         Self {
             machine: AsyncMachine::new(),
@@ -100,6 +103,7 @@ impl VaultboundEngine {
         Ok(())
     }
 
+    // spec/game.md, "Story: Explore the dungeon and survive traps and guardians"
     pub async fn move_player(
         &self,
         player: &PlayerSender,
@@ -110,30 +114,35 @@ impl VaultboundEngine {
         Ok(out.state)
     }
 
+    // spec/game.md, "Story: Fight guardians, gather supplies and heal"
     pub async fn attack(&self, player: &PlayerSender, dir: Dir) -> Result<GameState, AppError> {
         let out = self.machine.send_attack(player, dir).await?;
         self.execute_effects(&out.out).await?;
         Ok(out.state)
     }
 
+    // spec/game.md, "Story: Fight guardians, gather supplies and heal"
     pub async fn pickup(&self, player: &PlayerSender) -> Result<GameState, AppError> {
         let out = self.machine.send_pickup(player).await?;
         self.execute_effects(&out.out).await?;
         Ok(out.state)
     }
 
+    // spec/game.md, "Story: Fight guardians, gather supplies and heal"
     pub async fn use_potion(&self, player: &PlayerSender) -> Result<GameState, AppError> {
         let out = self.machine.send_use_potion(player).await?;
         self.execute_effects(&out.out).await?;
         Ok(out.state)
     }
 
+    // spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"
     pub async fn unlock_vault(&self, player: &PlayerSender) -> Result<GameState, AppError> {
         let out = self.machine.send_unlock_vault(player).await?;
         self.execute_effects(&out.out).await?;
         Ok(out.state)
     }
 
+    // spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"
     pub async fn submit_score(
         &self,
         player: &PlayerSender,
@@ -145,6 +154,7 @@ impl VaultboundEngine {
         Ok((out.state, receipt))
     }
 
+    // spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"
     pub async fn reset_game(&self, admin: &AdminSender) -> Result<GameState, AppError> {
         let out = self.machine.send_reset_game(admin).await?;
         {

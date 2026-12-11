@@ -1,4 +1,5 @@
 // spec/client.md, "The user sees the queued edits applied over the confirmed copy, in order"
+// spec/todo.md, "Story: Keep a shared list of things to do"
 import { useMemo } from "react";
 import { type Client, view } from "../../../gen/client.ts";
 import type { Op, Todo } from "../../../gen/todo.ts";
@@ -27,7 +28,7 @@ export function TodoList({ client, todos: providedTodos, pendingIds: providedPen
   );
   const liveTodos = useMemo(() => todos.filter((todo) => !todo.deleted), [todos]);
   return (
-    <ul>
+    <ul data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible">
       {liveTodos.map((todo) => (
         <TodoRow
           key={todo.id}

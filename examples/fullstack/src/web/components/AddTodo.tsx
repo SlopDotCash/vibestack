@@ -32,7 +32,7 @@ export function AddTodo({ client, todos: providedTodos, id, onEdit }: AddTodoPro
       }}
     >
       <Input value={draft} aria-label="New to-do" onChange={(event) => setDraft(event.target.value)} />
-      <Button type="submit" aria-label="Add" disabled={!allowed}>
+      <Button data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue" type="submit" aria-label="Add" disabled={!allowed}>
         +
       </Button>
     </form>

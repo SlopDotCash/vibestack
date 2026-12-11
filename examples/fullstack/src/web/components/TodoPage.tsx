@@ -16,7 +16,7 @@ export function TodoPage({ client, id, onEdit, onOnline }: TodoPageProps) {
   const todos = useMemo(() => view(client), [client]);
   const pendingIds = useMemo(() => new Set(client.pending.map((p) => p.op.id)), [client.pending]);
   return (
-    <main className="mx-auto flex max-w-lg flex-col gap-6 px-4 py-8 text-lg">
+    <main data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue" className="mx-auto flex max-w-lg flex-col gap-6 px-4 py-8 text-lg">
       <header className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">To-do</h1>
         <SyncStatus client={client} onOnline={onOnline} />

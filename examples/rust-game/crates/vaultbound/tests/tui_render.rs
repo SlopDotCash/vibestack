@@ -1,6 +1,3 @@
-// spec/game.md, "Story: Explore the dungeon and survive traps and guardians"
-// spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"
-
 use std::error::Error;
 
 use examples_rust_game_gen::grid::Dir;

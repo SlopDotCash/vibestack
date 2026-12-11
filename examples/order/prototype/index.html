@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order review</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
+  main { width:min(26rem,92vw); margin:1rem auto; padding:clamp(1rem,5vw,2rem); border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
+  h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
+  button, select { font:inherit; font-weight:600; cursor:pointer; padding:.65rem; border:none; border-radius:.55rem; color:#264faf; background:#edf2ff; margin:.25rem 0; width:100% }
+  button.primary { background:#264faf; color:white }
+  button:disabled { opacity:.5; cursor:default }
+  button:enabled:hover { filter:brightness(.95) }
+  details { margin-top:1rem; border-top:1px solid #dbe1eb; padding-top:.75rem }
+  summary { cursor:pointer; font-weight:600 }
+  output { display:block; margin:1rem 0; color:#126250; font-weight:600 }
+  .row { display:flex; gap:.5rem }
+</style>
+<main>
+  <h1>Order review</h1>
+  <p id="items"></p>
+  <output id="balance"></output>
+  <section id="draft">
+    <div class="row">
+      <button data-story='spec/index.md, "Story: Change my mind"' data-quint="removeItem">Remove one</button>
+      <button data-story='spec/index.md, "Story: Fill a draft"' data-quint="addItem">Add one</button>
+    </div>
+    <button class="primary" data-story='spec/index.md, "Story: Check out"' data-quint="submit">Submit order</button>
+    <button data-story='spec/index.md, "Story: Start over"' data-quint="empty">Empty order</button>
+  </section>
+  <section id="checkout">
+    <button class="primary" data-story='spec/index.md, "Story: Check out"' data-quint="pay">Pay 5¢</button>
+    <button data-story='spec/index.md, "Story: Take back a payment"' data-quint="takeBack">Take back 5¢</button>
+    <button data-story='spec/index.md, "Story: Cancel"' data-quint="cancel">Cancel order</button>
+  </section>
+  <button class="primary" data-story='spec/index.md, "Story: Reopen a cancelled order"' data-quint="reopen">Reopen draft</button>
+  <details id="staff">
+    <summary>Staff controls</summary>
+    <button data-story='spec/index.md, "Story: Put an order on hold"' data-quint="hold">Put on hold</button>
+    <button data-story='spec/index.md, "Story: Put an order on hold"' data-quint="release">Release hold</button>
+  </details>
+</main>
+<script>
+  const action = name => document.querySelector('[data-quint="' + name + '"]')
+  let units = 3, paid = 0, stage = "Draft"
+  function render(refund = 0) {
+    const due = units * 5 - paid
+    document.getElementById("items").textContent = units + (units === 1 ? " item" : " items") + " · " + units * 5 + "¢"
+    document.getElementById("balance").textContent = stage + (stage === "Cancelled"
+      ? " · " + refund + "¢ refunded" : " · " + paid + "¢ paid · " + due + "¢ due")
+    document.getElementById("draft").hidden = stage !== "Draft"
+    action("addItem").disabled = units === 60
+    action("removeItem").disabled = action("empty").disabled = action("submit").disabled = !units
+    document.getElementById("checkout").hidden = stage !== "Payment pending"
+    action("takeBack").disabled = !paid
+    action("reopen").hidden = stage !== "Cancelled"
+    document.getElementById("staff").hidden = stage !== "Payment pending" && stage !== "On hold"
+    action("hold").hidden = stage !== "Payment pending"
+    action("release").hidden = stage !== "On hold"
+  }
+  document.querySelector("main").onclick = event => {
+    let refund = 0
+    switch (event.target.dataset.quint) {
+      case "addItem": units++; break
+      case "removeItem": units--; break
+      case "empty": units = 0; break
+      case "reopen": stage = "Draft"; break
+      case "submit":
+      case "release": stage = "Payment pending"; break
+      case "hold": stage = "On hold"; break
+      case "pay":
+        paid += 5
+        if (paid === units * 5) stage = "Paid in full"
+        break
+      case "takeBack": paid -= 5; break
+      case "cancel": refund = paid; paid = 0; stage = "Cancelled"; break
+      default: return
+    }
+    render(refund)
+  }
+  render()
+</script>
+</html>

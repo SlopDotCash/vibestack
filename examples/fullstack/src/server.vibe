@@ -33,6 +33,8 @@ function snapshot(s: Server): Snapshot {
   return { version: s.version, todos: s.todos }
 }
 
+// spec/system.md, "Story: The server answers every request once"; spec/system.md, "Story: Nobody can answer for my edits"
+// spec/todo.md, "Story: Edits survive being sent twice"
 effect function answer(request: Request) {
   const { client, seq, op } = request
   const s = (try Machine).send(request) catch (rejected) => rejected.state
@@ -83,6 +85,7 @@ effect function randomHex16() {
   return parts.join("")
 }
 
+// spec/server.md, "Story: A to-do keeps its id for ever"
 function kept(file: string) {
   return Layer.effect(Machine, effect {
     const fs = try FileSystem.FileSystem

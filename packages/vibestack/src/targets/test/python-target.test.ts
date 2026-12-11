@@ -628,6 +628,19 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(pythonTarget.isTestFile!("tests/unit/test_nested.py")).toBe(true);
     expect(pythonTarget.isTestFile!("test/pricer_test.py")).toBe(true);
     expect(pythonTarget.isTestFile!("src/pricer.py")).toBe(false);
+    expect(pythonTarget.isTestFile!("tests/drivers/test_price.py")).toBe(false);
+    fs.mkdirSync(path.join(ownerDir, "tests", "drivers"), { recursive: true });
+    for (const file of ["tests/drivers/test_price.py", "tests/driver_price_test.py"]) {
+      fs.writeFileSync(path.join(ownerDir, file), "def test_not_a_journey(): raise AssertionError()\n");
+    }
+    fs.mkdirSync(path.join(ownerDir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(ownerDir, "src", "price_test.py"), "def test_price_colocated(): assert 1 == 2\n");
+    const colocated = await pythonTarget.runTests!({
+      root: ownerDir, ownerDir, dirPrefix: "", owner, specs: [pricerSpec], mode: "normal", fresh: false, memory,
+    });
+    expect(colocated?.ok).toBe(false);
+    expect(colocated?.detail).toContain("test_price_colocated");
+    expect(colocated?.detail).not.toContain("test_not_a_journey");
   });
 
   it.concurrent("fixes the 3 Python bugs and emits _conformance, _machine, _kinds, _emulate, test_properties, and enforces unconditional policy lint", async () => {
@@ -957,6 +970,12 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(pythonTarget.inputFingerprint!(ownerDir, "driver", "normal")).toBe(drvFp1);
     expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).not.toBe(tstFp1);
 
+    for (const file of ["src/index.html", "src/main.js", "src/style.css", "pytest.toml", "tests/pytest.ini"]) {
+      const beforeAsset = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
+      fs.writeFileSync(path.join(ownerDir, file), "");
+      expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).not.toBe(beforeAsset);
+      expect(pythonTarget.fastStamps!(ownerDir, ownerDir).some(([f]) => f === file)).toBe(true);
+    }
     const tstFp2 = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
     fs.writeFileSync(path.join(ownerDir, "tests", "drivers", "counter.py"), "DRIVER = 2\n", "utf8");
     expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).toBe(tstFp2);
@@ -1402,12 +1421,45 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(tcBasic?.ok).toBe(false);
     expect(tcBasic?.detail).toContain("strict");
 
-    // 4. mypy runs with --strict and includes gen
+    for (const coverage of [{ include: ["src"] }, { include: ["src", "gen"], exclude: ["**/stub.py"] }]) {
+      fs.writeFileSync(path.join(ownerDir, "pyrightconfig.json"), JSON.stringify({ ...coverage, typeCheckingMode: "strict" }));
+      const omitted = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+      expect(omitted?.ok).toBe(false);
+      expect(omitted?.detail).toContain("gen/stub.py");
+    }
+
     fs.rmSync(path.join(ownerDir, "pyrightconfig.json"), { force: true });
     fs.appendFileSync(path.join(ownerDir, "pyproject.toml"), "\n[tool.pyright]\ntypeCheckingMode = 'strict'\ninclude = ['src']\n");
-    const omitted = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
-    expect(omitted?.ok).toBe(false);
-    expect(omitted?.detail).toContain("gen/");
+    const tomlOmitted = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(tomlOmitted?.ok).toBe(false);
+    expect(tomlOmitted?.detail).toContain("gen/");
+
+    const project = path.join(ownerDir, "pyproject.toml");
+    const pyright = [
+      "[tool.basedpyright]",
+      "typeCheckingMode = 'basic'",
+      "[tool.pyright] # checked",
+      "typeCheckingMode = 'strict'",
+      "exclude = ['gen/__pycache__'] # 'gen'",
+      "include = [",
+      "  'src',",
+      "  # 'gen',",
+      "]",
+    ].join("\n");
+    fs.writeFileSync(project, pyright);
+    const commented = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(commented?.ok).toBe(false);
+    expect(commented?.detail).toContain("gen/stub.py");
+    fs.writeFileSync(project, pyright.replace("# 'gen',", "'gen',"));
+    const included = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(included?.ok, included?.detail).toBe(true);
+    writeFakeBin("basedpyright", "#!/bin/sh\nexit 0\n");
+    const based = makeTestOwnerConfig("python", "basedpyright", "pytest", { dir: "" });
+    const wrongMode = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner: based, memory: makeMemory(ownerDir) });
+    expect(wrongMode?.ok).toBe(false);
+    expect(wrongMode?.detail).toContain("strict");
+
+    // 4. mypy runs with --strict and includes gen
     const mypyOwner: ResolvedOwnerConfig = {
       ...owner,
       stages: { ...owner.stages, types: "mypy" as ResolvedOwnerConfig["stages"]["types"] },

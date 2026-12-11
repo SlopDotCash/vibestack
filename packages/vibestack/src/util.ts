@@ -1,3 +1,7 @@
+import { scriptTests, type ScriptRegistration } from "./testing/typescript-evidence.ts";
+import { scanPythonLines } from "./testing/python-evidence.ts";
+import { rustLex } from "./testing/rust-lex.ts";
+export { rustCodeLines } from "./testing/rust-lex.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -28,7 +32,10 @@ export function quoteCommandBin(binPath: string): string | undefined {
 
 let tsModule: typeof TS | undefined;
 /** Load TypeScript lazily so commands that never touch it skip its startup cost. */
-export const tsApi = (): typeof TS => (tsModule ??= createRequire(import.meta.url)("typescript") as typeof TS);
+export const tsApi = (): typeof TS => (tsModule ??= (
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- esbuild needs a literal require to bundle TypeScript lazily for standalone Studio.
+  typeof require === "function" ? require("typescript") : createRequire(import.meta.url)("typescript")
+) as typeof TS);
 
 export const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 /** A hash of several texts, in which no two lists of texts give the same input. */
@@ -86,7 +93,7 @@ const NAMES_CACHE_LIMIT = 2_048;
 const CITATIONS_CACHE_LIMIT = 4_096;
 const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b)/;
 /** What a file is known to be while its stamp holds: its digest and lightweight boolean flags. */
-interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[] }
+interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
 const fileDigestCache = new Map<string, Stamped>();
 const namesCache = new Map<string, { stamp: string; names: Names }>();
 const citationsCache = new Map<string, { stamp: string; items: Citation[] }>();
@@ -228,7 +235,7 @@ export function packageRunsFormalTools(root: string, stage: "tests" | "traces"):
   return false;
 }
 
-export function cachedFileData<T>(file: string, key: "shelled", compute: (bytes: Buffer) => T): T {
+export function cachedFileData<T>(file: string, key: "shelled" | "rustIncludes", compute: (bytes: Buffer) => T): T {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   if (!stat) throw new Error(`ENOENT: no such file or directory, open '${file}'`);
   const at = heldStamp(stat);
@@ -1144,18 +1151,59 @@ class ActiveCitationRegExp extends RegExp {
 export const HAS_CITATION: RegExp = new ActiveCitationRegExp();
 /** A citation of `heading` in `spec`; `at` is `file:line`, a path from the checking root. */
 export interface Citation { at: string; spec: string; heading: string }
-export function fileCitations(file: string, text: string, specDir = specDirContext.getStore() ?? "spec"): Citation[] {
-  const prefix = `${specDir}/`;
-  if (!text.includes(prefix)) return [];
-  const pattern = citationMatcher(specDir).global;
-  const out: Citation[] = [];
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].includes(prefix)) continue;
-    pattern.lastIndex = 0;
-    for (const [, spec, heading] of lines[i].matchAll(pattern)) out.push({ at: `${file}:${i + 1}`, spec, heading });
+function scriptCitationRanges(file: string, text: string, script?: ScriptRegistration): [number, number][] {
+  const tokens = script?.tokens ?? tokenize(text, file);
+  if (!tokens) return [];
+  const titles = new Set<number>();
+  if (script || isTestFile(file)) {
+    for (const { open } of script?.blocks ?? scriptTests(tokens).blocks) {
+      if (/^['"\x60]/.test(tokens[open + 1]?.text ?? "")) titles.add(open + 1);
+    }
   }
-  return out;
+  const ranges: [number, number][] = [];
+  let last = 0;
+  for (const [index, token] of tokens.entries()) {
+    if (token.start > last) ranges.push([last, token.start]);
+    if (titles.has(index)) ranges.push([token.start, token.start + token.text.length]);
+    last = token.start + token.text.length;
+  }
+  if (last < text.length) ranges.push([last, text.length]);
+  return ranges;
+}
+
+function citationMatches(file: string, text: string, specDir: string, includeDocs: boolean, script?: ScriptRegistration) {
+  const found: { start: number; end: number; citation: Citation }[] = [];
+  if (!text.includes(specDir + "/")) return found;
+  let ranges: [number, number][];
+  if (file.endsWith(".rs")) ranges = rustLex(text).comments;
+  else if (file.endsWith(".py")) {
+    const { comments, docstrings } = scanPythonLines(text.split("\n"));
+    ranges = includeDocs ? [...comments, ...docstrings].sort(([a], [b]) => a - b) : comments;
+  } else if (/\.(?:[cm]?[jt]sx?|vibex?)$/i.test(file)) ranges = scriptCitationRanges(file, text, script);
+  else ranges = [[0, text.length]];
+  const pattern = citationMatcher(specDir).global;
+  let line = 1;
+  let pos = 0;
+  for (const [from, to] of ranges) {
+    const part = text.slice(from, to);
+    if (!part.includes(specDir + "/")) continue;
+    for (const row of part.matchAll(/[^\n]+/g)) {
+      for (const match of row[0].matchAll(pattern)) {
+        const start = from + row.index + match.index;
+        while (pos < start) if (text[pos++] === "\n") line++;
+        found.push({ start, end: start + match[0].length, citation: { at: file + ":" + line, spec: match[1], heading: match[2] } });
+      }
+    }
+  }
+  return found;
+}
+
+export function fileCitationSpans(file: string, text: string, specDir: string, script?: ScriptRegistration) {
+  return citationMatches(file, text, specDir, false, script);
+}
+
+export function fileCitations(file: string, text: string, specDir = specDirContext.getStore() ?? "spec"): Citation[] {
+  return citationMatches(file, text, specDir, true).map(({ citation }) => citation);
 }
 export function cachedFileCitations(displayFile: string, absFile: string, specDir = specDirContext.getStore() ?? "spec"): Citation[] {
   const stat = fs.statSync(absFile, { bigint: true, throwIfNoEntry: false });
@@ -1180,13 +1228,34 @@ export const citations = (root: string, dirs = codeDirs(root)): Citation[] => {
     .flatMap((f) => cachedFileCitations(dir + f, path.join(root, dir, f), specDir)));
 };
 
-export function missingCitations(specs: Spec[], found: Citation[]): string[] {
-  const valid = new Set<string>();
+export function citationTargets(specs: readonly Spec[]) {
+  const valid = new Map<string, string[]>();
+  const add = (spec: string, title: string, key: string) => {
+    const target = spec + "\0" + title;
+    const keys = valid.get(target) ?? [];
+    keys.push(key);
+    valid.set(target, keys);
+  };
   for (const s of specs) {
-    for (const t of s.stories) valid.add(`${s.file}\0${t.title}`);
-    for (const r of s.rules) valid.add(`${s.file}\0${heading(r)}`);
+    for (const t of s.stories) add(s.file, t.title, t.title);
+    for (const r of s.rules) {
+      add(s.file, heading(r), r.key);
+      add(s.file, r.key, r.key);
+    }
   }
-  return found.filter((c) => !valid.has(`${c.spec}\0${c.heading}`)).map((c) => `${c.at}  ${c.spec}, "${c.heading}"`);
+  return valid;
+}
+
+export function missingCitations(specs: Spec[], found: Citation[]): string[] {
+  const valid = citationTargets(specs);
+  const issues: string[] = [];
+  for (const c of found) {
+    const keys = valid.get(c.spec + "\0" + c.heading);
+    const citation = c.at + "  " + c.spec + ', "' + c.heading + '"';
+    if (!keys) issues.push(citation);
+    else if (keys.length > 1) issues.push(citation + " is ambiguous. Cite the full heading " + keys.map((key) => JSON.stringify(key)).join(" or "));
+  }
+  return issues;
 }
 /** Every citation in a package's code whose heading is no story or rule of that spec, as `file:line  citation`. */
 export const danglingCitations = (root: string, specs: Spec[], dir = ""): string[] => missingCitations(specs, citations(root, [dir]));
@@ -1234,7 +1303,7 @@ export function packageFiles(root: string, keep: (file: string) => boolean,
   return out.sort();
 }
 export const CODE_EXT = /\.(?:[cm]?[jt]sx?|vibex?|rs|py|sol|swift|kt)$/;
-export const packageCode = (root: string) => packageFiles(root, (file) => CODE_EXT.test(file) && !SIDECAR.test(file));
+export const packageCode = (root: string) => packageFiles(root, (file) => CODE_EXT.test(file) && !SIDECAR.test(file) && !/(?:^|\/)generated\/stories\//.test(file));
 
 export function findGitTopLevel(root: string): string | undefined {
   let dir: string;
@@ -1368,6 +1437,7 @@ export function dependencyFiles(root: string, keep: (file: string) => boolean): 
 }
 
 const TEST_FILE_PATTERNS = [
+  /^(?!.*\btests?\/drivers\/).*\.(?:spec|test)\.(?:[cm]?[jt]sx?|vibex?)$/,
   /^test\/(?!drivers\/).*\.test\.[^/.]+$/,
   /^(?:.*\/)?tests\/.*\.rs$/,
   /^(?:.*\/)?[^/]+_test\.rs$/,
@@ -1378,7 +1448,7 @@ const TEST_FILE_PATTERNS = [
 ] as const;
 
 /** A test of a package across supported targets, excluding conformance drivers. */
-export const isTestFile = (file: string) => TEST_FILE_PATTERNS.some((pattern) => pattern.test(file));
+export const isTestFile = (file: string) => !/(?:^|\/)generated\/stories\//.test(file) && TEST_FILE_PATTERNS.some((pattern) => pattern.test(file));
 
 /** Where a package keeps its drivers, the traces they replay and the counterexamples the simulator found (SPEC.md, "Conformance"). */
 export const TRACES = "test/traces", DRIVERS = "test/drivers", COUNTEREXAMPLES = "test/counterexamples";
@@ -1405,7 +1475,7 @@ function tokenizeJsx(text: string): Token[] | undefined {
   const open: boolean[] = [];
   let balanced = true;
   const walk = (node: TS.Node) => {
-    if (!balanced) return;
+    if (!balanced || ts.isJSDoc(node)) return;
     const children = node.getChildren(source);
     if (children.length) {
       for (const child of children) walk(child);
@@ -1499,23 +1569,7 @@ export function readCargoPackageName(cargoTomlPath: string): string | undefined 
   return readRawCargoPackageName(cargoTomlPath)?.replaceAll("-", "_");
 }
 
-/** Scan Python `def test_*` functions with 1-based start and end line spans. */
-export function scanPythonTestDefs(lines: readonly string[]): { name: string; startLine: number; endLine: number }[] {
-  const spans: { name: string; startLine: number; endLine: number }[] = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = /^(\s*)(?:async\s+)?def\s+(test_[A-Za-z0-9_]*)\s*\(/.exec(lines[i]!);
-    if (!match) continue;
-    const baseIndent = match[1]!.length;
-    let endLine = lines.length;
-    for (let j = i + 1; j < lines.length; j += 1) {
-      const raw = lines[j]!;
-      if (!raw.trim() || raw.trim().startsWith("#")) continue;
-      if (raw.length - raw.trimStart().length <= baseIndent) { endLine = j; break; }
-    }
-    spans.push({ name: match[2]!, startLine: i + 1, endLine });
-  }
-  return spans;
-}
+export { scanPythonTestDefs } from "./testing/python-evidence.ts";
 
 /** Discover Cargo workspace member relative directories under `ownerRoot` (expanding globs and excludes safely). */
 export function discoverCargoWorkspaceMembers(
@@ -1687,22 +1741,42 @@ export function findCodeBraceBlockEnd(lines: readonly string[], startIdx: number
   return lines.length;
 }
 
-export function scanRustTestFns(lines: readonly string[]): { name: string; startLine: number; endLine: number }[] {
-  const fns: { name: string; startLine: number; endLine: number }[] = [];
-  let sawTestAttr = false;
-  for (let i = 0; i < lines.length; i += 1) {
-    const trimmed = lines[i]!.trim();
-    if (/^#\[(?:\s*[A-Za-z0-9_]+::)*(?:test|rstest|proptest)\b/.test(trimmed)) {
-      sawTestAttr = true;
-      continue;
-    }
-    if (!sawTestAttr) continue;
-    const m = /^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(trimmed);
-    if (m) {
-      fns.push({ name: m[1]!, startLine: i + 1, endLine: findCodeBraceBlockEnd(lines, i, ".rs") });
-      sawTestAttr = false;
-    } else if (trimmed && !trimmed.startsWith("#[") && !trimmed.startsWith("//") && !trimmed.startsWith("/*")) {
-      sawTestAttr = false;
+interface RustTestSpan {
+  name: string;
+  startLine: number;
+  attrLine: number;
+  endLine: number;
+  inactive?: boolean;
+}
+
+export function scanRustTestFns(lines: readonly string[], code: readonly string[] = rustLex(lines.join("\n")).code): RustTestSpan[] {
+  const fns: RustTestSpan[] = [];
+  const source = code.join("\n");
+  const annotated = /(?:^|(?<=\{))[ \t]*((?:#\s*!?\s*\[(?:[^[\]]|\[[^\]]*\])*\]\s*)+)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*\(/gm;
+  let line = 1;
+  let offset = 0;
+  for (const match of source.matchAll(annotated)) {
+    const attrs = match[1]!;
+    if (!/#\s*\[\s*(?:\w+\s*::\s*)*(?:test|rstest|proptest)\b/.test(attrs)) continue;
+    while (offset < match.index) if (source[offset++] === "\n") line++;
+    const startLine = line + attrs.split("\n").length - 1;
+    const endLine = findCodeBraceBlockEnd(code, startLine - 1, ".rs");
+    const fn = code.slice(startLine - 1, endLine).join("").replace(/^.*?\bfn\s+/, "");
+    const body = fn.slice(fn.indexOf("{") + 1, fn.lastIndexOf("}")).replace(/\s+/g, "");
+    const inactive = /#\s*\[\s*(?:ignore\b|cfg\s*\(\s*(?:any\s*\(\s*\)|not\s*\(\s*test\s*\))\s*\))/.test(attrs)
+      || /^(?:return)?(?:Ok\(\(\)\)|\(\)|assert!\(true\)|todo!\(\)|unimplemented!\(\))?;?$/.test(body);
+    fns.push({ name: match[2]!, startLine, attrLine: line, endLine, ...(inactive ? { inactive } : {}) });
+  }
+  if (!fns.length) return fns;
+  for (let i = code.length - 1; i >= 0; i--) {
+    const mod = /^\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*\{/.exec(code[i]!);
+    if (!mod && !/^\s*(?:\w+::)*proptest!\s*\{/.test(code[i]!)) continue;
+    const end = findCodeBraceBlockEnd(code, i, ".rs");
+    const members = fns.filter((f) => f.startLine > i && f.startLine <= end);
+    if (mod) {
+      for (const member of members) member.name = mod[1]! + "::" + member.name;
+    } else if (members.length === 1) {
+      members[0]!.attrLine = i + 1;
     }
   }
   return fns;

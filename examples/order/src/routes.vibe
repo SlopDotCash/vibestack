@@ -13,8 +13,11 @@ effect function send<E extends Event>(id: string, event: E, by: Sender<(typeof a
 
 /** One route for each thing that can be done to an order, each sent as the spec says (spec/index.md, "Story: Reach the shop over HTTP"). */
 export const routes = [
+  // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; spec/index.md, "Story: Start over"
   route(addItemRoute, decodeEvent, send), route(removeItemRoute, decodeEvent, send), route(emptyRoute, decodeEvent, send),
+  // spec/index.md, "Story: Check out"; spec/index.md, "Story: Take back a payment"
   route(submitRoute, decodeEvent, send), route(payRoute, decodeEvent, send), route(takeBackRoute, decodeEvent, send),
+  // spec/index.md, "Story: Cancel"; spec/index.md, "Story: Reopen a cancelled order"; spec/index.md, "Story: Put an order on hold"
   route(cancelRoute, decodeEvent, send), route(reopenRoute, decodeEvent, send), route(holdRoute, decodeEvent, send),
   route(releaseRoute, decodeEvent, send),
 ]

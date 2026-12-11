@@ -3,6 +3,16 @@ import { always } from "@antithesishq/bombadil";
 import { extract } from "@antithesishq/bombadil/browser";
 export * from "@antithesishq/bombadil/browser/defaults";
 
+// spec/client.md, "Story: Edit the list in the browser"
+const journeyBound = extract(({ document }) => {
+  const root = document.getElementById("root");
+  if (!root || root.childElementCount === 0) return true;
+  const main = root.querySelector("main");
+  return main?.getAttribute("data-story") === 'spec/client.md, "Story: Edit the list in the browser"' && main.getAttribute("data-quint") === "queue";
+});
+
+export const journeyMatchesTheModel = always(() => journeyBound.current);
+
 const blankTitleRefused = extract(({ document }) => {
   const root = document.getElementById("root");
   if (!root || root.childElementCount === 0) return true;

@@ -389,11 +389,19 @@ export function parseEvent(event) {
       "Cargo.toml": '[workspace]\nmembers = ["gen", "crates/*"]\n',
       "gen/Cargo.toml": '[package]\nname = "demo_gen"\nversion = "0.1.0"\n',
       "crates/game/Cargo.toml": '[package]\nname = "game"\nversion = "0.1.0"\n',
-      "crates/game/src/engine.rs": "use demo_gen::vault_machine::Machine;\n",
+      "crates/game/src/engine.rs": [
+        "use demo_gen::vault_machine::Machine;",
+        "use demo_gen::{ledger::{initial, step}, dungeon_machine::Machine as Dungeon};",
+        "use demo_gen as model;",
+        "fn enter() { model::entrance::enter(); }",
+        'const EXAMPLE: &str = r#"use demo_gen::fake::step;"#;',
+        "/* outer /* inner */ use demo_gen::ghost_machine::Machine; */",
+      ].join("\n"),
+      "crates/game/src/bin/driver_alt/main.rs": "use demo_gen::ignored_alt_machine::Machine;",
       "crates/game/src/bin/driver.rs": "use demo_gen::ignored_machine::Machine;\n",
     });
     const found = shelled(root);
-    expect([...found].sort()).toEqual(["alpha", "beta", "gamma", "vault"]);
+    expect([...found].sort()).toEqual(["alpha", "beta", "dungeon", "entrance", "gamma", "ledger", "vault"]);
   });
 
   it("runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false", async () => {

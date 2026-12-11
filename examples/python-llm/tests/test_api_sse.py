@@ -1,9 +1,3 @@
-# spec/model.md, "Story: Train the micro-transformer"
-# spec/model.md, "Story: Save and load verified checkpoints"
-# spec/model.md, "Story: Serve inference and deliver redacted telemetry"
-# spec/model.md, "Story: Expose HTTP endpoints with role enforcement"
-# spec/chat.md, "Story: Stream a bounded chat generation"
-# spec/chat.md, "Story: Cancel generation or reset the chat session"
 from __future__ import annotations
 
 import json
@@ -33,6 +27,8 @@ def _parse_sse(raw: str) -> list[tuple[str, dict[str, Any]]]:
 @pytest.mark.asyncio
 async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Path) -> None:
     # spec/model.md, "Story: Expose HTTP endpoints with role enforcement"
+    # spec/model.md, "Story: Train the micro-transformer"
+    # spec/model.md, "Story: Save and load verified checkpoints"
     # spec/model.md, "Story: Serve inference and deliver redacted telemetry"
     with TelemetryEmulatorServer() as emulator:
         ctl = EmulateClient(emulator.base_url, namespace="test-run")
@@ -44,6 +40,10 @@ async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Pa
             transport=httpx.ASGITransport(app=app),
             base_url="http://nanoloom.test",
         ) as client:
+            trainer = {"X-Actor-Role": "Trainer"}
+            invalid_train = await client.post("/api/train/start", json={"steps": 11}, headers=trainer)
+            assert invalid_train.status_code == 422
+            assert (await client.get("/api/train/stream?steps=11", headers=trainer)).status_code == 422
             denied_train = await client.post(
                 "/api/train/start",
                 json={"steps": 2},
@@ -84,6 +84,12 @@ async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Pa
             assert all(req["authenticated"] for req in recorded["requests"])
             assert secret_token not in json.dumps(recorded)
 
+            with pytest.raises(PermissionError):
+                await svc.save_checkpoint(role="Chatter")
+            assert not list(tmp_path.glob("*.ckpt.json"))
+            with pytest.raises(PermissionError):
+                await svc.load_checkpoint(4, role="Chatter")
+
             saved_resp = await client.post(
                 "/api/checkpoints/save",
                 headers={"X-Actor-Role": "Trainer"},
@@ -103,6 +109,7 @@ async def test_api_training_rbac_checkpoints_and_telemetry_emulator(tmp_path: Pa
 
 @pytest.mark.asyncio
 async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
+    # spec/tokenizer.md, "Story: Validate vocabulary and sampling parameters"
     # spec/chat.md, "Story: Stream a bounded chat generation"
     # spec/chat.md, "Story: Cancel generation or reset the chat session"
     svc = NanoLoomService(checkpoint_dir=tmp_path)
@@ -125,6 +132,11 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         )
         assert tr.status_code == 200
 
+        for field, value in (("tempMillis", 99), ("tempMillis", 2001), ("topK", 257), ("maxTokens", 33)):
+            invalid = await client.post("/api/chat/stream", json={"prompt": "test", field: value})
+            assert invalid.status_code == 422
+        assert (await client.get("/api/model/state")).json()["state"]["inferenceCount"] == 0
+
         chat_resp = await client.post(
             "/api/chat/stream",
             json={"prompt": "what proves safety", "maxTokens": 10, "seed": 7},
@@ -144,15 +156,47 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         assert idx.status_code == 200
         assert "NanoLoom Studio" in idx.text
 
+        assert 'data-quint="startGeneration"' in idx.text
+        assert """data-story='spec/chat.md, "Story: Stream a bounded chat generation"'""" in idx.text
+
+        start = await client.post(
+            "/api/chat/events", json={"type": "startGeneration", "promptTokens": 2, "maxTokens": 4}
+        )
+        assert start.status_code == 200
+        assert start.json()["state"]["phase"] == "Generating"
+        assert (await client.post("/api/chat/reset")).status_code == 409
+        cancelled = await client.post("/api/chat/cancel")
+        assert cancelled.status_code == 200
+        assert cancelled.json()["state"]["phase"] == "Idle"
+        assert cancelled.json()["state"]["cancelledCount"] == 1
+        assert (await client.post("/api/chat/cancel")).status_code == 409
+        assert (await client.get("/api/chat/state")).json()["state"] == cancelled.json()["state"]
+
         rst = await client.post("/api/chat/reset")
         assert rst.status_code == 200
         assert rst.json()["state"]["kvCacheLen"] == 0
         assert rst.json()["state"]["history"] == []
+        for prompt_tokens in (4, 5, 6, 7, 8):
+            armed = await client.post(
+                "/api/chat/events",
+                json={"type": "startGeneration", "promptTokens": prompt_tokens, "maxTokens": 1},
+            )
+            assert armed.status_code == 200
+            spent = await client.post(
+                "/api/chat/events", json={"type": "streamToken", "tokenId": 6, "eos": False}
+            )
+            assert spent.status_code == 200
+            assert spent.json()["state"]["phase"] == "Idle"
+        final = (await client.get("/api/chat/state")).json()["state"]
+        assert final["completedTurns"] == 5
+        assert final["kvCacheLen"] == final["contextLen"] == 32
+        assert [turn["tokenCount"] for turn in final["history"]] == [5, 1, 6, 1, 7, 1, 8, 1]
     svc.close()
 
 
 @pytest.mark.asyncio
 async def test_app_dir_endpoint_guards_origin_and_remote_clients(tmp_path: Path) -> None:
+    # spec/model.md, "Story: Expose HTTP endpoints with role enforcement"
     svc = NanoLoomService(checkpoint_dir=tmp_path)
     app = create_app(service=svc)
     try:

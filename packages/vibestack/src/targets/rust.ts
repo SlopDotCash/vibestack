@@ -8,7 +8,8 @@ import { emitRustOwner, isGenInWorkspace, isWorkspaceManifest, parseWorkspaceMem
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import { digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
+import { rustIncludes } from "../testing/rust-lex.ts";
+import { cachedFileData, digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
 import {
   collectOwnerFiles,
   computeOwnerFastStamps,
@@ -196,8 +197,23 @@ function hasRustLibTarget(ownerDir: string, ownerManifest: string, hasOwner: boo
   return members.some((memberDir) => packageHasLibTarget(memberDir));
 }
 
-function collectRustFiles(dir: string): string[] {
-  const collected = new Set(collectOwnerFiles(dir, SKIP_DIRS, isRustFile));
+function collectRustFiles(dir: string, includeTests = true): string[] {
+  const sources = collectOwnerFiles(dir, SKIP_DIRS, isRustFile)
+    .filter((file) => includeTests || !isRustTestFile(path.relative(dir, file).replaceAll(path.sep, "/")));
+  const collected = new Set(sources);
+  if (sources.length) {
+    const root = fs.realpathSync(dir);
+    for (const file of sources) {
+      if (!file.endsWith(".rs")) continue;
+      const includes = cachedFileData(file, "rustIncludes", (bytes) => rustIncludes(bytes.toString("utf8")));
+      for (const literal of includes) {
+        const asset = path.resolve(path.dirname(file), literal);
+        if (!fs.statSync(asset, { throwIfNoEntry: false })?.isFile()) continue;
+        const rel = path.relative(root, fs.realpathSync(asset));
+        if (rel && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)) collected.add(asset);
+      }
+    }
+  }
   const checkCargoConfig = (baseDir: string) => {
     for (const rel of [".cargo/config.toml", ".cargo/config"]) {
       const candidate = path.join(baseDir, rel);
@@ -237,10 +253,7 @@ function rustFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: nu
 }
 
 function rustInputFingerprint(ownerDir: string, kind: "types" | "tests" | "driver", mode: TestProfile): string | undefined {
-  let files = collectRustFiles(ownerDir);
-  if (kind === "driver") {
-    files = files.filter((file) => !isRustTestFile(path.relative(ownerDir, file).replaceAll(path.sep, "/")));
-  }
+  const files = collectRustFiles(ownerDir, kind !== "driver");
   return computeOwnerFingerprint(ownerDir, files, `rust-v5:${rustEnvironment(ownerDir, kind === "tests")}`, kind, mode);
 }
 

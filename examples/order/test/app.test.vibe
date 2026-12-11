@@ -17,6 +17,15 @@ effect function owed() { return try (try OrderBook).balance("A1") }
 layer(OrderBookMemory, { buildPerTest: true })((it) => {
   // spec/index.md, "Story: Check out"; spec/index.md, "Story: Change my mind"; spec/index.md, "Story: Take back a payment"; spec/index.md, "Story: Cancel"; spec/index.md, "Story: Reopen a cancelled order"
   it.effect("an order is filled, paid in part, cancelled with a refund, reopened and paid off", () => effect {
+    // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Start over"
+    const filled = try send({ type: "addItem", qty: 2 })
+    const emptied = try send({ type: "empty" })
+    const repeated = try refusal({ type: "empty" })
+    try Effect.try(() => assert.deepStrictEqual([filled, emptied, repeated], [
+      { status: "Draft", units: 2, due: 10, paid: 0 },
+      { status: "Draft", units: 0, due: 0, paid: 0 },
+      "Rejected",
+    ]))
     try send({ type: "addItem", qty: 3 })
     // spec/index.md, "No more can be removed than the order holds"
     const removed = [(try send({ type: "removeItem", qty: 1 })).due, try refusal({ type: "removeItem", qty: 3 })]

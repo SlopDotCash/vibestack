@@ -29,6 +29,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack));
 afterAll(destroy(Stack));
 
+// spec/tracker.md, "Story: Edit through the dashboard"
 test(
   "serves inspector page, health check, validates room input, and requires auth on /api/state in local workerd",
   Effect.gen(function* () {
@@ -96,6 +97,7 @@ test(
     expect(sheetProjectConnect.status).toBe(403);
     yield* sheetProjectConnect.text;
 
+    // spec/projects.md, "Story: Connect a sheet as a project"
     const connect1 = yield* send("ana", {
       target: "projects",
       event: { type: "connect", key: "alpha", sheet: "sheet-1", channel: "#alpha" },
@@ -110,6 +112,7 @@ test(
     expect(clockDisconnect.status).toBe(403);
     yield* clockDisconnect.text;
 
+    // spec/projects.md, "The admin screen never gives two projects the same channel"
     const conflict = yield* send("ana", {
       target: "projects",
       event: { type: "connect", key: "beta", sheet: "sheet-2", channel: "#alpha" },
@@ -196,6 +199,20 @@ test(
     ]);
     expect(stateJson.tracker.sent.length).toBe(firstJson.out.length);
     expect(stateJson.projects.entries.map((entry) => entry.key)).toEqual(["alpha"]);
+
+    // spec/kernel.md, "Story: An ID is never issued twice"
+    const broken = yield* send("sheet", { event: { type: "handAddParent", id: 1, other: 4 } });
+    expect(broken.status).toBe(200);
+    expect(yield* broken.json).toMatchObject({ ok: true, tracker: { tasks: [{ id: 1, parents: [4] }] } });
+    const allocated = yield* send("ana", { event: { type: "create" } });
+    expect(yield* allocated.json).toMatchObject({ ok: true, tracker: { lastId: 5 } });
+
+    // spec/tracker.md, "Story: See what is wrong with the data"
+    const fixed = yield* send("ana", { event: { type: "fix", index: 0 } });
+    expect(yield* fixed.json).toMatchObject({ ok: true, tracker: { tasks: [{ id: 1, parents: [] }, { id: 5 }] } });
+    const alreadyFixed = yield* send("ana", { event: { type: "fix", index: 0 } });
+    expect(alreadyFixed.status).toBe(409);
+    yield* alreadyFixed.text;
 
     const deleteNormal = yield* HttpClient.del(`${base}/api/state?room=${encodeURIComponent(room)}`, {
       headers: authHeader("ana"),

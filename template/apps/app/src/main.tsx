@@ -1,3 +1,4 @@
+// spec/app/index.md, "Story: Say hello"
 import { Layer, ManagedRuntime } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { StrictMode } from "react";

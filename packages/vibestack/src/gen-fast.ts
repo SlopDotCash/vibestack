@@ -1,3 +1,4 @@
+import { pendingNotes } from "./prototype-notes.ts";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -832,6 +833,7 @@ function collectWatchedTargets(
   addTree(root, false);
   for (const container of containers) addTree(path.join(root, container), false);
   addTree(path.join(root, specDir), true);
+  addTree(path.join(root, "prototype"), true);
   addTree(path.join(root, "gen"), true);
   addTree(path.join(root, "gen", "proof"), true);
   const rootSpecTop = specDir.split("/")[0];
@@ -947,6 +949,7 @@ export function writeCheckManifest(
 
 export function tryFastCheck(root: string): { ok: true; results: Result[]; next: string } | undefined {
   if (process.env.VIBESTACK_NO_CHECK_MANIFEST || process.env.SPEC_TESTS) return undefined;
+  if (pendingNotes(root)) return undefined;
   let cacheDir: string;
   try { cacheDir = cacheDirectory(root); } catch { return undefined; }
   const manifestPath = path.join(cacheDir, "check-manifest.json");

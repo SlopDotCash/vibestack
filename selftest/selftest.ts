@@ -12,6 +12,7 @@ import { stripTypeScriptTypes } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { after, describe, test as nodeTest, type TestContext, type TestOptions } from "node:test";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
@@ -32,7 +33,7 @@ import { generateTests } from "../packages/vibestack/src/testing/generate.ts";
 import { depsInstaller, installChromium } from "../packages/vibestack/src/chromium.ts";
 import { hostedCachedFixture, isolatedInstalls } from "./selftests/install.ts";
 import { verifyEmulateAndQaCli } from "./selftests/emulate-qa.ts";
-import { verifySimulatorParity } from "./selftests/examples.ts";
+import { verifyReferenceLinks, verifySimulatorParity } from "./selftests/examples.ts";
 import { PACKED, toolShards } from "./selftests/tools.ts";
 import { bigNumberInteger } from "../packages/vibestack/src/gen/types.ts";
 import { canonical, check as conformanceCheck, ConformanceError, departure, planModel, replay as replayTrace } from "../packages/vibestack/src/conformance.ts";
@@ -167,6 +168,14 @@ function copySources(from: string, to: string): void {
       && !(name === "template" && path.basename(path.dirname(file)) === "create-vibestack");
   } });
 }
+function linkToolModules(modules: string) {
+  const dependencies = Object.keys(JSON.parse(read("packages/vibestack/package.json")).dependencies);
+  for (const entry of new Set([...fs.readdirSync(nodeModules), ...dependencies.map((name) => name.split("/")[0])])) {
+    if (entry === ".bin") continue;
+    const source = path.join(fs.existsSync(path.join(nodeModules, entry)) ? nodeModules : path.join(project, "packages/vibestack/node_modules"), entry);
+    fs.symlinkSync(source, path.join(modules, entry), fs.statSync(source).isDirectory() ? "dir" : "file");
+  }
+}
 /** `root` with its own copy of the toolchain, and of node_modules only the packages and the executables `tools`. */
 function toolchain(root: string, ...tools: string[]): string {
   const toolsDir = path.join(root, "vibestack");
@@ -174,8 +183,7 @@ function toolchain(root: string, ...tools: string[]): string {
   fs.writeFileSync(path.join(toolsDir, "package.json"), '{"type":"module"}\n');
   const modules = path.join(root, "node_modules");
   fs.mkdirSync(path.join(modules, ".bin"), { recursive: true });
-  for (const entry of fs.readdirSync(nodeModules).filter((f) => f !== ".bin"))
-    fs.symlinkSync(path.join(nodeModules, entry), path.join(modules, entry), fs.statSync(path.join(nodeModules, entry)).isDirectory() ? "dir" : "file");
+  linkToolModules(modules);
   for (const tool of tools.map((t) => process.platform === "win32" ? `${t}.cmd` : t))
     fs.symlinkSync(path.join(nodeModules, ".bin", tool), path.join(modules, ".bin", tool), "file");
   return root;
@@ -2554,9 +2562,13 @@ pure def selected(which: bool): Set[Field] = {
     const shown = pending(root, index()).filter((p) => p.cited).map(showPending);
     const line = read("spec/index.md", root).split("\n").indexOf("### No more can be removed than the order holds") + 1;
     const citedLine = read("test/app.test.vibe", root).split("\n").findIndex((entry) => entry.includes("No more can be removed than the order holds")) + 1;
-    assert.deepEqual(shown, [`spec/index.md:${line}  Story: Change my mind / No more can be removed than the order holds\n      prose changed: update the model to match, or confirm it already does\n      cited by test/app.test.vibe:${citedLine}: read them again against it`]);
+    const parent = (file: string) => read(file, root).split("\n").findIndex((entry) => entry.includes("Story: Change my mind")) + 1;
+    const routeLine = parent("src/routes.vibe");
+    const journeyLine = parent("test/app.test.vibe");
+    assert.ok(routeLine > 0 && journeyLine > 0);
+    assert.deepEqual(shown, [`spec/index.md:${line}  Story: Change my mind / No more can be removed than the order holds\n      prose changed: update the model to match, or confirm it already does\n      cited by test/app.test.vibe:${citedLine}, src/routes.vibe:${routeLine}, test/app.test.vibe:${journeyLine}: read them again against it`]);
     fs.writeFileSync(path.join(root, "test/app.test.vibe"), "\n" + read("test/app.test.vibe", root));
-    assert.deepEqual(pending(root, index()).flatMap((p) => p.cited ?? []), [`test/app.test.vibe:${citedLine + 1}`]);
+    assert.deepEqual(pending(root, index()).flatMap((p) => p.cited ?? []), [`test/app.test.vibe:${citedLine + 1}`, `src/routes.vibe:${routeLine}`, `test/app.test.vibe:${journeyLine + 1}`]);
   });
 
   test("nested spec paths refuse missing links, escaped targets, duplicate modules, cycles and symlinks", () => {
@@ -4382,6 +4394,32 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
   test("a rule with no formal half is flagged", async () => {
     const failed = await failedStages("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n");
     assert.deepEqual(failed, ["review"]);
+  });
+
+  test("prototype links bind an exact story to its own Quint, implementation and active journeys even after a cached check", async () => {
+    const template = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), path.join(project, "template"), "qa", "trace", "--json");
+    assert.equal(template.status, 0, template.stdout + template.stderr);
+    verifyReferenceLinks("template", template.stdout);
+    const root = await copyOfProject();
+    const page = path.join(root, "prototype/index.html");
+    fs.mkdirSync(path.dirname(page));
+    const id = ['spec/index.md', '"Story: Check out"'].join(", ");
+    const button = (story: string, action: string) => "<button data-story='" + story + "' data-quint='" + action + "'>Pay</button>";
+    fs.writeFileSync(page, button(id, "pay"));
+    const linked = await run(root);
+    assert.deepEqual(linked.failed, [], linked.text);
+    assert.equal(linked.said("prototype", /story links checked/)?.ok, true);
+    for (const [html, why] of [
+      [button(id, "addItem"), /data-quint.*addItem/],
+      [button(id.replace("Check out", "Gone"), "pay"), /Unknown link/],
+      ["<!-- " + button(id, "pay") + " -->", /add data-story/],
+    ] as const) {
+      fs.writeFileSync(page, html);
+      const broken = await run(root);
+      assert.deepEqual(broken.failed, ["prototype"], broken.text);
+      assert.match(broken.said("prototype", /broken story link/)?.detail ?? "", why);
+      assert.match(broken.next, /vibestack qa trace/);
+    }
   });
 
   test("check fails while notes a person left on the prototype in Studio wait in prototype/.notes.json, says to apply and remove them, and names a notes file Studio cannot read", async () => {
@@ -7692,14 +7730,45 @@ function eachCheck() {
     assert.equal(studioManifest.dependencies, undefined, "vibestack-studio has zero runtime dependencies");
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/server.mjs")));
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/page/index.html")));
+    const door = scratch({
+      "spec/door.md": read("selftest/fixtures/door.md"),
+      "package.json": '{"name":"door"}',
+      "tsconfig.json": "{}",
+      "src/door.ts": "export const open = () => true;",
+      "test/door.test.ts": 'import { it, expect } from "vitest"; import { open } from "../src/door.ts";\n// spec/door.md, "Story: Use the door"\nit("opens", () => expect(open()).toBe(true));',
+      "test/disabled.test.ts": 'import { it } from "vitest";\n// spec/door.md, "Story: Use the door"\nit.skip("later", () => open());',
+    });
+    const server = spawn(process.execPath, [path.join(studioUnpacked, "dist/server.mjs"), "--port", "0"], {
+      cwd: door, stdio: ["ignore", "pipe", "inherit"], timeout: 60_000,
+    });
+    const closed = once(server, "close");
+    try {
+      let address: string | undefined;
+      for await (const line of createInterface({ input: server.stdout })) {
+        if (line.startsWith("studio: ")) {
+          address = line.slice("studio: ".length);
+          break;
+        }
+      }
+      assert.ok(address, "the packed Studio must start without a workspace install");
+      const endpoint = new URL("/api/project", address);
+      endpoint.hostname = "127.0.0.1";
+      const response = await fetch(endpoint);
+      assert.equal(response.status, 200);
+      type ProjectGraphs = { graphs: Record<string, { stories: Record<string, { tests: string[] }> }> };
+      const snapshot = await response.json() as ProjectGraphs;
+      assert.deepEqual(Object.values(snapshot.graphs["spec/door.md"].stories).flatMap((story) => story.tests), ["test/door.test.ts"]);
+    } finally {
+      server.kill();
+      await closed;
+    }
 
     assert.ok(fs.existsSync(path.join(createUnpacked, "dist/cli.js")));
     assert.ok(fs.existsSync(path.join(createUnpacked, "template/package.json")));
     assert.ok(fs.existsSync(path.join(createUnpacked, "template/packages/cli/src/main.ts")));
 
     fs.mkdirSync(path.join(installed, "node_modules"));
-    for (const entry of fs.readdirSync(nodeModules).filter((name) => name !== ".bin"))
-      fs.symlinkSync(path.join(nodeModules, entry), path.join(installed, "node_modules", entry), fs.statSync(path.join(nodeModules, entry)).isDirectory() ? "dir" : "file");
+    linkToolModules(path.join(installed, "node_modules"));
     const binaries = path.join(consumer, "node_modules/.bin");
     fs.mkdirSync(binaries, { recursive: true });
     fs.symlinkSync(path.join(nodeModules, ".pnpm"), path.join(consumer, "node_modules/.pnpm"), "dir");

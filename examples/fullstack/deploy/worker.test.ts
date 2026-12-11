@@ -23,6 +23,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack));
 afterAll(destroy(Stack));
 
+// spec/server.md, "Story: Reach the server over HTTP"
 test(
   "serves built React SPA assets, health check, security headers, and JSON 404 on unknown /api/* in local workerd",
   Effect.gen(function* () {
@@ -43,6 +44,7 @@ test(
   }),
 );
 
+// spec/server.md, "Story: Change the list over HTTP"; spec/client.md, "Story: Hear back from the server"
 test(
   "persists todos in SQLite DO, enforces protocol validation, and pushes SSE updates",
   Effect.gen(function* () {

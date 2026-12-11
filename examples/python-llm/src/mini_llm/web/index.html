@@ -25,8 +25,8 @@
       <h2>Micro-Transformer Training</h2>
       <p class="hint">1-layer causal transformer (~5.3K params) with analytic backprop &amp; AdamW.</p>
       <div class="actions">
-        <button id="train-btn" type="button" aria-label="Train 5 Steps">Train 5 Steps</button>
-        <button id="ckpt-btn" type="button" aria-label="Save Checkpoint" disabled>Save Checkpoint</button>
+        <button id="train-btn" data-quint="startTraining" data-story='spec/model.md, "Story: Train the micro-transformer"' type="button" aria-label="Train 5 Steps">Train 5 Steps</button>
+        <button id="ckpt-btn" data-quint="saveCheckpoint" data-story='spec/model.md, "Story: Save and load verified checkpoints"' type="button" aria-label="Save Checkpoint" disabled>Save Checkpoint</button>
       </div>
       <div class="sparkline-box">
         <div class="sparkline-header">
@@ -48,12 +48,12 @@
     <section class="panel chat-panel" aria-label="Chat console">
       <div class="chat-header">
         <h2>Streaming Chat Console</h2>
-        <button id="reset-chat-btn" type="button" class="secondary" aria-label="Reset chat">Reset</button>
+        <button id="reset-chat-btn" data-quint="resetChat" data-story='spec/chat.md, "Story: Cancel generation or reset the chat session"' type="button" class="secondary" aria-label="Reset chat">Reset</button>
       </div>
       <div id="transcript" class="transcript" aria-live="polite" aria-label="Chat transcript">
         <p class="muted">Train the model first to unlock autoregressive SSE token streaming.</p>
       </div>
-      <form id="chat-form" class="chat-form">
+      <form id="chat-form" data-quint="startGeneration" data-story='spec/chat.md, "Story: Stream a bounded chat generation"' class="chat-form">
         <input
           id="prompt-input"
           type="text"

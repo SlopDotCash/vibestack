@@ -620,7 +620,11 @@ Local `pnpm` task commands read the operator's cache credential from
 `~/.config/vibestack/turbo-cache.json`, outside the repository. Credentials
 are never part of a task fingerprint.
 
-The standalone examples are the tools' own subjects: `pnpm selftest` installs
-each from its own lock file and runs its `check`, its page explored where it
-has one. An application built on the tools never checks them: its `check`
+The standalone examples exercise the packaged tools. `pnpm selftest` installs
+the TypeScript examples from their own lock files and runs their frozen checks,
+including page exploration where available. Run `pnpm selftest:examples:rust-game`
+and `pnpm selftest:examples:python-llm` with their native toolchains. Each
+example checks the [story links](SPEC.md#story-links) in its prototype, verifies
+the list of intentionally model-only stories and requires a current passing QA
+receipt for every implemented story. An application built on the tools never checks them: its `check`
 reaches only its own packages, and the packed toolchain carries no example.
