@@ -1,3 +1,4 @@
+import { isFresh, pageStart } from "../gen/kernel.ts";
 import * as Projects from "../gen/projects.ts";
 import * as TrackerModel from "../gen/tracker.ts";
 
@@ -89,6 +90,41 @@ export const authenticateDashboardSender = async (
   return { ok: true, by: matched };
 };
 
+const CHAT_PAGE_SIZE = 3;
+const CHAT_WINDOW_SECONDS = 5 * 60;
+
+const queryInteger = (params: URLSearchParams, key: string, fallback?: number): number | undefined => {
+  const values = params.getAll(key);
+  if (!values.length) return fallback;
+  if (values.length !== 1 || !/^-?[0-9]+$/.test(values[0]!)) return undefined;
+  const value = Number(values[0]);
+  return Number.isSafeInteger(value) ? value : undefined;
+};
+
+// spec/kernel.md, "Story: Only recent requests are accepted"
+export const readChatRequest = (params: URLSearchParams, nowSeconds: number) => {
+  const stamp = queryInteger(params, "stamp");
+  const page = queryInteger(params, "page", 0);
+  if (stamp === undefined || stamp < 0 || page === undefined || !Number.isSafeInteger(page * CHAT_PAGE_SIZE)) {
+    return { ok: false, status: 400, error: "send stamp in Unix seconds and an optional integer page" } as const;
+  }
+  if (!isFresh(nowSeconds, stamp, CHAT_WINDOW_SECONDS)) {
+    return { ok: false, status: 403, error: "request outside the chat time window" } as const;
+  }
+  return { ok: true, page } as const;
+};
+
+// spec/kernel.md, "Story: A list page never comes up empty"
+export const listChatTasks = (tracker: TrackerModel.Tracker, by: string, page: number) => {
+  if (!TrackerModel.isMember(tracker, by)) {
+    return { ok: false, status: 403, error: "only project members can list tasks" } as const;
+  }
+  const start = pageStart(tracker.tasks.length, page, CHAT_PAGE_SIZE);
+  const end = start + CHAT_PAGE_SIZE;
+  const tasks = tracker.tasks.slice(start, end).map(({ id, status }) => ({ id, status }));
+  return { ok: true, page: start / CHAT_PAGE_SIZE, hasNext: end < tracker.tasks.length, tasks } as const;
+};
+
 const SHEET_TRACKER_EVENTS = new Set<TrackerModel.Event["type"]>([
   "handAddOwner",
   "handAddParent",
@@ -127,13 +163,13 @@ export const authorizeTrackerEvent = (
   return undefined;
 };
 
-export interface TrackerMetaRow {
+export type TrackerMetaRow = {
   readonly tasks: string;
   readonly owners: string;
   readonly last_id: number;
   readonly now: number;
   readonly last: string;
-}
+};
 
 export const parseTrackerSqlStrict = (
   meta: TrackerMetaRow | undefined,

@@ -22,6 +22,15 @@
     <p data-story='spec/app/words.md, "Story: Say something"' data-quint="hello" role="status">Hello, Ada!</p>
     <output data-story='spec/app/tally.md, "Story: Count greetings"' data-quint="greet" aria-label="Greetings">1 greeting</output>
     <details>
+      <summary data-story='spec/app/echo.md, "Story: Hear back"' data-quint="ask">Ask for a reply</summary>
+      <p>Only the hello number is sent. Your name stays here.</p>
+      <output data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver" aria-label="Reply">Hello back!</output>
+      <details>
+        <summary data-story='spec/app/echo.md, "Story: Hear back"' data-quint="resend">No reply yet? Try again</summary>
+        <output data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver" aria-label="Reply">Hello back!</output>
+      </details>
+    </details>
+    <details>
       <summary data-story='spec/app/index.md, "Story: Say hello"' data-quint="canGreet">Open the link that greets Ada</summary>
       <p>Ada was greeted last. The count stays at 1.</p>
     </details>

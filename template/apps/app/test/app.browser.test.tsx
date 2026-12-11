@@ -108,6 +108,23 @@ it("Say hello from a link, then one name after another, until the store is full"
   expect(storedGreeter()).toEqual({ name: "Grace", count: 5 });
 });
 
+// spec/app/echo.md, "Story: Hear back"
+it("Hear back without changing the greeting, then start a fresh hello", async () => {
+  await open(linkTo("Ada"));
+  const ask = page.getByRole("button", { name: "Ask for a reply" });
+  await expect.element(ask).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+  await expect.element(ask).toHaveAttribute("data-quint", "ask");
+  await act(() => userEvent.click(ask));
+  const reply = page.getByRole("status", { name: "Reply" });
+  await expect.element(reply).toHaveTextContent("Hello back!");
+  await expect.element(reply).toHaveAttribute("data-quint", "deliver");
+  await expect.element(ask).not.toBeInTheDocument();
+  expect(storedGreeter()).toEqual({ name: "Ada", count: 1 });
+  await act(() => userEvent.type(page.getByRole("textbox", { name: "Name" }), "Grace{Enter}"));
+  await expect.element(ask).toBeEnabled();
+  await expect.element(reply).not.toBeInTheDocument();
+});
+
 // spec/app/index.md, "Story: Say hello"; spec/app/index.md, "Only a name that is not empty can be greeted, and a link greets only a name not greeted last"; spec/app/index.md, "The greeter can give a second greeting"
 it("Model-based traversal covers typed, linked, and refused greetings", async () => {
   const report = await runModel(greeterModel, {

@@ -477,6 +477,6 @@ the TypeScript examples from their own lock files and runs their frozen checks,
 including page exploration where available. Run `pnpm selftest:examples:rust-game`
 and `pnpm selftest:examples:python-llm` with their native toolchains. Each
 example checks the [story links](SPEC.md#story-links) in its prototype, verifies
-the list of intentionally model-only stories and requires a current passing QA
-receipt for every implemented story. An application built on the tools never checks them: its `check`
+that every story links to its implementation and an active journey, and requires
+a current passing QA receipt for every story. An application built on the tools never checks them: its `check`
 reaches only its own packages, and the packed toolchain carries no example.

@@ -3,7 +3,7 @@
 What the application in `apps/app` does: it greets a person by name, says
 hello, and counts the greetings. What it says is in [Words](./words.md); as
 far as counting goes it is a [Tally](./tally.md). [Echo](./echo.md) is how a
-hello would be answered over a network.
+visitor can ask for a reply without sending the name over the network.
 
 ## Story: Say hello
 

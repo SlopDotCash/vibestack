@@ -269,3 +269,53 @@ test(
     expect(rotatedNew).toEqual({ ok: true, by: "clock" });
   }),
 );
+
+// spec/kernel.md, "Story: Only recent requests are accepted"; spec/kernel.md, "Story: A list page never comes up empty"
+test(
+  "serves authenticated, fresh chat task pages from the room in local workerd",
+  Effect.gen(function* () {
+    const { url, senderTokens } = yield* stack;
+    const base = url.replace(/\/$/, "");
+    const room = `chat-${Date.now()}`;
+    const member = { authorization: `Bearer ${Redacted.value(senderTokens.ana)}` };
+    const stamp = Math.floor(Date.now() / 1000);
+    const get = (query: string, headers: Record<string, string> = member) =>
+      HttpClient.get(`${base}/api/chat/tasks?room=${room}&${query}`, { headers });
+    const fresh = `stamp=${stamp}`;
+    const unsigned = yield* get(fresh, {});
+    expect(unsigned.status).toBe(401);
+    yield* unsigned.text;
+    const service = yield* get(fresh, { authorization: `Bearer ${Redacted.value(senderTokens.clock)}` });
+    expect(service.status).toBe(403);
+    yield* service.text;
+    for (const query of [
+      "page=0", "stamp=", "stamp=1e9", "stamp=-9007199254740991", `${fresh}&stamp=1`,
+      `${fresh}&page=1.5`, `${fresh}&page=0&page=1`, `${fresh}&page=9007199254740991`,
+    ]) {
+      const response = yield* get(query);
+      expect(response.status).toBe(400);
+      yield* response.text;
+    }
+    for (const offset of [-600, 600]) {
+      const rejected = yield* get(`stamp=${stamp + offset}`);
+      expect(rejected.status).toBe(403);
+      expect(yield* rejected.json).toEqual({ ok: false, error: "request outside the chat time window" });
+    }
+    const empty = yield* get(fresh);
+    expect(empty.status).toBe(200);
+    expect(yield* empty.json).toEqual({ ok: true, page: 0, hasNext: false, tasks: [] });
+    for (let i = 0; i < 4; i++) {
+      const created = yield* HttpClient.post(`${base}/api/events?room=${room}`, {
+        headers: member, body: HttpBody.jsonUnsafe({ event: { type: "create" } }),
+      });
+      expect(created.status).toBe(200);
+      yield* created.text;
+    }
+    const first = yield* get(fresh);
+    expect(yield* first.json).toEqual({
+      ok: true, page: 0, hasNext: true, tasks: [1, 2, 3].map((id) => ({ id, status: "Todo" })),
+    });
+    const last = yield* get(`${fresh}&page=99`);
+    expect(yield* last.json).toEqual({ ok: true, page: 1, hasNext: false, tasks: [{ id: 4, status: "Todo" }] });
+  }),
+);

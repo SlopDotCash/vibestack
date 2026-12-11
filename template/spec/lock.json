@@ -3,7 +3,7 @@
   "specs": {
     "spec/app/echo.md": {
       "@document": [
-        "64ac44a1b618"
+        "a0f5fa9d8e26"
       ],
       "## Story: Hear back": [
         "a77064fef968"
@@ -78,7 +78,7 @@
     },
     "spec/app/index.md": {
       "@document": [
-        "608108f58342"
+        "dfc4b91f6ed2"
       ],
       "## Story: Say hello": [
         "d8f0f549d499"

@@ -1,9 +1,9 @@
 # Echo
 
-How a hello would be answered by a server, over a network that loses,
-repeats and reorders what is sent (`std/net`).
-The page has no server yet, so no shell runs this model: `pnpm check`
-simulates it and proves it.
+After greeting someone, the visitor can ask for a reply. The page requests
+`/echo/0.json` without credentials or a referrer. It retries a lost answer
+once, then offers **Try again**. The model also covers repeated and reordered
+copies on the network (`std/net`).
 
 ## Story: Hear back
 

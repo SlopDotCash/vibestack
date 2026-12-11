@@ -8,7 +8,7 @@ import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import type { StopReason, StopWhy } from "../../packages/vibestack/src/remote/job.ts";
 import { scanSpec } from "../../packages/vibestack/src/scan.ts";
 import { filesUnder } from "../../packages/vibestack/src/util.ts";
-import { exampleCheckKeys, exampleNames } from "./examples.ts";
+import { exampleCheckKeys, exampleNames, verifyReferenceLinks } from "./examples.ts";
 import { PACKED, toolShards } from "./tools.ts";
 
 const project = path.resolve(import.meta.dirname, "../..");
@@ -46,6 +46,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       return { mode, object, file: entry.slice(tab + 1) };
     });
   };
+
+  test("every template story has a source and journey and its modeled interface actions appear in the prototype", async () => {
+    const trace = await exec(process.execPath, ["packages/vibestack/src/spec.ts", "qa", "trace", "template", "--json"], project);
+    assert.equal(trace.status, 0, trace.stdout + trace.stderr);
+    verifyReferenceLinks("template", trace.stdout);
+  });
 
   test("every repository path, pnpm script and link in the documents and skills leads somewhere", () => {
     const workspace = ["packages", "template/packages", "template/apps"].flatMap(within).filter((dir) => fs.existsSync(path.join(project, dir, "package.json")));

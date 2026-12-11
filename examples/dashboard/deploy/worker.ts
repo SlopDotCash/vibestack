@@ -12,9 +12,11 @@ import {
   authorizeTrackerEvent,
   isJsonContentType,
   isRecord,
+  listChatTasks,
   parseLegacyDashboardStrict,
   parseProjectsSqlStrict,
   parseTrackerSqlStrict,
+  readChatRequest,
 } from "./lib.ts";
 
 interface DashboardState {
@@ -81,6 +83,7 @@ const inspectorHtml = `<!doctype html>
     <ul>
       <li><code>GET /api/health</code></li>
       <li><code>GET /api/state</code> with <code>Authorization: Bearer &lt;token&gt;</code></li>
+      <li><code>GET /api/chat/tasks?stamp=&lt;unix-seconds&gt;&amp;page=0</code> with a project member’s bearer token</li>
       <li><code>POST /api/events</code> with <code>Authorization: Bearer &lt;token&gt;</code> (the token names the sender) and <code>{"event":{"type":"create"}}</code> or <code>{"target":"projects","event":{"type":"connect","key":"p1","sheet":"s1","channel":"c1"}}</code></li>
     </ul>
   </body>
@@ -247,6 +250,11 @@ export class TrackerDO extends DurableObject {
     return this.ensureLoaded(false);
   }
 
+  // spec/kernel.md, "Story: A list page never comes up empty"
+  async chatTasks(by: string, page: number) {
+    return listChatTasks(this.ensureLoaded(false).tracker, by, page);
+  }
+
   async purgeSmoke(): Promise<void> {
     this.cache = undefined;
     this.tablesReady = false;
@@ -342,10 +350,17 @@ export default {
       if (!SAFE_ROOM.test(room)) {
         return jsonResponse({ ok: false, error: "invalid room" }, 400);
       }
-      if (request.method === "GET" && url.pathname === "/api/state") {
+      if (request.method === "GET" && (url.pathname === "/api/state" || url.pathname === "/api/chat/tasks")) {
         const auth = await authenticateDashboardSender(env.SENDER_TOKENS, request.headers.get("authorization"));
         if (!auth.ok) {
           return jsonResponse({ ok: false, error: auth.error }, auth.status);
+        }
+        // spec/kernel.md, "Story: Only recent requests are accepted"
+        if (url.pathname === "/api/chat/tasks") {
+          const query = readChatRequest(url.searchParams, Math.floor(Date.now() / 1000));
+          if (!query.ok) return jsonResponse({ ok: false, error: query.error }, query.status);
+          const result = await env.TRACKER.getByName(room).chatTasks(auth.by, query.page);
+          return result.ok ? jsonResponse(result) : jsonResponse({ ok: false, error: result.error }, result.status);
         }
         return jsonResponse(await env.TRACKER.getByName(room).getState());
       }

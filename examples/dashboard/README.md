@@ -24,8 +24,9 @@ tracker's types from its adapter, and the test drives that adapter's `Machine`.
 | `spec/projects.md` | state machine | Projects: one sheet each, one per chat channel, never guessed |
 | `spec/*.proof.dfy` | proofs | Obligations Dafny cannot prove alone |
 | `src/notify.vibe` | hand-written, tested | One notifier pass → one chat message per person, each retried on its own |
+| `deploy/lib.ts`, `deploy/worker.ts` | HTTP shell | Authenticated chat requests and task pages from the room’s tracker |
 
-Not modelled: the chat app, HTTP, spreadsheet access, the web dashboard.
+The chat app, HTTP transport, spreadsheet access and web dashboard live outside the model.
 
 ## The shell
 
@@ -44,6 +45,20 @@ them, so a message the chat app never takes, or one lost to a crash between
 recording and posting, is never sent again.
 
 `gen/*.ts` stays TypeScript; the adapters only wrap it.
+
+## Listing tasks in chat
+
+A signed-in project member can request `GET /api/chat/tasks?room=launch&page=0&stamp=<unix-seconds>`
+with the same `Authorization: Bearer <token>` as `/api/state`. The worker
+checks the timestamp against its clock using `isFresh`. The window includes
+five minutes either way. Missing or malformed timestamps and page numbers
+return 400, and requests outside the window return 403.
+
+Pages start at zero and contain up to three task IDs and statuses in sheet
+order. Omit `page` to start at the beginning. `pageStart` selects the last
+page if tasks disappeared after chat showed the next button. The response
+includes the actual page, `hasNext` and `tasks`. An empty project returns
+page zero with no tasks. Run `pnpm test:deploy` for the local Worker journey.
 
 ## What the checks found
 
