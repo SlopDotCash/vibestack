@@ -26,7 +26,7 @@ import { precomputeSimulations, prepareSimulationReceipts } from "../packages/vi
 import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
 import { admitsNow, estimateFor, learnedAfter, limitedLevels, marginAt, PRIOR_BYTES, taskKey, treeMemory, withoutPreload, withPreload, workingSet } from "../packages/vibestack/src/memory.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
-import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
+import { allDone, fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
 import { profile } from "../packages/vibestack/src/testing/profile.ts";
 import { generateTests } from "../packages/vibestack/src/testing/generate.ts";
 import { depsInstaller, installChromium } from "../packages/vibestack/src/chromium.ts";
@@ -4792,16 +4792,25 @@ function eachCheckC() {
       }
     };
     const runCountedCase = async () => {
-      const driverRuns = async () => { await run(counted); return fs.readFileSync(ran, "utf8").length; };
-      assert.deepEqual([await driverRuns(), await driverRuns()], [1, 1]);
+      const count = () => fs.readFileSync(ran, "utf8").length;
+      const first = await run(counted);
+      assert.deepEqual(first.failed, [], first.text);
+      assert.equal(count(), 1, first.text);
+      const again = await run(counted);
+      assert.deepEqual(again.failed, [], again.text);
+      assert.equal(count(), 1, again.text);
       // Accepting what was just checked reruns nothing that has not changed: the driver's run is remembered, as for a check.
       const signed = await run(counted, "reviews");
       assert.deepEqual(signed.failed, [], signed.text);
       assert.equal(fs.readFileSync(ran, "utf8").length, 1, "accept reuses the driver run the check remembered");
       fs.writeFileSync(path.join(counted, "src/app.vibe"), read("src/app.vibe", counted).replace("try send(id, try decodeEvent(input), by)", "try send(id, input as Event, by)"));
-      assert.deepEqual([await driverRuns(), await driverRuns()], [2, 3]);
+      for (const expected of [2, 3]) {
+        const failed = await run(counted);
+        assert.deepEqual(failed.failed, ["traces"], failed.text);
+        assert.equal(count(), expected, failed.text);
+      }
     };
-    const [oracle, unchecked, scaffolded] = await Promise.all([
+    const [oracle, unchecked, scaffolded] = await allDone([
       // Values of the generated module, imported or re-exported, would compare the spec with itself; its types are the contract.
       run(oracleRoot),
       // A book that takes its input on trust: the probes send each kind of event malformed.
