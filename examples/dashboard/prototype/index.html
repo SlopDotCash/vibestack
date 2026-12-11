@@ -16,6 +16,7 @@
   summary { cursor:pointer; font-weight:600 }
   output { display:block; margin:1rem 0; color:#126250; font-weight:600 }
   .row { display:flex; gap:.5rem }
+  #page { white-space:pre-line }
 </style>
 <main>
   <h1>Your tasks</h1>
@@ -34,6 +35,19 @@
     </label>
     <button class="primary" data-story='spec/tracker.md, "Story: Be told what changed and what is due"' data-quint="notify">View reminder</button>
     <output id="notice"></output>
+    <details>
+      <summary>Tasks in chat</summary>
+      <p data-story='spec/kernel.md, "Story: Only recent requests are accepted"' data-quint="isFresh"></p>
+      <button id="refresh">Send /tasks</button>
+      <output id="page" data-story='spec/kernel.md, "Story: A list page never comes up empty"' data-quint="pageStart"></output>
+      <div id="paging">
+        <div class="row">
+          <button id="back">Previous</button>
+          <button id="next">Next</button>
+        </div>
+        <button id="saved">Open saved page 3</button>
+      </div>
+    </details>
   </section>
   <details>
     <summary>Project settings</summary>
@@ -65,9 +79,34 @@
   action("setStatus").onchange = event => {
     const done = event.target.value === "Done"
     action("notify").disabled = reminded || done
+    if (!paging.hidden) list(1)
     notice.textContent = done ? "Task finished. Reminders stopped." : "Status saved."
   }
+  const paging = document.getElementById("paging")
+  const page = document.getElementById("page")
+  const refresh = document.getElementById("refresh")
+  function list(requested) {
+    const last = requested > 1
+    const status = action("setStatus").value
+    page.textContent = last
+      ? "Page 2 of 2\n#4 · Review"
+      : "Page 1 of 2\n#1 · " + status + "\n#2 · Doing\n#3 · Done"
+    action("isFresh").textContent = requested > 2
+      ? "The list got shorter. Showing the last page."
+      : "Latest tasks in " + action("setChannel").value
+    document.getElementById("back").disabled = !last
+    document.getElementById("next").disabled = last
+    refresh.hidden = true
+    paging.hidden = false
+  }
+  refresh.onclick = document.getElementById("back").onclick = () => list(1)
+  document.getElementById("next").onclick = () => list(2)
+  document.getElementById("saved").onclick = () => list(3)
   function project(connected) {
+    action("isFresh").textContent = "This request is over five minutes old. Send a new one to see tasks."
+    paging.hidden = true
+    refresh.hidden = false
+    page.textContent = ""
     document.getElementById("task").hidden = !connected
     action("connect").hidden = connected
     action("disconnect").hidden = !connected

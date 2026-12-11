@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { TestClock } from "effect/testing"
+import { listChatTasks, readChatRequest } from "../deploy/lib.ts"
 import { Machine, debounce, machine, problems } from "../gen/tracker.effect.vibe"
 import { Chat, Undelivered, pass } from "../src/notify.vibe"
 import { signedIn } from "../src/sign-in.auth.vibe"
@@ -195,3 +196,30 @@ it.effect("delivers notifications over loopback HTTP chat emulator with fault in
     ))
   }
 }))
+
+// spec/kernel.md, "Story: Only recent requests are accepted"; spec/kernel.md, "Story: A list page never comes up empty"
+it.effect("only fresh chat requests page through the current tasks", () => effect {
+  provide machine() {
+    const tracker = try Machine
+    const query = (search: string) => readChatRequest(new URLSearchParams(search), 1000)
+    const edge = query("stamp=700&page=1")
+    try Effect.try(() => assert.deepStrictEqual(
+      [query("stamp=699").ok, edge, query("stamp=1300"), query("stamp=1301").ok],
+      [false, { ok: true, page: 1 }, { ok: true, page: 0 }, false]
+    ))
+    const blank = try tracker.get()
+    for (let i = 0; i < 4; i++) try tracker.send({ type: "create" }, signedIn("ana"))
+    const before = try tracker.get()
+    const { state } = try tracker.send({ type: "deleteTask", id: 4 }, signedIn("ana"))
+    const tasks = [1, 2, 3].map((id) => ({ id, status: "Todo" as const }))
+    try Effect.try(() => {
+      assert.ok(edge.ok)
+      assert.deepStrictEqual(listChatTasks(blank, "ana", edge.page), { ok: true, page: 0, hasNext: false, tasks: [] })
+      assert.deepStrictEqual(listChatTasks(before, "ana", -1), { ok: true, page: 0, hasNext: true, tasks })
+      assert.deepStrictEqual(listChatTasks(before, "ana", edge.page), {
+        ok: true, page: 1, hasNext: false, tasks: [{ id: 4, status: "Todo" }]
+      })
+      assert.deepStrictEqual(listChatTasks(state, "ana", edge.page), { ok: true, page: 0, hasNext: false, tasks })
+    })
+  }
+})

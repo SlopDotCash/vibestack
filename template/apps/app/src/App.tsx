@@ -1,12 +1,37 @@
 // spec/app/index.md, "Story: Say hello"; spec/app/tally.md, "Story: Count greetings"; spec/app/words.md, "Story: Say something"
 import { Alert, Button, Input } from "@repo/ui";
-import { Cause, Exit, type ManagedRuntime } from "effect";
+import { Cause, Effect, Exit, type ManagedRuntime } from "effect";
 import { useRef, useState } from "react";
 import type { Greeted, Machine } from "../gen/app.effect.vibe";
 import { useMachine } from "../gen/app.react.ts";
+import { type Echo, canResend } from "../gen/app__echo.effect.vibe";
+import { hearBack } from "./echo.vibe";
 import { typed } from "./greeter.vibe";
 import { greeting } from "./greeting.ts";
 import { linkTo } from "./link.ts";
+
+// spec/app/echo.md, "Story: Hear back"
+function Reply({ name }: { name: string }) {
+  const [echo, setEcho] = useState<Echo>();
+  const [sending, setSending] = useState(false);
+  const ask = async () => {
+    setSending(true);
+    try {
+      setEcho(await Effect.runPromise(hearBack(name, echo)));
+    } finally {
+      setSending(false);
+    }
+  };
+  if (echo && !canResend(echo)) return <output data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver" aria-label="Reply">{echo.heard}</output>;
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">{echo ? "No reply yet." : "Only the hello number is sent. Your name stays here."}</p>
+      {echo
+        ? <Button data-story='spec/app/echo.md, "Story: Hear back"' data-quint="resend" disabled={sending} onClick={() => void ask()}>Try again</Button>
+        : <Button data-story='spec/app/echo.md, "Story: Hear back"' data-quint="ask" disabled={sending} onClick={() => void ask()}>Ask for a reply</Button>}
+    </section>
+  );
+}
 
 export interface AppProps {
   /** Provides the greeter: `greeter` of greeter.vibe over a store. */
@@ -59,6 +84,7 @@ export function App({ runtime, greeted }: AppProps) {
         <Input ref={nameRef} aria-label="Name" value={name} onChange={(event) => setName(event.target.value)} />
         <Button data-story='spec/app/index.md, "Story: Say hello"' data-quint="greet" type="submit" disabled={submitting || !can({ type: "greet", name }, "Typed")}>Greet</Button>
       </form>
+      {state.count > 0 && <Reply key={JSON.stringify([state.count, state.name])} name={state.name} />}
       <p data-story='spec/app/words.md, "Story: Say something"' data-quint="hello" role="status" className="sr-only">
         {last && Exit.isSuccess(last) && <span key={announcementId}>{last.value.out.map((hello) => `Hello, ${hello.to}!`).join(" ")}</span>}
       </p>

@@ -3,8 +3,8 @@
 The small calculations behind the dashboard's promises: the number a new task
 row receives, when a task's owners hear about a change, which due-date reminder
 is next, and where a page of a list begins. Whole numbers only.
-`spec/tracker.md` imports it. Paging and request freshness serve a chat shell
-this example does not include.
+`spec/tracker.md` imports it. The chat endpoint checks request freshness
+before paging through a project's tasks.
 
 ## Story: An ID is never issued twice
 

@@ -20,9 +20,7 @@ type ReferenceStory = { id: string; links: string; bindings: { file: string; lin
 
 export function verifyReferenceLinks(name: string, trace: string) {
   const { stories } = JSON.parse(trace) as { stories: ReferenceStory[] };
-  const pure = name === "dashboard" ? ['spec/kernel.md, "Story: A list page never comes up empty"', 'spec/kernel.md, "Story: Only recent requests are accepted"']
-    : name === "template" ? ['spec/app/echo.md, "Story: Hear back"'] : [];
-  assert.deepEqual(stories.filter((story) => story.links !== "linked").map((story) => story.id).sort(), pure);
+  assert.deepEqual(stories.filter((story) => story.links !== "linked").map((story) => story.id), [], name + " needs source and a journey for every story");
   assert.ok(stories.some((story) => story.bindings.some((binding) => binding.file.startsWith("prototype/"))), name + " needs a linked prototype");
   for (const { id, bindings } of stories) {
     const prototype = new Set(bindings.filter((binding) => binding.file.startsWith("prototype/")).map((binding) => binding.quint));
@@ -31,7 +29,7 @@ export function verifyReferenceLinks(name: string, trace: string) {
       assert.ok(prototype.has(quint), name + "/" + file + ":" + line + " show " + quint + " in the prototype for " + id);
     }
   }
-  return stories.map((story) => story.id).filter((id) => !pure.includes(id)).sort();
+  return stories.map((story) => story.id).sort();
 }
 
 export function exampleNames(root: string): string[] {

@@ -65,8 +65,8 @@ Run `pnpm exec vibestack qa trace --json` to inspect the graph, or filter its
 output with `--story`. The full project is validated even for filtered output.
 `qa trace` also checks source and test links on stories without markup. A story
 with neither link appears separately. Inspect it against the product scope.
-The template's network echo and the dashboard's chat-only paging and freshness
-rules have no shell in these examples. `check --only prototype` runs the markup
+The template and reference examples require a source link and an active
+journey for every story. `check --only prototype` runs the markup
 checks after model generation. A full `check` also runs the configured proof,
 replay, type, test and exploration stages.
 

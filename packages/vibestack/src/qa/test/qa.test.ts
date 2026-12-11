@@ -1125,6 +1125,47 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     expect(read()[0].fingerprint).not.toEqual(relaxed.fingerprint);
   });
 
+  it("invalidates only the owning app when a public JSON response appears, changes or disappears", () => {
+    const root = makeProject({
+      "package.json": '{"name":"workspace","private":true}',
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+    });
+    for (const owner of ["app", "admin"]) {
+      const spec = `spec/${owner}/index.md`;
+      const citation = cite(spec, "Story: Hear back");
+      writeFile(root, spec, "# App\n\n## Story: Hear back\n\nReceive a greeting.\n");
+      writeFile(root, `apps/${owner}/package.json`, JSON.stringify({ name: `@repo/${owner}` }));
+      writeFile(root, `apps/${owner}/src/reply.ts`, `// ${citation}\nexport const reply = () => fetch("/echo/0.json");`);
+      writeFile(root, `apps/${owner}/test/reply.browser.test.ts`, [
+        'import { expect, it } from "vitest";',
+        'import { reply } from "../src/reply.ts";',
+        `// ${citation}`,
+        'it("hears back", async () => expect((await reply()).ok).toBe(true));',
+      ].join("\n"));
+    }
+    const response = "apps/app/public/echo/0.json";
+    const read = () => planQa(root, { all: true }).stories;
+    const pass = (entry: ReturnType<typeof read>[number]) => recordQaReceipt(root, {
+      storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass",
+    });
+    for (const entry of read()) pass(entry);
+    const app = () => read().find((entry) => entry.story.owner === "apps/app")!;
+    expect(app().status).toBe("cached");
+    writeFile(root, response, '{"id":0,"reply":"Hello"}');
+    const added = app();
+    expect(added.trackedFiles).toContain(response);
+    expect(added.status).toBe("stale");
+    pass(added);
+    expect(app().status).toBe("cached");
+    writeFile(root, response, '{"id":0,"reply":"Howdy"}');
+    const edited = app();
+    expect(edited.status).toBe("stale");
+    pass(edited);
+    fs.unlinkSync(path.join(root, response));
+    expect(app().status).toBe("stale");
+    expect(read().find((entry) => entry.story.owner === "apps/admin")?.status).toBe("cached");
+  });
+
   it("invalidates mapped TypeScript inputs when paths change, including an earlier fallback becoming available", () => {
     const root = makeTwoStoryProject();
     writeFile(root, "tsconfig.json", '{"extends":"./config/paths.json"}');

@@ -14,6 +14,7 @@ import { rustCodeLines, rustIncludes, rustPaths } from "../testing/rust-lex.ts";
 import {
   fileCitations,
   fileDigestIfExists,
+  filesUnder,
   findGitTopLevel,
   lockSliceDigest,
   manifest,
@@ -1763,7 +1764,11 @@ function scriptConfigInputs(root: string, files: readonly string[], memo: QaFing
       }
     };
     for (const name of [...VITEST_CONFIG_NAMES, "tsconfig.json", "tsconfig.base.json"]) include(path.join(root, dir, name));
-    for (const name of ["index.html", "tokens.json", "public/_headers", "public/_redirects"]) {
+    const publicDir = path.join(root, dir, "public");
+    const responses = fs.lstatSync(publicDir, { throwIfNoEntry: false })?.isDirectory()
+      ? filesUnder(publicDir, ".").filter((file) => file.endsWith(".json")).map((file) => `public/${file}`)
+      : [];
+    for (const name of ["index.html", "tokens.json", "public/_headers", "public/_redirects", ...responses]) {
       const file = resolveExactWithinRoot(root, path.join(root, dir, name), memo);
       if (file) found.add(file);
     }
