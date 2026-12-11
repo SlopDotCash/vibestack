@@ -977,6 +977,9 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     };
     const denyExtras = await checkPolyglotToolchainExtras(denyDir, mockMissing);
     expect(denyExtras.find((c) => c.name === "cargo-deny")?.status).toBe("fail");
+    const remedy = denyExtras.find((c) => c.name === "cargo-deny")?.detail;
+    expect(remedy).toContain("cargo install --locked cargo-deny");
+    expect(remedy).not.toContain("skip");
 
     const installed: { cmd: string; args: readonly string[] }[] = [];
     const actions = await installPolyglotToolchains(denyDir, {

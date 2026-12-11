@@ -98,6 +98,7 @@ export function nextStep(
     nightly = false,
     checkCmd = "pnpm check",
     acceptCmd = "pnpm accept",
+    traceCmd = vibestackCommand("qa trace"),
     targetLabel = "generated TypeScript",
   }: {
     signOff: boolean;
@@ -106,6 +107,7 @@ export function nextStep(
     nightly?: boolean;
     checkCmd?: string;
     acceptCmd?: string;
+    traceCmd?: string;
     targetLabel?: string;
   },
 ): string {
@@ -130,11 +132,11 @@ export function nextStep(
           ? "inspect the native verifier output, repair its setup or reproduce and fix the failing case. Keep the verifier and proof bounds enabled"
           : "use the prove skill to inspect the named obligations and repair the proof or its source. Never run accept unproved for the user",
       tests: /citations?|driver|journey|story/i.test(first.summary)
-        ? "run `vibestack qa trace`, fix the named citation, driver or active test and exercise the real shell"
+        ? `run \`${traceCmd}\`, fix the named citation, driver or active test and exercise the real shell`
         : "reproduce the failing test and fix its cause. Preserve the assertions",
       traces: "compare the failing step with the rule and correct the implementation or its specification",
       explore: "replay the failing interaction, fix the page or the incorrect property and preserve the failing case",
-      prototype: first.where !== PROTOTYPE_NOTES ? "run `vibestack qa trace`, repair each named story, Quint, shell and journey link, and keep the prototype and implementation in sync"
+      prototype: first.where !== PROTOTYPE_NOTES ? `run \`${traceCmd}\`, repair each named story, Quint, shell and journey link, and keep the prototype and implementation in sync`
         : first.detail === "" ? `repair ${first.where} as {"v":1,"notes":[…]}, or remove it if it holds no notes still to apply` : "apply each note to the prototype and the spec, then remove it from the file",
       review: "reconcile the named review item",
       skipped: "resolve the missing prerequisite",
@@ -156,7 +158,7 @@ export function nextStep(
   return frozen ? `inspect the review and run \`${checkCmd}\` without --frozen to record it. Commit the generated spec lock and rerun \`${retry}\`` : `read each review item above, then run \`${retry}\` again to record it`;
 }
 
-function nextStepLabelsFor(root: string, config?: ResolvedVibestackConfig): { checkCmd: string; acceptCmd: string; targetLabel: string } {
+function nextStepLabelsFor(root: string, config?: ResolvedVibestackConfig): { checkCmd: string; acceptCmd: string; traceCmd: string; targetLabel: string } {
   const hasPackage = fs.existsSync(path.join(root, "package.json"));
   const scripts = config && hasPackage ? packageScripts(root) : {};
   const command = (name: string) => {
@@ -166,7 +168,7 @@ function nextStepLabelsFor(root: string, config?: ResolvedVibestackConfig): { ch
   };
   const lang = config?.rootOwner.lang;
   const targetLabel = !lang || lang === "vibelang" || lang === "ts" ? "generated TypeScript" : `generated ${targetLabelOf(lang, lang)} code`;
-  return { checkCmd: command("check"), acceptCmd: command("accept"), targetLabel };
+  return { checkCmd: command("check"), acceptCmd: command("accept"), traceCmd: hasPackage ? vibestackCommand("qa trace") : "vibestack qa trace", targetLabel };
 }
 
 function targetLabelOf(lang: TargetLang, fallback: string): string {

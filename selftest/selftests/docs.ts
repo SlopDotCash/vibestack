@@ -828,10 +828,15 @@ async function verifyGenerationInputs(root: string) {
         configure(true);
         const withReact = await plan();
         changed(original, withReact, "vibestack.json owner faces");
-        fs.writeFileSync(path.join(consumer, "packages/kit/Cargo.toml"), '[package]\nname = "kit"\n');
+        fs.writeFileSync(path.join(consumer, "packages/kit/Cargo.toml"), '[workspace]\nmembers = ["crates/*"]\n');
         const withManifest = await plan();
         changed(withReact, withManifest, "packages/kit/Cargo.toml");
-        assert.equal(withManifest.css, original.css);
+        fs.mkdirSync(path.join(consumer, "packages/kit/crates/app"), { recursive: true });
+        const member = "packages/kit/crates/app/Cargo.toml";
+        fs.writeFileSync(path.join(consumer, member), '[dependencies]\nkit_gen = { path = "../../gen" }\n');
+        const withMember = await plan();
+        changed(withManifest, withMember, member);
+        assert.equal(withMember.css, original.css);
       }),
       async () => {
         const consumer = cloneConsumer();

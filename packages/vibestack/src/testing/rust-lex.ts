@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 export function rustLex(text: string) {
   const comments: [number, number][] = [];
   const code: string[] = [];
@@ -42,14 +45,50 @@ export function rustLex(text: string) {
 
 export const rustCodeLines = (text: string) => rustLex(text).code;
 
-export function rustIncludes(text: string, code?: string): string[] {
+interface RustInclude {
+  path: string;
+  manifest: boolean;
+  source: boolean;
+}
+
+export function rustIncludes(text: string, code?: string): (RustInclude | undefined)[] {
   if (!text.includes("include")) return [];
-  const files: string[] = [];
-  for (const call of (code ?? rustCodeLines(text).join("\n")).matchAll(/\binclude(?:_str|_bytes)?\s*!\s*[([{]/g)) {
-    const literal = /^\s*(?:r(#*))?"([^"\r\n]+)"\1\s*,?\s*[)\]}]/.exec(text.slice(call.index + call[0].length));
-    if (literal) files.push(literal[1] === undefined ? literal[2]!.replaceAll("\\\\", "\\") : literal[2]!);
+  const files: (RustInclude | undefined)[] = [];
+  for (const call of (code ?? rustCodeLines(text).join("\n")).matchAll(/\binclude(_str|_bytes)?\s*!\s*[([{]/g)) {
+    const expr = text.slice(call.index + call[0].length);
+    const literal = /^\s*(?:r(#*))?"([^"\r\n]+)"\1\s*,?\s*[)\]}]/.exec(expr);
+    if (literal) {
+      const raw = literal[1] !== undefined;
+      const value = literal[2]!;
+      files.push(!raw && value.replaceAll("\\\\", "").includes("\\") ? undefined
+        : { path: raw ? value : value.replaceAll("\\\\", "\\"), manifest: false, source: !call[1] });
+      continue;
+    }
+    const cargo = /^\s*concat!\s*\(\s*env!\s*\(\s*"CARGO_MANIFEST_DIR"\s*\)\s*,\s*"\/([^"\\\r\n]+)"\s*,?\s*\)\s*,?\s*[)\]}]/.exec(expr);
+    files.push(cargo ? { path: cargo[1]!, manifest: true, source: !call[1] } : undefined);
   }
   return files;
+}
+
+export function resolveRustInclude(root: string, file: string, include: RustInclude | undefined): string | undefined {
+  if (!include) return undefined;
+  let dir = path.dirname(file);
+  if (include.manifest) {
+    while (!fs.existsSync(path.join(dir, "Cargo.toml"))) {
+      if (dir === root || dir === path.dirname(dir)) return undefined;
+      dir = path.dirname(dir);
+    }
+  }
+  const asset = path.resolve(dir, include.path);
+  const rel = path.relative(root, asset);
+  if (!rel || rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) return undefined;
+  try {
+    if (!fs.statSync(asset, { throwIfNoEntry: false })?.isFile()) return undefined;
+    const raw = path.isAbsolute(include.path) ? include.path : `${dir}${path.sep}${include.path}`;
+    return fs.realpathSync.native(raw) === path.resolve(fs.realpathSync.native(root), rel) ? asset : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 interface RustUse {

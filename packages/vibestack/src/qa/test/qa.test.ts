@@ -718,6 +718,16 @@ describe("qa CLI commands", () => {
     expect(planJson.summary.total).toBe(3);
     expect(planJson.summary.new).toBe(2);
     expect(planJson.summary.uncovered).toBe(1);
+    expect(planJson.next).toContain("vibestack qa run --changed");
+    const scoped = await invoke(["plan", ".", "--story", "Create item", "--branch", "qa review", "--json"], root);
+    expect(scoped.code).toBe(0);
+    expect(JSON.parse(scoped.stdout).next).toContain("qa run --branch 'qa review' --story 'Create item'");
+    expect(JSON.parse(scoped.stdout).next).toContain(root);
+    for (const selection of [["plan", "--story", "Missing item"], ["run", "--story="], ["run", "missing-directory"], ["run", ".", "."]]) {
+      const invalid = await invoke([...selection, "--json"], root);
+      expect(invalid.code, invalid.stdout).toBe(1);
+      expect(JSON.parse(invalid.stdout).next).toMatch(/vibestack qa (trace|--help)/);
+    }
 
     // status --json
     const statusRes = await invoke(["status", "--json"], root);
@@ -760,6 +770,7 @@ describe("qa CLI commands", () => {
     const cachedJson = JSON.parse(cachedRun.stdout);
     expect(cachedJson.ok).toBe(true);
     expect(cachedJson.skipped).toBe(true);
+    expect(cachedJson.next).toContain("vibestack check");
     expect(cachedJson.ranTestFiles).toEqual([]);
     expect(elapsedMs).toBeLessThan(100);
     let currentIndex = readIndex();
@@ -797,6 +808,7 @@ describe("qa CLI commands", () => {
     expect(failJson.ok).toBe(false);
     expect(failJson.ranTestFiles).toEqual(["test/create.test.ts"]);
     expect(failJson.evidence).toHaveLength(1);
+    expect(failJson.next).toContain("qa run --changed");
     expect(fs.existsSync(failJson.evidence[0].summaryPath)).toBe(true);
     const receipts = readQaReceipts(root);
     const branch = Object.keys(receipts.branches)[0];

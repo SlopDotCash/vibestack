@@ -10,7 +10,7 @@ import { dependencies } from "../review.ts";
 import { formatStamp, writeWhole } from "../run.ts";
 import { PYTEST_CONFIG_FILES, pythonImports, scanPythonLines } from "../testing/python-evidence.ts";
 import { VITEST_CONFIG_NAMES } from "../testing/typescript-evidence.ts";
-import { rustCodeLines, rustIncludes, rustPaths } from "../testing/rust-lex.ts";
+import { resolveRustInclude, rustCodeLines, rustIncludes, rustPaths } from "../testing/rust-lex.ts";
 import {
   fileCitations,
   fileDigestIfExists,
@@ -768,7 +768,7 @@ function getWorkspaceMap(root: string, memo: QaFingerprintMemo): { map: Map<stri
       const st = statStampMemo(manifestAbs, memo);
       if (st) {
         if (manifestName === "pyproject.toml") sigParts.push("python-imports-v1");
-        if (manifestName === "Cargo.toml") sigParts.push("rust-includes-v1");
+        if (manifestName === "Cargo.toml") sigParts.push("rust-includes-v2");
         sigParts.push(`poly\0${dirRel}${manifestName}\0${st.stamp}\0${fileDigestMemo(root, manifestAbs, memo)}`);
       }
     }
@@ -1392,10 +1392,11 @@ export function extractDirectImports(
   if (ext === ".rs") {
     const code = rustCodeLines(text).join("\n");
     extractRustImports(resolvedRoot, absFile, code, activeMemo, found);
-    for (const literal of rustIncludes(text, code)) {
-      const target = resolveExactWithinRoot(resolvedRoot, path.resolve(path.dirname(absFile), literal), activeMemo);
+    for (const include of rustIncludes(text, code)) {
+      const asset = resolveRustInclude(resolvedRoot, absFile, include);
+      const target = asset && resolveExactWithinRoot(resolvedRoot, asset, activeMemo);
       if (target) found.add(target);
-      else hasUnresolvedImport = true;
+      if (!target || (include?.source && !target.endsWith(".rs"))) hasUnresolvedImport = true;
     }
   } else if (ext === ".py") {
     extractPythonImports(resolvedRoot, absFile, text, activeMemo, found);
@@ -2472,6 +2473,7 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
 
     const receipt = lookupReceipt(store, story.id, branch);
     const touchedChangedFiles = fp.trackedFiles.filter((file) => changedSet.has(file));
+    const unresolvedRust = fp.closureFiles.find((file) => file.endsWith(".rs") && memo.disk?.index.files[file]?.hasUnresolvedImport);
 
     let status: QaStoryPlanStatus;
     let reason: string;
@@ -2493,6 +2495,9 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
     } else if (receipt.manual) {
       status = "stale";
       reason = "manual QA recorded. Run the linked tests to earn an automated receipt";
+    } else if (unresolvedRust) {
+      status = "stale";
+      reason = `cannot safely track a Rust include in ${unresolvedRust}`;
     } else if (receipt.fingerprint === fp.fingerprint) {
       status = "cached";
       reason = receipt.branch === branch

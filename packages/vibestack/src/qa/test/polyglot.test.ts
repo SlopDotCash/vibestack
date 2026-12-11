@@ -15,6 +15,7 @@ import {
   QA_RECEIPTS_FILE,
   QA_SCHEMA_VERSION,
   readQaReceipts,
+  recordQaReceipt,
   runQaCommand,
   stripLeadingCodeDir,
 } from "../index.ts";
@@ -403,6 +404,12 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     }
     const decoy = 'const EXAMPLE: &str = r#"my_crate::math::add()"#; /* use my_crate::math; */';
     expect(extractDirectImports(realRoot, path.join(realRoot, "tests/calc.rs"), decoy).files).toEqual([]);
+    const embed = (expr: string) => extractDirectImports(realRoot, path.join(realRoot, "src/embed.rs"), `pub const PAGE: &str = include_str!(${expr});`);
+    expect(embed('concat!(env!("CARGO_MANIFEST_DIR"), "/assets/page.html")')).toMatchObject({
+      files: ["assets/page.html"], hasUnresolvedImport: false,
+    });
+    expect(embed('env!("PAGE_PATH")').hasUnresolvedImport).toBe(true);
+    expect(embed('"../missing.html"').hasUnresolvedImport).toBe(true);
 
     const pyCore = extractDirectImports(realRoot, path.join(realRoot, "pyapp/src/pkg/core.py"), "from .helper import inc\n");
     expect(pyCore.files).toEqual(["pyapp/src/pkg/helper.py"]);
@@ -451,6 +458,14 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(plan.stories).toHaveLength(1);
     const rawIndex = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as { version: number };
     expect(rawIndex.version).toBe(2);
+    const record = () => {
+      const entry = planQa(root).stories[0]!;
+      recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+      return planQa(root).stories[0]!;
+    };
+    expect(record().status).toBe("cached");
+    fs.appendFileSync(path.join(root, "src/math.rs"), '\nconst ASSET: &str = include_str!(env!("ASSET"));');
+    expect(record()).toMatchObject({ status: "stale", selected: true, reason: expect.stringContaining("Rust include in src/math.rs") });
   });
 });
 

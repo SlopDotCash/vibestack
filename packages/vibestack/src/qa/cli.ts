@@ -7,7 +7,7 @@ import { loadConfig, ownerConfigFor } from "../config.ts";
 import { readSpecs } from "../parse.ts";
 import { escapeRegex } from "../run.ts";
 import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
-import { citations, fileCitationSpans, missingCitations, pool, tokenize, tsApi } from "../util.ts";
+import { citations, fileCitationSpans, missingCitations, pool, shellQuote, tokenize, tsApi } from "../util.ts";
 import {
   clearQaCache,
   computeStoryFingerprint,
@@ -602,6 +602,18 @@ function planQaBatches(
   };
 }
 
+function qaCommands(root: string, flags: ParsedFlags) {
+  const command = fs.existsSync(path.join(root, "package.json")) ? "pnpm exec vibestack" : "vibestack";
+  const selection = [
+    ...flags.all ? ["--all"] : [],
+    ...flags.changed || (!flags.all && !flags.story) ? ["--changed"] : [],
+    ...flags.noCache ? ["--no-cache"] : [],
+    ...(["base", "branch", "story"] as const).flatMap((key) => flags[key] ? ["--" + key, shellQuote(flags[key])] : []),
+  ];
+  const from = flags.positionals.length ? "From " + shellQuote(root) + ", " : "";
+  return { run: command + " qa run " + selection.join(" "), check: command + " check", trace: command + " qa trace", from };
+}
+
 async function executeQaRun(
   targetRoot: string,
   flags: ParsedFlags,
@@ -609,6 +621,8 @@ async function executeQaRun(
   err: (text: string) => void,
   retry?: { plan: QaPlan; started: number },
 ): Promise<number> {
+  const { run, check, trace, from } = qaCommands(targetRoot, flags);
+  const verify = from + "run `" + check + "` to verify the model and its shell.";
   const started = retry?.started ?? performance.now();
   const plan = retry?.plan ?? planQa(targetRoot, {
     changed: flags.changed,
@@ -624,9 +638,10 @@ async function executeQaRun(
     && ownerConfigFor(plan.root, entry.story.owner ? entry.story.owner + "/" : "").lang !== "specs-only");
   if (untested.length || (flags.story && (!plan.stories.length || plan.stories.some((e) => !e.story.testFiles.length)))
     || (flags.all && !plan.stories.some((entry) => entry.story.testFiles.length))) {
-    const message = "No runnable test for " + (untested.map((entry) => entry.story.id).join(", ") || flags.story || "this project") + ". Run vibestack qa trace, use an exact story and add a cited shell test.";
-    if (flags.json) out(JSON.stringify({ ok: false, error: message, recorded: [], ranTestFiles: [] }) + "\n");
-    else err(message + "\n");
+    const message = "No runnable test for " + (untested.map((entry) => entry.story.id).join(", ") || flags.story || "this project") + ".";
+    const next = from + "run `" + trace + "`, use an exact story and add a cited shell test. Then rerun `" + run + "`.";
+    if (flags.json) out(JSON.stringify({ ok: false, error: message, next, recorded: [], ranTestFiles: [] }) + "\n");
+    else err(message + "\nnext: " + next + "\n");
     return 1;
   }
   const runnableStories = plan.selectedStories.filter((entry) => entry.story.testFiles.length > 0);
@@ -637,6 +652,7 @@ async function executeQaRun(
     const payload = {
       ok: true,
       skipped: true,
+      next: verify,
       durationMs,
       ranTestFiles: [] as string[],
       recorded: [] as QaReceipt[],
@@ -648,6 +664,7 @@ async function executeQaRun(
     } else {
       out(`qa run: skipped test execution (${plan.summary.cached} cached, ${plan.summary.uncovered} uncovered, 0 test files selected) in ${durationMs}ms\n`);
       for (const warning of plan.warnings) err(`warning: ${warning}\n`);
+      out("next: " + verify + "\n");
     }
     return 0;
   }
@@ -821,15 +838,14 @@ async function executeQaRun(
   for (const input of receiptInputs) {
     if (current.get(input.storyId)?.fingerprint !== input.fingerprint && input.status === "pass") {
       input.status = "fail";
-      input.note = "QA inputs changed during the run. Run vibestack qa run --changed again.";
+      input.note = "QA inputs changed during the run. Rerun the same selection.";
       failedCount++;
     }
   }
   const recorded = recordQaReceipts(plan.root, receiptInputs);
   const durationMs = Math.round(performance.now() - started);
   const ok = failedCount === 0;
-  const next = ok ? "Run vibestack check to verify the model and its shell."
-    : "Inspect the failed stories, repair their links or behavior, then rerun vibestack qa run --changed.";
+  const next = ok ? verify : from + "inspect the failed stories, repair their links or behavior and rerun `" + run + "`.";
   const payload = {
     ok, next,
     skipped: false,
@@ -852,7 +868,7 @@ async function executeQaRun(
     for (const item of evidence) {
       out(`  ✗ ${item.storyId} — evidence: ${item.summaryPath}\n`);
     }
-    if (!ok) out("next: " + next + "\n");
+    out("next: " + next + "\n");
   }
   return ok ? 0 : 1;
 }
@@ -870,9 +886,9 @@ export async function runQaCommand(
   const err = io.stderr ?? ((text: string) => { process.stderr.write(text); });
   const [subcommand, ...rest] = args;
   const wantsJson = args.includes("--json");
-  const fail = (message: string): number => {
-    if (wantsJson) out(`${JSON.stringify({ ok: false, error: message }, null, 2)}\n`);
-    else err(`${message}\n`);
+  const fail = (message: string, next = "check the project path and arguments with `vibestack qa --help`, then retry the same command."): number => {
+    if (wantsJson) out(`${JSON.stringify({ ok: false, error: message, next }, null, 2)}\n`);
+    else err(`${message}\nnext: ${next}\n`);
     return 1;
   };
 
@@ -888,9 +904,14 @@ export async function runQaCommand(
     return fail(error instanceof Error ? error.message : String(error));
   }
 
+  if (flags.positionals.length > 1) return fail("qa takes a single project directory");
+  if (flags.story !== undefined && !flags.story.trim()) return fail("--story requires a nonempty query");
   const targetRoot = flags.positionals[0] ? path.resolve(root, flags.positionals[0]) : path.resolve(root);
 
   try {
+    if (!fs.statSync(targetRoot, { throwIfNoEntry: false })?.isDirectory()) return fail("no project directory at " + targetRoot);
+    const { run, check, trace, from } = qaCommands(targetRoot, flags);
+    const noMatch = () => fail("no story matches " + flags.story, from + "run `" + trace + "` to list the exact headings, then retry.");
     if (subcommand === "trace") {
       const dirs = discoverCodeDirs(targetRoot);
       const markup = readStoryMarkup(targetRoot, dirs);
@@ -898,7 +919,7 @@ export async function runQaCommand(
       const rows = citations(targetRoot, dirs);
       const all = discoverStories(targetRoot, { markup, specs, citations: rows });
       const selected = flags.story ? findStories(all, flags.story) : all;
-      if (flags.story && !selected.length) return fail("no story matches " + flags.story + ". Run vibestack qa trace to list the exact headings.");
+      if (flags.story && !selected.length) return noMatch();
       const problems = [...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, true)];
       const stories = selected.map((story) => ({
         id: story.id, line: story.line, owner: story.owner ?? ".",
@@ -917,8 +938,7 @@ export async function runQaCommand(
         modelOnly: stories.filter((story) => story.links === "model-only").length,
         incomplete: stories.filter((story) => story.links === "incomplete").length,
       };
-      const next = problems.length ? "Fix the named links, then run vibestack check again."
-        : "Run vibestack qa run --changed and vibestack check to verify behavior.";
+      const next = from + (problems.length ? "fix the named links and rerun `" + trace + "`." : "run `" + run + "` and `" + check + "` to verify behavior.");
       if (flags.json) out(JSON.stringify({ ok: !problems.length, problems, summary, stories, next }, null, 2) + "\n");
       else {
         for (const story of stories) {
@@ -945,10 +965,13 @@ export async function runQaCommand(
         noCache: flags.noCache,
         branch: flags.branch,
       });
+      if (flags.story && !plan.stories.length) return noMatch();
+      const next = from + "run `" + run + "` to exercise this selection, then run `" + check + "`.";
       if (flags.json) {
-        out(`${JSON.stringify({ ok: true, ...serializePlan(plan, flags.summary) }, null, 2)}\n`);
+        out(`${JSON.stringify({ ok: true, next, ...serializePlan(plan, flags.summary) }, null, 2)}\n`);
       } else {
         out(formatPlanText(plan, "qa plan", flags.summary));
+        out("next: " + next + "\n");
       }
       return 0;
     }
@@ -957,8 +980,9 @@ export async function runQaCommand(
       const plan = planQa(targetRoot, { all: true, branch: flags.branch });
       const covered = plan.stories.filter((e) => e.story.coverage === "covered").length;
       const uncovered = plan.stories.length - covered;
+      const next = from + (uncovered ? "run `" + trace + "` and inspect the uncovered stories." : "run `" + run + "` to verify changes.");
       const payload = {
-        ok: true,
+        ok: true, next,
         coverage: { covered, uncovered, total: plan.stories.length },
         ...serializePlan(plan, flags.summary),
       };
@@ -966,6 +990,7 @@ export async function runQaCommand(
         out(`${JSON.stringify(payload, null, 2)}\n`);
       } else {
         out(formatPlanText(plan, `qa status (${covered}/${plan.stories.length} stories covered)`, flags.summary));
+        out("next: " + next + "\n");
       }
       return 0;
     }

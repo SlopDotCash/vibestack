@@ -1228,11 +1228,20 @@ describe("Rust frozen, toolchain parity, Verus workspace, and nextest checks", (
       root, ownerDir: root, dirPrefix: "", owner, specs: [], mode: "normal", fresh: false, memory: makeMemory(root),
     });
     expect(await run()).toMatchObject({ ok: false, cacheable: false, summary: expect.stringContaining("execution of project tests") });
-    fs.appendFileSync(path.join(root, "crates/app/src/lib.rs"), "#[test]\nfn increments() { assert_eq!(plus(1), 2); }\n");
+    const asset = path.join(root, "crates/app/answer.txt");
+    fs.writeFileSync(asset, "2");
+    fs.appendFileSync(path.join(root, "crates/app/src/lib.rs"), `#[test]
+fn increments() {
+    assert_eq!(plus(1).to_string(), include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/answer.txt")));
+}
+`);
     const real = await run();
     expect(real?.ok, real?.detail).toBe(true);
+    expect(real?.extraFiles).toContain(asset);
     expect(real?.summary).toContain("1 passed");
-    expect((await run())?.summary).toContain("cached");
+    const cached = await run();
+    expect(cached?.summary).toContain("cached");
+    expect(cached?.extraFiles).toContain(asset);
     const fingerprint = (stage: "types" | "tests") => rustTarget.inputFingerprint!(root, stage, "normal");
     const tests = fingerprint("tests");
     const types = fingerprint("types");
@@ -1309,6 +1318,29 @@ describe("Rust frozen, toolchain parity, Verus workspace, and nextest checks", (
     fs.writeFileSync(path.join(app, "data.bin"), Buffer.from([0, 254]));
     expect(stage("tests")).not.toBe(tests);
     expect(stage("types")).not.toBe(types);
+    const source = path.join(app, "src/lib.rs");
+    const previous = fs.readFileSync(source, "utf8");
+    fs.appendFileSync(source, '\ninclude!("../fragment.in");');
+    expect(stage("types")).toBeUndefined();
+    fs.writeFileSync(path.join(app, "fragment.in"), 'const EMBED: &str = include_str!("metadata");');
+    expect(stage("tests")).toBeUndefined();
+    const metadata = path.join(app, "metadata");
+    fs.writeFileSync(metadata, "local");
+    const embedded = stage("types");
+    expect(embedded).toBeDefined();
+    fs.writeFileSync(metadata, "updated");
+    expect(stage("types")).not.toBe(embedded);
+    const external = path.join(makeTempDir("vs-rust-external-"), "policy");
+    fs.writeFileSync(external, "external");
+    fs.rmSync(metadata);
+    fs.symlinkSync(external, metadata);
+    expect(stage("types")).toBeUndefined();
+    expect(stage("tests")).toBeUndefined();
+    expect(stage("driver")).toBeUndefined();
+    fs.writeFileSync(source, `${previous}\nconst ASSET: &str = include_str!(${JSON.stringify(external)});`);
+    expect(stage("types")).toBeUndefined();
+    fs.writeFileSync(source, `${previous}\nconst ASSET: &str = include_str!(env!("APP_ASSET"));`);
+    expect(stage("tests")).toBeUndefined();
   });
 
   it("emits standalone [workspace], enforces --frozen missing/drifted Cargo.lock, and verifies optional vs required cargo audit/deny", async () => {
@@ -1647,6 +1679,18 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
       expect(verusRes?.summary).toContain("Verus verified 2 functions");
       expect(fs.readFileSync(logFile, "utf8")).toContain("--crate-type=lib");
       expect(fs.readFileSync(logFile, "utf8")).toContain(path.join("crates", "app", "src", "lib.rs"));
+      const versioned = fs.readFileSync(fakeVerus, "utf8");
+      fs.writeFileSync(fakeVerus, versioned.replace("exit 0", "exit 1"));
+      const unknownVersion = await verify("verus");
+      expect(unknownVersion).toMatchObject({ ok: true, cacheable: false });
+      expect(unknownVersion?.summary).toContain("tool version unavailable");
+      fs.writeFileSync(fakeVerus, versioned.replace("2 verified", "0 verified").replace("exit 0", "exit 1"));
+      expect((await verify("verus"))?.ok).toBe(false);
+      fs.writeFileSync(fakeVerus, versioned);
+      fs.appendFileSync(path.join(root, "crates/app/src/lib.rs"), '\nconst ASSET: &str = include_str!(env!("APP_ASSET"));');
+      const unresolved = await verify("verus");
+      expect(unresolved).toMatchObject({ ok: true, cacheable: false });
+      expect(unresolved?.summary).toContain("include in crates/app/src/lib.rs");
 
       fs.rmSync(path.join(mockBinDir, "cargo"));
       fs.writeFileSync(
@@ -1674,6 +1718,7 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
       const nextestRes = await runTests(2);
       expect(nextestRes?.ok, nextestRes?.detail).toBe(true);
       expect(nextestRes?.summary).toContain("nextest + doctests");
+      expect(nextestRes?.summary).toContain("2 passed");
       const logged = fs.readFileSync(logFile, "utf8");
       expect(logged).toContain("cargo:nextest run --no-tests=warn --workspace --build-jobs 2 --test-threads 2|PROPTEST_CASES=512|VIBESTACK_NIGHTLY=1");
       expect(logged).toContain("cargo:test --workspace --doc -j 2 -- --test-threads=2|PROPTEST_CASES=512|VIBESTACK_NIGHTLY=1");

@@ -610,6 +610,12 @@ it.effect("a till", effect () => {
     assert.deepEqual(diagnostic.slice(0, -1), diagnostic.at(-1).results);
     assert.equal(diagnostic.at(-1).ok, false);
     assert.match(diagnostic.at(-1).next, /--help/);
+    for (const [args, status] of [[["--install", "--install-dafny"], 2], [["not-a-project"], 1]] as const) {
+      const doctor = await runCli(script, root, "doctor", "--json", ...args);
+      const report = JSON.parse(doctor.stdout);
+      assert.deepEqual([doctor.status, report.ok, report.checks[0].status], [status, false, "fail"]);
+      assert.match(report.next, /rerun doctor/);
+    }
     fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ scripts: { check: "tsc" } }));
     const filtered = await runCli(script, root, "check", "--only", "unknown", "--json", "--frozen");
     assert.equal(filtered.status, 1);

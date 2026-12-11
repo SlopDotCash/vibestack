@@ -305,8 +305,14 @@ if (!command) {
   else await printUsageError();
 } else if (command === "doctor") {
   if (!needsNode26()) {
+    const args = stripDoubleDash(rest);
+    const json = args.includes("--json");
+    const diagnostic = (name: string, detail: string, next: string, code: number) => {
+      if (json) console.log(JSON.stringify({ ok: false, checks: [{ name, status: "fail", detail }], next }));
+      else console.error(`${detail}\n\nnext: ${next}`);
+      process.exitCode = code;
+    };
     try {
-      const args = stripDoubleDash(rest);
       const allowed = ["--install-dafny", "--install", "--json"] as const;
       const dir = extractSingleDir(args, allowed);
       if (args.every((arg) => (allowed as readonly string[]).includes(arg)) && !(args.includes("--install") && args.includes("--install-dafny"))) {
@@ -315,14 +321,13 @@ if (!command) {
         const report = await doctor(targetRoot, {
           install: args.includes("--install") ? "all" : args.includes("--install-dafny") ? "dafny" : "none",
         });
-        console.log(args.includes("--json") ? JSON.stringify(report) : formatDoctorReport(report));
+        const scoped = dir && report.next ? { ...report, next: report.next + ". Run commands from " + JSON.stringify(dir) } : report;
+        console.log(json ? JSON.stringify(scoped) : formatDoctorReport(scoped));
         process.exitCode = report.ok ? 0 : 1;
-      } else {
-        await printUsageError();
-      }
+      } else if (json) diagnostic("arguments", "doctor takes one project directory and at most one install mode", "check the arguments with `vibestack --help` and rerun doctor", 2);
+      else await printUsageError();
     } catch (e) {
-      console.error((e as Error).message);
-      process.exitCode = 1;
+      diagnostic("doctor", (e as Error).message, "fix the project path or setup error and rerun doctor in the target project", 1);
     }
   }
 } else if (command === "init") {

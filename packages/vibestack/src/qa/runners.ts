@@ -61,7 +61,7 @@ export interface QaRunner {
   runBatch(req: QaBatchRequest): Promise<QaBatchOutcome>;
 }
 
-export { parseJunitXml, type ParsedJunitTestCase };
+export { parseJunitXml };
 
 const SAFE_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SAFE_TARGET_NAME_RE = /^[A-Za-z0-9_-]+$/;

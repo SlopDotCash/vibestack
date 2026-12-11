@@ -1521,7 +1521,7 @@ export async function checkPolyglotToolchainExtras(root: string, options: Target
         "cargo-deny",
         cargoDirs,
         denyRequired
-          ? 'cargo-deny not found (required by deny.toml; install via `cargo install --locked cargo-deny` or set `stages.audit` to `"skip"`)'
+          ? "deny.toml requires cargo-deny. Run `cargo install --locked cargo-deny` and rerun doctor"
           : "cargo-deny not found (install via `cargo install --locked cargo-deny`)",
         denyRequired ? "fail" : "warn",
       );

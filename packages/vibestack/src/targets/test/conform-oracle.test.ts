@@ -193,6 +193,24 @@ for await (const line of rl) {
     const third = await conformance(root, machines, {}, remember, wrote, "normal", { owner: uncachedOwner, inputFingerprint: fp });
     expect(third[0][0]).toBe(true);
     expect(fs.readFileSync(runsFile, "utf8").trim().split("\n")).toHaveLength(2);
+    const unavailable = makeMemoryRemember();
+    let calls = 0;
+    const unkeyed = await conformance(root, machines, {}, unavailable.remember, wrote, "normal", {
+      owner, inputFingerprint: () => { calls++; return undefined; },
+    });
+    expect(unkeyed[0][0]).toBe(true);
+    expect(calls).toBe(1);
+    expect(unavailable.store.size).toBe(0);
+    const changed = await conformance(root, machines, {}, unavailable.remember, wrote, "normal", {
+      owner, inputFingerprint: () => {
+        if (++calls === 2) return "readable";
+        throw new Error("the driver removed an input");
+      },
+    });
+    expect(changed[0][0]).toBe(true);
+    expect(calls).toBe(3);
+    expect(unavailable.store.size).toBe(0);
+    expect(fs.readFileSync(runsFile, "utf8").trim().split("\n")).toHaveLength(4);
   });
 
   it("shrinks failing external driver traces, saves counterexamples, and replays them first", async () => {

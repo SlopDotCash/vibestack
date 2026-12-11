@@ -3,13 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { entry, recall, store } from "../cache.ts";
+import { entry, recall, store, withTestsTools } from "../cache.ts";
 import { cacheDirectory } from "../config.ts";
 import { emitRustOwner, isGenInWorkspace, isWorkspaceManifest, parseWorkspaceMemberDirs, rustKaniOrigins } from "../gen/rust.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import { rustCodeLines, rustIncludes } from "../testing/rust-lex.ts";
+import { resolveRustInclude, rustCodeLines, rustIncludes } from "../testing/rust-lex.ts";
 import { cachedFileData, digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
 import {
   collectOwnerFiles,
@@ -162,9 +162,9 @@ export function ensureClippyConfDir(root: string, ownerDir: string): string | un
   return confDir;
 }
 
-export function workspaceHasDoctests(ownerDir: string): boolean {
+export function workspaceHasDoctests(ownerDir: string, files = collectOwnerFiles(ownerDir, SKIP_DIRS, isRustFile)): boolean {
   const genPrefix = `${path.resolve(ownerDir, "gen")}${path.sep}`;
-  for (const file of collectRustFiles(ownerDir)) {
+  for (const file of files) {
     if (!file.endsWith(".rs")) continue;
     const abs = path.resolve(file);
     if (abs.startsWith(genPrefix)) continue;
@@ -198,20 +198,23 @@ function hasRustLibTarget(ownerDir: string, ownerManifest: string, hasOwner: boo
   return members.some((memberDir) => packageHasLibTarget(memberDir));
 }
 
-function collectRustFiles(dir: string, includeTests = true): string[] {
+function collectRustFiles(dir: string, includeTests = true) {
   const sources = collectOwnerFiles(dir, SKIP_DIRS, isRustFile)
     .filter((file) => includeTests || !isRustTestFile(path.relative(dir, file).replaceAll(path.sep, "/")));
   const collected = new Set(sources);
-  if (sources.length) {
-    const root = fs.realpathSync(dir);
-    for (const file of sources) {
-      if (!file.endsWith(".rs")) continue;
-      const includes = cachedFileData(file, "rustIncludes", (bytes) => rustIncludes(bytes.toString("utf8")));
-      for (const literal of includes) {
-        const asset = path.resolve(path.dirname(file), literal);
-        if (!fs.statSync(asset, { throwIfNoEntry: false })?.isFile()) continue;
-        const rel = path.relative(root, fs.realpathSync(asset));
-        if (rel && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)) collected.add(asset);
+  const assets = new Set<string>();
+  const code = new Set(sources.filter((file) => file.endsWith(".rs")));
+  let unresolved: string | undefined;
+  for (const file of code) {
+    const includes = cachedFileData(file, "rustIncludes", (bytes) => rustIncludes(bytes.toString("utf8")));
+    for (const include of includes) {
+      const asset = resolveRustInclude(dir, file, include);
+      if (!asset) {
+        unresolved ??= path.relative(dir, file);
+      } else {
+        assets.add(asset);
+        collected.add(asset);
+        if (include?.source) code.add(asset);
       }
     }
   }
@@ -228,7 +231,7 @@ function collectRustFiles(dir: string, includeTests = true): string[] {
       checkCargoConfig(memberDir);
     }
   }
-  return [...collected].sort((a, b) => a.localeCompare(b));
+  return { files: [...collected].sort((a, b) => a.localeCompare(b)), extraFiles: [...assets], unresolved };
 }
 
 function rustEnvironment(ownerDir: string, tests: boolean): string {
@@ -238,7 +241,7 @@ function rustEnvironment(ownerDir: string, tests: boolean): string {
 
 function rustFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: number }): readonly [string, string][] {
   const genPrefix = `${path.resolve(ownerDir, "gen")}${path.sep}`;
-  const allFiles = collectRustFiles(ownerDir);
+  const { files: allFiles } = collectRustFiles(ownerDir);
   const nonGen: string[] = [];
   const genFiles: string[] = [];
   for (const file of allFiles) {
@@ -253,9 +256,23 @@ function rustFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: nu
   ];
 }
 
-function rustInputFingerprint(ownerDir: string, kind: "types" | "tests" | "driver", mode: TestProfile): string | undefined {
-  const files = collectRustFiles(ownerDir, kind !== "driver");
-  return computeOwnerFingerprint(ownerDir, files, `rust-v5:${rustEnvironment(ownerDir, kind === "tests")}`, kind, mode);
+function rustInputs(ownerDir: string, kind: "types" | "tests" | "driver", mode: TestProfile) {
+  const { files, extraFiles, unresolved } = collectRustFiles(ownerDir, kind !== "driver");
+  const key = unresolved ? undefined : computeOwnerFingerprint(ownerDir, files, `rust-v6:${rustEnvironment(ownerDir, kind === "tests")}`, kind, mode);
+  return { key, files, extraFiles, unresolved };
+}
+
+function rustOutcome(result: StageOutcome, inputs: ReturnType<typeof rustInputs>, identified: boolean): StageOutcome {
+  if (!result.ok) return result;
+  const reason = inputs.unresolved
+    ? `cannot safely track a Rust include in ${inputs.unresolved}`
+    : !identified ? "tool version unavailable" : undefined;
+  return {
+    ...result,
+    extraFiles: inputs.extraFiles,
+    cacheable: Boolean(result.cacheable && inputs.key && identified),
+    summary: reason ? `${result.summary} (cache skipped: ${reason})` : result.summary,
+  };
 }
 
 function wireJsonLine(value: unknown): string {
@@ -293,7 +310,7 @@ async function fingerprintRust(ownerDir: string, stage?: "types" | "tests" | "ka
   if (denyVer) extra.deny = denyVer;
   return {
     id: "rust",
-    version: rustcVer ?? "unknown",
+    version: rustcVer || "unknown",
     extra,
   };
 }
@@ -335,7 +352,7 @@ async function runRustReplayItems(items: readonly ReplayItem[]): Promise<void> {
   if (r.ok) {
     for (const item of items) {
       if (item.kept) store(item.req.memory, item.kept, true);
-      item.resolve({ ok: true, summary: item.okSummary, cacheable: true });
+      item.resolve({ ok: true, summary: item.okSummary, cacheable: Boolean(item.kept) });
     }
     return;
   }
@@ -357,7 +374,8 @@ async function runRustReplayItems(items: readonly ReplayItem[]): Promise<void> {
 
 async function rustReplayInputs(ownerDir: string) {
   const gen = path.join(ownerDir, "gen");
-  const files = collectRustFiles(gen);
+  const { files, unresolved } = collectRustFiles(gen);
+  if (unresolved) return undefined;
   for (const file of ["Cargo.toml", "Cargo.lock", ".cargo/config", ".cargo/config.toml", "rust-toolchain", "rust-toolchain.toml"]) {
     const candidate = path.join(ownerDir, file);
     if (fs.existsSync(candidate)) files.push(candidate);
@@ -895,25 +913,28 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
   const audit = () => liveAudit
     ? runRustAuditCheck(req.ownerDir, req.memory.actionSignal, { required: auditRequired, requireDeny: hasDenyToml })
     : undefined;
+  const fmtArgs = !skipFormat && hasOwner
+    ? resolveUserCargoFmtArgs(req.ownerDir, ownerManifest)
+    : undefined;
   const fp = await fingerprintRust(req.ownerDir, "types");
-  const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
-  const kept = inputs
+  const identified = Boolean(fp.version !== "unknown" && fp.extra?.cargo && fp.extra.clippy && (!fmtArgs || fp.extra.rustfmt));
+  const inputs = rustInputs(req.ownerDir, "types", "normal");
+  const kept = identified && inputs.key
     ? await entry(req.root, "types", req.dirPrefix, {
       format: "rust-types-v6",
       fp: JSON.stringify(fp),
-      inputs,
+      inputs: inputs.key,
       skipFormat: String(skipFormat),
       frozen: String(frozen),
     })
     : undefined;
-  if (kept && recall<boolean>(req.memory, kept)) {
-    return (await audit()) ?? {
-      ok: true,
-      summary: "Rust crate passes policy lint and cargo clippy",
-      detail: "",
-      cacheable: !liveAudit,
-    };
-  }
+  const success = () => rustOutcome({
+    ok: true,
+    summary: "Rust crate passes policy lint and cargo clippy",
+    detail: "",
+    cacheable: !liveAudit,
+  }, inputs, identified);
+  if (kept && recall<boolean>(req.memory, kept)) return (await audit()) ?? success();
 
   const targetFlags = [
     ...(hasOwner
@@ -922,9 +943,6 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
     ...(useLocked ? ["--locked"] : []),
   ];
 
-  const fmtArgs = !skipFormat && hasOwner
-    ? resolveUserCargoFmtArgs(req.ownerDir, ownerManifest)
-    : undefined;
   if (fmtArgs && !findRustBin("rustfmt")) {
     return {
       ok: false,
@@ -962,12 +980,7 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
   }
   if (clippyFailure) return clippyFailure;
   if (kept) store(req.memory, kept, true);
-  return auditFailure ?? {
-    ok: true,
-    summary: "Rust crate passes policy lint and cargo clippy",
-    detail: "",
-    cacheable: !liveAudit,
-  };
+  return auditFailure ?? success();
 }
 
 function rustTestSubcommand(): string[] {
@@ -986,8 +999,10 @@ function rustTestEvidence(output: string, nextest: boolean) {
   return { passed, names: new Set([...plain.matchAll(names)].map((m) => m[1])) };
 }
 
-function hasAuthoredRustTests(ownerDir: string): boolean {
-  return collectOwnerFiles(ownerDir, new Set([...SKIP_DIRS, "gen"]), (f) => f.endsWith(".rs")).some((file) => {
+function hasAuthoredRustTests(ownerDir: string, files: readonly string[]): boolean {
+  const genPrefix = `${path.resolve(ownerDir, "gen")}${path.sep}`;
+  return files.some((file) => {
+    if (!file.endsWith(".rs") || path.resolve(file).startsWith(genPrefix)) return false;
     const text = fs.readFileSync(file, "utf8");
     return text.includes("test") && /#\s*\[\s*(?:\w+::)*test\s*[\](]/.test(rustCodeLines(text).join("\n"));
   });
@@ -1006,28 +1021,31 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   const useLocked = frozen && hasCargoLock;
   const testEnv = buildRustTestEnv(req.mode);
 
-  const inputs = req.fresh ? undefined : rustInputFingerprint(req.ownerDir, "tests", req.mode);
-  const kept = inputs
-    ? await entry(req.root, "tests", req.dirPrefix, {
+  const subcmd = rustTestSubcommand();
+  const isNextest = subcmd[0] === "nextest";
+  const fp = await fingerprintRust(req.ownerDir, "tests");
+  const identified = Boolean(fp.version !== "unknown" && fp.extra?.cargo && (!isNextest || fp.extra.nextest));
+  const inputs = rustInputs(req.ownerDir, "tests", req.mode);
+  const key = inputs.key;
+  const kept = !req.fresh && identified && key
+    ? await withTestsTools(false, () => entry(req.root, "tests", req.dirPrefix, {
       format: "rust-tests-v6",
-      fp: JSON.stringify(await fingerprintRust(req.ownerDir, "tests")),
-      inputs,
+      fp: JSON.stringify(fp),
+      inputs: key,
       mode: req.mode,
       proptest: String(wantsProptest),
       proptestCases: testEnv?.PROPTEST_CASES ?? "",
       frozen: String(frozen),
-    })
+    }, false))
     : undefined;
   const cached = kept && recall<number>(req.memory, kept);
   if (cached && Number.isSafeInteger(cached) && cached > 0) {
-    return { ok: true, summary: `Rust tests pass (cached, ${cached} passed)`, detail: "", cacheable: true };
+    return rustOutcome({ ok: true, summary: `Rust tests pass (cached, ${cached} passed)`, detail: "", cacheable: true }, inputs, identified);
   }
 
-  const subcmd = rustTestSubcommand();
-  const isNextest = subcmd[0] === "nextest";
   const isWorkspace = hasOwner && isWorkspaceManifest(ownerManifest);
   const genIncludedInWorkspace = isWorkspace && isGenInWorkspace(req.ownerDir, ownerManifest);
-  const hasDoctests = hasOwner && workspaceHasDoctests(req.ownerDir);
+  const hasDoctests = hasOwner && workspaceHasDoctests(req.ownerDir, inputs.files);
   const properties = hasGenProps ? [...fs.readFileSync(propertyFile, "utf8").matchAll(/#\[test\]\s*fn (\w+)\(/g)].map((m) => m[1]) : [];
   let authored = 0;
   const confirmed = new Set<string>();
@@ -1085,7 +1103,7 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
     };
   }
   const passed = authored + confirmed.size;
-  if (authored < 0 || !passed || (!authored && hasOwner && hasAuthoredRustTests(req.ownerDir))) {
+  if (authored < 0 || !passed || (!authored && hasOwner && hasAuthoredRustTests(req.ownerDir, inputs.files))) {
     return {
       ok: false, summary: "Rust did not confirm execution of project tests",
       detail: "Check for ignored tests, Cargo target settings and nextest profile filters. Ensure at least one project test or doctest runs.",
@@ -1093,12 +1111,12 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
     };
   }
   if (kept) store(req.memory, kept, passed);
-  return {
+  return rustOutcome({
     ok: true,
     summary: `Rust tests pass${isNextest ? (hasDoctests ? " (nextest + doctests)" : " (nextest)") : ""} · ${passed} passed`,
     detail: "",
     cacheable: true,
-  };
+  }, inputs, identified);
 }
 
 async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undefined> {
@@ -1122,15 +1140,16 @@ async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undef
     return { ok: true, summary: "Rust advisories verified", detail: "", cacheable: false };
   }
   const fp = await fingerprintRust(req.ownerDir, mode);
-  const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
+  const identified = Boolean(fp.extra?.[mode] && (mode !== "kani" || (fp.extra.cargo && fp.version !== "unknown")));
+  const inputs = rustInputs(req.ownerDir, "types", "normal");
   const kaniInvocations = mode === "kani" ? resolveKaniTargetInvocations(req.ownerDir) : undefined;
   const kaniOrigins = mode === "kani" ? rustKaniOrigins(req.ownerDir, req.models) : undefined;
-  const kept = inputs
+  const kept = identified && inputs.key
     ? await entry(req.root, "action", `rust-verify:${req.dirPrefix}`, {
       format: mode === "kani" ? "rust-verify-kani-v4" : "rust-verify-verus-v3",
       frozen: String(Boolean(req.frozen)),
       fp: JSON.stringify(fp),
-      inputs,
+      inputs: inputs.key,
       ...(kaniInvocations && kaniOrigins ? {
         kaniTargets: JSON.stringify(kaniInvocations.map(({ args }) => args.map((arg) =>
           path.isAbsolute(arg) ? path.relative(req.ownerDir, arg).replaceAll(path.sep, "/") : arg))),
@@ -1140,7 +1159,8 @@ async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undef
     : undefined;
   const ownerManifest = path.join(req.ownerDir, "Cargo.toml");
   const kaniArgs = fs.existsSync(ownerManifest) && isWorkspaceManifest(ownerManifest) ? ["kani", "--workspace"] : ["kani"];
-  return runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: false, kaniArgs, kaniInvocations, kaniOrigins });
+  const result = await runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: false, kaniArgs, kaniInvocations, kaniOrigins });
+  return rustOutcome(result, inputs, identified);
 }
 
 export const rustTarget: TargetBackend = {
@@ -1158,6 +1178,6 @@ export const rustTarget: TargetBackend = {
   verify: verifyRustOwner,
   fingerprint: (ownerDir) => fingerprintRust(ownerDir),
   fastStamps: rustFastStamps,
-  inputFingerprint: rustInputFingerprint,
+  inputFingerprint: (ownerDir, kind, mode) => rustInputs(ownerDir, kind, mode).key,
   isTestFile: isRustTestFile,
 };

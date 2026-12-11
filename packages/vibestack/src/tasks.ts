@@ -220,7 +220,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
 
 async function generationLayout(root: string): Promise<GenerationLayout> {
   try {
-    const [{ loadConfig, OWNER_MANIFEST_FILES }, { specFiles }, { codeDirs, digest, owner }] = await Promise.all([
+    const [{ cargoWorkspaceMemberDirs, loadConfig, OWNER_MANIFEST_FILES }, { specFiles }, { codeDirs, digest, owner }] = await Promise.all([
       import("./config.ts"),
       import("./parse.ts"),
       import("./util.ts"),
@@ -229,10 +229,17 @@ async function generationLayout(root: string): Promise<GenerationLayout> {
     const files = specFiles(root);
     const areas = [...new Set(files.map((file) => file.slice(specDir.length + 1).split("/")).filter((parts) => parts.length > 1).map((parts) => parts[0]))].sort();
     const dirs = codeDirs(root);
-    const inputs = ["vibestack.json", ...dirs.flatMap((dir) => OWNER_MANIFEST_FILES.map((file) => dir + file)), ...(specDir === "spec" ? [] : files)];
+    const inputs = [
+      "vibestack.json",
+      ...dirs.flatMap((dir) => [
+        ...OWNER_MANIFEST_FILES.map((file) => dir + file),
+        ...[...cargoWorkspaceMemberDirs(path.join(root, dir))].sort().map((member) => `${dir}${member}/Cargo.toml`),
+      ]),
+      ...(specDir === "spec" ? [] : files),
+    ];
     const configuration = digest(JSON.stringify(inputs.flatMap((file) => {
       const absolute = path.join(root, file);
-      return fs.existsSync(absolute) ? [[file, digest(fs.readFileSync(absolute, "utf8"))]] : [];
+      return fs.statSync(absolute, { throwIfNoEntry: false })?.isFile() ? [[file, digest(fs.readFileSync(absolute, "utf8"))]] : [];
     })));
     return {
       kind: files.some(inProofDirectory) ? "proof-directory" : "ordinary",

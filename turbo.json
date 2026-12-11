@@ -318,6 +318,8 @@
         "template/vibestack.json",
         "template/{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}",
         "template/{apps,packages}/*/{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}",
+        "template/crates/*/Cargo.toml",
+        "template/{apps,packages}/*/crates/*/Cargo.toml",
         "package.json",
         "packages/vibestack/src/spec.ts",
         "packages/vibestack/src/commands.ts",
