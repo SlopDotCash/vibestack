@@ -3,6 +3,7 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 import type { Reporter } from "vitest/node";
 import type { PluginOption } from "vite";
+import { SUBDIR_VITEST_CONFIG_NAMES } from "./typescript-evidence.ts";
 import { withCheckMemo } from "../installed.ts";
 import { escapeRegex } from "../run.ts";
 import { manifest, packageFiles, testInputs, testReceipt, testShardReceipt, workspacePackages, writeWhole } from "../util.ts";
@@ -16,6 +17,7 @@ export interface Project {
 const GENERATED = ".cache/generated/tests";
 const TESTS = ["test/**/*.test.{ts,tsx,vibe}", "generated/stories/stories.test.tsx"];
 const BROWSER = ["test/**/*.browser.test.{ts,tsx,vibe}", "generated/stories/stories.browser.test.tsx"];
+const CONFIG_NAMES = [...SUBDIR_VITEST_CONFIG_NAMES, ...SUBDIR_VITEST_CONFIG_NAMES.map((name) => name.replace("vitest.", "vite."))];
 
 function wantsBrowserProject(argv: readonly string[]): boolean {
   if (!argv.some((arg) => /vitest/i.test(arg))) return true;
@@ -97,7 +99,10 @@ export const project = ({ root, tests = TESTS, plugins = [] }: Project): ReturnT
           activeReceipt = defaultReceipt;
         }
         fs.rmSync(activeReceipt, { force: true });
-        const filtered = config.allowOnly || config.watch || config.standalone || config.filters?.length || config._cliFilters?.length || vitestCtx.filenamePattern?.length
+        const cli = config.cliOptions;
+        const alternate = cli.config !== undefined && (!cli.config || path.relative(root, path.resolve(root, config.config ?? cli.config))
+          !== CONFIG_NAMES.find((name) => fs.existsSync(path.join(root, name))));
+        const filtered = alternate || cli.dir || config.allowOnly || config.watch || config.standalone || config.filters?.length || config._cliFilters?.length || vitestCtx.filenamePattern?.length
           || config.testNamePattern || config.related?.length || config.changed || config.cliExclude?.length || config.tagsFilter?.length;
         if (underSpecCheck && (otherProject || filtered || shard)) throw new Error("check needs the full Node suite. Remove filters and sharding from the test script and rerun check.");
         if (underSpecCheck || filtered || (shard && !activeShard)) return;

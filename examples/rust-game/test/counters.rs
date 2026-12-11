@@ -29,7 +29,9 @@ mod audit {
     }
 
     fn counter() -> i64 {
-        const { assert!(SAFE_INT_MAX == (1_i64 << 53) - 1) };
+        const {
+            assert!(SAFE_INT_MAX == (1_i64 << 53) - 1);
+        }
         kani::any::<i64>() & SAFE_INT_MAX
     }
 

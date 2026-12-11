@@ -93,7 +93,7 @@ const NAMES_CACHE_LIMIT = 2_048;
 const CITATIONS_CACHE_LIMIT = 4_096;
 const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b)/;
 /** What a file is known to be while its stamp holds: its digest and lightweight boolean flags. */
-interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen?: string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
+interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen: readonly string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
 const fileDigestCache = new Map<string, Stamped>();
 const namesCache = new Map<string, { stamp: string; names: Names }>();
 const citationsCache = new Map<string, { stamp: string; items: Citation[] }>();
@@ -141,6 +141,12 @@ function heldStamp(stat: fs.BigIntStats): string | undefined {
   return changed < BigInt(Date.now()) * 1_000_000n - SETTLE_NS ? formatStamp(stat) : undefined;
 }
 
+const noImports: readonly string[] = [];
+function generatedImports(file: string, bytes: Buffer, text?: string): readonly string[] {
+  if (!/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file) || !bytes.includes("../") || !bytes.includes("gen/")) return noImports;
+  return Array.from((text ?? bytes.toString("utf8")).matchAll(/["'`](\.\.\/(?:[^"'`\r\n]+\/)?gen)\//g), (match) => match[1]);
+}
+
 function statEntry(file: string, checkGen?: (text: string) => boolean, wantNames = false): Stamped | undefined {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   if (!stat) return undefined;
@@ -156,7 +162,7 @@ function statEntry(file: string, checkGen?: (text: string) => boolean, wantNames
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
     hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"),
-    ...(!bytes.includes("../") || !bytes.includes("gen/") ? { externalGen: [] } : {}),
+    externalGen: generatedImports(file, bytes, text),
     ...(checkGen ? { genImport: checkGen(text!) } : {}),
     ...(text !== undefined ? { mayRunTools: FORMAL_TOOL_REF.test(text) } : {}),
   };
@@ -178,7 +184,7 @@ export function readFileWithDigest(file: string): { sha: string; text: string } 
     return { sha: cached.sha, text };
   }
   const sha = createHash("sha256").update(bytes).digest("hex");
-  putDigestCache(file, { stamp: at, sha, hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"), mayRunTools: FORMAL_TOOL_REF.test(text) });
+  putDigestCache(file, { stamp: at, sha, externalGen: generatedImports(file, bytes, text), hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"), mayRunTools: FORMAL_TOOL_REF.test(text) });
   return { sha, text };
 }
 
@@ -209,6 +215,7 @@ export function fileMayRunFormalTools(file: string): boolean {
       sha: createHash("sha256").update(bytes).digest("hex"),
       hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"),
       mayRunTools: mayRun,
+      externalGen: generatedImports(file, bytes, text),
     });
   }
   return mayRun;
@@ -254,6 +261,7 @@ export function cachedFileData<T>(file: string, key: "shelled" | "rustIncludes",
   const entry: Stamped = {
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
+    externalGen: generatedImports(file, bytes),
     [key]: computed as unknown as string[],
   };
   putDigestCache(file, entry);
@@ -629,7 +637,7 @@ export function readSrc(root: string): SrcFile[] {
       cached.hasContract = hasContract;
       putDigestCache(full, cached);
     } else {
-      putDigestCache(full, { stamp: at, sha: createHash("sha256").update(buf).digest("hex"), hasContract });
+      putDigestCache(full, { stamp: at, sha: createHash("sha256").update(buf).digest("hex"), externalGen: generatedImports(full, buf), hasContract });
     }
     if (!hasContract) continue;
     const code = python ? new TextDecoder("utf-8", { fatal: true }).decode(buf) : buf.toString("utf8");
@@ -1004,12 +1012,9 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     const entry = statEntry(full, checkGenImport ? hasGenImport : undefined);
     if (!entry) throw new Error(`ENOENT: no such file or directory, open '${full}'`);
     hash.update(`${file}\0${entry.sha}\0`);
-    if (/\.[cm]?[jt]sx?$/.test(file)) {
-      entry.externalGen ??= Array.from(fs.readFileSync(full, "utf8").matchAll(/["'`](\.\.\/(?:[^"'`\r\n]+\/)?gen)\//g), (m) => m[1]);
-      for (const name of entry.externalGen) {
-        const dir = path.resolve(path.dirname(full), name);
-        if (dir !== path.resolve(from, "gen")) externalGen.add(dir);
-      }
+    for (const name of entry.externalGen) {
+      const dir = path.resolve(path.dirname(full), name);
+      if (dir !== path.resolve(from, "gen")) externalGen.add(dir);
     }
     if (!checkGenImport) return false;
     if (entry.genImport === undefined) entry.genImport = hasGenImport(fs.readFileSync(full, "utf8"));
