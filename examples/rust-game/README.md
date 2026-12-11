@@ -20,6 +20,14 @@ arise during ordinary play. They cover movement, attack, picking up a
 whole tile, drinking a potion and unlocking the vault. The ordinary
 example check leaves native Kani verification disabled.
 
+With Kani installed, run `pnpm selftest:targets:rust` from the repository
+root. CI regenerates the core from this spec and runs `test/counters.rs`
+against it. The proof compares the speed bonus and three action guards
+with 128-bit arithmetic for symbolic nonnegative safe turn, score, gold
+and key counts. It fixes the player role, positions, health and potion
+count and uses empty guardian and item lists. It excludes combat, pickup,
+the full transition results and the server.
+
 ### Running the example
 
 ```sh

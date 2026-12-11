@@ -424,6 +424,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       assert.ok(targetInputs(task).has("packages/vibestack/src/cache.ts"));
       assert.ok(targetInputs(task).has("packages/vibestack/src/targets/stamps.ts"));
     }
+    for (const file of ["spec/game.md", "spec/grid.md", "test/counters.rs", "vibestack.json", "Cargo.lock"]) {
+      assert.ok(targetInputs("selftest:targets:rust").has(`examples/rust-game/${file}`));
+    }
     assert.ok(targetInputs("selftest:targets:python").has("packages/vibestack/src/python-contracts.ts"));
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/python.ts"), "rust target shard does not depend on python emitter");
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/solidity.ts"), "rust target shard does not depend on solidity emitter");

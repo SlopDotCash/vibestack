@@ -8,6 +8,7 @@ import type { Model } from "../../gen.ts";
 import { emitRustOwner } from "../../gen/rust.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
 import type { Step } from "../../simulate.ts";
+import { readRawCargoPackageName } from "../../util.ts";
 import { ensureClippyConfDir, replayRustBatch, resolveKaniTargetInvocations, resolveUserCargoFmtArgs, rustTarget } from "../rust.ts";
 import { clearToolVersionCache, findBinaryIn, probeToolVersion, runCargoCommand } from "../shared.ts";
 import {
@@ -707,6 +708,32 @@ fn secret_redacts_debug_and_uses_opaque() -> Result<(), String> {
     expect(kaniRes?.ok).toBe(false);
     expect(kaniRes?.summary).toContain("cargo-kani is not installed");
   });
+
+  it.skipIf(!kani && !process.env.CI)("checks the generated Vaultbound counters against wider arithmetic with Kani", async () => {
+    const source = path.resolve(import.meta.dirname, "../../../../../examples/rust-game");
+    const root = makeTempDir("vs-game-proof-");
+    fs.cpSync(path.join(source, "spec"), path.join(root, "spec"), { recursive: true });
+    fs.copyFileSync(path.join(source, "vibestack.json"), path.join(root, "vibestack.json"));
+    execFileSync(process.execPath, [path.resolve(import.meta.dirname, "../../spec.ts"), "gen", root]);
+    const pkg = readRawCargoPackageName(path.join(root, "gen/Cargo.toml"));
+    expect(pkg).toBeTruthy();
+    fs.copyFileSync(path.join(source, "test/counters.rs"), path.join(root, "counters.rs"));
+    fs.copyFileSync(path.join(source, "Cargo.lock"), path.join(root, "Cargo.lock"));
+    fs.writeFileSync(path.join(root, "Cargo.toml"), `[package]
+name = "vaultbound-proof"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "counters.rs"
+
+[dependencies]
+examples_rust_game_gen = { package = "${pkg}", path = "gen", default-features = false }
+`);
+    const report = await runCargoCmd(["kani", "--output-format", "terse"], root);
+    expect(report).toContain("Checking harness audit::vault_counters");
+    expect(report).toContain("Complete - 1 successfully verified harnesses, 0 failures, 1 total.");
+  }, 300_000);
 
   it.skipIf(!kani && !process.env.CI)("verifies actual generated Rust with Kani, rejects an out-of-sample counterexample and refuses zero proofs", async () => {
     const root = makeTempDir("vs-rust-kani-");

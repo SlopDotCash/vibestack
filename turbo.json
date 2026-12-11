@@ -898,13 +898,15 @@
     },
     "//#selftest:targets:rust": {
       "inputs": [
+        "examples/rust-game/spec/**",
+        "examples/rust-game/{test/counters.rs,vibestack.json,Cargo.lock}",
+        "packages/vibestack/src/*.ts",
+        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust,dafny,harness,effect-ts,store-ts,react,vibe}.ts",
+        "packages/vibestack/src/std/**",
         "packages/vibestack/package.json",
         "packages/vibestack/vitest.targets.config.ts",
-        "packages/vibestack/src/{action,cache,config,gen,installed,lint-polyglot,machine,parse,redact,run,scan,simulate,toolchain,util}.ts",
-        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust}.ts",
         "packages/vibestack/src/targets/{index,stamps,types,shared,rust}.ts",
         "packages/vibestack/src/targets/test/{_helpers.ts,rust-target.test.ts}",
-        "packages/vibestack/src/std/num.md",
         "packages/vibestack/src/qa/**",
         "packages/vibestack/src/testing/**",
         "package.json",
