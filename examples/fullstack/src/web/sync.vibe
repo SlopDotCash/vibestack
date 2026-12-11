@@ -81,6 +81,7 @@ export effect function open(base: string, name: string, options?: SyncOptions) {
     try hear("receiveSnapshot", try (try client.get(snapshotRoute.path)).json)
   }
 
+  // spec/system.md, "Story: Editing alone is never refused"
   const drain = effect {
     do {
       needsFlush = false
@@ -131,6 +132,7 @@ export effect function open(base: string, name: string, options?: SyncOptions) {
     },
     send: (p: Pending) => asked(send(p)),
     refresh: () => asked(refresh()),
+    // spec/system.md, "Story: The tabs can synchronize with the server"
     effect goOnline() {
       try dispatch({ type: "goOnline" })
       asked(refresh()) catch () => undefined

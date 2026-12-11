@@ -41,6 +41,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(AppStack));
 afterAll(destroy(AppStack));
 
+// spec/app/index.md, "Story: Say hello"
 test("serves built SPA and falls back to index.html inside local workerd", Effect.gen(function* () {
   const outputs = yield* stack;
   expect(outputs?.url).toMatch(/^http:\/\/(?:localhost|127\.0\.0\.1):/);

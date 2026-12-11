@@ -37,6 +37,7 @@ it.live("change the list over HTTP, and keep it across a restart", () => effect 
         const store = try Machine
 
         // spec/server.md, "A new request whose edit makes sense is applied, raising the version by one"; spec/server.md, "No request is answered twice"
+        // spec/system.md, "Story: The server answers every request once"
         const first = try post(milk)
         const again = try post(milk)
 
@@ -51,6 +52,7 @@ it.live("change the list over HTTP, and keep it across a restart", () => effect 
         const recreate = try post(request("ben", 2, create("ann-1", "milk")))
 
         // spec/server.md, "No request is answered twice"
+        // spec/system.md, "Story: Nobody can answer for my edits"
         const squatted = try post(forged)
         const real = try post(request("dan", 1, create("dan-1", "milk")))
         const retried = try post(forged)
@@ -69,6 +71,7 @@ it.live("change the list over HTTP, and keep it across a restart", () => effect 
         const upperJsonAccepted = try send(JSON.stringify(request("zed", 3, create("zed-3", "upper"))), "Application/JSON; charset=utf-8")
         const after = (try store.get()).version
 
+        // spec/server.md, "Story: Reach the server over HTTP"
         const snapshotRes = try HttpClient.get(snapshotRoute.instance.path)
         const s = (try snapshotRes.json) as { version: number; todos: unknown[] }
 
@@ -189,6 +192,7 @@ it.live("two tabs, one of them offline for a while, end up with the server's lis
 
       // a adds milk; b hears about it through the push stream.
       const milk = newId("a", try a.get())
+      // spec/client.md, "Story: Edit the list in the browser"; spec/todo.md, "Story: Keep a shared list of things to do"
       try a.edit(create(milk, "milk"))
       try until(b, (c) => c.seen === 1)
 
@@ -203,12 +207,14 @@ it.live("two tabs, one of them offline for a while, end up with the server's lis
 
       // A request that arrives twice is applied once.
       // spec/client.md, "Story: Hear back from the server": the answer identifies the request that was sent.
+      // spec/todo.md, "Story: Edits survive being sent twice"
       let seq = queued[0]!.seq
       try a.send({ get seq() { return seq++ }, op: queued[0]!.op })
       try a.send({ seq: 2, op: create(eggs, "eggs") })
       const sentTwice = (try server.get()).version
 
       // Back online: the queue is sent again and the tab catches up.
+      // spec/system.md, "Story: The tabs can synchronize with the server"
       try a.goOnline()
       const caughtUp = (try server.get()).version
       try until(b, (c) => c.seen === caughtUp)

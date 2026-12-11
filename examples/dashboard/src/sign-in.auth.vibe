@@ -5,4 +5,5 @@ import { type Sender, authenticated } from "../gen/_machine.ts"
  * Who a change to the tracker is from: the one place this package makes a sender. `name` is the member the chat app
  * or the sheet signed in, or the part of the program that acts on its own, and never a name the change itself carries.
  */
+// spec/tracker.md, "Story: Edit the spreadsheet directly"
 export function signedIn(name: string): Sender<string> { return authenticated(name) }

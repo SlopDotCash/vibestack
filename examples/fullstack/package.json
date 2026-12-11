@@ -23,7 +23,7 @@
     "dev:cf": "pnpm -s build:web && ALCHEMY_FAST_DISTILLED=1 alchemy dev",
     "deploy": "pnpm -s build:web && ALCHEMY_FAST_DISTILLED=1 alchemy deploy --yes --no-input",
     "deploy:plan": "pnpm -s build:web && ALCHEMY_FAST_DISTILLED=1 alchemy plan",
-    "test:deploy": "node -e \"import('node:fs').then(async({existsSync,readdirSync,statSync})=>{const{execFileSync}=await import('node:child_process');const pnpm=process.platform==='win32'?'pnpm.cmd':'pnpm';const o={stdio:'inherit',shell:process.platform==='win32'};const max=(p)=>{if(!existsSync(p))return 0;const s=statSync(p);return s.isDirectory()?Math.max(s.mtimeMs,...readdirSync(p).map(e=>max(p+'/'+e))):s.mtimeMs;};const fresh=(out,ins)=>existsSync(out)&&Math.max(...ins.map(max))<=statSync(out).mtimeMs;if(!fresh('dist/web/index.html',['src/web','gen','tokens.json','vite.config.ts','package.json']))execFileSync(pnpm,['-s','run','build:web'],o);})\" && ALCHEMY_FAST_DISTILLED=1 vitest run -c deploy/vitest.config.ts"
+    "test:deploy": "ALCHEMY_FAST_DISTILLED=1 vitest run -c deploy/vitest.config.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.1",

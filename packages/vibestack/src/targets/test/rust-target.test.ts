@@ -1030,6 +1030,32 @@ function createMinimalWorkspace(prefix: string, pkgName: string, libRs: string):
 }
 
 describe("Rust frozen, toolchain parity, Verus workspace, and nextest checks", () => {
+  it("tracks embedded Rust assets in fast stamps and stage fingerprints", () => {
+    const root = createMinimalWorkspace("vs-rust-assets-", "assets", [
+      'pub const PAGE: &str = include_str!("../page.html");',
+      'pub const DATA: &[u8] = include_bytes!(r#"../data.bin"#);',
+      'const LABEL: &str = r#"include_str!("../ignored.txt")"#;',
+      '/* include_str!("../ignored.txt") */',
+    ].join("\n"));
+    const app = path.join(root, "crates/app");
+    fs.writeFileSync(path.join(app, "page.html"), "First");
+    fs.writeFileSync(path.join(app, "data.bin"), Buffer.from([0, 255]));
+    fs.writeFileSync(path.join(app, "ignored.txt"), "Ignored");
+    const names = rustTarget.fastStamps!(root, root).map(([name]) => name);
+    expect(names).toContain("crates/app/page.html");
+    expect(names).toContain("crates/app/data.bin");
+    expect(names).not.toContain("crates/app/ignored.txt");
+    const stage = (kind: "driver" | "types" | "tests") => rustTarget.inputFingerprint!(root, kind, "normal");
+    const driver = stage("driver");
+    fs.writeFileSync(path.join(app, "page.html"), "Other");
+    expect(stage("driver")).not.toBe(driver);
+    const tests = stage("tests");
+    const types = stage("types");
+    fs.writeFileSync(path.join(app, "data.bin"), Buffer.from([0, 254]));
+    expect(stage("tests")).not.toBe(tests);
+    expect(stage("types")).not.toBe(types);
+  });
+
   it("emits standalone [workspace], enforces --frozen missing/drifted Cargo.lock, and verifies optional vs required cargo audit/deny", async () => {
     const root = createMinimalWorkspace(
       "vs-rust-ws-sec-",
@@ -1249,6 +1275,8 @@ describe("Rust frozen, toolchain parity, Verus workspace, and nextest checks", (
 
       fs.symlinkSync(realCargo, path.join(mockBinDir, "cargo"));
       fs.symlinkSync(realRustc, path.join(mockBinDir, "rustc"));
+      const clippy = spawnSync("which", ["cargo-clippy"], { encoding: "utf8" });
+      if (clippy.status === 0) fs.symlinkSync(clippy.stdout.trim(), path.join(mockBinDir, "cargo-clippy"));
       process.env.PATH = `${mockBinDir}${path.delimiter}/usr/bin${path.delimiter}/bin`;
 
       const missingFmt = await rustTarget.typecheck({
@@ -1273,7 +1301,7 @@ describe("Rust frozen, toolchain parity, Verus workspace, and nextest checks", (
         memory: makeMemory(root),
       });
       expect(missingDeny?.ok).toBe(false);
-      expect(missingDeny?.summary).toContain("cargo-deny is required");
+      expect(missingDeny?.summary, missingDeny?.detail).toContain("cargo-deny is required");
       fs.rmSync(path.join(root, "deny.toml"));
 
       const missingRequiredAudit = await rustTarget.verify!({

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --experimental-strip-types src/server.ts --port 5173",
-    "serve:explore": "node -e \"import('node:fs').then(async({existsSync,readdirSync,statSync})=>{const{execFileSync}=await import('node:child_process');const max=(p)=>{if(!existsSync(p))return 0;const s=statSync(p);return s.isDirectory()?Math.max(s.mtimeMs,...readdirSync(p).map(e=>max(p+'/'+e))):s.mtimeMs;};const fresh=(out,ins)=>existsSync(out)&&Math.max(...ins.map(max))<=statSync(out).mtimeMs;if(!fresh('../ui/dist/index.html',['../ui/src','../ui/index.html','../ui/vite.config.ts','../ui/package.json']))execFileSync('pnpm',['--dir','../ui','run','build'],{stdio:'inherit'});})\" && node --experimental-strip-types src/server.ts --port 0",
+    "serve:explore": "node -e \"import('node:fs').then(async({existsSync,readdirSync,statSync})=>{const{execFileSync}=await import('node:child_process');const max=(p)=>{if(!existsSync(p))return 0;const s=statSync(p);return s.isDirectory()?Math.max(s.mtimeMs,...readdirSync(p).map(e=>max(p+'/'+e))):s.mtimeMs;};const fresh=(out,ins)=>existsSync(out)&&Math.max(...ins.map(max))<=statSync(out).mtimeMs;if(!fresh('../ui/dist/index.html',['gen/counter.ts','../ui/src','../ui/index.html','../ui/vite.config.ts','../ui/package.json']))execFileSync('pnpm',['--dir','../ui','run','build'],{stdio:'inherit'});})\" && node --experimental-strip-types src/server.ts --port 0",
     "build": "tsc --noEmit -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"

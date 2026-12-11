@@ -1,7 +1,3 @@
-# spec/tokenizer.md, "Story: Validate vocabulary and sampling parameters"
-# spec/model.md, "Story: Train the micro-transformer"
-# spec/model.md, "Story: Save and load verified checkpoints"
-# spec/chat.md, "Story: Stream a bounded chat generation"
 from __future__ import annotations
 
 import json
@@ -29,6 +25,12 @@ def test_bpe_tokenizer_roundtrip_and_bounds() -> None:
     assert all(0 <= i < tok.vocab_size for i in ids)
     assert tok.decode(ids) == sample
     assert PAD_ID == 0
+    for size in (7, 257):
+        with pytest.raises(ValueError, match="target_vocab_size"):
+            BPETokenizer.train(corpus_texts(), target_vocab_size=size)
+    for token in (-1, tok.vocab_size):
+        with pytest.raises(ValueError, match="outside"):
+            tok.decode((token,))
 
 
 def test_micro_transformer_training_reduces_loss() -> None:

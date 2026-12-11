@@ -1,3 +1,6 @@
+// spec/model.md, "Story: Train the micro-transformer"
+// spec/model.md, "Story: Save and load verified checkpoints"
+// spec/chat.md, "Story: Cancel generation or reset the chat session"
 // spec/model.md, "Story: Expose HTTP endpoints with role enforcement"
 // spec/chat.md, "Story: Stream a bounded chat generation"
 (() => {
@@ -11,12 +14,12 @@
   const transcriptEl = document.getElementById("transcript");
   const statusEl = document.getElementById("status-note");
 
-  const trainBtn = document.getElementById("train-btn");
-  const ckptBtn = document.getElementById("ckpt-btn");
-  const resetBtn = document.getElementById("reset-chat-btn");
+  const trainBtn = document.querySelector('[data-story][data-quint="startTraining"]');
+  const ckptBtn = document.querySelector('[data-story][data-quint="saveCheckpoint"]');
+  const resetBtn = document.querySelector('[data-story][data-quint="resetChat"]');
   const sendBtn = document.getElementById("send-btn");
   const promptInput = document.getElementById("prompt-input");
-  const chatForm = document.getElementById("chat-form");
+  const chatForm = document.querySelector('[data-story][data-quint="startGeneration"]');
 
   let modelPhase = "Untrained";
   let busy = false;
@@ -171,8 +174,8 @@
     busy = true;
     syncButtons();
     try {
-      await fetch("/api/chat/reset", { method: "POST" });
-      statusEl.textContent = "Chat session reset.";
+      const res = await fetch("/api/chat/reset", { method: "POST" });
+      statusEl.textContent = res.ok ? "Chat session reset." : `Reset refused (${res.status}).`;
       await refreshAll();
     } finally {
       busy = false;

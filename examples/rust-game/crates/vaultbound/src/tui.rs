@@ -18,6 +18,7 @@ use crate::auth::{mint_admin, mint_player};
 use crate::engine::VaultboundEngine;
 use crate::error::AppError;
 
+// spec/grid.md, "Bounds, walls, spike traps, key and vault predicates"
 fn tile_span(state: &GameState, x: i64, y: i64) -> Span<'static> {
     let pos = Pos { x, y };
     if state.player_pos == pos {
@@ -83,8 +84,10 @@ pub fn render_frame(frame: &mut Frame<'_>, state: &GameState, log: &[String]) {
         ])
         .split(frame.area());
 
+    let size = grid_size();
+    let playing = format!("VAULTBOUND // {size}x{size} Tactical Dungeon [PLAYING]");
     let banner = match state.phase {
-        Phase::Playing => "VAULTBOUND // 7x7 Tactical Dungeon [PLAYING]",
+        Phase::Playing => playing.as_str(),
         Phase::Won => "VAULTBOUND // VICTORY — VAULT UNLOCKED!",
         Phase::Lost => "VAULTBOUND // DEFEAT — FALLEN IN THE VAULT",
     };
@@ -107,10 +110,9 @@ pub fn render_frame(frame: &mut Frame<'_>, state: &GameState, log: &[String]) {
         .constraints([Constraint::Length(27), Constraint::Min(30)])
         .split(root_chunks[1]);
 
-    let size = grid_size();
-    let mut rows = Vec::with_capacity(usize::try_from(size).unwrap_or(7));
+    let mut rows = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
     for y in 0..size {
-        let mut spans = Vec::with_capacity(usize::try_from(size).unwrap_or(7));
+        let mut spans = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
         for x in 0..size {
             spans.push(tile_span(state, x, y));
         }
@@ -118,7 +120,7 @@ pub fn render_frame(frame: &mut Frame<'_>, state: &GameState, log: &[String]) {
     }
     let map_widget = Paragraph::new(rows).block(
         Block::default()
-            .title(" Dungeon (7x7) ")
+            .title(format!(" Dungeon ({size}x{size}) "))
             .borders(Borders::ALL),
     );
     frame.render_widget(map_widget, body_chunks[0]);

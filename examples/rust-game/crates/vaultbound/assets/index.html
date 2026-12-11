@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vaultbound — Formally Verified 7x7 Dungeon Roguelike</title>
+  <title>Vaultbound — Dungeon Roguelike</title>
   <style>
     :root {
       --bg: #0c0e13;
@@ -198,11 +198,11 @@
     <header>
       <div>
         <h1>VAULTBOUND</h1>
-        <div class="subtitle">7x7 Formally Verified Tactical Dungeon (Quint + Dafny + Rust + Axum)</div>
+        <div class="subtitle"><span id="size"></span> Tactical Dungeon (Quint + Dafny + Rust + Axum)</div>
       </div>
       <div class="role-bar">
         <label for="role-select">Role</label>
-        <select id="role-select" aria-label="Role">
+        <select id="role-select" data-quint="readGameRoute" data-story='spec/game.md, "Story: Control and observe the dungeon over HTTP"' aria-label="Role">
           <option value="Player" selected>Player</option>
           <option value="Spectator">Spectator (Read-Only)</option>
           <option value="Admin">Admin</option>
@@ -263,31 +263,31 @@
             <div class="dpad-title">Move (WASD / Arrows)</div>
             <div class="dpad">
               <div></div>
-              <button type="button" data-action="move" data-dir="Up" aria-label="Move Up">Up</button>
+              <button type="button" data-action="move" data-quint="movePlayer" data-story='spec/game.md, "Story: Explore the dungeon and survive traps and guardians"' data-dir="Up" data-keys="w arrowup" disabled aria-label="Move Up">Up</button>
               <div></div>
-              <button type="button" data-action="move" data-dir="Left" aria-label="Move Left">Left</button>
-              <button type="button" data-action="move" data-dir="Down" aria-label="Move Down">Down</button>
-              <button type="button" data-action="move" data-dir="Right" aria-label="Move Right">Right</button>
+              <button type="button" data-action="move" data-quint="movePlayer" data-story='spec/game.md, "Story: Explore the dungeon and survive traps and guardians"' data-dir="Left" data-keys="a arrowleft" disabled aria-label="Move Left">Left</button>
+              <button type="button" data-action="move" data-quint="movePlayer" data-story='spec/game.md, "Story: Explore the dungeon and survive traps and guardians"' data-dir="Down" data-keys="s arrowdown" disabled aria-label="Move Down">Down</button>
+              <button type="button" data-action="move" data-quint="movePlayer" data-story='spec/game.md, "Story: Explore the dungeon and survive traps and guardians"' data-dir="Right" data-keys="d arrowright" disabled aria-label="Move Right">Right</button>
             </div>
           </div>
           <div>
             <div class="dpad-title">Attack (IJKL)</div>
             <div class="dpad">
               <div></div>
-              <button type="button" class="btn-danger" data-action="attack" data-dir="Up" aria-label="Attack Up">Atk U</button>
+              <button type="button" class="btn-danger" data-action="attack" data-quint="attack" data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-dir="Up" data-keys="i" disabled aria-label="Attack Up">Atk U</button>
               <div></div>
-              <button type="button" class="btn-danger" data-action="attack" data-dir="Left" aria-label="Attack Left">Atk L</button>
-              <button type="button" class="btn-danger" data-action="attack" data-dir="Down" aria-label="Attack Down">Atk D</button>
-              <button type="button" class="btn-danger" data-action="attack" data-dir="Right" aria-label="Attack Right">Atk R</button>
+              <button type="button" class="btn-danger" data-action="attack" data-quint="attack" data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-dir="Left" data-keys="j" disabled aria-label="Attack Left">Atk L</button>
+              <button type="button" class="btn-danger" data-action="attack" data-quint="attack" data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-dir="Down" data-keys="k" disabled aria-label="Attack Down">Atk D</button>
+              <button type="button" class="btn-danger" data-action="attack" data-quint="attack" data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-dir="Right" data-keys="l" disabled aria-label="Attack Right">Atk R</button>
             </div>
           </div>
         </div>
 
         <div class="actions">
-          <button type="button" id="btn-pickup" data-action="pickup" aria-label="Pickup Item">Pickup (E)</button>
-          <button type="button" id="btn-potion" data-action="potion" aria-label="Drink Potion">Potion (H)</button>
-          <button type="button" id="btn-unlock" class="btn-accent" data-action="unlock" aria-label="Unlock Vault">Unlock Vault (U)</button>
-          <button type="button" id="btn-reset" data-action="reset" aria-label="Admin Reset">Reset (Admin)</button>
+          <button type="button" id="btn-pickup" data-action="pickup" data-quint="pickup" data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-keys="e" disabled aria-label="Pickup Item">Pickup (E)</button>
+          <button type="button" id="btn-potion" data-action="potion" data-quint="usePotion" data-story='spec/game.md, "Story: Fight guardians, gather supplies and heal"' data-keys="h" disabled aria-label="Drink Potion">Potion (H)</button>
+          <button type="button" id="btn-unlock" class="btn-accent" data-action="unlock" data-quint="unlockVault" data-story='spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"' data-keys="u" disabled aria-label="Unlock Vault">Unlock Vault (U)</button>
+          <button type="button" id="btn-reset" data-action="reset" data-quint="resetGame" data-story='spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"' disabled aria-label="Admin Reset">Reset (Admin)</button>
         </div>
       </div>
 
@@ -296,11 +296,14 @@
     </section>
   </main>
 
+  <script type="application/json" id="game-model">{{model}}</script>
   <script>
-    const GRID = 7;
-    const WALLS = new Set(["2,1","2,2","2,4","4,2","4,4","4,5"]);
-    const TRAPS = new Set(["3,3","5,1"]);
-    const VAULT = "6,6";
+    const model = JSON.parse(document.getElementById("game-model").textContent);
+    const GRID = model.size;
+    const WALLS = new Set(model.walls);
+    const TRAPS = new Set(model.traps);
+    const VAULT = model.vault;
+    document.getElementById("size").textContent = GRID + "x" + GRID;
 
     let currentState = null;
     let currentLog = [];
@@ -310,7 +313,7 @@
     const ctx = canvas.getContext("2d");
 
     function roleHeader() {
-      return { "Content-Type": "application/json", "x-vaultbound-role": roleSelect.value };
+      return { "Content-Type": "application/json", [model.roleHeader]: roleSelect.value };
     }
 
     function phaseName(phase) {
@@ -414,14 +417,12 @@
       const pct = currentState.maxHp > 0 ? Math.max(0, Math.min(100, (currentState.hp / currentState.maxHp) * 100)) : 0;
       document.getElementById("hp-fill").style.width = `${pct}%`;
 
-      const isPlayer = roleSelect.value === "Player";
-      const isAdmin = roleSelect.value === "Admin";
-      const isPlaying = phase === "Playing";
-
-      document.querySelectorAll("button[data-action='move'], button[data-action='attack'], button[data-action='pickup'], button[data-action='potion'], button[data-action='unlock']").forEach((btn) => {
-        btn.disabled = !(isPlayer && isPlaying);
-      });
-      document.getElementById("btn-reset").disabled = !isAdmin;
+      for (const button of controls) {
+        const action = button.dataset.quint;
+        const route = model.routes[action];
+        button.disabled = !route || (route.role && route.role !== roleSelect.value)
+          || (phase !== "Playing" && action !== "resetGame");
+      }
 
       const logEl = document.getElementById("combat-log");
       logEl.innerHTML = "";
@@ -435,7 +436,8 @@
     }
 
     async function fetchState() {
-      const res = await fetch("/api/game", { headers: roleHeader() });
+      const route = model.routes[roleSelect.dataset.quint];
+      const res = await fetch(route.path, { method: route.method, headers: roleHeader() });
       if (!res.ok) return;
       const data = await res.json();
       currentState = data.state;
@@ -443,10 +445,10 @@
       updateHud();
     }
 
-    async function sendAction(path, payload) {
+    async function sendAction(route, payload) {
       try {
-        const res = await fetch(path, {
-          method: "POST",
+        const res = await fetch(route.path, {
+          method: route.method,
           headers: roleHeader(),
           body: JSON.stringify(payload || {}),
         });
@@ -466,35 +468,17 @@
       }
     }
 
-    document.querySelectorAll("button[data-action]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const action = btn.dataset.action;
-        const dir = btn.dataset.dir;
-        if (action === "move") sendAction("/api/game/move", { dir });
-        else if (action === "attack") sendAction("/api/game/attack", { dir });
-        else if (action === "pickup") sendAction("/api/game/pickup", {});
-        else if (action === "potion") sendAction("/api/game/potion", {});
-        else if (action === "unlock") sendAction("/api/game/unlock", {});
-        else if (action === "reset") sendAction("/api/game/reset", {});
-      });
-    });
+    const controls = [...document.querySelectorAll("button[data-quint]")];
+    for (const button of controls) {
+      const { quint, dir } = button.dataset;
+      button.addEventListener("click", () => sendAction(model.routes[quint], dir ? { dir } : {}));
+    }
 
-    roleSelect.addEventListener("change", () => updateHud());
-
-    window.addEventListener("keydown", (e) => {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
-      const k = e.key.toLowerCase();
-      if (k === "w" || e.key === "ArrowUp") sendAction("/api/game/move", { dir: "Up" });
-      else if (k === "s" || e.key === "ArrowDown") sendAction("/api/game/move", { dir: "Down" });
-      else if (k === "a" || e.key === "ArrowLeft") sendAction("/api/game/move", { dir: "Left" });
-      else if (k === "d" || e.key === "ArrowRight") sendAction("/api/game/move", { dir: "Right" });
-      else if (k === "i") sendAction("/api/game/attack", { dir: "Up" });
-      else if (k === "k") sendAction("/api/game/attack", { dir: "Down" });
-      else if (k === "j") sendAction("/api/game/attack", { dir: "Left" });
-      else if (k === "l") sendAction("/api/game/attack", { dir: "Right" });
-      else if (k === "e") sendAction("/api/game/pickup", {});
-      else if (k === "h") sendAction("/api/game/potion", {});
-      else if (k === "u") sendAction("/api/game/unlock", {});
+    roleSelect.addEventListener("change", updateHud);
+    window.addEventListener("keydown", (event) => {
+      if (event.target.closest("input, select")) return;
+      const key = event.key.toLowerCase();
+      controls.find((button) => button.dataset.keys?.split(" ").includes(key))?.click();
     });
 
     function connectWs() {

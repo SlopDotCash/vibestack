@@ -28,6 +28,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack));
 afterAll(destroy(Stack));
 
+// spec/assistant.md, "Story: Keep my details safe"
 test(
   "serves inspector page, health check, requires auth on /api/state, and rejects forged sender or cross-actor spoofing in local workerd",
   Effect.gen(function* () {
@@ -96,6 +97,7 @@ test(
   }),
 );
 
+// spec/assistant.md, "Story: Take a turn"; spec/assistant.md, "Story: Pay a bill"
 test(
   'enforces per-actor authorization, bounded budget, secret non-leakage, and genuine-page payment confirmation in SQLite DO (spec/assistant.md, "Who sends an event")',
   Effect.gen(function* () {

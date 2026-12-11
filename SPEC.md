@@ -27,9 +27,59 @@ the installed package does not ship. There, "the order example" is
 | `traces` | the application, through its drivers, `driver:` programs and recorded traces, agrees with the spec ([Conformance](#conformance)) | a stage above failed |
 | `explore` | Bombadil explores the package's page, served by its `start` or `dev` script, and the properties of `test/bombadil.ts`, or Bombadil's defaults, hold in every state it reaches ([Exploring the page](#exploring-the-page)) | a stage above failed; a `-` line on a platform Bombadil has no executable for |
 | `review` | every story, rule and contract changed since `spec/lock.json` was recorded; without sign-off a check that passes everything else records it ([Review](#review)) | never |
-| `prototype` | no note a person left on a prototype in Studio waits in `prototype/.notes.json`, and Studio can read the file | reported only while the file holds notes or cannot be read |
+| `prototype` | Studio notes are resolved and prototype and interface [story links](#story-links) resolve to the model, source and journeys | no notes, prototype pages or bindings |
 
 Types and proofs start once every model is valid, and run while the simulations do; they are reported only if every simulation passed, and otherwise finish unreported before the check returns. Tests, traces and explore wait for all three.
+
+### Story links
+
+One story has one address, the project-relative spec path and its exact `##`
+heading. A project with a custom spec directory uses that directory. Put the
+address in the prototype and the rendered interface, including HTML served by
+Rust or Python. In JSX, use a literal or a string literal in braces. For a
+control, `data-quint` names a definition introduced in a rule of that story.
+
+```html
+<button data-story='spec/index.md, "Story: Check out"' data-quint="submit">Submit order</button>
+```
+
+Each HTML page under `prototype/` needs at least one real element with
+`data-story`. Comments, script text, metadata and statically hidden HTML do not count. When the
+interface binds the same story, it must expose each Quint name linked by the
+prototype. A cited JSX interface or configured exploration page needs a
+matching control. Studio opens the linked story from a prototype and shows
+the prototype on the story card. Stories in a specs-only owner can use the markup before a shell
+exists. Owners implementing that story need a source citation and an active
+journey. Keep prototype notes until their edits have been applied. Pending
+notes and broken bindings block review recording.
+
+Use `// spec/index.md, "Story: Check out"` in TypeScript, VibeLang or Rust,
+and `# spec/index.md, "Story: Check out"` in Python. The exact `###` heading
+also works. If several stories use the same rule heading, qualify it with the
+story title and ` / `, as in `spec/index.md, "Story: Check out / Payment is bounded"`.
+A test title can carry a citation. A string literal used as sample data cannot.
+Keep shared headers for journeys that really share a requirement. Place other
+citations immediately before or inside their own test.
+
+Run `pnpm exec vibestack qa trace --json` to inspect the graph, or filter its
+output with `--story`. The full project is validated even for filtered output.
+`qa trace` also checks source and test links on stories without markup. A story
+with neither link appears separately. Inspect it against the product scope.
+The template's network echo and the dashboard's chat-only paging and freshness
+rules have no shell in these examples. `check --only prototype` runs the markup
+checks after model generation. A full `check` also runs the configured proof,
+replay, type, test and exploration stages.
+
+`qa plan --json` distinguishes citing `testFiles` from `journeyFiles` with
+active registrations. `supportFiles` such as drivers and exploration scripts
+are tracked separately. The module's local drivers and recorded traces appear
+under `driverFiles` and `traceFiles`. File and line citations identify the code
+to update. The selected tests depend on linked prototype and interface files,
+source, resolvable local imports at every depth, rules and configuration. `qa run --changed`
+checks current results and rechecks the inputs before recording a passing
+receipt. A manual record cannot stand in for running an automated test. A
+valid address establishes traceability. Only execution can check a handler's
+behavior, and model proof covers the obligations reported by the prover.
 
 ## Writing a spec
 

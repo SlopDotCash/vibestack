@@ -30,8 +30,10 @@ import { ensureTargetsLoaded, getTarget, loadTarget, TARGET_LABELS, type Builtin
 import type { ReplayRequest, StageOutcome, VerifyRequest } from "./targets/types.ts";
 import { runTasks } from "./tasks.ts";
 import { checkPolyglotTestFiles, tests } from "./testing/check.ts";
-import { sha, digest, indent, packageCode, packageScripts, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
+import { sha, digest, indent, citations, packageCode, packageScripts, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
+import { readStoryMarkup } from "./qa/markup.ts";
+import { attachCitationsToStories, extractStoriesFromSpecs, storyLinkProblems } from "./qa/stories.ts";
 import { notesLine, pendingNotes, PROTOTYPE_NOTES } from "./prototype-notes.ts";
 
 export { readSpecs, parseSpec, expandListHelpers, type Spec, type Rule, type Story } from "./parse.ts";
@@ -44,7 +46,7 @@ export { scanSpec } from "./scan.ts";
 export type { Result };
 export const CHECK_STAGES = [
   "model", "always", "sometimes", "replay", "types",
-  "proof", "tests", "traces", "verify", "explore", "review",
+  "proof", "tests", "traces", "verify", "explore", "prototype", "review",
 ] as const;
 export type CheckStage = (typeof CHECK_STAGES)[number];
 const CHECK_STAGE_SET = new Set<string>(CHECK_STAGES);
@@ -119,10 +121,13 @@ export function nextStep(
       proof: nonDafnyProof
         ? "fix the verification finding above"
         : "prove what is listed in the unit's proof file, or fix what Dafny could not check",
-      tests: "fix the application or its tests",
+      tests: /citations?|driver|journey|story/i.test(first.summary)
+        ? "run `vibestack qa trace`, fix the named citation, driver or active test and exercise the real shell"
+        : "fix the application or its tests",
       traces: "fix the program where it departs from the spec, or the spec if the program is right",
       explore: "fix the page where it breaks the property, or test/bombadil.ts if the property no longer says what the rules ask",
-      prototype: first.detail === "" ? `repair ${first.where} as {"v":1,"notes":[…]}, or remove it if it holds no notes still to apply` : "apply each note to the prototype and the spec, then remove it from the file",
+      prototype: first.where !== PROTOTYPE_NOTES ? "run `vibestack qa trace`, repair each named story, Quint, shell and journey link, and keep the prototype and implementation in sync"
+        : first.detail === "" ? `repair ${first.where} as {"v":1,"notes":[…]}, or remove it if it holds no notes still to apply` : "apply each note to the prototype and the spec, then remove it from the file",
     };
     // A counterexample the traces stage saved is replayed first from now on, until one side changes.
     const saved = first.stage === "traces" && first.detail.match(/Saved as (\S+), which/)?.[1];
@@ -438,8 +443,6 @@ export async function check(
       fs.rmSync(loaded, { recursive: true, force: true });
       fs.mkdirSync(loaded, { recursive: true });
       const manifestMeta = await checkLocked(root, accept, loaded, report, mode, wrote, confirmReported, phases?.start, options);
-      const waiting = notesRow(root);
-      if (waiting) report(waiting);
       confirmReported();
       const ok = results.every((r) => r.ok);
       const next = nextStep(results, { signOff, frozen: accept === "frozen", ...stepLabels });
@@ -1683,6 +1686,33 @@ const namedStages = (entries: readonly (readonly [boolean, string])[]): string[]
 const joinStages = (names: readonly string[]): string =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
+function checkPrototype(root: string, dirs: string[], specs: Spec[], report: (r: Result) => void, enabled: boolean) {
+  const waiting = notesRow(root);
+  if (waiting) report(waiting);
+  const bindings: Citation[] = [];
+  if (!enabled) return bindings;
+  try {
+    const markup = readStoryMarkup(root, dirs);
+    if (!markup.bindings.length && !markup.errors.length) return bindings;
+    const stories = attachCitationsToStories(extractStoriesFromSpecs(root, specs), citations(root, dirs), dirs, root, markup);
+    const problems = storyLinkProblems(root, stories, markup);
+    for (const story of stories) for (const mark of story.bindings) {
+      const at = mark.file + ":" + mark.line;
+      bindings.push({ spec: story.spec, heading: story.title, at });
+      const rule = story.rules.find((r) => mark.quint && r.defs.includes(mark.quint));
+      if (rule) bindings.push({ spec: story.spec, heading: rule.key, at });
+    }
+    report({
+      stage: "prototype", ok: !problems.length,
+      summary: problems.length ? problems.length + " broken story link(s)" : markup.bindings.length + " story links checked",
+      detail: indent(problems.join("\n")), where: "data-story",
+    });
+  } catch (error) {
+    report({ stage: "prototype", ok: false, summary: "cannot read story links", detail: String(error), where: "data-story" });
+  }
+  return bindings;
+}
+
 async function checkLocked(
   root: string,
   accept: false | "frozen" | "reviews" | "unproved",
@@ -1920,6 +1950,7 @@ async function checkLocked(
   confirmReported();
   certifyInstallation();
 
+  const bindings = checkPrototype(root, dirs, specs, report, !selectedStages || selectedStages.has("prototype"));
   if (needReview) {
     reconcileReviewStage({
       root,
@@ -1935,7 +1966,7 @@ async function checkLocked(
       records: isFiltered ? false : records,
       allOk,
       guardSnap: isFiltered ? undefined : guardSnap,
-      citationDirs,
+      citationDirs, bindings,
       collectedCitations,
       wrote,
       report,
@@ -2016,6 +2047,7 @@ function reconcileReviewStage(ctx: {
   allOk: boolean;
   guardSnap: GuardSnapshot | undefined;
   citationDirs: number;
+  bindings: readonly Citation[];
   collectedCitations: readonly Citation[];
   wrote: Map<string, string>;
   report: (r: Result) => void;
@@ -2025,7 +2057,7 @@ function reconcileReviewStage(ctx: {
   let { allOk } = ctx;
   const reviewed = observe?.("review");
   const locks = new Map(specs.map((spec) => [spec.file, lock.specs[spec.file] ?? {}]));
-  const citedAt = citationLookup(root, citationDirs === dirs.length ? collectedCitations : undefined);
+  const citedAt = citationLookup(root, citationDirs === dirs.length ? collectedCitations : undefined, ctx.bindings);
   const todos = valid.filter((spec) => !isStd(spec.file)).map((spec) => ({ spec, todo: pending(root, spec, specs, locks, citedAt) }));
   const contractsToDo = pendingContracts(root, srcFiles, lock);
   const removedSpecs = pendingSpecs(root, specs, lock);

@@ -1,6 +1,3 @@
-// spec/game.md, "Story: Control and observe the dungeon over HTTP"
-// spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"
-
 use std::error::Error;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -9,8 +6,10 @@ use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use examples_rust_game_gen::game_kinds::{ALL_ENDPOINTS, MOVE_ROUTE, READ_GAME_ROUTE, RESET_ROUTE};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use examples_rust_game_gen::grid::{Pos, grid_size, is_trap, is_wall, vault_pos};
+use futures_util::StreamExt;
+use tokio::net::TcpListener;
+use tokio_tungstenite::connect_async;
 use tower::ServiceExt;
 use vaultbound::auth::ROLE_HEADER;
 use vaultbound::engine::VaultboundEngine;
@@ -21,6 +20,7 @@ async fn body_json(body: Body) -> Result<serde_json::Value, Box<dyn Error>> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+// spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"
 // spec/game.md, "Story: Control and observe the dungeon over HTTP"
 #[tokio::test]
 async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn Error>> {
@@ -38,6 +38,54 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
     let html = String::from_utf8(html_bytes.to_vec())?;
     assert!(html.contains("<canvas id=\"board\""));
     assert!(html.contains("VAULTBOUND"));
+
+    let (_, embedded) = html
+        .split_once(r#"id="game-model">"#)
+        .ok_or("missing game model")?;
+    let (json, _) = embedded
+        .split_once("</script>")
+        .ok_or("unterminated game model")?;
+    let model: serde_json::Value = serde_json::from_str(json)?;
+    assert_eq!(model["roleHeader"], ROLE_HEADER);
+    assert_eq!(model["size"], grid_size());
+    let vault = vault_pos();
+    assert_eq!(model["vault"], format!("{},{}", vault.x, vault.y));
+    for y in 0..grid_size() {
+        for x in 0..grid_size() {
+            let tile = serde_json::Value::String(format!("{x},{y}"));
+            let p = Pos { x, y };
+            assert_eq!(
+                model["walls"]
+                    .as_array()
+                    .ok_or("missing walls")?
+                    .contains(&tile),
+                is_wall(&p)
+            );
+            assert_eq!(
+                model["traps"]
+                    .as_array()
+                    .ok_or("missing traps")?
+                    .contains(&tile),
+                is_trap(&p)
+            );
+        }
+    }
+    for endpoint in ALL_ENDPOINTS {
+        let key = if endpoint.action.is_empty() {
+            endpoint.name
+        } else {
+            endpoint.action
+        };
+        let route = &model["routes"][key];
+        assert_eq!(route["path"], endpoint.path);
+        assert_eq!(route["method"], endpoint.method.as_str());
+        assert_eq!(route["role"], endpoint.role);
+        if endpoint.action != "submitScore" {
+            assert!(html.contains(&format!(
+                r#"data-quint="{key}" data-story='spec/game.md, "Story: "#
+            )));
+        }
+    }
 
     let read_res = app
         .clone()
@@ -127,24 +175,29 @@ async fn websocket_endpoint_upgrades_and_streams_initial_snapshot() -> Result<()
             .await;
     });
 
-    let mut stream = TcpStream::connect(addr).await?;
-    let handshake = format!(
-        "GET /ws HTTP/1.1\r\n\
-         Host: {addr}\r\n\
-         Upgrade: websocket\r\n\
-         Connection: Upgrade\r\n\
-         Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
-         Sec-WebSocket-Version: 13\r\n\r\n"
+    let (mut stream, response) = connect_async(format!("ws://{addr}/ws")).await?;
+    assert_eq!(response.status(), StatusCode::SWITCHING_PROTOCOLS);
+    let first = stream.next().await.ok_or("no initial snapshot")??;
+    let snapshot: serde_json::Value = serde_json::from_str(first.to_text()?)?;
+    assert_eq!(
+        snapshot["state"],
+        serde_json::to_value(engine.state().await?)?
     );
-    stream.write_all(handshake.as_bytes()).await?;
 
-    let mut buf = vec![0_u8; 4096];
-    let n = stream.read(&mut buf).await?;
-    let header_and_frame = String::from_utf8_lossy(&buf[..n]);
-    assert!(
-        header_and_frame.contains("101 Switching Protocols"),
-        "expected HTTP 101 WebSocket upgrade, got: {header_and_frame}"
-    );
+    let moved = reqwest::Client::new()
+        .post(format!("http://{addr}{}", MOVE_ROUTE.path))
+        .header(ROLE_HEADER, MOVE_ROUTE.role)
+        .json(&serde_json::json!({"dir":"Down"}))
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<serde_json::Value>()
+        .await?;
+    let update = stream.next().await.ok_or("no movement update")??;
+    let streamed: serde_json::Value = serde_json::from_str(update.to_text()?)?;
+    assert_eq!(streamed["state"], moved["state"]);
+    assert_eq!(streamed["state"]["turn"], 1);
+    stream.close(None).await?;
 
     let _ = tx.send(());
     Ok(())

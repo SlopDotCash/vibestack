@@ -1,9 +1,3 @@
-// spec/grid.md, "Domain"
-// spec/game.md, "Story: Explore the dungeon and survive traps and guardians"
-// spec/game.md, "Story: Fight guardians, gather supplies and heal"
-// spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"
-// spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"
-
 use std::error::Error;
 
 use examples_rust_game_gen::game::{Event, Phase, Role, SecretLeaderboardToken};
@@ -13,16 +7,25 @@ use vaultbound::engine::VaultboundEngine;
 use vaultbound::error::AppError;
 use vaultbound::leaderboard_emulate::spawn_loopback;
 
+// spec/grid.md, "Domain"
 // spec/game.md, "Story: Explore the dungeon and survive traps and guardians"
 #[tokio::test]
 async fn movement_blocks_walls_and_triggers_spike_trap_death() -> Result<(), Box<dyn Error>> {
     let engine = VaultboundEngine::default();
     let player = mint_player();
 
+    let malformed = serde_json::json!({"type":"movePlayer", "dir":"Sideways"});
+    assert!(matches!(
+        engine.dispatch_raw(&malformed, player.sender()).await,
+        Err(AppError::NotAnEvent)
+    ));
+    assert_eq!(engine.state().await?.turn, 0);
     let wall_err = engine.move_player(&player, Dir::Right).await;
     assert!(matches!(wall_err, Err(AppError::Rejected)));
 
-    engine.move_player(&player, Dir::Down).await?;
+    let raw = serde_json::json!({"type":"movePlayer", "dir":"Down"});
+    let s1 = engine.dispatch_raw(&raw, player.sender()).await?;
+    assert_eq!(s1.state.turn, 1);
     let s2 = engine.move_player(&player, Dir::Down).await?;
     assert_eq!(s2.player_pos, Pos { x: 1, y: 3 });
 
@@ -47,6 +50,45 @@ async fn movement_blocks_walls_and_triggers_spike_trap_death() -> Result<(), Box
     assert!(current.turn >= 2);
     assert!(current.hp <= current.max_hp);
     assert_eq!(current.phase == Phase::Lost, current.hp == 0);
+    let admin = mint_admin();
+    engine.reset_game(&admin).await?;
+    for direction in [
+        Dir::Down,
+        Dir::Down,
+        Dir::Up,
+        Dir::Up,
+        Dir::Up,
+        Dir::Right,
+        Dir::Right,
+        Dir::Right,
+        Dir::Down,
+        Dir::Right,
+        Dir::Down,
+        Dir::Up,
+        Dir::Right,
+    ] {
+        engine.move_player(&player, direction).await?;
+    }
+    let before = engine.state().await?;
+    assert_eq!(before.hp, 2);
+    assert_eq!(before.phase, Phase::Playing);
+    let current = engine.move_player(&player, Dir::Left).await?;
+    assert_eq!(current.player_pos, Pos { x: 5, y: 1 });
+    assert_eq!(current.phase, Phase::Lost);
+    assert_eq!(current.hp, 0);
+    assert_eq!(current.turn, before.turn + 1);
+    assert!(
+        engine
+            .log_entries()
+            .await
+            .iter()
+            .any(|entry| entry == "Triggered spike trap and fell")
+    );
+    assert!(matches!(
+        engine.move_player(&player, Dir::Down).await,
+        Err(AppError::Rejected)
+    ));
+    assert_eq!(engine.state().await?, current);
     Ok(())
 }
 

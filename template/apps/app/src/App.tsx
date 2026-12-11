@@ -1,4 +1,4 @@
-// spec/app/index.md, "Story: Say hello"
+// spec/app/index.md, "Story: Say hello"; spec/app/tally.md, "Story: Count greetings"; spec/app/words.md, "Story: Say something"
 import { Alert, Button, Input } from "@repo/ui";
 import { Cause, Exit, type ManagedRuntime } from "effect";
 import { useRef, useState } from "react";
@@ -51,15 +51,15 @@ export function App({ runtime, greeted }: AppProps) {
   };
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-6 p-6">
+    <main data-story='spec/app/index.md, "Story: Say hello"' data-quint="greet" className="mx-auto flex max-w-md flex-col gap-6 p-6">
       <h1 className="text-2xl font-semibold">{greeting(state)}</h1>
-      {state.count > 0 && <a className="text-sm text-muted-foreground underline" href={linkTo(state.name)}>Link that greets {state.name}</a>}
-      <output aria-label="Greetings" className="text-5xl font-semibold tabular-nums">{state.count}</output>
+      {state.count > 0 && <a data-story='spec/app/index.md, "Story: Say hello"' data-quint="canGreet" className="text-sm text-muted-foreground underline" href={linkTo(state.name)}>Link that greets {state.name}</a>}
+      <output data-story='spec/app/tally.md, "Story: Count greetings"' data-quint="greet" aria-label="Greetings" className="text-5xl font-semibold tabular-nums">{state.count}</output>
       <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <Input ref={nameRef} aria-label="Name" value={name} onChange={(event) => setName(event.target.value)} />
-        <Button type="submit" disabled={submitting || !can({ type: "greet", name }, "Typed")}>Greet</Button>
+        <Button data-story='spec/app/index.md, "Story: Say hello"' data-quint="greet" type="submit" disabled={submitting || !can({ type: "greet", name }, "Typed")}>Greet</Button>
       </form>
-      <p role="status" className="sr-only">
+      <p data-story='spec/app/words.md, "Story: Say something"' data-quint="hello" role="status" className="sr-only">
         {last && Exit.isSuccess(last) && <span key={announcementId}>{last.value.out.map((hello) => `Hello, ${hello.to}!`).join(" ")}</span>}
       </p>
       {last && Exit.isFailure(last) && Cause.hasDies(last.cause) && <Alert variant="destructive">Not saved</Alert>}

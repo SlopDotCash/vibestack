@@ -35,6 +35,7 @@ export interface Turn {
 }
 
 /** Finish the saved effects, oldest first, keeping each delivery number until the world confirms it. */
+// spec/assistant.md, "Story: Deliver promised effects after a restart"
 export effect function deliver(): void!(NoAnswer | Rejected)!(Machine | World) {
   const machine = try Machine
   const world = try World

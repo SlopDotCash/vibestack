@@ -16,6 +16,24 @@ import { sha } from "../../packages/vibestack/src/util.ts";
 const EXAMPLES = "examples";
 const TASK_PREFIX = "//#selftest:examples:";
 
+type ReferenceStory = { id: string; links: string; bindings: { file: string; line: number; quint?: string }[] };
+
+export function verifyReferenceLinks(name: string, trace: string) {
+  const { stories } = JSON.parse(trace) as { stories: ReferenceStory[] };
+  const pure = name === "dashboard" ? ['spec/kernel.md, "Story: A list page never comes up empty"', 'spec/kernel.md, "Story: Only recent requests are accepted"']
+    : name === "template" ? ['spec/app/echo.md, "Story: Hear back"'] : [];
+  assert.deepEqual(stories.filter((story) => story.links !== "linked").map((story) => story.id).sort(), pure);
+  assert.ok(stories.some((story) => story.bindings.some((binding) => binding.file.startsWith("prototype/"))), name + " needs a linked prototype");
+  for (const { id, bindings } of stories) {
+    const prototype = new Set(bindings.filter((binding) => binding.file.startsWith("prototype/")).map((binding) => binding.quint));
+    for (const { file, line, quint } of bindings) {
+      assert.ok(quint, name + "/" + file + ":" + line + " add the modeled action for " + id);
+      assert.ok(prototype.has(quint), name + "/" + file + ":" + line + " show " + quint + " in the prototype for " + id);
+    }
+  }
+  return stories.map((story) => story.id).filter((id) => !pure.includes(id)).sort();
+}
+
 export function exampleNames(root: string): string[] {
   return fs.readdirSync(path.join(root, EXAMPLES), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -188,14 +206,18 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
           }),
         );
       }
-      if (!isNodeExample || fs.existsSync(path.join(example, "vibestack.json"))) {
-        postChecks.push(
-          runVibestack(["qa", "run", "--json"]).then((qa) => {
-            assert.equal(qa.status, 0, `${qa.stdout}${qa.stderr}`);
-            assert.equal((JSON.parse(qa.stdout) as { ok?: boolean }).ok, true, `${name} qa run: ${qa.stdout}`);
-          }),
-        );
-      }
+      postChecks.push((async () => {
+        const trace = await runVibestack(["qa", "trace", "--json"]);
+        assert.equal(trace.status, 0, trace.stdout + trace.stderr);
+        const implemented = verifyReferenceLinks(name, trace.stdout);
+        const qa = await runVibestack(["qa", "run", "--json"]);
+        assert.equal(qa.status, 0, qa.stdout + qa.stderr);
+        const checked = JSON.parse(qa.stdout) as { ok: boolean; plan: { stories: { id: string; status: string }[] }; recorded: { storyId: string; status: string }[] };
+        assert.ok(checked.ok, name + " qa run: " + qa.stdout);
+        const passed = new Set(checked.recorded.filter((r) => r.status === "pass").map((r) => r.storyId));
+        for (const entry of checked.plan.stories) if (entry.status === "cached") passed.add(entry.id);
+        assert.deepEqual([...passed].sort(), implemented);
+      })());
       if (isNodeExample && name === "everything-dev") {
         const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
         postChecks.push(
