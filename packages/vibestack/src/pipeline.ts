@@ -1467,24 +1467,23 @@ interface ResolvedCheckFilter {
 function resolveCheckFilter(
   only: readonly string[] | undefined,
   config: ResolvedVibestackConfig,
-  dirs: readonly string[],
+  owners: ReadonlyMap<string, ResolvedOwnerConfig>,
 ): ResolvedCheckFilter | { readonly error: Result } {
   if (!only?.length) return {};
   const selectedStages = new Set<CheckStage>();
   const selectedDirs = new Set<string>();
-  const dirSet = new Set(dirs);
   const byArea = new Map<string, string>();
   const validOwnerLabels = new Set<string>();
   for (const [area, cfg] of Object.entries(config.spec.ownerConfigs)) {
     const prefix = cfg.dir ? `${cfg.dir}/` : "";
-    if (dirSet.has(prefix)) {
+    if (owners.has(prefix)) {
       byArea.set(area, prefix);
       validOwnerLabels.add(area);
       if (cfg.dir) validOwnerLabels.add(cfg.dir);
     }
   }
   const byBasename = new Map<string, string[]>();
-  for (const dir of dirs) {
+  for (const dir of owners.keys()) {
     if (!dir) {
       validOwnerLabels.add("root");
       continue;
@@ -1497,12 +1496,12 @@ function resolveCheckFilter(
     byBasename.set(base, list);
   }
   const matchOwner = (token: string): string | undefined => {
-    if (token === "root" || token === ".") return dirSet.has("") ? "" : undefined;
+    if (token === "root" || token === ".") return owners.has("") ? "" : undefined;
     const areaHit = byArea.get(token);
     if (areaHit !== undefined) return areaHit;
     const cleaned = token.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
     const withSlash = cleaned ? `${cleaned}/` : "";
-    if (dirSet.has(withSlash)) return withSlash;
+    if (owners.has(withSlash)) return withSlash;
     const baseHits = byBasename.get(cleaned);
     if (baseHits?.length === 1) return baseHits[0];
     return undefined;
@@ -1533,6 +1532,10 @@ function resolveCheckFilter(
       if (ownerHit === undefined) return unknownError(tok);
       selectedDirs.add(ownerHit);
     }
+  }
+  const active = selectedDirs.size ? selectedDirs : owners.keys();
+  if (selectedStages.has("verify") && [...active].every((dir) => owners.get(dir)!.stages.verify === "none")) {
+    return { error: { ok: false, stage: "proof", summary: "no verifier selected for --only verify", detail: "Set stages.verify for an active owner.", where: "vibestack.json" } };
   }
   return {
     ...(selectedStages.size ? { selectedStages } : {}),
@@ -1759,7 +1762,8 @@ async function checkLocked(
     report({ ok: false, stage: "model", summary: (e as Error).message, detail: "" });
     return;
   }
-  const resolvedFilter = resolveCheckFilter(options?.only, config, dirs);
+  const ownerConfigs = ownerConfigsFor(root, dirs);
+  const resolvedFilter = resolveCheckFilter(options?.only, config, ownerConfigs);
   if ("error" in resolvedFilter) {
     generated?.();
     report(resolvedFilter.error);
@@ -1768,18 +1772,11 @@ async function checkLocked(
   const { selectedStages, selectedDirs } = resolvedFilter;
   const isFiltered = Boolean(selectedStages || selectedDirs);
   const activeDirs = selectedDirs ? dirs.filter((d) => selectedDirs.has(d)) : dirs;
-  const activeDirSet = new Set(activeDirs);
-  const ownerConfigs = ownerConfigsFor(root, dirs);
-  if (selectedStages?.has("verify") && activeDirs.every((dir) => ownerConfigs.get(dir)!.stages.verify === "none")) {
-    generated?.();
-    report({ ok: false, stage: "proof", summary: "no verifier selected for --only verify", detail: "Set stages.verify for an active owner.", where: "vibestack.json" });
-    return;
-  }
   const replayOwners = nativeReplayOwners(root, specs, new Map(activeDirs.map((dir) => [dir, ownerConfigs.get(dir)!])));
   const isActiveSpec = (spec: Spec): boolean => {
     if (!selectedDirs) return true;
     const owned = ownerFrom(root, spec.file, config.spec);
-    return activeDirSet.has(owned ? `${owned}/` : "");
+    return selectedDirs.has(owned ? `${owned}/` : "");
   };
   const { needReplay, needTraces, needSim, needTypes, needProof, needVerify, needTests, needExplore, needReview } = stageNeedsFor(selectedStages);
 
@@ -1858,7 +1855,7 @@ async function checkLocked(
     const spec = specsByName.get(m.name);
     return !spec || isActiveSpec(spec);
   }) : models;
-  const activeSrcFiles = selectedDirs ? srcFiles.filter((u) => activeDirSet.has(codeDirOf(u.file, dirs))) : srcFiles;
+  const activeSrcFiles = selectedDirs ? srcFiles.filter((u) => selectedDirs.has(codeDirOf(u.file, dirs))) : srcFiles;
   // None is left writing into gen/ when the check goes on or returns.
   const exploreWork = new AbortController();
   const running: Promise<unknown>[] = simulations.map((s) => s.simulated);
