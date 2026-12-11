@@ -22,11 +22,13 @@ example check leaves native Kani verification disabled.
 
 With Kani installed, run `pnpm selftest:targets:rust` from the repository
 root. CI regenerates the core from this spec and runs `test/counters.rs`
-against it. The proof compares the speed bonus and three action guards
-with 128-bit arithmetic for symbolic nonnegative safe turn, score, gold
-and key counts. It fixes the player role, positions, health and potion
-count and uses empty guardian and item lists. It excludes combat, pickup,
-the full transition results and the server.
+against it. Three proofs compare the speed bonus and all five counter
+guards with 128-bit arithmetic for symbolic nonnegative safe turn, score,
+gold and key counts. They also check the resulting score, turn and phase
+on a successful unlock. They fix the player role, positions, health and
+potion count. Combat uses one guardian with three or four hit points.
+Pickup uses one key, one gold item and one potion together. Arbitrary
+layouts, full transitions and the server remain outside these proofs.
 
 ### Running the example
 

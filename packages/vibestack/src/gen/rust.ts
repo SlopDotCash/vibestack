@@ -642,6 +642,7 @@ interface ExprState {
 interface ExprHelpers {
   readonly env: RustModuleEnv;
   readonly emitExpr: (e: Json, state: ExprState, slot?: Json) => string;
+  readonly borrowList: (e: Json, state: ExprState) => string | undefined;
   readonly emitArg: (e: Json, state: ExprState, paramTypeJson: Json) => string;
   readonly declaredRec: (e: Json, slot?: Json) => Json | undefined;
   readonly fieldTypeOf: (rec: Json | undefined, name: string) => Json | undefined;
@@ -670,26 +671,31 @@ function emitListMapSetOp(h: ExprHelpers, e: Json, state: ExprState, slot?: Json
     const tmp = `__v${state.tmpId++}`;
     return `{ let mut ${tmp} = ${emitExpr(a[0], state, listT)}; ${tmp}.extend(${emitExpr(a[1], state, listT)}); ${tmp} }`;
   }
-  if (op === "length") return `((${emitExpr(a[0], state)}).len() as i64)`;
+  if (op === "length" || op === "select") {
+    const list = op === "length" ? a[0] : e;
+    if (list.kind !== "app" || list.opcode !== "select") return `((${h.borrowList(list, state) ?? emitExpr(list, state)}).len() as i64)`;
+    const [source, predicate] = list.args;
+    const elemT = types.resolve(ir.typeOf(source.id)).elem;
+    const borrowed = h.borrowList(source, state);
+    const xs = borrowed ?? emitExpr(source, state);
+    const pIdent = `__it${state.tmpId++}`;
+    const nextLocals = new Map(state.locals);
+    nextLocals.set(predicate.params[0].name, { ident: pIdent, type: elemT, isRef: true });
+    const body = emitExpr(predicate.expr, { ...state, locals: nextLocals });
+    const selected = `(${xs}).${borrowed ? "iter" : "into_iter"}().filter(|${borrowed ? "&" : ""}${pIdent}| ${body})`;
+    return op === "length" ? `(${selected}.count() as i64)`
+      : `${selected}${borrowed ? ".cloned()" : ""}.collect::<alloc::vec::Vec<${env.rustType(elemT)}>>()`;
+  }
   if (op === "nth") return `crate::_machine::core_ok(crate::_machine::list_nth(&(${emitExpr(a[0], state)}), ${emitExpr(a[1], state, { kind: "int" })}))`;
   if (op === "head") return `crate::_machine::core_ok(crate::_machine::list_nth(&(${emitExpr(a[0], state)}), 0_i64))`;
   if (op === "tail") return `crate::_machine::list_tail(&(${emitExpr(a[0], state)}))`;
-  if (op === "select") {
-    const elemT = types.resolve(ir.typeOf(a[0].id)).elem;
-    const xs = emitExpr(a[0], state);
-    const pName: string = a[1].params[0].name;
-    const pIdent = `__it${state.tmpId++}`;
-    const nextLocals = new Map(state.locals);
-    nextLocals.set(pName, { ident: pIdent, type: elemT, isRef: true });
-    const body = emitExpr(a[1].expr, { ...state, locals: nextLocals });
-    return `(${xs}).into_iter().filter(|${pIdent}| ${body}).collect::<alloc::vec::Vec<${env.rustType(elemT)}>>()`;
-  }
   if (op === "foldl") {
     const elemT = types.resolve(ir.typeOf(a[0].id)).elem;
-    const xs = emitExpr(a[0], state);
     const [accP, itemP] = a[2].kind === "lambda" ? a[2].params : [];
     const helperMatch = accP?.name.match(new RegExp(`^std_(${Object.keys(LIST_HELPERS).join("|")})_`));
     const which = helperMatch?.[1] ?? "";
+    const borrowed = ["every", "some", "includes"].includes(which) ? h.borrowList(a[0], state) : undefined;
+    const xs = borrowed ?? emitExpr(a[0], state);
     const inner = a[2].expr?.args?.[1];
     if (which === "every" || which === "some") {
       const pIdent = `__it${state.tmpId++}`;
@@ -1078,7 +1084,9 @@ function makeExprPrinter(env: RustModuleEnv) {
     return borrowed ?? `&(${emitExpr(e, state, paramTypeJson)})`;
   };
 
-  const helpers: ExprHelpers = { env, emitExpr, emitArg, declaredRec, fieldTypeOf, ownerVariantPath, refTarget };
+  const borrowList = (e: Json, state: ExprState) =>
+    exprSecretType(e, state, undefined) ? undefined : emitBorrowExpr(e, state);
+  const helpers: ExprHelpers = { env, emitExpr, emitArg, borrowList, declaredRec, fieldTypeOf, ownerVariantPath, refTarget };
 
   const emitNumericBin = (op: string, lhs: Json, rhs: Json, state: ExprState, slot?: Json): string => {
     const slotNk = slot ? types.numericKind(slot) : undefined;

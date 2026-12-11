@@ -232,10 +232,12 @@ For a Rust allocation check, build the game core in release mode on
 arm64 with Rust 1.100. In a separate binary, wrap the system allocator
 to count allocation calls and requested bytes. Construct the initial
 state once, reset both counters and call `inv(black_box(&state))` 1,000
-times, checking all 1,000 results. Across seven alternating pairs of
-builds, the old field projection requested 45,000 allocations and
-4,096,000 bytes per batch. Direct field reads requested 5,000 and
-320,000 bytes. Both used the same game spec from `a87bbfe`. These counts
+times, checking all 1,000 results. Across seven rounds of three release
+builds with three batches per build per round, the old field projection
+requested 45,000 allocations and 4,096,000 bytes per batch. Direct field
+reads requested 5,000 and 320,000 bytes. Borrowing list inputs and
+counting matches directly brought both figures to zero. All three
+used the same game spec from `a87bbfe`. These counts
 exclude state construction, the shell, rendering and subsequent rule edits.
 
 Measure queue time separately from tool CPU time on shared machines.
@@ -260,6 +262,18 @@ on the previous five successful main pushes (median 143 s). That shortens
 the observed wait for this pair, with extra runner time. Other jobs,
 including the native examples, can still dominate elapsed time. Compare
 like-for-like cache populations before treating this as a CI speedup.
+
+The read-only remote cache used to disable PR-local storage. In the
+[first run with local storage restored](https://github.com/SlopDotCash/vibestack/actions/runs/48877988900)
+Turbo reported zero hits in 94 task executions. The
+[next push](https://github.com/SlopDotCash/vibestack/actions/runs/48878545832)
+changed the scaffolds and their tests. It restored all 24 PR archives,
+reused 80 of 94 tasks and skipped 18 unchanged uploads. Both runs passed
+25 jobs. Summed job durations went from 1,938 to 1,003 seconds. First
+job start to last job finish went from 167 to 151 seconds. These figures
+include setup and come from two different commits. Count each Turbo
+summary once, including preparatory builds. Check that a changed input
+still reruns its consumers before interpreting higher reuse as an improvement.
 
 Highest priority is eliminating unsupported coverage claims. Require a
 negative case for every new proof backend and compare the same failing

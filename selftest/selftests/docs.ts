@@ -305,7 +305,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       docs: missed(docs, () => true),
       examples: exampleDirs.flatMap((name) => missed(examplesByName[name], (file) => ![toolSource, docsSource, toolMetadata].includes(file) && (file.startsWith(`examples/${name}/`) || (file.startsWith("packages/vibestack/") && !exampleVibestackExcluded(name, file))))),
       otherExamplesInExample: exampleDirs.flatMap((name) => [...examplesByName[name]].filter((file) => file.startsWith("examples/") && !file.startsWith(`examples/${name}/`))),
-      shards: fixtureShards.flatMap(({ id, hashed }) => missed(hashed, (file) => shardInput(file) || (id === "e" && file.startsWith("template/")))),
+      shards: fixtureShards.flatMap(({ id, hashed }) => missed(hashed, (file) => shardInput(file) || (id === "e" && /^template\/(?!\.github\/)/.test(file)))),
       cli: missed(cli, (file) => shardInput(file) || /^(template\/|\.agents\/|eslint\.config\.js$|(?:apps|packages)\/[^/]+\/package\.json$)/.test(file)),
       packed: missed(packed, (file) => file === ".gitignore" || toolInput(file) || PACKED.includes(file) || /^(template\/|packages\/create-vibestack\/)/.test(file)),
       unstagedAppFiles: [...packed].filter((file) => file.startsWith("apps/") && !PACKED.includes(file)),
@@ -574,7 +574,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const order = path.join(EXAMPLES, "order");
     const [
       [patchChanged, prose, selftest, fixture],
-      [frameworkTest, docsOnly, exampleChecks, readme, prototype],
+      [frameworkTest, docsOnly, exampleChecks, readme, prototype, workflow],
       [independentOwnerChanged, leftovers, exTool, exDocs],
       [exOrderVibe, exOrderLock, exRunTs, exExamplesSrc],
     ] = await Promise.all([
@@ -590,6 +590,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         await r1.changedBy(r1.append(examplesSource, "\n")),
         await r1.changedBy(r1.append("README.md")),
         await r1.changedBy(r1.append("template/prototype/index.html", "\n")),
+        await r1.changedBy(r1.append("template/.github/workflows/check.yml", "\n")),
       ] as const)(),
       (async () => [
         await r2.changedBy(() => {
@@ -616,6 +617,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(selftests(docsOnly), ["//#selftest:docs"]);
     assert.deepEqual(selftests(exampleChecks), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "//#selftest:tools:a", "//#selftest:tools:e"]);
     assert.deepEqual(selftests(prototype), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:e", "//#selftest:tools:rest"]);
+    assert.deepEqual(selftests(workflow), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:rest"]);
     const exampleChanges = [exTool, exDocs, exOrderVibe, exOrderLock, exRunTs, exExamplesSrc];
     const names = exampleNames(root);
     assert.deepEqual(exampleChanges, [[], [], ["order"], ["order"], names, names]);

@@ -108,6 +108,12 @@ pure def truncDiv(a: int, b: int): int = if (b == 0) 0 else a / b
 pure def truncMod(a: int, b: int): int = if (b == 0) 0 else a % b
 
 pure def isAdmin(r: Role): bool = r == Admin
+
+pure def positiveCount(s: State): int = s.history.select(x => x > 0).length()
+
+pure def keptHistory(s: State): List[int] = s.history.select(x => x > 0)
+
+pure def extendedCount(s: State): int = s.history.append(2).select(x => x > 0).length()
 \`\`\`
 
 ## Transitions
@@ -242,6 +248,9 @@ describe("Mode-1 Rust native emitter & TargetBackend", () => {
     expect(order).not.toContain("(s).limit.clone()");
     expect(order).toContain("(s).history.clone()");
     expect(order).not.toContain("(s.clone()).");
+    const count = order.split("pub fn positive_count(")[1].split("\n}")[0];
+    expect(count).toContain(".count() as i64");
+    expect(count).not.toMatch(/\.clone\(|\.collect/);
   });
 
   it.concurrent("emits a #![no_std] #![forbid(unsafe_code)] crate passing cargo check, clippy, replay + wire roundtrip, and security/numeric tests", async () => {
@@ -333,7 +342,7 @@ use acme_orders_gen::_machine::{
 };
 use acme_orders_gen::order::{
     accept, encode_event_str, encode_state_str, initial, parse_event_str, parse_state_str,
-    trunc_div, trunc_mod, Event, Geo, Role, State, ValidGeo,
+    extended_count, kept_history, positive_count, trunc_div, trunc_mod, Event, Geo, Role, State, ValidGeo,
 };
 use acme_orders_gen::order_conformance::{
     replay_jsonl_trace, Driver, TypedDriverAdapter, TypedStepResult,
@@ -411,6 +420,12 @@ fn semantics_and_capabilities() -> Result<(), String> {
     assert!(ValidGeo::try_from(Geo { lat: 95, lng: 0 }).is_err());
 
     let s0 = initial();
+    assert_eq!(positive_count(&s0), 0);
+    let sample = State { history: vec![-1, 3, 0, 3, 1], ..initial() };
+    assert_eq!(positive_count(&sample), 3);
+    assert_eq!(kept_history(&sample), vec![3, 3, 1]);
+    assert_eq!(extended_count(&sample), 4);
+    assert_eq!(sample.history, vec![-1, 3, 0, 3, 1]);
     let ev = Event::Pay {
         amount: 50,
         note: String::from("ok"),
@@ -731,8 +746,10 @@ path = "counters.rs"
 examples_rust_game_gen = { package = "${pkg}", path = "gen", default-features = false }
 `);
     const report = await runCargoCmd(["kani", "--output-format", "terse"], root);
-    expect(report).toContain("Checking harness audit::vault_counters");
-    expect(report).toContain("Complete - 1 successfully verified harnesses, 0 failures, 1 total.");
+    for (const name of ["vault_counters", "combat_counters", "pickup_counters"]) {
+      expect(report).toContain(`Checking harness audit::${name}`);
+    }
+    expect(report).toContain("Complete - 3 successfully verified harnesses, 0 failures, 3 total.");
   }, 300_000);
 
   it.skipIf(!kani && !process.env.CI)("verifies actual generated Rust with Kani, rejects an out-of-sample counterexample and refuses zero proofs", async () => {
