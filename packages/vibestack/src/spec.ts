@@ -13,7 +13,17 @@ if (!process.env.NODE_COMPILE_CACHE) {
 const [command, ...rest] = process.argv.slice(2);
 const needsNode26 = () => {
   if (Number(process.versions.node.split(".")[0]) >= 26) return false;
-  console.error(`spec needs Node 26 or later; this is Node ${process.versions.node}`);
+  const error = `spec needs Node 26 or later; this is Node ${process.versions.node}`;
+  const next = "switch to Node 26 or later and rerun the same command";
+  if (rest.includes("--json") && command === "check") {
+    const failure = { ok: false, stage: "check", summary: error, detail: "" };
+    console.log(JSON.stringify(failure));
+    console.log(JSON.stringify({ ok: false, results: [failure], next, wrote: {} }));
+  } else if (rest.includes("--json") && command === "doctor") {
+    console.log(JSON.stringify({ ok: false, checks: [{ name: "node", status: "fail", detail: error }], next }));
+  } else if (rest.includes("--json") && command === "qa") {
+    console.log(JSON.stringify({ ok: false, error, next }));
+  } else console.error(`${error}\n\nnext: ${next}`);
   process.exitCode = 1;
   return true;
 };
@@ -522,7 +532,7 @@ if (!command) {
     const hit = parsed && parsed.flags.length <= 1 && (await import("./gen-fast.ts")).tryFastGen(parsed.root);
     if (!hit) await (await import("./pipeline.ts")).main();
   }
-} else if (command === "check" && !rest.includes("--nightly") && !rest.includes("--skip-tests")) {
+} else if (command === "check") {
   if (!needsNode26()) {
     const started = performance.now();
     const parsed = fastDir(rest, ["--json", "--timings", "--frozen"]);

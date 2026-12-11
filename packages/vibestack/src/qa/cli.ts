@@ -91,6 +91,14 @@ const VALUE_FLAG_KEYS: Record<string, "base" | "story" | "status" | "evidence" |
   "--branch": "branch",
 };
 
+const SWITCH_KEYS: Record<string, "json" | "summary" | "changed" | "all" | "noCache"> = {
+  "--json": "json",
+  "--summary": "summary",
+  "--changed": "changed",
+  "--all": "all",
+  "--no-cache": "noCache",
+};
+
 function parseFlags(args: readonly string[]): ParsedFlags {
   const out: ParsedFlags = { json: false, summary: false, all: false, noCache: false, positionals: [] };
 
@@ -100,11 +108,10 @@ function parseFlags(args: readonly string[]): ParsedFlags {
       out.positionals.push(...args.slice(i + 1));
       break;
     }
-    if (arg === "--json") { out.json = true; continue; }
-    if (arg === "--summary") { out.summary = true; continue; }
-    if (arg === "--changed") { out.changed = true; continue; }
-    if (arg === "--all") { out.all = true; continue; }
-    if (arg === "--no-cache") { out.noCache = true; continue; }
+    if (Object.hasOwn(SWITCH_KEYS, arg)) {
+      out[SWITCH_KEYS[arg]] = true;
+      continue;
+    }
 
     const eqIdx = arg.startsWith("--") ? arg.indexOf("=") : -1;
     if (eqIdx > 2) {
@@ -115,11 +122,13 @@ function parseFlags(args: readonly string[]): ParsedFlags {
       continue;
     }
 
-    const valueKey = VALUE_FLAG_KEYS[arg];
-    if (valueKey) {
+    if (Object.hasOwn(VALUE_FLAG_KEYS, arg)) {
       const value = args[i + 1];
-      if (value === undefined) throw new Error(`${arg} requires a value`);
-      out[valueKey] = value;
+      const flag = value?.split("=", 1)[0];
+      if (value === undefined || flag === "--" || Object.hasOwn(SWITCH_KEYS, flag) || Object.hasOwn(VALUE_FLAG_KEYS, flag)) {
+        throw new Error(`${arg} requires a value`);
+      }
+      out[VALUE_FLAG_KEYS[arg]] = value;
       i += 1;
       continue;
     }

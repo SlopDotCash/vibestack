@@ -845,6 +845,12 @@ describe("qa CLI commands", () => {
       expect(invalid.code, invalid.stdout).toBe(1);
       expect(JSON.parse(invalid.stdout).next).toMatch(/vibestack qa (trace|--help)/);
     }
+    for (const selection of [["run", "--branch"], ["trace", "--story"], ["plan", "--base", "--changed"], ["record", "--note", "--story=Create item"]]) {
+      const invalid = await invoke([...selection, "--json"], root);
+      expect(invalid.code).toBe(1);
+      expect(JSON.parse(invalid.stdout)).toMatchObject({ ok: false, error: `${selection[1]} requires a value`, next: expect.stringContaining("qa --help") });
+    }
+    expect(fs.existsSync(path.join(root, QA_RECEIPTS_FILE))).toBe(false);
 
     // status --json
     const statusRes = await invoke(["status", "--json"], root);
@@ -1032,6 +1038,9 @@ describe("qa CLI commands", () => {
     expect(rec.code).toBe(0);
     const recJson = JSON.parse(rec.stdout);
     expect(recJson.receipt.note).toBe("--verified-by-qa");
+    const literal = await invoke(["record", "--story=Export report", "--status=pass", "--note=--json", "--json"], root);
+    expect(literal.code).toBe(0);
+    expect(JSON.parse(literal.stdout).receipt.note).toBe("--json");
   });
 
   it("never false-passes when Vitest skips a *.browser.test.* or unmatched file, and partitions browser tests", async () => {
