@@ -563,6 +563,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
 
   steps.push(
     `      - uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: |
             ~/.cache/vibestack
@@ -570,6 +571,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
           key: ${formalKey}
           restore-keys: vibestack-formal-\${{ runner.os }}-\${{ runner.arch }}-`,
     `      - id: spec-cache
+        continue-on-error: true
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -587,7 +589,7 @@ ${formatIndentedPaths(specCachePaths, "            ")}
       const installCmd = options.ignoreScripts === false
         ? "pnpm install --frozen-lockfile"
         : "pnpm install --frozen-lockfile --ignore-scripts";
-      steps.push(`      - run: ${installCmd}`);
+      steps.push(`      - run: ${installCmd} --prefer-offline`);
       if (options.python) steps.push(formatPythonSyncStep(options.python));
       steps.push(
         "      - run: pnpm exec vibestack doctor --install",
@@ -622,6 +624,7 @@ ${formatIndentedPaths(specCachePaths, "            ")}
     `      - if: >-
           success() && steps.spec-cache.outputs.cache-primary-key != '' && steps.spec-cache.outputs.cache-hit != 'true' &&
           (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: |

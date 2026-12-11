@@ -1205,6 +1205,7 @@ export async function runOwnerVerifyStages(
   manifestExtraFiles: Set<string>,
   mode: TestProfile = "normal",
   frozen = false,
+  srcFiles?: readonly SrcFile[],
 ): Promise<boolean> {
   const perDir = await withNightlyEnv(mode, () => allDone(dirs.map(async (dir) => {
     const ownerCfg = ownerConfigs.get(dir)!;
@@ -1252,7 +1253,7 @@ export async function runOwnerVerifyStages(
         owner: ownerForTargetLang(ownerCfg, targetLang),
         specs,
         models: modelsMap,
-        srcFiles,
+        ...(srcFiles ? { srcFiles } : {}),
         memory,
         mode,
         frozen,
@@ -1951,7 +1952,7 @@ async function checkLocked(
         proofs.results.forEach(report);
         ledger = proofs.ledger;
       }
-      if (needVerify && allOk && !await runOwnerVerifyStages(root, activeDirs, ownerConfigs, specs, modelsMap, memory, within, report, manifestExtraFiles, mode, frozen)) manifestSafe = false;
+      if (needVerify && allOk && !await runOwnerVerifyStages(root, activeDirs, ownerConfigs, specs, modelsMap, memory, within, report, manifestExtraFiles, mode, frozen, activeSrcFiles)) manifestSafe = false;
       if (needTests || needTraces || needExplore) {
         if (!allOk) {
           skip(joinStages(namedStages([[needTests, "tests"], [needTraces, "traces"], [needExplore, "explore"]])), restates);

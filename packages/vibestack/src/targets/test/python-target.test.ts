@@ -1200,6 +1200,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       } as Parameters<typeof pythonTarget.typecheck>[0]);
       expect(tcFrozenDrift?.ok).toBe(false);
       expect(tcFrozenDrift?.detail).toContain("[uv-lock]");
+      expect(tcFrozenDrift?.detail).toContain("vibestack check --only types --frozen");
 
       // 3. pip-audit reporting vulnerability fails typecheck
       fs.writeFileSync(
@@ -1268,6 +1269,16 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       expect(tcAuditOk?.summary).toContain("pip-audit");
       expect(tcAuditOk?.cacheable).toBe(false);
       expect(await verifyAudit()).toMatchObject({ ok: true, cacheable: false });
+      process.env.PATH = mockUvBinDir;
+      fs.unlinkSync(path.join(venvBin, "pyright"));
+      fs.unlinkSync(path.join(venvBin, "ruff"));
+      fs.writeFileSync(fakeUv, '#!/bin/sh\necho "error: Failed to spawn checker" >&2\nexit 2\n', { mode: 0o755 });
+      const absent = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+      expect(absent?.ok).toBe(false);
+      expect(absent?.detail).toContain("uv add --dev pyright");
+      expect(absent?.detail).toContain("uv add --dev ruff");
+      expect(absent?.detail).toContain("vibestack check --only types");
+      expect(absent?.detail).not.toContain("skip");
     } finally {
       process.env.PATH = origPath;
     }
@@ -1494,6 +1505,10 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       expect(omitted?.ok).toBe(false);
       expect(omitted?.detail).toContain("gen/stub.py");
     }
+    fs.writeFileSync(path.join(ownerDir, "pyrightconfig.json"), JSON.stringify({ ...strict, include: ["gen"] }));
+    const omittedSource = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(omittedSource?.ok).toBe(false);
+    expect(omittedSource?.detail).toContain("src/app.py");
 
     fs.rmSync(path.join(ownerDir, "pyrightconfig.json"), { force: true });
     fs.appendFileSync(path.join(ownerDir, "pyproject.toml"), "\n[tool.pyright]\ntypeCheckingMode = 'strict'\ninclude = ['src']\n");

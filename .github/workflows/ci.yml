@@ -499,20 +499,20 @@ jobs:
           path: .turbo/cache
           key: ${{ steps.setup.outputs.turbo-cache-key }}
       - if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: proof-${{ matrix.name }}
+          name: proof-${{ matrix.name }}-${{ github.run_attempt }}
           path: |
             gen/proof/
             packages/studio/gen/proof/
             template/gen/proof/
           if-no-files-found: ignore
-      - &failure-artifacts
-        if: failure()
+      - if: failure()
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: failures-${{ matrix.name || github.job }}-${{ github.run_attempt }}
+          name: failures-${{ matrix.name }}-${{ github.run_attempt }}
           path: |
             test/counterexamples/
             test/__traces__/
@@ -530,9 +530,6 @@ jobs:
             template/packages/*/.cache/vitest/attachments/
             examples/*/test/counterexamples/
             examples/*/test/__traces__/
-            examples/*/tests/counterexamples/
-            examples/*/tests/__traces__/
-            examples/*/gen/proof/
           retention-days: 5
           if-no-files-found: ignore
           include-hidden-files: true
@@ -899,7 +896,19 @@ jobs:
         with:
           path: ${{ steps.setup.outputs.spec-cache-path }}
           key: ${{ steps.setup.outputs.spec-cache-key }}
-      - *failure-artifacts
+      - &failure-artifacts
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: failures-${{ github.job }}-${{ github.run_attempt }}
+          path: |
+            examples/*/test/counterexamples/
+            examples/*/test/__traces__/
+            examples/*/tests/counterexamples/
+            examples/*/tests/__traces__/
+          retention-days: 5
+          if-no-files-found: ignore
 
   target-python:
     name: target-python

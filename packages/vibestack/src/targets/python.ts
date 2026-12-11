@@ -225,9 +225,9 @@ function pyrightTomlConfig(text: string, checker: "pyright" | "basedpyright"): R
   return config;
 }
 
-function omittedGeneratedInput(ownerDir: string, include: readonly unknown[] | undefined, exclude: readonly unknown[]): string | undefined {
+function omittedPythonInput(ownerDir: string, include: readonly unknown[] | undefined, exclude: readonly unknown[]): string | undefined {
   const files: string[] = [];
-  walkPythonFiles(path.join(ownerDir, "gen"), "gen", files);
+  for (const dir of ["gen", "src", "tests", "test"]) walkPythonFiles(path.join(ownerDir, dir), dir, files);
   const matches = (file: string, pattern: unknown): boolean => {
     if (typeof pattern !== "string") return false;
     const glob = path.posix.normalize(pattern.trim().replaceAll("\\", "/")).replace(/\/+$/, "");
@@ -255,8 +255,8 @@ function readPyrightConfig(ownerDir: string, checker: "pyright" | "basedpyright"
     if (exclude.some((entry) => typeof entry === "string" && /^(?:\.\/)?gen\/?$/.test(entry.trim().replaceAll("\\", "/")))) {
       return { error: `[${checker}]\n${file} must not ignore or exclude gen/. Restore generated modules to strict typechecking.` };
     }
-    const omitted = omittedGeneratedInput(ownerDir, include, exclude);
-    if (omitted) return { error: `[${checker}]\n${file} leaves ${omitted} unchecked. Include gen/ and remove matching ignore or exclude globs, then rerun check.` };
+    const omitted = omittedPythonInput(ownerDir, include, exclude);
+    if (omitted) return { error: `[${checker}]\n${file} leaves ${omitted} unchecked. Include ${omitted.split("/")[0]}/ and remove matching ignore or exclude globs, then rerun vibestack check --only types.` };
     return {};
   } catch (error) {
     return { error: `[${checker}]\nfailed to parse ${file}: ${error instanceof Error ? error.message : String(error)}` };
@@ -680,10 +680,21 @@ async function lookupPythonStageCache(
 const PIP_AUDIT_VULN_RE = /Found\s+\d+\s+known\s+vulnerabilit|GHSA-[a-z0-9-]+|CVE-\d{4}-\d+|PYSEC-\d{4}-\d+/i;
 const PIP_AUDIT_OFFLINE_RE = /ConnectionError|MaxRetryError|Failed to establish a new connection|Temporary failure in name resolution|NameResolutionError|offline|unreachable|timed out|could not resolve|ServiceError/i;
 
+function installPythonTool(pkg: string, stage: "types" | "tests" | "verify"): string {
+  return `Run uv sync in the Python owner. If ${pkg} is undeclared, run uv add --dev ${pkg}. Then run vibestack check --only ${stage} from the project root.`;
+}
+
+function missingPythonChecker(name: string, detail?: string): { failure: string } {
+  const pkg = name === "ruff-format" ? "ruff" : name;
+  return { failure: `[${name}]\n${detail ? detail + "\n" : ""}${pkg} is unavailable. ${installPythonTool(pkg, "types")}` };
+}
+
+const MISSING_PYTHON_TOOL = /Failed to spawn|No module named (?:pytest|crosshair)|(?:error|caused by):.*No such file or directory/i;
+
 async function auditPythonOwner(req: TypecheckRequest, required: boolean): Promise<StageOutcome | undefined> {
   const audit = resolvePipAuditBin(req.ownerDir, req.root);
   if (!audit) return required
-    ? { ok: false, summary: "pip-audit is required for Python advisory verification", cacheable: false }
+    ? { ok: false, summary: "pip-audit is required for Python advisory verification", detail: installPythonTool("pip-audit", "verify"), cacheable: false }
     : undefined;
   const python = resolvePythonExecutable(req.ownerDir, req.root);
   const site = venvSitePackagesDir(path.join(req.ownerDir, ".venv"))
@@ -729,7 +740,7 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
     req.root,
     "types",
     req.dirPrefix,
-    "py-types-v6",
+    "py-types-v7",
     req.ownerDir,
     "normal",
     req.memory,
@@ -769,29 +780,18 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
   const runTypeChecker = async (): Promise<{ ran?: string; failure?: string }> => {
     if (typesMode === "ty") {
       const tyTool = resolvePythonTool("ty", req.ownerDir, req.root);
-      if (!tyTool) {
-        return {
-          failure: '[ty]\nty is not installed (required when stages.types is "ty"). Install ty (`uv add --dev ty` or `uv tool install ty`), or set `stages.types` to `"pyright"` or `"skip"`.',
-        };
-      }
+      if (!tyTool) return missingPythonChecker("ty");
       const targets = tyDirs.length ? tyDirs : pyrightDirs;
       if (!targets.length) return {};
       const venvArgs = fs.existsSync(path.join(req.ownerDir, ".venv")) ? ["--python", ".venv"] : [];
       const r = await runToolStep(tyTool.exe, [...tyTool.prefix, "check", ...venvArgs, ...targets], req.ownerDir, env, req.memory.actionSignal);
-      const missingTool = tyTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(r.out);
-      if (missingTool) {
-        return { failure: `[ty]\n${r.out || 'ty is not installed in uv environment (required when stages.types is "ty"). Install ty (`uv add --dev ty`).'}` };
-      }
+      if (!r.ok && tyTool.viaUv && MISSING_PYTHON_TOOL.test(r.out)) return missingPythonChecker("ty", r.out);
       return { ran: "ty", ...(r.ok ? {} : { failure: `[ty]\n${r.out}` }) };
     }
 
     if (typesMode === "basedpyright") {
       const bpTool = resolvePythonTool("basedpyright", req.ownerDir, req.root);
-      if (!bpTool) {
-        return {
-          failure: '[basedpyright]\nbasedpyright is not installed (required when stages.types is "basedpyright"). Install basedpyright (`uv add --dev basedpyright`), or set `stages.types` to `"pyright"` or `"skip"`.',
-        };
-      }
+      if (!bpTool) return missingPythonChecker("basedpyright");
       const config = readPyrightConfig(req.ownerDir, "basedpyright");
       if (config?.error) return { ran: "basedpyright", failure: config.error };
       if (!config && !pyrightDirs.length) return {};
@@ -799,37 +799,22 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
         ? [...bpTool.prefix]
         : [...bpTool.prefix, "-p", writeStrictPyrightConfig(req.root, req.ownerDir, pyrightDirs)];
       const r = await runToolStep(bpTool.exe, args, req.ownerDir, env, req.memory.actionSignal);
-      const missingTool = bpTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(r.out);
-      if (missingTool) {
-        return { failure: `[basedpyright]\n${r.out || 'basedpyright is not installed in uv environment.'}` };
-      }
+      if (!r.ok && bpTool.viaUv && MISSING_PYTHON_TOOL.test(r.out)) return missingPythonChecker("basedpyright", r.out);
       return { ran: "basedpyright", ...(r.ok ? {} : { failure: `[basedpyright]\n${r.out}` }) };
     }
 
     if (typesMode === "mypy") {
       const mypyTool = resolvePythonTool("mypy", req.ownerDir, req.root);
-      if (!mypyTool) {
-        return {
-          failure: '[mypy]\nmypy is not installed (required when stages.types is "mypy"). Install mypy (`uv add --dev mypy`), or set `stages.types` to `"pyright"` or `"skip"`.',
-        };
-      }
+      if (!mypyTool) return missingPythonChecker("mypy");
       const targets = pyrightDirs;
       if (!targets.length) return {};
       const r = await runToolStep(mypyTool.exe, [...mypyTool.prefix, "--strict", ...targets], req.ownerDir, env, req.memory.actionSignal);
-      const missingTool = mypyTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(r.out);
-      if (missingTool) {
-        return { failure: `[mypy]\n${r.out || 'mypy is not installed in uv environment (required when stages.types is "mypy"). Install mypy (`uv add --dev mypy`).'}` };
-      }
+      if (!r.ok && mypyTool.viaUv && MISSING_PYTHON_TOOL.test(r.out)) return missingPythonChecker("mypy", r.out);
       return { ran: "mypy", ...(r.ok ? {} : { failure: `[mypy]\n${r.out}` }) };
     }
 
     const pyrightTool = resolvePythonTool("pyright", req.ownerDir, req.root);
-    if (typesMode === "pyright" && !pyrightTool) {
-      return {
-        failure: '[pyright]\npyright is not installed (required when stages.types is "pyright"). Install pyright (`uv add --dev pyright` or `npm i -g pyright`), or set `stages.types` to `"skip"`.',
-      };
-    }
-    if (!pyrightTool) return {};
+    if (!pyrightTool) return missingPythonChecker("pyright");
     const config = readPyrightConfig(req.ownerDir, "pyright");
     if (config?.error) return { ran: "pyright", failure: config.error };
     if (!config && !pyrightDirs.length) return {};
@@ -837,15 +822,7 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
       ? [...pyrightTool.prefix]
       : [...pyrightTool.prefix, "-p", writeStrictPyrightConfig(req.root, req.ownerDir, pyrightDirs)];
     const r = await runToolStep(pyrightTool.exe, pyrightArgs, req.ownerDir, env, req.memory.actionSignal);
-    const missingTool = pyrightTool.viaUv && /No such file or directory|Failed to spawn|not found/i.test(r.out);
-    if (missingTool) {
-      if (typesMode === "pyright") {
-        return {
-          failure: `[pyright]\n${r.out || 'pyright is not installed in uv environment (required when stages.types is "pyright"). Install pyright (`uv add --dev pyright`) or set `stages.types` to `"skip"`.'}`,
-        };
-      }
-      return {};
-    }
+    if (!r.ok && pyrightTool.viaUv && MISSING_PYTHON_TOOL.test(r.out)) return missingPythonChecker("pyright", r.out);
     return { ran: "pyright", ...(r.ok ? {} : { failure: `[pyright]\n${r.out}` }) };
   };
 
@@ -853,11 +830,7 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
 
   const runRuffLint = async (): Promise<{ ran?: string; failure?: string }> => {
     if (skipLint || !ruffDirs.length) return {};
-    if (!ruffTool) {
-      return {
-        failure: '[ruff]\nruff is not installed (required when stages.lint is not "skip"). Install ruff (`uv add --dev ruff` or `pip install ruff`), or set `stages.lint` to `"skip"`.',
-      };
-    }
+    if (!ruffTool) return missingPythonChecker("ruff");
     const ruffArgs = userCodeDirs.length
       ? [
           ...ruffTool.prefix,
@@ -880,29 +853,15 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
         ]
       : [...ruffTool.prefix, "check", "--select", "E4,E7,E9,F", ...ruffDirs];
     const r = await runToolStep(ruffTool.exe, ruffArgs, req.ownerDir, env, req.memory.actionSignal);
-    const missingTool = ruffTool.viaUv && /No such file or directory|Failed to spawn/i.test(r.out);
-    if (missingTool) {
-      return {
-        failure: `[ruff]\n${r.out || 'ruff is not installed in uv environment. Install ruff (`uv add --dev ruff`) or set `stages.lint` to `"skip"`.'}`,
-      };
-    }
+    if (!r.ok && ruffTool.viaUv && MISSING_PYTHON_TOOL.test(r.out)) return missingPythonChecker("ruff", r.out);
     return { ran: "ruff", ...(r.ok ? {} : { failure: `[ruff]\n${r.out}` }) };
   };
 
   const runRuffFormat = async (): Promise<{ ran?: string; failure?: string }> => {
     if (skipFormat || !userCodeDirs.length) return {};
-    if (!ruffTool) {
-      return {
-        failure: '[ruff-format]\nruff is not installed (required when stages.format is not "skip"). Install ruff (`uv add --dev ruff` or `pip install ruff`), or set `stages.format` to `"skip"`.',
-      };
-    }
+    if (!ruffTool) return missingPythonChecker("ruff-format");
     const r = await runToolStep(ruffTool.exe, [...ruffTool.prefix, "format", "--check", ...userCodeDirs], req.ownerDir, env, req.memory.actionSignal);
-    const missingTool = ruffTool.viaUv && /No such file or directory|Failed to spawn/i.test(r.out);
-    if (missingTool) {
-      return {
-        failure: `[ruff-format]\n${r.out || 'ruff is not installed in uv environment. Install ruff (`uv add --dev ruff`) or set `stages.format` to `"skip"`.'}`,
-      };
-    }
+    if (!r.ok && ruffTool.viaUv && MISSING_PYTHON_TOOL.test(r.out)) return missingPythonChecker("ruff-format", r.out);
     return { ran: "ruff-format", ...(r.ok ? {} : { failure: `[ruff-format]\n${r.out}` }) };
   };
 
@@ -920,11 +879,11 @@ async function checkPythonSources(req: TypecheckRequest): Promise<StageOutcome> 
     if (!uvBin) {
       return {
         ran: "uv-lock",
-        failure: "[uv-lock]\nuv is not installed; cannot verify uv.lock in --frozen mode",
+        failure: "[uv-lock]\nInstall uv and rerun vibestack check --only types --frozen to verify uv.lock.",
       };
     }
     const r = await runToolStep(uvBin, ["lock", "--check"], req.ownerDir, env, req.memory.actionSignal);
-    return { ran: "uv-lock", ...(r.ok ? {} : { failure: `[uv-lock]\n${r.out}` }) };
+    return { ran: "uv-lock", ...(r.ok ? {} : { failure: `[uv-lock]\n${r.out}\nRun uv lock in the Python owner, review the diff, then rerun vibestack check --only types --frozen.` }) };
   };
 
   const checks = await Promise.all([
@@ -965,7 +924,7 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
   }
   const cmd = resolvePytestCommand(req.ownerDir, req.root);
   if (!cmd) {
-    return { ok: false, summary: "pytest is not installed; cannot run Python test suite", cacheable: false };
+    return { ok: false, summary: "pytest is unavailable", detail: installPythonTool("pytest", "tests"), cacheable: false };
   }
   const totalFiles = testFiles.length + (hasGenProps ? 1 : 0);
   const workers = Math.min(totalFiles, req.maxWorkers && req.maxWorkers > 0 ? req.maxWorkers : os.availableParallelism());
@@ -1010,6 +969,9 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
     ...ignored.map((file) => `--ignore=${file}`), "--", ...testTargets,
   ];
   const r = await runToolStep(cmd.exe, args, req.ownerDir, env, req.memory.actionSignal);
+  if (!r.ok && (cmd.viaUv ? MISSING_PYTHON_TOOL.test(r.out) : /No module named pytest\s*$/.test(r.out))) {
+    return { ok: false, summary: "pytest is unavailable", detail: `${r.out}\n${installPythonTool("pytest", "tests")}`, cacheable: false };
+  }
   const summary = r.ok ? `Python tests passed (${totalFiles} test target${totalFiles === 1 ? "" : "s"})` : "Python tests failed";
   if (r.ok && kept) {
     store(req.memory, kept, { ok: true, summary, detail: r.out } satisfies PythonStageCache);
@@ -1026,7 +988,7 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
   }
   const crosshairTool = resolvePythonTool("crosshair", req.ownerDir, req.root);
   if (!crosshairTool) {
-    return { ok: false, summary: "CrossHair is missing. Run uv add --dev crosshair-tool in the Python owner and rerun vibestack check --only verify", cacheable: false };
+    return { ok: false, summary: "CrossHair is unavailable", detail: installPythonTool("crosshair-tool", "verify"), cacheable: false };
   }
   const src = path.resolve(req.ownerDir, "src") + path.sep;
   let sources: readonly SrcFile[];
@@ -1046,6 +1008,10 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
     }
     return undefined;
   };
+  const checkerDir = crosshairTool.viaUv ? path.join(req.ownerDir, ".venv") : path.dirname(path.dirname(crosshairTool.exe));
+  const checker = readVenvDistVersion(checkerDir, "crosshair-tool");
+  const solver = readVenvDistVersion(checkerDir, "z3-solver");
+  const identifiable = Boolean(checker && solver);
   const { kept, cached } = await lookupPythonStageCache(
     req.root,
     "action",
@@ -1054,8 +1020,13 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
     req.ownerDir,
     "normal",
     req.memory,
-    false,
-    { command: toolSignature(crosshairTool), contracts: digest(JSON.stringify(contracts.map(({ file, hash }) => [file, hash]))) },
+    !identifiable,
+    {
+      command: toolSignature(crosshairTool),
+      checker: checker ?? "",
+      solver: solver ?? "",
+      contracts: digest(JSON.stringify(contracts.map(({ file, hash, python }) => [file, hash, python.crosshair, python.clauses]))),
+    },
     { verify: "crosshair" },
   );
   const outcome = drift() ?? cached;
@@ -1082,6 +1053,9 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
     buildPythonEnv(req.ownerDir, { PYTHONPYCACHEPREFIX: bytecode.path }, req.root),
     req.memory.actionSignal,
   );
+  if (!r.ok && crosshairTool.viaUv && MISSING_PYTHON_TOOL.test(r.out)) {
+    return { ok: false, summary: "CrossHair is unavailable", detail: `${r.out}\n${installPythonTool("crosshair-tool", "verify")}`, cacheable: false };
+  }
   const changed = drift();
   if (changed) return changed;
   let confirmed = 0;
@@ -1112,7 +1086,7 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
     ok,
     summary,
     detail,
-    cacheable: ok,
+    cacheable: ok && identifiable,
   };
 }
 
