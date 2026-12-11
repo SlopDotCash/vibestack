@@ -88,8 +88,10 @@ being typed in `useState`.
 | `pnpm stories` | `generated/stories/`: stories of each component in `src/web/components/`, from its props and its `<Name>.meta.tsx`, and a test that mounts each |
 | `pnpm storybook` | Storybook over those stories, regenerated as components change |
 
-`pnpm test` writes the theme and the stories, builds the page, and runs the
-shell's journeys and the mount of every story.
+The Vitest configuration prepares the theme, stories and test page for both
+`pnpm test` and `pnpm exec vibestack qa run --all`. The HTTP journey can
+serve the built page on the first run after generation. The full test suite
+also mounts every component story.
 
 ## Proved, simulated, tested, trusted
 
