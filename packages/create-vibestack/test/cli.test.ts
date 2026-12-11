@@ -134,6 +134,13 @@ describe.concurrent("create-vibestack CLI", () => {
     const { stdout: workflow } = await execFileAsync("git", ["show", "HEAD:.github/workflows/check.yml"], { cwd: target, encoding: "utf8" });
     expect(workflow).toMatch(/^ +- run: pnpm check --frozen$/m);
     expect(workflow).toContain("pnpm exec spec tasks @my-cool-app/design-system#check");
+    for (const cache of ["static-cache", "spec-cache"]) {
+      expect(workflow).toContain(`key: \${{ steps.${cache}.outputs.cache-primary-key }}`);
+      expect(workflow).toContain(`steps.${cache}.outputs.cache-hit != 'true' &&\n          (github.event_name == 'pull_request' ||`);
+    }
+    expect(workflow).toMatch(/success\(\) && github\.event_name == 'push' &&\s+github\.ref == format\([^\n]+default_branch\)\s+run: pnpm exec vibestack ci cache push/);
+    expect(workflow).toContain("apps/*/.spec-cache");
+    expect(workflow).toContain(".cache/tsbuildinfo");
     const { stdout: names } = await execFileAsync("git", ["grep", "-l", "@repo/"], { cwd: target, encoding: "utf8" }).catch((error: unknown) => {
       if (error instanceof Error && "code" in error && error.code === 1) return { stdout: "" };
       throw error;
@@ -240,6 +247,9 @@ describe.concurrent("create-vibestack CLI", () => {
       const committedFromTemplate = (dir: string) => Promise.all(fromTemplate.map(async (file) => (await execFileAsync("git", ["show", `HEAD:${file}`], { cwd: dir, encoding: "utf8" })).stdout));
       const templateFiles = fromTemplate.map((file) => fs.readFileSync(path.join(repoRoot, "template", file), "utf8"));
       expect(await committedFromTemplate(installed)).toEqual(templateFiles);
+      expect(templateFiles[0]).toContain("pnpm run --if-present lint");
+      expect(templateFiles[0]).toContain("if: hashFiles('packages/design-system/package.json') != ''");
+      expect(templateFiles[0]).toMatch(/if \[\[ -f turbo\.json .*?\n +pnpm exec spec tasks typecheck test test:browser test:deploy\n +else\n +pnpm run typecheck\n +pnpm test\n/);
 
       await runNode([cliPath, "uninstalled-order", "--example", "order", "--no-install"], outside, { PATH });
       const uninstalled = path.join(outside, "uninstalled-order");
@@ -344,7 +354,7 @@ registerHooks({ load(url, context, next) {
         { mode: 0o755 },
       );
     }
-    const baseBins = ["/usr/bin", "/bin", path.dirname(process.execPath)].join(path.delimiter);
+    const baseBins = ["/usr/bin", "/bin"].join(path.delimiter);
     const stubPath = `${binDir}${path.delimiter}${baseBins}`;
 
     const rustOut = await runNode(

@@ -1,11 +1,64 @@
 use std::error::Error;
 
-use examples_rust_game_gen::game::{Event, Phase, Role, SecretLeaderboardToken};
-use examples_rust_game_gen::grid::{Dir, Pos};
-use vaultbound::auth::{authenticate_role_name, mint_admin, mint_player, mint_spectator};
+use examples_rust_game_gen::_machine::{CoreError, SAFE_INT_MAX};
+use examples_rust_game_gen::game::{
+    self, Event, FloorItem, GameState, Guardian, ItemKind, Phase, Role, SecretLeaderboardToken,
+};
+use examples_rust_game_gen::grid::{Dir, Pos, start_pos, vault_pos};
+use vaultbound::auth::{
+    PlayerSender, authenticate_role_name, mint_admin, mint_player, mint_spectator,
+};
 use vaultbound::engine::VaultboundEngine;
 use vaultbound::error::AppError;
 use vaultbound::leaderboard_emulate::spawn_loopback;
+
+fn play(player: &PlayerSender, state: &GameState, event: &Event) -> GameState {
+    assert!(game::inv(state));
+    assert!(game::enabled(state, event, Role::Player), "{event:?}");
+    let result = game::step(state, event, Role::Player);
+    let accepted = game::accept(state, event, player.sender());
+    assert!(matches!(accepted, Ok((out, receipt)) if out == result && receipt.event() == event));
+    let next = result.state;
+    assert_eq!(next.turn, state.turn + 1);
+    assert!(game::inv(&next));
+    assert!(game::step_inv(state, &next));
+    next
+}
+
+fn assert_refused(player: &PlayerSender, state: &GameState, event: &Event) {
+    assert!(game::inv(state));
+    assert!(!game::enabled(state, event, Role::Player), "{event:?}");
+    let result = game::step(state, event, Role::Player);
+    assert!(matches!(
+        game::accept(state, event, player.sender()),
+        Err(CoreError::Rejected)
+    ));
+    assert_eq!(&result.state, state);
+    assert!(result.out.is_empty());
+}
+
+fn last_turn(player: &PlayerSender, mut state: GameState, event: &Event) -> GameState {
+    state.turn = SAFE_INT_MAX;
+    assert_refused(player, &state, event);
+    state.turn -= 1;
+    play(player, &state, event)
+}
+
+// spec/game.md, "Story: Explore the dungeon and survive traps and guardians"
+#[test]
+fn movement_can_spend_the_last_turn_with_full_counters() {
+    let player = mint_player();
+    let state = GameState {
+        guardians: vec![],
+        score: SAFE_INT_MAX,
+        gold: SAFE_INT_MAX,
+        keys: SAFE_INT_MAX,
+        ..game::initial()
+    };
+    let moved = last_turn(&player, state, &Event::MovePlayer { dir: Dir::Down });
+    assert_eq!(moved.player_pos, Pos { x: 1, y: 2 });
+    assert_eq!([moved.score, moved.gold, moved.keys], [SAFE_INT_MAX; 3]);
+}
 
 // spec/grid.md, "Domain"
 // spec/game.md, "Story: Explore the dungeon and survive traps and guardians"
@@ -93,6 +146,88 @@ async fn movement_blocks_walls_and_triggers_spike_trap_death() -> Result<(), Box
 }
 
 // spec/game.md, "Story: Fight guardians, gather supplies and heal"
+#[test]
+fn combat_checks_only_the_rewards_for_a_lethal_hit() {
+    let player = mint_player();
+    let attack = Event::Attack { dir: Dir::Down };
+    let target = |hp| Guardian {
+        id: 1,
+        pos: Pos { x: 1, y: 2 },
+        hp,
+    };
+    let mut state = GameState {
+        guardians: vec![target(3)],
+        score: SAFE_INT_MAX - 100,
+        gold: SAFE_INT_MAX - 25,
+        ..game::initial()
+    };
+    let slain = last_turn(&player, state.clone(), &attack);
+    assert!(slain.guardians.is_empty());
+    assert_eq!([slain.score, slain.gold], [SAFE_INT_MAX; 2]);
+
+    state.score += 1;
+    assert_refused(&player, &state, &attack);
+    state.score -= 1;
+    state.gold += 1;
+    assert_refused(&player, &state, &attack);
+
+    state.guardians = vec![target(4)];
+    state.score = SAFE_INT_MAX;
+    state.gold = SAFE_INT_MAX;
+    let hit = play(&player, &state, &attack);
+    assert_eq!(hit.guardians, vec![target(1)]);
+    assert_eq!([hit.score, hit.gold], [SAFE_INT_MAX; 2]);
+}
+
+// spec/game.md, "Story: Fight guardians, gather supplies and heal"
+#[test]
+fn pickup_checks_the_combined_gains_of_every_item_on_the_tile() {
+    let player = mint_player();
+    let item = |id, kind| FloorItem {
+        id,
+        kind,
+        pos: start_pos(),
+    };
+    let mut state = GameState {
+        guardians: vec![],
+        items: vec![
+            item(1, ItemKind::Key),
+            item(2, ItemKind::Key),
+            item(3, ItemKind::Gold),
+            item(4, ItemKind::Gold),
+            item(5, ItemKind::Potion),
+        ],
+        keys: SAFE_INT_MAX - 2,
+        gold: SAFE_INT_MAX - 100,
+        score: SAFE_INT_MAX - 210,
+        ..game::initial()
+    };
+    let picked = last_turn(&player, state.clone(), &Event::Pickup);
+    assert!(picked.items.is_empty());
+    assert_eq!(picked.potions, 1);
+    assert_eq!([picked.keys, picked.gold, picked.score], [SAFE_INT_MAX; 3]);
+
+    state.keys += 1;
+    assert_refused(&player, &state, &Event::Pickup);
+    state.keys -= 1;
+    state.gold += 1;
+    assert_refused(&player, &state, &Event::Pickup);
+    state.gold -= 1;
+    state.score += 1;
+    assert_refused(&player, &state, &Event::Pickup);
+
+    state.items = vec![item(1, ItemKind::Potion)];
+    state.keys = SAFE_INT_MAX;
+    state.gold = SAFE_INT_MAX;
+    state.score = SAFE_INT_MAX - 10;
+    let potion = play(&player, &state, &Event::Pickup);
+    assert_eq!([potion.keys, potion.gold, potion.score], [SAFE_INT_MAX; 3]);
+    let healed = last_turn(&player, GameState { hp: 5, ..potion }, &Event::UsePotion);
+    assert_eq!((healed.hp, healed.potions), (9, 0));
+    assert_eq!([healed.keys, healed.gold, healed.score], [SAFE_INT_MAX; 3]);
+}
+
+// spec/game.md, "Story: Fight guardians, gather supplies and heal"
 #[tokio::test]
 async fn combat_slays_guardian_and_potions_heal_within_bounds() -> Result<(), Box<dyn Error>> {
     let engine = VaultboundEngine::default();
@@ -122,6 +257,37 @@ async fn combat_slays_guardian_and_potions_heal_within_bounds() -> Result<(), Bo
     assert!(healed.hp > hp_before_heal);
     assert!(healed.hp <= healed.max_hp);
     Ok(())
+}
+
+// spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"
+#[test]
+fn unlocking_checks_the_final_score_and_only_doubles_early_turns() {
+    let player = mint_player();
+    let mut state = GameState {
+        player_pos: vault_pos(),
+        keys: 1,
+        guardians: vec![],
+        score: SAFE_INT_MAX,
+        ..game::initial()
+    };
+    let won = last_turn(&player, state.clone(), &Event::UnlockVault);
+    assert_eq!(won.phase, Phase::Won);
+    assert_eq!(won.score, SAFE_INT_MAX);
+
+    state.gold = 3;
+    for (turn, bonus) in [(124, 2), (125, 0), (1_i64 << 52, 0)] {
+        state.turn = turn;
+        state.score = SAFE_INT_MAX - state.gold - bonus;
+        let won = play(&player, &state, &Event::UnlockVault);
+        assert_eq!(won.phase, Phase::Won);
+        assert_eq!(won.score, SAFE_INT_MAX);
+        state.score += 1;
+        assert_refused(&player, &state, &Event::UnlockVault);
+    }
+    state.turn = 124;
+    state.score = 0;
+    state.gold = SAFE_INT_MAX;
+    assert_refused(&player, &state, &Event::UnlockVault);
 }
 
 // spec/game.md, "Story: Unlock the vault to win and submit a leaderboard score"

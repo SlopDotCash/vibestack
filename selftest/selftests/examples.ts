@@ -43,7 +43,9 @@ export async function exampleCheckKeys(root: string, turbo: string, selected?: r
   const names = selected ? [...selected] : exampleNames(root);
   if (!names.length) return new Map();
   const taskIds = names.map((name) => `${TASK_PREFIX}${name}`);
-  const planned = await exec(turbo, ["run", ...taskIds, "--dry=json", "--cache=local:w"], root, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
+  const env: NodeJS.ProcessEnv = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  for (const key of ["CARGO_TARGET_DIR", "SCCACHE_DIR", "UV_CACHE_DIR"]) delete env[key];
+  const planned = await exec(turbo, ["run", ...taskIds, "--dry=json", "--cache=local:w"], root, env);
   assert.equal(planned.status, 0, planned.stderr);
   const Schema = await import("effect/Schema");
   const plan = Schema.decodeUnknownSync(Schema.Struct({

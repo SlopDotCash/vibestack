@@ -5148,16 +5148,20 @@ export const driver = {
       const checkDriver = async (source: string) => {
         fs.writeFileSync(file, source);
         const kept: boolean[] = [];
-        const [result] = await checkTraces(root, machines, {}, async (_, run, keep) => {
+        const keys: string[] = [];
+        const [result] = await checkTraces(root, machines, {}, async (key, run, keep) => {
+          keys.push(key);
           const value = await run();
           kept.push(keep(value));
           return value;
         }, new Map());
-        return { result, kept };
+        return { result, kept, keys };
       };
       const passed = await checkDriver(driver);
       assert.ok(passed.result[0] && passed.result[2].includes("1 walks of seed 1") && passed.result[2].includes("1/1 transitions accepted, 1/1 refused"), passed.result.join("\n"));
       assert.deepEqual(passed.kept, [true]);
+      machines.set("counter", { domain, model, found: structuredClone(found) });
+      assert.deepEqual((await checkDriver(driver)).keys, passed.keys);
       const stopped = await checkDriver(`${driver}\nprocess.on("exit", () => process.kill(process.pid, "SIGKILL"));`);
       assert.equal(stopped.result[0], false, stopped.result.join("\n"));
       assert.match(stopped.result[3] ?? "", /did not finish: node was killed by SIGKILL[\s\S]*"summary":"1 model path, 1 walks of seed 1 \(1\/1 transitions accepted, 1\/1 refused\)"/);

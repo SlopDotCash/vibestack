@@ -749,6 +749,8 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
 
   if (nonJsLang === "python") {
     const pkgSlug = path.basename(path.resolve(root)).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+    const moduleName = pkgSlug.replace(/[-_]+/g, "_");
+    const moduleDir = fs.existsSync(path.join(root, moduleName)) ? moduleName : `src/${moduleName}`;
     addIfMissing("pyproject.toml", () => [
       "[build-system]",
       'requires = ["hatchling"]',
@@ -761,7 +763,10 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
       'dependencies = ["pydantic>=2.10"]',
       "",
       "[dependency-groups]",
-      'dev = ["pytest>=8.3", "pytest-xdist>=3.6", "ruff>=0.9", "pyright>=1.1.390"]',
+      'dev = ["pytest>=8.3", "pytest-xdist>=3.6", "hypothesis>=6.122", "ruff>=0.9", "pyright>=1.1.390"]',
+      "",
+      "[tool.hatch.build.targets.wheel]",
+      `packages = [${JSON.stringify(moduleDir)}]`,
       "",
       "[tool.ruff]",
       "line-length = 100",

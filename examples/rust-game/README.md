@@ -1,9 +1,36 @@
 # Vaultbound
 
-A formally specified, Dafny-verified 7×7 tactical dungeon roguelike built on
-Vibestack's Rust omakase stack: `#![no_std]` generated core, Tokio/Axum REST +
-WebSocket server with an embedded HTML5 Canvas viewer, and a Ratatui terminal
-client.
+A 7×7 tactical dungeon roguelike with a generated `#![no_std]` core,
+Tokio/Axum REST and WebSocket server, embedded Canvas viewer and Ratatui
+client. Dafny proves the game rules in the Quint spec. Replay compares the
+generated Rust with sampled Quint observations. The server, storage and
+clients still need implementation tests.
+
+### Integer limits
+
+The model bounds turn, keys, gold and score at 9,007,199,254,740,991.
+An action that would exceed the limit is refused without changing state
+or emitting effects. At the limit, actions that add nothing to that
+counter can still succeed. The vault speed bonus reaches zero at turn
+125, so a large turn count never needs to be doubled.
+
+The boundary tests in `crates/vaultbound/tests/gameplay.rs` exercise
+states that satisfy the invariants, including states that might never
+arise during ordinary play. They cover movement, attack, picking up a
+whole tile, drinking a potion and unlocking the vault. The ordinary
+example check leaves native Kani verification disabled.
+
+With Kani installed, run `pnpm selftest:targets:rust` from the repository
+root. CI regenerates the core from this spec and runs `test/counters.rs`
+against it. Three proofs compare the speed bonus and all five counter
+guards with 128-bit arithmetic for symbolic nonnegative safe turn, score,
+gold and key counts. They also check the resulting score, turn and phase
+on a successful unlock. They fix the player role, positions, health and
+potion count. Combat uses one guardian with three or four hit points.
+Pickup uses one key, one gold item and one potion together. Arbitrary
+layouts, full transitions and the server remain outside these proofs.
+
+### Running the example
 
 ```sh
 vibestack check

@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -72,8 +72,14 @@ function assertValidCachedWorkflow(targetDir: string, options: { readonly node: 
   // Formal tools + spec/QA caches present on every target.
   expect(yaml).toContain("~/.cache/vibestack");
   expect(yaml).toContain("~/.quint");
-  expect(yaml).toContain(".spec-cache");
-  expect(yaml).toContain(".cache/qa");
+  expect(yaml).toContain(".spec-cache/*.json.zst");
+  expect(yaml).toContain(".spec-cache/*.json.gz");
+  expect(yaml).not.toMatch(/^ +\.spec-cache$/m);
+  expect(yaml).toContain(".cache/qa/receipts.json");
+  expect(yaml).toContain(".cache/qa/index.json");
+  expect(yaml).toContain("key: ${{ steps.spec-cache.outputs.cache-primary-key }}");
+  expect(yaml).toContain("steps.spec-cache.outputs.cache-hit != 'true' &&\n          (github.event_name == 'pull_request' ||");
+  expect(yaml.includes(".turbo/cache")).toBe(options.node);
 
   if (options.node) {
     expect(yaml).toContain("pnpm/action-setup@v6");
@@ -84,7 +90,7 @@ function assertValidCachedWorkflow(targetDir: string, options: { readonly node: 
     expect(yaml).toContain("pnpm check --frozen");
   } else {
     expect(yaml).toContain('node-version: "26"');
-    expect(yaml).toContain("~/.local/vibestack-cli");
+    expect(yaml).toContain('echo "$HOME/.local/vibestack-cli/bin" >> "$GITHUB_PATH"');
     expect(yaml).toContain("vibestack doctor --install");
     expect(yaml).toContain("vibestack check --frozen");
     expect(yaml).not.toContain("pnpm/action-setup");
@@ -297,6 +303,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       expect(pyproject, `python starter pyproject.toml should not include unused ${unused}`).not.toContain(unused);
     }
     expect(pyproject).toContain('select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF", "C901"]');
+    expect(pyproject).toContain('known-first-party = ["gen", "py_service"]');
     expect(pyproject).toContain("[tool.pyright]");
     expect(pyproject).toContain('include = ["src", "tests", "gen"]');
     expect(pyproject).toContain('reportUnnecessaryTypeIgnoreComment = "error"');
@@ -307,6 +314,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const servicePy = fs.readFileSync(path.join(target, "src/py_service/service.py"), "utf8");
     expect(servicePy).toContain("from gen.counter_machine import");
     expect(servicePy).not.toContain("class Counter:");
+    expect(servicePy).toContain("return Ok(res.value.state)");
+    expect(fs.readFileSync(path.join(target, "src/py_service/__main__.py"), "utf8")).toContain("from .service import main");
     const driverPy = fs.readFileSync(path.join(target, "tests/drivers/counter.py"), "utf8");
     expect(driverPy).toContain("from gen._conformance import Outcome, run_driver");
     expect(driverPy).toContain("run_driver(CounterDriver())");
@@ -321,14 +330,20 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(pyDockerfile).toContain("AS runtime");
     expect(pyDockerfile).toContain("uv sync --no-dev");
     expect(pyDockerfile).toContain("USER app");
+    expect(pyDockerfile).toContain('CMD ["python", "-m", "py_service"]');
     const pyConfig = readJson(path.join(target, "vibestack.json"));
     expect(pyConfig.defaults).toEqual({ lang: "python" });
+    expect(pyConfig.studio).toEqual({ dev: "uv run python -m py_service" });
     expect((pyConfig.spec as { owners: Record<string, unknown> }).owners.counter).toEqual({
       dir: ".",
       lang: "python",
       faces: { hypothesis: true },
       drivers: { counter: { command: "uv run python tests/drivers/counter.py", probeRaw: true } },
     });
+    await runCli(["alpha", "--target", "python", "--no-install"], cwd);
+    const alpha = path.join(cwd, "alpha", "tests");
+    expect(fs.readFileSync(path.join(alpha, "test_counter.py"), "utf8")).toContain("from alpha import CounterService\nfrom gen.counter_machine import");
+    expect(fs.readFileSync(path.join(alpha, "drivers/counter.py"), "utf8")).toContain("from alpha import CounterService\nfrom gen._conformance import");
   }));
 
   test("--target hybrid-rust-ts and --target hybrid-python-ts share spec/ with gen/ imports, owner-relative drivers, and JSONL v2", () => withTempDir(async (cwd) => {
@@ -715,7 +730,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(pyDir, "vibestack.json"))).toBe(true);
     expect(fs.existsSync(path.join(pyDir, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(pyDir, "package.json"))).toBe(false);
-    expect(fs.existsSync(path.join(pyDir, ".github/workflows/check.yml"))).toBe(false);
+    const pythonWorkflow = assertValidCachedWorkflow(pyDir, { node: false });
+    expect(pythonWorkflow).toContain("uv sync --frozen");
+    expect(pythonWorkflow).toContain('.verify == "crosshair"');
+    expect(pythonWorkflow).toContain("uv pip install --python ./.venv/bin/python crosshair-tool==");
+    expect(fs.existsSync(path.join(pyDir, "uv.lock"))).toBe(true);
     expect(fs.existsSync(path.join(pyDir, ".nvmrc"))).toBe(false);
     expect(fs.existsSync(path.join(pyDir, ".venv"))).toBe(false);
     expect(fs.existsSync(path.join(pyDir, "__pycache__"))).toBe(false);
@@ -726,7 +745,28 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(rustDir, "vibestack.json"))).toBe(true);
     expect(fs.existsSync(path.join(rustDir, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(rustDir, "package.json"))).toBe(false);
-    expect(fs.existsSync(path.join(rustDir, ".github/workflows/check.yml"))).toBe(false);
+    const rustWorkflow = assertValidCachedWorkflow(rustDir, { node: false });
+    expect(rustWorkflow).toContain("tool: nextest, sccache");
+    expect(rustWorkflow).toContain("if: steps.rust-cache.outputs.kani == 'generated'");
+    expect(rustWorkflow).toContain("cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml");
+    expect(rustWorkflow).toContain('sha256sum --check "$report.lock"');
+    const proof = new RegExp(rustWorkflow.match(/grep -Eq '([^']+)' "\$report"/)?.[1] ?? "(?!)");
+    expect("Complete - 3 successfully verified harnesses, 0 failures, 3 total.").toMatch(proof);
+    expect("Complete - 0 successfully verified harnesses, 0 failures, 0 total.").not.toMatch(proof);
+    expect("Complete - 2 successfully verified harnesses, 0 failures, 3 total.").not.toMatch(proof);
+    if (process.env.GITHUB_ACTIONS || spawnSync("jq", ["--version"]).status === 0) {
+      const filter = rustWorkflow.match(/jq -r '([^']+)' vibestack\.json/)?.[1] ?? "";
+      expect(filter).toContain("kani=generated");
+      const selection = (config: unknown) => execFileSync("jq", ["-r", filter], { input: JSON.stringify(config), encoding: "utf8" }).trim();
+      expect(selection(readJson(path.join(rustDir, "vibestack.json")))).toBe("kani=none");
+      await runCli(["proof-demo", "--target", "rust", "--no-install"], cwd);
+      const starter = readJson(path.join(cwd, "proof-demo", "vibestack.json"));
+      expect(selection(starter)).toBe("kani=generated");
+      expect(selection({ ...starter, stages: { verify: "kani" } })).toBe("kani=configured");
+      expect(selection({ ...starter, defaults: { lang: "rust", stages: { verify: "none" } } })).toBe("kani=none");
+      expect(selection({ ...starter, spec: { owners: { counter: { dir: ".", stages: { verify: "verus" } } } } })).toBe("kani=none");
+    }
+    expect(fs.existsSync(path.join(rustDir, "Cargo.lock"))).toBe(true);
     expect(fs.existsSync(path.join(rustDir, ".nvmrc"))).toBe(false);
     expect(fs.existsSync(path.join(rustDir, "target"))).toBe(false);
 
@@ -789,15 +829,19 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
           "tool: nextest, sccache",
           'CARGO_INCREMENTAL: "0"',
           "RUSTC_WRAPPER: sccache",
-          "SCCACHE_DIR: ~/.cache/sccache",
+          'CARGO_PROFILE_DEV_DEBUG: "0"',
+          'echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"',
           "~/.cache/sccache",
           "~/.cargo/registry/index",
           "~/.cargo/registry/cache",
           "~/.cargo/git/db",
-          "hashFiles('**/Cargo.lock', '**/Cargo.toml')",
+          "hashFiles('**/Cargo.lock', '**/Cargo.toml', '**/rust-toolchain.toml')",
+          "path: ~/.npm/_cacache",
+          '--prefer-online "$CLI_SOURCE"',
           "**/rust-toolchain.toml",
           "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz",
         ],
+        expectNotContains: ["path: ~/.local/vibestack-cli"],
       },
       {
         dir: "ci-python",
@@ -808,6 +852,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
           "enable-cache: true",
           "PYTHONPYCACHEPREFIX: .spec-cache/pycache",
           "uv sync --frozen",
+          "path: ~/.local/vibestack-cli",
+          'test -x "$HOME/.local/vibestack-cli/bin/vibestack" || npm install',
           pythonTarball,
         ],
         expectNotContains: ["vibestack-cli-${{ runner.os }}-${{ runner.arch }}-vibestack"],
@@ -929,12 +975,21 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         expect(yaml).toContain("tool: nextest, sccache");
         expect(yaml).toContain("RUSTC_WRAPPER: sccache");
         expect(yaml).toContain("~/.cache/sccache");
+        expect(yaml).not.toContain("SCCACHE_DIR: ~/.cache/sccache");
+        expect(yaml).toContain("steps.rust-cache.outputs.compiler");
+        expect(yaml).toContain("steps.rust-cache.outputs.dependencies");
+        expect(yaml).toContain("cargo kani setup");
+        expect(yaml).toContain("steps.kani-cache.outputs.cache-hit != 'true'");
+        expect(yaml).toContain('if any(.. | objects; .verify == "kani") then "kani=configured"');
+        expect(yaml).toContain("if: steps.rust-cache.outputs.kani == 'generated'");
+        expect(yaml).toContain("cargo kani --manifest-path gen/Cargo.toml --output-format terse");
+        expect(yaml).toContain("No generated Kani proof harness found");
       } else {
         expect(fs.existsSync(toolchainPath), `${entry.dir} should not emit rust-toolchain.toml`).toBe(false);
       }
     }
     expect(fs.readFileSync(path.join(cwd, "ci-python/.github/workflows/check.yml"), "utf8")).toMatch(
-      /key: vibestack-cli-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-v\d+\.\d+/,
+      /key: vibestack-cli-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-v0\.3\.8-[a-f0-9]{20}/,
     );
   }));
 

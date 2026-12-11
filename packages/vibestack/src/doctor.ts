@@ -1198,10 +1198,10 @@ function buildTargetProbes(
       }
       add({ name: "pytest", bin: "pytest", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: ctx.pythonNeedsTests ? "fail" : "warn", missingDetail: "pytest not found (install via `uv add --dev pytest` or `uv sync`)" });
       if (ctx.verifyModesByTarget.get("python")?.has("crosshair")) {
-        add({ name: "crosshair", bin: "crosshair", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "fail", missingDetail: 'crosshair not found (required when verify is "crosshair"; install via `uv add --dev crosshair-tool`)' });
+        add({ name: "crosshair", bin: "crosshair", versionArgs: ["check", "--help"], extraDirs: pythonDirs, missingStatus: "fail", missingDetail: 'crosshair not found (required when verify is "crosshair"; install via `uv add --dev crosshair-tool`)' });
       }
       if (ctx.verifyModesByTarget.get("python")?.has("audit")) {
-        add({ name: "pip-audit", bin: "pip-audit", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "warn", missingDetail: 'pip-audit not found (recommended when verify is "audit"; install via `uv tool install pip-audit`)' });
+        add({ name: "pip-audit", bin: "pip-audit", versionArgs: ["--version"], extraDirs: pythonDirs, missingStatus: "fail", missingDetail: 'pip-audit not found (required when verify is "audit"; install via `uv tool install pip-audit`)' });
       }
     } else if (target === "solidity") {
       const verifyModes = ctx.verifyModesByTarget.get("solidity");
@@ -1252,6 +1252,11 @@ export async function checkTargetToolchains(root: string, options: TargetToolcha
     const found = probe.overridePath ?? findBinary(probe.bin, probe.extraDirs);
     if (!found) return { name: probe.name, status: probe.missingStatus, detail: probe.missingDetail };
     const version = await readVersion(found, probe.versionArgs, resolvedRoot);
+    if (probe.name === "crosshair") {
+      return version
+        ? { name: probe.name, status: "ok", detail: `CrossHair check available (${found})` }
+        : { name: probe.name, status: "fail", detail: `crosshair check --help failed (${found})` };
+    }
     return {
       name: probe.name,
       status: "ok",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,7 +9,7 @@ import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { rustIncludes } from "../testing/rust-lex.ts";
-import { cachedFileData, digest, readRawCargoPackageName } from "../util.ts";
+import { cachedFileData, digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
 import {
   collectOwnerFiles,
   computeOwnerFastStamps,
@@ -19,8 +20,8 @@ import {
   probeToolVersion,
   runCargoCommand,
   runGroupedReplayBatch,
-  runVerifyTool,
 } from "./shared.ts";
+import { RUST_BINS, rustSettingsFiles, targetEnvironment } from "./stamps.ts";
 import type {
   ReplayRequest,
   StageOutcome,
@@ -91,18 +92,6 @@ const RUST_CONFIG_FILES = new Set([
   "deny.toml",
 ]);
 
-const RUST_STAMP_BINS = [
-  "rustc",
-  "cargo",
-  "cargo-clippy",
-  "rustfmt",
-  "cargo-nextest",
-  "cargo-audit",
-  "cargo-deny",
-  "cargo-kani",
-  "verus",
-] as const;
-
 const isRustFile = (name: string): boolean => name.endsWith(".rs") || RUST_CONFIG_FILES.has(name);
 
 function isRustTestFile(relPosixPath: string): boolean {
@@ -110,7 +99,7 @@ function isRustTestFile(relPosixPath: string): boolean {
 }
 
 function cargoExtraDirs(): string[] {
-  return [path.join(os.homedir(), ".cargo", "bin")];
+  return [path.join(process.env.CARGO_HOME || path.join(os.homedir(), ".cargo"), "bin"), path.join(os.homedir(), ".local", "bin")];
 }
 
 function findRustBin(name: string): string | undefined {
@@ -128,9 +117,10 @@ export function resolveUserCargoFmtArgs(ownerDir: string, ownerManifest: string)
   if (members.length === 0) {
     return ["fmt", "--all", "--", "--check"];
   }
-  const userMembers = members.filter((d) => path.resolve(d) !== genDir);
-  if (userMembers.length === 0) return undefined;
-  const pkgs = userMembers
+  const userMembers = new Set(members.filter((d) => path.resolve(d) !== genDir));
+  if (readRawCargoPackageName(ownerManifest)) userMembers.add(path.resolve(ownerDir));
+  if (userMembers.size === 0) return undefined;
+  const pkgs = [...userMembers]
     .map((d) => readRawCargoPackageName(path.join(d, "Cargo.toml")))
     .filter((name): name is string => Boolean(name));
   if (pkgs.length === 0) return ["fmt", "--all", "--", "--check"];
@@ -164,7 +154,7 @@ export function ensureClippyConfDir(root: string, ownerDir: string): string | un
   const merged = userContent
     ? `${userContent.trimEnd()}\n${missingLines.length ? `${missingLines.join("\n")}\n` : ""}`
     : `${missingLines.join("\n")}\n`;
-  const confDir = path.join(cacheDirectory(root), "clippy");
+  const confDir = path.join(cacheDirectory(root), "clippy", digest(merged));
   const confFile = path.join(confDir, "clippy.toml");
   const existing = fs.existsSync(confFile) ? fs.readFileSync(confFile, "utf8") : undefined;
   if (existing !== merged) writeWhole(confFile, merged);
@@ -201,9 +191,9 @@ function packageHasLibTarget(pkgDir: string): boolean {
 
 function hasRustLibTarget(ownerDir: string, ownerManifest: string, hasOwner: boolean, hasGen: boolean): boolean {
   if (!hasOwner) return hasGen && packageHasLibTarget(path.join(ownerDir, "gen"));
-  if (!isWorkspaceManifest(ownerManifest)) return packageHasLibTarget(ownerDir);
+  if (packageHasLibTarget(ownerDir)) return true;
+  if (!isWorkspaceManifest(ownerManifest)) return false;
   const members = parseWorkspaceMemberDirs(ownerDir, ownerManifest);
-  if (members.length === 0) return packageHasLibTarget(ownerDir);
   return members.some((memberDir) => packageHasLibTarget(memberDir));
 }
 
@@ -240,6 +230,11 @@ function collectRustFiles(dir: string, includeTests = true): string[] {
   return [...collected].sort((a, b) => a.localeCompare(b));
 }
 
+function rustEnvironment(ownerDir: string, tests: boolean): string {
+  const settings = rustSettingsFiles(ownerDir).map((file) => [path.basename(file), fileDigestIfExists(file)]);
+  return digest(JSON.stringify([targetEnvironment("rust", tests), settings]));
+}
+
 function rustFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: number }): readonly [string, string][] {
   const genPrefix = `${path.resolve(ownerDir, "gen")}${path.sep}`;
   const allFiles = collectRustFiles(ownerDir);
@@ -249,8 +244,9 @@ function rustFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: nu
     if (path.resolve(file).startsWith(genPrefix)) genFiles.push(file);
     else nonGen.push(file);
   }
-  const bins = RUST_STAMP_BINS.map((name) => ({ name, path: findRustBin(name) }));
+  const bins = RUST_BINS.map((name) => ({ name, path: findRustBin(name) }));
   return [
+    ["env:rust", rustEnvironment(ownerDir, true)],
     ...computeOwnerFastStamps(root, nonGen, clock, bins),
     ...computeOwnerFastStamps(root, genFiles, undefined),
   ];
@@ -258,7 +254,7 @@ function rustFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: nu
 
 function rustInputFingerprint(ownerDir: string, kind: "types" | "tests" | "driver", mode: TestProfile): string | undefined {
   const files = collectRustFiles(ownerDir, kind !== "driver");
-  return computeOwnerFingerprint(ownerDir, files, "rust-v4", kind, mode);
+  return computeOwnerFingerprint(ownerDir, files, `rust-v5:${rustEnvironment(ownerDir, kind === "tests")}`, kind, mode);
 }
 
 function wireJsonLine(value: unknown): string {
@@ -269,20 +265,21 @@ function toolVersion(cmd: string, args: string[], cwd: string): Promise<string |
   return probeToolVersion(findRustBin(cmd), args, cwd);
 }
 
-async function fingerprintRust(ownerDir: string): Promise<TargetFingerprint> {
+async function fingerprintRust(ownerDir: string, stage?: "types" | "tests" | "kani" | "verus"): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
-  const auditBin = findRustBin("cargo-audit");
-  const denyBin = findRustBin("cargo-deny");
+  const auditBin = !stage && findRustBin("cargo-audit");
+  const denyBin = !stage && findRustBin("cargo-deny");
+  const types = !stage || stage === "types";
   const [rustcVer, cargoVer, clippyVer, rustfmtVer, nextestVer, kaniVer, verusVer, auditVer, denyVer] = await Promise.all([
     toolVersion("rustc", ["--version"], cwd),
     toolVersion("cargo", ["--version"], cwd),
-    toolVersion("cargo", ["clippy", "--version"], cwd),
-    findRustBin("rustfmt") ? toolVersion("rustfmt", ["--version"], cwd) : Promise.resolve(undefined),
-    findRustBin("cargo-nextest") ? toolVersion("cargo", ["nextest", "--version"], cwd) : Promise.resolve(undefined),
-    findRustBin("cargo-kani") ? toolVersion("cargo", ["kani", "--version"], cwd) : Promise.resolve(undefined),
-    findRustBin("verus") ? toolVersion("verus", ["--version"], cwd) : Promise.resolve(undefined),
-    auditBin ? probeToolVersion(auditBin, ["audit", "--version"], cwd) : Promise.resolve(undefined),
-    denyBin ? probeToolVersion(denyBin, ["deny", "--version"], cwd) : Promise.resolve(undefined),
+    types ? toolVersion("cargo", ["clippy", "--version"], cwd) : undefined,
+    types ? toolVersion("rustfmt", ["--version"], cwd) : undefined,
+    (!stage || stage === "tests") && findRustBin("cargo-nextest") ? toolVersion("cargo", ["nextest", "--version"], cwd) : undefined,
+    (!stage || stage === "kani") && findRustBin("cargo-kani") ? toolVersion("cargo", ["kani", "--version"], cwd) : undefined,
+    !stage || stage === "verus" ? toolVersion("verus", ["--version"], cwd) : undefined,
+    auditBin ? probeToolVersion(auditBin, ["audit", "--version"], cwd) : undefined,
+    denyBin ? probeToolVersion(denyBin, ["deny", "--version"], cwd) : undefined,
   ]);
   const extra: Record<string, string> = {};
   if (cargoVer) extra.cargo = cargoVer;
@@ -308,30 +305,18 @@ interface RustReplayItem {
   readonly resolve: (outcome: StageOutcome) => void;
 }
 
-const rustReplayQueues = new Map<string, { items: RustReplayItem[]; scheduled: boolean }>();
-
-function resolveRustReplayArgs(ownerDir: string): { args: string[]; manifest: string } | undefined {
+function resolveRustReplayArgs(ownerDir: string, frozen: boolean): string[] | undefined {
   const { ownerManifest, genManifest, hasOwner, hasGen } = resolveRustManifests(ownerDir);
   if (!hasGen) return undefined;
-  if (hasOwner && isWorkspaceManifest(ownerManifest) && isGenInWorkspace(ownerDir, ownerManifest)) {
-    const genPkg = readRawCargoPackageName(genManifest);
-    if (genPkg) {
-      return {
-        args: ["test", "-p", genPkg, "--test", "replay", "--", "--nocapture"],
-        manifest: genManifest,
-      };
-    }
-  }
-  return {
-    args: ["test", "--manifest-path", genManifest, "--test", "replay", "--", "--nocapture"],
-    manifest: genManifest,
-  };
+  const pkg = hasOwner && isGenInWorkspace(ownerDir, ownerManifest) && readRawCargoPackageName(genManifest);
+  return ["test", ...(frozen ? ["--locked"] : []), ...(pkg ? ["-p", pkg] : ["--manifest-path", genManifest]),
+    "--test", "replay", "--", "--nocapture", "--color", "never"];
 }
 
 async function runRustReplayItems(items: readonly RustReplayItem[]): Promise<void> {
   if (items.length === 0) return;
   const first = items[0]!.req;
-  const resolved = resolveRustReplayArgs(first.ownerDir);
+  const resolved = resolveRustReplayArgs(first.ownerDir, Boolean(first.frozen));
   if (!resolved) {
     const missing = path.join(first.ownerDir, "gen", "Cargo.toml");
     for (const item of items) {
@@ -340,18 +325,18 @@ async function runRustReplayItems(items: readonly RustReplayItem[]): Promise<voi
     return;
   }
 
-  const combinedContent = items.map((i) => i.traceContent).join("");
-  const label = items.length === 1
-    ? first.spec.name
-    : `batch-${digest(items.map((i) => i.req.spec.name).join(",")).slice(0, 10)}`;
-  const tracePath = path.join(cacheDirectory(first.root), `replay-rust-${label}.jsonl`);
-  writeWhole(tracePath, combinedContent);
-
-  const env: NodeJS.ProcessEnv = {
+  const tracePath = path.join(cacheDirectory(first.root), `replay-rust-${randomUUID()}.jsonl`);
+  writeWhole(tracePath, items.map((item) => item.traceContent).join(""));
+  const r = await runCargoCommand(resolved, first.ownerDir, {
     VIBESTACK_REPLAY_TRACES: tracePath,
-    ...(first.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
-  };
-  const r = await runCargoCommand(resolved.args, first.ownerDir, env, first.memory.actionSignal);
+    VIBESTACK_WIRE_ROUNDTRIP: first.wireRoundtrip ? "1" : "0",
+  }, first.memory.actionSignal).finally(() => fs.rmSync(tracePath, { force: true }));
+  if (r.ok && !/test result: ok\. 1 passed; 0 failed/.test(r.output)) {
+    for (const item of items) {
+      item.resolve({ ok: false, summary: "cargo did not confirm execution of the Rust replay test", detail: r.output, cacheable: false });
+    }
+    return;
+  }
   if (r.ok) {
     for (const item of items) {
       if (item.kept) store(item.req.memory, item.kept, true);
@@ -370,32 +355,31 @@ async function runRustReplayItems(items: readonly RustReplayItem[]): Promise<voi
     return;
   }
 
-  for (const item of items) {
-    const singlePath = path.join(cacheDirectory(item.req.root), `replay-rust-${item.req.spec.name}.jsonl`);
-    writeWhole(singlePath, item.traceContent);
-    const singleEnv: NodeJS.ProcessEnv = {
-      VIBESTACK_REPLAY_TRACES: singlePath,
-      ...(item.req.wireRoundtrip ? { VIBESTACK_WIRE_ROUNDTRIP: "1" } : {}),
-    };
-    const sr = await runCargoCommand(resolved.args, item.req.ownerDir, singleEnv, item.req.memory.actionSignal);
-    if (sr.ok) {
-      if (item.kept) store(item.req.memory, item.kept, true);
-      item.resolve({ ok: true, summary: item.okSummary, cacheable: true });
-    } else {
-      item.resolve({
-        ok: false,
-        summary: `generated Rust core disagreed with Quint on ${item.req.spec.name}`,
-        detail: sr.output,
-        cacheable: false,
-      });
-    }
-  }
+  const mid = Math.floor(items.length / 2);
+  await runRustReplayItems(items.slice(0, mid));
+  await runRustReplayItems(items.slice(mid));
 }
 
-async function prepareRustReplayItem(req: ReplayRequest): Promise<
+async function rustReplayInputs(ownerDir: string) {
+  const gen = path.join(ownerDir, "gen");
+  const files = collectRustFiles(gen);
+  for (const file of ["Cargo.toml", "Cargo.lock", ".cargo/config", ".cargo/config.toml", "rust-toolchain", "rust-toolchain.toml"]) {
+    const candidate = path.join(ownerDir, file);
+    if (fs.existsSync(candidate)) files.push(candidate);
+  }
+  const inputs = computeOwnerFingerprint(ownerDir, files, `rust-replay-v2:${rustEnvironment(ownerDir, true)}`, "tests", "normal");
+  const [rustc, cargo] = await Promise.all(["rustc", "cargo"].map((cmd) => toolVersion(cmd, ["--version"], ownerDir)));
+  return inputs && rustc && cargo ? { inputs, rustc, cargo } : undefined;
+}
+
+async function prepareRustReplayItem(req: ReplayRequest, batch: Map<string, ReturnType<typeof rustReplayInputs>>): Promise<
   | { readonly immediate: StageOutcome }
   | { readonly traceContent: string; readonly kept: Awaited<ReturnType<typeof entry>> | undefined; readonly okSummary: string }
 > {
+  if (req.traces.some((trace) => !trace.length) ||
+      !req.traces.some((trace) => trace.some((step) => (req.model.stateType && step.state !== undefined) || step.law || step.evaluated))) {
+    return { immediate: { ok: false, summary: `no Quint observations to replay for ${req.spec.name}`, cacheable: false } };
+  }
   const manifest = path.join(req.ownerDir, "gen", "Cargo.toml");
   if (!fs.existsSync(manifest)) {
     return { immediate: { ok: false, summary: `no generated Rust crate found at ${manifest}` } };
@@ -403,21 +387,17 @@ async function prepareRustReplayItem(req: ReplayRequest): Promise<
   const lines = req.traces.map((trace) => wireJsonLine({ module: req.spec.name, trace }));
   const traceContent = `${lines.join("\n")}\n`;
   const traceHash = digest(traceContent);
-  const fp = await fingerprintRust(req.ownerDir);
-  const genInputs = computeOwnerFingerprint(
-    path.join(req.ownerDir, "gen"),
-    collectOwnerFiles(path.join(req.ownerDir, "gen"), SKIP_DIRS, (name) => name.endsWith(".rs") || name === "Cargo.toml"),
-    "rust-replay-v1",
-    "tests",
-    "normal",
-  );
+  const dir = path.resolve(req.ownerDir);
+  const pending = batch.get(dir) ?? rustReplayInputs(dir);
+  batch.set(dir, pending);
+  const genInputs = await pending;
   const relOwner = path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/");
   const kept = genInputs
     ? await entry(req.root, "action", `rust-replay:${relOwner}:${req.spec.name}`, {
-      format: "rust-replay-v1",
-      fp: JSON.stringify(fp),
-      inputs: genInputs,
+      format: "rust-replay-v2",
+      ...genInputs,
       traceHash,
+      frozen: String(Boolean(req.frozen)),
       wireRoundtrip: String(Boolean(req.wireRoundtrip)),
     }, false)
     : undefined;
@@ -429,30 +409,23 @@ async function prepareRustReplayItem(req: ReplayRequest): Promise<
 }
 
 export async function replayRustBatch(reqs: readonly ReplayRequest[]): Promise<StageOutcome[]> {
-  return runGroupedReplayBatch(reqs, prepareRustReplayItem, runRustReplayItems);
+  const batch = new Map<string, ReturnType<typeof rustReplayInputs>>();
+  return runGroupedReplayBatch(reqs, (req) => prepareRustReplayItem(req, batch), runRustReplayItems);
 }
 
-async function replayRustOwner(req: ReplayRequest): Promise<StageOutcome> {
-  const prep = await prepareRustReplayItem(req);
-  if ("immediate" in prep) return prep.immediate;
-  const key = `${path.resolve(req.ownerDir)}\0${Boolean(req.wireRoundtrip)}`;
-  return new Promise<StageOutcome>((resolve) => {
-    let queue = rustReplayQueues.get(key);
-    if (!queue) {
-      queue = { items: [], scheduled: false };
-      rustReplayQueues.set(key, queue);
-    }
-    queue.items.push({ req, ...prep, resolve });
-    if (!queue.scheduled) {
-      queue.scheduled = true;
-      setTimeout(() => {
-        const active = rustReplayQueues.get(key);
-        rustReplayQueues.delete(key);
-        if (active && active.items.length > 0) {
-          void runRustReplayItems(active.items);
-        }
-      }, 0);
-    }
+const pendingReplays: { req: ReplayRequest; resolve: (result: StageOutcome) => void; reject: (error: unknown) => void }[] = [];
+
+function replayRustOwner(req: ReplayRequest): Promise<StageOutcome> {
+  return new Promise((resolve, reject) => {
+    pendingReplays.push({ req, resolve, reject });
+    if (pendingReplays.length !== 1) return;
+    queueMicrotask(() => {
+      const batch = pendingReplays.splice(0);
+      void replayRustBatch(batch.map((item) => item.req)).then(
+        (outcomes) => batch.forEach((item, i) => item.resolve(outcomes[i]!)),
+        (error: unknown) => batch.forEach((item) => item.reject(error)),
+      );
+    });
   });
 }
 
@@ -553,7 +526,7 @@ function resolveVerusTargetFiles(ownerDir: string): string[] {
   if (fs.existsSync(ownerManifest) && isWorkspaceManifest(ownerManifest)) {
     const genDir = path.resolve(ownerDir, "gen");
     const targets: string[] = [];
-    for (const memberDir of parseWorkspaceMemberDirs(ownerDir, ownerManifest)) {
+    for (const memberDir of new Set([path.resolve(ownerDir), ...parseWorkspaceMemberDirs(ownerDir, ownerManifest)])) {
       if (path.resolve(memberDir) === genDir) continue;
       const rootFile = pickRoot(memberDir);
       if (rootFile) targets.push(rootFile);
@@ -678,13 +651,34 @@ export async function runKaniOrVerusVerify(opts: {
         cacheable: false,
       };
     }
-    if (kept && recall<boolean>(req.memory, kept)) {
-      return { ok: true, summary: "Kani proofs verified (cached)", detail: "", cacheable: true };
-    }
     const runs = kaniInvocations ?? [{ args: kaniArgs, label: "" }];
+    const genManifest = path.join(req.ownerDir, "gen", "Cargo.toml");
+    const pkg = readRawCargoPackageName(genManifest);
+    const generated = pkg && runs.some(({ args }) => args.includes(genManifest) || args.includes(pkg));
+    const bounds = generated
+      ? ' Generated harnesses check initialization, single transitions and laws. Symbolic strings are "", "a", "b", collections hold at most one item and each opaque function accepts up to 32 distinct inputs.'
+      : "";
+    const cached = kept && recall<number>(req.memory, kept);
+    if (cached && Number.isSafeInteger(cached) && cached > 0) {
+      return { ok: true, summary: `Kani verified ${cached} harnesses (cached).${bounds}`, detail: "", cacheable: true };
+    }
     const labels: string[] = [];
+    let verified = 0;
     for (const inv of runs) {
-      const r = await runCargoCommand(inv.args, req.ownerDir, undefined, req.memory.actionSignal);
+      const manifestIndex = inv.args.indexOf("--manifest-path");
+      const dir = manifestIndex < 0 ? req.ownerDir : path.dirname(inv.args[manifestIndex + 1]!);
+      const lock = path.join(dir, "Cargo.lock");
+      const locked = req.frozen ? fileDigestIfExists(lock) : undefined;
+      if (req.frozen) {
+        if (!locked) return missingFrozenCargoLockOutcome(path.relative(req.ownerDir, lock));
+        const tree = await runCargoCommand(["tree", "--locked", "--depth", "0", ...inv.args.slice(1)], req.ownerDir, undefined, req.memory.actionSignal);
+        if (!tree.ok) return { ok: false, summary: "Cargo.lock validation failed before Kani", detail: tree.output, cacheable: false };
+      }
+      const args = [...inv.args, "--output-format", "terse"];
+      const r = await runCargoCommand(args, req.ownerDir, undefined, req.memory.actionSignal);
+      if (locked && locked !== fileDigestIfExists(lock)) {
+        return { ok: false, summary: "Kani changed Cargo.lock under --frozen", detail: r.output, cacheable: false };
+      }
       if (!r.ok) {
         return finishVerifyOutcome(
           false,
@@ -694,12 +688,22 @@ export async function runKaniOrVerusVerify(opts: {
           () => {},
         );
       }
+      const summary = /^Complete - ([1-9]\d*) successfully verified harnesses, 0 failures, (\d+) total\.$/m.exec(r.output);
+      if (!summary || summary[1] !== summary[2]) {
+        return {
+          ok: false,
+          summary: `Kani did not confirm any complete proof run${inv.label ? ` (${inv.label})` : ""}`,
+          detail: r.output,
+          cacheable: false,
+        };
+      }
+      verified += Number(summary[1]);
       if (inv.label) labels.push(inv.label);
     }
-    if (kept) store(req.memory, kept, true);
+    if (kept) store(req.memory, kept, verified);
     return {
       ok: true,
-      summary: labels.length > 0 ? `Kani proofs verified (${labels.join("; ")})` : "Kani proofs verified",
+      summary: `Kani verified ${verified} harnesses${labels.length ? ` (${labels.join(", ")})` : ""}.${bounds}`,
       detail: "",
       cacheable: true,
     };
@@ -719,24 +723,24 @@ export async function runKaniOrVerusVerify(opts: {
   if (targetFiles.length === 0) {
     return { ok: false, summary: "no src/lib.rs or src/main.rs found for Verus verification", cacheable: false };
   }
-  if (kept && recall<boolean>(req.memory, kept)) {
-    return { ok: true, summary: "Verus proofs verified (cached)", detail: "", cacheable: true };
+  const cached = kept && recall<number>(req.memory, kept);
+  if (cached && Number.isSafeInteger(cached) && cached > 0) {
+    return { ok: true, summary: `Verus verified ${cached} functions (cached)`, detail: "", cacheable: true };
   }
-  let lastOutcome: StageOutcome | undefined;
+  let verified = 0;
   for (const targetFile of targetFiles) {
-    const outcome = await runVerifyTool(
-      verusExe,
-      [targetFile],
-      req.ownerDir,
-      "Verus proofs verified",
-      "Verus verification failed",
-      req.memory.actionSignal,
-    );
-    if (!outcome.ok) return outcome;
-    lastOutcome = outcome;
+    const args = path.basename(targetFile) === "lib.rs" ? ["--crate-type=lib", targetFile] : [targetFile];
+    const result = await exec(verusExe, args, req.ownerDir, process.env, undefined, req.memory.actionSignal);
+    const detail = `${result.stdout}\n${result.stderr}`.trim();
+    const count = /^verification results:: ([1-9]\d*) verified, 0 errors$/m.exec(detail)?.[1];
+    if (result.status !== 0 || result.stopped || !count) {
+      const reason = result.status !== 0 || result.stopped ? "verification failed" : "did not confirm any verified functions";
+      return { ok: false, summary: `Verus ${reason} (${path.relative(req.ownerDir, targetFile)})`, detail, cacheable: false };
+    }
+    verified += Number(count);
   }
-  if (kept) store(req.memory, kept, true);
-  return lastOutcome ?? { ok: true, summary: "Verus proofs verified", detail: "", cacheable: true };
+  if (kept) store(req.memory, kept, verified);
+  return { ok: true, summary: `Verus verified ${verified} functions`, detail: "", cacheable: true };
 }
 
 const RUST_ADVISORY_RE = /RUSTSEC-\d+-\d+|vulnerabilit(?:y|ies)\s+found|advisories\s+FAILED|\bCrate:\s|\bTitle:\s|\bunsound\b|\byanked\b/i;
@@ -790,9 +794,7 @@ async function runRustAuditCheck(
   }
 
   if (auditBin) {
-    const cargoHome = process.env.CARGO_HOME || path.join(os.homedir(), ".cargo");
-    const hasLocalDb = fs.existsSync(path.join(cargoHome, "advisory-db"));
-    const args = ["audit", ...(hasLocalDb || process.env.VIBESTACK_OFFLINE ? ["--no-fetch"] : [])];
+    const args = ["audit", ...(process.env.VIBESTACK_OFFLINE ? ["--no-fetch"] : [])];
     const failure = await runRustAdvisoryTool(auditBin, args, ownerDir, "Rust crate failed cargo audit", required, signal);
     if (failure) return failure;
   }
@@ -816,11 +818,20 @@ function buildRustTestEnv(mode: TestProfile): NodeJS.ProcessEnv | undefined {
 
 function appendRustWorkerArgs(args: string[], isNextest: boolean, maxWorkers: number | undefined): void {
   if (!maxWorkers || !Number.isInteger(maxWorkers) || maxWorkers < 1) return;
-  const count = String(maxWorkers);
-  if (isNextest) {
-    args.push("--build-jobs", count, "--test-threads", count);
-  } else {
-    args.push("-j", count, "--", `--test-threads=${count}`);
+  const cap = (raw: string | undefined, automatic?: string) => {
+    if (raw === undefined || raw === automatic) return String(maxWorkers);
+    if (!/^[+-]?\d+$/.test(raw)) return undefined;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || !value || (value < 0 && !automatic)) return undefined;
+    const limit = value < 0 ? Math.max(1, os.availableParallelism() + value) : value;
+    return String(Math.min(maxWorkers, limit));
+  };
+  const builds = cap(process.env.CARGO_BUILD_JOBS, "default");
+  const tests = isNextest ? cap(process.env.NEXTEST_TEST_THREADS, "num-cpus") : cap(process.env.RUST_TEST_THREADS);
+  if (builds) args.push(isNextest ? "--build-jobs" : "-j", builds);
+  if (tests) {
+    if (isNextest) args.push("--test-threads", tests);
+    else args.push("--", `--test-threads=${tests}`);
   }
 }
 
@@ -853,26 +864,28 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
     };
   }
   const useLocked = frozen && hasCargoLock;
-  const fp = await fingerprintRust(req.ownerDir);
+  const liveAudit = !skipAudit && hasCargoLock &&
+    Boolean(auditRequired || hasDenyToml || findRustBin("cargo-audit") || findRustBin("cargo-deny"));
+  const audit = () => liveAudit
+    ? runRustAuditCheck(req.ownerDir, req.memory.actionSignal, { required: auditRequired, requireDeny: hasDenyToml })
+    : undefined;
+  const fp = await fingerprintRust(req.ownerDir, "types");
   const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
   const kept = inputs
     ? await entry(req.root, "types", req.dirPrefix, {
-      format: "rust-types-v5",
+      format: "rust-types-v6",
       fp: JSON.stringify(fp),
       inputs,
       skipFormat: String(skipFormat),
-      skipAudit: String(skipAudit),
-      auditRequired: String(auditRequired),
-      hasDenyToml: String(hasDenyToml),
       frozen: String(frozen),
     })
     : undefined;
   if (kept && recall<boolean>(req.memory, kept)) {
-    return {
+    return (await audit()) ?? {
       ok: true,
       summary: "Rust crate passes policy lint and cargo clippy",
       detail: "",
-      cacheable: true,
+      cacheable: !liveAudit,
     };
   }
 
@@ -909,12 +922,7 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
       testSubject: "Rust tests",
       signal: req.memory.actionSignal,
     }),
-    !skipAudit && hasCargoLock
-      ? runRustAuditCheck(req.ownerDir, req.memory.actionSignal, {
-        required: auditRequired,
-        requireDeny: hasDenyToml,
-      })
-      : Promise.resolve(undefined),
+    audit(),
   ]);
 
   if (policyFailure) return policyFailure;
@@ -927,14 +935,12 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
     };
   }
   if (clippyFailure) return clippyFailure;
-  if (auditFailure) return auditFailure;
-
   if (kept) store(req.memory, kept, true);
-  return {
+  return auditFailure ?? {
     ok: true,
     summary: "Rust crate passes policy lint and cargo clippy",
     detail: "",
-    cacheable: true,
+    cacheable: !liveAudit,
   };
 }
 
@@ -954,12 +960,11 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   const useLocked = frozen && hasCargoLock;
   const testEnv = buildRustTestEnv(req.mode);
 
-  const fp = await fingerprintRust(req.ownerDir);
-  const inputs = rustInputFingerprint(req.ownerDir, "tests", req.mode);
-  const kept = !req.fresh && inputs
+  const inputs = req.fresh ? undefined : rustInputFingerprint(req.ownerDir, "tests", req.mode);
+  const kept = inputs
     ? await entry(req.root, "tests", req.dirPrefix, {
       format: "rust-tests-v5",
-      fp: JSON.stringify(fp),
+      fp: JSON.stringify(await fingerprintRust(req.ownerDir, "tests")),
       inputs,
       mode: req.mode,
       proptest: String(wantsProptest),
@@ -1023,17 +1028,6 @@ async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undef
   const mode = req.owner.stages.verify;
   if (mode !== "kani" && mode !== "verus" && mode !== "audit") return undefined;
 
-  const fp = await fingerprintRust(req.ownerDir);
-  const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
-  const kaniInvocations = mode === "kani" ? resolveKaniTargetInvocations(req.ownerDir) : undefined;
-  const kept = inputs
-    ? await entry(req.root, "action", `rust-verify:${req.dirPrefix}`, {
-      format: `rust-verify-${mode}-v2`,
-      fp: JSON.stringify(fp),
-      inputs,
-      ...(kaniInvocations ? { kaniTargets: kaniInvocations.map((i) => i.args.join(" ")).join(";") } : {}),
-    }, false)
-    : undefined;
   if (mode === "audit") {
     if (!fs.existsSync(path.join(req.ownerDir, "Cargo.lock"))) {
       return {
@@ -1043,17 +1037,25 @@ async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undef
         cacheable: false,
       };
     }
-    if (kept && recall<boolean>(req.memory, kept)) {
-      return { ok: true, summary: "Rust advisories verified (cached)", detail: "", cacheable: true };
-    }
     const failure = await runRustAuditCheck(req.ownerDir, req.memory.actionSignal, {
       required: true,
       requireDeny: fs.existsSync(path.join(req.ownerDir, "deny.toml")),
     });
     if (failure) return failure;
-    if (kept) store(req.memory, kept, true);
-    return { ok: true, summary: "Rust advisories verified", detail: "", cacheable: true };
+    return { ok: true, summary: "Rust advisories verified", detail: "", cacheable: false };
   }
+  const fp = await fingerprintRust(req.ownerDir, mode);
+  const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
+  const kaniInvocations = mode === "kani" ? resolveKaniTargetInvocations(req.ownerDir) : undefined;
+  const kept = inputs
+    ? await entry(req.root, "action", `rust-verify:${req.dirPrefix}`, {
+      format: `rust-verify-${mode}-v3`,
+      frozen: String(Boolean(req.frozen)),
+      fp: JSON.stringify(fp),
+      inputs,
+      ...(kaniInvocations ? { kaniTargets: kaniInvocations.map((i) => i.args.join(" ")).join(";") } : {}),
+    }, false)
+    : undefined;
   const ownerManifest = path.join(req.ownerDir, "Cargo.toml");
   const kaniArgs = fs.existsSync(ownerManifest) && isWorkspaceManifest(ownerManifest) ? ["kani", "--workspace"] : ["kani"];
   return runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: false, kaniArgs, kaniInvocations });
@@ -1072,7 +1074,7 @@ export const rustTarget: TargetBackend = {
   typecheck: typecheckRustOwner,
   runTests: testRustOwner,
   verify: verifyRustOwner,
-  fingerprint: fingerprintRust,
+  fingerprint: (ownerDir) => fingerprintRust(ownerDir),
   fastStamps: rustFastStamps,
   inputFingerprint: rustInputFingerprint,
   isTestFile: isRustTestFile,
