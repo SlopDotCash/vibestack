@@ -29,7 +29,9 @@ export effect function hearBack(name: string, previous?: Echo) {
     if (!previous) try page.receive({ type: "enter", name })
     let sent = try page.send({ type: previous ? "resend" : "ask" })
     for (let attempt = 0; ; attempt++) {
-      const reply = timeout(request(sent.net[0]!), "5 seconds") catch () => undefined
+      const id = sent.net.at(0)
+      if (id === undefined) return sent
+      const reply = timeout(request(id), "5 seconds") catch () => undefined
       if (reply !== undefined) return hear(sent, reply)
       const lost = try page.send({ type: "lose", i: 0 })
       if (attempt > 0 || !canResend(lost)) return lost
