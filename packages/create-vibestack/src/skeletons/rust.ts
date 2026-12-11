@@ -93,6 +93,7 @@ export function buildRustCounterLibRs(genCrateName: string): string {
 // spec/counter/index.md, "Story: Count up"
 
 use core::convert::Infallible;
+
 pub use ${genCrateName}::counter::Counter;
 use ${genCrateName}::counter_machine::{Machine, MachineError};
 

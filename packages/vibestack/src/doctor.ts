@@ -1253,6 +1253,9 @@ export async function checkTargetToolchains(root: string, options: TargetToolcha
     const found = probe.overridePath ?? findBinary(probe.bin, probe.extraDirs);
     if (!found) return { name: probe.name, status: probe.missingStatus, detail: probe.missingDetail };
     const version = await readVersion(found, probe.versionArgs, resolvedRoot);
+    if (!version && (probe.name === "cargo-kani" || probe.name === "verus")) {
+      return { name: probe.name, status: "fail", detail: `${probe.bin} --version failed (${found}). Repair the selected verifier and rerun doctor` };
+    }
     if (probe.name === "crosshair") {
       return version
         ? { name: probe.name, status: "ok", detail: `CrossHair check available (${found})` }

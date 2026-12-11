@@ -958,6 +958,14 @@ export function workspacePackages(root: string, observe?: (directory: string) =>
   return [...found].map(([directory, name]) => ({ directory, name }));
 }
 
+export function nodeTestEnvironment(): string {
+  return JSON.stringify([
+    process.versions.node, process.platform, process.arch, process.env.NODE_ENV ?? "test",
+    process.env.NODE_OPTIONS ?? "", process.env.NODE_PATH ?? "", process.env.NODE_PRESERVE_SYMLINKS,
+    process.env.NODE_PRESERVE_SYMLINKS_MAIN, process.env.TZ, process.env.CI,
+  ]);
+}
+
 /**
  * A fingerprint of what a package's tests or its typecheck read: its files but `PROSE` and the simulations' traces, and
  * the top of its gen/ (an owner's is mirrored from the root's), the fixtures nested under its test/, the workspace packages it depends on, the lock file
@@ -974,10 +982,7 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
   const evaluator = needsEvaluator ? evaluatorIdentity(root) : undefined;
   if (needsEvaluator && !evaluator) return undefined;
   const hash = createHash("sha256").update(JSON.stringify(["tests-v8", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
-  if (read !== "types") hash.update(JSON.stringify([
-    process.env.NODE_ENV ?? "test", process.env.NODE_OPTIONS ?? "", process.env.NODE_PATH ?? "",
-    process.env.NODE_PRESERVE_SYMLINKS, process.env.NODE_PRESERVE_SYMLINKS_MAIN, process.env.TZ, process.env.CI,
-  ]));
+  if (read !== "types") hash.update(nodeTestEnvironment());
   const served = (file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((dir) => file.startsWith(`${dir}/`));
   const update = (from: string, file: string, checkGenImport: boolean): boolean => {
     const full = path.join(from, file);

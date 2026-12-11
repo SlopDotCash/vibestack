@@ -69,6 +69,26 @@ function changedFingerprint(root: string, file: string, previous: string) {
   return current.fingerprint;
 }
 
+function checkTestEnvironment(root: string, key: string, value: string, unrelated: string) {
+  const entry = () => planQa(root).stories[0]!;
+  const initial = entry();
+  recordQaReceipt(root, { storyId: initial.story.id, fingerprint: initial.fingerprint, status: "pass" });
+  settleIndex(root);
+  const before = new Map([key, unrelated].map((name) => [name, process.env[name]]));
+  try {
+    process.env[unrelated] = "other-profile";
+    expect(entry().status).toBe("cached");
+    process.env[key] = process.env[key] === value ? "" : value;
+    expect(entry()).toMatchObject({ status: "stale", selected: true });
+  } finally {
+    for (const [name, original] of before) {
+      if (original === undefined) delete process.env[name];
+      else process.env[name] = original;
+    }
+  }
+  expect(entry().status).toBe("cached");
+}
+
 async function checkDistinctActions(root: string, stories: ReturnType<typeof discoverStories>) {
   const run = async (args: string[]) => {
     let output = "";
@@ -353,6 +373,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     ]));
     expect(initial.closureFiles).not.toContain("src/unused.py");
     expect(initial.closureFiles).not.toContain("src/fixture.py");
+    checkTestEnvironment(root, "PYTEST_ADDOPTS", "--collect-only", "NEXTEST_PROFILE");
     let prev = planQa(root).stories[0]!.fingerprint;
     for (const [file, change] of [["src/calc/counts.py", "def total(): return 3\n"], ["fixture.py", "SCALE = 2\n"], ["pytest.ini", "[pytest]\naddopts = -x\n"]]) {
       fs.writeFileSync(path.join(root, file), change);
@@ -553,6 +574,14 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(plan.stories).toHaveLength(1);
     const rawIndex = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as { version: number };
     expect(rawIndex.version).toBe(3);
+    checkTestEnvironment(root, "NEXTEST_PROFILE", "coverage", "PYTEST_ADDOPTS");
+    fs.mkdirSync(path.join(root, ".config"));
+    const settings = ".config/nextest.toml";
+    fs.writeFileSync(path.join(root, settings), '[profile.default]\ndefault-filter = "all()"\n');
+    const configured = changedFingerprint(root, settings, fp2.fingerprint);
+    settleIndex(root);
+    fs.writeFileSync(path.join(root, settings), '[profile.default]\ndefault-filter = "none()"\n');
+    changedFingerprint(root, settings, configured);
     const record = () => {
       const entry = planQa(root).stories[0]!;
       recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });

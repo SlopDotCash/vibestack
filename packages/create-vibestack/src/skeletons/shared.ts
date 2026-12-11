@@ -258,7 +258,7 @@ export default vibestackConfig({
 });
 `;
 
-export function buildBaseTsconfig(options: { readonly jsx?: boolean } = {}): string {
+export function buildBaseTsconfig(options: { readonly jsx?: boolean; readonly include?: readonly string[] } = {}): string {
   return json({
     compilerOptions: {
       target: "es2023",
@@ -272,6 +272,7 @@ export function buildBaseTsconfig(options: { readonly jsx?: boolean } = {}): str
       ...(options.jsx !== false ? { jsx: "react-jsx" } : {}),
       types: ["node"],
     },
+    ...(options.include ? { include: options.include } : {}),
   });
 }
 
@@ -279,6 +280,7 @@ export const BASE_TSCONFIG = buildBaseTsconfig({ jsx: true });
 
 export interface RustWorkflowConfig {
   readonly targetDirs: readonly string[];
+  readonly modelDir?: "apps/api";
 }
 
 export interface PythonWorkflowConfig {
@@ -306,6 +308,7 @@ export interface CheckWorkflowOptions {
   readonly runCommand?: string;
   /** Commands run after the tools are installed and before `pnpm check --frozen`. */
   readonly beforeCheck?: readonly string[];
+  readonly afterCheck?: readonly string[];
 }
 
 const VIBESTACK_LATEST_TARBALL = "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz";
@@ -346,7 +349,7 @@ function formatRustSetupSteps(rust: RustWorkflowConfig): string[] {
           components: clippy, rustfmt`,
     `      - uses: taiki-e/install-action@v2
         with:
-          tool: nextest, sccache`,
+          tool: nextest, sccache, cargo-deny`,
     `      - id: rust-cache
         run: |
           echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
@@ -354,10 +357,11 @@ function formatRustSetupSteps(rust: RustWorkflowConfig): string[] {
             echo "compiler=$(rustc -vV | sha256sum | cut -c1-16)"
             echo "dependencies=\${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', '**/rust-toolchain.toml') }}"
             jq -r '
+              .defaults.lang as $default |
               if any(.. | objects; .verify == "kani") then "kani=configured"
-              elif .defaults.lang == "rust" and (.stages.verify // .defaults.stages.verify) == null and
-                (.spec.owners | length) == 1 and any(.spec.owners[] | objects;
-                  .dir == "." and (.lang // "rust") == "rust" and (.stages.verify // .verify) == null)
+              elif (.stages.verify // .defaults.stages.verify) == null and
+                ${rust.modelDir ? "" : '.defaults.lang == "rust" and (.spec.owners | length) == 1 and '}any(.spec.owners[] | objects;
+                  .dir == "${rust.modelDir ?? "."}" and (.lang // $default) == "rust" and (.stages.verify // .verify) == null)
               then "kani=generated"
               else "kani=none" end
             ' vibestack.json
@@ -601,6 +605,7 @@ ${formatIndentedPaths(specCachePaths, "            ")}
         "      - run: pnpm exec vibestack doctor --install",
         ...(options.beforeCheck ?? []).map((command) => `      - run: ${command}`),
         "      - run: pnpm check --frozen",
+        ...(options.afterCheck ?? []).map((command) => `      - run: ${command}`),
       );
     }
   } else {
@@ -614,16 +619,19 @@ ${formatIndentedPaths(specCachePaths, "            ")}
   if (options.rust) {
     steps.push(`      - name: Prove the generated Rust model
         if: steps.rust-cache.outputs.kani == 'generated'
+        working-directory: ${options.rust.modelDir ?? "."}
         shell: bash
         run: |
-          grep -rFq '#[kani::proof]' gen/src || { echo "::error::No generated Kani proof harness found"; exit 1; }
+          expected=$(grep -rhE --include='*.rs' '^[[:space:]]*#\\[kani::proof\\][[:space:]]*$' gen/src | wc -l | tr -d '[:space:]') ||
+            { echo "::error::No generated Kani proof harness found"; exit 1; }
+          (( expected > 0 )) || { echo "::error::No generated Kani proof harness found"; exit 1; }
           report=$(mktemp)
           sha256sum Cargo.lock > "$report.lock"
           cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml
           cargo kani --manifest-path gen/Cargo.toml --output-format terse 2>&1 | tee "$report"
           sha256sum --check "$report.lock"
-          grep -Eq '^Complete - ([1-9][0-9]*) successfully verified harnesses, 0 failures, \\1 total\\.$' "$report" ||
-            { echo "::error::Kani did not confirm a complete proof run"; exit 1; }`);
+          grep -Fxq "Complete - $expected successfully verified harnesses, 0 failures, $expected total." "$report" ||
+            { echo "::error::Kani did not verify all $expected generated harnesses"; exit 1; }`);
   }
 
   steps.push(

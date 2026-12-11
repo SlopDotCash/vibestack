@@ -609,6 +609,14 @@ describe("qa CLI commands", () => {
     expect(fs.existsSync(path.join(root, QA_INDEX_FILE))).toBe(false);
     const { fingerprint } = planQa(root, { story: story.id, branch }).stories[0];
     expect(first.stories[0].qa.fingerprint).toBe(fingerprint);
+    const previous = process.env.NODE_OPTIONS;
+    try {
+      process.env.NODE_OPTIONS = (previous ?? "") + " --preserve-symlinks";
+      expect((await trace()).stories[0].qa.fingerprint).not.toBe(fingerprint);
+    } finally {
+      if (previous === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = previous;
+    }
     const input = { storyId: story.id, fingerprint, status: "pass" as const, branch: "main", note: "private detail" };
     recordQaReceipt(root, input);
     const passed = await trace();

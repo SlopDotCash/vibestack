@@ -1219,6 +1219,13 @@ export async function runOwnerVerifyStages(
     const extraFiles: string[] = [];
     let dirCacheSafe = true;
     const auditActive = ownerCfg.stages.audit !== undefined && ownerCfg.stages.audit !== "skip";
+    if (ownerCfg.stages.verify === "none" || ownerCfg.stages.verify === "audit") {
+      for (const target of ownerCfg.targets) {
+        if (target !== "rust" && target !== "python") continue;
+        const scope = target === "rust" ? "Rust harnesses (Kani or Verus)" : "Python symbolic execution (CrossHair)";
+        emitted.push(within(dir, { ok: true, stage: "skipped", summary: `${scope}: stages.verify is "${ownerCfg.stages.verify}"`, detail: "" }));
+      }
+    }
     if (ownerCfg.stages.verify === "none" && !auditActive) {
       return { dir, cacheSafe: dirCacheSafe, emitted, extraFiles };
     }

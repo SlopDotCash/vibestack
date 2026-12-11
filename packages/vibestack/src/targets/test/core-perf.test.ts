@@ -364,6 +364,11 @@ describe("GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fi
     });
     const cfg = loadConfig(root).rootOwner;
     const memory = { root, fresh: false, used: new Set<string>() };
+    const skipped: string[] = [];
+    const inactive: typeof cfg = { ...cfg, targets: ["python", "rust"], stages: { ...cfg.stages, verify: "none" } };
+    await runOwnerVerifyStages(root, [""], new Map([["", inactive]]), [], new Map(), memory,
+      (_dir, row) => row, (row) => skipped.push(row.stage + " " + row.summary), new Set());
+    expect(skipped).toEqual([expect.stringMatching(/^skipped .*CrossHair/), expect.stringMatching(/^skipped .*Kani/)]);
     const run = async (owner: typeof cfg) => {
       const rows: boolean[] = [];
       const safe = await runOwnerVerifyStages(root, [""], new Map([["", owner]]), [], new Map(), memory,

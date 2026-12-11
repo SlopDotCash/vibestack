@@ -8,6 +8,7 @@ import { stampsMatchRestored } from "../installed.ts";
 import { isStd, located, readSpecs, specFiles, type Spec } from "../parse.ts";
 import { dependencies } from "../review.ts";
 import { formatStamp, writeWhole } from "../run.ts";
+import { rustSettingsFiles, targetEnvironment } from "../targets/stamps.ts";
 import { PYTEST_CONFIG_FILES, pytestPlugins, pythonImports, scanPythonLines } from "../testing/python-evidence.ts";
 import { VITEST_CONFIG_NAMES } from "../testing/typescript-evidence.ts";
 import { resolveRustInclude, rustCodeLines, rustIncludes, rustPathLiteral, rustPaths } from "../testing/rust-lex.ts";
@@ -18,6 +19,7 @@ import {
   findGitTopLevel,
   lockSliceDigest,
   manifest,
+  nodeTestEnvironment,
   packageCode,
   packageManager,
   parseTomlStringArray,
@@ -1869,10 +1871,25 @@ function collectStoryConfigAndLock(
     workspaceDirs.add(pkg.absDir);
   }
 
-  const dirsKey = [...dirs].sort().join("\0");
+  const rust = story.testFiles.some((file) => file.endsWith(".rs"));
+  const python = story.testFiles.some((file) => file.endsWith(".py"));
+  const node = story.testFiles.some((file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file));
+  const dirsKey = JSON.stringify([rust, python, node, [...dirs].sort()]);
   let configInfo = memo.configChunks.get(dirsKey);
   if (!configInfo) {
     const configSet = new Set<string>();
+    const parts: string[] = [];
+    if (node) parts.push("\0NODE\0" + nodeTestEnvironment());
+    if (python) parts.push("\0PYTEST\0" + targetEnvironment("python"));
+    if (rust) {
+      parts.push("\0CARGO\0" + targetEnvironment("rust"));
+      const settings = new Set([...dirs].flatMap((dir) => rustSettingsFiles(path.join(root, dir), true)));
+      for (const file of settings) {
+        const rel = toRelWithinRoot(root, file);
+        if (rel) configSet.add(rel);
+        else parts.push(`\0RUST\0${path.basename(file)}\0${fileDigestIfExists(file)}`);
+      }
+    }
     for (const dir of dirs) {
       for (const name of STORY_CONFIG_FILES) {
         const rel = `${dir}${name}`;
@@ -1880,7 +1897,6 @@ function collectStoryConfigAndLock(
       }
     }
     const configFiles = [...configSet].sort();
-    const parts: string[] = [];
     for (const file of configFiles) {
       parts.push(`\0CONFIG\0${file}\0${fileDigestMemo(root, path.join(root, file), memo)}`);
     }

@@ -1,6 +1,5 @@
 import { workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
 import {
-  BASE_TSCONFIG,
   COUNTER_SPEC_INDEX_MD,
   COUNTER_SPEC_MD,
   DEFAULT_GITIGNORE,
@@ -328,10 +327,11 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
       node: true,
       ignoreScripts: true,
       extraSpecCachePaths: ["apps/*/.spec-cache"],
+      afterCheck: ["pnpm run lint", ...(hasReact ? ["pnpm --dir apps/app run build"] : [])],
     }),
-    "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+    "pnpm-workspace.yaml": `publicHoistPattern:\n  - "@types/node"\n${isPlain ? "" : "  - effect\n"}packages:\n  - apps/*\n`,
     "eslint.config.js": TS_ESLINT_CONFIG_JS,
-    "tsconfig.json": hasReact ? BASE_TSCONFIG : buildBaseTsconfig({ jsx: false }),
+    "tsconfig.json": buildBaseTsconfig({ jsx: hasReact, include: ["src", "test", "gen", "*.config.ts"] }),
     "vibestack.json": json({
       mode: plan.mode ?? "typescript",
       defaults: { lang: "ts", runtime: plan.runtime },
@@ -380,7 +380,7 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
       dependencies: appDeps,
       devDependencies: appDevDeps,
     }),
-    "apps/app/tsconfig.json": json({ extends: "../../tsconfig.json", include: ["src", "test", "gen"] }),
+    "apps/app/tsconfig.json": json({ extends: "../../tsconfig.json", include: ["src", "test", "gen", "*.config.ts"] }),
     "apps/app/vitest.config.ts": `import { project } from "vibestack/testing/vitest";\n\nexport default project({ root: import.meta.dirname });\n`,
     "apps/app/src/counter.ts": shellCode,
     "apps/app/test/counter.test.ts": testCode,

@@ -5,9 +5,11 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { parseSpec, type Spec } from "../../parse.ts";
+import { onPath } from "../../run.ts";
 import type { Step } from "../../simulate.ts";
 import { readSrc, type SrcFile } from "../../util.ts";
 import { buildPythonEnv, pythonTarget, replayPythonBatch } from "../python.ts";
+import { collectTargetFastStamps } from "../stamps.ts";
 import type { EmitContext } from "../types.ts";
 import {
   compileSpecsWithQuint,
@@ -662,6 +664,61 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(colocated?.detail).not.toContain("test_not_a_journey");
   });
 
+  it("requires pytest to execute the suite despite selectors and rechecks supplied configuration paths", async () => {
+    const root = makeTempDir("vs-py-selection-");
+    const ownerDir = path.join(root, "apps", "api");
+    const owner = defaultPythonOwner("apps/api");
+    const memory = makeMemory(root);
+    const suite = path.join(ownerDir, "tests");
+    fs.mkdirSync(suite, { recursive: true });
+    fs.writeFileSync(path.join(suite, "test_main.py"), "def test_main(): assert 1\n");
+    const rejected = path.join(suite, "test_limits.py");
+    fs.writeFileSync(rejected, "import pytest\n@pytest.mark.deferred\ndef test_omitted(): assert False\n");
+    const config = path.join(ownerDir, "package profile.ini");
+    const opts = process.env.PYTEST_ADDOPTS;
+    const run = (options: string) => {
+      process.env.PYTEST_ADDOPTS = options;
+      return pythonTarget.runTests!({ root, ownerDir, dirPrefix: "apps/api/", owner, specs: [], mode: "normal", fresh: false, memory });
+    };
+    try {
+      for (const selector of ['-k "not omitted"', '-m "not deferred"', "--deselect=tests/test_limits.py::test_omitted", "--ignore=tests/test_limits.py"]) {
+        const partial = await run(selector);
+        expect(partial?.ok, partial?.detail).toBe(false);
+        expect(partial?.cacheable).toBe(false);
+        expect(partial?.detail).toContain("tests/test_limits.py");
+        expect(partial?.detail).toContain("PYTEST_ADDOPTS");
+      }
+      const setup = await run("--setup-only");
+      expect(setup?.ok, setup?.detail).toBe(false);
+      expect(setup?.detail).toContain("setup-only");
+      fs.writeFileSync(rejected, "def test_omitted(): assert 1\n");
+      const options = "--tb=short --disable-warnings -o log_cli=false";
+      const ordinary = await run(options);
+      expect(ordinary?.ok, ordinary?.detail).toBe(true);
+      expect(ordinary?.cacheable).toBe(true);
+      const inherited = path.join(root, "pytest.ini");
+      fs.writeFileSync(inherited, "[pytest]\naddopts = -k main\n");
+      fs.writeFileSync(path.join(root, "apps", "conftest.py"), "");
+      const stamps = new Map(collectTargetFastStamps("python", ownerDir, root));
+      expect(stamps.has("pytest.ini")).toBe(true);
+      expect(stamps.has("apps/conftest.py")).toBe(true);
+      expect(await run(options)).toMatchObject({ ok: false, cacheable: false, detail: expect.stringContaining("tests/test_limits.py") });
+      fs.unlinkSync(inherited);
+      fs.writeFileSync(path.join(ownerDir, "args.txt"), "-k\ntest\n");
+      expect(await run("@args.txt")).toMatchObject({ ok: true, cacheable: false });
+      fs.writeFileSync(config, "[pytest]\naddopts = -q\n");
+      const supplied = '-c "package profile.ini"';
+      const complete = await run(supplied);
+      expect(complete?.ok, complete?.detail).toBe(true);
+      expect(complete?.cacheable).toBe(false);
+      fs.writeFileSync(config, "[pytest]\naddopts = -k main\n");
+      expect(await run(supplied)).toMatchObject({ ok: false, cacheable: false, detail: expect.stringContaining("tests/test_limits.py") });
+    } finally {
+      if (opts === undefined) delete process.env.PYTEST_ADDOPTS;
+      else process.env.PYTEST_ADDOPTS = opts;
+    }
+  }, 180_000);
+
   it.concurrent("fixes the 3 Python bugs and emits _conformance, _machine, _kinds, _emulate, test_properties, and enforces unconditional policy lint", async () => {
     const specMd = [
       "# Jobs",
@@ -989,11 +1046,12 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(pythonTarget.inputFingerprint!(ownerDir, "driver", "normal")).toBe(drvFp1);
     expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).not.toBe(tstFp1);
 
-    for (const file of ["src/index.html", "src/main.js", "src/style.css", "pytest.toml", "tests/pytest.ini"]) {
+    for (const file of ["src/index.html", "src/main.js", "src/style.css", "pytest.toml", "tests/pytest.ini", ".pytest.ini", "tests/pyproject.toml", "tox.ini"]) {
       const beforeAsset = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
       fs.writeFileSync(path.join(ownerDir, file), "");
       expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).not.toBe(beforeAsset);
       expect(pythonTarget.fastStamps!(ownerDir, ownerDir).some(([f]) => f === file)).toBe(true);
+      expect(collectTargetFastStamps("python", ownerDir, ownerDir).some(([f]) => f === file)).toBe(true);
     }
     const tstFp2 = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
     fs.writeFileSync(path.join(ownerDir, "tests", "drivers", "counter.py"), "DRIVER = 2\n", "utf8");
@@ -1550,9 +1608,16 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const commented = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
     expect(commented?.ok).toBe(false);
     expect(commented?.detail).toContain("gen/stub.py");
+    const interpreter = path.join(venvBin, "python");
+    fs.symlinkSync(onPath("python3")!, interpreter);
     fs.writeFileSync(project, pyright.replace("# 'gen',", "'gen',"));
     const included = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
     expect(included?.ok, included?.detail).toBe(true);
+    expect(fs.readFileSync(pyrightArgsLog, "utf8")).toBe(`--pythonpath ${interpreter}`);
+    fs.appendFileSync(project, "\nvenvPath = '.'\nvenv = 'custom'\n");
+    const selected = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(selected?.ok, selected?.detail).toBe(true);
+    expect(fs.readFileSync(pyrightArgsLog, "utf8")).toBe("");
     writeFakeBin("basedpyright", "#!/bin/sh\nexit 0\n");
     const based = makeTestOwnerConfig("python", "basedpyright", "pytest", { dir: "" });
     const wrongMode = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner: based, memory: makeMemory(ownerDir) });

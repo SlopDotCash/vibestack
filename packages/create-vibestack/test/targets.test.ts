@@ -122,6 +122,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     });
     expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({ name: "@plain-store/app" });
     expect(readJson(path.join(target, "packages/design-system/package.json"))).toMatchObject({ name: "@plain-store/design-system" });
+    expect(fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8")).toContain("packages:\n  - apps/*\n  - packages/*");
     expect(rootPkg).not.toContain('"effect"');
     expect(appPkg).not.toContain('"effect"');
     expect(rootPkg).toContain('"eslint"');
@@ -383,6 +384,16 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
 
     await runCli(["py-web", "--target", "hybrid-python-ts", "--runtime", "plain", "--no-install"], cwd);
     const pyHybrid = path.join(cwd, "py-web");
+    for (const hybrid of [rustHybrid, pyHybrid]) {
+      expect(readJson(path.join(hybrid, "vibestack.json"))).toMatchObject({
+        defaults: { lang: "specs-only" },
+        spec: { owners: { web: { dir: "apps/web", lang: "ts" } } },
+      });
+      const journey = fs.readFileSync(path.join(hybrid, "apps/web/test/counter.test.tsx"), "utf8");
+      expect(journey).toContain('spec/counter/index.md, "Story: Count up"');
+      expect(journey).toContain('from "../../api/gen/counter.ts"');
+      expect(journey).toContain("renderToStaticMarkup(<App />)");
+    }
     expect(fs.readFileSync(path.join(pyHybrid, "apps/api/pyproject.toml"), "utf8")).toContain('include = ["src", "tests", "gen"]');
     expect(fs.readFileSync(path.join(pyHybrid, "apps/api/src/py_web_api/service.py"), "utf8")).toContain("from gen.counter_machine import");
     const pyDriver = fs.readFileSync(path.join(pyHybrid, "apps/api/tests/drivers/counter.py"), "utf8");
@@ -408,6 +419,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       },
     });
     expect(fs.readFileSync(path.join(pyHybrid, "apps/api/pyproject.toml"), "utf8")).toContain('packages = ["src/py_web_api"]');
+    expect(fs.readFileSync(path.join(pyHybrid, "apps/api/pyproject.toml"), "utf8")).toContain('venvPath = "."\nvenv = ".venv"');
     expect(fs.readFileSync(path.join(rustHybrid, "rust-toolchain.toml"), "utf8")).toContain('channel = "stable"');
     expect(fs.existsSync(path.join(rustHybrid, "apps/api/deny.toml"))).toBe(true);
     expect(fs.existsSync(path.join(pyHybrid, "apps/web/package.json"))).toBe(true);
@@ -803,13 +815,14 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         dir: "ci-ts-web",
         args: ["ci-ts-web", "--target", "ts-web", "--no-install"],
         node: true,
-        expectContains: ["apps/*/.spec-cache"],
+        expectContains: ["apps/*/.spec-cache", "pnpm check --frozen\n      - run: pnpm run lint\n      - run: pnpm --dir apps/app run build"],
       },
       {
         dir: "ci-ts-api",
         args: ["ci-ts-api", "--target", "ts-api", "--no-install"],
         node: true,
-        expectContains: ["apps/*/.spec-cache"],
+        expectContains: ["apps/*/.spec-cache", "pnpm check --frozen\n      - run: pnpm run lint"],
+        expectNotContains: ["run build", "run typecheck"],
       },
       {
         dir: "ci-specs-only",
@@ -881,6 +894,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
           "dtolnay/rust-toolchain@stable",
           "apps/api/target",
           "apps/*/.spec-cache",
+          "pnpm --dir apps/web run build",
         ],
       },
       {
@@ -893,6 +907,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
           "PYTHONPYCACHEPREFIX: ${{ github.workspace }}/.spec-cache/pycache",
           "uv sync --directory apps/api --frozen",
           "apps/*/.spec-cache",
+          "pnpm --dir apps/web run build",
         ],
       },
       {
@@ -1078,6 +1093,10 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       const apiDir = path.join(cwd, dir);
       const tsconfig = fs.readFileSync(path.join(apiDir, "tsconfig.json"), "utf8");
       expect(tsconfig).not.toContain('"jsx"');
+      expect(JSON.parse(tsconfig).include).toEqual(["src", "test", "gen", "*.config.ts"]);
+      const workspace = fs.readFileSync(path.join(apiDir, "pnpm-workspace.yaml"), "utf8");
+      expect(workspace).toContain('publicHoistPattern:\n  - "@types/node"');
+      expect(workspace.includes("  - effect\n")).toBe(dir === "api-effect");
       const appPkg = fs.readFileSync(path.join(apiDir, "apps/app/package.json"), "utf8");
       expect(appPkg).not.toContain('"react"');
       expect(appPkg).not.toContain('"react-dom"');

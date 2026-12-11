@@ -803,6 +803,9 @@ without standalone probes and use a driver to exercise the shell.
 
 Use `stages.verify` for a separate implementation check. Explicitly requesting
 `--only verify` fails when all selected owners have verification disabled.
+For Rust and Python, a full check marks the optional implementation verifier
+as skipped when the owner selects `none` or an advisory audit. Read these rows
+alongside the model proof, contract and replay results.
 With `"kani"`,
 install Kani and run `vibestack check --only verify`. Check the harnesses
 in the generated Rust crate for bounds on integers, strings, collection

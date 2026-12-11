@@ -254,6 +254,12 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
     expect(rustOk.map((c) => [c.name, c.status])).toEqual([["cargo", "ok"], ["rustc", "ok"]]);
     const rustMissing = await checkTargetToolchains(rustDir, makeMockOptions({}));
     expect(rustMissing.map((c) => [c.name, c.status])).toEqual([["cargo", "fail"], ["rustc", "fail"]]);
+    for (const [verify, binary] of [["kani", "cargo-kani"], ["verus", "verus"]] as const) {
+      const dir = makeTempDir("vs-tc-verifier-");
+      writeJson(path.join(dir, "vibestack.json"), { defaults: { lang: "rust" }, stages: { verify } });
+      const probes = await checkTargetToolchains(dir, { findBinary: () => process.execPath, readVersion: () => Promise.resolve(undefined) });
+      expect(probes.find((probe) => probe.name === binary)).toMatchObject({ status: "fail", detail: expect.stringContaining("--version failed") });
+    }
 
     const pyDir = makeTempDir("vs-tc-py-");
     writeJson(path.join(pyDir, "vibestack.json"), { defaults: { lang: "python" } });

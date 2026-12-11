@@ -3825,140 +3825,6 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     assert.ok(!dfyB.includes("inc_ensures"), "pooled ts-morph project must not leak previous unit declarations");
   });
 
-  test("proof and task cache identity follows verifier and compiler bytes rather than installation directories, read again only once they change", { skip: process.platform === "win32" }, async () => {
-    const credentials = { apiUrl: "https://trusted-cache.example", writeToken: "test-only-publisher" };
-    const trusted = { TURBO_API: credentials.apiUrl, TURBO_TOKEN: credentials.writeToken };
-    const cases: [NodeJS.ProcessEnv, string[], string | undefined, NodeJS.ProcessEnv][] = [
-      [{}, [], credentials.apiUrl, trusted],
-      [{}, [], undefined, {}],
-      [{}, [], "https://other-cache.example", {}],
-      [{ TURBO_API: "https://other-cache.example" }, [], credentials.apiUrl, { TURBO_API: "https://other-cache.example" }],
-      [{ TURBO_API: credentials.apiUrl }, [], "https://other-cache.example", trusted],
-      [{ TURBO_TOKEN: "explicit" }, [], credentials.apiUrl, { TURBO_TOKEN: "explicit" }],
-      [{ TURBO_TOKEN: "" }, [], credentials.apiUrl, { TURBO_TOKEN: "" }],
-      [{}, ["--token", "explicit"], credentials.apiUrl, {}],
-      [{}, ["--token=explicit"], credentials.apiUrl, {}],
-      [{}, ["--api", "https://other-cache.example"], credentials.apiUrl, {}],
-      [{}, ["--api=https://other-cache.example"], credentials.apiUrl, {}],
-      [{ TURBO_API: "https://other-cache.example" }, ["--api", credentials.apiUrl], undefined, trusted],
-      [{}, ["--api=https://other-cache.example", `--api=${credentials.apiUrl}`], undefined, trusted],
-      [{}, [`--api=${credentials.apiUrl}`, "--api=https://other-cache.example"], undefined, {}],
-      [{}, ["--", "--api=https://other-cache.example"], credentials.apiUrl, trusted],
-    ];
-    for (const [env, args, declared, expected] of cases) assert.deepEqual(cacheCredentials(env, args, declared, credentials), expected, JSON.stringify({ env, args, declared }));
-    const boxCopy = { apiUrl: credentials.apiUrl, boxToken: "test-only-box" };
-    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, boxCopy), { TURBO_API: credentials.apiUrl, TURBO_TOKEN: boxCopy.boxToken }, "a box's copy of the credentials holds a box token and no write token");
-    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { ...credentials, ...boxCopy }), trusted, "the machine that holds the write token publishes with it");
-    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl }), {}, "credentials without a token supply none");
-    const root = scratch({});
-    const fixtureEnv = { ...process.env, HOME: root, XDG_CACHE_HOME: path.join(root, "cache") };
-    const names = ["first", "moved", "changed", "assemblies"];
-    for (const name of names) {
-      const directory = path.join(root, name);
-      fs.mkdirSync(directory);
-      fs.writeFileSync(path.join(directory, "dafny"), "#!/bin/sh\necho >> \"$(dirname \"$0\").asked\"\nprintf '4.11.0\\n'\n", { mode: 0o755 });
-      fs.writeFileSync(path.join(directory, "z3"), `#!/bin/sh\n${name === "changed" ? "# a different solver build\n" : ""}printf 'Z3 version 4.12.1\\n'\n`, { mode: 0o755 });
-      fs.writeFileSync(path.join(directory, "Dafny.dll"), name === "assemblies" ? "another verifier" : "the verifier");
-      fs.writeFileSync(path.join(directory, "System.Private.CoreLib.dll"), "the self-contained runtime");
-      fs.writeFileSync(path.join(directory, "Support.dll"), "a supporting assembly");
-    }
-    const script = `const fs = await import("node:fs"); const { entry } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))}); const { toolchainFingerprint } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/toolchain.ts"))}); const proof = async () => (await entry(".", "prove", "same obligation", { key: "same obligation" })).name; const tests = (await entry(".", "tests", "same", { key: "same" })).name; const before = await proof(); const unchanged = await proof(); const file = process.env.REINSTALL; const original = file && fs.existsSync(file) ? fs.readFileSync(file) : undefined; if (file) fs.writeFileSync(file, "the verifier, reinstalled"); const task = await toolchainFingerprint(); const reinstalled = await proof(); if (file) { if (original) fs.writeFileSync(file, original); else fs.rmSync(file); } console.log(JSON.stringify({ proof: before, unchanged, tests, task, reinstalled, restored: await proof() }));`;
-    const said = path.join(root, "cache/vibestack/toolchain.json");
-    const keyed = async (name: string, reinstall?: string) => {
-      const result = await exec(process.execPath, ["--input-type=module", "--eval", script], root,
-        { ...fixtureEnv, PATH: `${path.join(root, name)}${path.delimiter}${process.env.PATH ?? ""}`, ...reinstall ? { REINSTALL: reinstall } : {} });
-      assert.equal(result.status, 0, result.stderr);
-      return JSON.parse(result.stdout);
-    };
-    const keys = [];
-    for (const name of names) keys.push(await keyed(name));
-    assert.deepEqual(keys[0], keys[1], "moving the same tools preserves proof and task results");
-    const unavailable = await exec(process.execPath, ["--input-type=module", "--eval", [
-      `const { entry } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))});`,
-      `const { toolchainFingerprint } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/toolchain.ts"))});`,
-      'const task = await toolchainFingerprint();',
-      'const proof = await entry(".", "prove", "same obligation", { key: "same obligation" }).then(() => "accepted", (error) => error.message);',
-      'console.log(JSON.stringify({ task, proof }));',
-    ].join("\n")], root, { ...fixtureEnv, PATH: path.join(root, "without-verifiers") });
-    assert.equal(unavailable.status, 0, unavailable.stderr);
-    const omitted = JSON.parse(unavailable.stdout);
-    assert.equal(omitted.task.dafny, null);
-    assert.equal(omitted.task.z3, null);
-    assert.notDeepEqual(omitted.task, keys[0].task);
-    assert.match(omitted.proof, /Dafny is not on PATH|the proof stage needs a Z3 solver/);
-    for (const other of keys.slice(2)) {
-      assert.notEqual(keys[0].proof, other.proof, "different verifier bytes invalidate a proof even at the same version");
-      assert.notEqual(keys[0].tests, other.tests, "and tests, which may run proofs");
-      assert.notDeepEqual(keys[0].task, other.task, "different verifier bytes invalidate a task even at the same version");
-    }
-    const asked = () => read("first.asked", root).length;
-    const remembered = JSON.parse(fs.readFileSync(said, "utf8"));
-    const solver = Object.keys(remembered).find((key) => key.startsWith("sha256 ") && key.endsWith(`${path.sep}first${path.sep}z3`))!;
-    fs.writeFileSync(said, JSON.stringify({ ...remembered, [solver]: { ...remembered[solver], value: "f".repeat(64) } }));
-    const before = asked();
-    const warm = await keyed("first");
-    assert.equal(warm.task.z3.digest, "f".repeat(64), "a later process reuses what an earlier one read of an unchanged installation");
-    assert.equal(asked(), before, "and does not ask Dafny its version again");
-    fs.writeFileSync(path.join(root, "first/Dafny.dll"), "the verifieR");
-    fs.writeFileSync(path.join(root, "first/z3"), read("first/z3", root).replace("printf", "printf "));
-    const rewritten = await keyed("first");
-    assert.notEqual(rewritten.proof, keys[0].proof, "a verifier rewritten in place, at the same size, is read again");
-    assert.notEqual(rewritten.task.z3.digest, "f".repeat(64), "and so is a solver");
-    assert.equal(asked(), before + 1, "and Dafny is asked its version again");
-    assert.match(keys[0].task.node.digest, /^[a-f0-9]{64}$/);
-    assert.match(keys[0].task.vibelang.digest, /^[a-f0-9]{64}$/);
-    assert.equal(keys[0].reinstalled, keys[0].proof);
-    for (const file of ["Dafny.dll", "System.Private.CoreLib.dll", "Support.dll", "Added.dll"]) {
-      const watched = await keyed("first", path.join(root, "first", file));
-      assert.equal(watched.unchanged, watched.proof, "an unchanged installation keeps the proof key within one process");
-      assert.notEqual(watched.reinstalled, watched.proof, `a process that outlives a change to ${file}, as watch does, keys by the Dafny installed now`);
-      assert.equal(watched.restored, watched.proof, `restoring ${file}, or removing it when it was added, restores the original proof key`);
-    }
-    const audit = path.join(root, "audit");
-    fs.cpSync(path.join(root, "first"), audit, { recursive: true });
-    const decoy = path.join(root, "decoy");
-    fs.mkdirSync(decoy);
-    fs.writeFileSync(path.join(decoy, "z3"), "#!/bin/sh\nprintf 'Z3 version 9.9.9\\n'\n", { mode: 0o755 });
-    fs.writeFileSync(path.join(audit, "dafny"), "#!/bin/sh\nif [ \"$1\" = audit ]; then\n  [ -n \"$REWRITE\" ] && printf x >> \"$(dirname \"$0\")/Dafny.dll\"\n  echo 'Dafny auditor completed'\nelse printf '4.11.0\\n'; fi\n", { mode: 0o755 });
-    const checked = await exec(process.execPath, ["--input-type=module", "--eval", [
-      'const fs = await import("node:fs");',
-      `const { act } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/action.ts"))});`,
-      `const { entry, steady, solver, store } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))});`,
-      'const memory = { root: ".", fresh: false, used: new Set() };',
-      'const proof = async () => (await entry(".", "prove", "same obligation", { key: "same obligation" })).name;',
-      'const outcome = (work) => steady(work).then(() => "certified", (error) => error.message);',
-      'const audit = () => act(memory, "dafny", ["audit", "a.dfy"], "audited", { "a.dfy": { text: "", key: "a" } });',
-      'const kept = async () => { const result = await outcome(audit); return [result, fs.existsSync(".spec-cache") ? fs.readdirSync(".spec-cache").filter((f) => f.startsWith("action-")).length : 0]; };',
-      'let within; const changedDuring = await outcome(async () => { const before = await proof(); fs.writeFileSync("audit/Support.dll", "installed again during the check"); within = [before, await proof()]; });',
-      'const after = await proof();',
-      'process.env.REWRITE = "1";',
-      'const rewritten = await kept();',
-      'delete process.env.REWRITE;',
-      'const keptAfter = await kept();',
-      'const restored = await outcome(async () => { await audit(); const file = "audit/z3"; const original = fs.readFileSync(file); fs.appendFileSync(file, " "); fs.writeFileSync(file, original); });',
-      'const warm = await outcome(async () => { await audit(); fs.appendFileSync("audit/Support.dll", " changed after a warm hit"); });',
-      'const published = await steady(async () => { await proof(); const entries = await Promise.all(Array.from({length: 256}, (_, i) => entry(".", "action", "batch", { key: String(i) }))); for (const e of entries) store(memory, e, "verified", "dafny"); return entries.filter(e => fs.existsSync(e.file)).length; });',
-      'const choose = () => steady(async () => [(await solver()).version, await proof()]);',
-      'const bundled = "libexec/z3/bin/z3-4.12.1"; fs.mkdirSync("libexec/z3/bin", { recursive: true });',
-      'const install = (v) => { fs.writeFileSync(bundled + ".next", ["#!/bin/sh", "echo Z3 version " + v, ""].join(String.fromCharCode(10)), { mode: 0o755 }); fs.renameSync(bundled + ".next", bundled); };',
-      'const fallback = await choose(); install("4.12.0"); const preferred = await choose(); install("4.12.2"); const replaced = await choose(); fs.unlinkSync(bundled);',
-      'const removed = await choose(); fs.renameSync("audit/z3", "audit/z3.away"); const onPath = await choose(); fs.renameSync("audit/z3.away", "audit/z3");',
-      'console.log(JSON.stringify({ within, after, changedDuring, restored, warm, published, kept: [rewritten, keptAfter], selected: [fallback, preferred, replaced, removed, onPath] }));',
-    ].join("\n")], root, { ...fixtureEnv, PATH: [decoy, audit, process.env.PATH ?? ""].join(path.delimiter) });
-    assert.equal(checked.status, 0, checked.stderr);
-    const steadily = JSON.parse(checked.stdout);
-    assert.equal(steadily.within[1], steadily.within[0], "a check reads Dafny's installation once");
-    assert.notEqual(steadily.after, steadily.within[0], "and the next reads it again");
-    assert.equal(steadily.published, 256, "certified native actions are published in bounded batches");
-    for (const changed of [steadily.changedDuring, steadily.restored, steadily.warm]) assert.match(changed, /tool installation changed/);
-    assert.deepEqual(steadily.kept, [["a tool installation changed during this check; run the check again", 0], ["certified", 1]], "a run of Dafny during which it was installed again is not remembered, though its check read the installation before");
-    const selected: [string, string][] = steadily.selected;
-    assert.deepEqual(selected.map(([version]) => version), ["4.12.1", "4.12.0", "4.12.2", "4.12.1", "9.9.9"],
-      "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken before the one the PATH finds first, which is taken only when Dafny has none");
-    assert.equal(new Set(selected.map(([, proof]) => proof)).size, 4, "each installed solver has its own proof identity");
-    assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
-  });
-
   test("a check remembers its results under the code of the tools it loaded, not their comments, a run of a tool under the version of what it holds, and nothing when they changed as it loaded them", async () => {
     const base = toolchain(scratch({}), "quint");
     const clone = () => {
@@ -8028,6 +7894,140 @@ function eachCheck() {
 }
 
 function theCommandLine() {
+  test("proof and task cache identity follows verifier and compiler bytes rather than installation directories, read again only once they change", { skip: process.platform === "win32" }, async () => {
+    const credentials = { apiUrl: "https://trusted-cache.example", writeToken: "test-only-publisher" };
+    const trusted = { TURBO_API: credentials.apiUrl, TURBO_TOKEN: credentials.writeToken };
+    const cases: [NodeJS.ProcessEnv, string[], string | undefined, NodeJS.ProcessEnv][] = [
+      [{}, [], credentials.apiUrl, trusted],
+      [{}, [], undefined, {}],
+      [{}, [], "https://other-cache.example", {}],
+      [{ TURBO_API: "https://other-cache.example" }, [], credentials.apiUrl, { TURBO_API: "https://other-cache.example" }],
+      [{ TURBO_API: credentials.apiUrl }, [], "https://other-cache.example", trusted],
+      [{ TURBO_TOKEN: "explicit" }, [], credentials.apiUrl, { TURBO_TOKEN: "explicit" }],
+      [{ TURBO_TOKEN: "" }, [], credentials.apiUrl, { TURBO_TOKEN: "" }],
+      [{}, ["--token", "explicit"], credentials.apiUrl, {}],
+      [{}, ["--token=explicit"], credentials.apiUrl, {}],
+      [{}, ["--api", "https://other-cache.example"], credentials.apiUrl, {}],
+      [{}, ["--api=https://other-cache.example"], credentials.apiUrl, {}],
+      [{ TURBO_API: "https://other-cache.example" }, ["--api", credentials.apiUrl], undefined, trusted],
+      [{}, ["--api=https://other-cache.example", `--api=${credentials.apiUrl}`], undefined, trusted],
+      [{}, [`--api=${credentials.apiUrl}`, "--api=https://other-cache.example"], undefined, {}],
+      [{}, ["--", "--api=https://other-cache.example"], credentials.apiUrl, trusted],
+    ];
+    for (const [env, args, declared, expected] of cases) assert.deepEqual(cacheCredentials(env, args, declared, credentials), expected, JSON.stringify({ env, args, declared }));
+    const boxCopy = { apiUrl: credentials.apiUrl, boxToken: "test-only-box" };
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, boxCopy), { TURBO_API: credentials.apiUrl, TURBO_TOKEN: boxCopy.boxToken }, "a box's copy of the credentials holds a box token and no write token");
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { ...credentials, ...boxCopy }), trusted, "the machine that holds the write token publishes with it");
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl }), {}, "credentials without a token supply none");
+    const root = scratch({});
+    const fixtureEnv = { ...process.env, HOME: root, XDG_CACHE_HOME: path.join(root, "cache") };
+    const names = ["first", "moved", "changed", "assemblies"];
+    for (const name of names) {
+      const directory = path.join(root, name);
+      fs.mkdirSync(directory);
+      fs.writeFileSync(path.join(directory, "dafny"), "#!/bin/sh\necho >> \"$(dirname \"$0\").asked\"\nprintf '4.11.0\\n'\n", { mode: 0o755 });
+      fs.writeFileSync(path.join(directory, "z3"), `#!/bin/sh\n${name === "changed" ? "# a different solver build\n" : ""}printf 'Z3 version 4.12.1\\n'\n`, { mode: 0o755 });
+      fs.writeFileSync(path.join(directory, "Dafny.dll"), name === "assemblies" ? "another verifier" : "the verifier");
+      fs.writeFileSync(path.join(directory, "System.Private.CoreLib.dll"), "the self-contained runtime");
+      fs.writeFileSync(path.join(directory, "Support.dll"), "a supporting assembly");
+    }
+    const script = `const fs = await import("node:fs"); const { entry } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))}); const { toolchainFingerprint } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/toolchain.ts"))}); const proof = async () => (await entry(".", "prove", "same obligation", { key: "same obligation" })).name; const tests = (await entry(".", "tests", "same", { key: "same" })).name; const before = await proof(); const unchanged = await proof(); const file = process.env.REINSTALL; const original = file && fs.existsSync(file) ? fs.readFileSync(file) : undefined; if (file) fs.writeFileSync(file, "the verifier, reinstalled"); const task = await toolchainFingerprint(); const reinstalled = await proof(); if (file) { if (original) fs.writeFileSync(file, original); else fs.rmSync(file); } console.log(JSON.stringify({ proof: before, unchanged, tests, task, reinstalled, restored: await proof() }));`;
+    const said = path.join(root, "cache/vibestack/toolchain.json");
+    const keyed = async (name: string, reinstall?: string) => {
+      const result = await exec(process.execPath, ["--input-type=module", "--eval", script], root,
+        { ...fixtureEnv, PATH: `${path.join(root, name)}${path.delimiter}${process.env.PATH ?? ""}`, ...reinstall ? { REINSTALL: reinstall } : {} });
+      assert.equal(result.status, 0, result.stderr);
+      return JSON.parse(result.stdout);
+    };
+    const keys = [];
+    for (const name of names) keys.push(await keyed(name));
+    assert.deepEqual(keys[0], keys[1], "moving the same tools preserves proof and task results");
+    const unavailable = await exec(process.execPath, ["--input-type=module", "--eval", [
+      `const { entry } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))});`,
+      `const { toolchainFingerprint } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/toolchain.ts"))});`,
+      'const task = await toolchainFingerprint();',
+      'const proof = await entry(".", "prove", "same obligation", { key: "same obligation" }).then(() => "accepted", (error) => error.message);',
+      'console.log(JSON.stringify({ task, proof }));',
+    ].join("\n")], root, { ...fixtureEnv, PATH: path.join(root, "without-verifiers") });
+    assert.equal(unavailable.status, 0, unavailable.stderr);
+    const omitted = JSON.parse(unavailable.stdout);
+    assert.equal(omitted.task.dafny, null);
+    assert.equal(omitted.task.z3, null);
+    assert.notDeepEqual(omitted.task, keys[0].task);
+    assert.match(omitted.proof, /Dafny is not on PATH|the proof stage needs a Z3 solver/);
+    for (const other of keys.slice(2)) {
+      assert.notEqual(keys[0].proof, other.proof, "different verifier bytes invalidate a proof even at the same version");
+      assert.notEqual(keys[0].tests, other.tests, "and tests, which may run proofs");
+      assert.notDeepEqual(keys[0].task, other.task, "different verifier bytes invalidate a task even at the same version");
+    }
+    const asked = () => read("first.asked", root).length;
+    const remembered = JSON.parse(fs.readFileSync(said, "utf8"));
+    const solver = Object.keys(remembered).find((key) => key.startsWith("sha256 ") && key.endsWith(`${path.sep}first${path.sep}z3`))!;
+    fs.writeFileSync(said, JSON.stringify({ ...remembered, [solver]: { ...remembered[solver], value: "f".repeat(64) } }));
+    const before = asked();
+    const warm = await keyed("first");
+    assert.equal(warm.task.z3.digest, "f".repeat(64), "a later process reuses what an earlier one read of an unchanged installation");
+    assert.equal(asked(), before, "and does not ask Dafny its version again");
+    fs.writeFileSync(path.join(root, "first/Dafny.dll"), "the verifieR");
+    fs.writeFileSync(path.join(root, "first/z3"), read("first/z3", root).replace("printf", "printf "));
+    const rewritten = await keyed("first");
+    assert.notEqual(rewritten.proof, keys[0].proof, "a verifier rewritten in place, at the same size, is read again");
+    assert.notEqual(rewritten.task.z3.digest, "f".repeat(64), "and so is a solver");
+    assert.equal(asked(), before + 1, "and Dafny is asked its version again");
+    assert.match(keys[0].task.node.digest, /^[a-f0-9]{64}$/);
+    assert.match(keys[0].task.vibelang.digest, /^[a-f0-9]{64}$/);
+    assert.equal(keys[0].reinstalled, keys[0].proof);
+    for (const file of ["Dafny.dll", "System.Private.CoreLib.dll", "Support.dll", "Added.dll"]) {
+      const watched = await keyed("first", path.join(root, "first", file));
+      assert.equal(watched.unchanged, watched.proof, "an unchanged installation keeps the proof key within one process");
+      assert.notEqual(watched.reinstalled, watched.proof, `a process that outlives a change to ${file}, as watch does, keys by the Dafny installed now`);
+      assert.equal(watched.restored, watched.proof, `restoring ${file}, or removing it when it was added, restores the original proof key`);
+    }
+    const audit = path.join(root, "audit");
+    fs.cpSync(path.join(root, "first"), audit, { recursive: true });
+    const decoy = path.join(root, "decoy");
+    fs.mkdirSync(decoy);
+    fs.writeFileSync(path.join(decoy, "z3"), "#!/bin/sh\nprintf 'Z3 version 9.9.9\\n'\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(audit, "dafny"), "#!/bin/sh\nif [ \"$1\" = audit ]; then\n  [ -n \"$REWRITE\" ] && printf x >> \"$(dirname \"$0\")/Dafny.dll\"\n  echo 'Dafny auditor completed'\nelse printf '4.11.0\\n'; fi\n", { mode: 0o755 });
+    const checked = await exec(process.execPath, ["--input-type=module", "--eval", [
+      'const fs = await import("node:fs");',
+      `const { act } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/action.ts"))});`,
+      `const { entry, steady, solver, store } = await import(${JSON.stringify(path.join(project, "packages/vibestack/src/cache.ts"))});`,
+      'const memory = { root: ".", fresh: false, used: new Set() };',
+      'const proof = async () => (await entry(".", "prove", "same obligation", { key: "same obligation" })).name;',
+      'const outcome = (work) => steady(work).then(() => "certified", (error) => error.message);',
+      'const audit = () => act(memory, "dafny", ["audit", "a.dfy"], "audited", { "a.dfy": { text: "", key: "a" } });',
+      'const kept = async () => { const result = await outcome(audit); return [result, fs.existsSync(".spec-cache") ? fs.readdirSync(".spec-cache").filter((f) => f.startsWith("action-")).length : 0]; };',
+      'let within; const changedDuring = await outcome(async () => { const before = await proof(); fs.writeFileSync("audit/Support.dll", "installed again during the check"); within = [before, await proof()]; });',
+      'const after = await proof();',
+      'process.env.REWRITE = "1";',
+      'const rewritten = await kept();',
+      'delete process.env.REWRITE;',
+      'const keptAfter = await kept();',
+      'const restored = await outcome(async () => { await audit(); const file = "audit/z3"; const original = fs.readFileSync(file); fs.appendFileSync(file, " "); fs.writeFileSync(file, original); });',
+      'const warm = await outcome(async () => { await audit(); fs.appendFileSync("audit/Support.dll", " changed after a warm hit"); });',
+      'const published = await steady(async () => { await proof(); const entries = await Promise.all(Array.from({length: 256}, (_, i) => entry(".", "action", "batch", { key: String(i) }))); for (const e of entries) store(memory, e, "verified", "dafny"); return entries.filter(e => fs.existsSync(e.file)).length; });',
+      'const choose = () => steady(async () => [(await solver()).version, await proof()]);',
+      'const bundled = "libexec/z3/bin/z3-4.12.1"; fs.mkdirSync("libexec/z3/bin", { recursive: true });',
+      'const install = (v) => { fs.writeFileSync(bundled + ".next", ["#!/bin/sh", "echo Z3 version " + v, ""].join(String.fromCharCode(10)), { mode: 0o755 }); fs.renameSync(bundled + ".next", bundled); };',
+      'const fallback = await choose(); install("4.12.0"); const preferred = await choose(); install("4.12.2"); const replaced = await choose(); fs.unlinkSync(bundled);',
+      'const removed = await choose(); fs.renameSync("audit/z3", "audit/z3.away"); const onPath = await choose(); fs.renameSync("audit/z3.away", "audit/z3");',
+      'console.log(JSON.stringify({ within, after, changedDuring, restored, warm, published, kept: [rewritten, keptAfter], selected: [fallback, preferred, replaced, removed, onPath] }));',
+    ].join("\n")], root, { ...fixtureEnv, PATH: [decoy, audit, process.env.PATH ?? ""].join(path.delimiter) });
+    assert.equal(checked.status, 0, checked.stderr);
+    const steadily = JSON.parse(checked.stdout);
+    assert.equal(steadily.within[1], steadily.within[0], "a check reads Dafny's installation once");
+    assert.notEqual(steadily.after, steadily.within[0], "and the next reads it again");
+    assert.equal(steadily.published, 256, "certified native actions are published in bounded batches");
+    for (const changed of [steadily.changedDuring, steadily.restored, steadily.warm]) assert.match(changed, /tool installation changed/);
+    assert.deepEqual(steadily.kept, [["a tool installation changed during this check; run the check again", 0], ["certified", 1]], "a run of Dafny during which it was installed again is not remembered, though its check read the installation before");
+    const selected: [string, string][] = steadily.selected;
+    assert.deepEqual(selected.map(([version]) => version), ["4.12.1", "4.12.0", "4.12.2", "4.12.1", "9.9.9"],
+      "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken before the one the PATH finds first, which is taken only when Dafny has none");
+    assert.equal(new Set(selected.map(([, proof]) => proof)).size, 4, "each installed solver has its own proof identity");
+    assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
+  });
+
   test("init gives a directory without a manifest one", () => {
     const root = scratch({});
     init(root);
