@@ -15,7 +15,7 @@ import { check, nextStep, parseCheckArgs, runOwnerTestsStages, runOwnerVerifySta
 import { emitTargetOwners, mirrorGen, publishGen } from "../../units.ts";
 import { codeDirs, owner, packageCode, servedAt } from "../../util.ts";
 import { toolchainFingerprint } from "../../toolchain.ts";
-import { decodeCachedValue, encodeCachedValue } from "../../simulate.ts";
+import { decodeCachedValue, encodeCachedValue, traceDigest } from "../../trace-values.ts";
 import { collectTargetFastStamps, targetEnvironment } from "../stamps.ts";
 import { getTarget, loadTarget, registerTarget, unregisterTarget, type EmitContext, type TargetBackend, type VerifyRequest } from "../index.ts";
 import {
@@ -344,6 +344,14 @@ describe("GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fi
     const rows = JSON.parse('{"__proto__":{"n":42},"$vsMap":5}');
     expect(decodeCachedValue(JSON.parse(JSON.stringify(encodeCachedValue(rows))))).toEqual(rows);
   }, 180_000);
+
+  it("keys conformance by typed trace values across worker and cache round trips", () => {
+    const traces = [[{ state: new Map([[1n, new Set([2n])]]) }, { state: [1, 2] }]];
+    expect(traceDigest(structuredClone(traces))).toBe(traceDigest(traces));
+    expect(traceDigest(decodeCachedValue(JSON.parse(JSON.stringify(encodeCachedValue(traces)))))).toBe(traceDigest(traces));
+    const distinct = [1n, "1", 1, { $vsBigInt: "1" }, {}, new Map(), new Set(), { $vsMap: [] }, { $vsSet: [] }];
+    expect(new Set(distinct.map(traceDigest)).size).toBe(distinct.length);
+  });
 
   it("refuses unsupported verification and never reuses an arbitrary command after external inputs change", async () => {
     const disabled = makeProject({ "spec/index.md": "# App\n" });

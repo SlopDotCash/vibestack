@@ -14,7 +14,8 @@ import { exec, startGroup } from "./run.ts";
 import type { Step } from "./simulate.ts";
 import { resolveDirectCargoCommand } from "./targets/shared.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
-import { cachedFileData, COUNTEREXAMPLES, discoverCargoWorkspaceMembers, DRIVERS, fileDigest, filesUnder, indent, invalidateCheckInputs, packageRunsFormalTools, readCargoPackageName, sha, testInputs, TRACES, workspacePackages, type Remember, type Reported } from "./util.ts";
+import { traceDigest } from "./trace-values.ts";
+import { cachedFileData, COUNTEREXAMPLES, discoverCargoWorkspaceMembers, DRIVERS, fileDigest, filesUnder, indent, invalidateCheckInputs, packageRunsFormalTools, readCargoPackageName, testInputs, TRACES, workspacePackages, type Remember, type Reported } from "./util.ts";
 
 export type Simulated = Found<any> & { traces: Sent<any>[][] };
 export interface Machine { domain: Oracle<any, any>; model: Model; found: Simulated }
@@ -1033,7 +1034,6 @@ export async function conformance(
     const name = path.basename(file, ".ts"), machine = machines.get(name);
     if (!machine) return { file, machine: undefined, problem: "no state-machine spec has this name", summary: "" };
     const beforeCe = counterexamplesDigest(root, name);
-    const foundData = serialize(machine.found);
     let driverWave: DriverWave | undefined;
     const run = async () => {
       if (!activeWave) {
@@ -1046,7 +1046,7 @@ export async function conformance(
       wave.inFlight++;
       let verdict: DriverVerdict;
       try {
-        verdict = await driven(root, name, foundData, mode, wrote, getVibeRegister());
+        verdict = await driven(root, name, serialize(machine.found), mode, wrote, getVibeRegister());
       } finally {
         wave.inFlight--;
         if (wave.inFlight === 0) {
@@ -1067,7 +1067,7 @@ export async function conformance(
     const { problem, summary } = await (inputs === undefined
       ? run()
       : withTracesTools(runsTools, () => remember(
-        JSON.stringify(["typed-driver-v1", name, inputs, beforeCe, createHash("sha256").update(foundData).digest("hex")]),
+        JSON.stringify(["typed-driver-v2", name, inputs, beforeCe, traceDigest(machine.found)]),
         run,
         (r) => !r.problem && driverWave?.afterInputs === inputs && counterexamplesDigest(root, name) === beforeCe,
       )));
@@ -1098,7 +1098,6 @@ export async function conformance(
       };
     }
     const beforeCe = counterexamplesDigest(root, specName);
-    const foundJson = stringifyWire(machine.found);
     const extInputs = config.cache ? cachedExtInputs : undefined;
     let driverWave: DriverWave | undefined;
     const runExt = async (): Promise<{ problem?: string }> => {
@@ -1129,7 +1128,7 @@ export async function conformance(
     };
     const outcome = await (config.cache && extInputs !== undefined
       ? withTracesTools(extRunsTools, () => remember(
-        JSON.stringify(["ext-driver-v2", specName, config, extInputs, beforeCe, sha(foundJson)]),
+        JSON.stringify(["ext-driver-v3", specName, config, extInputs, beforeCe, traceDigest(machine.found)]),
         runExt,
         (r) => !r.problem && driverWave?.afterInputs === extInputs && counterexamplesDigest(root, specName) === beforeCe,
       ))

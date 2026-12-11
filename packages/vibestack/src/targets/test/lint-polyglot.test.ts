@@ -11,7 +11,7 @@ import { parseWorkspaceMemberDirs } from "../../gen/rust.ts";
 import { auditCargoTomlLints, lintPolyglotOwner } from "../../lint-polyglot.ts";
 import { readSpecs } from "../../parse.ts";
 import { buildReplaySteps } from "../../pipeline.ts";
-import { decodeCachedValue, encodeCachedValue } from "../../simulate.ts";
+import { decodeCachedValue, encodeCachedValue } from "../../trace-values.ts";
 import { computeStoryFingerprint, createQaFingerprintMemo, extractDirectImports } from "../../qa/cache.ts";
 import { runQaCommand } from "../../qa/cli.ts";
 import { buildPytestPythonPath, buildSwiftTestFilter, matchAssertionToTestName, parseCargoTestOutput, resolvePolyglotStoryTests } from "../../qa/runners.ts";
