@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { copyLocalImports } from "../../compare.ts";
-import { loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, ownerConfigsFor, validateOwnerDir } from "../../config.ts";
+import { cacheDirectory, loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, ownerConfigsFor, validateOwnerDir } from "../../config.ts";
 import { isExploreExcludedPath, nonTsExploreInputs, resolveExplorePlan } from "../../explore.ts";
 import { CHECK_MANIFEST_VERSION, GEN_MANIFEST_VERSION, genManifestInputs, writeCheckManifest, writeGenManifest } from "../../gen-fast.ts";
 import type { Model } from "../../gen.ts";
@@ -283,10 +283,13 @@ describe("GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fi
     });
     const dirs = ["", "services/api/", "services/worker/"];
     expect(ownerConfigsFor(root, dirs).get(dirs[1])?.lang).toBe("python");
-    const stamp = await toolchainFingerprint({ root, formal: false });
+    const stamp = await toolchainFingerprint({ root, formal: false, resolveTarget: loadTarget });
     expect(Object.keys(stamp.targetToolchains ?? {})).toEqual(["python", "python:services/worker"]);
     fs.writeFileSync(path.join(root, "services/api/Cargo.toml"), "[package]\nname = 'api'\n");
+    expect(cacheDirectory(root)).toBe(path.join(root, ".spec-cache"));
     expect(ownerConfigsFor(root, dirs).get(dirs[1])?.lang).toBe("rust");
+    fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({ cacheDir: ".local-checks" }));
+    expect(cacheDirectory(root)).toBe(path.join(root, ".local-checks"));
     const prior = process.env.PROPTEST_CASES;
     try {
       const rustTests = targetEnvironment("rust");
@@ -343,6 +346,10 @@ describe("GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fi
   }, 180_000);
 
   it("refuses unsupported verification and never reuses an arbitrary command after external inputs change", async () => {
+    const disabled = makeProject({ "spec/index.md": "# App\n" });
+    const selection = await check(disabled, "frozen", undefined, "normal", { only: ["verify"] });
+    expect(selection.ok).toBe(false);
+    expect(selection.results.some((r) => r.summary.includes("no verifier selected"))).toBe(true);
     const root = makeProject({
       "vibestack.json": JSON.stringify({ defaults: { lang: "python" }, stages: { verify: "kani" } }),
       "src/util.py": "n = 1\n",

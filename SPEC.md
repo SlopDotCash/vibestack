@@ -738,7 +738,9 @@ imported modules, refusals, law results and sampled definitions when present.
 A replay count measures finite coverage. Check the list of definitions
 without standalone probes and use a driver to exercise the shell.
 
-Use `stages.verify` for a separate implementation check. With `"kani"`,
+Use `stages.verify` for a separate implementation check. Explicitly requesting
+`--only verify` fails when all selected owners have verification disabled.
+With `"kani"`,
 install Kani and run `vibestack check --only verify`. Check the harnesses
 in the generated Rust crate for bounds on integers, strings, collection
 sizes, opaque calls and loop unwinding. A successful run requires positive

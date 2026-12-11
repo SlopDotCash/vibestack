@@ -605,9 +605,16 @@ ${formatIndentedPaths(specCachePaths, "            ")}
   if (options.rust) {
     steps.push(`      - name: Prove the generated Rust model
         if: steps.rust-cache.outputs.kani == 'generated'
+        shell: bash
         run: |
           grep -rFq '#[kani::proof]' gen/src || { echo "::error::No generated Kani proof harness found"; exit 1; }
-          cargo kani --manifest-path gen/Cargo.toml --output-format terse`);
+          report=$(mktemp)
+          sha256sum Cargo.lock > "$report.lock"
+          cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml
+          cargo kani --manifest-path gen/Cargo.toml --output-format terse 2>&1 | tee "$report"
+          sha256sum --check "$report.lock"
+          grep -Eq '^Complete - ([1-9][0-9]*) successfully verified harnesses, 0 failures, \\1 total\\.$' "$report" ||
+            { echo "::error::Kani did not confirm a complete proof run"; exit 1; }`);
   }
 
   steps.push(

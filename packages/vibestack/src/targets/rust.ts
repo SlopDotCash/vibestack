@@ -252,20 +252,21 @@ function toolVersion(cmd: string, args: string[], cwd: string): Promise<string |
   return probeToolVersion(findRustBin(cmd), args, cwd);
 }
 
-async function fingerprintRust(ownerDir: string): Promise<TargetFingerprint> {
+async function fingerprintRust(ownerDir: string, stage?: "types" | "tests" | "kani" | "verus"): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
-  const auditBin = findRustBin("cargo-audit");
-  const denyBin = findRustBin("cargo-deny");
+  const auditBin = !stage && findRustBin("cargo-audit");
+  const denyBin = !stage && findRustBin("cargo-deny");
+  const types = !stage || stage === "types";
   const [rustcVer, cargoVer, clippyVer, rustfmtVer, nextestVer, kaniVer, verusVer, auditVer, denyVer] = await Promise.all([
     toolVersion("rustc", ["--version"], cwd),
     toolVersion("cargo", ["--version"], cwd),
-    toolVersion("cargo", ["clippy", "--version"], cwd),
-    findRustBin("rustfmt") ? toolVersion("rustfmt", ["--version"], cwd) : Promise.resolve(undefined),
-    findRustBin("cargo-nextest") ? toolVersion("cargo", ["nextest", "--version"], cwd) : Promise.resolve(undefined),
-    findRustBin("cargo-kani") ? toolVersion("cargo", ["kani", "--version"], cwd) : Promise.resolve(undefined),
-    findRustBin("verus") ? toolVersion("verus", ["--version"], cwd) : Promise.resolve(undefined),
-    auditBin ? probeToolVersion(auditBin, ["audit", "--version"], cwd) : Promise.resolve(undefined),
-    denyBin ? probeToolVersion(denyBin, ["deny", "--version"], cwd) : Promise.resolve(undefined),
+    types ? toolVersion("cargo", ["clippy", "--version"], cwd) : undefined,
+    types ? toolVersion("rustfmt", ["--version"], cwd) : undefined,
+    (!stage || stage === "tests") && findRustBin("cargo-nextest") ? toolVersion("cargo", ["nextest", "--version"], cwd) : undefined,
+    (!stage || stage === "kani") && findRustBin("cargo-kani") ? toolVersion("cargo", ["kani", "--version"], cwd) : undefined,
+    !stage || stage === "verus" ? toolVersion("verus", ["--version"], cwd) : undefined,
+    auditBin ? probeToolVersion(auditBin, ["audit", "--version"], cwd) : undefined,
+    denyBin ? probeToolVersion(denyBin, ["deny", "--version"], cwd) : undefined,
   ]);
   const extra: Record<string, string> = {};
   if (cargoVer) extra.cargo = cargoVer;
@@ -846,7 +847,7 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
   const audit = () => liveAudit
     ? runRustAuditCheck(req.ownerDir, req.memory.actionSignal, { required: auditRequired, requireDeny: hasDenyToml })
     : undefined;
-  const fp = await fingerprintRust(req.ownerDir);
+  const fp = await fingerprintRust(req.ownerDir, "types");
   const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
   const kept = inputs
     ? await entry(req.root, "types", req.dirPrefix, {
@@ -937,12 +938,11 @@ async function testRustOwner(req: TestRequest): Promise<StageOutcome | undefined
   const useLocked = frozen && hasCargoLock;
   const testEnv = buildRustTestEnv(req.mode);
 
-  const fp = await fingerprintRust(req.ownerDir);
-  const inputs = rustInputFingerprint(req.ownerDir, "tests", req.mode);
-  const kept = !req.fresh && inputs
+  const inputs = req.fresh ? undefined : rustInputFingerprint(req.ownerDir, "tests", req.mode);
+  const kept = inputs
     ? await entry(req.root, "tests", req.dirPrefix, {
       format: "rust-tests-v5",
-      fp: JSON.stringify(fp),
+      fp: JSON.stringify(await fingerprintRust(req.ownerDir, "tests")),
       inputs,
       mode: req.mode,
       proptest: String(wantsProptest),
@@ -1022,7 +1022,7 @@ async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undef
     if (failure) return failure;
     return { ok: true, summary: "Rust advisories verified", detail: "", cacheable: false };
   }
-  const fp = await fingerprintRust(req.ownerDir);
+  const fp = await fingerprintRust(req.ownerDir, mode);
   const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
   const kaniInvocations = mode === "kani" ? resolveKaniTargetInvocations(req.ownerDir) : undefined;
   const kept = inputs
@@ -1052,7 +1052,7 @@ export const rustTarget: TargetBackend = {
   typecheck: typecheckRustOwner,
   runTests: testRustOwner,
   verify: verifyRustOwner,
-  fingerprint: fingerprintRust,
+  fingerprint: (ownerDir) => fingerprintRust(ownerDir),
   fastStamps: rustFastStamps,
   inputFingerprint: rustInputFingerprint,
   isTestFile: isRustTestFile,

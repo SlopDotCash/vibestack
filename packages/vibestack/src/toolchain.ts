@@ -454,7 +454,6 @@ export interface ToolchainFingerprintOptions {
   root?: string;
   /** Active target languages; defaults to inferred targets from `root`, or `["vibelang"]` when omitted. */
   targets?: readonly TargetLang[];
-  /** Optional override for resolving a TargetBackend (useful in tests). */
   resolveTarget?: (lang: TargetLang) => Promise<TargetBackend | undefined> | TargetBackend | undefined;
 }
 
@@ -596,7 +595,7 @@ export async function toolchainFingerprint(options?: ToolchainFingerprintOptions
   let targetToolchains: Record<string, TargetFingerprint> | undefined;
   if (extraTargets.length > 0) {
     const entries = await Promise.all(extraTargets.map(async (lang) => {
-      const backend = options?.resolveTarget ? await options.resolveTarget(lang) : await (await import("./targets/index.ts")).loadTarget(lang);
+      const backend = await options?.resolveTarget?.(lang);
       if (!backend) throw new Error(`no toolchain for target "${lang}"`);
       return Promise.all(dirsFor(lang).map(async (dir, index) => {
         const key = index === 0 ? lang : `${lang}:${path.relative(resolvedRoot, dir).replaceAll(path.sep, "/")}`;

@@ -731,11 +731,13 @@ function readProjectConfig(root: string): { pkgRecord: Record<string, unknown>; 
   return { pkgRecord, rawConfig: pkgRecord.vibestack === undefined ? {} : parseRawConfig(pkgRecord.vibestack, configSource), configSource };
 }
 
+function projectStamp(root: string): string {
+  return `${statStamp(path.join(root, "vibestack.json"))}|${statStamp(path.join(root, "package.json"))}`;
+}
+
 function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; explicitSignOff: boolean } {
   const resolvedRoot = path.resolve(root);
-  const configFile = path.join(resolvedRoot, "vibestack.json");
-  const packageFile = path.join(resolvedRoot, "package.json");
-  const stamp = `${statStamp(configFile)}|${statStamp(packageFile)}`;
+  const stamp = projectStamp(resolvedRoot);
   const cached = configCache.get(resolvedRoot);
   if (cached && cached.stamp === stamp && cached.ownerStamp === ownerStampsFor(resolvedRoot, cached.config.spec.owners)) {
     return cached;
@@ -925,7 +927,10 @@ export function isExcludedSpecPath(relPosixPath: string, specConfig: Pick<Resolv
 }
 
 export function cacheDirectory(root: string): string {
-  return path.join(root, loadConfig(root).cacheDir);
+  const resolved = path.resolve(root);
+  const cached = configCache.get(resolved);
+  const cfg = cached && cached.stamp === projectStamp(resolved) ? cached.config : loadConfig(resolved);
+  return path.join(root, cfg.cacheDir);
 }
 
 export interface WorkspaceGlobs {

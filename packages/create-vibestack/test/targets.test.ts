@@ -743,6 +743,12 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const rustWorkflow = assertValidCachedWorkflow(rustDir, { node: false });
     expect(rustWorkflow).toContain("tool: nextest, sccache");
     expect(rustWorkflow).toContain("if: steps.rust-cache.outputs.kani == 'generated'");
+    expect(rustWorkflow).toContain("cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml");
+    expect(rustWorkflow).toContain('sha256sum --check "$report.lock"');
+    const proof = new RegExp(rustWorkflow.match(/grep -Eq '([^']+)' "\$report"/)?.[1] ?? "(?!)");
+    expect("Complete - 3 successfully verified harnesses, 0 failures, 3 total.").toMatch(proof);
+    expect("Complete - 0 successfully verified harnesses, 0 failures, 0 total.").not.toMatch(proof);
+    expect("Complete - 2 successfully verified harnesses, 0 failures, 3 total.").not.toMatch(proof);
     if (process.env.GITHUB_ACTIONS || spawnSync("jq", ["--version"]).status === 0) {
       const filter = rustWorkflow.match(/jq -r '([^']+)' vibestack\.json/)?.[1] ?? "";
       expect(filter).toContain("kani=generated");

@@ -324,7 +324,7 @@ async function precomputedSimulations(root: string, specs: Spec[], targets: read
         fs.writeFileSync(file, model.ts);
         if (!requested.has(spec.name) || !canSimulate(model)) continue;
         const domain = await import(pathToFileURL(file).href);
-        const result = simulation(simulators, spec, specs, model, domain, seed, replayOwners.has(spec.name));
+        const result = simulation(simulators, spec, specs, model, domain, seed, replayOwners.has(spec.name)).then(({ said }) => ({ said }));
         void result.catch(() => {});
         started.set(spec.name, result);
       }
@@ -1770,6 +1770,11 @@ async function checkLocked(
   const activeDirs = selectedDirs ? dirs.filter((d) => selectedDirs.has(d)) : dirs;
   const activeDirSet = new Set(activeDirs);
   const ownerConfigs = ownerConfigsFor(root, dirs);
+  if (selectedStages?.has("verify") && activeDirs.every((dir) => ownerConfigs.get(dir)!.stages.verify === "none")) {
+    generated?.();
+    report({ ok: false, stage: "proof", summary: "no verifier selected for --only verify", detail: "Set stages.verify for an active owner.", where: "vibestack.json" });
+    return;
+  }
   const replayOwners = nativeReplayOwners(root, specs, new Map(activeDirs.map((dir) => [dir, ownerConfigs.get(dir)!])));
   const isActiveSpec = (spec: Spec): boolean => {
     if (!selectedDirs) return true;
