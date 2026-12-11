@@ -426,7 +426,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try on(() => page.getByLabel("One checkable sentence").fill("Anyone can switch the alarm whenever they like"))
     try on(() => page.keyboard.press("Escape"))
     // A new story, at the end of the spec.
-    try on(() => page.getByRole("button", { name: "Story", exact: true }).click())
+    try on(() => page.getByRole("button", { name: "Story", exact: true }).and(page.locator(`[data-story='spec/outline.md, "Story: Shape the outline"'][data-quint="addStory"]`)).click())
     try on(() => page.getByLabel("Story: As a … I want …").fill("Story: Ring the bell"))
     try on(() => page.getByRole("button", { name: "Done" }).click())
     // spec/index.md, "Only edits can be published, and not while a job runs": publishing shows the diff first.
@@ -441,7 +441,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       await route.fulfill({ response })
     }))
     try on(() => page.keyboard.press("ControlOrMeta+s"))
-    try on(() => page.getByRole("dialog").getByRole("button", { name: "Publish" }).click())
+    try on(() => page.getByRole("dialog").getByRole("button", { name: "Publish" }).and(page.locator(`[data-story='spec/index.md, "Story: Edit, then publish"'][data-quint="publish"]`)).click())
     try on(() => receiving)
     // spec/index.md, "Edits stay in the page until they are published or discarded": a real publish response is held
     // at the network boundary while another edit is typed, then that edit survives the reload as unpublished.
@@ -493,7 +493,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try on(() => value.waitFor())
     const values = [try on(() => value.inputValue())]
     // spec/components.md, "Choosing a story stays within its component and clears prop overrides"
-    try on(() => page.getByRole("button", { name: "More", exact: true }).click())
+    try on(() => page.getByRole("button", { name: "More", exact: true }).and(page.locator(`[data-story='spec/components.md, "Story: Inspect a component and its stories"'][data-quint="chooseStory"]`)).click())
     values.push(try on(() => value.inputValue()))
     try on(() => value.fill("9"))
     values.push(try on(() => value.inputValue()))

@@ -319,7 +319,7 @@ jobs:
           for project in template packages/studio; do
             node packages/vibestack/src/spec.ts qa run "$project" --all --no-cache
             node packages/vibestack/src/spec.ts qa trace "$project" --json |
-              jq -e '.summary | debug | .total > 0 and .passing == .total'
+              jq -e '.ok and (.summary | debug | .total > 0 and .passing == .total) and all(.stories[]; any(.bindings[]; .quint))'
           done
       - if: >-
           matrix.name == 'verify-static' && steps.verify-tasks.outcome == 'success' &&

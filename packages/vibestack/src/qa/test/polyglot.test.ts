@@ -54,6 +54,20 @@ function makeProject(files: Record<string, string>): string {
   return dir;
 }
 
+function settleIndex(root: string) {
+  const index = path.join(root, QA_INDEX_FILE);
+  const disk = JSON.parse(fs.readFileSync(index, "utf8")) as { files: Record<string, { settled: boolean }> };
+  for (const entry of Object.values(disk.files)) entry.settled = true;
+  fs.writeFileSync(index, JSON.stringify(disk));
+}
+
+function changedFingerprint(root: string, file: string, previous: string) {
+  const current = planQa(root).stories[0]!;
+  expect(current.trackedFiles).toContain(file);
+  expect(current.fingerprint).not.toBe(previous);
+  return current.fingerprint;
+}
+
 async function checkDistinctActions(root: string, stories: ReturnType<typeof discoverStories>) {
   const run = async (args: string[]) => {
     let output = "";
@@ -341,10 +355,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     let prev = planQa(root).stories[0]!.fingerprint;
     for (const [file, change] of [["src/calc/counts.py", "def total(): return 3\n"], ["fixture.py", "SCALE = 2\n"], ["pytest.ini", "[pytest]\naddopts = -x\n"]]) {
       fs.writeFileSync(path.join(root, file), change);
-      const current = planQa(root).stories[0]!;
-      expect(current.trackedFiles).toContain(file);
-      expect(current.fingerprint).not.toBe(prev);
-      prev = current.fingerprint;
+      prev = changedFingerprint(root, file, prev);
     }
   });
 
@@ -380,10 +391,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     ]));
     expect(initial.closureFiles).not.toContain("ignored.py");
     expect(initial.closureFiles).not.toContain("settings.py");
-    const index = path.join(root, QA_INDEX_FILE);
-    const disk = JSON.parse(fs.readFileSync(index, "utf8")) as { files: Record<string, { settled: boolean }> };
-    for (const entry of Object.values(disk.files)) entry.settled = true;
-    fs.writeFileSync(index, JSON.stringify(disk));
+    settleIndex(root);
     fs.mkdirSync(path.join(root, "tests/counts"));
     fs.writeFileSync(path.join(root, "tests/counts/__init__.py"), "def total(): return 2\n");
     const shadow = planQa(root).stories[0]!;
@@ -393,10 +401,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     let prev = shadow.fingerprint;
     for (const file of ["tests/counts/__init__.py", "custom/settings.py", "tests/__init__.py"]) {
       fs.appendFileSync(path.join(root, file), "\nCHANGED = True\n");
-      const current = planQa(root).stories[0]!;
-      expect(current.trackedFiles).toContain(file);
-      expect(current.fingerprint).not.toBe(prev);
-      prev = current.fingerprint;
+      prev = changedFingerprint(root, file, prev);
     }
   });
 
@@ -415,10 +420,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
       const plan = () => planQa(root).stories[0]!;
       const initial = plan();
       expect(initial.closureFiles).toContain("first path/task.py");
-      const index = path.join(root, QA_INDEX_FILE);
-      const disk = JSON.parse(fs.readFileSync(index, "utf8")) as { files: Record<string, { settled: boolean }> };
-      for (const entry of Object.values(disk.files)) entry.settled = true;
-      fs.writeFileSync(index, JSON.stringify(disk));
+      settleIndex(root);
       fs.writeFileSync(path.join(root, config), settings(prefix + "second"));
       const updated = plan();
       expect(updated.closureFiles).toContain("second/task.py");
