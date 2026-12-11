@@ -102,28 +102,39 @@ mod audit {
     #[kani::proof]
     #[kani::unwind(4)]
     fn combat_counters() {
-        combat(true);
+        combat(true, None);
     }
 
     #[kani::proof]
     #[kani::unwind(4)]
     fn surviving_guardian() {
-        combat(false);
+        combat(false, Some(true));
     }
 
-    fn combat(slain: bool) {
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn surviving_guardian_refused() {
+        combat(false, Some(false));
+    }
+
+    fn combat(slain: bool, branch: Option<bool>) {
         let mut state = dungeon();
         state.player_pos = start_pos();
+        if branch == Some(false) {
+            state.turn = SAFE_INT_MAX;
+        }
         let fits = i128::from(state.turn) + 1 <= i128::from(SAFE_INT_MAX);
         let limit = i128::from(SAFE_INT_MAX);
         let score = i128::from(state.score);
         let gold = i128::from(state.gold);
+        let fits = fits && (!slain || (score + 100 <= limit && gold + 25 <= limit));
+        let allowed = branch.unwrap_or(fits);
+        kani::assume(fits == allowed);
         state.guardians = vec![Guardian {
             id: 1,
             pos: Pos { x: 1, y: 2 },
             hp: if slain { 3 } else { 4 },
         }];
-        let allowed = fits && (!slain || (score + 100 <= limit && gold + 25 <= limit));
         assert_eq!(can_attack(&state, Dir::Down, Role::Player), allowed);
         let hit = check_step(
             &state,
@@ -141,12 +152,27 @@ mod audit {
     #[kani::proof]
     #[kani::unwind(4)]
     fn pickup_counters() {
+        check_pickup(true);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn pickup_refused() {
+        check_pickup(false);
+    }
+
+    fn check_pickup(allowed: bool) {
         let mut state = dungeon();
         state.player_pos = start_pos();
         let fits = i128::from(state.turn) + 1 <= i128::from(SAFE_INT_MAX);
         let limit = i128::from(SAFE_INT_MAX);
         let score = i128::from(state.score);
         let gold = i128::from(state.gold);
+        let fits = fits
+            && i128::from(state.keys) + 1 <= limit
+            && gold + 50 <= limit
+            && score + 110 <= limit;
+        kani::assume(fits == allowed);
         let item = |id, kind| FloorItem {
             id,
             kind,
@@ -157,10 +183,6 @@ mod audit {
             item(2, ItemKind::Gold),
             item(3, ItemKind::Potion),
         ];
-        let allowed = fits
-            && i128::from(state.keys) + 1 <= limit
-            && gold + 50 <= limit
-            && score + 110 <= limit;
         assert_eq!(can_pickup(&state, Role::Player), allowed);
         let next = check_step(&state, Event::Pickup, Role::Player, allowed);
         if allowed {

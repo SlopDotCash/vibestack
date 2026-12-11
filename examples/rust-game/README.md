@@ -22,7 +22,7 @@ example check leaves native Kani verification disabled.
 
 With Kani installed, run `pnpm selftest:targets:rust` from the repository
 root. CI regenerates the core from this spec and runs `test/counters.rs`
-against it. Seven harnesses exercise all seven events with symbolic safe
+against it. Nine harnesses exercise all seven events with symbolic safe
 turn, score, gold and key counts. They compare the bonus and counter limits
 with wider arithmetic, call the generated dispatcher, check state and step
 invariants, and require refusals to preserve state and emit nothing.
