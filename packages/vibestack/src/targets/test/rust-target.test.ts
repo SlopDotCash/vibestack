@@ -794,6 +794,19 @@ serde = { version = "1", default-features = false, features = ["alloc"] }
       expect(report).toContain(`Checking harness audit::${name}`);
     }
     expect(report).toContain(`Complete - ${expected.length} successfully verified harnesses, 0 failures, ${expected.length} total.`);
+    fs.appendFileSync(path.join(root, "counters.rs"), `
+#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(8)]
+fn wrong_guard() {
+    use examples_rust_game_gen::game::{initial, prove_step_case, Event, Role};
+    let _ = prove_step_case(&initial(), &Event::ResetGame, Role::Player, true);
+}
+`);
+    const rejected = await runCargoCommand(["kani", "--output-format", "terse", "--exact", "--harness", "wrong_guard"], root);
+    expect(rejected.ok).toBe(false);
+    expect(rejected.output).toContain("Verification failed for - wrong_guard");
+    expect(rejected.output).toContain("assertion failed: enabled(");
   }, 300_000);
 
   it.skipIf(!kani && !process.env.CI)("verifies actual generated Rust with Kani, cites counterexamples and refuses partial or empty proof runs", async () => {
@@ -1058,6 +1071,8 @@ fn parity_runtime_and_conformance() {
 
     const orderRs = emitted.files.find((f) => f.path === "src/order.rs")!.content;
     expect(orderRs).toContain("fn step_unchecked(");
+    expect(orderRs).toMatch(/pub fn step\([^}]+step_after_guard\(current, event[^}]+enabled\(current, event/);
+    expect(orderRs).toMatch(/#\[cfg\(kani\)\]\npub fn prove_step_case\([^}]+assert!\(enabled\(current, event[^}]+== expected\);\s+step_after_guard\(current, event/);
     expect(orderRs).toContain("crate::_machine::wire_de");
     expect(orderRs).not.toContain("input.clone()");
     const machineRs = emitted.files.find((f) => f.path === "src/order_machine.rs")!.content;

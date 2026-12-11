@@ -1557,36 +1557,20 @@ function emitMachineApi(env: RustModuleEnv, roles: Roles, eventCanSer: boolean, 
   out.push(`}`);
   out.push("");
 
-  out.push(`pub fn step(current: &${stateTy}, event: &Event${byParam}${opaqueParam}) -> ${stepRetTy} {`);
-  out.push(`    match event {`);
-  for (const t of roles.transitions) {
-    const vName = toPascalCase(t.name);
-    const ps = carried(t);
-    const pat = ps.length ? `Event::${vName} { ${ps.map((p) => rustIdent(p.name)).join(", ")} }` : `Event::${vName}`;
-    const callArgs = [stateCopy ? "*current" : "current"];
-    for (const p of t.params) {
-      if (p.name === SENDER) callArgs.push(senderArg());
-      else callArgs.push(bindArg(p.name, p.type));
-    }
-    if (env.opaqueCallers.has(t.name)) callArgs.push("opaque");
-    const applied = `${rustIdent(t.name)}(${callArgs.join(", ")})`;
-    const body = t.emits ? applied : wrapNoOut(applied);
-    if (!t.guard) {
-      out.push(`        ${pat} => ${body},`);
-    } else {
-      const gArgs = [stateCopy ? "*current" : "current"];
-      for (const gp of t.guardParams) {
-        if (gp === SENDER) gArgs.push(senderArg());
-        else {
-          const pDef = ps.find((p) => p.name === gp)!;
-          gArgs.push(bindArg(pDef.name, pDef.type));
-        }
-      }
-      if (env.opaqueCallers.has(t.guard)) gArgs.push("opaque");
-      out.push(`        ${pat} => if ${rustIdent(t.guard)}(${gArgs.join(", ")}) { ${body} } else { ${wrapNoOut("current.clone()")} },`);
-    }
-  }
-  out.push(`    }`);
+  const pass = `${senderTy ? `, ${rustIdent(SENDER)}` : ""}${hasOpaques ? ", opaque" : ""}`;
+  const params = `current: &${stateTy}, event: &Event${byParam}${opaqueParam}`;
+  out.push(`fn step_after_guard(${params}, allowed: bool) -> ${stepRetTy} {`);
+  out.push(`    if allowed { step_unchecked(current, event${pass}) } else { ${wrapNoOut("current.clone()")} }`);
+  out.push(`}`);
+  out.push("");
+  out.push(`pub fn step(${params}) -> ${stepRetTy} {`);
+  out.push(`    step_after_guard(current, event${pass}, enabled(current, event${pass}))`);
+  out.push(`}`);
+  out.push("");
+  out.push(`#[cfg(kani)]`);
+  out.push(`pub fn prove_step_case(${params}, expected: bool) -> ${stepRetTy} {`);
+  out.push(`    assert!(enabled(current, event${pass}) == expected);`);
+  out.push(`    step_after_guard(current, event${pass}, expected)`);
   out.push(`}`);
   out.push("");
 

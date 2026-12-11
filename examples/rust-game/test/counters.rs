@@ -9,7 +9,8 @@ mod audit {
         game::{
             Effect, Event, FloorItem, GameState, Guardian, ItemKind, Phase, Role,
             SecretLeaderboardToken, can_attack, can_move_player, can_pickup, can_unlock_vault,
-            can_use_potion, enabled, initial, inv, step, step_inv, vault_speed_bonus,
+            can_use_potion, enabled, initial, inv, prove_step_case, step, step_inv,
+            vault_speed_bonus,
         },
         grid::{Dir, Pos, start_pos, vault_pos},
     };
@@ -17,13 +18,8 @@ mod audit {
     use serde::Deserialize;
 
     fn check(s: &GameState, event: Event, role: Role, allowed: bool) -> GameState {
-        assert!(enabled(s, &event, role) == allowed);
-        check_step(s, event, role, allowed)
-    }
-
-    fn check_step(s: &GameState, event: Event, role: Role, allowed: bool) -> GameState {
         assert!(inv(s));
-        let result = step(s, &event, role);
+        let result = prove_step_case(s, &event, role, allowed);
         assert!(inv(&result.state));
         assert!(step_inv(s, &result.state));
         if !allowed {
@@ -67,7 +63,7 @@ mod audit {
         assert_eq!(i128::from(vault_speed_bonus(state.turn)), bonus);
         let allowed = state.keys >= 1 && fits && final_score <= i128::from(SAFE_INT_MAX);
         assert_eq!(can_unlock_vault(&state, Role::Player), allowed);
-        let won = check_step(&state, Event::UnlockVault, Role::Player, allowed);
+        let won = check(&state, Event::UnlockVault, Role::Player, allowed);
         if allowed {
             assert_eq!(i128::from(won.score), final_score);
             assert_eq!(i128::from(won.turn), next_turn);
@@ -136,7 +132,7 @@ mod audit {
             hp: if slain { 3 } else { 4 },
         }];
         assert_eq!(can_attack(&state, Dir::Down, Role::Player), allowed);
-        let hit = check_step(
+        let hit = check(
             &state,
             Event::Attack { dir: Dir::Down },
             Role::Player,
@@ -184,7 +180,7 @@ mod audit {
             item(3, ItemKind::Potion),
         ];
         assert_eq!(can_pickup(&state, Role::Player), allowed);
-        let next = check_step(&state, Event::Pickup, Role::Player, allowed);
+        let next = check(&state, Event::Pickup, Role::Player, allowed);
         if allowed {
             assert!(next.turn == state.turn + 1 && next.keys == state.keys + 1);
             assert!(next.score == state.score + 110 && next.gold == state.gold + 50);
