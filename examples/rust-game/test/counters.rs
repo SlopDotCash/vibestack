@@ -9,8 +9,7 @@ mod audit {
         game::{
             Effect, Event, FloorItem, GameState, Guardian, ItemKind, Phase, Role,
             SecretLeaderboardToken, can_attack, can_move_player, can_pickup, can_unlock_vault,
-            can_use_potion, enabled, initial, inv, prove_step_case, step, step_inv,
-            vault_speed_bonus,
+            can_use_potion, enabled, initial, inv, prove_step_case, step_inv, vault_speed_bonus,
         },
         grid::{Dir, Pos, start_pos, vault_pos},
     };
@@ -148,6 +147,13 @@ mod audit {
     #[kani::proof]
     #[kani::unwind(4)]
     fn pickup_counters() {
+        let (state, fits) = pickup_state();
+        assert_eq!(can_pickup(&state, Role::Player), fits);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn pickup_accepted() {
         check_pickup(true);
     }
 
@@ -157,7 +163,7 @@ mod audit {
         check_pickup(false);
     }
 
-    fn check_pickup(allowed: bool) {
+    fn pickup_state() -> (GameState, bool) {
         let mut state = dungeon();
         state.player_pos = start_pos();
         let fits = i128::from(state.turn) + 1 <= i128::from(SAFE_INT_MAX);
@@ -168,7 +174,6 @@ mod audit {
             && i128::from(state.keys) + 1 <= limit
             && gold + 50 <= limit
             && score + 110 <= limit;
-        kani::assume(fits == allowed);
         let item = |id, kind| FloorItem {
             id,
             kind,
@@ -179,7 +184,12 @@ mod audit {
             item(2, ItemKind::Gold),
             item(3, ItemKind::Potion),
         ];
-        assert_eq!(can_pickup(&state, Role::Player), allowed);
+        (state, fits)
+    }
+
+    fn check_pickup(allowed: bool) {
+        let (state, fits) = pickup_state();
+        kani::assume(fits == allowed);
         let next = check(&state, Event::Pickup, Role::Player, allowed);
         if allowed {
             assert!(next.turn == state.turn + 1 && next.keys == state.keys + 1);
@@ -212,7 +222,7 @@ mod audit {
             token: token.clone(),
         };
         assert!(inv(&state) && enabled(&state, &event, Role::Player));
-        let submitted = step(&state, &event, Role::Player);
+        let submitted = prove_step_case(&state, &event, Role::Player, true);
         assert!(
             matches!(submitted.out.as_slice(), [Effect::SubmitScore{score, gold, turns, token: sent}]
             if *score == state.score && *gold == state.gold && *turns == state.turn && sent == &token)
