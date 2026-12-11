@@ -805,11 +805,20 @@ function buildRustTestEnv(mode: TestProfile): NodeJS.ProcessEnv | undefined {
 
 function appendRustWorkerArgs(args: string[], isNextest: boolean, maxWorkers: number | undefined): void {
   if (!maxWorkers || !Number.isInteger(maxWorkers) || maxWorkers < 1) return;
-  const count = String(maxWorkers);
-  if (isNextest) {
-    args.push("--build-jobs", count, "--test-threads", count);
-  } else {
-    args.push("-j", count, "--", `--test-threads=${count}`);
+  const cap = (raw: string | undefined, automatic?: string) => {
+    if (raw === undefined || raw === automatic) return String(maxWorkers);
+    if (!/^[+-]?\d+$/.test(raw)) return undefined;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || !value || (value < 0 && !automatic)) return undefined;
+    const limit = value < 0 ? Math.max(1, os.availableParallelism() + value) : value;
+    return String(Math.min(maxWorkers, limit));
+  };
+  const builds = cap(process.env.CARGO_BUILD_JOBS, "default");
+  const tests = isNextest ? cap(process.env.NEXTEST_TEST_THREADS, "num-cpus") : cap(process.env.RUST_TEST_THREADS);
+  if (builds) args.push(isNextest ? "--build-jobs" : "-j", builds);
+  if (tests) {
+    if (isNextest) args.push("--test-threads", tests);
+    else args.push("--", `--test-threads=${tests}`);
   }
 }
 

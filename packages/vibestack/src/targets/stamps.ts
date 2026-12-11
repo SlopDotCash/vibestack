@@ -80,7 +80,7 @@ const PYTHON_ENV = [
 
 export function targetEnvironment(lang: TargetLang, tests = true): string {
   const keys = lang === "rust" || lang === "solana"
-    ? [...RUST_ENV, ...(tests ? ["PROPTEST_CASES", "PROPTEST_RNG_SEED", "RUST_TEST_THREADS", "CARGO_PROFILE_TEST_OVERFLOW_CHECKS"] : [])]
+    ? [...RUST_ENV, ...(tests ? ["PROPTEST_CASES", "PROPTEST_RNG_SEED", "RUST_TEST_THREADS", "NEXTEST_TEST_THREADS", "CARGO_PROFILE_TEST_OVERFLOW_CHECKS"] : [])]
     : lang === "python"
       ? [...PYTHON_ENV, ...(tests ? ["PYTEST_ADDOPTS", "HYPOTHESIS_PROFILE", "PYTEST_PLUGINS", "PYTEST_DISABLE_PLUGIN_AUTOLOAD"] : [])]
       : [];

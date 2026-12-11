@@ -397,6 +397,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       const dry = await exec(turbo, ["run", ...[...targetSelftests, ...polyglotExampleTasks].map((task) => `//#${task}`), "--only", "--env-mode=strict", "--dry=json", "--cache=local:w"], project, {
         ...process.env, TURBO_TELEMETRY_DISABLED: "1", CI: "true",
         CARGO_TARGET_DIR: directory, SCCACHE_DIR: directory, UV_CACHE_DIR: directory,
+        CARGO_BUILD_JOBS: "2", RUST_TEST_THREADS: "3", NEXTEST_TEST_THREADS: "4",
         VIBESTACK_RUST_TOOLCHAIN: version, VIBESTACK_PYTHON_TOOLCHAIN: version,
       });
       assert.equal(dry.status, 0, dry.stderr);
@@ -411,10 +412,10 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       const env = task.environmentVariables;
       const rust = !name.includes("python");
       const python = !rust || name === "selftest:diff-fuzz";
-      for (const key of ["CI", ...(rust ? ["VIBESTACK_RUST_TOOLCHAIN"] : []), ...(python ? ["VIBESTACK_PYTHON_TOOLCHAIN"] : [])]) {
+      for (const key of ["CI", ...(rust ? ["VIBESTACK_RUST_TOOLCHAIN", "RUST_TEST_THREADS", "NEXTEST_TEST_THREADS"] : []), ...(python ? ["VIBESTACK_PYTHON_TOOLCHAIN"] : [])]) {
         assert.ok(env.configured.some((value) => value.startsWith(`${key}=`)), `${name} hashes ${key}`);
       }
-      for (const key of [...(rust ? ["CARGO_TARGET_DIR", "SCCACHE_DIR"] : []), ...(python ? ["UV_CACHE_DIR"] : [])]) {
+      for (const key of [...(rust ? ["CARGO_TARGET_DIR", "CARGO_BUILD_JOBS", "SCCACHE_DIR"] : []), ...(python ? ["UV_CACHE_DIR"] : [])]) {
         assert.ok(env.passthrough?.some((value) => value.startsWith(`${key}=`)), `${name} receives ${key} in strict mode`);
       }
     }

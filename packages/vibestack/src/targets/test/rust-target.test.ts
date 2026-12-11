@@ -1386,6 +1386,8 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
     const origPath = process.env.PATH ?? "";
     const origHome = process.env.HOME;
     const origCargoHome = process.env.CARGO_HOME;
+    const caps = ["CARGO_BUILD_JOBS", "NEXTEST_TEST_THREADS", "RUST_TEST_THREADS"];
+    const originalCaps = caps.map((key) => [key, process.env[key]] as const);
     const origRustupHome = process.env.RUSTUP_HOME;
     const realHome = origHome || os.homedir();
     const realCargo = execFileSync("which", ["cargo"], { encoding: "utf8" }).trim();
@@ -1482,7 +1484,8 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
         "#!/bin/sh\necho 'cargo-nextest 0.9.0-mock'\n",
         { mode: 0o755 },
       );
-      const nextestRes = await rustTarget.runTests!({
+      for (const key of caps) delete process.env[key];
+      const runTests = (maxWorkers: number) => rustTarget.runTests!({
         root,
         ownerDir: root,
         dirPrefix: "",
@@ -1490,15 +1493,33 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
         specs: [],
         mode: "nightly",
         fresh: true,
-        maxWorkers: 2,
+        maxWorkers,
         memory: makeMemory(root),
       });
+      const nextestRes = await runTests(2);
       expect(nextestRes?.ok, nextestRes?.detail).toBe(true);
       expect(nextestRes?.summary).toContain("nextest + doctests");
       const logged = fs.readFileSync(logFile, "utf8");
       expect(logged).toContain("cargo:nextest run --no-tests=warn --workspace --build-jobs 2 --test-threads 2|PROPTEST_CASES=512|VIBESTACK_NIGHTLY=1");
       expect(logged).toContain("cargo:test --workspace --doc -j 2 -- --test-threads=2|PROPTEST_CASES=512|VIBESTACK_NIGHTLY=1");
+      process.env.CARGO_BUILD_JOBS = "2";
+      process.env.NEXTEST_TEST_THREADS = "1";
+      process.env.RUST_TEST_THREADS = "9";
+      const capped = await runTests(4);
+      expect(capped?.ok, capped?.detail).toBe(true);
+      const cappedLog = fs.readFileSync(logFile, "utf8").slice(logged.length);
+      expect(cappedLog).toContain("cargo:nextest run --no-tests=warn --workspace --build-jobs 2 --test-threads 1|");
+      expect(cappedLog).toContain("cargo:test --workspace --doc -j 2 -- --test-threads=4|");
+      process.env.CARGO_BUILD_JOBS = String(-os.availableParallelism());
+      process.env.RUST_TEST_THREADS = "1";
+      const relative = await runTests(4);
+      expect(relative?.ok, relative?.detail).toBe(true);
+      expect(fs.readFileSync(logFile, "utf8")).toContain("cargo:test --workspace --doc -j 1 -- --test-threads=1|");
     } finally {
+      for (const [key, value] of originalCaps) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
       process.env.PATH = origPath;
       if (origHome === undefined) delete process.env.HOME;
       else process.env.HOME = origHome;

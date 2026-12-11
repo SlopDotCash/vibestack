@@ -864,9 +864,12 @@
         "VIBESTACK_QUINT_EVALUATOR",
         "CI",
         "VIBESTACK_RUST_TOOLCHAIN",
+        "RUST_TEST_THREADS",
+        "NEXTEST_TEST_THREADS",
         "CARGO_PROFILE_DEV_DEBUG"
       ],
       "passThroughEnv": [
+        "CARGO_BUILD_JOBS",
         "CARGO_TARGET_DIR",
         "CARGO_INCREMENTAL",
         "RUSTC_WRAPPER",
@@ -912,9 +915,12 @@
       "env": [
         "CI",
         "VIBESTACK_RUST_TOOLCHAIN",
+        "RUST_TEST_THREADS",
+        "NEXTEST_TEST_THREADS",
         "CARGO_PROFILE_DEV_DEBUG"
       ],
       "passThroughEnv": [
+        "CARGO_BUILD_JOBS",
         "CARGO_TARGET_DIR",
         "CARGO_INCREMENTAL",
         "RUSTC_WRAPPER",
@@ -966,9 +972,12 @@
       "env": [
         "CI",
         "VIBESTACK_RUST_TOOLCHAIN",
+        "RUST_TEST_THREADS",
+        "NEXTEST_TEST_THREADS",
         "CARGO_PROFILE_DEV_DEBUG"
       ],
       "passThroughEnv": [
+        "CARGO_BUILD_JOBS",
         "CARGO_TARGET_DIR",
         "CARGO_INCREMENTAL",
         "RUSTC_WRAPPER",
@@ -993,9 +1002,12 @@
       "env": [
         "CI",
         "VIBESTACK_RUST_TOOLCHAIN",
+        "RUST_TEST_THREADS",
+        "NEXTEST_TEST_THREADS",
         "CARGO_PROFILE_DEV_DEBUG"
       ],
       "passThroughEnv": [
+        "CARGO_BUILD_JOBS",
         "CARGO_TARGET_DIR",
         "CARGO_INCREMENTAL",
         "RUSTC_WRAPPER",
@@ -1022,10 +1034,13 @@
         "VIBESTACK_DIFF_FUZZ_SEED",
         "CI",
         "VIBESTACK_RUST_TOOLCHAIN",
+        "RUST_TEST_THREADS",
+        "NEXTEST_TEST_THREADS",
         "CARGO_PROFILE_DEV_DEBUG",
         "VIBESTACK_PYTHON_TOOLCHAIN"
       ],
       "passThroughEnv": [
+        "CARGO_BUILD_JOBS",
         "CARGO_TARGET_DIR",
         "CARGO_INCREMENTAL",
         "RUSTC_WRAPPER",
