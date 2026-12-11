@@ -459,6 +459,9 @@ Pull requests read shared results; only branch pushes receive the publishing
 credential, protected by the `turbo-cache-publish` environment's branch
 policy. A pull request keeps its own Turborepo results in the GitHub cache
 instead, which only that pull request reads, so its next push reuses them.
+Pull request CI, nightly fuzz checks, and offline example verification use
+`turbo-cache-read` without posting deployment statuses. The jobs that deploy
+the site and examples still post deployment statuses.
 When `TURBO_TOKEN` is unavailable, CI uses Turborepo's local cache. Branch
 pushes also restore and save that cache in GitHub Actions, so a new
 repository can reuse completed tasks before configuring a remote cache.

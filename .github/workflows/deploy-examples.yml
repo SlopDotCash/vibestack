@@ -30,7 +30,9 @@ jobs:
     name: verify all examples (workerd)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: turbo-cache-read
+    environment:
+      name: turbo-cache-read
+      deployment: false
     outputs:
       live: ${{ steps.deploy-mode.outputs.live }}
     env:

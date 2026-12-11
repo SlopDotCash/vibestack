@@ -147,7 +147,9 @@ jobs:
             shard: 3/3
           - name: verify-static
             tasks: //#lint:js //#lint:css //#analyze //#selftest:docs
-    environment: &cache-environment ${{ github.event_name == 'push' && 'turbo-cache-publish' || 'turbo-cache-read' }}
+    environment: &cache-environment
+      name: ${{ github.event_name == 'push' && 'turbo-cache-publish' || 'turbo-cache-read' }}
+      deployment: ${{ github.event_name == 'push' }}
     env: &cache-env
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && (github.event_name == 'push' && 'local:rw,remote:rw' || 'local:rw,remote:r') || 'local:rw' }}
