@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
@@ -207,10 +208,10 @@ pure val initial: Counter = { value: 0 }
 pure val amountValues = Set(1, 2)
 \`\`\`
 
-### Increment adds a positive amount and reset returns to zero
+### Increment adds a positive amount only when the total stays at or below 9,007,199,254,740,991 and reset returns to zero
 
 \`\`\`quint
-pure def canIncrement(c: Counter, amount: int): bool = amount > 0
+pure def canIncrement(c: Counter, amount: int): bool = amount > 0 and c.value <= 9007199254740991 - amount
 pure def increment(c: Counter, amount: int): Counter = { value: c.value + amount }
 
 pure def canReset(c: Counter): bool = c.value > 0
@@ -332,8 +333,70 @@ function formatHashFiles(patterns: readonly string[]): string {
   return patterns.map((pattern) => `'${pattern}'`).join(", ");
 }
 
+function formatRustSetupSteps(rust: RustWorkflowConfig): string[] {
+  const cargoPaths = [
+    "~/.cargo/registry/index",
+    "~/.cargo/registry/cache",
+    "~/.cargo/git/db",
+    ...rust.targetDirs,
+  ];
+  return [
+    `      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt`,
+    `      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest, sccache`,
+    `      - id: rust-cache
+        run: |
+          echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
+          {
+            echo "compiler=$(rustc -vV | sha256sum | cut -c1-16)"
+            echo "dependencies=\${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', '**/rust-toolchain.toml') }}"
+            jq -r '
+              if any(.. | objects; .verify == "kani") then "kani=configured"
+              elif .defaults.lang == "rust" and (.stages.verify // .defaults.stages.verify) == null and
+                (.spec.owners | length) == 1 and any(.spec.owners[] | objects;
+                  .dir == "." and (.lang // "rust") == "rust" and (.stages.verify // .verify) == null)
+              then "kani=generated"
+              else "kani=none" end
+            ' vibestack.json
+          } >> "$GITHUB_OUTPUT"`,
+    `      - id: kani-cache
+        if: steps.rust-cache.outputs.kani != 'none'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+            ~/.kani/kani-0.68.0
+            ~/.rustup/toolchains/nightly-2026-08-21-*
+          key: kani-\${{ runner.os }}-\${{ runner.arch }}-0.68.0`,
+    `      - name: Install Kani
+        if: steps.rust-cache.outputs.kani != 'none' && steps.kani-cache.outputs.cache-hit != 'true'
+        run: |
+          env -u RUSTC_WRAPPER cargo install --locked --version 0.68.0 kani-verifier
+          rustup set profile minimal
+          cargo kani setup`,
+    `      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/sccache
+          key: sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-\${{ steps.rust-cache.outputs.dependencies }}
+          restore-keys: |
+            sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-`,
+    `      - uses: actions/cache@v6
+        with:
+          path: |
+${formatIndentedPaths(cargoPaths, "            ")}
+          key: cargo-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-\${{ steps.rust-cache.outputs.dependencies }}
+          restore-keys: |
+            cargo-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-`,
+  ];
+}
+
 function formatPythonSyncStep(python: PythonWorkflowConfig): string {
   const lockPath = python.dir === "." ? "uv.lock" : `${python.dir}/uv.lock`;
+  const bin = `${python.dir}/.venv/bin`;
   const syncPrefix = python.dir === "." ? "uv sync" : `uv sync --directory ${python.dir}`;
   return `      - name: Sync Python dependencies
         run: |
@@ -341,6 +404,9 @@ function formatPythonSyncStep(python: PythonWorkflowConfig): string {
             ${syncPrefix} --frozen
           else
             ${syncPrefix}
+          fi
+          if [[ ! -x ${bin}/crosshair ]] && jq -e 'any(.. | objects; .verify == "crosshair")' vibestack.json >/dev/null; then
+            uv pip install --python ${bin}/python crosshair-tool==0.0.118
           fi`;
 }
 
@@ -356,7 +422,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
     envLines.push('      CARGO_INCREMENTAL: "0"');
     envLines.push("      CARGO_TERM_COLOR: always");
     envLines.push("      RUSTC_WRAPPER: sccache");
-    envLines.push("      SCCACHE_DIR: ~/.cache/sccache");
+    envLines.push('      CARGO_PROFILE_DEV_DEBUG: "0"');
   }
   if (options.python) {
     const pycache = options.python.dir === "."
@@ -366,9 +432,10 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
   }
 
   const specCachePaths = [
-    ".spec-cache",
-    ".cache/qa",
-    ...(options.extraSpecCachePaths ?? []),
+    ...[".spec-cache", ...(options.extraSpecCachePaths ?? [])].flatMap((dir) =>
+      dir.endsWith(".spec-cache") ? [`${dir}/*.json.zst`, `${dir}/*.json.gz`] : [dir]),
+    ".cache/qa/receipts.json",
+    ".cache/qa/index.json",
   ];
 
   const specKeyPatterns: string[] = [];
@@ -404,6 +471,8 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
     );
   } else {
     const { spec, cacheTag } = cliInfo!;
+    const pinned = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(cacheTag);
+    const source = createHash("sha256").update(spec).digest("hex").slice(0, 20);
     steps.push(
       `      - uses: actions/setup-node@v7
         with:
@@ -411,46 +480,18 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
       `      - id: vibestack-cli-cache
         uses: actions/cache@v6
         with:
-          path: ~/.local/vibestack-cli
-          key: vibestack-cli-\${{ runner.os }}-\${{ runner.arch }}-${cacheTag}`,
+          path: ${pinned ? "~/.local/vibestack-cli" : "~/.npm/_cacache"}
+          key: vibestack-cli-\${{ runner.os }}-\${{ runner.arch }}-${cacheTag}-${source}`,
       `      - name: Install Vibestack CLI
+        env:
+          CLI_SOURCE: ${JSON.stringify(spec)}
         run: |
-          if [ ! -x "$HOME/.local/vibestack-cli/bin/vibestack" ]; then
-            npm install --global --prefix "$HOME/.local/vibestack-cli" "${spec}"
-          fi
+          ${pinned ? 'test -x "$HOME/.local/vibestack-cli/bin/vibestack" || ' : ""}npm install --global --prefix "$HOME/.local/vibestack-cli" ${pinned ? "" : "--prefer-online "}"$CLI_SOURCE"
           echo "$HOME/.local/vibestack-cli/bin" >> "$GITHUB_PATH"`,
     );
   }
 
-  if (options.rust) {
-    const cargoPaths = [
-      "~/.cargo/registry/index",
-      "~/.cargo/registry/cache",
-      "~/.cargo/git/db",
-      ...options.rust.targetDirs,
-    ];
-    steps.push(
-      `      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt`,
-      `      - uses: taiki-e/install-action@v2
-        with:
-          tool: nextest, sccache`,
-      `      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/sccache
-          key: sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
-          restore-keys: |
-            sccache-\${{ runner.os }}-\${{ runner.arch }}-`,
-      `      - uses: actions/cache@v6
-        with:
-          path: |
-${formatIndentedPaths(cargoPaths, "            ")}
-          key: cargo-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
-          restore-keys: |
-            cargo-\${{ runner.os }}-\${{ runner.arch }}-`,
-    );
-  }
+  if (options.rust) steps.push(...formatRustSetupSteps(options.rust));
 
   if (options.python) {
     steps.push(
@@ -527,7 +568,8 @@ ${formatIndentedPaths(cargoPaths, "            ")}
             ~/.quint
           key: ${formalKey}
           restore-keys: vibestack-formal-\${{ runner.os }}-\${{ runner.arch }}-`,
-    `      - uses: actions/cache/restore@v6
+    `      - id: spec-cache
+        uses: actions/cache/restore@v6
         with:
           path: |
 ${formatIndentedPaths(specCachePaths, "            ")}
@@ -560,15 +602,23 @@ ${formatIndentedPaths(specCachePaths, "            ")}
     );
   }
 
+  if (options.rust) {
+    steps.push(`      - name: Prove the generated Rust model
+        if: steps.rust-cache.outputs.kani == 'generated'
+        run: |
+          grep -rFq '#[kani::proof]' gen/src || { echo "::error::No generated Kani proof harness found"; exit 1; }
+          cargo kani --manifest-path gen/Cargo.toml --output-format terse`);
+  }
+
   steps.push(
     `      - if: >-
-          always() &&
+          success() && steps.spec-cache.outputs.cache-primary-key != '' && steps.spec-cache.outputs.cache-hit != 'true' &&
           github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: actions/cache/save@v6
         with:
           path: |
 ${formatIndentedPaths(specCachePaths, "            ")}
-          key: spec-cache-\${{ runner.os }}-\${{ runner.arch }}-${specHashExpr}-\${{ github.sha }}`,
+          key: \${{ steps.spec-cache.outputs.cache-primary-key }}`,
   );
 
   const envBlock = envLines.length > 0 ? `    env:\n${envLines.join("\n")}\n` : "";

@@ -662,6 +662,8 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     initProject(pyDir, { lang: "python", yes: true, warn: () => {} });
     expect(fs.existsSync(path.join(pyDir, "pyproject.toml"))).toBe(true);
     expect(fs.readFileSync(path.join(pyDir, "pyproject.toml"), "utf8")).toContain("[build-system]");
+    expect(fs.readFileSync(path.join(pyDir, "pyproject.toml"), "utf8")).toMatch(/^dev = .*"hypothesis>=6\.122"/m);
+    expect(fs.readFileSync(path.join(pyDir, "pyproject.toml"), "utf8")).toContain(`packages = ["src/${path.basename(pyDir).toLowerCase().replaceAll("-", "_")}"]`);
     expect(fs.existsSync(path.join(pyDir, "pyrightconfig.json"))).toBe(true);
     const pyEntries = gitignoreEntriesFor(pyDir, "python");
     expect(pyEntries).toEqual(expect.arrayContaining([".venv/", "__pycache__/", "*.pyc", "*.egg-info/", ".coverage", ".ty_cache/", ".pytest_cache/", ".spec-cache/"]));
@@ -1049,7 +1051,7 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     fs.writeFileSync(path.join(fakeBin, "cargo-kani"), "#!/bin/sh\necho 'cargo-kani 0.56.0'\n", { mode: 0o755 });
     fs.writeFileSync(
       path.join(fakeBin, "cargo"),
-      `#!/bin/sh\necho "$*" >> "${logFile}"\nexit 0\n`,
+      `#!/bin/sh\necho "$*" >> "${logFile}"\necho "Complete - 2 successfully verified harnesses, 0 failures, 2 total."\n`,
       { mode: 0o755 },
     );
     const prevPath = process.env.PATH;
@@ -1080,6 +1082,7 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
         memory: wsMemory,
       });
       expect(wsRes?.ok).toBe(true);
+      expect(wsRes?.summary).toContain("Kani verified 2 harnesses");
       expect(wsRes?.summary).toContain("demo-core, demo-gen");
       const logged = fs.readFileSync(logFile, "utf8");
       expect(logged).toContain("kani -p demo-core -p demo-gen");

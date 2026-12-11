@@ -44,7 +44,7 @@ export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): 
       path.join(targetDir, ".github", "workflows", "check.yml"),
       (content) =>
         content
-          .replace(/^\s*-\s*run:\s*pnpm exec spec tasks @repo\/design-system#check\r?\n/gm, "")
+          .replace(/^\s*-\s*run:\s*pnpm exec spec tasks @repo\/design-system#check\r?\n(?: +if: hashFiles\('packages\/design-system\/package\.json'\) != ''\r?\n)?/gm, "")
           .replace(/,\s*'packages\/design-system\/tokens\.json'/g, ""),
     );
     updateTextFile(

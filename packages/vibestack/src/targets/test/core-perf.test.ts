@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { copyLocalImports } from "../../compare.ts";
-import { loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, validateOwnerDir } from "../../config.ts";
+import { loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, ownerConfigsFor, validateOwnerDir } from "../../config.ts";
 import { isExploreExcludedPath, nonTsExploreInputs, resolveExplorePlan } from "../../explore.ts";
 import { CHECK_MANIFEST_VERSION, GEN_MANIFEST_VERSION, genManifestInputs, writeCheckManifest, writeGenManifest } from "../../gen-fast.ts";
 import type { Model } from "../../gen.ts";
@@ -14,6 +14,9 @@ import type { Spec } from "../../parse.ts";
 import { check, nextStep, parseCheckArgs, runOwnerTestsStages, runOwnerVerifyStages } from "../../pipeline.ts";
 import { emitTargetOwners, mirrorGen, publishGen } from "../../units.ts";
 import { codeDirs, owner, packageCode, servedAt } from "../../util.ts";
+import { toolchainFingerprint } from "../../toolchain.ts";
+import { decodeCachedValue, encodeCachedValue } from "../../simulate.ts";
+import { collectTargetFastStamps, targetEnvironment } from "../stamps.ts";
 import { getTarget, loadTarget, registerTarget, unregisterTarget, type EmitContext, type TargetBackend, type VerifyRequest } from "../index.ts";
 import {
   clearToolVersionCache,
@@ -251,6 +254,116 @@ describe("single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoo
 });
 
 describe("GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting", () => {
+  it("enables property tests for secondary targets and invalidates generation on member dependency edits", () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({ spec: { owners: { api: { dir: ".", lang: "ts", targets: ["rust", "python"] } } } }),
+      "spec/api/index.md": "# API\n",
+      "Cargo.toml": '[workspace]\nmembers = ["crates/*", "gen"]\n',
+      "crates/worker/Cargo.toml": '[dependencies]\nworker_gen = { path = "../../gen" }\n',
+    });
+    expect(loadConfig(root).rootOwner.faces).toMatchObject({ proptest: true, hypothesis: true });
+    const before = genManifestInputs(root)!.key;
+    fs.writeFileSync(path.join(root, "crates/worker/Cargo.toml"), '[dependencies]\nworker_gen = { package = "core_gen", path = "../../gen" }\n');
+    expect(genManifestInputs(root)!.key).not.toBe(before);
+    const child = path.join(root, "crates/worker");
+    const stamps = () => collectTargetFastStamps("rust", child, root);
+    const initial = stamps();
+    fs.writeFileSync(path.join(root, "rust-toolchain.toml"), '[toolchain]\nchannel = "stable"\n');
+    expect(stamps()).not.toEqual(initial);
+  });
+
+  it("refreshes the owner snapshot and fingerprints all same-language owners and compiler settings", async () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({
+        defaults: { lang: "ts" },
+        spec: { owners: { api: "services/api", worker: "services/worker" } },
+      }),
+      "services/api/pyproject.toml": "[project]\nname = 'api'\n",
+      "services/worker/pyproject.toml": "[project]\nname = 'worker'\n",
+    });
+    const dirs = ["", "services/api/", "services/worker/"];
+    expect(ownerConfigsFor(root, dirs).get(dirs[1])?.lang).toBe("python");
+    const stamp = await toolchainFingerprint({ root, formal: false });
+    expect(Object.keys(stamp.targetToolchains ?? {})).toEqual(["python", "python:services/worker"]);
+    fs.writeFileSync(path.join(root, "services/api/Cargo.toml"), "[package]\nname = 'api'\n");
+    expect(ownerConfigsFor(root, dirs).get(dirs[1])?.lang).toBe("rust");
+    const prior = process.env.PROPTEST_CASES;
+    try {
+      const rustTests = targetEnvironment("rust");
+      const rustBuild = targetEnvironment("rust", false);
+      const python = targetEnvironment("python");
+      process.env.PROPTEST_CASES = prior === "100" ? "101" : "100";
+      expect(targetEnvironment("rust")).not.toBe(rustTests);
+      expect(targetEnvironment("rust", false)).toBe(rustBuild);
+      expect(targetEnvironment("python")).toBe(python);
+    } finally {
+      if (prior === undefined) delete process.env.PROPTEST_CASES;
+      else process.env.PROPTEST_CASES = prior;
+    }
+  }, 90_000);
+
+  it("replays original Quint observations for stateless imports in a Python owner on a cold and cached check", async () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({
+        defaults: { lang: "ts" },
+        spec: { owners: { app: { dir: "apps/app", lang: "python" } } },
+      }),
+      "apps/app/pyproject.toml": "[project]\nname = 'app'\n",
+      "spec/limits.md": [
+        "# Limits", "", "## Bounds", "", "### Increase", "", "```quint",
+        "pure def plusOne(n: int): int = n + 1",
+        "pure def lawPlus(n: int): bool = plusOne(n) > n", "```", "",
+      ].join("\n"),
+      "spec/app/index.md": [
+        "# App", "", "## Count", "", "### Bounded", "", "```quint",
+        'import limits.* from "../limits"',
+        "type State = { n: int }", "pure val initial: State = { n: 0 }",
+        "pure def canInc(s: State): bool = s.n < 2",
+        "pure def inc(s: State): State = { n: plusOne(s.n) }",
+        "pure def alwaysBounded(s: State): bool = s.n <= 2", "```", "",
+      ].join("\n"),
+    });
+    const run = () => check(root, "frozen", undefined, "normal", { only: ["replay"] });
+    for (const cached of [false, true]) {
+      const outcome = await run();
+      expect(outcome.ok, JSON.stringify(outcome.results)).toBe(true);
+      const native = outcome.results.filter((r) => r.stage === "replay" && r.summary.includes("generated Python"));
+      expect(native).toHaveLength(2);
+      for (const file of ["spec/limits.md", "spec/app/index.md"]) {
+        const nativeResult = native.find((r) => r.summary.includes(file))!;
+        const ts = outcome.results.find((r) => r.where === file && r.summary.includes("generated TypeScript"))!;
+        const count = (text: string) => Number(text.match(/on (\d+) traces/)?.[1]);
+        expect(count(nativeResult.summary)).toBeGreaterThan(100);
+        expect(count(nativeResult.summary)).toBe(count(ts.summary));
+        expect(nativeResult.summary.includes("(cached)")).toBe(cached);
+      }
+    }
+    const rows = JSON.parse('{"__proto__":{"n":42},"$vsMap":5}');
+    expect(decodeCachedValue(JSON.parse(JSON.stringify(encodeCachedValue(rows))))).toEqual(rows);
+  }, 180_000);
+
+  it("refuses unsupported verification and never reuses an arbitrary command after external inputs change", async () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({ defaults: { lang: "python" }, stages: { verify: "kani" } }),
+      "src/util.py": "n = 1\n",
+    });
+    const cfg = loadConfig(root).rootOwner;
+    const memory = { root, fresh: false, used: new Set<string>() };
+    const run = async (owner: typeof cfg) => {
+      const rows: boolean[] = [];
+      const safe = await runOwnerVerifyStages(root, [""], new Map([["", owner]]), [], new Map(), memory,
+        (_dir, row) => row, (row) => rows.push(row.ok), new Set());
+      return { safe, rows };
+    };
+    expect(await run(cfg)).toEqual({ safe: false, rows: [false] });
+    expect(await run({ ...cfg, verifyCommand: "true" })).toEqual({ safe: false, rows: [false] });
+    const custom = { ...cfg, stages: { ...cfg.stages, verify: "custom" as const },
+      verifyCommand: `${JSON.stringify(process.execPath)} -e "process.exit(require('node:fs').existsSync('blocked.txt') ? 1 : 0)"` };
+    expect(await run(custom)).toEqual({ safe: false, rows: [true] });
+    fs.writeFileSync(path.join(root, "blocked.txt"), "failed");
+    expect(await run(custom)).toEqual({ safe: false, rows: [false] });
+  });
+
   it("hits gen-manifest.json on version 3 in regenerate without invoking Quint", () => {
     expect(GEN_MANIFEST_VERSION).toBe(3);
     expect(CHECK_MANIFEST_VERSION).toBe(3);

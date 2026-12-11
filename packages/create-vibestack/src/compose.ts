@@ -29,6 +29,7 @@ import { scaffoldHybrid } from "./skeletons/hybrid.ts";
 import { scaffoldNativeUniffi } from "./skeletons/native-uniffi.ts";
 import { scaffoldPython } from "./skeletons/python.ts";
 import { scaffoldRust } from "./skeletons/rust.ts";
+import { baseCheckWorkflow, writeFiles } from "./skeletons/shared.ts";
 import { scaffoldSolana } from "./skeletons/solana.ts";
 import { scaffoldTauri } from "./skeletons/tauri.ts";
 import { scaffoldSpecsOnly, scaffoldTypeScript } from "./skeletons/ts.ts";
@@ -636,6 +637,16 @@ export async function composeProject(
   if (plan.source.kind === "example") {
     fs.mkdirSync(plan.targetDir, { recursive: true });
     await populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir);
+    if (!fs.existsSync(path.join(plan.targetDir, "package.json"))) {
+      writeFiles(plan.targetDir, {
+        ".github/workflows/check.yml": baseCheckWorkflow({
+          node: false,
+          vibestackVersion: plan.vibestackVersion,
+          ...(fs.existsSync(path.join(plan.targetDir, "Cargo.toml")) && { rust: { targetDirs: ["target"] } }),
+          ...(fs.existsSync(path.join(plan.targetDir, "pyproject.toml")) && { python: { dir: "." } }),
+        }),
+      });
+    }
     applyCapacitorModule(plan.targetDir, plan);
     applyAlchemyModule(plan.targetDir, plan);
     applyDesignSystemModule(plan.targetDir, plan);

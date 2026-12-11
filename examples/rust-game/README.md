@@ -1,9 +1,10 @@
 # Vaultbound
 
-A formally specified, Dafny-verified 7×7 tactical dungeon roguelike built on
-Vibestack's Rust omakase stack: `#![no_std]` generated core, Tokio/Axum REST +
-WebSocket server with an embedded HTML5 Canvas viewer, and a Ratatui terminal
-client.
+A 7×7 tactical dungeon roguelike with a generated `#![no_std]` core,
+Tokio/Axum REST and WebSocket server, embedded Canvas viewer and Ratatui
+client. Dafny proves the game rules in the Quint spec. Replay compares the
+generated Rust with sampled Quint observations. The server, storage and
+clients still need implementation tests.
 
 ```sh
 vibestack check

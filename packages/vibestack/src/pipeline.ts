@@ -13,7 +13,7 @@ import { conformance, resolveExternalDrivers, type Machine, type Simulated } fro
 import { explore } from "./explore.ts";
 import { abandonedProof, createBatchAuditor, ensuresOf, LIB_FILE, libraryFor, proofPaths, prove, referencedImports, type Offered, type Proof } from "./prove.ts";
 import { activePeerCount, exec, formatStamp, registerActivePeer, startAttached, tryLock } from "./run.ts";
-import { cacheDirectory, cargoWorkspaceMemberDirs, loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, type ResolvedOwnerConfig, type ResolvedVibestackConfig, type TargetLang } from "./config.ts";
+import { cacheDirectory, cargoWorkspaceMemberDirs, loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, ownerConfigsFor, type ResolvedOwnerConfig, type ResolvedVibestackConfig, type TargetLang } from "./config.ts";
 import { GEN_MANIFEST_VERSION, genManifestInputs, sameEntries, sameManifestOutputs, showFast, snapshotGenDir, tryFastCheck, writeCheckManifest, writeGenManifest, type Result } from "./gen-fast.ts";
 import { doctor, formatDoctorReport } from "./doctor.ts";
 import { cleanCommand, worktreesCommand } from "./worktrees.ts";
@@ -23,14 +23,14 @@ import { readSpecs, badSpecName, specFiles, specName, isKind, isStd, located, ty
 import { holding, holdingAll, type Held } from "./kinds.ts";
 import { citationLookup, pending, pendingKey, pendingContracts, changesLedger, reviewedLock, writeReviewLock, pendingSpecs, moved, showPending, showRecorded, ledgerFile, readReviewLock, writeLedger, type Pending, type Accepted, type ReviewLock } from "./review.ts";
 import { dafnyVersion, entry, installedProgram, isUnsure, otherToolBuild, remembered, certifyInstallation, collectGarbage, explainMisses, isActionEntry, openCache, withStableInstallation, type Memory } from "./cache.ts";
-import { emitTargetOwners, generated, instantiated, keepLast, mirrorGen, publishGen, typecheckAll, unstaged, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
+import { emitTargetOwners, targetModules, generated, instantiated, keepLast, mirrorGen, publishGen, typecheckAll, unstaged, proofUnits, proofFiles, strayProofFiles } from "./units.ts";
 import { simulation, standIn, type Simulation, type Step } from "./simulate.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { ensureTargetsLoaded, getTarget, loadTarget, TARGET_LABELS, type BuiltinTargetLang } from "./targets/index.ts";
 import type { ReplayRequest, StageOutcome, VerifyRequest } from "./targets/types.ts";
 import { runTasks } from "./tasks.ts";
 import { checkPolyglotTestFiles, tests } from "./testing/check.ts";
-import { sha, digest, indent, packageCode, packageScripts, readSrc, codeDirs, codeDirOf, owner, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
+import { sha, digest, indent, packageScripts, readSrc, codeDirs, codeDirOf, owner, ownerFrom, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 import { notesLine, pendingNotes, PROTOTYPE_NOTES } from "./prototype-notes.ts";
 
@@ -176,6 +176,7 @@ function lockProject(root: string, cache = cacheDirectory(root)): () => void {
 async function* generating(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>): AsyncGenerator<{ spec: Spec; model: Model; held?: Held; error?: undefined } | { spec: Spec; model?: undefined; held?: undefined; error: Error }> {
   type Generated = { spec: Spec; model: Model; held?: Held; error?: undefined } | { spec: Spec; model?: undefined; held?: undefined; error: Error };
   const models = new Map<string, Model>();
+  const rootOwner = ownerConfigFor(output, "");
   const typed = typecheckAll(memory, specs, output, staged);
   const built = new Map<string, Promise<Generated>>();
   for (const spec of specs) {
@@ -185,7 +186,7 @@ async function* generating(memory: Memory, specs: Spec[], output = memory.root, 
       if (depPromises.length) await Promise.all(depPromises);
       const missing = needs.find((i) => !models.has(i));
       if (missing) return { spec, error: new Error(`it imports ${missing}, which is not a valid model`) };
-      return typed.get(spec.name)!.then((ir) => ({ spec, model: generated(output, spec, ir, models, staged) })).catch((error: Error) => ({ spec, error }));
+      return typed.get(spec.name)!.then((ir) => ({ spec, model: generated(output, spec, ir, models, staged, rootOwner) })).catch((error: Error) => ({ spec, error }));
     })();
     void task.catch(() => {});
     built.set(spec.name, task);
@@ -200,7 +201,7 @@ async function* generating(memory: Memory, specs: Spec[], output = memory.root, 
     const mine = await held.get(spec.name);
     if (!done.model || !mine) return done;
     const error = mine instanceof Error ? mine : await across.then((found) => (found.has(spec.name) ? new Error(found.get(spec.name)!.join("\n")) : undefined), (failed: Error) => failed);
-    if (!error && !(mine instanceof Error)) return { spec, model: instantiated(output, spec, done.model, mine, staged), held: mine };
+    if (!error && !(mine instanceof Error)) return { spec, model: instantiated(output, spec, done.model, mine, staged, rootOwner), held: mine };
     if (staged) unstaged(output, spec.name, staged);
     return { spec, error: error ?? new Error("its instances could not be checked") };
   }).then((done) => {
@@ -288,6 +289,19 @@ async function withSelectedSpecs<T>(
   }
 }
 
+function nativeReplayOwners(root: string, specs: readonly Spec[], configs: ReadonlyMap<string, ResolvedOwnerConfig>): Map<string, string[]> {
+  const owners = new Map<string, string[]>();
+  const native = new Map([...configs].filter(([, cfg]) => cfg.targets.some((lang) => lang === "rust" || lang === "python")));
+  for (const [dir, names] of targetModules(root, specs, native)) {
+    for (const name of names) {
+      const list = owners.get(name) ?? [];
+      list.push(dir);
+      owners.set(name, list);
+    }
+  }
+  return owners;
+}
+
 async function precomputedSimulations(root: string, specs: Spec[], targets: readonly string[], capture = false): Promise<{ results: Result[]; captured?: CapturedSimulation }> {
   return withSelectedSpecs(root, specs, targets, { results: [] }, async (requested, selected) => {
     const memory: Memory = { root, fresh: false, used: new Set() };
@@ -300,6 +314,7 @@ async function precomputedSimulations(root: string, specs: Spec[], targets: read
     } } : memory;
     const loaded = fs.mkdtempSync(path.join(cacheDirectory(root), "precompute-"));
     const started = new Map<string, Promise<Simulation>>();
+    const replayOwners = nativeReplayOwners(root, specs, ownerConfigsFor(root, codeDirs(root)));
     const { seed } = profile("normal");
     try {
       fs.writeFileSync(path.join(loaded, "package.json"), '{"type":"module"}\n');
@@ -309,7 +324,7 @@ async function precomputedSimulations(root: string, specs: Spec[], targets: read
         fs.writeFileSync(file, model.ts);
         if (!requested.has(spec.name) || !canSimulate(model)) continue;
         const domain = await import(pathToFileURL(file).href);
-        const result = simulation(simulators, spec, specs, model, domain, seed);
+        const result = simulation(simulators, spec, specs, model, domain, seed, replayOwners.has(spec.name));
         void result.catch(() => {});
         started.set(spec.name, result);
       }
@@ -477,7 +492,7 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
     const units = proofUnits(root, models, srcFiles);
     for (const { file, emptySpec } of strayProofFiles(root, units, models))
       said(false, emptySpec ? `${file} has nothing to prove: ${emptySpec} defines no type or value; delete the proof file, or write in ${emptySpec} the rules it proves`
-        : `${file} belongs to no proof unit: ${specDir}/<name>.proof.dfy belongs to ${specDir}/<name>.md, and src/<path>.proof.dfy to src/<path>.ts if that file contains //@`, "", file);
+        : `${file} belongs to no proof unit: ${specDir}/<name>.proof.dfy belongs to ${specDir}/<name>.md, and src/<path>.proof.dfy to src/<path>.ts if that file contains //@, or src/<path>.py.proof.dfy to src/<path>.py with #@ contracts`, "", file);
     const dafnyProblem = units.length > 0 && (await dafnyVersion()).problem;
     if (dafnyProblem) throw new Error(dafnyProblem);
     const lib = fs.readFileSync(LIB_FILE, "utf8");
@@ -665,7 +680,7 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
       const assumed = u.rests.flatMap((r) => (proved.get(r)?.unproved.length ? [`${proved.get(r)!.unproved.length} of ${r}`] : []));
       const assuming = (assumed.length ? `, assuming the obligations that are simulated only (${assumed.join(", ")})` : "")
         // A precondition is assumed by the proof and checked by no one: callers outside verified code must meet it.
-        + (u.requires ? `, under ${u.requires} //@ requires that its unverified callers must meet` : "");
+        + (u.requires ? `, under ${u.requires} ${u.unit.endsWith(".py") ? "#@" : "//@"} requires that its unverified callers must meet` : "");
       if (proof.errors.length) {
         said(false, `${u.unit}: Dafny could not check it (full output in ${logFile}, final Dafny in ${dfy})`, indent(proof.errors.join("\n")), u.unit);
       } else if (u.src && proof.unproved.length) {
@@ -1056,13 +1071,22 @@ async function runReplayBatchForLang(
   return Promise.all(reqs.map((req) => backend.replay!(req)));
 }
 
+interface TargetReplay {
+  spec: Spec;
+  model: Model;
+  tested?: Simulated;
+  opaqueTraces?: Simulation["opaqueTraces"];
+  quintTraces?: Step[][];
+}
+
 async function replayTargetGroup(
   root: string,
   ownerDirPrefix: string,
   ownerCfg: ResolvedOwnerConfig,
-  entries: readonly { spec: Spec; model: Model; tested: Simulated; opaqueTraces?: Simulation["opaqueTraces"] }[],
+  entries: readonly TargetReplay[],
   loadDomain: (name: string) => Promise<any>,
   memory: Memory,
+  frozen: boolean,
 ): Promise<Result[]> {
   const replayLangs: TargetLang[] = [];
   for (const lang of ownerCfg.targets) {
@@ -1071,12 +1095,14 @@ async function replayTargetGroup(
     if (backend?.replay) replayLangs.push(lang);
   }
   if (!replayLangs.length || !entries.length) return [];
-  const prepared = await Promise.all(entries.map(async ({ spec, model, tested, opaqueTraces }) => ({
-    spec,
-    model,
-    traces: await buildReplaySteps(model, tested, loadDomain, opaqueTraces),
-  })));
+  const projected = replayLangs.some((lang) => lang !== "rust" && lang !== "python")
+    ? await Promise.all(entries.flatMap(({ spec, model, tested, opaqueTraces }) => tested
+      ? [buildReplaySteps(model, tested, loadDomain, opaqueTraces).then((traces) => ({ spec, model, traces }))]
+      : []))
+    : [];
+  const observations = entries.flatMap(({ spec, model, quintTraces }) => quintTraces ? [{ spec, model, traces: quintTraces }] : []);
   const perLangResults = await Promise.all(replayLangs.map(async (lang): Promise<Result[]> => {
+    const prepared = lang === "rust" || lang === "python" ? observations : projected;
     const reqs: ReplayRequest[] = prepared.map(({ spec, model, traces }) => ({
       root,
       ownerDir: path.join(root, ownerDirPrefix),
@@ -1085,9 +1111,13 @@ async function replayTargetGroup(
       model,
       traces,
       wireRoundtrip: true,
+      frozen,
       memory,
     }));
     const outcomes = await runReplayBatchForLang(lang, reqs);
+    if (outcomes.length !== prepared.length) {
+      return [{ ok: false, stage: "replay", summary: `${lang} returned ${outcomes.length} results for ${prepared.length} modules`, detail: "" }];
+    }
     return outcomes.map((outcome, i): Result => {
       const spec = prepared[i]!.spec;
       return {
@@ -1104,20 +1134,6 @@ async function replayTargetGroup(
 
 function isCargoOwner(ownerCfg: ResolvedOwnerConfig): boolean {
   return ownerCfg.targets.includes("rust") || ownerCfg.targets.includes("solana");
-}
-
-function customCommandInputs(ownerDir: string, command: string, mode: TestProfile): string {
-  const files = [...packageCode(ownerDir)];
-  for (const manifestFile of OWNER_MANIFEST_FILES) {
-    if (fs.existsSync(path.join(ownerDir, manifestFile))) files.push(manifestFile);
-  }
-  const unique = [...new Set(files)].sort();
-  return sha(
-    "custom-cmd-v1",
-    command,
-    mode,
-    ...unique.map((rel) => `${rel}:${fileDigestIfExists(path.join(ownerDir, rel))}`),
-  );
 }
 
 async function runCustomShellCommand(
@@ -1167,8 +1183,9 @@ export async function runOwnerVerifyStages(
   report: (r: Result) => void,
   manifestExtraFiles: Set<string>,
   mode: TestProfile = "normal",
+  frozen = false,
 ): Promise<boolean> {
-  const perDir = await Promise.all(dirs.map(async (dir) => {
+  const perDir = await withNightlyEnv(mode, () => allDone(dirs.map(async (dir) => {
     const ownerCfg = ownerConfigs.get(dir)!;
     const emitted: Result[] = [];
     const extraFiles: string[] = [];
@@ -1179,13 +1196,8 @@ export async function runOwnerVerifyStages(
     }
     const ownerDir = path.join(root, dir);
     const runCustomVerify = async (cmd: string) => {
-      const inputs = customCommandInputs(ownerDir, cmd, mode);
-      const outcome = await remembered(
-        memory,
-        entry(root, "prove", dir, { inputs: `verify-custom:${inputs}` }),
-        () => runCustomShellCommand(cmd, ownerDir, mode),
-        (r) => r.ok,
-      );
+      dirCacheSafe = false;
+      const outcome = await runCustomShellCommand(cmd, ownerDir, mode);
       emitted.push(within(dir, {
         ok: outcome.ok,
         stage: "proof",
@@ -1209,7 +1221,7 @@ export async function runOwnerVerifyStages(
       }
       return { dir, cacheSafe: dirCacheSafe, emitted, extraFiles };
     }
-    const targetOutcomes = await Promise.all(ownerCfg.targets.map(async (targetLang) => {
+    const targetOutcomes = await allDone(ownerCfg.targets.map(async (targetLang) => {
       const backend = await loadTarget(targetLang);
       if (!backend?.verify) return { handled: false as const };
       const verifyReq: VerifyRequest & { readonly mode: TestProfile } = {
@@ -1221,16 +1233,17 @@ export async function runOwnerVerifyStages(
         models: modelsMap,
         memory,
         mode,
+        frozen,
       };
-      const outcome = await withNightlyEnv(mode, () => backend.verify!(verifyReq));
+      const outcome = await backend.verify(verifyReq);
       return { handled: true as const, outcome };
     }));
     let handledByBackend = false;
     for (const entryRes of targetOutcomes) {
       if (!entryRes.handled) continue;
-      handledByBackend = true;
       const outcome = entryRes.outcome;
       if (!outcome) continue;
+      handledByBackend = true;
       if (!outcome.cacheable) dirCacheSafe = false;
       for (const f of outcome.extraFiles ?? []) extraFiles.push(f);
       emitted.push(within(dir, {
@@ -1241,11 +1254,18 @@ export async function runOwnerVerifyStages(
         ...(outcome.where ? { where: outcome.where } : {}),
       }));
     }
-    if (!handledByBackend && ownerCfg.verifyCommand) {
-      await runCustomVerify(ownerCfg.verifyCommand);
+    if (!handledByBackend && ownerCfg.stages.verify !== "none") {
+      dirCacheSafe = false;
+      emitted.push(within(dir, {
+        ok: false,
+        stage: "proof",
+        summary: `no target ran the configured ${ownerCfg.stages.verify} verifier for ${ownerCfg.targets.join(", ")}`,
+        detail: "",
+        where: "vibestack.json",
+      }));
     }
     return { dir, cacheSafe: dirCacheSafe, emitted, extraFiles };
-  }));
+  })));
 
   let cacheSafe = true;
   for (const item of perDir) {
@@ -1295,14 +1315,8 @@ export async function runOwnerTestsStages(ctx: {
       const nonTsTargets = ownerCfg.targets.filter((lang) => lang !== "vibelang" && lang !== "ts" && lang !== "specs-only");
       if (customTestCmd) {
         if (!skipTests) {
-          const inputs = customCommandInputs(ownerDir, customTestCmd, mode);
-          const outcome = await remembered(
-            memory,
-            entry(root, "tests", dir, { inputs: `tests-custom:${inputs}` }),
-            () => runCustomShellCommand(customTestCmd, ownerDir, mode),
-            (r) => r.ok,
-          );
-          testsRemembered.add(dir);
+          cacheSafe = false;
+          const outcome = await runCustomShellCommand(customTestCmd, ownerDir, mode);
           rows.push([
             outcome.ok,
             "tests",
@@ -1600,8 +1614,10 @@ async function runTracesStage(ctx: {
 
 async function settleSimulationsAndReplay(ctx: {
   root: string;
+  frozen: boolean;
   activeDirs: readonly string[];
   ownerConfigs: ReadonlyMap<string, ResolvedOwnerConfig>;
+  replayOwners: ReadonlyMap<string, string[]>;
   simulations: readonly { spec: Spec; model: Model; simulated: Promise<Simulation> }[];
   started: { typechecks: readonly Promise<OwnerTypecheckResult>[] } | undefined;
   needReplay: boolean;
@@ -1615,9 +1631,10 @@ async function settleSimulationsAndReplay(ctx: {
   skip: (stages: string, why: string) => void;
 }): Promise<void> {
   const { root, activeDirs, ownerConfigs, simulations, started, needReplay, needTraces, selectedStages, machines, loadDomain, memory, running, report, skip } = ctx;
-  const replayByOwner = new Map<string, { spec: Spec; model: Model; tested: Simulated; opaqueTraces?: Simulation["opaqueTraces"] }[]>();
+  const config = loadConfig(root);
+  const replayByOwner = new Map<string, TargetReplay[]>();
   for (const { spec, model, simulated } of simulations) {
-    const { said, tested, opaqueTraces } = await simulated;
+    const { said, tested, opaqueTraces, quintTraces } = await simulated;
     if (tested) machines.set(model.name, { domain: undefined as any, model, found: tested });
     const visibleSaid = selectedStages
       ? said.filter((r) => selectedStages.has(r.stage as CheckStage) || (!r.ok && (needReplay || needTraces)))
@@ -1628,12 +1645,20 @@ async function settleSimulationsAndReplay(ctx: {
       const notRun = (["sometimes", "replay"] as const).filter((s) => !ran.has(s) && (s !== "sometimes" || model.sometimes.length));
       if (notRun.length && said.some((r) => !r.ok)) skip(`${notRun.join(" and ")} of ${spec.file}`, "simulation stopped at the failure above");
     }
-    if (needReplay && tested && said.every((r) => r.ok)) {
-      const owned = owner(root, spec.file);
-      const ownerDirPrefix = owned ? `${owned}/` : "";
-      const list = replayByOwner.get(ownerDirPrefix) ?? [];
-      list.push({ spec, model, tested, opaqueTraces });
-      replayByOwner.set(ownerDirPrefix, list);
+    if (!needReplay || !said.every((r) => r.ok)) continue;
+    const nativeDirs = ctx.replayOwners.get(spec.name) ?? [];
+    if (nativeDirs.length && !quintTraces?.length) {
+      report({ ok: false, stage: "replay", summary: `${spec.file}: missing Quint observations for native replay`, detail: "", where: spec.file });
+      continue;
+    }
+    const owned = ownerFrom(root, spec.file, config.spec);
+    const primary = owned ? `${owned}/` : "";
+    const replayDirs = new Set(nativeDirs);
+    if (tested && activeDirs.includes(primary)) replayDirs.add(primary);
+    for (const dir of replayDirs) {
+      const list = replayByOwner.get(dir) ?? [];
+      list.push({ spec, model, ...(dir === primary ? { tested, opaqueTraces } : {}), quintTraces });
+      replayByOwner.set(dir, list);
     }
   }
   if (replayByOwner.size > 0) {
@@ -1644,7 +1669,7 @@ async function settleSimulationsAndReplay(ctx: {
           const idx = activeDirs.indexOf(ownerDirPrefix);
           if (idx >= 0 && idx < started.typechecks.length) await started.typechecks[idx].catch(() => {});
         }
-        return replayTargetGroup(root, ownerDirPrefix, ownerCfg, entries, loadDomain, memory);
+        return replayTargetGroup(root, ownerDirPrefix, ownerCfg, entries, loadDomain, memory, ctx.frozen);
       })();
       task.catch(() => {});
       running.push(task.catch(() => {}));
@@ -1744,14 +1769,15 @@ async function checkLocked(
   const isFiltered = Boolean(selectedStages || selectedDirs);
   const activeDirs = selectedDirs ? dirs.filter((d) => selectedDirs.has(d)) : dirs;
   const activeDirSet = new Set(activeDirs);
+  const ownerConfigs = ownerConfigsFor(root, dirs);
+  const replayOwners = nativeReplayOwners(root, specs, new Map(activeDirs.map((dir) => [dir, ownerConfigs.get(dir)!])));
   const isActiveSpec = (spec: Spec): boolean => {
     if (!selectedDirs) return true;
-    const owned = owner(root, spec.file);
+    const owned = ownerFrom(root, spec.file, config.spec);
     return activeDirSet.has(owned ? `${owned}/` : "");
   };
   const { needReplay, needTraces, needSim, needTypes, needProof, needVerify, needTests, needExplore, needReview } = stageNeedsFor(selectedStages);
 
-  const ownerConfigs = new Map(dirs.map((dir) => [dir, ownerConfigFor(root, dir)]));
   await ensureTargetsLoaded(activeTargetLangs(ownerConfigs.values()));
   const valid: Spec[] = [];
   const models: Model[] = [];
@@ -1788,9 +1814,9 @@ async function checkLocked(
       if (held) heldMap.set(spec.name, held);
       if (!model.kind) models.push(model);
       report({ ok: true, stage: "model", summary: `${spec.file}: ${modelled(spec, model)}`, detail: "", where: spec.file });
-      if (!needSim || !canSimulate(model) || !isActiveSpec(spec)) continue;
+      if (!needSim || !canSimulate(model) || (!isActiveSpec(spec) && !(needReplay && replayOwners.has(spec.name)))) continue;
       if (observe && !simulations.length) simulatedAll = observe("simulation");
-      const simulated = simulation(memory, spec, specs, model, () => loadDomain(spec.name), seed).then((simulation) => {
+      const simulated = simulation(memory, spec, specs, model, () => loadDomain(spec.name), seed, replayOwners.has(spec.name)).then((simulation) => {
         if (simulation.said.some((result) => !result.ok && result.stage === "sometimes")) proofWork.abort();
         return simulation;
       }, (error) => {
@@ -1849,7 +1875,7 @@ async function checkLocked(
       : undefined;
     if (started) for (const p of [...started.typechecks, started.proving]) running.push(p.catch(() => {}));
     await settleSimulationsAndReplay({
-      root, activeDirs, ownerConfigs, simulations, started, needReplay, needTraces, selectedStages,
+      root, frozen, activeDirs, ownerConfigs, simulations, replayOwners, started, needReplay, needTraces, selectedStages,
       machines, loadDomain, memory, running, report, skip,
     });
 
@@ -1873,7 +1899,7 @@ async function checkLocked(
         proofs.results.forEach(report);
         ledger = proofs.ledger;
       }
-      if (needVerify && allOk && !await runOwnerVerifyStages(root, activeDirs, ownerConfigs, specs, modelsMap, memory, within, report, manifestExtraFiles, mode)) manifestSafe = false;
+      if (needVerify && allOk && !await runOwnerVerifyStages(root, activeDirs, ownerConfigs, specs, modelsMap, memory, within, report, manifestExtraFiles, mode, frozen)) manifestSafe = false;
       if (needTests || needTraces || needExplore) {
         if (!allOk) {
           skip(joinStages(namedStages([[needTests, "tests"], [needTraces, "traces"], [needExplore, "explore"]])), restates);
@@ -2087,14 +2113,14 @@ function reconcileReviewStage(ctx: {
   }
   const removedList = (show: (p: Pending) => string) => removedSpecs.map((p) => "    " + show(p)).join("\n");
   if (removedSpecs.length) review(record, record ? "removed specs recorded as reconciled" : `${removedSpecs.length} removed spec(s) to reconcile, ${why}`, record ? recorded(removedList(showRecorded)) : removedList(showPending));
-  const proved = srcFiles.filter((u) => u.ts).map((u) => u.file);
+  const proved = srcFiles.filter((u) => u.ts || u.python).map((u) => u.file);
   for (const dir of new Set([...dirs, ...contractsToDo.map((t) => codeDirOf(t.where, dirs))])) {
     const src = `${dir}src/`;
     const todo = contractsToDo.filter((t) => codeDirOf(t.where, dirs) === dir);
     const all = proved.filter((file) => codeDirOf(file, dirs) === dir).length;
     if (record && todo.length) review(true, `${src}: recorded as reconciled: ${todo.map((t) => t.where).join("; ")}`, recorded(items(todo, "The contracts, in full", showRecorded)), src);
     else if (todo.length) review(false, `${src}: ${todo.length} contract(s) to reconcile, ${why}`, items(todo, "The contracts, in full"), src);
-    else if (all) review(true, `${src}: the //@ contracts of all ${all} proved files reconciled`, "", src);
+    else if (all) review(true, `${src}: the ${proved.some((file) => file.endsWith(".py") && codeDirOf(file, dirs) === dir) ? "source" : "//@"} contracts of all ${all} proved files reconciled`, "", src);
   }
   const drift = frozen && recordable && allOk && formal ? ledgerDrift(root, reviewedLock(root, specs, srcFiles, { ...lock, unproved: ledger ?? lock.unproved }), lock) : undefined;
   if (drift !== undefined) review(false, `${ledgerPath}: a check would rewrite it, ${why}`, indent(drift), ledgerPath);

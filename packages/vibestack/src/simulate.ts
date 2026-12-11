@@ -456,6 +456,7 @@ export interface Simulation {
   said: Result[];
   tested?: Simulated;
   opaqueTraces?: OpaqueReplayTrace[];
+  quintTraces?: Step[][];
 }
 
 const BIGINT_TAG = "$vsBigInt";
@@ -474,8 +475,7 @@ export function encodeCachedValue(value: unknown): unknown {
   }
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value).filter(([, v]) => v !== undefined);
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of entries) out[k] = encodeCachedValue(v);
+    const out = Object.fromEntries(entries.map(([k, v]) => [k, encodeCachedValue(v)]));
     if (entries.length === 1 && (entries[0]![0] === BIGINT_TAG || entries[0]![0] === MAP_TAG || entries[0]![0] === SET_TAG || entries[0]![0] === OBJ_TAG)) {
       return { [OBJ_TAG]: out };
     }
@@ -499,14 +499,10 @@ export function decodeCachedValue(value: unknown): unknown {
         return new Set((rec[only] as unknown[]).map(decodeCachedValue));
       }
       if (only === OBJ_TAG && rec[only] !== null && typeof rec[only] === "object") {
-        const inner: Record<string, unknown> = {};
-        for (const [k, v] of Object.entries(rec[only] as Record<string, unknown>)) inner[k] = decodeCachedValue(v);
-        return inner;
+        return Object.fromEntries(Object.entries(rec[only]).map(([k, v]) => [k, decodeCachedValue(v)]));
       }
     }
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(rec)) out[k] = decodeCachedValue(v);
-    return out;
+    return Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, decodeCachedValue(v)]));
   }
   return value;
 }
@@ -618,7 +614,7 @@ async function runMainAndAuxSimulations(
   }
 }
 
-export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Model, domainOrLoad: any, seed: number): Promise<Simulation> {
+export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Model, domainOrLoad: any, seed: number, retainQuint = false): Promise<Simulation> {
   const citation = (rule: Rule) => `"${rule.key}" (${spec.file}:\0${rule.key}\0)`;
   const ruleByDef = new Map<string, Rule>();
   for (const r of spec.rules) for (const d of r.defs) if (!ruleByDef.has(d)) ruleByDef.set(d, r);
@@ -644,6 +640,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     spec: spec.file,
     rules: spec.rules.map((r) => `${r.key}\0${r.defs.join(" ")}`).join("\n"),
     profile: String([SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
+    ...(retainQuint ? { quintReplay: "v1" } : {}),
     ...(model.opaques.length ? { opaqueReplay: "v2" } : {}),
   };
   return remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (memory) => {
@@ -654,6 +651,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     const said: Result[] = [];
     let tested: Simulated | undefined;
     let opaqueTraces: OpaqueReplayTrace[] | undefined;
+    let quintTraces: Step[][] | undefined;
     /** A result concerns the rules it cites. */
     const say = (ok: boolean, stage: Result["stage"], summary: string, detail = "") => {
       const rules = spec.rules.filter((r) => `${summary}\n${detail}`.includes(citation(r))).map((r) => ({ file: spec.file, key: r.key }));
@@ -834,6 +832,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
           + (neverRefused.length ? `; never seen to refuse it within ${STEPS} events or for any value tried, so check that each restricts what its rule says: ${neverRefused.join(", ")}` : ", and refuse it in another"));
       const replayed = refusalTraces.length ? [...traces, ...refusalTraces] : traces;
       for (const t of replayed) replay(domain, t, model);
+      if (retainQuint) quintTraces = replayed;
       const compared = new Set(replayed.flatMap((t) => t.flatMap((s) => (s.evaluated ? [s.evaluated.name] : []))));
       const missed = [...model.evals.map((v) => v.name).filter((n) => !compared.has(n)), ...model.uncompared];
       say(true, "replay", `generated TypeScript agrees with Quint on ${replayed.length} traces: every state${model.laws.length ? ", every law" : ""}, and ${compared.size} definitions evaluated on them`
@@ -850,9 +849,10 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     return {
       said,
       ...(tested ? { tested: encodeCachedValue(tested) as Simulated } : {}),
+      ...(quintTraces ? { quintTraces: encodeCachedValue(quintTraces) as Step[][] } : {}),
       ...(opaqueTraces ? { opaqueTraces: encodeCachedValue(opaqueTraces) as OpaqueReplayTrace[] } : {}),
     };
-  }, ({ said }) => reusable && !said.some((r) => r.summary === COULD_NOT_RUN), inTurn).then(async ({ said, tested, opaqueTraces }) => {
+  }, ({ said }) => reusable && !said.some((r) => r.summary === COULD_NOT_RUN), inTurn).then(async ({ said, tested, opaqueTraces, quintTraces }) => {
     let replayReady = true;
     if (said.some((row) => row.detail.includes(replayCommand))) {
       const mainInput = await project();
@@ -873,6 +873,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     return {
       said: said.map((r) => ({ ...r, summary: placed(r.summary), detail: placed(detail(r.detail)) })),
       ...(tested ? { tested: decodeCachedValue(tested) as Simulated } : {}),
+      ...(quintTraces ? { quintTraces: decodeCachedValue(quintTraces) as Step[][] } : {}),
       ...(opaqueTraces ? { opaqueTraces: decodeCachedValue(opaqueTraces) as OpaqueReplayTrace[] } : {}),
     };
   });

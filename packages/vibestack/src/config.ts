@@ -660,8 +660,8 @@ function resolveOwnerConfig(
     store: ownerCfg?.faces?.store ?? defaultFaces?.store ?? defaultStore,
     react: ownerCfg?.faces?.react ?? defaultFaces?.react ?? defaultReact,
     uniffi: ownerCfg?.faces?.uniffi ?? defaultFaces?.uniffi ?? false,
-    hypothesis: ownerCfg?.faces?.hypothesis ?? defaultFaces?.hypothesis ?? (lang === "python"),
-    proptest: ownerCfg?.faces?.proptest ?? defaultFaces?.proptest ?? (lang === "rust" || lang === "solana"),
+    hypothesis: ownerCfg?.faces?.hypothesis ?? defaultFaces?.hypothesis ?? targets.includes("python"),
+    proptest: ownerCfg?.faces?.proptest ?? defaultFaces?.proptest ?? (targets.includes("rust") || targets.includes("solana")),
   };
 
   const explore = ownerCfg?.explore;
@@ -868,15 +868,34 @@ export function loadConfig(root: string): ResolvedVibestackConfig {
   return loadConfigEntry(root).config;
 }
 
+export function ownerConfigsFor(root: string, dirs: readonly string[]): Map<string, ResolvedOwnerConfig> {
+  const resolvedRoot = path.resolve(root);
+  const config = loadConfig(resolvedRoot);
+  const declared = new Map(Object.values(config.spec.ownerConfigs).map((cfg) => [cfg.dir, cfg]));
+  declared.set("", config.rootOwner);
+  return new Map(dirs.map((dir) => {
+    const normalized = normalizeOwnerPrefix(dir);
+    return [dir, declared.get(normalized) ?? conventionalOwner(resolvedRoot, config, normalized)];
+  }));
+}
+
+function normalizeOwnerPrefix(dirPrefix: string): string {
+  const raw = dirPrefix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
+  return raw === "." ? "" : raw;
+}
+
 export function ownerConfigFor(root: string, dirPrefix: string): ResolvedOwnerConfig {
   const resolvedRoot = path.resolve(root);
   const config = loadConfig(resolvedRoot);
-  const rawNormalized = dirPrefix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
-  const normalized = rawNormalized === "." ? "" : rawNormalized;
+  const normalized = normalizeOwnerPrefix(dirPrefix);
   if (!normalized) return config.rootOwner;
   for (const ownerCfg of Object.values(config.spec.ownerConfigs)) {
     if (ownerCfg.dir === normalized) return ownerCfg;
   }
+  return conventionalOwner(resolvedRoot, config, normalized);
+}
+
+function conventionalOwner(resolvedRoot: string, config: ResolvedVibestackConfig, normalized: string): ResolvedOwnerConfig {
   const cached = configCache.get(resolvedRoot);
   return resolveOwnerConfig(
     resolvedRoot,

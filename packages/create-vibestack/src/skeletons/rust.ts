@@ -139,7 +139,9 @@ export function buildRustCounterDriverRs(packageName: string, genCrateName: stri
 use core::convert::Infallible;
 use std::collections::BTreeMap;
 use std::io;
+
 use ${packageName}::CounterService;
+
 use ${genCrateName}::counter_conformance::{
     Driver, Event, Out, Sender, State, TypedStepResult, run_typed_jsonl_v2,
 };
