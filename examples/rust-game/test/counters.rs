@@ -94,15 +94,24 @@ mod audit {
     }
 
     #[kani::proof]
-    #[kani::unwind(8)]
+    #[kani::unwind(4)]
     fn combat_counters() {
+        combat(true);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn surviving_guardian() {
+        combat(false);
+    }
+
+    fn combat(slain: bool) {
         let mut state = dungeon();
         state.player_pos = start_pos();
         let fits = i128::from(state.turn) + 1 <= i128::from(SAFE_INT_MAX);
         let limit = i128::from(SAFE_INT_MAX);
         let score = i128::from(state.score);
         let gold = i128::from(state.gold);
-        let slain = kani::any::<bool>();
         state.guardians = vec![Guardian {
             id: 1,
             pos: Pos { x: 1, y: 2 },
@@ -124,7 +133,7 @@ mod audit {
     }
 
     #[kani::proof]
-    #[kani::unwind(8)]
+    #[kani::unwind(4)]
     fn pickup_counters() {
         let mut state = dungeon();
         state.player_pos = start_pos();

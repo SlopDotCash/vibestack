@@ -785,7 +785,7 @@ examples_rust_game_gen = { package = "${pkg}", path = "gen", default-features = 
 serde = { version = "1", default-features = false, features = ["alloc"] }
 `);
     const report = await runCargoCmd(["kani", "--output-format", "terse", "--jobs", "2"], root);
-    const expected = ["vault_counters", "combat_counters", "pickup_counters", "health_and_movement", "reset_and_initial", "submit_once"];
+    const expected = ["vault_counters", "combat_counters", "surviving_guardian", "pickup_counters", "health_and_movement", "reset_and_initial", "submit_once"];
     for (const name of expected) {
       expect(report).toContain(`Checking harness audit::${name}`);
     }
