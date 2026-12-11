@@ -22,12 +22,14 @@ example check leaves native Kani verification disabled.
 
 With Kani installed, run `pnpm selftest:targets:rust` from the repository
 root. CI regenerates the core from this spec and runs `test/counters.rs`
-against it. Ten harnesses exercise all seven events with symbolic safe
+against it. Eleven harnesses exercise all seven events with symbolic safe
 turn, score, gold and key counts. They compare the bonus and counter limits
 with wider arithmetic, call the generated dispatcher, check state and step
 invariants, and require refusals to preserve state and emit nothing.
 They check reset for all three roles and verify that a winning player can
-submit a score once with the expected totals and token.
+submit a score once with the expected totals and token. The first submission
+must change only the submitted flag. The second proof starts with that flag
+set and verifies the repeat is refused throughout the same counter range.
 
 Kani checks that the real guard agrees with the expected case before
 exercising the same dispatch logic as the public step function. A negative

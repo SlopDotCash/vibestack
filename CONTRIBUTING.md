@@ -256,6 +256,21 @@ counting matches directly brought both figures to zero. All three
 used the same game spec from `a87bbfe`. These counts
 exclude state construction, the shell, rendering and subsequent rule edits.
 
+To measure record updates, clear the initial guardians and place a key,
+one gold stash and a potion at the starting position. Call the public
+pickup step 1,000 times from that state and check each result and both
+invariants. Fourteen alternating release batches per revision measured
+7,000 allocations and 476,000 requested bytes per batch before the change
+at `04a1e5c`, then 6,000 allocations and 380,000 bytes. The emitted update
+now copies only the fields it keeps. Returned states and effects matched.
+
+Dafny stores the proof library as a ZIP archive. Six independent builds
+with identical programs and manifests gave five digests because entry
+timestamps varied. Normalize the local and central timestamps together
+before hashing both fresh and restored archives. The six digests then
+agreed. Check an absent lemma as well as a proved one across independent
+cold builds and warm replays.
+
 Measure queue time separately from tool CPU time on shared machines.
 One local run observed 21 waiting processes with all 18 global tool slots
 occupied. Compare time to first grant and longest wait per process under

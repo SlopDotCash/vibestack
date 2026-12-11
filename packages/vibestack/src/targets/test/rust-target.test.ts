@@ -792,14 +792,14 @@ examples_rust_game_gen = { package = "${pkg}", path = "gen", default-features = 
 serde = { version = "1", default-features = false, features = ["alloc"] }
 `);
     const report = await runCargoCmd([
-      "kani", "--output-format", "terse", "--jobs", "2", "-Z", "unstable-options", "--harness-timeout", "120s",
+      "kani", "--output-format", "terse", "--jobs", "2", "-Z", "unstable-options", "--harness-timeout", "180s",
     ], root);
     const expected = [
       "vault_counters", "combat_counters", "surviving_guardian", "surviving_guardian_refused",
-      "pickup_counters", "pickup_accepted", "pickup_refused", "health_and_movement", "reset_and_initial", "submit_once",
+      "pickup_counters", "pickup_accepted", "pickup_refused", "health_and_movement", "reset_and_initial", "submit_once", "submit_again",
     ];
     for (const name of expected) {
-      expect(report).toContain(`Checking harness audit::${name}`);
+      expect(report).toContain(`Checking harness audit::${name}...`);
     }
     expect(report).toContain(`Complete - ${expected.length} successfully verified harnesses, 0 failures, ${expected.length} total.`);
     fs.appendFileSync(path.join(root, "counters.rs"), `

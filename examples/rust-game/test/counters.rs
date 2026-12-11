@@ -208,17 +208,24 @@ mod audit {
         check(&state, Event::ResetGame, Role::Spectator, false);
     }
 
+    fn submission(already_submitted: bool) -> (GameState, Event) {
+        let mut state = dungeon();
+        state.phase = Phase::Won;
+        state.score_submitted = already_submitted;
+        kani::assume(state.keys >= 1);
+        let value = serde::de::value::StringDeserializer::<serde::de::value::Error>::new(
+            String::from("test"),
+        );
+        let parsed = SecretLeaderboardToken::deserialize(value);
+        assert!(parsed.is_ok());
+        let Ok(token) = parsed else { unreachable!() };
+        (state, Event::SubmitScore { token })
+    }
+
     #[kani::proof]
     #[kani::unwind(5)]
     fn submit_once() {
-        let mut state = dungeon();
-        state.phase = Phase::Won;
-        kani::assume(state.keys >= 1);
-        let value = serde::de::value::StrDeserializer::<serde::de::value::Error>::new("test");
-        let parsed = SecretLeaderboardToken::deserialize(value);
-        assert!(parsed.is_ok());
-        let Ok(token) = parsed else { return };
-        let event = Event::SubmitScore { token };
+        let (mut state, event) = submission(false);
         let Event::SubmitScore { token } = &event else {
             unreachable!()
         };
@@ -233,7 +240,14 @@ mod audit {
                 && inv(&submitted.state)
                 && step_inv(&state, &submitted.state)
         );
-        drop(submitted.out);
-        check(&submitted.state, event, Role::Player, false);
+        state.score_submitted = true;
+        assert!(submitted.state == state);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn submit_again() {
+        let (state, event) = submission(true);
+        check(&state, event, Role::Player, false);
     }
 }
