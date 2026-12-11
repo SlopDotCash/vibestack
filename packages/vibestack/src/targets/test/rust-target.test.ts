@@ -234,6 +234,15 @@ async function emitOrderFixture(prefix: string, namespace: string) {
 }
 
 describe("Mode-1 Rust native emitter & TargetBackend", () => {
+  it("reads Copy fields directly and clones only the owned field from a borrowed Rust record", async () => {
+    const { emitted } = await emitOrderFixture("vs-rust-fields-", "fields");
+    const order = emitted.files.find((f) => f.path === "src/order.rs")!.content;
+    expect(order).toContain("(s).limit");
+    expect(order).not.toContain("(s).limit.clone()");
+    expect(order).toContain("(s).history.clone()");
+    expect(order).not.toContain("(s.clone()).");
+  });
+
   it.concurrent("emits a #![no_std] #![forbid(unsafe_code)] crate passing cargo check, clippy, replay + wire roundtrip, and security/numeric tests", async () => {
     const { root, orderSpec, models, owner, emitted } = await emitOrderFixture("vs-rust-order-", "acme-orders");
 

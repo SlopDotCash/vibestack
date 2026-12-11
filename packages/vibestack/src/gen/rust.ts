@@ -800,7 +800,8 @@ function emitRecordVariantCallOp(h: ExprHelpers, e: Json, state: ExprState, slot
       if (!entry) return fail(`match binder \`${a[0].name}\` has no field \`${fieldName}\``);
       return env.isCopy(entry.type) ? `*${entry.ident}` : `${entry.ident}.clone()`;
     }
-    const base = emitExpr(a[0], state);
+    const local = a[0].kind === "name" ? state.locals.get(a[0].name) : undefined;
+    const base = local && !types.isSecret(local.type) ? local.ident : emitExpr(a[0], state);
     const rec = declaredRec(a[0]);
     const ft = fieldTypeOf(rec, fieldName) ?? ir.inferred(e.id);
     const access = `(${base}).${rustIdent(fieldName)}`;
