@@ -837,6 +837,18 @@ function emitRecordVariantCallOp(h: ExprHelpers, e: Json, state: ExprState, slot
     for (const u of updates) dedup.set(u.field, u.expr);
     const fieldAssigns = [...dedup.entries()].map(([fn, expr]) => `${rustIdent(fn)}: ${emitExpr(expr, state, fieldTypeOf(rec, fn))}`);
     if (allFields > 0 && dedup.size === allFields) return `${typeName} { ${fieldAssigns.join(", ")} }`;
+    const base = cur.kind === "name" ? state.locals.get(cur.name) : undefined;
+    if (base && rec && !types.isSecret(base.type)) {
+      const fields = types.fields(rec);
+      if (fields.some((f) => dedup.has(f.fieldName) && !env.isCopy(f.fieldType))) {
+        for (const f of fields) {
+          if (dedup.has(f.fieldName)) continue;
+          const name = rustIdent(f.fieldName);
+          fieldAssigns.push(`${name}: (${base.ident}).${name}${env.isCopy(f.fieldType) ? "" : ".clone()"}`);
+        }
+        return `${typeName} { ${fieldAssigns.join(", ")} }`;
+      }
+    }
     return `${typeName} { ${fieldAssigns.join(", ")}, ..(${emitExpr(cur, state, slot)}) }`;
   }
   if (ir.variants.has(op)) {

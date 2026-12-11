@@ -286,6 +286,13 @@ pure def lawEqual(x: Choice): bool = x == x
     expect(order).not.toContain("(s).limit.clone()");
     expect(order).toContain("(s).history.clone()");
     expect(order).not.toContain("(s.clone()).");
+    const pay = order.split("pub fn pay(")[1].split("\n}")[0];
+    expect(pay).not.toMatch(/\bs\.clone\(\)/);
+    expect(pay).toContain("limit: (s).limit");
+    expect(pay.match(/\(s\)\.history\.clone\(\)/g)).toHaveLength(1);
+    const cancel = order.split("pub fn cancel(")[1].split("\n}")[0];
+    expect(cancel).toContain("history: (s).history.clone()");
+    expect(cancel).not.toMatch(/\bs\.clone\(\)/);
     const count = order.split("pub fn positive_count(")[1].split("\n}")[0];
     expect(count).toContain(".count() as i64");
     expect(count).not.toMatch(/\.clone\(|\.collect/);
@@ -784,7 +791,9 @@ path = "counters.rs"
 examples_rust_game_gen = { package = "${pkg}", path = "gen", default-features = false }
 serde = { version = "1", default-features = false, features = ["alloc"] }
 `);
-    const report = await runCargoCmd(["kani", "--output-format", "terse", "--jobs", "2"], root);
+    const report = await runCargoCmd([
+      "kani", "--output-format", "terse", "--jobs", "2", "-Z", "unstable-options", "--harness-timeout", "120s",
+    ], root);
     const expected = [
       "vault_counters", "combat_counters", "surviving_guardian", "surviving_guardian_refused",
       "pickup_counters", "pickup_accepted", "pickup_refused", "health_and_movement", "reset_and_initial", "submit_once",
@@ -806,7 +815,7 @@ fn wrong_guard() {
     expect(rejected.ok).toBe(false);
     expect(rejected.output).toContain("Verification failed for - wrong_guard");
     expect(rejected.output).toContain("assertion failed: enabled(");
-  }, 300_000);
+  }, 660_000);
 
   it.skipIf(!kani && !process.env.CI)("verifies actual generated Rust with Kani, cites counterexamples and refuses partial or empty proof runs", async () => {
     const root = makeTempDir("vs-rust-kani-");

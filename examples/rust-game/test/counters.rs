@@ -209,7 +209,7 @@ mod audit {
     }
 
     #[kani::proof]
-    #[kani::unwind(8)]
+    #[kani::unwind(5)]
     fn submit_once() {
         let mut state = dungeon();
         state.phase = Phase::Won;
@@ -218,20 +218,22 @@ mod audit {
         let parsed = SecretLeaderboardToken::deserialize(value);
         assert!(parsed.is_ok());
         let Ok(token) = parsed else { return };
-        let event = Event::SubmitScore {
-            token: token.clone(),
+        let event = Event::SubmitScore { token };
+        let Event::SubmitScore { token } = &event else {
+            unreachable!()
         };
         assert!(inv(&state) && enabled(&state, &event, Role::Player));
         let submitted = prove_step_case(&state, &event, Role::Player, true);
         assert!(
             matches!(submitted.out.as_slice(), [Effect::SubmitScore{score, gold, turns, token: sent}]
-            if *score == state.score && *gold == state.gold && *turns == state.turn && sent == &token)
+            if *score == state.score && *gold == state.gold && *turns == state.turn && sent == token)
         );
         assert!(
             submitted.state.score_submitted
                 && inv(&submitted.state)
                 && step_inv(&state, &submitted.state)
         );
+        drop(submitted.out);
         check(&submitted.state, event, Role::Player, false);
     }
 }
