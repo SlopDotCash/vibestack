@@ -37,6 +37,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF", "C901"]
 
+[tool.ruff.lint.isort]
+known-third-party = ["gen"]
+known-first-party = ["${pkgName}"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 "tests/drivers/**" = ["E402"]
@@ -89,6 +93,9 @@ class CounterService:
             return res
         return Ok(self.state())
 
+    def receive_accepted(self, raw: object) -> bool:
+        return isinstance(self.receive(raw), Ok)
+
 
 def main() -> None:
     service = CounterService()
@@ -103,14 +110,15 @@ if __name__ == "__main__":
 }
 
 export function buildPythonCounterTest(pkgName: string): string {
-  return `# spec/counter/index.md, "Story: Count up"
-from __future__ import annotations
+  return `from __future__ import annotations
 
 from gen.counter_machine import Err, Ok
+
 from ${pkgName} import CounterService
 
 
 def test_increment_and_reset() -> None:
+    # spec/counter/index.md, "Story: Count up"
     service = CounterService()
     s1 = service.increment(2)
     assert isinstance(s1, Ok)
@@ -121,9 +129,12 @@ def test_increment_and_reset() -> None:
 
 
 def test_refuses_invalid_increment_and_zero_reset() -> None:
+    # spec/counter/index.md, "Story: Count up"
     service = CounterService()
     assert isinstance(service.increment(0), Err)
     assert isinstance(service.reset(), Err)
+    assert not service.receive_accepted({"type": "increment", "amount": "2"})
+    assert service.state().value == 0
 `;
 }
 
@@ -131,8 +142,8 @@ export function buildPythonCounterDriver(pkgName: string): string {
   return `# spec/counter/index.md, "Story: Count up"
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -141,7 +152,7 @@ for _entry in (str(_ROOT), str(_ROOT / "src")):
         sys.path.insert(0, _entry)
 
 from gen._conformance import Outcome, run_driver
-from gen.counter_machine import Ok
+
 from ${pkgName} import CounterService
 
 
@@ -162,14 +173,11 @@ class CounterDriver:
         return self._entity(first).state()
 
     def dispatch(self, key: str, event: dict[str, Any], by: Any = None) -> Outcome:
-        _ = by
-        res = self._entity(key).receive(event)
-        return "accepted" if isinstance(res, Ok) else "refused"
+        return self.receive(key, event, by)
 
     def receive(self, key: str, raw: Any, by: Any = None) -> Outcome:
         _ = by
-        res = self._entity(key).receive(raw)
-        return "accepted" if isinstance(res, Ok) else "refused"
+        return "accepted" if self._entity(key).receive_accepted(raw) else "refused"
 
     def observe(self, key: str) -> Any:
         return self._entity(key).state()

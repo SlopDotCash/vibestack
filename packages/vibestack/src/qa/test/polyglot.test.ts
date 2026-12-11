@@ -54,6 +54,22 @@ function makeProject(files: Record<string, string>): string {
   return dir;
 }
 
+async function checkDistinctActions(root: string, stories: ReturnType<typeof discoverStories>) {
+  const run = async (args: string[]) => {
+    let output = "";
+    const code = await runQaCommand(["run", "--no-cache", "--json", ...args], root, {
+      stdout: (s) => { output += s; }, stderr: () => {},
+    });
+    return { code, output, records: (JSON.parse(output) as { recorded: Array<{ storyId: string; status: string }> }).recorded };
+  };
+  const start = await run(["--story", "Start"]);
+  expect(start.code, start.output).toBe(0);
+  expect(start.records).toMatchObject([{ storyId: stories[0]!.id, status: "pass" }]);
+  const both = await run(["--all"]);
+  expect(both.code).not.toBe(0);
+  expect(both.records).toMatchObject([{ storyId: stories[0]!.id, status: "pass" }, { storyId: stories[1]!.id, status: "fail" }]);
+}
+
 afterEach(() => {
   for (const dir of dirsToClean.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -251,6 +267,8 @@ describe("qa/runners parsers and selection", () => {
     const pyEnv = buildQaPytestEnv(root);
     expect(pyEnv.PYTHONPYCACHEPREFIX).toBe(path.join(root, ".spec-cache", "pycache"));
     expect(pyEnv.PYTHONDONTWRITEBYTECODE).toBeUndefined();
+    const runDir = path.join(root, "qa-run");
+    expect(buildQaPytestEnv(root, runDir).PYTHONPYCACHEPREFIX).toBe(path.join(runDir, "pycache"));
   });
 });
 
@@ -283,10 +301,51 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(isRunnableTestPath("crates/api/src/driver_vault.rs", dirs)).toBe(false);
     expect(isRunnableTestPath("ml/tests/test_predict.py", dirs)).toBe(true);
     expect(isRunnableTestPath("ml/tests/predict_test.py", dirs)).toBe(true);
+    expect(isRunnableTestPath("ml/tests/drivers/test_predict.py", dirs)).toBe(false);
+    expect(isRunnableTestPath("ml/tests/driver_predict_test.py", dirs)).toBe(false);
     expect(isRunnableTestPath("contracts/test/Vault.t.sol", dirs)).toBe(true);
     expect(isRunnableTestPath("contracts/test/gen/VaultConformanceBase.t.sol", dirs)).toBe(false);
     expect(isRunnableTestPath("ios/Tests/AppTests.swift", dirs)).toBe(true);
     expect(isRunnableTestPath("android/app/src/test/kotlin/AppTest.kt", dirs)).toBe(true);
+  });
+
+  it("tracks multiline Python imports, fixture dependencies and pytest settings through the QA cache", () => {
+    const root = makeProject({
+      "pyproject.toml": '[project]\nname = "calc"\nversion = "0.1.0"\n',
+      "spec/index.md": "# Demo\n\n## Story: Add\n\nAdd numbers.\n",
+      "src/calc/__init__.py": "",
+      "src/calc/core.py": "from . import (\n    counts as calc_counts,\n)\n",
+      "src/calc/counts.py": "def total(): return 2\n",
+      "fixture.py": "SCALE = 1\n",
+      "src/fixture.py": "SCALE = 0\n",
+      "src/unused.py": "VALUE = 42\n",
+      "tests/conftest.py": "import pytest; from fixture import SCALE\n@pytest.fixture\ndef scale(): return SCALE\n",
+      "tests/nested/test_counts.py": [
+        "from calc import (",
+        "    core as current,",
+        ")",
+        'text = """',
+        "import unused",
+        '"""',
+        `# ${cite("spec/index.md", "Story: Add")}`,
+        "def test_counts(scale): assert scale * current.calc_counts.total() == 2",
+      ].join("\n"),
+    });
+    const story = discoverStories(root)[0]!;
+    const initial = computeStoryFingerprint(root, story);
+    expect(initial.closureFiles).toEqual(expect.arrayContaining([
+      "src/calc/__init__.py", "src/calc/core.py", "src/calc/counts.py", "tests/conftest.py", "fixture.py",
+    ]));
+    expect(initial.closureFiles).not.toContain("src/unused.py");
+    expect(initial.closureFiles).not.toContain("src/fixture.py");
+    let prev = planQa(root).stories[0]!.fingerprint;
+    for (const [file, change] of [["src/calc/counts.py", "def total(): return 3\n"], ["fixture.py", "SCALE = 2\n"], ["pytest.ini", "[pytest]\naddopts = -x\n"]]) {
+      fs.writeFileSync(path.join(root, file), change);
+      const current = planQa(root).stories[0]!;
+      expect(current.trackedFiles).toContain(file);
+      expect(current.fingerprint).not.toBe(prev);
+      prev = current.fingerprint;
+    }
   });
 
   it("extracts direct imports across Rust, Python, Solidity (with remappings), Swift, and Kotlin and hashes polyglot locks", () => {
@@ -294,7 +353,16 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
       "Cargo.toml": '[package]\nname = "my-crate"\nversion = "0.1.0"\n',
       "Cargo.lock": "# lock v1\n",
       "src/lib.rs": "pub mod math;\n",
-      "src/math.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n",
+      "src/math.rs": [
+        "pub fn add(a: i32, b: i32) -> i32 { a + b }",
+        'pub const PAGE: &str = include_str!(r#"../assets/page.html"#);',
+        'pub const DATA: &[u8] = include_bytes!("../assets/data.bin");',
+        'const NOTE: &str = r#"include_str!("../assets/ignored.txt")"#;',
+        '/* include_str!("../assets/ignored.txt") */',
+      ].join("\n"),
+      "assets/page.html": "Initial",
+      "assets/data.bin": "1234",
+      "assets/ignored.txt": "Ignored",
       "tests/calc.rs": "use my_crate::math::add;\n",
       "pyapp/pyproject.toml": '[project]\nname = "pyapp"\n',
       "pyapp/uv.lock": "version = 1\n",
@@ -327,11 +395,19 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(rsLib.files).toEqual(["src/math.rs"]);
     const rsTest = extractDirectImports(realRoot, path.join(realRoot, "tests/calc.rs"), "use my_crate::math::add;\n");
     expect(rsTest.files).toEqual(["src/lib.rs", "src/math.rs"]);
+    for (const reference of [
+      "use my_crate::{math::{add as plus}};",
+      "fn direct() { assert_eq!(my_crate::math::add(1,2), 3); }",
+    ]) {
+      expect(extractDirectImports(realRoot, path.join(realRoot, "tests/calc.rs"), reference).files).toEqual(rsTest.files);
+    }
+    const decoy = 'const EXAMPLE: &str = r#"my_crate::math::add()"#; /* use my_crate::math; */';
+    expect(extractDirectImports(realRoot, path.join(realRoot, "tests/calc.rs"), decoy).files).toEqual([]);
 
     const pyCore = extractDirectImports(realRoot, path.join(realRoot, "pyapp/src/pkg/core.py"), "from .helper import inc\n");
     expect(pyCore.files).toEqual(["pyapp/src/pkg/helper.py"]);
     const pyTest = extractDirectImports(realRoot, path.join(realRoot, "pyapp/tests/test_core.py"), "from pkg.core import inc\n");
-    expect(pyTest.files).toEqual(["pyapp/src/pkg/core.py"]);
+    expect(pyTest.files).toEqual(["pyapp/src/pkg/__init__.py", "pyapp/src/pkg/core.py"]);
 
     const solTest = extractDirectImports(realRoot, path.join(realRoot, "evm/test/Vault.t.sol"), 'import {Vault} from "@vault/Vault.sol";\n');
     expect(solTest.files).toEqual(["evm/src/Vault.sol"]);
@@ -359,10 +435,17 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(fp1.closureFiles).toContain("src/math.rs");
     expect(fp1.trackedFiles).toContain("Cargo.toml");
     expect(fp1.trackedFiles).toContain("Cargo.lock");
+    expect(fp1.closureFiles).toContain("assets/page.html");
+    expect(fp1.closureFiles).toContain("assets/data.bin");
+    expect(fp1.closureFiles).not.toContain("assets/ignored.txt");
+    fs.writeFileSync(path.join(root, "assets/page.html"), "Updated");
+    const afterAsset = computeStoryFingerprint(root, stories[0]!);
+    expect(afterAsset.fingerprint).not.toBe(fp1.fingerprint);
 
     fs.writeFileSync(path.join(root, "Cargo.lock"), "# lock v2\n", "utf8");
     const fp2 = computeStoryFingerprint(root, stories[0]!);
     expect(fp2.fingerprint).not.toBe(fp1.fingerprint);
+    expect(fp2.fingerprint).not.toBe(afterAsset.fingerprint);
 
     const plan = planQa(root);
     expect(plan.stories).toHaveLength(1);
@@ -460,6 +543,8 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
         "#[test]",
         "fn test_sum_works() {",
         "    assert_eq!(qa_demo_crate::sum(20, 22), 42);",
+        "    use std::io::Write;",
+        '    std::fs::OpenOptions::new().create(true).append(true).open("runs").unwrap().write_all(b"1").unwrap();',
         "}",
       ].join("\n"),
     });
@@ -478,7 +563,80 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     const payload = await runChangedQaJson(root);
     expect(payload.ok).toBe(true);
     expect(payload.ranTestFiles).toEqual(["tests/sum_test.rs"]);
-    expect(payload.recorded[0]!.status).toBe("pass");
+    const fresh = planQa(root, { all: true }).stories[0]!;
+    expect(fresh.trackedFiles).toContain("Cargo.lock");
+    expect(payload.recorded[0]).toMatchObject({ status: "pass", fingerprint: fresh.fingerprint });
+    expect(fs.readFileSync(path.join(root, "runs"), "utf8")).toBe("11");
+  }, 60_000);
+
+  it.skipIf(!hasCargo)("rejects a source edit even when Cargo creates its first lockfile", async () => {
+    const root = makeProject({
+      "Cargo.toml": '[package]\nname = "edited"\nversion = "0.1.0"\nedition = "2021"\n',
+      "spec/index.md": "# Demo\n\n## Story: Start\n\nStart it.\n",
+      "src/lib.rs": "pub fn count() -> u32 { 1 }\n",
+      "tests/updates.rs": [
+        "use edited::count;",
+        "// " + cite("spec/index.md", "Story: Start"),
+        "#[test] fn it_runs() {",
+        "    assert_eq!(count(), 1);",
+        '    std::fs::write("src/lib.rs", "pub fn count() -> u32 { 1 }").unwrap();',
+        "}",
+      ].join("\n"),
+    });
+    let output = "";
+    const code = await runQaCommand(["run", "--all", "--json"], root, {
+      stdout: (s) => { output += s; }, stderr: () => {},
+    });
+    expect(code).toBe(1);
+    expect(output).toContain("QA inputs changed during the run");
+  }, 60_000);
+
+  it.skipIf(!hasCargo)("attributes identically named inline tests to their binary and module", async () => {
+    const root = makeProject({
+      "Cargo.toml": '[package]\nname = "commands"\nversion = "0.1.0"\nedition = "2021"\n',
+      "spec/index.md": "# Commands\n\n## Story: Start\n\nStart it.\n\n## Story: Stop\n\nStop it.\n",
+      "src/main.rs": "fn main() {}\n",
+      "src/bin/game.rs": [
+        "fn main() {}",
+        "fn player_count() -> u32 { 1 }",
+        "#[cfg(test)]",
+        "mod start {",
+        "    // " + cite("spec/index.md", "Story: Start"),
+        "    #[test] fn count() { assert_eq!(super::player_count(), 1); }",
+        "}",
+        "#[cfg(test)]",
+        "mod stop {",
+        "    // " + cite("spec/index.md", "Story: Stop"),
+        "    #[test] fn count() { assert_eq!(super::player_count(), 0); }",
+        "}",
+      ].join("\n"),
+    });
+    const file = "src/bin/game.rs";
+    const stories = discoverStories(root);
+    expect(resolveCargoFileTarget(root, root, "", "src/main.rs", [], "spec")).toMatchObject({
+      targetKind: "bin", testTargetName: "commands",
+    });
+    expect(resolveCargoFileTarget(root, root, "", file, stories.slice(0, 1), "spec")).toMatchObject({
+      targetKind: "bin", testTargetName: "game", surgicalFns: ["start::count"],
+    });
+    await checkDistinctActions(root, stories);
+  }, 60_000);
+
+  it.skipIf(!hasCargo)("isolates a root test from a nested test with the same short name", async () => {
+    const root = makeProject({
+      "Cargo.toml": '[package]\nname = "buttons"\nversion = "0.1.0"\nedition = "2021"\n',
+      "spec/index.md": "# Commands\n\n## Story: Start\n\nStart it.\n\n## Story: Stop\n\nStop it.\n",
+      "src/lib.rs": "pub fn count() -> u32 { 1 }\n",
+      "tests/controls.rs": [
+        "// " + cite("spec/index.md", "Story: Start"),
+        "#[test] fn count() { assert_eq!(buttons::count(), 1); }",
+        "mod stop {",
+        "    // " + cite("spec/index.md", "Story: Stop"),
+        "    #[test] fn count() { assert_eq!(buttons::count(), 0); }",
+        "}",
+      ].join("\n"),
+    });
+    await checkDistinctActions(root, discoverStories(root));
   }, 60_000);
 
   it.skipIf(!hasCargo)("batches multi-file cargo workspace tests with -p <crate> including crates outside default-members", async () => {
@@ -666,7 +824,7 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
         "#[should_panic(",
         '    expected = "boom [ok]"',
         ")]",
-        "fn test_multiline_outer_attr() {}",
+        'fn test_multiline_outer_attr() { panic!("boom [ok]"); }',
         "",
         `// ${cite("spec/index.md", "Story: Reset")}`,
         "proptest! { #![proptest_config(ProptestConfig::with_cases(4))] #[test] fn prop_inline_inner_attr(x in 0i64..5) { assert!(x >= 0); } }",
@@ -678,6 +836,10 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     const withdraw = stories.find((s) => s.title === "Story: Withdraw")!;
     const reset = stories.find((s) => s.title === "Story: Reset")!;
 
+    const exact = resolvePolyglotStoryTests(path.join(root, "tests/props.rs"), "cargo", stories);
+    expect(exact?.get(reset.id)).toEqual(["prop_reset"]);
+    expect(exact?.get(withdraw.id)).toEqual(["prop_withdraw"]);
+    expect(exact?.get(deposit.id)).toEqual(["prop_deposit"]);
     expect(resolveCargoFileTarget(root, root, "", "tests/props.rs", [deposit], "spec").surgicalFns).toEqual(["prop_deposit"]);
     expect(resolveCargoFileTarget(root, root, "", "tests/props.rs", [withdraw], "spec").surgicalFns).toEqual(["prop_withdraw"]);
     expect(resolveCargoFileTarget(root, root, "", "tests/props.rs", [reset], "spec").surgicalFns).toEqual(["prop_reset"]);
@@ -688,6 +850,32 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     expect(resolveCargoFileTarget(root, root, "", "tests/attrs_edge.rs", [deposit], "spec").surgicalFns).toEqual(["test_multiline_outer_attr"]);
     expect(resolveCargoFileTarget(root, root, "", "tests/attrs_edge.rs", [reset], "spec").surgicalFns).toEqual(["prop_inline_inner_attr"]);
   });
+
+  it.skipIf(!hasPytest)("maps decorated pytest methods and repeated names to exact class node IDs", async () => {
+    const root = makeProject({
+      "pyproject.toml": '[project]\nname = "moves"\nversion = "0.1.0"\n',
+      "spec/index.md": "# Moves\n\n## Story: Start\n\nStart game.\n\n## Story: Stop\n\nStop game.\n",
+      "tests/test_moves.py": [
+        "import pytest",
+        "class TestStart:",
+        '    @pytest.mark.parametrize("x", [1, 2])',
+        "    def test_action(",
+        "        self, x,",
+        "    ):",
+        `        # ${cite("spec/index.md", "Story: Start")}`,
+        "        assert x > 0",
+        "class TestStop:",
+        "    def test_action(self):",
+        `        # ${cite("spec/index.md", "Story: Stop")}`,
+        "        assert 1 == 2",
+      ].join("\n"),
+    });
+    const stories = discoverStories(root);
+    const mapping = resolvePolyglotStoryTests(path.join(root, "tests/test_moves.py"), "pytest", stories);
+    expect(mapping?.get(stories[0]!.id)).toEqual(["TestStart::test_action"]);
+    expect(mapping?.get(stories[1]!.id)).toEqual(["TestStop::test_action"]);
+    await checkDistinctActions(root, stories);
+  }, 60_000);
 
   it.skipIf(!hasPytest)("fails when all pytest tests are skipped and uses exact node IDs without prefix collisions", async () => {
     const root = makeProject({
@@ -704,12 +892,14 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
         "## Story: Always skipped",
         "Skipped test must fail QA.",
       ].join("\n"),
+      "src/exact.py": "def count(): return 1\n",
       "tests/test_exact.py": [
         "import pytest",
+        "from src.exact import count",
         "",
         `# ${cite("spec/index.md", "Story: Foo only")}`,
         "def test_foo():",
-        "    assert True",
+        "    assert count() == 1",
         "",
         `# ${cite("spec/index.md", "Story: Foo bar")}`,
         "def test_foo_bar():",

@@ -310,6 +310,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const driverPy = fs.readFileSync(path.join(target, "tests/drivers/counter.py"), "utf8");
     expect(driverPy).toContain("from gen._conformance import Outcome, run_driver");
     expect(driverPy).toContain("run_driver(CounterDriver())");
+    expect(driverPy).toContain(".receive_accepted(raw)");
+    expect(driverPy).not.toContain("gen.counter_machine");
     expect(driverPy).not.toContain('"ok"');
     const testPy = fs.readFileSync(path.join(target, "tests/test_counter.py"), "utf8");
     expect(testPy).toContain('spec/counter/index.md, "Story: Count up"');
@@ -365,6 +367,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.readFileSync(path.join(pyHybrid, "apps/api/src/py_web_api/service.py"), "utf8")).toContain("from gen.counter_machine import");
     const pyDriver = fs.readFileSync(path.join(pyHybrid, "apps/api/tests/drivers/counter.py"), "utf8");
     expect(pyDriver).toContain("run_driver(CounterDriver())");
+    expect(pyDriver).toContain(".receive_accepted(raw)");
+    expect(pyDriver).not.toContain("gen.counter_machine");
     expect(pyDriver).not.toContain('"ok"');
     expect(readJson(path.join(pyHybrid, "vibestack.json"))).toMatchObject({
       spec: {

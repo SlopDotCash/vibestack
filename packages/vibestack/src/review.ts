@@ -315,11 +315,11 @@ const readLock = (root: string, file: string, locks: Map<string, Lock>): Lock =>
 /** The ledger key an item to reconcile is recorded under. */
 export const pendingKey = (p: Pending) => p.rule?.key ?? (p.story ? storyKey(p.story) : p.where.includes("  ") ? p.where.slice(p.where.indexOf("  ") + 2) : "@document");
 
-export function citationLookup(root: string, precomputed?: readonly Citation[]) {
+export function citationLookup(root: string, precomputed?: readonly Citation[], bindings: readonly Citation[] = []) {
   let byRule: Map<string, string[]> | undefined;
   return (file: string, title: string) => {
     if (!byRule) {
-      const rows = precomputed ?? citations(root);
+      const rows = [...(precomputed ?? citations(root)), ...bindings];
       byRule = new Map();
       for (const { spec, heading, at } of rows) {
         const key = `${spec}\0${heading}`;
@@ -352,6 +352,10 @@ export function pending(root: string, spec: ReviewSpec, specs: readonly ReviewSp
       else rulesByStory.set(r.story, [r]);
     }
   }
+  const affected = (title: string, rules: Rule[]) => [...new Set([
+    ...rules.flatMap((rule) => [...citedAt(spec.file, heading(rule)), ...citedAt(spec.file, rule.key)]),
+    ...citedAt(spec.file, title),
+  ])];
   const storyKeys = new Set<string>();
   for (const s of spec.stories) {
     const key = storyKey(s);
@@ -359,7 +363,10 @@ export function pending(root: string, spec: ReviewSpec, specs: readonly ReviewSp
     const storyRules = rulesByStory.get(s.title) ?? [];
     const was = lock[key];
     const status = !storyRules.length ? "story has no rules" : !was ? "new story" : was[0] !== proseFingerprint(s.prose) ? "story changed" : undefined;
-    if (status) out.push({ where: `${spec.file}:${s.line}  ${s.title}`, story: s, status, lines: storyRules.map(heading) });
+    if (status) {
+      const cited = status === "story changed" ? affected(s.title, storyRules) : [];
+      out.push({ where: `${spec.file}:${s.line}  ${s.title}`, story: s, status, lines: storyRules.map(heading), ...cited.length ? { cited } : {} });
+    }
   }
   for (const rule of spec.rules) {
     const [prose, code] = fingerprint(rule);
@@ -383,7 +390,7 @@ export function pending(root: string, spec: ReviewSpec, specs: readonly ReviewSp
       if (outlet.length) note = `${note ?? ""}, and declassifies a secret through ${outlet.join(", ")}`;
     }
     // A rule whose meaning moved is read again with the tests and shell code that cite it, in every package.
-    const cited = status?.includes("changed") ? citedAt(spec.file, heading(rule)) : [];
+    const cited = status?.includes("changed") ? affected(rule.story, [rule]) : [];
     if (status) out.push({ where: `${spec.file}:${rule.line}  ${rule.key}`, rule, status, note, ...cited.length ? { cited } : {} });
   }
   for (const key of Object.keys(lock))

@@ -1,5 +1,10 @@
 # spec/model.md, "Story: Expose HTTP endpoints with role enforcement"
 # spec/chat.md, "Story: Stream a bounded chat generation"
+# spec/tokenizer.md, "Story: Validate vocabulary and sampling parameters"
+# spec/model.md, "Story: Train the micro-transformer"
+# spec/model.md, "Story: Save and load verified checkpoints"
+# spec/model.md, "Story: Serve inference and deliver redacted telemetry"
+# spec/chat.md, "Story: Cancel generation or reset the chat session"
 from __future__ import annotations
 
 import argparse
@@ -19,6 +24,7 @@ import uvicorn
 
 from gen import model as model_spec
 from gen import model_kinds
+from gen import tokenizer as tok_spec
 from gen._machine import Sender
 
 from .actors_auth import authenticate_role
@@ -30,7 +36,7 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 
 class TrainStartBody(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    steps: int = Field(default=5, ge=1, le=10)
+    steps: int = Field(default=5, ge=1, le=model_spec.MAX_BATCH_STEPS)
     lr: float = Field(default=0.04, gt=0.0, le=1.0)
 
 
@@ -47,9 +53,9 @@ class LoadCheckpointBody(BaseModel):
 class ChatStreamBody(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     prompt: str = Field(min_length=1, max_length=240)
-    maxTokens: int = Field(default=16, ge=1, le=32)
-    tempMillis: int = Field(default=600, ge=100, le=2000)
-    topK: int = Field(default=8, ge=1, le=256)
+    maxTokens: int = Field(default=16, ge=1, le=tok_spec.MAX_GEN_TOKENS)
+    tempMillis: int = Field(default=600, ge=tok_spec.MIN_TEMP_MILLIS, le=tok_spec.MAX_TEMP_MILLIS)
+    topK: int = Field(default=8, ge=1, le=tok_spec.MAX_VOCAB)
     seed: int = Field(default=7)
 
 
@@ -107,14 +113,14 @@ def create_app(
         }
 
     async def handle_train_stream(
-        steps: int = Query(default=5, ge=1, le=10),
+        steps: int = Query(default=5, ge=1, le=model_spec.MAX_BATCH_STEPS),
         x_actor_role: str = Header(default="Trainer", alias="X-Actor-Role"),
     ) -> StreamingResponse:
         try:
             sender = authenticate_role(x_actor_role)
         except ValueError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
-        if sender.role not in ("Trainer", "Admin"):
+        if sender.role not in model_spec.ADMITS["startTraining"]:
             raise HTTPException(status_code=403, detail="Trainer or Admin role required")
 
         async def _gen() -> AsyncIterator[str]:
@@ -233,9 +239,9 @@ def create_app(
             sender = authenticate_role(x_actor_role)
         except ValueError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
-        if sender.role not in ("Chatter", "Admin"):
+        if sender.role not in model_spec.ADMITS["recordInference"]:
             raise HTTPException(status_code=403, detail="Chatter or Admin role required")
-        if current_model.phase != "Ready" or current_model.stepCount <= 0:
+        if not model_spec.canRecordInference(current_model, sender.role):
             raise HTTPException(status_code=409, detail="Model must be trained (Ready) before chatting")
 
         async def _token_stream() -> AsyncIterator[str]:

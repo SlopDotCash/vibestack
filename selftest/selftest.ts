@@ -2554,9 +2554,13 @@ pure def selected(which: bool): Set[Field] = {
     const shown = pending(root, index()).filter((p) => p.cited).map(showPending);
     const line = read("spec/index.md", root).split("\n").indexOf("### No more can be removed than the order holds") + 1;
     const citedLine = read("test/app.test.vibe", root).split("\n").findIndex((entry) => entry.includes("No more can be removed than the order holds")) + 1;
-    assert.deepEqual(shown, [`spec/index.md:${line}  Story: Change my mind / No more can be removed than the order holds\n      prose changed: update the model to match, or confirm it already does\n      cited by test/app.test.vibe:${citedLine}: read them again against it`]);
+    const parent = (file: string) => read(file, root).split("\n").findIndex((entry) => entry.includes("Story: Change my mind")) + 1;
+    const routeLine = parent("src/routes.vibe");
+    const journeyLine = parent("test/app.test.vibe");
+    assert.ok(routeLine > 0 && journeyLine > 0);
+    assert.deepEqual(shown, [`spec/index.md:${line}  Story: Change my mind / No more can be removed than the order holds\n      prose changed: update the model to match, or confirm it already does\n      cited by test/app.test.vibe:${citedLine}, src/routes.vibe:${routeLine}, test/app.test.vibe:${journeyLine}: read them again against it`]);
     fs.writeFileSync(path.join(root, "test/app.test.vibe"), "\n" + read("test/app.test.vibe", root));
-    assert.deepEqual(pending(root, index()).flatMap((p) => p.cited ?? []), [`test/app.test.vibe:${citedLine + 1}`]);
+    assert.deepEqual(pending(root, index()).flatMap((p) => p.cited ?? []), [`test/app.test.vibe:${citedLine + 1}`, `src/routes.vibe:${routeLine}`, `test/app.test.vibe:${journeyLine + 1}`]);
   });
 
   test("nested spec paths refuse missing links, escaped targets, duplicate modules, cycles and symlinks", () => {
@@ -4382,6 +4386,29 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
   test("a rule with no formal half is flagged", async () => {
     const failed = await failedStages("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n");
     assert.deepEqual(failed, ["review"]);
+  });
+
+  test("prototype links bind an exact story to its own Quint, implementation and active journeys even after a cached check", async () => {
+    const root = await copyOfProject();
+    const page = path.join(root, "prototype/index.html");
+    fs.mkdirSync(path.dirname(page));
+    const id = ['spec/index.md', '"Story: Check out"'].join(", ");
+    const button = (story: string, action: string) => "<button data-story='" + story + "' data-quint='" + action + "'>Pay</button>";
+    fs.writeFileSync(page, button(id, "pay"));
+    const linked = await run(root);
+    assert.deepEqual(linked.failed, [], linked.text);
+    assert.equal(linked.said("prototype", /story links checked/)?.ok, true);
+    for (const [html, why] of [
+      [button(id, "addItem"), /data-quint.*addItem/],
+      [button(id.replace("Check out", "Gone"), "pay"), /Unknown link/],
+      ["<!-- " + button(id, "pay") + " -->", /add data-story/],
+    ] as const) {
+      fs.writeFileSync(page, html);
+      const broken = await run(root);
+      assert.deepEqual(broken.failed, ["prototype"], broken.text);
+      assert.match(broken.said("prototype", /broken story link/)?.detail ?? "", why);
+      assert.match(broken.next, /vibestack qa trace/);
+    }
   });
 
   test("check fails while notes a person left on the prototype in Studio wait in prototype/.notes.json, says to apply and remove them, and names a notes file Studio cannot read", async () => {

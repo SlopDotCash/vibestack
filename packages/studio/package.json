@@ -52,6 +52,7 @@
     "@vitejs/plugin-react": "catalog:",
     "effect": "4.1.1",
     "esbuild": "catalog:",
+    "parse5": "8.1.1",
     "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

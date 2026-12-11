@@ -188,14 +188,21 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
           }),
         );
       }
-      if (!isNodeExample || fs.existsSync(path.join(example, "vibestack.json"))) {
-        postChecks.push(
-          runVibestack(["qa", "run", "--json"]).then((qa) => {
-            assert.equal(qa.status, 0, `${qa.stdout}${qa.stderr}`);
-            assert.equal((JSON.parse(qa.stdout) as { ok?: boolean }).ok, true, `${name} qa run: ${qa.stdout}`);
-          }),
-        );
-      }
+      postChecks.push((async () => {
+        const trace = await runVibestack(["qa", "trace", "--json"]);
+        assert.equal(trace.status, 0, trace.stdout + trace.stderr);
+        const result = JSON.parse(trace.stdout) as { stories: { id: string; links: string; bindings: { file: string }[] }[] };
+        assert.ok(result.stories.some((story) => story.bindings.some((binding) => binding.file.startsWith("prototype/"))), name + " needs a linked prototype");
+        const pure = name === "dashboard" ? ['spec/kernel.md, "Story: A list page never comes up empty"', 'spec/kernel.md, "Story: Only recent requests are accepted"'] : [];
+        assert.deepEqual(result.stories.filter((story) => story.links !== "linked").map((story) => story.id).sort(), pure);
+        const qa = await runVibestack(["qa", "run", "--json"]);
+        assert.equal(qa.status, 0, qa.stdout + qa.stderr);
+        const checked = JSON.parse(qa.stdout) as { ok: boolean; plan: { stories: { id: string; status: string }[] }; recorded: { storyId: string; status: string }[] };
+        assert.ok(checked.ok, name + " qa run: " + qa.stdout);
+        const passed = new Set(checked.recorded.filter((r) => r.status === "pass").map((r) => r.storyId));
+        for (const entry of checked.plan.stories) if (entry.status === "cached") passed.add(entry.id);
+        assert.deepEqual([...passed].sort(), result.stories.map((story) => story.id).filter((id) => !pure.includes(id)).sort());
+      })());
       if (isNodeExample && name === "everything-dev") {
         const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
         postChecks.push(

@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ORPCError } from "@orpc/server";
 import type { State } from "../gen/counter.effect.ts";
+import * as counter from "../gen/counter.ts";
 import { AuthorizationError, type PluginAuthContext } from "./auth.ts";
 import { CounterRefusalError, createCounterService, StorageCorruptionError } from "./service.ts";
 import { createPgliteStateStore, type PgliteStateStore, type PluginStateStore } from "./storage.ts";
@@ -102,7 +103,7 @@ function describeRefusal(error: unknown): { readonly code: string; readonly mess
 }
 
 function serveStaticUi(uiDistDir: string, pathname: string, res: ServerResponse): boolean {
-  const target = pathname === "/" || pathname === "/counter" || pathname === "/counter/"
+  const target = pathname === "/" || pathname === counter.counterMount.route || pathname === `${counter.counterMount.route}/`
     ? path.join(uiDistDir, "index.html")
     : path.resolve(uiDistDir, pathname.replace(/^\/+/, ""));
   const rel = path.relative(uiDistDir, target);
@@ -190,24 +191,24 @@ export async function startCounterServer(options: CounterServerOptions = {}): Pr
       if (pathname.startsWith("/rpc/")) {
         const context = authFromHeaders(req);
         try {
-          if (pathname === "/rpc/counter.get" && (req.method === "GET" || req.method === "POST")) {
+          if (pathname === `/rpc/${counter.getEndpoint.procedure}` && (req.method === "GET" || req.method === "POST")) {
             const state = await service.rpc.get(context);
             sendJson(res, 200, { ok: true, state });
             return;
           }
-          if (pathname === "/rpc/counter.increment" && req.method === "POST") {
+          if (pathname === `/rpc/${counter.incrementEndpoint.procedure}` && req.method === "POST") {
             const body = await readJsonBody(req);
             const state = await service.rpc.increment(body, context);
             sendJson(res, 200, { ok: true, state });
             return;
           }
-          if (pathname === "/rpc/counter.decrement" && req.method === "POST") {
+          if (pathname === `/rpc/${counter.decrementEndpoint.procedure}` && req.method === "POST") {
             const body = await readJsonBody(req);
             const state = await service.rpc.decrement(body, context);
             sendJson(res, 200, { ok: true, state });
             return;
           }
-          if (pathname === "/rpc/counter.reset" && req.method === "POST") {
+          if (pathname === `/rpc/${counter.resetEndpoint.procedure}` && req.method === "POST") {
             const state = await service.rpc.reset(context);
             sendJson(res, 200, { ok: true, state });
             return;
@@ -289,7 +290,7 @@ if (isEntrypoint) {
   const port = parsePortArg(process.argv.slice(2));
   const running = await startCounterServer({ host, port });
   const announceHost = host === "0.0.0.0" ? "127.0.0.1" : host;
-  process.stdout.write(`Local: http://${announceHost}:${running.port}/counter\n`);
+  process.stdout.write(`Local: http://${announceHost}:${running.port}${counter.counterMount.route}\n`);
   const shutdown = () => {
     void running.close().finally(() => process.exit(0));
   };

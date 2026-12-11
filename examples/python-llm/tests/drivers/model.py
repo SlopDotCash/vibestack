@@ -26,7 +26,6 @@ class ModelConformanceDriver:
         self._service: NanoLoomService | None = None
         self._client: httpx.AsyncClient | None = None
         self._last_out: list[dict[str, Any]] = []
-        self._cached_state: dict[str, Any] | None = None
 
     async def reset(self, keys: list[str] | None = None) -> dict[str, Any]:
         _ = keys
@@ -40,11 +39,12 @@ class ModelConformanceDriver:
         else:
             self._service.reset_machines()
         self._last_out = []
-        self._cached_state = None
         return await self.observe("default")
 
     async def dispatch(self, key: str, event: dict[str, Any], by: Any = None) -> Outcome:
-        _ = key
+        return await self._post(event, by)
+
+    async def _post(self, event: Any, by: Any) -> Outcome:
         assert self._client is not None
         role = str(by) if by is not None else "Trainer"
         resp = await self._client.post(
@@ -55,30 +55,21 @@ class ModelConformanceDriver:
         if resp.status_code == 200:
             payload: dict[str, Any] = resp.json()
             self._last_out = list(payload.get("out", []))
-            state: dict[str, Any] = payload["state"]
-            self._cached_state = state
             return "accepted"
+        if resp.status_code not in (403, 409, 422):
+            resp.raise_for_status()
         self._last_out = []
-        self._cached_state = None
         return "refused"
 
     async def receive(self, key: str, raw: Any, by: Any = None) -> Outcome:
-        if not isinstance(raw, dict):
-            self._last_out = []
-            self._cached_state = None
-            return "refused"
-        event_dict: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType] -- raw JSON wire object
-        return await self.dispatch(key, event_dict, by)
+        return await self._post(raw, by)
 
     async def observe(self, key: str) -> dict[str, Any]:
         _ = key
-        if self._cached_state is not None:
-            return self._cached_state
         assert self._client is not None
         resp = await self._client.get("/api/model/state")
         resp.raise_for_status()
         state: dict[str, Any] = resp.json()["state"]
-        self._cached_state = state
         return state
 
     async def observe_output(self, key: str) -> list[dict[str, Any]]:
@@ -86,7 +77,6 @@ class ModelConformanceDriver:
         return list(self._last_out)
 
     async def close(self) -> None:
-        self._cached_state = None
         if self._client is not None:
             await self._client.aclose()
             self._client = None

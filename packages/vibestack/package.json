@@ -46,6 +46,7 @@
   "dependencies": {
     "@informalsystems/quint": "^0.33.1",
     "lemmascript": "0.6.18",
+    "parse5": "8.1.1",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {

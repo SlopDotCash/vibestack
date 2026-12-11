@@ -1,7 +1,3 @@
-# spec/model.md, "Story: Train the micro-transformer"
-# spec/model.md, "Story: Save and load verified checkpoints"
-# spec/chat.md, "Story: Stream a bounded chat generation"
-# spec/chat.md, "Story: Cancel generation or reset the chat session"
 from __future__ import annotations
 
 from pathlib import Path
@@ -16,7 +12,9 @@ from mini_llm.tui import NanoLoomApp
 @pytest.mark.asyncio
 async def test_tui_pilot_train_checkpoint_chat_and_reset(tmp_path: Path) -> None:
     # spec/model.md, "Story: Train the micro-transformer"
+    # spec/model.md, "Story: Save and load verified checkpoints"
     # spec/chat.md, "Story: Stream a bounded chat generation"
+    # spec/chat.md, "Story: Cancel generation or reset the chat session"
     svc = NanoLoomService(checkpoint_dir=tmp_path)
     app = NanoLoomApp(service=svc)
 

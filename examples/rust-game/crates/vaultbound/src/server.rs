@@ -11,16 +11,16 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use examples_rust_game_gen::game::{GameState, SecretLeaderboardToken};
 use examples_rust_game_gen::game_kinds::{
-    ATTACK_ROUTE, EndpointRouter, MOVE_ROUTE, PICKUP_ROUTE, POTION_ROUTE, READ_GAME_ROUTE,
-    RESET_ROUTE, SUBMIT_SCORE_ROUTE, UNLOCK_ROUTE,
+    ALL_ENDPOINTS, ATTACK_ROUTE, EndpointRouter, MOVE_ROUTE, PICKUP_ROUTE, POTION_ROUTE,
+    READ_GAME_ROUTE, RESET_ROUTE, SUBMIT_SCORE_ROUTE, UNLOCK_ROUTE,
 };
-use examples_rust_game_gen::grid::Dir;
+use examples_rust_game_gen::grid::{Dir, Pos, grid_size, is_trap, is_wall, vault_pos};
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
-use crate::auth::authenticate_headers;
+use crate::auth::{ROLE_HEADER, authenticate_headers};
 use crate::engine::VaultboundEngine;
 use crate::error::AppError;
 use crate::leaderboard_emulate::ScoreReceipt;
@@ -110,8 +110,42 @@ async fn app_dir_handler(req: Request) -> Result<Json<AppDirResponse>, StatusCod
     }))
 }
 
-async fn index_html() -> Html<&'static str> {
-    Html(INDEX_HTML)
+// spec/grid.md, "Bounds, walls, spike traps, key and vault predicates"
+fn board_tiles(matches: fn(&Pos) -> bool) -> Vec<String> {
+    let size = grid_size();
+    (0..size)
+        .flat_map(|y| (0..size).map(move |x| Pos { x, y }))
+        .filter(matches)
+        .map(|p| format!("{},{}", p.x, p.y))
+        .collect()
+}
+
+// spec/game.md, "Story: Control and observe the dungeon over HTTP"
+async fn index_html() -> Html<String> {
+    let mut routes = serde_json::Map::new();
+    for endpoint in ALL_ENDPOINTS {
+        let key = if endpoint.action.is_empty() {
+            endpoint.name
+        } else {
+            endpoint.action
+        };
+        routes.insert(
+            String::from(key),
+            serde_json::json!({
+                "path": endpoint.path, "method": endpoint.method.as_str(), "role": endpoint.role,
+            }),
+        );
+    }
+    let vault = vault_pos();
+    let model = serde_json::json!({
+        "size": grid_size(),
+        "walls": board_tiles(is_wall),
+        "traps": board_tiles(is_trap),
+        "vault": format!("{},{}", vault.x, vault.y),
+        "routes": routes,
+        "roleHeader": ROLE_HEADER,
+    });
+    Html(INDEX_HTML.replace("{{model}}", &model.to_string().replace('<', "\\u003c")))
 }
 
 async fn read_game(
@@ -294,6 +328,7 @@ async fn handle_ws(mut socket: WebSocket, app: AppState) {
     }
 }
 
+// spec/game.md, "Story: Control and observe the dungeon over HTTP"
 pub fn build_router(engine: Arc<VaultboundEngine>) -> Result<Router, AppError> {
     let api_router = EndpointRouter::<AppState>::new()
         .route(READ_GAME_ROUTE, get(read_game))

@@ -2,13 +2,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
+import { readStoryMarkup } from "./markup.ts";
 import { loadConfig, ownerConfigFor } from "../config.ts";
-import { heading } from "../parse.ts";
+import { readSpecs } from "../parse.ts";
 import { escapeRegex } from "../run.ts";
-import { fileCitations, pool, tsApi } from "../util.ts";
+import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
+import { citations, fileCitationSpans, missingCitations, pool, tokenize, tsApi } from "../util.ts";
 import {
   clearQaCache,
   computeStoryFingerprint,
+  createQaFingerprintMemo,
   planQa,
   recordQaReceipt,
   recordQaReceipts,
@@ -29,7 +32,7 @@ import {
   type QaFileOutcome,
   type QaRunner,
 } from "./runners.ts";
-import { discoverCodeDirs, discoverStories, findStories, longestCodeDirPrefix, type QaStory } from "./stories.ts";
+import { storyLinkProblems, discoverCodeDirs, discoverStories, findStories, longestCodeDirPrefix, type QaStory } from "./stories.ts";
 
 export interface QaCliIo {
   stdout?: (text: string) => void;
@@ -39,6 +42,10 @@ export interface QaCliIo {
 export const QA_USAGE = `usage: vibestack qa <command> [options]
 
 Story-driven cached QA engine keyed to spec/**/*.md stories.
+
+  trace [--story <query>] [--json]
+      Trace prototype and interface markup through exact story and rule headings,
+      Quint definitions, shell citations and active tests. Fail on broken links.
 
   plan [--changed] [--base <ref>] [--story <query>] [--all] [--branch <name>] [--summary] [--json]
       Show per-story QA cache status (cached, stale, failed, new, uncovered) and
@@ -121,30 +128,11 @@ function parseFlags(args: readonly string[]): ParsedFlags {
   return out;
 }
 
-const BROWSER_TEST_FILE_RE = /\.browser\.test\.[^/.]+$/;
+const BROWSER_TEST_FILE_RE = /\.browser\.(?:spec|test)\.[^/.]+$/;
 
 function isBrowserTestFile(file: string): boolean {
   return BROWSER_TEST_FILE_RE.test(file);
 }
-
-const SUBDIR_VITEST_CONFIG_NAMES = [
-  "vitest.config.ts",
-  "vitest.config.mts",
-  "vitest.config.cts",
-  "vitest.config.js",
-  "vitest.config.mjs",
-  "vitest.config.cjs",
-];
-
-const VITEST_CONFIG_NAMES = [
-  ...SUBDIR_VITEST_CONFIG_NAMES,
-  "vitest.workspace.ts",
-  "vitest.workspace.js",
-  "vite.config.ts",
-  "vite.config.mts",
-  "vite.config.js",
-  "vite.config.mjs",
-];
 
 function findVitestConfig(dir: string): string | undefined {
   for (const name of VITEST_CONFIG_NAMES) {
@@ -188,17 +176,21 @@ function hasBrowserProjectConfig(dir: string): boolean {
   }
 }
 
-interface ParsedTestBlock {
-  kind: "describe" | "test";
-  title: string;
-  fullName: string;
-  startLine: number;
-  endLine: number;
+type TestRange = { first: TS.LineAndCharacter; last: TS.LineAndCharacter };
+
+interface ParsedTestBlock extends SurgicalBlockMatcher {
+  runnerName: string;
+  dynamic: boolean;
+  source: TestRange;
+  start: number;
+  end: number;
 }
 
 export interface SurgicalBlockMatcher {
   kind: "describe" | "test";
   fullName: string;
+  names?: readonly string[];
+  range?: TestRange;
 }
 
 const STATIC_TEST_MODIFIERS = new Set([
@@ -255,11 +247,7 @@ function classifyTestCallee(
   return undefined;
 }
 
-function isCommentOrBlankLine(trimmed: string): boolean {
-  return !trimmed || trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("*/");
-}
-
-function parseTestBlocks(filePath: string, text: string): { blocks: ParsedTestBlock[]; hasDynamicBlock: boolean } {
+function parseTestBlocks(filePath: string, text: string, script: ScriptRegistration): { blocks: ParsedTestBlock[]; hasDynamicBlock: boolean } {
   const ts = tsApi();
   const scriptKind = filePath.endsWith(".vibex")
     ? ts.ScriptKind.TSX
@@ -268,7 +256,8 @@ function parseTestBlocks(filePath: string, text: string): { blocks: ParsedTestBl
       : undefined;
   const sf = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, scriptKind);
   const blocks: ParsedTestBlock[] = [];
-  const describeStack: string[] = [];
+  const registrations = new Map(script.blocks.map((b) => [script.tokens[b.from].start, b]));
+  const describeStack: ParsedTestBlock[] = [];
   let hasDynamicBlock = false;
 
   const visit = (node: TS.Node): void => {
@@ -288,26 +277,29 @@ function parseTestBlocks(filePath: string, text: string): { blocks: ParsedTestBl
         return;
       }
 
-      const classified = classifyTestCallee(ts, node.expression);
+      const registration = registrations.get(node.getStart(sf));
+      const classified = classifyTestCallee(ts, node.expression) ?? (registration && {
+        kind: registration.suite ? "describe" as const : "test" as const,
+        dynamic: script.tokens[registration.open - 1]?.text === ")",
+      });
       if (classified) {
         const firstArg = node.arguments[0];
-        if (classified.dynamic || !firstArg || !ts.isStringLiteral(firstArg)) {
-          hasDynamicBlock = true;
-          ts.forEachChild(node, visit);
-          return;
-        }
-        const title = firstArg.text;
-        const fullName = [...describeStack, title].join(" ");
-        const startLine = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-        const endLine = sf.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
-        blocks.push({ kind: classified.kind, title, fullName, startLine, endLine });
-        if (classified.kind === "describe") {
-          describeStack.push(title);
-          for (const arg of node.arguments) visit(arg);
-          describeStack.pop();
-        } else {
-          for (const arg of node.arguments) visit(arg);
-        }
+        const parent = describeStack.at(-1);
+        const dynamic = classified.dynamic || !firstArg || !ts.isStringLiteral(firstArg) || Boolean(parent?.dynamic);
+        if (dynamic) hasDynamicBlock = true;
+        const start = registration ? script.tokens[registration.from].pos : node.getFullStart();
+        const end = registration ? script.tokens[registration.to].start + 1 : node.getEnd();
+        const first = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+        const title = firstArg && ts.isStringLiteral(firstArg) ? firstArg.text : `test at line ${first.line + 1}`;
+        const names = [...parent?.names ?? [], title];
+        const block = {
+          kind: classified.kind, names, fullName: names.join(" "), runnerName: names.join(" > "), start, end, dynamic,
+          source: { first, last: sf.getLineAndCharacterOfPosition(end) },
+        };
+        blocks.push(block);
+        if (classified.kind === "describe") describeStack.push(block);
+        for (const arg of node.arguments) visit(arg);
+        if (classified.kind === "describe") describeStack.pop();
         return;
       }
     }
@@ -325,13 +317,26 @@ export interface SurgicalTestFilter {
   storyMatchers: Map<string, SurgicalBlockMatcher[]>;
 }
 
-function formatSurgicalAnchor(block: SurgicalBlockMatcher): string {
+function formatSurgicalAnchor(block: ParsedTestBlock): string {
   return block.kind === "describe"
-    ? `^${escapeRegex(block.fullName)}(?:\\s|$)`
-    : `^${escapeRegex(block.fullName)}$`;
+    ? `^${escapeRegex(block.runnerName)}(?:\\s|$)`
+    : `^${escapeRegex(block.runnerName)}$`;
 }
 
 function matchesSurgicalBlock(assertion: QaAssertionResult, block: SurgicalBlockMatcher): boolean {
+  if (block.range) {
+    if (!assertion.location) return false;
+    const { first, last } = block.range;
+    const line = assertion.location.line - 1;
+    const column = assertion.location.column - 1;
+    return (line > first.line || line === first.line && column >= first.character)
+      && (line < last.line || line === last.line && column < last.character);
+  }
+  if (block.names && assertion.ancestorTitles) {
+    const names = [...assertion.ancestorTitles, assertion.title];
+    const rightLength = block.kind === "test" ? names.length === block.names.length : names.length > block.names.length;
+    return rightLength && block.names.every((name, i) => names[i] === name);
+  }
   const name = assertion.fullName.trim();
   if (block.kind === "test") {
     return name === block.fullName;
@@ -348,6 +353,7 @@ export function resolveSurgicalTestFilter(
   absTestFile: string,
   selectedStories: readonly QaStory[],
   specDir = "spec",
+  forAttribution = false,
 ): SurgicalTestFilter | undefined {
   if (selectedStories.length === 0 || !fs.existsSync(absTestFile)) return undefined;
   let text: string;
@@ -357,16 +363,13 @@ export function resolveSurgicalTestFilter(
     return undefined;
   }
 
-  const lines = text.split(/\r?\n/);
-  const { blocks, hasDynamicBlock } = parseTestBlocks(absTestFile, text);
-  if (blocks.length < 2 || hasDynamicBlock) return undefined;
-
-  const blockByStartLine = new Map<number, ParsedTestBlock>();
-  for (const block of blocks) {
-    if (!blockByStartLine.has(block.startLine)) blockByStartLine.set(block.startLine, block);
-  }
-
-  const citations = fileCitations(absTestFile, text, specDir);
+  const tokens = tokenize(text, absTestFile);
+  if (!tokens) return undefined;
+  const script = { tokens, blocks: scriptTests(tokens).blocks };
+  const { blocks, hasDynamicBlock } = parseTestBlocks(absTestFile, text, script);
+  let wholeFile = blocks.length < 2 || hasDynamicBlock;
+  if (wholeFile && !forAttribution) return undefined;
+  const citations = fileCitationSpans(absTestFile, text, specDir, script);
   if (!citations.length) return undefined;
 
   const storyIdsByTarget = new Map<string, string[]>();
@@ -376,10 +379,7 @@ export function resolveSurgicalTestFilter(
     else storyIdsByTarget.set(targetKey, [storyId]);
   };
   for (const story of selectedStories) {
-    addTarget(`${story.spec}\0${story.title}`, story.id);
-    for (const rule of story.rules) {
-      addTarget(`${story.spec}\0${heading(rule)}`, story.id);
-    }
+    for (const title of story.citationHeadings) addTarget(`${story.spec}\0${title}`, story.id);
   }
 
   const storyBlocks = new Map<string, Set<string>>();
@@ -390,63 +390,49 @@ export function resolveSurgicalTestFilter(
   }
 
   const selectedBlocks = new Set<ParsedTestBlock>();
+  const seenNames = new Set<string>();
+  const duplicateNames = new Set<string>();
+  for (const block of blocks) {
+    if (seenNames.has(block.runnerName)) duplicateNames.add(block.runnerName);
+    seenNames.add(block.runnerName);
+  }
 
-  for (const row of citations) {
+  for (const { citation: row, start, end } of citations) {
     const matchedStoryIds = storyIdsByTarget.get(`${row.spec}\0${row.heading}`);
     if (!matchedStoryIds?.length) continue;
 
-    const colon = row.at.lastIndexOf(":");
-    const citeLine = colon > 0 ? Number.parseInt(row.at.slice(colon + 1), 10) : NaN;
-    if (!Number.isFinite(citeLine)) return undefined;
-
-    let targetBlock: ParsedTestBlock | undefined = blockByStartLine.get(citeLine);
-    if (!targetBlock) {
-      for (let ln = citeLine + 1; ln <= lines.length; ln++) {
-        const candidate = blockByStartLine.get(ln);
-        if (candidate) {
-          targetBlock = candidate;
-          break;
-        }
-        if (!isCommentOrBlankLine(lines[ln - 1].trim())) break;
-      }
-    }
-    if (!targetBlock) {
-      const enclosing = blocks.filter((b) => b.startLine <= citeLine && citeLine <= b.endLine);
-      if (enclosing.length > 0) {
-        targetBlock = enclosing[enclosing.length - 1];
-      }
-    }
+    const targetBlock = blocks.findLast((block) => block.start <= start && end <= block.end);
     if (!targetBlock) {
       // File-level citation (e.g. above imports): fall back safely to running the whole file.
-      return undefined;
+      if (!forAttribution) return undefined;
+      wholeFile = true;
+      continue;
     }
 
     selectedBlocks.add(targetBlock);
-    const matcherKey = `${targetBlock.kind}\0${targetBlock.fullName}`;
+    const { kind, fullName, names, source, dynamic, runnerName } = targetBlock;
+    const matcher: SurgicalBlockMatcher = dynamic || duplicateNames.has(runnerName)
+      ? { kind, fullName, range: source }
+      : { kind, fullName, names };
     for (const storyId of matchedStoryIds) {
       storyBlocks.get(storyId)!.add(targetBlock.fullName);
-      storyMatchers.get(storyId)!.set(matcherKey, { kind: targetBlock.kind, fullName: targetBlock.fullName });
+      storyMatchers.get(storyId)!.set(String(targetBlock.start), matcher);
     }
   }
 
-  for (const set of storyBlocks.values()) {
-    if (set.size === 0) return undefined;
-  }
+  if ([...storyBlocks.values()].some((set) => set.size === 0)) wholeFile = true;
 
   const isCoveredBySelected = (candidate: ParsedTestBlock): boolean => {
     for (const sel of selectedBlocks) {
       if (sel === candidate) return true;
-      if (sel.startLine <= candidate.startLine && candidate.endLine <= sel.endLine) return true;
+      if (sel.start <= candidate.start && candidate.end <= sel.end) return true;
     }
     return false;
   };
   const hasUnselectedBlock = blocks.some((b) => !isCoveredBySelected(b));
-  if (!hasUnselectedBlock) return undefined;
-
-  const uniquePatterns = [...new Set([...selectedBlocks].map((b) => formatSurgicalAnchor(b)))].sort();
-  if (!uniquePatterns.length) return undefined;
-
-  const pattern = uniquePatterns.join("|");
+  if ((wholeFile || !hasUnselectedBlock) && !forAttribution) return undefined;
+  if (selectedBlocks.size === 0) return undefined;
+  const pattern = wholeFile || !hasUnselectedBlock ? "" : [...new Set([...selectedBlocks].map(formatSurgicalAnchor))].sort().join("|");
   return {
     pattern,
     storyBlocks: new Map([...storyBlocks.entries()].map(([id, set]) => [id, [...set].sort()])),
@@ -473,6 +459,12 @@ function summarizeStoryForJson(entry: QaPlanEntry) {
     srcFiles: entry.story.srcFiles,
     testFiles: entry.story.testFiles,
     qaFiles: entry.story.qaFiles,
+    journeyFiles: entry.story.journeyFiles,
+    prototypeFiles: entry.story.prototypeFiles,
+    uiFiles: entry.story.uiFiles,
+    supportFiles: entry.story.supportFiles,
+    driverFiles: entry.story.driverFiles,
+    traceFiles: entry.story.traceFiles,
     changedFiles: entry.changedFiles,
     reason: entry.reason,
     ...(entry.receipt ? { receipt: entry.receipt } : {}),
@@ -570,10 +562,11 @@ function attributeStoryFileOutcome(
       assertion.status !== "skipped"
       && (mappedMatchers
         ? mappedMatchers.some((block) => matchesSurgicalBlock(assertion, block))
-        : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name))),
+        : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name, testFile))),
     );
-    if (matchedAssertions.length === 0) {
-      const expected = mappedMatchers?.map((matcher) => matcher.fullName) ?? mappedPolyglotTests ?? [];
+    const missing = mappedMatchers?.filter((matcher) => !matchedAssertions.some((a) => matchesSurgicalBlock(a, matcher)));
+    if (matchedAssertions.length === 0 || missing?.length) {
+      const expected = missing?.map((matcher) => matcher.fullName) ?? mappedPolyglotTests ?? [];
       return {
         passed: false,
         durationMs: 0,
@@ -650,9 +643,9 @@ function planQaBatches(
 
     if (runner.id === "vitest") {
       const storiesInFile = storiesByTestFile.get(file) ?? [];
-      const surgical = resolveSurgicalTestFilter(path.join(root, file), storiesInFile, specDir);
-      if (surgical) {
-        surgicalFilters.set(file, surgical);
+      const surgical = resolveSurgicalTestFilter(path.join(root, file), storiesInFile, specDir, true);
+      if (surgical) surgicalFilters.set(file, surgical);
+      if (surgical?.pattern) {
         singleFileBatches.push({
           key: `single:${runner.id}:${prefix}:${configPath ?? ""}:${subProject ?? "node"}:${file}`,
           runner,
@@ -697,9 +690,10 @@ async function executeQaRun(
   flags: ParsedFlags,
   out: (text: string) => void,
   err: (text: string) => void,
+  retry?: { plan: QaPlan; started: number },
 ): Promise<number> {
-  const started = performance.now();
-  const plan = planQa(targetRoot, {
+  const started = retry?.started ?? performance.now();
+  const plan = retry?.plan ?? planQa(targetRoot, {
     changed: flags.changed,
     base: flags.base,
     story: flags.story,
@@ -708,6 +702,16 @@ async function executeQaRun(
     branch: flags.branch,
   });
 
+  const untested = plan.stories.filter((entry) => !entry.story.testFiles.length
+    && (entry.story.srcFiles.length || entry.story.bindings.length)
+    && ownerConfigFor(plan.root, entry.story.owner ? entry.story.owner + "/" : "").lang !== "specs-only");
+  if (untested.length || (flags.story && (!plan.stories.length || plan.stories.some((e) => !e.story.testFiles.length)))
+    || (flags.all && !plan.stories.some((entry) => entry.story.testFiles.length))) {
+    const message = "No runnable test for " + (untested.map((entry) => entry.story.id).join(", ") || flags.story || "this project") + ". Run vibestack qa trace, use an exact story and add a cited shell test.";
+    if (flags.json) out(JSON.stringify({ ok: false, error: message, recorded: [], ranTestFiles: [] }) + "\n");
+    else err(message + "\n");
+    return 1;
+  }
   const runnableStories = plan.selectedStories.filter((entry) => entry.story.testFiles.length > 0);
   const testFiles = [...new Set(runnableStories.flatMap((entry) => entry.story.testFiles))].sort();
 
@@ -792,6 +796,10 @@ async function executeQaRun(
     let storyDurationMs = 0;
 
     for (const testFile of entry.story.testFiles) {
+      if (!entry.story.journeyFiles.includes(testFile)) {
+        storyPassed = false;
+        storyMessages.push("No active journey cites " + entry.story.id + " in " + testFile + ". Exercise the shell and restore the citation on that test.");
+      }
       const batch = batchByFile.get(testFile);
       if (batch?.remediation) runnerRemediations.add(batch.remediation);
       const fileRes = allFileResults.get(testFile);
@@ -868,11 +876,45 @@ async function executeQaRun(
     });
   }
 
+  const refreshed = planQa(plan.root, { all: true, branch: plan.branch });
+  const current = new Map(refreshed.stories.map((entry) => [entry.story.id, entry]));
+  if (!retry && !failedCount && plannedBatches.some((batch) => batch.runner.id === "cargo")) {
+    const changed = runnableStories.filter((entry) => current.get(entry.story.id)?.fingerprint !== entry.fingerprint);
+    const newLocks = new Set<string>();
+    for (const entry of changed) {
+      for (const file of current.get(entry.story.id)?.trackedFiles ?? []) {
+        if (path.basename(file) === "Cargo.lock" && !entry.trackedFiles.includes(file)
+          && entry.trackedFiles.includes(path.posix.join(path.posix.dirname(file), "Cargo.toml"))) {
+          newLocks.add(path.join(plan.root, file));
+        }
+      }
+    }
+    if (newLocks.size) {
+      const memo = createQaFingerprintMemo(readSpecs(plan.root), plan.root);
+      for (const lock of newLocks) memo.fileExists.set(lock, false);
+      if (changed.every((entry) => {
+        const fresh = current.get(entry.story.id);
+        return fresh && computeStoryFingerprint(plan.root, fresh.story, { memo }).fingerprint === entry.fingerprint;
+      })) {
+        for (const entry of changed) entry.fingerprint = current.get(entry.story.id)!.fingerprint;
+        return executeQaRun(targetRoot, flags, out, err, { plan, started });
+      }
+    }
+  }
+  for (const input of receiptInputs) {
+    if (current.get(input.storyId)?.fingerprint !== input.fingerprint && input.status === "pass") {
+      input.status = "fail";
+      input.note = "QA inputs changed during the run. Run vibestack qa run --changed again.";
+      failedCount++;
+    }
+  }
   const recorded = recordQaReceipts(plan.root, receiptInputs);
   const durationMs = Math.round(performance.now() - started);
   const ok = failedCount === 0;
+  const next = ok ? "Run vibestack check to verify the model and its shell."
+    : "Inspect the failed stories, repair their links or behavior, then rerun vibestack qa run --changed.";
   const payload = {
-    ok,
+    ok, next,
     skipped: false,
     durationMs,
     ranTestFiles: testFiles,
@@ -887,9 +929,13 @@ async function executeQaRun(
     const passedCount = recorded.length - failedCount;
     out(`qa run: ${passedCount}/${recorded.length} stories passed (${testFiles.length} test files, ${plan.summary.cached} cached skipped) in ${durationMs}ms\n`);
     for (const warning of plan.warnings) err(`warning: ${warning}\n`);
+    for (const receipt of recorded) {
+      if (receipt.status === "fail" && receipt.note) err("  ✗ " + receipt.storyId + " " + receipt.note + "\n");
+    }
     for (const item of evidence) {
       out(`  ✗ ${item.storyId} — evidence: ${item.summaryPath}\n`);
     }
+    if (!ok) out("next: " + next + "\n");
   }
   return ok ? 0 : 1;
 }
@@ -928,6 +974,51 @@ export async function runQaCommand(
   const targetRoot = flags.positionals[0] ? path.resolve(root, flags.positionals[0]) : path.resolve(root);
 
   try {
+    if (subcommand === "trace") {
+      const dirs = discoverCodeDirs(targetRoot);
+      const markup = readStoryMarkup(targetRoot, dirs);
+      const specs = readSpecs(targetRoot);
+      const rows = citations(targetRoot, dirs);
+      const all = discoverStories(targetRoot, { markup, specs, citations: rows });
+      const selected = flags.story ? findStories(all, flags.story) : all;
+      if (flags.story && !selected.length) return fail("no story matches " + flags.story + ". Run vibestack qa trace to list the exact headings.");
+      const problems = [...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, true)];
+      const stories = selected.map((story) => ({
+        id: story.id, line: story.line, owner: story.owner ?? ".",
+        lang: ownerConfigFor(targetRoot, story.owner ? story.owner + "/" : "").lang,
+        module: story.specName,
+        links: story.srcFiles.length && story.journeyFiles.length ? "linked" : story.srcFiles.length || story.testFiles.length || story.bindings.length ? "incomplete" : "model-only",
+        rules: story.rules.map((rule) => ({ key: rule.key, line: rule.line, definitions: rule.defs, formalized: !!rule.code.trim() })),
+        imports: story.importedSpecs, bindings: story.bindings, srcFiles: story.srcFiles, journeyFiles: story.journeyFiles,
+        testFiles: story.testFiles, qaFiles: story.qaFiles, supportFiles: story.supportFiles,
+        driverFiles: story.driverFiles, traceFiles: story.traceFiles,
+        citations: rows.filter((row) => row.spec === story.spec && story.citationHeadings.includes(row.heading))
+          .map(({ at, heading }) => ({ at, heading })),
+      }));
+      const summary = {
+        total: stories.length, linked: stories.filter((story) => story.links === "linked").length,
+        modelOnly: stories.filter((story) => story.links === "model-only").length,
+        incomplete: stories.filter((story) => story.links === "incomplete").length,
+      };
+      const next = problems.length ? "Fix the named links, then run vibestack check again."
+        : "Run vibestack qa run --changed and vibestack check to verify behavior.";
+      if (flags.json) out(JSON.stringify({ ok: !problems.length, problems, summary, stories, next }, null, 2) + "\n");
+      else {
+        for (const story of stories) {
+          out(story.id + " (" + story.lang + ", " + story.module + ")\n");
+          for (const mark of story.bindings) out("  " + mark.file + ":" + mark.line + (mark.quint ? " → " + mark.quint : "") + "\n");
+          for (const rule of story.rules) out("  " + rule.line + " " + rule.key + " → " + (rule.definitions.join(", ") || (rule.formalized ? "Quint" : "missing Quint")) + "\n");
+          if (story.driverFiles.length) out("  drivers " + story.driverFiles.join(", ") + "\n");
+          if (story.traceFiles.length) out("  traces  " + story.traceFiles.join(", ") + "\n");
+          out("  source  " + (story.srcFiles.join(", ") || "no shell citation") + "\n  tests   " + (story.journeyFiles.join(", ") || "no active journey") + "\n");
+        }
+        for (const problem of problems) err("✗ " + problem + "\n");
+        out(summary.linked + "/" + summary.total + " linked, " + summary.modelOnly + " without shell or test citations, " + summary.incomplete + " incomplete\n");
+        out("next: " + next + "\n");
+      }
+      return problems.length ? 1 : 0;
+    }
+
     if (subcommand === "plan") {
       const plan = planQa(targetRoot, {
         changed: flags.changed,
@@ -993,7 +1084,7 @@ export async function runQaCommand(
         storyId: story.id,
         fingerprint: fp.fingerprint,
         status: flags.status as QaReceiptStatus,
-        ...(story.testFiles.length ? { testFiles: story.testFiles } : {}),
+        manual: true,
         ...(flags.evidence ? { evidenceDir: flags.evidence } : {}),
         ...(flags.note ? { note: flags.note } : {}),
         ...(flags.branch ? { branch: flags.branch } : {}),

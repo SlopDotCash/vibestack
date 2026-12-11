@@ -1,4 +1,5 @@
 // spec/client.md, "The user sees the queued edits applied over the confirmed copy, in order"
+// spec/todo.md, "Story: Keep a shared list of things to do"
 import { useMemo } from "react";
 import { type Client, view } from "../../../gen/client.ts";
 import type { Op, Todo } from "../../../gen/todo.ts";

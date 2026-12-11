@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your tasks</title>
+<style>
+  body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
+  main { width:min(21rem,72vw); padding:2rem; border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
+  h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
+  summary { cursor:pointer; background:#264faf; padding:.75rem 1rem; border-radius:.5rem; color:white; font-weight:600 }
+  details p { margin-bottom:0 }
+</style>
+<main>
+  <h1>Your tasks</h1>
+  <p>Website launch</p>
+  <details data-story='spec/tracker.md, "Story: Be told what changed and what is due"' data-quint="notify">
+    <summary>View reminder</summary>
+    <p><strong>Review the release checklist</strong><br>Due today</p>
+  </details>
+</main>
+</html>

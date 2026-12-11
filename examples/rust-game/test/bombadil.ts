@@ -12,6 +12,7 @@ const hudSnapshot = extract(({ document }) => {
   const moveButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-action="move"]')];
   return {
     loaded: Boolean(phaseEl && hpEl && scoreEl),
+    bound: moveButtons.length === 4 && moveButtons.every((button) => button.dataset.quint === "movePlayer" && Boolean(button.dataset.story)),
     phase: phaseEl?.textContent?.trim() ?? "",
     hp: Number(hpEl?.textContent?.trim() ?? "0"),
     score: Number(scoreEl?.textContent?.trim() ?? "0"),
@@ -34,5 +35,5 @@ export const scoreNeverNegative = always(() => {
 /** Movement controls are disabled once a run reaches Won or Lost. */
 export const controlsDisabledOnTerminal = always(() => {
   const s = hudSnapshot.current;
-  return !s.loaded || s.phase === "Playing" || s.allMovesDisabled;
+  return !s.loaded || (s.bound && (s.phase === "Playing" || s.allMovesDisabled));
 });

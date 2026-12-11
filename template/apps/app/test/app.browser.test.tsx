@@ -71,6 +71,9 @@ function fill() {
 // the next one is typed at once. The greeter is in the browser's own localStorage, at its quota in the end.
 it("Say hello from a link, then one name after another, until the store is full", async () => {
   await open(linkTo("Ada"));
+  const main = page.getByRole("main");
+  await expect.element(main).toHaveAttribute("data-story", 'spec/app/index.md, "Story: Say hello"');
+  await expect.element(main).toHaveAttribute("data-quint", "greet");
   await expect.poll(storedGreeter).toEqual({ name: "Ada", count: 1 });
   await expect.element(page.getByRole("status", { name: "Shared greetings" })).toHaveTextContent("1");
   // spec/app/index.md, "Every step says hello to the name it greeted, once"; spec/app/words.md, "A page says hello to a name"

@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    globalSetup: "./deploy/setup.ts",
     include: ["deploy/**/*.test.ts"],
     pool: "threads",
     isolate: false,

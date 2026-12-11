@@ -162,6 +162,7 @@ export class TrackerDO extends DurableObject {
     this.tablesReady = true;
   }
 
+  // spec/kernel.md, "Story: An ID is never issued twice"
   private writeTrackerMeta(tracker: TrackerModel.Tracker): void {
     this.ctx.storage.sql.exec(
       "INSERT OR REPLACE INTO tracker_meta (id, tasks, owners, last_id, now, last) VALUES (1, ?, ?, ?, ?, ?)",
@@ -264,6 +265,7 @@ export class TrackerDO extends DurableObject {
     }
     const target = payload.target === undefined ? "tracker" : payload.target;
     const current = this.ensureLoaded(true);
+    // spec/projects.md, "Story: Connect a sheet as a project"; spec/projects.md, "The admin screen never gives two projects the same channel"
     if (target === "projects") {
       const event = Projects.parseEvent(payload.event);
       if (event === undefined) {
@@ -302,6 +304,7 @@ export class TrackerDO extends DurableObject {
     if (forbidden !== undefined) {
       return { ok: false, status: 403, error: forbidden };
     }
+    // spec/tracker.md, "Story: See what is wrong with the data"
     if (!TrackerModel.enabled(current.tracker, event, by)) {
       return { ok: false, status: 409, error: `${event.type} is not allowed` };
     }

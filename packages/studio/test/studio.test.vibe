@@ -399,7 +399,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     }))
   }) } }, 120_000)
 
-  // spec/index.md, "Story: Edit, then publish"; spec/outline.md, "Story: Group rules under stories"
+  // spec/index.md, "Story: Edit, then publish"; spec/outline.md, "Story: Group rules under stories"; spec/outline.md, "Story: Shape the outline"
   it.live("a rule is edited, a story added and both published from the page", () => effect { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
     const root = try scratch({ "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`) })
@@ -534,7 +534,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try check(() => assert.deepStrictEqual({ generated, before, traversal: traversal.metaFile, crossOrigin }, { generated: 0, before: "alarm off", traversal: null, crossOrigin: 403 }))
   }) } }, 120_000)
 
-  // spec/index.md, "Story: Edit, then publish"
+  // spec/index.md, "Story: Edit, then publish"; spec/outline.md, "Story: Publish only what reads as a spec"
   it.live("new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/", effect () => { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
     const root = try scratch({
@@ -737,7 +737,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
   it.live('prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, "Story: Preview the app"; spec/index.md, "A change to the specs on disk makes the last verdict unknown")', effect () => { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
     const http = try HttpClient.HttpClient
-    const root = try scratch({ "spec/door.md": "# Door\n", "vibestack.json": "{}" })
+    const root = try scratch({ "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`), "vibestack.json": "{}" })
     const { url, get, post, project, settled } = try studioOn(root)
     const base = url.replace("localhost", "127.0.0.1")
 
@@ -756,7 +756,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       try sleep("50 millis")
       try fs.makeDirectory(`${root}/prototype`, { recursive: true })
       try fs.writeFileString(`${root}/prototype/style.css`, '[data-proto-id="hero-cta"] { background-color: rgb(12, 34, 56); color: rgb(255, 255, 255); }\n')
-      try fs.writeFileString(`${root}/prototype/index.html`, '<!doctype html><html><head><title>Home</title><link rel="stylesheet" href="./style.css"></head><body><button data-proto-id="hero-cta">Start trial</button><a href="settings.html">Settings</a></body></html>\n')
+      try fs.writeFileString(`${root}/prototype/index.html`, '<!doctype html><html><head><title>Home</title><link rel="stylesheet" href="./style.css"></head><body><button data-proto-id="hero-cta" data-story="spec/door.md, &quot;Story: Use the door&quot;" data-quint="move">Start trial</button><a href="settings.html">Settings</a></body></html>\n')
       try fs.writeFileString(`${root}/prototype/settings.html`, '<!doctype html><html><head><title>Settings</title></head><body><h1>Settings</h1></body></html>\n')
       try until(effect () => sseLines.includes("event: prototypes"), (ok) => ok, () => sseLines)
     })
@@ -789,6 +789,9 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try on(() => railSettings().waitFor())
     const railInitial = [try on(() => railHome().getAttribute("aria-current")), try on(() => railSettings().getAttribute("aria-current"))]
 
+    try on(() => page.getByRole("button", { name: "Story: Use the door", exact: true }).click())
+    try on(() => page.getByRole("button", { name: "Open prototype Home", exact: true }).click())
+    try on(() => protoTab().locator("xpath=self::*[@aria-selected='true']").waitFor())
     const iframe = () => page.locator("iframe")
     try on(() => iframe().waitFor())
     const iframeSandbox = try on(() => iframe().getAttribute("sandbox"))

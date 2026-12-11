@@ -23,6 +23,15 @@ that section.
   branches (`fix/*`, `fix-*`, `claude/*`, `codex/*`, etc.) while leaving
   `develop`, `main`, `main-old`, `develop-v3`, archive, and in-use branches
   untouched.
+- Start a change with `pnpm exec vibestack qa trace --json`. Follow the
+  affected story to its rules, Quint definitions, interface and tests. Inspect
+  entries without shell or test citations and distinguish deliberately pure
+  models from missing links. A missing link in an implemented story is work to
+  finish. Repair it in the same change and rerun the command.
+- Put the exact story on the relevant control or region in each HTML prototype
+  and rendered interface. Use `data-story='spec/index.md, "Story: Check out"'`
+  and `data-quint="submit"` together for the modeled action. Update both ends
+  of a rename, the shell citation and its test. Follow [SPEC.md](SPEC.md#story-links).
 - Keep the prototype, spec, and codebase in sync. Reflect prototype changes
   in the spec and carry them through to the code when implementing the
   feature.
@@ -95,6 +104,19 @@ configuration and the reference projects under
 - A test walks a story through the real shell and cites it by heading:
   `// spec/index.md, "Story: Check out"`. Extend the journey that cites a
   story before adding a test.
+- Cite the same story or one of its rules where the shell implements it and
+  beside the test that observes the outcome. In Rust use `//`, in Python `#`.
+  Use a file header only when every test serves that story. A repeated rule
+  heading needs its full `Story: Check out / Payment is bounded` key.
+- Exercise an accepted action and its refusal or boundary when one exists.
+  Check the observable result and effects. A driver reads the application
+  after dispatch and keeps generated decision logic out of the observation.
+  A skipped case, a helper and a proof each give different evidence from a
+  passing shell journey. Report those separately.
+- After editing a linked path, run `pnpm exec vibestack qa run --changed`
+  and the full check. Follow the first failure's instructions, repair the
+  source and rerun without waiting for another prompt. Preserve the approval
+  and unproved-obligation boundaries above.
 - Run real services; fake only one that costs money or cannot be reset
   locally, once, at its network boundary. Never mock your own code or compare
   pictures.

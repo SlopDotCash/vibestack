@@ -1,4 +1,4 @@
-// spec/app/index.md, "Story: Say hello"
+// spec/app/index.md, "Story: Say hello"; spec/app/tally.md, "Story: Count greetings"; spec/app/words.md, "Story: Say something"
 import { Alert, Button, Input } from "@repo/ui";
 import { Cause, Exit, type ManagedRuntime } from "effect";
 import { useRef, useState } from "react";
@@ -51,7 +51,7 @@ export function App({ runtime, greeted }: AppProps) {
   };
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-6 p-6">
+    <main data-story='spec/app/index.md, "Story: Say hello"' data-quint="greet" className="mx-auto flex max-w-md flex-col gap-6 p-6">
       <h1 className="text-2xl font-semibold">{greeting(state)}</h1>
       {state.count > 0 && <a className="text-sm text-muted-foreground underline" href={linkTo(state.name)}>Link that greets {state.name}</a>}
       <output aria-label="Greetings" className="text-5xl font-semibold tabular-nums">{state.count}</output>
