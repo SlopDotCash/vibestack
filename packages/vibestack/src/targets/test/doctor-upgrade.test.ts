@@ -352,6 +352,7 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
       expect(fs.existsSync(path.join(dir, ".agents/skills/prove/SKILL.md"))).toBe(true);
       const agentsMd = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
       expect(agentsMd).toContain("vibestack check");
+      expect(agentsMd).toContain("reuse the launcher and pinned package");
       expect(agentsMd).not.toContain("pnpm check");
       expect(agentsMd).not.toContain("pnpm selftest");
       expect(agentsMd).not.toContain("Alchemy");
@@ -363,6 +364,36 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
       const second = initProject(dir, { yes: true, warn: () => {} });
       expect(second).toEqual([]);
     }
+  });
+
+  it.each(["rust", "python"])("keeps the local check command and both targets in a hybrid %s workspace through upgrades", async (lang) => {
+    const dir = makeTempDir("vs-hybrid-agents-");
+    const pkg = {
+      name: "hybrid", packageManager: "pnpm@10.24.0", devDependencies: { vibestack: "file:" + VIBESTACK_PKG_DIR },
+      scripts: { check: "spec check", accept: "spec accept" },
+    };
+    writeJson(path.join(dir, "package.json"), pkg);
+    fs.writeFileSync(path.join(dir, "pnpm-workspace.yaml"), "packages:\n  - apps/web\n");
+    writeJson(path.join(dir, "apps/web/package.json"), { name: "@hybrid/web" });
+    writeJson(path.join(dir, "vibestack.json"), {
+      defaults: { lang: "specs-only" },
+      spec: { owners: { counter: { dir: "apps/api", lang, targets: [lang, "ts"] }, web: { dir: "apps/web", lang: "ts" } } },
+    });
+    initProject(dir, { yes: true, warn: () => {} });
+    const instructions = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+    expect(instructions).toContain("`pnpm check`");
+    expect(instructions).toContain("`pnpm accept unproved` (always the user's call)");
+    expect(instructions).toContain("`pnpm exec vibestack qa trace`");
+    expect(instructions).toContain("`pnpm exec vibestack qa run --changed`");
+    expect(instructions).toContain(lang === "rust" ? "cargo nextest" : "pytest");
+    expect(instructions).toContain("TypeScript and Vitest");
+    expect(instructions).not.toContain("targets `specs-only`");
+    expect(JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))).toEqual(pkg);
+    const dry = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: true, warn: () => {} });
+    expect(dry.updated).not.toContain("AGENTS.md (Vibestack instructions)");
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), instructions.replaceAll("pnpm check", "vibestack check"));
+    const stale = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: true, warn: () => {} });
+    expect(stale.updated).toContain("AGENTS.md (Vibestack instructions)");
   });
 
   it("does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists", () => {
