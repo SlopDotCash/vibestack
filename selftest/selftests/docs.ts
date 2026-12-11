@@ -420,6 +420,10 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       }
     }
     const targetInputs = (task: string) => new Set(Object.keys(targetPlan.get(task)!.inputs));
+    for (const file of ["qa/markup.ts", "qa/stories.ts", "emulate/registry.ts", "emulate/server.ts"]) {
+      const readers = targetSelftests.filter((task) => targetInputs(task).has(`packages/vibestack/src/${file}`));
+      assert.deepEqual(readers, ["selftest:targets:python", "selftest:targets:rust", "selftest:targets:ts", "selftest:targets:web3"], file);
+    }
     for (const task of ["selftest:targets:rust", "selftest:targets:python"]) {
       assert.ok(targetInputs(task).has("packages/vibestack/src/cache.ts"));
       assert.ok(targetInputs(task).has("packages/vibestack/src/targets/stamps.ts"));
