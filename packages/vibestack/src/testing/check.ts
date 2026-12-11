@@ -5,7 +5,6 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type * as TS from "typescript";
 import { SUBDIR_VITEST_CONFIG_NAMES, scriptTests } from "./typescript-evidence.ts";
-import { withTestsTools } from "../cache.ts";
 import { loadConfig, type ResolvedOwnerConfig } from "../config.ts";
 import { InstallationChanged } from "../installed.ts";
 import { isKind, isStd, type Spec } from "../parse.ts";
@@ -215,6 +214,7 @@ export async function tests(
         : [...lines.slice(first, first + 200), ...lines.length > first + 200 ? [`… ${lines.length - first - 200} more lines`] : []].join("\n");
       return [ok, "tests", ok ? "pass" : "fail", indent((shown + (t.stopped ? `\n${t.stopped}` : "")).trim()), `${manager.name} run test`];
     };
+    const { withTestsTools } = await import("../cache.ts");
     const runsTools = packageRunsFormalTools(root, "tests");
     said.push(await (fingerprint === undefined ? runTests()
       : withTestsTools(runsTools, () => remember(fingerprint, runTests, ([ok]) => ok && testInputs(root, mode, "tests", { fresh: true }) === fingerprint))));

@@ -891,6 +891,9 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
         "",
         "## Story: Always skipped",
         "Skipped test must fail QA.",
+        "",
+        "## Story: Incomplete",
+        "Both actions must run.",
       ].join("\n"),
       "src/exact.py": "def count(): return 1\n",
       "tests/test_exact.py": [
@@ -904,6 +907,17 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
         `# ${cite("spec/index.md", "Story: Foo bar")}`,
         "def test_foo_bar():",
         "    assert False",
+      ].join("\n"),
+      "tests/test_incomplete.py": [
+        "import pytest",
+        "from src.exact import count",
+        `# ${cite("spec/index.md", "Story: Incomplete")}`,
+        "def test_ran():",
+        "    assert count() == 1",
+        `# ${cite("spec/index.md", "Story: Incomplete")}`,
+        "def test_absent():",
+        "    if count(): pytest.skip('disabled at run time')",
+        "    assert count() == 2",
       ].join("\n"),
       "tests/test_skipped.py": [
         "import pytest",
@@ -923,6 +937,11 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     );
     expect(exactCode).toBe(0);
     expect((JSON.parse(exactOut) as { ok: boolean }).ok).toBe(true);
+
+    let partial = "";
+    expect(await runQaCommand(["run", "--story", "Incomplete", "--json"], root,
+      { stdout: (s) => { partial += s; }, stderr: () => {} })).toBe(1);
+    expect(JSON.parse(partial).recorded[0].note).toContain("test_absent");
 
     let skipOut = "";
     const skipCode = await runQaCommand(

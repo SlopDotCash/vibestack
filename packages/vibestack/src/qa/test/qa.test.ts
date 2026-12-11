@@ -1277,6 +1277,22 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
 
 describe("qa audit hardening regressions", () => {
 
+  it("retains the enclosing suite after an effect block in a VibeLang journey", () => {
+    const root = makeTwoStoryProject();
+    const file = "test/real.test.vibe";
+    writeFile(root, file, [
+      'describe.concurrent("outer", () => {',
+      '  it.live("first", effect () => { provide services { try scoped(effect { try run() }) } });',
+      '  // ' + cite("spec/index.md", "Story: Delete item"),
+      '  it.live("next", () => effect { provide services { try remove() } });',
+      '});',
+    ].join("\n"));
+    const story = discoverStories(root).find((s) => s.title === "Story: Delete item")!;
+    const filter = resolveSurgicalTestFilter(path.join(root, file), [story]);
+    expect(filter?.pattern).toBe("^outer > next$");
+    expect(filter?.storyMatchers.get(story.id)?.[0].names).toEqual(["outer", "next"]);
+  });
+
   it("anchors leaf and describe surgical filters, parses AST blocks, and falls back on dynamic titles", async () => {
     const root = makeProject({
       "package.json": JSON.stringify({ name: "surgical-anchors", type: "module" }, null, 2),
@@ -1361,7 +1377,7 @@ describe("qa audit hardening regressions", () => {
   });
 
   it("retains exact runtime attribution when file headers, tables and hidden registrations share a suite", async () => {
-    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix"];
+    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix", "Tagged", "Inactive tagged"];
     const id = (name: string) => cite("spec/index.md", "Story: " + name);
     const root = makeProject({
       "package.json": '{"name":"attribution","type":"module"}',
@@ -1380,6 +1396,10 @@ describe("qa audit hardening regressions", () => {
         'it("second", ({ skip }) => skip());',
         "// " + id("Conditional"),
         'it.for([1, 2])("conditional %i", (_, { skip }) => skip());',
+        "// " + id("Tagged"),
+        'it.each`a | b\n${1} | ${2}`("tagged $a", ({ a, b }) => expect(a).toBeLessThan(b));',
+        "// " + id("Inactive tagged"),
+        'if (false) it.each`a | b\n${1} | ${2}`("absent $a", () => expect(true).toBe(true));',
         "// " + id("Prefix"),
         'describe("shared", () => { it("hidden", ({ skip }) => skip()); });',
         'describe("shared extra", () => { it("visible", () => expect(true).toBe(true)); });',
@@ -1391,7 +1411,7 @@ describe("qa audit hardening regressions", () => {
     expect(receipts).toHaveLength(names.length);
     for (const name of names) {
       const receipt = receipts.find((row) => row.storyId === id(name));
-      expect(receipt?.status, name + " " + mixed.stdout).toBe(["File", "Table"].includes(name) ? "pass" : "fail");
+      expect(receipt?.status, name + " " + mixed.stdout).toBe(["File", "Table", "Tagged"].includes(name) ? "pass" : "fail");
       if (receipt?.status === "fail") expect(receipt.note).toContain("no non-skipped assertions");
     }
     expect(receipts.find((row) => row.storyId === id("Partial"))?.note).toContain("second");

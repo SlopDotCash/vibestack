@@ -116,6 +116,13 @@ export function scriptTests(tokens: Tokens) {
         if ((modifier === "each" || modifier === "for") && tokens[next + 1]?.text === "[" && tokens[next + 2]?.text === "]") skipped = true;
         if ((modifier === "skipIf" && tokens[next + 1]?.text === "true" || modifier === "runIf" && tokens[next + 1]?.text === "false") && tokens[next + 2]?.text === ")") skipped = true;
         j = next;
+        if ((modifier === "each" || modifier === "for") && tokens[j]?.text.startsWith("`")) {
+          if (tokens[j].text.endsWith("${")) {
+            j = close(j);
+            if (!tokens[j]?.text.endsWith("`")) return;
+          }
+          j++;
+        }
         continue;
       }
       if (tokens[j]?.text === "<") {

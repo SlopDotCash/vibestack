@@ -330,21 +330,21 @@ function StoryLinks({ file }: { file: PrototypeFile }) {
   if (!file.stories?.length) return null;
   const links = new Set(file.stories);
   const found = S.specs.filter((spec) => !spec.deleted).flatMap((spec) => spec.outline.stories
-    .filter((story) => links.has(spec.file + ', "' + story.title.trim() + '"'))
-    .map((story) => ({ file: spec.file, title: story.title.trim() })));
+    .map((story) => ({ file: spec.file, title: story.title.trim(), id: spec.file + ', "' + story.title.trim() + '"' }))
+    .filter((story) => links.has(story.id)));
   if (found.length === 1 && links.size === 1) {
-    const story = found[0]!;
+    const story = found[0];
     return <button type="button" className={cn(focusRing, "truncate text-xs text-primary hover:underline")}
       title={story.file} onClick={() => reveal(story.file, storyKey(story.title))}>{story.title}</button>;
   }
   return (
     <select aria-label="Open linked story" value="" className={cn(focusRing, "max-w-48 truncate bg-card text-xs text-primary")}
       onChange={(e) => {
-        const target = found[Number(e.target.value)];
+        const target = found.find((story) => story.id === e.target.value);
         if (target) reveal(target.file, storyKey(target.title));
       }}>
       <option value="" disabled>{found.length} linked {found.length === 1 ? "story" : "stories"}{found.length < links.size ? " · check links" : ""}</option>
-      {found.map((story, index) => <option key={index} value={index}>{story.title} · {story.file}</option>)}
+      {found.map((story) => <option key={story.id} value={story.id}>{story.title} · {story.file}</option>)}
     </select>
   );
 }

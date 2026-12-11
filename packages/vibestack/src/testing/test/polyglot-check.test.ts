@@ -19,6 +19,11 @@ function makeProject(files: Record<string, string>): string {
   return dir;
 }
 
+function inspectProject(root: string) {
+  const result = checkPolyglotTestFiles(root, "", readSpecs(root), ownerConfigFor(root, ""));
+  return { ...result, details: result.problems.map((issue) => issue[3]).join("\n") };
+}
+
 afterEach(() => temps.cleanup());
 
 const SPEC_INDEX = [
@@ -264,8 +269,7 @@ describe("Python static story evidence", () => {
         "    def test_shadowed(self): assert helper()",
       ].join("\n"),
     });
-    const report = checkPolyglotTestFiles(root, "", readSpecs(root), ownerConfigFor(root, ""));
-    const details = report.problems.map((p) => p[3]).join("\n");
+    const { details } = inspectProject(root);
     expect(details).not.toMatch(/gen\.fake|False positive|src\/test_moves\.py:1[1-8]\b/);
     for (const line of [1, 2, 3]) expect(details).toContain(`tests/drivers/script.py:${line}:`);
     expect(details).not.toMatch(/tests\/drivers\/script\.py:[45]:/);
@@ -309,15 +313,14 @@ describe("Rust story evidence", () => {
       ].join("\n"),
     });
     const file = path.join(root, "src/lib.rs");
-    const result = checkPolyglotTestFiles(root, "", readSpecs(root), ownerConfigFor(root, ""));
-    expect(result.citations).toHaveLength(4);
-    const details = result.problems.map((issue) => issue[3]).join("\n");
+    const { citations, details, notes } = inspectProject(root);
+    expect(citations).toHaveLength(4);
     for (const line of [16, 18, 20]) expect(details).toContain("src/lib.rs:" + line);
     expect(details).not.toContain("src/lib.rs:14");
     expect([...rustInlineCitationLines(file, "src/lib.rs", "spec")]).toEqual([10, 15, 17]);
     expect([...polyglotTestCitationLines(file, "src/lib.rs", "spec")]).toEqual([10]);
     expect(polyglotTestNames(file, "spec").get(10)).toEqual(["tests::live"]);
-    expect(result.notes).toEqual([]);
+    expect(notes).toEqual([]);
   });
 
   it("distinguishes local helper reachability from adjacent generated-only tests and orphan comments", () => {
@@ -339,8 +342,7 @@ describe("Rust story evidence", () => {
         "#[test] fn empty() { assert!(true); }",
       ].join("\n"),
     });
-    const result = checkPolyglotTestFiles(root, "", readSpecs(root), ownerConfigFor(root, ""));
-    const details = result.problems.map((issue) => issue[3]).join("\n");
+    const { details } = inspectProject(root);
     for (const line of [6, 10, 12]) expect(details).toContain("tests/test.rs:" + line);
     expect(details).not.toContain("tests/test.rs:8");
     const file = path.join(root, "tests/test.rs");
@@ -364,7 +366,7 @@ describe("Rust story evidence", () => {
       "src/adapter.py": "from gen.game import initial",
       "src/commands/auth.py": "from gen.auth import initial",
     });
-    const errors = checkPolyglotTestFiles(root, "", readSpecs(root), ownerConfigFor(root, "")).problems;
+    const errors = inspectProject(root).problems;
     expect(errors).toHaveLength(1);
     for (const file of ["src/bin/bridge.rs", "src/adapter.py", "src/commands/auth.py"]) expect(errors[0]![3]).toContain(file);
     expect(errors[0]![3]).not.toContain("src/bin/client.rs");
@@ -384,8 +386,7 @@ describe("Rust story evidence", () => {
         "  move_player; }",
       ].join("\n"),
     });
-    const result = checkPolyglotTestFiles(root, "", readSpecs(root), ownerConfigFor(root, ""));
-    const details = result.problems.map((issue) => issue[3]).join("\n");
+    const { details } = inspectProject(root);
     for (const line of [1, 2, 3, 7]) expect(details).toContain("src/bin/driver/main.rs:" + line);
     expect(details).toContain("::can_move");
     expect(details).not.toMatch(/::game_conformance|::Event|::step|::enabled/);

@@ -31,7 +31,10 @@ export function quoteCommandBin(binPath: string): string | undefined {
 
 let tsModule: typeof TS | undefined;
 /** Load TypeScript lazily so commands that never touch it skip its startup cost. */
-export const tsApi = (): typeof TS => (tsModule ??= createRequire(import.meta.url)("typescript") as typeof TS);
+export const tsApi = (): typeof TS => (tsModule ??= (
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- esbuild needs a literal require to bundle TypeScript lazily for standalone Studio.
+  typeof require === "function" ? require("typescript") : createRequire(import.meta.url)("typescript")
+) as typeof TS);
 
 export const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 /** A hash of several texts, in which no two lists of texts give the same input. */

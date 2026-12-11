@@ -193,122 +193,38 @@ export interface SurgicalBlockMatcher {
   range?: TestRange;
 }
 
-const STATIC_TEST_MODIFIERS = new Set([
-  "only",
-  "skip",
-  "todo",
-  "concurrent",
-  "sequential",
-  "effect",
-  "scoped",
-  "live",
-  "fails",
-  "shuffle",
-]);
-const CALL_TEST_MODIFIERS = new Set(["skipIf", "runIf"]);
-
-function classifyTestCallee(
-  ts: typeof TS,
-  expr: TS.Expression,
-): { kind: "describe" | "test"; dynamic: boolean } | undefined {
-  if (ts.isIdentifier(expr)) {
-    if (expr.text === "describe") return { kind: "describe", dynamic: false };
-    if (expr.text === "it" || expr.text === "test") return { kind: "test", dynamic: false };
-    return undefined;
-  }
-  if (ts.isPropertyAccessExpression(expr)) {
-    const base = classifyTestCallee(ts, expr.expression);
-    if (!base) return undefined;
-    const prop = expr.name.text;
-    if (base.dynamic || !STATIC_TEST_MODIFIERS.has(prop)) {
-      return { kind: base.kind, dynamic: true };
-    }
-    return base;
-  }
-  if (ts.isCallExpression(expr)) {
-    if (ts.isPropertyAccessExpression(expr.expression)) {
-      const prop = expr.expression.name.text;
-      const base = classifyTestCallee(ts, expr.expression.expression);
-      if (!base) return undefined;
-      if (!base.dynamic && CALL_TEST_MODIFIERS.has(prop)) {
-        return base;
-      }
-      return { kind: base.kind, dynamic: true };
-    }
-    const base = classifyTestCallee(ts, expr.expression);
-    if (!base) return undefined;
-    return { kind: base.kind, dynamic: true };
-  }
-  if (ts.isTaggedTemplateExpression(expr)) {
-    const base = classifyTestCallee(ts, expr.tag);
-    if (!base) return undefined;
-    return { kind: base.kind, dynamic: true };
-  }
-  return undefined;
-}
-
-function parseTestBlocks(filePath: string, text: string, script: ScriptRegistration): { blocks: ParsedTestBlock[]; hasDynamicBlock: boolean } {
+function parseTestBlocks(filePath: string, text: string, { tokens, blocks: registrations, statements }: ReturnType<typeof scriptTests> & ScriptRegistration): { blocks: ParsedTestBlock[]; hasDynamicBlock: boolean } {
   const ts = tsApi();
-  const scriptKind = filePath.endsWith(".vibex")
-    ? ts.ScriptKind.TSX
-    : filePath.endsWith(".vibe")
-      ? ts.ScriptKind.TS
-      : undefined;
-  const sf = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, scriptKind);
+  const source = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
   const blocks: ParsedTestBlock[] = [];
-  const registrations = new Map(script.blocks.map((b) => [script.tokens[b.from].start, b]));
-  const describeStack: ParsedTestBlock[] = [];
-  let hasDynamicBlock = false;
-
-  const visit = (node: TS.Node): void => {
-    if (ts.isTaggedTemplateExpression(node)) {
-      if (!(ts.isCallExpression(node.parent) && node.parent.expression === node)) {
-        const tagged = classifyTestCallee(ts, node.tag);
-        if (tagged) hasDynamicBlock = true;
-      }
-      ts.forEachChild(node, visit);
-      return;
-    }
-
-    if (ts.isCallExpression(node)) {
-      const isChainedCallee = ts.isCallExpression(node.parent) && node.parent.expression === node;
-      if (isChainedCallee) {
-        for (const arg of node.arguments) visit(arg);
-        return;
-      }
-
-      const registration = registrations.get(node.getStart(sf));
-      const classified = classifyTestCallee(ts, node.expression) ?? (registration && {
-        kind: registration.suite ? "describe" as const : "test" as const,
-        dynamic: script.tokens[registration.open - 1]?.text === ")",
-      });
-      if (classified) {
-        const firstArg = node.arguments[0];
-        const parent = describeStack.at(-1);
-        const dynamic = classified.dynamic || !firstArg || !ts.isStringLiteral(firstArg) || Boolean(parent?.dynamic);
-        if (dynamic) hasDynamicBlock = true;
-        const start = registration ? script.tokens[registration.from].pos : node.getFullStart();
-        const end = registration ? script.tokens[registration.to].start + 1 : node.getEnd();
-        const first = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-        const title = firstArg && ts.isStringLiteral(firstArg) ? firstArg.text : `test at line ${first.line + 1}`;
-        const names = [...parent?.names ?? [], title];
-        const block = {
-          kind: classified.kind, names, fullName: names.join(" "), runnerName: names.join(" > "), start, end, dynamic,
-          source: { first, last: sf.getLineAndCharacterOfPosition(end) },
-        };
-        blocks.push(block);
-        if (classified.kind === "describe") describeStack.push(block);
-        for (const arg of node.arguments) visit(arg);
-        if (classified.kind === "describe") describeStack.pop();
-        return;
-      }
-    }
-
-    ts.forEachChild(node, visit);
-  };
-
-  visit(sf);
-  return { blocks, hasDynamicBlock };
+  const suites: ParsedTestBlock[] = [];
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true);
+  let statement = 0;
+  for (const { from, open, to, suite } of registrations) {
+    while (statement < statements.length && statements[statement].to < from) statement++;
+    const enclosing = statements[statement];
+    const firstInStatement = enclosing && enclosing.from <= from && to <= enclosing.to;
+    const start = tokens[firstInStatement ? enclosing.from : from].pos;
+    if (firstInStatement) statement++;
+    const end = tokens[to].start + tokens[to].text.length;
+    const first = source.getLineAndCharacterOfPosition(tokens[from].start);
+    while (suites.length && start >= suites.at(-1)!.end) suites.pop();
+    const parent = suites.at(-1);
+    const arg = tokens[open + 1];
+    scanner.setText(arg?.text ?? "");
+    const title = scanner.scan() === ts.SyntaxKind.StringLiteral && [",", ")"].includes(tokens[open + 2]?.text)
+      ? scanner.getTokenValue() : undefined;
+    const names = [...parent?.names ?? [], title ?? "test at line " + (first.line + 1)];
+    const dynamic = Boolean(parent?.dynamic) || title === undefined
+      || tokens.slice(from, open).some((token) => token.text === "each" || token.text === "for" || token.text === "layer");
+    const block: ParsedTestBlock = {
+      kind: suite ? "describe" : "test", names, fullName: names.join(" "), runnerName: names.join(" > "), start, end, dynamic,
+      source: { first, last: source.getLineAndCharacterOfPosition(end) },
+    };
+    blocks.push(block);
+    if (suite) suites.push(block);
+  }
+  return { blocks, hasDynamicBlock: blocks.some((block) => block.dynamic) };
 }
 
 export interface SurgicalTestFilter {
@@ -365,7 +281,7 @@ export function resolveSurgicalTestFilter(
 
   const tokens = tokenize(text, absTestFile);
   if (!tokens) return undefined;
-  const script = { tokens, blocks: scriptTests(tokens).blocks };
+  const script = { tokens, ...scriptTests(tokens) };
   const { blocks, hasDynamicBlock } = parseTestBlocks(absTestFile, text, script);
   let wholeFile = blocks.length < 2 || hasDynamicBlock;
   if (wholeFile && !forAttribution) return undefined;
@@ -565,8 +481,9 @@ function attributeStoryFileOutcome(
         : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name, testFile))),
     );
     const missing = mappedMatchers?.filter((matcher) => !matchedAssertions.some((a) => matchesSurgicalBlock(a, matcher)));
-    if (matchedAssertions.length === 0 || missing?.length) {
-      const expected = missing?.map((matcher) => matcher.fullName) ?? mappedPolyglotTests ?? [];
+    const missingNames = mappedPolyglotTests?.filter((name) => !matchedAssertions.some((a) => matchAssertionToTestName(a, name, testFile)));
+    if (matchedAssertions.length === 0 || missing?.length || missingNames?.length) {
+      const expected = missing?.map((matcher) => matcher.fullName) ?? missingNames ?? [];
       return {
         passed: false,
         durationMs: 0,

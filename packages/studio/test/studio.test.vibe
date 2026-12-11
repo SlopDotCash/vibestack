@@ -53,6 +53,21 @@ effect function until<A>(get: () => A!unknown, ok: (a: A) => boolean, show: (a: 
   return last
 }
 
+error StudioStartFailed { exitCode: number }
+
+effect function launchStudio(command: ChildProcess.Command) {
+  const spawner = try ChildProcessSpawner
+  const child = try spawner.spawn(command)
+  const line = try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(child.stdout)), (l) => l.startsWith("studio: ")))
+  if (Option.isNone(line)) {
+    const code = try child.exitCode
+    throw new StudioStartFailed({ exitCode: code })
+  }
+  const url = line.value.slice("studio: ".length)
+  const base = try Effect.try(() => new URL(url).origin.replace("localhost", "127.0.0.1"))
+  return { url, base }
+}
+
 /** The studio on one project, and how to talk to it as its page does. */
 effect function studioOn(root: string) {
   const { url } = try startStudio({ projects: [{ id: ".", name: "Door", root }], port: 0, agents })
@@ -515,11 +530,9 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`), "generated/stories/catalog.json": JSON.stringify(catalog),
       "src/DoorView.tsx": 'export function DoorView({ door }: { door: { alarm: boolean } }) { return <output>{door.alarm ? "alarm on" : "alarm off"}</output>; }\n',
     })
-    const generated = try spawner.exitCode(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "gen"], { cwd: root, stdout: "ignore", stderr: "ignore" }))
+    const generated = try spawner.exitCode(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "gen"], { cwd: root, stdout: "ignore", stderr: "inherit" }))
     // The simulation loads the project's generated module, which only Studio's own program can: `spec studio`, as a person starts it.
-    const child = try spawner.spawn(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "studio", "--port", "0"], { cwd: root }))
-    const line = try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(child.stdout)), (l) => l.startsWith("studio: ")))
-    const studioUrl = Option.getOrThrow(line).match(/studio: (http:\/\/localhost:\d+)/)![1].replace("localhost", "127.0.0.1")
+    const { base: studioUrl } = try launchStudio(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "studio", "--port", "0"], { cwd: root, stderr: "inherit" }))
     const { page, on } = try browse(studioUrl)
     try on(() => page.getByRole("tab", { name: "Split", exact: true }).click())
     const shown = () => page.frameLocator("iframe").getByRole("status")
@@ -671,10 +684,8 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     ]
     effect function opensProject([cwd, target, expected]: [string, string | undefined, string]) { try scoped(effect {
       // `spec studio`, as a person starts it: the tools' command, which starts Studio's own program.
-      const child = try spawner.spawn(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "studio", ...(target === undefined ? [] : [target]), "--port", "0"], { cwd }))
-      const line = try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(child.stdout)), (l) => l.startsWith("studio: ")))
-      const url = Option.getOrThrow(line).match(/studio: (http:\/\/localhost:\d+)/)![1].replace("localhost", "127.0.0.1")
-      const page = try client(url)
+      const { base } = try launchStudio(ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "studio", ...(target === undefined ? [] : [target]), "--port", "0"], { cwd, stderr: "inherit" }))
+      const page = try client(base)
       const root = try fs.realPath(expected)
       const pkg = (try fs.exists(path.join(root, "package.json"))) ? try fs.readFileString(path.join(root, "package.json")) : ""
       const name = pkg ? (try Effect.try(() => JSON.parse(pkg))).name : path.basename(root)
@@ -710,12 +721,10 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const servingFile = path.join(opening, ".studio/serving.json")
     const searched = try Config.String("PATH")
     const studioCommand = ChildProcess.make(NODE, [`${TOOLS}/spec.ts`, "studio", "--open", "--port", "0"], {
-      cwd: opening, extendEnv: true, env: { PATH: `${bin}:${searched}` },
+      cwd: opening, stderr: "inherit", extendEnv: true, env: { PATH: `${bin}:${searched}` },
     })
     const served = try scoped(effect {
-      const child = try spawner.spawn(studioCommand)
-      const line = try Stream.runHead(Stream.filter(Stream.splitLines(Stream.decodeText(child.stdout)), (l) => l.startsWith("studio: ")))
-      const url = Option.getOrThrow(line).slice("studio: ".length)
+      const { url } = try launchStudio(studioCommand)
       try until(() => fs.exists(path.join(bin, "opened")), (opened) => opened, (opened) => opened)
       const serving = try fs.readFileString(servingFile)
       const opened = try fs.readFileString(path.join(bin, "opened"))

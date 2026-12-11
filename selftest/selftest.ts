@@ -12,6 +12,7 @@ import { stripTypeScriptTypes } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { after, describe, test as nodeTest, type TestContext, type TestOptions } from "node:test";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
@@ -167,6 +168,14 @@ function copySources(from: string, to: string): void {
       && !(name === "template" && path.basename(path.dirname(file)) === "create-vibestack");
   } });
 }
+function linkToolModules(modules: string) {
+  const dependencies = Object.keys(JSON.parse(read("packages/vibestack/package.json")).dependencies);
+  for (const entry of new Set([...fs.readdirSync(nodeModules), ...dependencies.map((name) => name.split("/")[0])])) {
+    if (entry === ".bin") continue;
+    const source = path.join(fs.existsSync(path.join(nodeModules, entry)) ? nodeModules : path.join(project, "packages/vibestack/node_modules"), entry);
+    fs.symlinkSync(source, path.join(modules, entry), fs.statSync(source).isDirectory() ? "dir" : "file");
+  }
+}
 /** `root` with its own copy of the toolchain, and of node_modules only the packages and the executables `tools`. */
 function toolchain(root: string, ...tools: string[]): string {
   const toolsDir = path.join(root, "vibestack");
@@ -174,8 +183,7 @@ function toolchain(root: string, ...tools: string[]): string {
   fs.writeFileSync(path.join(toolsDir, "package.json"), '{"type":"module"}\n');
   const modules = path.join(root, "node_modules");
   fs.mkdirSync(path.join(modules, ".bin"), { recursive: true });
-  for (const entry of fs.readdirSync(nodeModules).filter((f) => f !== ".bin"))
-    fs.symlinkSync(path.join(nodeModules, entry), path.join(modules, entry), fs.statSync(path.join(nodeModules, entry)).isDirectory() ? "dir" : "file");
+  linkToolModules(modules);
   for (const tool of tools.map((t) => process.platform === "win32" ? `${t}.cmd` : t))
     fs.symlinkSync(path.join(nodeModules, ".bin", tool), path.join(modules, ".bin", tool), "file");
   return root;
@@ -7715,14 +7723,45 @@ function eachCheck() {
     assert.equal(studioManifest.dependencies, undefined, "vibestack-studio has zero runtime dependencies");
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/server.mjs")));
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/page/index.html")));
+    const door = scratch({
+      "spec/door.md": read("selftest/fixtures/door.md"),
+      "package.json": '{"name":"door"}',
+      "tsconfig.json": "{}",
+      "src/door.ts": "export const open = () => true;",
+      "test/door.test.ts": 'import { it, expect } from "vitest"; import { open } from "../src/door.ts";\n// spec/door.md, "Story: Use the door"\nit("opens", () => expect(open()).toBe(true));',
+      "test/disabled.test.ts": 'import { it } from "vitest";\n// spec/door.md, "Story: Use the door"\nit.skip("later", () => open());',
+    });
+    const server = spawn(process.execPath, [path.join(studioUnpacked, "dist/server.mjs"), "--port", "0"], {
+      cwd: door, stdio: ["ignore", "pipe", "inherit"], timeout: 60_000,
+    });
+    const closed = once(server, "close");
+    try {
+      let address: string | undefined;
+      for await (const line of createInterface({ input: server.stdout })) {
+        if (line.startsWith("studio: ")) {
+          address = line.slice("studio: ".length);
+          break;
+        }
+      }
+      assert.ok(address, "the packed Studio must start without a workspace install");
+      const endpoint = new URL("/api/project", address);
+      endpoint.hostname = "127.0.0.1";
+      const response = await fetch(endpoint);
+      assert.equal(response.status, 200);
+      type ProjectGraphs = { graphs: Record<string, { stories: Record<string, { tests: string[] }> }> };
+      const snapshot = await response.json() as ProjectGraphs;
+      assert.deepEqual(Object.values(snapshot.graphs["spec/door.md"].stories).flatMap((story) => story.tests), ["test/door.test.ts"]);
+    } finally {
+      server.kill();
+      await closed;
+    }
 
     assert.ok(fs.existsSync(path.join(createUnpacked, "dist/cli.js")));
     assert.ok(fs.existsSync(path.join(createUnpacked, "template/package.json")));
     assert.ok(fs.existsSync(path.join(createUnpacked, "template/packages/cli/src/main.ts")));
 
     fs.mkdirSync(path.join(installed, "node_modules"));
-    for (const entry of fs.readdirSync(nodeModules).filter((name) => name !== ".bin"))
-      fs.symlinkSync(path.join(nodeModules, entry), path.join(installed, "node_modules", entry), fs.statSync(path.join(nodeModules, entry)).isDirectory() ? "dir" : "file");
+    linkToolModules(path.join(installed, "node_modules"));
     const binaries = path.join(consumer, "node_modules/.bin");
     fs.mkdirSync(binaries, { recursive: true });
     fs.symlinkSync(path.join(nodeModules, ".pnpm"), path.join(consumer, "node_modules/.pnpm"), "dir");
