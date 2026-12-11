@@ -1337,6 +1337,11 @@ export async function runOwnerTestsStages(ctx: {
   }
   const tested = observe?.("tests");
   let cacheSafe = true;
+  const runsVitest = (dir: string) => {
+    const cfg = ownerConfigs.get(dir);
+    return dirs.includes(dir) && cfg?.stages.tests === "vitest" && !cfg.testCommand
+      && (cfg.lang === "vibelang" || cfg.lang === "ts");
+  };
   const maxWorkers = Math.max(1, Math.floor(os.availableParallelism() / Math.max(1, dirs.length * activePeerCount())));
   const usable = Math.min(os.totalmem(), process.constrainedMemory() || Number.POSITIVE_INFINITY);
   const packagesAtOnce = Math.max(1, Math.floor(usable / TEST_PACKAGE_BYTES));
@@ -1398,7 +1403,7 @@ export async function runOwnerTestsStages(ctx: {
         const tsRows = await tests(root, dir, specs, (key, ran, keep) =>
           remembered(memory, entry(root, "tests", dir, { inputs: key }), ran, keep),
         mode, memory.fresh, ownerCfg.stages.tests === "vitest", {
-          maxWorkers, skipRun: skipTests, onCitations, onUncacheable: () => { cacheSafe = false; },
+          maxWorkers, skipRun: skipTests, onCitations, runsVitest, onUncacheable: () => { cacheSafe = false; },
         });
         rows.push(...tsRows);
       }

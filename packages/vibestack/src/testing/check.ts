@@ -5,7 +5,7 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type * as TS from "typescript";
 import { SUBDIR_VITEST_CONFIG_NAMES, scriptTests } from "./typescript-evidence.ts";
-import { loadConfig, type ResolvedOwnerConfig } from "../config.ts";
+import { loadConfig, workspaceMemberDirs, type ResolvedOwnerConfig } from "../config.ts";
 import { InstallationChanged } from "../installed.ts";
 import { isKind, isStd, type Spec } from "../parse.ts";
 import { escapeRegex, exec, parseCommandString, relativeTo } from "../run.ts";
@@ -23,7 +23,22 @@ export interface TestsOptions {
   maxWorkers?: number;
   onCitations?: (citations: readonly Citation[]) => void;
   onUncacheable?: () => void;
+  runsVitest?: (dir: string) => boolean;
   skipRun?: boolean;
+}
+
+export function forwardedVitest(root: string, runsVitest: (dir: string) => boolean): string | undefined {
+  const scripts = packageScripts(root);
+  const name = /^pnpm --filter (@[\w.-]+\/[\w.-]+) test$/.exec(scripts.test ?? "")?.[1];
+  if (!name || scripts.pretest || scripts.posttest || packageManager(root).name !== "pnpm"
+    || !fs.existsSync(path.join(root, "pnpm-workspace.yaml")) || manifest(root).name === name) return undefined;
+  const matches = workspaceMemberDirs(root).filter((dir) => manifest(path.join(root, dir)).name === name);
+  if (matches.length !== 1 || !runsVitest(matches[0] + "/")) return undefined;
+  const child = path.join(root, matches[0]);
+  const manager = packageManager(child);
+  if (manager.name !== "pnpm" || !manager.lock || manager.lock !== packageManager(root).lock) return undefined;
+  const app = packageScripts(child);
+  return app.test === "vitest run" && !app.pretest && !app.posttest ? matches[0] : undefined;
 }
 
 function resolveTsconfigExtends(fromFile: string, specifier: string): string | undefined {
@@ -187,6 +202,11 @@ export async function tests(
     if (!script) return said;
     if (options?.skipRun) {
       said.push([true, "skipped", "tests skipped (--skip-tests): running test suite separately"]);
+      return said;
+    }
+    const forwarded = !dir && options?.runsVitest && forwardedVitest(checking, options.runsVitest);
+    if (forwarded) {
+      said.push([true, "tests", `forwarded to ${forwarded}, checked with that package`]);
       return said;
     }
     const manager = packageManager(root);

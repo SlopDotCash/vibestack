@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readSpecs } from "../../parse.ts";
 import { createTempTracker } from "../../targets/test/_helpers.ts";
 import { fileCitations } from "../../util.ts";
-import { tests, typeScriptTestCitations } from "../check.ts";
+import { forwardedVitest, tests, typeScriptTestCitations } from "../check.ts";
 
 const temps = createTempTracker();
 const story = 'spec/index.md, "Story: Greet"';
@@ -31,6 +31,37 @@ function project(lines: string[], file = "test/greet.test.ts") {
 }
 
 describe("TypeScript test evidence", () => {
+  it("shares only an exact pnpm forward with an active Vitest owner and keeps root diagnostics", async () => {
+    const { abs } = project(['it("missing citation", () => greet("Ada"));']);
+    const root = path.dirname(path.dirname(abs));
+    const app = path.join(root, "apps/app");
+    fs.mkdirSync(app, { recursive: true });
+    fs.writeFileSync(path.join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    fs.writeFileSync(path.join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    const configure = (extra: Record<string, string> = {}, child: Record<string, string> = {}) => {
+      fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
+        packageManager: "pnpm@10.24.0", scripts: { test: "pnpm --filter @demo/app test", ...extra },
+      }));
+      fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({
+        name: "@demo/app", scripts: { test: "vitest run", ...child },
+      }));
+    };
+    const runsVitest = (dir: string) => dir === "apps/app/";
+    configure();
+    const rows = await tests(root, "", readSpecs(root), (_key, run) => run(), "normal", true, false, { runsVitest });
+    expect(rows.some(([ok, , summary]) => ok && summary.includes("forwarded to apps/app"))).toBe(true);
+    expect(rows.some(([ok, , summary]) => !ok && summary.includes("cite no story"))).toBe(true);
+    expect(forwardedVitest(root, () => false)).toBeUndefined();
+    configure({ pretest: "node prepare.mjs" });
+    expect(forwardedVitest(root, runsVitest)).toBeUndefined();
+    configure({}, { posttest: "node finish.mjs" });
+    expect(forwardedVitest(root, runsVitest)).toBeUndefined();
+    configure({ test: "pnpm --filter @demo/app test && node e2e.mjs" });
+    expect(forwardedVitest(root, runsVitest)).toBeUndefined();
+    configure({}, { test: "vitest run --project unit" });
+    expect(forwardedVitest(root, runsVitest)).toBeUndefined();
+  });
+
   it("reads JSX documentation citations without counting text rendered in the component", () => {
     const text = '/** ' + story + ' */\nexport const View = () => <div>' + story + '</div>;';
     expect(fileCitations("src/View.tsx", text)).toEqual([{ at: "src/View.tsx:1", spec: "spec/index.md", heading: "Story: Greet" }]);

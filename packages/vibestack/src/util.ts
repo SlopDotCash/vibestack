@@ -93,7 +93,7 @@ const NAMES_CACHE_LIMIT = 2_048;
 const CITATIONS_CACHE_LIMIT = 4_096;
 const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b)/;
 /** What a file is known to be while its stamp holds: its digest and lightweight boolean flags. */
-interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
+interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen?: string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
 const fileDigestCache = new Map<string, Stamped>();
 const namesCache = new Map<string, { stamp: string; names: Names }>();
 const citationsCache = new Map<string, { stamp: string; items: Citation[] }>();
@@ -156,6 +156,7 @@ function statEntry(file: string, checkGen?: (text: string) => boolean, wantNames
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
     hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"),
+    ...(!bytes.includes("../") || !bytes.includes("gen/") ? { externalGen: [] } : {}),
     ...(checkGen ? { genImport: checkGen(text!) } : {}),
     ...(text !== undefined ? { mayRunTools: FORMAL_TOOL_REF.test(text) } : {}),
   };
@@ -983,6 +984,17 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
   if (needsEvaluator && !evaluator) return undefined;
   const hash = createHash("sha256").update(JSON.stringify(["tests-v8", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
   if (read !== "types") hash.update(nodeTestEnvironment());
+  const { lock } = packageManager(root);
+  const parent = lock && path.dirname(lock);
+  if (parent && path.resolve(root) !== path.resolve(parent)) {
+    hash.update(JSON.stringify(["workspace", fileDigestIfExists(path.join(parent, "vibestack.json")), fileDigestIfExists(path.join(parent, "tsconfig.json"))]));
+    if (read === "tests" && packageScripts(parent).test === `pnpm --filter ${manifest(root).name} test`) {
+      const shared = testInputs(parent, mode, read, options);
+      if (!shared) return undefined;
+      hash.update(shared);
+    }
+  }
+  const externalGen = new Set<string>();
   const served = (file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((dir) => file.startsWith(`${dir}/`));
   const update = (from: string, file: string, checkGenImport: boolean): boolean => {
     const full = path.join(from, file);
@@ -992,6 +1004,13 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     const entry = statEntry(full, checkGenImport ? hasGenImport : undefined);
     if (!entry) throw new Error(`ENOENT: no such file or directory, open '${full}'`);
     hash.update(`${file}\0${entry.sha}\0`);
+    if (/\.[cm]?[jt]sx?$/.test(file)) {
+      entry.externalGen ??= Array.from(fs.readFileSync(full, "utf8").matchAll(/["'`](\.\.\/(?:[^"'`\r\n]+\/)?gen)\//g), (m) => m[1]);
+      for (const name of entry.externalGen) {
+        const dir = path.resolve(path.dirname(full), name);
+        if (dir !== path.resolve(from, "gen")) externalGen.add(dir);
+      }
+    }
     if (!checkGenImport) return false;
     if (entry.genImport === undefined) entry.genImport = hasGenImport(fs.readFileSync(full, "utf8"));
     return entry.genImport;
@@ -1024,7 +1043,13 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     const top = gen && fs.existsSync(path.join(from, "gen")) ? fs.readdirSync(path.join(from, "gen"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => `gen/${e.name}`).sort() : [];
     for (const file of top.filter(reads[read])) update(from, file, false);
   }
-  const { lock } = packageManager(root);
+  for (const dir of [...externalGen].sort()) {
+    hash.update(JSON.stringify(["imported-gen", path.relative(root, dir)]));
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort()) {
+      hash.update(JSON.stringify([file, fileDigest(path.join(dir, file))]));
+    }
+  }
   if (lock) hash.update(lockSliceDigest(lock, workspaces.map((w) => w.directory)));
   const result = hash.digest("hex");
   if (memoKey) memo!.testInputs.set(memoKey, result);
@@ -1041,7 +1066,8 @@ export const testShardReceipt = (root: string, mode: TestProfile, index: number,
 /** True when either an unsharded test receipt or a complete 1..count set of sharded receipts matches `fingerprint`. */
 export function hasCompleteTestReceipt(root: string, mode: TestProfile, fingerprint: string): boolean {
   try {
-    if (JSON.parse(fs.readFileSync(testReceipt(root, mode), "utf8")).fingerprint === fingerprint) return true;
+    const data = JSON.parse(fs.readFileSync(testReceipt(root, mode), "utf8")) as { fingerprint?: unknown; shard?: unknown };
+    if (data.fingerprint === fingerprint && data.shard === undefined) return true;
   } catch { /* check sharded receipts below */ }
   const cacheDir = path.join(root, ".cache");
   let files: string[];

@@ -37,12 +37,44 @@ afterEach(() => {
 });
 
 describe("U1: sharded test receipts, typecheck receipts, and remote spec-cache sync", () => {
+  it("tracks forwarded workspace fixtures, configuration and imports from another generated owner", () => {
+    const root = makeTempDir();
+    const write = (file: string, data: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), data);
+    };
+    write("pnpm-workspace.yaml", "packages:\n  - apps/*\n");
+    write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+    write("package.json", JSON.stringify({ scripts: { test: "pnpm --filter @demo/web test" } }));
+    write("apps/web/package.json", JSON.stringify({ name: "@demo/web", scripts: { test: "vitest run" } }));
+    write("apps/web/test/demo.test.ts", 'import { step } from "../../api/gen/counter.ts";\n');
+    const fingerprint = () => testInputs(path.join(root, "apps/web"));
+    const first = fingerprint();
+    expect(first).toBeTruthy();
+    write("test/fixtures/input.json", "123");
+    expect(fingerprint()).not.toBe(first);
+    write("package.json", "{}");
+    const independent = fingerprint();
+    write("test/fixtures/input.json", "124");
+    expect(fingerprint()).toBe(independent);
+    write("vibestack.json", "{}");
+    const configured = fingerprint();
+    expect(configured).not.toBe(independent);
+    write("apps/api/gen/counter.ts", "export const step = 1;");
+    const generated = fingerprint();
+    expect(generated).not.toBe(configured);
+    write("apps/api/gen/counter.ts", "export const step = 2;");
+    expect(fingerprint()).not.toBe(generated);
+  });
+
   it("accepts complete 1..N sharded test receipts and rejects incomplete or mismatched shards", () => {
     const dir = makeTempDir();
     const fp = "abc123fingerprint";
     expect(hasCompleteTestReceipt(dir, "normal", fp)).toBe(false);
 
     fs.mkdirSync(path.join(dir, ".cache"), { recursive: true });
+    fs.writeFileSync(testReceipt(dir), JSON.stringify({ fingerprint: fp, shard: { index: 1, count: 3 } }));
+    expect(hasCompleteTestReceipt(dir, "normal", fp)).toBe(false);
     fs.writeFileSync(testShardReceipt(dir, "normal", 1, 3), JSON.stringify({ fingerprint: fp, shard: { index: 1, count: 3 } }));
     fs.writeFileSync(testShardReceipt(dir, "normal", 2, 3), JSON.stringify({ fingerprint: fp, shard: { index: 2, count: 3 } }));
     expect(hasCompleteTestReceipt(dir, "normal", fp)).toBe(false);
