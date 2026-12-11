@@ -782,12 +782,14 @@ path = "counters.rs"
 
 [dependencies]
 examples_rust_game_gen = { package = "${pkg}", path = "gen", default-features = false }
+serde = { version = "1", default-features = false, features = ["alloc"] }
 `);
-    const report = await runCargoCmd(["kani", "--output-format", "terse"], root);
-    for (const name of ["vault_counters", "combat_counters", "pickup_counters"]) {
+    const report = await runCargoCmd(["kani", "--output-format", "terse", "--jobs", "2"], root);
+    const expected = ["vault_counters", "combat_counters", "pickup_counters", "health_and_movement", "reset_and_initial", "submit_once"];
+    for (const name of expected) {
       expect(report).toContain(`Checking harness audit::${name}`);
     }
-    expect(report).toContain("Complete - 3 successfully verified harnesses, 0 failures, 3 total.");
+    expect(report).toContain(`Complete - ${expected.length} successfully verified harnesses, 0 failures, ${expected.length} total.`);
   }, 300_000);
 
   it.skipIf(!kani && !process.env.CI)("verifies actual generated Rust with Kani, cites counterexamples and refuses partial or empty proof runs", async () => {
