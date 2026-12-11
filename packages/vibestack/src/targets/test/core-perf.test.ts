@@ -519,6 +519,21 @@ describe("non-Node explore config and launch plan + parameterized nextStep", () 
     expect(msg).toContain("generated Rust code");
     expect(msg).toContain("`vibestack check`");
     expect(msg).not.toContain("pnpm check");
+    expect(msg).toContain("Leave gen/ untouched");
+    expect(nextStep([{ ...replayFailure[0], summary: "generated Python disagreed with Quint" }], { signOff: false })).toContain("generated Python");
+    expect(nextStep([{ ...replayFailure[0], summary: "python3 is not installed" }], { signOff: false })).toContain("restore");
+  });
+
+  it("distinguishes partial checks, user decisions and recoverable proof failures", () => {
+    const review = { stage: "review" as const, ok: false, summary: "1 item to reconcile", detail: "changed" };
+    const partial = { signOff: true, partial: true, frozen: true, nightly: true };
+    expect(nextStep([], partial)).toContain("pnpm check --frozen --nightly");
+    expect(nextStep([review], partial)).not.toContain("accept");
+    expect(nextStep([review], { signOff: true })).toMatch(/pnpm accept.*explicit user request.*Never accept unproved/);
+    const proof = { ...review, stage: "proof" as const, summary: "foo.py: 1 of 2 obligations not proved", where: "foo.py" };
+    expect(nextStep([review, proof], { signOff: true })).toMatch(/prove skill.*Never run accept unproved/);
+    expect(nextStep([{ ...proof, summary: "CrossHair was inconclusive" }], { signOff: true })).toContain("native verifier");
+    expect(nextStep([{ ...review, detail: "story has no rules" }], { signOff: true })).toContain("write the rules");
   });
 });
 
@@ -932,9 +947,12 @@ console.log("pyright 1.1.400");
       const unknownRes = await check(root, false, undefined, "normal", { only: ["notastage"] });
       expect(unknownRes.ok).toBe(false);
       expect(unknownRes.results[0]?.summary).toContain('unknown --only target "notastage"');
+      expect(unknownRes.next).toContain("select a stage or owner");
 
       const typesOnly = await check(root, "frozen", undefined, "normal", { only: ["types"] });
       expect(typesOnly.ok).toBe(true);
+      expect(typesOnly.next).toContain("check --frozen");
+      expect(typesOnly.next).not.toContain("all green");
       expect(typeCalls).toBe(1);
       expect(testCalls).toBe(0);
       expect(seenTypeFrozen).toBe(true);
@@ -948,6 +966,10 @@ console.log("pyright 1.1.400");
       expect(typeCalls).toBe(1);
       expect(testCalls).toBe(1);
       expect(seenTestFrozen).toBe(true);
+      for (const accept of ["reviews", "unproved"] as const) {
+        await expect(check(root, accept, undefined, "normal", { skipTests: true })).rejects.toThrow("partial check");
+        await expect(check(root, accept, undefined, "normal", { only: ["review"] })).rejects.toThrow("partial check");
+      }
       expect(fs.existsSync(path.join(root, "spec/lock.json"))).toBe(false);
     } finally {
       if (priorSwift) registerTarget(priorSwift);

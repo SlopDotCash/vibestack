@@ -709,6 +709,8 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     const rustDir = makeTempDir("vs-doc-nonnode-");
     writeJson(path.join(rustDir, "vibestack.json"), { defaults: { lang: "rust" } });
     const report = await doctor(rustDir);
+    expect(report.next).toContain("vibestack ");
+    expect(report.next).not.toContain("pnpm exec vibestack");
     const skills = report.checks.find((c) => c.name === "skills");
     const manifest = report.checks.find((c) => c.name === "manifest");
     expect(skills?.detail).toContain("vibestack init");

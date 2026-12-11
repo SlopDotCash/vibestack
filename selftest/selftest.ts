@@ -353,6 +353,44 @@ const notInductive = (s: string) => s.replace(/### Drafts and cancelled orders h
 
 
 function eachCheckA() {
+  test("batched dafny audit verifies multiple units in one stdin run, attributes findings to exact file and line, and falls back safely on parse errors", async () => {
+    const root = scratch({ "package.json": '{"name":"batch-audit","private":true}\n' });
+    const memory = { root, fresh: true, used: new Set<string>() };
+    const batch = createBatchAuditor();
+    const auditItem = (file: string, dfy: string, subdir: string) => ({
+      memory,
+      dir: path.join(root, subdir),
+      dfy,
+      file,
+      args: ["audit", "--unicode-char:true", "--cores", "1", file],
+      files: { [file]: { text: dfy, key: dfy } },
+    });
+    const cleanDfy = "lemma Clean()\n  ensures true\n{\n}\n";
+    const axiomDfy = "lemma Ok()\n  ensures true\n{\n}\n\nlemma {:axiom} Sneaky()\n  ensures false\n";
+    const [resClean, resAxiom] = await Promise.all([
+      batch.run(auditItem("clean.dfy", cleanDfy, "u1")),
+      batch.run(auditItem("axiom.dfy", axiomDfy, "u2")),
+    ]);
+    assert.equal(resClean.fromBatch, true, resClean.ran.out);
+    assert.equal(resAxiom.fromBatch, true, resAxiom.ran.out);
+    assert.equal(resClean.ran.ok, true, resClean.ran.out);
+    assert.match(resClean.ran.out, /Dafny auditor completed with 0 findings/);
+    assert.ok(!resClean.ran.out.includes("Sneaky"), resClean.ran.out);
+    assert.match(resAxiom.ran.out, /^axiom\.dfy\(6,\d+\): Warning: .*Sneaky|axiom\.dfy\(6,\d+\): Warning:/m, resAxiom.ran.out);
+    assert.match(resAxiom.ran.out, /axiom/);
+
+    const brokenDfy = "lemma Broken(\n";
+    const [fallbackClean, fallbackBroken] = await Promise.all([
+      batch.run(auditItem("clean.dfy", cleanDfy, "f1")),
+      batch.run(auditItem("broken.dfy", brokenDfy, "f2")),
+    ]);
+    assert.equal(fallbackClean.fromBatch, false, fallbackClean.ran.out);
+    assert.equal(fallbackClean.ran.ok, true, fallbackClean.ran.out);
+    assert.match(fallbackClean.ran.out, /Dafny auditor completed with 0 findings/);
+    assert.equal(fallbackBroken.fromBatch, false);
+    assert.equal(fallbackBroken.ran.ok, false);
+  });
+
   test("rules too strict to ever reach a goal are caught by a `sometimes` rule", async () => {
     const { failed, said, text } = await run(fixtures(["lamp"], (f) => { f["spec/lamp.md"] = f["spec/lamp.md"].replace("l.mode == On\n", "l.mode == On and l.flips == 0\n"); }));
     assert.ok(failed.includes("sometimes"), text);
@@ -566,6 +604,12 @@ it.effect("a till", effect () => {
     const lines = checkedJson.stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
     assert.deepEqual(Object.keys(lines.at(-1)), ["ok", "results", "next", "wrote"]);
     assert.deepEqual(lines.slice(0, -1), lines.at(-1).results);
+    const badArgs = await runCli(script, root, "check", "--json", "--only");
+    assert.equal(badArgs.status, 2);
+    const diagnostic = badArgs.stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
+    assert.deepEqual(diagnostic.slice(0, -1), diagnostic.at(-1).results);
+    assert.equal(diagnostic.at(-1).ok, false);
+    assert.match(diagnostic.at(-1).next, /--help/);
     // A manifest that is not JSON is a result like any other, not an exception on the way to the scripts it names.
     fs.writeFileSync(path.join(root, "package.json"), "{");
     const broken = await runCli(script, root, "check", "--json");
@@ -2857,23 +2901,6 @@ function eachCheckB() {
     assert.deepEqual(pending(moved, parseSpec(moved, "spec/app/index.md")).map((p) => p.cited), [["apps/app/test/app.test.ts:1"]]);
   });
 
-  test("a `leadsTo` rule is broken by a fair run that stops or loops, until the events it waits on are fair; std/net is imported, simulated and proved beside the spec", async () => {
-    const ping = (edit: (s: string) => string = (s) => s) => fixtures(["ping"], (f) => { f["spec/ping.md"] = edit(f["spec/ping.md"]); });
-    const [ok, weak, unfair] = await Promise.all([
-      run(ping()),
-      // A copy lost and sent again for ever is a fair loop unless delivery is strongly fair.
-      run(ping((s) => s.replace('fair_deliver = "strong"', 'fair_deliver = "weak"'))),
-      // With nothing fair, a run may stop as soon as the question is asked.
-      run(ping((s) => s.replace(/pure val fair_\w+ = "\w+"\n/g, ""))),
-    ]);
-    assert.deepEqual(ok.failed, ["review"], ok.text);
-    assert.ok(ok.said("always", /no fair run that stops or loops in \d+ of them breaks a `leadsTo` rule \([1-9]\d* loops found\)/), ok.text);
-    assert.ok(ok.said("proof", /^net\.ts: all \d+ obligations proved/), ok.text);
-    assert.ok(!ok.said("review", /^std\/net\.md:/), ok.text);
-    assert.ok(weak.said("always", /a fair run breaks "Story: Ask until answered \/ A question asked is answered".*may repeat its loop for ever[\s\S]*the run goes round from here/), weak.text);
-    assert.ok(unfair.said("always", /a fair run breaks .*may stop at the last state, since no fair event is possible there/), unfair.text);
-  });
-
   test("a concrete witness uses the original guards and rules and supplies its steps to replay", async () => {
     const runJourneyGroup = async () => {
       const modelSource = `pure val initial: int = 0
@@ -3551,6 +3578,9 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const frozen = await run(root, "frozen");
     assert.deepEqual([frozen.failed, ledger(root), frozen.said("review", /^spec\/index\.md: 1 item\(s\) to reconcile, which a check with --frozen does not record: run `pnpm check` and commit spec\/lock\.json\n[\s\S]*Each unit has one price/)?.ok, /without --frozen/.test(frozen.next)],
       [["review"], before, false, true], frozen.text + frozen.next);
+    const skipped = await check(root, false, undefined, "normal", { skipTests: true });
+    assert.deepEqual([skipped.ok, ledger(root), skipped.wrote.size], [false, before, 0]);
+    assert.match(skipped.next, /pnpm check.*all stages/);
     const recorded = await run(root);
     assert.deepEqual(recorded.failed, [], recorded.text);
     assert.match(recorded.said("review", /^spec\/index\.md: recorded as reconciled: /)?.detail ?? "", /recorded: prose changed\n[\s\S]*Each unit has one price/, recorded.text);
@@ -3915,44 +3945,6 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
       "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken before the one the PATH finds first, which is taken only when Dafny has none");
     assert.equal(new Set(selected.map(([, proof]) => proof)).size, 4, "each installed solver has its own proof identity");
     assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
-  });
-
-  test("batched dafny audit verifies multiple units in one stdin run, attributes findings to exact file and line, and falls back safely on parse errors", async () => {
-    const root = scratch({ "package.json": '{"name":"batch-audit","private":true}\n' });
-    const memory = { root, fresh: true, used: new Set<string>() };
-    const batch = createBatchAuditor();
-    const auditItem = (file: string, dfy: string, subdir: string) => ({
-      memory,
-      dir: path.join(root, subdir),
-      dfy,
-      file,
-      args: ["audit", "--unicode-char:true", "--cores", "1", file],
-      files: { [file]: { text: dfy, key: dfy } },
-    });
-    const cleanDfy = "lemma Clean()\n  ensures true\n{\n}\n";
-    const axiomDfy = "lemma Ok()\n  ensures true\n{\n}\n\nlemma {:axiom} Sneaky()\n  ensures false\n";
-    const [resClean, resAxiom] = await Promise.all([
-      batch.run(auditItem("clean.dfy", cleanDfy, "u1")),
-      batch.run(auditItem("axiom.dfy", axiomDfy, "u2")),
-    ]);
-    assert.equal(resClean.fromBatch, true, resClean.ran.out);
-    assert.equal(resAxiom.fromBatch, true, resAxiom.ran.out);
-    assert.equal(resClean.ran.ok, true, resClean.ran.out);
-    assert.match(resClean.ran.out, /Dafny auditor completed with 0 findings/);
-    assert.ok(!resClean.ran.out.includes("Sneaky"), resClean.ran.out);
-    assert.match(resAxiom.ran.out, /^axiom\.dfy\(6,\d+\): Warning: .*Sneaky|axiom\.dfy\(6,\d+\): Warning:/m, resAxiom.ran.out);
-    assert.match(resAxiom.ran.out, /axiom/);
-
-    const brokenDfy = "lemma Broken(\n";
-    const [fallbackClean, fallbackBroken] = await Promise.all([
-      batch.run(auditItem("clean.dfy", cleanDfy, "f1")),
-      batch.run(auditItem("broken.dfy", brokenDfy, "f2")),
-    ]);
-    assert.equal(fallbackClean.fromBatch, false, fallbackClean.ran.out);
-    assert.equal(fallbackClean.ran.ok, true, fallbackClean.ran.out);
-    assert.match(fallbackClean.ran.out, /Dafny auditor completed with 0 findings/);
-    assert.equal(fallbackBroken.fromBatch, false);
-    assert.equal(fallbackBroken.ran.ok, false);
   });
 
   test("a check remembers its results under the code of the tools it loaded, not their comments, a run of a tool under the version of what it holds, and nothing when they changed as it loaded them", async () => {
@@ -5864,6 +5856,23 @@ pure def add(a: int, b: int): int = a + b`);
 }
 
 function eachCheckF() {
+  test("a `leadsTo` rule is broken by a fair run that stops or loops, until the events it waits on are fair; std/net is imported, simulated and proved beside the spec", async () => {
+    const ping = (edit: (s: string) => string = (s) => s) => fixtures(["ping"], (f) => { f["spec/ping.md"] = edit(f["spec/ping.md"]); });
+    const [ok, weak, unfair] = await Promise.all([
+      run(ping()),
+      // A copy lost and sent again for ever is a fair loop unless delivery is strongly fair.
+      run(ping((s) => s.replace('fair_deliver = "strong"', 'fair_deliver = "weak"'))),
+      // With nothing fair, a run may stop as soon as the question is asked.
+      run(ping((s) => s.replace(/pure val fair_\w+ = "\w+"\n/g, ""))),
+    ]);
+    assert.deepEqual(ok.failed, ["review"], ok.text);
+    assert.ok(ok.said("always", /no fair run that stops or loops in \d+ of them breaks a `leadsTo` rule \([1-9]\d* loops found\)/), ok.text);
+    assert.ok(ok.said("proof", /^net\.ts: all \d+ obligations proved/), ok.text);
+    assert.ok(!ok.said("review", /^std\/net\.md:/), ok.text);
+    assert.ok(weak.said("always", /a fair run breaks "Story: Ask until answered \/ A question asked is answered".*may repeat its loop for ever[\s\S]*the run goes round from here/), weak.text);
+    assert.ok(unfair.said("always", /a fair run breaks .*may stop at the last state, since no fair event is possible there/), unfair.text);
+  });
+
   test("a transition and its guard bind a second state-shaped parameter identically during replay", async () => {
     const root = oneRule("copy", "Copy", "pure val initial: int = 0\npure def canCopy(n: int, source: int): bool = n <= source\npure def copy(n: int, source: int): int = source\npure def alwaysNonnegative(n: int): bool = n >= 0");
     const { failed, text } = await run(root);
@@ -7906,7 +7915,8 @@ function eachCheck() {
       const checked = answer((await cli(parent, "check", "a project", "--json")).stdout);
       assert.deepEqual([...new Set(checked.results.filter((r: Result) => !r.ok).map((r: Result) => r.stage))], ["review"], JSON.stringify(checked, null, 2));
       for (const stage of ["model", "always", "sometimes", "replay", "proof"]) assert.ok(checked.results.some((r: Result) => r.stage === stage && r.ok), stage);
-      assert.match(checked.next, /pnpm accept/);
+      assert.match(checked.next, /vibestack accept.*explicit user request/);
+      assert.doesNotMatch(checked.next, /pnpm accept/, "the bare project has no package scripts");
       assert.ok(fs.existsSync(path.join(root, "gen/tally.ts")));
       assert.ok(!fs.existsSync(path.join(parent, "gen")));
       const accepted = await cli(parent, "accept", root);
@@ -7924,6 +7934,10 @@ function eachCheck() {
       const blocked = await cli(parent, "gen", root);
       assert.equal(blocked.status, 1);
       assert.match(blocked.stderr, /another check or accept is running/);
+      const waiting = await cli(parent, "check", root, "--json");
+      assert.equal(waiting.status, 1);
+      assert.match(answer(waiting.stdout).next, /wait for the running check.*retry/);
+      assert.equal(fs.readFileSync(lock, "utf8"), `${process.pid}\n`);
       fs.rmSync(lock);
       fs.appendFileSync(path.join(root, "spec/tally/index.md"), `\n### Broken\n\n${F}quint\npure def\n${F}\n`);
       const [lenient, failParent, failOwn, invalidMissing, invalidFile, tooMany] = await Promise.all([

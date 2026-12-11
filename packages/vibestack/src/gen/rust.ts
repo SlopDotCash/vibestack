@@ -1884,6 +1884,29 @@ function emitKaniOpaque(env: RustModuleEnv, opaques: Opaque[], out: string[]): v
   out.push("    }", "");
 }
 
+function kaniProofName(kind: "initial" | "transition" | "law", name: string): string {
+  if (kind === "initial") return "initial_satisfies_inv";
+  return rustIdent(name).replace(/^r#/, "") + (kind === "transition" ? "_preserves_inv" : "");
+}
+
+export function rustKaniOrigins(ownerDir: string, models: ReadonlyMap<string, Model>): Map<string, string> {
+  const origins = new Map<string, string>();
+  for (const model of models.values()) {
+    if (model.kind || model.name === "num" || (!model.stateType && !model.laws.length)) continue;
+    const mod = rustModName(model.name).replace(/^r#/, "");
+    if (!fs.existsSync(path.join(ownerDir, "gen", "src", `${mod}.rs`))) continue;
+    const add = (kind: "initial" | "transition" | "law", def: string) => {
+      const origin = model.ir.origin(def);
+      const source = origin ? `${model.source}:${origin.line} (${origin.rule})` : model.source;
+      origins.set(`${mod}::kani_proofs::proof_${kaniProofName(kind, def)}`, `${source} · ${def}`);
+    };
+    if (model.stateType) add("initial", "initial");
+    for (const transition of model.transitions) add("transition", transition.name);
+    for (const law of model.laws) add("law", law.name);
+  }
+  return origins;
+}
+
 function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): void {
   if (!roles.stateType && !roles.laws.length) return;
   const opaque = roles.opaques.length ? ", &opaque" : "";
@@ -1904,7 +1927,7 @@ function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): voi
   out.push(``);
   if (opaque) emitKaniOpaque(env, roles.opaques, out);
   if (roles.stateType) {
-    proof("initial_satisfies_inv", Boolean(invArg));
+    proof(kaniProofName("initial", "initial"), Boolean(invArg));
     out.push(`        let state = super::initial();`);
     out.push(`        assert!(super::inv(&state${invArg}));`);
     out.push(`    }`);
@@ -1915,13 +1938,12 @@ function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): voi
     const senderCopy = roles.sender ? env.isCopy(roles.sender) : true;
     const byPass = hasSender ? (senderCopy ? ", by" : ", &by") : "";
     for (const t of roles.transitions) {
-      const fnSlug = rustIdent(t.name).replace(/^r#/, "");
       const vName = toPascalCase(t.name);
       const carried = t.params.filter((p) => p.name !== SENDER);
       const evExpr = carried.length
         ? `super::Event::${vName} { ${carried.map((p) => `${rustIdent(p.name)}: ${buildKaniAnyExpr(env, p.type, "super")}`).join(", ")} }`
         : `super::Event::${vName}`;
-      proof(`${fnSlug}_preserves_inv`, Boolean(opaque));
+      proof(kaniProofName("transition", t.name), Boolean(opaque));
       const arbitrary = buildKaniAnyExpr(env, stateType, "super");
       out.push(`        let state = ${inductiveState ? arbitrary : `if kani::any::<bool>() { super::initial() } else { ${arbitrary} }`};`);
       out.push(`        kani::assume(super::inv(&state${invArg}));`);
@@ -1957,9 +1979,8 @@ function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): voi
     }
   }
   for (const law of roles.laws) {
-    const fnSlug = rustIdent(law.name).replace(/^r#/, "");
     const needsOpaque = env.opaqueCallers.has(law.name);
-    proof(fnSlug, needsOpaque);
+    proof(kaniProofName("law", law.name), needsOpaque);
     const args: string[] = [];
     for (let i = 0; i < law.params.length; i++) {
       const p = law.params[i]!;

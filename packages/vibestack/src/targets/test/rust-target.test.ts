@@ -5,11 +5,11 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
-import { emitRustOwner } from "../../gen/rust.ts";
+import { emitRustOwner, rustKaniOrigins } from "../../gen/rust.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
 import type { Step } from "../../simulate.ts";
 import { readRawCargoPackageName } from "../../util.ts";
-import { ensureClippyConfDir, replayRustBatch, resolveKaniTargetInvocations, resolveUserCargoFmtArgs, rustTarget } from "../rust.ts";
+import { ensureClippyConfDir, replayRustBatch, resolveKaniTargetInvocations, resolveUserCargoFmtArgs, runKaniOrVerusVerify, rustTarget } from "../rust.ts";
 import { clearToolVersionCache, findBinaryIn, probeToolVersion, runCargoCommand } from "../shared.ts";
 import {
   compileSpecsWithQuint,
@@ -241,6 +241,17 @@ async function emitOrderFixture(prefix: string, namespace: string) {
 }
 
 describe("Mode-1 Rust native emitter & TargetBackend", () => {
+  it("connects generated Kani proof names to the source rules of this Rust owner", async () => {
+    const { root, emitted, models } = await emitOrderFixture("vs-rust-origins-", "orders");
+    expect(rustKaniOrigins(root, models).size).toBe(0);
+    writeEmittedCrate(root, emitted.files);
+    const origins = rustKaniOrigins(root, models);
+    const order = emitted.files.find((f) => f.path === "src/order.rs")!.content;
+    const proofs = [...order.matchAll(/\bfn (proof_\w+)\(\)/g)].map((m) => `order::kani_proofs::${m[1]}`);
+    expect([...origins.keys()]).toEqual(proofs);
+    expect(origins.get("order::kani_proofs::proof_pay_preserves_inv")).toMatch(/spec\/order\.md:\d+ .*Pay an order/);
+  });
+
   it("reads Copy fields directly and clones only the owned field from a borrowed Rust record", async () => {
     const { emitted } = await emitOrderFixture("vs-rust-fields-", "fields");
     const order = emitted.files.find((f) => f.path === "src/order.rs")!.content;
@@ -752,13 +763,13 @@ examples_rust_game_gen = { package = "${pkg}", path = "gen", default-features = 
     expect(report).toContain("Complete - 3 successfully verified harnesses, 0 failures, 3 total.");
   }, 300_000);
 
-  it.skipIf(!kani && !process.env.CI)("verifies actual generated Rust with Kani, rejects an out-of-sample counterexample and refuses zero proofs", async () => {
+  it.skipIf(!kani && !process.env.CI)("verifies actual generated Rust with Kani, cites counterexamples and refuses partial or empty proof runs", async () => {
     const root = makeTempDir("vs-rust-kani-");
     fs.writeFileSync(path.join(root, "Cargo.toml"), '[workspace]\nmembers = ["gen"]\nresolver = "3"\n');
     const owner = makeRustOwnerConfig({
       stages: { types: "cargo", tests: "cargo", explore: "skip", verify: "kani" },
     });
-    const verify = async (limit: number) => {
+    const meter = async (limit: number) => {
       const specs = readSpecs(root, {
         "spec/meter.md": `# Meter
 
@@ -789,27 +800,48 @@ pure def lawStable(x: int): bool = permitted(x) == permitted(x)
       const models = await compileSpecs(specs);
       const emitted = emitRustOwner({ root, ownerDir: root, namespace: "meter", owner, specs, models, needed: ["meter"] });
       writeEmittedCrate(root, emitted.files);
-      const run = () => rustTarget.verify!({ root, ownerDir: root, dirPrefix: "", owner, specs, models, frozen: true, memory: makeMemory(root) });
-      if (!fs.existsSync(path.join(root, "Cargo.lock"))) {
-        expect((await run())?.summary).toContain("Cargo.lock is missing");
-        await runCargoCmd(["generate-lockfile"], root);
-      }
-      return run();
+      return { root, ownerDir: root, dirPrefix: "", owner, specs, models, frozen: true, memory: makeMemory(root) };
     };
-    const verified = await verify(41);
+    const safe = await meter(41);
+    expect((await rustTarget.verify!(safe))?.summary).toContain("Cargo.lock is missing");
+    await runCargoCmd(["generate-lockfile"], root);
+    const verified = await rustTarget.verify!(safe);
     expect(verified?.ok, verified?.detail ?? verified?.summary).toBe(true);
     expect(verified?.summary).toContain("Kani verified 4 harnesses");
     expect(verified?.summary).toContain("32 distinct inputs");
-    const failed = await verify(42);
+    const partial = await runKaniOrVerusVerify({
+      mode: "kani",
+      req: { ...safe, frozen: false },
+      kept: undefined,
+      allowMissingLocally: false,
+      kaniArgs: ["kani", "-p", "meter_gen", "--harness", "proof_law_identity"],
+    });
+    expect(partial.ok, partial.detail).toBe(false);
+    expect(partial.cacheable).toBe(false);
+    expect(partial.summary).toContain("did not confirm every generated proof");
+    expect(partial.detail).toContain("Missing meter::kani_proofs::proof_set_level_preserves_inv");
+    expect(partial.detail).not.toContain("Missing meter::kani_proofs::proof_law_identity");
+    expect(partial.detail).toContain("Complete - 1 successfully verified harnesses, 0 failures, 1 total.");
+    const failed = await rustTarget.verify!(await meter(42));
     expect(failed?.ok).toBe(false);
     expect(failed?.detail).toContain("proof_set_level_preserves_inv");
     expect(failed?.detail).toContain("VERIFICATION:- FAILED");
+    expect(failed?.detail).toContain("spec/meter.md:");
+    expect(failed?.detail).toContain("An operator can only set a valid level");
+    expect(failed?.detail).toContain("cargo kani --manifest-path gen/Cargo.toml --exact --harness meter::kani_proofs::proof_set_level_preserves_inv");
 
     const empty = createMinimalWorkspace("vs-kani-empty-", "empty", "#[cfg(kani)]\nmod dormant {}\n");
     const none = await rustTarget.verify!({ root: empty, ownerDir: empty, dirPrefix: "", owner, specs: [], models: new Map(), memory: makeMemory(empty) });
     expect(none?.ok).toBe(false);
     expect(none?.summary).toContain("Kani did not confirm");
+    expect(none?.detail).toContain("#[kani::proof]");
     expect(none?.cacheable).toBe(false);
+    fs.writeFileSync(path.join(empty, "crates/app/src/lib.rs"), "pub fn ordinary() {}\n");
+    const noHarnesses = await rustTarget.verify!({ root: empty, ownerDir: empty, dirPrefix: "", owner, specs: [], models: new Map(), memory: makeMemory(empty) });
+    expect(noHarnesses?.ok).toBe(false);
+    expect(noHarnesses?.summary).toContain("no Kani harnesses");
+    expect(noHarnesses?.detail).toContain("vibestack gen");
+    expect(noHarnesses?.detail).not.toContain("none");
   }, 180_000);
 
   it.concurrent("emits _conformance, _machine, _kinds, _emulate, properties, CoreError: Error, step_inv, and enforces policy lint + split clippy + replay cache", async () => {
@@ -1483,6 +1515,8 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
       });
       expect(missingFmt?.ok).toBe(false);
       expect(missingFmt?.summary).toContain("rustfmt is not installed");
+      expect(missingFmt?.detail).toContain("rustup component add rustfmt");
+      expect(missingFmt?.detail).not.toContain("skip");
 
       fs.writeFileSync(path.join(root, "deny.toml"), "[advisories]\n", "utf8");
       const missingDeny = await rustTarget.typecheck({
@@ -1497,6 +1531,8 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
       });
       expect(missingDeny?.ok).toBe(false);
       expect(missingDeny?.summary, missingDeny?.detail).toContain("cargo-deny is required");
+      expect(missingDeny?.detail).toContain("cargo install --locked cargo-deny");
+      expect(missingDeny?.detail).not.toContain("skip");
       fs.rmSync(path.join(root, "deny.toml"));
 
       const missingRequiredAudit = await rustTarget.verify!({
@@ -1514,30 +1550,39 @@ if [ -f "${advisory}" ]; then echo "RUSTSEC-2026-1234"; exit 1; fi
       expect(missingRequiredAudit?.ok).toBe(false);
       expect(missingRequiredAudit?.summary).toContain("cargo-audit or cargo-deny is required");
 
+      const verify = (mode: "kani" | "verus") => rustTarget.verify!({
+        root,
+        ownerDir: root,
+        dirPrefix: "",
+        owner: makeRustOwnerConfig({
+          faces: owner.faces,
+          stages: { ...owner.stages, verify: mode },
+        }),
+        specs: [],
+        models: new Map(),
+        memory: makeMemory(root),
+      });
+      const missingKani = await verify("kani");
+      expect(missingKani?.ok).toBe(false);
+      expect(missingKani?.detail).toContain("cargo kani setup");
+      expect(missingKani?.detail).not.toContain("none");
+      const missingVerus = await verify("verus");
+      expect(missingVerus?.ok).toBe(false);
+      expect(missingVerus?.detail).toContain("verus --version");
+      expect(missingVerus?.detail).not.toContain("none");
       const fakeVerus = path.join(mockBinDir, "verus");
       fs.writeFileSync(
         fakeVerus,
         `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "verus 0.1.0-mock"; exit 0; fi\necho "verus:$*" >> "${logFile}"\necho 'verification results:: 0 verified, 0 errors'\n`,
         { mode: 0o755 },
       );
-      const verifyVerus = () => rustTarget.verify!({
-        root,
-        ownerDir: root,
-        dirPrefix: "",
-        owner: makeRustOwnerConfig({
-          faces: owner.faces,
-          stages: { ...owner.stages, verify: "verus" },
-        }),
-        specs: [],
-        models: new Map(),
-        memory: makeMemory(root),
-      });
-      const vacuous = await verifyVerus();
+      const vacuous = await verify("verus");
       expect(vacuous?.ok).toBe(false);
       expect(vacuous?.cacheable).toBe(false);
       expect(vacuous?.summary).toContain("did not confirm any verified functions");
+      expect(vacuous?.detail).toContain("verus! block");
       fs.writeFileSync(fakeVerus, fs.readFileSync(fakeVerus, "utf8").replace("0 verified", "2 verified"));
-      const verusRes = await verifyVerus();
+      const verusRes = await verify("verus");
       expect(verusRes?.ok, verusRes?.detail).toBe(true);
       expect(verusRes?.summary).toContain("Verus verified 2 functions");
       expect(fs.readFileSync(logFile, "utf8")).toContain("--crate-type=lib");

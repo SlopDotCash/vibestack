@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
+import { vibestackPackageSpec, workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
 
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -320,7 +320,7 @@ function resolveCiVibestackSpec(version: string | undefined): { readonly spec: s
     const cacheTag = versionMatch?.[1] ? `v${versionMatch[1]}` : "tarball";
     return { spec: raw, cacheTag };
   }
-  const spec = raw.startsWith("vibestack@") ? raw : `vibestack@${raw}`;
+  const spec = vibestackPackageSpec(raw);
   const cacheTag = raw.replace(/[^0-9A-Za-z._-]+/g, "-") || "latest";
   return { spec, cacheTag };
 }

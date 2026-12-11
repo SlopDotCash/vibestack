@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { entry, recall, store } from "../cache.ts";
 import { cacheDirectory } from "../config.ts";
-import { emitRustOwner, isGenInWorkspace, isWorkspaceManifest, parseWorkspaceMemberDirs } from "../gen/rust.ts";
+import { emitRustOwner, isGenInWorkspace, isWorkspaceManifest, parseWorkspaceMemberDirs, rustKaniOrigins } from "../gen/rust.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
@@ -15,7 +15,6 @@ import {
   computeOwnerFastStamps,
   computeOwnerFingerprint,
   findBinaryIn,
-  finishVerifyOutcome,
   isFormatSkipped,
   probeToolVersion,
   runCargoCommand,
@@ -629,6 +628,7 @@ export async function runKaniOrVerusVerify(opts: {
   readonly allowMissingLocally: boolean;
   readonly kaniArgs: string[];
   readonly kaniInvocations?: readonly KaniInvocation[];
+  readonly kaniOrigins?: ReadonlyMap<string, string>;
 }): Promise<StageOutcome> {
   const { mode, req, kept, allowMissingLocally, kaniArgs, kaniInvocations } = opts;
   if (mode === "kani") {
@@ -639,7 +639,7 @@ export async function runKaniOrVerusVerify(opts: {
         summary: strict
           ? "cargo-kani is not installed"
           : "Kani skipped (not installed; install with `cargo install --locked kani-verifier && cargo kani setup`)",
-        detail: "Install Kani with `cargo install --locked kani-verifier && cargo kani setup`, or set `stages.verify` to `\"none\"`.",
+        detail: "Install Kani with `cargo install --locked kani-verifier && cargo kani setup`. Confirm `cargo kani --version` works from this owner.",
         cacheable: false,
       };
     }
@@ -647,16 +647,27 @@ export async function runKaniOrVerusVerify(opts: {
       return {
         ok: false,
         summary: "no Kani harnesses (#[cfg(kani)] / #[kani::proof]) found",
-        detail: "Add #[kani::proof] harnesses in a workspace crate or emit generated Kani proofs in gen/, or set `stages.verify` to `\"none\"`.",
+        detail: "Run `vibestack gen` for a model with transitions or laws, or add a #[kani::proof] harness in a workspace crate. Check that Cargo includes the crate.",
         cacheable: false,
       };
     }
     const runs = kaniInvocations ?? [{ args: kaniArgs, label: "" }];
     const genManifest = path.join(req.ownerDir, "gen", "Cargo.toml");
     const pkg = readRawCargoPackageName(genManifest);
-    const generated = pkg && runs.some(({ args }) => args.includes(genManifest) || args.includes(pkg));
+    const generatedRun = ({ args }: KaniInvocation) => args.includes(genManifest) || Boolean(pkg && args.includes(pkg));
+    const generated = runs.some(generatedRun);
+    const expected = opts.kaniOrigins ?? (generated ? rustKaniOrigins(req.ownerDir, req.models) : new Map<string, string>());
+    if (!generated && expected.size) {
+      return {
+        ok: false,
+        summary: "Kani did not select the generated crate",
+        detail: "Check the Cargo workspace membership of gen/Cargo.toml and regenerate the Rust target.",
+        cacheable: false,
+      };
+    }
     const bounds = generated
       ? ' Generated harnesses check initialization, single transitions and laws. Symbolic strings are "", "a", "b", collections hold at most one item and each opaque function accepts up to 32 distinct inputs.'
+        + (fs.existsSync(path.join(req.ownerDir, "gen", "src", "num.rs")) ? " The std/num.md BigInt laws have no Rust harness." : "")
       : "";
     const cached = kept && recall<number>(req.memory, kept);
     if (cached && Number.isSafeInteger(cached) && cached > 0) {
@@ -680,22 +691,43 @@ export async function runKaniOrVerusVerify(opts: {
         return { ok: false, summary: "Kani changed Cargo.lock under --frozen", detail: r.output, cacheable: false };
       }
       if (!r.ok) {
-        return finishVerifyOutcome(
-          false,
-          r.output,
-          "Kani proofs verified",
-          inv.label ? `Kani verification failed (${inv.label})` : "Kani verification failed",
-          () => {},
-        );
+        const failures = [...r.output.matchAll(/^Verification failed for - (\S+)\s*$/gm)]
+          .map((match) => match[1].replace(/^r#/, ""))
+          .filter((name) => generatedRun(inv) && expected.has(name));
+        const hints = failures.map((name) =>
+          `${expected.get(name)}\n  cargo kani --manifest-path gen/Cargo.toml --exact --harness ${name}`);
+        return {
+          ok: false,
+          summary: inv.label ? `Kani verification failed (${inv.label})` : "Kani verification failed",
+          detail: [...hints, r.output].join("\n\n"),
+          cacheable: false,
+        };
       }
       const summary = /^Complete - ([1-9]\d*) successfully verified harnesses, 0 failures, (\d+) total\.$/m.exec(r.output);
       if (!summary || summary[1] !== summary[2]) {
         return {
           ok: false,
           summary: `Kani did not confirm any complete proof run${inv.label ? ` (${inv.label})` : ""}`,
-          detail: r.output,
+          detail: `Check that #[kani::proof] functions are compiled under #[cfg(kani)] and remove any harness filters. Kani must report a positive count with zero failures.\n${r.output}`,
           cacheable: false,
         };
+      }
+      if (generatedRun(inv) && expected.size) {
+        const checked = new Set([...r.output.matchAll(/^(?:Thread \d+: )?Checking harness (\S+)\.\.\.$/gm)]
+          .map((match) => match[1].replace(/^r#/, "")));
+        const missing = [...expected].filter(([name]) => !checked.has(name));
+        if (missing.length || Number(summary[1]) < expected.size) {
+          return {
+            ok: false,
+            summary: "Kani did not confirm every generated proof",
+            detail: [
+              "Remove harness filters from the Cargo Kani configuration and rerun the full check.",
+              ...missing.map(([name, source]) => `Missing ${name} · ${source}`),
+              r.output,
+            ].join("\n"),
+            cacheable: false,
+          };
+        }
       }
       verified += Number(summary[1]);
       if (inv.label) labels.push(inv.label);
@@ -715,13 +747,18 @@ export async function runKaniOrVerusVerify(opts: {
     return {
       ok: !strict,
       summary: strict ? "verus is not installed" : "Verus skipped (not installed)",
-      detail: "Install Verus and ensure `verus` is on PATH, or set `stages.verify` to `\"none\"`.",
+      detail: "Install Verus from https://github.com/verus-lang/verus and add it to PATH. Confirm `verus --version` works from this owner.",
       cacheable: false,
     };
   }
   const targetFiles = resolveVerusTargetFiles(req.ownerDir);
   if (targetFiles.length === 0) {
-    return { ok: false, summary: "no src/lib.rs or src/main.rs found for Verus verification", cacheable: false };
+    return {
+      ok: false,
+      summary: "no src/lib.rs or src/main.rs found for Verus verification",
+      detail: "Expose the Verus proofs through src/lib.rs or src/main.rs in a handwritten Rust crate. Check the Cargo workspace members.",
+      cacheable: false,
+    };
   }
   const cached = kept && recall<number>(req.memory, kept);
   if (cached && Number.isSafeInteger(cached) && cached > 0) {
@@ -735,7 +772,10 @@ export async function runKaniOrVerusVerify(opts: {
     const count = /^verification results:: ([1-9]\d*) verified, 0 errors$/m.exec(detail)?.[1];
     if (result.status !== 0 || result.stopped || !count) {
       const reason = result.status !== 0 || result.stopped ? "verification failed" : "did not confirm any verified functions";
-      return { ok: false, summary: `Verus ${reason} (${path.relative(req.ownerDir, targetFile)})`, detail, cacheable: false };
+      const hint = !count && result.status === 0 && !result.stopped
+        ? "Include proof functions in a verus! block reachable from this crate root. Verus must report a positive verified count and zero errors."
+        : "Resolve the Verus errors in this crate before rerunning the verification check.";
+      return { ok: false, summary: `Verus ${reason} (${path.relative(req.ownerDir, targetFile)})`, detail: `${hint}\n${detail}`, cacheable: false };
     }
     verified += Number(count);
   }
@@ -780,7 +820,7 @@ async function runRustAuditCheck(
     return {
       ok: false,
       summary: "cargo-deny is required by deny.toml but not installed",
-      detail: "Install cargo-deny (`cargo install --locked cargo-deny` or `vibestack doctor --install`) or set `stages.audit` to `\"skip\"`.",
+      detail: "Install cargo-deny with `cargo install --locked cargo-deny` and rerun the advisory check.",
       cacheable: false,
     };
   }
@@ -903,7 +943,7 @@ async function typecheckRustOwner(req: TypecheckRequest): Promise<StageOutcome |
     return {
       ok: false,
       summary: "rustfmt is not installed",
-      detail: "Install rustfmt with `rustup component add rustfmt` or set `stages.format` to `\"skip\"`.",
+      detail: "Install rustfmt with `rustup component add rustfmt` in the active Rust toolchain.",
       cacheable: false,
     };
   }
@@ -1047,18 +1087,23 @@ async function verifyRustOwner(req: VerifyRequest): Promise<StageOutcome | undef
   const fp = await fingerprintRust(req.ownerDir, mode);
   const inputs = rustInputFingerprint(req.ownerDir, "types", "normal");
   const kaniInvocations = mode === "kani" ? resolveKaniTargetInvocations(req.ownerDir) : undefined;
+  const kaniOrigins = mode === "kani" ? rustKaniOrigins(req.ownerDir, req.models) : undefined;
   const kept = inputs
     ? await entry(req.root, "action", `rust-verify:${req.dirPrefix}`, {
-      format: `rust-verify-${mode}-v3`,
+      format: mode === "kani" ? "rust-verify-kani-v4" : "rust-verify-verus-v3",
       frozen: String(Boolean(req.frozen)),
       fp: JSON.stringify(fp),
       inputs,
-      ...(kaniInvocations ? { kaniTargets: kaniInvocations.map((i) => i.args.join(" ")).join(";") } : {}),
+      ...(kaniInvocations && kaniOrigins ? {
+        kaniTargets: JSON.stringify(kaniInvocations.map(({ args }) => args.map((arg) =>
+          path.isAbsolute(arg) ? path.relative(req.ownerDir, arg).replaceAll(path.sep, "/") : arg))),
+        proofs: JSON.stringify([...kaniOrigins.keys()].sort()),
+      } : {}),
     }, false)
     : undefined;
   const ownerManifest = path.join(req.ownerDir, "Cargo.toml");
   const kaniArgs = fs.existsSync(ownerManifest) && isWorkspaceManifest(ownerManifest) ? ["kani", "--workspace"] : ["kani"];
-  return runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: false, kaniArgs, kaniInvocations });
+  return runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: false, kaniArgs, kaniInvocations, kaniOrigins });
 }
 
 export const rustTarget: TargetBackend = {

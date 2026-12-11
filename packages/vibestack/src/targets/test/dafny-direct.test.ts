@@ -156,6 +156,25 @@ for x in values:
     expect(fs.existsSync(path.join(root, "spec/lock.json"))).toBe(false);
   }, 180_000);
 
+  it("locates Python contract mistakes at their source before handing them to the solver", () => {
+    const root = fs.mkdtempSync(path.join(SUITE_CACHE, "python-diagnostics-"));
+    fs.mkdirSync(path.join(root, "src"));
+    const file = path.join(root, "src", "limits.py");
+    const check = (source: string) => {
+      fs.writeFileSync(file, source);
+      return () => readSrc(root);
+    };
+    const valid = "def positive(x: int) -> bool:\n    #@ ensures result == (x > 0)\n    return x > 0\n";
+    expect(check(valid.replace("return x > 0", "return x"))).toThrow(/limits.py:3: expected bool, got int/);
+    expect(check(valid.replace("(x > 0)", "x"))).toThrow(/limits.py:2: expected bool, got int/);
+    expect(check(valid.replace("x > 0", "x >"))).toThrow(/limits.py:2: invalid #@ ensures in positive/);
+    expect(check(valid.replace("(x > 0)", "positive_x"))).toThrow(/limits.py:2: unknown name positive_x/);
+    expect(check(valid.replace("return x > 0", "if x > 0:\n        return True"))).toThrow(/limits.py:3: every branch must return/);
+    expect(check(valid.replace("x: int", "\n    x: int, #@ requires x > 0\n"))).toThrow(/limits.py:2: move this contract/);
+    expect(check(valid.replace("return x > 0", "return (x > 0"))).toThrow(/limits.py:\d+: invalid Python source/);
+    expect(check(valid.replace("x: int", "\n    x: int,\n"))()[0]?.python?.clauses).toHaveLength(1);
+  });
+
   it.concurrent("verifies existing repo .proof.dfy specs (std/net, template echo & app) with zero edits and zero lsc calls", async () => {
     const templateDir = path.join(REPO_ROOT, "template");
     const res = await proveProjectSpecs(templateDir, ["net.ts", "app__echo.ts", "app__tally.ts", "app.ts"]);

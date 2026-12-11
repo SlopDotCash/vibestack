@@ -6,6 +6,7 @@ import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { parseSpec, type Spec } from "../../parse.ts";
 import type { Step } from "../../simulate.ts";
+import { readSrc, type SrcFile } from "../../util.ts";
 import { buildPythonEnv, pythonTarget, replayPythonBatch } from "../python.ts";
 import type { EmitContext } from "../types.ts";
 import {
@@ -374,6 +375,10 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "with pytest.raises(AssertionError, match='store result mismatch') as failure:",
       "    test_replay._replay_trace('vault', [first, {'evaluated': probe}], True)",
       "assert 'private' not in str(failure.value) and 'different' not in str(failure.value)",
+      "probe['picks']['card'] = ['private']",
+      "with pytest.raises(ValueError, match='invalid Secret') as malformed:",
+      "    test_replay._replay_trace('vault', [first, {'evaluated': probe}], True)",
+      "assert 'private' not in str(malformed.value) and malformed.value.__suppress_context__",
       "",
       "# Validate Semgrep YAML structure and all 5 required rules",
       "rules_doc = yaml.safe_load(Path('gen/_vibestack.semgrep.yml').read_text(encoding='utf-8'))",
@@ -452,13 +457,15 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const first: Step = { tables: { quote: { rows: [[[3n], 7n]], otherwise: 11n } } };
     const amount: Step = { evaluated: { name: "amount", picks: { n: 3n }, result: 7n } };
     const law: Step = { law: { name: "lawPositive", args: { n: 5n } }, lawsHold: true };
-    const [valid, mismatch, unknownEval, unknownLaw, wrongLaw, empty] = await replayPythonBatch([
+    const [valid, mismatch, unknownEval, unknownLaw, wrongLaw, empty, tablesOnly, duplicate] = await replayPythonBatch([
       { ...req, traces: [[first, amount, law, { evaluated: { name: "amount", picks: { n: 8n }, result: 11n } }]] },
       { ...req, traces: [[first, { evaluated: { name: "amount", picks: { n: 3n }, result: 11n } }]] },
       { ...req, traces: [[first, { evaluated: { name: "unknownEval", picks: {}, result: 1 } }]] },
       { ...req, traces: [[first, { law: { name: "unknownLaw", args: {} }, lawsHold: true }]] },
       { ...req, traces: [[first, { ...law, lawsHold: false }]] },
       { ...req, traces: [] },
+      { ...req, traces: [[first]] },
+      { ...req, traces: [[{ tables: { quote: { rows: [[[3n], 9n], [[3n], 7n]], otherwise: 11n } } }, amount]] },
     ]);
     expect(valid?.ok, valid?.detail).toBe(true);
     for (const result of [mismatch, unknownEval, unknownLaw, wrongLaw, empty]) expect(result?.ok).toBe(false);
@@ -466,6 +473,8 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(unknownEval?.detail).toContain("unknownEval");
     expect(unknownLaw?.detail).toContain("unknownLaw");
     expect(wrongLaw?.detail).toContain("lawPositive result mismatch");
+    expect(tablesOnly).toMatchObject({ ok: false, cacheable: false, detail: expect.stringContaining("sampling sets") });
+    expect(duplicate).toMatchObject({ ok: false, detail: expect.stringContaining("duplicate argument in opaque table quote") });
     const optimized = await runCommandAsync("python3", ["-O", "-c", "from gen.test_replay import _replay_trace; _replay_trace('rates', [{}], True)"], { cwd: ownerDir });
     expect(optimized.status).not.toBe(0);
     expect(optimized.stderr).toContain("requires enabled assertions");
@@ -1051,6 +1060,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const unchecked = await verify();
     expect(unchecked?.ok).toBe(false);
     expect(unchecked?.detail).toContain("no checkable functions");
+    expect(unchecked?.detail).toContain("#@ ensures");
     const valid = 'def plus(x: int) -> int:\n    """post: _ > x"""\n    return x + 1\n';
     fs.writeFileSync(app, valid);
     const confirmed = await verify();
@@ -1066,6 +1076,54 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(wrong?.ok).toBe(false);
     expect(wrong?.detail).toContain("false when calling plus");
   });
+
+  it.concurrent("checks every Dafny #@ postcondition on the actual Python function alongside native CrossHair contracts", async ({ skip }) => {
+    const root = makeTempDir("vs-py-contracts-");
+    const version = await runCommandAsync("crosshair", ["check", "--help"], { cwd: root });
+    if (version.missing && !process.env.CI) skip();
+    expect(version.status, version.stderr).toBe(0);
+    const ownerDir = path.join(root, "apps", "api");
+    const src = path.join(ownerDir, "src");
+    fs.mkdirSync(src, { recursive: true });
+    fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({ spec: { owners: { api: { dir: "apps/api", lang: "python" } } } }));
+    fs.writeFileSync(path.join(ownerDir, "pyproject.toml"), '[project]\nname = "api"\n');
+    const base = defaultPythonOwner();
+    const owner: ResolvedOwnerConfig = { ...base, stages: { ...base.stages, verify: "crosshair" } };
+    const memory = makeMemory(root);
+    const verify = (srcFiles?: readonly SrcFile[]) => pythonTarget.verify!({ root, ownerDir, dirPrefix: "apps/api/", owner, specs: [], models: new Map(), memory, srcFiles });
+    const file = path.join(src, "limits.py");
+    const valid = [
+      "def increase(_: int, /) -> int:",
+      "    #@ requires _ >= 0",
+      "    #@ ensures result > _",
+      "    #@ ensures result == _ + 1",
+      "    return _ + 1",
+      "",
+    ].join("\n");
+    fs.writeFileSync(file, valid);
+    const snapshot = readSrc(root);
+    const confirmed = await verify(snapshot);
+    expect(confirmed?.ok, confirmed?.detail).toBe(true);
+    expect(confirmed?.summary).toContain("confirmed 2");
+    expect(confirmed?.detail).toContain("apps/api/src/limits.py:3");
+    expect(confirmed?.detail).toContain("apps/api/src/limits.py:4");
+    expect(confirmed?.detail).not.toContain("vibestack_contract_");
+    fs.writeFileSync(path.join(src, "native.py"), 'def plus(x: int) -> int:\n    """post: _ > x"""\n    return x + 1\n');
+    const combined = await verify();
+    expect(combined?.ok, combined?.detail).toBe(true);
+    expect(combined?.summary).toContain("confirmed 3");
+    fs.writeFileSync(file, valid.replace("return _ + 1", "return _ + 2"));
+    expect(await verify(snapshot)).toMatchObject({ ok: false, cacheable: false, summary: expect.stringContaining("apps/api/src/limits.py changed") });
+    const wrong = await verify();
+    expect(wrong?.ok).toBe(false);
+    expect(wrong?.detail).toContain("apps/api/src/limits.py:4: error: false when calling");
+    fs.writeFileSync(file, valid.replace("_ >= 0", "_ > _"));
+    const impossible = await verify();
+    expect(impossible?.ok).toBe(false);
+    expect(impossible?.detail).toContain("apps/api/src/limits.py:2");
+    expect(impossible?.detail).toContain("Unable to meet precondition");
+    expect(fs.readdirSync(src).sort()).toEqual(["limits.py", "native.py"]);
+  }, 180_000);
 
   it("enforces uv lock --check on frozen and runs optional pip-audit with skip and offline handling", async () => {
     const ownerDir = makeTempDir("vs-py-sec-audit-");
@@ -1229,7 +1287,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "",
       "type SecretPin = str",
       "type Note = { tag: str, wei: U256 }",
-      "type EvOut = Logged({ amount: int })",
+      "type EvOut = Logged({ amount: int, pin: SecretPin })",
       "type EscrowState = { balance: int, pin: SecretPin }",
       "type EscrowStep = { state: EscrowState, out: List[EvOut] }",
       'pure val initial: EscrowState = { balance: 0, pin: "" }',
@@ -1239,7 +1297,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "pure def canDeposit(s: EscrowState, amount: int): bool = amount > 0",
       "pure def deposit(s: EscrowState, amount: int): EscrowStep = {",
       "  state: { ...s, balance: s.balance + amount },",
-      "  out: List(Logged({ amount: amount })),",
+      "  out: List(Logged({ amount: amount, pin: s.pin })),",
       "}",
       "pure def setPin(s: EscrowState, pin: SecretPin): EscrowState = { ...s, pin: pin }",
       'pure val nValues = Set({ tag: "a", wei: 1 })',
@@ -1319,6 +1377,15 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "assert escrow.step_inv(escrow.initial, stepped.state, via='deposit', out=stepped.out)",
       "assert not escrow.step_inv(escrow.initial, stepped.state, via='deposit', out=())",
       "assert not escrow.step_inv(escrow.initial, stepped.state, via='setPin', out=())",
+      "with pytest.raises(TypeError, match='Secret'):",
+      "    escrow.encode_out(stepped.out)",
+      "transfer = {'event': {'type': 'deposit', 'amount': 5}, 'state': {'balance': 5, 'pin': ''}, 'out': [{'tag': 'Logged', 'amount': 5, 'pin': ''}]}",
+      "payments = [{'state': {'balance': 0, 'pin': ''}}, transfer]",
+      "test_replay._replay_trace('escrow', payments, roundtrip=True)",
+      "transfer['out'][0]['pin'] = 'private'",
+      "with pytest.raises(AssertionError, match='output mismatch') as failure:",
+      "    test_replay._replay_trace('escrow', payments, roundtrip=True)",
+      "assert 'private' not in str(failure.value)",
       "",
       "# 3. Structured replay decoding decodes Note with U256 wide int",
       "law_trace = [",

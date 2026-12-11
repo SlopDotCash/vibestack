@@ -51,6 +51,7 @@ const cmdHint = (hasNode: boolean, args: string): string => (hasNode ? vibestack
 export interface DoctorReport {
   ok: boolean;
   checks: DoctorCheck[];
+  next?: string;
 }
 
 const DAFNY_VERSION = "4.11.0";
@@ -1751,10 +1752,23 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     ...(hookCheck ? [hookCheck] : []),
     ...(guardCheck ? [guardCheck] : []),
   ];
-  return { ok: checks.every((c) => c.status !== "fail"), checks };
+  const failed = checks.find((c) => c.status === "fail");
+  const recover = !installAll && [dafnyCheck, quintCheck, chromiumCheck].some((c) =>
+    c && c.status !== "ok" && c.detail.includes("doctor --install"));
+  const run = (args: string) => `\`${cmdHint(hasNode, args)}\``;
+  const next = failed?.name === "node" || failed?.name === "pnpm"
+    ? `repair ${failed.name} as shown above and rerun ${run("doctor")}`
+    : recover
+      ? `run ${run("doctor --install")} to provision missing tools, then run ${run("check")}`
+      : failed
+        ? `fix ${failed.name} and the other failed checks above. Rerun ${run("doctor")} and continue with ${run("check")} when it passes`
+        : `run ${run("check")} in the project and follow its next step`;
+  return { ok: !failed, checks, next };
 }
 
 export function formatDoctorReport(report: DoctorReport): string {
   const icon = { ok: "✓", warn: "!", fail: "✗" } as const;
-  return report.checks.map((c) => `${icon[c.status]} ${c.name.padEnd(10)} ${c.detail}`).join("\n");
+  const lines = report.checks.map((c) => `${icon[c.status]} ${c.name.padEnd(10)} ${c.detail}`);
+  if (report.next) lines.push("", `next: ${report.next}`);
+  return lines.join("\n");
 }

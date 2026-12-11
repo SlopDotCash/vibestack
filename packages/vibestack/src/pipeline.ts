@@ -94,12 +94,16 @@ export function nextStep(
   {
     signOff,
     frozen = false,
+    partial = false,
+    nightly = false,
     checkCmd = "pnpm check",
     acceptCmd = "pnpm accept",
     targetLabel = "generated TypeScript",
   }: {
     signOff: boolean;
     frozen?: boolean;
+    partial?: boolean;
+    nightly?: boolean;
     checkCmd?: string;
     acceptCmd?: string;
     targetLabel?: string;
@@ -107,47 +111,58 @@ export function nextStep(
 ): string {
   const first = results.find((r) => !r.ok && r.stage !== "review");
   const about = first?.where ? ` (${first.where})` : "";
+  const retry = `${checkCmd}${frozen ? " --frozen" : ""}${nightly ? " --nightly" : ""}`;
   if (first) {
-    const nonDafnyProof = first.stage === "proof" && (
-      /\b(?:kani|verus|halmos|kontrol|slither|aderyn|crosshair|trident|audit|custom verify)\b/i.test(first.summary)
-      || (Boolean(first.where) && !/(?:\.ts|\.dfy|\.md)$|^spec\//.test(first.where!))
-    );
-    const what: Record<string, string> = {
-      model: "fix the spec where the model stage points",
-      always: "read the trace: fix the model, or add the rule that forbids it",
-      sometimes: "make the goal reachable: loosen the guard, add the transition, or define <param>Values",
-      replay: `the ${targetLabel} disagrees with Quint, a bug in the tools: report it`,
-      types: "update src/ and test/ to the generated contract",
-      proof: nonDafnyProof
-        ? "fix the verification finding above"
-        : "prove what is listed in the unit's proof file, or fix what Dafny could not check",
+    const nativeProof = /\b(?:kani|verus|halmos|kontrol|slither|aderyn|crosshair|trident|audit|custom verify|verifier|stages\.verify)\b/i.test(first.summary);
+    const what: Record<Result["stage"], string> = {
+      model: first.summary.startsWith("unknown --only target")
+        ? "select a stage or owner listed above and repeat the focused check"
+        : /(?:vibestack|package)\.json/.test(first.summary) ? "repair the named configuration entry" : "fix the spec where the model stage points",
+      always: "replay the counterexample and correct the offending transition or missing invariant. Preserve the rule and its test",
+      sometimes: "inspect the guard, initial state and <param>Values. Supply a valid witness without weakening the goal",
+      replay: /missing|not installed|did not confirm|no generated/i.test(first.summary)
+        ? "restore the named tool, generated harness or Quint observations and verify the replay actually runs"
+        : `compare the ${first.summary.match(/generated (?:Rust|Python|TypeScript)/i)?.[0] ?? targetLabel} result with the original Quint observation. Minimize the failing case, fix the generator or adapter at its source and add a regression test. Leave gen/ untouched`,
+      types: "update src/ and test/ to the generated contract. Fix errors in generated code at their source",
+      proof: first.summary.includes("no verifier selected")
+        ? "configure stages.verify for the intended owner, run the verifier and require a positive proof count"
+        : nativeProof
+          ? "inspect the native verifier output, repair its setup or reproduce and fix the failing case. Keep the verifier and proof bounds enabled"
+          : "use the prove skill to inspect the named obligations and repair the proof or its source. Never run accept unproved for the user",
       tests: /citations?|driver|journey|story/i.test(first.summary)
         ? "run `vibestack qa trace`, fix the named citation, driver or active test and exercise the real shell"
-        : "fix the application or its tests",
-      traces: "fix the program where it departs from the spec, or the spec if the program is right",
-      explore: "fix the page where it breaks the property, or test/bombadil.ts if the property no longer says what the rules ask",
+        : "reproduce the failing test and fix its cause. Preserve the assertions",
+      traces: "compare the failing step with the rule and correct the implementation or its specification",
+      explore: "replay the failing interaction, fix the page or the incorrect property and preserve the failing case",
       prototype: first.where !== PROTOTYPE_NOTES ? "run `vibestack qa trace`, repair each named story, Quint, shell and journey link, and keep the prototype and implementation in sync"
         : first.detail === "" ? `repair ${first.where} as {"v":1,"notes":[…]}, or remove it if it holds no notes still to apply` : "apply each note to the prototype and the spec, then remove it from the file",
+      review: "reconcile the named review item",
+      skipped: "resolve the missing prerequisite",
     };
-    // A counterexample the traces stage saved is replayed first from now on, until one side changes.
     const saved = first.stage === "traces" && first.detail.match(/Saved as (\S+), which/)?.[1];
-    if (saved) return `${first.stage}${about} is the first ✗: it saved the counterexample ${saved}. Decide which side is wrong: fix the application if the spec says what the user wants, or else the spec; then run \`${checkCmd}\` again, which replays it first`;
-    return `${first.stage}${about} is the first ✗: ${what[first.stage]}, then run \`${checkCmd}\` again`;
+    const fix = saved
+      ? `it saved the counterexample ${saved}. Decide which side is wrong and fix the cause. The next check replays it first`
+      : what[first.stage];
+    const then = first.stage === "prototype" && first.where === PROTOTYPE_NOTES ? ", then run" : ". Then run";
+    return `${first.stage}${about} is the first ✗: ${fix}${then} \`${retry}\` again. Continue until the full check passes or a user decision is required`;
   }
-  if (results.every((r) => r.ok)) return "all green";
-  if (!acceptable(results)) return `write the rules and Quint the review items ask for, then run \`${checkCmd}\` again`;
-  if (results.some((r) => !r.ok && r.stage === "review" && r.summary.startsWith(SOURCES_CHANGED))) return `a file the check read changed while it ran: run \`${checkCmd}\` again once nothing is editing`;
-  if (signOff) return `read each review item above; when prose and Quint agree, the user runs \`${acceptCmd}\``;
-  return frozen ? `the lock.json in this checkout does not hold the review above: run \`${checkCmd}\` without --frozen, which records it, and commit the lock.json it writes` : `read each review item above, then run \`${checkCmd}\` again, which records it`;
+  if (results.every((r) => r.ok)) return partial
+    ? `the selected checks passed. Run \`${retry}\` now with all stages, owners and tests before reporting completion`
+    : "all green";
+  if (!acceptable(results)) return `write the rules and Quint the review items ask for, then run \`${retry}\` again`;
+  if (results.some((r) => !r.ok && r.stage === "review" && r.summary.startsWith(SOURCES_CHANGED))) return `a file the check read changed while it ran. Wait for the edit to finish and rerun \`${retry}\``;
+  if (partial) return `review is pending. Run \`${retry}\` with all stages, owners and tests before reconciling the changes`;
+  if (signOff) return `read each review item and compare prose, Quint and contracts. Run \`${acceptCmd}\` only if every change clearly matches an explicit user request. Otherwise summarize the pending items for the user. Never accept unproved obligations for them. After sign-off run \`${retry}\` again`;
+  return frozen ? `inspect the review and run \`${checkCmd}\` without --frozen to record it. Commit the generated spec lock and rerun \`${retry}\`` : `read each review item above, then run \`${retry}\` again to record it`;
 }
 
 function nextStepLabelsFor(root: string, config?: ResolvedVibestackConfig): { checkCmd: string; acceptCmd: string; targetLabel: string } {
-  const hasPkgJson = fs.existsSync(path.join(root, "package.json"));
-  const primaryLang = config?.rootOwner.lang ?? config?.defaults.lang;
-  const isNonNode = !hasPkgJson && primaryLang !== undefined && primaryLang !== "vibelang" && primaryLang !== "ts";
-  if (!isNonNode) return { checkCmd: "pnpm check", acceptCmd: "pnpm accept", targetLabel: "generated TypeScript" };
-  const label = targetLabelOf(primaryLang, primaryLang);
-  return { checkCmd: "vibestack check", acceptCmd: "vibestack accept", targetLabel: `generated ${label} code` };
+  const hasPackage = fs.existsSync(path.join(root, "package.json"));
+  const scripts = config && hasPackage ? packageScripts(root) : {};
+  const command = (name: string) => scripts[name] ? `pnpm ${name}` : hasPackage ? vibestackCommand(name) : `vibestack ${name}`;
+  const lang = config?.rootOwner.lang;
+  const targetLabel = !lang || lang === "vibelang" || lang === "ts" ? "generated TypeScript" : `generated ${targetLabelOf(lang, lang)} code`;
+  return { checkCmd: command("check"), acceptCmd: command("accept"), targetLabel };
 }
 
 function targetLabelOf(lang: TargetLang, fallback: string): string {
@@ -170,7 +185,7 @@ function activeTargetLangs(ownerConfigs: Iterable<ResolvedOwnerConfig>): TargetL
 function lockProject(root: string, cache = cacheDirectory(root)): () => void {
   const file = path.join(openCache(root, cache), "lock");
   const taken = tryLock(file);
-  if (typeof taken === "number") throw new Error(`another check or accept is running in this project (process ${taken}); wait for it to finish. If no such process is running, delete ${path.relative(root, file)}`);
+  if (typeof taken === "number") throw new Error(`another check or accept is running in this project (process ${taken}); wait for it to finish and retry the same command. Stale locks are reclaimed automatically. Leave ${path.relative(root, file)} untouched`);
   return taken;
 }
 
@@ -406,6 +421,9 @@ export async function check(
   const skipTests = options?.skipTests === true;
   const wrote = new Map<string, string>();
   const hasOnly = Boolean(options?.only?.length);
+  if ((skipTests || hasOnly) && (accept === "reviews" || accept === "unproved")) {
+    throw new Error("A partial check cannot accept reviews or proof exceptions. Run the full check first.");
+  }
   if (accept === false && mode === "normal" && !skipTests && !hasOnly && !checkPhases.hasSubscribers) {
     const fastHit = tryFastCheck(root);
     if (fastHit) {
@@ -460,7 +478,7 @@ export async function check(
       const manifestMeta = await checkLocked(root, accept, loaded, report, mode, wrote, confirmReported, phases?.start, options);
       confirmReported();
       const ok = results.every((r) => r.ok);
-      const next = nextStep(results, { signOff, frozen: accept === "frozen", ...stepLabels });
+      const next = nextStep(results, { signOff, frozen: accept === "frozen", partial: skipTests || hasOnly, nightly: mode === "nightly", ...stepLabels });
       if (ok && manifestMeta && !skipTests && !hasOnly && (accept === false || accept === "frozen") && mode === "normal" && !wrote.size && !isUnsure()) {
         writeCheckManifest(root, manifestMeta.dirs, manifestMeta.specConfig, manifestMeta.workspaceDepDirs, results, next, checkStartedAtMs, manifestMeta.extraObservedFiles, manifestMeta.includeExplore);
       }
@@ -689,7 +707,7 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
       } else if (u.src && proof.unproved.length) {
         said(false, `${u.unit}: ${proof.unproved.length} of ${proof.total} obligations not proved. Hand-written code is not simulated, so they must be proved in ${u.proofFile}. Full output in ${logFile}, final Dafny in ${dfy}`, listed(proof.unproved) + start, u.unit);
       } else if (fresh.length && accept !== "unproved") {
-        const { acceptCmd } = nextStepLabelsFor(root);
+        const { acceptCmd } = nextStepLabelsFor(root, loadConfig(root));
         said(false, `${u.unit}: ${fresh.length} of ${proof.total} obligations not proved${outdated}. Prove them in ${u.proofFile}, or add the rule that makes them provable; if simulation is enough for them, that is the user's decision (\`${acceptCmd} unproved\`). Full output in ${logFile}, final Dafny in ${dfy}`, listed(fresh) + start, u.unit, named(fresh));
       } else {
         said(true, `${u.unit}: ${proof.unproved.length ? `${proof.total} obligations, of which ${proof.unproved.length} are simulated only (accepted) and the rest proved` : `all ${proof.total} obligations proved`} for all states and inputs${assuming}`, [
@@ -1234,6 +1252,7 @@ export async function runOwnerVerifyStages(
         owner: ownerForTargetLang(ownerCfg, targetLang),
         specs,
         models: modelsMap,
+        srcFiles,
         memory,
         mode,
         frozen,
@@ -1768,9 +1787,10 @@ async function checkLocked(
   /** Whether this run, but for `--frozen`, records the review once everything else passes: `accept`'s sign-off, or any check where the project needs none. */
   const recordable = accept === "reviews" || !config.signOff;
   const frozen = accept === "frozen";
-  const records = !hasOnly && recordable && !frozen;
+  const partial = hasOnly || skipTests;
+  const records = !partial && recordable && !frozen;
   /** Whether this run reads the sources again before it writes the ledger, to refuse a record of files that changed under it. */
-  const guards = !hasOnly && (records || accept === "unproved");
+  const guards = !partial && (records || accept === "unproved");
   let specs: Spec[];
   let srcFiles: SrcFile[];
   const proofTextsRead = new Map<string, string>();
@@ -1988,12 +2008,10 @@ async function checkLocked(
       dirs: activeDirs,
       lock,
       ledger,
-      accept: isFiltered ? (frozen ? "frozen" : false) : accept,
-      recordable: isFiltered ? false : recordable,
-      frozen,
-      records: isFiltered ? false : records,
+      accept: partial ? (frozen ? "frozen" : false) : accept,
+      recordable: !isFiltered && recordable, partial, frozen, records,
       allOk,
-      guardSnap: isFiltered ? undefined : guardSnap,
+      guardSnap,
       citationDirs, bindings,
       collectedCitations,
       wrote,
@@ -2070,6 +2088,7 @@ function reconcileReviewStage(ctx: {
   ledger: Record<string, Accepted> | undefined;
   accept: false | "frozen" | "reviews" | "unproved";
   recordable: boolean;
+  partial: boolean;
   frozen: boolean;
   records: boolean;
   allOk: boolean;
@@ -2096,7 +2115,7 @@ function reconcileReviewStage(ctx: {
   /** What a check records without a sign-off stays in its output, to be read in the diff; `accept` shows it before. */
   const recorded = (detail: string) => (accept === "reviews" ? "" : detail);
   const moves = todos.some(({ todo }) => todo.length) || contractsToDo.length > 0 || removedSpecs.length > 0 || JSON.stringify(ledger ?? lock.unproved) !== JSON.stringify(lock.unproved);
-  const { checkCmd, acceptCmd } = nextStepLabelsFor(root);
+  const { checkCmd, acceptCmd } = nextStepLabelsFor(root, loadConfig(root));
   if (guardSnap && (accept || moves)) {
     try {
       if (sourcesChanged(root, guardSnap, srcFiles))
@@ -2126,8 +2145,10 @@ function reconcileReviewStage(ctx: {
       detail: [...added.map(line("+")), ...removed.map(line("-"))].join("\n") });
   }
   const ledgerPath = path.relative(root, ledgerFile(root));
-  const why = !recordable ? `then run \`${acceptCmd}\`` : !allOk ? "nothing was recorded: fix the stages above first"
+  const why = ctx.partial ? `a partial check cannot record reviews. Run the full \`${checkCmd}\``
+    : !allOk ? "nothing was recorded: fix the stages above first"
     : !formal ? "every story needs rules and every rule a quint block before anything can be recorded"
+    : !recordable ? `review before sign-off with \`${acceptCmd}\``
     : `which a check with --frozen does not record: run \`${checkCmd}\` and commit ${ledgerPath}`;
   if (ledger && !record && accept !== "unproved") {
     for (const [unit, was] of Object.entries(lock.unproved)) {
@@ -2568,6 +2589,7 @@ export async function main(argv = process.argv.slice(2)) {
   const installing = command === "gen" && args[0] === "--install" && installTasks.every((task) => /^(?:[\w@./-]+|\/\/)#[\w.:-]+$/.test(task));
   const fits = (given: string[], allowed: string[][]) => allowed.some((a) => a.length === given.length && a.every((x, i) => x === "*" || x === given[i]));
   const takes = (...allowed: string[][]) => fits(args, allowed);
+  const streamed: Result[] = [];
   try {
     if (Number(process.versions.node.split(".")[0]) < NODE) throw new Error(`spec needs Node ${NODE} or later; this is Node ${process.versions.node}`);
     if (installing) {
@@ -2626,7 +2648,8 @@ export async function main(argv = process.argv.slice(2)) {
         console.log(`note: gen/ was not generated (${(e as Error).message.split("\n")[0]}); \`pnpm check\` says why`);
       }
     } else if (command === "accept" && takes([], ["--timings"]) && !loadConfig(root).signOff) {
-      console.log("sign-off is off for this project: `pnpm check` records the review once every other stage passes, so there is nothing to accept. Set \"signOff\": true in the project's configuration (vibestack.json, or \"vibestack\" in package.json) to sign off each review with `pnpm accept`.");
+      const { checkCmd, acceptCmd } = nextStepLabelsFor(root, loadConfig(root));
+      console.log(`sign-off is off for this project: \`${checkCmd}\` records the review once every other stage passes, so there is nothing to accept. Set "signOff": true in the project's configuration (vibestack.json, or "vibestack" in package.json) to sign off each review with \`${acceptCmd}\`.\n\nnext: run \`${checkCmd}\` now`);
     } else if (command === "check" || (command === "accept" && takes([], ["unproved"], ["--timings"], ["unproved", "--timings"], ["--timings", "unproved"]))) {
       const parsedCheck = command === "check" ? parseCheckArgs(args) : undefined;
       const targetRoot = parsedCheck?.dir ? projectRoot(parsedCheck.dir) : root;
@@ -2645,7 +2668,10 @@ export async function main(argv = process.argv.slice(2)) {
         const { ok, results, next, wrote } = await check(
           targetRoot,
           accept,
-          (r) => console.log(json ? JSON.stringify(r) : show(r)),
+          (r) => {
+            if (json) streamed.push(r);
+            console.log(json ? JSON.stringify(r) : show(r));
+          },
           checkMode,
           checkOpts,
         );
@@ -2717,13 +2743,24 @@ export async function main(argv = process.argv.slice(2)) {
     } else if (command === "tests" && takes([], ["*"])) {
       await (await import("./testing/generate.ts")).main(args[0]);
     } else if (command === "new" && takes([], ["*"])) {
-      console.log(`wrote ${newSpec(root, args[0])}; run \`pnpm check\``);
+      console.log(`wrote ${newSpec(root, args[0])}; run \`${nextStepLabelsFor(root, loadConfig(root)).checkCmd}\``);
     } else {
       console.error(USAGE);
       process.exitCode = 2;
     }
   } catch (e) {
-    console.error((e as Error).message);
+    const summary = e instanceof Error ? e.message : String(e);
+    if (command === "check") {
+      const next = e instanceof CliUsageError ? "correct the arguments using vibestack check help in `vibestack --help` and rerun the check"
+        : summary.startsWith("another check or accept") ? "wait for the running check to finish, then retry the same command. Leave the project lock untouched"
+        : summary.startsWith("a test script cannot") ? "remove the nested check from the test script and run the full check once from the project root"
+        : "fix the reported setup or execution error and rerun the same check. No complete result was produced";
+      if (args.includes("--json")) {
+        const failure = { ok: false, stage: "check", summary, detail: "" };
+        console.log(JSON.stringify(failure));
+        console.log(JSON.stringify({ ok: false, results: [...streamed, failure], next, wrote: {} }));
+      } else console.error(`${summary}\n\nnext: ${next}`);
+    } else console.error(summary);
     process.exitCode = e instanceof CliUsageError ? 2 : 1;
   }
 }

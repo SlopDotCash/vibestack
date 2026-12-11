@@ -8,7 +8,7 @@ import { lintPolyglotOwner } from "../lint-polyglot.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { PYTEST_CONFIG_FILES } from "../testing/python-evidence.ts";
-import { digest, fileDigestIfExists } from "../util.ts";
+import { digest, fileDigestIfExists, readSrc, type SrcFile } from "../util.ts";
 import { probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
 import { targetEnvironment } from "./stamps.ts";
 import type {
@@ -568,16 +568,21 @@ async function preparePythonReplayItem(req: ReplayRequest, fingerprints?: Map<st
   | { readonly immediate: StageOutcome }
   | { readonly traceContent: string; readonly kept: Awaited<ReturnType<typeof entry>> | undefined; readonly okSummary: string }
 > {
-  if (!req.traces.length || req.traces.some((trace) => !trace.length)) {
-    return { immediate: { ok: false, summary: `missing Quint observations for Python replay of ${req.spec.name}` } };
+  if (req.traces.some((trace) => !trace.length) ||
+      !req.traces.some((trace) => trace.some((step) => (req.model.stateType && step.state !== undefined) || step.law || step.evaluated))) {
+    return { immediate: {
+      ok: false, summary: `no Quint observations to replay for ${req.spec.name}`,
+      detail: "Check the initial state or add sampling sets such as <parameter>Values for the definitions and laws.",
+      cacheable: false,
+    } };
   }
   const testFile = path.join(req.ownerDir, "gen", "test_replay.py");
   if (!fs.existsSync(testFile)) {
-    return { immediate: { ok: false, summary: `no generated Python replay harness found at ${testFile}` } };
+    return { immediate: { ok: false, summary: `no generated Python replay harness found at ${testFile}. Run vibestack gen`, cacheable: false } };
   }
   const pyCmd = resolvePythonInterpreter(req.ownerDir, req.root);
   if (!pyCmd) {
-    return { immediate: { ok: false, summary: "python3 is not installed; cannot replay Python core" } };
+    return { immediate: { ok: false, summary: "Python replay requires Python 3.12 or newer. Run uv sync in the Python owner", cacheable: false } };
   }
   const lines = req.traces.map((trace) => wireJson({ spec: req.spec.name, trace }));
   const traceContent = `${lines.join("\n")}\n`;
@@ -1017,27 +1022,59 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
   if (req.owner.stages.verify !== "crosshair") return undefined;
   const verifyDirs = discoverPythonPackages(req.ownerDir);
   if (!verifyDirs.length) {
-    return { ok: false, summary: "no Python sources for CrossHair verification", cacheable: false };
+    return { ok: false, summary: "no Python sources for CrossHair verification. Add a contracted function under src/", cacheable: false };
   }
   const crosshairTool = resolvePythonTool("crosshair", req.ownerDir, req.root);
   if (!crosshairTool) {
-    return { ok: false, summary: "crosshair is not installed; install crosshair-tool to run verify", cacheable: false };
+    return { ok: false, summary: "CrossHair is missing. Run uv add --dev crosshair-tool in the Python owner and rerun vibestack check --only verify", cacheable: false };
   }
+  const src = path.resolve(req.ownerDir, "src") + path.sep;
+  let sources: readonly SrcFile[];
+  try {
+    sources = req.srcFiles ?? (fs.existsSync(src) ? readSrc(req.root) : []);
+  } catch (error) {
+    return { ok: false, summary: "Cannot translate Python contracts for CrossHair", detail: error instanceof Error ? error.message : String(error), cacheable: false };
+  }
+  const contracts = sources.flatMap(({ file, code, python }) => python && path.resolve(req.root, file).startsWith(src)
+    ? [{ file, code, python, hash: digest(code) }] : []);
+  const drift = (): StageOutcome | undefined => {
+    for (const { file, code, hash } of contracts) {
+      const current = fileDigestIfExists(path.resolve(req.root, file));
+      if (current !== hash && current !== digest("\uFEFF" + code)) {
+        return { ok: false, summary: `${file} changed during contract verification. Rerun vibestack check`, cacheable: false };
+      }
+    }
+    return undefined;
+  };
   const { kept, cached } = await lookupPythonStageCache(
     req.root,
     "action",
     `py-verify:${req.dirPrefix}`,
-    "py-verify-crosshair-v2",
+    "py-verify-crosshair-v3",
     req.ownerDir,
     "normal",
     req.memory,
     false,
-    { command: toolSignature(crosshairTool) },
+    { command: toolSignature(crosshairTool), contracts: digest(JSON.stringify(contracts.map(({ file, hash }) => [file, hash]))) },
     { verify: "crosshair" },
   );
-  if (cached) return cached;
+  const outcome = drift() ?? cached;
+  if (outcome) return outcome;
 
   using bytecode = runtimePycache();
+  const locations = new Map<string, string>();
+  const expected = new Set<string>();
+  const scratch = fs.realpathSync(bytecode.path);
+  for (const { file, python } of contracts) {
+    const target = path.join(scratch, `vibestack_contract_${digest(file).slice(0, 16)}.py`);
+    fs.writeFileSync(target, python.crosshair);
+    verifyDirs.push(target);
+    for (const [line, origin, post] of python.clauses) {
+      const key = `${target}:${line}`;
+      locations.set(key, `${file}:${origin}`);
+      if (post) expected.add(key);
+    }
+  }
   const r = await runToolStep(
     crosshairTool.exe,
     [...crosshairTool.prefix, "check", "--report_all", ...verifyDirs],
@@ -1045,20 +1082,36 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
     buildPythonEnv(req.ownerDir, { PYTHONPYCACHEPREFIX: bytecode.path }, req.root),
     req.memory.actionSignal,
   );
-  const reports = r.out.split(/\r?\n/).filter(Boolean);
-  const confirmed = reports.filter((line) => /:\d+: info: Confirmed over all paths\.$/.test(line)).length;
-  const ok = r.ok && confirmed > 0 && confirmed === reports.length;
+  const changed = drift();
+  if (changed) return changed;
+  let confirmed = 0;
+  const reports = r.out.split(/\r?\n/).filter(Boolean).map((line) => {
+    const match = /^(.+:\d+): (.*)$/.exec(line);
+    if (!match) return line;
+    const [, key, message] = match;
+    if (message === "info: Confirmed over all paths.") {
+      confirmed++;
+      expected.delete(key!);
+    }
+    return `${locations.get(key!) ?? key}: ${message}`;
+  });
+  const ok = r.ok && confirmed > 0 && confirmed === reports.length && expected.size === 0;
+  for (const key of expected) reports.push(`${locations.get(key)}: CrossHair did not confirm this #@ ensures clause`);
+  if (!ok && !confirmed && r.ok && !expected.size) {
+    reports.push("Add a #@ ensures clause before the first statement of a pure function in src/ or use a native CrossHair postcondition.");
+  }
+  const detail = reports.join("\n");
   const summary = ok
     ? `CrossHair confirmed ${confirmed} contract condition${confirmed === 1 ? "" : "s"}`
     : !r.ok ? "CrossHair contract check failed"
       : "CrossHair requires checkable contracts and confirmation of every reported condition";
   if (ok && kept) {
-    store(req.memory, kept, { ok: true, summary, detail: r.out } satisfies PythonStageCache);
+    store(req.memory, kept, { ok: true, summary, detail } satisfies PythonStageCache);
   }
   return {
     ok,
     summary,
-    detail: r.out,
+    detail,
     cacheable: ok,
   };
 }
