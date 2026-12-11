@@ -1526,6 +1526,10 @@ function eachCheckD() {
     const shared1 = path.join(root1, "gen", "proof", ".shared");
     const doos1 = fs.existsSync(shared1) ? fs.readdirSync(shared1).filter((f) => /^proof-lib-.*\.doo$/.test(f)) : [];
     assert.equal(doos1.length, 1, `expected materialized proof-lib .doo in ${shared1}`);
+    const archive = fs.readFileSync(path.join(shared1, doos1[0]));
+    const central = archive.readUInt32LE(archive.length - 6);
+    assert.equal(archive.readUInt32LE(10), 0x00210000, "a cold proof library must not key verification on the ZIP build time");
+    assert.equal(archive.readUInt32LE(central + 12), 0x00210000, "the ZIP directory must also be reproducible");
     const verifyFile1 = path.join(root1, "gen", "proof", "src-one", "verify", "src-one.dfy");
     assert.ok(fs.existsSync(verifyFile1), `expected verified proof file at ${verifyFile1}`);
     assert.ok(!fs.readFileSync(verifyFile1, "utf8").includes("module ProofLib {"), "verified file must link ProofLib via --library .doo instead of inlining it");
