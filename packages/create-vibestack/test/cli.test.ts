@@ -136,8 +136,9 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(workflow).toContain("pnpm exec spec tasks @my-cool-app/design-system#check");
     for (const cache of ["static-cache", "spec-cache"]) {
       expect(workflow).toContain(`key: \${{ steps.${cache}.outputs.cache-primary-key }}`);
-      expect(workflow).toContain(`steps.${cache}.outputs.cache-hit != 'true'`);
+      expect(workflow).toContain(`steps.${cache}.outputs.cache-hit != 'true' &&\n          (github.event_name == 'pull_request' ||`);
     }
+    expect(workflow).toMatch(/success\(\) && github\.event_name == 'push' &&\s+github\.ref == format\([^\n]+default_branch\)\s+run: pnpm exec vibestack ci cache push/);
     expect(workflow).toContain("apps/*/.spec-cache");
     expect(workflow).toContain(".cache/tsbuildinfo");
     const { stdout: names } = await execFileAsync("git", ["grep", "-l", "@repo/"], { cwd: target, encoding: "utf8" }).catch((error: unknown) => {

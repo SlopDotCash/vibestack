@@ -78,7 +78,8 @@ function assertValidCachedWorkflow(targetDir: string, options: { readonly node: 
   expect(yaml).toContain(".cache/qa/receipts.json");
   expect(yaml).toContain(".cache/qa/index.json");
   expect(yaml).toContain("key: ${{ steps.spec-cache.outputs.cache-primary-key }}");
-  expect(yaml).toContain("steps.spec-cache.outputs.cache-hit != 'true'");
+  expect(yaml).toContain("steps.spec-cache.outputs.cache-hit != 'true' &&\n          (github.event_name == 'pull_request' ||");
+  expect(yaml.includes(".turbo/cache")).toBe(options.node);
 
   if (options.node) {
     expect(yaml).toContain("pnpm/action-setup@v6");

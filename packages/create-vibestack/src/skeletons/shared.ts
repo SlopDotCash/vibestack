@@ -436,6 +436,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
       dir.endsWith(".spec-cache") ? [`${dir}/*.json.zst`, `${dir}/*.json.gz`] : [dir]),
     ".cache/qa/receipts.json",
     ".cache/qa/index.json",
+    ...(options.node ? [".turbo/cache"] : []),
   ];
 
   const specKeyPatterns: string[] = [];
@@ -620,7 +621,7 @@ ${formatIndentedPaths(specCachePaths, "            ")}
   steps.push(
     `      - if: >-
           success() && steps.spec-cache.outputs.cache-primary-key != '' && steps.spec-cache.outputs.cache-hit != 'true' &&
-          github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+          (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
         uses: actions/cache/save@v6
         with:
           path: |
