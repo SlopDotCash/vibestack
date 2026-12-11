@@ -1755,6 +1755,7 @@ interface RustTestSpan {
 
 export function scanRustTestFns(lines: readonly string[], code: readonly string[] = rustLex(lines.join("\n")).code): RustTestSpan[] {
   const fns: RustTestSpan[] = [];
+  const disabled = /#\s*\[\s*(?:ignore\b|cfg_attr\s*\(\s*test\s*,\s*ignore\b|cfg\s*\(\s*(?:any\s*\(\s*\)|not\s*\(\s*test\s*\))\s*\))/;
   const source = code.join("\n");
   const annotated = /(?:^|(?<=\{))[ \t]*((?:#\s*!?\s*\[(?:[^[\]]|\[[^\]]*\])*\]\s*)+)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*\(/gm;
   let line = 1;
@@ -1767,7 +1768,7 @@ export function scanRustTestFns(lines: readonly string[], code: readonly string[
     const endLine = findCodeBraceBlockEnd(code, startLine - 1, ".rs");
     const fn = code.slice(startLine - 1, endLine).join("").replace(/^.*?\bfn\s+/, "");
     const body = fn.slice(fn.indexOf("{") + 1, fn.lastIndexOf("}")).replace(/\s+/g, "");
-    const inactive = /#\s*\[\s*(?:ignore\b|cfg\s*\(\s*(?:any\s*\(\s*\)|not\s*\(\s*test\s*\))\s*\))/.test(attrs)
+    const inactive = disabled.test(attrs)
       || /^(?:return)?(?:Ok\(\(\)\)|\(\)|assert!\(true\)|todo!\(\)|unimplemented!\(\))?;?$/.test(body);
     fns.push({ name: match[2]!, startLine, attrLine: line, endLine, ...(inactive ? { inactive } : {}) });
   }
@@ -1778,7 +1779,13 @@ export function scanRustTestFns(lines: readonly string[], code: readonly string[
     const end = findCodeBraceBlockEnd(code, i, ".rs");
     const members = fns.filter((f) => f.startLine > i && f.startLine <= end);
     if (mod) {
-      for (const member of members) member.name = mod[1]! + "::" + member.name;
+      let first = i;
+      while (first > 0 && /^\s*(?:#\s*\[[^\]]*\]\s*)?$/.test(code[first - 1]!)) first--;
+      const skipped = disabled.test([...code.slice(first, i), mod[0]].join("\n"));
+      for (const member of members) {
+        member.name = mod[1]! + "::" + member.name;
+        if (skipped) member.inactive = true;
+      }
     } else if (members.length === 1) {
       members[0]!.attrLine = i + 1;
     }

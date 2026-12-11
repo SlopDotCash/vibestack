@@ -101,7 +101,7 @@ function specBelongsTo(checking: string, dir: string, specDir: string): (file: s
 
 function staticAnalysisKey(checking: string, dir: string, root: string, specs: Spec[], codeFiles: readonly string[], scripts: Record<string, string>): string {
   const specDir = loadConfig(checking).spec.dir;
-  const hash = createHash("sha256").update(JSON.stringify(["static-tests-v3", dir, specDir]));
+  const hash = createHash("sha256").update(JSON.stringify(["static-tests-v4", dir, specDir]));
   let hasDrivers = false;
   for (const file of codeFiles) {
     if (file.startsWith("test/drivers/")) hasDrivers = true;
@@ -134,7 +134,7 @@ function staticAnalysisKey(checking: string, dir: string, root: string, specs: S
       s.rules.map((r) => r.key),
     ]));
   }
-  return `static-v3:${hash.digest("hex")}`;
+  return `static-v4:${hash.digest("hex")}`;
 }
 
 /**
@@ -288,8 +288,11 @@ function readTests(text: string, file: string, specDir: string) {
       for (let j = i + 1; j <= s.to; j++) if (tokens[j].depth === 0 && tokens[j].text === "from" && /^["']/.test(tokens[j + 1]?.text ?? "")) { fromAt = j; break; }
       const module = tokens[fromAt < 0 ? i + 1 : fromAt + 1]?.text;
       if (!module) continue;
-      for (let j = i + 1; j < (fromAt < 0 ? i : fromAt); j++)
-        if (word(j) && !["type", "as"].includes(tokens[j].text) && tokens[j - 1]?.text !== "type" && tokens[j + 1]?.text !== "as") bound.set(tokens[j].text, reaches(module));
+      for (let j = i + 1; j < (fromAt < 0 ? i : fromAt); j++) {
+        if (!word(j) || ["type", "as"].includes(tokens[j].text) || tokens[j + 1]?.text === "as") continue;
+        const imported = tokens[j - 1]?.text === "as" ? j - 2 : j;
+        if (tokens[imported - 1]?.text !== "type") bound.set(tokens[j].text, reaches(module));
+      }
       if (fromAt < 0) bound.set(`import ${module}`, reaches(module));
       continue;
     }
@@ -927,7 +930,7 @@ function analyzeTestCitations(
   const fileGenerated = hasGen && !hasOutside && !inline;
   const isGenerated = !hasGen || fileGenerated ? undefined
     : ext === ".py" ? pythonTestReach(code, PYTHON_STD_AND_TEST_MODS)
-    : ext === ".rs" ? rustTestReach(code, genCrateName, appCrateNames, RUST_STD_AND_TEST_CRATES)
+    : ext === ".rs" ? rustTestReach(code, genCrateName, appCrateNames, RUST_STD_AND_TEST_CRATES, modules)
     : undefined;
   const generated: number[] = [];
   const active = new Set<number>();

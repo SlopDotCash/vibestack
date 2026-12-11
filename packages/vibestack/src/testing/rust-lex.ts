@@ -45,6 +45,15 @@ export function rustLex(text: string) {
 
 export const rustCodeLines = (text: string) => rustLex(text).code;
 
+export function rustPathLiteral(text: string): string | undefined {
+  const literal = /^\s*(?:r(#*))?"([^"\r\n]+)"\1\s*,?\s*[)\]}]/.exec(text);
+  if (!literal) return undefined;
+  const value = literal[2]!;
+  if (literal[1] !== undefined) return value;
+  if (value.replaceAll("\\\\", "").includes("\\")) return undefined;
+  return value.replaceAll("\\\\", "\\");
+}
+
 interface RustInclude {
   path: string;
   manifest: boolean;
@@ -56,12 +65,9 @@ export function rustIncludes(text: string, code?: string): (RustInclude | undefi
   const files: (RustInclude | undefined)[] = [];
   for (const call of (code ?? rustCodeLines(text).join("\n")).matchAll(/\binclude(_str|_bytes)?\s*!\s*[([{]/g)) {
     const expr = text.slice(call.index + call[0].length);
-    const literal = /^\s*(?:r(#*))?"([^"\r\n]+)"\1\s*,?\s*[)\]}]/.exec(expr);
+    const literal = rustPathLiteral(expr);
     if (literal) {
-      const raw = literal[1] !== undefined;
-      const value = literal[2]!;
-      files.push(!raw && value.replaceAll("\\\\", "").includes("\\") ? undefined
-        : { path: raw ? value : value.replaceAll("\\\\", "\\"), manifest: false, source: !call[1] });
+      files.push({ path: literal, manifest: false, source: !call[1] });
       continue;
     }
     const cargo = /^\s*concat!\s*\(\s*env!\s*\(\s*"CARGO_MANIFEST_DIR"\s*\)\s*,\s*"\/([^"\\\r\n]+)"\s*,?\s*\)\s*,?\s*[)\]}]/.exec(expr);
@@ -97,7 +103,8 @@ interface RustUse {
   line: number;
 }
 
-export function rustPaths(source: string, qualified: boolean): RustUse[] {
+export function rustPaths(code: string, qualified: boolean): RustUse[] {
+  const source = code.replace(/\br#(?=[A-Za-z_])/g, "");
   const uses: RustUse[] = [];
   let line = 1;
   let offset = 0;

@@ -27,9 +27,11 @@ export function scriptTests(tokens: Tokens) {
   const word = (i: number) => /^[A-Za-z_$][\w$]*$/.test(tokens[i]?.text ?? "");
   const closing = new Int32Array(tokens.length).fill(-1);
   const openAt: number[] = [];
+  const mentions = new Map<string, number>();
   for (let i = 0; i < tokens.length; i++) {
     while (openAt.length && tokens[openAt.at(-1)!].depth >= tokens[i].depth) closing[openAt.pop()!] = i;
     openAt.push(i);
+    if (word(i)) mentions.set(tokens[i].text, (mentions.get(tokens[i].text) ?? 0) + 1);
   }
   const close = (i: number) => closing[i];
   const starts = tokens.flatMap((t, i) => t.depth === 0 && (i === 0 || (t.fresh || tokens[i - 1].text === ";") && word(i) && !/[=,.:?+\-*/%&|^<>!~]$/.test(tokens[i - 1].text)) ? [i] : []);
@@ -37,6 +39,7 @@ export function scriptTests(tokens: Tokens) {
   const runners = new Set(["it", "test"]);
   const suites = new Set(["describe", "suite", "layer"]);
   const runnerNamespaces = new Set<string>();
+  const layers = new Set(["layer"]);
   for (const { from: i, to } of statements) {
     if (tokens[i].text !== "import" || tokens[i + 1]?.text === "type") continue;
     let fromAt = i + 1;
@@ -47,6 +50,7 @@ export function scriptTests(tokens: Tokens) {
     for (let j = i + 1; j < fromAt; j++) if (["it", "test", "describe", "suite", "layer"].includes(tokens[j].text) && !["type", "as"].includes(tokens[j - 1]?.text)) {
       const local = tokens[j + 1]?.text === "as" ? tokens[j + 2]?.text : tokens[j].text;
       if (local) (suites.has(tokens[j].text) ? suites : runners).add(local);
+      if (local && tokens[j].text === "layer") layers.add(local);
     }
   }
   type Block = { from: number; to: number; open: number; suite: boolean; skipped: boolean; empty: boolean };
@@ -56,45 +60,104 @@ export function scriptTests(tokens: Tokens) {
     if (tokens[j]?.text === "[" && tokens[j + 2]?.text === "]" && /^["']\w+["']$/.test(tokens[j + 1].text)) return [tokens[j + 1].text.slice(1, -1), j + 3];
     return undefined;
   };
+  const argumentEnd = (from: number, end: number) => {
+    for (let i = from; i < end; i++) if (tokens[i].depth === tokens[from].depth && tokens[i].text === ",") return i;
+    return end;
+  };
+  const unwrap = (from: number, end: number): [number, number] => {
+    while (from < end) {
+      if (tokens[from].text === "(" && close(from) === end - 1) { from++; end--; }
+      else if (tokens[end - 2]?.text === "as" && tokens[end - 1].text === "const") end -= 2;
+      else break;
+    }
+    return [from, end];
+  };
+  const condition = (from: number, end: number): boolean | undefined => {
+    let negate = false;
+    for (;;) {
+      [from, end] = unwrap(from, end);
+      if (from >= end || tokens[from].text !== "!") break;
+      negate = !negate;
+      from++;
+    }
+    if (end !== from + 1 || !["true", "false"].includes(tokens[from].text)) return undefined;
+    return (tokens[from].text === "true") !== negate;
+  };
   const noOperation = (from: number, end: number) => {
     while (from < end && tokens[from].text === ";") from++;
     while (from < end && tokens[end - 1].text === ";") end--;
-    if (tokens[from]?.text === "return") from++;
+    if (tokens[from]?.text === "return") {
+      from++;
+      if (from >= end || tokens[from].fresh || tokens[from].text === ";") return true;
+      for (let i = from; i < end; i++) if (tokens[i].depth === tokens[from].depth && tokens[i].text === ";") { end = i; break; }
+    }
+    [from, end] = unwrap(from, end);
     if (from >= end) return true;
-    if (from + 1 === end) return /^(?:undefined|null|true|false|\d+|["'`].*["'`])$/.test(tokens[from].text);
-    return from + 2 === end && tokens[from].text === "void" && tokens[from + 1].text === "0";
+    if (from + 1 === end) return /^(?:undefined|null|true|false|\d+|["'\x60].*["'\x60])$/.test(tokens[from].text);
+    if (from + 2 === end) return tokens[from].text === "void" && tokens[from + 1].text === "0";
+    return end - from === 5 && tokens.slice(from, end).map((t) => t.text).join("") === "Promise.resolve()";
   };
+  const bodyOf = (start: number, end: number) => {
+    for (let k = start; k < end; k++) {
+      if (tokens[k].depth !== tokens[start].depth) continue;
+      if (tokens[k].text === "=>") {
+        const body = k + (tokens[k + 1]?.text === "effect" ? 2 : 1);
+        return tokens[body]?.text === "{" ? [body + 1, close(body)] as const : [body, end] as const;
+      }
+      if (tokens[k].text === "function") {
+        for (let n = k + 1; n < end; n++) if (tokens[n].depth === tokens[k].depth && tokens[n].text === "{") return [n + 1, close(n)] as const;
+      }
+    }
+    return undefined;
+  };
+  const emptyHelpers = new Set<string>();
+  const inactive = new Map<number, number>();
+  for (const { from, to } of statements) {
+    let i = from;
+    while (i < to && ["export", "default", "async", "effect"].includes(tokens[i].text)) i++;
+    const variable = tokens[i].text === "const" && tokens[i + 2]?.text === "=";
+    if (!word(i + 1) || (!variable && tokens[i].text !== "function")) continue;
+    const name = tokens[i + 1].text;
+    const start = variable ? i + 3 : i;
+    if (variable) {
+      const receiver = tokens[start]?.text;
+      const access = runnerNamespaces.has(receiver) ? member(start + 1) : undefined;
+      if (runners.has(access?.[0] ?? receiver) && member(access?.[1] ?? start + 1)?.[0] === "extend") runners.add(name);
+    }
+    const body = bodyOf(start, to + 1);
+    if (!body) continue;
+    if (mentions.get(name) === 1) inactive.set(body[0], body[1]);
+    if (noOperation(...body)) emptyHelpers.add(name);
+  }
   const callback = (open: number, end: number) => {
-    const depth = tokens[open].depth + 1;
-    let comma = open + 1;
-    while (comma < end && (tokens[comma].depth !== depth || tokens[comma].text !== ",")) comma++;
-    let start = comma + 1;
+    let start = argumentEnd(open + 1, end) + 1;
     let skipped = false;
     if (tokens[start]?.text === "{") {
       const limit = close(start);
       for (let i = start + 1; i < limit; i++) {
-        if (tokens[i].depth === depth + 1 && ["skip", "todo"].includes(tokens[i].text) && tokens[i + 1]?.text === ":" && tokens[i + 2]?.text === "true" && [",", "}"].includes(tokens[i + 3]?.text)) skipped = true;
+        if (tokens[i].depth === tokens[start].depth + 1 && /^(?:skip|todo)$/.test(tokens[i].text.replace(/^["']|["']$/g, "")) && tokens[i + 1]?.text === ":"
+          && condition(i + 2, argumentEnd(i + 2, limit)) === true) skipped = true;
       }
       start = limit + 2;
     }
     if (start >= end) return { empty: true, skipped };
-    for (let k = start; k < end; k++) {
-      if (tokens[k].depth !== depth) continue;
-      if (tokens[k].text === "=>") {
-        const body = k + (tokens[k + 1]?.text === "effect" ? 2 : 1);
-        if (tokens[body]?.text === "{") return { empty: noOperation(body + 1, close(body)), skipped };
-        let stop = body;
-        while (stop < end && (tokens[stop].depth !== depth || tokens[stop].text !== ",")) stop++;
-        return { empty: noOperation(body, stop), skipped };
-      }
-      if (tokens[k].text === "function") {
-        for (let n = k + 1; n < end; n++) if (tokens[n].depth === depth && tokens[n].text === "{") return { empty: noOperation(n + 1, close(n)), skipped };
-      }
-    }
-    return { empty: noOperation(start, end), skipped };
+    const stop = argumentEnd(start, end);
+    const body = bodyOf(start, stop);
+    const empty = body ? noOperation(...body) : noOperation(start, stop) || start + 1 === stop && emptyHelpers.has(tokens[start].text);
+    return { empty, skipped };
   };
+  const layerRunners = new Map<string, number>();
+  let inactiveUntil = -1;
   tokens.forEach((t, i) => {
     let j = i + 1;
+    if (inactive.has(i)) inactiveUntil = Math.max(inactiveUntil, inactive.get(i)!);
+    if (t.text === "if" && tokens[j]?.text === "(") {
+      const end = close(j);
+      const value = condition(j + 1, end);
+      const after = tokens[end + 1]?.text === "{" ? close(end + 1) + 1 : end + 2;
+      if (value === false) inactiveUntil = Math.max(inactiveUntil, after);
+      if (value === true && tokens[after]?.text === "else" && tokens[after + 1]?.text === "{") inactive.set(after, close(after + 1));
+    }
     if ([".", "?.", "function"].includes(tokens[i - 1]?.text)) return;
     let name = t.text;
     if (runnerNamespaces.has(name)) {
@@ -102,19 +165,22 @@ export function scriptTests(tokens: Tokens) {
       if (!access) return;
       [name, j] = access;
     }
-    if (!runners.has(name) && !suites.has(name)) return;
+    if (!runners.has(name) && !suites.has(name) && i >= (layerRunners.get(name) ?? 0)) return;
+    let layered = layers.has(name);
     let suite = suites.has(name);
-    let skipped = false;
+    const shortCircuit = i >= 2 && (i === 2 || [";", "{", "}", "("].includes(tokens[i - 3].text))
+      && (tokens[i - 2].text === "false" && tokens[i - 1].text === "&&" || tokens[i - 2].text === "true" && tokens[i - 1].text === "||");
+    let skipped = i < inactiveUntil || shortCircuit;
+    let modifier = "";
     let to: number;
     for (;;) {
       const access = member(j);
       if (access) {
-        const [modifier, next] = access;
+        const [method, next] = access;
+        modifier = method;
         if (modifier === "skip" || modifier === "todo") skipped = true;
-        if (modifier === "layer") suite = true;
+        if (modifier === "layer") layered = suite = true;
         if (modifier === "extend") return;
-        if ((modifier === "each" || modifier === "for") && tokens[next + 1]?.text === "[" && tokens[next + 2]?.text === "]") skipped = true;
-        if ((modifier === "skipIf" && tokens[next + 1]?.text === "true" || modifier === "runIf" && tokens[next + 1]?.text === "false") && tokens[next + 2]?.text === ")") skipped = true;
         j = next;
         if ((modifier === "each" || modifier === "for") && tokens[j]?.text.startsWith("`")) {
           if (tokens[j].text.endsWith("${")) {
@@ -136,8 +202,22 @@ export function scriptTests(tokens: Tokens) {
       if (tokens[j]?.text !== "(") return;
       to = close(j);
       if (to < 0) return;
+      if (modifier === "each" || modifier === "for") {
+        const [start, stop] = unwrap(j + 1, argumentEnd(j + 1, to));
+        if (stop === start + 2 && tokens[start].text === "[" && tokens[start + 1].text === "]") skipped = true;
+      } else if (modifier === "skipIf" || modifier === "runIf") {
+        if (condition(j + 1, argumentEnd(j + 1, to)) === (modifier === "skipIf")) skipped = true;
+      }
+      modifier = "";
       if (tokens[to + 1]?.text !== "(" && !member(to + 1)) break;
       j = to + 1;
+    }
+    if (layered) {
+      const param = tokens[j + 1]?.text === "(" ? j + 2 : j + 1;
+      if (word(param) && ["=>", ")"].includes(tokens[param + 1]?.text)) {
+        const alias = tokens[param].text;
+        layerRunners.set(alias, Math.max(to, layerRunners.get(alias) ?? 0));
+      }
     }
     const body = callback(j, to);
     blocks.push({ from: i, to, open: j, suite, skipped: skipped || body.skipped, empty: !suite && body.empty });

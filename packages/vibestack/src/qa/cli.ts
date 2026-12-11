@@ -13,6 +13,7 @@ import {
   computeStoryFingerprint,
   createQaFingerprintMemo,
   planQa,
+  qaEvidence,
   recordQaReceipt,
   recordQaReceipts,
   type QaPlan,
@@ -43,9 +44,10 @@ export const QA_USAGE = `usage: vibestack qa <command> [options]
 
 Story-driven cached QA engine keyed to spec/**/*.md stories.
 
-  trace [--story <query>] [--json]
+  trace [--story <query>] [--branch <name>] [--json]
       Trace prototype and interface markup through exact story and rule headings,
-      Quint definitions, shell citations and active tests. Fail on broken links.
+      Quint definitions, shell citations and active tests. Show the current QA
+      receipt status separately. Fail on broken links.
 
   plan [--changed] [--base <ref>] [--story <query>] [--all] [--branch <name>] [--summary] [--json]
       Show per-story QA cache status (cached, stale, failed, new, uncovered) and
@@ -602,16 +604,16 @@ function planQaBatches(
   };
 }
 
-function qaCommands(root: string, flags: ParsedFlags) {
-  const command = fs.existsSync(path.join(root, "package.json")) ? "pnpm exec vibestack" : "vibestack";
-  const selection = [
-    ...flags.all ? ["--all"] : [],
-    ...flags.changed || (!flags.all && !flags.story) ? ["--changed"] : [],
-    ...flags.noCache ? ["--no-cache"] : [],
-    ...(["base", "branch", "story"] as const).flatMap((key) => flags[key] ? ["--" + key, shellQuote(flags[key])] : []),
-  ];
-  const from = flags.positionals.length ? "From " + shellQuote(root) + ", " : "";
-  return { run: command + " qa run " + selection.join(" "), check: command + " check", trace: command + " qa trace", from };
+function qaCommands(root: string, flags: ParsedFlags, tracing = false) {
+  const target = flags.positionals.length ? " " + shellQuote(root) : "";
+  const command = fs.existsSync(path.join(root, "package.json")) ? "pnpm" + (target ? " --dir" + target : "") + " exec vibestack" : "vibestack";
+  const branch = flags.branch?.trim();
+  const options = target + (branch ? " --branch=" + shellQuote(branch) : "");
+  const story = flags.story ? " --story=" + shellQuote(flags.story) : "";
+  const changed = flags.changed || (!flags.all && (tracing || !flags.story)) ? " --changed" : "";
+  const selection = (flags.all ? " --all" : "") + changed + options + story
+    + (flags.base ? " --base=" + shellQuote(flags.base) : "") + (flags.noCache ? " --no-cache" : "");
+  return { run: command + " qa run" + selection, trace: command + " qa trace" + options, check: command + " check" + target };
 }
 
 async function executeQaRun(
@@ -621,8 +623,6 @@ async function executeQaRun(
   err: (text: string) => void,
   retry?: { plan: QaPlan; started: number },
 ): Promise<number> {
-  const { run, check, trace, from } = qaCommands(targetRoot, flags);
-  const verify = from + "run `" + check + "` to verify the model and its shell.";
   const started = retry?.started ?? performance.now();
   const plan = retry?.plan ?? planQa(targetRoot, {
     changed: flags.changed,
@@ -633,13 +633,14 @@ async function executeQaRun(
     branch: flags.branch,
   });
 
+  const cmd = qaCommands(targetRoot, flags);
   const untested = plan.stories.filter((entry) => !entry.story.testFiles.length
     && (entry.story.srcFiles.length || entry.story.bindings.length)
     && ownerConfigFor(plan.root, entry.story.owner ? entry.story.owner + "/" : "").lang !== "specs-only");
   if (untested.length || (flags.story && (!plan.stories.length || plan.stories.some((e) => !e.story.testFiles.length)))
     || (flags.all && !plan.stories.some((entry) => entry.story.testFiles.length))) {
     const message = "No runnable test for " + (untested.map((entry) => entry.story.id).join(", ") || flags.story || "this project") + ".";
-    const next = from + "run `" + trace + "`, use an exact story and add a cited shell test. Then rerun `" + run + "`.";
+    const next = "Run `" + cmd.trace + "`, use an exact story and add a cited shell test for implemented behavior. Then rerun `" + cmd.run + "`.";
     if (flags.json) out(JSON.stringify({ ok: false, error: message, next, recorded: [], ranTestFiles: [] }) + "\n");
     else err(message + "\nnext: " + next + "\n");
     return 1;
@@ -647,12 +648,13 @@ async function executeQaRun(
   const runnableStories = plan.selectedStories.filter((entry) => entry.story.testFiles.length > 0);
   const testFiles = [...new Set(runnableStories.flatMap((entry) => entry.story.testFiles))].sort();
 
+  const verify = "Run " + cmd.trace + " and " + cmd.check + " to verify the model and its shell.";
   if (testFiles.length === 0) {
     const durationMs = Math.round(performance.now() - started);
     const payload = {
       ok: true,
-      skipped: true,
       next: verify,
+      skipped: true,
       durationMs,
       ranTestFiles: [] as string[],
       recorded: [] as QaReceipt[],
@@ -838,14 +840,15 @@ async function executeQaRun(
   for (const input of receiptInputs) {
     if (current.get(input.storyId)?.fingerprint !== input.fingerprint && input.status === "pass") {
       input.status = "fail";
-      input.note = "QA inputs changed during the run. Rerun the same selection.";
+      input.note = "QA inputs changed during the run. Run " + cmd.run + " again.";
       failedCount++;
     }
   }
   const recorded = recordQaReceipts(plan.root, receiptInputs);
   const durationMs = Math.round(performance.now() - started);
   const ok = failedCount === 0;
-  const next = ok ? verify : from + "inspect the failed stories, repair their links or behavior and rerun `" + run + "`.";
+  const next = ok ? verify
+    : "Inspect the failed stories, repair their links or behavior, then rerun " + cmd.run + ".";
   const payload = {
     ok, next,
     skipped: false,
@@ -910,8 +913,9 @@ export async function runQaCommand(
 
   try {
     if (!fs.statSync(targetRoot, { throwIfNoEntry: false })?.isDirectory()) return fail("no project directory at " + targetRoot);
-    const { run, check, trace, from } = qaCommands(targetRoot, flags);
-    const noMatch = () => fail("no story matches " + flags.story, from + "run `" + trace + "` to list the exact headings, then retry.");
+    const cmd = qaCommands(targetRoot, flags, subcommand === "trace");
+    const { run, check, trace } = cmd;
+    const noMatch = () => fail("no story matches " + flags.story, "Run `" + trace + "` to list the exact headings, then retry.");
     if (subcommand === "trace") {
       const dirs = discoverCodeDirs(targetRoot);
       const markup = readStoryMarkup(targetRoot, dirs);
@@ -920,12 +924,24 @@ export async function runQaCommand(
       const all = discoverStories(targetRoot, { markup, specs, citations: rows });
       const selected = flags.story ? findStories(all, flags.story) : all;
       if (flags.story && !selected.length) return noMatch();
-      const problems = [...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, true)];
+      const invalid = new Set<string>();
+      const problems = [...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, true, invalid)];
+      const memo = createQaFingerprintMemo(specs, targetRoot);
+      memo.codeDirs = dirs;
+      const { assess } = qaEvidence(targetRoot, flags.branch?.trim() || undefined);
+      const verification = (story: QaStory) => {
+        const { fingerprint, unresolvedRust } = computeStoryFingerprint(targetRoot, story, { memo });
+        const { status, reason, receipt } = assess(story, fingerprint, [], unresolvedRust);
+        return { status, reason, fingerprint, ...(receipt ? { receipt: {
+          status: receipt.status, branch: receipt.branch, recordedAt: receipt.recordedAt, manual: !!receipt.manual,
+        } } : {}) };
+      };
       const stories = selected.map((story) => ({
+        qa: verification(story),
         id: story.id, line: story.line, owner: story.owner ?? ".",
         lang: ownerConfigFor(targetRoot, story.owner ? story.owner + "/" : "").lang,
         module: story.specName,
-        links: story.srcFiles.length && story.journeyFiles.length ? "linked" : story.srcFiles.length || story.testFiles.length || story.bindings.length ? "incomplete" : "model-only",
+        links: !invalid.has(story.id) && story.srcFiles.length && story.journeyFiles.length ? "linked" : story.srcFiles.length || story.testFiles.length || story.bindings.length ? "incomplete" : "model-only",
         rules: story.rules.map((rule) => ({ key: rule.key, line: rule.line, definitions: rule.defs, formalized: !!rule.code.trim() })),
         imports: story.importedSpecs, bindings: story.bindings, srcFiles: story.srcFiles, journeyFiles: story.journeyFiles,
         testFiles: story.testFiles, qaFiles: story.qaFiles, supportFiles: story.supportFiles,
@@ -935,14 +951,19 @@ export async function runQaCommand(
       }));
       const summary = {
         total: stories.length, linked: stories.filter((story) => story.links === "linked").length,
+        passing: stories.filter((story) => story.links === "linked" && story.qa.status === "cached").length,
         modelOnly: stories.filter((story) => story.links === "model-only").length,
         incomplete: stories.filter((story) => story.links === "incomplete").length,
       };
-      const next = from + (problems.length ? "fix the named links and rerun `" + trace + "`." : "run `" + run + "` and `" + check + "` to verify behavior.");
+      const next = problems.length ? "Fix the named links, then rerun " + cmd.trace + " and " + cmd.check + "."
+        : summary.passing < summary.linked ? "Run " + cmd.run + ", fix failures, then rerun " + cmd.trace + " and " + cmd.check + "."
+        : summary.modelOnly || summary.incomplete ? "Run " + check + " for the model. Link any implemented shell and its active journey, then rerun " + trace + "."
+        : "Run " + cmd.check + " to verify the model and shell together.";
       if (flags.json) out(JSON.stringify({ ok: !problems.length, problems, summary, stories, next }, null, 2) + "\n");
       else {
         for (const story of stories) {
           out(story.id + " (" + story.lang + ", " + story.module + ")\n");
+          out("  QA      " + story.qa.status + " (" + story.qa.reason + ")\n");
           for (const mark of story.bindings) out("  " + mark.file + ":" + mark.line + (mark.quint ? " → " + mark.quint : "") + "\n");
           for (const rule of story.rules) out("  " + rule.line + " " + rule.key + " → " + (rule.definitions.join(", ") || (rule.formalized ? "Quint" : "missing Quint")) + "\n");
           if (story.driverFiles.length) out("  drivers " + story.driverFiles.join(", ") + "\n");
@@ -950,7 +971,7 @@ export async function runQaCommand(
           out("  source  " + (story.srcFiles.join(", ") || "no shell citation") + "\n  tests   " + (story.journeyFiles.join(", ") || "no active journey") + "\n");
         }
         for (const problem of problems) err("✗ " + problem + "\n");
-        out(summary.linked + "/" + summary.total + " linked, " + summary.modelOnly + " without shell or test citations, " + summary.incomplete + " incomplete\n");
+        out(summary.linked + "/" + summary.total + " linked, " + summary.passing + " linked and passing, " + summary.modelOnly + " without shell or test citations, " + summary.incomplete + " incomplete\n");
         out("next: " + next + "\n");
       }
       return problems.length ? 1 : 0;
@@ -966,7 +987,9 @@ export async function runQaCommand(
         branch: flags.branch,
       });
       if (flags.story && !plan.stories.length) return noMatch();
-      const next = from + "run `" + run + "` to exercise this selection, then run `" + check + "`.";
+      const next = plan.stories.some((entry) => entry.story.testFiles.length)
+        ? "Run `" + run + "` to exercise this selection, then run `" + check + "`."
+        : "Run `" + check + "` for the model. Link a journey for any implemented shell.";
       if (flags.json) {
         out(`${JSON.stringify({ ok: true, next, ...serializePlan(plan, flags.summary) }, null, 2)}\n`);
       } else {
@@ -980,7 +1003,7 @@ export async function runQaCommand(
       const plan = planQa(targetRoot, { all: true, branch: flags.branch });
       const covered = plan.stories.filter((e) => e.story.coverage === "covered").length;
       const uncovered = plan.stories.length - covered;
-      const next = from + (uncovered ? "run `" + trace + "` and inspect the uncovered stories." : "run `" + run + "` to verify changes.");
+      const next = uncovered ? "Run `" + trace + "` and inspect the uncovered stories." : "Run `" + run + "` to verify changes.";
       const payload = {
         ok: true, next,
         coverage: { covered, uncovered, total: plan.stories.length },

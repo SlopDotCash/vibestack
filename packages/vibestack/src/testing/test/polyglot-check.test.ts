@@ -350,6 +350,44 @@ describe("Rust story evidence", () => {
     expect(polyglotTestNames(file, "spec")).toEqual(new Map([[7, ["real"]]]));
   });
 
+  it("does not credit disabled modules or mistake a generated symbol for an identically named app import", () => {
+    const root = makeProject({
+      ...base,
+      "src/lib.rs": [
+        "pub fn step() -> bool { true }",
+        "#[cfg(test)]",
+        "mod tests {",
+        "    use super::*;",
+        "    use super::step;",
+        "    " + citation,
+        "    #[test] fn real() { assert_eq!(step(), demo_gen::game::step()); }",
+        "    " + citation,
+        "    #[test] fn generated() { assert!(demo_gen::game::step()); }",
+        "    " + citation,
+        "    #[cfg_attr(test, ignore)]",
+        "    #[test] fn ignored() { assert!(step()); }",
+        "    #[cfg(any())]",
+        "    mod disabled {",
+        "        " + citation,
+        "        #[test] fn never_runs() { assert!(super::step()); }",
+        "    }",
+        "    fn oracle() -> bool { demo_gen::game::step() }",
+        "    " + citation,
+        "    #[test] fn indirect() { assert!(oracle()); }",
+        "    " + citation,
+        "    #[test] fn compared() { assert_eq!(Game::run(), oracle()); }",
+        "}",
+        "struct Game;",
+        "impl Game { fn run() -> bool { true } }",
+      ].join("\n"),
+    });
+    const file = path.join(root, "src/lib.rs");
+    const { details } = inspectProject(root);
+    for (const line of [9, 12, 16, 20]) expect(details).toContain("src/lib.rs:" + line);
+    expect(polyglotTestNames(file, "spec")).toEqual(new Map([[6, ["tests::real"]], [21, ["tests::compared"]]]));
+    expect([...polyglotTestCitationLines(file, "src/lib.rs", "spec")]).toEqual([6, 21]);
+  });
+
   it("checks configured Cargo and Python commands even outside conventional driver directories", () => {
     const root = makeProject({
       ...base,
@@ -384,10 +422,14 @@ describe("Rust story evidence", () => {
         "/* outer /* nested */ use demo_gen::game::enabled; */",
         "fn main() { let _ = demo_gen :: game ::",
         "  move_player; }",
+        "use r#gen::game::initial;",
+        "use demo_gen::game_machine::{AsyncMachine as Engine, Machine};",
       ].join("\n"),
     });
     const { details } = inspectProject(root);
-    for (const line of [1, 2, 3, 7]) expect(details).toContain("src/bin/driver/main.rs:" + line);
+    for (const line of [1, 2, 3, 7, 9, 10]) expect(details).toContain("src/bin/driver/main.rs:" + line + ":");
+    expect(details).toContain("::AsyncMachine");
+    expect(details).toContain("::Machine");
     expect(details).toContain("::can_move");
     expect(details).not.toMatch(/::game_conformance|::Event|::step|::enabled/);
   });
