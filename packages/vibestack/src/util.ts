@@ -16,6 +16,7 @@ import { currentCheckMemo, evaluatorIdentity, invalidateCheckInputs, lasting } f
 import { heading, type Spec } from "./parse.ts";
 import type { Result } from "./pipeline.ts";
 import { REGISTRY, shellQuote } from "./skill-links.ts";
+import { pythonContract, type PythonContract } from "./python-contracts.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 
 export { invalidateCheckInputs, parsePnpmWorkspacePackages, shellQuote, workspaceGlobs, workspaceMemberDirs, writeWhole, type WorkspaceGlobs };
@@ -154,7 +155,7 @@ function statEntry(file: string, checkGen?: (text: string) => boolean, wantNames
   const entry: Stamped = {
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
-    hasContract: bytes.includes("//@"),
+    hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"),
     ...(checkGen ? { genImport: checkGen(text!) } : {}),
     ...(text !== undefined ? { mayRunTools: FORMAL_TOOL_REF.test(text) } : {}),
   };
@@ -171,12 +172,12 @@ export function readFileWithDigest(file: string): { sha: string; text: string } 
   const text = bytes.toString("utf8");
   if (cached && cached.stamp === at && heldStamp(fs.statSync(file, { bigint: true })) === at) {
     if (cached.mayRunTools === undefined) cached.mayRunTools = FORMAL_TOOL_REF.test(text);
-    if (cached.hasContract === undefined) cached.hasContract = bytes.includes("//@");
+    if (cached.hasContract === undefined) cached.hasContract = bytes.includes(file.endsWith(".py") ? "#@" : "//@");
     putDigestCache(file, cached);
     return { sha: cached.sha, text };
   }
   const sha = createHash("sha256").update(bytes).digest("hex");
-  putDigestCache(file, { stamp: at, sha, hasContract: bytes.includes("//@"), mayRunTools: FORMAL_TOOL_REF.test(text) });
+  putDigestCache(file, { stamp: at, sha, hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"), mayRunTools: FORMAL_TOOL_REF.test(text) });
   return { sha, text };
 }
 
@@ -205,7 +206,7 @@ export function fileMayRunFormalTools(file: string): boolean {
     putDigestCache(file, {
       stamp: at,
       sha: createHash("sha256").update(bytes).digest("hex"),
-      hasContract: bytes.includes("//@"),
+      hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"),
       mayRunTools: mayRun,
     });
   }
@@ -509,7 +510,7 @@ function isOwnerDir(root: string, dir: string, specDir: string, isDeclared: bool
   return OWNER_MANIFEST_FILES.some((file) => exists(path.join(full, file)));
 }
 
-function ownerFrom(root: string, spec: string, specConfig: ResolvedVibestackConfig["spec"], observe?: (file: string) => void): string | undefined {
+export function ownerFrom(root: string, spec: string, specConfig: ResolvedVibestackConfig["spec"], observe?: (file: string) => void): string | undefined {
   const prefix = `${specConfig.dir}/`;
   if (!spec.startsWith(prefix)) return undefined;
   const rest = spec.slice(prefix.length);
@@ -604,10 +605,11 @@ export function codeDirOf(file: string, rootOrDirs?: string | readonly string[])
 }
 
 /** A file with `//@` under a `src/` the check reads; `file` is its path from the root (`src/x.ts`, `apps/app/src/x.ts`). */
-export interface SrcFile { file: string; code: string; ts: boolean }
+export interface SrcFile { file: string; code: string; ts: boolean; python?: PythonContract }
 /** Every such file, read once: a check proves and reviews the same text, even if a file changes while it runs. */
 export function readSrc(root: string): SrcFile[] {
-  const files = codeDirs(root).flatMap((dir) => filesUnder(root, `${dir}src`)).filter((f) => /\.(?:[mc]?ts|tsx|[mc]?jsx?|vibex?)$/.test(f) && !SIDECAR.test(f));
+  const dirs = codeDirs(root);
+  const files = dirs.flatMap((dir) => filesUnder(root, `${dir}src`)).filter((f) => /\.(?:[mc]?ts|tsx|[mc]?jsx?|vibex?|py)$/.test(f) && !SIDECAR.test(f));
   const out: SrcFile[] = [];
   for (const f of files) {
     const full = path.join(root, f);
@@ -620,7 +622,8 @@ export function readSrc(root: string): SrcFile[] {
       continue;
     }
     const buf = fs.readFileSync(full);
-    const hasContract = buf.includes("//@");
+    const python = f.endsWith(".py");
+    const hasContract = buf.includes(python ? "#@" : "//@");
     if (cached && cached.stamp === at) {
       cached.hasContract = hasContract;
       putDigestCache(full, cached);
@@ -628,7 +631,10 @@ export function readSrc(root: string): SrcFile[] {
       putDigestCache(full, { stamp: at, sha: createHash("sha256").update(buf).digest("hex"), hasContract });
     }
     if (!hasContract) continue;
-    out.push({ file: f, code: buf.toString("utf8"), ts: /\.ts$/.test(f) });
+    const code = python ? new TextDecoder("utf-8", { fatal: true }).decode(buf) : buf.toString("utf8");
+    const contract = python && pythonContract(root, path.join(root, codeDirOf(f, dirs)), f, code);
+    if (python && !contract) continue;
+    out.push({ file: f, code, ts: /\.ts$/.test(f), ...(contract ? { python: contract } : {}) });
   }
   return out;
 }

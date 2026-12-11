@@ -47,7 +47,7 @@ jobs:
             printf 'core=true\nrust=true\npython=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          mapfile -t changed < <(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          mapfile -d '' -t changed < <(git diff --name-only -z --no-renames "$BASE_SHA...$HEAD_SHA")
           if (( ${#changed[@]} == 0 )); then
             printf 'core=true\nrust=true\npython=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
             exit 0
@@ -59,7 +59,7 @@ jobs:
               docs_only=false
             fi
             case "$file" in
-              package.json|pnpm-lock.yaml|turbo.json|.github/*|packages/vibestack/package.json|packages/vibestack/src/std/num.md|packages/vibestack/src/std/machine.md|packages/vibestack/src/std/net.*|packages/vibestack/src/targets/index.ts|packages/vibestack/src/targets/types.ts|packages/vibestack/src/targets/ts.ts|packages/vibestack/src/gen/types.ts|packages/vibestack/src/gen/print.ts|packages/vibestack/src/gen/classify.ts|packages/vibestack/src/gen/admits.ts|packages/vibestack/src/gen/kinds.ts|packages/vibestack/src/gen/secrecy.ts|packages/vibestack/src/gen/typescript.ts|packages/vibestack/src/gen/effect-ts.ts|packages/vibestack/src/gen/store-ts.ts|packages/vibestack/src/gen/dafny.ts|packages/vibestack/src/gen/harness.ts|packages/vibestack/src/gen/react.ts|packages/vibestack/src/gen/vibe.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/*|packages/vibestack/src/*.ts)
+              package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.nvmrc|tsconfig*.json|turbo.json|.github/*|packages/vibestack/*|selftest/selftests/examples.ts)
                 core=true
                 ;;
             esac
@@ -275,6 +275,7 @@ jobs:
           elif [[ $JOB == examples-* ]]; then
             options+=(--log-order=stream --concurrency=3 --only)
           elif [[ $JOB == selftest-* ]]; then
+            echo "fixture-task=$TASKS" >> "$GITHUB_OUTPUT"
             options+=(--only)
           fi
           if [[ -f packages/vibestack/src/spec.ts ]]; then spec=(node packages/vibestack/src/spec.ts); else spec=(pnpm exec spec); fi
@@ -358,12 +359,13 @@ jobs:
           path: |
             .turbo/tool-selftest-cache/${{ steps.tool-selftest-cache.outputs.hash }}.tar.zst
             .turbo/tool-selftest-cache/${{ steps.tool-selftest-cache.outputs.hash }}-meta.json
-      - name: Report Turbo task timings
+      - &task-timings
+        name: Report Turbo task timings
         id: task-timings
         if: ${{ !cancelled() }}
         env:
           RESTORED_FIXTURE_EVALUATOR: ${{ steps.setup.outputs.spec-evaluator-restored == 'true' && steps.verify-tasks.outcome == 'success' }}
-          TASK: ${{ matrix.tasks }}
+          TASK: ${{ steps.verify-tasks.outputs.fixture-task }}
         run: |
           for report in .turbo/runs/*.json; do
             [[ -f "$report" ]] || continue
@@ -411,7 +413,8 @@ jobs:
           [[ $tip =~ ^[0-9a-f]{40}$ && $ref == "$GITHUB_REF" && $tip != "$GITHUB_SHA" ]] || exit 0
           echo 'skip=true' >> "$GITHUB_OUTPUT"
           echo "Skipping the spec cache upload for superseded commit $GITHUB_SHA."
-      - id: closed-pr-cache
+      - &closed-pr-cache
+        id: closed-pr-cache
         if: >-
           always() && github.event_name == 'pull_request' && github.run_attempt == '1' &&
           (steps.setup.outputs.spec-cache-key != '' || steps.setup.outputs.turbo-cache-key != '')
@@ -466,21 +469,21 @@ jobs:
         with:
           path: ${{ steps.setup.outputs.spec-cache-path }}
           key: ${{ steps.setup.outputs.spec-cache-key }}
-      - id: prune-turbo-cache
+      - &prune-turbo-cache
+        id: prune-turbo-cache
         if: always() && steps.setup.outputs.turbo-cache-key != '' && steps.closed-pr-cache.outputs.skip != 'true'
         shell: bash
         env:
-          FIXTURE_INVENTORY: ${{ steps.setup.outputs.fixture-turbo-inventory }}
-          FULL_REPLAY: ${{ steps.task-timings.outputs.skip-spec-cache == 'true' }}
+          INVENTORY: ${{ steps.setup.outputs.fixture-turbo-inventory }}
         run: |
           [[ -d .turbo/cache ]] || exit 0
-          if [[ $FULL_REPLAY == true && -s $FIXTURE_INVENTORY ]] &&
+          if [[ -s $INVENTORY ]] &&
             find .turbo/cache -regextype posix-extended \
               \( -type f -regex '\.turbo/cache/[0-9a-f]{16}-manifest\.json' \) -prune -o \
               \( -type d -printf '%p %y:%m\0' -o -printf '%p %y:%m:%D:%i:%s:%C@\0' \) |
-              LC_ALL=C sort -z | cmp -s "$FIXTURE_INVENTORY" - &&
+              LC_ALL=C sort -z | cmp -s "$INVENTORY" - &&
             expired=$(find .turbo/cache -type f -mtime +7 -print -quit) && [[ -z $expired ]]; then
-            echo 'Reusing the unchanged pull request Turbo archive after a full fixture replay.'
+            echo 'Reusing the unchanged pull request Turbo archive.'
             exit 0
           fi
           shopt -s nullglob
@@ -501,7 +504,8 @@ jobs:
             echo "populated=true" >> "$GITHUB_OUTPUT"
             break
           done
-      - if: always() && steps.prune-turbo-cache.outputs.populated == 'true'
+      - &save-turbo-cache
+        if: always() && steps.prune-turbo-cache.outputs.populated == 'true'
         uses: actions/cache/save@v6
         with:
           path: .turbo/cache
@@ -750,6 +754,8 @@ jobs:
       matrix:
         include:
           - name: examples-fullstack
+            filter: ''
+            shard: ''
             tasks: //#selftest:examples:fullstack
           - name: examples-everything-dev
             tasks: //#selftest:examples:everything-dev
@@ -770,11 +776,15 @@ jobs:
       matrix:
         include:
           - name: selftest-a
+            filter: ''
+            shard: ''
             tasks: //#selftest:tools:a
           - name: selftest-b
             tasks: //#selftest:tools:b
           - name: selftest-c
             tasks: //#selftest:tools:c
+          - name: selftest-cli
+            tasks: //#selftest:tools:cli
           - name: selftest-d
             tasks: //#selftest:tools:d
           - name: selftest-e
@@ -799,14 +809,20 @@ jobs:
     env: *cache-env
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+      - id: setup
+        uses: ./.github/actions/setup
         with:
           job: target-ts
           ignore-scripts: "true"
           cache-verification: "false"
           install-chromium: "false"
           install-dafny: "true"
-      - run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:ts --log-order=stream --concurrency=4
+      - id: verify-tasks
+        run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:ts --log-order=stream --concurrency=4 --summarize
+      - *task-timings
+      - *closed-pr-cache
+      - *prune-turbo-cache
+      - *save-turbo-cache
 
   target-rust:
     name: target-rust
@@ -820,13 +836,19 @@ jobs:
     env: *cache-env
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+      - id: setup
+        uses: ./.github/actions/setup
         with:
           job: target-rust
           verification: "false"
           ignore-scripts: "true"
           install-rust: "true"
-      - run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:rust //#selftest:targets:native --log-order=stream --concurrency=2
+      - id: verify-tasks
+        run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:rust //#selftest:targets:native --log-order=stream --concurrency=2 --summarize
+      - *task-timings
+      - *closed-pr-cache
+      - *prune-turbo-cache
+      - *save-turbo-cache
 
   examples-rust-game:
     name: examples-rust-game
@@ -849,11 +871,17 @@ jobs:
           install-dafny: "true"
           install-chromium: "full"
           install-rust: "true"
-      - run: |
+      - id: verify-tasks
+        run: |
           node packages/vibestack/src/spec.ts tasks vibestack#build --log-order=stream
-          node packages/vibestack/src/spec.ts tasks //#selftest:examples:rust-game --only --log-order=stream
-      - id: spec-cache-changed
-        if: always() && steps.setup.outputs.spec-cache-key != ''
+          node packages/vibestack/src/spec.ts tasks //#selftest:examples:rust-game --only --log-order=stream --summarize
+      - *task-timings
+      - *closed-pr-cache
+      - *prune-turbo-cache
+      - *save-turbo-cache
+      - &example-cache-changed
+        id: spec-cache-changed
+        if: always() && steps.closed-pr-cache.outputs.skip != 'true' && steps.setup.outputs.spec-cache-key != ''
         shell: bash
         env:
           INVENTORY: ${{ steps.setup.outputs.spec-cache-inventory }}
@@ -870,7 +898,8 @@ jobs:
             echo 'skip=true' >> "$GITHUB_OUTPUT"
           fi
           rm -f "$current"
-      - if: always() && steps.setup.outputs.spec-cache-key != '' && steps.spec-cache-changed.outputs.skip != 'true'
+      - &save-example-cache
+        if: always() && steps.closed-pr-cache.outputs.skip != 'true' && steps.setup.outputs.spec-cache-key != '' && steps.spec-cache-changed.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -898,33 +927,16 @@ jobs:
           install-dafny: "true"
           install-chromium: "full"
           install-python: "true"
-      - run: |
-          node packages/vibestack/src/spec.ts tasks vibestack#build --log-order=stream
-          node packages/vibestack/src/spec.ts tasks //#selftest:targets:python //#selftest:examples:python-llm --only --log-order=stream --concurrency=2
-      - id: spec-cache-changed
-        if: always() && steps.setup.outputs.spec-cache-key != ''
-        shell: bash
-        env:
-          INVENTORY: ${{ steps.setup.outputs.spec-cache-inventory }}
+      - id: verify-tasks
         run: |
-          shopt -s nullglob
-          dirs=(examples/*/.spec-cache examples/*/.cache/qa)
-          current=$(mktemp)
-          existing=()
-          for d in "${dirs[@]}"; do [[ -d $d ]] && existing+=("$d"); done
-          if (( ${#existing[@]} )); then
-            find "${existing[@]}" -type f \( -name '*.json.zst' -o -name '*.json.gz' -o -name 'receipts.json' -o -name 'index.json' \) -printf '%p %s\n' | LC_ALL=C sort > "$current"
-          fi
-          if [[ -n $INVENTORY && -f $INVENTORY ]] && cmp -s "$INVENTORY" "$current"; then
-            echo 'skip=true' >> "$GITHUB_OUTPUT"
-          fi
-          rm -f "$current"
-      - if: always() && steps.setup.outputs.spec-cache-key != '' && steps.spec-cache-changed.outputs.skip != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ steps.setup.outputs.spec-cache-path }}
-          key: ${{ steps.setup.outputs.spec-cache-key }}
+          node packages/vibestack/src/spec.ts tasks vibestack#build --log-order=stream
+          node packages/vibestack/src/spec.ts tasks //#selftest:targets:python //#selftest:examples:python-llm --only --log-order=stream --concurrency=2 --summarize
+      - *task-timings
+      - *closed-pr-cache
+      - *prune-turbo-cache
+      - *save-turbo-cache
+      - *example-cache-changed
+      - *save-example-cache
 
   target-web3:
     name: target-web3
@@ -938,14 +950,20 @@ jobs:
     env: *cache-env
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+      - id: setup
+        uses: ./.github/actions/setup
         with:
           job: target-web3
           verification: "false"
           ignore-scripts: "true"
           install-rust: "true"
           install-foundry: "true"
-      - run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:web3 --log-order=stream
+      - id: verify-tasks
+        run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:web3 --log-order=stream --summarize
+      - *task-timings
+      - *closed-pr-cache
+      - *prune-turbo-cache
+      - *save-turbo-cache
 
   diff-fuzz-pr:
     name: diff-fuzz-pr
@@ -962,11 +980,17 @@ jobs:
       VIBESTACK_DIFF_FUZZ_COUNT: "500"
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+      - id: setup
+        uses: ./.github/actions/setup
         with:
           job: diff-fuzz-pr
           verification: "false"
           ignore-scripts: "true"
           install-rust: "true"
           install-python: "true"
-      - run: node packages/vibestack/src/spec.ts tasks //#selftest:diff-fuzz --log-order=stream
+      - id: verify-tasks
+        run: node packages/vibestack/src/spec.ts tasks //#selftest:diff-fuzz --log-order=stream --summarize
+      - *task-timings
+      - *closed-pr-cache
+      - *prune-turbo-cache
+      - *save-turbo-cache

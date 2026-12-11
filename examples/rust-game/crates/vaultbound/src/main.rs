@@ -12,10 +12,7 @@ use vaultbound::server::serve;
 use vaultbound::tui::run_tui;
 
 #[derive(Debug, Parser)]
-#[command(
-    name = "vaultbound",
-    about = "Vaultbound — Formally Verified 7x7 Dungeon Roguelike"
-)]
+#[command(name = "vaultbound", about = "Vaultbound — 7x7 Dungeon Roguelike")]
 struct Cli {
     #[command(subcommand)]
     command: Command,

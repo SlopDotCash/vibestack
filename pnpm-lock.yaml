@@ -436,6 +436,9 @@ importers:
       parse5:
         specifier: 8.1.1
         version: 8.1.1
+      smol-toml:
+        specifier: 1.9.1
+        version: 1.9.1
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

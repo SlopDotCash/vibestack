@@ -287,8 +287,8 @@ const ASKS = {
   "prose changed": "update the model to match, or confirm it already does",
   "model changed": "update the prose to match, or confirm it already does",
   "removed or renamed": "confirm the rule is meant to be gone",
-  "new contract": "confirm its //@ annotations say what the code must guarantee",
-  "contract changed": "confirm its //@ annotations still say what the code must guarantee",
+  "new contract": "confirm its contract annotations say what the code must guarantee",
+  "contract changed": "confirm its contract annotations still say what the code must guarantee",
   "contract removed": "confirm the file is no longer meant to be proved",
 };
 const showCited = (p: Pending) => (p.cited?.length ? `\n      cited by ${p.cited.join(", ")}: read them again against it` : "");
@@ -502,10 +502,10 @@ function contractOf(file: string, code: string, absFile?: string): string[] {
 }
 const contractCache = new WeakMap<object, string[]>();
 /** The contract of every proved src file, under its path from the root: `src/x.ts`, or `apps/app/src/x.ts` in an owner. */
-export const contracts = (root: string, src = readSrc(root)) => new Map(src.filter((u) => u.ts).map((u) => {
+export const contracts = (root: string, src = readSrc(root)) => new Map(src.filter((u) => u.ts || u.python).map((u) => {
   let cached = contractCache.get(u);
   if (!cached) {
-    cached = contractOf(u.file, u.code, path.join(root, u.file));
+    cached = u.python?.lines ?? contractOf(u.file, u.code, path.join(root, u.file));
     contractCache.set(u, cached);
   }
   return [u.file, cached] as const;

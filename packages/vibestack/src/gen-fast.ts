@@ -18,7 +18,7 @@ import {
 } from "./config.ts";
 import { findBin, findDafny, formatStamp, onPath, tryLock, writeWhole } from "./run.ts";
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts";
-import { collectTargetFastStamps, POLYGLOT_TARGET_MANIFESTS, sameEntries } from "./targets/stamps.ts";
+import { collectTargetFastStamps, POLYGLOT_TARGET_MANIFESTS, sameEntries, targetEnvironment } from "./targets/stamps.ts";
 
 export { sameEntries };
 
@@ -554,6 +554,12 @@ export function genManifestInputs(root: string): { key: string; dirs: string[]; 
     for (const file of manifestFilesFor(ownerCfg, langs)) {
       ownerStamps.push([`${dir}${file}`, stampOf(path.join(root, dir, file), true, clock)]);
     }
+    if (langs.has("rust")) {
+      for (const member of [...cargoWorkspaceMemberDirs(path.join(root, dir))].sort()) {
+        const file = path.join(root, dir, member, "Cargo.toml");
+        ownerStamps.push([path.relative(root, file), stampOf(file, true, clock)]);
+      }
+    }
   }
   const tools = toolDirStamps(false, langs, clock);
   const containers = containerStamps(root, config.spec, langs, clock);
@@ -756,23 +762,11 @@ function activeTargetOwners(root: string, config: ResolvedVibestackConfig, known
   return { langs, owners, hasExplore };
 }
 
-function isGenOutputStampKey(key: string): boolean {
-  return key === "gen" || key.startsWith("gen/") || key.includes("/gen/");
-}
-
-function ctimeMsFromStamp(stamp: string): number {
-  const idx = stamp.lastIndexOf(":");
-  if (idx < 0) return 0;
-  const ns = Number(stamp.slice(idx + 1));
-  return Number.isFinite(ns) ? ns / 1e6 : 0;
-}
-
 function collectToolchainStamps(
   root: string,
   includeExplore: boolean,
   active: ReturnType<typeof activeTargetOwners>,
   clock?: { maxCtimeMs: number },
-  excludeOutputClock = false,
 ): [string, string][] | undefined {
   const quint = quintFastStamps(root, clock);
   if (!quint) return undefined;
@@ -800,13 +794,10 @@ function collectToolchainStamps(
 
   for (const { lang, relDir, absDir } of owners.sort((a, b) => a.lang.localeCompare(b.lang) || a.relDir.localeCompare(b.relDir))) {
     if (!POLYGLOT_TARGET_MANIFESTS[lang] || !fs.existsSync(absDir)) continue;
-    const stamps = collectTargetFastStamps(lang, absDir, root, excludeOutputClock ? undefined : clock);
+    entries.push([`target:${lang}:${relDir || "."}:environment`, targetEnvironment(lang)]);
+    const stamps = collectTargetFastStamps(lang, absDir, root, clock);
     for (const [k, v] of stamps) {
       entries.push([`target:${lang}:${relDir || "."}:${k}`, v]);
-      if (clock && excludeOutputClock && !k.startsWith("bin:") && !isGenOutputStampKey(k)) {
-        const ctimeMs = ctimeMsFromStamp(v);
-        if (ctimeMs > clock.maxCtimeMs) clock.maxCtimeMs = ctimeMs;
-      }
     }
   }
 
@@ -923,7 +914,7 @@ export function writeCheckManifest(
     const active = activeTargetOwners(realRoot, config, dirs);
     const clock = { maxCtimeMs: 0 };
     const toolStamps = toolDirStamps(true, active.langs, clock);
-    const toolchainStamps = collectToolchainStamps(realRoot, includeExplore, active, clock, true);
+    const toolchainStamps = collectToolchainStamps(realRoot, includeExplore, active, clock);
     if (!toolchainStamps) return;
     const { trees, extra } = collectWatchedTargets(realRoot, dirs, specConfig, workspaceDepDirs, active.langs);
     const seenExtra = new Set(extra);

@@ -309,6 +309,7 @@ or multi-target owners configure them in `vibestack.json`
   `faces.proptest` (default `true` for Rust) enables auto-generated `proptest`
   property tests in `gen/tests/properties.rs`, and `faces.hypothesis` enables
   auto-generated Hypothesis property suites in `gen/test_properties.py`.
+  Both default on for the corresponding target, including secondary targets.
   `runtime` selects `"effect"` (default) or `"plain"` for TypeScript owners
   (emitting `gen/<m>.kinds.ts` whenever `everything__plugin` `EveryEndpoint` /
   `EveryMount` instances are present).
@@ -692,7 +693,7 @@ check wrote.
 | document | title, introduction and links before the first story, whitespace collapsed |
 | story | its text, whitespace collapsed |
 | rule | 1. its prose, whitespace collapsed<br>2. its Quint<br>3. the Quint of every rule it relies on |
-| contract | its `//@` lines and the declarations they belong to |
+| contract | its TypeScript `//@` or Python `#@` lines and the declarations they belong to |
 
 ```mermaid
 flowchart LR
@@ -755,7 +756,7 @@ you gave them and, for a state machine, `Event`, `parseEvent`, `parseState`,
     exists, `src/<name>.rs`, `src/<name>_machine.rs` with Tokio `AsyncMachine`
     + compile-time `AdmittedBy`, `src/<name>_kinds.rs`, `tests/replay.rs`, and
     `tests/properties.rs` when `faces.proptest` is enabled, plus optional
-    UniFFI exports) verified by policy lint, split strict `cargo clippy`,
+    UniFFI exports) checked by policy lint, strict `cargo clippy`, `cargo fmt --check`,
     `cargo nextest`/`test`, and `replay`; `lang: "python"` emits `gen/<name>.py`
     (frozen dataclasses, `FrozenMap`, Pydantic v2 strict models, exact
     truncating division), `gen/_machine.py`, `gen/<name>_machine.py`
@@ -763,7 +764,7 @@ you gave them and, for a state machine, `Event`, `parseEvent`, `parseState`,
     (`bind_fastapi_router`), `gen/_conformance.py` (JSONL v2 driver runner),
     `gen/_emulate.py` (when `emulators/manifest.json` exists), and
     `gen/test_properties.py` (Hypothesis properties when `faces.hypothesis` is
-    enabled) verified by Python AST policy lint, Pyright strict, Ruff, pytest,
+    enabled) checked by Python AST policy lint, Pyright strict, Ruff, pytest,
     and `replay`.
   - **Mode 2 — Interfaces, IDL Parity & Native Verifiers:** `lang: "solidity"`
     emits `<owner>/src/gen/I<Name>.sol` (rejecting unbounded Quint `int` in
@@ -778,6 +779,54 @@ you gave them and, for a state machine, `Event`, `parseEvent`, `parseState`,
   when every spec is valid). For non-TS owners, `check` also
   writes an ephemeral TypeScript oracle under `<cacheDir>/oracle/<module>.ts`
   so `traces` conformance and Studio `/api/sim` work uniformly in every target.
+
+### Native verification and Python contracts
+
+The `proof` stage checks the Quint model in Dafny. Rust and Python
+`replay` read the original observations that TypeScript checked, including
+imported modules, refusals, law results and sampled definitions when present.
+A replay count measures finite coverage. Check the list of definitions
+without standalone probes and use a driver to exercise the shell.
+
+Use `stages.verify` for a separate implementation check. Explicitly requesting
+`--only verify` fails when all selected owners have verification disabled.
+With `"kani"`,
+install Kani and run `vibestack check --only verify`. Check the harnesses
+in the generated Rust crate for bounds on integers, strings, collection
+sizes, opaque calls and loop unwinding. A successful run requires positive
+harness counts. With `"verus"`, author Verus proofs in the checked source.
+With `"crosshair"`, provide contracts CrossHair understands. An empty
+or inconclusive report fails. Use `"custom"` and `verifyCommand` for an
+external checker. Custom commands rerun because they can read arbitrary
+inputs. A named verifier cannot be replaced by a passing shell command.
+
+For a pure Python function in an owner's `src/**/*.py`, place one or more
+`#@ ensures` comments before its first statement. For example,
+
+```python
+def smaller(x: int, y: int) -> int:
+    #@ ensures result <= x and result <= y
+    #@ ensures result == x or result == y
+    return x if x <= y else y
+```
+
+Once a file uses these directives, every top-level item must be a plain
+function with required positional arguments, explicit `int` or `bool`
+annotations and a postcondition. Expressions can use comparisons, Boolean
+operators, integer `+`, `-`, `*`, `//`, `%` and conditionals. Every path
+must return. Imports, calls, mutation, loops, decorators, defaults and
+unsupported or misplaced directives fail translation. The translator parses
+the source without importing the module. Signed division and remainder use
+Python's floor convention, which differs from Quint's truncating arithmetic.
+
+A `#@ requires` narrows the input domain. Dafny also checks that the domain
+has a witness. If automatic proof fails, put lemma bodies matching the
+generated signatures in `src/<path>.py.proof.dfy`. Review covers the
+signature and directives. The body is checked again when it changes.
+A hand-written proof obligation must pass and cannot be accepted as
+simulated. This check assumes exact built-in values and callers that meet
+the preconditions. It covers neither arbitrary Python objects nor runtime
+resource limits. CrossHair is independent of these directives.
 
 ### Proofs, receipts and senders
 

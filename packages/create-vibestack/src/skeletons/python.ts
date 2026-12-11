@@ -38,8 +38,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "T20", "BLE", "ARG", "RUF", "C901"]
 
 [tool.ruff.lint.isort]
-known-third-party = ["gen"]
-known-first-party = ["${pkgName}"]
+known-first-party = ["gen", "${pkgName}"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
@@ -79,19 +78,19 @@ class CounterService:
         res = self._machine.send(Event_increment(amount=amount))
         if isinstance(res, Err):
             return res
-        return Ok(self.state())
+        return Ok(res.value.state)
 
     def reset(self) -> Result[Counter, MachineError]:
         res = self._machine.send(Event_reset())
         if isinstance(res, Err):
             return res
-        return Ok(self.state())
+        return Ok(res.value.state)
 
     def receive(self, raw: object) -> Result[Counter, MachineError]:
         res = self._machine.receive(raw)
         if isinstance(res, Err):
             return res
-        return Ok(self.state())
+        return Ok(res.value.state)
 
     def receive_accepted(self, raw: object) -> bool:
         return isinstance(self.receive(raw), Ok)
@@ -112,9 +111,7 @@ if __name__ == "__main__":
 export function buildPythonCounterTest(pkgName: string): string {
   return `from __future__ import annotations
 
-from gen.counter_machine import Err, Ok
-
-from ${pkgName} import CounterService
+${["from gen.counter_machine import Err, Ok", `from ${pkgName} import CounterService`].sort().join("\n")}
 
 
 def test_increment_and_reset() -> None:
@@ -151,9 +148,7 @@ for _entry in (str(_ROOT), str(_ROOT / "src")):
     if _entry not in sys.path:
         sys.path.insert(0, _entry)
 
-from gen._conformance import Outcome, run_driver
-
-from ${pkgName} import CounterService
+${["from gen._conformance import Outcome, run_driver", `from ${pkgName} import CounterService`].sort().join("\n")}
 
 
 class CounterDriver:
@@ -217,12 +212,13 @@ export function scaffoldPython(plan: ScaffoldPlan): void {
         },
       },
       studio: {
-        dev: `uv run python -m ${pkgName}.service`,
+        dev: `uv run python -m ${pkgName}`,
       },
     }),
     "spec/index.md": COUNTER_SPEC_INDEX_MD,
     "spec/counter/index.md": COUNTER_SPEC_MD,
     [`src/${pkgName}/__init__.py`]: buildPythonCounterInit(),
+    [`src/${pkgName}/__main__.py`]: "from .service import main\n\nmain()\n",
     [`src/${pkgName}/service.py`]: buildPythonCounterService(),
     "tests/test_counter.py": buildPythonCounterTest(pkgName),
     "tests/drivers/counter.py": buildPythonCounterDriver(pkgName),
@@ -241,7 +237,7 @@ COPY --from=builder /app/gen /app/gen
 COPY --from=builder /app/src /app/src
 ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=".:src"
 USER app
-CMD ["python", "-m", "${pkgName}.service"]
+CMD ["python", "-m", "${pkgName}"]
 `,
     "README.md": `# ${plan.projectName}\n\nPure Python Vibestack project using \`uv\`, Pydantic v2, Pyright, Ruff, Hypothesis, and pytest (zero \`package.json\`). Add FastAPI or Textual when building HTTP or TUI layers (see \`examples/python-llm\`).\n\n\`\`\`bash\nvibestack check\n\`\`\`\n`,
   });

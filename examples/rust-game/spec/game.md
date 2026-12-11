@@ -49,10 +49,13 @@ type StepOut = { state: GameState, out: List[Effect] }
 ### Constants and initial dungeon state
 
 The player starts at `(1, 1)` with `10` HP, facing two Guardians and four floor
-items (one Key, two Potions, and one Gold stash).
+items (one Key, two Potions, and one Gold stash). Counters can reach
+9,007,199,254,740,991, the largest safe integer. An action that would
+exceed that limit is refused before it changes state or emits effects.
 
 ```quint
 pure val maxHpConst = 10
+pure val maxSafeCounter = 9007199254740991
 pure val maxPotions = 4
 pure val attackDamage = 3
 pure val guardianDamage = 2
@@ -157,7 +160,8 @@ pure def resolveEnemyTurn(baseHp: int, s: GameState, gs: List[Guardian], p: Pos,
 
 ### A player moves one passable, unoccupied tile per turn and triggers spike traps
 
-Only `Player` may move, and only while `phase == Playing`. Walls, out-of-bounds
+Only `Player` may move, and only while `phase == Playing` and the turn
+counter can advance. Walls, out-of-bounds
 coordinates, and tiles occupied by a Guardian are refused. Stepping on a spike
 trap deals 2 damage before Guardians act; reaching 0 HP immediately loses the
 run.
@@ -166,6 +170,7 @@ run.
 pure def canMovePlayer(s: GameState, dir: Dir, by: Role): bool =
   by == Player
     and s.phase == Playing
+    and s.turn < maxSafeCounter
     and isPassable(movePos(s.playerPos, dir))
     and not(guardianAt(s.guardians, movePos(s.playerPos, dir)))
 
@@ -229,17 +234,28 @@ pure def sometimesLost(s: GameState): bool = s.phase == Lost
 Only `Player` may attack while `phase == Playing`, targeting a cardinal neighbor
 that holds a Guardian. Dealing 3 damage removes any Guardian whose HP drops to
 zero or below, awarding +100 score and +25 gold before surviving Guardians act.
+The turn and the actual rewards must fit. A hit that leaves the Guardian
+alive can still proceed at maximum score or gold.
 
 ```quint
+pure def afterStrike(gs: List[Guardian], target: Pos): List[Guardian] =
+  val damaged = gs.listMap(g => if (g.pos == target) { ...g, hp: g.hp - attackDamage } else g)
+  damaged.select(g => g.hp > 0)
+
+pure def attackFits(s: GameState, target: Pos): bool =
+  val slain = s.guardians.length() - afterStrike(s.guardians, target).length()
+  slain <= (maxSafeCounter - s.score) / 100 and slain <= (maxSafeCounter - s.gold) / 25
+
 pure def canAttack(s: GameState, dir: Dir, by: Role): bool =
   by == Player
     and s.phase == Playing
+    and s.turn < maxSafeCounter
     and guardianAt(s.guardians, movePos(s.playerPos, dir))
+    and attackFits(s, movePos(s.playerPos, dir))
 
 pure def attack(s: GameState, dir: Dir, by: Role): StepOut =
   val target = movePos(s.playerPos, dir)
-  val damaged = s.guardians.listMap(g => if (g.pos == target) { ...g, hp: g.hp - attackDamage } else g)
-  val surviving = damaged.select(g => g.hp > 0)
+  val surviving = afterStrike(s.guardians, target)
   val slain = s.guardians.length() - surviving.length()
   val updated = {
     ...s,
@@ -252,11 +268,29 @@ pure def attack(s: GameState, dir: Dir, by: Role): StepOut =
 
 ### Picking up collects items on the player's current tile
 
+The turn, keys, gold and score must fit after collecting the entire tile.
+Each key adds 50 points, each gold stash adds 50 gold and 50 points, and
+each potion adds 10 points. The inventory still holds at most four potions.
+
 ```quint
+pure def pickupFits(s: GameState): bool =
+  val here = s.items.select(it => it.pos == s.playerPos)
+  val k = here.select(it => it.kind == Key).length()
+  val g = here.select(it => it.kind == Gold).length()
+  val p = here.select(it => it.kind == Potion).length()
+  val room = maxSafeCounter - s.score
+  k <= maxSafeCounter - s.keys
+    and g <= (maxSafeCounter - s.gold) / 50
+    and k <= room / 50
+    and g <= (room - k * 50) / 50
+    and p <= (room - k * 50 - g * 50) / 10
+
 pure def canPickup(s: GameState, by: Role): bool =
   by == Player
     and s.phase == Playing
+    and s.turn < maxSafeCounter
     and s.items.some(it => it.pos == s.playerPos and (it.kind != Potion or s.potions < maxPotions))
+    and pickupFits(s)
 
 pure def pickup(s: GameState, by: Role): StepOut =
   val here = s.items.select(it => it.pos == s.playerPos)
@@ -278,9 +312,11 @@ pure def pickup(s: GameState, by: Role): StepOut =
 
 ### Drinking a potion heals up to max HP and consumes one potion
 
+Drinking also requires room for one more turn.
+
 ```quint
 pure def canUsePotion(s: GameState, by: Role): bool =
-  by == Player and s.phase == Playing and s.potions > 0 and s.hp < s.maxHp
+  by == Player and s.phase == Playing and s.turn < maxSafeCounter and s.potions > 0 and s.hp < s.maxHp
 
 pure def usePotion(s: GameState, by: Role): StepOut =
   val healed = if (s.hp + potionHeal > s.maxHp) s.maxHp else s.hp + potionHeal
@@ -290,14 +326,17 @@ pure def usePotion(s: GameState, by: Role): StepOut =
 
 ### Inventory counters, score and turn stay non-negative and bounded
 
+Keys, gold, score and turn stay within the safe integer range. Potions
+stay between zero and four.
+
 ```quint
 pure def alwaysCountersBounded(s: GameState): bool =
-  s.keys >= 0
+  s.keys >= 0 and s.keys <= maxSafeCounter
     and s.potions >= 0
     and s.potions <= maxPotions
-    and s.gold >= 0
-    and s.score >= 0
-    and s.turn >= 0
+    and s.gold >= 0 and s.gold <= maxSafeCounter
+    and s.score >= 0 and s.score <= maxSafeCounter
+    and s.turn >= 0 and s.turn <= maxSafeCounter
 ```
 
 ### The key can be collected and a guardian can be slain
@@ -317,15 +356,24 @@ pure def sometimesGuardianSlain(s: GameState): bool =
 
 ### Unlocking the vault requires standing on the vault tile with at least one key
 
+Unlocking takes one turn and adds the player's gold and speed bonus to the
+score. The bonus starts at 250, decreases by two per prior turn and is
+zero from turn 125 onwards. The turn and final score must both fit.
+
 ```quint
+pure def vaultSpeedBonus(turn: int): int =
+  if (turn < 125) 250 - turn * 2 else 0
+
 pure def canUnlockVault(s: GameState, by: Role): bool =
   by == Player
     and s.phase == Playing
+    and s.turn < maxSafeCounter
     and isVaultTile(s.playerPos)
     and s.keys >= 1
+    and s.score <= maxSafeCounter - s.gold - vaultSpeedBonus(s.turn)
 
 pure def unlockVault(s: GameState, by: Role): StepOut =
-  val speedBonus = if (250 > s.turn * 2) 250 - s.turn * 2 else 0
+  val speedBonus = vaultSpeedBonus(s.turn)
   {
     state: {
       ...s,

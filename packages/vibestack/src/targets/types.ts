@@ -69,6 +69,7 @@ export interface EmitResult {
 }
 
 export interface ReplayRequest {
+  readonly frozen?: boolean;
   readonly root: string;
   readonly ownerDir: string;
   readonly owner: ResolvedOwnerConfig;
@@ -111,6 +112,7 @@ export interface TestRequest {
 }
 
 export interface VerifyRequest {
+  readonly frozen?: boolean;
   readonly root: string;
   readonly ownerDir: string;
   readonly dirPrefix: string;
@@ -139,7 +141,7 @@ export interface TargetBackend {
   typecheck(req: TypecheckRequest): Promise<StageOutcome | undefined>;
   runTests?(req: TestRequest): Promise<StageOutcome | undefined>;
   verify?(req: VerifyRequest): Promise<StageOutcome | undefined>;
-  fingerprint(ownerDir: string): Promise<TargetFingerprint>;
+  fingerprint(ownerDir: string, root?: string): Promise<TargetFingerprint>;
   fastStamps?(root: string, ownerDir: string, clock?: { maxCtimeMs: number }): readonly [string, string][];
   inputFingerprint?(ownerDir: string, kind: "types" | "tests" | "driver", mode: TestProfile): string | undefined;
   isTestFile?(relPosixPath: string): boolean;

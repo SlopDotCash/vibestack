@@ -523,7 +523,11 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
       needs.evaluator ? import("./installed.ts") : Promise.resolve(undefined),
     ]);
     const toolchainPromise = toolchainMod
-      ? toolchainMod.toolchainFingerprint({ formal: needs.toolchainFormal })
+      ? toolchainMod.toolchainFingerprint({
+          root,
+          formal: needs.toolchainFormal,
+          resolveTarget: async (lang) => (await import("./targets/index.ts")).loadTarget(lang),
+        })
       : undefined;
     if (installedMod) {
       env.VIBESTACK_QUINT_EVALUATOR = installedMod.evaluatorIdentity(root) ?? randomUUID();

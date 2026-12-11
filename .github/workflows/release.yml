@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -25,8 +26,24 @@ jobs:
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v7
+      - id: verification
+        name: Check target verification on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api "$api/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=1" |
+            jq -er --arg sha "$GITHUB_SHA" '.workflow_runs[0] | select(.head_sha == $sha and .conclusion == "success") | .id') || exit 0
+          gh api "$api/runs/$run/jobs?per_page=100" | jq -e --arg sha "$GITHUB_SHA" '
+            [ .jobs[] | select(.head_sha == $sha and .conclusion == "success") | .name ] as $passed |
+            ["target-ts", "target-rust", "examples-rust-game", "target-python", "diff-fuzz-pr"] - $passed == []
+          ' >/dev/null || exit 0
+          echo "verified=true" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup
         with:
+          job: release
+          install-rust: ${{ steps.verification.outputs.verified != 'true' }}
+          install-python: ${{ steps.verification.outputs.verified != 'true' }}
           install-chromium: both
           ignore-scripts: "true"
           install-dafny: "true"
@@ -38,8 +55,17 @@ jobs:
             test "$ver" = "$tag" || { echo "::error::$pkg version $ver does not match tag $GITHUB_REF_NAME"; exit 1; }
           done
       - run: pnpm build
+      - if: steps.verification.outputs.verified != 'true'
+        name: Verify targets and examples before packaging
+        env:
+          VIBESTACK_DIFF_FUZZ_COUNT: "500"
+        run: >-
+          node packages/vibestack/src/spec.ts tasks
+          //#selftest:targets:ts //#selftest:targets:rust //#selftest:targets:python
+          //#selftest:examples:rust-game //#selftest:examples:python-llm //#selftest:diff-fuzz
+          --only --log-order=stream --concurrency=2 --summarize
       - run: pnpm all vibestack#typecheck vibestack#test:1 vibestack#test:2 vibestack#test:3 vibestack-studio#typecheck vibestack-studio#test create-vibestack#typecheck create-vibestack#test --concurrency=4
-      - run: pnpm all //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:docs --only --concurrency=4
+      - run: pnpm all //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:cli //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:docs --only --concurrency=4
       - run: pnpm all //#selftest:tools:rest --only
       - run: pnpm selftest:examples --only --concurrency=1
       - name: Pack release tarballs

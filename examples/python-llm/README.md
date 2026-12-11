@@ -1,6 +1,9 @@
 # NanoLoom (`examples/python-llm`)
 
-Formally specified, Dafny-verified pure-Python micro-LLM showcasing the canonical Vibestack Python Omakase stack (zero `package.json`, zero GPU, zero external API keys).
+A Python micro-LLM with no GPU, API key or `package.json` requirement.
+Dafny proves the model and chat rules in the Quint spec. Replay compares
+generated Python with sampled Quint observations. The tokenizer, numerical
+training code, storage and UI still need their own implementation tests.
 
 ## Stack
 
