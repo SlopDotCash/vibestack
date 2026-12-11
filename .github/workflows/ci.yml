@@ -313,9 +313,14 @@ jobs:
           wait $checks || status=1
           [[ -n $others ]] && { wait $others || status=1; }
           exit $status
-      - name: Verify passing journeys for every template story
+      - name: Verify passing journeys for every template and Studio story
         if: matrix.name == 'verify-app-tests'
-        run: node packages/vibestack/src/spec.ts qa run template --all --no-cache
+        run: |
+          for project in template packages/studio; do
+            node packages/vibestack/src/spec.ts qa run "$project" --all --no-cache
+            node packages/vibestack/src/spec.ts qa trace "$project" --json |
+              jq -e '.ok and (.summary | debug | .total > 0 and .passing == .total) and all(.stories[]; any(.bindings[]; .quint))'
+          done
       - if: >-
           matrix.name == 'verify-static' && steps.verify-tasks.outcome == 'success' &&
           github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

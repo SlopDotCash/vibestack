@@ -217,6 +217,11 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         const passed = new Set(checked.recorded.filter((r) => r.status === "pass").map((r) => r.storyId));
         for (const entry of checked.plan.stories) if (entry.status === "cached") passed.add(entry.id);
         assert.deepEqual([...passed].sort(), implemented);
+        const after = await runVibestack(["qa", "trace", "--json"]);
+        assert.equal(after.status, 0, after.stdout + after.stderr);
+        const current = JSON.parse(after.stdout) as { summary: { passing: number }; stories: { id: string; qa: { status: string } }[] };
+        assert.deepEqual(current.stories.filter((s) => s.qa.status === "cached").map((s) => s.id).sort(), implemented, name);
+        assert.equal(current.summary.passing, implemented.length, name);
       })());
       if (isNodeExample && name === "everything-dev") {
         const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";

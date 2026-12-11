@@ -42,12 +42,18 @@ export function rustLex(text: string) {
 
 export const rustCodeLines = (text: string) => rustLex(text).code;
 
+export function rustPathLiteral(text: string): string | undefined {
+  const literal = /^\s*(?:r(#*))?"([^"\r\n]+)"\1\s*,?\s*[)\]}]/.exec(text);
+  if (!literal) return undefined;
+  return literal[1] === undefined ? literal[2]!.replaceAll("\\\\", "\\") : literal[2];
+}
+
 export function rustIncludes(text: string, code?: string): string[] {
   if (!text.includes("include")) return [];
   const files: string[] = [];
   for (const call of (code ?? rustCodeLines(text).join("\n")).matchAll(/\binclude(?:_str|_bytes)?\s*!\s*[([{]/g)) {
-    const literal = /^\s*(?:r(#*))?"([^"\r\n]+)"\1\s*,?\s*[)\]}]/.exec(text.slice(call.index + call[0].length));
-    if (literal) files.push(literal[1] === undefined ? literal[2]!.replaceAll("\\\\", "\\") : literal[2]!);
+    const literal = rustPathLiteral(text.slice(call.index + call[0].length));
+    if (literal) files.push(literal);
   }
   return files;
 }
@@ -58,7 +64,8 @@ interface RustUse {
   line: number;
 }
 
-export function rustPaths(source: string, qualified: boolean): RustUse[] {
+export function rustPaths(code: string, qualified: boolean): RustUse[] {
+  const source = code.replace(/\br#(?=[A-Za-z_])/g, "");
   const uses: RustUse[] = [];
   let line = 1;
   let offset = 0;

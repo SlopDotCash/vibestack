@@ -593,6 +593,67 @@ async function invoke(args: string[], root: string) {
 
 describe("qa CLI commands", () => {
 
+  it("traces current automated receipts without writing the index or exposing private notes", async () => {
+    const root = makeTwoStoryProject();
+    const story = discoverStories(root).find((s) => s.title === "Story: Create item")!;
+    const branch = "preview";
+    const trace = async () => JSON.parse((await invoke(["trace", "--branch", branch, "--story", story.id, "--json"], root)).stdout);
+    const first = await trace();
+    expect(first.summary).toMatchObject({ total: 1, linked: 1, passing: 0 });
+    expect(first.stories[0].qa.status).toBe("new");
+    expect(first.next).toContain("qa run --changed --branch=preview");
+    const scoped = JSON.parse((await invoke(["trace", root, "--branch", "feature/$scope", "--json"], path.dirname(root))).stdout);
+    expect(scoped.next).toContain("qa run --changed " + root + " --branch='feature/$scope'");
+    expect(scoped.next).toContain("qa trace " + root + " --branch='feature/$scope'");
+    expect(scoped.next).toContain("vibestack check " + root);
+    expect(fs.existsSync(path.join(root, QA_INDEX_FILE))).toBe(false);
+    const { fingerprint } = planQa(root, { story: story.id, branch }).stories[0];
+    expect(first.stories[0].qa.fingerprint).toBe(fingerprint);
+    const input = { storyId: story.id, fingerprint, status: "pass" as const, branch: "main", note: "private detail" };
+    recordQaReceipt(root, input);
+    const passed = await trace();
+    expect(passed.summary.passing).toBe(1);
+    expect(passed.stories[0].qa).toMatchObject({ status: "cached", receipt: { status: "pass", branch: "main" } });
+    expect(JSON.stringify(passed)).not.toContain(input.note);
+    recordQaReceipt(root, { ...input, branch, manual: true });
+    expect((await trace()).stories[0].qa).toMatchObject({ status: "stale", receipt: { manual: true } });
+    recordQaReceipt(root, { ...input, branch, status: "fail" });
+    expect((await trace()).stories[0].qa.status).toBe("failed");
+    recordQaReceipt(root, { ...input, branch });
+    writeFile(root, "src/helpers/format.ts", "export const normalizeTitle = (s: string) => s;");
+    const changed = await trace();
+    expect(changed.summary.passing).toBe(0);
+    expect(changed.stories[0].qa.status).toBe("stale");
+    expect(changed.stories[0].qa.fingerprint).toBe(planQa(root, { story: story.id, branch }).stories[0].fingerprint);
+    writeFile(root, "test/create.test.ts", "// " + story.id + "\n");
+    const uncovered = planQa(root, { story: story.id, branch }).stories[0];
+    recordQaReceipt(root, { ...input, branch, fingerprint: uncovered.fingerprint });
+    expect((await trace()).stories[0].qa.status).toBe("uncovered");
+    expect(planQa(root, { story: story.id, branch }).selectedStories).toHaveLength(1);
+  });
+
+  it("rejects damaged or misfiled receipts without losing other results or silently falling back", () => {
+    const root = makeTwoStoryProject();
+    const branch = "feature";
+    const [create, remove] = planQa(root).selectedStories;
+    for (const entry of [create, remove]) {
+      for (const name of ["main", branch]) {
+        recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass", branch: name });
+      }
+    }
+    const store = readQaReceipts(root);
+    const receipt = store.branches[branch][create.story.id];
+    for (const invalid of [{ status: "skip" }, { status: undefined }, { branch: "main" }, { storyId: remove.story.id },
+      { recordedAt: "unknown" }, { testFiles: "invalid" }, { manual: 0 }, { testFiles: remove.story.testFiles }]) {
+      const entries = { ...store.branches[branch], [create.story.id]: { ...receipt, ...invalid } };
+      writeFile(root, QA_RECEIPTS_FILE, JSON.stringify({ ...store, branches: { ...store.branches, [branch]: entries } }));
+      const pending = () => planQa(root, { branch }).selectedStories.map((entry) => entry.story.id);
+      expect(pending()).toEqual([create.story.id]);
+      recordQaReceipt(root, { storyId: remove.story.id, fingerprint: remove.fingerprint, status: "pass", branch });
+      expect(pending()).toEqual([create.story.id]);
+    }
+  });
+
   it("checks HTML and JSX bindings against an exact story, local Quint and active journey, invalidating only affected receipts", async () => {
     const root = makeTwoStoryProject();
     const id = cite("spec/index.md", "Story: Create item");
@@ -625,6 +686,8 @@ describe("qa CLI commands", () => {
       [action("canDelete"), "canDelete"],
       [html.replace("Story: Create item", "Story: Gone"), "Unknown link"],
       ["<!-- " + html + " -->", "add data-story"],
+      ['<main style="display: none !important">' + html + "</main>", "add data-story"],
+      ['<main style="display: none /* hidden */">' + html + "</main>", "add data-story"],
       ["<main hidden>" + html + "</main>", "add data-story"],
       ["<script data-story='" + id + "'></script>", "add data-story"],
       ["<meta data-story='" + id + "'>", "add data-story"],
@@ -636,6 +699,28 @@ describe("qa CLI commands", () => {
       expect(JSON.parse(broken.stdout).problems.join(" ")).toContain(problem);
     }
     writeFile(root, page, html);
+    for (const inert of [
+      "<input type={'hidden'} data-story='" + id + "' data-quint='canCreate' />",
+      "<div hidden={true}>" + html + "</div>",
+      "false && " + html,
+      "(false as const) && " + html,
+      "!true && " + html,
+      "<div hidden={true as const}>" + html + "</div>",
+      "<div style={{ display: 'NONE' as const }}>" + html + "</div>",
+      "<div {...{ hidden: true }}>" + html + "</div>",
+      "true ? null : " + html,
+      "<div style={{ display: 'none' }}>" + html + "</div>",
+    ]) {
+      writeFile(root, "src/App.tsx", "export const App = () => " + inert + ";");
+      expect(JSON.parse((await trace()).stdout).problems.join(" "), inert).toContain("rendered interface");
+    }
+    for (const visible of [
+      "<div hidden {...{hidden:false}}>" + html + "</div>",
+      "<div style={{display:'none', ...{display:'block'}}}>" + html + "</div>",
+    ]) {
+      writeFile(root, "src/App.tsx", "export const App = () => " + visible + ";");
+      expect((await trace()).code, visible).toBe(0);
+    }
     writeFile(root, "src/App.tsx", 'export const App = (props: any) => <button data-story={props.id} />;');
     expect((await trace()).code).toBe(1);
     writeFile(root, "src/App.tsx", "export const App = () => " + html + ";");
@@ -650,6 +735,27 @@ describe("qa CLI commands", () => {
     expect(inactive.problems.join(" ")).toMatch(/active test/);
     expect((await invoke(["run", "--story", "missing", "--json"], root)).code).toBe(1);
     expect((await invoke(["run", "--story", "Export report", "--json"], root)).code).toBe(1);
+  });
+
+  it("checks modeled actions in both directions when a story has two interfaces", async () => {
+    const root = makeTwoStoryProject();
+    const id = cite("spec/index.md", "Story: Create item");
+    const action = (name: string) => "<button data-story='" + id + "' data-quint='" + name + "'>Create</button>";
+    const source = path.join(root, "spec/index.md");
+    writeFile(root, "spec/index.md", fs.readFileSync(source, "utf8").replace("pure def canCreate", "pure val ready = true\npure def canCreate"));
+    writeFile(root, "src/App.tsx", "export const App = () => <>" + action("canCreate") + action("ready") + "</>;");
+    const trace = () => invoke(["trace", "--json"], root);
+    expect((await trace()).code).toBe(0);
+    writeFile(root, "prototype/create.html", action("canCreate"));
+    const before = planQa(root, { story: id }).stories[0];
+    recordQaReceipt(root, { storyId: id, fingerprint: before.fingerprint, status: "pass" });
+    const broken = JSON.parse((await trace()).stdout);
+    expect(broken.problems.join(" ")).toMatch(/ready.*prototype/);
+    expect(broken.stories[0].qa.status).toBe("cached");
+    expect(broken.stories[0].links).toBe("incomplete");
+    expect(broken.summary.passing).toBe(0);
+    writeFile(root, "prototype/create.html", action("canCreate") + action("ready"));
+    expect((await trace()).code).toBe(0);
   });
 
   it("requires a rendered binding on a configured page and refuses an all-uncovered automated run", async () => {
@@ -1430,7 +1536,7 @@ describe("qa audit hardening regressions", () => {
         'it("disabled", ({ skip }) => skip());',
         "// " + id("Table"),
         'it.each([1, 2])("row %i", (n) => expect(n).toBeGreaterThan(0));',
-        `if (false) it('absent (${id("Missing")})', () => expect(true).toBe(true));`,
+        `if (process.argv.length === 0) it('absent (${id("Missing")})', () => expect(true).toBe(true));`,
         "// " + id("Partial"),
         'it("first", () => expect(1).toBe(1));',
         "// " + id("Partial"),
@@ -1440,7 +1546,7 @@ describe("qa audit hardening regressions", () => {
         "// " + id("Tagged"),
         'it.each`a | b\n${1} | ${2}`("tagged $a", ({ a, b }) => expect(a).toBeLessThan(b));',
         "// " + id("Inactive tagged"),
-        'if (false) it.each`a | b\n${1} | ${2}`("absent $a", () => expect(true).toBe(true));',
+        'if (process.argv.length === 0) it.each`a | b\n${1} | ${2}`("absent $a", () => expect(true).toBe(true));',
         "// " + id("Prefix"),
         'describe("shared", () => { it("hidden", ({ skip }) => skip()); });',
         'describe("shared extra", () => { it("visible", () => expect(true).toBe(true)); });',

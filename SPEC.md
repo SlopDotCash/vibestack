@@ -44,10 +44,11 @@ control, `data-quint` names a definition introduced in a rule of that story.
 ```
 
 Each HTML page under `prototype/` needs at least one real element with
-`data-story`. Comments, script text, metadata and statically hidden HTML do not count. When the
-interface binds the same story, it must expose each Quint name linked by the
-prototype. A cited JSX interface or configured exploration page needs a
-matching control. Studio opens the linked story from a prototype and shows
+`data-story`. Comments, script text, metadata, hidden inputs, literal
+`display: none` and statically disabled JSX branches do not count. When a
+story has both a prototype and a rendered interface, the two must link the
+same set of Quint actions. A cited JSX interface or configured exploration
+page needs a matching control. Studio opens the linked story from a prototype and shows
 the prototype on the story card. Stories in a specs-only owner can use the markup before a shell
 exists. Owners implementing that story need a source citation and an active
 journey. Keep prototype notes until their edits have been applied. Pending
@@ -69,6 +70,15 @@ The template and reference examples require a source link and an active
 journey for every story. `check --only prototype` runs the markup
 checks after model generation. A full `check` also runs the configured proof,
 replay, type, test and exploration stages.
+
+A successful trace validates links. Its `summary.passing` counts linked
+stories with a current automated pass. Read `stories[].qa` for the status,
+reason, fingerprint and, when available, the receipt's time, result, branch
+and manual flag. `cached` means the automated pass matches this fingerprint.
+For `new`, `stale` or `failed` run `qa run --changed` and trace again.
+For `uncovered` inspect the missing journey. Trace uses the same branch
+fallback as the planner and reads inputs without changing the cache. A
+malformed result cannot certify a story.
 
 `qa plan --json` distinguishes citing `testFiles` from `journeyFiles` with
 active registrations. `supportFiles` such as drivers and exploration scripts

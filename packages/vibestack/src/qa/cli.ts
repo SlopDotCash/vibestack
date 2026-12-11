@@ -7,12 +7,13 @@ import { loadConfig, ownerConfigFor } from "../config.ts";
 import { readSpecs } from "../parse.ts";
 import { escapeRegex } from "../run.ts";
 import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
-import { citations, fileCitationSpans, missingCitations, pool, tokenize, tsApi } from "../util.ts";
+import { citations, fileCitationSpans, missingCitations, pool, shellQuote, tokenize, tsApi } from "../util.ts";
 import {
   clearQaCache,
   computeStoryFingerprint,
   createQaFingerprintMemo,
   planQa,
+  qaEvidence,
   recordQaReceipt,
   recordQaReceipts,
   type QaPlan,
@@ -43,9 +44,10 @@ export const QA_USAGE = `usage: vibestack qa <command> [options]
 
 Story-driven cached QA engine keyed to spec/**/*.md stories.
 
-  trace [--story <query>] [--json]
+  trace [--story <query>] [--branch <name>] [--json]
       Trace prototype and interface markup through exact story and rule headings,
-      Quint definitions, shell citations and active tests. Fail on broken links.
+      Quint definitions, shell citations and active tests. Show the current QA
+      receipt status separately. Fail on broken links.
 
   plan [--changed] [--base <ref>] [--story <query>] [--all] [--branch <name>] [--summary] [--json]
       Show per-story QA cache status (cached, stale, failed, new, uncovered) and
@@ -602,6 +604,14 @@ function planQaBatches(
   };
 }
 
+function qaCommands(flags: ParsedFlags) {
+  const dir = flags.positionals[0];
+  const target = dir ? " " + shellQuote(dir.startsWith("-") ? "./" + dir : dir) : "";
+  const branch = flags.branch?.trim();
+  const options = target + (branch ? " --branch=" + shellQuote(branch) : "");
+  return { run: "vibestack qa run --changed" + options, trace: "vibestack qa trace" + options, check: "vibestack check" + target };
+}
+
 async function executeQaRun(
   targetRoot: string,
   flags: ParsedFlags,
@@ -619,12 +629,13 @@ async function executeQaRun(
     branch: flags.branch,
   });
 
+  const cmd = qaCommands(flags);
   const untested = plan.stories.filter((entry) => !entry.story.testFiles.length
     && (entry.story.srcFiles.length || entry.story.bindings.length)
     && ownerConfigFor(plan.root, entry.story.owner ? entry.story.owner + "/" : "").lang !== "specs-only");
   if (untested.length || (flags.story && (!plan.stories.length || plan.stories.some((e) => !e.story.testFiles.length)))
     || (flags.all && !plan.stories.some((entry) => entry.story.testFiles.length))) {
-    const message = "No runnable test for " + (untested.map((entry) => entry.story.id).join(", ") || flags.story || "this project") + ". Run vibestack qa trace, use an exact story and add a cited shell test.";
+    const message = "No runnable test for " + (untested.map((entry) => entry.story.id).join(", ") || flags.story || "this project") + ". Run " + cmd.trace + ", use an exact story and add a cited shell test.";
     if (flags.json) out(JSON.stringify({ ok: false, error: message, recorded: [], ranTestFiles: [] }) + "\n");
     else err(message + "\n");
     return 1;
@@ -632,10 +643,12 @@ async function executeQaRun(
   const runnableStories = plan.selectedStories.filter((entry) => entry.story.testFiles.length > 0);
   const testFiles = [...new Set(runnableStories.flatMap((entry) => entry.story.testFiles))].sort();
 
+  const verify = "Run " + cmd.trace + " and " + cmd.check + " to verify the model and its shell.";
   if (testFiles.length === 0) {
     const durationMs = Math.round(performance.now() - started);
     const payload = {
       ok: true,
+      next: verify,
       skipped: true,
       durationMs,
       ranTestFiles: [] as string[],
@@ -648,6 +661,7 @@ async function executeQaRun(
     } else {
       out(`qa run: skipped test execution (${plan.summary.cached} cached, ${plan.summary.uncovered} uncovered, 0 test files selected) in ${durationMs}ms\n`);
       for (const warning of plan.warnings) err(`warning: ${warning}\n`);
+      out("next: " + verify + "\n");
     }
     return 0;
   }
@@ -821,15 +835,15 @@ async function executeQaRun(
   for (const input of receiptInputs) {
     if (current.get(input.storyId)?.fingerprint !== input.fingerprint && input.status === "pass") {
       input.status = "fail";
-      input.note = "QA inputs changed during the run. Run vibestack qa run --changed again.";
+      input.note = "QA inputs changed during the run. Run " + cmd.run + " again.";
       failedCount++;
     }
   }
   const recorded = recordQaReceipts(plan.root, receiptInputs);
   const durationMs = Math.round(performance.now() - started);
   const ok = failedCount === 0;
-  const next = ok ? "Run vibestack check to verify the model and its shell."
-    : "Inspect the failed stories, repair their links or behavior, then rerun vibestack qa run --changed.";
+  const next = ok ? verify
+    : "Inspect the failed stories, repair their links or behavior, then rerun " + cmd.run + ".";
   const payload = {
     ok, next,
     skipped: false,
@@ -852,7 +866,7 @@ async function executeQaRun(
     for (const item of evidence) {
       out(`  ✗ ${item.storyId} — evidence: ${item.summaryPath}\n`);
     }
-    if (!ok) out("next: " + next + "\n");
+    out("next: " + next + "\n");
   }
   return ok ? 0 : 1;
 }
@@ -899,12 +913,24 @@ export async function runQaCommand(
       const all = discoverStories(targetRoot, { markup, specs, citations: rows });
       const selected = flags.story ? findStories(all, flags.story) : all;
       if (flags.story && !selected.length) return fail("no story matches " + flags.story + ". Run vibestack qa trace to list the exact headings.");
-      const problems = [...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, true)];
+      const invalid = new Set<string>();
+      const problems = [...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, true, invalid)];
+      const memo = createQaFingerprintMemo(specs, targetRoot);
+      memo.codeDirs = dirs;
+      const { assess } = qaEvidence(targetRoot, flags.branch?.trim() || undefined);
+      const verification = (story: QaStory) => {
+        const { fingerprint } = computeStoryFingerprint(targetRoot, story, { memo });
+        const { status, reason, receipt } = assess(story, fingerprint);
+        return { status, reason, fingerprint, ...(receipt ? { receipt: {
+          status: receipt.status, branch: receipt.branch, recordedAt: receipt.recordedAt, manual: !!receipt.manual,
+        } } : {}) };
+      };
       const stories = selected.map((story) => ({
+        qa: verification(story),
         id: story.id, line: story.line, owner: story.owner ?? ".",
         lang: ownerConfigFor(targetRoot, story.owner ? story.owner + "/" : "").lang,
         module: story.specName,
-        links: story.srcFiles.length && story.journeyFiles.length ? "linked" : story.srcFiles.length || story.testFiles.length || story.bindings.length ? "incomplete" : "model-only",
+        links: !invalid.has(story.id) && story.srcFiles.length && story.journeyFiles.length ? "linked" : story.srcFiles.length || story.testFiles.length || story.bindings.length ? "incomplete" : "model-only",
         rules: story.rules.map((rule) => ({ key: rule.key, line: rule.line, definitions: rule.defs, formalized: !!rule.code.trim() })),
         imports: story.importedSpecs, bindings: story.bindings, srcFiles: story.srcFiles, journeyFiles: story.journeyFiles,
         testFiles: story.testFiles, qaFiles: story.qaFiles, supportFiles: story.supportFiles,
@@ -914,15 +940,20 @@ export async function runQaCommand(
       }));
       const summary = {
         total: stories.length, linked: stories.filter((story) => story.links === "linked").length,
+        passing: stories.filter((story) => story.links === "linked" && story.qa.status === "cached").length,
         modelOnly: stories.filter((story) => story.links === "model-only").length,
         incomplete: stories.filter((story) => story.links === "incomplete").length,
       };
-      const next = problems.length ? "Fix the named links, then run vibestack check again."
-        : "Run vibestack qa run --changed and vibestack check to verify behavior.";
+      const cmd = qaCommands(flags);
+      const next = problems.length ? "Fix the named links, then rerun " + cmd.trace + " and " + cmd.check + "."
+        : summary.passing < summary.linked ? "Run " + cmd.run + ", fix failures, then rerun " + cmd.trace + " and " + cmd.check + "."
+        : summary.modelOnly || summary.incomplete ? "Check the scope of each unlinked story. Link any implemented shell and its active journey, then rerun " + cmd.trace + "."
+        : "Run " + cmd.check + " to verify the model and shell together.";
       if (flags.json) out(JSON.stringify({ ok: !problems.length, problems, summary, stories, next }, null, 2) + "\n");
       else {
         for (const story of stories) {
           out(story.id + " (" + story.lang + ", " + story.module + ")\n");
+          out("  QA      " + story.qa.status + " (" + story.qa.reason + ")\n");
           for (const mark of story.bindings) out("  " + mark.file + ":" + mark.line + (mark.quint ? " → " + mark.quint : "") + "\n");
           for (const rule of story.rules) out("  " + rule.line + " " + rule.key + " → " + (rule.definitions.join(", ") || (rule.formalized ? "Quint" : "missing Quint")) + "\n");
           if (story.driverFiles.length) out("  drivers " + story.driverFiles.join(", ") + "\n");
@@ -930,7 +961,7 @@ export async function runQaCommand(
           out("  source  " + (story.srcFiles.join(", ") || "no shell citation") + "\n  tests   " + (story.journeyFiles.join(", ") || "no active journey") + "\n");
         }
         for (const problem of problems) err("✗ " + problem + "\n");
-        out(summary.linked + "/" + summary.total + " linked, " + summary.modelOnly + " without shell or test citations, " + summary.incomplete + " incomplete\n");
+        out(summary.linked + "/" + summary.total + " linked, " + summary.passing + " linked and passing, " + summary.modelOnly + " without shell or test citations, " + summary.incomplete + " incomplete\n");
         out("next: " + next + "\n");
       }
       return problems.length ? 1 : 0;
