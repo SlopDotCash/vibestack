@@ -108,6 +108,7 @@ const buildPageTask = async () => {
 const buildServerTask = async () => {
   await esbuild({
     entryPoints: [mainEntry],
+    nodePaths: [path.join(packagesDir, "vibestack", "node_modules")],
     bundle: true,
     minify: true,
     keepNames: true,

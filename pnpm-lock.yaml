@@ -394,9 +394,6 @@ importers:
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
-      parse5:
-        specifier: 8.1.1
-        version: 8.1.1
       playwright:
         specifier: 'catalog:'
         version: 1.65.0
