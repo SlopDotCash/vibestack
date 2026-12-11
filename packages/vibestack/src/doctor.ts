@@ -1706,6 +1706,17 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     ? { name: "node", status: "ok", detail: `v${process.versions.node} (${process.execPath})` }
     : { name: "node", status: "fail", detail: `v${process.versions.node} found; requires Node >=${MIN_NODE}` };
 
+  try {
+    loadConfig(root);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const command = cmdHint(fs.existsSync(path.join(root, "package.json")), "doctor");
+    return {
+      ok: false,
+      checks: [nodeCheck, { name: "configuration", status: "fail", detail }],
+      next: `repair the named configuration entry in ${JSON.stringify(root)}, then run \`${command}\` there before installing tools`,
+    };
+  }
   const targetCtx = resolveActiveTargetContext(root);
   const hasNode = targetCtx.hasNodeProject;
   const install = options.install ?? "none";

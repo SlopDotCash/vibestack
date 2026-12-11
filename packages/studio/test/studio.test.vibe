@@ -207,7 +207,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     // spec/index.md, "Sign-off needs a check that left only review, nothing unpublished and nothing waiting"
     const signOff = try post("accept", {})
     try check(() => assert.deepStrictEqual(
-      { verdict: checked.session.verdict, next: /pnpm accept/.test(checked.check!.next!), signOff: signOff.status },
+      { verdict: checked.session.verdict, next: /vibestack accept.*explicit user request/.test(checked.check!.next!), signOff: signOff.status },
       { verdict: "Reviewable", next: true, signOff: 409 },
     ))
 

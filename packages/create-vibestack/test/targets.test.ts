@@ -67,6 +67,11 @@ function assertValidCachedWorkflow(targetDir: string, options: { readonly node: 
   expect(yaml).toContain("actions/cache@v6");
   expect(yaml).toContain("actions/cache/restore@v6");
   expect(yaml).toContain("actions/cache/save@v6");
+  for (const step of yaml.split(/^ {6}- /m)) {
+    if (step.includes("uses: actions/cache")) expect(step).toContain("continue-on-error: true");
+    if (step.includes("check --frozen")) expect(step).not.toContain("continue-on-error: true");
+  }
+  expect(yaml).not.toContain("actions/upload-artifact");
   expect(yaml).not.toMatch(/actions\/(?:checkout|setup-node|cache)@v[1-4]\b/);
 
   // Formal tools + spec/QA caches present on every target.
@@ -85,7 +90,7 @@ function assertValidCachedWorkflow(targetDir: string, options: { readonly node: 
     expect(yaml).toContain("pnpm/action-setup@v6");
     expect(yaml).toContain("node-version-file: .nvmrc");
     expect(yaml).toContain("cache: pnpm");
-    expect(yaml).toContain("pnpm install --frozen-lockfile --ignore-scripts");
+    expect(yaml).toContain("pnpm install --frozen-lockfile --ignore-scripts --prefer-offline");
     expect(yaml).toContain("pnpm exec vibestack doctor --install");
     expect(yaml).toContain("pnpm check --frozen");
   } else {

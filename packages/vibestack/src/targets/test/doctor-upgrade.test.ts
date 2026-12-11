@@ -191,6 +191,16 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
     expect(projectNeedsChromium(path.join(repoRoot, "examples/python-llm"))).toBe(true);
   });
 
+  it("stops before installing tools for an invalid owner instead of assuming a Node project", async () => {
+    const root = makeTempDir("vs-doctor-invalid-");
+    writeJson(path.join(root, "vibestack.json"), { spec: { owners: { bad: { dir: "..", lang: "rust" } } } });
+    const report = await doctor(root, { install: "all" });
+    expect(report.ok).toBe(false);
+    expect(report.checks.at(-1)).toMatchObject({ name: "configuration", status: "fail" });
+    expect(report.next).toContain("vibestack doctor");
+    expect(report.next).not.toContain("pnpm");
+  });
+
   it("omits Chromium, pnpm, stack, and unconfigured optional tools from doctor() on pure Rust, Python, and Solidity repos", async () => {
     const rustDir = makeTempDir("vs-doctor-run-rust-");
     writeJson(path.join(rustDir, "vibestack.json"), { defaults: { lang: "rust" } });

@@ -287,6 +287,30 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     }
   });
 
+  test("cache outages leave verification authoritative and incomplete package stores get a single frozen install", () => {
+    type Step = { id?: string; uses?: string; run?: string; "continue-on-error"?: boolean };
+    const steps = (workflow: string) => {
+      const jobs: Record<string, { steps: Step[] }> = parseDocument(workflow).toJS().jobs;
+      return Object.values(jobs).flatMap((job) => job.steps);
+    };
+    const setup: Step[] = parseDocument(read(".github/actions/setup/action.yml")).toJS().runs.steps;
+    const install = setup.find((step) => step.id === "install-workspace");
+    assert.ok(install?.run);
+    assert.equal(install.run.match(/pnpm install/g)?.length, 1);
+    assert.match(install.run, /--frozen-lockfile --prefer-offline/);
+    assert.doesNotMatch(install.run, /--offline\b/);
+    assert.ok(!install["continue-on-error"]);
+    const consumers = steps(read("template/.github/workflows/check.yml"));
+    for (const step of [...setup, ...steps(read(".github/workflows/ci.yml")), ...consumers]) {
+      if (step.uses?.startsWith("actions/cache")) assert.equal(step["continue-on-error"], true, step.id ?? step.uses);
+    }
+    for (const step of consumers) {
+      if (step.run?.startsWith("pnpm install")) assert.match(step.run, /--frozen-lockfile .*--prefer-offline/);
+      if (step.run?.includes("check --frozen")) assert.ok(!step["continue-on-error"]);
+      assert.ok(!step.uses?.startsWith("actions/upload-artifact"));
+    }
+  });
+
   test("read-only Turbo access still keeps each pull request's own task results", async (t) => {
     const steps: { id: string; if: string; run: string; env: Record<string, string> }[] =
       parseDocument(read(".github/actions/setup/action.yml")).toJS().runs.steps;
@@ -395,6 +419,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       assert.ok(steps.some((step) => step.id === "task-timings"), `${job} reports task timings`);
       if (job === "target-python" || job === "examples-rust-game") {
         assert.ok(saved.includes("${{ steps.setup.outputs.spec-cache-path }}"), `${job} saves example verification results`);
+        const artifacts = steps.find((step) => step.uses === "actions/upload-artifact@v7")?.with;
+        assert.ok(artifacts?.name.includes("github.run_attempt"));
+        assert.deepEqual(artifacts?.path.trim().split("\n"), ["examples/*/test/counterexamples/", "examples/*/test/__traces__/", "examples/*/tests/counterexamples/", "examples/*/tests/__traces__/"]);
       }
     }
     for (const task of [...polyglotExampleTasks, ...targetSelftests]) {

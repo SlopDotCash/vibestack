@@ -16,6 +16,7 @@ import {
   computeOwnerFingerprint,
   findBinaryIn,
   isFormatSkipped,
+  missingReplayEvidence,
   probeToolVersion,
   runCargoCommand,
   runGroupedReplayBatch,
@@ -375,10 +376,8 @@ async function prepareRustReplayItem(req: ReplayRequest, batch: Map<string, Retu
   | { readonly immediate: StageOutcome }
   | { readonly traceContent: string; readonly kept: Awaited<ReturnType<typeof entry>> | undefined; readonly okSummary: string }
 > {
-  if (req.traces.some((trace) => !trace.length) ||
-      !req.traces.some((trace) => trace.some((step) => (req.model.stateType && step.state !== undefined) || step.law || step.evaluated))) {
-    return { immediate: { ok: false, summary: `no Quint observations to replay for ${req.spec.name}`, cacheable: false } };
-  }
+  const missing = missingReplayEvidence(req);
+  if (missing) return { immediate: missing };
   const manifest = path.join(req.ownerDir, "gen", "Cargo.toml");
   if (!fs.existsSync(manifest)) {
     return { immediate: { ok: false, summary: `no generated Rust crate found at ${manifest}` } };
@@ -591,12 +590,7 @@ export function resolveKaniTargetInvocations(ownerDir: string): KaniInvocation[]
         addPkg(path.join(memberDir, "Cargo.toml"));
       }
     }
-    if (workspacePkgs.length > 0) {
-      invocations.push({
-        args: ["kani", ...workspacePkgs.flatMap((pkg) => ["-p", pkg])],
-        label: workspacePkgs.join(", "),
-      });
-    }
+    for (const pkg of workspacePkgs) invocations.push({ args: ["kani", "-p", pkg], label: pkg });
     if (hasGen && !isGenInWorkspace(ownerDir, ownerManifest) && dirHasKaniHarnesses(genDir)) {
       invocations.push({
         args: ["kani", "--manifest-path", genManifest],
@@ -666,11 +660,11 @@ export async function runKaniOrVerusVerify(opts: {
       };
     }
     const bounds = generated
-      ? ' Generated harnesses check initialization, single transitions and laws. Symbolic strings are "", "a", "b", collections hold at most one item and each opaque function accepts up to 32 distinct inputs.'
+      ? ' Generated harnesses check initialization, single transitions and laws. Symbolic strings are "", "a", "b". Symbolic collections hold at most one item and are empty beyond type depth 3 (root 0). Each opaque function accepts up to 32 distinct inputs. Guards may be unreachable within these bounds.'
         + (fs.existsSync(path.join(req.ownerDir, "gen", "src", "num.rs")) ? " The std/num.md BigInt laws have no Rust harness." : "")
       : "";
     const cached = kept && recall<number>(req.memory, kept);
-    if (cached && Number.isSafeInteger(cached) && cached > 0) {
+    if (cached && Number.isSafeInteger(cached) && cached >= Math.max(expected.size, runs.length)) {
       return { ok: true, summary: `Kani verified ${cached} harnesses (cached).${bounds}`, detail: "", cacheable: true };
     }
     const labels: string[] = [];

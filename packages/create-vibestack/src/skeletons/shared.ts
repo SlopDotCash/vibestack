@@ -364,6 +364,7 @@ function formatRustSetupSteps(rust: RustWorkflowConfig): string[] {
           } >> "$GITHUB_OUTPUT"`,
     `      - id: kani-cache
         if: steps.rust-cache.outputs.kani != 'none'
+        continue-on-error: true
         uses: actions/cache@v6
         with:
           path: |
@@ -379,12 +380,14 @@ function formatRustSetupSteps(rust: RustWorkflowConfig): string[] {
           rustup set profile minimal
           cargo kani setup`,
     `      - uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: ~/.cache/sccache
           key: sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-\${{ steps.rust-cache.outputs.dependencies }}
           restore-keys: |
             sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-`,
     `      - uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: |
 ${formatIndentedPaths(cargoPaths, "            ")}
@@ -479,6 +482,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
         with:
           node-version: "26"`,
       `      - id: vibestack-cli-cache
+        continue-on-error: true
         uses: actions/cache@v6
         with:
           path: ${pinned ? "~/.local/vibestack-cli" : "~/.npm/_cacache"}
@@ -519,6 +523,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
     const foundryToml = `${options.evm.contractsDir}/foundry.toml`;
     steps.push(
       `      - id: foundry-cache
+        continue-on-error: true
         uses: actions/cache@v6
         with:
           path: |
@@ -540,6 +545,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
   if (options.solana) {
     steps.push(
       `      - uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: |
             ~/.local/share/solana

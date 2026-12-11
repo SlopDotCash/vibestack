@@ -523,6 +523,7 @@ runs:
         done
         printf 'key=%s%s\n' "$key" "$seed" >> "$GITHUB_OUTPUT"
     - if: steps.publish-gen-seed.outputs.key != ''
+      continue-on-error: true
       uses: actions/cache/save@v6
       with:
         path: .turbo/gen-seed
@@ -654,6 +655,7 @@ runs:
         fi
     - id: playwright-cache
       if: steps.resolve-options.outputs.playwright-set != 'none' && steps.playwright-version.outputs.version != 'unknown' && steps.playwright-version.outputs.preinstalled != 'true'
+      continue-on-error: true
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
@@ -780,6 +782,7 @@ runs:
           ${{ steps.resolve-options.outputs.key-prefix }}rust-v4-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-
     - id: kani-cache
       if: inputs.install-rust == 'true' && (inputs.job == 'target-rust' || inputs.job == 'release')
+      continue-on-error: true
       uses: actions/cache@v6
       with:
         path: |

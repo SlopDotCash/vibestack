@@ -13,6 +13,16 @@ export function isFormatSkipped(stages: ResolvedOwnerConfig["stages"]): boolean 
   return stages.format === "skip" || (stages as { readonly lint?: string }).lint === "skip";
 }
 
+export function missingReplayEvidence(req: ReplayRequest): StageOutcome | undefined {
+  if (req.traces.every((trace) => trace.length) &&
+      req.traces.some((trace) => trace.some((step) => (req.model.stateType && step.state !== undefined) || step.law || step.evaluated))) return undefined;
+  return {
+    ok: false, summary: `no Quint observations to replay for ${req.spec.name}`,
+    detail: "Check the initial state or add sampling sets such as <parameter>Values for the definitions and laws.",
+    cacheable: false,
+  };
+}
+
 export async function runGroupedReplayBatch<TPrep extends object>(
   reqs: readonly ReplayRequest[],
   prepare: (req: ReplayRequest) => Promise<{ readonly immediate: StageOutcome } | TPrep>,

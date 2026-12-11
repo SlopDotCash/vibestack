@@ -120,7 +120,7 @@ export function nextStep(
         : /(?:vibestack|package)\.json/.test(first.summary) ? "repair the named configuration entry" : "fix the spec where the model stage points",
       always: "replay the counterexample and correct the offending transition or missing invariant. Preserve the rule and its test",
       sometimes: "inspect the guard, initial state and <param>Values. Supply a valid witness without weakening the goal",
-      replay: /missing|not installed|did not confirm|no generated/i.test(first.summary)
+      replay: /missing|not installed|did not confirm|no generated|no Quint observations|replay requires/i.test(first.summary)
         ? "restore the named tool, generated harness or Quint observations and verify the replay actually runs"
         : `compare the ${first.summary.match(/generated (?:Rust|Python|TypeScript)/i)?.[0] ?? targetLabel} result with the original Quint observation. Minimize the failing case, fix the generator or adapter at its source and add a regression test. Leave gen/ untouched`,
       types: "update src/ and test/ to the generated contract. Fix errors in generated code at their source",
@@ -159,7 +159,11 @@ export function nextStep(
 function nextStepLabelsFor(root: string, config?: ResolvedVibestackConfig): { checkCmd: string; acceptCmd: string; targetLabel: string } {
   const hasPackage = fs.existsSync(path.join(root, "package.json"));
   const scripts = config && hasPackage ? packageScripts(root) : {};
-  const command = (name: string) => scripts[name] ? `pnpm ${name}` : hasPackage ? vibestackCommand(name) : `vibestack ${name}`;
+  const command = (name: string) => {
+    const script = scripts[name];
+    if (typeof script === "string" && new RegExp(`^(?:pnpm (?:exec )?)?(?:spec|vibestack) ${name}$`).test(script.trim())) return `pnpm ${name}`;
+    return hasPackage ? vibestackCommand(name) : `vibestack ${name}`;
+  };
   const lang = config?.rootOwner.lang;
   const targetLabel = !lang || lang === "vibelang" || lang === "ts" ? "generated TypeScript" : `generated ${targetLabelOf(lang, lang)} code`;
   return { checkCmd: command("check"), acceptCmd: command("accept"), targetLabel };
@@ -444,7 +448,7 @@ export async function check(
     const result: Result = { ok: false, stage: "model", summary: error instanceof Error ? error.message : String(error), detail: "" };
     const results = [result];
     log?.(result);
-    return { ok: false, results, next: nextStep(results, { signOff: true, ...nextStepLabelsFor(root) }), wrote };
+    return { ok: false, results, next: nextStep(results, { signOff: true, frozen: accept === "frozen", nightly: mode === "nightly", ...nextStepLabelsFor(root) }), wrote };
   }
   const stepLabels = nextStepLabelsFor(root, loadedConfig);
   const release = lockProject(root, cache);
@@ -480,7 +484,7 @@ export async function check(
       const ok = results.every((r) => r.ok);
       const next = nextStep(results, { signOff, frozen: accept === "frozen", partial: skipTests || hasOnly, nightly: mode === "nightly", ...stepLabels });
       if (ok && manifestMeta && !skipTests && !hasOnly && (accept === false || accept === "frozen") && mode === "normal" && !wrote.size && !isUnsure()) {
-        writeCheckManifest(root, manifestMeta.dirs, manifestMeta.specConfig, manifestMeta.workspaceDepDirs, results, next, checkStartedAtMs, manifestMeta.extraObservedFiles, manifestMeta.includeExplore);
+        writeCheckManifest(root, manifestMeta.dirs, manifestMeta.specConfig, manifestMeta.workspaceDepDirs, results, next, checkStartedAtMs, manifestMeta.extraObservedFiles, manifestMeta.includeExplore, accept === "frozen");
       }
       return { ok, results, next, wrote };
     } finally {
@@ -2666,7 +2670,7 @@ export async function main(argv = process.argv.slice(2)) {
         : undefined;
       let finishTimings: (() => string) | undefined = timings ? startPhaseTimings() : undefined;
       try {
-        const { ok, results, next, wrote } = await check(
+        const { ok, results, next: action, wrote } = await check(
           targetRoot,
           accept,
           (r) => {
@@ -2676,6 +2680,9 @@ export async function main(argv = process.argv.slice(2)) {
           checkMode,
           checkOpts,
         );
+        const next = parsedCheck?.dir && action !== "all green" && targetRoot !== process.cwd()
+          ? `${action}. Run commands from ${JSON.stringify(parsedCheck.dir)}`
+          : action;
         console.log(json ? JSON.stringify({ ok, results, next, wrote: Object.fromEntries([...wrote].map(([file, text]) => [path.relative(targetRoot, file), text])) }) : `\nnext: ${next}`);
         if (finishTimings) {
           const summary = finishTimings();
@@ -2751,8 +2758,8 @@ export async function main(argv = process.argv.slice(2)) {
     }
   } catch (e) {
     const summary = e instanceof Error ? e.message : String(e);
-    if (command === "check") {
-      const next = e instanceof CliUsageError ? "correct the arguments using vibestack check help in `vibestack --help` and rerun the check"
+    if (command === "check" && !(e instanceof InstallationChanged)) {
+      const next = e instanceof CliUsageError ? "correct the arguments using `vibestack --help` and rerun the check"
         : summary.startsWith("another check or accept") ? "wait for the running check to finish, then retry the same command. Leave the project lock untouched"
         : summary.startsWith("a test script cannot") ? "remove the nested check from the test script and run the full check once from the project root"
         : "fix the reported setup or execution error and rerun the same check. No complete result was produced";

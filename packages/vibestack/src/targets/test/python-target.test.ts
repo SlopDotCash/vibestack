@@ -602,6 +602,16 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     });
     expect(testRes?.ok, testRes?.detail).toBe(true);
     const run = () => pythonTarget.runTests!({ root: ownerDir, ownerDir, dirPrefix: "", owner, specs: [pricerSpec], mode: "normal", fresh: false, memory });
+    const pytestConfig = path.join(ownerDir, "pytest.ini");
+    for (const [options, missing] of [["--collect-only", "tests"], ['-k "not test_properties"', "generated properties"], ["-k test_properties", "project tests"]]) {
+      fs.writeFileSync(pytestConfig, `[pytest]\naddopts = ${options}\n`);
+      const skipped = await run();
+      expect(skipped?.ok, skipped?.detail).toBe(false);
+      expect(skipped?.summary).toContain(`did not confirm passing ${missing}`);
+      expect(skipped?.detail).toContain("PYTEST_ADDOPTS");
+      expect(skipped?.cacheable).toBe(false);
+    }
+    fs.unlinkSync(pytestConfig);
     fs.writeFileSync(path.join(ownerDir, "test_external.py"), "def test_extra() -> None:\n    assert False, 'external test ran'\n");
     const failed = await run();
     expect(failed?.ok).toBe(false);
@@ -1108,6 +1118,10 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(confirmed?.detail).toContain("apps/api/src/limits.py:3");
     expect(confirmed?.detail).toContain("apps/api/src/limits.py:4");
     expect(confirmed?.detail).not.toContain("vibestack_contract_");
+    const added = path.join(src, "extra.py");
+    fs.writeFileSync(added, valid.replace("result > _", "False"));
+    expect(await verify(snapshot)).toMatchObject({ ok: false, cacheable: false, summary: expect.stringContaining("apps/api/src/extra.py changed") });
+    fs.unlinkSync(added);
     fs.writeFileSync(path.join(src, "native.py"), 'def plus(x: int) -> int:\n    """post: _ > x"""\n    return x + 1\n');
     const combined = await verify();
     expect(combined?.ok, combined?.detail).toBe(true);

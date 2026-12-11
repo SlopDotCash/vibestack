@@ -522,7 +522,7 @@ if (!command) {
     const started = performance.now();
     const parsed = fastDir(rest, ["--json", "--timings", "--frozen"]);
     const fast = parsed ? await import("./gen-fast.ts") : undefined;
-    const hit = parsed && fast?.tryFastCheck(parsed.root);
+    const hit = parsed && fast?.tryFastCheck(parsed.root, parsed.flags.includes("--frozen"));
     if (hit && fast) {
       const json = parsed.flags.includes("--json");
       const timings = parsed.flags.includes("--timings");

@@ -610,11 +610,17 @@ it.effect("a till", effect () => {
     assert.deepEqual(diagnostic.slice(0, -1), diagnostic.at(-1).results);
     assert.equal(diagnostic.at(-1).ok, false);
     assert.match(diagnostic.at(-1).next, /--help/);
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ scripts: { check: "tsc" } }));
+    const filtered = await runCli(script, root, "check", "--only", "unknown", "--json", "--frozen");
+    assert.equal(filtered.status, 1);
+    assert.match(answer(filtered.stdout).next, /pnpm exec vibestack check --frozen/);
     // A manifest that is not JSON is a result like any other, not an exception on the way to the scripts it names.
     fs.writeFileSync(path.join(root, "package.json"), "{");
     const broken = await runCli(script, root, "check", "--json");
     assert.equal(broken.status, 1, broken.stderr);
     assert.match(answer(broken.stdout).results[0].summary, /package\.json: /);
+    const blocked = await runCli(script, root, "check", "--json", "--nightly", "--frozen");
+    assert.match(answer(blocked.stdout).next, /check --frozen --nightly/);
     assert.deepEqual(fs.readdirSync(path.join(root, "gen")).filter((f) => f.startsWith("run-")), []);
     fs.rmSync(path.join(root, "package.json"));
     const generatedFile = path.join(root, "gen/value.ts");
@@ -4907,6 +4913,13 @@ function eachCheckC() {
     assert.equal(fast.status, 0, fast.stdout + fast.stderr);
     assert.match(fast.stdout, /\n  manifest\s+/, `expected manifest fast-path hit:\n${fast.stdout}`);
 
+    const frozen = await runCli(specCli, root, "check", "--frozen", "--timings");
+    assert.equal(frozen.status, 0, frozen.stdout + frozen.stderr);
+    assert.doesNotMatch(frozen.stdout, /\n  manifest\s+/, "a normal check cannot certify a frozen run");
+    const sameProfile = await runCli(specCli, root, "check", "--frozen", "--timings");
+    assert.equal(sameProfile.status, 0, sameProfile.stdout + sameProfile.stderr);
+    assert.match(sameProfile.stdout, /\n  manifest\s+/, "a repeated frozen check reuses the frozen manifest");
+
     fs.writeFileSync(path.join(root, "spec/index.md"), counterSpec.replace("n <= 2", "n <= 1"));
     await pause();
     const afterSpecEdit = await runCli(specCli, root, "check", "--timings");
@@ -7916,6 +7929,7 @@ function eachCheck() {
       assert.deepEqual([...new Set(checked.results.filter((r: Result) => !r.ok).map((r: Result) => r.stage))], ["review"], JSON.stringify(checked, null, 2));
       for (const stage of ["model", "always", "sometimes", "replay", "proof"]) assert.ok(checked.results.some((r: Result) => r.stage === stage && r.ok), stage);
       assert.match(checked.next, /vibestack accept.*explicit user request/);
+      assert.match(checked.next, /Run commands from "a project"/);
       assert.doesNotMatch(checked.next, /pnpm accept/, "the bare project has no package scripts");
       assert.ok(fs.existsSync(path.join(root, "gen/tally.ts")));
       assert.ok(!fs.existsSync(path.join(parent, "gen")));

@@ -5,11 +5,12 @@ import { entry, recall, store, withTestsTools } from "../cache.ts";
 import { cacheDirectory } from "../config.ts";
 import { emitPythonOwner } from "../gen/python.ts";
 import { lintPolyglotOwner } from "../lint-polyglot.ts";
+import { pythonContract } from "../python-contracts.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { PYTEST_CONFIG_FILES } from "../testing/python-evidence.ts";
-import { digest, fileDigestIfExists, readSrc, type SrcFile } from "../util.ts";
-import { probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
+import { digest, fileDigestIfExists, filesUnder, readSrc, type SrcFile } from "../util.ts";
+import { missingReplayEvidence, probeToolVersion, runGroupedReplayBatch } from "./shared.ts";
 import { targetEnvironment } from "./stamps.ts";
 import type {
   ReplayRequest,
@@ -568,14 +569,8 @@ async function preparePythonReplayItem(req: ReplayRequest, fingerprints?: Map<st
   | { readonly immediate: StageOutcome }
   | { readonly traceContent: string; readonly kept: Awaited<ReturnType<typeof entry>> | undefined; readonly okSummary: string }
 > {
-  if (req.traces.some((trace) => !trace.length) ||
-      !req.traces.some((trace) => trace.some((step) => (req.model.stateType && step.state !== undefined) || step.law || step.evaluated))) {
-    return { immediate: {
-      ok: false, summary: `no Quint observations to replay for ${req.spec.name}`,
-      detail: "Check the initial state or add sampling sets such as <parameter>Values for the definitions and laws.",
-      cacheable: false,
-    } };
-  }
+  const missing = missingReplayEvidence(req);
+  if (missing) return { immediate: missing };
   const testFile = path.join(req.ownerDir, "gen", "test_replay.py");
   if (!fs.existsSync(testFile)) {
     return { immediate: { ok: false, summary: `no generated Python replay harness found at ${testFile}. Run vibestack gen`, cacheable: false } };
@@ -933,7 +928,7 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
     req.root,
     "tests",
     req.dirPrefix,
-    "py-tests-v4",
+    "py-tests-v5",
     req.ownerDir,
     req.mode,
     req.memory,
@@ -964,13 +959,30 @@ async function runPythonTests(req: TestRequest): Promise<StageOutcome | undefine
   if (hasGenProps) testTargets.push("gen/test_properties.py");
   const xdistArgs = xdist ? ["-n", String(workers), "--dist=loadfile"] : [];
   const ignored = allFiles.filter((file) => /^tests?\/.*\.py$/.test(file) && isPythonDriverOrExploreFile(file));
+  const reportPath = path.join(bytecode.path, "pytest.xml");
   const args = [
-    ...cmd.prefix, "-q", "--no-header", ...xdistArgs, "--ignore=gen/test_replay.py",
+    ...cmd.prefix, "-q", "--no-header", ...xdistArgs, "--ignore=gen/test_replay.py", `--junitxml=${reportPath}`,
     ...ignored.map((file) => `--ignore=${file}`), "--", ...testTargets,
   ];
   const r = await runToolStep(cmd.exe, args, req.ownerDir, env, req.memory.actionSignal);
   if (!r.ok && (cmd.viaUv ? MISSING_PYTHON_TOOL.test(r.out) : /No module named pytest\s*$/.test(r.out))) {
     return { ok: false, summary: "pytest is unavailable", detail: `${r.out}\n${installPythonTool("pytest", "tests")}`, cacheable: false };
+  }
+  if (r.ok) {
+    const { parseJunitXml } = await import("../qa/runners.ts");
+    const cases = fs.existsSync(reportPath) ? parseJunitXml(fs.readFileSync(reportPath, "utf8")) : [];
+    const passed = cases.filter((item) => item.status === "passed");
+    const generated = passed.filter((item) => /(?:^|\.)gen\.test_properties$/.test(item.classname)).length;
+    if (cases.some((item) => item.status === "failed") || !passed.length ||
+        (hasGenProps && !generated) || (testFiles.length && generated === passed.length)) {
+      const missing = !passed.length ? "tests" : hasGenProps && !generated ? "generated properties" : "project tests";
+      return {
+        ok: false,
+        summary: `pytest did not confirm passing ${missing}`,
+        detail: `Check PYTEST_ADDOPTS and pytest configuration for collection-only mode, skipped tests or filters. Rerun vibestack check --only tests.\n${r.out}`,
+        cacheable: false,
+      };
+    }
   }
   const summary = r.ok ? `Python tests passed (${totalFiles} test target${totalFiles === 1 ? "" : "s"})` : "Python tests failed";
   if (r.ok && kept) {
@@ -999,11 +1011,22 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
   }
   const contracts = sources.flatMap(({ file, code, python }) => python && path.resolve(req.root, file).startsWith(src)
     ? [{ file, code, python, hash: digest(code) }] : []);
+  const snapshot = new Set(contracts.map(({ file }) => file));
   const drift = (): StageOutcome | undefined => {
+    const changed = (file: string) => ({ ok: false, summary: `${file} changed during contract verification. Rerun vibestack check`, cacheable: false });
     for (const { file, code, hash } of contracts) {
       const current = fileDigestIfExists(path.resolve(req.root, file));
-      if (current !== hash && current !== digest("\uFEFF" + code)) {
-        return { ok: false, summary: `${file} changed during contract verification. Rerun vibestack check`, cacheable: false };
+      if (current !== hash && current !== digest("\uFEFF" + code)) return changed(file);
+    }
+    for (const file of filesUnder(req.root, path.relative(req.root, src))) {
+      if (!file.endsWith(".py") || snapshot.has(file)) continue;
+      try {
+        const bytes = fs.readFileSync(path.resolve(req.root, file));
+        if (!bytes.includes("#@")) continue;
+        const code = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        if (pythonContract(req.root, req.ownerDir, file, code)) return changed(file);
+      } catch {
+        return changed(file);
       }
     }
     return undefined;

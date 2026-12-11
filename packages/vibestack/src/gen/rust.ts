@@ -1799,26 +1799,22 @@ function buildKaniAnyExpr(env: RustModuleEnv, t0: Json, modPrefix: string, depth
     const vExpr = buildKaniAnyExpr(env, t.res, modPrefix, depth + 1);
     return `{ let mut out: alloc::collections::BTreeMap<${kTy}, ${vTy}> = alloc::collections::BTreeMap::new(); if kani::any::<bool>() { out.insert(${kExpr}, ${vExpr}); } out }`;
   }
-  if (t.kind === "sum" && !types.tagged(t)) {
-    const ty = qRustType(t0);
-    const fields = types.fields(t);
-    const arms = fields.map((f, i) => `${i === fields.length - 1 ? "_" : `${i}`} => ${ty}::${rustTypeIdent(f.fieldName)}`);
-    return `{ let tag: u8 = kani::any(); kani::assume((tag as usize) < ${fields.length}); match tag { ${arms.join(", ")} } }`;
-  }
-  if (types.tagged(t)) {
+  if (t.kind === "sum") {
     const ty = qRustType(t0);
     const decl = t0.kind === "sum" ? types.named(t0, "sum") : t0.kind === "const" ? types.typedef(t0.name) : undefined;
     const sum = decl ? types.resolve(decl.type) : t;
     const fields = types.fields(sum);
+    const tagged = types.tagged(t);
     const arms = fields.map((f, i) => {
       const vName = rustTypeIdent(f.fieldName);
       const pat = i === fields.length - 1 ? "_" : `${i}`;
-      const carried = types.payload(f);
+      const carried = tagged ? types.payload(f) : undefined;
       if (!carried) return `${pat} => ${ty}::${vName}`;
       const assigns = types.fields(carried).map((cf) => `${rustIdent(cf.fieldName)}: ${buildKaniAnyExpr(env, cf.fieldType, modPrefix, depth + 1)}`);
       return `${pat} => ${ty}::${vName} { ${assigns.join(", ")} }`;
     });
-    return `{ let tag: u8 = kani::any(); kani::assume((tag as usize) < ${fields.length}); match tag { ${arms.join(", ")} } }`;
+    const tag = fields.length <= 256 ? "u8" : "usize";
+    return `{ let tag: ${tag} = kani::any(); kani::assume((tag as usize) < ${fields.length}); match tag { ${arms.join(", ")} } }`;
   }
   if (t.kind === "rec") {
     const ty = qRustType(t0);
@@ -5087,6 +5083,7 @@ function emitReplayTestRs(crateName: string, metas: ReplayModMeta[]): string {
     `    };`,
     `    let wire_roundtrip = std::env::var("VIBESTACK_WIRE_ROUNDTRIP").ok().as_deref() == Some("1");`,
     `    let content = std::fs::read_to_string(&trace_path).map_err(|e| format!("failed to read {}: {}", trace_path, e))?;`,
+    `    let mut replayed = 0_usize;`,
     `    for (line_no, line) in content.lines().enumerate() {`,
     `        let trimmed = line.trim();`,
     `        if trimmed.is_empty() { continue; }`,
@@ -5097,7 +5094,10 @@ function emitReplayTestRs(crateName: string, metas: ReplayModMeta[]): string {
     ...dispatch,
     `            other => return Err(format!("line {}: unknown module {}", line_no + 1, other)),`,
     `        }`,
+    `        replayed += 1;`,
     `    }`,
+    `    if replayed == 0 { return Err("empty replay input".into()); }`,
+    `    eprintln!("VibeStack replayed {replayed} traces");`,
     `    Ok(())`,
     `}`,
     ``,
@@ -5733,7 +5733,17 @@ function emitPropertiesTestRs(crateName: string, metas: ReplayModMeta[]): string
   }
 
   if (!emittedAny) {
-    lines.push(`#[test]`, `fn test_properties_smoke() {}`, ``);
+    lines.push(
+      `#[test]`,
+      `fn test_properties_smoke() {`,
+      `    use ${crateName}::_machine::{checked_add_safe, checked_sub_safe, SAFE_INT_MIN, SAFE_INT_MAX};`,
+      `    assert_eq!(checked_add_safe(SAFE_INT_MAX - 1, 1), Ok(SAFE_INT_MAX));`,
+      `    assert!(checked_add_safe(SAFE_INT_MAX, 1).is_err());`,
+      `    assert_eq!(checked_sub_safe(SAFE_INT_MIN + 1, 1), Ok(SAFE_INT_MIN));`,
+      `    assert!(checked_sub_safe(SAFE_INT_MIN, 1).is_err());`,
+      `}`,
+      ``,
+    );
   }
 
   return lines.join("\n");
