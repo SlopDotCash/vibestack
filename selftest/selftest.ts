@@ -1449,7 +1449,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "ad811f450a3d72ed0a89b56dfa9d7b3441e6341cf7644407cb6a69541007adbd" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "8c0c115ccafaecb2932d70a02da302d08f749077c6c1574c8bb50a058b5dcdae" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 }
@@ -1957,6 +1957,50 @@ function eachCheckD() {
     const corruptThird = await exec(process.execPath, ["--input-type=module", "--eval", corruptScript("c")], corruptProj.root, corruptEnv);
     assert.equal(corruptThird.status, 0, corruptThird.stderr);
     assert.equal(JSON.parse(corruptThird.stdout), "default", "subsequent direct act() after recovery must continue succeeding");
+
+    const simulatorRoot = toolchain(scratch({}));
+    stockQuint(simulatorRoot, "");
+    const simulatorEnv = { ...process.env, XDG_CACHE_HOME: scratch({}) };
+    for (const evict of [false, true]) {
+      const checked = await exec(process.execPath, ["--input-type=module", "--eval", `
+        import assert from "node:assert/strict";
+        import fs from "node:fs";
+        import path from "node:path";
+        import { act } from "./vibestack/action.ts";
+        import { installedProgram, steady, verifyIsolatedProgram } from "./vibestack/cache.ts";
+        await steady(async () => {
+          const program = installedProgram(".", "quint");
+          const view = program?.isolated?.dir;
+          const programs = path.join(process.env.XDG_CACHE_HOME, "vibestack", "programs");
+          assert.equal(view, path.join(programs, "1", program.id));
+          assert.ok(fs.existsSync(path.join(programs, ".leases", program.id + "." + process.pid)));
+          const typecheck = (again = false) => act({ root: ".", fresh: false, used: new Set() }, "simulator", ["typecheck", "--out", "ir.json", "sample.qnt"], "run",
+            { "sample.qnt": { text: "module sample { pure val a: int = 1 }", key: "sample" } }, { again });
+          if (${evict}) {
+            fs.renameSync(view, path.join(process.env.XDG_CACHE_HOME, "evicted"));
+            fs.writeFileSync("run/marker", "kept");
+            const recalled = await typecheck();
+            assert.equal(JSON.parse(recalled.files["ir.json"]).modules[0].name, "sample");
+            assert.equal(fs.readFileSync("run/marker", "utf8"), "kept");
+          }
+          const result = await typecheck(true);
+          assert.ok(!fs.existsSync("run/marker"));
+          assert.ok(result.ok, result.out);
+          assert.equal(JSON.parse(result.files["ir.json"]).modules[0].name, "sample");
+          const current = installedProgram(".", "quint");
+          assert.equal(current.id, program.id);
+          assert.ok(verifyIsolatedProgram(current));
+        });
+        if (${evict}) await assert.rejects(steady(async () => {
+          const current = installedProgram(".", "quint");
+          assert.ok(verifyIsolatedProgram(current));
+          fs.appendFileSync(current.isolated.script, "\\nthrow new Error('changed worker');\\n");
+          assert.equal(verifyIsolatedProgram(current), false);
+        }), /tool installation changed/);
+      `], simulatorRoot, simulatorEnv);
+      assert.equal(checked.status, 0, checked.stderr);
+      assert.equal(toolRuns(path.join(simulatorRoot, ".spec-cache")).length, 1);
+    }
   });
 
   test("owner generation mirrors the same artifact as the whole tree and checks its dependency closure", async () => {
