@@ -379,7 +379,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const fixtureShards = Object.keys(toolShards).map((id) => ({ id, hashed: inputsOf(`selftest:tools:${id}`) }));
     const cli = inputsOf("selftest:tools:cli");
     const packed = inputsOf("selftest:tools:rest");
-    const vibestackUnitTest = /^packages\/vibestack\/src\/(?:testing|stories|design|emulate|qa|remote)\/test\//;
+    const vibestackUnitTest = /^packages\/vibestack\/src\/(?:testing|stories|design|emulate|qa|remote|targets)\/test\//;
     const shardInput = (file: string) => ![docsSource, examplesSource].includes(file)
       && !vibestackUnitTest.test(file)
       && (/^(packages\/vibestack\/|selftest\/|examples\/order\/)/.test(file)
@@ -549,7 +549,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     for (const file of ["spec/game.md", "spec/grid.md", "test/counters.rs", "vibestack.json", "Cargo.lock"]) {
       assert.ok(targetInputs("selftest:targets:rust").has(`examples/rust-game/${file}`));
     }
-    assert.ok(targetInputs("selftest:targets:rust").has("packages/vibestack/src/targets/test/rust-target.test.ts"));
+    for (const file of tracked.filter((file) => file.startsWith("packages/vibestack/src/targets/test/"))) {
+      const readers = targetSelftests.filter((task) => targetInputs(task).has(file));
+      const owners = targetSelftests.filter((task) => file.endsWith("/_helpers.ts") || scripts[task].split(" ").includes(file.slice("packages/vibestack/".length)));
+      assert.ok(owners.length > 0, `${file} needs a target test task`);
+      assert.deepEqual(readers, owners, file);
+      assert.ok(tools.every((hashed) => !hashed.has(file)), `tool shards do not run ${file}`);
+    }
     assert.ok(targetInputs("selftest:targets:python").has("packages/vibestack/src/python-contracts.ts"));
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/python.ts"), "rust target shard does not depend on python emitter");
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/solidity.ts"), "rust target shard does not depend on solidity emitter");
