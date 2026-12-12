@@ -97,7 +97,7 @@ function expectDirectVibestackPin(target: string, expectedSpec: string): void {
 
 describe.concurrent("create-vibestack CLI", () => {
   test("scaffolds the starter template with placeholders replaced, restores .gitignore, and commits the workflow that runs pnpm check --frozen", () => withTempDir(async (cwd) => {
-    const out = await runNode([cliPath, "My Cool App", "--no-install", "--vibestack-version", "0.2.0"], cwd);
+    const out = await runNode([cliPath, "My Cool App", "--no-install", "--vibestack-version", "^0.2.0"], cwd);
     const target = path.join(cwd, "My Cool App");
     const workspace = fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8");
     const readme = fs.readFileSync(path.join(target, "README.md"), "utf8");
@@ -107,7 +107,7 @@ describe.concurrent("create-vibestack CLI", () => {
       scripts: { cli: "node packages/cli/src/main.ts" },
       devDependencies: { "@my-cool-app/design-system": "workspace:*", vibestack: "catalog:" },
     });
-    expect(workspace).toContain("vibestack: 0.2.0");
+    expect(workspace).toContain("vibestack: ^0.2.0");
     expect(workspace).toContain("effect: 4.1.1");
     expect(workspace).toContain("vibelang: 0.0.13");
     expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({
@@ -191,6 +191,14 @@ describe.concurrent("create-vibestack CLI", () => {
     expectDirectVibestackPin(
       path.join(cwd, "release-app"),
       `https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-${pkgVersion}.tgz`,
+    );
+  }));
+
+  test("pins the exact requested GitHub release across every starter workspace", () => withTempDir(async (cwd) => {
+    await runNode([cliPath, "pinned-app", "--no-install", "--vibestack-version", "0.2.0"], cwd);
+    expectDirectVibestackPin(
+      path.join(cwd, "pinned-app"),
+      "https://github.com/lalalune/vibestack/releases/download/v0.2.0/vibestack-0.2.0.tgz",
     );
   }));
 
@@ -363,11 +371,13 @@ registerHooks({ load(url, context, next) {
       { PATH: stubPath },
     );
     const rustCalls = fs.readFileSync(calls, "utf8").trim().split("\n");
-    expect(rustCalls).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack init --yes");
-    expect(rustCalls).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack doctor --install");
+    const rustPin = "https://github.com/lalalune/vibestack/releases/download/v0.3.4/vibestack-0.3.4.tgz";
+    expect(rustCalls).toContain(`pnpm dlx --package=${rustPin} vibestack init --yes`);
+    expect(rustCalls).toContain(`pnpm dlx --package=${rustPin} vibestack doctor --install`);
+    expect(fs.readFileSync(path.join(cwd, "rust-fallback/.github/workflows/check.yml"), "utf8")).toContain(`CLI_SOURCE: "${rustPin}"`);
     expect(rustCalls.some((line) => line.startsWith("cargo fetch --manifest-path ") && line.endsWith("/rust-fallback/Cargo.toml"))).toBe(true);
-    expect(rustOut).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack check");
-    expect(rustOut).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack studio --open");
+    expect(rustOut).toContain(`pnpm dlx --package=${rustPin} vibestack check`);
+    expect(rustOut).toContain(`pnpm dlx --package=${rustPin} vibestack studio --open`);
     expect(rustOut).toMatch(/next: .*vibestack check.*first failure/);
     const local = path.join(cwd, "tools with spaces.tgz");
     const localOut = await runNode(
@@ -399,17 +409,19 @@ registerHooks({ load(url, context, next) {
       );
     }
     const npxOut = await runNode(
-      [cliPath, "uniffi-npx", "--target", "native-uniffi", "--vibestack-version", "0.3.4", "--no-dev"],
+      [cliPath, "uniffi-npx", "--target", "native-uniffi", "--vibestack-version", "v0.4.4-rc.1", "--no-dev"],
       cwd,
       { PATH: `${npxBinDir}${path.delimiter}${baseBins}` },
     );
     const npxCalls = fs.readFileSync(npxCallsFile, "utf8").trim().split("\n");
-    expect(npxCalls).toContain("npx --yes --package vibestack@0.3.4 vibestack init --yes");
-    expect(npxCalls).toContain("npx --yes --package vibestack@0.3.4 vibestack doctor --install");
+    const nativePin = "https://github.com/lalalune/vibestack/releases/download/v0.4.4-rc.1/vibestack-0.4.4-rc.1.tgz";
+    expect(npxCalls).toContain(`npx --yes --package ${nativePin} vibestack init --yes`);
+    expect(npxCalls).toContain(`npx --yes --package ${nativePin} vibestack doctor --install`);
+    expect(fs.readFileSync(path.join(cwd, "uniffi-npx/.github/workflows/check.yml"), "utf8")).toContain(`CLI_SOURCE: "${nativePin}"`);
     const cargoFetches = npxCalls.filter((line) => line.startsWith("cargo fetch --manifest-path "));
     expect(cargoFetches).toHaveLength(1);
     expect(cargoFetches[0]).toMatch(/\/uniffi-npx\/Cargo\.toml$/);
-    expect(npxOut).toContain("npx --yes --package vibestack@0.3.4 vibestack check");
+    expect(npxOut).toContain(`npx --yes --package ${nativePin} vibestack check`);
   }));
 });
 

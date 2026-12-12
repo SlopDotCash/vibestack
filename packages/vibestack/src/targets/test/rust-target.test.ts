@@ -1325,6 +1325,96 @@ fn increments() {
     }
   });
 
+  it("reruns Cargo when an inherited external dependency or an environment macro changes", async () => {
+    const root = createMinimalWorkspace("vs-rust-rules-", "policy_app", [
+      "#[test] fn policy_matches() {",
+      '    assert_eq!(rules::policy(), option_env!("VIBESTACK_TEST_POLICY"));',
+      "}",
+    ].join("\n"));
+    const app = path.join(root, "crates/app");
+    const rules = makeTempDir("vs-rust-policy-");
+    fs.mkdirSync(path.join(rules, "src"));
+    fs.writeFileSync(path.join(rules, "Cargo.toml"), '[package]\nname = "rules"\nversion = "0.1.0"\nedition = "2021"\n');
+    const policy = path.join(rules, "src/lib.rs");
+    const permit = `pub fn policy() -> Option<&'static str> { Some("allow") }\n`;
+    fs.writeFileSync(policy, permit);
+    fs.appendFileSync(path.join(root, "Cargo.toml"), `[workspace.dependencies]\nrules = { path = ${JSON.stringify(path.relative(root, rules))} }\n`);
+    fs.appendFileSync(path.join(app, "Cargo.toml"), "[dependencies]\nrules.workspace = true\n");
+    const run = () => rustTarget.runTests!({
+      root, ownerDir: root, dirPrefix: "", owner: makeRustOwnerConfig(), specs: [], mode: "normal", fresh: false, memory: makeMemory(root),
+    });
+    const key = "VIBESTACK_TEST_POLICY";
+    const old = process.env[key];
+    try {
+      process.env[key] = "allow";
+      const first = await run();
+      expect(first, first?.detail).toMatchObject({ ok: true, cacheable: false, summary: expect.stringContaining("environment input") });
+      process.env[key] = "deny";
+      expect((await run())?.ok).toBe(false);
+      fs.writeFileSync(path.join(app, "src/lib.rs"), '#[test] fn policy_matches() { assert_eq!(rules::policy(), Some("allow")); }\n');
+      const external = await run();
+      expect(external, external?.detail).toMatchObject({ ok: true, cacheable: false, summary: expect.stringContaining("external Cargo dependency") });
+      expect((await run())?.summary).not.toContain("(cached");
+      fs.writeFileSync(policy, permit.replace("allow", "deny"));
+      expect((await run())?.ok).toBe(false);
+    } finally {
+      if (old === undefined) delete process.env[key];
+      else process.env[key] = old;
+    }
+  }, 90_000);
+
+  it("keeps internal Cargo paths cacheable and detects transitive escapes, symlinks and build script environment reads", () => {
+    const root = createMinimalWorkspace("vs-rust-transitive-", "paths", [
+      'const VERSION: &str = env!("CARGO_PKG_VERSION");',
+      '// env!("IGNORED")',
+      'const MARKER: &str = r#"option_env!("IGNORED")"#;',
+    ].join("\n"));
+    const app = path.join(root, "crates/app");
+    const child = path.join(root, "rules");
+    const stage = (kind: "types" | "tests" | "driver" = "types") => rustTarget.inputFingerprint!(root, kind, "normal");
+    fs.mkdirSync(child);
+    const manifest = path.join(child, "Cargo.toml");
+    const pkg = '[package]\nname = "rules"\nversion = "0.1.0"\n';
+    fs.writeFileSync(manifest, pkg);
+    fs.appendFileSync(path.join(app, "Cargo.toml"), '[dependencies]\nrules = { path = "../../rules" }\n');
+    expect(stage()).toBeDefined();
+    fs.appendFileSync(manifest, '[target.\'cfg(unix)\'.build-dependencies]\nhelper = { path = "../../other" }\n');
+    for (const kind of ["types", "tests", "driver"] as const) expect(stage(kind)).toBeUndefined();
+    fs.writeFileSync(manifest, pkg);
+    const build = path.join(child, "build.rs");
+    for (const line of [
+      'std::env::var("POLICY");',
+      'println!("cargo:rerun-if-env-changed=POLICY");',
+      'println!("cargo::rerun-if-changed=policy.txt");',
+      'let _ = std::fs::read_to_string("policy.txt");',
+      'mod policy; policy::configure();',
+    ]) {
+      fs.writeFileSync(build, `fn main() { ${line} }`);
+      for (const kind of ["types", "tests", "driver"] as const) expect(stage(kind), line).toBeUndefined();
+    }
+    const policy = path.join(child, "policy.txt");
+    fs.writeFileSync(policy, "allow");
+    fs.writeFileSync(build, 'fn main() { println!("cargo:rustc-cfg={}", include_str!("policy.txt")); }');
+    const allowed = stage("tests");
+    expect(allowed).toBeDefined();
+    fs.writeFileSync(policy, "deny");
+    expect(stage("tests")).not.toBe(allowed);
+    fs.writeFileSync(path.join(child, "codegen.rs"), 'fn main() { let _ = std::env::var("POLICY"); }');
+    fs.writeFileSync(manifest, pkg + 'build = "codegen.rs"\n');
+    for (const kind of ["types", "tests", "driver"] as const) expect(stage(kind)).toBeUndefined();
+    for (const target of ["[lib]", "[[bin]]", "[[test]]"]) {
+      fs.writeFileSync(manifest, pkg + target + '\npath = "../../external.rs"\n');
+      expect(stage("tests")).toBeUndefined();
+    }
+    fs.writeFileSync(manifest, pkg);
+    fs.writeFileSync(build, "fn main() {}");
+    expect(stage()).toBeDefined();
+    const outside = path.join(makeTempDir("vs-rust-link-"), "rules");
+    fs.renameSync(child, outside);
+    fs.symlinkSync(outside, child);
+    expect(stage()).toBeUndefined();
+  });
+
   it("tracks embedded Rust assets in fast stamps and stage fingerprints", () => {
     const root = createMinimalWorkspace("vs-rust-assets-", "assets", [
       'pub const PAGE: &str = include_str!("../page.html");',

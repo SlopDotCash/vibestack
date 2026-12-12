@@ -299,6 +299,7 @@ export interface SolanaWorkflowConfig {
 export interface CheckWorkflowOptions {
   readonly node: boolean;
   readonly vibestackVersion?: string;
+  readonly bombadil?: boolean;
   readonly ignoreScripts?: boolean;
   readonly rust?: RustWorkflowConfig;
   readonly python?: PythonWorkflowConfig;
@@ -417,6 +418,29 @@ function formatPythonSyncStep(python: PythonWorkflowConfig): string {
           fi`;
 }
 
+function formatBrowserSetupSteps(): string[] {
+  const version = "0.7.10";
+  return [
+    `      - uses: actions/cache@v6
+        continue-on-error: true
+        with:
+          path: |
+            node_modules/@antithesishq/bombadil
+            node_modules/.bin/bombadil
+          key: bombadil-\${{ runner.os }}-\${{ runner.arch }}-${version}`,
+    `      - name: Prepare browser exploration
+        run: |
+          chrome=$(command -v google-chrome || command -v chromium || command -v chromium-browser) ||
+            { echo "::error::Install Chrome or Chromium to run the Bombadil browser checks"; exit 1; }
+          "$chrome" --version
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
+          test -x node_modules/.bin/bombadil ||
+            npm install --prefix "$GITHUB_WORKSPACE" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --prefer-offline @antithesishq/bombadil@${version}
+          node_modules/.bin/bombadil --version
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"`,
+  ];
+}
+
 export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptions): string {
   const options: CheckWorkflowOptions = typeof optionsOrCommand === "string"
     ? { node: true, ignoreScripts: true, runCommand: optionsOrCommand }
@@ -498,6 +522,7 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
           ${pinned ? 'test -x "$HOME/.local/vibestack-cli/bin/vibestack" || ' : ""}npm install --global --prefix "$HOME/.local/vibestack-cli" ${pinned ? "" : "--prefer-online "}"$CLI_SOURCE"
           echo "$HOME/.local/vibestack-cli/bin" >> "$GITHUB_PATH"`,
     );
+    if (options.bombadil) steps.push(...formatBrowserSetupSteps());
   }
 
   if (options.rust) steps.push(...formatRustSetupSteps(options.rust));

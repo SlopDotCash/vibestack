@@ -154,7 +154,7 @@ export function formatUsage(discovered: ReadonlyMap<string, string> = new Map())
     "  --no-install                                     Skip pnpm install, init, and doctor --install",
     "  --dev                                            Start pnpm dev (Studio and the app) when done",
     "  --no-dev                                         Do not offer to start pnpm dev",
-    "  --vibestack-version <ver|path>                   Pin vibestack version or local path",
+    "  --vibestack-version <ver|path>                   Pin a GitHub release, URL or local path",
     "  -v, --version                                    Show CLI version",
     "  -h, --help                                       Show this help message",
     "",
@@ -200,7 +200,8 @@ export function normalizeVersionSpec(raw: string, cwd: string): string {
   if (looksLocal || fs.existsSync(resolved)) {
     return `file:${resolved}`;
   }
-  return raw;
+  const version = /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)$/.exec(raw)?.[1];
+  return version ? releaseTarball("vibestack", version) : raw;
 }
 
 const TARGET_DEFAULT_LANG: Record<BuiltinTarget, ScaffoldLang> = {

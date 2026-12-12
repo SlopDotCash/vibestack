@@ -277,7 +277,14 @@
     },
     "create-vibestack#test": {
       "dependsOn": [
-        "build"
+        "build",
+        "vibestack#build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/{order,python-llm,rust-game}/**",
+        "!$TURBO_ROOT$/examples/**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.studio,.lemmascript,_apalache-out,__traces__,generated,storybook-static,gen,.alchemy,.wrangler,target,.venv,__pycache__,.pytest_cache,.ruff_cache}/**",
+        "!$TURBO_ROOT$/examples/**/.DS_Store"
       ],
       "outputs": [
         ".cache/test-result-*.json"

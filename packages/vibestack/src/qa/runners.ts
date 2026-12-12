@@ -1374,11 +1374,59 @@ function resolvePythonSurgicalNodeIds(
   return [...selected].map((fn) => `${localRel}::${fn}`);
 }
 
-function pytestTestName(file: string, tc: ParsedJunitTestCase): string {
+function pytestCaseName(file: string, tc: ParsedJunitTestCase): string {
   const parts = tc.classname.split(".");
   const moduleIndex = parts.lastIndexOf(path.basename(file, ".py"));
   const classes = moduleIndex < 0 ? [] : parts.slice(moduleIndex + 1);
-  return [...classes, tc.name.split("[", 1)[0]!].join("::");
+  return [...classes, tc.name].join("::");
+}
+
+const PYTEST_SELECTION = String.raw`
+import json, os
+from pathlib import Path
+
+base = Path.cwd()
+cases = []
+passed = set()
+
+def record(item, outcome):
+    file = os.path.relpath(item.path, base).replace(os.sep, "/")
+    cases.append((file, item.nodeid.partition("::")[2], outcome))
+
+def pytest_deselected(items):
+    for item in items:
+        record(item, "dropped")
+
+def pytest_runtest_logreport(report):
+    if report.when == "call" and report.passed:
+        passed.add(report.nodeid)
+
+def pytest_sessionfinish(session):
+    for item in session.items:
+        if item.nodeid in passed:
+            record(item, "passed")
+    Path(__file__).with_suffix(f".{os.getpid()}.json").write_text(json.dumps(cases), encoding="utf-8")
+`;
+
+function pytestSelection(dir: string, plugin: string, successful: boolean) {
+  const reports = fs.readdirSync(dir).filter((name) => name.startsWith(plugin + ".") && name.endsWith(".json"));
+  if (!reports.length && successful) throw new Error("pytest did not report which tests it selected");
+  const dropped = new Map<string, Set<string>>();
+  const passed = new Map<string, Set<string>>();
+  for (const report of reports) {
+    const rows: unknown = JSON.parse(fs.readFileSync(path.join(dir, report), "utf8"));
+    if (!Array.isArray(rows)) throw new Error("Invalid pytest selection report");
+    for (const row of rows) {
+      if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[1] !== "string" || (row[2] !== "passed" && row[2] !== "dropped")) {
+        throw new Error("Invalid pytest selection report");
+      }
+      const outcomes = row[2] === "passed" ? passed : dropped;
+      const cases = outcomes.get(row[0]) ?? new Set<string>();
+      cases.add(row[1]);
+      outcomes.set(row[0], cases);
+    }
+  }
+  return { passed, dropped };
 }
 
 export const pytestRunner: QaRunner = {
@@ -1421,34 +1469,53 @@ export const pytestRunner: QaRunner = {
     const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-qa-pytest-"));
     const reportFile = path.join(reportDir, "junit.xml");
     try {
+      const plugin = "vibestack_qa_" + path.basename(reportDir).slice(-6);
+      fs.writeFileSync(path.join(reportDir, plugin + ".py"), PYTEST_SELECTION);
       const args = [
         ...inv.prefixArgs,
+        "-p", plugin,
         `--junitxml=${reportFile}`,
         "--",
         ...targets,
       ];
       const groupStart = performance.now();
       const pytestEnv = buildQaPytestEnv(req.ownerDir, reportDir);
+      pytestEnv.PYTHONPATH = reportDir + path.delimiter + pytestEnv.PYTHONPATH;
       fs.mkdirSync(pytestEnv.PYTHONPYCACHEPREFIX!, { recursive: true });
       const res = await spawnSafe(inv.bin, args, req.ownerDir, pytestEnv, limits);
       const groupDur = Math.round(performance.now() - groupStart);
       recordSpawn(acc, res);
 
       const assertionsByFile = new Map<string, QaAssertionResult[]>();
-      for (const f of req.testFiles) assertionsByFile.set(f, []);
+      const { dropped, passed } = pytestSelection(reportDir, plugin, res.exitCode === 0 && !res.timedOut);
+      for (const { relFile, localRel } of ownerRelFiles) {
+        const list: QaAssertionResult[] = [];
+        for (const name of dropped.get(localRel) ?? []) {
+          list.push({
+            fullName: relFile + "::" + name, title: name, pytestName: name.split("[", 1)[0]!,
+            status: "failed", durationMs: 0,
+            failureMessages: ["pytest deselected " + name + ". Remove filters from PYTEST_ADDOPTS or pytest configuration and rerun the story."],
+          });
+        }
+        assertionsByFile.set(relFile, list);
+      }
 
       if (fs.existsSync(reportFile)) {
         const xml = fs.readFileSync(reportFile, "utf8");
         for (const tc of parseJunitXml(xml)) {
           const mapped = mapPytestCaseToRelFile(tc, ownerRelFiles);
           if (!mapped) continue;
+          const name = pytestCaseName(mapped, tc);
+          const unconfirmed = tc.status === "passed" && !passed.get(ownerRelativePath(mapped, req.ownerRelPrefix))?.has(name);
           assertionsByFile.get(mapped)!.push({
             fullName: tc.classname ? `${tc.classname}::${tc.name}` : tc.name,
             title: tc.name,
-            pytestName: pytestTestName(mapped, tc),
-            status: tc.status,
+            pytestName: name.split("[", 1)[0]!,
+            status: unconfirmed ? "failed" : tc.status,
             durationMs: tc.durationMs,
-            failureMessages: tc.failureMessages,
+            failureMessages: unconfirmed
+              ? [`pytest did not confirm a passing call for ${name}. Remove --setup-only or --setup-plan from PYTEST_ADDOPTS or pytest configuration and rerun the story.`]
+              : tc.failureMessages,
           });
         }
       }
