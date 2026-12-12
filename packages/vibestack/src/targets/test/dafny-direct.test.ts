@@ -132,7 +132,15 @@ for x in values:
                 assert proof.Py1(x, y, z) == limits.clamp(x, y, z)
 `], { cwd: root });
     expect(pendingContracts(root)[0]?.lines).toContain("residue: #@ ensures x == (x // y) * y + result");
-    const lock = reviewedLock(root, [], readSrc(root), { version: 1, specs: {}, contracts: {}, unproved: {} });
+    const original = readSrc(root);
+    const lock = reviewedLock(root, [], original, { version: 1, specs: {}, contracts: {}, unproved: {} });
+    fs.writeFileSync(file, source.replaceAll("#@", "# @"));
+    fileDigest(file);
+    const formatted = readSrc(root);
+    expect(pendingContracts(root, formatted, lock)).toEqual([]);
+    expect(formatted.find((src) => src.python)?.python).toEqual(original.find((src) => src.python)?.python);
+    fs.writeFileSync(file, "# @dataclass\nclass Unchecked: pass\n");
+    expect(readSrc(root).some((src) => src.python)).toBe(false);
     fs.writeFileSync(file, source.replace("return hi", "return hi + 1"));
     expect(pendingContracts(root, readSrc(root), lock)).toEqual([]);
     const wrong = await run();

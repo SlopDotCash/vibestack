@@ -1449,10 +1449,14 @@ function previewBuild(): Plugin {
         && path.resolve(config.root, config.build.outDir) === path.join(config.root, "dist")) root = config.root;
     },
     async buildStart() {
-      if (root) inputs = (await import("./explore.ts")).pageInputs(root);
+      if (!root) return;
+      try { inputs = (await import("./explore.ts")).pageInputs(root); }
+      catch { inputs = undefined; }
     },
     async writeBundle(_, bundle) {
-      if (root && inputs && Object.hasOwn(bundle, "index.html")) (await import("./explore.ts")).recordPreviewBuild(root, inputs);
+      if (!root || !inputs || !Object.hasOwn(bundle, "index.html")) return;
+      try { (await import("./explore.ts")).recordPreviewBuild(root, inputs); }
+      catch { inputs = undefined; }
     },
   };
 }

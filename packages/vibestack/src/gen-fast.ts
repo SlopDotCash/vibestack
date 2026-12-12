@@ -665,7 +665,6 @@ function checkEnvKey(frozen: boolean): string {
     process.version,
     process.platform,
     process.arch,
-    pageEnvironment(),
     ...CHECK_ENV_KEYS.map((k) => `${k}=${process.env[k] ?? ""}`),
   );
 }
@@ -792,7 +791,7 @@ function collectToolchainStamps(
   if (hasVibelang) entries.push(binFastStamp("vibelang", root, clock));
   if (hasTsLike) entries.push(binFastStamp("tsc", root, clock));
   if (includeExplore && hasExplore) {
-    entries.push(binFastStamp("bombadil", root, clock), ...chromiumFastStamps(root, clock));
+    entries.push(["page:environment", pageEnvironment()], binFastStamp("bombadil", root, clock), ...chromiumFastStamps(root, clock));
   }
 
   for (const { lang, relDir, absDir } of owners.sort((a, b) => a.lang.localeCompare(b.lang) || a.relDir.localeCompare(b.relDir))) {

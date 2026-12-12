@@ -468,13 +468,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       exampleDirs.map((name) => [name, [`selftest:examples:${name}`]]));
     assert.deepEqual(toolTitles.map((title) => [title, ranBy(toolSource, title)]),
       toolTitles.map((title) => [title, [title.startsWith(`${cliTitle} `) ? "selftest:tools:cli" : inShards[title] ?? "selftest:tools:rest"]]));
-    const jobs = [...read(".github/workflows/ci.yml").matchAll(/^ +tasks: (.+)$(?:\n +filter: '?([^'\n]+)'?$)?(?:\n +shard: (\d+\/\d+)$)?/gm)]
+    const jobs: { task: string; filter?: string; shard?: string }[] = [...read(".github/workflows/ci.yml").matchAll(/^ +tasks: (.+)$(?:\n +filter: '?([^'\n]+)'?$)?(?:\n +shard: (\d+\/\d+)$)?/gm)]
       .flatMap(([, tasks, filter, shard]) => tasks.split(" ").map((task) => ({ task, filter, shard })));
     for (const [job, name] of [["examples-rust-game", "rust-game"], ["target-python", "python-llm"]]) {
       const task = `//#selftest:examples:${name}`;
       const step = ciJobs[job].steps.find((step) => step.id === "verify-tasks") as { run?: string };
       assert.equal(step?.run?.split(/\s+/).filter((arg) => arg === task).length, 1, `${job} runs ${task} once`);
-      jobs.push({ task, filter: undefined, shard: undefined });
+      jobs.push({ task });
     }
     const validShards = (shards: (string | undefined)[]) => {
       if (shards.length === 1 && !shards[0]) return true;
@@ -482,7 +482,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       return total === shards.length && shards.every((s) => s !== undefined)
         && new Set(shards).size === total && shards.every((s) => s!.endsWith(`/${total}`) && Number(s!.split("/")[0]) >= 1 && Number(s!.split("/")[0]) <= total);
     };
-    const splitOnce = (entries: { filter: string | undefined; shard: string | undefined }[]) => {
+    const splitOnce = (entries: typeof jobs) => {
       const byFilter = new Map<string | undefined, (string | undefined)[]>();
       for (const { filter, shard } of entries) {
         const list = byFilter.get(filter) ?? [];

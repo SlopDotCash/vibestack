@@ -6,7 +6,7 @@ import { entry, recall, store, withTestsTools } from "../cache.ts";
 import { cacheDirectory, isRecord } from "../config.ts";
 import { emitPythonOwner } from "../gen/python.ts";
 import { lintPolyglotOwner } from "../lint-polyglot.ts";
-import { pythonContract } from "../python-contracts.ts";
+import { hasPythonDirective, pythonContract } from "../python-contracts.ts";
 import { exec, formatStamp, onPath, writeWhole } from "../run.ts";
 import { parseJunitXml } from "../testing/junit.ts";
 import type { TestProfile } from "../testing/profile.ts";
@@ -1093,7 +1093,7 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
       if (!file.endsWith(".py") || snapshot.has(file)) continue;
       try {
         const bytes = fs.readFileSync(path.resolve(req.root, file));
-        if (!bytes.includes("#@")) continue;
+        if (!hasPythonDirective(bytes)) continue;
         const code = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
         if (pythonContract(req.root, req.ownerDir, file, code)) return changed(file);
       } catch {
@@ -1110,7 +1110,7 @@ async function verifyPythonOwner(req: VerifyRequest): Promise<StageOutcome | und
     req.root,
     "action",
     `py-verify:${req.dirPrefix}`,
-    "py-verify-crosshair-v3",
+    "py-verify-crosshair-v4",
     req.ownerDir,
     "normal",
     req.memory,

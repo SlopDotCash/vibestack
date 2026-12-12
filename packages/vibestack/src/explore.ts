@@ -299,6 +299,7 @@ function pageInputsInfo(
     for (const file of offered(dir, narrow)) read(file, true);
   };
   let complete = true;
+  const onSymlink = () => { complete = false; };
   const follow = (from: string, name: string, quoted?: RegExpMatchArray, allowBare = true) => {
     const before = quoted?.input?.slice(0, quoted.index);
     const cssSource = from.endsWith(".css") && before !== undefined && /(?:@source(?:\s+not)?\s*|\bsource\(\s*)$/.test(before);
@@ -321,7 +322,7 @@ function pageInputsInfo(
             && /\bbase\s*:\s*$/.test(before ?? "") && isVitePublicBase(from, quoted);
           if (!publicBase) complete = false;
         } else if (withinScope(dir)) {
-          for (const f of packageFiles(dir, () => true)) {
+          for (const f of packageFiles(dir, () => true, { onSymlink })) {
             const scanned = realPath(path.join(dir, f));
             if (!withinScope(scanned)) continue;
             const own = path.relative(base, scanned).split(path.sep).join("/");
@@ -363,7 +364,7 @@ function pageInputsInfo(
       offer(dir, rest.startsWith("/") ? `.${rest}` : undefined);
     }
   };
-  for (const file of packageFiles(base, (file) => !checkedOnly(file) && !file.startsWith("gen/"))) read(path.join(base, file), true);
+  for (const file of packageFiles(base, (file) => !checkedOnly(file) && !file.startsWith("gen/"), { onSymlink })) read(path.join(base, file), true);
   const own = manifest(base);
   const words = new Set(reachableScriptBodies(own.scripts ?? {}, launch).flatMap((script) => script.split(/\s+/)));
   for (const word of words) if (word.startsWith("./") || word.startsWith("../")) follow(path.join(base, "package.json"), word);
@@ -642,6 +643,7 @@ function newestMtimeIn(dir: string, limitMs: number): boolean {
   for (const entry of entries) {
     if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".cache" || entry.name === ".spec-cache" || entry.name === ".turbo") continue;
     const full = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) return false;
     if (entry.isDirectory()) {
       if (!newestMtimeIn(full, limitMs)) return false;
     } else if (entry.isFile()) {
@@ -914,7 +916,7 @@ export async function explore(
     return handleFresh(fresh, output);
   };
   const runRemembered = async (existingOrigin?: string): Promise<Reported<"explore">> => {
-    if (!launch) return runFresh(existingOrigin);
+    if (!launch || plan.url) return runFresh(existingOrigin);
     const explorer = installedPackages(bombadilExe, "@antithesishq/bombadil");
     if (plan.isTsLike) {
       const info = pageInputsInfo(root, mode, resolved, { script: plan.script, command: plan.command });

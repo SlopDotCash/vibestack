@@ -154,7 +154,8 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
   const conservative: TaskNeeds = { toolchainFormal: true, toolchainRuntime: true, evaluator: true, reachesGen: true };
   const boundary = args.indexOf("--");
   const options = boundary < 0 ? args : args.slice(0, boundary);
-  if (turboOption(options, "--cwd")) return conservative;
+  const cwd = turboOption(options, "--cwd");
+  if (cwd && (!cwd.value || path.resolve(root, cwd.value) !== path.resolve(root))) return conservative;
   const explicit = turboOption(options, "--root-turbo-json");
   const selected = explicit?.value ?? env.TURBO_ROOT_TURBO_JSON;
   if ((explicit && !explicit.value) || selected === "") return conservative;
@@ -545,6 +546,7 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
     return turboJsonCache.get(file);
   };
   const needs = resolveTaskNeeds(root, args, tasks, env, cachedJson);
+  if (!needs.native) for (const key of Object.values(nativeKeys)) env[key] ||= randomUUID();
   const native = [...(needs.native ?? [])];
   if (needs.toolchainFormal || needs.toolchainRuntime || needs.evaluator || native.length) {
     const [toolchainMod, installedMod] = await Promise.all([
