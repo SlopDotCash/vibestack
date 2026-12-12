@@ -44,6 +44,7 @@ const POLYGLOT_TOOL_FILES: Readonly<Record<string, readonly TargetLang[]>> = {
   [`gen/solidity${ext}`]: ["solidity"],
   [`gen/solana${ext}`]: ["solana"],
   [`targets/rust${ext}`]: ["rust", "solana"],
+  [`targets/rust-inputs${ext}`]: ["rust", "solana"],
   [`targets/python${ext}`]: ["python"],
   [`targets/solidity${ext}`]: ["solidity"],
   [`targets/solana${ext}`]: ["solana"],

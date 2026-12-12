@@ -740,7 +740,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     });
   }));
 
-  test("--example python-llm and --example rust-game scaffold non-Node examples without Node workflow files or build/cache dirs", () => withTempDir(async (cwd) => {
+  test("--example python-llm and --example rust-game prepare browser exploration without Node manifests or build/cache dirs", () => withTempDir(async (cwd) => {
     await runCli(["py-llm-demo", "--example", "python-llm", "--no-install"], cwd);
     const pyDir = path.join(cwd, "py-llm-demo");
     expect(fs.existsSync(path.join(pyDir, "pyproject.toml"))).toBe(true);
@@ -763,6 +763,23 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(rustDir, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(rustDir, "package.json"))).toBe(false);
     const rustWorkflow = assertValidCachedWorkflow(rustDir, { node: false });
+    const { peerDependencies } = readJson(path.join(repoRoot, "packages/vibestack/package.json")) as { peerDependencies: Record<string, string> };
+    const version = peerDependencies["@antithesishq/bombadil"];
+    for (const workflow of [pythonWorkflow, rustWorkflow]) {
+      expect(workflow).toContain(`key: bombadil-\${{ runner.os }}-\${{ runner.arch }}-${version}`);
+      const prepare = workflow.match(/- name: Prepare browser exploration\n +run: \|\n((?: {10}[^\n]+\n)+)/)?.[1] ?? "";
+      expect(prepare).toContain('npm install --prefix "$GITHUB_WORKSPACE" --no-save --no-package-lock');
+      expect(prepare).toContain(`@antithesishq/bombadil@${version}`);
+      expect(prepare).toContain("node_modules/.bin/bombadil --version");
+      expect(prepare).toContain('echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"');
+      expect(prepare).toContain('echo "CHROME=$chrome" >> "$GITHUB_ENV"');
+      expect(workflow.indexOf(prepare)).toBeLessThan(workflow.indexOf("vibestack doctor --install"));
+      if (process.platform !== "win32") {
+        const missing = spawnSync("/bin/bash", ["-ec", prepare], { env: { PATH: cwd }, encoding: "utf8" });
+        expect(missing.status).toBe(1);
+        expect(missing.stdout).toContain("::error::Install Chrome or Chromium");
+      }
+    }
     expect(rustWorkflow).toContain("tool: nextest, sccache");
     expect(rustWorkflow).toContain("if: steps.rust-cache.outputs.kani == 'generated'");
     expect(rustWorkflow).toContain("cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml");
@@ -992,6 +1009,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     for (const entry of cases) {
       const targetDir = path.join(cwd, entry.dir);
       const yaml = assertValidCachedWorkflow(targetDir, { node: entry.node });
+      if (!entry.node) expect(yaml).not.toContain("Prepare browser exploration");
       for (const snippet of entry.expectContains) {
         expect(yaml, `${entry.dir} missing "${snippet}"`).toContain(snippet);
       }

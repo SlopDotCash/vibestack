@@ -9,8 +9,9 @@ import { emitRustOwner, isGenInWorkspace, isWorkspaceManifest, parseWorkspaceMem
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import { resolveRustInclude, rustCodeLines, rustIncludes } from "../testing/rust-lex.ts";
-import { cachedFileData, digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
+import { resolveRustInclude, rustCodeLines } from "../testing/rust-lex.ts";
+import { digest, fileDigestIfExists, readRawCargoPackageName } from "../util.ts";
+import { RUST_SKIPPED_DIRS as SKIP_DIRS, rustSourceInputs, untrackedRustInput } from "./rust-inputs.ts";
 import {
   collectOwnerFiles,
   computeOwnerFastStamps,
@@ -37,8 +38,6 @@ const RUST_EXTENSIONS = [".rs"] as const;
 const RUST_MANIFESTS = ["Cargo.toml"] as const;
 const RUST_LOCKFILES = ["Cargo.lock"] as const;
 const RUST_IGNORE_DIRS = ["target"] as const;
-
-const SKIP_DIRS = new Set(["target", ".git", "node_modules", ".spec-cache", ".turbo"]);
 
 const STRICT_CLIPPY_FLAGS = [
   "-D", "warnings",
@@ -206,17 +205,18 @@ function collectRustFiles(dir: string, includeTests = true) {
   const code = new Set(sources.filter((file) => file.endsWith(".rs")));
   let unresolved: string | undefined;
   for (const file of code) {
-    const includes = cachedFileData(file, "rustIncludes", (bytes) => rustIncludes(bytes.toString("utf8")));
+    const { includes, dynamic } = rustSourceInputs(file);
     for (const include of includes) {
       const asset = resolveRustInclude(dir, file, include);
       if (!asset) {
-        unresolved ??= path.relative(dir, file);
+        unresolved ??= `cannot safely track a Rust include in ${path.relative(dir, file)}`;
       } else {
         assets.add(asset);
         collected.add(asset);
         if (include?.source) code.add(asset);
       }
     }
+    if (dynamic) unresolved ??= `untracked Rust environment input in ${path.relative(dir, file)}`;
   }
   const checkCargoConfig = (baseDir: string) => {
     for (const rel of [".cargo/config.toml", ".cargo/config"]) {
@@ -230,6 +230,9 @@ function collectRustFiles(dir: string, includeTests = true) {
     for (const memberDir of parseWorkspaceMemberDirs(dir, manifestPath)) {
       checkCargoConfig(memberDir);
     }
+  }
+  for (const file of collected) {
+    if (!code.has(file)) unresolved ??= untrackedRustInput(dir, file);
   }
   return { files: [...collected].sort((a, b) => a.localeCompare(b)), extraFiles: [...assets], unresolved };
 }
@@ -264,9 +267,7 @@ function rustInputs(ownerDir: string, kind: "types" | "tests" | "driver", mode: 
 
 function rustOutcome(result: StageOutcome, inputs: ReturnType<typeof rustInputs>, identified: boolean): StageOutcome {
   if (!result.ok) return result;
-  const reason = inputs.unresolved
-    ? `cannot safely track a Rust include in ${inputs.unresolved}`
-    : !identified ? "tool version unavailable" : undefined;
+  const reason = inputs.unresolved ?? (!identified ? "tool version unavailable" : undefined);
   return {
     ...result,
     extraFiles: inputs.extraFiles,
@@ -378,7 +379,9 @@ async function rustReplayInputs(ownerDir: string) {
   if (unresolved) return undefined;
   for (const file of ["Cargo.toml", "Cargo.lock", ".cargo/config", ".cargo/config.toml", "rust-toolchain", "rust-toolchain.toml"]) {
     const candidate = path.join(ownerDir, file);
-    if (fs.existsSync(candidate)) files.push(candidate);
+    if (!fs.existsSync(candidate)) continue;
+    if (untrackedRustInput(ownerDir, candidate)) return undefined;
+    files.push(candidate);
   }
   const inputs = computeOwnerFingerprint(ownerDir, files, `rust-replay-v3:${rustEnvironment(ownerDir, true)}`, "tests", "normal");
   const [rustc, cargo] = await Promise.all(["rustc", "cargo"].map((cmd) => toolVersion(cmd, ["--version"], ownerDir)));

@@ -642,6 +642,7 @@ export async function composeProject(
         ".github/workflows/check.yml": baseCheckWorkflow({
           node: false,
           vibestackVersion: plan.vibestackVersion,
+          bombadil: ["test", "tests"].some((dir) => fs.existsSync(path.join(plan.targetDir, dir, "bombadil.ts"))),
           ...(fs.existsSync(path.join(plan.targetDir, "Cargo.toml")) && { rust: { targetDirs: ["target"] } }),
           ...(fs.existsSync(path.join(plan.targetDir, "pyproject.toml")) && { python: { dir: "." } }),
         }),

@@ -180,10 +180,10 @@ describe.concurrent("open-set directory targets and target version locking", () 
 
     await runCli(["url-override", "--target", "url-kit", "--no-install", "--vibestack-version", "0.9.0"], work, env);
     expect(readJson(path.join(work, "url-override", "package.json"))).toMatchObject({
-      devDependencies: { vibestack: "0.9.0" },
+      devDependencies: { vibestack: releaseTarball("vibestack", "0.9.0") },
     });
     expect(readJson(path.join(work, "url-override", "apps/web/package.json"))).toMatchObject({
-      devDependencies: { vibestack: "0.9.0" },
+      devDependencies: { vibestack: releaseTarball("vibestack", "0.9.0") },
     });
     expect(fs.readFileSync(path.join(work, "url-override", "pnpm-workspace.yaml"), "utf8")).toContain("effect: 4.1.1");
 
@@ -212,13 +212,23 @@ describe.concurrent("open-set directory targets and target version locking", () 
       expect(ws).toContain("effect: 4.1.1");
     }
 
-    await runCli(["catalog-override-semver", "--target", "catalog-unquoted", "--no-install", "--vibestack-version", "0.8.0"], work, env);
+    await runCli(["catalog-override-semver", "--target", "catalog-unquoted", "--no-install", "--vibestack-version", "^0.8.0"], work, env);
     const catSemverWs = fs.readFileSync(path.join(work, "catalog-override-semver", "pnpm-workspace.yaml"), "utf8");
-    expect(catSemverWs).toContain("vibestack: 0.8.0");
+    expect(catSemverWs).toContain("vibestack: ^0.8.0");
     expect(catSemverWs).toContain("effect: 4.1.1");
     expect(readJson(path.join(work, "catalog-override-semver", "package.json"))).toMatchObject({
       devDependencies: { vibestack: "catalog:" },
     });
+
+    await runCli(["catalog-release", "--target", "catalog-unquoted", "--no-install", "--vibestack-version", "0.8.0"], work, env);
+    const catalog = fs.readFileSync(path.join(work, "catalog-release", "pnpm-workspace.yaml"), "utf8");
+    expect(catalog).not.toMatch(/^\s*vibestack:/m);
+    expect(catalog).toContain("effect: 4.1.1");
+    for (const file of ["package.json", "apps/web/package.json"]) {
+      expect(readJson(path.join(work, "catalog-release", file))).toMatchObject({
+        devDependencies: { vibestack: releaseTarball("vibestack", "0.8.0") },
+      });
+    }
 
     await runCli(["catalog-override-file", "--target", "catalog-unquoted", "--no-install", "--vibestack-version", "./local.tgz"], work, env);
     const catFileWs = fs.readFileSync(path.join(work, "catalog-override-file", "pnpm-workspace.yaml"), "utf8");
@@ -258,7 +268,7 @@ describe.concurrent("open-set directory targets and target version locking", () 
     fs.mkdirSync(overrideWork, { recursive: true });
     await runCli(["my-app", "--target", "bad-file", "--no-install", "--vibestack-version", "0.4.0"], overrideWork, env);
     expect(readJson(path.join(overrideWork, "my-app", "package.json"))).toMatchObject({
-      devDependencies: { vibestack: "0.4.0" },
+      devDependencies: { vibestack: releaseTarball("vibestack", "0.4.0") },
     });
   }));
 

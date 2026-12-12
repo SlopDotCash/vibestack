@@ -93,7 +93,7 @@ const NAMES_CACHE_LIMIT = 2_048;
 const CITATIONS_CACHE_LIMIT = 4_096;
 const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b)/;
 /** What a file is known to be while its stamp holds: its digest and lightweight boolean flags. */
-interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen: readonly string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
+interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen: readonly string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustInputs?: unknown; cargoInputs?: unknown }
 const fileDigestCache = new Map<string, Stamped>();
 const namesCache = new Map<string, { stamp: string; names: Names }>();
 const citationsCache = new Map<string, { stamp: string; items: Citation[] }>();
@@ -243,7 +243,7 @@ export function packageRunsFormalTools(root: string, stage: "tests" | "traces"):
   return false;
 }
 
-export function cachedFileData<T>(file: string, key: "shelled" | "rustIncludes", compute: (bytes: Buffer) => T): T {
+export function cachedFileData<T>(file: string, key: "shelled" | "rustInputs" | "cargoInputs", compute: (bytes: Buffer) => T): T {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   if (!stat) throw new Error(`ENOENT: no such file or directory, open '${file}'`);
   const at = heldStamp(stat);

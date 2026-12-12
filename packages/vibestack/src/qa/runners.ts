@@ -1381,6 +1381,39 @@ function pytestTestName(file: string, tc: ParsedJunitTestCase): string {
   return [...classes, tc.name.split("[", 1)[0]!].join("::");
 }
 
+const PYTEST_SELECTION = String.raw`
+import json, os
+from pathlib import Path
+
+base = Path.cwd()
+dropped = []
+
+def pytest_deselected(items):
+    for item in items:
+        file = os.path.relpath(item.path, base).replace(os.sep, "/")
+        dropped.append((file, item.nodeid.partition("::")[2]))
+
+def pytest_sessionfinish(session):
+    Path(__file__).with_suffix(f".{os.getpid()}.json").write_text(json.dumps(dropped), encoding="utf-8")
+`;
+
+function pytestDeselections(dir: string, plugin: string, successful: boolean): Map<string, Set<string>> {
+  const reports = fs.readdirSync(dir).filter((name) => name.startsWith(plugin + ".") && name.endsWith(".json"));
+  if (!reports.length && successful) throw new Error("pytest did not report which tests it selected");
+  const dropped = new Map<string, Set<string>>();
+  for (const report of reports) {
+    const rows: unknown = JSON.parse(fs.readFileSync(path.join(dir, report), "utf8"));
+    if (!Array.isArray(rows)) throw new Error("Invalid pytest selection report");
+    for (const row of rows) {
+      if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[1] !== "string") throw new Error("Invalid pytest selection report");
+      const cases = dropped.get(row[0]) ?? new Set<string>();
+      cases.add(row[1]);
+      dropped.set(row[0], cases);
+    }
+  }
+  return dropped;
+}
+
 export const pytestRunner: QaRunner = {
   id: "pytest",
   matchesFile(relFile: string, ownerLang?: TargetLang): boolean {
@@ -1421,21 +1454,36 @@ export const pytestRunner: QaRunner = {
     const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-qa-pytest-"));
     const reportFile = path.join(reportDir, "junit.xml");
     try {
+      const plugin = "vibestack_qa_" + path.basename(reportDir).slice(-6);
+      fs.writeFileSync(path.join(reportDir, plugin + ".py"), PYTEST_SELECTION);
       const args = [
         ...inv.prefixArgs,
+        "-p", plugin,
         `--junitxml=${reportFile}`,
         "--",
         ...targets,
       ];
       const groupStart = performance.now();
       const pytestEnv = buildQaPytestEnv(req.ownerDir, reportDir);
+      pytestEnv.PYTHONPATH = reportDir + path.delimiter + pytestEnv.PYTHONPATH;
       fs.mkdirSync(pytestEnv.PYTHONPYCACHEPREFIX!, { recursive: true });
       const res = await spawnSafe(inv.bin, args, req.ownerDir, pytestEnv, limits);
       const groupDur = Math.round(performance.now() - groupStart);
       recordSpawn(acc, res);
 
       const assertionsByFile = new Map<string, QaAssertionResult[]>();
-      for (const f of req.testFiles) assertionsByFile.set(f, []);
+      const dropped = pytestDeselections(reportDir, plugin, res.exitCode === 0 && !res.timedOut);
+      for (const { relFile, localRel } of ownerRelFiles) {
+        const list: QaAssertionResult[] = [];
+        for (const name of dropped.get(localRel) ?? []) {
+          list.push({
+            fullName: relFile + "::" + name, title: name, pytestName: name.split("[", 1)[0]!,
+            status: "failed", durationMs: 0,
+            failureMessages: ["pytest deselected " + name + ". Remove filters from PYTEST_ADDOPTS or pytest configuration and rerun the story."],
+          });
+        }
+        assertionsByFile.set(relFile, list);
+      }
 
       if (fs.existsSync(reportFile)) {
         const xml = fs.readFileSync(reportFile, "utf8");

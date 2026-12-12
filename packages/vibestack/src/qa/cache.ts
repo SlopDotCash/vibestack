@@ -9,6 +9,7 @@ import { stampsMatchRestored } from "../installed.ts";
 import { isStd, located, readSpecs, specFiles, type Spec } from "../parse.ts";
 import { dependencies } from "../review.ts";
 import { formatStamp, writeWhole } from "../run.ts";
+import { untrackedRustInput } from "../targets/rust-inputs.ts";
 import { rustSettingsFiles, targetEnvironment } from "../targets/stamps.ts";
 import { PYTEST_CONFIG_FILES, pytestPlugins, pythonImports, scanPythonLines } from "../testing/python-evidence.ts";
 import { VITEST_CONFIG_NAMES } from "../testing/typescript-evidence.ts";
@@ -125,7 +126,7 @@ export interface QaFingerprintMemo {
   readonly fileStamps: Map<string, { stamp: string; settled: boolean } | null>;
   readonly realPaths: Map<string, string | null>;
   readonly directImports: Map<string, readonly string[]>;
-  unresolvedInput?: Set<string>;
+  unresolvedInput?: Map<string, string>;
   readonly closures: Map<string, { files: readonly string[]; codeChunk: string }>;
   readonly fileDigests: Map<string, string>;
   readonly emulators: Map<string, {
@@ -135,7 +136,7 @@ export interface QaFingerprintMemo {
   readonly lockSlices: Map<string, string>;
   scriptConfigurations?: Map<string, readonly string[]>;
   scriptResolvers?: Map<string, ((specifier: string, file: string) => string | null) | null>;
-  readonly configChunks: Map<string, { configFiles: string[]; configChunk: string }>;
+  readonly configChunks: Map<string, { configFiles: string[]; configChunk: string; rustIssue?: string }>;
   readonly fileIds: Map<string, number>;
   readonly idToFile: string[];
   readonly idToDigestLine: (string | undefined)[];
@@ -735,7 +736,7 @@ function getWorkspaceMap(root: string, memo: QaFingerprintMemo): { map: Map<stri
       const st = statStampMemo(manifestAbs, memo);
       if (st) {
         if (PYTEST_CONFIG_FILES.has(manifestName)) sigParts.push("python-imports-v4");
-        if (manifestName === "Cargo.toml") sigParts.push("rust-paths-v3", "rust-includes-v2");
+        if (manifestName === "Cargo.toml") sigParts.push("rust-paths-v3", "rust-includes-v3");
         sigParts.push(`poly\0${dirRel}${manifestName}\0${st.stamp}\0${fileDigestMemo(root, manifestAbs, memo)}`);
       }
     }
@@ -1488,8 +1489,16 @@ function directImportsOf(root: string, file: string, memo: QaFingerprintMemo): r
 
   const text = buf.toString("utf8");
   const aliases = new Map<string, string | null>();
-  const { files: result, hasUnresolvedImport } = extractDirectImports(root, abs, text, memo, aliases);
-  if (hasUnresolvedImport && (file.endsWith(".rs") || file.endsWith(".py"))) (memo.unresolvedInput ??= new Set()).add(file);
+  const imports = extractDirectImports(root, abs, text, memo, aliases);
+  const result = imports.files;
+  const dynamic = file.endsWith(".rs") && text.includes("env") ? untrackedRustInput(root, abs) : undefined;
+  const hasUnresolvedImport = imports.hasUnresolvedImport || !!dynamic;
+  if (hasUnresolvedImport && (file.endsWith(".rs") || file.endsWith(".py"))) {
+    const reason = file.endsWith(".py")
+      ? "cannot safely track dynamic pytest plugins in " + file + ". Declare literal plugin names or rerun the linked tests"
+      : imports.hasUnresolvedImport ? "cannot safely track a Rust include in " + file : dynamic!;
+    (memo.unresolvedInput ??= new Map()).set(file, reason);
+  }
   memo.directImports.set(file, result);
 
   if (disk) {
@@ -1755,7 +1764,8 @@ function scriptConfigInputs(root: string, files: readonly string[], memo: QaFing
       if (!(tsconfig ? /extends/ : /setupFiles|globalSetup/).test(text) && !text.includes("\\u")) return;
       const ts = tsApi();
       const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
-      const unresolved = () => (memo.unresolvedInput ??= new Set()).add(file);
+      const unresolved = () => (memo.unresolvedInput ??= new Map()).set(file,
+        "cannot safely track Vitest setup in " + file + ". Use literal paths to setup files in the project or rerun the linked tests");
       const visit = (node: TS.Node): void => {
         if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node) || ts.isGetAccessorDeclaration(node)) {
           const key = ts.isComputedPropertyName(node.name) ? node.name.expression : node.name;
@@ -1813,8 +1823,9 @@ function collectStoryConfigAndLock(
   root: string,
   story: QaStory,
   pkgIndices: readonly number[],
+  closureFiles: readonly string[],
   memo: QaFingerprintMemo,
-): { configFiles: string[]; configChunk: string; lockDigest: string } {
+): { configFiles: string[]; configChunk: string; lockDigest: string; rustIssue?: string } {
   const dirs = new Set<string>([""]);
   if (story.owner) dirs.add(`${story.owner}/`);
   if (!memo.workspaceList) getWorkspaceMap(root, memo);
@@ -1836,6 +1847,14 @@ function collectStoryConfigAndLock(
   }
 
   const rust = story.testFiles.some((file) => file.endsWith(".rs"));
+  if (rust) {
+    for (const file of closureFiles) {
+      if (!file.endsWith(".rs")) continue;
+      for (let dir = path.posix.dirname(file); dir !== "." && dir !== "/"; dir = path.posix.dirname(dir)) {
+        if (isFileMemo(path.join(root, dir, "Cargo.toml"), memo)) dirs.add(dir + "/");
+      }
+    }
+  }
   const python = story.testFiles.some((file) => file.endsWith(".py"));
   const node = story.testFiles.some((file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file));
   const dirsKey = JSON.stringify([rust, python, node, [...dirs].sort()]);
@@ -1844,14 +1863,22 @@ function collectStoryConfigAndLock(
     const configSet = new Set<string>();
     const parts: string[] = [];
     if (node) parts.push("\0NODE\0" + nodeTestEnvironment());
-    if (python) parts.push("\0PYTEST\0" + targetEnvironment("python"));
+    if (python) parts.push("\0PYTEST-v2\0" + targetEnvironment("python"));
+    let rustIssue: string | undefined;
     if (rust) {
-      parts.push("\0CARGO\0" + targetEnvironment("rust"));
+      parts.push("\0CARGO-v2\0" + targetEnvironment("rust"));
+      for (const dir of dirs) {
+        const build = dir + "build.rs";
+        if (isFileMemo(path.join(root, build), memo)) configSet.add(build);
+      }
       const settings = new Set([...dirs].flatMap((dir) => rustSettingsFiles(path.join(root, dir), true)));
       for (const file of settings) {
         const rel = toRelWithinRoot(root, file);
         if (rel) configSet.add(rel);
-        else parts.push(`\0RUST\0${path.basename(file)}\0${fileDigestIfExists(file)}`);
+        else {
+          rustIssue ??= untrackedRustInput(root, file);
+          parts.push(`\0RUST\0${path.basename(file)}\0${fileDigestIfExists(file)}`);
+        }
       }
     }
     for (const dir of dirs) {
@@ -1862,10 +1889,11 @@ function collectStoryConfigAndLock(
     }
     const configFiles = [...configSet].sort();
     for (const file of configFiles) {
+      if (rust) rustIssue ??= untrackedRustInput(root, path.join(root, file));
       parts.push(`\0CONFIG\0${file}\0${fileDigestMemo(root, path.join(root, file), memo)}`);
     }
     const configChunk = parts.join("");
-    configInfo = { configFiles, configChunk };
+    configInfo = { configFiles, configChunk, rustIssue };
     memo.configChunks.set(dirsKey, configInfo);
   }
 
@@ -1910,6 +1938,7 @@ function collectStoryConfigAndLock(
       ? [...new Set([...configInfo.configFiles, ...polyglotLockFiles])].sort()
       : configInfo.configFiles,
     configChunk: configInfo.configChunk,
+    rustIssue: configInfo.rustIssue,
     lockDigest,
   };
 }
@@ -2003,10 +2032,11 @@ export function computeStoryFingerprint(
   };
 
   const closure = collectImportClosure(resolvedRoot, canonicalSeeds, maxDepth, memo);
-  const { configFiles, configChunk, lockDigest } = collectStoryConfigAndLock(
+  const { configFiles, configChunk, lockDigest, rustIssue } = collectStoryConfigAndLock(
     resolvedRoot,
     story,
     closure.pkgIndices,
+    closure.files,
     memo,
   );
 
@@ -2024,13 +2054,15 @@ export function computeStoryFingerprint(
   const closureFiles = [...closure.files];
   const emulatorFiles = [...emulatorData.files];
   const trackedFiles = buildTrackedFiles(closureFiles, configFiles, emulatorFiles);
+  const unresolved = memo.unresolvedInput && closureFiles.find((file) => memo.unresolvedInput!.has(file));
+  const unresolvedInput = unresolved ? memo.unresolvedInput!.get(unresolved) : rustIssue;
 
   return {
     fingerprint,
     closureFiles,
     emulatorFiles,
     trackedFiles,
-    ...(memo.unresolvedInput ? { unresolvedInput: closureFiles.find((file) => memo.unresolvedInput!.has(file)) } : {}),
+    ...(unresolvedInput ? { unresolvedInput } : {}),
   };
 }
 
@@ -2314,13 +2346,7 @@ export function qaEvidence(root: string, branch = getCurrentBranch(root)) {
     if (!receipt) return { status: "new", reason: value !== undefined ? "invalid QA receipt. Rerun the linked tests" : "no cached QA receipt yet" };
     if (receipt.status === "fail") return { receipt, status: "failed", reason: "last receipt failed on " + receipt.branch };
     if (receipt.manual) return { receipt, status: "stale", reason: "manual QA recorded. Run the linked tests to earn an automated receipt" };
-    if (unresolvedInput) {
-      const reason = unresolvedInput.endsWith(".py")
-        ? "cannot safely track dynamic pytest plugins in " + unresolvedInput + ". Declare literal plugin names or rerun the linked tests"
-        : unresolvedInput.endsWith(".rs") ? "cannot safely track a Rust include in " + unresolvedInput
-        : "cannot safely track Vitest setup in " + unresolvedInput + ". Use literal paths to setup files in the project or rerun the linked tests";
-      return { receipt, status: "stale", reason };
-    }
+    if (unresolvedInput) return { receipt, status: "stale", reason: unresolvedInput };
     if (receipt.testFiles && (receipt.testFiles.length !== story.testFiles.length || receipt.testFiles.some((f, i) => f !== story.testFiles[i]))) {
       return { receipt, status: "stale", reason: "recorded tests differ from the tests linked to the story" };
     }
