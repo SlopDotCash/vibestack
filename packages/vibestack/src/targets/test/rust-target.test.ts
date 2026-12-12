@@ -624,6 +624,7 @@ fn semantics_and_capabilities() -> Result<(), String> {
     const vaultRs = emitted.files.find((f) => f.path === "src/vault.rs")!.content;
     expect(vaultRs).toContain("pub trait Opaque");
     expect(vaultRs).toContain("<Secret:SecretCard>");
+    expect(vaultRs).not.toContain("#[repr(u8)]");
     expect(vaultRs).not.toContain("impl core::fmt::Display for SecretCard");
     expect(vaultRs).not.toContain("serde::Serialize");
 
@@ -777,6 +778,7 @@ fn secret_redacts_debug_and_uses_opaque() -> Result<(), String> {
     execFileSync(process.execPath, [path.resolve(import.meta.dirname, "../../spec.ts"), "gen", root]);
     const pkg = readRawCargoPackageName(path.join(root, "gen/Cargo.toml"));
     expect(pkg).toBeTruthy();
+    expect(fs.readFileSync(path.join(root, "gen/src/game.rs"), "utf8")).toContain('#[repr(u8)]\n#[serde(tag = "type")]\npub enum Event');
     fs.copyFileSync(path.join(source, "test/counters.rs"), path.join(root, "counters.rs"));
     fs.copyFileSync(path.join(source, "Cargo.lock"), path.join(root, "Cargo.lock"));
     fs.writeFileSync(path.join(root, "Cargo.toml"), `[package]

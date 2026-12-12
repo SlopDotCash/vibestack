@@ -223,7 +223,7 @@ mod audit {
     }
 
     #[kani::proof]
-    #[kani::unwind(2)]
+    #[kani::unwind(8)]
     fn submit_once() {
         let (mut state, event) = submission(false);
         let Event::SubmitScore { token } = &event else {
@@ -245,7 +245,7 @@ mod audit {
     }
 
     #[kani::proof]
-    #[kani::unwind(2)]
+    #[kani::unwind(8)]
     fn submit_again() {
         let (state, event) = submission(true);
         check(&state, event, Role::Player, false);

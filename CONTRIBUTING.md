@@ -156,6 +156,15 @@ to satisfy. Prove separate contracts on that implementation. Check Verus's
 [verification summary](https://github.com/verus-lang/verus/blob/main/source/docs/guide/src/getting_started_cmd_line.md)
 for every requested crate, including handwritten code.
 
+For Rust event enums with multiple variants and secret payloads, the
+generator gives the tag its own integer representation in both production
+and Kani builds. Otherwise the compiler can encode the tag in unused
+payload values. The submission proof in the game then explored movement
+and combat as well, and one hosted solver exceeded 13 GB of resident
+memory. On arm64 the explicit tag grew this event from 24 to 32 bytes.
+Serde still uses the same event names. Keep unwinding assertions enabled
+even on a single effect. Comparing the four-byte token also needs a loop.
+
 [Anneal's alpha guide](https://github.com/google/anneal/blob/main/docs/alpha.md)
 describes checking Lean proofs against captured Rust MIR on x86-64 Linux.
 The current scalar profile excludes the dependencies, references and calls

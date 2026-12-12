@@ -1326,6 +1326,7 @@ function emitEventEnum(env: RustModuleEnv, roles: Roles, out: string[]): { event
   const eventCanSer = roles.transitions.every((t) => carried(t).every((p) => !env.hasSecretIn(p.type)));
   const derives = ["Debug", "Clone", "PartialEq", "Eq", ...(eventCanSer ? ["serde::Serialize"] : []), "serde::Deserialize"];
   out.push(`#[derive(${derives.join(", ")})]`);
+  if (!eventCanSer && roles.transitions.length > 1) out.push(`#[repr(${roles.transitions.length <= 256 ? "u8" : "u32"})]`);
   if (env.uniffi && eventCanSer) out.push(`#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]`);
   out.push(`#[serde(tag = "type")]`);
   out.push(`pub enum Event {`);
