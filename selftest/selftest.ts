@@ -10627,18 +10627,18 @@ await win.close();
       "  - !packages/ignored",
       "  - apps/*",
       "  - cloud",
-      "  - vendor/eliza",
-      "  - vendor/eliza/packages/*",
+      "  - vendor/library",
+      "  - vendor/library/packages/*",
       "catalog:",
       "  react: ^19.3.1",
     ].join("\n"));
     writeTmp("tsconfig.json", JSON.stringify({ compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true }, include: ["apps/**/*.ts"] }));
-    writeTmp("packages/agent/package.json", JSON.stringify({ name: "@elizaos/agent", exports: { ".": "./src/index.ts", "./client": "./src/client.ts", "./bridges/*": "./src/bridges/*.ts" } }));
-    writeTmp("packages/ignored/package.json", JSON.stringify({ name: "@elizaos/ignored", exports: { ".": "./src/index.ts", "./secret": "./src/secret.ts" } }));
+    writeTmp("packages/catalog/package.json", JSON.stringify({ name: "@sample/catalog", exports: { ".": "./src/index.ts", "./client": "./src/client.ts", "./bridges/*": "./src/bridges/*.ts" } }));
+    writeTmp("packages/ignored/package.json", JSON.stringify({ name: "@sample/ignored", exports: { ".": "./src/index.ts", "./secret": "./src/secret.ts" } }));
     writeTmp("cloud/package.json", JSON.stringify({ name: "cloud", exports: { "./worker": "./src/worker.ts" } }));
-    writeTmp("vendor/eliza/package.json", JSON.stringify({ name: "vibestack", bin: { spec: "dist/spec.js" }, exports: { "./testing/vitest": "./vibestack/testing/vitest.ts" } }));
-    writeTmp("vendor/eliza/packages/core/package.json", JSON.stringify({ name: "@elizaos/core", exports: { ".": "./src/index.ts", "./protocol": "./src/protocol.ts" } }));
-    writeTmp("apps/web/src/other.ts", 'import "@elizaos/agent/client";\n');
+    writeTmp("vendor/library/package.json", JSON.stringify({ name: "vibestack", bin: { spec: "dist/spec.js" }, exports: { "./testing/vitest": "./vibestack/testing/vitest.ts" } }));
+    writeTmp("vendor/library/packages/core/package.json", JSON.stringify({ name: "@sample/core", exports: { ".": "./src/index.ts", "./protocol": "./src/protocol.ts" } }));
+    writeTmp("apps/web/src/other.ts", 'import "@sample/catalog/client";\n');
 
     const scratchEslint = new ESLint({
       cwd: tmp,
@@ -10653,35 +10653,35 @@ await win.close();
         ),
         {
           root: tmp,
-          allowExports: { "packages/agent/package.json": ["./client"] },
-          allowImports: { "apps/web/src/app.vibe": ["@elizaos/agent/client", "@elizaos/core/protocol"] },
+          allowExports: { "packages/catalog/package.json": ["./client"] },
+          allowImports: { "apps/web/src/app.vibe": ["@sample/catalog/client", "@sample/core/protocol"] },
         },
       ),
     });
 
-    const agentMsgs = await barrelHits(scratchEslint, "packages/agent/package.json", [read("packages/agent/package.json", tmp)], tmp);
-    assert.equal(agentMsgs.length, 1);
-    assert.ok(agentMsgs[0]!.includes("./bridges/*"));
-    const staleExportMsgs = await barrelHits(scratchEslint, "packages/agent/package.json", [JSON.stringify({ name: "@elizaos/agent", exports: { ".": "./src/index.ts" } })], tmp);
+    const catalogMsgs = await barrelHits(scratchEslint, "packages/catalog/package.json", [read("packages/catalog/package.json", tmp)], tmp);
+    assert.equal(catalogMsgs.length, 1);
+    assert.ok(catalogMsgs[0]!.includes("./bridges/*"));
+    const staleExportMsgs = await barrelHits(scratchEslint, "packages/catalog/package.json", [JSON.stringify({ name: "@sample/catalog", exports: { ".": "./src/index.ts" } })], tmp);
     assert.ok(staleExportMsgs.some((m) => m.includes('Stale allowExports entry "./client"')));
     assert.equal((await barrelHits(scratchEslint, "cloud/package.json", [read("cloud/package.json", tmp)], tmp)).length, 1);
 
     assert.deepEqual(await barrelHits(scratchEslint, "apps/web/src/app.vibe", [
-      'import "@elizaos/agent/client"',
-      'import "@elizaos/core/protocol"',
+      'import "@sample/catalog/client"',
+      'import "@sample/core/protocol"',
       'import "vibestack/testing/vitest"',
     ], tmp), []);
     const newAppMsgs = await barrelHits(scratchEslint, "apps/web/src/app.vibe", [
-      'import "@elizaos/agent/client"',
-      'import "@elizaos/agent/bridges/http"',
+      'import "@sample/catalog/client"',
+      'import "@sample/catalog/bridges/http"',
       'import "cloud/worker"',
     ], tmp);
     assert.equal(newAppMsgs.length, 3, newAppMsgs.join("\n"));
-    assert.ok(newAppMsgs.some((m) => m.includes('@elizaos/agent/bridges/http')));
+    assert.ok(newAppMsgs.some((m) => m.includes('@sample/catalog/bridges/http')));
     assert.ok(newAppMsgs.some((m) => m.includes('cloud/worker')));
-    assert.ok(newAppMsgs.some((m) => m.includes('Stale allowImports entry "@elizaos/core/protocol"')));
+    assert.ok(newAppMsgs.some((m) => m.includes('Stale allowImports entry "@sample/core/protocol"')));
 
-    const otherMsgs = await barrelHits(scratchEslint, "apps/web/src/other.ts", ['import "@elizaos/agent/client";'], tmp);
+    const otherMsgs = await barrelHits(scratchEslint, "apps/web/src/other.ts", ['import "@sample/catalog/client";'], tmp);
     assert.equal(otherMsgs.length, 1);
     assert.ok(otherMsgs[0]!.includes('barrel/no-subpath-imports'));
 
@@ -10699,9 +10699,9 @@ await win.close();
     const flowEslint = new ESLint({ cwd: flowDir, overrideConfigFile: true, overrideConfig: withWorkspaceBarrels([], { root: flowDir }) });
     assert.equal((await barrelHits(flowEslint, "apps/a.ts", ['import "@flow/kit/sub"; import "@flow/skip/sub";'], flowDir)).length, 1);
 
-    assert.throws(() => withWorkspaceBarrels([], { root: tmp, allowExports: { "packages/agent/package.json": ["."] } }), /never be "."/);
-    assert.throws(() => withWorkspaceBarrels([], { root: tmp, allowExports: { "packages/agent": ["./client"] } }), /package\.json/);
-    assert.throws(() => withWorkspaceBarrels([], { root: tmp, allowImports: { "apps/a.ts": ["@elizaos/agent"] } }), /subpath specifier/);
+    assert.throws(() => withWorkspaceBarrels([], { root: tmp, allowExports: { "packages/catalog/package.json": ["."] } }), /never be "."/);
+    assert.throws(() => withWorkspaceBarrels([], { root: tmp, allowExports: { "packages/catalog": ["./client"] } }), /package\.json/);
+    assert.throws(() => withWorkspaceBarrels([], { root: tmp, allowImports: { "apps/a.ts": ["@sample/catalog"] } }), /subpath specifier/);
   });
 
   test("vibestack.json spec.exclude, link, upgrade, doctor, conformance and explore commands work end-to-end", async () => {
