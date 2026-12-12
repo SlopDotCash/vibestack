@@ -69,29 +69,29 @@ describe("U1: sharded test receipts, typecheck receipts, and remote spec-cache s
     const declare = (input: string) => write("apps/web/turbo.json", JSON.stringify({
       extends: ["//"], tasks: { test: { inputs: ["$TURBO_DEFAULT$", input] } },
     }));
-    declare("$TURBO_ROOT$/packages/*/src/**/*.vibe");
+    declare("$TURBO_ROOT$/modules/*/data/**/*.json");
     const other = () => (["types", "driver"] as const).map((kind) => testInputs(owner, "normal", kind));
     const otherBefore = other();
     const empty = fingerprint();
-    const peer = "packages/peer/src/actions/index.vibe";
-    write(peer, "export const action = 1");
+    const peer = "modules/peer/data/products/price.json";
+    write(peer, JSON.stringify({ price: 1 }));
     const included = fingerprint();
     expect(included).toBeTruthy();
     expect(included).not.toBe(empty);
-    write("packages/peer/test/check.vibe", "export const check = 1");
-    write("packages/peer/src/notes.txt", "unrelated");
+    write("modules/peer/test/check.json", "{}");
+    write("modules/peer/data/notes.txt", "unrelated");
     expect(fingerprint()).toBe(included);
-    write(peer, "export const action = 2");
+    write(peer, JSON.stringify({ price: 2 }));
     expect(testInputs(owner, "normal", "tests", { fresh: true })).not.toBe(included);
     expect(other()).toEqual(otherBefore);
     fs.unlinkSync(path.join(root, peer));
     expect(fingerprint()).toBe(empty);
-    fs.symlinkSync(path.join(root, "apps/api/gen"), path.join(root, "packages/peer/src/linked"), "junction");
+    fs.symlinkSync(path.join(root, "apps/api/gen"), path.join(root, "modules/peer/data/linked"), "junction");
     expect(fingerprint()).toBeUndefined();
-    fs.unlinkSync(path.join(root, "packages/peer/src/linked"));
+    fs.unlinkSync(path.join(root, "modules/peer/data/linked"));
     declare("$TURBO_ROOT$/../outside.vibe");
     expect(fingerprint()).toBeUndefined();
-    declare("!$TURBO_ROOT$/packages/*/src/**/*.vibe");
+    declare("!$TURBO_ROOT$/modules/*/data/**/*.json");
     expect(fingerprint()).toBeUndefined();
     write("apps/web/turbo.json", '{"tasks":{"test":{"inputs":[');
     expect(fingerprint()).toBeUndefined();
@@ -380,7 +380,7 @@ describe("U7: configurable remote-cache prefix and vite preview explore command"
   it("resolves CACHE_PREFIX with default fallback and slash normalization", () => {
     expect(resolvePrefix(undefined)).toBe("lalalune/vibestack/");
     expect(resolvePrefix("   ")).toBe("lalalune/vibestack/");
-    expect(resolvePrefix("elizaOS/eliza")).toBe("elizaOS/eliza/");
+    expect(resolvePrefix("ExampleOrg/sample-app")).toBe("ExampleOrg/sample-app/");
     expect(resolvePrefix("/org/repo/")).toBe("org/repo/");
   });
 
