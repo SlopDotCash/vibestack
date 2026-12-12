@@ -4,6 +4,9 @@ packages:
   - template/packages/*
   - template/apps/*
 
+patchedDependencies:
+  vibelang-vite@0.0.13: template/patches/vibelang-vite@0.0.13.patch
+
 linkWorkspacePackages: true
 publicHoistPattern:
   - vibestack
