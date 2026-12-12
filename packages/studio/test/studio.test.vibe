@@ -20,7 +20,9 @@ import { serve, servingAt, startStudio } from "../src/server.vibe"
 import { agents, scratch } from "./served.vibe"
 
 const services = Layer.mergeAll(NodeServices.layer, NodeHttpClient.layerNodeHttp, ExperimentalNodeProcess.layer)
-const check = (f: () => void) => Effect.try({ try: f, catch: (cause) => cause })
+error JourneyFailed { message: string; cause: unknown }
+const failure = (cause: unknown) => new JourneyFailed({ message: cause instanceof Error ? cause.message : String(cause), cause })
+const check = (f: () => void) => Effect.try({ try: f, catch: failure })
 
 /** How a page talks to a studio at `url`: an answer's status and body. */
 effect function client(url: string) {
@@ -94,7 +96,7 @@ effect function browse(url: string) {
   const page = try tryPromise(() => context.newPage())
   try tryPromise(() => page.goto(url))
   const bound = (file: string, story: string) => (action: string) => page.locator(`[data-story='spec/${file}.md, "Story: ${story}"'][data-quint="${action}"]`)
-  const on = <A>(f: () => Promise<A>) => Effect.tryPromise({ try: f, catch: (cause) => cause })
+  const on = <A>(f: () => Promise<A>) => Effect.tryPromise({ try: f, catch: failure })
   const issue = (story: string, action: string, name: string, route = action) => on(async () => {
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/" + route),
