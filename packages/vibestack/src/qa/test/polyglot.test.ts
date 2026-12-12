@@ -15,6 +15,7 @@ import {
   QA_RECEIPTS_FILE,
   QA_SCHEMA_VERSION,
   readQaReceipts,
+  recordQaReceipt,
   runQaCommand,
   stripLeadingCodeDir,
 } from "../index.ts";
@@ -66,6 +67,26 @@ function changedFingerprint(root: string, file: string, previous: string) {
   expect(current.trackedFiles).toContain(file);
   expect(current.fingerprint).not.toBe(previous);
   return current.fingerprint;
+}
+
+function checkTestEnvironment(root: string, key: string, value: string, unrelated: string) {
+  const entry = () => planQa(root).stories[0]!;
+  const initial = entry();
+  recordQaReceipt(root, { storyId: initial.story.id, fingerprint: initial.fingerprint, status: "pass" });
+  settleIndex(root);
+  const before = new Map([key, unrelated].map((name) => [name, process.env[name]]));
+  try {
+    process.env[unrelated] = "other-profile";
+    expect(entry().status).toBe("cached");
+    process.env[key] = process.env[key] === value ? "" : value;
+    expect(entry()).toMatchObject({ status: "stale", selected: true });
+  } finally {
+    for (const [name, original] of before) {
+      if (original === undefined) delete process.env[name];
+      else process.env[name] = original;
+    }
+  }
+  expect(entry().status).toBe("cached");
 }
 
 async function checkDistinctActions(root: string, stories: ReturnType<typeof discoverStories>) {
@@ -352,6 +373,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     ]));
     expect(initial.closureFiles).not.toContain("src/unused.py");
     expect(initial.closureFiles).not.toContain("src/fixture.py");
+    checkTestEnvironment(root, "PYTEST_ADDOPTS", "--collect-only", "NEXTEST_PROFILE");
     let prev = planQa(root).stories[0]!.fingerprint;
     for (const [file, change] of [["src/calc/counts.py", "def total(): return 3\n"], ["fixture.py", "SCALE = 2\n"], ["pytest.ini", "[pytest]\naddopts = -x\n"]]) {
       fs.writeFileSync(path.join(root, file), change);
@@ -491,6 +513,12 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     }
     const decoy = 'const EXAMPLE: &str = r#"my_crate::math::add()"#; /* use my_crate::math; */';
     expect(extractDirectImports(realRoot, path.join(realRoot, "tests/calc.rs"), decoy).files).toEqual([]);
+    const embed = (expr: string) => extractDirectImports(realRoot, path.join(realRoot, "src/embed.rs"), `pub const PAGE: &str = include_str!(${expr});`);
+    expect(embed('concat!(env!("CARGO_MANIFEST_DIR"), "/assets/page.html")')).toMatchObject({
+      files: ["assets/page.html"], hasUnresolvedImport: false,
+    });
+    expect(embed('env!("PAGE_PATH")').hasUnresolvedImport).toBe(true);
+    expect(embed('"../missing.html"').hasUnresolvedImport).toBe(true);
 
     const pyCore = extractDirectImports(realRoot, path.join(realRoot, "pyapp/src/pkg/core.py"), "from .helper import inc\n");
     expect(pyCore.files).toEqual(["pyapp/src/pkg/helper.py"]);
@@ -512,7 +540,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
 
     fs.writeFileSync(
       path.join(root, "tests/calc.rs"),
-      `// ${cite("spec/index.md", "Story: Add numbers")}\nuse my_crate::math::add;\n`,
+      `use my_crate::math::add;\n// ${cite("spec/index.md", "Story: Add numbers")}\n#[test]\nfn adds_numbers() { assert_eq!(add(2, 3), 5); }\n`,
       "utf8",
     );
     const stories = discoverStories(root);
@@ -546,6 +574,22 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(plan.stories).toHaveLength(1);
     const rawIndex = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as { version: number };
     expect(rawIndex.version).toBe(3);
+    checkTestEnvironment(root, "NEXTEST_PROFILE", "coverage", "PYTEST_ADDOPTS");
+    fs.mkdirSync(path.join(root, ".config"));
+    const settings = ".config/nextest.toml";
+    fs.writeFileSync(path.join(root, settings), '[profile.default]\ndefault-filter = "all()"\n');
+    const configured = changedFingerprint(root, settings, fp2.fingerprint);
+    settleIndex(root);
+    fs.writeFileSync(path.join(root, settings), '[profile.default]\ndefault-filter = "none()"\n');
+    changedFingerprint(root, settings, configured);
+    const record = () => {
+      const entry = planQa(root).stories[0]!;
+      recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+      return planQa(root).stories[0]!;
+    };
+    expect(record().status).toBe("cached");
+    fs.appendFileSync(path.join(root, "src/math.rs"), '\nconst ASSET: &str = include_str!(env!("ASSET"));');
+    expect(record()).toMatchObject({ status: "stale", selected: true, reason: expect.stringContaining("Rust include in src/math.rs") });
   });
 });
 

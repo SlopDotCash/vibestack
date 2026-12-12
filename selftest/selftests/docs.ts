@@ -227,6 +227,90 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual([...stops, ...failures].filter((line) => !leads.some((lead) => line.startsWith(lead))), [], "each way the box stops or fails a run has a failure row saying what to do");
   });
 
+  test("CI compares the actual PR merge with its base, including deleted paths, and checks every target on uncertain input", async (t) => {
+    const steps: { id?: string; run: string; with: { "fetch-depth": number } }[] =
+      parseDocument(read(".github/workflows/ci.yml")).toJS().jobs.changes.steps;
+    const filter = steps.find((step) => step.id === "filter");
+    assert.ok(filter);
+    const depth = steps[0].with["fetch-depth"];
+    assert.equal(depth, 2);
+    if (process.platform === "win32") return;
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-pr-files-")));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const git = async (...args: string[]) => {
+      const result = await exec("git", ["-c", "user.name=CI", "-c", "user.email=ci@example.test", ...args], root);
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    await git("init", "-q");
+    fs.writeFileSync(path.join(root, "file"), "contents");
+    const blob = await git("hash-object", "-w", "file");
+    const add = (file: string) => git("update-index", "--add", "--cacheinfo", "100644", blob, file);
+    const commit = async (...parents: string[]) => git("commit-tree", await git("write-tree"), "-m", "change", ...parents.flatMap((sha) => ["-p", sha]));
+    const removed = "examples/rust-game/test/old.rs";
+    await add(removed);
+    const common = await commit();
+    await add("pnpm-lock.yaml");
+    const base = await commit(common);
+    const run = async (dir: string, head: string, event = "pull_request") => {
+      const output = path.join(root, "output");
+      fs.writeFileSync(output, "");
+      const result = await exec("bash", ["-eo", "pipefail", "-c", filter.run], dir, {
+        ...process.env, EVENT_NAME: event, BASE_SHA: base, HEAD_SHA: head, RUNNER_TEMP: root, GITHUB_OUTPUT: output,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return read("output", root).split("\n").filter((line) => line.endsWith("=true")).map((line) => line.split("=")[0]).sort();
+    };
+    const merge = async (file?: string, remove = false) => {
+      await git("read-tree", common);
+      if (file) await add(file);
+      if (remove) await git("update-index", "--force-remove", removed);
+      const head = await commit(common);
+      await git("read-tree", await git("merge-tree", "--write-tree", base, head));
+      await git("update-ref", "HEAD", await commit(base, head));
+      return head;
+    };
+    const full = ["core", "create", "native", "python", "rust", "studio", "web3"];
+    const docs = await merge("README.md");
+    const clone = path.join(root, "checkout");
+    await git("clone", "--no-local", "--depth", String(depth), ".", clone);
+    assert.deepEqual(await run(clone, docs), ["docs_only"]);
+    assert.deepEqual(await run(clone, common), full);
+    assert.deepEqual(await run(clone, docs, "push"), full);
+    await git("-C", clone, "fetch", "--depth=1", "origin");
+    assert.deepEqual(await run(clone, docs), full);
+    assert.deepEqual(await run(root, await merge()), full);
+    assert.deepEqual(await run(root, await merge(undefined, true)), ["rust"]);
+    assert.deepEqual(await run(root, await merge("examples/python-llm/a\nb.py", true)), ["python", "rust"]);
+    for (const file of ["packages/vibestack/src/cache.ts", ".github/workflows/ci.yml", "turbo.json", "selftest/selftests/examples.ts", "packages/create-vibestack/src/skeletons/shared.ts"]) {
+      assert.deepEqual(await run(root, await merge(file)), ["core"], file);
+    }
+  });
+
+  test("cache outages leave verification authoritative and incomplete package stores get a single frozen install", () => {
+    type Step = { id?: string; uses?: string; run?: string; "continue-on-error"?: boolean };
+    const steps = (workflow: string) => {
+      const jobs: Record<string, { steps: Step[] }> = parseDocument(workflow).toJS().jobs;
+      return Object.values(jobs).flatMap((job) => job.steps);
+    };
+    const setup: Step[] = parseDocument(read(".github/actions/setup/action.yml")).toJS().runs.steps;
+    const install = setup.find((step) => step.id === "install-workspace");
+    assert.ok(install?.run);
+    assert.equal(install.run.match(/pnpm install/g)?.length, 1);
+    assert.match(install.run, /--frozen-lockfile --prefer-offline/);
+    assert.doesNotMatch(install.run, /--offline\b/);
+    assert.ok(!install["continue-on-error"]);
+    const consumers = steps(read("template/.github/workflows/check.yml"));
+    for (const step of [...setup, ...steps(read(".github/workflows/ci.yml")), ...consumers]) {
+      if (step.uses?.startsWith("actions/cache")) assert.equal(step["continue-on-error"], true, step.id ?? step.uses);
+    }
+    for (const step of consumers) {
+      if (step.run?.startsWith("pnpm install")) assert.match(step.run, /--frozen-lockfile .*--prefer-offline/);
+      if (step.run?.includes("check --frozen")) assert.ok(!step["continue-on-error"]);
+      assert.ok(!step.uses?.startsWith("actions/upload-artifact"));
+    }
+  });
+
   test("read-only Turbo access still keeps each pull request's own task results", async (t) => {
     const steps: { id: string; if: string; run: string; env: Record<string, string> }[] =
       parseDocument(read(".github/actions/setup/action.yml")).toJS().runs.steps;
@@ -291,10 +375,11 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       mode !== "160000" && fs.lstatSync(path.join(project, file), { throwIfNoEntry: false })?.isFile()).map(({ file }) => file);
     const missed = (hashed: Set<string>, read: (file: string) => boolean) => tracked.filter((file) => read(file) && !hashed.has(file));
     const workspace = (file: string) => /^(template\/|packages\/create-vibestack\/|apps\/)/.test(file);
+    const tokenFile = "template/packages/design-system/tokens.json";
     const fixtureShards = Object.keys(toolShards).map((id) => ({ id, hashed: inputsOf(`selftest:tools:${id}`) }));
     const cli = inputsOf("selftest:tools:cli");
     const packed = inputsOf("selftest:tools:rest");
-    const vibestackUnitTest = /^packages\/vibestack\/src\/(?:testing|stories|design|emulate|qa|remote)\/test\//;
+    const vibestackUnitTest = /^packages\/vibestack\/src\/(?:testing|stories|design|emulate|qa|remote|targets)\/test\//;
     const shardInput = (file: string) => ![docsSource, examplesSource].includes(file)
       && !vibestackUnitTest.test(file)
       && (/^(packages\/vibestack\/|selftest\/|examples\/order\/)/.test(file)
@@ -311,18 +396,18 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       docs: missed(docs, () => true),
       examples: exampleDirs.flatMap((name) => missed(examplesByName[name], (file) => ![toolSource, docsSource, toolMetadata].includes(file) && (file.startsWith(`examples/${name}/`) || (file.startsWith("packages/vibestack/") && !exampleVibestackExcluded(name, file))))),
       otherExamplesInExample: exampleDirs.flatMap((name) => [...examplesByName[name]].filter((file) => file.startsWith("examples/") && !file.startsWith(`examples/${name}/`))),
-      shards: fixtureShards.flatMap(({ id, hashed }) => missed(hashed, (file) => shardInput(file) || (id === "e" && /^template\/(?!\.github\/)/.test(file)))),
+      shards: fixtureShards.flatMap(({ id, hashed }) => missed(hashed, (file) => shardInput(file) || (id === "e" && file === tokenFile))),
       cli: missed(cli, (file) => shardInput(file) || /^(template\/|\.agents\/|eslint\.config\.js$|(?:apps|packages)\/[^/]+\/package\.json$)/.test(file)),
       packed: missed(packed, (file) => file === ".gitignore" || toolInput(file) || PACKED.includes(file) || /^(template\/|packages\/create-vibestack\/)/.test(file)),
       unstagedAppFiles: [...packed].filter((file) => file.startsWith("apps/") && !PACKED.includes(file)),
       readmeInFixtures: fixtureShards.some(({ hashed }) => hashed.has("README.md")),
       irrelevantInFixtures: fixtureShards.flatMap(({ hashed }) => [...hashed].filter((file) => /^(packages\/studio\/|\.agents\/|AGENTS\.md$|SPEC\.md$|LICENSE$)/.test(file))),
-      workspaceInFixtures: fixtureShards.flatMap(({ id, hashed }) => [...hashed].filter((file) => workspace(file) && !(id === "e" && file.startsWith("template/")))),
+      workspaceInFixtures: fixtureShards.flatMap(({ id, hashed }) => [...hashed].filter((file) => workspace(file) && !(id === "e" && file === tokenFile))),
       examplesInTools: tools.flatMap((hashed) => [...hashed]).filter((file) => /^examples\/(?!order\/)/.test(file)),
       selftestInGlobal: global.filter((file) => /^(selftest\/|packages\/vibestack\/src\/remote-cache\.ts$)|\/test\//.test(file)),
-      independentSourcesInTools: tools.flatMap((hashed, i) => [docsSource, examplesSource].filter((file) => hashed.has(file)).map((file) => [shards[i], file])),
+      sharedSourcesInTools: tools.flatMap((hashed, i) => [docsSource, examplesSource].filter((file) => hashed.has(file)).map((file) => [shards[i], file])),
       independentSourcesInExamples: Object.values(examplesByName).flatMap((hashed) => [toolSource, docsSource, toolMetadata].filter((file) => hashed.has(file))),
-    }, { docs: [], examples: [], otherExamplesInExample: [], shards: [], cli: [], packed: [], unstagedAppFiles: [], readmeInFixtures: false, irrelevantInFixtures: [], workspaceInFixtures: [], examplesInTools: [], selftestInGlobal: [], independentSourcesInTools: [["selftest:tools:a", examplesSource], ["selftest:tools:e", examplesSource]], independentSourcesInExamples: [] });
+    }, { docs: [], examples: [], otherExamplesInExample: [], shards: [], cli: [], packed: [], unstagedAppFiles: [], readmeInFixtures: false, irrelevantInFixtures: [], workspaceInFixtures: [], examplesInTools: [], selftestInGlobal: [], sharedSourcesInTools: [["selftest:tools:a", examplesSource]], independentSourcesInExamples: [] });
     assert.deepEqual([shards, exampleTasks, listed("selftest:examples").sort(), listed("selftest").sort(), listed("verify").filter((task) => task.includes("selftest")).sort()],
       [["selftest:tools:a", "selftest:tools:b", "selftest:tools:c", "selftest:tools:cli", "selftest:tools:d", "selftest:tools:e", "selftest:tools:f", "selftest:tools:rest"], nodeExampleDirs.map((name) => `selftest:examples:${name}`), exampleTasks.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`), selftests.map((task) => `//#${task}`)], "pnpm selftest, pnpm selftest:examples and pnpm verify run every Node selftest task");
     const ciText = read(".github/workflows/ci.yml");
@@ -334,6 +419,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       assert.ok(steps.some((step) => step.id === "task-timings"), `${job} reports task timings`);
       if (job === "target-python" || job === "examples-rust-game") {
         assert.ok(saved.includes("${{ steps.setup.outputs.spec-cache-path }}"), `${job} saves example verification results`);
+        const artifacts = steps.find((step) => step.uses === "actions/upload-artifact@v7")?.with;
+        assert.ok(artifacts?.name.includes("github.run_attempt"));
+        assert.deepEqual(artifacts?.path.trim().split("\n"), ["examples/*/test/counterexamples/", "examples/*/test/__traces__/", "examples/*/tests/counterexamples/", "examples/*/tests/__traces__/"]);
       }
     }
     for (const task of [...polyglotExampleTasks, ...targetSelftests]) {
@@ -461,6 +549,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     for (const file of ["spec/game.md", "spec/grid.md", "test/counters.rs", "vibestack.json", "Cargo.lock"]) {
       assert.ok(targetInputs("selftest:targets:rust").has(`examples/rust-game/${file}`));
     }
+    for (const file of tracked.filter((file) => file.startsWith("packages/vibestack/src/targets/test/"))) {
+      const readers = targetSelftests.filter((task) => targetInputs(task).has(file));
+      const owners = targetSelftests.filter((task) => file.endsWith("/_helpers.ts") || scripts[task].split(" ").includes(file.slice("packages/vibestack/".length)));
+      assert.ok(owners.length > 0, `${file} needs a target test task`);
+      assert.deepEqual(readers, owners, file);
+      assert.ok(tools.every((hashed) => !hashed.has(file)), `tool shards do not run ${file}`);
+    }
     assert.ok(targetInputs("selftest:targets:python").has("packages/vibestack/src/python-contracts.ts"));
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/python.ts"), "rust target shard does not depend on python emitter");
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/solidity.ts"), "rust target shard does not depend on solidity emitter");
@@ -579,8 +674,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const r3 = makeRunner(clone3);
     const order = path.join(EXAMPLES, "order");
     const [
-      [patchChanged, prose, selftest, fixture],
-      [frameworkTest, docsOnly, exampleChecks, readme, prototype, workflow],
+      [patchChanged, prose, selftest, fixture, targetTest],
+      [frameworkTest, docsOnly, exampleChecks, readme, prototype, workflow, tokens],
       [independentOwnerChanged, leftovers, exTool, exDocs],
       [exOrderVibe, exOrderLock, exRunTs, exExamplesSrc],
     ] = await Promise.all([
@@ -589,6 +684,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         await r0.changedBy(r0.append("template/spec/kit/index.md")),
         await r0.changedBy(r0.append(toolSource, "\n")),
         await r0.changedBy(r0.append("selftest/fixtures/door.md")),
+        await r0.changedBy(r0.append("packages/vibestack/src/targets/test/rust-target.test.ts", "\n")),
       ] as const)(),
       (async () => [
         await r1.changedBy(r1.append("packages/vibestack/src/design/test/design.test.ts", "\n")),
@@ -597,6 +693,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         await r1.changedBy(r1.append("README.md")),
         await r1.changedBy(r1.append("template/prototype/index.html", "\n")),
         await r1.changedBy(r1.append("template/.github/workflows/check.yml", "\n")),
+        await r1.changedBy(r1.append("template/packages/design-system/tokens.json", "\n")),
       ] as const)(),
       (async () => [
         await r2.changedBy(() => {
@@ -620,9 +717,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       ] as const)(),
     ]);
     assert.ok(patchChanged.includes("//#selftest:tools:rest"));
+    assert.ok(targetTest.includes("vibestack#typecheck"));
+    assert.deepEqual(targetTest.filter((id) => id === "vibestack#build" || id.startsWith("//#selftest:tools:")), []);
     assert.deepEqual(selftests(docsOnly), ["//#selftest:docs"]);
-    assert.deepEqual(selftests(exampleChecks), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "//#selftest:tools:a", "//#selftest:tools:e"]);
-    assert.deepEqual(selftests(prototype), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:e", "//#selftest:tools:rest"]);
+    assert.deepEqual(selftests(exampleChecks), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "//#selftest:tools:a"]);
+    assert.deepEqual(selftests(tokens), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:e", "//#selftest:tools:rest", "vibestack#test"]);
+    assert.deepEqual(selftests(prototype), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:rest"]);
     assert.deepEqual(selftests(workflow), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:rest"]);
     const exampleChanges = [exTool, exDocs, exOrderVibe, exOrderLock, exRunTs, exExamplesSrc];
     const names = exampleNames(root);
@@ -656,8 +756,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       independentOwner: true, leftovers: [],
     }, "the owners' tasks, @repo/kit's among them, wait for the root's gen, and install's vibestack#build does not, so `gen --if-valid` after it keeps a half-edited spec from failing install");
 
-    await context.test("prior proof exclusions cannot preserve stale generation and build keys", () => verifyGenerationInputs(root));
   });
+
+  test("prior proof exclusions cannot preserve stale generation and build keys", () => verifyGenerationInputs(project));
 });
 
 async function verifyGenerationInputs(root: string) {
@@ -690,8 +791,9 @@ async function verifyGenerationInputs(root: string) {
       fs.cpSync(base, dir, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
       return dir;
     };
-    const generationPlan = async (consumer: string, options: string[] = [], env: NodeJS.ProcessEnv = {}) => {
-      const dry = await exec(process.execPath, [path.join(consumer, "packages/vibestack/src/spec.ts"), "tasks", "//#gen", "@repo/kit#build", "//#lint:css", "--dry=json", "--cache=local:w", ...options], consumer, {
+    const generationPlan = async (consumer: string, options: string[] = [], env: NodeJS.ProcessEnv = {}, direct = false) => {
+      const command = direct ? ["run"] : [path.join(consumer, "packages/vibestack/src/spec.ts"), "tasks"];
+      const dry = await exec(direct ? bin("turbo", project) : process.execPath, [...command, "//#gen", "@repo/kit#build", "//#lint:css", "--dry=json", "--cache=local:w", ...options], consumer, {
         ...process.env, TURBO_TOKEN: "", TURBO_ROOT_TURBO_JSON: undefined, GITHUB_ACTIONS: "true", GITHUB_JOB: "verify", GITHUB_WORKSPACE: consumer,
         GITHUB_REPOSITORY: "lalalune/vibestack", GITHUB_WORKFLOW_REF: "lalalune/vibestack/.github/workflows/ci.yml@refs/heads/main", ...env,
       });
@@ -702,7 +804,7 @@ async function verifyGenerationInputs(root: string) {
       const css = tasks.find(({ taskId }) => taskId === "//#lint:css");
       assert.ok(generation && build && css);
       assert.ok(build.resolvedTaskDefinition.cache);
-      return { gen: generation.hash, build: build.hash, cssEnv: css.resolvedTaskDefinition.env };
+      return { gen: generation.hash, build: build.hash, css: css.hash, cssEnv: css.resolvedTaskDefinition.env };
     };
     const changed = (before: { gen: string; build: string }, after: { gen: string; build: string }, file: string) => {
       assert.notEqual(after.gen, before.gen, `generation key for ${file}`);
@@ -719,6 +821,33 @@ async function verifyGenerationInputs(root: string) {
     };
 
     const jobs: (() => Promise<void>)[] = [
+      ...[true, false].map((direct) => async () => {
+        const consumer = cloneConsumer();
+        if (!direct) {
+          const config = JSON.parse(read("turbo.json", consumer));
+          const gen = config.tasks["//#gen"];
+          gen.inputs = gen.inputs.filter((file: string) => file !== "vibestack.json" && !file.includes("Cargo.toml"));
+          fs.writeFileSync(path.join(consumer, "turbo.json"), JSON.stringify(config));
+        }
+        const plan = () => generationPlan(consumer, [], { GITHUB_ACTIONS: undefined }, direct);
+        const configure = (react: boolean) => fs.writeFileSync(path.join(consumer, "vibestack.json"), JSON.stringify({
+          mode: "typescript", spec: { owners: { kit: { dir: "packages/kit", lang: "ts", faces: { react } } } },
+        }));
+        configure(false);
+        const original = await plan();
+        configure(true);
+        const withReact = await plan();
+        changed(original, withReact, "vibestack.json owner faces");
+        fs.writeFileSync(path.join(consumer, "packages/kit/Cargo.toml"), '[workspace]\nmembers = ["crates/*"]\n');
+        const withManifest = await plan();
+        changed(withReact, withManifest, "packages/kit/Cargo.toml");
+        fs.mkdirSync(path.join(consumer, "packages/kit/crates/app"), { recursive: true });
+        const member = "packages/kit/crates/app/Cargo.toml";
+        fs.writeFileSync(path.join(consumer, member), '[dependencies]\nkit_gen = { path = "../../gen" }\n');
+        const withMember = await plan();
+        changed(withManifest, withMember, member);
+        assert.equal(withMember.css, original.css);
+      }),
       async () => {
         const consumer = cloneConsumer();
         const canonical = await generationPlan(consumer);

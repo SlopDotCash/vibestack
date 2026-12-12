@@ -135,7 +135,7 @@ model proof alone leaves the generator, codec, driver and runtime to check.
 | Translation | Compare sampled states, transitions, refusals, laws and selected evaluations with Quint | Replay those observations against the generated crate and exercise the JSON codec | Replay those observations against generated Python and exercise the JSON codec |
 | Shell | Type-checked ESLint rules, Effect or plain-store boundaries, TS or VibeLang compiler | Policy lint, strict Clippy and rustfmt on user packages, including a workspace root package | AST policy lint, Ruff lint and format, Pyright or the configured checker |
 | Tests | Vitest, properties, recorded traces, model walks and journeys | Cargo or nextest, generated proptest suites, native driver | pytest, generated Hypothesis suites, native driver |
-| Handwritten proofs | LemmaScript contracts in `src/**/*.ts` | Kani harnesses or authored Verus proofs when configured | Direct Dafny for the [restricted Python subset](SPEC.md#native-verification-and-python-contracts), optional CrossHair for its own contracts |
+| Handwritten proofs | LemmaScript contracts in `src/**/*.ts` | Kani harnesses or authored Verus proofs when configured | Direct Dafny for the [restricted Python subset](SPEC.md#native-verification-and-python-contracts), optional CrossHair on original functions and native contracts |
 | Residual risk | Effects, concurrency, serialization and actual callers | Undefined behavior outside the harness, allocation, scheduling and FFI | Dynamic dispatch, package initialization, I/O and numerical libraries |
 
 Read the lines naming unprobed definitions and assumed laws. A module can
@@ -155,6 +155,15 @@ Uninterpreted results can violate assumptions a real implementation is meant
 to satisfy. Prove separate contracts on that implementation. Check Verus's
 [verification summary](https://github.com/verus-lang/verus/blob/main/source/docs/guide/src/getting_started_cmd_line.md)
 for every requested crate, including handwritten code.
+
+For Rust event enums with multiple variants and secret payloads, the
+generator gives the tag its own integer representation in both production
+and Kani builds. Otherwise the compiler can encode the tag in unused
+payload values. The submission proof in the game then explored movement
+and combat as well, and one hosted solver exceeded 13 GB of resident
+memory. On arm64 the explicit tag grew this event from 24 to 32 bytes.
+Serde still uses the same event names. Keep unwinding assertions enabled
+even on a single effect. Comparing the four-byte token also needs a loop.
 
 [Anneal's alpha guide](https://github.com/google/anneal/blob/main/docs/alpha.md)
 describes checking Lean proofs against captured Rust MIR on x86-64 Linux.
@@ -191,8 +200,18 @@ itself remains trusted. [PastaLean](https://arxiv.org/abs/2610.34205) offers
 an AST-to-Lean research route, and [Nagini](https://github.com/marcoeilers/nagini)
 uses Viper for annotated Python. Require a supported grammar, executable
 differential tests and equivalent proof auditing before adopting either.
-[CrossHair's limitations](https://crosshair.readthedocs.io/en/latest/limitations.html)
-also matter when interpreting symbolic exploration.
+With CrossHair enabled, each translated postcondition needs a confirmation
+on a wrapper that calls the original Python function. The check maps
+failures back to the source. Read [CrossHair's limitations](https://crosshair.readthedocs.io/en/latest/limitations.html)
+when interpreting symbolic exploration.
+
+Verify that the intended tests executed. A filtered Vitest run cannot
+stand in for a full Node test receipt. A check that discovers only skipped
+Vitest tests fails. The native runners inspect Cargo or nextest output
+and pytest's JUnit report for executed tests. Check the generated
+properties as well as the application's own tests. Replay counts belong
+to the replay stage. Cached successes depend on the run profile and the
+relevant tool and environment inputs.
 
 ### Performance and cache review
 
@@ -222,6 +241,12 @@ passed the model and proof stages with 1,378 proved obligations. This
 check used a snapshot of the spec and manifests. The application, drivers
 and published release need separate qualification.
 
+After the TypeScript fix for a prose-only index, the same snapshot passed
+all 1,378 obligations. Three formerly empty modules gained only
+`export {};` so the Effect and plain-store adapters could import them.
+The other 165 files matched byte for byte. Compare the entire output tree
+including owner mirrors when checking a generator change.
+
 Driver fingerprints hash the same tagged values as the simulation
 cache. On Node 26, 120 reads of one 85,541-byte game observation produced
 three V8 serialization digests and one tagged JSON digest. Keep V8 bytes
@@ -239,6 +264,21 @@ reads requested 5,000 and 320,000 bytes. Borrowing list inputs and
 counting matches directly brought both figures to zero. All three
 used the same game spec from `a87bbfe`. These counts
 exclude state construction, the shell, rendering and subsequent rule edits.
+
+To measure record updates, clear the initial guardians and place a key,
+one gold stash and a potion at the starting position. Call the public
+pickup step 1,000 times from that state and check each result and both
+invariants. Fourteen alternating release batches per revision measured
+7,000 allocations and 476,000 requested bytes per batch before the change
+at `04a1e5c`, then 6,000 allocations and 380,000 bytes. The emitted update
+now copies only the fields it keeps. Returned states and effects matched.
+
+Dafny stores the proof library as a ZIP archive. Six independent builds
+with identical programs and manifests gave five digests because entry
+timestamps varied. Normalize the local and central timestamps together
+before hashing both fresh and restored archives. The six digests then
+agreed. Check an absent lemma as well as a proved one across independent
+cold builds and warm replays.
 
 Measure queue time separately from tool CPU time on shared machines.
 One local run observed 21 waiting processes with all 18 global tool slots
@@ -274,6 +314,16 @@ job start to last job finish went from 167 to 151 seconds. These figures
 include setup and come from two different commits. Count each Turbo
 summary once, including preparatory builds. Check that a changed input
 still reruns its consumers before interpreting higher reuse as an improvement.
+
+For a generated workspace, change only a face in `vibestack.json`, then
+only a nested Cargo manifest. Check that the generation task misses and
+an unrelated stylesheet task still hits. Existing projects using
+`vibestack tasks` get the layout fingerprint. For direct Turbo invocations
+in older workspaces, copy the configuration and owner manifest inputs from
+the template's `//#gen` task, adapting the paths to the workspace.
+Run the full check and then repeat it with `--frozen`. The first frozen
+run must enforce the lock and dependency checks even if the normal run
+passed. An unchanged second frozen run can reuse the result.
 
 Highest priority is eliminating unsupported coverage claims. Require a
 negative case for every new proof backend and compare the same failing

@@ -527,7 +527,7 @@ async function fingerprintTargetCached(
   }
 
   if (lang === "rust" || lang === "solana") {
-    for (const file of rustSettingsFiles(ownerDir)) stampEntries.push([file, fileStamp(file)]);
+    for (const file of rustSettingsFiles(ownerDir, true)) stampEntries.push([file, fileStamp(file)]);
   }
   const manifestNames = new Set<string>([
     ...backend.manifestFiles,

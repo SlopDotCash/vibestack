@@ -12,6 +12,7 @@ import {
   parseArgs,
   releaseTarball,
   TARGETS_DIR_ENV,
+  vibestackPackageSpec,
   workspacePackagePrefix,
   type CreateCommand,
 } from "./plan.ts";
@@ -120,7 +121,8 @@ interface VibestackRunner {
   readonly label: string;
 }
 
-function resolveVibestackCommand(vibestackVersion: string): VibestackRunner | undefined {
+function resolveVibestackCommand(version: string): VibestackRunner | undefined {
+  const vibestackVersion = vibestackPackageSpec(version);
   if (commandExists("vibestack")) {
     return { bin: "vibestack", prefixArgs: [], label: "vibestack" };
   }
@@ -128,14 +130,14 @@ function resolveVibestackCommand(vibestackVersion: string): VibestackRunner | un
     return {
       bin: "pnpm",
       prefixArgs: ["dlx", `--package=${vibestackVersion}`, "vibestack"],
-      label: `pnpm dlx --package=${vibestackVersion} vibestack`,
+      label: `pnpm dlx --package=${shellWord(vibestackVersion)} vibestack`,
     };
   }
   if (commandExists("npx")) {
     return {
       bin: "npx",
       prefixArgs: ["--yes", "--package", vibestackVersion, "vibestack"],
-      label: `npx --yes --package ${vibestackVersion} vibestack`,
+      label: `npx --yes --package ${shellWord(vibestackVersion)} vibestack`,
     };
   }
   return undefined;
@@ -277,7 +279,7 @@ async function installAndSetup(command: CreateCommand): Promise<void> {
       await runEcosystemSetup(runner.bin, [...runner.prefixArgs, "doctor", "--install"], targetDir, `${runner.label} doctor --install`);
     } else {
       process.stderr.write(
-        `\nWarning: vibestack, pnpm, and npx were not found on PATH; skipping init and doctor.\nRun later with: pnpm dlx --package=${vibestackVersion} vibestack init --yes\n`,
+        `\nWarning: vibestack, pnpm, and npx were not found on PATH; skipping init and doctor.\nInstall pnpm and run pnpm dlx --package=${shellWord(vibestackPackageSpec(vibestackVersion))} vibestack init --yes\n`,
       );
     }
   }
@@ -318,10 +320,9 @@ const COMMIT_INSTALL_COMMAND = 'git add --all && git commit -m "Install"';
 function printNextSteps(command: CreateCommand, serves: DevServes, repository: Repository): void {
   const hasNodeManifest = fs.existsSync(path.join(command.targetDir, "package.json"));
   const { run, says } = SERVES[serves];
-  const hasGlobalVibestack = hasNodeManifest || commandExists("vibestack");
-  const fallbackRunner = hasGlobalVibestack
-    ? undefined
-    : (resolveVibestackCommand(command.vibestackVersion)?.label ?? `pnpm dlx --package=${command.vibestackVersion} vibestack`);
+  const runner = hasNodeManifest ? "pnpm exec vibestack"
+    : resolveVibestackCommand(command.vibestackVersion)?.label ?? `pnpm dlx --package=${shellWord(vibestackPackageSpec(command.vibestackVersion))} vibestack`;
+  const check = hasNodeManifest ? "pnpm check" : `${runner} check`;
   const noInstallSteps = hasNodeManifest
     ? [
         "  pnpm install",
@@ -331,7 +332,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
         `  ${INSTALL_TOOLS_COMMAND}`,
         ...(repository.kind === "made" ? [`  ${COMMIT_INSTALL_COMMAND}`] : []),
       ]
-    : ["  vibestack init --yes", "  vibestack doctor --install", "  vibestack check"];
+    : [`  ${runner} init --yes`, `  ${runner} doctor --install`];
   const lines = [
     "",
     `Created ${command.projectName} in ${command.targetDir}`,
@@ -339,13 +340,13 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
     "Next steps:",
     `  cd ${shellWord(command.targetArg)}`,
     ...(command.install ? [] : noInstallSteps),
-    ...(hasNodeManifest ? [`  ${run}`] : ["  vibestack studio --open"]),
+    `  ${check}`,
+    hasNodeManifest ? `  ${run}` : `  ${runner} studio --open`,
     "",
     ...(hasNodeManifest
       ? [says]
       : [
           "vibestack check verifies the spec, generated code, and tests without a Node workspace.",
-          ...(fallbackRunner ? [`If \`vibestack\` is not installed globally, run it via: ${fallbackRunner} check`] : []),
         ]),
     ...enclosingRepositoryCi(command.targetDir, repository, hasNodeManifest),
     ...(fs.existsSync(path.join(command.targetDir, "packages/cli/src/commands/device.ts"))
@@ -355,6 +356,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
     ...(hasNodeManifest ? ["pnpm check verifies the spec, code and tests, and records or asks for your sign-off."] : []),
     `Three-minute video: ${EXPLAINER_URL}`,
     `Docs: ${DOCS_URL}`,
+    `next: after setup, run \`${check}\` in the project. Fix the first failure and rerun until the full check passes or a user decision is required.`,
     "",
   ];
   process.stdout.write(lines.join("\n"));

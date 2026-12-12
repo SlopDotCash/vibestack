@@ -165,6 +165,10 @@ export function releaseTarball(pkg: "vibestack" | "vibestack-studio", version: s
   return `${GITHUB_RELEASES_BASE}/download/v${version}/${pkg}-${version}.tgz`;
 }
 
+export function vibestackPackageSpec(version: string): string {
+  return /^(?:vibestack@|[a-z][\w+.-]*:)/i.test(version) ? version : `vibestack@${version}`;
+}
+
 export function isValidNpmSpecifier(specifier: string): boolean {
   return NPM_SPECIFIER_RE.test(specifier);
 }

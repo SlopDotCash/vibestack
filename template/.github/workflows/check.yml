@@ -23,6 +23,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - id: static-cache
+        continue-on-error: true
         uses: actions/cache/restore@v6
         with:
           path: &static-paths |
@@ -31,7 +32,7 @@ jobs:
             .turbo/cache
           key: static-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'eslint.config.js', 'stylelint.config.js', 'packages/design-system/tokens.json') }}-${{ github.sha }}
           restore-keys: static-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'eslint.config.js', 'stylelint.config.js', 'packages/design-system/tokens.json') }}-
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
       - run: pnpm run --if-present lint
       - run: pnpm exec spec tasks @repo/design-system#check
         if: hashFiles('packages/design-system/package.json') != ''
@@ -39,8 +40,9 @@ jobs:
       - run: pnpm exec vibestack emulate audit
       - run: pnpm exec vibestack qa status --summary
       - if: >-
-          success() && steps.static-cache.outputs.cache-hit != 'true' &&
+          success() && steps.static-cache.outputs.cache-primary-key != '' && steps.static-cache.outputs.cache-hit != 'true' &&
           (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: *static-paths
@@ -57,6 +59,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: |
             ~/.cache/vibestack
@@ -64,12 +67,14 @@ jobs:
           key: vibestack-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-workspace.yaml', 'pnpm-lock.yaml') }}
           restore-keys: vibestack-formal-${{ runner.os }}-${{ runner.arch }}-
       - id: playwright-cache
+        continue-on-error: true
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-workspace.yaml', 'pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-${{ runner.arch }}-
       - id: spec-cache
+        continue-on-error: true
         uses: actions/cache/restore@v6
         with:
           path: &check-paths |
@@ -89,7 +94,7 @@ jobs:
           restore-keys: |
             spec-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '.nvmrc') }}-
             spec-cache-${{ runner.os }}-${{ runner.arch }}-
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm exec vibestack ci cache pull
         env:
           TURBO_API: ${{ vars.TURBO_API }}
@@ -108,8 +113,9 @@ jobs:
             for task in test:browser test:deploy; do pnpm run --if-present "$task"; done
           fi
       - if: >-
-          success() && steps.spec-cache.outputs.cache-hit != 'true' &&
+          success() && steps.spec-cache.outputs.cache-primary-key != '' && steps.spec-cache.outputs.cache-hit != 'true' &&
           (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: *check-paths

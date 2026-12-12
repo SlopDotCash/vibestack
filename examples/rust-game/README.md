@@ -22,13 +22,22 @@ example check leaves native Kani verification disabled.
 
 With Kani installed, run `pnpm selftest:targets:rust` from the repository
 root. CI regenerates the core from this spec and runs `test/counters.rs`
-against it. Three proofs compare the speed bonus and all five counter
-guards with 128-bit arithmetic for symbolic nonnegative safe turn, score,
-gold and key counts. They also check the resulting score, turn and phase
-on a successful unlock. They fix the player role, positions, health and
-potion count. Combat uses one guardian with three or four hit points.
-Pickup uses one key, one gold item and one potion together. Arbitrary
-layouts, full transitions and the server remain outside these proofs.
+against it. Eleven harnesses exercise all seven events with symbolic safe
+turn, score, gold and key counts. They compare the bonus and counter limits
+with wider arithmetic, call the generated dispatcher, check state and step
+invariants, and require refusals to preserve state and emit nothing.
+They check reset for all three roles and verify that a winning player can
+submit a score once with the expected totals and token. The first submission
+must change only the submitted flag. The second proof starts with that flag
+set and verifies the repeat is refused throughout the same counter range.
+
+Kani checks that the real guard agrees with the expected case before
+exercising the same dispatch logic as the public step function. A negative
+test has to fail at this assertion when it allows a player to reset.
+The proofs fix positions, health and potion count. Combat uses one guardian
+with three or four hit points. Pickup uses one key, one gold item and one
+potion together. Submission uses one test token. Arbitrary layouts, event
+sequences, network calls and storage remain outside these proofs.
 
 ### Running the example
 

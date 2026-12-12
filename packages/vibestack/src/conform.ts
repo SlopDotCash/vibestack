@@ -1065,9 +1065,10 @@ export async function conformance(
   const externalDrivers = resolveExternalDrivers(options?.owner?.drivers, scripts);
   const extRunsTools = externalDrivers.length ? packageRunsFormalTools(root, "traces") : false;
   let activeExtWave: DriverWave | undefined;
-  const cachedExtInputs = externalDrivers.some((d) => d.config?.cache)
-    ? (options?.inputFingerprint?.("driver", mode) ?? testInputs(root, mode, "driver"))
-    : undefined;
+  const driverInputs = (fresh: boolean) => options?.inputFingerprint
+    ? options.inputFingerprint("driver", mode)
+    : testInputs(root, mode, "driver", { fresh });
+  const cachedExtInputs = externalDrivers.some((d) => d.config?.cache) ? driverInputs(false) : undefined;
   const extOutcomes = await Promise.all(externalDrivers.map(async ({ specName, label, config }) => {
     const machine = machines.get(specName);
     if (!machine || !config) {
@@ -1095,12 +1096,15 @@ export async function conformance(
       } finally {
         wave.inFlight--;
         if (wave.inFlight === 0) {
-          invalidateCheckInputs(root);
-          wave.afterInputs = cachedExtInputs === undefined
-            ? undefined
-            : (options?.inputFingerprint?.("driver", mode) ?? testInputs(root, mode, "driver", { fresh: true }));
-          if (activeExtWave === wave) activeExtWave = undefined;
-          wave.resolve();
+          try {
+            invalidateCheckInputs(root);
+            wave.afterInputs = cachedExtInputs === undefined ? undefined : driverInputs(true);
+          } catch {
+            wave.afterInputs = undefined;
+          } finally {
+            if (activeExtWave === wave) activeExtWave = undefined;
+            wave.resolve();
+          }
         }
       }
       await wave.done;

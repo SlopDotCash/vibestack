@@ -334,7 +334,10 @@ or multi-target owners configure them in `vibestack.json`
   lockfile integrity (`cargo --locked`, `uv lock --check`) in addition to
   refusing unwritten `spec/lock.json` review changes, while
   `vibestack check --only <stage|owner>` runs a focused subset of stages or
-  owners without modifying `spec/lock.json`.
+  owners without modifying `spec/lock.json`. A check with `--skip-tests`
+  also leaves the review ledger unchanged. A focused success or skipped
+  test run directs the agent to run the full check. The `--frozen` check
+  still detects ledger drift when CI runs the test suite separately.
   `testCommand` and `verifyCommand` configure custom per-owner test/verification
   commands (`stages.tests: "custom"` / `stages.verify: "custom"`).
   `verify` enables target-native formal verifiers and static auditors
@@ -800,12 +803,24 @@ without standalone probes and use a driver to exercise the shell.
 
 Use `stages.verify` for a separate implementation check. Explicitly requesting
 `--only verify` fails when all selected owners have verification disabled.
+For Rust and Python, a full check marks the optional implementation verifier
+as skipped when the owner selects `none` or an advisory audit. Read these rows
+alongside the model proof, contract and replay results.
 With `"kani"`,
 install Kani and run `vibestack check --only verify`. Check the harnesses
 in the generated Rust crate for bounds on integers, strings, collection
 sizes, opaque calls and loop unwinding. A successful run requires positive
-harness counts. With `"verus"`, author Verus proofs in the checked source.
-With `"crosshair"`, provide contracts CrossHair understands. An empty
+harness counts and confirmation of every expected generated initialization,
+transition and law harness. Each selected crate must report verification.
+Kani discovers handwritten harnesses separately. Symbolic strings range
+over `""`, `"a"` and `"b"`. Lists, sets and maps have at most one entry
+and are empty past nesting depth three, counting from zero. Read each
+generated `#[kani::unwind]` attribute for its loop bound.
+The fixed-width Rust shim for `std/num.md` has model proofs for its BigInt
+laws. Those laws have no generated Kani harnesses.
+With `"verus"`, author Verus proofs in the checked source.
+With `"crosshair"`, provide native CrossHair contracts or the Python
+directives below. An empty
 or inconclusive report fails. Use `"custom"` and `verifyCommand` for an
 external checker. Custom commands rerun because they can read arbitrary
 inputs. A named verifier cannot be replaced by a passing shell command.
@@ -836,7 +851,11 @@ signature and directives. The body is checked again when it changes.
 A hand-written proof obligation must pass and cannot be accepted as
 simulated. This check assumes exact built-in values and callers that meet
 the preconditions. It covers neither arbitrary Python objects nor runtime
-resource limits. CrossHair is independent of these directives.
+resource limits. Opting into CrossHair additionally runs temporary PEP 316
+wrappers against the original functions. Each translated postcondition
+must be confirmed. Diagnostics point back to the Python source. This
+symbolic check runs alongside the independent Dafny proof and any native
+CrossHair contracts. CrossHair executes Python code, so use trusted projects.
 
 ### Proofs, receipts and senders
 

@@ -64,14 +64,15 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
       node: true,
       ignoreScripts: true,
       ...(backend === "rust"
-        ? { rust: { targetDirs: ["apps/api/target"] } }
+        ? { rust: { targetDirs: ["apps/api/target"], modelDir: "apps/api" as const } }
         : { python: { dir: "apps/api" } }),
       extraSpecCachePaths: ["apps/*/.spec-cache"],
+      afterCheck: ["pnpm --dir apps/web run build"],
     }),
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
     "tsconfig.json": BASE_TSCONFIG,
     "vibestack.json": json({
-      defaults: { lang: backend, runtime: plan.runtime },
+      defaults: { lang: "specs-only", runtime: plan.runtime },
       spec: {
         owners: {
           counter: apiOwner,
@@ -125,6 +126,24 @@ createRoot(container).render(
     <App />
   </StrictMode>,
 );
+`,
+    "apps/web/test/counter.test.tsx": `// spec/counter/index.md, "Story: Count up"
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import { enabled, initial, step } from "../../api/gen/counter.ts";
+import { App } from "../src/App.tsx";
+
+test("the landing screen identifies the API whose counter increments and resets", () => {
+  const config: { spec: { owners: { counter: { lang: string } } } } = JSON.parse(readFileSync(new URL("../../../vibestack.json", import.meta.url), "utf8"));
+  const screen = renderToStaticMarkup(<App />);
+  expect(screen).toContain("Hybrid " + config.spec.owners.counter.lang + " API");
+  expect(screen).toContain("spec/counter/index.md");
+  expect(enabled(initial, { type: "reset" })).toBe(false);
+  const counted = step(initial, { type: "increment", amount: 2 });
+  expect(counted.value).toBe(2);
+  expect(step(counted, { type: "reset" })).toEqual(initial);
+});
 `,
     "README.md": `# ${plan.projectName}\n\nHybrid ${backend} API (\`apps/api\`) + TypeScript React frontend (\`apps/web\`) sharing \`spec/\`.\n`,
   };

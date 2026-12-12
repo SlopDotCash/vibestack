@@ -51,6 +51,7 @@ const cmdHint = (hasNode: boolean, args: string): string => (hasNode ? vibestack
 export interface DoctorReport {
   ok: boolean;
   checks: DoctorCheck[];
+  next?: string;
 }
 
 const DAFNY_VERSION = "4.11.0";
@@ -1252,6 +1253,9 @@ export async function checkTargetToolchains(root: string, options: TargetToolcha
     const found = probe.overridePath ?? findBinary(probe.bin, probe.extraDirs);
     if (!found) return { name: probe.name, status: probe.missingStatus, detail: probe.missingDetail };
     const version = await readVersion(found, probe.versionArgs, resolvedRoot);
+    if (!version && (probe.name === "cargo-kani" || probe.name === "verus")) {
+      return { name: probe.name, status: "fail", detail: `${probe.bin} --version failed (${found}). Repair the selected verifier and rerun doctor` };
+    }
     if (probe.name === "crosshair") {
       return version
         ? { name: probe.name, status: "ok", detail: `CrossHair check available (${found})` }
@@ -1520,7 +1524,7 @@ export async function checkPolyglotToolchainExtras(root: string, options: Target
         "cargo-deny",
         cargoDirs,
         denyRequired
-          ? 'cargo-deny not found (required by deny.toml; install via `cargo install --locked cargo-deny` or set `stages.audit` to `"skip"`)'
+          ? "deny.toml requires cargo-deny. Run `cargo install --locked cargo-deny` and rerun doctor"
           : "cargo-deny not found (install via `cargo install --locked cargo-deny`)",
         denyRequired ? "fail" : "warn",
       );
@@ -1705,6 +1709,17 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     ? { name: "node", status: "ok", detail: `v${process.versions.node} (${process.execPath})` }
     : { name: "node", status: "fail", detail: `v${process.versions.node} found; requires Node >=${MIN_NODE}` };
 
+  try {
+    loadConfig(root);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const command = cmdHint(fs.existsSync(path.join(root, "package.json")), "doctor");
+    return {
+      ok: false,
+      checks: [nodeCheck, { name: "configuration", status: "fail", detail }],
+      next: `repair the named configuration entry in ${JSON.stringify(root)}, then run \`${command}\` there before installing tools`,
+    };
+  }
   const targetCtx = resolveActiveTargetContext(root);
   const hasNode = targetCtx.hasNodeProject;
   const install = options.install ?? "none";
@@ -1751,10 +1766,23 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
     ...(hookCheck ? [hookCheck] : []),
     ...(guardCheck ? [guardCheck] : []),
   ];
-  return { ok: checks.every((c) => c.status !== "fail"), checks };
+  const failed = checks.find((c) => c.status === "fail");
+  const recover = !installAll && [dafnyCheck, quintCheck, chromiumCheck].some((c) =>
+    c && c.status !== "ok" && c.detail.includes("doctor --install"));
+  const run = (args: string) => `\`${cmdHint(hasNode, args)}\``;
+  const next = failed?.name === "node" || failed?.name === "pnpm"
+    ? `repair ${failed.name} as shown above and rerun ${run("doctor")}`
+    : recover
+      ? `run ${run("doctor --install")} to provision missing tools, then run ${run("check")}`
+      : failed
+        ? `fix ${failed.name} and the other failed checks above. Rerun ${run("doctor")} and continue with ${run("check")} when it passes`
+        : `run ${run("check")} in the project and follow its next step`;
+  return { ok: !failed, checks, next };
 }
 
 export function formatDoctorReport(report: DoctorReport): string {
   const icon = { ok: "✓", warn: "!", fail: "✗" } as const;
-  return report.checks.map((c) => `${icon[c.status]} ${c.name.padEnd(10)} ${c.detail}`).join("\n");
+  const lines = report.checks.map((c) => `${icon[c.status]} ${c.name.padEnd(10)} ${c.detail}`);
+  if (report.next) lines.push("", `next: ${report.next}`);
+  return lines.join("\n");
 }

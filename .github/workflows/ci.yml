@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+          fetch-depth: 2
       - id: filter
         shell: bash
         env:
@@ -43,53 +43,36 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [[ $EVENT_NAME != pull_request || -z $BASE_SHA || -z $HEAD_SHA ]]; then
-            printf 'core=true\nrust=true\npython=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          mapfile -d '' -t changed < <(git diff --name-only -z --no-renames "$BASE_SHA...$HEAD_SHA")
-          if (( ${#changed[@]} == 0 )); then
+          files="$RUNNER_TEMP/changed-files"
+          if [[ $EVENT_NAME != pull_request || -z $BASE_SHA || -z $HEAD_SHA ]] ||
+             [[ $(git rev-parse --verify HEAD^1) != "$BASE_SHA" || $(git rev-parse --verify HEAD^2) != "$HEAD_SHA" ]] ||
+             ! git diff --name-only -z --no-renames "$BASE_SHA" HEAD > "$files" || [[ ! -s $files ]]; then
             printf 'core=true\nrust=true\npython=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           core=false rust=false python=false web3=false native=false studio=false create=false
           docs_only=true
-          for file in "${changed[@]}"; do
-            if [[ $file != README.md && $file != SPEC.md && $file != AGENTS.md && $file != CONTRIBUTING.md && $file != LICENSE && $file != .agents/skills/*.md && $file != .agents/skills/*/*.md && $file != .agents/skills/*/*/*.md && $file != .github/assets/* ]]; then
-              docs_only=false
-            fi
+          while IFS= read -r -d '' file; do
             case "$file" in
-              package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.nvmrc|tsconfig*.json|turbo.json|.github/*|packages/vibestack/*|selftest/selftests/examples.ts)
-                core=true
-                ;;
-            esac
-            case "$file" in
-              packages/vibestack/src/gen/rust.ts|packages/vibestack/src/targets/rust.ts|packages/vibestack/src/targets/test/rust-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/create-vibestack/src/skeletons/rust.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/rust-game/*)
-                rust=true
-                ;;
-            esac
-            case "$file" in
-              packages/vibestack/src/gen/python.ts|packages/vibestack/src/targets/python.ts|packages/vibestack/src/targets/test/python-target.test.ts|packages/vibestack/src/targets/test/wire-roundtrip.test.ts|packages/vibestack/src/targets/test/differential.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/create-vibestack/src/skeletons/python.ts|packages/create-vibestack/src/skeletons/hybrid.ts|packages/vibestack/src/qa/*|packages/vibestack/src/emulate/*|packages/vibestack/src/remote/project.ts|packages/vibestack/src/remote/test/presets.test.ts|examples/python-llm/*)
-                python=true
-                ;;
-            esac
-            case "$file" in
-              packages/vibestack/src/gen/solidity.ts|packages/vibestack/src/gen/solana.ts|packages/vibestack/src/targets/solidity.ts|packages/vibestack/src/targets/solana.ts|packages/vibestack/src/targets/solana-idl.ts|packages/vibestack/src/targets/test/solidity.test.ts|packages/vibestack/src/targets/test/solana.test.ts|packages/vibestack/src/targets/test/num-and-maps.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/vibestack/src/std/num.md|packages/vibestack/src/redact.ts|packages/vibestack/src/emulate/*|packages/create-vibestack/src/skeletons/evm.ts|packages/create-vibestack/src/skeletons/solana.ts|packages/create-vibestack/src/modules/web3-addons.ts)
-                web3=true
-                ;;
-            esac
-            case "$file" in
-              packages/vibestack/src/device.ts|packages/vibestack/src/device-native.ts|packages/vibestack/src/std/kinds/nativeBridge.md|packages/vibestack/src/targets/swift.ts|packages/vibestack/src/targets/kotlin.ts|packages/vibestack/src/targets/test/device-native.test.ts|packages/vibestack/src/targets/test/swift-kotlin.test.ts|packages/vibestack/src/lint-polyglot.ts|packages/create-vibestack/src/modules/capacitor.ts|packages/create-vibestack/src/skeletons/tauri.ts|packages/create-vibestack/src/skeletons/native-uniffi.ts|packages/studio/src/device.ts|template/packages/cli/src/commands/device.ts)
-                native=true
-                ;;
-            esac
-            case "$file" in
+              README.md|SPEC.md|AGENTS.md|CONTRIBUTING.md|LICENSE|.agents/skills/*.md|.github/assets/*) continue ;;
+              .github/*|*/.github/*) core=true ;;
+              examples/rust-game/*) rust=true ;;
+              examples/python-llm/*) python=true ;;
+              examples/everything-dev/*) create=true ;;
+              examples/assistant/*|examples/dashboard/*|examples/fullstack/*|examples/order/*|apps/site/*) ;;
+              packages/studio/src/device.ts) studio=true native=true ;;
               packages/studio/*) studio=true ;;
+              template/packages/cli/src/commands/device.ts) create=true native=true ;;
+              template/*) create=true ;;
+              packages/create-vibestack/src/skeletons/rust.ts) create=true rust=true ;;
+              packages/create-vibestack/src/skeletons/python.ts) create=true python=true ;;
+              packages/create-vibestack/src/skeletons/hybrid.ts) create=true rust=true python=true ;;
+              packages/create-vibestack/src/skeletons/evm.ts|packages/create-vibestack/src/skeletons/solana.ts|packages/create-vibestack/src/modules/web3-addons.ts) create=true web3=true ;;
+              packages/create-vibestack/src/skeletons/tauri.ts|packages/create-vibestack/src/skeletons/native-uniffi.ts|packages/create-vibestack/src/modules/capacitor.ts) create=true native=true ;;
+              *) core=true ;;
             esac
-            case "$file" in
-              packages/create-vibestack/*|template/*|targets/*|packages/vibestack/src/std/everything/*|examples/everything-dev/*) create=true ;;
-            esac
-          done
+            docs_only=false
+          done < "$files"
           {
             echo "core=$core"
             echo "rust=$rust"
@@ -424,7 +407,7 @@ jobs:
       - &closed-pr-cache
         id: closed-pr-cache
         if: >-
-          always() && github.event_name == 'pull_request' && github.run_attempt == '1' &&
+          always() && github.event_name == 'pull_request' &&
           (steps.setup.outputs.spec-cache-key != '' || steps.setup.outputs.turbo-cache-key != '')
         shell: bash
         env:
@@ -473,6 +456,7 @@ jobs:
           always() && steps.setup.outputs.spec-cache-key != '' &&
           steps.superseded-spec-cache.outputs.skip != 'true' && steps.task-timings.outputs.skip-spec-cache != 'true' &&
           steps.closed-pr-cache.outputs.skip != 'true' && steps.spec-cache-changed.outputs.skip != 'true'
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.setup.outputs.spec-cache-path }}
@@ -514,23 +498,26 @@ jobs:
           done
       - &save-turbo-cache
         if: always() && steps.prune-turbo-cache.outputs.populated == 'true'
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: .turbo/cache
           key: ${{ steps.setup.outputs.turbo-cache-key }}
       - if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: proof-${{ matrix.name }}
+          name: proof-${{ matrix.name }}-${{ github.run_attempt }}
           path: |
             gen/proof/
             packages/studio/gen/proof/
             template/gen/proof/
           if-no-files-found: ignore
       - if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: failures-${{ matrix.name }}
+          name: failures-${{ matrix.name }}-${{ github.run_attempt }}
           path: |
             test/counterexamples/
             test/__traces__/
@@ -548,6 +535,7 @@ jobs:
             template/packages/*/.cache/vitest/attachments/
             examples/*/test/counterexamples/
             examples/*/test/__traces__/
+          retention-days: 5
           if-no-files-found: ignore
           include-hidden-files: true
 
@@ -852,7 +840,13 @@ jobs:
           ignore-scripts: "true"
           install-rust: "true"
       - id: verify-tasks
-        run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:rust //#selftest:targets:native --log-order=stream --concurrency=2 --summarize
+        run: |
+          while sleep 30; do
+            ps -C cbmc -o comm,etime,time,rss,pcpu || true
+          done &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true' EXIT
+          node packages/vibestack/src/spec.ts tasks //#selftest:targets:rust //#selftest:targets:native --log-order=stream --concurrency=2 --summarize
       - *task-timings
       - *closed-pr-cache
       - *prune-turbo-cache
@@ -913,6 +907,19 @@ jobs:
         with:
           path: ${{ steps.setup.outputs.spec-cache-path }}
           key: ${{ steps.setup.outputs.spec-cache-key }}
+      - &failure-artifacts
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: failures-${{ github.job }}-${{ github.run_attempt }}
+          path: |
+            examples/*/test/counterexamples/
+            examples/*/test/__traces__/
+            examples/*/tests/counterexamples/
+            examples/*/tests/__traces__/
+          retention-days: 5
+          if-no-files-found: ignore
 
   target-python:
     name: target-python
@@ -945,6 +952,7 @@ jobs:
       - *save-turbo-cache
       - *example-cache-changed
       - *save-example-cache
+      - *failure-artifacts
 
   target-web3:
     name: target-web3

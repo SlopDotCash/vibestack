@@ -350,6 +350,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
     - id: restore-spec-cache
       if: steps.spec-cache.outputs.key != ''
+      continue-on-error: true
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.spec-cache.outputs.path }}
@@ -393,6 +394,7 @@ runs:
         echo "key=${scope:-$prefix}$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
     - id: restore-turbo-cache
       if: steps.turbo-cache.outputs.key != ''
+      continue-on-error: true
       uses: actions/cache/restore@v6
       with:
         path: .turbo/cache
@@ -480,18 +482,13 @@ runs:
       env:
         PUBLISH_GEN_SEED: ${{ inputs.verification == 'true' && steps.gen-seed.outputs.prefix != '' }}
         IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
-        STORE_HIT: ${{ steps.restore-pnpm-store.outputs.cache-hit }}
       run: |
         if [[ $PUBLISH_GEN_SEED == true ]]; then export TURBO_RUN_SUMMARY=true; fi
-        offline_flag=()
-        if [[ $STORE_HIT == true ]]; then offline_flag=(--offline); else offline_flag=(--prefer-offline); fi
-        if [[ $IGNORE_SCRIPTS == true ]]; then
-          pnpm install --frozen-lockfile --ignore-scripts "${offline_flag[@]}"
-          if [[ -f packages/vibestack/src/skill-links.ts ]]; then
-            node packages/vibestack/src/skill-links.ts
-          fi
-        else
-          pnpm install --frozen-lockfile "${offline_flag[@]}"
+        args=(--frozen-lockfile --prefer-offline)
+        if [[ $IGNORE_SCRIPTS == true ]]; then args+=(--ignore-scripts); fi
+        pnpm install "${args[@]}"
+        if [[ $IGNORE_SCRIPTS == true && -f packages/vibestack/src/skill-links.ts ]]; then
+          node packages/vibestack/src/skill-links.ts
         fi
     - id: publish-gen-seed
       if: inputs.run-install == 'true' && inputs.verification == 'true' && steps.gen-seed.outputs.prefix != ''
@@ -526,6 +523,7 @@ runs:
         done
         printf 'key=%s%s\n' "$key" "$seed" >> "$GITHUB_OUTPUT"
     - if: steps.publish-gen-seed.outputs.key != ''
+      continue-on-error: true
       uses: actions/cache/save@v6
       with:
         path: .turbo/gen-seed
@@ -534,7 +532,7 @@ runs:
       if: >-
         inputs.run-install == 'true' &&
         (((inputs.job == 'verify' || inputs.job == 'verify-core') && inputs.verification == 'true' && inputs.cache-verification == 'true' &&
-          github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+          (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))) ||
          (inputs.job == 'native-macos' && runner.os == 'macOS')) &&
         steps.pnpm-store.outputs.key != '' && steps.restore-pnpm-store.outputs.cache-hit != 'true'
       continue-on-error: true
@@ -657,6 +655,7 @@ runs:
         fi
     - id: playwright-cache
       if: steps.resolve-options.outputs.playwright-set != 'none' && steps.playwright-version.outputs.version != 'unknown' && steps.playwright-version.outputs.preinstalled != 'true'
+      continue-on-error: true
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
@@ -783,6 +782,7 @@ runs:
           ${{ steps.resolve-options.outputs.key-prefix }}rust-v4-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-
     - id: kani-cache
       if: inputs.install-rust == 'true' && (inputs.job == 'target-rust' || inputs.job == 'release')
+      continue-on-error: true
       uses: actions/cache@v6
       with:
         path: |

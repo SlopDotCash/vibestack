@@ -46,6 +46,8 @@ known-first-party = ["gen", "${pkgName}"]
 
 [tool.pyright]
 include = ["src", "tests", "gen"]
+venvPath = "."
+venv = ".venv"
 typeCheckingMode = "strict"
 extraPaths = [".", "src"]
 reportUnnecessaryTypeIgnoreComment = "error"

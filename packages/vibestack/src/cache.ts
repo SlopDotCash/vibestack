@@ -1627,10 +1627,10 @@ const shownPart = (part: string | undefined) => part === undefined ? "(unknown)"
  */
 export async function entry(root: string, stage: Stage, subject: string, key: Key,
   evaluates = ["simulate", "tests", "traces"].includes(stage) || (stage === "explore" && (exploreRunsTools.getStore() ?? true))): Promise<Entry> {
-  const staticTests = stage === "tests" && typeof key.inputs === "string" && key.inputs.startsWith("static-v1:");
+  const staticTests = stage === "tests" && typeof key.inputs === "string" && /^static-v\d+:/.test(key.inputs);
   const effectiveSubject = staticTests ? `${subject}#static` : subject;
   const runsTools = stage === "explore" ? (exploreRunsTools.getStore() ?? true)
-    : stage === "tests" ? (testsRunsTools.getStore() ?? true)
+    : stage === "tests" ? !staticTests && (testsRunsTools.getStore() ?? true)
     : stage === "traces" ? (tracesRunsTools.getStore() ?? true)
     : true;
   const effectiveEvaluates = staticTests ? false : evaluates && (stage === "simulate" || runsTools);

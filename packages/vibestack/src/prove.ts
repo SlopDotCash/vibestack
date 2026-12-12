@@ -624,6 +624,27 @@ interface InflightProofLib {
 const PROOF_LIB_DOO = "proof_lib.doo";
 const proofLibBuilds = new Map<string, InflightProofLib>();
 
+function reproducibleDoo(archive: Buffer): Buffer {
+  const end = archive.length - 22;
+  if (end < 0 || archive.readUInt32LE(end) !== 0x06054b50 || archive.readUInt16LE(end + 20)) return archive;
+  const count = archive.readUInt16LE(end + 10);
+  const directory = archive.readUInt32LE(end + 16);
+  const normalized = Buffer.from(archive);
+  const zipEpoch = 0x00210000;
+  let central = directory;
+  let local = 0;
+  for (let i = 0; i < count; i++) {
+    if (central + 46 > end || archive.readUInt32LE(central) !== 0x02014b50) return archive;
+    if (local !== archive.readUInt32LE(central + 42)) return archive;
+    if (local + 30 > directory || archive.readUInt32LE(local) !== 0x04034b50) return archive;
+    normalized.writeUInt32LE(zipEpoch, local + 10);
+    normalized.writeUInt32LE(zipEpoch, central + 12);
+    local += 30 + archive.readUInt16LE(local + 26) + archive.readUInt16LE(local + 28) + archive.readUInt32LE(local + 18);
+    central += 46 + archive.readUInt16LE(central + 28) + archive.readUInt16LE(central + 30) + archive.readUInt16LE(central + 32);
+  }
+  return central === end && local === directory ? normalized : archive;
+}
+
 function materializeDoo(root: string, buf: Buffer): ProofLibraryDoo {
   const key = hashText(buf);
   const dest = path.join(root, "gen", "proof", ".shared", `proof-lib-${key.slice(0, 16)}.doo`);
@@ -664,7 +685,7 @@ async function buildProofLibrary(memory: Memory, libText: string, solverPath: st
       }, false);
       const known = recall<{ doo: string }>(sharedMemory, at);
       if (known && typeof known.doo === "string") {
-        const buf = Buffer.from(known.doo, "base64");
+        const buf = reproducibleDoo(Buffer.from(known.doo, "base64"));
         const doo = materializeDoo(sharedMemory.root, buf);
         return { ...doo, entryName: at.name, wrote: false, receipt: capturedReceipt };
       }
@@ -683,7 +704,7 @@ async function buildProofLibrary(memory: Memory, libText: string, solverPath: st
         const audited = await exec(exe, ["audit", ...TEXT_FLAGS, "--cores", "1", "proof_lib.dfy"], tmp, undefined, undefined, controller.signal, 2, { global: true, slots: 1 });
         const auditOut = `${audited.stdout}${audited.stderr}`;
         if (audited.status !== 0 || audited.stopped || !/Dafny auditor completed with 0 findings/.test(auditOut)) return undefined;
-        const buf = fs.readFileSync(dooFile);
+        const buf = reproducibleDoo(fs.readFileSync(dooFile));
         store(sharedMemory, at, { doo: buf.toString("base64") }, "dafny");
         const doo = materializeDoo(sharedMemory.root, buf);
         return { ...doo, entryName: at.name, wrote: Boolean(sharedMemory.wrote), receipt: capturedReceipt };

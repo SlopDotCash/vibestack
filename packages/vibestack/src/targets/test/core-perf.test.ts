@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "@effect/vitest";
+import { entry } from "../../cache.ts";
 import { copyLocalImports } from "../../compare.ts";
 import { cacheDirectory, loadConfig, OWNER_MANIFEST_FILES, ownerConfigFor, ownerConfigsFor, validateOwnerDir } from "../../config.ts";
 import { isExploreExcludedPath, nonTsExploreInputs, resolveExplorePlan } from "../../explore.ts";
@@ -364,6 +365,11 @@ describe("GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fi
     });
     const cfg = loadConfig(root).rootOwner;
     const memory = { root, fresh: false, used: new Set<string>() };
+    const skipped: string[] = [];
+    const inactive: typeof cfg = { ...cfg, targets: ["python", "rust"], stages: { ...cfg.stages, verify: "none" } };
+    await runOwnerVerifyStages(root, [""], new Map([["", inactive]]), [], new Map(), memory,
+      (_dir, row) => row, (row) => skipped.push(row.stage + " " + row.summary), new Set());
+    expect(skipped).toEqual([expect.stringMatching(/^skipped .*CrossHair/), expect.stringMatching(/^skipped .*Kani/)]);
     const run = async (owner: typeof cfg) => {
       const rows: boolean[] = [];
       const safe = await runOwnerVerifyStages(root, [""], new Map([["", owner]]), [], new Map(), memory,
@@ -519,6 +525,21 @@ describe("non-Node explore config and launch plan + parameterized nextStep", () 
     expect(msg).toContain("generated Rust code");
     expect(msg).toContain("`vibestack check`");
     expect(msg).not.toContain("pnpm check");
+    expect(msg).toContain("Leave gen/ untouched");
+    expect(nextStep([{ ...replayFailure[0], summary: "generated Python disagreed with Quint" }], { signOff: false })).toContain("generated Python");
+    expect(nextStep([{ ...replayFailure[0], summary: "python3 is not installed" }], { signOff: false })).toContain("restore");
+  });
+
+  it("distinguishes partial checks, user decisions and recoverable proof failures", () => {
+    const review = { stage: "review" as const, ok: false, summary: "1 item to reconcile", detail: "changed" };
+    const partial = { signOff: true, partial: true, frozen: true, nightly: true };
+    expect(nextStep([], partial)).toContain("pnpm check --frozen --nightly");
+    expect(nextStep([review], partial)).not.toContain("accept");
+    expect(nextStep([review], { signOff: true })).toMatch(/pnpm accept.*explicit user request.*Never accept unproved/);
+    const proof = { ...review, stage: "proof" as const, summary: "foo.py: 1 of 2 obligations not proved", where: "foo.py" };
+    expect(nextStep([review, proof], { signOff: true })).toMatch(/prove skill.*Never run accept unproved/);
+    expect(nextStep([{ ...proof, summary: "CrossHair was inconclusive" }], { signOff: true })).toContain("native verifier");
+    expect(nextStep([{ ...review, detail: "story has no rules" }], { signOff: true })).toContain("write the rules");
   });
 });
 
@@ -721,6 +742,39 @@ console.log("pyright 1.1.400");
       path.join(root, "custom-target", "debug", `driver${ext}`),
     );
   });
+
+  it("keeps static analysis separate from tests with linked, changing or stable inputs", async () => {
+    const root = makeProject({
+      "package.json": JSON.stringify({
+        dependencies: { local: "link:../external" },
+        scripts: { test: "node -e \"process.exit(0)\"" },
+      }),
+      "src/value.ts": "export const value = 0;\n",
+    });
+    const config = loadConfig(root);
+    const staticEntry = await entry(root, "tests", "", { inputs: "static-v4:fixture" });
+    expect(staticEntry.why.subject).toBe("#static");
+    expect(staticEntry.why.parts).not.toHaveProperty("evaluator");
+    expect(staticEntry.why.parts["toolchain.verifier"]).toBeUndefined();
+    const run = async () => {
+      const results: string[] = [];
+      const cacheable = await runOwnerTestsStages({
+        root, config, dirs: [""], ownerConfigs: new Map([["", config.rootOwner]]), specs: [],
+        memory: { root, fresh: false, used: new Set<string>() }, mode: "normal",
+        manifestExtraFiles: new Set(), onCitations: () => {}, within: (_dir, r) => r,
+        toResult: ([ok, stage, summary, detail = ""]) => ({ ok, stage, summary, detail }),
+        report: (r) => results.push(r.ok ? r.summary : r.detail), skip: () => {},
+      });
+      expect(results).toContain("pass");
+      return cacheable;
+    };
+    expect(await run()).toBe(false);
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
+      scripts: { test: "node -e \"require('node:fs').writeFileSync('src/value.ts','export const value = 1;')\"" },
+    }));
+    expect(await run()).toBe(false);
+    expect(await run()).toBe(true);
+  }, 60_000);
 
   it("accepts ty, basedpyright, mypy, and stages.format in config and executes testCommand, verifyCommand, and --nightly mode", async () => {
     const root = makeProject({
@@ -932,9 +986,12 @@ console.log("pyright 1.1.400");
       const unknownRes = await check(root, false, undefined, "normal", { only: ["notastage"] });
       expect(unknownRes.ok).toBe(false);
       expect(unknownRes.results[0]?.summary).toContain('unknown --only target "notastage"');
+      expect(unknownRes.next).toContain("select a stage or owner");
 
       const typesOnly = await check(root, "frozen", undefined, "normal", { only: ["types"] });
       expect(typesOnly.ok).toBe(true);
+      expect(typesOnly.next).toContain("check --frozen");
+      expect(typesOnly.next).not.toContain("all green");
       expect(typeCalls).toBe(1);
       expect(testCalls).toBe(0);
       expect(seenTypeFrozen).toBe(true);
@@ -948,6 +1005,10 @@ console.log("pyright 1.1.400");
       expect(typeCalls).toBe(1);
       expect(testCalls).toBe(1);
       expect(seenTestFrozen).toBe(true);
+      for (const accept of ["reviews", "unproved"] as const) {
+        await expect(check(root, accept, undefined, "normal", { skipTests: true })).rejects.toThrow("partial check");
+        await expect(check(root, accept, undefined, "normal", { only: ["review"] })).rejects.toThrow("partial check");
+      }
       expect(fs.existsSync(path.join(root, "spec/lock.json"))).toBe(false);
     } finally {
       if (priorSwift) registerTarget(priorSwift);

@@ -93,7 +93,7 @@ const NAMES_CACHE_LIMIT = 2_048;
 const CITATIONS_CACHE_LIMIT = 4_096;
 const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b)/;
 /** What a file is known to be while its stamp holds: its digest and lightweight boolean flags. */
-interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
+interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen: readonly string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustIncludes?: string[] }
 const fileDigestCache = new Map<string, Stamped>();
 const namesCache = new Map<string, { stamp: string; names: Names }>();
 const citationsCache = new Map<string, { stamp: string; items: Citation[] }>();
@@ -141,6 +141,12 @@ function heldStamp(stat: fs.BigIntStats): string | undefined {
   return changed < BigInt(Date.now()) * 1_000_000n - SETTLE_NS ? formatStamp(stat) : undefined;
 }
 
+const noImports: readonly string[] = [];
+function generatedImports(file: string, bytes: Buffer, text?: string): readonly string[] {
+  if (!/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file) || !bytes.includes("../") || !bytes.includes("gen/")) return noImports;
+  return Array.from((text ?? bytes.toString("utf8")).matchAll(/["'`](\.\.\/(?:[^"'`\r\n]+\/)?gen)\//g), (match) => match[1]);
+}
+
 function statEntry(file: string, checkGen?: (text: string) => boolean, wantNames = false): Stamped | undefined {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   if (!stat) return undefined;
@@ -156,6 +162,7 @@ function statEntry(file: string, checkGen?: (text: string) => boolean, wantNames
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
     hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"),
+    externalGen: generatedImports(file, bytes, text),
     ...(checkGen ? { genImport: checkGen(text!) } : {}),
     ...(text !== undefined ? { mayRunTools: FORMAL_TOOL_REF.test(text) } : {}),
   };
@@ -177,7 +184,7 @@ export function readFileWithDigest(file: string): { sha: string; text: string } 
     return { sha: cached.sha, text };
   }
   const sha = createHash("sha256").update(bytes).digest("hex");
-  putDigestCache(file, { stamp: at, sha, hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"), mayRunTools: FORMAL_TOOL_REF.test(text) });
+  putDigestCache(file, { stamp: at, sha, externalGen: generatedImports(file, bytes, text), hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"), mayRunTools: FORMAL_TOOL_REF.test(text) });
   return { sha, text };
 }
 
@@ -208,6 +215,7 @@ export function fileMayRunFormalTools(file: string): boolean {
       sha: createHash("sha256").update(bytes).digest("hex"),
       hasContract: bytes.includes(file.endsWith(".py") ? "#@" : "//@"),
       mayRunTools: mayRun,
+      externalGen: generatedImports(file, bytes, text),
     });
   }
   return mayRun;
@@ -253,6 +261,7 @@ export function cachedFileData<T>(file: string, key: "shelled" | "rustIncludes",
   const entry: Stamped = {
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
+    externalGen: generatedImports(file, bytes),
     [key]: computed as unknown as string[],
   };
   putDigestCache(file, entry);
@@ -628,7 +637,7 @@ export function readSrc(root: string): SrcFile[] {
       cached.hasContract = hasContract;
       putDigestCache(full, cached);
     } else {
-      putDigestCache(full, { stamp: at, sha: createHash("sha256").update(buf).digest("hex"), hasContract });
+      putDigestCache(full, { stamp: at, sha: createHash("sha256").update(buf).digest("hex"), externalGen: generatedImports(full, buf), hasContract });
     }
     if (!hasContract) continue;
     const code = python ? new TextDecoder("utf-8", { fatal: true }).decode(buf) : buf.toString("utf8");
@@ -958,6 +967,14 @@ export function workspacePackages(root: string, observe?: (directory: string) =>
   return [...found].map(([directory, name]) => ({ directory, name }));
 }
 
+export function nodeTestEnvironment(): string {
+  return JSON.stringify([
+    process.versions.node, process.platform, process.arch, process.env.NODE_ENV ?? "test",
+    process.env.NODE_OPTIONS ?? "", process.env.NODE_PATH ?? "", process.env.NODE_PRESERVE_SYMLINKS,
+    process.env.NODE_PRESERVE_SYMLINKS_MAIN, process.env.TZ, process.env.CI,
+  ]);
+}
+
 /**
  * A fingerprint of what a package's tests or its typecheck read: its files but `PROSE` and the simulations' traces, and
  * the top of its gen/ (an owner's is mirrored from the root's), the fixtures nested under its test/, the workspace packages it depends on, the lock file
@@ -973,7 +990,19 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     && packageRunsFormalTools(root, read === "driver" ? "traces" : "tests");
   const evaluator = needsEvaluator ? evaluatorIdentity(root) : undefined;
   if (needsEvaluator && !evaluator) return undefined;
-  const hash = createHash("sha256").update(JSON.stringify(["tests-v7", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
+  const hash = createHash("sha256").update(JSON.stringify(["tests-v8", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
+  if (read !== "types") hash.update(nodeTestEnvironment());
+  const { lock } = packageManager(root);
+  const parent = lock && path.dirname(lock);
+  if (parent && path.resolve(root) !== path.resolve(parent)) {
+    hash.update(JSON.stringify(["workspace", fileDigestIfExists(path.join(parent, "vibestack.json")), fileDigestIfExists(path.join(parent, "tsconfig.json"))]));
+    if (read === "tests" && packageScripts(parent).test === `pnpm --filter ${manifest(root).name} test`) {
+      const shared = testInputs(parent, mode, read, options);
+      if (!shared) return undefined;
+      hash.update(shared);
+    }
+  }
+  const externalGen = new Set<string>();
   const served = (file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((dir) => file.startsWith(`${dir}/`));
   const update = (from: string, file: string, checkGenImport: boolean): boolean => {
     const full = path.join(from, file);
@@ -983,6 +1012,10 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     const entry = statEntry(full, checkGenImport ? hasGenImport : undefined);
     if (!entry) throw new Error(`ENOENT: no such file or directory, open '${full}'`);
     hash.update(`${file}\0${entry.sha}\0`);
+    for (const name of entry.externalGen) {
+      const dir = path.resolve(path.dirname(full), name);
+      if (dir !== path.resolve(from, "gen")) externalGen.add(dir);
+    }
     if (!checkGenImport) return false;
     if (entry.genImport === undefined) entry.genImport = hasGenImport(fs.readFileSync(full, "utf8"));
     return entry.genImport;
@@ -1015,7 +1048,13 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
     const top = gen && fs.existsSync(path.join(from, "gen")) ? fs.readdirSync(path.join(from, "gen"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => `gen/${e.name}`).sort() : [];
     for (const file of top.filter(reads[read])) update(from, file, false);
   }
-  const { lock } = packageManager(root);
+  for (const dir of [...externalGen].sort()) {
+    hash.update(JSON.stringify(["imported-gen", path.relative(root, dir)]));
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort()) {
+      hash.update(JSON.stringify([file, fileDigest(path.join(dir, file))]));
+    }
+  }
   if (lock) hash.update(lockSliceDigest(lock, workspaces.map((w) => w.directory)));
   const result = hash.digest("hex");
   if (memoKey) memo!.testInputs.set(memoKey, result);
@@ -1032,7 +1071,8 @@ export const testShardReceipt = (root: string, mode: TestProfile, index: number,
 /** True when either an unsharded test receipt or a complete 1..count set of sharded receipts matches `fingerprint`. */
 export function hasCompleteTestReceipt(root: string, mode: TestProfile, fingerprint: string): boolean {
   try {
-    if (JSON.parse(fs.readFileSync(testReceipt(root, mode), "utf8")).fingerprint === fingerprint) return true;
+    const data = JSON.parse(fs.readFileSync(testReceipt(root, mode), "utf8")) as { fingerprint?: unknown; shard?: unknown };
+    if (data.fingerprint === fingerprint && data.shard === undefined) return true;
   } catch { /* check sharded receipts below */ }
   const cacheDir = path.join(root, ".cache");
   let files: string[];

@@ -33,13 +33,13 @@
       "dependsOn": ["gen", "//#gen", "^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain-runtime.json"],
       "outputs": [".cache/test-result-*.json"],
-      "env": ["VIBESTACK_QUINT_EVALUATOR"]
+      "env": ["VIBESTACK_QUINT_EVALUATOR", "NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]
     },
     "test:browser": {
       "dependsOn": ["gen", "//#gen", "^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.cache/toolchain-runtime.json"],
       "outputs": [],
-      "env": ["VIBESTACK_QUINT_EVALUATOR"]
+      "env": ["VIBESTACK_QUINT_EVALUATOR", "NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]
     },
     "test:deploy": {
       "dependsOn": ["build"],
@@ -58,7 +58,7 @@
     },
     "//#gen": {
       "env": ["!VITE_*"],
-      "inputs": ["spec/**", "!spec/lock.json", "!spec/**/*.proof.dfy", "apps/*/package.json", "apps/*/spec/**", "!apps/*/spec/lock.json", "!apps/*/spec/**/*.proof.dfy", "packages/*/package.json", "packages/*/spec/**", "!packages/*/spec/lock.json", "!packages/*/spec/**/*.proof.dfy", "package.json", ".cache/toolchain-runtime.json"],
+      "inputs": ["spec/**", "!spec/lock.json", "!spec/**/*.proof.dfy", "apps/*/package.json", "apps/*/spec/**", "!apps/*/spec/lock.json", "!apps/*/spec/**/*.proof.dfy", "packages/*/package.json", "packages/*/spec/**", "!packages/*/spec/lock.json", "!packages/*/spec/**/*.proof.dfy", "package.json", "vibestack.json", "{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}", "{apps,packages}/*/{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}", "crates/*/Cargo.toml", "{apps,packages}/*/crates/*/Cargo.toml", ".cache/toolchain-runtime.json"],
       "outputs": ["gen/**", "apps/*/gen/**", "packages/*/gen/**"]
     },
     "//#typecheck": {
@@ -70,7 +70,7 @@
       "dependsOn": ["//#gen", "^build"],
       "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "!spec/lock.json", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static}/**", "!**/.DS_Store", ".cache/toolchain-runtime.json"],
       "outputs": [".cache/test-result-*.json"],
-      "env": ["VIBESTACK_QUINT_EVALUATOR"]
+      "env": ["VIBESTACK_QUINT_EVALUATOR", "NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]
     },
     "//#check": {
       "dependsOn": ["//#typecheck", "//#test", "@repo/app#build", "@repo/app#typecheck", "@repo/app#test", "@repo/app#test:browser"],
@@ -128,7 +128,8 @@
         "$TURBO_ROOT$/packages/design-system/design.md",
         "$TURBO_ROOT$/.cache/toolchain-runtime.json"
       ],
-      "outputs": [".cache/test-result-*.json"]
+      "outputs": [".cache/test-result-*.json"],
+      "env": ["NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]
     }
   }
 }

@@ -837,6 +837,18 @@ function emitRecordVariantCallOp(h: ExprHelpers, e: Json, state: ExprState, slot
     for (const u of updates) dedup.set(u.field, u.expr);
     const fieldAssigns = [...dedup.entries()].map(([fn, expr]) => `${rustIdent(fn)}: ${emitExpr(expr, state, fieldTypeOf(rec, fn))}`);
     if (allFields > 0 && dedup.size === allFields) return `${typeName} { ${fieldAssigns.join(", ")} }`;
+    const base = cur.kind === "name" ? state.locals.get(cur.name) : undefined;
+    if (base && rec && !types.isSecret(base.type)) {
+      const fields = types.fields(rec);
+      if (fields.some((f) => dedup.has(f.fieldName) && !env.isCopy(f.fieldType))) {
+        for (const f of fields) {
+          if (dedup.has(f.fieldName)) continue;
+          const name = rustIdent(f.fieldName);
+          fieldAssigns.push(`${name}: (${base.ident}).${name}${env.isCopy(f.fieldType) ? "" : ".clone()"}`);
+        }
+        return `${typeName} { ${fieldAssigns.join(", ")} }`;
+      }
+    }
     return `${typeName} { ${fieldAssigns.join(", ")}, ..(${emitExpr(cur, state, slot)}) }`;
   }
   if (ir.variants.has(op)) {
@@ -1314,6 +1326,7 @@ function emitEventEnum(env: RustModuleEnv, roles: Roles, out: string[]): { event
   const eventCanSer = roles.transitions.every((t) => carried(t).every((p) => !env.hasSecretIn(p.type)));
   const derives = ["Debug", "Clone", "PartialEq", "Eq", ...(eventCanSer ? ["serde::Serialize"] : []), "serde::Deserialize"];
   out.push(`#[derive(${derives.join(", ")})]`);
+  if (!eventCanSer && roles.transitions.length > 1) out.push(`#[repr(${roles.transitions.length <= 256 ? "u8" : "u32"})]`);
   if (env.uniffi && eventCanSer) out.push(`#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]`);
   out.push(`#[serde(tag = "type")]`);
   out.push(`pub enum Event {`);
@@ -1557,36 +1570,20 @@ function emitMachineApi(env: RustModuleEnv, roles: Roles, eventCanSer: boolean, 
   out.push(`}`);
   out.push("");
 
-  out.push(`pub fn step(current: &${stateTy}, event: &Event${byParam}${opaqueParam}) -> ${stepRetTy} {`);
-  out.push(`    match event {`);
-  for (const t of roles.transitions) {
-    const vName = toPascalCase(t.name);
-    const ps = carried(t);
-    const pat = ps.length ? `Event::${vName} { ${ps.map((p) => rustIdent(p.name)).join(", ")} }` : `Event::${vName}`;
-    const callArgs = [stateCopy ? "*current" : "current"];
-    for (const p of t.params) {
-      if (p.name === SENDER) callArgs.push(senderArg());
-      else callArgs.push(bindArg(p.name, p.type));
-    }
-    if (env.opaqueCallers.has(t.name)) callArgs.push("opaque");
-    const applied = `${rustIdent(t.name)}(${callArgs.join(", ")})`;
-    const body = t.emits ? applied : wrapNoOut(applied);
-    if (!t.guard) {
-      out.push(`        ${pat} => ${body},`);
-    } else {
-      const gArgs = [stateCopy ? "*current" : "current"];
-      for (const gp of t.guardParams) {
-        if (gp === SENDER) gArgs.push(senderArg());
-        else {
-          const pDef = ps.find((p) => p.name === gp)!;
-          gArgs.push(bindArg(pDef.name, pDef.type));
-        }
-      }
-      if (env.opaqueCallers.has(t.guard)) gArgs.push("opaque");
-      out.push(`        ${pat} => if ${rustIdent(t.guard)}(${gArgs.join(", ")}) { ${body} } else { ${wrapNoOut("current.clone()")} },`);
-    }
-  }
-  out.push(`    }`);
+  const pass = `${senderTy ? `, ${rustIdent(SENDER)}` : ""}${hasOpaques ? ", opaque" : ""}`;
+  const params = `current: &${stateTy}, event: &Event${byParam}${opaqueParam}`;
+  out.push(`fn step_after_guard(${params}, allowed: bool) -> ${stepRetTy} {`);
+  out.push(`    if allowed { step_unchecked(current, event${pass}) } else { ${wrapNoOut("current.clone()")} }`);
+  out.push(`}`);
+  out.push("");
+  out.push(`pub fn step(${params}) -> ${stepRetTy} {`);
+  out.push(`    step_after_guard(current, event${pass}, enabled(current, event${pass}))`);
+  out.push(`}`);
+  out.push("");
+  out.push(`#[cfg(kani)]`);
+  out.push(`pub fn prove_step_case(${params}, expected: bool) -> ${stepRetTy} {`);
+  out.push(`    assert!(enabled(current, event${pass}) == expected);`);
+  out.push(`    step_after_guard(current, event${pass}, expected)`);
   out.push(`}`);
   out.push("");
 
@@ -1799,26 +1796,22 @@ function buildKaniAnyExpr(env: RustModuleEnv, t0: Json, modPrefix: string, depth
     const vExpr = buildKaniAnyExpr(env, t.res, modPrefix, depth + 1);
     return `{ let mut out: alloc::collections::BTreeMap<${kTy}, ${vTy}> = alloc::collections::BTreeMap::new(); if kani::any::<bool>() { out.insert(${kExpr}, ${vExpr}); } out }`;
   }
-  if (t.kind === "sum" && !types.tagged(t)) {
-    const ty = qRustType(t0);
-    const fields = types.fields(t);
-    const arms = fields.map((f, i) => `${i === fields.length - 1 ? "_" : `${i}`} => ${ty}::${rustTypeIdent(f.fieldName)}`);
-    return `{ let tag: u8 = kani::any(); kani::assume((tag as usize) < ${fields.length}); match tag { ${arms.join(", ")} } }`;
-  }
-  if (types.tagged(t)) {
+  if (t.kind === "sum") {
     const ty = qRustType(t0);
     const decl = t0.kind === "sum" ? types.named(t0, "sum") : t0.kind === "const" ? types.typedef(t0.name) : undefined;
     const sum = decl ? types.resolve(decl.type) : t;
     const fields = types.fields(sum);
+    const tagged = types.tagged(t);
     const arms = fields.map((f, i) => {
       const vName = rustTypeIdent(f.fieldName);
       const pat = i === fields.length - 1 ? "_" : `${i}`;
-      const carried = types.payload(f);
+      const carried = tagged ? types.payload(f) : undefined;
       if (!carried) return `${pat} => ${ty}::${vName}`;
       const assigns = types.fields(carried).map((cf) => `${rustIdent(cf.fieldName)}: ${buildKaniAnyExpr(env, cf.fieldType, modPrefix, depth + 1)}`);
       return `${pat} => ${ty}::${vName} { ${assigns.join(", ")} }`;
     });
-    return `{ let tag: u8 = kani::any(); kani::assume((tag as usize) < ${fields.length}); match tag { ${arms.join(", ")} } }`;
+    const tag = fields.length <= 256 ? "u8" : "usize";
+    return `{ let tag: ${tag} = kani::any(); kani::assume((tag as usize) < ${fields.length}); match tag { ${arms.join(", ")} } }`;
   }
   if (t.kind === "rec") {
     const ty = qRustType(t0);
@@ -1884,6 +1877,29 @@ function emitKaniOpaque(env: RustModuleEnv, opaques: Opaque[], out: string[]): v
   out.push("    }", "");
 }
 
+function kaniProofName(kind: "initial" | "transition" | "law", name: string): string {
+  if (kind === "initial") return "initial_satisfies_inv";
+  return rustIdent(name).replace(/^r#/, "") + (kind === "transition" ? "_preserves_inv" : "");
+}
+
+export function rustKaniOrigins(ownerDir: string, models: ReadonlyMap<string, Model>): Map<string, string> {
+  const origins = new Map<string, string>();
+  for (const model of models.values()) {
+    if (model.kind || model.name === "num" || (!model.stateType && !model.laws.length)) continue;
+    const mod = rustModName(model.name).replace(/^r#/, "");
+    if (!fs.existsSync(path.join(ownerDir, "gen", "src", `${mod}.rs`))) continue;
+    const add = (kind: "initial" | "transition" | "law", def: string) => {
+      const origin = model.ir.origin(def);
+      const source = origin ? `${model.source}:${origin.line} (${origin.rule})` : model.source;
+      origins.set(`${mod}::kani_proofs::proof_${kaniProofName(kind, def)}`, `${source} · ${def}`);
+    };
+    if (model.stateType) add("initial", "initial");
+    for (const transition of model.transitions) add("transition", transition.name);
+    for (const law of model.laws) add("law", law.name);
+  }
+  return origins;
+}
+
 function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): void {
   if (!roles.stateType && !roles.laws.length) return;
   const opaque = roles.opaques.length ? ", &opaque" : "";
@@ -1904,7 +1920,7 @@ function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): voi
   out.push(``);
   if (opaque) emitKaniOpaque(env, roles.opaques, out);
   if (roles.stateType) {
-    proof("initial_satisfies_inv", Boolean(invArg));
+    proof(kaniProofName("initial", "initial"), Boolean(invArg));
     out.push(`        let state = super::initial();`);
     out.push(`        assert!(super::inv(&state${invArg}));`);
     out.push(`    }`);
@@ -1915,13 +1931,12 @@ function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): voi
     const senderCopy = roles.sender ? env.isCopy(roles.sender) : true;
     const byPass = hasSender ? (senderCopy ? ", by" : ", &by") : "";
     for (const t of roles.transitions) {
-      const fnSlug = rustIdent(t.name).replace(/^r#/, "");
       const vName = toPascalCase(t.name);
       const carried = t.params.filter((p) => p.name !== SENDER);
       const evExpr = carried.length
         ? `super::Event::${vName} { ${carried.map((p) => `${rustIdent(p.name)}: ${buildKaniAnyExpr(env, p.type, "super")}`).join(", ")} }`
         : `super::Event::${vName}`;
-      proof(`${fnSlug}_preserves_inv`, Boolean(opaque));
+      proof(kaniProofName("transition", t.name), Boolean(opaque));
       const arbitrary = buildKaniAnyExpr(env, stateType, "super");
       out.push(`        let state = ${inductiveState ? arbitrary : `if kani::any::<bool>() { super::initial() } else { ${arbitrary} }`};`);
       out.push(`        kani::assume(super::inv(&state${invArg}));`);
@@ -1957,9 +1972,8 @@ function emitKaniProofsMod(env: RustModuleEnv, roles: Roles, out: string[]): voi
     }
   }
   for (const law of roles.laws) {
-    const fnSlug = rustIdent(law.name).replace(/^r#/, "");
     const needsOpaque = env.opaqueCallers.has(law.name);
-    proof(fnSlug, needsOpaque);
+    proof(kaniProofName("law", law.name), needsOpaque);
     const args: string[] = [];
     for (let i = 0; i < law.params.length; i++) {
       const p = law.params[i]!;
@@ -5066,6 +5080,7 @@ function emitReplayTestRs(crateName: string, metas: ReplayModMeta[]): string {
     `    };`,
     `    let wire_roundtrip = std::env::var("VIBESTACK_WIRE_ROUNDTRIP").ok().as_deref() == Some("1");`,
     `    let content = std::fs::read_to_string(&trace_path).map_err(|e| format!("failed to read {}: {}", trace_path, e))?;`,
+    `    let mut replayed = 0_usize;`,
     `    for (line_no, line) in content.lines().enumerate() {`,
     `        let trimmed = line.trim();`,
     `        if trimmed.is_empty() { continue; }`,
@@ -5076,7 +5091,10 @@ function emitReplayTestRs(crateName: string, metas: ReplayModMeta[]): string {
     ...dispatch,
     `            other => return Err(format!("line {}: unknown module {}", line_no + 1, other)),`,
     `        }`,
+    `        replayed += 1;`,
     `    }`,
+    `    if replayed == 0 { return Err("empty replay input".into()); }`,
+    `    eprintln!("VibeStack replayed {replayed} traces");`,
     `    Ok(())`,
     `}`,
     ``,
@@ -5712,7 +5730,17 @@ function emitPropertiesTestRs(crateName: string, metas: ReplayModMeta[]): string
   }
 
   if (!emittedAny) {
-    lines.push(`#[test]`, `fn test_properties_smoke() {}`, ``);
+    lines.push(
+      `#[test]`,
+      `fn test_properties_smoke() {`,
+      `    use ${crateName}::_machine::{checked_add_safe, checked_sub_safe, SAFE_INT_MIN, SAFE_INT_MAX};`,
+      `    assert_eq!(checked_add_safe(SAFE_INT_MAX - 1, 1), Ok(SAFE_INT_MAX));`,
+      `    assert!(checked_add_safe(SAFE_INT_MAX, 1).is_err());`,
+      `    assert_eq!(checked_sub_safe(SAFE_INT_MIN + 1, 1), Ok(SAFE_INT_MIN));`,
+      `    assert!(checked_sub_safe(SAFE_INT_MIN, 1).is_err());`,
+      `}`,
+      ``,
+    );
   }
 
   return lines.join("\n");

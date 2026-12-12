@@ -609,6 +609,14 @@ describe("qa CLI commands", () => {
     expect(fs.existsSync(path.join(root, QA_INDEX_FILE))).toBe(false);
     const { fingerprint } = planQa(root, { story: story.id, branch }).stories[0];
     expect(first.stories[0].qa.fingerprint).toBe(fingerprint);
+    const previous = process.env.NODE_OPTIONS;
+    try {
+      process.env.NODE_OPTIONS = (previous ?? "") + " --preserve-symlinks";
+      expect((await trace()).stories[0].qa.fingerprint).not.toBe(fingerprint);
+    } finally {
+      if (previous === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = previous;
+    }
     const input = { storyId: story.id, fingerprint, status: "pass" as const, branch: "main", note: "private detail" };
     recordQaReceipt(root, input);
     const passed = await trace();
@@ -824,6 +832,25 @@ describe("qa CLI commands", () => {
     expect(planJson.summary.total).toBe(3);
     expect(planJson.summary.new).toBe(2);
     expect(planJson.summary.uncovered).toBe(1);
+    expect(planJson.next).toContain("vibestack qa run --changed");
+    const scoped = await invoke(["plan", ".", "--story", "Create item", "--branch", "qa review", "--json"], root);
+    expect(scoped.code).toBe(0);
+    expect(JSON.parse(scoped.stdout).next).toContain(" --branch='qa review' --story='Create item'");
+    expect(JSON.parse(scoped.stdout).next).toContain("qa run " + root);
+    const modelOnly = await invoke(["plan", "--story", "Export report", "--json"], root);
+    expect(JSON.parse(modelOnly.stdout).next).toContain("vibestack check");
+    expect(JSON.parse(modelOnly.stdout).next).not.toContain("qa run");
+    for (const selection of [["plan", "--story", "Missing item"], ["run", "--story="], ["run", "missing-directory"], ["run", ".", "."]]) {
+      const invalid = await invoke([...selection, "--json"], root);
+      expect(invalid.code, invalid.stdout).toBe(1);
+      expect(JSON.parse(invalid.stdout).next).toMatch(/vibestack qa (trace|--help)/);
+    }
+    for (const selection of [["run", "--branch"], ["trace", "--story"], ["plan", "--base", "--changed"], ["record", "--note", "--story=Create item"]]) {
+      const invalid = await invoke([...selection, "--json"], root);
+      expect(invalid.code).toBe(1);
+      expect(JSON.parse(invalid.stdout)).toMatchObject({ ok: false, error: `${selection[1]} requires a value`, next: expect.stringContaining("qa --help") });
+    }
+    expect(fs.existsSync(path.join(root, QA_RECEIPTS_FILE))).toBe(false);
 
     // status --json
     const statusRes = await invoke(["status", "--json"], root);
@@ -866,6 +893,7 @@ describe("qa CLI commands", () => {
     const cachedJson = JSON.parse(cachedRun.stdout);
     expect(cachedJson.ok).toBe(true);
     expect(cachedJson.skipped).toBe(true);
+    expect(cachedJson.next).toContain("vibestack check");
     expect(cachedJson.ranTestFiles).toEqual([]);
     expect(elapsedMs).toBeLessThan(100);
     let currentIndex = readIndex();
@@ -903,6 +931,7 @@ describe("qa CLI commands", () => {
     expect(failJson.ok).toBe(false);
     expect(failJson.ranTestFiles).toEqual(["test/create.test.ts"]);
     expect(failJson.evidence).toHaveLength(1);
+    expect(failJson.next).toContain("qa run --changed");
     expect(fs.existsSync(failJson.evidence[0].summaryPath)).toBe(true);
     const receipts = readQaReceipts(root);
     const branch = Object.keys(receipts.branches)[0];
@@ -1009,6 +1038,9 @@ describe("qa CLI commands", () => {
     expect(rec.code).toBe(0);
     const recJson = JSON.parse(rec.stdout);
     expect(recJson.receipt.note).toBe("--verified-by-qa");
+    const literal = await invoke(["record", "--story=Export report", "--status=pass", "--note=--json", "--json"], root);
+    expect(literal.code).toBe(0);
+    expect(JSON.parse(literal.stdout).receipt.note).toBe("--json");
   });
 
   it("never false-passes when Vitest skips a *.browser.test.* or unmatched file, and partitions browser tests", async () => {

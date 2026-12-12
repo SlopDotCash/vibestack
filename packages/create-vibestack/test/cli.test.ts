@@ -164,7 +164,7 @@ describe.concurrent("create-vibestack CLI", () => {
       },
     });
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
-    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack init --yes\n  pnpm install\n  pnpm exec vibestack doctor --install\n  git add --all && git commit -m \"Install\"\n  pnpm dev\n");
+    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack init --yes\n  pnpm install\n  pnpm exec vibestack doctor --install\n  git add --all && git commit -m \"Install\"\n  pnpm check\n  pnpm dev\n");
     expect(out).toContain("pnpm dev serves Studio on http://localhost:4321 and the app on http://localhost:5173");
     expect(out).toContain("pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload.");
     expect(out).toContain("https://vibestack.fun/docs");
@@ -363,10 +363,21 @@ registerHooks({ load(url, context, next) {
       { PATH: stubPath },
     );
     const rustCalls = fs.readFileSync(calls, "utf8").trim().split("\n");
-    expect(rustCalls).toContain("pnpm dlx --package=0.3.4 vibestack init --yes");
-    expect(rustCalls).toContain("pnpm dlx --package=0.3.4 vibestack doctor --install");
+    expect(rustCalls).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack init --yes");
+    expect(rustCalls).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack doctor --install");
     expect(rustCalls.some((line) => line.startsWith("cargo fetch --manifest-path ") && line.endsWith("/rust-fallback/Cargo.toml"))).toBe(true);
-    expect(rustOut).toContain("pnpm dlx --package=0.3.4 vibestack check");
+    expect(rustOut).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack check");
+    expect(rustOut).toContain("pnpm dlx --package=vibestack@0.3.4 vibestack studio --open");
+    expect(rustOut).toMatch(/next: .*vibestack check.*first failure/);
+    const local = path.join(cwd, "tools with spaces.tgz");
+    const localOut = await runNode(
+      [cliPath, "local-cli", "--target", "rust", "--vibestack-version", local, "--no-install"],
+      cwd,
+      { PATH: stubPath },
+    );
+    for (const action of ["init --yes", "doctor --install", "check", "studio --open"]) {
+      expect(localOut).toContain(`pnpm dlx --package="file:${local}" vibestack ${action}`);
+    }
 
     fs.writeFileSync(calls, "");
     await runNode(
@@ -393,12 +404,12 @@ registerHooks({ load(url, context, next) {
       { PATH: `${npxBinDir}${path.delimiter}${baseBins}` },
     );
     const npxCalls = fs.readFileSync(npxCallsFile, "utf8").trim().split("\n");
-    expect(npxCalls).toContain("npx --yes --package 0.3.4 vibestack init --yes");
-    expect(npxCalls).toContain("npx --yes --package 0.3.4 vibestack doctor --install");
+    expect(npxCalls).toContain("npx --yes --package vibestack@0.3.4 vibestack init --yes");
+    expect(npxCalls).toContain("npx --yes --package vibestack@0.3.4 vibestack doctor --install");
     const cargoFetches = npxCalls.filter((line) => line.startsWith("cargo fetch --manifest-path "));
     expect(cargoFetches).toHaveLength(1);
     expect(cargoFetches[0]).toMatch(/\/uniffi-npx\/Cargo\.toml$/);
-    expect(npxOut).toContain("npx --yes --package 0.3.4 vibestack check");
+    expect(npxOut).toContain("npx --yes --package vibestack@0.3.4 vibestack check");
   }));
 });
 

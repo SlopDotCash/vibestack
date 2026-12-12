@@ -64,7 +64,7 @@ const SKIP_DIRS = new Set<string>([
 const CHECK_ENV_KEYS = [
   "NODE_PATH", "NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN",
   "PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "QUINT_HOME", "XDG_CACHE_HOME", "VIBESTACK_CACHE", "VIBESTACK_FORMAL_CACHE",
-  "CHROME", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", "CI", "SPEC_TESTS", "DAFNY", "Z3", "NODE_ENV",
+  "CHROME", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", "CI", "SPEC_TESTS", "DAFNY", "Z3", "NODE_ENV", "TZ",
 ] as const;
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -657,8 +657,9 @@ function skipSetFor(dir: string, root: string): ReadonlySet<string> {
   return SKIP_NONE;
 }
 
-function checkEnvKey(): string {
+function checkEnvKey(frozen: boolean): string {
   return sha(
+    frozen ? "frozen" : "normal",
     process.execPath,
     process.version,
     process.platform,
@@ -906,6 +907,7 @@ export function writeCheckManifest(
   checkStartedAtMs: number,
   extraObservedFiles: readonly string[] = [],
   includeExplore = true,
+  frozen = false,
 ): void {
   if (process.env.VIBESTACK_NO_CHECK_MANIFEST) return;
   try {
@@ -934,7 +936,7 @@ export function writeCheckManifest(
       version: CHECK_MANIFEST_VERSION,
       root: realRoot,
       toolDir: import.meta.dirname,
-      envKey: checkEnvKey(),
+      envKey: checkEnvKey(frozen),
       includeExplore,
       toolStamps,
       toolchainStamps,
@@ -947,7 +949,7 @@ export function writeCheckManifest(
   } catch { /* best-effort manifest write */ }
 }
 
-export function tryFastCheck(root: string): { ok: true; results: Result[]; next: string } | undefined {
+export function tryFastCheck(root: string, frozen = false): { ok: true; results: Result[]; next: string } | undefined {
   if (process.env.VIBESTACK_NO_CHECK_MANIFEST || process.env.SPEC_TESTS) return undefined;
   if (pendingNotes(root)) return undefined;
   let cacheDir: string;
@@ -964,14 +966,15 @@ export function tryFastCheck(root: string): { ok: true; results: Result[]; next:
       saved.version !== CHECK_MANIFEST_VERSION
       || saved.root !== realRoot
       || saved.toolDir !== import.meta.dirname
-      || saved.envKey !== checkEnvKey()
+      || saved.envKey !== checkEnvKey(frozen)
       || typeof saved.includeExplore !== "boolean"
       || !Array.isArray(saved.toolStamps)
       || !Array.isArray(saved.toolchainStamps)
       || !Array.isArray(saved.watchedTrees)
       || !Array.isArray(saved.extraFiles)
       || !Array.isArray(saved.results)
-      || typeof saved.next !== "string"
+      || saved.results.some((r) => r?.ok !== true || typeof r.stage !== "string" || typeof r.summary !== "string" || typeof r.detail !== "string")
+      || saved.next !== "all green"
     ) return undefined;
     const clock = { maxCtimeMs: 0 };
     const config = loadConfig(realRoot);

@@ -5,7 +5,7 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type * as TS from "typescript";
 import { SUBDIR_VITEST_CONFIG_NAMES, scriptTests } from "./typescript-evidence.ts";
-import { loadConfig, type ResolvedOwnerConfig } from "../config.ts";
+import { loadConfig, workspaceMemberDirs, type ResolvedOwnerConfig } from "../config.ts";
 import { InstallationChanged } from "../installed.ts";
 import { isKind, isStd, type Spec } from "../parse.ts";
 import { escapeRegex, exec, parseCommandString, relativeTo } from "../run.ts";
@@ -22,7 +22,23 @@ export const VITEST_CONFIG = `import { project } from "vibestack/testing/vitest"
 export interface TestsOptions {
   maxWorkers?: number;
   onCitations?: (citations: readonly Citation[]) => void;
+  onUncacheable?: () => void;
+  runsVitest?: (dir: string) => boolean;
   skipRun?: boolean;
+}
+
+export function forwardedVitest(root: string, runsVitest: (dir: string) => boolean): string | undefined {
+  const scripts = packageScripts(root);
+  const name = /^pnpm --filter (@[\w.-]+\/[\w.-]+) test$/.exec(scripts.test ?? "")?.[1];
+  if (!name || scripts.pretest || scripts.posttest || packageManager(root).name !== "pnpm"
+    || !fs.existsSync(path.join(root, "pnpm-workspace.yaml")) || manifest(root).name === name) return undefined;
+  const matches = workspaceMemberDirs(root).filter((dir) => manifest(path.join(root, dir)).name === name);
+  if (matches.length !== 1 || !runsVitest(matches[0] + "/")) return undefined;
+  const child = path.join(root, matches[0]);
+  const manager = packageManager(child);
+  if (manager.name !== "pnpm" || !manager.lock || manager.lock !== packageManager(root).lock) return undefined;
+  const app = packageScripts(child);
+  return app.test === "vitest run" && !app.pretest && !app.posttest ? matches[0] : undefined;
 }
 
 function resolveTsconfigExtends(fromFile: string, specifier: string): string | undefined {
@@ -188,6 +204,11 @@ export async function tests(
       said.push([true, "skipped", "tests skipped (--skip-tests): running test suite separately"]);
       return said;
     }
+    const forwarded = !dir && options?.runsVitest && forwardedVitest(checking, options.runsVitest);
+    if (forwarded) {
+      said.push([true, "tests", `forwarded to ${forwarded}, checked with that package`]);
+      return said;
+    }
     const manager = packageManager(root);
     const fingerprint = testInputs(root, mode);
     if (!fresh && fingerprint !== undefined && hasCompleteTestReceipt(root, mode, fingerprint)) {
@@ -214,10 +235,19 @@ export async function tests(
         : [...lines.slice(first, first + 200), ...lines.length > first + 200 ? [`… ${lines.length - first - 200} more lines`] : []].join("\n");
       return [ok, "tests", ok ? "pass" : "fail", indent((shown + (t.stopped ? `\n${t.stopped}` : "")).trim()), `${manager.name} run test`];
     };
+    if (fingerprint === undefined) {
+      options?.onUncacheable?.();
+      said.push(await runTests());
+      return said;
+    }
     const { withTestsTools } = await import("../cache.ts");
     const runsTools = packageRunsFormalTools(root, "tests");
-    said.push(await (fingerprint === undefined ? runTests()
-      : withTestsTools(runsTools, () => remember(fingerprint, runTests, ([ok]) => ok && testInputs(root, mode, "tests", { fresh: true }) === fingerprint))));
+    said.push(await withTestsTools(runsTools, () => remember(fingerprint, runTests, ([ok]) => {
+      if (!ok) return false;
+      if (testInputs(root, mode, "tests", { fresh: true }) === fingerprint) return true;
+      options?.onUncacheable?.();
+      return false;
+    })));
   } catch (e) {
     if (e instanceof InstallationChanged) throw e;
     said.push([false, "tests", (e as Error).message]);

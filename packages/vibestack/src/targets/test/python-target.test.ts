@@ -5,8 +5,11 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
 import { parseSpec, type Spec } from "../../parse.ts";
+import { onPath } from "../../run.ts";
 import type { Step } from "../../simulate.ts";
+import { readSrc, type SrcFile } from "../../util.ts";
 import { buildPythonEnv, pythonTarget, replayPythonBatch } from "../python.ts";
+import { collectTargetFastStamps } from "../stamps.ts";
 import type { EmitContext } from "../types.ts";
 import {
   compileSpecsWithQuint,
@@ -374,6 +377,10 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "with pytest.raises(AssertionError, match='store result mismatch') as failure:",
       "    test_replay._replay_trace('vault', [first, {'evaluated': probe}], True)",
       "assert 'private' not in str(failure.value) and 'different' not in str(failure.value)",
+      "probe['picks']['card'] = ['private']",
+      "with pytest.raises(ValueError, match='invalid Secret') as malformed:",
+      "    test_replay._replay_trace('vault', [first, {'evaluated': probe}], True)",
+      "assert 'private' not in str(malformed.value) and malformed.value.__suppress_context__",
       "",
       "# Validate Semgrep YAML structure and all 5 required rules",
       "rules_doc = yaml.safe_load(Path('gen/_vibestack.semgrep.yml').read_text(encoding='utf-8'))",
@@ -452,13 +459,15 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const first: Step = { tables: { quote: { rows: [[[3n], 7n]], otherwise: 11n } } };
     const amount: Step = { evaluated: { name: "amount", picks: { n: 3n }, result: 7n } };
     const law: Step = { law: { name: "lawPositive", args: { n: 5n } }, lawsHold: true };
-    const [valid, mismatch, unknownEval, unknownLaw, wrongLaw, empty] = await replayPythonBatch([
+    const [valid, mismatch, unknownEval, unknownLaw, wrongLaw, empty, tablesOnly, duplicate] = await replayPythonBatch([
       { ...req, traces: [[first, amount, law, { evaluated: { name: "amount", picks: { n: 8n }, result: 11n } }]] },
       { ...req, traces: [[first, { evaluated: { name: "amount", picks: { n: 3n }, result: 11n } }]] },
       { ...req, traces: [[first, { evaluated: { name: "unknownEval", picks: {}, result: 1 } }]] },
       { ...req, traces: [[first, { law: { name: "unknownLaw", args: {} }, lawsHold: true }]] },
       { ...req, traces: [[first, { ...law, lawsHold: false }]] },
       { ...req, traces: [] },
+      { ...req, traces: [[first]] },
+      { ...req, traces: [[{ tables: { quote: { rows: [[[3n], 9n], [[3n], 7n]], otherwise: 11n } } }, amount]] },
     ]);
     expect(valid?.ok, valid?.detail).toBe(true);
     for (const result of [mismatch, unknownEval, unknownLaw, wrongLaw, empty]) expect(result?.ok).toBe(false);
@@ -466,6 +475,8 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(unknownEval?.detail).toContain("unknownEval");
     expect(unknownLaw?.detail).toContain("unknownLaw");
     expect(wrongLaw?.detail).toContain("lawPositive result mismatch");
+    expect(tablesOnly).toMatchObject({ ok: false, cacheable: false, detail: expect.stringContaining("sampling sets") });
+    expect(duplicate).toMatchObject({ ok: false, detail: expect.stringContaining("duplicate argument in opaque table quote") });
     const optimized = await runCommandAsync("python3", ["-O", "-c", "from gen.test_replay import _replay_trace; _replay_trace('rates', [{}], True)"], { cwd: ownerDir });
     expect(optimized.status).not.toBe(0);
     expect(optimized.stderr).toContain("requires enabled assertions");
@@ -593,6 +604,16 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     });
     expect(testRes?.ok, testRes?.detail).toBe(true);
     const run = () => pythonTarget.runTests!({ root: ownerDir, ownerDir, dirPrefix: "", owner, specs: [pricerSpec], mode: "normal", fresh: false, memory });
+    const pytestConfig = path.join(ownerDir, "pytest.ini");
+    for (const [options, missing] of [["--collect-only", "tests"], ['-k "not test_properties"', "generated properties"], ["-k test_properties", "project tests"]]) {
+      fs.writeFileSync(pytestConfig, `[pytest]\naddopts = ${options}\n`);
+      const skipped = await run();
+      expect(skipped?.ok, skipped?.detail).toBe(false);
+      expect(skipped?.summary).toContain(`did not confirm passing ${missing}`);
+      expect(skipped?.detail).toContain("PYTEST_ADDOPTS");
+      expect(skipped?.cacheable).toBe(false);
+    }
+    fs.unlinkSync(pytestConfig);
     fs.writeFileSync(path.join(ownerDir, "test_external.py"), "def test_extra() -> None:\n    assert False, 'external test ran'\n");
     const failed = await run();
     expect(failed?.ok).toBe(false);
@@ -642,6 +663,61 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(colocated?.detail).toContain("test_price_colocated");
     expect(colocated?.detail).not.toContain("test_not_a_journey");
   });
+
+  it("requires pytest to execute the suite despite selectors and rechecks supplied configuration paths", async () => {
+    const root = makeTempDir("vs-py-selection-");
+    const ownerDir = path.join(root, "apps", "api");
+    const owner = defaultPythonOwner("apps/api");
+    const memory = makeMemory(root);
+    const suite = path.join(ownerDir, "tests");
+    fs.mkdirSync(suite, { recursive: true });
+    fs.writeFileSync(path.join(suite, "test_main.py"), "def test_main(): assert 1\n");
+    const rejected = path.join(suite, "test_limits.py");
+    fs.writeFileSync(rejected, "import pytest\n@pytest.mark.deferred\ndef test_omitted(): assert False\n");
+    const config = path.join(ownerDir, "package profile.ini");
+    const opts = process.env.PYTEST_ADDOPTS;
+    const run = (options: string) => {
+      process.env.PYTEST_ADDOPTS = options;
+      return pythonTarget.runTests!({ root, ownerDir, dirPrefix: "apps/api/", owner, specs: [], mode: "normal", fresh: false, memory });
+    };
+    try {
+      for (const selector of ['-k "not omitted"', '-m "not deferred"', "--deselect=tests/test_limits.py::test_omitted", "--ignore=tests/test_limits.py"]) {
+        const partial = await run(selector);
+        expect(partial?.ok, partial?.detail).toBe(false);
+        expect(partial?.cacheable).toBe(false);
+        expect(partial?.detail).toContain("tests/test_limits.py");
+        expect(partial?.detail).toContain("PYTEST_ADDOPTS");
+      }
+      const setup = await run("--setup-only");
+      expect(setup?.ok, setup?.detail).toBe(false);
+      expect(setup?.detail).toContain("setup-only");
+      fs.writeFileSync(rejected, "def test_omitted(): assert 1\n");
+      const options = "--tb=short --disable-warnings -o log_cli=false";
+      const ordinary = await run(options);
+      expect(ordinary?.ok, ordinary?.detail).toBe(true);
+      expect(ordinary?.cacheable).toBe(true);
+      const inherited = path.join(root, "pytest.ini");
+      fs.writeFileSync(inherited, "[pytest]\naddopts = -k main\n");
+      fs.writeFileSync(path.join(root, "apps", "conftest.py"), "");
+      const stamps = new Map(collectTargetFastStamps("python", ownerDir, root));
+      expect(stamps.has("pytest.ini")).toBe(true);
+      expect(stamps.has("apps/conftest.py")).toBe(true);
+      expect(await run(options)).toMatchObject({ ok: false, cacheable: false, detail: expect.stringContaining("tests/test_limits.py") });
+      fs.unlinkSync(inherited);
+      fs.writeFileSync(path.join(ownerDir, "args.txt"), "-k\ntest\n");
+      expect(await run("@args.txt")).toMatchObject({ ok: true, cacheable: false });
+      fs.writeFileSync(config, "[pytest]\naddopts = -q\n");
+      const supplied = '-c "package profile.ini"';
+      const complete = await run(supplied);
+      expect(complete?.ok, complete?.detail).toBe(true);
+      expect(complete?.cacheable).toBe(false);
+      fs.writeFileSync(config, "[pytest]\naddopts = -k main\n");
+      expect(await run(supplied)).toMatchObject({ ok: false, cacheable: false, detail: expect.stringContaining("tests/test_limits.py") });
+    } finally {
+      if (opts === undefined) delete process.env.PYTEST_ADDOPTS;
+      else process.env.PYTEST_ADDOPTS = opts;
+    }
+  }, 180_000);
 
   it.concurrent("fixes the 3 Python bugs and emits _conformance, _machine, _kinds, _emulate, test_properties, and enforces unconditional policy lint", async () => {
     const specMd = [
@@ -970,11 +1046,12 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(pythonTarget.inputFingerprint!(ownerDir, "driver", "normal")).toBe(drvFp1);
     expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).not.toBe(tstFp1);
 
-    for (const file of ["src/index.html", "src/main.js", "src/style.css", "pytest.toml", "tests/pytest.ini"]) {
+    for (const file of ["src/index.html", "src/main.js", "src/style.css", "pytest.toml", "tests/pytest.ini", ".pytest.ini", "tests/pyproject.toml", "tox.ini"]) {
       const beforeAsset = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
       fs.writeFileSync(path.join(ownerDir, file), "");
       expect(pythonTarget.inputFingerprint!(ownerDir, "tests", "normal")).not.toBe(beforeAsset);
       expect(pythonTarget.fastStamps!(ownerDir, ownerDir).some(([f]) => f === file)).toBe(true);
+      expect(collectTargetFastStamps("python", ownerDir, ownerDir).some(([f]) => f === file)).toBe(true);
     }
     const tstFp2 = pythonTarget.inputFingerprint!(ownerDir, "tests", "normal");
     fs.writeFileSync(path.join(ownerDir, "tests", "drivers", "counter.py"), "DRIVER = 2\n", "utf8");
@@ -1051,6 +1128,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const unchecked = await verify();
     expect(unchecked?.ok).toBe(false);
     expect(unchecked?.detail).toContain("no checkable functions");
+    expect(unchecked?.detail).toContain("#@ ensures");
     const valid = 'def plus(x: int) -> int:\n    """post: _ > x"""\n    return x + 1\n';
     fs.writeFileSync(app, valid);
     const confirmed = await verify();
@@ -1066,6 +1144,58 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(wrong?.ok).toBe(false);
     expect(wrong?.detail).toContain("false when calling plus");
   });
+
+  it.concurrent("checks every Dafny #@ postcondition on the actual Python function alongside native CrossHair contracts", async ({ skip }) => {
+    const root = makeTempDir("vs-py-contracts-");
+    const version = await runCommandAsync("crosshair", ["check", "--help"], { cwd: root });
+    if (version.missing && !process.env.CI) skip();
+    expect(version.status, version.stderr).toBe(0);
+    const ownerDir = path.join(root, "apps", "api");
+    const src = path.join(ownerDir, "src");
+    fs.mkdirSync(src, { recursive: true });
+    fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({ spec: { owners: { api: { dir: "apps/api", lang: "python" } } } }));
+    fs.writeFileSync(path.join(ownerDir, "pyproject.toml"), '[project]\nname = "api"\n');
+    const base = defaultPythonOwner();
+    const owner: ResolvedOwnerConfig = { ...base, stages: { ...base.stages, verify: "crosshair" } };
+    const memory = makeMemory(root);
+    const verify = (srcFiles?: readonly SrcFile[]) => pythonTarget.verify!({ root, ownerDir, dirPrefix: "apps/api/", owner, specs: [], models: new Map(), memory, srcFiles });
+    const file = path.join(src, "limits.py");
+    const valid = [
+      "def increase(_: int, /) -> int:",
+      "    #@ requires _ >= 0",
+      "    #@ ensures result > _",
+      "    #@ ensures result == _ + 1",
+      "    return _ + 1",
+      "",
+    ].join("\n");
+    fs.writeFileSync(file, valid);
+    const snapshot = readSrc(root);
+    const confirmed = await verify(snapshot);
+    expect(confirmed?.ok, confirmed?.detail).toBe(true);
+    expect(confirmed?.summary).toContain("confirmed 2");
+    expect(confirmed?.detail).toContain("apps/api/src/limits.py:3");
+    expect(confirmed?.detail).toContain("apps/api/src/limits.py:4");
+    expect(confirmed?.detail).not.toContain("vibestack_contract_");
+    const added = path.join(src, "extra.py");
+    fs.writeFileSync(added, valid.replace("result > _", "False"));
+    expect(await verify(snapshot)).toMatchObject({ ok: false, cacheable: false, summary: expect.stringContaining("apps/api/src/extra.py changed") });
+    fs.unlinkSync(added);
+    fs.writeFileSync(path.join(src, "native.py"), 'def plus(x: int) -> int:\n    """post: _ > x"""\n    return x + 1\n');
+    const combined = await verify();
+    expect(combined?.ok, combined?.detail).toBe(true);
+    expect(combined?.summary).toContain("confirmed 3");
+    fs.writeFileSync(file, valid.replace("return _ + 1", "return _ + 2"));
+    expect(await verify(snapshot)).toMatchObject({ ok: false, cacheable: false, summary: expect.stringContaining("apps/api/src/limits.py changed") });
+    const wrong = await verify();
+    expect(wrong?.ok).toBe(false);
+    expect(wrong?.detail).toContain("apps/api/src/limits.py:4: error: false when calling");
+    fs.writeFileSync(file, valid.replace("_ >= 0", "_ > _"));
+    const impossible = await verify();
+    expect(impossible?.ok).toBe(false);
+    expect(impossible?.detail).toContain("apps/api/src/limits.py:2");
+    expect(impossible?.detail).toContain("Unable to meet precondition");
+    expect(fs.readdirSync(src).sort()).toEqual(["limits.py", "native.py"]);
+  }, 180_000);
 
   it("enforces uv lock --check on frozen and runs optional pip-audit with skip and offline handling", async () => {
     const ownerDir = makeTempDir("vs-py-sec-audit-");
@@ -1142,6 +1272,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       } as Parameters<typeof pythonTarget.typecheck>[0]);
       expect(tcFrozenDrift?.ok).toBe(false);
       expect(tcFrozenDrift?.detail).toContain("[uv-lock]");
+      expect(tcFrozenDrift?.detail).toContain("vibestack check --only types --frozen");
 
       // 3. pip-audit reporting vulnerability fails typecheck
       fs.writeFileSync(
@@ -1210,6 +1341,16 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       expect(tcAuditOk?.summary).toContain("pip-audit");
       expect(tcAuditOk?.cacheable).toBe(false);
       expect(await verifyAudit()).toMatchObject({ ok: true, cacheable: false });
+      process.env.PATH = mockUvBinDir;
+      fs.unlinkSync(path.join(venvBin, "pyright"));
+      fs.unlinkSync(path.join(venvBin, "ruff"));
+      fs.writeFileSync(fakeUv, '#!/bin/sh\necho "error: Failed to spawn checker" >&2\nexit 2\n', { mode: 0o755 });
+      const absent = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+      expect(absent?.ok).toBe(false);
+      expect(absent?.detail).toContain("uv add --dev pyright");
+      expect(absent?.detail).toContain("uv add --dev ruff");
+      expect(absent?.detail).toContain("vibestack check --only types");
+      expect(absent?.detail).not.toContain("skip");
     } finally {
       process.env.PATH = origPath;
     }
@@ -1229,7 +1370,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "",
       "type SecretPin = str",
       "type Note = { tag: str, wei: U256 }",
-      "type EvOut = Logged({ amount: int })",
+      "type EvOut = Logged({ amount: int, pin: SecretPin })",
       "type EscrowState = { balance: int, pin: SecretPin }",
       "type EscrowStep = { state: EscrowState, out: List[EvOut] }",
       'pure val initial: EscrowState = { balance: 0, pin: "" }',
@@ -1239,7 +1380,7 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "pure def canDeposit(s: EscrowState, amount: int): bool = amount > 0",
       "pure def deposit(s: EscrowState, amount: int): EscrowStep = {",
       "  state: { ...s, balance: s.balance + amount },",
-      "  out: List(Logged({ amount: amount })),",
+      "  out: List(Logged({ amount: amount, pin: s.pin })),",
       "}",
       "pure def setPin(s: EscrowState, pin: SecretPin): EscrowState = { ...s, pin: pin }",
       'pure val nValues = Set({ tag: "a", wei: 1 })',
@@ -1319,6 +1460,15 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       "assert escrow.step_inv(escrow.initial, stepped.state, via='deposit', out=stepped.out)",
       "assert not escrow.step_inv(escrow.initial, stepped.state, via='deposit', out=())",
       "assert not escrow.step_inv(escrow.initial, stepped.state, via='setPin', out=())",
+      "with pytest.raises(TypeError, match='Secret'):",
+      "    escrow.encode_out(stepped.out)",
+      "transfer = {'event': {'type': 'deposit', 'amount': 5}, 'state': {'balance': 5, 'pin': ''}, 'out': [{'tag': 'Logged', 'amount': 5, 'pin': ''}]}",
+      "payments = [{'state': {'balance': 0, 'pin': ''}}, transfer]",
+      "test_replay._replay_trace('escrow', payments, roundtrip=True)",
+      "transfer['out'][0]['pin'] = 'private'",
+      "with pytest.raises(AssertionError, match='output mismatch') as failure:",
+      "    test_replay._replay_trace('escrow', payments, roundtrip=True)",
+      "assert 'private' not in str(failure.value)",
       "",
       "# 3. Structured replay decoding decodes Note with U256 wide int",
       "law_trace = [",
@@ -1427,6 +1577,10 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
       expect(omitted?.ok).toBe(false);
       expect(omitted?.detail).toContain("gen/stub.py");
     }
+    fs.writeFileSync(path.join(ownerDir, "pyrightconfig.json"), JSON.stringify({ ...strict, include: ["gen"] }));
+    const omittedSource = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(omittedSource?.ok).toBe(false);
+    expect(omittedSource?.detail).toContain("src/app.py");
 
     fs.rmSync(path.join(ownerDir, "pyrightconfig.json"), { force: true });
     fs.appendFileSync(path.join(ownerDir, "pyproject.toml"), "\n[tool.pyright]\ntypeCheckingMode = 'strict'\ninclude = ['src']\n");
@@ -1435,6 +1589,10 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     expect(tomlOmitted?.detail).toContain("gen/");
 
     const project = path.join(ownerDir, "pyproject.toml");
+    fs.writeFileSync(project, `[tool.pyright]\ntypeCheckingMode = "strict"\n"include" = ["gen"]\n`);
+    const quoted = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(quoted?.ok).toBe(false);
+    expect(quoted?.detail).toContain("src/app.py");
     const pyright = [
       "[tool.basedpyright]",
       "typeCheckingMode = 'basic'",
@@ -1450,9 +1608,16 @@ describe("Mode-1 Python native emitter and TargetBackend", () => {
     const commented = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
     expect(commented?.ok).toBe(false);
     expect(commented?.detail).toContain("gen/stub.py");
+    const interpreter = path.join(venvBin, "python");
+    fs.symlinkSync(onPath("python3")!, interpreter);
     fs.writeFileSync(project, pyright.replace("# 'gen',", "'gen',"));
     const included = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
     expect(included?.ok, included?.detail).toBe(true);
+    expect(fs.readFileSync(pyrightArgsLog, "utf8")).toBe(`--pythonpath ${interpreter}`);
+    fs.appendFileSync(project, "\nvenvPath = '.'\nvenv = 'custom'\n");
+    const selected = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner, memory: makeMemory(ownerDir) });
+    expect(selected?.ok, selected?.detail).toBe(true);
+    expect(fs.readFileSync(pyrightArgsLog, "utf8")).toBe("");
     writeFakeBin("basedpyright", "#!/bin/sh\nexit 0\n");
     const based = makeTestOwnerConfig("python", "basedpyright", "pytest", { dir: "" });
     const wrongMode = await pythonTarget.typecheck({ root: ownerDir, ownerDir, dirPrefix: "", owner: based, memory: makeMemory(ownerDir) });
