@@ -4030,6 +4030,25 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const missing = (reaching + tests).split("\n").flatMap((line, i) => line.includes("cites nothing") ? [`      test/more.test.vibe:${i + 1}`] : []);
     assert.equal(uncited.said("tests", /^4 tests cite no story or rule/)?.detail, missing.join("\n"), uncited.text);
     assert.deepEqual(headed.failed, [], headed.text);
+
+    const app = "vibestack-ui/test/total.test.ts";
+    const tool = "vibestack/testing/test/total.test.ts";
+    const total = 'import { expect, it } from "vitest";\nit("adds", () => expect(2 + 3).toBe(5));\n';
+    const embedded = toolchain(fixtures(["door"], (files) => Object.assign(files, {
+      "package.json": JSON.stringify({ type: "module", packageManager: JSON.parse(PACKAGE["package.json"]).packageManager, scripts: { test: "vitest run total.test.ts" } }),
+      [app]: total, [tool]: total,
+    })), "vitest", "quint");
+    fs.unlinkSync(path.join(embedded, "vibestack/package.json"));
+    const checkEmbedded = async (): Promise<Result[]> => {
+      const ran = await runCli(path.join(embedded, "vibestack/spec.ts"), embedded, "check", "--only", "tests", "--json");
+      return answer(ran.stdout).results.filter((r: Result) => r.stage === "tests");
+    };
+    const first = await checkEmbedded();
+    assert.deepEqual(first.filter((r) => !r.ok).map((r) => r.detail?.trim()), [app + ":2"]);
+    assert.ok(first.some((r) => r.ok && r.summary === "pass"), JSON.stringify(first));
+    fs.writeFileSync(path.join(embedded, tool), total.replace("toBe(5)", "toBe(4)"));
+    const changed = await checkEmbedded();
+    assert.ok(changed.some((r) => !r.ok && r.summary === "fail" && r.detail?.includes(tool)), JSON.stringify(changed));
   });
 
   test("a retried exploration that no longer holds never agrees with the pass already shown", exploringPlatform, async () => {
