@@ -5176,6 +5176,24 @@ export const driver = {
     fs.writeFileSync(path.join(root, "test/traces/counter.jsonl"), '{"state":0}\n{"event":{"type":"inc"},"state":2}\n');
     assert.match((await departs()).join(), /^test\/traces\/counter\.jsonl: the program departs[\s\S]*line 2/);
 
+    const cli = path.join(project, "packages/vibestack/src/spec.ts");
+    fs.writeFileSync(path.join(root, "spec/other.md"), ruleSpec(COUNTER));
+    fs.writeFileSync(path.join(root, "test/traces/other.session.jsonl"), '{"state":0}\n{"event":{"type":"inc"},"state":1}\n');
+    fs.mkdirSync(path.join(root, "test/drivers"), { recursive: true });
+    fs.writeFileSync(path.join(root, "test/drivers/missing.ts"), "export {};\n");
+    const selected = await runCli(cli, root, "conformance", "other");
+    assert.equal(selected.status, 0, selected.stdout + selected.stderr);
+    assert.match(selected.stdout, /other\.session\.jsonl: 2 recorded lines agree/);
+    assert.doesNotMatch(selected.stdout, /counter|missing/);
+    const all = await runCli(cli, root, "conformance");
+    assert.equal(all.status, 1, all.stdout + all.stderr);
+    assert.match(all.stdout, /missing\.ts:.*\n\s+no state-machine spec has this name/);
+    assert.match(all.stdout, /counter\.jsonl: the program departs/);
+    assert.match(all.stdout, /script driver:counter:/);
+    const unknown = await runCli(cli, root, "conformance", "missing");
+    assert.equal(unknown.status, 1, unknown.stdout + unknown.stderr);
+    assert.match(unknown.stderr, /no simulatable state machine named "missing"/);
+
     const quiet = oneRule("quiet", "Wait", "pure val initial: int = 0\npure def stay(n: int): int = n\npure def alwaysZero(n: int): bool = n == 0");
     const quietSpec = parseSpec(quiet, "spec/quiet.md"), quietModel = await gen(quiet, quietSpec);
     await conformanceCheck(await import(path.join(quiet, "gen/quiet.ts")), conformanceFound(quietModel, quietSpec, [[{ state: 0 }, { event: { type: "stay" }, state: 0 }]], []),
