@@ -593,6 +593,30 @@ async function invoke(args: string[], root: string) {
 
 describe("qa CLI commands", () => {
 
+  it("keeps the invoking workspace launcher for nested package and native trace actions", async () => {
+    const workspace = makeProject({ "package.json": '{"name":"workspace","private":true}' });
+    const bin = path.join(workspace, "node_modules/.bin/vibestack");
+    const cli = path.resolve(import.meta.dirname, "../../../bin/spec.js");
+    fs.mkdirSync(path.dirname(bin), { recursive: true });
+    if (process.platform === "win32") fs.writeFileSync(bin + ".cmd", `@node "${cli}" %*\r\n`);
+    else fs.symlinkSync(cli, bin);
+    for (const dir of ["template", "native"]) {
+      const target = path.join(workspace, dir);
+      fs.renameSync(makeTwoStoryProject(), target);
+      if (dir === "native") {
+        fs.unlinkSync(path.join(target, "package.json"));
+        writeFile(target, "Cargo.toml", '[package]\nname = "native"\nversion = "0.1.0"\n');
+      }
+      const result = await invoke(["trace", dir, "--branch", "feature/$scope", "--json"], workspace);
+      expect(result.code).toBe(0);
+      const { next } = JSON.parse(result.stdout) as { next: string };
+      expect(next).not.toContain("--dir");
+      expect(next).toContain("pnpm exec vibestack qa run --changed " + target + " --branch='feature/$scope'");
+      expect(next).toContain("pnpm exec vibestack qa trace " + target + " --branch='feature/$scope'");
+      expect(next).toContain("pnpm exec vibestack check " + target);
+    }
+  });
+
   it("traces current automated receipts without writing the index or exposing private notes", async () => {
     const root = makeTwoStoryProject();
     const story = discoverStories(root).find((s) => s.title === "Story: Create item")!;

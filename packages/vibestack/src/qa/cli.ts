@@ -6,7 +6,7 @@ import { readStoryMarkup } from "./markup.ts";
 import { loadConfig, ownerConfigFor } from "../config.ts";
 import { readSpecs } from "../parse.ts";
 import { redactStringSecrets } from "../redact.ts";
-import { escapeRegex } from "../run.ts";
+import { escapeRegex, localBin } from "../run.ts";
 import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
 import { citations, fileCitationSpans, missingCitations, pool, shellQuote, tokenize, tsApi } from "../util.ts";
 import {
@@ -613,9 +613,11 @@ function planQaBatches(
   };
 }
 
-function qaCommands(root: string, flags: ParsedFlags, tracing = false) {
+function qaCommands(cwd: string, root: string, flags: ParsedFlags, tracing = false) {
   const target = flags.positionals.length ? " " + shellQuote(root) : "";
-  const command = fs.existsSync(path.join(root, "package.json")) ? "pnpm" + (target ? " --dir" + target : "") + " exec vibestack" : "vibestack";
+  const command = target && localBin("vibestack", path.resolve(cwd)) ? "pnpm exec vibestack"
+    : fs.existsSync(path.join(root, "package.json")) ? "pnpm" + (target ? " --dir" + target : "") + " exec vibestack"
+    : "vibestack";
   const branch = flags.branch?.trim();
   const options = target + (branch ? " --branch=" + shellQuote(branch) : "");
   const story = flags.story ? " --story=" + shellQuote(flags.story) : "";
@@ -628,6 +630,7 @@ function qaCommands(root: string, flags: ParsedFlags, tracing = false) {
 async function executeQaRun(
   targetRoot: string,
   flags: ParsedFlags,
+  cmd: ReturnType<typeof qaCommands>,
   out: (text: string) => void,
   err: (text: string) => void,
   retry?: { plan: QaPlan; started: number },
@@ -642,7 +645,6 @@ async function executeQaRun(
     branch: flags.branch,
   });
 
-  const cmd = qaCommands(targetRoot, flags);
   const untested = plan.stories.filter((entry) => !entry.story.testFiles.length
     && (entry.story.srcFiles.length || entry.story.bindings.length)
     && ownerConfigFor(plan.root, entry.story.owner ? entry.story.owner + "/" : "").lang !== "specs-only");
@@ -842,7 +844,7 @@ async function executeQaRun(
         return fresh && computeStoryFingerprint(plan.root, fresh.story, { memo }).fingerprint === entry.fingerprint;
       })) {
         for (const entry of changed) entry.fingerprint = current.get(entry.story.id)!.fingerprint;
-        return executeQaRun(targetRoot, flags, out, err, { plan, started });
+        return executeQaRun(targetRoot, flags, cmd, out, err, { plan, started });
       }
     }
   }
@@ -922,7 +924,7 @@ export async function runQaCommand(
 
   try {
     if (!fs.statSync(targetRoot, { throwIfNoEntry: false })?.isDirectory()) return fail("no project directory at " + targetRoot);
-    const cmd = qaCommands(targetRoot, flags, subcommand === "trace");
+    const cmd = qaCommands(root, targetRoot, flags, subcommand === "trace");
     const { run, check, trace } = cmd;
     const noMatch = () => fail("no story matches " + flags.story, "Run `" + trace + "` to list the exact headings, then retry.");
     if (subcommand === "trace") {
@@ -1072,7 +1074,7 @@ export async function runQaCommand(
     }
 
     if (subcommand === "run") {
-      return await executeQaRun(targetRoot, flags, out, err);
+      return await executeQaRun(targetRoot, flags, cmd, out, err);
     }
 
     return fail(`unknown qa command: ${subcommand}`);
