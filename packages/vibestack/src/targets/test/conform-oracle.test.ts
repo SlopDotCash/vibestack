@@ -527,12 +527,19 @@ for await (const line of rl) {
     collectTargetFastStamps("solidity", solDir, solDir, clock);
     expect(clock.maxCtimeMs).toBeGreaterThan(0);
     const onlyGenDir = makeTempDir("vibestack-stamps-sol-gen-");
+    const toolClock = { maxCtimeMs: 0 };
+    const tools = collectTargetFastStamps("solidity", onlyGenDir, onlyGenDir, toolClock);
+    expect(tools.every(([name]) => name.startsWith("bin:"))).toBe(true);
+    if (tools.length === 0) expect(toolClock.maxCtimeMs).toBe(0);
+    else expect(toolClock.maxCtimeMs).toBeGreaterThan(0);
     writeTree(onlyGenDir, {
       "src/gen/Vault.sol": "contract Gen {}\n",
     });
     const genOnlyClock = { maxCtimeMs: 0 };
-    collectTargetFastStamps("solidity", onlyGenDir, onlyGenDir, genOnlyClock);
-    expect(genOnlyClock.maxCtimeMs).toBe(0);
+    const generated = collectTargetFastStamps("solidity", onlyGenDir, onlyGenDir, genOnlyClock);
+    expect(generated[0]?.[0]).toBe("src/gen/Vault.sol");
+    expect(generated.slice(1)).toEqual(tools);
+    expect(genOnlyClock.maxCtimeMs).toBe(toolClock.maxCtimeMs);
   });
 });
 
