@@ -397,6 +397,11 @@ export function resolvePolyglotStoryTests(
   return result.size > 0 ? result : undefined;
 }
 
+export function assertionFailure(fullName: string, failures: readonly string[]): string {
+  const detail = failures.join("\n").trim();
+  return detail ? `${detail} (${fullName})` : fullName;
+}
+
 function summarizeAssertions(
   assertions: readonly QaAssertionResult[],
   fallbackPassed: boolean,
@@ -424,8 +429,7 @@ function summarizeAssertions(
     }
     if (a.status === "failed") {
       hasFailed = true;
-      const detail = a.failureMessages.join("\n").trim();
-      messages.push(detail ? `${a.fullName}: ${detail}` : a.fullName);
+      messages.push(assertionFailure(a.fullName, a.failureMessages));
     }
   }
   const allSkipped = assertions.length > 0 && assertions.every((a) => a.status === "skipped");
@@ -780,8 +784,7 @@ export const vitestRunner: QaRunner = {
                 ancestorTitles: assertion.ancestorTitles, location: assertion.location,
               });
               if (status === "failed") {
-                const details = failures.join("\n").trim();
-                messages.push(details ? `${fullName}: ${details}` : fullName);
+                messages.push(assertionFailure(fullName, failures));
               }
             }
             const fileDurationMs =

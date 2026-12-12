@@ -24,6 +24,7 @@ import {
 } from "./cache.ts";
 import { writeEvidenceBundle } from "./evidence.ts";
 import {
+  assertionFailure,
   detectMissingPrebuildRemediation,
   matchAssertionToTestName,
   resolvePolyglotStoryTests,
@@ -506,8 +507,7 @@ function attributeStoryFileOutcome(
     const failures = relevant.filter((assertion) => assertion.status !== "passed");
     const messages = failures.map((assertion) => {
       if (assertion.status === "skipped") return "skipped linked case " + assertion.fullName + " in " + testFile + ". Run every linked case before recording a pass.";
-      const details = assertion.failureMessages.join("\n").trim();
-      return details ? `${assertion.fullName}: ${details}` : assertion.fullName;
+      return assertionFailure(assertion.fullName, assertion.failureMessages);
     });
     if (!fileRes.passed && !fileRes.assertions.some((assertion) => assertion.status === "failed")) {
       messages.push(...(fileRes.messages.length ? fileRes.messages : [`test file failed outside assertions (${testFile})`]));

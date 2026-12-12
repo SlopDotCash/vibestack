@@ -920,7 +920,7 @@ describe("qa CLI commands", () => {
         'import { describe, expect, it } from "vitest";',
         'import { createItem } from "../src/create.ts";',
         'describe("create item", () => {',
-        '  it("fails intentionally", () => { expect(createItem("hi")).toBe("WRONG"); });',
+        `  it("${"long journey ".repeat(18)}fails intentionally", () => { expect(createItem("hi")).toBe("WRONG"); });`,
         "});",
         "",
       ].join("\n"),
@@ -933,6 +933,8 @@ describe("qa CLI commands", () => {
     expect(failJson.evidence).toHaveLength(1);
     expect(failJson.next).toContain("qa run --changed");
     expect(fs.existsSync(failJson.evidence[0].summaryPath)).toBe(true);
+    expect(failJson.recorded[0].note).toContain("WRONG");
+    expect(fs.readFileSync(failJson.evidence[0].summaryPath, "utf8")).toContain("fails intentionally");
     const receipts = readQaReceipts(root);
     const branch = Object.keys(receipts.branches)[0];
     expect(receipts.branches[branch][cite("spec/index.md", "Story: Create item")].status).toBe("fail");
