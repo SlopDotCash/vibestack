@@ -587,7 +587,8 @@ function planQaBatches(
       }
     }
 
-    const groupKey = `${runner.id}\0${ownerDir}\0${gradle?.task ?? ""}\0${configPath ?? ""}\0${subProject ?? "default"}`;
+    const device = runner.id === "gradle" && /(?:^|\/)src\/androidTest\//.test(file);
+    const groupKey = `${runner.id}\0${ownerDir}\0${gradle?.task ?? ""}\0${configPath ?? ""}\0${device ? "device" : subProject ?? "default"}`;
     const existing = groupedBatches.get(groupKey);
     if (existing) existing.files.push(file);
     else {

@@ -8,6 +8,7 @@ import {
   discoverCodeDirs,
   discoverStories,
   extractDirectImports,
+  gradleTarget,
   isRunnableTestPath,
   planQa,
   QA_INDEX_FILE,
@@ -26,6 +27,7 @@ import {
   detectMissingPrebuildRemediation,
   foundryRunner,
   gradleRunner,
+  gradleTestTask,
   parseCargoArtifactExecutables,
   parseCargoNextestJson,
   parseCargoTestOutput,
@@ -256,6 +258,56 @@ describe("qa/runners parsers and selection", () => {
 
     fs.chmodSync(gradlewPath, 0o755);
     expect(resolveSafeGradlewPath(root, path.join(root, "android"))).toBe(fs.realpathSync(gradlewPath));
+  });
+
+  it("uses the nested Gradle wrapper and scopes Android tasks, filters and reports to their modules", async () => {
+    const owner = "apps/phone/android/";
+    const source = owner + "modules/inbox/src/test/kotlin/InboxTest.kt";
+    const library = owner + "data/src/test/kotlin/DataTest.kt";
+    const plain = owner + "core/src/test/kotlin/CoreTest.kt";
+    const device = owner + "modules/inbox/src/androidTest/kotlin/DeviceTest.kt";
+    const journey = (pkg: string, name: string) => [
+      "package " + pkg,
+      "import org.junit.Test",
+      "class " + name + " {",
+      "  // " + cite("spec/index.md", "Story: Open inbox"),
+      "  @Test fun open() {}",
+      "  @Test fun unrelated() {}",
+      "}",
+    ].join("\n");
+    const root = makeProject({
+      "spec/index.md": "# Mail\n\n## Story: Open inbox\n\nOpen mail.\n",
+      "vibestack.json": JSON.stringify({ spec: { owners: { phone: { dir: owner, lang: "kotlin" } } } }),
+      [owner + "settings.gradle.kts"]: 'include(":modules:inbox", ":data", ":core")',
+      [owner + "modules/inbox/build.gradle.kts"]: 'plugins { id("com.android.application") }',
+      [owner + "data/build.gradle"]: "apply plugin: 'com.android.library'",
+      [owner + "core/build.gradle.kts"]: 'plugins { kotlin("jvm") }\n// id("com.android.application")',
+      [source]: journey("mobile", "InboxTest"),
+      [library]: journey("local", "DataTest"),
+      [plain]: journey("local", "CoreTest"),
+      [device]: journey("mobile", "DeviceTest"),
+    });
+    const stories = discoverStories(root);
+    expect(stories[0]!.testFiles).toEqual([plain, library, source]);
+    const ownerDir = path.resolve(root, owner);
+    const request = (file: string) => ({
+      root, ownerDir, ownerRelPrefix: owner, testFiles: [file], storiesByFile: new Map([[file, stories]]), specDir: "spec",
+    });
+    for (const [file, module, task, method] of [
+      [source, "modules/inbox", "testDebugUnitTest", "mobile.InboxTest.open"],
+      [library, "data", "testDebugUnitTest", "local.DataTest.open"],
+      [plain, "core", "test", "local.CoreTest.open"],
+    ] as const) {
+      const command = ":" + module.replaceAll("/", ":") + ":" + task;
+      expect(gradleTarget(root, file)).toMatchObject({ dir: ownerDir, task: command });
+      expect(gradleTestTask(request(file))).toMatchObject({
+        args: [command, "--rerun", "--tests", method],
+        reportDir: path.join(ownerDir, module, "build", "test-results", task),
+      });
+    }
+    const result = await gradleRunner.runBatch(request(device));
+    expect(result.exitCode).not.toBe(0);
+    expect(result.remediation).toContain("connectedAndroidTest");
   });
 
   it("resolves Cargo workspace package names, targets, compiled artifacts, and pytest PYTHONPYCACHEPREFIX env", () => {
