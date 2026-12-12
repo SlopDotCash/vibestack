@@ -1374,11 +1374,11 @@ function resolvePythonSurgicalNodeIds(
   return [...selected].map((fn) => `${localRel}::${fn}`);
 }
 
-function pytestTestName(file: string, tc: ParsedJunitTestCase): string {
+function pytestCaseName(file: string, tc: ParsedJunitTestCase): string {
   const parts = tc.classname.split(".");
   const moduleIndex = parts.lastIndexOf(path.basename(file, ".py"));
   const classes = moduleIndex < 0 ? [] : parts.slice(moduleIndex + 1);
-  return [...classes, tc.name.split("[", 1)[0]!].join("::");
+  return [...classes, tc.name].join("::");
 }
 
 const PYTEST_SELECTION = String.raw`
@@ -1386,32 +1386,47 @@ import json, os
 from pathlib import Path
 
 base = Path.cwd()
-dropped = []
+cases = []
+passed = set()
+
+def record(item, outcome):
+    file = os.path.relpath(item.path, base).replace(os.sep, "/")
+    cases.append((file, item.nodeid.partition("::")[2], outcome))
 
 def pytest_deselected(items):
     for item in items:
-        file = os.path.relpath(item.path, base).replace(os.sep, "/")
-        dropped.append((file, item.nodeid.partition("::")[2]))
+        record(item, "dropped")
+
+def pytest_runtest_logreport(report):
+    if report.when == "call" and report.passed:
+        passed.add(report.nodeid)
 
 def pytest_sessionfinish(session):
-    Path(__file__).with_suffix(f".{os.getpid()}.json").write_text(json.dumps(dropped), encoding="utf-8")
+    for item in session.items:
+        if item.nodeid in passed:
+            record(item, "passed")
+    Path(__file__).with_suffix(f".{os.getpid()}.json").write_text(json.dumps(cases), encoding="utf-8")
 `;
 
-function pytestDeselections(dir: string, plugin: string, successful: boolean): Map<string, Set<string>> {
+function pytestSelection(dir: string, plugin: string, successful: boolean) {
   const reports = fs.readdirSync(dir).filter((name) => name.startsWith(plugin + ".") && name.endsWith(".json"));
   if (!reports.length && successful) throw new Error("pytest did not report which tests it selected");
   const dropped = new Map<string, Set<string>>();
+  const passed = new Map<string, Set<string>>();
   for (const report of reports) {
     const rows: unknown = JSON.parse(fs.readFileSync(path.join(dir, report), "utf8"));
     if (!Array.isArray(rows)) throw new Error("Invalid pytest selection report");
     for (const row of rows) {
-      if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[1] !== "string") throw new Error("Invalid pytest selection report");
-      const cases = dropped.get(row[0]) ?? new Set<string>();
+      if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[1] !== "string" || (row[2] !== "passed" && row[2] !== "dropped")) {
+        throw new Error("Invalid pytest selection report");
+      }
+      const outcomes = row[2] === "passed" ? passed : dropped;
+      const cases = outcomes.get(row[0]) ?? new Set<string>();
       cases.add(row[1]);
-      dropped.set(row[0], cases);
+      outcomes.set(row[0], cases);
     }
   }
-  return dropped;
+  return { passed, dropped };
 }
 
 export const pytestRunner: QaRunner = {
@@ -1472,7 +1487,7 @@ export const pytestRunner: QaRunner = {
       recordSpawn(acc, res);
 
       const assertionsByFile = new Map<string, QaAssertionResult[]>();
-      const dropped = pytestDeselections(reportDir, plugin, res.exitCode === 0 && !res.timedOut);
+      const { dropped, passed } = pytestSelection(reportDir, plugin, res.exitCode === 0 && !res.timedOut);
       for (const { relFile, localRel } of ownerRelFiles) {
         const list: QaAssertionResult[] = [];
         for (const name of dropped.get(localRel) ?? []) {
@@ -1490,13 +1505,17 @@ export const pytestRunner: QaRunner = {
         for (const tc of parseJunitXml(xml)) {
           const mapped = mapPytestCaseToRelFile(tc, ownerRelFiles);
           if (!mapped) continue;
+          const name = pytestCaseName(mapped, tc);
+          const unconfirmed = tc.status === "passed" && !passed.get(ownerRelativePath(mapped, req.ownerRelPrefix))?.has(name);
           assertionsByFile.get(mapped)!.push({
             fullName: tc.classname ? `${tc.classname}::${tc.name}` : tc.name,
             title: tc.name,
-            pytestName: pytestTestName(mapped, tc),
-            status: tc.status,
+            pytestName: name.split("[", 1)[0]!,
+            status: unconfirmed ? "failed" : tc.status,
             durationMs: tc.durationMs,
-            failureMessages: tc.failureMessages,
+            failureMessages: unconfirmed
+              ? [`pytest did not confirm a passing call for ${name}. Remove --setup-only or --setup-plan from PYTEST_ADDOPTS or pytest configuration and rerun the story.`]
+              : tc.failureMessages,
           });
         }
       }

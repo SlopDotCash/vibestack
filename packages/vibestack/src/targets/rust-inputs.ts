@@ -7,12 +7,18 @@ import { cachedFileData } from "../util.ts";
 
 export const RUST_SKIPPED_DIRS = new Set(["target", ".git", "node_modules", ".spec-cache", ".turbo"]);
 
-export function rustSourceInputs(file: string): { includes: ReturnType<typeof rustIncludes>; dynamic: boolean } {
+function dynamicBuildScript(code: string, text: string): boolean {
+  const remaining = code.replace(/\bfn\s+main\s*\(\s*\)/, "")
+    .replace(/\b(?:print(?:ln)?|concat|include_str|include_bytes|env|option_env)\s*!/g, "");
+  return /\b(?:use|mod|extern|env)\b|::|#|!|\b\w+\s*\(/.test(remaining) || /rerun-if-(?:env-)?changed/.test(text);
+}
+
+export function rustSourceInputs(file: string): { includes: ReturnType<typeof rustIncludes>; dynamic: "build" | "environment" | undefined } {
   return cachedFileData(file, "rustInputs", (bytes) => {
     const text = bytes.toString("utf8");
     const build = path.basename(file) === "build.rs";
     const code = build || text.includes("env") || text.includes("include") ? rustCodeLines(text).join("\n") : "";
-    let dynamic = build && (/\benv\b(?!\s*!)/.test(code) || text.includes("rerun-if-env-changed"));
+    let dynamic = build && dynamicBuildScript(code, text);
     for (const match of code.matchAll(/\b(?:option_)?env\s*!\s*[([{]/g)) {
       const key = rustPathLiteral(text.slice(match.index + match[0].length));
       if (!key || !/^CARGO_(?:MANIFEST_DIR|CRATE_NAME|PKG_(?:NAME|VERSION(?:_MAJOR|_MINOR|_PATCH|_PRE)?))$/.test(key)) {
@@ -20,13 +26,13 @@ export function rustSourceInputs(file: string): { includes: ReturnType<typeof ru
         break;
       }
     }
-    return { includes: rustIncludes(text, code), dynamic };
+    return { includes: rustIncludes(text, code), dynamic: dynamic ? (build ? "build" : "environment") : undefined };
   });
 }
 
 const table = (value: unknown): Record<string, unknown> => isRecord(value) ? value : {};
 
-function cargoInputs(file: string) {
+export function cargoInputs(file: string) {
   return cachedFileData(file, "cargoInputs", (bytes) => {
     const manifest = parseToml(bytes.toString("utf8"));
     const paths: string[] = [];
@@ -48,15 +54,23 @@ function cargoInputs(file: string) {
     const workspace = pkg.workspace;
     if (typeof workspace === "string") paths.push(workspace);
     if (Array.isArray(manifest.paths)) for (const item of manifest.paths) if (typeof item === "string") paths.push(item);
-    return { paths, inherited, workspace: isRecord(manifest.workspace) };
+    const customBuild = typeof pkg.build === "string" && !/^(?:\.\/)*build\.rs$/.test(pkg.build);
+    const lib = table(manifest.lib);
+    const library = typeof lib.path === "string" ? lib.path : "src/lib.rs";
+    const sources: string[] = [];
+    for (const group of [[lib], manifest.bin, manifest.test, manifest.bench, manifest.example]) {
+      if (Array.isArray(group)) for (const item of group) {
+        if (isRecord(item) && typeof item.path === "string") sources.push(item.path);
+      }
+    }
+    return { paths, inherited, workspace: isRecord(manifest.workspace), customBuild, library, sources };
   });
 }
 
-function trackedDependency(root: string, base: string, directory: string): boolean {
-  const manifest = path.resolve(base, directory, "Cargo.toml");
-  const rel = path.relative(root, manifest);
+function trackedFile(root: string, file: string): boolean {
+  const rel = path.relative(root, file);
   if (path.isAbsolute(rel) || rel.split(path.sep).some((part) => part === ".." || RUST_SKIPPED_DIRS.has(part))) return false;
-  return fs.realpathSync.native(manifest) === path.join(fs.realpathSync.native(root), rel);
+  return fs.realpathSync.native(file) === path.join(fs.realpathSync.native(root), rel);
 }
 
 export function untrackedRustInput(ownerDir: string, file: string): string | undefined {
@@ -67,11 +81,14 @@ export function untrackedRustInput(ownerDir: string, file: string): string | und
   const config = path.basename(path.dirname(file)) === ".cargo" && /^config(?:\.toml)?$/.test(path.basename(file));
   try {
     if (!manifest && !config) {
-      return file.endsWith(".rs") && rustSourceInputs(file).dynamic ? `untracked Rust environment input in ${rel}` : undefined;
+      const dynamic = file.endsWith(".rs") && rustSourceInputs(file).dynamic;
+      return dynamic ? `untracked Rust ${dynamic} input in ${rel}` : undefined;
     }
     const inputs = cargoInputs(file);
+    if (inputs.customBuild) return `custom Cargo build script in ${rel}`;
     const base = config ? path.dirname(path.dirname(file)) : path.dirname(file);
-    if (inputs.paths.some((dir) => !trackedDependency(ownerDir, base, dir))) return `external Cargo dependency in ${rel}`;
+    if (inputs.paths.some((dir) => !trackedFile(ownerDir, path.resolve(base, dir, "Cargo.toml")))) return `external Cargo dependency in ${rel}`;
+    if (inputs.sources.some((src) => !src.endsWith(".rs") || !trackedFile(ownerDir, path.resolve(base, src)))) return `untracked Cargo source in ${rel}`;
     if (inputs.inherited && !inputs.workspace) {
       for (let dir = base; dir !== ownerDir && dir !== path.dirname(dir);) {
         dir = path.dirname(dir);

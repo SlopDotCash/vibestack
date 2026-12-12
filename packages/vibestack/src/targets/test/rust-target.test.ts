@@ -1382,10 +1382,31 @@ fn increments() {
     for (const kind of ["types", "tests", "driver"] as const) expect(stage(kind)).toBeUndefined();
     fs.writeFileSync(manifest, pkg);
     const build = path.join(child, "build.rs");
-    for (const line of ['std::env::var("POLICY");', 'println!("cargo:rerun-if-env-changed=POLICY");']) {
+    for (const line of [
+      'std::env::var("POLICY");',
+      'println!("cargo:rerun-if-env-changed=POLICY");',
+      'println!("cargo::rerun-if-changed=policy.txt");',
+      'let _ = std::fs::read_to_string("policy.txt");',
+      'mod policy; policy::configure();',
+    ]) {
       fs.writeFileSync(build, `fn main() { ${line} }`);
-      expect(stage()).toBeUndefined();
+      for (const kind of ["types", "tests", "driver"] as const) expect(stage(kind), line).toBeUndefined();
     }
+    const policy = path.join(child, "policy.txt");
+    fs.writeFileSync(policy, "allow");
+    fs.writeFileSync(build, 'fn main() { println!("cargo:rustc-cfg={}", include_str!("policy.txt")); }');
+    const allowed = stage("tests");
+    expect(allowed).toBeDefined();
+    fs.writeFileSync(policy, "deny");
+    expect(stage("tests")).not.toBe(allowed);
+    fs.writeFileSync(path.join(child, "codegen.rs"), 'fn main() { let _ = std::env::var("POLICY"); }');
+    fs.writeFileSync(manifest, pkg + 'build = "codegen.rs"\n');
+    for (const kind of ["types", "tests", "driver"] as const) expect(stage(kind)).toBeUndefined();
+    for (const target of ["[lib]", "[[bin]]", "[[test]]"]) {
+      fs.writeFileSync(manifest, pkg + target + '\npath = "../../external.rs"\n');
+      expect(stage("tests")).toBeUndefined();
+    }
+    fs.writeFileSync(manifest, pkg);
     fs.writeFileSync(build, "fn main() {}");
     expect(stage()).toBeDefined();
     const outside = path.join(makeTempDir("vs-rust-link-"), "rules");

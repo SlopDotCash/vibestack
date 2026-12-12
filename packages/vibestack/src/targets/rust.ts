@@ -216,7 +216,7 @@ function collectRustFiles(dir: string, includeTests = true) {
         if (include?.source) code.add(asset);
       }
     }
-    if (dynamic) unresolved ??= `untracked Rust environment input in ${path.relative(dir, file)}`;
+    if (dynamic) unresolved ??= `untracked Rust ${dynamic} input in ${path.relative(dir, file)}`;
   }
   const checkCargoConfig = (baseDir: string) => {
     for (const rel of [".cargo/config.toml", ".cargo/config"]) {

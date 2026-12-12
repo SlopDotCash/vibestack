@@ -638,8 +638,25 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     fs.writeFileSync(cargo, manifest);
     const build = path.join(root, "build.rs");
     fs.writeFileSync(build, 'fn main() { let _ = std::env::var("BUILD_MODE"); }');
-    expect(record()).toMatchObject({ status: "stale", selected: true, reason: expect.stringContaining("Rust environment input in build.rs") });
+    expect(record()).toMatchObject({ status: "stale", selected: true, reason: expect.stringContaining("Rust build input in build.rs") });
+    fs.writeFileSync(build, 'fn main() { let _ = include_str!("policy.txt"); }');
+    fs.writeFileSync(path.join(root, "policy.txt"), "allow");
+    const built = record();
+    expect(built.status).toBe("cached");
+    expect(built.trackedFiles).toContain("policy.txt");
+    fs.writeFileSync(path.join(root, "policy.txt"), "deny");
+    expect(planQa(root).stories[0]!.status).toBe("stale");
     fs.unlinkSync(build);
+    fs.mkdirSync(path.join(root, "rules/src"), { recursive: true });
+    fs.writeFileSync(path.join(root, "rules/Cargo.toml"), '[package]\nname = "rules"\nversion = "0.1.0"\n');
+    fs.appendFileSync(cargo, '\n[dependencies]\npolicy = { package = "rules", path = "rules" }\n');
+    fs.appendFileSync(path.join(root, "src/math.rs"), '\npub fn adjustment() -> u8 { policy::delta() }');
+    const lib = path.join(root, "rules/src/lib.rs");
+    fs.writeFileSync(lib, "pub fn delta() -> u8 { 1 }");
+    expect(record().trackedFiles).toContain("rules/src/lib.rs");
+    settleIndex(root);
+    fs.writeFileSync(lib, "pub fn delta() -> u8 { 2 }");
+    expect(planQa(root).stories[0]!.status).toBe("stale");
     fs.appendFileSync(path.join(root, "src/math.rs"), '\nconst ROOT: &str = env!("CARGO_MANIFEST_DIR");');
     expect(record().status).toBe("cached");
     fs.appendFileSync(path.join(root, "src/math.rs"), '\nconst MODE: Option<&str> = option_env!("BUILD_MODE");');
@@ -1238,6 +1255,15 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
       await check(["--all", "--no-cache"], "pytest deselected test_add[2]");
       expect(planQa(root, { changed: true }).selectedStories.map((entry) => entry.story.title)).toEqual(["Story: Add"]);
       await check(["--story", "Read", "--no-cache"]);
+      process.env.PYTEST_ADDOPTS = "--setup-only";
+      let setup = "";
+      const code = await runQaCommand(["run", "--story", "Add", "--json"], root, {
+        stdout: (s) => { setup += s; }, stderr: () => {},
+      });
+      expect(code, setup).toBe(1);
+      expect(JSON.parse(setup).recorded).toMatchObject([
+        { status: "fail", note: expect.stringContaining("pytest did not confirm a passing call for test_add[1]") },
+      ]);
     } finally {
       if (previous === undefined) delete process.env.PYTEST_ADDOPTS;
       else process.env.PYTEST_ADDOPTS = previous;

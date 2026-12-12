@@ -9,7 +9,7 @@ import { stampsMatchRestored } from "../installed.ts";
 import { isStd, located, readSpecs, specFiles, type Spec } from "../parse.ts";
 import { dependencies } from "../review.ts";
 import { formatStamp, writeWhole } from "../run.ts";
-import { untrackedRustInput } from "../targets/rust-inputs.ts";
+import { cargoInputs, untrackedRustInput } from "../targets/rust-inputs.ts";
 import { rustSettingsFiles, targetEnvironment } from "../targets/stamps.ts";
 import { PYTEST_CONFIG_FILES, pytestPlugins, pythonImports, scanPythonLines } from "../testing/python-evidence.ts";
 import { VITEST_CONFIG_NAMES } from "../testing/typescript-evidence.ts";
@@ -779,11 +779,42 @@ function digestLineForId(root: string, id: number, memo: QaFingerprintMemo): str
   return line;
 }
 
+function cargoTargets(root: string, file: string, memo: QaFingerprintMemo): string[] {
+  const targets: string[] = [];
+  const dir = path.dirname(path.join(root, file));
+  if (file.endsWith(".rs")) {
+    for (let base = dir; ; base = path.dirname(base)) {
+      const manifest = path.join(base, "Cargo.toml");
+      if (isFileMemo(manifest, memo)) targets.push(toPosix(path.relative(root, manifest)));
+      if (base === root || base === path.dirname(base)) break;
+    }
+  } else if (path.basename(file) === "Cargo.toml") {
+    const manifest = path.join(root, file);
+    const issue = untrackedRustInput(root, manifest);
+    if (issue) {
+      (memo.unresolvedInput ??= new Map()).set(file, issue);
+      return targets;
+    }
+    const { paths, library } = cargoInputs(manifest);
+    for (const input of ["build.rs", library, ...paths.map((dep) => path.join(dep, "Cargo.toml"))]) {
+      const candidate = path.resolve(dir, input);
+      const target = resolveExactWithinRoot(root, candidate, memo);
+      if (target) targets.push(target);
+      else if (isFileMemo(candidate, memo)) (memo.unresolvedInput ??= new Map()).set(file, "external Cargo input in " + file);
+    }
+  }
+  return targets;
+}
+
 function directImportIdsOf(root: string, id: number, memo: QaFingerprintMemo): readonly number[] {
   let ids = memo.idToDirectIds[id];
   if (ids !== undefined) return ids;
-  const targets = directImportsOf(root, memo.idToFile[id], memo);
+  const file = memo.idToFile[id];
+  const targets = directImportsOf(root, file, memo);
   ids = targets.map((target) => internFileId(root, target, memo));
+  if (file.endsWith(".rs") || file.endsWith("Cargo.toml")) {
+    ids = [...ids, ...cargoTargets(root, file, memo).map((target) => internFileId(root, target, memo))];
+  }
   memo.idToDirectIds[id] = ids;
   return ids;
 }
@@ -1491,7 +1522,7 @@ function directImportsOf(root: string, file: string, memo: QaFingerprintMemo): r
   const aliases = new Map<string, string | null>();
   const imports = extractDirectImports(root, abs, text, memo, aliases);
   const result = imports.files;
-  const dynamic = file.endsWith(".rs") && text.includes("env") ? untrackedRustInput(root, abs) : undefined;
+  const dynamic = file.endsWith(".rs") && (text.includes("env") || path.basename(file) === "build.rs") ? untrackedRustInput(root, abs) : undefined;
   const hasUnresolvedImport = imports.hasUnresolvedImport || !!dynamic;
   if (hasUnresolvedImport && (file.endsWith(".rs") || file.endsWith(".py"))) {
     const reason = file.endsWith(".py")
@@ -1849,10 +1880,7 @@ function collectStoryConfigAndLock(
   const rust = story.testFiles.some((file) => file.endsWith(".rs"));
   if (rust) {
     for (const file of closureFiles) {
-      if (!file.endsWith(".rs")) continue;
-      for (let dir = path.posix.dirname(file); dir !== "." && dir !== "/"; dir = path.posix.dirname(dir)) {
-        if (isFileMemo(path.join(root, dir, "Cargo.toml"), memo)) dirs.add(dir + "/");
-      }
+      if (file.endsWith("/Cargo.toml")) dirs.add(path.posix.dirname(file) + "/");
     }
   }
   const python = story.testFiles.some((file) => file.endsWith(".py"));
@@ -1867,10 +1895,6 @@ function collectStoryConfigAndLock(
     let rustIssue: string | undefined;
     if (rust) {
       parts.push("\0CARGO-v2\0" + targetEnvironment("rust"));
-      for (const dir of dirs) {
-        const build = dir + "build.rs";
-        if (isFileMemo(path.join(root, build), memo)) configSet.add(build);
-      }
       const settings = new Set([...dirs].flatMap((dir) => rustSettingsFiles(path.join(root, dir), true)));
       for (const file of settings) {
         const rel = toRelWithinRoot(root, file);
