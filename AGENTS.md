@@ -119,6 +119,11 @@ configuration and the reference projects under
   after dispatch and keeps generated decision logic out of the observation.
   A skipped case, a helper and a proof each give different evidence from a
   passing shell journey. Report those separately.
+- When a control changes, find it in the browser by its accessible name and
+  its exact `data-story` and `data-quint` binding. Exercise the prototype and
+  the running application independently. Check the visible result and the
+  persisted state when the action writes data. Run every linked parameter
+  case. Investigate a skip before claiming the journey passed.
 - After editing a linked path, run `pnpm exec vibestack qa run --changed`
   and the full check. Rerun `pnpm exec vibestack qa trace --json` and check
   each affected story for `links: "linked"` and `qa.status: "cached"`.

@@ -65,18 +65,15 @@ async function runOrThrow<A, E>(effect: Effect.Effect<A, E>): Promise<A> {
     return exit.value;
   }
   const failure = Cause.squash(exit.cause);
-  if (failure instanceof Error) {
-    throw failure;
-  }
   if (typeof failure === "object" && failure !== null && "_tag" in failure) {
-    const tag = String((failure as { readonly _tag: unknown })._tag);
-    if (tag === "Rejected") {
+    if (failure._tag === "Rejected") {
       throw new CounterRefusalError("REJECTED", "Counter transition refused by verified guard.");
     }
-    if (tag === "NotAnEvent") {
+    if (failure._tag === "NotAnEvent") {
       throw new CounterRefusalError("NOT_AN_EVENT", "Malformed counter event input.");
     }
   }
+  if (failure instanceof Error) throw failure;
   throw new Error("Unexpected counter machine failure.");
 }
 

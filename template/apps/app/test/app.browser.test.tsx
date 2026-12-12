@@ -1,9 +1,10 @@
 import { Layer, ManagedRuntime } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import type { CDPSession } from "@vitest/browser-playwright";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { runModel } from "vibestack/testing";
 import * as greeterModel from "../gen/app.ts";
 import type { Machine } from "../gen/app.effect.vibe";
@@ -65,7 +66,7 @@ function fill() {
     for (let i = 0; ; i++) try { localStorage.setItem(`fill${size}.${i}`, "x".repeat(size)); } catch { break; }
 }
 
-// spec/app/index.md, "Story: Say hello"
+// spec/app/index.md, "Story: Say hello"; spec/app/tally.md, "Story: Count greetings"; spec/app/words.md, "Story: Say something"
 // A link greets its name once, however often it is opened: typed after a second opening, Ada is the second greeting.
 // Greeting disables the button that was clicked, and a browser then drops its focus: the page hands it to the name, so
 // the next one is typed at once. The greeter is in the browser's own localStorage, at its quota in the end.
@@ -77,21 +78,39 @@ it("Say hello from a link, then one name after another, until the store is full"
   await expect.poll(storedGreeter).toEqual({ name: "Ada", count: 1 });
   await expect.element(page.getByRole("status", { name: "Shared greetings" })).toHaveTextContent("1");
   // spec/app/index.md, "Every step says hello to the name it greeted, once"; spec/app/words.md, "A page says hello to a name"
-  await expect.element(page.getByRole("status").filter({ hasText: "Hello, Ada!" })).toBeInTheDocument();
+  const announcement = page.getByRole("status", { name: "", exact: true });
+  await expect.element(announcement).toHaveAttribute("data-story", 'spec/app/words.md, "Story: Say something"');
+  await expect.element(announcement).toHaveAttribute("data-quint", "hello");
+  await expect.element(announcement).toHaveTextContent("Hello, Ada!");
+  const shown = page.getByRole("status", { name: "Greetings", exact: true });
+  await expect.element(shown).toHaveAttribute("data-story", 'spec/app/tally.md, "Story: Count greetings"');
+  await expect.element(shown).toHaveAttribute("data-quint", "greet");
+  await expect.poll(() => shown.element().textContent).toBe("1");
   // spec/app/index.md, "Only a name that is not empty can be greeted, and a link greets only a name not greeted last"
-  await open(linkTo("Ada"));
+  const link = page.getByRole("link", { name: "Link that greets Ada" });
+  await expect.element(link).toHaveAttribute("data-story", 'spec/app/index.md, "Story: Say hello"');
+  await expect.element(link).toHaveAttribute("data-quint", "canGreet");
+  await expect.element(link).toHaveAttribute("href", "?name=Ada");
+  await open(link.element().getAttribute("href") ?? "");
+  await expect.poll(() => shown.element().textContent).toBe("1");
 
   const name = page.getByRole("textbox", { name: "Name" }), greet = page.getByRole("button", { name: "Greet" });
+  await expect.element(greet).toHaveAttribute("data-story", 'spec/app/index.md, "Story: Say hello"');
+  await expect.element(greet).toHaveAttribute("data-quint", "greet");
+  await expect.element(greet).toBeDisabled();
   await act(() => userEvent.type(name, "Ada"));
+  await expect.element(greet).toBeEnabled();
   await act(() => userEvent.click(greet));
   await expect.poll(storedGreeter).toEqual({ name: "Ada", count: 2 });
+  await expect.poll(() => shown.element().textContent).toBe("2");
   await expect.poll(() => document.activeElement).toBe(name.element());
   await expect.element(greet).toBeDisabled();
   await act(() => userEvent.keyboard("Grace{Enter}"));
   await expect.poll(storedGreeter).toEqual({ name: "Grace", count: 3 });
   await expect.element(page.getByRole("status", { name: "Shared greetings" })).toHaveTextContent("3");
 
-  const shown = page.getByRole("status", { name: "Greetings", exact: true });
+  await expect.element(announcement).toHaveTextContent("Hello, Grace!");
+  await expect.poll(() => shown.element().textContent).toBe("3");
   localStorage.setItem("greeter", JSON.stringify({ name: "Grace", count: 4 }));
   await act(() => Promise.resolve(window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }))));
   await expect.element(shown).toHaveTextContent("3");
@@ -114,15 +133,46 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
   const ask = page.getByRole("button", { name: "Ask for a reply" });
   await expect.element(ask).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
   await expect.element(ask).toHaveAttribute("data-quint", "ask");
-  await act(() => userEvent.click(ask));
+  const endpoint = new URL("/echo/0.json", location.origin).href;
+  const attempts = () => performance.getEntriesByName(endpoint).length;
+  const send = async (button: typeof ask, requests: number) => {
+    const before = attempts();
+    await act(async () => {
+      await userEvent.click(button);
+      await expect.poll(attempts).toBe(before + requests);
+    });
+  };
+  await send(ask, 1);
   const reply = page.getByRole("status", { name: "Reply" });
   await expect.element(reply).toHaveTextContent("Hello back!");
+  await expect.element(reply).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
   await expect.element(reply).toHaveAttribute("data-quint", "deliver");
   await expect.element(ask).not.toBeInTheDocument();
   expect(storedGreeter()).toEqual({ name: "Ada", count: 1 });
   await act(() => userEvent.type(page.getByRole("textbox", { name: "Name" }), "Grace{Enter}"));
   await expect.element(ask).toBeEnabled();
   await expect.element(reply).not.toBeInTheDocument();
+
+  // spec/app/echo.md, "The page says hello once a name is typed, and again while nothing is in flight and nothing was heard"
+  const retry = page.getByRole("button", { name: "Try again" });
+  const network: CDPSession = cdp();
+  await network.send("Network.enable");
+  try {
+    await network.send("Network.setBlockedURLs", { urls: [endpoint] });
+    await send(ask, 2);
+    await expect.element(retry).toBeEnabled();
+    await expect.element(retry).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+    await expect.element(retry).toHaveAttribute("data-quint", "resend");
+    await expect.element(reply).not.toBeInTheDocument();
+    await expect.element(ask).not.toBeInTheDocument();
+  } finally {
+    await network.send("Network.setBlockedURLs", { urls: [] });
+    await network.send("Network.disable");
+  }
+  await send(retry, 1);
+  await expect.element(reply).toHaveTextContent("Hello back!");
+  await expect.element(retry).not.toBeInTheDocument();
+  expect(storedGreeter()).toEqual({ name: "Grace", count: 2 });
 });
 
 // spec/app/index.md, "Story: Say hello"; spec/app/index.md, "Only a name that is not empty can be greeted, and a link greets only a name not greeted last"; spec/app/index.md, "The greeter can give a second greeting"

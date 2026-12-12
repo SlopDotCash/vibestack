@@ -341,15 +341,18 @@ class NanoLoomService:
         if not clean_prompt:
             raise ValueError("prompt must be non-empty")
 
+        formatted = f"u: {clean_prompt} a:"
+        prompt_ids = self.tokenizer.encode(formatted, add_bos=True)
+        bounded_prompt_len = max(1, min(chat_spec.MAX_TURN_TOKENS, len(prompt_ids)))
+        if not chat_spec.canStartGeneration(await self.chat_state(), bounded_prompt_len, max_tokens):
+            raise ValueError("startGeneration refused")
+
         infer_res = await self.dispatch_model_event({"type": "recordInference"}, role=role)
         if not infer_res.accepted:
             if infer_res.error == "NotAdmitted":
                 raise PermissionError(f"role {role!r} is not admitted to recordInference")
             raise ValueError(f"model is not Ready for inference ({infer_res.error})")
 
-        formatted = f"u: {clean_prompt} a:"
-        prompt_ids = self.tokenizer.encode(formatted, add_bos=True)
-        bounded_prompt_len = max(1, min(chat_spec.MAX_TURN_TOKENS, len(prompt_ids)))
         start_res = await self.dispatch_chat_event(
             {"type": "startGeneration", "promptTokens": bounded_prompt_len, "maxTokens": max_tokens}
         )

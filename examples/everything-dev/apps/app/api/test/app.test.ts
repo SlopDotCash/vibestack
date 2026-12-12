@@ -1,5 +1,10 @@
 // spec/counter/index.md, "Story: Manage verified plugin counter"
+import { execFileSync } from "node:child_process";
+import { mkdtempDisposableSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { it } from "@effect/vitest";
+import { chromium, type Locator } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import { startWebhookEmulator } from "../../../../emulators/webhook-emulator.mjs";
@@ -65,6 +70,79 @@ describe("everything.dev verified counter plugin", () => {
       await expect(service.rpc.reset(memberAuth)).rejects.toThrow(AuthorizationError);
       await expect(service.rpc.decrement({ type: "decrement", amount: 5 }, memberAuth)).rejects.toThrow();
       expect(await service.rpc.get(anonymousAuth)).toEqual({ value: 2, totalUpdates: 1 });
+    }),
+  );
+
+  // spec/counter/index.md, "Story: Manage verified plugin counter"; spec/counter/index.md, "Total updates are never negative and increase monotonically across every transition"
+  it.live("keeps each counter control, its displayed result and the saved row aligned across accepted and refused changes", () =>
+    Effect.promise(async () => {
+      using assets = mkdtempDisposableSync(path.join(tmpdir(), "counter-ui-"));
+      const windows = process.platform === "win32";
+      execFileSync(windows ? "pnpm.cmd" : "pnpm", ["exec", "vite", "build", "--outDir", assets.path, "--logLevel", "error"], {
+        cwd: path.resolve(import.meta.dirname, "../../ui"),
+        shell: windows,
+        env: { ...process.env, NODE_ENV: "production" },
+      });
+      const server = await startCounterServer({ port: 0, store: sharedStore, uiDistDir: assets.path });
+      try {
+        await using browser = await chromium.launch({ channel: "chromium" });
+        const page = await browser.newPage();
+        const recorded: unknown[] = readFileSync(new URL("./traces/counter.jsonl", import.meta.url), "utf8")
+          .trim().split("\n").map((line) => JSON.parse(line) as unknown);
+        const observed: unknown[] = [];
+        const capture = async (action: string, perform: () => Promise<unknown>) => {
+          const [response] = await Promise.all([page.waitForResponse(server.url + "/rpc/counter." + action), perform()]);
+          const reply: unknown = await response.json();
+          if (!reply || typeof reply !== "object" || !("state" in reply)) throw new Error("Counter response missing state");
+          const request = response.request();
+          const role = request.headers()["x-demo-role"];
+          const by = role[0].toUpperCase() + role.slice(1);
+          const event: unknown = request.postDataJSON() ?? { type: action };
+          observed.push(action === "get" ? { state: reply.state } : { event, by, state: reply.state });
+        };
+        await capture("get", () => page.goto(server.url + "/counter"));
+        const button = (name: string) => page.getByRole("button", { name, exact: true });
+        const binding = async (element: Locator, action: string) => {
+          await element.waitFor({ state: "visible" });
+          expect(await element.getAttribute("data-story")).toBe('spec/counter/index.md, "Story: Manage verified plugin counter"');
+          expect(await element.getAttribute("data-quint")).toBe(action);
+        };
+        const value = page.getByRole("status", { name: "Counter Value" });
+        const updates = page.getByRole("status", { name: "Total Updates" });
+        const refusal = page.getByRole("alert", { name: "Counter Refusal" });
+        await binding(value, "alwaysNonNegative");
+        await binding(updates, "stepUpdatesMonotonic");
+        const verify = async (expected: number, total: number) => {
+          await expect.poll(() => value.innerText()).toBe(String(expected));
+          await expect.poll(() => updates.innerText()).toBe(String(total));
+          const row = await Effect.runPromise(sharedStore.readRaw("counter:default"));
+          expect(row === undefined ? null : JSON.parse(row)).toEqual(total === 0 ? null : { value: expected, totalUpdates: total });
+        };
+        const change = async (label: string, action: string, expected: number, total: number, error?: string) => {
+          const control = button(label);
+          await binding(control, action);
+          await capture(action, () => control.click());
+          if (error) await expect.poll(() => refusal.innerText()).toContain(error);
+          await verify(expected, total);
+          expect(await refusal.isVisible()).toBe(Boolean(error));
+        };
+        await verify(0, 0);
+        await button("Anonymous").click();
+        await change("Increment by 1", "increment", 0, 0, "UNAUTHORIZED");
+        await button("Member").click();
+        await change("Decrement by 1", "decrement", 0, 0, "REJECTED: Counter transition refused by verified guard.");
+        await change("Increment by 2", "increment", 2, 1);
+        await change("Increment by 1", "increment", 3, 2);
+        await change("Decrement by 1", "decrement", 2, 3);
+        await change("Reset Counter", "reset", 2, 3, "FORBIDDEN");
+        await button("Admin").click();
+        await change("Reset Counter", "reset", 0, 4);
+        expect(observed).toEqual(recorded);
+        await page.reload();
+        await verify(0, 4);
+      } finally {
+        await server.close();
+      }
     }),
   );
 

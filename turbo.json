@@ -694,6 +694,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/prototype-journey.ts",
         "examples/assistant/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
@@ -728,6 +729,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/prototype-journey.ts",
         "examples/dashboard/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
@@ -762,6 +764,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/prototype-journey.ts",
         "examples/everything-dev/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
@@ -796,6 +799,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/prototype-journey.ts",
         "examples/fullstack/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
@@ -830,6 +834,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/prototype-journey.ts",
         "examples/order/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
@@ -864,6 +869,8 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/prototype-journey.ts",
+        "selftest/selftests/python-journey.ts",
         "examples/python-llm/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
@@ -903,6 +910,8 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/prototype-journey.ts",
+        "selftest/selftests/rust-journey.ts",
         "examples/rust-game/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",

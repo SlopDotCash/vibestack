@@ -171,6 +171,7 @@ describe("qa/runners parsers and selection", () => {
       "failures:",
       "",
       "---- auth::test_reject stdout ----",
+      "test auth::not_really_run ... ok",
       "thread 'auth::test_reject' panicked at 'boom'",
       "",
       "failures:",
@@ -185,6 +186,7 @@ describe("qa/runners parsers and selection", () => {
     expect(cargoAssertions[1]!.status).toBe("failed");
     expect(cargoAssertions[1]!.failureMessages[0]).toContain("panicked at 'boom'");
     expect(cargoAssertions[2]!.status).toBe("skipped");
+    expect(parseCargoTestOutput(cargoStd + "\nrunning 1 test\ntest another::story ... ok\n").at(-1)?.fullName).toBe("another::story");
   });
 
   it("parses forge test --json output with compiler log preamble and mixed duration formats", () => {
@@ -381,6 +383,40 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     }
   });
 
+  it("rejects cache hits for dynamic pytest plugins, retaining literal plugins and unaffected stories", async () => {
+    const test = 'from calc import add\n# spec/index.md, "Story: Add"\ndef test_add(value): assert add(value) == 2\n';
+    const root = makeProject({
+      "pyproject.toml": '[project]\nname = "calc"\nversion = "0.1.0"\n',
+      "spec/index.md": [
+        "# Demo", "", "## Story: Add", "", "Add.", "", "### Add one", "", "```quint", "pure def add(n: int): int = n + 1", "```",
+        "", "## Story: Read", "", "Read.", "", "### Read value", "", "```quint", "pure val read = true", "```",
+      ].join("\n"),
+      "src/calc.py": '# spec/index.md, "Story: Add"\ndef add(value): return value + 1\n# spec/index.md, "Story: Read"\ndef read(): return True\n',
+      "fixtures.py": "import pytest\n@pytest.fixture\ndef value(): return 1\n",
+      "tests/test_add.py": "import os\npytest_plugins = [os.getenv('SELECTED', 'fixtures')]\n" + test,
+      "tests/test_read.py": 'from calc import read\n# spec/index.md, "Story: Read"\ndef test_read(): assert read()\n',
+    });
+    const plan = () => planQa(root, { all: true }).stories;
+    for (const { story, fingerprint } of plan()) recordQaReceipt(root, { storyId: story.id, fingerprint, status: "pass" });
+    const [dynamic, ordinary] = plan();
+    expect(dynamic).toMatchObject({ status: "stale", reason: expect.stringContaining("tests/test_add.py") });
+    expect(ordinary.status).toBe("cached");
+    let report = "";
+    expect(await runQaCommand(["trace", "--json"], root, { stdout: (s) => { report += s; }, stderr: () => {} })).toBe(0);
+    expect(JSON.parse(report).stories[0].qa.status).toBe("stale");
+    for (const expression of ['pytest_plugins = ["fix" "tures"]', 'name = "fixtures"; pytest_plugins = [name]']) {
+      fs.writeFileSync(path.join(root, "tests/test_add.py"), expression + "\n" + test);
+      const [uncertain] = plan();
+      recordQaReceipt(root, { storyId: uncertain.story.id, fingerprint: uncertain.fingerprint, status: "pass" });
+      expect(plan()[0].status, expression).toBe("stale");
+    }
+    fs.writeFileSync(path.join(root, "tests/test_add.py"), 'pytest_plugins: list[str] = ["fixtures"]\n' + test);
+    const [fixed] = plan();
+    expect(fixed.closureFiles).toContain("fixtures.py");
+    recordQaReceipt(root, { storyId: fixed.story.id, fingerprint: fixed.fingerprint, status: "pass" });
+    expect(plan()[0].status).toBe("cached");
+  });
+
   it("invalidates Python receipts for sibling helpers, imported packages and pytest plugins", () => {
     const root = makeProject({
       "pyproject.toml": '[project]\nname = "calc"\nversion = "0.1.0"\n[tool.pytest.ini_options]\npythonpath = ["custom"]\n',
@@ -534,9 +570,9 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const ktTest = extractDirectImports(realRoot, path.join(realRoot, "android/src/test/kotlin/CounterTest.kt"), "");
     expect(ktTest.files).toEqual(["android/src/main/kotlin/Counter.kt"]);
 
-    // Verify QA schema v1 + index v3 + Cargo.lock invalidation
+    // Verify QA schema v1 + index v4 + Cargo.lock invalidation
     expect(QA_SCHEMA_VERSION).toBe(1);
-    expect(QA_INDEX_VERSION).toBe(3);
+    expect(QA_INDEX_VERSION).toBe(4);
 
     fs.writeFileSync(
       path.join(root, "tests/calc.rs"),
@@ -573,7 +609,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const plan = planQa(root);
     expect(plan.stories).toHaveLength(1);
     const rawIndex = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as { version: number };
-    expect(rawIndex.version).toBe(3);
+    expect(rawIndex.version).toBe(4);
     checkTestEnvironment(root, "NEXTEST_PROFILE", "coverage", "PYTEST_ADDOPTS");
     fs.mkdirSync(path.join(root, ".config"));
     const settings = ".config/nextest.toml";
@@ -759,6 +795,50 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
       targetKind: "bin", testTargetName: "game", surgicalFns: ["start::count"],
     });
     await checkDistinctActions(root, stories);
+  }, 60_000);
+
+  it.skipIf(!hasCargo)("does not credit a configured-out Rust module for its sibling's assertion", async () => {
+    const root = makeProject({
+      "Cargo.toml": '[package]\nname = "panels"\nversion = "0.1.0"\nedition = "2021"\n[features]\nlegacy = []\n',
+      "spec/index.md": "# Commands\n\n## Story: Start\n\nStart it.\n\n## Story: Stop\n\nStop it.\n",
+      "src/lib.rs": 'mod start;\n#[cfg(feature = "legacy")]\n#[path = "old.rs"]\nmod stop;\n',
+      ...Object.fromEntries(["Start", "Stop"].map((action) => [action === "Start" ? "src/start.rs" : "src/old.rs", [
+        "pub fn count() -> u32 { 1 }",
+        "#[cfg(test)]",
+        "mod tests {",
+        "    // " + cite("spec/index.md", "Story: " + action),
+        "    #[test] fn count() { assert_eq!(super::count(), 1); }",
+        "}",
+      ].join("\n")])),
+    });
+    const stories = discoverStories(root);
+    await checkDistinctActions(root, stories);
+    const before = planQa(root).stories[0]!;
+    expect(before.closureFiles).toContain("src/lib.rs");
+    fs.writeFileSync(path.join(root, "src/lib.rs"), 'mod start;\n#[path = "old.rs"]\nmod stop;\n');
+    expect(planQa(root).stories[0]!.fingerprint).not.toBe(before.fingerprint);
+    const exact = resolvePolyglotStoryTests(path.join(root, "src/old.rs"), "cargo", stories);
+    expect(exact?.get(stories[1]!.id)).toEqual(["stop::tests::count"]);
+    expect(await runQaCommand(["run", "--all", "--json"], root, { stdout: () => {} })).toBe(0);
+  }, 90_000);
+
+  it.skipIf(!hasCargo)("does not interpret printed output as evidence of a missing Cargo test", async () => {
+    const root = makeProject({
+      "Cargo.toml": '[package]\nname = "stream"\nversion = "0.1.0"\nedition = "2021"\n[features]\nlegacy = []\n',
+      "spec/index.md": "# Commands\n\n## Story: Start\n\nStart it.\n",
+      "src/lib.rs": "pub fn count() -> u32 { 1 }",
+      "tests/stream.rs": [
+        "// " + cite("spec/index.md", "Story: Start"),
+        "#[test] fn active() { assert_eq!(stream::count(), 1); println!(\"test absent ... ok\"); }",
+        "// " + cite("spec/index.md", "Story: Start"),
+        '#[cfg(feature = "legacy")]',
+        "#[test] fn absent() { assert_eq!(stream::count(), 1); }",
+      ].join("\n"),
+    });
+    let output = "";
+    const code = await runQaCommand(["run", "--all", "--json"], root, { stdout: (s) => { output += s; } });
+    expect(code, output).toBe(1);
+    expect(output).toContain("expected: absent");
   }, 60_000);
 
   it.skipIf(!hasCargo)("isolates a root test from a nested test with the same short name", async () => {
@@ -1014,6 +1094,32 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     expect(mapping?.get(stories[0]!.id)).toEqual(["TestStart::test_action"]);
     expect(mapping?.get(stories[1]!.id)).toEqual(["TestStop::test_action"]);
     await checkDistinctActions(root, stories);
+  }, 60_000);
+
+  it.skipIf(!hasPytest)("rejects a skipped pytest parameter beside a pass while preserving an unrelated story", async () => {
+    const root = makeProject({
+      "spec/index.md": "# Demo\n\n## Story: Read\n\nRead.\n\n## Story: Add\n\nAdd.\n",
+      "src/task.py": "def add(n): return n + 1\n",
+      "tests/test_task.py": [
+        "import pytest",
+        "from src.task import add",
+        '# spec/index.md, "Story: Read"',
+        "def test_read(): assert add(0) == 1",
+        '# spec/index.md, "Story: Add"',
+        "@pytest.mark.parametrize('value', [1, 2])",
+        "def test_add(value):",
+        "    if value == 2: pytest.skip('not exercised')",
+        "    assert add(value) == 2",
+      ].join("\n"),
+    });
+    let report = "";
+    expect(await runQaCommand(["run", "--all", "--json"], root, {
+      stdout: (s) => { report += s; }, stderr: () => {},
+    })).toBe(1);
+    expect(JSON.parse(report).recorded).toMatchObject([
+      { status: "pass" },
+      { status: "fail", note: expect.stringContaining("test_add") },
+    ]);
   }, 60_000);
 
   it.skipIf(!hasPytest)("fails when all pytest tests are skipped and uses exact node IDs without prefix collisions", async () => {

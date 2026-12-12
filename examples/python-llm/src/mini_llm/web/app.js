@@ -202,8 +202,12 @@
       if (!res.ok) {
         statusEl.textContent = `Chat refused (${res.status}).`;
       } else {
-        await res.text();
-        statusEl.textContent = "Stream complete.";
+        const events = await res.text();
+        if (/^event: error$/m.test(events)) {
+          statusEl.textContent = "Chat refused. Try again when the current generation finishes.";
+        } else {
+          statusEl.textContent = /^event: done$/m.test(events) ? "Stream complete." : "Stream interrupted.";
+        }
       }
       await refreshAll();
     } finally {

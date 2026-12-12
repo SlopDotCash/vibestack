@@ -54,6 +54,53 @@ export function rustPathLiteral(text: string): string | undefined {
   return value.replaceAll("\\\\", "\\");
 }
 
+export function* rustModules(file: string, raw: string, code = rustCodeLines(raw).join("\n")) {
+  const dir = path.dirname(file);
+  const stem = path.basename(file, ".rs");
+  const bases = ["main", "lib", "mod"].includes(stem) ? [dir] : [path.join(dir, stem), dir];
+  for (const match of code.matchAll(/^[ \t]*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(?:r#)?([A-Za-z_]\w*)\s*;/gm)) {
+    const name = match[1]!;
+    const override = /#\s*\[\s*path\s*=/.exec(match[0]);
+    if (override) {
+      const literal = rustPathLiteral(raw.slice(match.index + override.index + override[0].length));
+      yield { name, candidates: literal ? [path.resolve(dir, literal)] : [], explicit: true };
+    } else {
+      yield { name, candidates: bases.flatMap((base) => [path.join(base, name + ".rs"), path.join(base, name, "mod.rs")]), explicit: false };
+    }
+  }
+}
+
+export function rustTestModule(file: string) {
+  const source = /^(.*[\\/](?:src(?:[\\/]bin[\\/][^\\/]+)?|tests[\\/][^\\/]+))[\\/](.+)\.rs$/.exec(file);
+  if (!source || /^(?:main|lib|bin[\\/][^\\/]+)$/.test(source[2]!)) return undefined;
+  const directory = source[1]!;
+  const entries = ["lib.rs", "main.rs"].map((name) => path.join(directory, name)).filter((entry) => fs.existsSync(entry));
+  for (const entry of entries) {
+    let current = entry;
+    const prefix: string[] = [];
+    const visited = new Set<string>();
+    while (!visited.has(current)) {
+      visited.add(current);
+      const modules = rustModules(current, fs.readFileSync(current, "utf8"));
+      let parent: string | undefined;
+      for (const { name, candidates } of modules) {
+        const candidate = candidates.find((p) => fs.existsSync(p));
+        if (!candidate) continue;
+        if (candidate === file) return { entry, prefix: [...prefix, name].join("::") + "::" };
+        const base = path.basename(candidate) === "mod.rs" ? path.dirname(candidate) : candidate.slice(0, -3);
+        if (file.startsWith(base + path.sep) && base.startsWith(directory + path.sep)) {
+          parent = candidate;
+          prefix.push(name);
+          break;
+        }
+      }
+      if (!parent) break;
+      current = parent;
+    }
+  }
+  return entries.length ? { entry: entries[0]!, prefix: source[2]!.replace(/[\\/]mod$/, "").replaceAll(path.sep, "::") + "::" } : undefined;
+}
+
 interface RustInclude {
   path: string;
   manifest: boolean;

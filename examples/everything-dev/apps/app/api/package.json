@@ -19,6 +19,7 @@
   "devDependencies": {
     "@effect/vitest": "4.1.1",
     "@types/node": "^26.6.6",
+    "playwright": "1.65.0",
     "typescript": "^6.0.3",
     "vibestack": "file:../../../../../packages/vibestack",
     "vitest": "5.1.0"

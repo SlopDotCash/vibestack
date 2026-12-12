@@ -51,6 +51,8 @@ cargo run -p vaultbound -- serve --port 5173
 |---|---|
 | `vibestack check` | Runs all Vibestack stages: Quint model, simulation, TypeScript & Rust replay, policy lint + strict Clippy, direct Dafny proofs, Rust unit/integration/`proptest` tests, JSONL v2 conformance driver, Bombadil exploration, and review |
 | `vibestack emulate audit --json` | Audits outbound HTTP calls against `emulators/manifest.json` |
+| `vibestack conformance game` | Checks the six observed states in `test/traces/game.jsonl` against the game model and exercises the JSONL driver |
+| `cargo test -p vaultbound --test http_ws` | Replays the same actions over loopback HTTP, checks spectator reads and WebSocket updates, and verifies that malformed requests leave the run unchanged |
 | `vibestack qa run --json` | Runs story-scoped `cargo test` QA and records cached receipts |
 | `cargo run -p vaultbound -- play` | Launches the interactive Ratatui terminal UI |
 | `cargo run -p vaultbound -- serve --port 5173` | Serves the Axum REST/WebSocket API and embedded HTML5 Canvas web viewer |

@@ -1,0 +1,4 @@
+{"state":{"entries":[],"last":"Admin"}}
+{"event":{"type":"connect","key":"alpha","sheet":"sheet-1","channel":"#launch"},"state":{"entries":[{"key":"alpha","sheet":"sheet-1","channel":"#launch"}],"last":"Admin"}}
+{"event":{"type":"setChannel","key":"alpha","channel":"#website"},"state":{"entries":[{"key":"alpha","sheet":"sheet-1","channel":"#website"}],"last":"Admin"}}
+{"event":{"type":"disconnect","key":"alpha"},"state":{"entries":[],"last":"Admin"}}

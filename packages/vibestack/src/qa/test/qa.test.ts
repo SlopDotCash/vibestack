@@ -1263,6 +1263,29 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     expect(read()[0].fingerprint).not.toEqual(relaxed.fingerprint);
   });
 
+  it("reruns only stories with computed Vitest setup files, including after a warm cache read", () => {
+    const root = makeTwoStoryProject();
+    const active = cite("spec/index.md", "Story: Create item");
+    writeFile(root, "deploy/worker.test.ts", `import { it } from "vitest"; it('worker (${active})', () => {});`);
+    const config = "deploy/vitest.config.ts";
+    writeFile(root, "deploy/hooks.ts", "export default () => {};");
+    for (const setup of ['setupFiles: [setup]', 'globalSetup: "./" + name', 'setupFiles: [...hooks]', 'globalSetup: [`./${name}`]']) {
+      writeFile(root, config, "export default { test: { " + setup + " } };");
+      for (const entry of planQa(root, { all: true }).stories) {
+        recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+      }
+      for (let read = 0; read < 2; read++) {
+        const plan = planQa(root, { changed: true });
+        expect(plan.selectedStories.map((s) => s.story.title)).toEqual(["Story: Create item"]);
+        expect(plan.selectedStories[0]).toMatchObject({ status: "stale", reason: expect.stringContaining(config) });
+      }
+    }
+    writeFile(root, config, 'export default { test: { setupFiles: ["./hooks.ts"] } };');
+    const entry = planQa(root, { all: true }).stories[0];
+    recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+    expect(planQa(root, { changed: true }).selectedStories).toEqual([]);
+  });
+
   it("invalidates only the owning app when a public JSON response appears, changes or disappears", () => {
     const root = makeProject({
       "package.json": '{"name":"workspace","private":true}',
@@ -1556,7 +1579,7 @@ describe("qa audit hardening regressions", () => {
   });
 
   it("retains exact runtime attribution when file headers, tables and hidden registrations share a suite", async () => {
-    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix", "Tagged", "Inactive tagged"];
+    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix", "Tagged", "Inactive tagged", "Partial table"];
     const id = (name: string) => cite("spec/index.md", "Story: " + name);
     const root = makeProject({
       "package.json": '{"name":"attribution","type":"module"}',
@@ -1577,6 +1600,8 @@ describe("qa audit hardening regressions", () => {
         'it.for([1, 2])("conditional %i", (_, { skip }) => skip());',
         "// " + id("Tagged"),
         'it.each`a | b\n${1} | ${2}`("tagged $a", ({ a, b }) => expect(a).toBeLessThan(b));',
+        "// " + id("Partial table"),
+        'it.for([1, 2])("bounded %i", (n, { skip }) => { if (n === 2) skip(); expect(n).toBe(1); });',
         "// " + id("Inactive tagged"),
         'if (process.argv.length === 0) it.each`a | b\n${1} | ${2}`("absent $a", () => expect(true).toBe(true));',
         "// " + id("Prefix"),
@@ -1591,7 +1616,8 @@ describe("qa audit hardening regressions", () => {
     for (const name of names) {
       const receipt = receipts.find((row) => row.storyId === id(name));
       expect(receipt?.status, name + " " + mixed.stdout).toBe(["File", "Table", "Tagged"].includes(name) ? "pass" : "fail");
-      if (receipt?.status === "fail") expect(receipt.note).toContain("no non-skipped assertions");
+      if (name === "Partial table") expect(receipt?.note).toMatch(/skipped.*bounded 2/);
+      else if (receipt?.status === "fail") expect(receipt.note).toContain("no non-skipped assertions");
     }
     expect(receipts.find((row) => row.storyId === id("Partial"))?.note).toContain("second");
   });

@@ -485,12 +485,10 @@ function attributeStoryFileOutcome(
   }
 
   if (mappedMatchers?.length || mappedPolyglotTests?.length) {
-    const matchedAssertions = fileRes.assertions.filter((assertion) =>
-      assertion.status !== "skipped"
-      && (mappedMatchers
-        ? mappedMatchers.some((block) => matchesSurgicalBlock(assertion, block))
-        : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name, testFile))),
-    );
+    const relevant = fileRes.assertions.filter((assertion) => mappedMatchers?.length
+      ? mappedMatchers.some((block) => matchesSurgicalBlock(assertion, block))
+      : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name, testFile)));
+    const matchedAssertions = relevant.filter((assertion) => assertion.status !== "skipped");
     const missing = mappedMatchers?.filter((matcher) => !matchedAssertions.some((a) => matchesSurgicalBlock(a, matcher)));
     const missingNames = mappedPolyglotTests?.filter((name) => !matchedAssertions.some((a) => matchAssertionToTestName(a, name, testFile)));
     if (matchedAssertions.length === 0 || missing?.length || missingNames?.length) {
@@ -505,8 +503,9 @@ function attributeStoryFileOutcome(
       };
     }
     const durationMs = Math.round(matchedAssertions.reduce((sum, assertion) => sum + assertion.durationMs, 0));
-    const failures = matchedAssertions.filter((assertion) => assertion.status !== "passed");
+    const failures = relevant.filter((assertion) => assertion.status !== "passed");
     const messages = failures.map((assertion) => {
+      if (assertion.status === "skipped") return "skipped linked case " + assertion.fullName + " in " + testFile + ". Run every linked case before recording a pass.";
       const details = assertion.failureMessages.join("\n").trim();
       return details ? `${assertion.fullName}: ${details}` : assertion.fullName;
     });
@@ -939,8 +938,8 @@ export async function runQaCommand(
       memo.codeDirs = dirs;
       const { assess } = qaEvidence(targetRoot, flags.branch?.trim() || undefined);
       const verification = (story: QaStory) => {
-        const { fingerprint, unresolvedRust } = computeStoryFingerprint(targetRoot, story, { memo });
-        const { status, reason, receipt } = assess(story, fingerprint, [], unresolvedRust);
+        const { fingerprint, unresolvedInput } = computeStoryFingerprint(targetRoot, story, { memo });
+        const { status, reason, receipt } = assess(story, fingerprint, [], unresolvedInput);
         return { status, reason, fingerprint, ...(receipt ? { receipt: {
           status: receipt.status, branch: receipt.branch, recordedAt: receipt.recordedAt, manual: !!receipt.manual,
         } } : {}) };

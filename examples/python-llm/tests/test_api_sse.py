@@ -124,6 +124,12 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
             headers={"X-Actor-Role": "Chatter"},
         )
         assert before.status_code == 409
+        assert (await client.post("/api/model/infer")).status_code == 409
+        # spec/model.md, "Story: Save and load verified checkpoints"
+        trainer = {"X-Actor-Role": "Trainer"}
+        assert (await client.post("/api/checkpoints/save")).status_code == 403
+        assert (await client.post("/api/checkpoints/save", headers=trainer)).status_code == 409
+        assert not list(tmp_path.glob("*.ckpt.json"))
 
         tr = await client.post(
             "/api/train/start",
@@ -131,6 +137,20 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
             headers={"X-Actor-Role": "Trainer"},
         )
         assert tr.status_code == 200
+
+        # spec/model.md, "Story: Serve inference and deliver redacted telemetry"
+        # spec/model.md, "Story: Expose HTTP endpoints with role enforcement"
+        queued = tr.json()["state"]["pendingTelemetry"]
+        assert len(queued) == 3
+        denied = await client.post("/api/telemetry/ack", headers={"X-Actor-Role": "Chatter"})
+        assert denied.status_code == 403
+        admin = {"X-Actor-Role": "Admin"}
+        for index in (1, 2, 3):
+            ack = await client.post("/api/telemetry/ack", headers=admin)
+            assert ack.status_code == 200
+            assert ack.json()["state"]["pendingTelemetry"] == queued[index:]
+            assert ack.json()["state"]["deliveredTelemetry"] == index
+        assert (await client.post("/api/telemetry/ack", headers=admin)).status_code == 409
 
         for field, value in (("tempMillis", 99), ("tempMillis", 2001), ("topK", 257), ("maxTokens", 33)):
             invalid = await client.post("/api/chat/stream", json={"prompt": "test", field: value})
@@ -164,6 +184,11 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         )
         assert start.status_code == 200
         assert start.json()["state"]["phase"] == "Generating"
+        previous = (await client.get("/api/chat/state")).json()
+        refusal = await client.post("/api/chat/stream", json={"prompt": "overlap"})
+        assert [event for event, _ in _parse_sse(refusal.text)] == ["error"]
+        assert (await client.get("/api/chat/state")).json() == previous
+        assert (await client.get("/api/model/state")).json()["state"]["inferenceCount"] == 1
         assert (await client.post("/api/chat/reset")).status_code == 409
         cancelled = await client.post("/api/chat/cancel")
         assert cancelled.status_code == 200
@@ -176,6 +201,10 @@ async def test_api_chat_sse_streaming_and_reset(tmp_path: Path) -> None:
         assert rst.status_code == 200
         assert rst.json()["state"]["kvCacheLen"] == 0
         assert rst.json()["state"]["history"] == []
+        assert (await client.post("/api/model/infer", headers=trainer)).status_code == 403
+        inferred = await client.post("/api/model/infer", headers={"X-Actor-Role": "Chatter"})
+        assert inferred.status_code == 200
+        assert inferred.json()["state"]["inferenceCount"] == 2
         for prompt_tokens in (4, 5, 6, 7, 8):
             armed = await client.post(
                 "/api/chat/events",

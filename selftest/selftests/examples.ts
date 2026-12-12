@@ -12,16 +12,21 @@ import { generated, readSpecs } from "../../packages/vibestack/src/pipeline.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import { harnessFiles, simulate } from "../../packages/vibestack/src/simulate.ts";
 import { sha } from "../../packages/vibestack/src/util.ts";
+import { verifyJourneys } from "./prototype-journey.ts";
 
 const EXAMPLES = "examples";
 const TASK_PREFIX = "//#selftest:examples:";
 
-type ReferenceStory = { id: string; links: string; bindings: { file: string; line: number; quint?: string }[] };
+type ReferenceStory = { id: string; links: string; journeyFiles: string[]; bindings: { file: string; line: number; quint?: string }[] };
 
 export function verifyReferenceLinks(name: string, trace: string) {
   const { stories } = JSON.parse(trace) as { stories: ReferenceStory[] };
   assert.deepEqual(stories.filter((story) => story.links !== "linked").map((story) => story.id), [], name + " needs source and a journey for every story");
   assert.ok(stories.some((story) => story.bindings.some((binding) => binding.file.startsWith("prototype/"))), name + " needs a linked prototype");
+  const worker = "deploy/worker.test.ts";
+  if (fs.existsSync(path.resolve(import.meta.dirname, "../..", EXAMPLES, name, worker))) {
+    assert.ok(stories.some((s) => s.journeyFiles.includes(worker)), name + " must run its Worker through a linked QA journey");
+  }
   for (const { id, bindings } of stories) {
     const prototype = new Set(bindings.filter((binding) => binding.file.startsWith("prototype/")).map((binding) => binding.quint));
     for (const { file, line, quint } of bindings) {
@@ -222,6 +227,7 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         const current = JSON.parse(after.stdout) as { summary: { passing: number }; stories: { id: string; qa: { status: string } }[] };
         assert.deepEqual(current.stories.filter((s) => s.qa.status === "cached").map((s) => s.id).sort(), implemented, name);
         assert.equal(current.summary.passing, implemented.length, name);
+        await verifyJourneys(name, example);
       })());
       if (isNodeExample && name === "everything-dev") {
         const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
