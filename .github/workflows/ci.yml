@@ -528,6 +528,8 @@ jobs:
             packages/*/test/__traces__/
             apps/*/.cache/vitest/attachments/
             packages/*/.cache/vitest/attachments/
+            packages/studio/.cache/qa/evidence/*/summary.json
+            template/.cache/qa/evidence/*/summary.json
             template/apps/*/test/counterexamples/
             template/apps/*/test/__traces__/
             template/packages/*/test/counterexamples/

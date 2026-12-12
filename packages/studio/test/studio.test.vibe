@@ -513,13 +513,17 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const group = bound("outline", "Group rules under stories")
     const headings = () => outline("moveStory").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")))
     const door = () => outline("moveStory").and(page.getByRole("region", { name: "Story: Use the door", exact: true }))
-    const ruleTitles = () => door().locator(group("moveRule")).locator("[data-row]").allTextContents()
+    const rows = () => door().locator(group("moveRule")).locator("[data-row]")
+    const ruleTitles = async () => {
+      await rows().nth(1).waitFor()
+      return rows().allTextContents()
+    }
     try on(() => door().getByText("Story: Use the door").click())
     const before = try on(ruleTitles)
     try on(() => door().locator(group("moveRule")).last().locator("[data-row]").press("Alt+ArrowUp"))
-    const moved = try on(ruleTitles)
+    const moved = try until(effect () => try on(ruleTitles), (titles) => titles[0] === before[1], (titles) => titles)
     try on(() => door().locator("[data-row]").first().press("Alt+ArrowUp"))
-    const reordered = try on(headings)
+    const reordered = try until(effect () => try on(headings), (titles) => titles[0] === "Story: Use the door", (titles) => titles)
     try check(() => {
       assert.equal(before.length, 2)
       assert.deepStrictEqual(moved, [...before].reverse())
@@ -532,6 +536,7 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try on(() => draft().locator(group("removeRule")).click())
     try on(() => draft().waitFor({ state: "detached" }))
     try on(() => door().locator(outline("removeStory")).click())
+    try on(() => door().waitFor({ state: "detached" }))
     const removed = try on(headings)
     try check(() => assert.deepStrictEqual(removed, ["Domain"]))
     try on(() => page.getByRole("button", { name: "Edit title and introduction" }).click())
