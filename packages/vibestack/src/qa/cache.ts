@@ -41,7 +41,7 @@ import {
 } from "./stories.ts";
 
 export const QA_SCHEMA_VERSION = 1 as const;
-export const QA_INDEX_VERSION = 4 as const;
+export const QA_INDEX_VERSION = 5 as const;
 export const QA_CACHE_DIR = ".cache/qa";
 export const QA_RECEIPTS_FILE = ".cache/qa/receipts.json";
 export const QA_INDEX_FILE = ".cache/qa/index.json";
@@ -101,33 +101,15 @@ interface QaCachedFileEntry {
   hasUnresolvedImport?: boolean;
 }
 
-interface QaCachedStoryFp {
-  specSectionHash: string;
-  seedKey: string;
-  maxDepth: number;
-  manifestPath: string;
-  workspaceSig: string;
-  configChunkHash: string;
-  lockDigest: string;
-  emulatorChunkHash: string;
-  importedSpecsHash: string;
-  fingerprint: string;
-  closureIds: number[];
-  pkgIndices: number[];
-}
-
 interface QaDiskIndex {
   version: typeof QA_INDEX_VERSION;
   specIndex?: QaSpecIndexCache;
   files: Record<string, QaCachedFileEntry>;
-  fileTable?: string[];
-  storyCache?: Record<string, QaCachedStoryFp>;
 }
 
 interface QaDiskIndexState {
   readonly previousText?: string;
   readonly index: QaDiskIndex;
-  readonly fileTableIndex: Map<string, number>;
   readonly nowNs: bigint;
   dirty: boolean;
 }
@@ -151,10 +133,9 @@ export interface QaFingerprintMemo {
     chunk: string;
   }>;
   readonly lockSlices: Map<string, string>;
-  readonly cleanSettledFiles: Map<string, boolean>;
   scriptConfigurations?: Map<string, readonly string[]>;
   scriptResolvers?: Map<string, ((specifier: string, file: string) => string | null) | null>;
-  readonly configChunks: Map<string, { configFiles: string[]; configChunk: string; configChunkHash: string }>;
+  readonly configChunks: Map<string, { configFiles: string[]; configChunk: string }>;
   readonly fileIds: Map<string, number>;
   readonly idToFile: string[];
   readonly idToDigestLine: (string | undefined)[];
@@ -195,7 +176,6 @@ export function createQaFingerprintMemo(specs?: readonly Spec[], root?: string):
     fileDigests: new Map(),
     emulators: new Map(),
     lockSlices: new Map(),
-    cleanSettledFiles: new Map(),
     configChunks: new Map(),
     fileIds: new Map(),
     idToFile: [],
@@ -578,9 +558,9 @@ function indexPath(root: string): string {
 
 function readDiskIndex(root: string): QaDiskIndexState {
   const nowNs = BigInt(Date.now()) * 1_000_000n;
-  const empty: QaDiskIndex = { version: QA_INDEX_VERSION, files: nullProtoRecord<QaCachedFileEntry>(), fileTable: [] };
+  const empty: QaDiskIndex = { version: QA_INDEX_VERSION, files: nullProtoRecord<QaCachedFileEntry>() };
   const file = indexPath(root);
-  if (!isFile(file)) return { index: empty, fileTableIndex: new Map(), nowNs, dirty: false };
+  if (!isFile(file)) return { index: empty, nowNs, dirty: false };
   try {
     const previousText = fs.readFileSync(file, "utf8");
     const parsed: unknown = JSON.parse(previousText);
@@ -591,16 +571,12 @@ function readDiskIndex(root: string): QaDiskIndexState {
       || typeof (parsed as { files?: unknown }).files !== "object"
       || (parsed as { files?: unknown }).files === null
     ) {
-      return { index: empty, fileTableIndex: new Map(), nowNs, dirty: false };
+      return { index: empty, nowNs, dirty: false };
     }
     const raw = parsed as QaDiskIndex;
     const index: QaDiskIndex = {
       version: QA_INDEX_VERSION,
       files: toNullProtoRecord(raw.files),
-      fileTable: Array.isArray(raw.fileTable) ? raw.fileTable : [],
-      ...(raw.storyCache && typeof raw.storyCache === "object"
-        ? { storyCache: toNullProtoRecord(raw.storyCache) }
-        : {}),
       ...(raw.specIndex && typeof raw.specIndex === "object"
         ? {
             specIndex: {
@@ -611,24 +587,10 @@ function readDiskIndex(root: string): QaDiskIndexState {
           }
         : {}),
     };
-    const fileTableIndex = new Map<string, number>();
-    for (let i = 0; i < index.fileTable!.length; i++) {
-      fileTableIndex.set(index.fileTable![i], i);
-    }
-    return { index, fileTableIndex, nowNs, previousText, dirty: false };
+    return { index, nowNs, previousText, dirty: false };
   } catch {
-    return { index: empty, fileTableIndex: new Map(), nowNs, dirty: false };
+    return { index: empty, nowNs, dirty: false };
   }
-}
-
-function internDiskFileTable(state: QaDiskIndexState, file: string): number {
-  const existing = state.fileTableIndex.get(file);
-  if (existing !== undefined) return existing;
-  state.index.fileTable ??= [];
-  const id = state.index.fileTable.length;
-  state.index.fileTable.push(file);
-  state.fileTableIndex.set(file, id);
-  return id;
 }
 
 function writeDiskIndex(root: string, state: QaDiskIndexState): void {
@@ -1033,8 +995,12 @@ function sameAliases(root: string, file: string, entry: QaCachedFileEntry, memo:
   if (file.endsWith(".py")) return entry.scriptAliases.every(([candidate, target]) =>
     candidate === "" ? JSON.stringify(pytestPaths(root, path.dirname(file), memo)) === target
       : (resolveExactWithinRoot(root, path.join(root, candidate), memo) ?? null) === target);
-  const resolve = scriptResolver(root, file, memo);
-  return entry.scriptAliases.every(([name, target]) => (resolve?.(name, file) ?? null) === target);
+  return entry.scriptAliases.every(([name, target]) => {
+    const resolved = name.startsWith("./") || name.startsWith("../")
+      ? resolveLocalImport(root, file, name, memo)
+      : scriptResolver(root, file, memo)?.(name, file);
+    return (resolved ?? null) === target;
+  });
 }
 
 function getCargoPackageName(cargoDir: string, memo: QaFingerprintMemo): string | null {
@@ -1458,6 +1424,7 @@ export function extractDirectImports(
         const spec = match[2];
         if (spec.startsWith("./") || spec.startsWith("../")) {
           const target = resolveLocalImport(resolvedRoot, absFile, spec, activeMemo);
+          aliases?.set(spec, target ?? null);
           if (target) found.add(target);
           else hasUnresolvedImport = true;
         } else {
@@ -1758,10 +1725,6 @@ function computeSpecSectionHash(
   return digest;
 }
 
-function unresolvedStoryInput({ unresolvedInput }: QaFingerprintMemo, files: readonly string[]) {
-  return unresolvedInput ? { unresolvedInput: files.find((file) => unresolvedInput.has(file)) } : {};
-}
-
 function scriptConfigInputs(root: string, files: readonly string[], memo: QaFingerprintMemo): string[] {
   memo.scriptConfigurations ??= new Map();
   const dirs = new Set<string>();
@@ -1844,7 +1807,7 @@ function collectStoryConfigAndLock(
   story: QaStory,
   pkgIndices: readonly number[],
   memo: QaFingerprintMemo,
-): { configFiles: string[]; configChunk: string; configChunkHash: string; lockDigest: string } {
+): { configFiles: string[]; configChunk: string; lockDigest: string } {
   const dirs = new Set<string>([""]);
   if (story.owner) dirs.add(`${story.owner}/`);
   if (!memo.workspaceList) getWorkspaceMap(root, memo);
@@ -1895,8 +1858,7 @@ function collectStoryConfigAndLock(
       parts.push(`\0CONFIG\0${file}\0${fileDigestMemo(root, path.join(root, file), memo)}`);
     }
     const configChunk = parts.join("");
-    const configChunkHash = createHash("sha256").update(configChunk).digest("hex").slice(0, 16);
-    configInfo = { configFiles, configChunk, configChunkHash };
+    configInfo = { configFiles, configChunk };
     memo.configChunks.set(dirsKey, configInfo);
   }
 
@@ -1941,37 +1903,8 @@ function collectStoryConfigAndLock(
       ? [...new Set([...configInfo.configFiles, ...polyglotLockFiles])].sort()
       : configInfo.configFiles,
     configChunk: configInfo.configChunk,
-    configChunkHash: configInfo.configChunkHash,
     lockDigest,
   };
-}
-
-function isCleanSettledClosureFile(
-  root: string,
-  file: string,
-  workspaceSig: string,
-  memo: QaFingerprintMemo,
-): boolean {
-  const cached = memo.cleanSettledFiles.get(file);
-  if (cached !== undefined) return cached;
-  const disk = memo.disk;
-  if (!disk) {
-    memo.cleanSettledFiles.set(file, false);
-    return false;
-  }
-  const entry = ownGet(disk.index.files, file);
-  if (!entry || !entry.settled || entry.hasUnresolvedImport) {
-    memo.cleanSettledFiles.set(file, false);
-    return false;
-  }
-  if (SCANNABLE_CODE_FILE.test(file) && (entry.workspaceSig !== workspaceSig || entry.directImports === undefined)) {
-    memo.cleanSettledFiles.set(file, false);
-    return false;
-  }
-  const stampInfo = statStampMemo(path.join(root, file), memo);
-  const ok = Boolean(stampInfo && stampInfo.settled && stampInfo.stamp === entry.stamp && sameAliases(root, path.join(root, file), entry, memo));
-  memo.cleanSettledFiles.set(file, ok);
-  return ok;
 }
 
 /**
@@ -2062,63 +1995,8 @@ export function computeStoryFingerprint(
     return out;
   };
 
-  const disk = memo.disk;
-  const diskMeta = disk
-    ? {
-        workspaceSig: getWorkspaceMap(resolvedRoot, memo).sig,
-        emulatorChunkHash: emulatorData.chunk
-          ? createHash("sha256").update(emulatorData.chunk).digest("hex").slice(0, 16)
-          : "",
-        importedSpecsHash: importedSpecsChunk
-          ? createHash("sha256").update(importedSpecsChunk).digest("hex").slice(0, 16)
-          : "",
-      }
-    : undefined;
-
-  if (disk && diskMeta) {
-    const { workspaceSig, emulatorChunkHash, importedSpecsHash } = diskMeta;
-    const cachedStory = ownGet(disk.index.storyCache, story.id);
-    const table = disk.index.fileTable;
-    if (
-      cachedStory
-      && table
-      && Array.isArray(cachedStory.closureIds)
-      && cachedStory.specSectionHash === specSectionHash
-      && cachedStory.seedKey === seedKey
-      && cachedStory.maxDepth === maxDepth
-      && cachedStory.manifestPath === manifestPath
-      && cachedStory.workspaceSig === workspaceSig
-      && cachedStory.emulatorChunkHash === emulatorChunkHash
-      && cachedStory.importedSpecsHash === importedSpecsHash
-    ) {
-      let closureOk = true;
-      const closureFiles = new Array<string>(cachedStory.closureIds.length);
-      for (let i = 0; i < cachedStory.closureIds.length; i++) {
-        const file = table[cachedStory.closureIds[i]];
-        if (!file || !isCleanSettledClosureFile(resolvedRoot, file, workspaceSig, memo)) {
-          closureOk = false;
-          break;
-        }
-        closureFiles[i] = file;
-      }
-      if (closureOk) {
-        const cfg = collectStoryConfigAndLock(resolvedRoot, story, cachedStory.pkgIndices, memo);
-        if (cfg.configChunkHash === cachedStory.configChunkHash && cfg.lockDigest === cachedStory.lockDigest) {
-          const emulatorFiles = [...emulatorData.files];
-          return {
-            fingerprint: cachedStory.fingerprint,
-            closureFiles,
-            emulatorFiles,
-            trackedFiles: buildTrackedFiles(closureFiles, cfg.configFiles, emulatorFiles),
-            ...unresolvedStoryInput(memo, closureFiles),
-          };
-        }
-      }
-    }
-  }
-
   const closure = collectImportClosure(resolvedRoot, canonicalSeeds, maxDepth, memo);
-  const { configFiles, configChunk, configChunkHash, lockDigest } = collectStoryConfigAndLock(
+  const { configFiles, configChunk, lockDigest } = collectStoryConfigAndLock(
     resolvedRoot,
     story,
     closure.pkgIndices,
@@ -2140,44 +2018,12 @@ export function computeStoryFingerprint(
   const emulatorFiles = [...emulatorData.files];
   const trackedFiles = buildTrackedFiles(closureFiles, configFiles, emulatorFiles);
 
-  if (disk && diskMeta) {
-    const { workspaceSig, emulatorChunkHash, importedSpecsHash } = diskMeta;
-    disk.index.storyCache ??= nullProtoRecord<QaCachedStoryFp>();
-    const prev = ownGet(disk.index.storyCache, story.id);
-    const same = prev
-      && prev.fingerprint === fingerprint
-      && prev.specSectionHash === specSectionHash
-      && prev.seedKey === seedKey
-      && prev.configChunkHash === configChunkHash
-      && prev.lockDigest === lockDigest
-      && prev.emulatorChunkHash === emulatorChunkHash
-      && prev.importedSpecsHash === importedSpecsHash
-      && prev.workspaceSig === workspaceSig;
-    if (!same) {
-      disk.index.storyCache[story.id] = {
-        specSectionHash,
-        seedKey,
-        maxDepth,
-        manifestPath,
-        workspaceSig,
-        configChunkHash,
-        lockDigest,
-        emulatorChunkHash,
-        importedSpecsHash,
-        fingerprint,
-        closureIds: closureFiles.map((file) => internDiskFileTable(disk, file)),
-        pkgIndices: [...closure.pkgIndices],
-      };
-      disk.dirty = true;
-    }
-  }
-
   return {
     fingerprint,
     closureFiles,
     emulatorFiles,
     trackedFiles,
-    ...unresolvedStoryInput(memo, closureFiles),
+    ...(memo.unresolvedInput ? { unresolvedInput: closureFiles.find((file) => memo.unresolvedInput!.has(file)) } : {}),
   };
 }
 

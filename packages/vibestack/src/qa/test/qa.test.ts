@@ -1187,6 +1187,41 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     expect(afterEdit.stories.find((e) => e.story.title === "Story: Delete item")!.status).toBe("cached");
   });
 
+  it("updates every story when a shared import becomes available after the first plan", () => {
+    const root = makeTwoStoryProject();
+    writeFile(root, "test/drivers/index.ts", 'import "../../derived/model.ts";');
+    const linked = planQa(root, { all: true }).stories.filter(({ story }) => story.journeyFiles.length > 0);
+    expect(linked).toHaveLength(2);
+    type Index = NonNullable<ReturnType<typeof createQaFingerprintMemo>["disk"]>["index"];
+    const index = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as Index;
+    for (const entry of Object.values(index.files)) entry.settled = true;
+    writeFile(root, "derived/model.ts", 'export const version = 1;');
+    const disk = { index, nowNs: BigInt(Date.now() + 10_000) * 1_000_000n, dirty: false };
+    for (const { story, fingerprint } of linked) {
+      const memo = createQaFingerprintMemo(undefined, root);
+      memo.disk = disk;
+      const updated = computeStoryFingerprint(root, story, { memo });
+      expect(updated.closureFiles).toContain("derived/model.ts");
+      expect(updated.fingerprint).not.toBe(fingerprint);
+      expect(updated.fingerprint).toBe(computeStoryFingerprint(root, story).fingerprint);
+    }
+  });
+
+  it("rechecks the target when an exact local import shadows a TypeScript fallback", () => {
+    const root = makeTwoStoryProject();
+    const original = planQa(root).stories[0];
+    const file = path.join(root, QA_INDEX_FILE);
+    const index = JSON.parse(fs.readFileSync(file, "utf8")) as { files: Record<string, { settled: boolean }> };
+    for (const entry of Object.values(index.files)) entry.settled = true;
+    fs.writeFileSync(file, JSON.stringify(index));
+    writeFile(root, "src/helpers/format.js", "export const normalizeTitle = (s) => s.toUpperCase();");
+    const exact = planQa(root).stories[0];
+    expect(exact.closureFiles).toContain("src/helpers/format.js");
+    expect(exact.closureFiles).not.toContain("src/helpers/format.ts");
+    expect(exact.fingerprint).not.toBe(original.fingerprint);
+    expect(exact.fingerprint).toBe(computeStoryFingerprint(root, exact.story).fingerprint);
+  });
+
   it("detects develop as defaultBranch, auto-detects GITHUB_BASE_REF, and warns on missing --base ref", () => {
     const root = makeTwoStoryProject();
     const run = (args: string[]) => {

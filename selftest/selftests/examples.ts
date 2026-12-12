@@ -217,16 +217,20 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         const implemented = verifyReferenceLinks(name, trace.stdout);
         const qa = await runVibestack(["qa", "run", "--json"]);
         assert.equal(qa.status, 0, qa.stdout + qa.stderr);
-        const checked = JSON.parse(qa.stdout) as { ok: boolean; plan: { stories: { id: string; status: string }[] }; recorded: { storyId: string; status: string }[] };
+        const checked = JSON.parse(qa.stdout) as { ok: boolean; plan: { stories: { id: string; status: string; fingerprint: string }[] }; recorded: { storyId: string; status: string }[] };
         assert.ok(checked.ok, name + " qa run: " + qa.stdout);
         const passed = new Set(checked.recorded.filter((r) => r.status === "pass").map((r) => r.storyId));
         for (const entry of checked.plan.stories) if (entry.status === "cached") passed.add(entry.id);
         assert.deepEqual([...passed].sort(), implemented);
         const after = await runVibestack(["qa", "trace", "--json"]);
         assert.equal(after.status, 0, after.stdout + after.stderr);
-        const current = JSON.parse(after.stdout) as { summary: { passing: number }; stories: { id: string; qa: { status: string } }[] };
+        const current = JSON.parse(after.stdout) as { summary: { passing: number }; stories: { id: string; qa: { status: string; fingerprint: string } }[] };
         assert.deepEqual(current.stories.filter((s) => s.qa.status === "cached").map((s) => s.id).sort(), implemented, name);
         assert.equal(current.summary.passing, implemented.length, name);
+        const planned = new Map(checked.plan.stories.map(({ id, fingerprint }) => [id, fingerprint]));
+        for (const { id, qa } of current.stories) {
+          assert.equal(qa.fingerprint, planned.get(id), name + " rerun QA after refreshing the inputs for " + id);
+        }
         await verifyJourneys(name, example);
       })());
       if (isNodeExample && name === "everything-dev") {

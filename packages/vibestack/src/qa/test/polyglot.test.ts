@@ -572,7 +572,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
 
     // Verify QA schema v1 + index v4 + Cargo.lock invalidation
     expect(QA_SCHEMA_VERSION).toBe(1);
-    expect(QA_INDEX_VERSION).toBe(4);
+    expect(QA_INDEX_VERSION).toBe(5);
 
     fs.writeFileSync(
       path.join(root, "tests/calc.rs"),
