@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from mini_llm.checkpoint import load_checkpoint_verified, save_checkpoint_atomic
+from mini_llm.checkpoint_id import checkpoint_hash
 from mini_llm.corpus import corpus_texts
 from mini_llm.tokenizer import BOS_ID, EOS_ID, PAD_ID, SPECIAL_TOKENS, BPETokenizer
 from mini_llm.transformer import MicroTransformerLM, TransformerConfig
@@ -53,6 +54,10 @@ def test_micro_transformer_training_reduces_loss() -> None:
 
 def test_checkpoint_atomic_roundtrip_and_tamper_detection(tmp_path: Path) -> None:
     # spec/model.md, "Story: Save and load verified checkpoints"
+    assert checkpoint_hash(0) == 1
+    assert checkpoint_hash(1_999_999_999) == 2_000_000_000
+    assert checkpoint_hash(2_000_000_000) == 1
+    assert checkpoint_hash(0xFFFF_FFFF) == 294_967_296
     tok = BPETokenizer.train(corpus_texts(), target_vocab_size=64)
     lm = MicroTransformerLM(TransformerConfig(vocab_size=64, context_len=32, seed=11))
     seqs = [tok.encode(t, add_bos=True, add_eos=True) for t in corpus_texts()[:2]]
@@ -60,7 +65,8 @@ def test_checkpoint_atomic_roundtrip_and_tamper_detection(tmp_path: Path) -> Non
 
     saved = save_checkpoint_atomic(tmp_path, 1, tok, lm)
     assert saved.path.exists()
-    assert saved.hash_int > 0
+    assert 0 < saved.hash_int <= 2_000_000_000
+    assert saved.hash_int == int(saved.sha256[:8], 16) % 2_000_000_000 + 1
 
     step, sha_hex, hash_int, loaded_tok, payload = load_checkpoint_verified(saved.path)
     assert step == 1

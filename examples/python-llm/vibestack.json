@@ -1,6 +1,9 @@
 {
   "defaults": {
     "lang": "python",
+    "stages": {
+      "verify": "crosshair"
+    },
     "faces": {
       "hypothesis": true
     }
