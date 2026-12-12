@@ -5190,6 +5190,9 @@ export const driver = {
     assert.match(all.stdout, /missing\.ts:.*\n\s+no state-machine spec has this name/);
     assert.match(all.stdout, /counter\.jsonl: the program departs/);
     assert.match(all.stdout, /script driver:counter:/);
+    const multiple = await runCli(cli, root, "conformance", "other", "counter");
+    assert.equal(multiple.status, 2, multiple.stdout + multiple.stderr);
+    assert.match(multiple.stderr, /at most one module/);
     const unknown = await runCli(cli, root, "conformance", "missing");
     assert.equal(unknown.status, 1, unknown.stdout + unknown.stderr);
     assert.match(unknown.stderr, /no simulatable state machine named "missing"/);
