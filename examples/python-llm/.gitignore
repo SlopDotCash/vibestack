@@ -12,3 +12,14 @@ gen/
 test/__traces__/
 tests/__traces__/
 *.ckpt.json
+node_modules/
+dist/
+.turbo/
+.lemmascript/
+_apalache-out/
+.vibe/
+.env
+.env.*
+!.env.example
+.hypothesis/
+*.egg-info/

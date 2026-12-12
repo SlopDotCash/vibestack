@@ -4,3 +4,13 @@ gen/
 .studio/
 test/__traces__/
 .DS_Store
+node_modules/
+dist/
+.cache/
+.turbo/
+.lemmascript/
+_apalache-out/
+.vibe/
+.env
+.env.*
+!.env.example

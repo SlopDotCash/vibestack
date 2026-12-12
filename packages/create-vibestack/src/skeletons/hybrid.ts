@@ -19,6 +19,8 @@ import {
   COUNTER_SPEC_INDEX_MD,
   COUNTER_SPEC_MD,
   DEFAULT_GITIGNORE,
+  REACT_VITE_CONFIG,
+  PYTHON_GITIGNORE,
   baseCheckWorkflow,
   json,
   polyglotRootPackageJson,
@@ -53,9 +55,7 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
         },
       };
 
-  const backendIgnore = backend === "rust"
-    ? "target/\n"
-    : ".venv/\n__pycache__/\n*.pyc\n*.egg-info/\n.pytest_cache/\n.ruff_cache/\n.mypy_cache/\n.ty_cache/\n.hypothesis/\n.coverage\nbuild/\n";
+  const backendIgnore = backend === "rust" ? "target/\n" : PYTHON_GITIGNORE;
 
   const files: Record<string, string> = {
     ".gitignore": `${DEFAULT_GITIGNORE}${backendIgnore}`,
@@ -91,7 +91,7 @@ export function scaffoldHybrid(plan: ScaffoldPlan, backend: "rust" | "python"): 
       extends: "../../tsconfig.json",
       include: ["src", "test", "gen"],
     }),
-    "apps/web/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
+    "apps/web/vite.config.ts": REACT_VITE_CONFIG,
     "apps/web/index.html": `<!doctype html>
 <html lang="en">
   <head>

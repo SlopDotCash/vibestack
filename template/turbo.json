@@ -45,7 +45,7 @@
       "dependsOn": ["build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/alchemy.run.ts"],
       "outputs": [],
-      "env": ["ALCHEMY_DEV", "ALCHEMY_TEST_DEV", "ALCHEMY_TEST_STAGE"]
+      "env": ["ALCHEMY_DEV", "ALCHEMY_TEST_DEV", "ALCHEMY_TEST_STAGE", "NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]
     },
     "deploy": {
       "dependsOn": ["build", "typecheck", "test"],

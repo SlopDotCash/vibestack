@@ -10,7 +10,7 @@ const declaredApi = Object.fromEntries(instances.Endpoint.map(({ path }) => [`^$
 
 export default defineConfig({
   root: "src/web",
-  plugins: [vibelang(), react(), tailwindcss(), ...vibestackVite()],
+  plugins: [vibelang({ project: "../../tsconfig.json" }), react(), tailwindcss(), ...vibestackVite()],
   server: { proxy: { ...declaredApi, "/api": localApi } },
   build: { outDir: "../../dist/web", emptyOutDir: true },
 });

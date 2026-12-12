@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
+import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, DEFAULT_GITIGNORE, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
 
 export interface RustCounterFilesOptions {
   readonly packageName: string;
@@ -260,7 +260,7 @@ export function scaffoldRust(plan: ScaffoldPlan): void {
   const genCrateName = "vs_spec_gen";
 
   writeFiles(plan.targetDir, {
-    ".gitignore": `target/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
+    ".gitignore": `${DEFAULT_GITIGNORE}target/\n`,
     ".github/workflows/check.yml": baseCheckWorkflow({
       node: false,
       vibestackVersion: plan.vibestackVersion,

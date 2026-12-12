@@ -354,13 +354,13 @@ describe("U7: configurable remote-cache prefix and vite preview explore command"
     expect(resolvePrefix("/org/repo/")).toBe("org/repo/");
   });
 
-  it("uses vite preview when dist/index.html is fresh and falls back to vite when stale or absent", () => {
+  it("uses vite preview when dist/index.html is fresh and falls back to vite when stale or absent", async () => {
     const dir = makeTempDir();
     fs.mkdirSync(path.join(dir, "node_modules", ".bin"), { recursive: true });
     fs.writeFileSync(path.join(dir, "node_modules", ".bin", "vite"), "#!/bin/sh\n", { mode: 0o755 });
     fs.mkdirSync(path.join(dir, "src"), { recursive: true });
     fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "web-app", scripts: { dev: "vite" } }));
-    fs.writeFileSync(path.join(dir, "index.html"), "<!doctype html>");
+    fs.writeFileSync(path.join(dir, "index.html"), '<!doctype html><script type="module" src="/src/main.ts"></script>');
     fs.writeFileSync(path.join(dir, "src", "main.ts"), "console.log(1);\n");
 
     expect(isFreshDist(dir)).toBe(false);
@@ -373,13 +373,27 @@ describe("U7: configurable remote-cache prefix and vite preview explore command"
     fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
     fs.writeFileSync(path.join(dir, "dist", "index.html"), "<!doctype html><script></script>");
 
+    expect(isFreshDist(dir)).toBe(false);
+    const { build } = await import("vite");
+    const { vibestackVite } = await import("../../vite.ts");
+    await build({ root: dir, logLevel: "silent", plugins: vibestackVite({ tokens: false, mobile: false, vibelangHmr: false }) });
     expect(isFreshDist(dir)).toBe(true);
     expect(resolveViteServeCommand(dir, "dev")).toContain(" preview --host 127.0.0.1 --port 0 --strictPort=false");
 
+    const source = path.join(dir, "src", "main.ts");
+    fs.writeFileSync(source, "console.log(2);\n");
+    fs.utimesSync(source, past, past);
+    expect(isFreshDist(dir)).toBe(false);
+    fs.writeFileSync(source, "console.log(1);\n");
+    fs.utimesSync(source, past, past);
+    expect(isFreshDist(dir)).toBe(true);
     const future = new Date(Date.now() + 10_000);
-    fs.utimesSync(path.join(dir, "src", "main.ts"), future, future);
+    fs.utimesSync(source, future, future);
     expect(isFreshDist(dir)).toBe(false);
     expect(resolveViteServeCommand(dir, "dev")).not.toContain(" preview ");
+    fs.utimesSync(source, past, past);
+    fs.rmSync(path.join(dir, "dist", "assets"), { recursive: true });
+    expect(isFreshDist(dir)).toBe(false);
   });
 });
 

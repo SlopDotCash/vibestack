@@ -7,3 +7,10 @@ gen/
 .turbo/
 .vibestack-cap-dev.json
 .DS_Store
+.lemmascript/
+_apalache-out/
+.vibe/
+test/__traces__/
+.env
+.env.*
+!.env.example

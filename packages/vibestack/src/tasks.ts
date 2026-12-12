@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -121,7 +121,11 @@ function isRecordObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const nativeKeys = { python: "VIBESTACK_PYTHON_TOOLCHAIN", rust: "VIBESTACK_RUST_TOOLCHAIN" } as const;
+type NativeTarget = keyof typeof nativeKeys;
+
 interface TaskNeeds {
+  readonly native?: ReadonlySet<NativeTarget>;
   readonly toolchainFormal: boolean;
   readonly toolchainRuntime: boolean;
   readonly evaluator: boolean;
@@ -170,6 +174,15 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
   let toolchainFormal = globalFormalToolchain;
   let toolchainRuntime = globalRuntimeToolchain;
   let evaluator = globalEvaluator;
+  const native = new Set<NativeTarget>();
+  const readNativeKeys = (keys: unknown) => {
+    if (!Array.isArray(keys)) return;
+    for (const lang of Object.keys(nativeKeys) as NativeTarget[]) {
+      const key = nativeKeys[lang];
+      if (keys.includes(key) && !env[key]) native.add(lang);
+    }
+  };
+  readNativeKeys(config.globalEnv);
   let reachesGen = false;
   const only = options.includes("--only");
   const visited = new Set<string>();
@@ -200,6 +213,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
         toolchainRuntime = true;
       }
     }
+    readNativeKeys(def.env);
     if (!evaluator && Array.isArray(def.env) && def.env.includes("VIBESTACK_QUINT_EVALUATOR")) {
       evaluator = true;
     }
@@ -215,7 +229,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
       for (const nextKey of matchingTaskKeys(taskMap, dep, contextPkg)) enqueue(nextKey);
     }
   }
-  return { toolchainFormal, toolchainRuntime, evaluator, reachesGen };
+  return { toolchainFormal, toolchainRuntime, evaluator, reachesGen, native };
 }
 
 async function generationLayout(root: string): Promise<GenerationLayout> {
@@ -531,23 +545,32 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
     return turboJsonCache.get(file);
   };
   const needs = resolveTaskNeeds(root, args, tasks, env, cachedJson);
-  if (needs.toolchainFormal || needs.toolchainRuntime || needs.evaluator) {
+  const native = [...(needs.native ?? [])];
+  if (needs.toolchainFormal || needs.toolchainRuntime || needs.evaluator || native.length) {
     const [toolchainMod, installedMod] = await Promise.all([
-      needs.toolchainFormal || needs.toolchainRuntime ? import("./toolchain.ts") : Promise.resolve(undefined),
+      needs.toolchainFormal || needs.toolchainRuntime || native.length ? import("./toolchain.ts") : Promise.resolve(undefined),
       needs.evaluator ? import("./installed.ts") : Promise.resolve(undefined),
     ]);
-    const toolchainPromise = toolchainMod
+    const toolchainPromise = toolchainMod && (needs.toolchainFormal || needs.toolchainRuntime)
       ? toolchainMod.toolchainFingerprint({
           root,
           formal: needs.toolchainFormal,
           resolveTarget: async (lang) => (await import("./targets/index.ts")).loadTarget(lang),
         })
       : undefined;
+    const nativePromise = native.length && toolchainMod ? (async () => {
+      const { loadTarget } = await import("./targets/index.ts");
+      const fingerprint = await toolchainMod.toolchainFingerprint({ root, formal: false, targets: native, resolveTarget: loadTarget });
+      for (const lang of native) {
+        const entries = Object.entries(fingerprint.targetToolchains ?? {}).filter(([key]) => key === lang || key.startsWith(`${lang}:`));
+        env[nativeKeys[lang]] = createHash("sha256").update(JSON.stringify(entries)).digest("hex");
+      }
+    })() : undefined;
     if (installedMod) {
       env.VIBESTACK_QUINT_EVALUATOR = installedMod.evaluatorIdentity(root) ?? randomUUID();
     }
-    if (toolchainPromise && toolchainMod) {
-      const computed = await toolchainPromise;
+    const [computed] = await Promise.all([toolchainPromise, nativePromise]);
+    if (computed && toolchainMod) {
       const writeIfChanged = (file: string, value: unknown) => {
         const text = JSON.stringify(value) + "\n";
         if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== text) writeWhole(file, text);

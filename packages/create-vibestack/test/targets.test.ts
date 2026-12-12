@@ -766,6 +766,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const { peerDependencies } = readJson(path.join(repoRoot, "packages/vibestack/package.json")) as { peerDependencies: Record<string, string> };
     const version = peerDependencies["@antithesishq/bombadil"];
     for (const workflow of [pythonWorkflow, rustWorkflow]) {
+      expect(workflow).toContain("- run: vibestack qa run --summary");
       expect(workflow).toContain(`key: bombadil-\${{ runner.os }}-\${{ runner.arch }}-${version}`);
       const prepare = workflow.match(/- name: Prepare browser exploration\n +run: \|\n((?: {10}[^\n]+\n)+)/)?.[1] ?? "";
       expect(prepare).toContain('npm install --prefix "$GITHUB_WORKSPACE" --no-save --no-package-lock');
@@ -820,13 +821,18 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const dst = path.join(cwd, "copy-dst");
     fs.mkdirSync(src, { recursive: true });
     fs.writeFileSync(path.join(src, "vibestack.json"), "{}\n");
-    for (const excluded of ["target", ".venv", ".hypothesis", ".pytest_cache", ".ruff_cache", "__pycache__"]) {
+    const dirs = ["target", ".venv", ".hypothesis", ".pytest_cache", ".ruff_cache", "__pycache__", ".mypy_cache", ".ty_cache", "example.egg-info", ".git", ".spec-cache", ".cache", ".turbo"];
+    const files = ["module.pyc", "module.pyo", ".coverage", ".coverage.123", "app.tsbuildinfo", "main.vibe.node.d.ts", ".env", ".env.local"];
+    fs.writeFileSync(path.join(src, ".env.example"), "API_URL=\n");
+    for (const file of files) fs.writeFileSync(path.join(src, file), "skip\n");
+    for (const excluded of dirs) {
       fs.mkdirSync(path.join(src, excluded), { recursive: true });
       fs.writeFileSync(path.join(src, excluded, "artifact"), "skip\n");
     }
     await copyDirectory(src, dst, { skipLockfile: true });
     expect(fs.existsSync(path.join(dst, "vibestack.json"))).toBe(true);
-    for (const excluded of ["target", ".venv", ".hypothesis", ".pytest_cache", ".ruff_cache", "__pycache__"]) {
+    expect(fs.readFileSync(path.join(dst, ".env.example"), "utf8")).toBe("API_URL=\n");
+    for (const excluded of [...dirs, ...files]) {
       expect(fs.existsSync(path.join(dst, excluded))).toBe(false);
     }
   }));
@@ -1010,6 +1016,21 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       const targetDir = path.join(cwd, entry.dir);
       const yaml = assertValidCachedWorkflow(targetDir, { node: entry.node });
       if (!entry.node) expect(yaml).not.toContain("Prepare browser exploration");
+      if (entry.dir !== "ci-everything-dev") {
+        const ignore = fs.readFileSync(path.join(targetDir, ".gitignore"), "utf8");
+        for (const pattern of ["node_modules/", ".cache/", ".spec-cache/", ".lemmascript/", "_apalache-out/", "!.env.example"]) {
+          expect(ignore, entry.dir).toContain(pattern);
+        }
+      }
+      if (/^ci-(?:ts-web|hybrid-|tauri|evm|solana)/.test(entry.dir)) {
+        const app = path.join(targetDir, entry.dir === "ci-ts-web" ? "apps/app" : "apps/web");
+        expect(fs.readFileSync(path.join(app, "vite.config.ts"), "utf8")).toContain("...vibestackVite(");
+        expect(readJson(path.join(app, "package.json"))).toMatchObject({ devDependencies: { vibestack: expect.any(String) } });
+      }
+      const qa = `- run: ${entry.node ? "pnpm exec " : ""}vibestack qa run --summary`;
+      expect(yaml.indexOf(qa), entry.dir).toBeGreaterThan(yaml.indexOf("check --frozen"));
+      expect(yaml.indexOf(qa)).toBeLessThan(yaml.lastIndexOf("uses: actions/cache/save@"));
+      expect(yaml).not.toContain("qa run --all");
       for (const snippet of entry.expectContains) {
         expect(yaml, `${entry.dir} missing "${snippet}"`).toContain(snippet);
       }

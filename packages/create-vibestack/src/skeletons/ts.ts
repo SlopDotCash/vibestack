@@ -3,6 +3,7 @@ import {
   COUNTER_SPEC_INDEX_MD,
   COUNTER_SPEC_MD,
   DEFAULT_GITIGNORE,
+  REACT_VITE_CONFIG,
   TS_ESLINT_CONFIG_JS,
   baseCheckWorkflow,
   buildBaseTsconfig,
@@ -224,7 +225,7 @@ function buildTsWebFiles(projectName: string, isPlain: boolean): Record<string, 
   </body>
 </html>
 `,
-    "apps/app/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
+    "apps/app/vite.config.ts": REACT_VITE_CONFIG,
     "apps/app/src/App.tsx": isPlain
       ? `// spec/counter/index.md, "Story: Count up"
 import type { PlainMachine } from "../gen/counter.store.ts";

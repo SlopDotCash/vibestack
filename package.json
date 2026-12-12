@@ -15,7 +15,7 @@
     "accept": "node packages/vibestack/src/spec.ts accept template",
     "new": "node packages/vibestack/src/spec.ts new",
     "demo": "pnpm -C examples/order demo",
-    "selftest": "node packages/vibestack/src/spec.ts tasks //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:cli //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:tools:rest //#selftest:docs //#selftest:examples:assistant //#selftest:examples:dashboard //#selftest:examples:everything-dev //#selftest:examples:fullstack //#selftest:examples:order",
+    "selftest": "node packages/vibestack/src/spec.ts tasks //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:cli //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:tools:rest //#selftest:docs //#selftest:examples:assistant //#selftest:examples:dashboard //#selftest:examples:everything-dev //#selftest:examples:fullstack //#selftest:examples:order //#selftest:examples:python-llm //#selftest:examples:rust-game",
     "selftest:tools:a": "node --test --test-name-pattern=\"^the tools each check catches its own kind of mistake in shard a \" selftest/selftest.ts",
     "selftest:tools:b": "node --test --test-name-pattern=\"^the tools each check catches its own kind of mistake in shard b \" selftest/selftest.ts",
     "selftest:tools:c": "node --test --test-name-pattern=\"^the tools each check catches its own kind of mistake in shard c \" selftest/selftest.ts",
@@ -25,7 +25,7 @@
     "selftest:tools:f": "node --test --test-name-pattern=\"^the tools each check catches its own kind of mistake in shard f \" selftest/selftest.ts",
     "selftest:tools:rest": "node --test --test-skip-pattern=\"^the tools (?:each check catches its own kind of mistake in shard [a-f]|the command line and what a failed proof leaves to start from) \" selftest/selftest.ts",
     "selftest:docs": "node --test --test-name-pattern=\"^the documents name what exists \" selftest/selftests/docs.ts",
-    "selftest:examples": "node packages/vibestack/src/spec.ts tasks //#selftest:examples:assistant //#selftest:examples:dashboard //#selftest:examples:everything-dev //#selftest:examples:fullstack //#selftest:examples:order",
+    "selftest:examples": "node packages/vibestack/src/spec.ts tasks //#selftest:examples:assistant //#selftest:examples:dashboard //#selftest:examples:everything-dev //#selftest:examples:fullstack //#selftest:examples:order //#selftest:examples:python-llm //#selftest:examples:rust-game",
     "selftest:examples:assistant": "node --test --test-name-pattern=\"^the standalone examples the assistant example \" selftest/selftests/examples.ts",
     "selftest:examples:dashboard": "node --test --test-name-pattern=\"^the standalone examples the dashboard example \" selftest/selftests/examples.ts",
     "selftest:examples:everything-dev": "node --test --test-name-pattern=\"^the standalone examples the everything-dev example \" selftest/selftests/examples.ts",
@@ -50,7 +50,7 @@
     "lint:css": "stylelint \"**/*.css\" --allow-empty-input",
     "analyze": "node -e \"import('node:child_process').then(async({spawn})=>{const run=(c,a)=>new Promise(r=>{const p=spawn(c,a,{stdio:['ignore','pipe','pipe'],shell:process.platform==='win32'});let o='';p.stdout.on('data',d=>o+=d);p.stderr.on('data',d=>o+=d);p.on('error',e=>r({code:1,o:o+String(e)+'\\n'}));p.on('close',code=>r({code:code??1,o}))});const res=await Promise.all([run('knip',['--cache','--cache-location','.cache/knip']),run('madge',['--circular','apps','packages','template','selftest']),run('jscpd',['.'])]);for(const r of res){if(r.o)process.stdout.write(r.o);if(r.code)process.exitCode=r.code;}})\"",
     "quick": "node packages/vibestack/src/spec.ts tasks typecheck test //#lint:js //#lint:css",
-    "verify": "node packages/vibestack/src/spec.ts tasks build typecheck test test:browser @repo/app#test:deploy check //#lint:js //#lint:css //#analyze //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:cli //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:tools:rest //#selftest:docs //#selftest:examples:assistant //#selftest:examples:dashboard //#selftest:examples:everything-dev //#selftest:examples:fullstack //#selftest:examples:order",
+    "verify": "node packages/vibestack/src/spec.ts tasks build typecheck test test:browser @repo/app#test:deploy check //#lint:js //#lint:css //#analyze //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:cli //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:tools:rest //#selftest:docs //#selftest:examples:assistant //#selftest:examples:dashboard //#selftest:examples:everything-dev //#selftest:examples:fullstack //#selftest:examples:order //#selftest:examples:python-llm //#selftest:examples:rust-game",
     "all": "node packages/vibestack/src/spec.ts tasks"
   },
   "devDependencies": {

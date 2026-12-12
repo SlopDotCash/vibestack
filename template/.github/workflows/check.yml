@@ -82,12 +82,15 @@ jobs:
             .spec-cache/*.json.gz
             apps/*/.spec-cache/*.json.zst
             apps/*/.spec-cache/*.json.gz
+            apps/*/*/.spec-cache/*.json.zst
+            apps/*/*/.spec-cache/*.json.gz
             packages/*/.spec-cache/*.json.zst
             packages/*/.spec-cache/*.json.gz
             .cache/qa/receipts.json
             .cache/qa/index.json
             .cache/tsbuildinfo
             apps/*/.cache/tsbuildinfo
+            apps/*/*/.cache/tsbuildinfo
             packages/*/.cache/tsbuildinfo
             .turbo/cache
           key: spec-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '.nvmrc') }}-${{ github.sha }}
@@ -112,6 +115,7 @@ jobs:
             pnpm test
             for task in test:browser test:deploy; do pnpm run --if-present "$task"; done
           fi
+      - run: pnpm exec vibestack qa run --summary
       - if: >-
           success() && steps.spec-cache.outputs.cache-primary-key != '' && steps.spec-cache.outputs.cache-hit != 'true' &&
           (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
