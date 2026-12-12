@@ -1,0 +1,8 @@
+{"state":{"value":0,"totalUpdates":0}}
+{"event":{"type":"increment","amount":1},"by":"Anonymous","state":{"value":0,"totalUpdates":0}}
+{"event":{"type":"decrement","amount":1},"by":"Member","state":{"value":0,"totalUpdates":0}}
+{"event":{"type":"increment","amount":2},"by":"Member","state":{"value":2,"totalUpdates":1}}
+{"event":{"type":"increment","amount":1},"by":"Member","state":{"value":3,"totalUpdates":2}}
+{"event":{"type":"decrement","amount":1},"by":"Member","state":{"value":2,"totalUpdates":3}}
+{"event":{"type":"reset"},"by":"Member","state":{"value":2,"totalUpdates":3}}
+{"event":{"type":"reset"},"by":"Admin","state":{"value":0,"totalUpdates":4}}

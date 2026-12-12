@@ -299,6 +299,7 @@ jobs:
       - name: Verify passing journeys for every template and Studio story
         if: matrix.name == 'verify-app-tests'
         run: |
+          node selftest/selftests/prototype-journey.ts
           for project in template packages/studio; do
             node packages/vibestack/src/spec.ts qa run "$project" --all --no-cache
             node packages/vibestack/src/spec.ts qa trace "$project" --json |
@@ -527,6 +528,8 @@ jobs:
             packages/*/test/__traces__/
             apps/*/.cache/vitest/attachments/
             packages/*/.cache/vitest/attachments/
+            packages/studio/.cache/qa/evidence/*/summary.json
+            template/.cache/qa/evidence/*/summary.json
             template/apps/*/test/counterexamples/
             template/apps/*/test/__traces__/
             template/packages/*/test/counterexamples/

@@ -5,7 +5,9 @@ use std::sync::Arc;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
-use examples_rust_game_gen::game_kinds::{ALL_ENDPOINTS, MOVE_ROUTE, READ_GAME_ROUTE, RESET_ROUTE};
+use examples_rust_game_gen::game_kinds::{
+    ALL_ENDPOINTS, ATTACK_ROUTE, MOVE_ROUTE, READ_GAME_ROUTE, RESET_ROUTE, SUBMIT_SCORE_ROUTE,
+};
 use examples_rust_game_gen::grid::{Pos, grid_size, is_trap, is_wall, vault_pos};
 use futures_util::StreamExt;
 use tokio::net::TcpListener;
@@ -18,6 +20,17 @@ use vaultbound::server::build_router;
 async fn body_json(body: Body) -> Result<serde_json::Value, Box<dyn Error>> {
     let bytes = to_bytes(body, 1024 * 1024).await?;
     Ok(serde_json::from_slice(&bytes)?)
+}
+
+async fn observe(client: &reqwest::Client, addr: SocketAddr) -> reqwest::Result<serde_json::Value> {
+    client
+        .get(format!("http://{addr}{}", READ_GAME_ROUTE.path))
+        .header(ROLE_HEADER, "Spectator")
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await
 }
 
 // spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"
@@ -158,6 +171,8 @@ async fn http_routes_enforce_roles_and_serve_canvas_ui() -> Result<(), Box<dyn E
     Ok(())
 }
 
+// spec/game.md, "Story: Explore the dungeon and survive traps and guardians"
+// spec/game.md, "Story: Reset the run as admin and preserve turn monotonicity"
 // spec/game.md, "Story: Control and observe the dungeon over HTTP"
 #[tokio::test]
 async fn websocket_endpoint_upgrades_and_streams_initial_snapshot() -> Result<(), Box<dyn Error>> {
@@ -184,19 +199,79 @@ async fn websocket_endpoint_upgrades_and_streams_initial_snapshot() -> Result<()
         serde_json::to_value(engine.state().await?)?
     );
 
-    let moved = reqwest::Client::new()
-        .post(format!("http://{addr}{}", MOVE_ROUTE.path))
-        .header(ROLE_HEADER, MOVE_ROUTE.role)
-        .json(&serde_json::json!({"dir":"Down"}))
-        .send()
-        .await?
-        .error_for_status()?
-        .json::<serde_json::Value>()
-        .await?;
-    let update = stream.next().await.ok_or("no movement update")??;
-    let streamed: serde_json::Value = serde_json::from_str(update.to_text()?)?;
-    assert_eq!(streamed["state"], moved["state"]);
-    assert_eq!(streamed["state"]["turn"], 1);
+    let client = reqwest::Client::new();
+    for (route, payload, status) in [
+        (MOVE_ROUTE, "{", StatusCode::BAD_REQUEST),
+        (
+            ATTACK_ROUTE,
+            r#"{"dir":"Sideways"}"#,
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            SUBMIT_SCORE_ROUTE,
+            r#"{"token":false}"#,
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        let rejected = client
+            .post(format!("http://{addr}{}", route.path))
+            .header(ROLE_HEADER, route.role)
+            .header("content-type", "application/json")
+            .body(payload)
+            .send()
+            .await?;
+        assert_eq!(rejected.status(), status);
+        assert!(
+            rejected
+                .headers()
+                .get("content-type")
+                .is_some_and(|h| h.as_bytes().starts_with(b"text/plain"))
+        );
+        assert_eq!(observe(&client, addr).await?, snapshot);
+    }
+
+    let mut recording = include_str!("../../../test/traces/game.jsonl")
+        .lines()
+        .map(serde_json::from_str::<serde_json::Value>);
+    let start = recording.next().ok_or("missing initial observation")??;
+    assert_eq!(start["state"], snapshot["state"]);
+    for (route, role, dir, status) in [
+        (MOVE_ROUTE, "Spectator", Some("Down"), StatusCode::FORBIDDEN),
+        (MOVE_ROUTE, "Player", Some("Right"), StatusCode::CONFLICT),
+        (MOVE_ROUTE, "Player", Some("Down"), StatusCode::OK),
+        (RESET_ROUTE, "Player", None, StatusCode::FORBIDDEN),
+        (RESET_ROUTE, "Admin", None, StatusCode::OK),
+    ] {
+        let step = recording.next().ok_or("missing action observation")??;
+        let mut payload = step["event"].clone();
+        let event = payload.as_object_mut().ok_or("missing event")?;
+        assert_eq!(event.remove("type"), Some(serde_json::json!(route.action)));
+        assert_eq!(event.get("dir").and_then(serde_json::Value::as_str), dir);
+        assert_eq!(step["by"], role);
+        let response = client
+            .post(format!("http://{addr}{}", route.path))
+            .header(ROLE_HEADER, role)
+            .json(&payload)
+            .send()
+            .await?;
+        assert_eq!(response.status(), status);
+        let body = response.json::<serde_json::Value>().await?;
+        if status == StatusCode::OK {
+            let update = stream.next().await.ok_or("no state update")??;
+            let streamed: serde_json::Value = serde_json::from_str(update.to_text()?)?;
+            assert_eq!(streamed["state"], body["state"]);
+            assert_eq!(streamed["state"]["turn"], if dir.is_some() { 1 } else { 0 });
+        } else if status == StatusCode::FORBIDDEN {
+            assert_eq!(body["code"], "forbidden");
+        } else {
+            assert_eq!(body["code"], "rejected");
+        }
+        assert_eq!(observe(&client, addr).await?["state"], step["state"]);
+        if status == StatusCode::OK {
+            assert_eq!(body["state"], step["state"]);
+        }
+    }
+    assert!(recording.next().is_none());
     stream.close(None).await?;
 
     let _ = tx.send(());

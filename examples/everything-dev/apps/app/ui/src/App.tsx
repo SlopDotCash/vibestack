@@ -108,7 +108,7 @@ export function App() {
       <section className="counter-metrics" aria-label="Counter State">
         <div className="metric-card">
           <span className="metric-label">Value</span>
-          <output className="metric-value" aria-label="Counter Value" data-testid="counter-value">
+          <output data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-quint="alwaysNonNegative" className="metric-value" aria-label="Counter Value" data-testid="counter-value">
             {state.value}
           </output>
         </div>

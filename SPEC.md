@@ -80,6 +80,16 @@ For `uncovered` inspect the missing journey. Trace uses the same branch
 fallback as the planner and reads inputs without changing the cache. A
 malformed result cannot certify a story.
 
+Each linked test must run. A skipped row of a linked table or parameterized
+test leaves the story without a pass even if another row succeeds. Read the
+case name in the failure and run it in the environment it needs. If a runner
+cannot resolve a computed Vitest setup path or pytest plugin, QA reruns
+the affected journeys. Use literal paths inside the project and assign
+`pytest_plugins` directly to a list of module names. If Cargo reports an
+ambiguous module, give each source its own module name and link the journey
+to a single test target. Rerun `qa run --changed` and confirm the pass
+with `qa trace --json`.
+
 `qa plan --json` distinguishes citing `testFiles` from `journeyFiles` with
 active registrations. `supportFiles` such as drivers and exploration scripts
 are tracked separately. The module's local drivers and recorded traces appear

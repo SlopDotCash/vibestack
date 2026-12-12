@@ -690,5 +690,13 @@ including page exploration where available. Run `pnpm selftest:examples:rust-gam
 and `pnpm selftest:examples:python-llm` with their native toolchains. Each
 example checks the [story links](SPEC.md#story-links) in its prototype, verifies
 that every story links to its implementation and an active journey, and requires
-a current passing QA receipt for every story. An application built on the tools never checks them: its `check`
+a current passing QA receipt for every story. Worker tests must stay in that
+plan. Run `node selftest/selftests/prototype-journey.ts` for the template.
+Each example selftest also exercises every modeled interactive control in
+its prototype in Chromium. Extend the journey beside the action when adding
+a control. Verify the resulting text, state or refusal. The Rust and Python
+journeys start the real app with its exploration command. TypeScript web
+apps exercise the running shell from their linked tests.
+
+An application built on the tools never checks them. Its `check`
 reaches only its own packages, and the packed toolchain carries no example.

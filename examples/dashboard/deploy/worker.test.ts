@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { Providers } from "@alchemy.run/cloudflare/Providers";
 import * as Test from "@alchemy.run/test/Vitest";
@@ -317,5 +318,42 @@ test(
     });
     const last = yield* get(`${fresh}&page=99`);
     expect(yield* last.json).toEqual({ ok: true, page: 1, hasNext: false, tasks: [{ id: 4, status: "Todo" }] });
+  }),
+);
+
+// spec/projects.md, "Story: Connect a sheet as a project"; spec/projects.md, "Story: Know which project a channel means"
+// spec/tracker.md, "Story: Edit through the dashboard"; spec/tracker.md, "Story: Be told what changed and what is due"
+test(
+  "replays signed project changes and a settled reminder against recorded states in workerd",
+  Effect.gen(function* () {
+    const { url, senderTokens } = yield* stack;
+    const base = url.replace(/\/$/, "");
+    const room = `recording-${Date.now()}`;
+    const headers = (by: keyof typeof senderTokens) => ({ authorization: `Bearer ${Redacted.value(senderTokens[by])}` });
+    const initial = yield* HttpClient.get(`${base}/api/state?room=${room}`, { headers: headers("ana") });
+    expect(initial.status).toBe(200);
+    const start = (yield* initial.json) as Record<string, unknown>;
+    for (const target of ["projects", "tracker"] as const) {
+      type Row = { event: { type: string }; by?: keyof typeof senderTokens; state: unknown; out?: unknown };
+      const lines = fs.readFileSync(path.join(import.meta.dirname, "../test/traces", target + ".jsonl"), "utf8").trim().split("\n");
+      const first = JSON.parse(lines.shift()!) as Pick<Row, "state">;
+      expect(start[target]).toEqual(first.state);
+      const steps = lines.map((line) => JSON.parse(line) as Row);
+      expect(steps.map(({ event }) => event.type)).toEqual(target === "projects"
+        ? ["connect", "setChannel", "disconnect"]
+        : ["create", "addOwner", "setStatus", "tick", "tick", "tick", "notify", "notify"]);
+      for (const { event, by, state, out } of steps) {
+        const response = yield* HttpClient.post(`${base}/api/events?room=${room}`, {
+          headers: headers(by ?? "ana"), body: HttpBody.jsonUnsafe({ target, event }),
+        });
+        expect(response.status).toBe(200);
+        const result = (yield* response.json) as Record<string, unknown>;
+        expect(result[target]).toEqual(state);
+        expect(result.out).toEqual(out);
+      }
+      const persisted = yield* HttpClient.get(`${base}/api/state?room=${room}`, { headers: headers("ana") });
+      expect(persisted.status).toBe(200);
+      expect(((yield* persisted.json) as Record<string, unknown>)[target]).toEqual(steps.at(-1)?.state);
+    }
   }),
 );

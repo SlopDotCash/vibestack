@@ -920,7 +920,7 @@ describe("qa CLI commands", () => {
         'import { describe, expect, it } from "vitest";',
         'import { createItem } from "../src/create.ts";',
         'describe("create item", () => {',
-        '  it("fails intentionally", () => { expect(createItem("hi")).toBe("WRONG"); });',
+        `  it("${"long journey ".repeat(18)}fails intentionally", () => { expect(createItem("hi")).toBe("WRONG"); });`,
         "});",
         "",
       ].join("\n"),
@@ -933,6 +933,8 @@ describe("qa CLI commands", () => {
     expect(failJson.evidence).toHaveLength(1);
     expect(failJson.next).toContain("qa run --changed");
     expect(fs.existsSync(failJson.evidence[0].summaryPath)).toBe(true);
+    expect(failJson.recorded[0].note).toContain("WRONG");
+    expect(fs.readFileSync(failJson.evidence[0].summaryPath, "utf8")).toContain("fails intentionally");
     const receipts = readQaReceipts(root);
     const branch = Object.keys(receipts.branches)[0];
     expect(receipts.branches[branch][cite("spec/index.md", "Story: Create item")].status).toBe("fail");
@@ -1187,6 +1189,41 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     expect(afterEdit.stories.find((e) => e.story.title === "Story: Delete item")!.status).toBe("cached");
   });
 
+  it("updates every story when a shared import becomes available after the first plan", () => {
+    const root = makeTwoStoryProject();
+    writeFile(root, "test/drivers/index.ts", 'import "../../derived/model.ts";');
+    const linked = planQa(root, { all: true }).stories.filter(({ story }) => story.journeyFiles.length > 0);
+    expect(linked).toHaveLength(2);
+    type Index = NonNullable<ReturnType<typeof createQaFingerprintMemo>["disk"]>["index"];
+    const index = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as Index;
+    for (const entry of Object.values(index.files)) entry.settled = true;
+    writeFile(root, "derived/model.ts", 'export const version = 1;');
+    const disk = { index, nowNs: BigInt(Date.now() + 10_000) * 1_000_000n, dirty: false };
+    for (const { story, fingerprint } of linked) {
+      const memo = createQaFingerprintMemo(undefined, root);
+      memo.disk = disk;
+      const updated = computeStoryFingerprint(root, story, { memo });
+      expect(updated.closureFiles).toContain("derived/model.ts");
+      expect(updated.fingerprint).not.toBe(fingerprint);
+      expect(updated.fingerprint).toBe(computeStoryFingerprint(root, story).fingerprint);
+    }
+  });
+
+  it("rechecks the target when an exact local import shadows a TypeScript fallback", () => {
+    const root = makeTwoStoryProject();
+    const original = planQa(root).stories[0];
+    const file = path.join(root, QA_INDEX_FILE);
+    const index = JSON.parse(fs.readFileSync(file, "utf8")) as { files: Record<string, { settled: boolean }> };
+    for (const entry of Object.values(index.files)) entry.settled = true;
+    fs.writeFileSync(file, JSON.stringify(index));
+    writeFile(root, "src/helpers/format.js", "export const normalizeTitle = (s) => s.toUpperCase();");
+    const exact = planQa(root).stories[0];
+    expect(exact.closureFiles).toContain("src/helpers/format.js");
+    expect(exact.closureFiles).not.toContain("src/helpers/format.ts");
+    expect(exact.fingerprint).not.toBe(original.fingerprint);
+    expect(exact.fingerprint).toBe(computeStoryFingerprint(root, exact.story).fingerprint);
+  });
+
   it("detects develop as defaultBranch, auto-detects GITHUB_BASE_REF, and warns on missing --base ref", () => {
     const root = makeTwoStoryProject();
     const run = (args: string[]) => {
@@ -1261,6 +1298,37 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     expect(relaxed.fingerprint).not.toEqual(edited.fingerprint);
     writeFile(root, "public/_headers", "/\n  X-Frame-Options: SAMEORIGIN");
     expect(read()[0].fingerprint).not.toEqual(relaxed.fingerprint);
+  });
+
+  it("reruns only stories with computed Vitest setup files, including after a warm cache read", () => {
+    const root = makeTwoStoryProject();
+    const active = cite("spec/index.md", "Story: Create item");
+    writeFile(root, "deploy/worker.test.ts", `import { it } from "vitest"; it('worker (${active})', () => {});`);
+    const config = "deploy/vitest.config.ts";
+    writeFile(root, "deploy/hooks.ts", "export default () => {};");
+    for (const setup of [
+      "setupFiles", "globalSetup", 'setupFiles: [setup]', 'globalSetup: "./" + name', 'setupFiles: [...hooks]',
+      'globalSetup: [`./${name}`]', 'setupFiles: ["./hooks.ts", "@alias/init"]', '["globalSetup"]: setup',
+    ]) {
+      writeFile(root, config, "const setupFiles = ['./hooks.ts'], globalSetup = process.env.HOOK; export default { test: { " + setup + " } };");
+      for (const entry of planQa(root, { all: true }).stories) {
+        recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+      }
+      for (let read = 0; read < 2; read++) {
+        const plan = planQa(root, { changed: true });
+        expect(plan.selectedStories.map((s) => s.story.title)).toEqual(["Story: Create item"]);
+        expect(plan.selectedStories[0]).toMatchObject({ status: "stale", reason: expect.stringContaining(config) });
+      }
+    }
+    for (const hook of ["./hooks.ts", path.join(root, "deploy/hooks.ts")]) {
+      writeFile(root, config, `export default { test: { setupFiles: [${JSON.stringify(hook)}] } };`);
+      const entry = planQa(root, { all: true }).stories[0];
+      expect(entry.trackedFiles).toContain("deploy/hooks.ts");
+      recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+      expect(planQa(root, { changed: true }).selectedStories).toEqual([]);
+      writeFile(root, "deploy/hooks.ts", `export default () => ${JSON.stringify(hook)};`);
+      expect(planQa(root, { changed: true }).selectedStories.map((s) => s.story.title)).toEqual(["Story: Create item"]);
+    }
   });
 
   it("invalidates only the owning app when a public JSON response appears, changes or disappears", () => {
@@ -1556,11 +1624,16 @@ describe("qa audit hardening regressions", () => {
   });
 
   it("retains exact runtime attribution when file headers, tables and hidden registrations share a suite", async () => {
-    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix", "Tagged", "Inactive tagged"];
+    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix", "Tagged", "Inactive tagged", "Partial table", "Long case"];
     const id = (name: string) => cite("spec/index.md", "Story: " + name);
     const root = makeProject({
       "package.json": '{"name":"attribution","type":"module"}',
       "spec/index.md": "# Checks\n\n" + names.map((name) => "## Story: " + name + "\n\nChecks " + name + ".\n").join("\n"),
+      "test/long.test.ts": [
+        'import { it } from "vitest";',
+        "// " + id("Long case"),
+        `it("${"long title ".repeat(25)}", () => { throw new Error("counter did not update https://example.invalid/api?token=fixture-value"); });`,
+      ].join("\n"),
       "test/mixed.test.ts": [
         "// " + id("File"),
         'import { describe, expect, it } from "vitest";',
@@ -1577,6 +1650,8 @@ describe("qa audit hardening regressions", () => {
         'it.for([1, 2])("conditional %i", (_, { skip }) => skip());',
         "// " + id("Tagged"),
         'it.each`a | b\n${1} | ${2}`("tagged $a", ({ a, b }) => expect(a).toBeLessThan(b));',
+        "// " + id("Partial table"),
+        'it.for([1, 2])("bounded %i", (n, { skip }) => { if (n === 2) skip(); expect(n).toBe(1); });',
         "// " + id("Inactive tagged"),
         'if (process.argv.length === 0) it.each`a | b\n${1} | ${2}`("absent $a", () => expect(true).toBe(true));',
         "// " + id("Prefix"),
@@ -1591,7 +1666,13 @@ describe("qa audit hardening regressions", () => {
     for (const name of names) {
       const receipt = receipts.find((row) => row.storyId === id(name));
       expect(receipt?.status, name + " " + mixed.stdout).toBe(["File", "Table", "Tagged"].includes(name) ? "pass" : "fail");
-      if (receipt?.status === "fail") expect(receipt.note).toContain("no non-skipped assertions");
+      if (name === "Long case") {
+        expect(receipt?.note).toContain("counter did not update");
+        expect(receipt?.note).toContain("[REDACTED]");
+        expect(mixed.stdout).not.toContain("fixture-value");
+        expect(fs.readFileSync(path.join(root, QA_RECEIPTS_FILE), "utf8")).not.toContain("fixture-value");
+      } else if (name === "Partial table") expect(receipt?.note).toMatch(/skipped.*bounded 2/);
+      else if (receipt?.status === "fail") expect(receipt.note).toContain("no non-skipped assertions");
     }
     expect(receipts.find((row) => row.storyId === id("Partial"))?.note).toContain("second");
   });

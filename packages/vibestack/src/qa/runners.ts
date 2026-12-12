@@ -6,6 +6,7 @@ import { cacheDirectory, type TargetLang } from "../config.ts";
 import { findBin, localBin, onPath } from "../run.ts";
 import { withCargoLock } from "../targets/shared.ts";
 import { polyglotTestNames } from "../testing/check.ts";
+import { rustTestModule } from "../testing/rust-lex.ts";
 import { parseJunitXml, type ParsedJunitTestCase } from "../testing/junit.ts";
 import { fileCitations, findCodeBraceBlockEnd, readRawCargoPackageName, scanRustTestFns } from "../util.ts";
 import type { QaStory } from "./stories.ts";
@@ -258,11 +259,9 @@ export function buildSwiftTestFilter(filters: readonly string[]): string | undef
   return `(?:^|[./])(${filters.map((f) => f.replaceAll(".", "[./]")).join("|")})$`;
 }
 
-const CARGO_TARGET_ROOT = /(?:^|\/)(?:src\/(?:main|lib|bin\/[^/]+(?:\/main)?)|tests\/[^/]+(?:\/main)?)\.rs$/;
-
 export function matchAssertionToTestName(assertion: QaAssertionResult, testName: string, file?: string): boolean {
   if (assertion.pytestName !== undefined) return assertion.pytestName === testName;
-  if (file && CARGO_TARGET_ROOT.test(file)) {
+  if (file?.endsWith(".rs")) {
     return assertion.fullName === testName || (assertion.fullName.startsWith(testName + "::")
       && /^(?:case_\d+|\w+_\d+_)/.test(assertion.fullName.slice(testName.length + 2)));
   }
@@ -363,9 +362,10 @@ export function resolvePolyglotStoryTests(
   const result = new Map<string, string[]>();
   if (runnerId === "cargo" || runnerId === "pytest") {
     const tests = polyglotTestNames(absFile, specDir);
+    const prefix = runnerId === "cargo" ? rustTestModule(absFile)?.prefix ?? "" : "";
     for (const [storyId, citeLines] of linesByStory) {
       const names = new Set(citeLines.flatMap((line) => tests.get(line) ?? []));
-      if (names.size) result.set(storyId, [...names].sort());
+      if (names.size) result.set(storyId, [...names].map((name) => prefix + name).sort());
     }
     return result.size ? result : undefined;
   }
@@ -395,6 +395,11 @@ export function resolvePolyglotStoryTests(
   return result.size > 0 ? result : undefined;
 }
 
+export function assertionFailure(fullName: string, failures: readonly string[]): string {
+  const detail = failures.join("\n").trim();
+  return detail ? `${detail} (${fullName})` : fullName;
+}
+
 function summarizeAssertions(
   assertions: readonly QaAssertionResult[],
   fallbackPassed: boolean,
@@ -422,8 +427,7 @@ function summarizeAssertions(
     }
     if (a.status === "failed") {
       hasFailed = true;
-      const detail = a.failureMessages.join("\n").trim();
-      messages.push(detail ? `${a.fullName}: ${detail}` : a.fullName);
+      messages.push(assertionFailure(a.fullName, a.failureMessages));
     }
   }
   const allSkipped = assertions.length > 0 && assertions.every((a) => a.status === "skipped");
@@ -778,8 +782,7 @@ export const vitestRunner: QaRunner = {
                 ancestorTitles: assertion.ancestorTitles, location: assertion.location,
               });
               if (status === "failed") {
-                const details = failures.join("\n").trim();
-                messages.push(details ? `${fullName}: ${details}` : fullName);
+                messages.push(assertionFailure(fullName, failures));
               }
             }
             const fileDurationMs =
@@ -905,6 +908,7 @@ interface CargoFileTarget {
   readonly targetKind: "test" | "lib" | "bin" | "all";
   readonly testTargetName?: string;
   readonly surgicalFns?: readonly string[];
+  readonly ambiguousModule?: string;
 }
 
 export function resolveCargoFileTarget(
@@ -932,8 +936,10 @@ export function resolveCargoFileTarget(
     if (cur === resolvedOwner || cur === path.dirname(cur)) break;
   }
 
-  const crateRel = toPosix(path.relative(crateDir, path.resolve(ownerDir, localRel)));
-  const integrationMatch = /^tests\/([^/]+)\.rs$/.exec(crateRel) ?? /^(?:.*\/)?tests\/([^/]+)\.rs$/.exec(localRel);
+  const module = rustTestModule(absFile);
+  const crateRel = toPosix(path.relative(crateDir, module?.entry ?? absFile));
+  const integrationMatch = /^tests\/([^/]+)(?:\/main)?\.rs$/.exec(crateRel)
+    ?? (packageName ? null : /^(?:.*\/)?tests\/([^/]+)\.rs$/.exec(localRel));
   let targetKind: "test" | "lib" | "bin" | "all" = "all";
   let testTargetName: string | undefined;
   const binName = crateRel === "src/main.rs" ? packageName : /^src\/bin\/([^/]+?)(?:\/main)?\.rs$/.exec(crateRel)?.[1];
@@ -947,7 +953,8 @@ export function resolveCargoFileTarget(
     targetKind = "lib";
   }
 
-  const surgicalFns = resolveRustSurgicalFunctions(absFile, stories, specDir);
+  if (module?.ambiguous) return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, ambiguousModule: module.prefix.slice(0, -2) };
+  const surgicalFns = resolveRustSurgicalFunctions(absFile, stories, specDir, !module && targetKind !== "all");
   return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, surgicalFns };
 }
 
@@ -1028,7 +1035,8 @@ export function parseCargoTestOutput(stdout: string, stderr = ""): QaAssertionRe
 
   const assertions: QaAssertionResult[] = [];
   const lineRe = /^test\s+([A-Za-z0-9_:$<>-]+)(?: - should panic)?\s+\.\.\.\s+(ok|FAILED|ignored)\b/gm;
-  for (const match of stdout.matchAll(lineRe)) {
+  const harness = stdout.replace(/^failures:\r?\n[\s\S]*?(?=^test result:|(?![\s\S]))/gm, "");
+  for (const match of harness.matchAll(lineRe)) {
     const fullName = match[1]!;
     const rawStatus = match[2]!;
     const title = fullName.split("::").at(-1) ?? fullName;
@@ -1046,19 +1054,19 @@ export function parseCargoTestOutput(stdout: string, stderr = ""): QaAssertionRe
   return assertions;
 }
 
-function resolveRustSurgicalFunctions(absFile: string, stories: readonly QaStory[], specDir: string): string[] | undefined {
+function resolveRustSurgicalFunctions(absFile: string, stories: readonly QaStory[], specDir: string, targetRoot: boolean): string[] | undefined {
   const mapped = resolvePolyglotStoryTests(absFile, "cargo", stories, specDir);
   if (!mapped || !stories.every((story) => mapped.has(story.id))) return undefined;
   const selected = new Set([...mapped.values()].flat());
   const lines = readExistingLines(absFile)?.lines;
-  if (!lines || selected.size >= scanRustTestFns(lines).length) return undefined;
+  if (!lines || (targetRoot && selected.size >= scanRustTestFns(lines).length)) return undefined;
   if ([...selected].some((name) => name.split("::").some((part) => !SAFE_IDENT_RE.test(part)))) return undefined;
   return [...selected].sort();
 }
 
 function cargoTestFilters(target: CargoFileTarget): readonly string[] {
   if (!target.surgicalFns?.length) return [];
-  if (!CARGO_TARGET_ROOT.test(target.relFile) || /\brstest\b/.test(fs.readFileSync(target.absFile, "utf8"))) return target.surgicalFns;
+  if (/\brstest\b/.test(fs.readFileSync(target.absFile, "utf8"))) return target.surgicalFns;
   return ["--exact", ...target.surgicalFns];
 }
 
@@ -1084,6 +1092,7 @@ export const cargoRunner: QaRunner = {
     const sccacheBin = !process.env.RUSTC_WRAPPER ? findToolchainBin("sccache", cargoExtraDirs) : undefined;
     const cargoPathEnv: Record<string, string> = {
       ...basePathEnv,
+      RUST_TEST_NOCAPTURE: "0",
       ...(sccacheBin ? { RUSTC_WRAPPER: sccacheBin } : {}),
     };
     const limits = qaSpawnLimits();
@@ -1096,6 +1105,12 @@ export const cargoRunner: QaRunner = {
     for (const relFile of req.testFiles) {
       const stories = req.storiesByFile.get(relFile) ?? [];
       const target = resolveCargoFileTarget(req.root, req.ownerDir, req.ownerRelPrefix, relFile, stories, req.specDir);
+      if (target.ambiguousModule) {
+        acc.overallExit = 1;
+        fileResults.set(relFile, summarizeAssertions([], false, 0,
+          `Ambiguous Rust module ${target.ambiguousModule} in ${relFile}. Give each source a unique module name and keep its cited tests in a single Cargo target.`));
+        continue;
+      }
       const key = target.packageName ?? "";
       const list = byPackage.get(key) ?? [];
       list.push(target);
@@ -1111,7 +1126,6 @@ export const cargoRunner: QaRunner = {
         ...pkgArgs,
         ...targetArgs,
         "--",
-        "--nocapture",
         ...cargoTestFilters(target),
       ];
       const res = await withCargoLock(req.ownerDir, () => spawnSafe(cargoBin, args, req.ownerDir, cargoPathEnv, limits));
@@ -1158,12 +1172,12 @@ export const cargoRunner: QaRunner = {
             const byFile = new Map<string, QaAssertionResult[]>();
             for (const t of wholeTargets) byFile.set(t.relFile, []);
             for (const evt of events) {
-              const hit = wholeTargets.find((t) =>
+              const hits = wholeTargets.filter((t) =>
                 (t.targetKind === "test" && evt.binaryTarget === t.testTargetName)
                 || (t.targetKind === "bin" && evt.binaryTarget === "bin/" + t.testTargetName)
                 || (t.targetKind === "lib" && evt.binaryTarget === "lib"),
               );
-              if (hit) byFile.get(hit.relFile)!.push(evt.assertion);
+              for (const hit of hits) byFile.get(hit.relFile)!.push(evt.assertion);
             }
             for (const t of wholeTargets) {
               const assertions = byFile.get(t.relFile) ?? [];
@@ -1242,7 +1256,7 @@ export const cargoRunner: QaRunner = {
           const runResults = await Promise.all(
             matched.map(async ({ target, executable }) => {
               const fileStart = performance.now();
-              const binArgs = [...cargoTestFilters(target), "--nocapture"];
+              const binArgs = cargoTestFilters(target);
               const res = await spawnSafe(executable, binArgs, target.crateDir, {
                 ...cargoPathEnv,
                 CARGO_MANIFEST_DIR: target.crateDir,

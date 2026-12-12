@@ -1,9 +1,11 @@
 // spec/counter/index.md, "Story: Manage verified plugin counter"
+import { isDeepStrictEqual } from "node:util";
+import { ORPCError } from "@orpc/server";
 import { Context, Effect, Layer } from "effect";
 import { effectDriver } from "vibestack/testing";
 import type { Event, State } from "../../gen/counter.ts";
-import type { PluginAuthContext } from "../../src/auth.ts";
-import { createCounterService } from "../../src/service.ts";
+import { AuthorizationError, type PluginAuthContext } from "../../src/auth.ts";
+import { CounterRefusalError, createCounterService } from "../../src/service.ts";
 import { createPgliteStateStore } from "../../src/storage.ts";
 
 const sharedStore = createPgliteStateStore();
@@ -60,8 +62,10 @@ const receive = (key: string, input: unknown, by?: unknown) =>
           await service.rpc.increment(input, context);
         }
         return "accepted" as const;
-      } catch {
-        return "refused" as const;
+      } catch (error) {
+        if (error instanceof AuthorizationError || error instanceof CounterRefusalError
+          || (error instanceof ORPCError && error.code === "BAD_REQUEST")) return "refused" as const;
+        throw error;
       }
     });
   });
@@ -69,8 +73,12 @@ const receive = (key: string, input: unknown, by?: unknown) =>
 const observe = (key: string) =>
   Effect.gen(function* () {
     const scope = yield* TraceScope;
-    const service = scope.serviceFor(key);
-    return yield* Effect.promise(() => service.rpc.get({ session: null }));
+    const state = yield* Effect.promise(() => scope.serviceFor(key).rpc.get());
+    const raw = yield* sharedStore.readRaw(`counter:${scope.prefix}:${key}`);
+    if (raw === undefined ? state.totalUpdates !== 0 : !isDeepStrictEqual(JSON.parse(raw), state)) {
+      throw new Error("The public counter and its persisted state disagree");
+    }
+    return state;
   });
 
 export const driver = effectDriver<Event, State, TraceScope, never>(

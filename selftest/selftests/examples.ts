@@ -11,17 +11,22 @@ import { modules } from "../../packages/vibestack/src/parse.ts";
 import { generated, readSpecs } from "../../packages/vibestack/src/pipeline.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import { harnessFiles, simulate } from "../../packages/vibestack/src/simulate.ts";
-import { sha } from "../../packages/vibestack/src/util.ts";
+import { sha, workspacePackages } from "../../packages/vibestack/src/util.ts";
+import { verifyJourneys } from "./prototype-journey.ts";
 
 const EXAMPLES = "examples";
 const TASK_PREFIX = "//#selftest:examples:";
 
-type ReferenceStory = { id: string; links: string; bindings: { file: string; line: number; quint?: string }[] };
+type ReferenceStory = { id: string; links: string; journeyFiles: string[]; bindings: { file: string; line: number; quint?: string }[] };
 
 export function verifyReferenceLinks(name: string, trace: string) {
   const { stories } = JSON.parse(trace) as { stories: ReferenceStory[] };
   assert.deepEqual(stories.filter((story) => story.links !== "linked").map((story) => story.id), [], name + " needs source and a journey for every story");
   assert.ok(stories.some((story) => story.bindings.some((binding) => binding.file.startsWith("prototype/"))), name + " needs a linked prototype");
+  const worker = "deploy/worker.test.ts";
+  if (fs.existsSync(path.resolve(import.meta.dirname, "../..", EXAMPLES, name, worker))) {
+    assert.ok(stories.some((s) => s.journeyFiles.includes(worker)), name + " must run its Worker through a linked QA journey");
+  }
   for (const { id, bindings } of stories) {
     const prototype = new Set(bindings.filter((binding) => binding.file.startsWith("prototype/")).map((binding) => binding.quint));
     for (const { file, line, quint } of bindings) {
@@ -212,18 +217,26 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         const implemented = verifyReferenceLinks(name, trace.stdout);
         const qa = await runVibestack(["qa", "run", "--json"]);
         assert.equal(qa.status, 0, qa.stdout + qa.stderr);
-        const checked = JSON.parse(qa.stdout) as { ok: boolean; plan: { stories: { id: string; status: string }[] }; recorded: { storyId: string; status: string }[] };
+        const checked = JSON.parse(qa.stdout) as { ok: boolean; plan: { stories: { id: string; status: string; fingerprint: string }[] }; recorded: { storyId: string; status: string }[] };
         assert.ok(checked.ok, name + " qa run: " + qa.stdout);
         const passed = new Set(checked.recorded.filter((r) => r.status === "pass").map((r) => r.storyId));
         for (const entry of checked.plan.stories) if (entry.status === "cached") passed.add(entry.id);
         assert.deepEqual([...passed].sort(), implemented);
         const after = await runVibestack(["qa", "trace", "--json"]);
         assert.equal(after.status, 0, after.stdout + after.stderr);
-        const current = JSON.parse(after.stdout) as { summary: { passing: number }; stories: { id: string; qa: { status: string } }[] };
+        const current = JSON.parse(after.stdout) as { summary: { passing: number }; stories: { id: string; qa: { status: string; fingerprint: string } }[] };
         assert.deepEqual(current.stories.filter((s) => s.qa.status === "cached").map((s) => s.id).sort(), implemented, name);
         assert.equal(current.summary.passing, implemented.length, name);
+        const planned = new Map(checked.plan.stories.map(({ id, fingerprint }) => [id, fingerprint]));
+        for (const { id, qa } of current.stories) {
+          assert.equal(qa.fingerprint, planned.get(id), name + " rerun QA after refreshing the inputs for " + id);
+        }
+        await verifyJourneys(name, example);
       })());
       if (isNodeExample && name === "everything-dev") {
+        const ui = fs.realpathSync(path.join(example, "apps/app/ui"));
+        assert.ok(workspacePackages(path.join(example, "apps/app/api")).some(({ directory }) => directory === ui),
+          "the counter API test receipt must include the UI its browser journey builds");
         const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
         postChecks.push(
           exec(pnpm, ["run", "typecheck"], example).then((tc) => {

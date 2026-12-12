@@ -6,6 +6,7 @@ spec puts the server, two tabs and an unreliable network together.
 
 ```sh
 pnpm install --ignore-workspace
+pnpm exec vibestack ci chromium full
 pnpm check      # the whole pipeline (from this directory)
 pnpm test       # the tests alone, against the real server on a free port
 pnpm start      # build, then open the address it prints (http://127.0.0.1:3000, or a free port while 3000 is taken) in two windows; the list is kept in dist/todos.json
@@ -91,7 +92,10 @@ being typed in `useState`.
 The Vitest configuration prepares the theme, stories and test page for both
 `pnpm test` and `pnpm exec vibestack qa run --all`. The HTTP journey can
 serve the built page on the first run after generation. The full test suite
-also mounts every component story.
+also mounts every component story. In `test/journey.test.ts`, two Chromium
+sessions use the real server. The test checks each control’s story and
+Quint action, queues an offline edit, then checks the refusal shown when
+a queued rename reaches the server after the other session removed the to-do.
 
 ## Proved, simulated, tested, trusted
 

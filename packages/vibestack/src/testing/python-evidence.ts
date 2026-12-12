@@ -203,16 +203,27 @@ export function pythonImports(code: readonly string[]) {
   return imports;
 }
 
-export function pytestPlugins(lines: readonly string[], code: readonly string[]): string[] {
-  if (!code.some((s) => s.startsWith("pytest_plugins"))) return [];
+export function pytestPlugins(lines: readonly string[], code: readonly string[]) {
   const modules: string[] = [];
-  for (const { line, end, text } of pythonStatements(code)) {
-    if (!/^pytest_plugins\s*=\s*[[\](),\s]*$/.test(text)) continue;
-    for (const source of lines.slice(line - 1, end)) {
-      for (const match of source.split("#", 1)[0]!.matchAll(/(["'])([\w.]+)\1/g)) modules.push(match[2]!);
+  let dynamic = false;
+  if (code.some((s) => s.includes("pytest_plugins"))) {
+    for (const { line, end, text } of pythonStatements(code)) {
+      if (!/\bpytest_plugins\b/.test(text)) continue;
+      if (!/^\s*pytest_plugins\s*(?::[^=]+)?=\s*[[\](),\s]*$/.test(text)) {
+        dynamic = true;
+        continue;
+      }
+      const raw = lines.slice(line - 1, end).map((s) => s.split("#", 1)[0]!).join(" ");
+      const expression = raw.slice(raw.indexOf("=") + 1);
+      if (/["']\s*["']/.test(expression)) dynamic = true;
+      const literal = expression.replace(/(["'])([\w.,\s]+)\1/g, (_, _quote, value: string) => {
+        modules.push(...value.split(",").map((name) => name.trim()).filter(Boolean));
+        return " ";
+      });
+      if (!/^[[\](),\s]*$/.test(literal)) dynamic = true;
     }
   }
-  return modules;
+  return { modules, dynamic };
 }
 
 export function pythonTestReach(code: readonly string[], ignored: ReadonlySet<string>) {

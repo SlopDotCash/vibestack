@@ -158,11 +158,11 @@ runs:
           true|both) chromium=both; playwright_set=both ;;
           full|shell) chromium=$INSTALL_CHROMIUM; playwright_set=$INSTALL_CHROMIUM ;;
           "")
-            if [[ $VERIFICATION == true && $JOB != selftest-b && $JOB != selftest-c && $JOB != selftest-cli && $JOB != selftest-d && $JOB != selftest-e && $JOB != selftest-f && $JOB != selftest-rest && $JOB != examples-rest && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static && $JOB != verify-tools* ]]; then
+            if [[ $VERIFICATION == true && $JOB != selftest-b && $JOB != selftest-c && $JOB != selftest-cli && $JOB != selftest-d && $JOB != selftest-e && $JOB != selftest-f && $JOB != selftest-rest && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static && $JOB != verify-tools* ]]; then
               if [[ $JOB == selftest-a ]]; then
                 chromium=selftest-a
                 playwright_set=full
-              elif [[ $JOB == examples-fullstack || $JOB == examples-everything-dev || $JOB == examples-rust-game || $JOB == target-python ]]; then
+              elif [[ $JOB == examples-rest || $JOB == examples-fullstack || $JOB == examples-everything-dev || $JOB == examples-rust-game || $JOB == target-python ]]; then
                 chromium=full
                 playwright_set=full
               elif [[ $JOB == verify-app-tests ]]; then

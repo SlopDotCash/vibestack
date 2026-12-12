@@ -387,6 +387,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const toolInput = (file: string) => ![docsSource, examplesSource].includes(file)
       && !vibestackUnitTest.test(file)
       && ((!workspace(file) && !file.startsWith("patches/") && PACKED.includes(file)) || /^(packages\/vibestack\/|packages\/studio\/|selftest\/|examples\/order\/|\.agents\/skills\/)/.test(file));
+    const exampleJourney = (name: string, file: string) => file === "selftest/selftests/prototype-journey.ts"
+      || (name === "rust-game" && file === "selftest/selftests/rust-journey.ts")
+      || (name === "python-llm" && file === "selftest/selftests/python-journey.ts");
     const exampleVibestackExcluded = (name: string, file: string) =>
       /^packages\/vibestack\/(?:assets\/|README\.md$|LICENSE$|src\/(?:(?:testing|stories|design|emulate|qa|targets)\/test\/|remote\/|(?:eslint|guard|doctor|upgrade|worktrees|device|device-native|device-web|package|compare|mutate)\.ts$))/.test(file)
       || (name !== "rust-game" && /^packages\/vibestack\/src\/(?:gen|targets)\/rust\.ts$/.test(file))
@@ -394,7 +397,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       || /^packages\/vibestack\/src\/(?:gen\/(?:solidity|solana)|targets\/(?:solidity|solana|solana-idl|swift|kotlin))\.ts$/.test(file);
     assert.deepEqual({
       docs: missed(docs, () => true),
-      examples: exampleDirs.flatMap((name) => missed(examplesByName[name], (file) => ![toolSource, docsSource, toolMetadata].includes(file) && (file.startsWith(`examples/${name}/`) || (file.startsWith("packages/vibestack/") && !exampleVibestackExcluded(name, file))))),
+      examples: exampleDirs.flatMap((name) => missed(examplesByName[name], (file) => ![toolSource, docsSource, toolMetadata].includes(file) && (exampleJourney(name, file) || file.startsWith(`examples/${name}/`) || (file.startsWith("packages/vibestack/") && !exampleVibestackExcluded(name, file))))),
       otherExamplesInExample: exampleDirs.flatMap((name) => [...examplesByName[name]].filter((file) => file.startsWith("examples/") && !file.startsWith(`examples/${name}/`))),
       shards: fixtureShards.flatMap(({ id, hashed }) => missed(hashed, (file) => shardInput(file) || (id === "e" && file === tokenFile))),
       cli: missed(cli, (file) => shardInput(file) || /^(template\/|\.agents\/|eslint\.config\.js$|(?:apps|packages)\/[^/]+\/package\.json$)/.test(file)),

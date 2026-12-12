@@ -5,6 +5,7 @@ import type * as TS from "typescript";
 import { readStoryMarkup } from "./markup.ts";
 import { loadConfig, ownerConfigFor } from "../config.ts";
 import { readSpecs } from "../parse.ts";
+import { redactStringSecrets } from "../redact.ts";
 import { escapeRegex } from "../run.ts";
 import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
 import { citations, fileCitationSpans, missingCitations, pool, shellQuote, tokenize, tsApi } from "../util.ts";
@@ -24,6 +25,7 @@ import {
 } from "./cache.ts";
 import { writeEvidenceBundle } from "./evidence.ts";
 import {
+  assertionFailure,
   detectMissingPrebuildRemediation,
   matchAssertionToTestName,
   resolvePolyglotStoryTests,
@@ -485,12 +487,10 @@ function attributeStoryFileOutcome(
   }
 
   if (mappedMatchers?.length || mappedPolyglotTests?.length) {
-    const matchedAssertions = fileRes.assertions.filter((assertion) =>
-      assertion.status !== "skipped"
-      && (mappedMatchers
-        ? mappedMatchers.some((block) => matchesSurgicalBlock(assertion, block))
-        : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name, testFile))),
-    );
+    const relevant = fileRes.assertions.filter((assertion) => mappedMatchers?.length
+      ? mappedMatchers.some((block) => matchesSurgicalBlock(assertion, block))
+      : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name, testFile)));
+    const matchedAssertions = relevant.filter((assertion) => assertion.status !== "skipped");
     const missing = mappedMatchers?.filter((matcher) => !matchedAssertions.some((a) => matchesSurgicalBlock(a, matcher)));
     const missingNames = mappedPolyglotTests?.filter((name) => !matchedAssertions.some((a) => matchAssertionToTestName(a, name, testFile)));
     if (matchedAssertions.length === 0 || missing?.length || missingNames?.length) {
@@ -505,10 +505,10 @@ function attributeStoryFileOutcome(
       };
     }
     const durationMs = Math.round(matchedAssertions.reduce((sum, assertion) => sum + assertion.durationMs, 0));
-    const failures = matchedAssertions.filter((assertion) => assertion.status !== "passed");
+    const failures = relevant.filter((assertion) => assertion.status !== "passed");
     const messages = failures.map((assertion) => {
-      const details = assertion.failureMessages.join("\n").trim();
-      return details ? `${assertion.fullName}: ${details}` : assertion.fullName;
+      if (assertion.status === "skipped") return "skipped linked case " + assertion.fullName + " in " + testFile + ". Run every linked case before recording a pass.";
+      return assertionFailure(assertion.fullName, assertion.failureMessages);
     });
     if (!fileRes.passed && !fileRes.assertions.some((assertion) => assertion.status === "failed")) {
       messages.push(...(fileRes.messages.length ? fileRes.messages : [`test file failed outside assertions (${testFile})`]));
@@ -816,7 +816,7 @@ async function executeQaRun(
       durationMs: storyDurationMs,
       testFiles: entry.story.testFiles,
       ...(evidenceDir ? { evidenceDir } : {}),
-      ...(storyMessages[0] ? { note: storyMessages[0].split("\n", 1)[0].slice(0, 200) } : {}),
+      ...(storyMessages[0] ? { note: redactStringSecrets(storyMessages[0].split("\n", 1)[0]).slice(0, 200) } : {}),
       branch: plan.branch,
     });
   }
@@ -939,8 +939,8 @@ export async function runQaCommand(
       memo.codeDirs = dirs;
       const { assess } = qaEvidence(targetRoot, flags.branch?.trim() || undefined);
       const verification = (story: QaStory) => {
-        const { fingerprint, unresolvedRust } = computeStoryFingerprint(targetRoot, story, { memo });
-        const { status, reason, receipt } = assess(story, fingerprint, [], unresolvedRust);
+        const { fingerprint, unresolvedInput } = computeStoryFingerprint(targetRoot, story, { memo });
+        const { status, reason, receipt } = assess(story, fingerprint, [], unresolvedInput);
         return { status, reason, fingerprint, ...(receipt ? { receipt: {
           status: receipt.status, branch: receipt.branch, recordedAt: receipt.recordedAt, manual: !!receipt.manual,
         } } : {}) };
