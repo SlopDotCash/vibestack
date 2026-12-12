@@ -299,7 +299,8 @@ function pageInputsInfo(
     for (const file of offered(dir, narrow)) read(file, true);
   };
   let complete = true;
-  const onSymlink = () => { complete = false; };
+  const untrackedLinks = new Set<string>();
+  const onSymlink = (file: string) => { untrackedLinks.add(path.join(base, file)); };
   const follow = (from: string, name: string, quoted?: RegExpMatchArray, allowBare = true) => {
     const before = quoted?.input?.slice(0, quoted.index);
     const cssSource = from.endsWith(".css") && before !== undefined && /(?:@source(?:\s+not)?\s*|\bsource\(\s*)$/.test(before);
@@ -322,7 +323,8 @@ function pageInputsInfo(
             && /\bbase\s*:\s*$/.test(before ?? "") && isVitePublicBase(from, quoted);
           if (!publicBase) complete = false;
         } else if (withinScope(dir)) {
-          for (const f of packageFiles(dir, () => true, { onSymlink })) {
+          untrackedLinks.delete(at);
+          for (const f of packageFiles(dir, () => true, { onSymlink: () => { complete = false; } })) {
             const scanned = realPath(path.join(dir, f));
             if (!withinScope(scanned)) continue;
             const own = path.relative(base, scanned).split(path.sep).join("/");
@@ -401,7 +403,7 @@ function pageInputsInfo(
     for (const e of fs.readdirSync(gen, { withFileTypes: true })) if (e.isFile() && !e.name.endsWith(".qnt")) read(path.join(gen, e.name), true);
     walk();
   }
-  if (!complete) {
+  if (!complete || untrackedLinks.size) {
     if (memoKey) memo!.pageInputs.set(memoKey, undefined);
     return undefined;
   }
