@@ -549,6 +549,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     for (const file of ["spec/game.md", "spec/grid.md", "test/counters.rs", "vibestack.json", "Cargo.lock"]) {
       assert.ok(targetInputs("selftest:targets:rust").has(`examples/rust-game/${file}`));
     }
+    assert.ok(targetInputs("selftest:targets:rust").has("packages/vibestack/src/targets/test/rust-target.test.ts"));
     assert.ok(targetInputs("selftest:targets:python").has("packages/vibestack/src/python-contracts.ts"));
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/python.ts"), "rust target shard does not depend on python emitter");
     assert.ok(!targetInputs("selftest:targets:rust").has("packages/vibestack/src/gen/solidity.ts"), "rust target shard does not depend on solidity emitter");
@@ -667,7 +668,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const r3 = makeRunner(clone3);
     const order = path.join(EXAMPLES, "order");
     const [
-      [patchChanged, prose, selftest, fixture],
+      [patchChanged, prose, selftest, fixture, targetTest],
       [frameworkTest, docsOnly, exampleChecks, readme, prototype, workflow, tokens],
       [independentOwnerChanged, leftovers, exTool, exDocs],
       [exOrderVibe, exOrderLock, exRunTs, exExamplesSrc],
@@ -677,6 +678,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
         await r0.changedBy(r0.append("template/spec/kit/index.md")),
         await r0.changedBy(r0.append(toolSource, "\n")),
         await r0.changedBy(r0.append("selftest/fixtures/door.md")),
+        await r0.changedBy(r0.append("packages/vibestack/src/targets/test/rust-target.test.ts", "\n")),
       ] as const)(),
       (async () => [
         await r1.changedBy(r1.append("packages/vibestack/src/design/test/design.test.ts", "\n")),
@@ -709,6 +711,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       ] as const)(),
     ]);
     assert.ok(patchChanged.includes("//#selftest:tools:rest"));
+    assert.ok(targetTest.includes("vibestack#typecheck"));
+    assert.deepEqual(targetTest.filter((id) => id === "vibestack#build" || id.startsWith("//#selftest:tools:")), []);
     assert.deepEqual(selftests(docsOnly), ["//#selftest:docs"]);
     assert.deepEqual(selftests(exampleChecks), ["//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "//#selftest:tools:a"]);
     assert.deepEqual(selftests(tokens), ["//#selftest:docs", "//#selftest:tools:cli", "//#selftest:tools:e", "//#selftest:tools:rest", "vibestack#test"]);

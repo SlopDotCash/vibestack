@@ -840,7 +840,13 @@ jobs:
           ignore-scripts: "true"
           install-rust: "true"
       - id: verify-tasks
-        run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:rust //#selftest:targets:native --log-order=stream --concurrency=2 --summarize
+        run: |
+          while sleep 30; do
+            ps -C cbmc -o comm,etime,time,rss,pcpu || true
+          done &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true' EXIT
+          node packages/vibestack/src/spec.ts tasks //#selftest:targets:rust //#selftest:targets:native --log-order=stream --concurrency=2 --summarize
       - *task-timings
       - *closed-pr-cache
       - *prune-turbo-cache
