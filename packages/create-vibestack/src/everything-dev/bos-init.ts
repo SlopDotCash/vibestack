@@ -67,9 +67,9 @@ export function resolveBosInvocation(env: NodeJS.ProcessEnv = process.env, cwd =
       ? { bin: process.execPath, prefixArgs: [override], label: named, shell: false }
       : { bin: override, prefixArgs: [], label: named, shell: THROUGH_SHELL };
   }
-  const pkg = `everything-dev@${EVERYTHING_DEV_CLI_PIN}`;
-  if (commandExists("pnpm")) return { bin: "pnpm", prefixArgs: [`--package=${pkg}`, "dlx", "bos"], label: `pnpm --package=${pkg} dlx bos`, shell: THROUGH_SHELL };
-  return undefined;
+  if (!commandExists("pnpm")) return undefined;
+  const prefixArgs = [`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@2.0.0-rc.10", "dlx", "bos"];
+  return { bin: "pnpm", prefixArgs, label: `pnpm ${prefixArgs.join(" ")}`, shell: THROUGH_SHELL };
 }
 
 /** `bos init`'s arguments: non-interactive (with stdin closed it otherwise cancels silently), no install, the simple starter, and the app's own ui and api workspaces. */
