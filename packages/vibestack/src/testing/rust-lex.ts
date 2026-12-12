@@ -71,9 +71,15 @@ export function* rustModules(file: string, raw: string, code = rustCodeLines(raw
 }
 
 export function rustTestModule(file: string) {
-  const source = /^(.*[\\/](?:src(?:[\\/]bin[\\/][^\\/]+)?|tests[\\/][^\\/]+))[\\/](.+)\.rs$/.exec(file);
-  if (!source || /^(?:main|lib|bin[\\/][^\\/]+)$/.test(source[2]!)) return undefined;
-  const directory = source[1]!;
+  let crate = path.dirname(file);
+  while (!fs.existsSync(path.join(crate, "Cargo.toml"))) {
+    if (crate === path.dirname(crate) || fs.existsSync(path.join(crate, ".git"))) return undefined;
+    crate = path.dirname(crate);
+  }
+  const relative = path.relative(crate, file).split(path.sep).join("/");
+  const source = /^(src(?:\/bin\/[^/]+)?|tests\/[^/]+)\/(.+)\.rs$/.exec(relative);
+  if (!source || /^(?:main|lib|bin\/[^/]+)$/.test(source[2]!)) return undefined;
+  const directory = path.join(crate, source[1]!);
   const entries = ["lib.rs", "main.rs"].map((name) => path.join(directory, name)).filter((entry) => fs.existsSync(entry));
   for (const entry of entries) {
     let current = entry;
@@ -98,7 +104,7 @@ export function rustTestModule(file: string) {
       current = parent;
     }
   }
-  return entries.length ? { entry: entries[0]!, prefix: source[2]!.replace(/[\\/]mod$/, "").replaceAll(path.sep, "::") + "::" } : undefined;
+  return entries.length ? { entry: entries[0]!, prefix: source[2]!.replace(/\/mod$/, "").replaceAll("/", "::") + "::" } : undefined;
 }
 
 interface RustInclude {

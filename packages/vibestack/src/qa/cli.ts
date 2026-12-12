@@ -507,7 +507,7 @@ function attributeStoryFileOutcome(
     const messages = failures.map((assertion) => {
       if (assertion.status === "skipped") return "skipped linked case " + assertion.fullName + " in " + testFile + ". Run every linked case before recording a pass.";
       const details = assertion.failureMessages.join("\n").trim();
-      return details ? `${assertion.fullName}: ${details}` : assertion.fullName;
+      return details ? `${details} (${assertion.fullName})` : assertion.fullName;
     });
     if (!fileRes.passed && !fileRes.assertions.some((assertion) => assertion.status === "failed")) {
       messages.push(...(fileRes.messages.length ? fileRes.messages : [`test file failed outside assertions (${testFile})`]));

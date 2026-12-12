@@ -1614,11 +1614,16 @@ describe("qa audit hardening regressions", () => {
   });
 
   it("retains exact runtime attribution when file headers, tables and hidden registrations share a suite", async () => {
-    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix", "Tagged", "Inactive tagged", "Partial table"];
+    const names = ["File", "Disabled", "Table", "Missing", "Partial", "Conditional", "Prefix", "Tagged", "Inactive tagged", "Partial table", "Long case"];
     const id = (name: string) => cite("spec/index.md", "Story: " + name);
     const root = makeProject({
       "package.json": '{"name":"attribution","type":"module"}',
       "spec/index.md": "# Checks\n\n" + names.map((name) => "## Story: " + name + "\n\nChecks " + name + ".\n").join("\n"),
+      "test/long.test.ts": [
+        'import { it } from "vitest";',
+        "// " + id("Long case"),
+        `it("${"long title ".repeat(25)}", () => { throw new Error("counter did not update"); });`,
+      ].join("\n"),
       "test/mixed.test.ts": [
         "// " + id("File"),
         'import { describe, expect, it } from "vitest";',
@@ -1651,7 +1656,8 @@ describe("qa audit hardening regressions", () => {
     for (const name of names) {
       const receipt = receipts.find((row) => row.storyId === id(name));
       expect(receipt?.status, name + " " + mixed.stdout).toBe(["File", "Table", "Tagged"].includes(name) ? "pass" : "fail");
-      if (name === "Partial table") expect(receipt?.note).toMatch(/skipped.*bounded 2/);
+      if (name === "Long case") expect(receipt?.note).toContain("counter did not update");
+      else if (name === "Partial table") expect(receipt?.note).toMatch(/skipped.*bounded 2/);
       else if (receipt?.status === "fail") expect(receipt.note).toContain("no non-skipped assertions");
     }
     expect(receipts.find((row) => row.storyId === id("Partial"))?.note).toContain("second");

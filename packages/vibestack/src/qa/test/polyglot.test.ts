@@ -404,7 +404,11 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     let report = "";
     expect(await runQaCommand(["trace", "--json"], root, { stdout: (s) => { report += s; }, stderr: () => {} })).toBe(0);
     expect(JSON.parse(report).stories[0].qa.status).toBe("stale");
-    for (const expression of ['pytest_plugins = ["fix" "tures"]', 'name = "fixtures"; pytest_plugins = [name]']) {
+    for (const expression of [
+      'pytest_plugins = ["fix" "tures"]', 'name = "fixtures"; pytest_plugins = [name]',
+      'plugins = pytest_plugins = ["fixtures"]', 'other, pytest_plugins = 1, ["fixtures"]',
+      'pytest_plugins = []\npytest_plugins.append("fixtures")',
+    ]) {
       fs.writeFileSync(path.join(root, "tests/test_add.py"), expression + "\n" + test);
       const [uncertain] = plan();
       recordQaReceipt(root, { storyId: uncertain.story.id, fingerprint: uncertain.fingerprint, status: "pass" });
@@ -570,7 +574,6 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const ktTest = extractDirectImports(realRoot, path.join(realRoot, "android/src/test/kotlin/CounterTest.kt"), "");
     expect(ktTest.files).toEqual(["android/src/main/kotlin/Counter.kt"]);
 
-    // Verify QA schema v1 + index v4 + Cargo.lock invalidation
     expect(QA_SCHEMA_VERSION).toBe(1);
     expect(QA_INDEX_VERSION).toBe(5);
 
@@ -609,7 +612,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const plan = planQa(root);
     expect(plan.stories).toHaveLength(1);
     const rawIndex = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as { version: number };
-    expect(rawIndex.version).toBe(4);
+    expect(rawIndex.version).toBe(QA_INDEX_VERSION);
     checkTestEnvironment(root, "NEXTEST_PROFILE", "coverage", "PYTEST_ADDOPTS");
     fs.mkdirSync(path.join(root, ".config"));
     const settings = ".config/nextest.toml";
@@ -821,6 +824,33 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     expect(exact?.get(stories[1]!.id)).toEqual(["stop::tests::count"]);
     expect(await runQaCommand(["run", "--all", "--json"], root, { stdout: () => {} })).toBe(0);
   }, 90_000);
+
+  it.skipIf(!hasCargo)("keeps nested src/tests modules in their Cargo workspace library", async () => {
+    const base = "crates/panel/";
+    const source = (action: string, expected: number) => [
+      "// " + cite("spec/index.md", "Story: " + action),
+      "#[test] fn total() { assert_eq!(crate::count(), " + expected + "); }",
+    ].join("\n");
+    const root = makeProject({
+      "Cargo.toml": '[workspace]\nmembers = ["crates/panel"]\nresolver = "2"\n',
+      "spec/index.md": "# Commands\n\n## Story: Start\n\nStart it.\n\n## Story: Stop\n\nStop it.\n",
+      [base + "Cargo.toml"]: '[package]\nname = "panel"\nversion = "0.1.0"\nedition = "2021"\n',
+      [base + "src/lib.rs"]: "pub fn count() -> u32 { 1 }\n#[cfg(test)]\nmod tests;\n",
+      [base + "src/tests/mod.rs"]: "mod count;\nmod panel;",
+      [base + "src/tests/count.rs"]: source("Start", 1),
+      [base + "src/tests/panel/mod.rs"]: "mod count;",
+      [base + "src/tests/panel/count.rs"]: source("Stop", 0),
+    });
+    const stories = discoverStories(root);
+    for (const [dir, prefix] of [["", "tests"], ["panel/", "tests::panel"]] as const) {
+      const file = base + "src/tests/" + dir + "count.rs";
+      const selected = stories.filter((story) => story.journeyFiles.includes(file));
+      expect(resolveCargoFileTarget(root, root, "", file, selected, "spec")).toMatchObject({
+        targetKind: "lib", packageName: "panel", surgicalFns: [prefix + "::count::total"],
+      });
+    }
+    await checkDistinctActions(root, stories);
+  }, 60_000);
 
   it.skipIf(!hasCargo)("does not interpret printed output as evidence of a missing Cargo test", async () => {
     const root = makeProject({
