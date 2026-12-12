@@ -7,7 +7,7 @@ import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type 
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
-import { claudeSettingsGenerated, GENERATED_AGENT_IGNORES, withoutMarkers, linkAgentHooks, linkProjectAgents, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, WORKTREE_DIR, type PackageAssets } from "./skill-links.ts";
+import { claudeSettingsGenerated, GENERATED_AGENT_IGNORES, withoutMarkers, linkAgentHooks, linkProjectAgents, pointsTo, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, WORKTREE_DIR, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 import { packageManager, packageScripts } from "./util.ts";
 import { compareSemver, defaultVersionCachePath, detectProjectVibestack, parseSemver, readVersionCache, writeVersionCache } from "./version-check.ts";
@@ -429,7 +429,7 @@ function claudeMdGenerated(root: string): boolean {
   const file = path.join(root, "CLAUDE.md");
   const entry = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!entry) return true;
-  if (entry.isSymbolicLink()) return path.resolve(root, fs.readlinkSync(file)) === path.join(root, "AGENTS.md");
+  if (pointsTo(file, path.join(root, "AGENTS.md"))) return true;
   const text = entry.isFile() ? fs.readFileSync(file, "utf8").trim() : undefined;
   return text === "" || text === "@AGENTS.md";
 }
