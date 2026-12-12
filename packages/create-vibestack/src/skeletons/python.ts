@@ -1,5 +1,5 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
+import { COUNTER_SPEC_INDEX_MD, COUNTER_SPEC_MD, DEFAULT_GITIGNORE, PYTHON_GITIGNORE, baseCheckWorkflow, json, toIdent, writeFiles } from "./shared.ts";
 
 export function buildPythonPyproject(projectName: string, pkgName = toIdent(projectName)): string {
   return `[project]
@@ -189,7 +189,7 @@ export function scaffoldPython(plan: ScaffoldPlan): void {
   const pkgName = toIdent(plan.projectName);
 
   writeFiles(plan.targetDir, {
-    ".gitignore": `.venv/\n__pycache__/\n*.pyc\n*.egg-info/\n.pytest_cache/\n.ruff_cache/\n.mypy_cache/\n.ty_cache/\n.hypothesis/\n.coverage\ndist/\nbuild/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.DS_Store\n`,
+    ".gitignore": `${DEFAULT_GITIGNORE}${PYTHON_GITIGNORE}`,
     ".github/workflows/check.yml": baseCheckWorkflow({
       node: false,
       vibestackVersion: plan.vibestackVersion,

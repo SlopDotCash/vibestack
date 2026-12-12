@@ -6,7 +6,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
-import { EXCLUDED_ENTRIES } from "./excluded.ts";
+import { excludedEntry } from "./excluded.ts";
 import { loadExternalTarget, type ExternalKitResult, type LoadExternalTargetOptions } from "./external.ts";
 import { applyAlchemyModule } from "./modules/alchemy.ts";
 import { applyCapacitorModule } from "./modules/capacitor.ts";
@@ -231,7 +231,7 @@ export async function copyDirectory(
   const files: { readonly srcPath: string; readonly destPath: string }[] = [];
   const collect = (fromDir: string, toDir: string): void => {
     for (const entry of fs.readdirSync(fromDir, { withFileTypes: true })) {
-      if (EXCLUDED_ENTRIES.has(entry.name)) continue;
+      if (excludedEntry(entry.name)) continue;
       if (options.skipLockfile && entry.name === "pnpm-lock.yaml") continue;
       const srcPath = path.join(fromDir, entry.name);
       const destName = entry.name === "_gitignore" ? ".gitignore" : entry.name;
@@ -615,7 +615,7 @@ export interface ComposeResult {
 
 function renderWorkspaceScope(dir: string, packagePrefix: string): void {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === ".git" || EXCLUDED_ENTRIES.has(entry.name)) continue;
+    if (excludedEntry(entry.name)) continue;
     const file = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       renderWorkspaceScope(file, packagePrefix);

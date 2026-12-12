@@ -12,6 +12,7 @@ import {
   COUNTER_SPEC_INDEX_MD,
   COUNTER_SPEC_MD,
   DEFAULT_GITIGNORE,
+  REACT_VITE_CONFIG,
   baseCheckWorkflow,
   json,
   polyglotRootPackageJson,
@@ -217,7 +218,7 @@ fn main() -> tauri::Result<()> {
       extends: "../../tsconfig.json",
       include: ["src"],
     }),
-    "apps/web/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
+    "apps/web/vite.config.ts": REACT_VITE_CONFIG,
     "apps/web/index.html": `<!doctype html>
 <html lang="en">
   <head>

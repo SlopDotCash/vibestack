@@ -1,6 +1,6 @@
 import type { ScaffoldPlan } from "../plan.ts";
 import { RUST_DENY_TOML, RUST_TOOLCHAIN_TOML, buildRustWorkspaceCargoHeader } from "./rust.ts";
-import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, reactWebPackageJson, toIdent, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
+import { BASE_TSCONFIG, DEFAULT_GITIGNORE, REACT_VITE_CONFIG, baseCheckWorkflow, json, polyglotRootPackageJson, reactWebPackageJson, toIdent, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
 
 const SOLANA_VAULT_SPEC_MD = `# Vault
 
@@ -508,7 +508,7 @@ export function scaffoldSolana(plan: ScaffoldPlan): void {
     ...buildProgramFiles(programName, programDir, genCrateName),
     "apps/web/package.json": reactWebPackageJson(plan),
     "apps/web/tsconfig.json": json({ extends: "../../tsconfig.json", include: ["src"] }),
-    "apps/web/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
+    "apps/web/vite.config.ts": REACT_VITE_CONFIG,
     "apps/web/index.html": `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><title>${plan.projectName}</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n`,
     "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw lamports"\nexport function App() {\n  return <main><h1>${plan.projectName}</h1><p>Solana + Codama + LiteSVM workspace.</p></main>;\n}\n`,
     "apps/web/src/main.tsx": `import { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nconst container = document.getElementById("root");\nif (!container) throw new Error("index.html has no #root");\ncreateRoot(container).render(<StrictMode><App /></StrictMode>);\n`,

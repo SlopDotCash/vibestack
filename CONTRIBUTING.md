@@ -684,10 +684,12 @@ Local `pnpm` task commands read the operator's cache credential from
 `~/.config/vibestack/turbo-cache.json`, outside the repository. Credentials
 are never part of a task fingerprint.
 
-The standalone examples exercise the packaged tools. `pnpm selftest` installs
-the TypeScript examples from their own lock files and runs their frozen checks,
-including page exploration where available. Run `pnpm selftest:examples:rust-game`
-and `pnpm selftest:examples:python-llm` with their native toolchains. Each
+The standalone examples exercise the packaged tools. `pnpm selftest`,
+`pnpm selftest:examples` and `pnpm verify` include all seven examples. Install
+Rust and uv as well as Node and pnpm. The TypeScript examples install from
+their own lock files. Run a single example with `pnpm selftest:examples:rust-game`
+or `pnpm selftest:examples:python-llm`. CI runs native examples in dedicated
+jobs and the release reuses those jobs only for the same commit. Each
 example checks the [story links](SPEC.md#story-links) in its prototype, verifies
 that every story links to its implementation and an active journey, and requires
 a current passing QA receipt for every story. Worker tests must stay in that

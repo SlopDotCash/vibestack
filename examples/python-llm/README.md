@@ -2,8 +2,15 @@
 
 A Python micro-LLM with no GPU, API key or `package.json` requirement.
 Dafny proves the model and chat rules in the Quint spec. Replay compares
-generated Python with sampled Quint observations. The tokenizer, numerical
-training code, storage and UI still need their own implementation tests.
+generated Python with sampled Quint observations.
+
+Checkpoint save and load require a positive integer ID. Dafny proves the
+`# @ ensures` contracts in [checkpoint_id.py](src/mini_llm/checkpoint_id.py), and
+CrossHair checks the Python function symbolically. For every integer input
+the ID is between 1 and 2,000,000,000 inclusive. For SHA-256 prefixes below
+2,000,000,000 the ID is the prefix plus one. Different digests can share
+an ID, so loading checks the full SHA-256 digest. Tests cover digest
+integrity, storage, tokenization, numerical training and the UI.
 
 ## Stack
 

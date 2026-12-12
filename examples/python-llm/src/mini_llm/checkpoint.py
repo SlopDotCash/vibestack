@@ -9,6 +9,7 @@ from pathlib import Path
 import tempfile
 from typing import Any
 
+from .checkpoint_id import checkpoint_hash
 from .tokenizer import BPETokenizer
 from .transformer import MicroTransformerLM
 
@@ -24,7 +25,7 @@ class SavedCheckpoint:
 def _canonical_digest(body: dict[str, Any]) -> tuple[str, int]:
     raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
     hex_digest = hashlib.sha256(raw).hexdigest()
-    hash_int = (int(hex_digest[:8], 16) % 2_000_000_000) + 1
+    hash_int = checkpoint_hash(int(hex_digest[:8], 16))
     return hex_digest, hash_int
 
 

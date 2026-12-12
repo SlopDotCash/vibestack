@@ -21,8 +21,9 @@ whole tile, drinking a potion and unlocking the vault. The ordinary
 example check leaves native Kani verification disabled.
 
 With Kani installed, run `pnpm selftest:targets:rust` from the repository
-root. CI regenerates the core from this spec and runs `test/counters.rs`
-against it. Eleven harnesses exercise all seven events with symbolic safe
+root. CI regenerates the core from this spec and proves the initial state
+satisfies the generated invariant with default features disabled.
+Eleven more harnesses in `test/counters.rs` exercise all seven events with symbolic safe
 turn, score, gold and key counts. They compare the bonus and counter limits
 with wider arithmetic, call the generated dispatcher, check state and step
 invariants, and require refusals to preserve state and emit nothing.

@@ -1,3 +1,17 @@
 .alchemy/
 .wrangler/
 node_modules/
+dist/
+gen/
+.cache/
+.spec-cache/
+.studio/
+.turbo/
+.lemmascript/
+_apalache-out/
+.vibe/
+.DS_Store
+test/__traces__/
+.env
+.env.*
+!.env.example

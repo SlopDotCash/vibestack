@@ -3,14 +3,14 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
-import { EXCLUDED_ENTRIES } from "../src/excluded.ts";
+import { excludedEntry } from "../src/excluded.ts";
 
 function syncDirectory(srcDir, destDir, options = {}) {
-  const { exclude = new Set(), mapName = (name) => name } = options;
+  const { mapName = (name) => name } = options;
   const keep = new Set();
   let ensuredDir = false;
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    if (exclude.has(entry.name)) continue;
+    if (excludedEntry(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     const destName = mapName(entry.name);
     const destPath = path.join(destDir, destName);
@@ -112,14 +112,12 @@ await Promise.all([
   }),
   Promise.resolve().then(() => {
     syncDirectory(sourceTemplateDir, bundledTemplateDir, {
-      exclude: EXCLUDED_ENTRIES,
       mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
     });
   }),
   Promise.resolve().then(() => {
     if (fs.existsSync(sourceTargetsDir) && fs.statSync(sourceTargetsDir).isDirectory()) {
       syncDirectory(sourceTargetsDir, bundledTargetsDir, {
-        exclude: EXCLUDED_ENTRIES,
         mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
       });
     } else {

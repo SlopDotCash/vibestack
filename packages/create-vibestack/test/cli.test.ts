@@ -134,6 +134,10 @@ describe.concurrent("create-vibestack CLI", () => {
     const { stdout: workflow } = await execFileAsync("git", ["show", "HEAD:.github/workflows/check.yml"], { cwd: target, encoding: "utf8" });
     expect(workflow).toMatch(/^ +- run: pnpm check --frozen$/m);
     expect(workflow).toContain("pnpm exec spec tasks @my-cool-app/design-system#check");
+    const { tasks } = readJson(path.join(target, "turbo.json")) as { tasks: Record<string, { env: string[] }> };
+    for (const key of ["NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]) {
+      expect(tasks["test:deploy"]?.env).toContain(key);
+    }
     for (const cache of ["static-cache", "spec-cache"]) {
       expect(workflow).toContain(`key: \${{ steps.${cache}.outputs.cache-primary-key }}`);
       expect(workflow).toContain(`steps.${cache}.outputs.cache-hit != 'true' &&\n          (github.event_name == 'pull_request' ||`);
@@ -185,6 +189,47 @@ describe.concurrent("create-vibestack CLI", () => {
     const typecheck = execFileAsync(path.join(repoRoot, "node_modules/.bin/vibelang"), ["--noEmit", "-p", "tsconfig.json"], { cwd: target, encoding: "utf8" });
     expect(await typecheck.then(() => ({ ok: true, out: "" }), (error: { stdout: string; stderr: string }) => ({ ok: false, out: `${error.stdout}${error.stderr}` }))).toEqual({ ok: true, out: "" });
   }), 180_000);
+
+  test.each(["assistant", "dashboard", "everything-dev"])("a standalone %s copy pins each owner and runs linked QA without local cache state", (name) => withTempDir(async (cwd) => {
+    await runNode([cliPath, "consumer", "--example", name, "--no-install"], cwd);
+    const root = path.join(cwd, "consumer");
+    const expected = `https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-${pkgVersion}.tgz`;
+    for (const dir of name === "everything-dev" ? [".", "apps/app/api"] : ["."]) {
+      expect(readJson(path.join(root, dir, "package.json"))).toMatchObject({ devDependencies: { vibestack: expected } });
+    }
+    expect(fs.readFileSync(path.join(root, ".github/workflows/check.yml"), "utf8")).toContain("- run: pnpm exec vibestack qa run --summary");
+    expect(fs.globSync("**/{.cache,.spec-cache,.turbo,gen,node_modules,dist,.vibe}", { cwd: root })).toEqual([]);
+    expect(fs.existsSync(path.join(root, "prototype/index.html"))).toBe(true);
+  }));
+
+  test("a copied fullstack web build reuses complete outputs and repairs stale or missing assets regardless of mtime", () => withTempDir(async (cwd) => {
+    await runNode([cliPath, "todos", "--example", "fullstack", "--no-install"], cwd);
+    const root = path.join(cwd, "todos");
+    fs.symlinkSync(path.join(repoRoot, "node_modules"), path.join(root, "node_modules"), "junction");
+    fs.writeFileSync(path.join(root, "vite.config.ts"), 'export default { root: "src/web", build: { emptyOutDir: true } };\n');
+    fs.writeFileSync(path.join(root, "src/web/index.html"), "<!doctype html><title>Local build</title>\n");
+    const source = path.join(root, "src/web/public/_headers");
+    const output = path.join(root, "dist/web/_headers");
+    const time = new Date("2000-01-01");
+    const { scripts } = readJson(path.join(root, "package.json")) as { scripts: Record<string, string> };
+    const [node, ...args] = scripts["build:web"]!.split(" ");
+    expect(node).toBe("node");
+    const build = () => runNode(args, root);
+    fs.writeFileSync(source, "one");
+    fs.utimesSync(source, time, time);
+    await build();
+    expect(fs.readFileSync(output, "utf8")).toBe("one");
+    fs.utimesSync(output, time, time);
+    await build();
+    expect(fs.statSync(output).mtimeMs).toBe(time.valueOf());
+    fs.writeFileSync(source, "two");
+    fs.utimesSync(source, time, time);
+    await build();
+    expect(fs.readFileSync(output, "utf8")).toBe("two");
+    fs.unlinkSync(output);
+    await build();
+    expect(fs.readFileSync(output, "utf8")).toBe("two");
+  }), 120_000);
 
   test("defaults vibestack dependency to the matching GitHub Release tarball URL", () => withTempDir(async (cwd) => {
     await runNode([cliPath, "release-app", "--no-install"], cwd);
@@ -256,6 +301,8 @@ describe.concurrent("create-vibestack CLI", () => {
       const templateFiles = fromTemplate.map((file) => fs.readFileSync(path.join(repoRoot, "template", file), "utf8"));
       expect(await committedFromTemplate(installed)).toEqual(templateFiles);
       expect(templateFiles[0]).toContain("pnpm run --if-present lint");
+      expect(templateFiles[0]).toContain("- run: pnpm exec vibestack qa run --summary");
+      expect(templateFiles[0]).toContain("apps/*/*/.spec-cache/*.json.zst");
       expect(templateFiles[0]).toContain("if: hashFiles('packages/design-system/package.json') != ''");
       expect(templateFiles[0]).toMatch(/if \[\[ -f turbo\.json .*?\n +pnpm exec spec tasks typecheck test test:browser test:deploy\n +else\n +pnpm run typecheck\n +pnpm test\n/);
 

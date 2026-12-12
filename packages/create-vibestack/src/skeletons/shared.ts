@@ -134,6 +134,15 @@ export function polyglotRootPackageJson(
   });
 }
 
+export const REACT_VITE_CONFIG = `import react from "@vitejs/plugin-react";
+import { vibestackVite } from "vibestack/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [react(), ...vibestackVite({ vibelangHmr: false, tokens: false, mobile: false })],
+});
+`;
+
 export function reactWebPackageJson(
   plan: ScaffoldPlan,
   extraDependencies: Readonly<Record<string, string>> = {},
@@ -244,7 +253,29 @@ gen/
 .cache/
 .spec-cache/
 .studio/
+.lemmascript/
+_apalache-out/
+coverage/
+**/__traces__/bombadil/
+.env
+.env.*
+!.env.example
 .DS_Store
+`;
+
+export const PYTHON_GITIGNORE = `.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ty_cache/
+.hypothesis/
+.coverage
+.coverage.*
+build/
 `;
 
 export const TS_ESLINT_CONFIG_JS = `import js from "@eslint/js";
@@ -639,6 +670,10 @@ ${formatIndentedPaths(specCachePaths, "            ")}
       "      - run: vibestack doctor --install",
       "      - run: vibestack check --frozen",
     );
+  }
+
+  if (!options.runCommand) {
+    steps.push(`      - run: ${options.node ? "pnpm exec " : ""}vibestack qa run --summary`);
   }
 
   if (options.rust) {

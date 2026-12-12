@@ -67,7 +67,7 @@ jobs:
       - run: pnpm all vibestack#typecheck vibestack#test:1 vibestack#test:2 vibestack#test:3 vibestack-studio#typecheck vibestack-studio#test create-vibestack#typecheck create-vibestack#test --concurrency=4
       - run: pnpm all //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:cli //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:docs --only --concurrency=4
       - run: pnpm all //#selftest:tools:rest --only
-      - run: pnpm selftest:examples --only --concurrency=1
+      - run: pnpm all //#selftest:examples:assistant //#selftest:examples:dashboard //#selftest:examples:everything-dev //#selftest:examples:fullstack //#selftest:examples:order --only --concurrency=1
       - name: Pack release tarballs
         run: |
           tag="${GITHUB_REF_NAME#v}"

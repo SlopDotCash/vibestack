@@ -1,6 +1,6 @@
 import type { ScaffoldPlan } from "../plan.ts";
 import { RUST_TOOLCHAIN_TOML } from "./rust.ts";
-import { BASE_TSCONFIG, DEFAULT_GITIGNORE, baseCheckWorkflow, json, polyglotRootPackageJson, toPascal, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
+import { BASE_TSCONFIG, DEFAULT_GITIGNORE, REACT_VITE_CONFIG, baseCheckWorkflow, json, polyglotRootPackageJson, toPascal, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
 
 const EVM_VAULT_SPEC_MD = `# Vault
 
@@ -564,7 +564,7 @@ export default defineConfig({
       extends: "../../tsconfig.json",
       include: ["src", "wagmi.config.ts"],
     }),
-    "apps/web/vite.config.ts": `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
+    "apps/web/vite.config.ts": REACT_VITE_CONFIG,
     "apps/web/index.html": `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><title>${plan.projectName}</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n`,
     "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw"\nexport function App() {\n  return <main><h1>${plan.projectName}</h1><p>Foundry + viem + wagmi verified EVM workspace.</p></main>;\n}\n`,
     "apps/web/src/main.tsx": `import { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nconst container = document.getElementById("root");\nif (!container) throw new Error("index.html has no #root");\ncreateRoot(container).render(<StrictMode><App /></StrictMode>);\n`,

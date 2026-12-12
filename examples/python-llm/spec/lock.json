@@ -278,6 +278,8 @@
       ]
     }
   },
-  "contracts": {},
+  "contracts": {
+    "src/mini_llm/checkpoint_id.py": "a260348e8a66"
+  },
   "unproved": {}
 }
