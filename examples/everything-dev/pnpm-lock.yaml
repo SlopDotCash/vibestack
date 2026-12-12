@@ -57,6 +57,9 @@ importers:
       '@effect/vitest':
         specifier: 4.1.1
         version: 4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+      '@every/counter-ui':
+        specifier: workspace:*
+        version: link:../ui
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.11

@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "4.1.1",
+    "@every/counter-ui": "workspace:*",
     "@types/node": "^26.6.6",
     "playwright": "1.65.0",
     "typescript": "^6.0.3",
