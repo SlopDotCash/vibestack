@@ -578,7 +578,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     expect(ktTest.files).toEqual(["android/src/main/kotlin/Counter.kt"]);
 
     expect(QA_SCHEMA_VERSION).toBe(1);
-    expect(QA_INDEX_VERSION).toBe(5);
+    expect(QA_INDEX_VERSION).toBe(6);
 
     fs.writeFileSync(
       path.join(root, "tests/calc.rs"),

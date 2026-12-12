@@ -11,7 +11,7 @@ import { modules } from "../../packages/vibestack/src/parse.ts";
 import { generated, readSpecs } from "../../packages/vibestack/src/pipeline.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import { harnessFiles, simulate } from "../../packages/vibestack/src/simulate.ts";
-import { sha } from "../../packages/vibestack/src/util.ts";
+import { sha, workspacePackages } from "../../packages/vibestack/src/util.ts";
 import { verifyJourneys } from "./prototype-journey.ts";
 
 const EXAMPLES = "examples";
@@ -234,6 +234,9 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         await verifyJourneys(name, example);
       })());
       if (isNodeExample && name === "everything-dev") {
+        const ui = fs.realpathSync(path.join(example, "apps/app/ui"));
+        assert.ok(workspacePackages(path.join(example, "apps/app/api")).some(({ directory }) => directory === ui),
+          "the counter API test receipt must include the UI its browser journey builds");
         const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
         postChecks.push(
           exec(pnpm, ["run", "typecheck"], example).then((tc) => {
