@@ -20,7 +20,7 @@ import { serve, servingAt, startStudio } from "../src/server.vibe"
 import { agents, scratch } from "./served.vibe"
 
 const services = Layer.mergeAll(NodeServices.layer, NodeHttpClient.layerNodeHttp, ExperimentalNodeProcess.layer)
-const check = (f: () => void) => Effect.try(f)
+const check = (f: () => void) => Effect.try({ try: f, catch: (cause) => cause })
 
 /** How a page talks to a studio at `url`: an answer's status and body. */
 effect function client(url: string) {
@@ -94,14 +94,15 @@ effect function browse(url: string) {
   const page = try tryPromise(() => context.newPage())
   try tryPromise(() => page.goto(url))
   const bound = (file: string, story: string) => (action: string) => page.locator(`[data-story='spec/${file}.md, "Story: ${story}"'][data-quint="${action}"]`)
-  const issue = (story: string, action: string, name: string, route = action) => tryPromise(async () => {
+  const on = <A>(f: () => Promise<A>) => Effect.tryPromise({ try: f, catch: (cause) => cause })
+  const issue = (story: string, action: string, name: string, route = action) => on(async () => {
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/" + route),
       bound("index", story)(action).and(page.getByRole("button", { name, exact: true })).first().click(),
     ])
     return response.status()
   })
-  return { page, on: <A>(f: () => Promise<A>) => tryPromise(f), bound, issue }
+  return { page, on, bound, issue }
 }
 
 /**

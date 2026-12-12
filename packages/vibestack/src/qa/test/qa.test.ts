@@ -1632,7 +1632,7 @@ describe("qa audit hardening regressions", () => {
       "test/long.test.ts": [
         'import { it } from "vitest";',
         "// " + id("Long case"),
-        `it("${"long title ".repeat(25)}", () => { throw new Error("counter did not update"); });`,
+        `it("${"long title ".repeat(25)}", () => { throw new Error("counter did not update https://example.invalid/api?token=fixture-value"); });`,
       ].join("\n"),
       "test/mixed.test.ts": [
         "// " + id("File"),
@@ -1666,8 +1666,12 @@ describe("qa audit hardening regressions", () => {
     for (const name of names) {
       const receipt = receipts.find((row) => row.storyId === id(name));
       expect(receipt?.status, name + " " + mixed.stdout).toBe(["File", "Table", "Tagged"].includes(name) ? "pass" : "fail");
-      if (name === "Long case") expect(receipt?.note).toContain("counter did not update");
-      else if (name === "Partial table") expect(receipt?.note).toMatch(/skipped.*bounded 2/);
+      if (name === "Long case") {
+        expect(receipt?.note).toContain("counter did not update");
+        expect(receipt?.note).toContain("[REDACTED]");
+        expect(mixed.stdout).not.toContain("fixture-value");
+        expect(fs.readFileSync(path.join(root, QA_RECEIPTS_FILE), "utf8")).not.toContain("fixture-value");
+      } else if (name === "Partial table") expect(receipt?.note).toMatch(/skipped.*bounded 2/);
       else if (receipt?.status === "fail") expect(receipt.note).toContain("no non-skipped assertions");
     }
     expect(receipts.find((row) => row.storyId === id("Partial"))?.note).toContain("second");

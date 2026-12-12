@@ -5,6 +5,7 @@ import type * as TS from "typescript";
 import { readStoryMarkup } from "./markup.ts";
 import { loadConfig, ownerConfigFor } from "../config.ts";
 import { readSpecs } from "../parse.ts";
+import { redactStringSecrets } from "../redact.ts";
 import { escapeRegex } from "../run.ts";
 import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
 import { citations, fileCitationSpans, missingCitations, pool, shellQuote, tokenize, tsApi } from "../util.ts";
@@ -815,7 +816,7 @@ async function executeQaRun(
       durationMs: storyDurationMs,
       testFiles: entry.story.testFiles,
       ...(evidenceDir ? { evidenceDir } : {}),
-      ...(storyMessages[0] ? { note: storyMessages[0].split("\n", 1)[0].slice(0, 200) } : {}),
+      ...(storyMessages[0] ? { note: redactStringSecrets(storyMessages[0].split("\n", 1)[0]).slice(0, 200) } : {}),
       branch: plan.branch,
     });
   }
