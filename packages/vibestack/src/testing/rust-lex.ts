@@ -72,9 +72,15 @@ export function* rustModules(file: string, raw: string, code = rustCodeLines(raw
 }
 
 export function rustTestModule(file: string) {
-  const source = /^(.*[\\/](?:src(?:[\\/]bin[\\/][^\\/]+)?|tests[\\/][^\\/]+))[\\/](.+)\.rs$/.exec(file);
-  if (!source || /^(?:main|lib|bin[\\/][^\\/]+)$/.test(source[2]!)) return undefined;
-  const directory = source[1]!;
+  let crate = path.dirname(file);
+  while (!fs.existsSync(path.join(crate, "Cargo.toml"))) {
+    if (crate === path.dirname(crate) || fs.existsSync(path.join(crate, ".git"))) return undefined;
+    crate = path.dirname(crate);
+  }
+  const relative = path.relative(crate, file).split(path.sep).join("/");
+  const source = /^(src(?:\/bin\/[^/]+)?|tests\/[^/]+)\/(.+)\.rs$/.exec(relative);
+  if (!source || /^(?:main|lib|bin\/[^/]+)$/.test(source[2]!)) return undefined;
+  const directory = path.join(crate, source[1]!);
   const parentDir = path.dirname(directory);
   const integration = path.basename(parentDir) === "tests";
   const entries = (integration ? ["main.rs"] : ["lib.rs", "main.rs"]).map((name) => path.join(directory, name)).filter((entry) => fs.existsSync(entry));
@@ -115,7 +121,7 @@ export function rustTestModule(file: string) {
   const first = matches[0];
   if (first) return { ...first, entries: matches.map((match) => match.entry), ambiguous: first.ambiguous || matches.length > 1 };
   return entries.length && !integration
-    ? { entry: entries[0]!, entries, ambiguous: false, prefix: source[2]!.replace(/[\\/]mod$/, "").replaceAll(path.sep, "::") + "::" }
+    ? { entry: entries[0]!, entries, ambiguous: false, prefix: source[2]!.replace(/[\\/]mod$/, "").replaceAll("/", "::") + "::" }
     : undefined;
 }
 

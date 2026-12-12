@@ -208,7 +208,7 @@ export function pytestPlugins(lines: readonly string[], code: readonly string[])
   let dynamic = false;
   if (code.some((s) => s.includes("pytest_plugins"))) {
     for (const { line, end, text } of pythonStatements(code)) {
-      if (!/(?:^|[;:=,[(])\s*pytest_plugins\b/.test(text)) continue;
+      if (!/\bpytest_plugins\b/.test(text)) continue;
       if (!/^\s*pytest_plugins\s*(?::[^=]+)?=\s*[[\](),\s]*$/.test(text)) {
         dynamic = true;
         continue;

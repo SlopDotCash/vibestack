@@ -259,8 +259,6 @@ export function buildSwiftTestFilter(filters: readonly string[]): string | undef
   return `(?:^|[./])(${filters.map((f) => f.replaceAll(".", "[./]")).join("|")})$`;
 }
 
-const CARGO_TARGET_ROOT = /(?:^|\/)(?:src\/(?:main|lib|bin\/[^/]+(?:\/main)?)|tests\/[^/]+(?:\/main)?)\.rs$/;
-
 export function matchAssertionToTestName(assertion: QaAssertionResult, testName: string, file?: string): boolean {
   if (assertion.pytestName !== undefined) return assertion.pytestName === testName;
   if (file?.endsWith(".rs")) {
@@ -940,7 +938,8 @@ export function resolveCargoFileTarget(
 
   const module = rustTestModule(absFile);
   const crateRel = toPosix(path.relative(crateDir, module?.entry ?? absFile));
-  const integrationMatch = /^tests\/([^/]+)(?:\/main)?\.rs$/.exec(crateRel) ?? /^(?:.*\/)?tests\/([^/]+)\.rs$/.exec(localRel);
+  const integrationMatch = /^tests\/([^/]+)(?:\/main)?\.rs$/.exec(crateRel)
+    ?? (packageName ? null : /^(?:.*\/)?tests\/([^/]+)\.rs$/.exec(localRel));
   let targetKind: "test" | "lib" | "bin" | "all" = "all";
   let testTargetName: string | undefined;
   const binName = crateRel === "src/main.rs" ? packageName : /^src\/bin\/([^/]+?)(?:\/main)?\.rs$/.exec(crateRel)?.[1];
@@ -955,7 +954,7 @@ export function resolveCargoFileTarget(
   }
 
   if (module?.ambiguous) return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, ambiguousModule: module.prefix.slice(0, -2) };
-  const surgicalFns = resolveRustSurgicalFunctions(absFile, stories, specDir);
+  const surgicalFns = resolveRustSurgicalFunctions(absFile, stories, specDir, !module && targetKind !== "all");
   return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, surgicalFns };
 }
 
@@ -1055,12 +1054,12 @@ export function parseCargoTestOutput(stdout: string, stderr = ""): QaAssertionRe
   return assertions;
 }
 
-function resolveRustSurgicalFunctions(absFile: string, stories: readonly QaStory[], specDir: string): string[] | undefined {
+function resolveRustSurgicalFunctions(absFile: string, stories: readonly QaStory[], specDir: string, targetRoot: boolean): string[] | undefined {
   const mapped = resolvePolyglotStoryTests(absFile, "cargo", stories, specDir);
   if (!mapped || !stories.every((story) => mapped.has(story.id))) return undefined;
   const selected = new Set([...mapped.values()].flat());
   const lines = readExistingLines(absFile)?.lines;
-  if (!lines || (CARGO_TARGET_ROOT.test(toPosix(absFile)) && selected.size >= scanRustTestFns(lines).length)) return undefined;
+  if (!lines || (targetRoot && selected.size >= scanRustTestFns(lines).length)) return undefined;
   if ([...selected].some((name) => name.split("::").some((part) => !SAFE_IDENT_RE.test(part)))) return undefined;
   return [...selected].sort();
 }

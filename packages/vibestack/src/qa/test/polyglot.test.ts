@@ -410,6 +410,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
       'alias = pytest_plugins = ["fixtures"]',
       'alias = (pytest_plugins) = ["fixtures"]',
       'alias, pytest_plugins = 1, ["fixtures"]',
+      'pytest_plugins = []\npytest_plugins.append("fixtures")',
     ]) {
       fs.writeFileSync(path.join(root, "tests/test_add.py"), expression + "\n" + test);
       const [uncertain] = plan();
@@ -860,6 +861,33 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     log = "";
     expect(await run(), log).toBe(1);
     expect(log).toContain("Ambiguous Rust module common");
+  }, 60_000);
+
+  it.skipIf(!hasCargo)("keeps nested src/tests modules in their Cargo workspace library", async () => {
+    const base = "crates/panel/";
+    const source = (action: string, expected: number) => [
+      "// " + cite("spec/index.md", "Story: " + action),
+      "#[test] fn total() { assert_eq!(crate::count(), " + expected + "); }",
+    ].join("\n");
+    const root = makeProject({
+      "Cargo.toml": '[workspace]\nmembers = ["crates/panel"]\nresolver = "2"\n',
+      "spec/index.md": "# Commands\n\n## Story: Start\n\nStart it.\n\n## Story: Stop\n\nStop it.\n",
+      [base + "Cargo.toml"]: '[package]\nname = "panel"\nversion = "0.1.0"\nedition = "2021"\n',
+      [base + "src/lib.rs"]: "pub fn count() -> u32 { 1 }\n#[cfg(test)]\nmod tests;\n",
+      [base + "src/tests/mod.rs"]: "mod count;\nmod panel;",
+      [base + "src/tests/count.rs"]: source("Start", 1),
+      [base + "src/tests/panel/mod.rs"]: "mod count;",
+      [base + "src/tests/panel/count.rs"]: source("Stop", 0),
+    });
+    const stories = discoverStories(root);
+    for (const [dir, prefix] of [["", "tests"], ["panel/", "tests::panel"]] as const) {
+      const file = base + "src/tests/" + dir + "count.rs";
+      const selected = stories.filter((story) => story.journeyFiles.includes(file));
+      expect(resolveCargoFileTarget(root, root, "", file, selected, "spec")).toMatchObject({
+        targetKind: "lib", packageName: "panel", surgicalFns: [prefix + "::count::total"],
+      });
+    }
+    await checkDistinctActions(root, stories);
   }, 60_000);
 
   it.skipIf(!hasCargo)("does not interpret printed output as evidence of a missing Cargo test", async () => {
