@@ -7,7 +7,7 @@ import { cachedFileData } from "../util.ts";
 
 export const RUST_SKIPPED_DIRS = new Set(["target", ".git", "node_modules", ".spec-cache", ".turbo"]);
 
-export function rustSourceInputs(file: string) {
+export function rustSourceInputs(file: string): { includes: ReturnType<typeof rustIncludes>; dynamic: boolean } {
   return cachedFileData(file, "rustInputs", (bytes) => {
     const text = bytes.toString("utf8");
     const build = path.basename(file) === "build.rs";
