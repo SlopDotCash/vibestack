@@ -991,6 +991,9 @@
       ]
     },
     "//#selftest:targets:ts": {
+      "dependsOn": [
+        "vibestack#build"
+      ],
       "inputs": [
         "packages/vibestack/package.json",
         "packages/vibestack/vitest.targets.config.ts",
