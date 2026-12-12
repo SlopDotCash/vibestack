@@ -72,7 +72,8 @@ describe("bos init", () => {
 
   test("never runs an unpinned bos; an override wins, and a script override runs with this Node", () => {
     const pinned = resolveBosInvocation({});
-    if (pinned !== undefined) expect(pinned.prefixArgs.join(" ")).toContain(`everything-dev@${EVERYTHING_DEV_CLI_PIN}`);
+    expect(pinned?.prefixArgs).toEqual([`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@2.0.0-rc.10", "dlx", "bos"]);
+    expect(shellFile("pnpm-workspace.yaml")).toContain("better-near-auth: 2.0.0-rc.10");
     expect(resolveBosInvocation({ [BOS_ENV]: "/opt/bos" })).toMatchObject({ bin: "/opt/bos", prefixArgs: [], label: "/opt/bos" });
     expect(resolveBosInvocation({ [BOS_ENV]: "/stub.mjs" })).toMatchObject({ bin: process.execPath, prefixArgs: ["/stub.mjs"], shell: false });
     // bos init runs in a staging directory, so a relative override is taken from where create-vibestack was started.
