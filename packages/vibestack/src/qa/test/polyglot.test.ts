@@ -404,10 +404,17 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     let report = "";
     expect(await runQaCommand(["trace", "--json"], root, { stdout: (s) => { report += s; }, stderr: () => {} })).toBe(0);
     expect(JSON.parse(report).stories[0].qa.status).toBe("stale");
-    for (const expression of ['pytest_plugins = ["fix" "tures"]', 'name = "fixtures"; pytest_plugins = [name]']) {
+    for (const expression of [
+      'pytest_plugins = ["fix" "tures"]',
+      'name = "fixtures"; pytest_plugins = [name]',
+      'alias = pytest_plugins = ["fixtures"]',
+      'alias = (pytest_plugins) = ["fixtures"]',
+      'alias, pytest_plugins = 1, ["fixtures"]',
+    ]) {
       fs.writeFileSync(path.join(root, "tests/test_add.py"), expression + "\n" + test);
       const [uncertain] = plan();
       recordQaReceipt(root, { storyId: uncertain.story.id, fingerprint: uncertain.fingerprint, status: "pass" });
+      settleIndex(root);
       expect(plan()[0].status, expression).toBe("stale");
     }
     fs.writeFileSync(path.join(root, "tests/test_add.py"), 'pytest_plugins: list[str] = ["fixtures"]\n' + test);
@@ -570,7 +577,6 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const ktTest = extractDirectImports(realRoot, path.join(realRoot, "android/src/test/kotlin/CounterTest.kt"), "");
     expect(ktTest.files).toEqual(["android/src/main/kotlin/Counter.kt"]);
 
-    // Verify QA schema v1 + index v4 + Cargo.lock invalidation
     expect(QA_SCHEMA_VERSION).toBe(1);
     expect(QA_INDEX_VERSION).toBe(5);
 
@@ -609,7 +615,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
     const plan = planQa(root);
     expect(plan.stories).toHaveLength(1);
     const rawIndex = JSON.parse(fs.readFileSync(path.join(root, QA_INDEX_FILE), "utf8")) as { version: number };
-    expect(rawIndex.version).toBe(4);
+    expect(rawIndex.version).toBe(QA_INDEX_VERSION);
     checkTestEnvironment(root, "NEXTEST_PROFILE", "coverage", "PYTEST_ADDOPTS");
     fs.mkdirSync(path.join(root, ".config"));
     const settings = ".config/nextest.toml";
@@ -820,7 +826,41 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     const exact = resolvePolyglotStoryTests(path.join(root, "src/old.rs"), "cargo", stories);
     expect(exact?.get(stories[1]!.id)).toEqual(["stop::tests::count"]);
     expect(await runQaCommand(["run", "--all", "--json"], root, { stdout: () => {} })).toBe(0);
+    fs.writeFileSync(path.join(root, "src/lib.rs"), [
+      '#[cfg(not(feature = "legacy"))] #[path = "start.rs"] mod action;',
+      '#[cfg(feature = "legacy")] #[path = "old.rs"] mod action;',
+    ].join("\n"));
+    let log = "";
+    expect(await runQaCommand(["run", "--changed", "--json"], root, { stdout: (s) => { log += s; } })).toBe(1);
+    expect(log).toContain("Ambiguous Rust module action");
+    expect(JSON.parse(log).recorded).toMatchObject([{ status: "fail" }, { status: "fail" }]);
   }, 90_000);
+
+  it.skipIf(!hasCargo)("runs a cited Rust submodule through its flat integration target and rejects ambiguous ownership", async () => {
+    const root = makeProject({
+      "Cargo.toml": '[package]\nname = "controls"\nversion = "0.1.0"\nedition = "2021"\n',
+      "spec/index.md": "# Commands\n\n## Story: Start\n\nStart it.\n",
+      "src/lib.rs": "pub fn count() -> u32 { 1 }\n",
+      "tests/api.rs": "mod common;\n",
+      "tests/common/mod.rs": [
+        "// " + cite("spec/index.md", "Story: Start"),
+        "#[test] fn works() { assert_eq!(controls::count(), 1); }",
+      ].join("\n"),
+    });
+    const target = resolveCargoFileTarget(root, root, "", "tests/common/mod.rs", discoverStories(root), "spec");
+    expect(target).toMatchObject({ targetKind: "test", testTargetName: "api", surgicalFns: ["common::works"] });
+    let log = "";
+    const run = () => runQaCommand(["run", "--changed", "--json"], root, { stdout: (s) => { log += s; } });
+    expect(await run(), log).toBe(0);
+    expect(JSON.parse(log).recorded).toMatchObject([{ status: "pass" }]);
+    const fresh = planQa(root).stories[0]!;
+    expect(fresh.status).toBe("cached");
+    expect(fresh.closureFiles).toContain("tests/api.rs");
+    fs.writeFileSync(path.join(root, "tests/other.rs"), "mod common;\n");
+    log = "";
+    expect(await run(), log).toBe(1);
+    expect(log).toContain("Ambiguous Rust module common");
+  }, 60_000);
 
   it.skipIf(!hasCargo)("does not interpret printed output as evidence of a missing Cargo test", async () => {
     const root = makeProject({
@@ -1094,6 +1134,31 @@ describe("qa/runners live execution (pytest, cargo, forge) & injection safety", 
     expect(mapping?.get(stories[0]!.id)).toEqual(["TestStart::test_action"]);
     expect(mapping?.get(stories[1]!.id)).toEqual(["TestStop::test_action"]);
     await checkDistinctActions(root, stories);
+  }, 60_000);
+
+  it.skipIf(!hasPytest)("reruns a chained pytest plugin assignment after its fixture changes", async () => {
+    const root = makeProject({
+      "spec/index.md": "# Demo\n\n## Story: Add\n\nAdd.\n",
+      "src/calc.py": "def add(n): return n + 1\n",
+      "tests/test_calc.py": [
+        "from src.calc import add",
+        'alias = pytest_plugins = ["calc_fixtures"]',
+        '# spec/index.md, "Story: Add"',
+        "def test_add(value): assert add(value) == 2",
+      ].join("\n"),
+    });
+    const run = async (value: number) => {
+      fs.writeFileSync(path.join(root, "calc_fixtures.py"), `import pytest\n@pytest.fixture\ndef value(): return ${value}\n`);
+      let report = "";
+      const code = await runQaCommand(["run", "--changed", "--json"], root, {
+        stdout: (s) => { report += s; }, stderr: () => {},
+      });
+      expect(JSON.parse(report)).toMatchObject({ skipped: false, recorded: [{ status: code ? "fail" : "pass" }] });
+      return code;
+    };
+    expect(await run(1)).toBe(0);
+    settleIndex(root);
+    expect(await run(2)).toBe(1);
   }, 60_000);
 
   it.skipIf(!hasPytest)("rejects a skipped pytest parameter beside a pass while preserving an unrelated story", async () => {

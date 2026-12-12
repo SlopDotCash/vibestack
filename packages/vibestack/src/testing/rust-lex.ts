@@ -57,7 +57,8 @@ export function rustPathLiteral(text: string): string | undefined {
 export function* rustModules(file: string, raw: string, code = rustCodeLines(raw).join("\n")) {
   const dir = path.dirname(file);
   const stem = path.basename(file, ".rs");
-  const bases = ["main", "lib", "mod"].includes(stem) ? [dir] : [path.join(dir, stem), dir];
+  const integration = path.basename(dir) === "tests" && fs.existsSync(path.join(dir, "..", "Cargo.toml"));
+  const bases = integration || ["main", "lib", "mod"].includes(stem) ? [dir] : [path.join(dir, stem), dir];
   for (const match of code.matchAll(/^[ \t]*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(?:r#)?([A-Za-z_]\w*)\s*;/gm)) {
     const name = match[1]!;
     const override = /#\s*\[\s*path\s*=/.exec(match[0]);
@@ -74,31 +75,48 @@ export function rustTestModule(file: string) {
   const source = /^(.*[\\/](?:src(?:[\\/]bin[\\/][^\\/]+)?|tests[\\/][^\\/]+))[\\/](.+)\.rs$/.exec(file);
   if (!source || /^(?:main|lib|bin[\\/][^\\/]+)$/.test(source[2]!)) return undefined;
   const directory = source[1]!;
-  const entries = ["lib.rs", "main.rs"].map((name) => path.join(directory, name)).filter((entry) => fs.existsSync(entry));
+  const parentDir = path.dirname(directory);
+  const integration = path.basename(parentDir) === "tests";
+  const entries = (integration ? ["main.rs"] : ["lib.rs", "main.rs"]).map((name) => path.join(directory, name)).filter((entry) => fs.existsSync(entry));
+  if (integration && fs.existsSync(parentDir)) {
+    for (const sibling of fs.readdirSync(parentDir, { withFileTypes: true })) {
+      if (sibling.isFile() && sibling.name.endsWith(".rs")) entries.push(path.join(parentDir, sibling.name));
+    }
+  }
+  const matches: { entry: string; prefix: string; ambiguous: boolean }[] = [];
   for (const entry of entries) {
     let current = entry;
+    let ambiguous = false;
     const prefix: string[] = [];
     const visited = new Set<string>();
     while (!visited.has(current)) {
       visited.add(current);
-      const modules = rustModules(current, fs.readFileSync(current, "utf8"));
+      const modules = [...rustModules(current, fs.readFileSync(current, "utf8"))];
       let parent: string | undefined;
       for (const { name, candidates } of modules) {
         const candidate = candidates.find((p) => fs.existsSync(p));
         if (!candidate) continue;
-        if (candidate === file) return { entry, prefix: [...prefix, name].join("::") + "::" };
         const base = path.basename(candidate) === "mod.rs" ? path.dirname(candidate) : candidate.slice(0, -3);
-        if (file.startsWith(base + path.sep) && base.startsWith(directory + path.sep)) {
-          parent = candidate;
-          prefix.push(name);
+        const ancestor = file.startsWith(base + path.sep) && base.startsWith(path.dirname(entry) + path.sep);
+        if (candidate !== file && !ancestor) continue;
+        ambiguous ||= modules.some((other) => other.name === name && !other.candidates.includes(candidate));
+        prefix.push(name);
+        if (candidate === file) {
+          matches.push({ entry, prefix: prefix.join("::") + "::", ambiguous });
           break;
         }
+        parent = candidate;
+        break;
       }
       if (!parent) break;
       current = parent;
     }
   }
-  return entries.length ? { entry: entries[0]!, prefix: source[2]!.replace(/[\\/]mod$/, "").replaceAll(path.sep, "::") + "::" } : undefined;
+  const first = matches[0];
+  if (first) return { ...first, entries: matches.map((match) => match.entry), ambiguous: first.ambiguous || matches.length > 1 };
+  return entries.length && !integration
+    ? { entry: entries[0]!, entries, ambiguous: false, prefix: source[2]!.replace(/[\\/]mod$/, "").replaceAll(path.sep, "::") + "::" }
+    : undefined;
 }
 
 interface RustInclude {

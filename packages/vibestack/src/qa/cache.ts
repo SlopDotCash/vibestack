@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type * as TS from "typescript";
 import { loadConfig, OWNER_MANIFEST_FILES } from "../config.ts";
 import { DEFAULT_MANIFEST_PATH } from "../emulate/registry.ts";
 import { stampsMatchRestored } from "../installed.ts";
@@ -23,7 +24,6 @@ import {
   packageCode,
   packageManager,
   parseTomlStringArray,
-  tokenize,
   tsApi,
   UNREAD,
   workspacePackages,
@@ -1751,41 +1751,48 @@ function scriptConfigInputs(root: string, files: readonly string[], memo: QaFing
       found.add(file);
       const tsconfig = file.endsWith(".json");
       if (!tsconfig && !VITEST_CONFIG_NAMES.includes(path.basename(file))) return;
-      const tokens = tokenize(fs.readFileSync(absolute, "utf8"), file) ?? [];
-      for (const [i, token] of tokens.entries()) {
-        const name = token.text.replace(/^["']|["']$/g, "");
-        if (tokens[i + 1]?.text !== ":" || (tsconfig ? name !== "extends" : !["globalSetup", "setupFiles"].includes(name))) continue;
-        let at = i + 2;
-        const array = tokens[at]?.text === "[";
-        if (array) at++;
-        for (; at < tokens.length; at++) {
-          const item = tokens[at];
-          if (array && item.depth <= token.depth) break;
-          const literal = /^["'`]/.test(item.text) && !item.text.includes("${");
-          if (!tsconfig) {
-            if (array && item.text === ",") continue;
-            const after = tokens[at + 1]?.text;
-            if (!literal || (after !== "," && after !== (array ? "]" : "}"))) {
-              (memo.unresolvedInput ??= new Set()).add(file);
-              break;
+      const text = fs.readFileSync(absolute, "utf8");
+      if (!(tsconfig ? /extends/ : /setupFiles|globalSetup/).test(text) && !text.includes("\\u")) return;
+      const ts = tsApi();
+      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+      const unresolved = () => (memo.unresolvedInput ??= new Set()).add(file);
+      const visit = (node: TS.Node): void => {
+        if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node) || ts.isGetAccessorDeclaration(node)) {
+          const key = ts.isComputedPropertyName(node.name) ? node.name.expression : node.name;
+          const name = ts.isIdentifier(key) || ts.isStringLiteralLike(key) ? key.text : "";
+          if (tsconfig ? name === "extends" : name === "globalSetup" || name === "setupFiles") {
+            if (!ts.isPropertyAssignment(node)) {
+              if (!tsconfig) unresolved();
+              return;
             }
-          }
-          if (literal) {
-            const value = item.text.slice(1, -1);
-            if (!value || path.isAbsolute(value)) continue;
-            if (tsconfig) {
-              if (value.startsWith(".")) include(path.resolve(path.dirname(absolute), value.endsWith(".json") ? value : value + ".json"));
-            } else {
-              const owner = findEnclosingManifestDir(root, absolute, "package.json") ?? root;
-              for (const base of new Set([path.dirname(absolute), owner])) {
-                const setup = resolveLocalCandidate(root, path.resolve(base, value), memo);
-                if (setup) found.add(setup);
+            const value = node.initializer;
+            for (const item of ts.isArrayLiteralExpression(value) ? value.elements : [value]) {
+              if (!ts.isStringLiteralLike(item)) {
+                if (!tsconfig) unresolved();
+                continue;
               }
+              const spec = item.text;
+              if (tsconfig) {
+                if (spec.startsWith(".")) include(path.resolve(path.dirname(absolute), spec.endsWith(".json") ? spec : spec + ".json"));
+                continue;
+              }
+              const owner = findEnclosingManifestDir(root, absolute, "package.json") ?? root;
+              let resolved = false;
+              for (const base of new Set([path.dirname(absolute), owner])) {
+                const setup = resolveLocalCandidate(root, path.resolve(base, spec), memo);
+                if (setup) {
+                  found.add(setup);
+                  resolved = true;
+                }
+              }
+              if (!resolved) unresolved();
             }
+            return;
           }
-          if (!array) break;
         }
-      }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
     };
     for (const name of [...VITEST_CONFIG_NAMES, "tsconfig.json", "tsconfig.base.json"]) include(path.join(root, dir, name));
     const publicDir = path.join(root, dir, "public");
@@ -1940,7 +1947,7 @@ export function computeStoryFingerprint(
   for (const file of story.testFiles) {
     if (file.endsWith(".rs")) {
       const module = rustTestModule(path.join(resolvedRoot, file));
-      if (module) seedFiles.push(toPosix(path.relative(resolvedRoot, module.entry)));
+      if (module) for (const entry of module.entries) seedFiles.push(toPosix(path.relative(resolvedRoot, entry)));
     }
     if (!file.endsWith(".py")) continue;
     const parts = file.split("/");
@@ -2004,7 +2011,7 @@ export function computeStoryFingerprint(
   );
 
   const hash = createHash("sha256");
-  hash.update("vibestack-qa-fp-v6\0");
+  hash.update("vibestack-qa-fp-v7\0");
   hash.update(specSectionHash);
   hash.update(seedKey);
   if (importedSpecsChunk) hash.update(importedSpecsChunk);
@@ -2311,7 +2318,7 @@ export function qaEvidence(root: string, branch = getCurrentBranch(root)) {
       const reason = unresolvedInput.endsWith(".py")
         ? "cannot safely track dynamic pytest plugins in " + unresolvedInput + ". Declare literal plugin names or rerun the linked tests"
         : unresolvedInput.endsWith(".rs") ? "cannot safely track a Rust include in " + unresolvedInput
-        : "cannot safely track computed Vitest setup in " + unresolvedInput + ". Declare literal setup paths or rerun the linked tests";
+        : "cannot safely track Vitest setup in " + unresolvedInput + ". Use literal paths to setup files in the project or rerun the linked tests";
       return { receipt, status: "stale", reason };
     }
     if (receipt.testFiles && (receipt.testFiles.length !== story.testFiles.length || receipt.testFiles.some((f, i) => f !== story.testFiles[i]))) {

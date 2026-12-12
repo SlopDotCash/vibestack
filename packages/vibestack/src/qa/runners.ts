@@ -907,6 +907,7 @@ interface CargoFileTarget {
   readonly targetKind: "test" | "lib" | "bin" | "all";
   readonly testTargetName?: string;
   readonly surgicalFns?: readonly string[];
+  readonly ambiguousModule?: string;
 }
 
 export function resolveCargoFileTarget(
@@ -934,7 +935,8 @@ export function resolveCargoFileTarget(
     if (cur === resolvedOwner || cur === path.dirname(cur)) break;
   }
 
-  const crateRel = toPosix(path.relative(crateDir, rustTestModule(absFile)?.entry ?? absFile));
+  const module = rustTestModule(absFile);
+  const crateRel = toPosix(path.relative(crateDir, module?.entry ?? absFile));
   const integrationMatch = /^tests\/([^/]+)(?:\/main)?\.rs$/.exec(crateRel) ?? /^(?:.*\/)?tests\/([^/]+)\.rs$/.exec(localRel);
   let targetKind: "test" | "lib" | "bin" | "all" = "all";
   let testTargetName: string | undefined;
@@ -949,6 +951,7 @@ export function resolveCargoFileTarget(
     targetKind = "lib";
   }
 
+  if (module?.ambiguous) return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, ambiguousModule: module.prefix.slice(0, -2) };
   const surgicalFns = resolveRustSurgicalFunctions(absFile, stories, specDir);
   return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, surgicalFns };
 }
@@ -1100,6 +1103,12 @@ export const cargoRunner: QaRunner = {
     for (const relFile of req.testFiles) {
       const stories = req.storiesByFile.get(relFile) ?? [];
       const target = resolveCargoFileTarget(req.root, req.ownerDir, req.ownerRelPrefix, relFile, stories, req.specDir);
+      if (target.ambiguousModule) {
+        acc.overallExit = 1;
+        fileResults.set(relFile, summarizeAssertions([], false, 0,
+          `Ambiguous Rust module ${target.ambiguousModule} in ${relFile}. Give each source a unique module name and keep its cited tests in a single Cargo target.`));
+        continue;
+      }
       const key = target.packageName ?? "";
       const list = byPackage.get(key) ?? [];
       list.push(target);

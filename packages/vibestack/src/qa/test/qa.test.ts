@@ -1304,8 +1304,11 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     writeFile(root, "deploy/worker.test.ts", `import { it } from "vitest"; it('worker (${active})', () => {});`);
     const config = "deploy/vitest.config.ts";
     writeFile(root, "deploy/hooks.ts", "export default () => {};");
-    for (const setup of ['setupFiles: [setup]', 'globalSetup: "./" + name', 'setupFiles: [...hooks]', 'globalSetup: [`./${name}`]']) {
-      writeFile(root, config, "export default { test: { " + setup + " } };");
+    for (const setup of [
+      "setupFiles", "globalSetup", 'setupFiles: [setup]', 'globalSetup: "./" + name', 'setupFiles: [...hooks]',
+      'globalSetup: [`./${name}`]', 'setupFiles: ["./hooks.ts", "@alias/init"]', '["globalSetup"]: setup',
+    ]) {
+      writeFile(root, config, "const setupFiles = ['./hooks.ts'], globalSetup = process.env.HOOK; export default { test: { " + setup + " } };");
       for (const entry of planQa(root, { all: true }).stories) {
         recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
       }
@@ -1315,10 +1318,15 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
         expect(plan.selectedStories[0]).toMatchObject({ status: "stale", reason: expect.stringContaining(config) });
       }
     }
-    writeFile(root, config, 'export default { test: { setupFiles: ["./hooks.ts"] } };');
-    const entry = planQa(root, { all: true }).stories[0];
-    recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
-    expect(planQa(root, { changed: true }).selectedStories).toEqual([]);
+    for (const hook of ["./hooks.ts", path.join(root, "deploy/hooks.ts")]) {
+      writeFile(root, config, `export default { test: { setupFiles: [${JSON.stringify(hook)}] } };`);
+      const entry = planQa(root, { all: true }).stories[0];
+      expect(entry.trackedFiles).toContain("deploy/hooks.ts");
+      recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+      expect(planQa(root, { changed: true }).selectedStories).toEqual([]);
+      writeFile(root, "deploy/hooks.ts", `export default () => ${JSON.stringify(hook)};`);
+      expect(planQa(root, { changed: true }).selectedStories.map((s) => s.story.title)).toEqual(["Story: Create item"]);
+    }
   });
 
   it("invalidates only the owning app when a public JSON response appears, changes or disappears", () => {
