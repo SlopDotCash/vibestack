@@ -176,6 +176,11 @@ overrides:
   unenv: 2.0.0-rc.24
   workerd: 1.20261113.1
 
+patchedDependencies:
+  vibelang-vite@0.0.13:
+    hash: ef515db9dbc2b4f64fb8ec484db36640d24ad44a352f14c503fc17d640f21dcd
+    path: template/patches/vibelang-vite@0.0.13.patch
+
 importers:
 
   .:
@@ -269,7 +274,7 @@ importers:
         version: 0.0.13(@effect/platform-bun@4.1.1(effect@4.1.1))(@effect/platform-node@4.1.1(effect@4.1.1)(redis@6.3.1(@opentelemetry/api@1.10.0)))(effect@4.1.1)
       vibelang-vite:
         specifier: 0.0.13
-        version: 0.0.13(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 0.0.13(patch_hash=ef515db9dbc2b4f64fb8ec484db36640d24ad44a352f14c503fc17d640f21dcd)(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vite:
         specifier: 8.3.5
         version: 8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -417,7 +422,7 @@ importers:
         version: 0.0.13(@effect/platform-bun@4.1.1(effect@4.1.1))(@effect/platform-node@4.1.1(effect@4.1.1)(redis@6.3.1(@opentelemetry/api@1.10.0)))(effect@4.1.1)
       vibelang-vite:
         specifier: 0.0.13
-        version: 0.0.13(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 0.0.13(patch_hash=ef515db9dbc2b4f64fb8ec484db36640d24ad44a352f14c503fc17d640f21dcd)(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vite:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -472,7 +477,7 @@ importers:
         version: 0.0.13(@effect/platform-bun@4.1.1(effect@4.1.1))(@effect/platform-node@4.1.1(effect@4.1.1)(redis@6.3.1(@opentelemetry/api@1.10.0)))(effect@4.1.1)
       vibelang-vite:
         specifier: 0.0.13
-        version: 0.0.13(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 0.0.13(patch_hash=ef515db9dbc2b4f64fb8ec484db36640d24ad44a352f14c503fc17d640f21dcd)(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vite:
         specifier: 8.3.5
         version: 8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -551,7 +556,7 @@ importers:
         version: 0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3)
       vibelang-vite:
         specifier: 'catalog:'
-        version: 0.0.13(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 0.0.13(patch_hash=ef515db9dbc2b4f64fb8ec484db36640d24ad44a352f14c503fc17d640f21dcd)(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vibestack:
         specifier: 'catalog:'
         version: link:../../../packages/vibestack
@@ -10968,7 +10973,7 @@ snapshots:
       '@effect/platform-bun': 4.1.1(effect@4.1.1)
       '@effect/platform-node': 4.1.1(effect@4.1.1)(redis@6.3.1(@opentelemetry/api@1.10.0))
 
-  vibelang-vite@0.0.13(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  vibelang-vite@0.0.13(patch_hash=ef515db9dbc2b4f64fb8ec484db36640d24ad44a352f14c503fc17d640f21dcd)(vibelang@0.0.13(@babel/core@7.29.13)(effect@4.1.1)(typescript@6.0.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       magic-string: 1.4.3

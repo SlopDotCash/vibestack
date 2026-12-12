@@ -6495,12 +6495,20 @@ pure def stepHasOneEffect(before: State, after: State, out: List[int]): bool = o
     manifest.scripts.test = `node --input-type=module -e "delete process.env.NO_COLOR; process.env.FORCE_COLOR='1'; process.argv=[process.argv[0],'vitest','run']; await import(new URL('vitest.mjs',import.meta.resolve('vitest/package.json')));"`;
     fs.writeFileSync(path.join(failingRoot, "package.json"), JSON.stringify(manifest));
     const plainRoot = never({});
-    const [mistyped, failing, plain, both] = await Promise.all([
+    const receipt = "café × 1\n".repeat(8192);
+    const mixedRoot = await copyOfProject("test/app.test.vibe", (s) =>
+      'import { itemCount } from "./receipt.ts"\n' + s + "\n" + citing("spec/index.md", "Story: Check out")
+      + `it("counts every item on a large receipt", () => { assert.strictEqual(itemCount(${JSON.stringify(receipt)}), 8192) })\n`);
+    fs.writeFileSync(path.join(mixedRoot, "test/receipt.ts"), 'export const itemCount = (receipt: string) => receipt.trim().split("\\n").length;\n');
+    fs.writeFileSync(path.join(mixedRoot, "test/receipt.js"), "export const itemCount = () => 0;\n");
+    const [mistyped, failing, plain, both, mixed] = await Promise.all([
       run(await copyOfProject("src/app.vibe", (s) => s + "\nconst wrong: number = \"x\"\n")),
       run(failingRoot),
       run(plainRoot),
       run(never({ "src/wrong.ts": 'export const wrong: number = "x";\n' })),
+      run(mixedRoot),
     ]);
+    assert.ok(mixed.said("tests", /^pass\n$/)?.ok, mixed.text);
     const unfit = "application does not fit the generated contract";
     assert.equal(mistyped.said("types", /./)?.summary, unfit, mistyped.text);
     assert.match(stripVTControlCharacters(mistyped.text), /src\/app\.vibe(?:\(\d+,\d+\):|:\d+:\d+ -) error TS2322/);
