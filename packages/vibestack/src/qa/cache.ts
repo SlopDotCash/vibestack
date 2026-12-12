@@ -325,7 +325,6 @@ const POLYGLOT_LOCK_FILES = [
   "Package.resolved",
   "gradle.lockfile",
 ] as const;
-const EXPORT_CONDITIONS = ["import", "module", "development", "node", "default", "require", "types"] as const;
 
 function toPosix(rel: string): string {
   return rel.split(path.sep).join("/");
@@ -877,28 +876,18 @@ function pickExportTargets(node: unknown, out: string[]): void {
     out.push(node);
     return;
   }
-  if (Array.isArray(node)) {
-    for (const item of node) pickExportTargets(item, out);
-    return;
-  }
   if (!node || typeof node !== "object") return;
-  const rec = node as Record<string, unknown>;
-  for (const cond of EXPORT_CONDITIONS) {
-    if (Object.hasOwn(rec, cond)) pickExportTargets(rec[cond], out);
+  for (const [condition, target] of Object.entries(node)) {
+    if (!condition.startsWith(".")) pickExportTargets(target, out);
   }
 }
 
 function resolvePackageExportPaths(pkg: WorkspacePkgInfo, subpath: string): string[] {
   const targets: string[] = [];
   const exp = pkg.exports;
-  if (typeof exp === "string") {
-    if (subpath === ".") targets.push(exp);
-  } else if (exp && typeof exp === "object" && !Array.isArray(exp)) {
+  if (exp && typeof exp === "object" && Object.keys(exp).some((key) => key.startsWith("."))) {
     const rec = exp as Record<string, unknown>;
-    const hasSubpathKeys = Object.keys(rec).some((k) => k.startsWith("."));
-    if (!hasSubpathKeys) {
-      if (subpath === ".") pickExportTargets(rec, targets);
-    } else if (Object.hasOwn(rec, subpath)) {
+    if (Object.hasOwn(rec, subpath)) {
       pickExportTargets(rec[subpath], targets);
     } else {
       for (const [pattern, val] of Object.entries(rec)) {
@@ -914,7 +903,7 @@ function resolvePackageExportPaths(pkg: WorkspacePkgInfo, subpath: string): stri
         }
       }
     }
-  }
+  } else if (subpath === ".") pickExportTargets(exp, targets);
 
   if (targets.length === 0) {
     if (subpath === ".") {

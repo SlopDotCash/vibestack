@@ -1524,9 +1524,15 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
       "packages/shared/package.json": JSON.stringify({
         name: "@repo/shared",
         type: "module",
-        exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
+        exports: {
+          ".": { types: "./dist/index.d.ts", import: { "greeting-preview": "./preview/entry.ts" }, default: "./dist/index.js" },
+          "./compact": "./preview/compact.ts",
+        },
       }, null, 2),
       "packages/shared/src/index.ts": 'export const format = (s: string) => `Hello, ${s}!`;\n',
+      "packages/shared/preview/entry.ts": 'export { format } from "./greeting.js";',
+      "packages/shared/preview/greeting.ts": 'export const format = (s: string) => `Hello, ${s}!`;',
+      "packages/shared/preview/compact.ts": 'export const format = (s: string) => s;',
       "apps/app/package.json": JSON.stringify({
         name: "@repo/app",
         type: "module",
@@ -1553,6 +1559,15 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     recordQaReceipt(root, { storyId: built.story.id, fingerprint: built.fingerprint, status: "pass" });
     settleQaIndex(root);
     expect(planQa(root, { changed: true }).selectedStories).toEqual([]);
+    writeFile(root, "packages/shared/preview/compact.ts", 'export const format = (s: string) => s.trim();');
+    expect(planQa(root, { changed: true }).selectedStories).toEqual([]);
+    writeFile(root, "packages/shared/preview/greeting.ts", 'export const format = (s: string) => `Welcome, ${s}!`;');
+    const preview = planQa(root, { changed: true }).stories[0];
+    expect(preview.status).toBe("stale");
+    expect(preview.closureFiles).toContain("packages/shared/preview/greeting.ts");
+    expect(preview.closureFiles).not.toContain("packages/shared/preview/compact.ts");
+    expect(preview.fingerprint).toBe(computeStoryFingerprint(root, preview.story).fingerprint);
+    recordQaReceipt(root, { storyId: preview.story.id, fingerprint: preview.fingerprint, status: "pass" });
 
     // Editing workspace package source invalidates the citing app story!
     writeFile(root, "packages/shared/src/index.ts", 'export const format = (s: string) => `Hi, ${s}!`;\n');
