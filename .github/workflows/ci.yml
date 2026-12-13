@@ -839,7 +839,10 @@ jobs:
         uses: ./.github/actions/setup
         with:
           job: target-rust
-          verification: "false"
+          verification: "true"
+          cache-verification: "false"
+          install-chromium: "false"
+          install-dafny: "false"
           ignore-scripts: "true"
           install-rust: "true"
       - id: verify-tasks
