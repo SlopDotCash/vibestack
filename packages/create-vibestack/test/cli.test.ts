@@ -42,7 +42,10 @@ const gitIdentity = {
 };
 
 async function runNode(args: string[], cwd?: string, env: NodeJS.ProcessEnv = {}): Promise<string> {
-  const { stdout } = await execFileAsync(process.execPath, args, { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity, ...env } });
+  const { stdout } = await execFileAsync(process.execPath, args, { cwd, encoding: "utf8", env: { ...process.env, ...gitIdentity, ...env } }).catch((error: unknown) => {
+    if (error instanceof Error && "stdout" in error && typeof error.stdout === "string" && error.stdout) error.message += "\n" + error.stdout;
+    throw error;
+  });
   return stdout;
 }
 
@@ -178,16 +181,33 @@ describe.concurrent("create-vibestack CLI", () => {
   test.skipIf(process.platform === "win32")("compiles a scaffold's root, outside any repository, against no package but those it declares", () => withTempDir(async (cwd) => {
     await runNode([cliPath, "declared-app", "--no-install"], cwd);
     const target = path.join(cwd, "declared-app");
-    const { devDependencies } = readJson(path.join(target, "package.json")) as { devDependencies: Record<string, string> };
-    for (const [name, spec] of Object.entries(devDependencies)) {
-      const installed = spec === "workspace:*" ? path.join(target, "packages", "design-system") : path.join(repoRoot, "node_modules", name);
-      if (!fs.existsSync(installed)) continue;
-      fs.mkdirSync(path.dirname(path.join(target, "node_modules", name)), { recursive: true });
-      fs.symlinkSync(installed, path.join(target, "node_modules", name), "dir");
+    for (const owner of ["", "apps/app", "packages/design-system", "packages/ui"]) {
+      const { dependencies, devDependencies } = readJson(path.join(target, owner, "package.json")) as {
+        dependencies?: Record<string, string>; devDependencies: Record<string, string>;
+      };
+      const modules = path.join(target, owner, "node_modules");
+      const source = path.join(repoRoot, owner ? "template" : "", owner, "node_modules");
+      for (const [name, spec] of Object.entries({ ...dependencies, ...devDependencies })) {
+        const installed = spec === "workspace:*" ? path.join(target, "packages", path.basename(name)) : path.join(source, name);
+        if (!owner && !fs.existsSync(installed)) continue;
+        fs.mkdirSync(path.dirname(path.join(modules, name)), { recursive: true });
+        fs.symlinkSync(installed, path.join(modules, name), "dir");
+        if (name !== "vibestack" && name !== "vite") continue;
+        const { bin } = readJson(path.join(installed, "package.json")) as { bin: Record<string, string> };
+        fs.mkdirSync(path.join(modules, ".bin"), { recursive: true });
+        for (const [command, file] of Object.entries(bin)) {
+          fs.symlinkSync(path.join("..", name, file), path.join(modules, ".bin", command));
+        }
+      }
     }
     await runNode([path.join(repoRoot, "packages/vibestack/src/spec.ts"), "gen"], target);
     const typecheck = execFileAsync(path.join(repoRoot, "node_modules/.bin/vibelang"), ["--noEmit", "-p", "tsconfig.json"], { cwd: target, encoding: "utf8" });
     expect(await typecheck.then(() => ({ ok: true, out: "" }), (error: { stdout: string; stderr: string }) => ({ ok: false, out: `${error.stdout}${error.stderr}` }))).toEqual({ ok: true, out: "" });
+    expect(fs.existsSync(path.join(target, "packages/design-system/generated/theme.css"))).toBe(false);
+    expect(fs.existsSync(path.join(target, "apps/app/dist/index.html"))).toBe(false);
+    await runNode(["--input-type=module", "-e", 'import prepareAssets from "./apps/app/deploy/setup.ts"; prepareAssets()'], target);
+    expect(fs.existsSync(path.join(target, "packages/design-system/generated/theme.css"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "apps/app/dist/index.html"))).toBe(true);
   }), 180_000);
 
   test.each(["assistant", "dashboard", "everything-dev"])("a standalone %s copy pins each owner and runs linked QA without local cache state", (name) => withTempDir(async (cwd) => {
