@@ -188,6 +188,13 @@ describe.concurrent("create-vibestack CLI", () => {
     await runNode([path.join(repoRoot, "packages/vibestack/src/spec.ts"), "gen"], target);
     const typecheck = execFileAsync(path.join(repoRoot, "node_modules/.bin/vibelang"), ["--noEmit", "-p", "tsconfig.json"], { cwd: target, encoding: "utf8" });
     expect(await typecheck.then(() => ({ ok: true, out: "" }), (error: { stdout: string; stderr: string }) => ({ ok: false, out: `${error.stdout}${error.stderr}` }))).toEqual({ ok: true, out: "" });
+    for (const owner of ["apps/app", "packages/design-system", "packages/ui"]) {
+      fs.symlinkSync(path.join(repoRoot, "template", owner, "node_modules"), path.join(target, owner, "node_modules"), "dir");
+    }
+    fs.symlinkSync(path.join(target, "packages/ui"), path.join(target, "node_modules/@declared-app/ui"), "dir");
+    await runNode(["--input-type=module", "-e", 'import prepareAssets from "./apps/app/deploy/setup.ts"; prepareAssets()'], target);
+    expect(fs.existsSync(path.join(target, "packages/design-system/generated/theme.css"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "apps/app/dist/index.html"))).toBe(true);
   }), 180_000);
 
   test.each(["assistant", "dashboard", "everything-dev"])("a standalone %s copy pins each owner and runs linked QA without local cache state", (name) => withTempDir(async (cwd) => {
