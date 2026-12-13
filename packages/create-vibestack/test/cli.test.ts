@@ -192,8 +192,13 @@ describe.concurrent("create-vibestack CLI", () => {
         if (!owner && !fs.existsSync(installed)) continue;
         fs.mkdirSync(path.dirname(path.join(modules, name)), { recursive: true });
         fs.symlinkSync(installed, path.join(modules, name), "dir");
+        if (name !== "vibestack" && name !== "vite") continue;
+        const { bin } = readJson(path.join(installed, "package.json")) as { bin: Record<string, string> };
+        fs.mkdirSync(path.join(modules, ".bin"), { recursive: true });
+        for (const [command, file] of Object.entries(bin)) {
+          fs.symlinkSync(path.join("..", name, file), path.join(modules, ".bin", command));
+        }
       }
-      if (owner) fs.symlinkSync(path.join(source, ".bin"), path.join(modules, ".bin"), "dir");
     }
     await runNode([path.join(repoRoot, "packages/vibestack/src/spec.ts"), "gen"], target);
     const typecheck = execFileAsync(path.join(repoRoot, "node_modules/.bin/vibelang"), ["--noEmit", "-p", "tsconfig.json"], { cwd: target, encoding: "utf8" });
