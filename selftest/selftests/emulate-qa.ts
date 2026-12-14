@@ -27,9 +27,13 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
     createInitial: () => ({ calls: 0 }),
     onRequest: (req, res, ctx) => {
       if (req.method === "GET" && req.pathname === "/api/catalog") {
+        const readOnly = req.headers["x-vibestack-namespace"] === "qa-1";
         sendJson(res, 200, {
           version: 1,
-          sites: [{ id: "assistant", title: "Assistant", path: "/assistant/", apiPath: "/api/assistant", actions: ["ask"] }],
+          sites: [{
+            id: "assistant", title: "Assistant", path: "/assistant/", apiPath: "/api/assistant",
+            actions: readOnly ? ["read"] : ["ask"], readOnly,
+          }],
         });
         return;
       }
@@ -121,7 +125,11 @@ export async function verifyEmulateAndQaCli() {
 
     const twins = await runCli(root, "emulate", "twins", "assistant", "--url", localEmulator.origin, "--run", "qa-1", "--json");
     assert.equal(twins.status, 0, twins.stdout + twins.stderr);
-    const discovery = JSON.parse(twins.stdout) as { sites: { url: string; actionsUrl: string }[] };
+    const discovery = JSON.parse(twins.stdout) as {
+      sites: { url: string; actionsUrl: string; readOnly?: boolean; actions: string[] }[];
+    };
+    assert.equal(discovery.sites[0]?.readOnly, true);
+    assert.deepEqual(discovery.sites[0]?.actions, ["read"]);
     assert.equal(discovery.sites[0]?.url, `${localEmulator.origin}/assistant/?run=qa-1`);
     assert.equal(discovery.sites[0]?.actionsUrl, `${localEmulator.origin}/api/assistant/actions?run=qa-1`);
     const refused = await runCli(root, "emulate", "twins", "--url", "https://outside.invalid", "--json");

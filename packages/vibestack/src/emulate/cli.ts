@@ -586,7 +586,7 @@ export async function runEmulateCommand(
       } else {
         out(`Website twins for run "${result.run}"`);
         for (const site of result.sites) {
-          out(`  ${site.id} (${site.title})  ${site.url}`);
+          out(`  ${site.id} (${site.title})${site.readOnly ? " [read-only]" : ""}  ${site.url}`);
           out(`    GET ${site.stateUrl}`);
           out(`    POST ${site.actionsUrl}  ${site.actions.join(", ")}`);
           out(`    POST ${site.resetUrl}`);

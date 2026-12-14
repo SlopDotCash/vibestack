@@ -6,6 +6,7 @@ export interface WebsiteTwin {
   readonly path: string;
   readonly apiPath: string;
   readonly actions: readonly string[];
+  readonly readOnly?: boolean;
 }
 
 export interface WebsiteTwinCatalog {
@@ -70,12 +71,17 @@ export function parseWebsiteTwinCatalog(raw: unknown): WebsiteTwinCatalog {
     ) {
       throw new Error(`Twin catalog ${field}.actions must be a list of unique action names`);
     }
+    const readOnly = "readOnly" in item ? item.readOnly : undefined;
+    if (readOnly !== undefined && typeof readOnly !== "boolean") {
+      throw new Error(`Twin catalog ${field}.readOnly must be a boolean`);
+    }
     return {
       id: item.id,
       title: item.title,
       path: localPath("path" in item && item.path, `${field}.path`),
       apiPath: localPath("apiPath" in item && item.apiPath, `${field}.apiPath`),
       actions: item.actions,
+      ...(readOnly === undefined ? {} : { readOnly }),
     };
   });
   return { version: 1, sites };
@@ -103,6 +109,7 @@ export async function discoverWebsiteTwins(options: WebsiteTwinOptions = {}): Pr
   const url = `${origin}/api/catalog`;
   const response = await (options.fetchImpl ?? fetch)(url, {
     signal: AbortSignal.timeout(5000),
+    ...(options.run === undefined ? {} : { headers: { "x-vibestack-namespace": run }, cache: "no-store" as const }),
     redirect: "error",
     credentials: "omit",
     referrerPolicy: "no-referrer",

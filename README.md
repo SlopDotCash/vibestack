@@ -438,8 +438,13 @@ Site IDs, action names and run names use 1–64 ASCII letters, digits,
 underscores or hyphens. Site IDs must be unique. Use origin-relative
 paths without queries or fragments. Serve `/state`, `/actions` and
 `/reset` under each `apiPath` and isolate state by site and run.
-Discovery accepts loopback HTTP(S) origins, refuses redirects and limits
-catalogs to 1 MiB.
+When you specify a run, discovery sends its name in the
+`x-vibestack-namespace` header on `GET /api/catalog`. Without a run it
+omits that header. A server can return a different action list per run
+and include an optional boolean `readOnly` on each site. The CLI marks
+read-only sites and preserves the flag in JSON. Enforce the policy on the
+server for both HTML and API actions. Discovery accepts loopback HTTP(S)
+origins, refuses redirects and limits catalogs to 1 MiB.
 
 ### Serve a custom twin
 

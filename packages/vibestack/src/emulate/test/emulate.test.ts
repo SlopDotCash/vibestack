@@ -922,7 +922,9 @@ describe("emulate/twins", () => {
       createInitial: () => ({ messages: 0 }),
       onRequest: (req, res, ctx) => {
         if (req.pathname === "/api/catalog") {
-          return sendJson(res, 200, { version: 1, sites: [inbox, archive] });
+          const view = req.headers["x-vibestack-namespace"] === "inspect"
+            ? { ...inbox, readOnly: true, actions: ["read"] } : inbox;
+          return sendJson(res, 200, { version: 1, sites: [view, archive] });
         }
         const run = req.query.run;
         const state = ctx.getState(run);
@@ -968,6 +970,15 @@ describe("emulate/twins", () => {
     expect(await (await fetch(target.url)).text()).toBe("<main>1 replies</main>");
     const all = await discoverWebsiteTwins({ baseUrl: server.origin });
     expect(all.sites.map((site) => site.id)).toEqual(["inbox", "archive"]);
+    expect(all.sites[0]).not.toHaveProperty("readOnly");
+    const restricted = await discoverWebsiteTwins({ baseUrl: server.origin, run: "inspect", site: "inbox" });
+    expect(restricted.sites[0]).toMatchObject({ readOnly: true, actions: ["read"] });
+    expect(server.requests.list({ path: "/api/catalog" }).map((item) => item.headers["x-vibestack-namespace"]))
+      .toEqual(["qa_1-A", undefined, "inspect"]);
+    const text = await runCliAt(root, ["twins", "inbox", "--run", "inspect"]);
+    expect(text.code).toBe(0);
+    expect(text.stdout).toContain("Inbox) [read-only]");
+    expect(text.stdout).not.toContain("reply");
     expect(await (await fetch(all.sites[0]!.url)).text()).toBe("<main>0 replies</main>");
     expect((await post(target.resetUrl, {})).ok).toBe(true);
     expect(await (await fetch(target.url)).text()).toBe("<main>0 replies</main>");
@@ -1085,10 +1096,13 @@ describe("emulate/twins", () => {
   });
 
   it("rejects malformed, ambiguous and off-origin catalogs", () => {
+    const writable = parseWebsiteTwinCatalog({ version: 1, sites: [{ ...inbox, readOnly: false }] });
+    expect(writable.sites[0]?.readOnly).toBe(false);
     expect(() => parseWebsiteTwinCatalog({ version: 2, sites: [inbox] })).toThrow("version 1");
     expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [] })).toThrow("non-empty");
     expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [inbox, inbox] })).toThrow("unique site");
     for (const override of [
+      { readOnly: "false" }, { readOnly: null }, { readOnly: 1 },
       { id: "template /1" }, { title: " " }, { title: "line\nbreak" }, { actions: ["a", "a"] },
       { actions: [1] }, { path: "https://outside.invalid" }, { path: "//outside.invalid/path" },
       { path: "/\\outside.invalid" }, { path: "/foo/../bar" }, { path: "/%2fother" },
