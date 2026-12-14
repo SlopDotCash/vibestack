@@ -927,6 +927,36 @@ jobs:
           retention-days: 5
           if-no-files-found: ignore
 
+  native-windows:
+    name: native-windows
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.native == 'true')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: native-windows
+          verification: "false"
+          cache-verification: "false"
+          ignore-scripts: "true"
+          install-rust: "true"
+      - uses: compnerd/gha-setup-swift@v0.5.1
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+      - name: Verify Windows native toolchains (Swift / UniFFI / Tauri)
+        run: |
+          swift --version
+          rustc --version
+      - run: pnpm selftest:targets:native
+
   target-python:
     name: target-python
     needs: changes
