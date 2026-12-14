@@ -158,7 +158,7 @@ catalogs:
       version: 0.0.13
     vibestack:
       specifier: ^0.4.0
-      version: 0.4.0
+      version: 0.4.8
     vite:
       specifier: 8.3.5
       version: 8.3.5
@@ -572,6 +572,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.1
       playwright:
         specifier: 'catalog:'
         version: 1.65.0

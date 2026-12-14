@@ -6,6 +6,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
+import * as Effect from "effect/Effect";
 import type { InlineConfig, ViteDevServer } from "vite";
 import { EXPOSURE, NativeDeviceError, accepts, answerAppDir, appDirAt, detectNativeMode, lanAddresses, runNativeDevice } from "vibestack/vite";
 import type { CliContext, CommandResult } from "../runner.ts";
@@ -553,10 +554,12 @@ function regenerateOnSave(rootDir: string, dir: string, complain: (msg: string) 
     });
   };
   let known = snapshotSpecDigests(specs);
-  const watcher = fs.watch(specs, { recursive: true, persistent: false }, (event, file) => {
-    const relative = file?.split(path.sep).join("/");
-    if (relative && !isWatchedSpecRelative(relative)) return;
-    if (event === "change" && relative) {
+  const pending = new Set<string | undefined>();
+  let cancel: (() => void) | undefined;
+  const settle = Effect.sync(() => {
+    const [relative] = pending.size === 1 ? pending : [];
+    pending.clear();
+    if (relative) {
       const digest = fileDigest(path.join(specs, relative));
       if (digest === undefined || known.get(relative) === digest) return;
       known.set(relative, digest);
@@ -567,11 +570,19 @@ function regenerateOnSave(rootDir: string, dir: string, complain: (msg: string) 
     }
     generate();
   });
+  const watcher = fs.watch(specs, { recursive: true, persistent: false }, (event, file) => {
+    const relative = file?.split(path.sep).join("/");
+    if (relative && !isWatchedSpecRelative(relative)) return;
+    pending.add(event === "change" ? relative : undefined);
+    cancel?.();
+    cancel = Effect.runCallback(Effect.delay(settle, "200 millis"));
+  });
   watcher.on("error", (error) => { complain(`spec watch: ${error.message}\n`); });
   return {
     dir,
     stop: () => {
       watcher.close();
+      cancel?.();
       queued = false;
       running?.kill();
     },

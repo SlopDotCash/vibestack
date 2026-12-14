@@ -696,8 +696,10 @@ describe("project CLI", () => {
       expect(reverses(0, port)).toEqual(forwards(port).sort());
 
       const generated = () => devices.calls().filter((call) => call === "spec gen --if-valid").length;
+      const spec = path.join(root, "spec/index.md");
       fs.writeFileSync(path.join(root, "spec/lock.json"), "{}\n");
-      fs.writeFileSync(path.join(root, "spec/index.md"), "# Scratch\n\nSaved.\n");
+      await fs.promises.truncate(spec);
+      await fs.promises.appendFile(spec, "# Scratch\n\nSaved.\n");
       await vi.waitFor(() => { expect(generated()).toBe(1); }, { timeout: 30_000, interval: 100 });
 
       const socket = await hmrSocket(local);
@@ -705,7 +707,7 @@ describe("project CLI", () => {
       const restarted = once(socket, "close");
       fs.appendFileSync(path.join(root, "apps/app/vite.config.ts"), "\n");
       await restarted;
-      const spec = path.join(root, "spec/index.md");
+      expect(generated()).toBe(1);
       fs.writeFileSync(`${spec}.tmp`, "# Scratch\n\nSaved again.\n");
       fs.renameSync(`${spec}.tmp`, spec);
       await vi.waitFor(async () => { expect((await fetch(local)).status).toBe(200); }, { timeout: 30_000, interval: 100 });
@@ -736,6 +738,7 @@ describe("project CLI", () => {
       const beforeStop = devices.calls().length;
       serving.kill("SIGINT");
       expect(await once(serving, "exit")).toEqual([0, null]);
+      expect(generated()).toBe(2);
       expect(reverses(beforeStop, port)).toEqual(removals(port).sort());
     } finally {
       serving.kill();
