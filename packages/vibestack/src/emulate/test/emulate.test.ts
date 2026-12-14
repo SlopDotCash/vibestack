@@ -19,6 +19,7 @@ import {
   createPngFixture,
   createVoiceTranscriptMap,
   createWavFixture,
+  createWebsiteTwinServer,
   diffShapes,
   discoverWebsiteTwins,
   extractShape,
@@ -978,6 +979,88 @@ describe("emulate/twins", () => {
     expect((await runCliAt(root, ["twins", "--service", "missing"])).code).toBe(1);
     expect((await runCliAt(root, ["twins", "--url", server.origin, "--service", "web"])).code).toBe(2);
     expect((await runCliAt(root, ["twins", "unknown", "--url", server.origin])).stderr).toContain("Unknown twin site");
+  });
+
+  it("serves scoped native forms and JSON transitions under the managed emulator controls", async () => {
+    const server = await createWebsiteTwinServer({
+      sites: [inbox, archive],
+      assets: { "/assets/style.css": "main { color: black }" },
+      initial: () => ({ count: 0 }),
+      render: (state, page) => `<main>${state.count}</main><form action="${page.url}" method="post"><button name="action" value="reply">Reply</button></form>`,
+      apply: (state, action) => action === "reply" ? { count: state.count + 1 } : undefined,
+    });
+    runningServers.push(server);
+    const baseUrl = server.origin;
+    const json = async (url: string, data: object) => fetch(url, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+    });
+    const [mail, other] = (await discoverWebsiteTwins({ baseUrl, run: "case1" })).sites;
+    expect(await (await fetch(`${baseUrl}/health`)).json()).toEqual({ ok: true, version: 1 });
+    expect(await (await fetch(`${baseUrl}/?run=case1`)).text()).toContain('/sites/inbox/?run=case1');
+    expect(await (await fetch(`${baseUrl}/assets/style.css`)).text()).toBe("main { color: black }");
+    expect((await fetch(`${baseUrl}/assets/unknown.css`)).status).toBe(404);
+    expect((await fetch(`${baseUrl}/assets/../package.json`)).status).toBe(404);
+    const html = await fetch(mail.url);
+    expect(html.headers.get("referrer-policy")).toBe("same-origin");
+    expect(html.headers.get("content-security-policy")).toContain("form-action 'self'");
+    expect(await html.text()).toContain('action="/sites/inbox/?run=case1"');
+    const res = await fetch(mail.url, {
+      method: "POST",
+      redirect: "manual",
+      headers: { origin: baseUrl, cookie: "vibestack-ns=other" },
+      body: new URLSearchParams({ action: "reply", text: "private fixture" }),
+    });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/sites/inbox/?run=case1");
+    expect(await (await fetch(mail.stateUrl)).json()).toEqual({ count: 1, run: "case1", site: "inbox" });
+    expect((await json(mail.actionsUrl, { action: "reply" })).status).toBe(200);
+    expect((await json(mail.actionsUrl, { action: "read" })).status).toBe(409);
+    expect((await json(mail.actionsUrl, { action: "unknown" })).status).toBe(400);
+    expect((await json(mail.url, { action: "reply" })).status).toBe(415);
+    expect((await fetch(mail.resetUrl)).status).toBe(405);
+    expect(await (await fetch(mail.url)).text()).toContain("<main>2</main>");
+    expect(await (await fetch(other.stateUrl)).json()).toMatchObject({ count: 0 });
+    const separate = (await discoverWebsiteTwins({ baseUrl, run: "case2", site: "inbox" })).sites[0]!;
+    await json(separate.actionsUrl, { action: "reply" });
+    const control = createEmulatorControlClient(baseUrl, "inbox:case1");
+    expect(await control.state()).toEqual({ count: 2 });
+    const requests = await control.requests();
+    expect(requests.some((req) => req.method === "POST")).toBe(true);
+    expect(JSON.stringify(requests)).not.toContain("private fixture");
+    expect(requests.every((req) => !Object.keys(req.headers).length && req.body === undefined)).toBe(true);
+    await control.armFault({ path: "/api/inbox/state", status: 503 });
+    expect((await fetch(separate.stateUrl)).status).toBe(200);
+    expect((await fetch(mail.stateUrl)).status).toBe(503);
+    await json(mail.resetUrl, {});
+    expect(await (await fetch(mail.stateUrl)).json()).toMatchObject({ count: 0 });
+    expect(await (await fetch(separate.stateUrl)).json()).toMatchObject({ count: 1 });
+  });
+
+  it("rejects off-origin browser traffic before reading a body, including preflight and control requests", async () => {
+    const config = {
+      sites: [inbox],
+      initial: () => ({ count: 0 }),
+      render: () => "<main>Inbox</main>",
+      apply: () => ({ count: 1 }),
+    };
+    await expect(createWebsiteTwinServer({ ...config, assets: { "/assets/../bad.css": "" } })).rejects.toThrow("explicit filename");
+    const server = await createWebsiteTwinServer(config);
+    runningServers.push(server);
+    const baseUrl = server.origin;
+    const [site] = (await discoverWebsiteTwins({ baseUrl })).sites;
+    for (const origin of ["null", "http://localhost:1", "https://example.invalid"]) {
+      const headers = { origin, "content-type": "application/json" };
+      expect((await fetch(site.url, { headers })).status).toBe(403);
+      expect((await fetch(site.actionsUrl, { method: "POST", headers, body: '{"action":"reply"}' })).status).toBe(403);
+      expect((await fetch(site.actionsUrl, { method: "OPTIONS", headers })).status).toBe(403);
+      expect((await fetch(`${baseUrl}/__control/reset`, { method: "POST", headers })).status).toBe(403);
+    }
+    expect((await fetch(site.url + "&run=other")).status).toBe(403);
+    expect((await fetch(site.url + "!", { method: "POST" })).status).toBe(403);
+    expect((await fetch(site.stateUrl, { headers: { referer: "https://example.invalid/" } })).status).toBe(403);
+    expect((await fetch(`${baseUrl}/__control/state`, { headers: { origin: baseUrl } })).status).toBe(403);
+    expect(server.requests.list()).toHaveLength(1);
+    expect(await (await fetch(site.stateUrl)).json()).toMatchObject({ count: 0 });
   });
 
   it("rejects malformed, ambiguous and off-origin catalogs", () => {

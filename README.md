@@ -357,7 +357,7 @@ pnpm exec vibestack emulate twins --run journey-42 --json
 Pass a site ID after `twins` to select just that site. Open its `url` in a
 browser or give it to a computer-use agent. Use the returned `stateUrl`
 for GET requests, `actionsUrl` for POST requests with JSON such as
-`{"action":"search","query":"books"}` if the site supports that action, and
+`{"action":"search","q":"books"}` if the site supports that action, and
 `resetUrl` for a POST with `{}` to clear that site's run. The server owns
 the action payloads and state. All four URLs carry the same `?run=` value.
 The default run is `default`. Use synthetic data and keep real credentials
@@ -440,6 +440,48 @@ paths without queries or fragments. Serve `/state`, `/actions` and
 `/reset` under each `apiPath` and isolate state by site and run.
 Discovery accepts loopback HTTP(S) origins, refuses redirects and limits
 catalogs to 1 MiB.
+
+### Serve a custom twin
+
+`createWebsiteTwinServer` in `vibestack/emulate` serves a catalog, an HTML
+directory and a page and API per site. Use the project's generated state
+and transitions in `initial` and `apply`. Here is a minimal standalone server
+for a reading list.
+
+```ts
+import { createWebsiteTwinServer, escapeHtml } from "vibestack/emulate";
+
+await createWebsiteTwinServer({
+  options: { port: Number(process.env.PORT ?? 4319) },
+  sites: [{ id: "library", title: "Library", actions: ["save"] }],
+  initial: () => ({ title: "" }),
+  render: (state, page) => `<main>
+    <p>Saved book ${escapeHtml(state.title)}</p>
+    <form method="post" action="${page.url}">
+      <label>Book <input name="title" required></label>
+      <button name="action" value="save">Save</button>
+    </form>
+  </main>`,
+  apply: (_state, action, fields) =>
+    action === "save" && typeof fields.title === "string" && fields.title.trim()
+      ? { title: fields.title.trim() }
+      : undefined,
+});
+```
+
+A form POST and a JSON action both call `apply`. Returning `undefined`
+refuses an action with HTTP 409 and preserves the previous state. A successful
+form submission redirects to the same run. `render` supplies trusted HTML.
+Escape user text with `escapeHtml`. Supply trusted static assets in the
+`assets` map as filenames such as `/assets/main.css` mapped to strings or
+bytes. CSS, JS, PNG, JPG and WebP files are supported.
+
+The server listens on `127.0.0.1`, keeps state in memory and rejects
+cross-origin requests. Use `createEmulatorControlClient` in a local test
+process with namespace `library:journey-42` for reset, fault injection and
+request metadata. The request log omits headers, query parameters and
+bodies. A run name isolates fixtures, and anyone with local process access
+can use the control API.
 
 ## Remote boxes
 

@@ -941,38 +941,64 @@ describe("project CLI", () => {
     expect(Array.isArray(qaSummaryParsed.data.selectedStoryIds)).toBe(true);
   });
 
-  test.concurrent("discovers the requested website and API with a shared run name", async () => {
-    const server = http.createServer((req, res) => {
-      res.writeHead(req.url === "/api/catalog" ? 200 : 404, { "content-type": "application/json" });
-      res.end(JSON.stringify({
-        version: 1,
-        sites: [
-          { id: "library", title: "Library", path: "/library/", apiPath: "/api/library", actions: ["read"] },
-          { id: "mail", title: "Mail", path: "/mail/", apiPath: "/api/mail", actions: ["reply"] },
-        ],
-      }));
+  test("discovers the requested website and API with a shared run name", async () => {
+    const { createWebsiteTwinServer } = await import("vibestack/emulate");
+    const client = new URL(import.meta.resolve("vibestack/emulate/twins"));
+    const server = await createWebsiteTwinServer({
+      sites: [
+        { id: "library", title: "Library", actions: ["read"] },
+        { id: "mail", title: "Mail", actions: ["reply"] },
+      ],
+      assets: {
+        "/assets/twins.js": fs.readFileSync(client),
+        "/assets/response.js": fs.readFileSync(new URL("./response.js", client)),
+        "/assets/page.js": [
+          'import { discoverWebsiteTwins } from "./twins.js";',
+          'const found = await discoverWebsiteTwins({ baseUrl: location.origin, site: "mail", run: "case-7" });',
+          'document.querySelector("output").textContent = found.sites[0].stateUrl;',
+        ].join("\n"),
+      },
+      initial: () => ({ replies: 0 }),
+      render: (state, page) => `<main>Replies ${state.replies}</main>
+        <form method="post" action="${page.url}"><button name="action" value="reply">Reply</button></form>
+        <output></output><script type="module" src="/assets/page.js"></script>`,
+      apply: (state, action) => action === "reply" ? { replies: state.replies + 1 } : undefined,
     });
-    await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", resolve); });
     try {
-      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
       const record = createRecorder();
       expect(await runCli({
-        argv: ["emulate", "twins", "mail", "--url", origin, "--run", "case-7", "--json"],
+        argv: ["emulate", "twins", "mail", "--url", server.origin, "--run", "case-7", "--json"],
         commands,
         rootDir: templateRoot,
         cwd: templateRoot,
         io: record.io,
       })).toBe(0);
-      expect(parseJson(record.out())).toMatchObject({
+      const result = parseJson(record.out()) as { data: import("vibestack/emulate/twins").WebsiteTwinDiscovery };
+      expect(result).toMatchObject({
         ok: true,
         command: "emulate",
         data: {
           run: "case-7",
-          sites: [{ url: `${origin}/mail/?run=case-7`, actionsUrl: `${origin}/api/mail/actions?run=case-7` }],
+          sites: [{ url: `${server.origin}/sites/mail/?run=case-7`, actionsUrl: `${server.origin}/api/mail/actions?run=case-7` }],
         },
       });
+      const site = result.data.sites[0]!;
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage();
+        await page.goto(site.url);
+        await page.getByText(site.stateUrl, { exact: true }).waitFor();
+        await page.getByRole("button", { name: "Reply", exact: true }).click();
+        await page.getByText("Replies 1", { exact: true }).waitFor();
+        await page.reload();
+        expect(page.url()).toBe(site.url);
+        expect(await page.getByRole("main").innerText()).toBe("Replies 1");
+        expect(await (await fetch(site.stateUrl)).json()).toEqual({ site: "mail", run: "case-7", replies: 1 });
+      } finally {
+        await browser.close();
+      }
     } finally {
-      await new Promise<void>((resolve) => { server.close(() => { resolve(); }); });
+      await server.stop();
     }
   });
 
