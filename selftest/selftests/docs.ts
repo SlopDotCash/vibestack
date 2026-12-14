@@ -427,6 +427,10 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       const saved = steps.filter((step) => step.uses === "actions/cache/save@v6").map((step) => step.with?.path);
       assert.ok(saved.includes(".turbo/cache"), `${job} saves its local Turbo cache`);
       assert.ok(steps.some((step) => step.id === "task-timings"), `${job} reports task timings`);
+      if (job === "target-rust") {
+        const setup = steps.find((step) => step.uses === "./.github/actions/setup");
+        assert.equal(setup?.with?.verification, "true", "the Rust replay journey needs the pinned Quint evaluator before it runs");
+      }
       if (job === "target-python" || job === "examples-rust-game") {
         assert.ok(saved.includes("${{ steps.setup.outputs.spec-cache-path }}"), `${job} saves example verification results`);
         const artifacts = steps.find((step) => step.uses === "actions/upload-artifact@v7")?.with;
