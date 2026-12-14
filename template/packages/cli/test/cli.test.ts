@@ -260,13 +260,14 @@ describe("project CLI", () => {
           },
           {
             name: "emulate",
-            summary: "Audit external services, check emulator verification status, capture real API shapes, or verify parity",
-            usage: "pnpm cli emulate <audit|status|capture|verify> [options] [--json]",
+            summary: "Audit and manage emulators, discover website twins, capture API shapes or verify parity",
+            usage: "pnpm cli emulate <audit|status|twins|capture|verify|start|stop|ps> [options] [--json]",
             flags: {
               manifest: { kind: "string", description: "Path to emulator manifest (defaults to emulators/manifest.json)" },
               "strict-verified": { kind: "boolean", description: "Fail status if any emulator is unverified or stale" },
-              service: { kind: "string", description: "Service name for capture or verify" },
-              url: { kind: "string", description: "Live API URL for capture" },
+              service: { kind: "string", description: "Registered emulator service name" },
+              url: { kind: "string", description: "Live URL for capture or loopback origin for twins" },
+              run: { kind: "string", description: "Isolated run name for website twins" },
               method: { kind: "string", description: "HTTP method for capture or verify" },
               header: { kind: "string", multiple: true, description: "HTTP header in Key: Value format for capture or verify" },
               body: { kind: "string", description: "JSON or text request body for capture or verify" },
@@ -938,6 +939,41 @@ describe("project CLI", () => {
     expect(qaSummaryParsed.ok).toBe(true);
     expect(qaSummaryParsed.data.stories).toBeUndefined();
     expect(Array.isArray(qaSummaryParsed.data.selectedStoryIds)).toBe(true);
+  });
+
+  test.concurrent("discovers the requested website and API with a shared run name", async () => {
+    const server = http.createServer((req, res) => {
+      res.writeHead(req.url === "/api/catalog" ? 200 : 404, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        version: 1,
+        sites: [
+          { id: "library", title: "Library", path: "/library/", apiPath: "/api/library", actions: ["read"] },
+          { id: "mail", title: "Mail", path: "/mail/", apiPath: "/api/mail", actions: ["reply"] },
+        ],
+      }));
+    });
+    await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", resolve); });
+    try {
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const record = createRecorder();
+      expect(await runCli({
+        argv: ["emulate", "twins", "mail", "--url", origin, "--run", "case-7", "--json"],
+        commands,
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: record.io,
+      })).toBe(0);
+      expect(parseJson(record.out())).toMatchObject({
+        ok: true,
+        command: "emulate",
+        data: {
+          run: "case-7",
+          sites: [{ url: `${origin}/mail/?run=case-7`, actionsUrl: `${origin}/api/mail/actions?run=case-7` }],
+        },
+      });
+    } finally {
+      await new Promise<void>((resolve) => { server.close(() => { resolve(); }); });
+    }
   });
 
   test.concurrent("preserves repeated multiple flags for --header and --ignore-key in emulate", async () => {

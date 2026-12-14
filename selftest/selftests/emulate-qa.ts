@@ -26,6 +26,13 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
   return createEmulatorServer({
     createInitial: () => ({ calls: 0 }),
     onRequest: (req, res, ctx) => {
+      if (req.method === "GET" && req.pathname === "/api/catalog") {
+        sendJson(res, 200, {
+          version: 1,
+          sites: [{ id: "assistant", title: "Assistant", path: "/assistant/", apiPath: "/api/assistant", actions: ["ask"] }],
+        });
+        return;
+      }
       if (req.method === "POST" && req.pathname === "/v1/responses") {
         ctx.getState().calls += 1;
         sendJson(res, 200, {
@@ -111,6 +118,18 @@ export async function verifyEmulateAndQaCli() {
         ],
       }, null, 2) + "\n",
     });
+
+    const twins = await runCli(root, "emulate", "twins", "assistant", "--url", localEmulator.origin, "--run", "qa-1", "--json");
+    assert.equal(twins.status, 0, twins.stdout + twins.stderr);
+    const discovery = JSON.parse(twins.stdout) as { sites: { url: string; actionsUrl: string }[] };
+    assert.equal(discovery.sites[0]?.url, `${localEmulator.origin}/assistant/?run=qa-1`);
+    assert.equal(discovery.sites[0]?.actionsUrl, `${localEmulator.origin}/api/assistant/actions?run=qa-1`);
+    const refused = await runCli(root, "emulate", "twins", "--url", "https://outside.invalid", "--json");
+    assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+    assert.match(refused.stdout, /loopback/);
+    const badRun = await runCli(root, "emulate", "twins", "--url", localEmulator.origin, "--run", "a&run=b", "--json");
+    assert.equal(badRun.status, 1, badRun.stdout + badRun.stderr);
+    assert.match(badRun.stdout, /Twin run/);
 
     const coveredAudit = await runCli(root, "emulate", "audit", "--json");
     assert.equal(coveredAudit.status, 0, coveredAudit.stdout + coveredAudit.stderr);

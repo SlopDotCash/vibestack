@@ -6,6 +6,7 @@ interface EmulateFlags {
   readonly "strict-verified": boolean;
   readonly service: string | undefined;
   readonly url: string | undefined;
+  readonly run: string | undefined;
   readonly method: string | undefined;
   readonly header: readonly string[];
   readonly body: string | undefined;
@@ -28,6 +29,7 @@ export async function runEmulate(
       ["--manifest", flags.manifest],
       ["--service", flags.service],
       ["--url", flags.url],
+      ["--run", flags.run],
       ["--method", flags.method],
       ["--body", flags.body],
       ["--out", flags.out],
