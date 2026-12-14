@@ -761,7 +761,8 @@ runs:
         echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
         echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target" >> "$GITHUB_ENV"
         mkdir -p "$RUNNER_TEMP/cargo-target"
-        ver=$(rustc -vV | shasum -a 256 | cut -c 1-12)
+        sum=$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")
+        ver=$(rustc -vV | $sum | cut -c 1-12)
         echo "version=$ver" >> "$GITHUB_OUTPUT"
         rustc --version
         cargo --version
@@ -812,7 +813,8 @@ runs:
         if command -v cargo-nextest >/dev/null; then cargo nextest --version >> "$tools"; fi
         if [[ $JOB == target-rust || $JOB == release ]]; then cargo kani --version >> "$tools"; fi
         cat "$tools"
-        echo "VIBESTACK_RUST_TOOLCHAIN=$(shasum -a 256 "$tools" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+        sum=$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")
+        echo "VIBESTACK_RUST_TOOLCHAIN=$($sum "$tools" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
     - id: uv-preinstalled
       if: inputs.install-python == 'true'
       shell: bash
@@ -857,7 +859,8 @@ runs:
         uv --version >> "$tools"
         uv pip freeze --python "$python_env/bin/python3" >> "$tools"
         cat "$tools"
-        echo "VIBESTACK_PYTHON_TOOLCHAIN=$(shasum -a 256 "$tools" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+        sum=$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")
+        echo "VIBESTACK_PYTHON_TOOLCHAIN=$($sum "$tools" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
         echo "$python_env/bin" >> "$GITHUB_PATH"
     - id: foundry-cache
