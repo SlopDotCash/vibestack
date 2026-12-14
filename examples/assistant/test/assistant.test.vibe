@@ -283,13 +283,13 @@ it.effect("take a turn, look up the bill and pay it once, whatever the model say
   ]
   const refused: string[] = []
   for (const pending of unsafe) {
-    try fs.writeFileString(file, JSON.stringify({ ...restored, pending }))
+    try fs.writeFileString(file, try Effect.try(() => JSON.stringify({ ...restored, pending })))
     refused.push((try flip(reopened(file)))._tag)
   }
   try Effect.try(() => assert.deepStrictEqual(refused, ["NotAState", "NotAState", "NotAState", "NotAState"]))
   // spec/assistant.md, "A bill is charged once, and only when the person confirms": a file that says otherwise is no
   // state, and neither is one cut short.
-  try fs.writeFileString(file, JSON.stringify({ ...restored, charged: 2 }))
+  try fs.writeFileString(file, try Effect.try(() => JSON.stringify({ ...restored, charged: 2 })))
   const forged = try flip(reopened(file))
   try fs.writeFileString(file, '{"card":"4242",')
   const torn = try flip(reopened(file))

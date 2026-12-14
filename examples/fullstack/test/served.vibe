@@ -74,7 +74,7 @@ export effect function send(body: string, type = "application/json") {
 }
 
 export effect function post(body: unknown) {
-  const response = try send(JSON.stringify(body))
+  const response = try send(try Effect.try(() => JSON.stringify(body)))
   return { status: response.status, body: (try response.json) as unknown as Answer }
 }
 
@@ -86,7 +86,7 @@ export effect function savedIn(file: string) {
 }
 
 export effect function outcome(file: string, raw: unknown) {
-  const body = JSON.stringify(raw)
+  const body = try Effect.try(() => JSON.stringify(raw))
   const before = (try savedIn(file)).log.length
   const response = try send(body)
   if (response.status === 400) return "refused" as const

@@ -15,9 +15,11 @@ const events: Event[] = [
   { type: "cancel" }, // already paid
 ]
 
+const repeatText = (s: string, n: number): string => { try { return s.repeat(n) } catch { return "" } }
+
 const paidBar = (o: Order) => {
   const filled = o.due ? Math.round((10 * o.paid) / o.due) : 0
-  return `${"█".repeat(filled)}${"░".repeat(10 - filled)} ${o.paid}/${o.due}`
+  return `${repeatText("█", filled)}${repeatText("░", 10 - filled)} ${o.paid}/${o.due}`
 }
 
 effect function main() {

@@ -296,7 +296,7 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
   const { shellCode, driverCode, testCode } = buildTsShellSources(isPlain);
 
   const appDeps: Record<string, string> = {};
-  if (!isPlain) appDeps.effect = "4.1.1";
+  if (!isPlain) appDeps.effect = "4.1.6";
   if (hasReact) {
     appDeps.react = "^19.3.1";
     appDeps["react-dom"] = "^19.3.1";
@@ -308,7 +308,7 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
     vibestack: plan.vibestackVersion,
     vitest: "5.1.0",
   };
-  if (!isPlain) appDevDeps["@effect/vitest"] = "4.1.1";
+  if (!isPlain) appDevDeps["@effect/vitest"] = "4.1.6";
   if (hasReact) {
     appDevDeps["@types/react"] = "^19.3.0";
     appDevDeps["@types/react-dom"] = "^19.3.0";

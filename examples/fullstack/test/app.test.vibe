@@ -66,9 +66,9 @@ it.live("change the list over HTTP, and keep it across a restart", () => effect 
         const unknown = try post({ type: "explode" })
         const notJson = try send("{not json")
         const { version } = try store.get()
-        const notSentAsJson = try send(JSON.stringify(request("zed", 1, { tag: "Remove", id: "eve-1" })), "text/plain")
-        const jsonlRejected = try send(JSON.stringify(request("zed", 2, { tag: "Remove", id: "eve-1" })), "application/jsonl")
-        const upperJsonAccepted = try send(JSON.stringify(request("zed", 3, create("zed-3", "upper"))), "Application/JSON; charset=utf-8")
+        const notSentAsJson = try send(try Effect.try(() => JSON.stringify(request("zed", 1, { tag: "Remove", id: "eve-1" }))), "text/plain")
+        const jsonlRejected = try send(try Effect.try(() => JSON.stringify(request("zed", 2, { tag: "Remove", id: "eve-1" }))), "application/jsonl")
+        const upperJsonAccepted = try send(try Effect.try(() => JSON.stringify(request("zed", 3, create("zed-3", "upper")))), "Application/JSON; charset=utf-8")
         const after = (try store.get()).version
 
         // spec/server.md, "Story: Reach the server over HTTP"

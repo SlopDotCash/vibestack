@@ -5,10 +5,12 @@ import type * as T from "../gen/assistant.effect.vibe"
 import { hear, NoAnswer, type Refusal, remember, type Said } from "./agent.vibe"
 import { type Scene, scriptedModel, scriptedWorld } from "./scripted.vibe"
 
+const toJson = (value: unknown): string => { try { return JSON.stringify(value) } catch { return "null" } }
+
 function why(refusal: Refusal) {
   return match (refusal) {
-    when Rejected: `the rules refuse ${JSON.stringify(refusal.event)} from the ${refusal.by}`;
-    when NotAnEvent: `${JSON.stringify(refusal.input)} is not an event`;
+    when Rejected: `the rules refuse ${toJson(refusal.event)} from the ${refusal.by}`;
+    when NotAnEvent: `${toJson(refusal.input)} is not an event`;
     when NoAnswer: `no answer from the ${refusal.from}`;
   }
 }
@@ -24,7 +26,7 @@ function shown(carried: T.Effect) {
 effect function say(said: Said) {
   const lines = effect {
     const { state, refused } = try hear(said)
-    return [`✓ ${said.padEnd(8)} ${state.phase}, bill ${JSON.stringify(state.bill)}`, ...refused.map((refusal) => `    ${why(refusal)}`)]
+    return [`✓ ${said.padEnd(8)} ${state.phase}, bill ${toJson(state.bill)}`, ...refused.map((refusal) => `    ${why(refusal)}`)]
   } catch (error) => [`✗ ${said.padEnd(8)} ${why(error)}`]
   try Console.log(lines.join("\n"))
 }

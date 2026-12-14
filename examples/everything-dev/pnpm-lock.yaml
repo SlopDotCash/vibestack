@@ -12,8 +12,8 @@ importers:
         specifier: 0.7.10
         version: 0.7.10
       '@effect/vitest':
-        specifier: 4.1.1
-        version: 4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        specifier: 4.1.6
+        version: 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0)
@@ -21,8 +21,8 @@ importers:
         specifier: ^26.6.6
         version: 26.6.11
       effect:
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.1.6
+        version: 4.1.6
       eslint:
         specifier: ^10.14.0
         version: 10.16.0
@@ -34,7 +34,7 @@ importers:
         version: 8.74.0(eslint@10.16.0)(typescript@6.0.3)
       vibestack:
         specifier: file:../../packages/vibestack
-        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))))(effect@4.1.1)(playwright@1.65.0)(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       vitest:
         specifier: 5.1.0
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))
@@ -51,12 +51,12 @@ importers:
         specifier: ^1.12.0
         version: 1.17.3(@opentelemetry/api@1.10.0)
       effect:
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.1.6
+        version: 4.1.6
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.1
-        version: 4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        specifier: 4.1.6
+        version: 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       '@every/counter-ui':
         specifier: workspace:*
         version: link:../ui
@@ -71,7 +71,7 @@ importers:
         version: 6.0.3
       vibestack:
         specifier: file:../../../../../packages/vibestack
-        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))))(effect@4.1.1)(playwright@1.65.0)(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       vitest:
         specifier: 5.1.0
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))
@@ -234,10 +234,10 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@effect/vitest@4.1.1':
-    resolution: {integrity: sha512-VkE9EUXE4G7mXMmV3X3Iu+6k3pZswWjOf7PB2qiaHMoFAZAPtHp+eUZo9oJM4Ip5z+ghQ9K0IDAQM2iG6+w5MA==}
+  '@effect/vitest@4.1.6':
+    resolution: {integrity: sha512-Knb13gPhDbtOuNUnPXE/Sl+UvrKFHRATwU2vy+DGQCpjK1yI3oy1feQo1g2X8ZdOdc63sJB7HJXCMNsDy8xYvg==}
     peerDependencies:
-      effect: ^4.1.1
+      effect: ^4.1.6
       vitest: '>=5.0.0 <6.0.0'
 
   '@electric-sql/pglite@0.3.16':
@@ -1025,8 +1025,8 @@ packages:
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
 
-  effect@4.1.1:
-    resolution: {integrity: sha512-XYu65BrcmNqu5i7PPvP4dqL+R5ma37zIsfuSPjcn78mog+6e5PkilNg7Xo+pBpjXJYlWEIpH4j91tMrfW05CMw==}
+  effect@4.1.6:
+    resolution: {integrity: sha512-P3CxMsdcSCle/7/FnPILd9GJkNqGtduKam2LX9Xsb8LoOjmeQ9Kmsuh16JwtIthaxLyiTCOzUUt+PZsXIohl+A==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -1657,12 +1657,12 @@ packages:
     hasBin: true
     peerDependencies:
       '@antithesishq/bombadil': 0.7.10
-      '@effect/vitest': 4.1.1
+      '@effect/vitest': 4.1.6
       '@vitest/browser-playwright': 5.1.0
-      effect: 4.1.1
+      effect: 4.1.6
       playwright: 1.65.0
-      vibelang: 0.0.13
-      vibelang-vite: 0.0.13
+      vibelang: 0.0.16
+      vibelang-vite: 0.0.16
       vite: 8.3.5
       vitest: 5.1.0
     peerDependenciesMeta:
@@ -2092,9 +2092,9 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@effect/vitest@4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))':
+  '@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))':
     dependencies:
-      effect: 4.1.1
+      effect: 4.1.6
       vitest: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))
 
   '@electric-sql/pglite@0.3.16': {}
@@ -2965,7 +2965,7 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  effect@4.1.1: {}
+  effect@4.1.6: {}
 
   emoji-regex@8.0.0: {}
 
@@ -3571,7 +3571,7 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  vibestack@file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))))(effect@4.1.1)(playwright@1.65.0)(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))):
+  vibestack@file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))):
     dependencies:
       '@informalsystems/quint': 0.33.1
       lemmascript: 0.6.18
@@ -3580,8 +3580,8 @@ snapshots:
       typescript: 6.0.3
     optionalDependencies:
       '@antithesishq/bombadil': 0.7.10
-      '@effect/vitest': 4.1.1(effect@4.1.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
-      effect: 4.1.1
+      '@effect/vitest': 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+      effect: 4.1.6
       playwright: 1.65.0
       vite: 8.3.5(@types/node@26.6.11)
       vitest: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11))

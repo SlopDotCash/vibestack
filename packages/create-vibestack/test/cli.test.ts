@@ -111,8 +111,8 @@ describe.concurrent("create-vibestack CLI", () => {
       devDependencies: { "@my-cool-app/design-system": "workspace:*", vibestack: "catalog:" },
     });
     expect(workspace).toContain("vibestack: ^0.2.0");
-    expect(workspace).toContain("effect: 4.1.1");
-    expect(workspace).toContain("vibelang: 0.0.13");
+    expect(workspace).toContain("effect: 4.1.6");
+    expect(workspace).toContain("vibelang: 0.0.16");
     expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({
       name: "@my-cool-app/app",
       dependencies: { "@my-cool-app/design-system": "workspace:*", "@my-cool-app/ui": "workspace:*", effect: "catalog:", "vibelang-runtime": "catalog:" },

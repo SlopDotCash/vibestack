@@ -59,9 +59,11 @@ effect function getSnapshot() {
   return try HttpServerResponse.json(snapshot(try (try Machine).get()), { headers: noStore })
 }
 
+const toJson = (value: unknown): string => { try { return JSON.stringify(value) } catch { return "null" } }
+
 effect function getStream() {
   const pushes = Stream.changesWith(Stream.map((try Machine).changes, snapshot), (a, b) => a.version === b.version)
-  return HttpServerResponse.stream(Stream.encodeText(Stream.map(pushes, (s) => `data: ${JSON.stringify(s)}\n\n`)), {
+  return HttpServerResponse.stream(Stream.encodeText(Stream.map(pushes, (s) => `data: ${toJson(s)}\n\n`)), {
     contentType: "text/event-stream",
     headers: { ...noStore, connection: "keep-alive" }
   })
@@ -109,7 +111,7 @@ function kept(file: string) {
     }
 
     effect function save(s: Server) {
-      const raw = JSON.stringify(s)
+      const raw = toJson(s)
       if (cached !== undefined && cached.raw === raw) return
       const encoded = encoder.encode(raw)
       for (let attempt = 0; attempt < 8; attempt += 1) {

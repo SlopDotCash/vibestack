@@ -37,7 +37,7 @@ export effect function opened(file: string) {
   const base = path.basename(file)
   let cached: { readonly raw: string; readonly state: T.Assistant } | undefined
   effect function save(state: T.Assistant) {
-    const raw = JSON.stringify(state)
+    const raw = try Effect.try(() => JSON.stringify(state))
     if (cached !== undefined && cached.raw === raw) return
     const encoded = encoder.encode(raw)
     for (let attempt = 0; attempt < 8; attempt += 1) {

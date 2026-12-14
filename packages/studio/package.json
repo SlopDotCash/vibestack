@@ -1,6 +1,6 @@
 {
   "name": "vibestack-studio",
-  "version": "0.4.8",
+  "version": "0.5.0",
   "private": false,
   "description": "Standalone Vibestack Studio UI and server for Vibestack specs.",
   "license": "MIT",
@@ -41,8 +41,8 @@
     "dev": "node --watch node_modules/vite/bin/vite.js build --watch --configLoader native"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.1",
-    "@effect/vitest": "4.1.1",
+    "@effect/platform-node": "4.1.6",
+    "@effect/vitest": "4.1.6",
     "@repo/design-system": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tailwindcss/vite": "catalog:",
@@ -50,16 +50,16 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "effect": "4.1.1",
+    "effect": "4.1.6",
     "esbuild": "catalog:",
     "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
     "uqr": "catalog:",
-    "vibelang": "0.0.13",
-    "vibelang-runtime": "0.0.13",
-    "vibelang-vite": "0.0.13",
+    "vibelang": "0.0.16",
+    "vibelang-runtime": "0.0.16",
+    "vibelang-vite": "0.0.16",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

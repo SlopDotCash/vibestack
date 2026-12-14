@@ -22,23 +22,23 @@
     "@alchemy.run/cloudflare": "2.0.0-beta.85",
     "@alchemy.run/test": "2.0.0-beta.85",
     "@cloudflare/workers-types": "^4.20260429.1",
-    "@effect/vitest": "4.1.1",
+    "@effect/vitest": "4.1.6",
     "@types/node": "^26.0.0",
     "alchemy": "2.0.0-beta.85",
-    "vibelang": "0.0.13",
-    "vibelang-vite": "0.0.13",
+    "vibelang": "0.0.16",
+    "vibelang-vite": "0.0.16",
     "vibestack": "file:../../packages/vibestack",
     "vite": "8.3.5",
     "vitest": "5.1.0"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.1",
-    "effect": "4.1.1",
-    "vibelang-runtime": "0.0.13"
+    "@effect/platform-node": "4.1.6",
+    "effect": "4.1.6",
+    "vibelang-runtime": "0.0.16"
   },
   "pnpm": {
     "overrides": {
-      "@effect/platform-node-shared": "4.1.1"
+      "@effect/platform-node-shared": "4.1.6"
     }
   }
 }
