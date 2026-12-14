@@ -24,8 +24,8 @@ export interface WebsiteTwinServerConfig<S extends object> {
 
 function websiteRequest(req: IncomingMessage, res: ServerResponse): URL | undefined {
   const { host, origin, referer } = req.headers;
-  const port = req.socket.localPort;
-  if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return;
+  const port = req.socket.localPort === 80 ? "" : `:${req.socket.localPort}`;
+  if (host !== `127.0.0.1${port}` && host !== `localhost${port}`) return;
   const base = `http://${host}`;
   const url = URL.parse(req.url ?? "/", base);
   const source = req.headers["sec-fetch-site"];

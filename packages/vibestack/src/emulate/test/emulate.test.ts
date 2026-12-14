@@ -1055,6 +1055,14 @@ describe("emulate/twins", () => {
       expect((await fetch(site.actionsUrl, { method: "OPTIONS", headers })).status).toBe(403);
       expect((await fetch(`${baseUrl}/__control/reset`, { method: "POST", headers })).status).toBe(403);
     }
+    const { get } = await import("node:http");
+    const wrongHost = await new Promise<number | undefined>((resolve, reject) => {
+      get(site.url, { headers: { host: `outside.invalid:${server.port}` } }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      }).on("error", reject);
+    });
+    expect(wrongHost).toBe(403);
     expect((await fetch(site.url + "&run=other")).status).toBe(403);
     expect((await fetch(site.url + "!", { method: "POST" })).status).toBe(403);
     expect((await fetch(site.stateUrl, { headers: { referer: "https://example.invalid/" } })).status).toBe(403);

@@ -10,6 +10,7 @@ import type { Readable } from "node:stream";
 import { text as readText } from "node:stream/consumers";
 import { chromium } from "playwright";
 import { buildTokenProject } from "vibestack/design/project";
+import type { WebsiteTwinDiscovery } from "vibestack/emulate/twins";
 import { describe, expect, test, vi } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
 
@@ -973,7 +974,7 @@ describe("project CLI", () => {
         cwd: templateRoot,
         io: record.io,
       })).toBe(0);
-      const result = parseJson(record.out()) as { data: import("vibestack/emulate/twins").WebsiteTwinDiscovery };
+      const result = parseJson(record.out()) as { data: WebsiteTwinDiscovery };
       expect(result).toMatchObject({
         ok: true,
         command: "emulate",
@@ -982,7 +983,7 @@ describe("project CLI", () => {
           sites: [{ url: `${server.origin}/sites/mail/?run=case-7`, actionsUrl: `${server.origin}/api/mail/actions?run=case-7` }],
         },
       });
-      const site = result.data.sites[0]!;
+      const site = result.data.sites[0];
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage();
