@@ -101,7 +101,7 @@ function link(source: string, destination: string, type: "dir" | "file") {
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "EPERM")) throw error;
     if (type === "dir") fs.symlinkSync(source, destination, "junction");
-    else try { fs.linkSync(source, destination); } catch { fs.copyFileSync(source, destination); }
+    else try { fs.linkSync(source, destination); } catch { fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL); }
   }
 }
 

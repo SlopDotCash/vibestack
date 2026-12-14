@@ -8772,13 +8772,16 @@ await win.close();
   });
 
   test("link makes a junction and hard links, or copies, where Windows refuses a symlink without Developer Mode, and finds them linked when it runs again", () => {
-    const linkRefused = (hardLinks: boolean) => {
+    const linkRefused = (hardLinks: boolean, concurrent = false) => {
       const root = scratch({ "AGENTS.md": "# Agents\n", ".agents/skills/demo/SKILL.md": "demo\n", ".agents/claude-settings.json": "{}\n" });
       spawnSync("git", ["init", "-q"], { cwd: root });
       const refused = `import fs from "node:fs";
         const [symlink, refuse] = [fs.symlinkSync, () => { throw Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" }); }];
         fs.symlinkSync = (target, file, type) => type === "junction" ? symlink(target, file, type) : refuse();
-        if (!${hardLinks}) fs.linkSync = refuse;
+        if (!${hardLinks}) fs.linkSync = (_, file) => {
+          if (${concurrent}) fs.writeFileSync(file, "{}", { flag: "wx" });
+          refuse();
+        };
         const m = await import(${JSON.stringify(pathToFileURL(path.join(project, "packages/vibestack/src/skill-links.ts")).href)});
         const told = [];
         const first = m.linkProjectAgents(process.cwd(), (message) => told.push(message));
@@ -8786,6 +8789,10 @@ await win.close();
       const r = spawnSync(process.execPath, ["--input-type=module", "-e", refused], { cwd: root, encoding: "utf8" });
       assert.equal(r.status, 0, r.stderr);
       const [first, again, told] = JSON.parse(r.stdout) as [string[], string[], string[]];
+      if (concurrent) {
+        assert.deepEqual([read("CLAUDE.md", root), read(".claude/settings.json", root)], ["{}", "{}"], "a file created before the fallback copy survives");
+        return [];
+      }
       const inode = (file: string) => fs.statSync(path.join(root, file)).ino;
       assert.deepEqual([[".claude/skills", "CLAUDE.md", ".claude/settings.json"].every((file) => first.includes(file)), again, told], [true, [], []], "a second link changes nothing and preserves nothing");
       assert.equal(fs.readlinkSync(path.join(root, ".claude/skills")), path.join(root, ".agents/skills"), "the skills are a junction, which takes an absolute target");
@@ -8793,6 +8800,7 @@ await win.close();
     };
     assert.deepEqual(linkRefused(true), [true, true], "CLAUDE.md and .claude/settings.json are hard links");
     assert.deepEqual(linkRefused(false), [false, false], "and copies where a hard link is refused too");
+    linkRefused(false, true);
   });
 
   test("the agents' guard refuses an edit to what the tools own, a new Markdown document and a worktree in a temporary directory, asks before accept unproved, deleting a test, touching recorded evidence or the user's remote boxes, and lets everything else through", async () => {

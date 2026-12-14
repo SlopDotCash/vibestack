@@ -325,6 +325,18 @@ function collectManagedAssets(assets: PackageAssets, skillFilter?: SkillFilter):
   return managed;
 }
 
+function writeWithHardLink(file: string, content: string | Uint8Array, alias?: string) {
+  const before = alias && fs.lstatSync(path.dirname(alias), { throwIfNoEntry: false })?.isDirectory()
+    ? fs.lstatSync(alias, { bigint: true, throwIfNoEntry: false }) : undefined;
+  const linked = alias && before?.isFile() && pointsTo(alias, file);
+  writeWhole(file, content);
+  if (!linked || !alias || !before) return;
+  const current = fs.lstatSync(alias, { bigint: true, throwIfNoEntry: false });
+  if (current?.ino !== before.ino || current.dev !== before.dev) return;
+  fs.unlinkSync(alias);
+  fs.linkSync(file, alias);
+}
+
 function updateMarkedBlock(
   filePath: string,
   startMarker: string,
@@ -332,6 +344,7 @@ function updateMarkedBlock(
   body: string,
   dryRun = false,
   prospect?: { text?: string },
+  alias?: string,
 ): boolean {
   const previous = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
   const eol = previous.includes("\r\n") ? "\r\n" : "\n";
@@ -350,7 +363,7 @@ function updateMarkedBlock(
       : `${previous.trimEnd()}${previous.trim() ? eol + eol : ""}${block}${eol}`;
   if (prospect) prospect.text = updated;
   if (updated === previous) return false;
-  if (!dryRun) writeWhole(filePath, updated);
+  if (!dryRun) writeWithHardLink(filePath, updated, alias);
   return true;
 }
 
@@ -398,7 +411,7 @@ function updateAgentsProcedure(root: string, procedure: string, dryRun: boolean,
       return "unmarked";
     }
   }
-  return updateMarkedBlock(file, AGENTS_START, AGENTS_END, procedure, dryRun, prospect) ? "updated" : undefined;
+  return updateMarkedBlock(file, AGENTS_START, AGENTS_END, procedure, dryRun, prospect, path.join(root, "CLAUDE.md")) ? "updated" : undefined;
 }
 
 /**
@@ -408,7 +421,7 @@ function updateAgentsProcedure(root: string, procedure: string, dryRun: boolean,
 function claudeMdCopiesAgents(root: string): boolean {
   const claude = path.join(root, "CLAUDE.md");
   const agents = path.join(root, "AGENTS.md");
-  if (!fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() || !fs.existsSync(agents) || fs.realpathSync(agents) === fs.realpathSync(claude)) return false;
+  if (!fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() || !fs.existsSync(agents) || pointsTo(claude, agents) || fs.realpathSync(agents) === fs.realpathSync(claude)) return false;
   const bare = (file: string) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/<!-- vibestack:start -->[\s\S]*?<!-- vibestack:end -->\n*/, "").trim();
   const text = bare(claude);
   return (text !== "" && text === bare(agents)) || (withoutMarkers(fs.readFileSync(claude, "utf8")) !== "" && withoutMarkers(fs.readFileSync(claude, "utf8")) === withoutMarkers(fs.readFileSync(agents, "utf8")));
@@ -1569,7 +1582,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
       }
       const unmodified = prevHash !== undefined && currentHash === prevHash;
       if (unmodified || force) {
-        if (!dryRun) writeWhole(target, content);
+        if (!dryRun) writeWithHardLink(target, content, rel === ".agents/claude-settings.json" ? path.join(root, ".claude/settings.json") : undefined);
         updated.push(rel);
         nextFiles[rel] = nextHash;
       } else {
