@@ -27,9 +27,15 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
     createInitial: () => ({ calls: 0 }),
     onRequest: (req, res, ctx) => {
       if (req.method === "GET" && req.pathname === "/api/catalog") {
+        const run = req.headers["x-vibestack-namespace"];
+        const readOnly = run === "qa-1";
         sendJson(res, 200, {
           version: 1,
-          sites: [{ id: "assistant", title: "Assistant", path: "/assistant/", apiPath: "/api/assistant", actions: ["ask"] }],
+          sites: [{
+            id: "assistant", title: "Assistant", path: "/assistant/", apiPath: "/api/assistant",
+            actions: readOnly ? ["read"] : ["ask"], readOnly,
+            search: { label: "Search replies", field: run === "invalid-field" ? "" : "query" },
+          }],
         });
         return;
       }
@@ -121,9 +127,17 @@ export async function verifyEmulateAndQaCli() {
 
     const twins = await runCli(root, "emulate", "twins", "assistant", "--url", localEmulator.origin, "--run", "qa-1", "--json");
     assert.equal(twins.status, 0, twins.stdout + twins.stderr);
-    const discovery = JSON.parse(twins.stdout) as { sites: { url: string; actionsUrl: string }[] };
+    const discovery = JSON.parse(twins.stdout) as {
+      sites: { url: string; actionsUrl: string; readOnly?: boolean; actions: string[]; search?: unknown }[];
+    };
+    assert.equal(discovery.sites[0]?.readOnly, true);
+    assert.deepEqual(discovery.sites[0]?.search, { label: "Search replies", field: "query" });
+    assert.deepEqual(discovery.sites[0]?.actions, ["read"]);
     assert.equal(discovery.sites[0]?.url, `${localEmulator.origin}/assistant/?run=qa-1`);
     assert.equal(discovery.sites[0]?.actionsUrl, `${localEmulator.origin}/api/assistant/actions?run=qa-1`);
+    const invalid = await runCli(root, "emulate", "twins", "--url", localEmulator.origin, "--run", "invalid-field", "--json");
+    assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
+    assert.match(invalid.stdout, /search requires a field name/);
     const refused = await runCli(root, "emulate", "twins", "--url", "https://outside.invalid", "--json");
     assert.equal(refused.status, 1, refused.stdout + refused.stderr);
     assert.match(refused.stdout, /loopback/);
