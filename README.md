@@ -459,7 +459,7 @@ await createWebsiteTwinServer({
     <p>Saved book ${escapeHtml(state.title)}</p>
     <form method="post" action="${page.url}">
       <label>Book <input name="title" required></label>
-      <button name="action" value="save">Save</button>
+      <button name="operation" value="save">Save</button>
     </form>
   </main>`,
   apply: (_state, action, fields) =>
@@ -469,9 +469,12 @@ await createWebsiteTwinServer({
 });
 ```
 
-A form POST and a JSON action both call `apply`. Returning `undefined`
-refuses an action with HTTP 409 and preserves the previous state. A successful
-form submission redirects to the same run. `render` supplies trusted HTML.
+Use `name="operation"` for a form's submit button. This keeps
+`HTMLFormElement.action` available to browser agents as the target URL.
+A JSON request uses `{"action":"save","title":"Dune"}`. Both paths call
+`apply`. Returning `undefined` refuses an action with HTTP 409 and preserves
+the previous state. A successful form submission redirects to the same run.
+`render` supplies trusted HTML.
 Escape user text with `escapeHtml`. Supply trusted static assets in the
 `assets` map as filenames such as `/assets/main.css` mapped to strings or
 bytes. CSS, JS, PNG, JPG and WebP files are supported.

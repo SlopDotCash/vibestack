@@ -59,6 +59,7 @@ export async function createWebsiteTwinServer<S extends object>(
     sites: config.sites.map((site) => ({ ...site, path: `/sites/${site.id}/`, apiPath: `/api/${site.id}` })),
   });
   const byId = new Map(catalog.sites.map((site) => [site.id, site]));
+  const defaultNamespace = `${catalog.sites[0]!.id}:default`;
   const routes = new Map<string, WebsiteTwin>();
   for (const site of catalog.sites) {
     routes.set(site.path, site);
@@ -88,7 +89,7 @@ export async function createWebsiteTwinServer<S extends object>(
       maxNamespaces: config.options?.maxNamespaces,
       maxRequestLog: config.options?.maxRequestLog,
       host: "127.0.0.1",
-      defaultNamespace: `${catalog.sites[0]!.id}:default`,
+      defaultNamespace,
     },
     createInitial: (namespace) => config.initial(pageFor(namespace)),
     scopeRequest(req, res) {
@@ -97,8 +98,9 @@ export async function createWebsiteTwinServer<S extends object>(
       const runs = url.searchParams.getAll("run");
       const run = runs[0] ?? "default";
       if (runs.length > 1 || !isWebsiteTwinName(run)) return false;
+      if (url.pathname.startsWith("/__control/")) return { log: "metadata" };
       const site = routes.get(url.pathname);
-      return { namespace: site && `${site.id}:${run}`, log: "metadata" };
+      return { namespace: site ? `${site.id}:${run}` : defaultNamespace, log: "metadata" };
     },
     onRequest(req, res, ctx) {
       const headers = { "access-control-allow-origin": `http://${req.headers.host}` };
@@ -138,9 +140,18 @@ export async function createWebsiteTwinServer<S extends object>(
         ctx.reset();
         return snapshot();
       }
-      const { action, ...input } = fields;
-      if (typeof action !== "string" || !site.actions.includes(action)) return json(400, { error: "unknown_action" });
-      const next = config.apply(structuredClone(ctx.getState()), action, input, page);
+      const { action, operation, ...input } = fields;
+      if (html) {
+        const form = new URLSearchParams(req.rawBody);
+        if (form.getAll("operation").length + form.getAll("action").length !== 1) {
+          return json(400, { error: "expected_one_operation" });
+        }
+      } else if (operation !== undefined) {
+        return json(400, { error: "expected_json_action" });
+      }
+      const name = operation ?? action;
+      if (typeof name !== "string" || !site.actions.includes(name)) return json(400, { error: "unknown_action" });
+      const next = config.apply(structuredClone(ctx.getState()), name, input, page);
       if (next === undefined) return json(409, { error: "action_refused" });
       ctx.setState(next);
       if (html) return sendRedirect(res, page.url, headers, 303);

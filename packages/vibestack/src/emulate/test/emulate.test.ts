@@ -986,7 +986,7 @@ describe("emulate/twins", () => {
       sites: [inbox, archive],
       assets: { "/assets/style.css": "main { color: black }" },
       initial: () => ({ count: 0 }),
-      render: (state, page) => `<main>${state.count}</main><form action="${page.url}" method="post"><button name="action" value="reply">Reply</button></form>`,
+      render: (state, page) => `<main>${state.count}</main><form action="${page.url}" method="post"><button name="operation" value="reply">Reply</button></form>`,
       apply: (state, action) => action === "reply" ? { count: state.count + 1 } : undefined,
     });
     runningServers.push(server);
@@ -995,7 +995,13 @@ describe("emulate/twins", () => {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
     });
     const [mail, other] = (await discoverWebsiteTwins({ baseUrl, run: "case1" })).sites;
-    expect(await (await fetch(`${baseUrl}/health`)).json()).toEqual({ ok: true, version: 1 });
+    const invalidScope = { headers: { "x-vibestack-namespace": "not-a-site", cookie: "vibestack-ns=other" } };
+    expect(await (await fetch(`${baseUrl}/health`, invalidScope)).json()).toEqual({ ok: true, version: 1 });
+    for (const path of ["/", "/api/catalog", "/assets/style.css"]) {
+      expect((await fetch(baseUrl + path, invalidScope)).status).toBe(200);
+    }
+    expect(server.requests.list().every((req) => req.namespace === server.defaultNamespace)).toBe(true);
+    expect(server.listNamespaces()).toEqual([server.defaultNamespace]);
     expect(await (await fetch(`${baseUrl}/?run=case1`)).text()).toContain('/sites/inbox/?run=case1');
     expect(await (await fetch(`${baseUrl}/assets/style.css`)).text()).toBe("main { color: black }");
     expect((await fetch(`${baseUrl}/assets/unknown.css`)).status).toBe(404);
@@ -1008,12 +1014,18 @@ describe("emulate/twins", () => {
       method: "POST",
       redirect: "manual",
       headers: { origin: baseUrl, cookie: "vibestack-ns=other" },
-      body: new URLSearchParams({ action: "reply", text: "private fixture" }),
+      body: new URLSearchParams({ operation: "reply", text: "private fixture" }),
     });
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/sites/inbox/?run=case1");
     expect(await (await fetch(mail.stateUrl)).json()).toEqual({ count: 1, run: "case1", site: "inbox" });
     expect((await json(mail.actionsUrl, { action: "reply" })).status).toBe(200);
+    expect((await json(mail.actionsUrl, { operation: "reply" })).status).toBe(400);
+    expect((await json(mail.actionsUrl, { operation: "read", action: "reply" })).status).toBe(400);
+    for (const fields of ["operation=reply&action=reply", "operation=reply&operation=read", "action=read&action=reply"]) {
+      const invalid = await fetch(mail.url, { method: "POST", body: new URLSearchParams(fields), redirect: "manual" });
+      expect(invalid.status).toBe(400);
+    }
     expect((await json(mail.actionsUrl, { action: "read" })).status).toBe(409);
     expect((await json(mail.actionsUrl, { action: "unknown" })).status).toBe(400);
     expect((await json(mail.url, { action: "reply" })).status).toBe(415);
@@ -1021,7 +1033,8 @@ describe("emulate/twins", () => {
     expect(await (await fetch(mail.url)).text()).toContain("<main>2</main>");
     expect(await (await fetch(other.stateUrl)).json()).toMatchObject({ count: 0 });
     const separate = (await discoverWebsiteTwins({ baseUrl, run: "case2", site: "inbox" })).sites[0]!;
-    await json(separate.actionsUrl, { action: "reply" });
+    const legacy = await fetch(separate.url, { method: "POST", body: new URLSearchParams({ action: "reply" }), redirect: "manual" });
+    expect(legacy.status).toBe(303);
     const control = createEmulatorControlClient(baseUrl, "inbox:case1");
     expect(await control.state()).toEqual({ count: 2 });
     const requests = await control.requests();

@@ -961,7 +961,7 @@ describe("project CLI", () => {
       },
       initial: () => ({ replies: 0 }),
       render: (state, page) => `<main>Replies ${state.replies}</main>
-        <form method="post" action="${page.url}"><button name="action" value="reply">Reply</button></form>
+        <form method="post" action="${page.url}"><button name="operation" value="reply">Reply</button></form>
         <output></output><script type="module" src="/assets/page.js"></script>`,
       apply: (state, action) => action === "reply" ? { replies: state.replies + 1 } : undefined,
     });
@@ -989,6 +989,7 @@ describe("project CLI", () => {
         const page = await browser.newPage();
         await page.goto(site.url);
         await page.getByText(site.stateUrl, { exact: true }).waitFor();
+        expect(await page.evaluate(() => document.forms[0]?.action)).toBe(site.url);
         await page.getByRole("button", { name: "Reply", exact: true }).click();
         await page.getByText("Replies 1", { exact: true }).waitFor();
         await page.reload();
