@@ -76,8 +76,8 @@ const deviceCommand = defineLazyCommand({
 
 const emulateCommand = defineLazyCommand({
   name: "emulate",
-  summary: "Audit external services, check emulator verification status, capture real API shapes, or verify parity",
-  usage: "pnpm cli emulate <audit|status|capture|verify> [options] [--json]",
+  summary: "Audit and manage emulators, discover website twins, capture API shapes or verify parity",
+  usage: "pnpm cli emulate <audit|status|twins|capture|verify|start|stop|ps> [options] [--json]",
   flags: {
     manifest: {
       kind: "string",
@@ -89,11 +89,15 @@ const emulateCommand = defineLazyCommand({
     },
     service: {
       kind: "string",
-      description: "Service name for capture or verify",
+      description: "Registered emulator service name",
     },
     url: {
       kind: "string",
-      description: "Live API URL for capture",
+      description: "Live URL for capture or loopback origin for twins",
+    },
+    run: {
+      kind: "string",
+      description: "Isolated run name for website twins",
     },
     method: {
       kind: "string",

@@ -321,7 +321,7 @@ set `"signOff": true` there to keep signing off each review.
 | `pnpm exec vibestack mutate <spec> [--samples <n>] [--no-invariants] [--json]` | Mutates `can*` guard and `always*` invariant conjuncts one at a time to surface redundant or unguarded conditions |
 | `pnpm exec vibestack qa trace [--story <query>] [--branch <name>] [--json]` | Checks [story links](SPEC.md#story-links) from HTML and JSX through rules and Quint to implementation and active tests. Reports each story’s current QA status and separate counts for linked stories and linked stories with a matching automated pass |
 | `pnpm exec vibestack qa <plan\|run\|status\|record\|clean> [--changed] [--json]` | Runs change-scoped, cached story-driven QA across Vitest, `cargo test`/`nextest`, `pytest`, `forge test`, `swift test`, and Gradle |
-| `pnpm exec vibestack emulate <audit\|status\|capture\|verify\|start\|stop\|ps> [--json]` | Audits outbound HTTP/WS/gRPC/SDK calls across TS, VibeLang, Rust, Python, Solidity, Swift, and Kotlin; starts/stops tracked emulators and verifies shapes with secret redaction |
+| `pnpm exec vibestack emulate <audit\|status\|twins\|capture\|verify\|start\|stop\|ps> [--json]` | Audits outbound HTTP/WS/gRPC/SDK calls across TS, VibeLang, Rust, Python, Solidity, Swift and Kotlin. Manages emulators, discovers [website twins](#local-website-and-api-twins) and verifies shapes with secret redaction |
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes the merged and pruned ones (idle ones with `--idle`, orphans with `--orphans`, stale Vibestack cache entries with `--machine`, and never a worktree or orphan holding a nested repository's unpushed work) and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
@@ -340,6 +340,151 @@ set `"signOff": true` there to keep signing off each review.
 | `pnpm quick` | Fast local types, lint, and tests of changed packages |
 | `pnpm verify` | Full CI suite: build, types, tests, browser tests, checks, lint, analyze, selftests |
 | `pnpm exec vibestack remote <command>` | Runs this repository's builds, tests, checks and dev servers on boat.dev or SSH boxes; after `setup`, also `vibestack-remote <command>`; see [Remote boxes](#remote-boxes) |
+
+## Local website and API twins
+
+A website twin serves an interactive HTML application and its API from one
+loopback origin. Start the server in a separate terminal. For a sibling
+`vibestack-emulators` checkout, run `pnpm install` there once and then
+`pnpm start`. From any Vibestack project, discover the available sites and
+choose a fresh run name for each parallel agent or test.
+
+```sh
+pnpm exec vibestack emulate twins --json
+pnpm exec vibestack emulate twins --run journey-42 --json
+```
+
+Pass a site ID after `twins` to select just that site. Open its `url` in a
+browser or give it to a computer-use agent. Use the returned `stateUrl`
+for GET requests, `actionsUrl` for POST requests with JSON such as
+`{"action":"search","q":"books"}` if the site supports that action, and
+`resetUrl` for a POST with `{}` to clear that site's run. The server owns
+the action payloads and state. All four URLs carry the same `?run=` value.
+The default run is `default`. Use synthetic data and keep real credentials
+out of emulator sessions.
+
+The CLI accepts `--url http://127.0.0.1:4319` to point directly to a
+server. With no registered website, it reads `VIBESTACK_TWINS_URL` or
+uses that loopback origin. The same discovery client is available to
+Node and browser code. Browser requests follow normal same-origin and
+CORS rules.
+
+```ts
+import { discoverWebsiteTwins } from "vibestack/emulate/twins";
+
+const { sites } = await discoverWebsiteTwins({ run: "journey-42" });
+for (const site of sites) {
+  await page.goto(site.url);
+  const state = await fetch(site.stateUrl);
+  if (!state.ok) throw new Error(`Cannot read ${site.id}`);
+}
+```
+
+To manage a server alongside existing API emulators, add an entry to
+`emulators/manifest.json`. For example, this manifest uses a sibling
+checkout that reads the provided `PORT`.
+
+```json
+{
+  "version": 1,
+  "entries": [{
+    "service": "twins",
+    "kind": "website",
+    "provider": "vibestack-custom",
+    "baseUrlEnv": "VIBESTACK_TWINS_URL",
+    "startCommand": "pnpm --dir ../vibestack-emulators start",
+    "port": 4319,
+    "healthPath": "/health",
+    "files": [],
+    "status": "unverified",
+    "contractHash": ""
+  }]
+}
+```
+
+```sh
+pnpm exec vibestack emulate start twins
+pnpm exec vibestack emulate twins --service twins --run journey-42
+pnpm exec vibestack emulate stop twins
+```
+
+A single `website` entry is selected automatically. With multiple entries,
+select one with `--service`, which also accepts an existing `http` service.
+Discovery reads the entry's base URL environment variable or its configured
+port. It neither starts a process nor stamps verification status. Track
+project-local contract files in `files` when using `emulate verify` for API
+shape comparisons. Exercise HTML interactions separately in a real browser.
+
+To expose your own sites, serve this versioned JSON shape at
+`GET /api/catalog` alongside your pages and APIs. Validate it with
+`parseWebsiteTwinCatalog` from `vibestack/emulate/twins`. The existing
+`createEmulatorServer`, `sendHtml` and `sendJson` helpers are available
+from `vibestack/emulate`.
+
+```json
+{
+  "version": 1,
+  "sites": [{
+    "id": "library",
+    "title": "Library",
+    "path": "/sites/library/",
+    "apiPath": "/api/library",
+    "actions": ["search", "select"]
+  }]
+}
+```
+
+Site IDs, action names and run names use 1–64 ASCII letters, digits,
+underscores or hyphens. Site IDs must be unique. Use origin-relative
+paths without queries or fragments. Serve `/state`, `/actions` and
+`/reset` under each `apiPath` and isolate state by site and run.
+Discovery accepts loopback HTTP(S) origins, refuses redirects and limits
+catalogs to 1 MiB.
+
+### Serve a custom twin
+
+`createWebsiteTwinServer` in `vibestack/emulate` serves a catalog, an HTML
+directory and a page and API per site. Use the project's generated state
+and transitions in `initial` and `apply`. Here is a minimal standalone server
+for a reading list.
+
+```ts
+import { createWebsiteTwinServer, escapeHtml } from "vibestack/emulate";
+
+await createWebsiteTwinServer({
+  options: { port: Number(process.env.PORT ?? 4319) },
+  sites: [{ id: "library", title: "Library", actions: ["save"] }],
+  initial: () => ({ title: "" }),
+  render: (state, page) => `<main>
+    <p>Saved book ${escapeHtml(state.title)}</p>
+    <form method="post" action="${page.url}">
+      <label>Book <input name="title" required></label>
+      <button name="operation" value="save">Save</button>
+    </form>
+  </main>`,
+  apply: (_state, action, fields) =>
+    action === "save" && typeof fields.title === "string" && fields.title.trim()
+      ? { title: fields.title.trim() }
+      : undefined,
+});
+```
+
+Use `name="operation"` for a form's submit button. This keeps
+`HTMLFormElement.action` available to browser agents as the target URL.
+A JSON request uses `{"action":"save","title":"Dune"}`. Both paths call
+`apply`. Returning `undefined` refuses an action with HTTP 409 and preserves
+the previous state. A successful form submission redirects to the same run.
+`render` supplies trusted HTML.
+Escape user text with `escapeHtml`. Supply trusted static assets in the
+`assets` map as filenames such as `/assets/main.css` mapped to strings or
+bytes. CSS, JS, PNG, JPG and WebP files are supported.
+
+The server listens on `127.0.0.1`, keeps state in memory and rejects
+cross-origin requests. Use `createEmulatorControlClient` in a local test
+process with namespace `library:journey-42` for reset, fault injection and
+request metadata. The request log omits headers, query parameters and
+bodies. A run name isolates fixtures, and anyone with local process access
+can use the control API.
 
 ## Remote boxes
 

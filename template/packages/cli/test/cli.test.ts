@@ -10,6 +10,7 @@ import type { Readable } from "node:stream";
 import { text as readText } from "node:stream/consumers";
 import { chromium } from "playwright";
 import { buildTokenProject } from "vibestack/design/project";
+import type { WebsiteTwinDiscovery } from "vibestack/emulate/twins";
 import { describe, expect, test, vi } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
 
@@ -260,13 +261,14 @@ describe("project CLI", () => {
           },
           {
             name: "emulate",
-            summary: "Audit external services, check emulator verification status, capture real API shapes, or verify parity",
-            usage: "pnpm cli emulate <audit|status|capture|verify> [options] [--json]",
+            summary: "Audit and manage emulators, discover website twins, capture API shapes or verify parity",
+            usage: "pnpm cli emulate <audit|status|twins|capture|verify|start|stop|ps> [options] [--json]",
             flags: {
               manifest: { kind: "string", description: "Path to emulator manifest (defaults to emulators/manifest.json)" },
               "strict-verified": { kind: "boolean", description: "Fail status if any emulator is unverified or stale" },
-              service: { kind: "string", description: "Service name for capture or verify" },
-              url: { kind: "string", description: "Live API URL for capture" },
+              service: { kind: "string", description: "Registered emulator service name" },
+              url: { kind: "string", description: "Live URL for capture or loopback origin for twins" },
+              run: { kind: "string", description: "Isolated run name for website twins" },
               method: { kind: "string", description: "HTTP method for capture or verify" },
               header: { kind: "string", multiple: true, description: "HTTP header in Key: Value format for capture or verify" },
               body: { kind: "string", description: "JSON or text request body for capture or verify" },
@@ -938,6 +940,68 @@ describe("project CLI", () => {
     expect(qaSummaryParsed.ok).toBe(true);
     expect(qaSummaryParsed.data.stories).toBeUndefined();
     expect(Array.isArray(qaSummaryParsed.data.selectedStoryIds)).toBe(true);
+  });
+
+  test("discovers the requested website and API with a shared run name", async () => {
+    const { createWebsiteTwinServer } = await import("vibestack/emulate");
+    const client = new URL(import.meta.resolve("vibestack/emulate/twins"));
+    const server = await createWebsiteTwinServer({
+      sites: [
+        { id: "library", title: "Library", actions: ["read"] },
+        { id: "mail", title: "Mail", actions: ["reply"] },
+      ],
+      assets: {
+        "/assets/twins.js": fs.readFileSync(client),
+        "/assets/response.js": fs.readFileSync(new URL("./response.js", client)),
+        "/assets/page.js": [
+          'import { discoverWebsiteTwins } from "./twins.js";',
+          'const found = await discoverWebsiteTwins({ baseUrl: location.origin, site: "mail", run: "case-7" });',
+          'document.querySelector("output").textContent = found.sites[0].stateUrl;',
+        ].join("\n"),
+      },
+      initial: () => ({ replies: 0 }),
+      render: (state, page) => `<main>Replies ${state.replies}</main>
+        <form method="post" action="${page.url}"><button name="operation" value="reply">Reply</button></form>
+        <output></output><script type="module" src="/assets/page.js"></script>`,
+      apply: (state, action) => action === "reply" ? { replies: state.replies + 1 } : undefined,
+    });
+    try {
+      const record = createRecorder();
+      expect(await runCli({
+        argv: ["emulate", "twins", "mail", "--url", server.origin, "--run", "case-7", "--json"],
+        commands,
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: record.io,
+      })).toBe(0);
+      const result = parseJson(record.out()) as { data: WebsiteTwinDiscovery };
+      expect(result).toMatchObject({
+        ok: true,
+        command: "emulate",
+        data: {
+          run: "case-7",
+          sites: [{ url: `${server.origin}/sites/mail/?run=case-7`, actionsUrl: `${server.origin}/api/mail/actions?run=case-7` }],
+        },
+      });
+      const site = result.data.sites[0];
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage();
+        await page.goto(site.url);
+        await page.getByText(site.stateUrl, { exact: true }).waitFor();
+        expect(await page.evaluate(() => document.forms[0]?.action)).toBe(site.url);
+        await page.getByRole("button", { name: "Reply", exact: true }).click();
+        await page.getByText("Replies 1", { exact: true }).waitFor();
+        await page.reload();
+        expect(page.url()).toBe(site.url);
+        expect(await page.getByRole("main").innerText()).toBe("Replies 1");
+        expect(await (await fetch(site.stateUrl)).json()).toEqual({ site: "mail", run: "case-7", replies: 1 });
+      } finally {
+        await browser.close();
+      }
+    } finally {
+      await server.stop();
+    }
   });
 
   test.concurrent("preserves repeated multiple flags for --header and --ignore-key in emulate", async () => {
