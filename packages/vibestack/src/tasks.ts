@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import type * as TS from "typescript";
 import { memoryDir, memoryLimited, withPreload } from "./memory.ts";
 import { activePeerCount, bin, exec, startAttached, writeWhole } from "./run.ts";
@@ -537,6 +537,22 @@ function resolveTurboBinary(turboPackage: string): { exe: string; prefixArgs: st
   return { exe: process.execPath, prefixArgs: [turboEntry] };
 }
 
+function completedTasks(tail: string, json: boolean): boolean {
+  for (const line of stripVTControlCharacters(tail).split("\n").reverse()) {
+    if (!line.includes("Tasks:")) continue;
+    let text = line;
+    if (json) {
+      let entry: unknown;
+      try { entry = JSON.parse(line); } catch { continue; }
+      if (!isRecordObject(entry) || entry.source !== "turbo" || entry.level !== "info" || typeof entry.text !== "string") continue;
+      text = entry.text;
+    }
+    const tally = /^\s*Tasks:\s+(\d+) successful,\s+(\d+) total\s*$/.exec(text);
+    if (tally) return tally[1] === tally[2];
+  }
+  return false;
+}
+
 export async function runTasks(root: string, args: string[]): Promise<number | null> {
   const tasks = invokedTasks(args);
   let env: NodeJS.ProcessEnv = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
@@ -609,11 +625,25 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
     const preload = pathToFileURL(path.join(import.meta.dirname, `memory-preload${path.extname(import.meta.filename)}`));
     preload.searchParams.set("dir", memoryDir());
     const taskEnv = memoryLimited() ? withPreload(env, preload.href) : env;
-    const child = startAttached(turboBin.exe, [...turboBin.prefixArgs, "run", ...options], root, "inherit", taskEnv);
-    return await new Promise((resolve, reject) => {
+    const boundary = options.indexOf("--");
+    const head = boundary < 0 ? options : options.slice(0, boundary);
+    const verify = !process.stdout.isTTY && tasks.length > 0 && (tasks.some(isFormalTask) || turboOption(head, "--summarize"))
+      && !head.some((arg) => /^(?:--(?:dry|dry-run|graph|help|version)|-[hV])(?:=|$)/.test(arg));
+    const child = startAttached(turboBin.exe, [...turboBin.prefixArgs, "run", ...options], root, verify ? ["inherit", "pipe", "inherit"] : "inherit", taskEnv);
+    let tail = "";
+    if (child.stdout) {
+      child.stdout.on("data", (chunk: Buffer) => { tail = (tail + chunk.toString()).slice(-16_384); });
+      child.stdout.pipe(process.stdout, { end: false });
+    }
+    const code = await new Promise<number | null>((resolve, reject) => {
       child.once("error", reject);
-      child.once("exit", resolve);
+      child.once("close", resolve);
     });
+    if (verify && code === 0 && !completedTasks(tail, head.includes("--json"))) {
+      console.error("Turbo did not report a complete run. Rerun the interrupted tasks.");
+      return 1;
+    }
+    return code;
   } finally {
     if (legacy) fs.rmSync(legacy.directory, { recursive: true, force: true });
   }
