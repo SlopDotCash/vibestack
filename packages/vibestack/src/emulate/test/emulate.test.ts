@@ -914,7 +914,10 @@ describe("emulate/registry", () => {
 
 describe("emulate/twins", () => {
   const inbox = { id: "inbox", title: "Inbox", path: "/sites/inbox/", apiPath: "/api/inbox/", actions: ["read", "reply"] };
-  const archive = { id: "archive", title: "Archive", path: "/archive", apiPath: "/v1/archive", actions: ["search"] };
+  const archive = {
+    id: "archive", title: "Archive", path: "/archive", apiPath: "/v1/archive",
+    actions: ["search"], search: { label: "Search the archive", field: "search_query" },
+  };
 
   it("discovers a site's HTML and API in one run and leaves parity status untouched", async () => {
     const root = makeTempDir("vs-twins-");
@@ -971,6 +974,8 @@ describe("emulate/twins", () => {
     const all = await discoverWebsiteTwins({ baseUrl: server.origin });
     expect(all.sites.map((site) => site.id)).toEqual(["inbox", "archive"]);
     expect(all.sites[0]).not.toHaveProperty("readOnly");
+    expect(all.sites[0]).not.toHaveProperty("search");
+    expect(all.sites[1]?.search).toEqual(archive.search);
     const restricted = await discoverWebsiteTwins({ baseUrl: server.origin, run: "inspect", site: "inbox" });
     expect(restricted.sites[0]).toMatchObject({ readOnly: true, actions: ["read"] });
     expect(server.requests.list({ path: "/api/catalog" }).map((item) => item.headers["x-vibestack-namespace"]))
@@ -990,6 +995,8 @@ describe("emulate/twins", () => {
     expect((await runCliAt(root, ["twins", "--service", "missing"])).code).toBe(1);
     expect((await runCliAt(root, ["twins", "--url", server.origin, "--service", "web"])).code).toBe(2);
     expect((await runCliAt(root, ["twins", "unknown", "--url", server.origin])).stderr).toContain("Unknown twin site");
+    const search = await runCliAt(root, ["twins", "archive", "--url", server.origin]);
+    expect(search.stdout).toContain("Search the archive (name=search_query)");
   });
 
   it("serves scoped native forms and JSON transitions under the managed emulator controls", async () => {
@@ -1006,6 +1013,7 @@ describe("emulate/twins", () => {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
     });
     const [mail, other] = (await discoverWebsiteTwins({ baseUrl, run: "case1" })).sites;
+    expect(other?.search).toEqual(archive.search);
     const invalidScope = { headers: { "x-vibestack-namespace": "not-a-site", cookie: "vibestack-ns=other" } };
     expect(await (await fetch(`${baseUrl}/health`, invalidScope)).json()).toEqual({ ok: true, version: 1 });
     for (const path of ["/", "/api/catalog", "/assets/style.css"]) {
@@ -1103,6 +1111,9 @@ describe("emulate/twins", () => {
     expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [inbox, inbox] })).toThrow("unique site");
     for (const override of [
       { readOnly: "false" }, { readOnly: null }, { readOnly: 1 },
+      { search: null }, { search: "q" }, { search: {} }, { search: { field: "q" } },
+      { search: { label: "", field: "q" } }, { search: { label: "line\nbreak", field: "q" } },
+      { search: { label: "Search" } }, { search: { label: "Search", field: "q\"]" } },
       { id: "template /1" }, { title: " " }, { title: "line\nbreak" }, { actions: ["a", "a"] },
       { actions: [1] }, { path: "https://outside.invalid" }, { path: "//outside.invalid/path" },
       { path: "/\\outside.invalid" }, { path: "/foo/../bar" }, { path: "/%2fother" },

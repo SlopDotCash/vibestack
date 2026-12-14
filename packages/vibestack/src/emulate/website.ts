@@ -12,7 +12,7 @@ export interface WebsiteTwinPage {
 }
 
 export interface WebsiteTwinServerConfig<S extends object> {
-  readonly sites: readonly Pick<WebsiteTwin, "id" | "title" | "actions">[];
+  readonly sites: readonly Pick<WebsiteTwin, "id" | "title" | "actions" | "search">[];
   readonly options?: Pick<EmulatorOptions, "port" | "maxBodyBytes" | "maxNamespaces" | "maxRequestLog">;
   readonly assets?: Readonly<Record<string, string | Uint8Array>>;
   readonly initial: (page: WebsiteTwinPage) => S;

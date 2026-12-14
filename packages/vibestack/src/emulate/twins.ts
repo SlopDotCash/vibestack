@@ -7,6 +7,7 @@ export interface WebsiteTwin {
   readonly apiPath: string;
   readonly actions: readonly string[];
   readonly readOnly?: boolean;
+  readonly search?: { readonly label: string; readonly field: string };
 }
 
 export interface WebsiteTwinCatalog {
@@ -48,6 +49,17 @@ function localPath(value: unknown, field: string): string {
   return value;
 }
 
+function searchControl(value: unknown, field: string): WebsiteTwin["search"] {
+  if (value === undefined) return;
+  if (
+    !value || typeof value !== "object" || !("field" in value) || !isWebsiteTwinName(value.field)
+    || !("label" in value) || typeof value.label !== "string" || !value.label.trim() || /[\p{Cc}\p{Cf}]/u.test(value.label)
+  ) {
+    throw new Error(`Twin catalog ${field}.search requires a field name and an accessible label`);
+  }
+  return { label: value.label, field: value.field };
+}
+
 export function parseWebsiteTwinCatalog(raw: unknown): WebsiteTwinCatalog {
   if (
     !raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1
@@ -71,6 +83,7 @@ export function parseWebsiteTwinCatalog(raw: unknown): WebsiteTwinCatalog {
     ) {
       throw new Error(`Twin catalog ${field}.actions must be a list of unique action names`);
     }
+    const search = searchControl("search" in item ? item.search : undefined, field);
     const readOnly = "readOnly" in item ? item.readOnly : undefined;
     if (readOnly !== undefined && typeof readOnly !== "boolean") {
       throw new Error(`Twin catalog ${field}.readOnly must be a boolean`);
@@ -82,6 +95,7 @@ export function parseWebsiteTwinCatalog(raw: unknown): WebsiteTwinCatalog {
       apiPath: localPath("apiPath" in item && item.apiPath, `${field}.apiPath`),
       actions: item.actions,
       ...(readOnly === undefined ? {} : { readOnly }),
+      ...(search && { search }),
     };
   });
   return { version: 1, sites };

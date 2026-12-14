@@ -429,12 +429,17 @@ from `vibestack/emulate`.
     "title": "Library",
     "path": "/sites/library/",
     "apiPath": "/api/library",
-    "actions": ["search", "select"]
+    "actions": ["search", "select"],
+    "search": { "label": "Search the library", "field": "query" }
   }]
 }
 ```
 
-Site IDs, action names and run names use 1–64 ASCII letters, digits,
+The optional `search` object tells a browser agent how to locate the search
+input. Set `label` to its accessible name and `field` to its HTML `name`.
+Both the SDK and CLI preserve these values, including for a read-only run.
+
+Site IDs, search field names, action names and run names use 1–64 ASCII letters, digits,
 underscores or hyphens. Site IDs must be unique. Use origin-relative
 paths without queries or fragments. Serve `/state`, `/actions` and
 `/reset` under each `apiPath` and isolate state by site and run.

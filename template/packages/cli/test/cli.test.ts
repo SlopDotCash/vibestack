@@ -948,7 +948,7 @@ describe("project CLI", () => {
     const server = await createWebsiteTwinServer({
       sites: [
         { id: "library", title: "Library", actions: ["read"] },
-        { id: "mail", title: "Mail", actions: ["reply"] },
+        { id: "mail", title: "Mail", actions: ["reply", "search"], search: { label: "Search mail", field: "query" } },
       ],
       assets: {
         "/assets/twins.js": fs.readFileSync(client),
@@ -959,11 +959,18 @@ describe("project CLI", () => {
           'document.querySelector("output").textContent = found.sites[0].stateUrl;',
         ].join("\n"),
       },
-      initial: () => ({ replies: 0 }),
+      initial: () => ({ replies: 0, query: "" }),
       render: (state, page) => `<main>Replies ${state.replies}</main>
         <form method="post" action="${page.url}"><button name="operation" value="reply">Reply</button></form>
+        <form role="search" method="post" action="${page.url}">
+          <input type="search" name="query" aria-label="Search mail"><button name="operation" value="search">Search</button>
+        </form>
         <output></output><script type="module" src="/assets/page.js"></script>`,
-      apply: (state, action) => action === "reply" ? { replies: state.replies + 1 } : undefined,
+      apply: (state, action, fields) => {
+        if (action === "reply") return { ...state, replies: state.replies + 1 };
+        if (action === "search" && typeof fields.query === "string") return { ...state, query: fields.query };
+        return undefined;
+      },
     });
     try {
       const record = createRecorder();
@@ -995,7 +1002,18 @@ describe("project CLI", () => {
         await page.reload();
         expect(page.url()).toBe(site.url);
         expect(await page.getByRole("main").innerText()).toBe("Replies 1");
-        expect(await (await fetch(site.stateUrl)).json()).toEqual({ site: "mail", run: "case-7", replies: 1 });
+        const saved = { site: "mail", run: "case-7", replies: 1, query: "" };
+        expect(await (await fetch(site.stateUrl)).json()).toEqual(saved);
+        const search = site.search;
+        if (!search) throw new Error("Missing search control");
+        const input = page.getByRole("searchbox", { name: search.label, exact: true });
+        expect(await input.getAttribute("name")).toBe(search.field);
+        await input.fill("lunch");
+        await Promise.all([
+          page.waitForNavigation(),
+          page.getByRole("button", { name: "Search", exact: true }).click(),
+        ]);
+        expect(await (await fetch(site.stateUrl)).json()).toEqual({ ...saved, query: "lunch" });
       } finally {
         await browser.close();
       }
