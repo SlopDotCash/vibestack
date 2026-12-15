@@ -4463,7 +4463,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
       `const told = card as string`,
       `const digits = card.length`,
       `const spelled = (): string => card.toString()`,
-      `const encoded: string = Schema.encodeSync(Schemas.SecretCard)(card)`,
+      `const encoded: string = try Effect.try(() => Schema.encodeSync(Schemas.SecretCard)(card))`,
       `const shown: Effect = { tag: "Shown", text: card }`,
       `const retyped: string = typedCard(typed)`,
     ];
