@@ -9,7 +9,7 @@ import {
   updateTextFile,
 } from "../skeletons/shared.ts";
 
-const ALCHEMY_DEPS = ["alchemy", "@alchemy.run/cloudflare", "@alchemy.run/test"] as const;
+const ALCHEMY_DEPS = ["alchemy", "@alchemy.run/cloudflare", "@alchemy.run/test", "@effect/platform-node"] as const;
 
 function stripAlchemyFromPackageJson(pkgPath: string): void {
   stripPackageJsonEntries(

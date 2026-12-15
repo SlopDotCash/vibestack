@@ -1175,6 +1175,13 @@ function alignPackageJsonPins(root: string, pkgFile: string, pins: Record<string
   const rel = path.relative(root, pkgFile).split(path.sep).join("/");
   const prefix = rel === "package.json" ? "" : `${rel} `;
   let modified = false;
+  const platform = "@effect/platform-node";
+  const deps = { ...json.dependencies, ...json.devDependencies };
+  if (rel === "package.json" && deps["@alchemy.run/cloudflare"] && deps["@alchemy.run/test"] && !(platform in deps) && pins[platform]) {
+    json.devDependencies = { ...json.devDependencies, [platform]: pins[platform] };
+    pinned.push(`devDependencies.${platform} -> ${pins[platform]}`);
+    modified = true;
+  }
   for (const field of ["dependencies", "devDependencies"] as const) {
     if (!json[field]) continue;
     for (const pkg of ALIGNED_PINS) {
