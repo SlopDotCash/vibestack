@@ -81,6 +81,7 @@ const emulateCommand = defineLazyCommand({
   flags: {
     manifest: {
       kind: "string",
+      multiple: true,
       description: "Path to emulator manifest (defaults to emulators/manifest.json)",
     },
     "strict-verified": {
@@ -89,19 +90,26 @@ const emulateCommand = defineLazyCommand({
     },
     service: {
       kind: "string",
+      multiple: true,
       description: "Registered emulator service name",
     },
     url: {
       kind: "string",
+      multiple: true,
       description: "Live URL for capture or loopback catalog origin for twins and bindings",
     },
     run: {
       kind: "string",
+      multiple: true,
       description: "Isolated run name for website twins",
     },
     tasks: {
       kind: "boolean",
       description: "Read local website practice tasks and completion for this run",
+    },
+    providers: {
+      kind: "boolean",
+      description: "List native website API methods and example URLs without opening them",
     },
     method: {
       kind: "string",

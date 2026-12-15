@@ -2,12 +2,13 @@ import type { CliContext, CommandResult } from "../runner.ts";
 import { buildDelegatedArgs, runDelegatedTool } from "./delegate.ts";
 
 interface EmulateFlags {
-  readonly manifest: string | undefined;
+  readonly manifest: readonly string[];
   readonly "strict-verified": boolean;
-  readonly service: string | undefined;
-  readonly url: string | undefined;
-  readonly run: string | undefined;
+  readonly service: readonly string[];
+  readonly url: readonly string[];
+  readonly run: readonly string[];
   readonly tasks: boolean;
+  readonly providers: boolean;
   readonly method: string | undefined;
   readonly header: readonly string[];
   readonly body: string | undefined;
@@ -27,10 +28,6 @@ export async function runEmulate(
   const args = buildDelegatedArgs({
     positionals,
     strings: [
-      ["--manifest", flags.manifest],
-      ["--service", flags.service],
-      ["--url", flags.url],
-      ["--run", flags.run],
       ["--method", flags.method],
       ["--body", flags.body],
       ["--out", flags.out],
@@ -39,11 +36,16 @@ export async function runEmulate(
       ["--path", flags.path],
     ],
     multiStrings: [
+      ["--manifest", flags.manifest],
+      ["--service", flags.service],
+      ["--url", flags.url],
+      ["--run", flags.run],
       ["--header", flags.header],
       ["--ignore-key", flags["ignore-key"]],
     ],
     booleans: [
       ["--tasks", flags.tasks],
+      ["--providers", flags.providers],
       ["--strict-verified", flags["strict-verified"]],
       ["--allow-extra-keys", flags["allow-extra-keys"]],
     ],

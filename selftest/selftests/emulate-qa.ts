@@ -199,6 +199,19 @@ export async function verifyEmulateAndQaCli() {
     assert.equal(example, localEmulator.origin + "/v1/responses/42?run=qa-1");
     assert.equal((await (await fetch(example)).json() as { run: string }).run, "qa-1");
     await assert.rejects(discoverWebsiteProviders({ ...options, run: "invalid-example" }), /declared GET/);
+    const directory = ["emulate", "twins", "assistant", "--tasks", "--providers", "--url", localEmulator.origin, "--json", "--run"];
+    const lookup = await runCli(root, ...directory, "qa-1");
+    assert.equal(lookup.status, 0, lookup.stdout + lookup.stderr);
+    assert.deepEqual(JSON.parse(lookup.stdout), { ...JSON.parse(practice.stdout), routes });
+    for (const run of ["invalid-task", "invalid-example"]) {
+      const error = await runCli(root, ...directory, run);
+      assert.equal(error.status, 1, error.stdout + error.stderr);
+      assert.match(error.stdout, run === "invalid-task" ? /completion status/ : /declared GET/);
+      assert.equal("routes" in JSON.parse(error.stdout), false);
+    }
+    const duplicateRun = await runCli(root, ...directory, "qa-1", "--run", "different");
+    assert.equal(duplicateRun.status, 2, duplicateRun.stdout + duplicateRun.stderr);
+    assert.match(duplicateRun.stdout, /repeated twins option/);
 
     const bind = ["emulate", "bindings", "assistant", "--url", localEmulator.origin, "--json"];
     const bindings = await runCli(root, ...bind, "--emulator-url", liveStub.origin);

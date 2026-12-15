@@ -27,6 +27,7 @@ Where this project is its repository's root, `.github/workflows/check.yml` runs 
 | `pnpm run deploy` / `pnpm deploy:plan` | Deploys or previews Cloudflare infrastructure via `pnpm cli deploy`; it needs `run`, since `deploy` is also a command of pnpm's own |
 | `pnpm test:deploy` | Verifies the built app inside offline local `workerd` |
 | `pnpm studio` | Runs Vibestack Studio alone |
+| `pnpm cli emulate twins [site] --providers --tasks --run journey-42 --json` | Lists matching browser URLs, practice tasks and native API methods together. Omit `--tasks` when only API examples are needed |
 | `pnpm cli emulate twins [site] --tasks --run journey-42 --json` | Reads local practice instructions, confirmation requirements and completion without performing the tasks |
 | `pnpm cli emulate twins [site] --run journey-42 --json` | Lists browser and API URLs for a local [website twin](node_modules/vibestack/README.md#local-website-and-api-twins). Start a twin server on `127.0.0.1:4319` or set `VIBESTACK_TWINS_URL` to its loopback origin |
 | `pnpm cli emulate bindings <provider> --json` | Resolves local endpoint variables for one [API emulator](node_modules/vibestack/README.md#local-website-and-api-twins) from the running website catalog |

@@ -12,7 +12,7 @@ import {
 } from "./registry.ts";
 import { tryParseJsonHeuristic } from "./server.ts";
 import { discoverEmulatorBindings } from "./bindings.ts";
-import { discoverWebsiteTasks, discoverWebsiteTwins } from "./twins.ts";
+import { discoverWebsiteDirectory, type WebsiteDirectory } from "./twins.ts";
 import {
   listEmulatorProcesses,
   startEmulators,
@@ -48,9 +48,10 @@ Commands:
       Show emulator verification status (verified, unverified, stale).
       Exits 0 by default (warnings on unverified/stale); exits 1 with --strict-verified.
 
-  twins [site] [--tasks] [--run <name>] [--url <origin> | --service <name>] [--manifest <path>] [--json]
+  twins [site] [--tasks] [--providers] [--run <name>] [--url <origin> | --service <name>] [--manifest <path>] [--json]
       Discover local website twins and their browser and API URLs for the same isolated run.
       With --tasks, read practice instructions, confirmation requirements and completion without performing actions.
+      With --providers, list native API methods and sample URLs without opening them. Can be combined with --tasks.
       Defaults to VIBESTACK_TWINS_URL or http://127.0.0.1:4319 when no website is registered.
 
   bindings <provider> [--url <origin> | --service <website>] [--manifest <path>] [--emulator-url <origin>] [--json]
@@ -104,6 +105,7 @@ const VALUE_FLAGS = new Set([
 const BOOLEAN_FLAGS = new Set([
   "json",
   "tasks",
+  "providers",
   "strict-verified",
   "allow-extra-keys",
   "help",
@@ -216,40 +218,40 @@ async function runTwinCommand(
 ): Promise<void> {
   const json = parsed.booleans.has("json");
   const tasks = parsed.booleans.has("tasks");
-  if (tasks) {
+  const providers = parsed.booleans.has("providers");
+  if (tasks || providers) {
     for (const [flag, values] of parsed.values) {
       if (!["url", "service", "manifest", "run"].includes(flag) || values.length !== 1) {
-        throw new CliUsageError("Unexpected or repeated twins --tasks option --" + flag);
+        throw new CliUsageError("Unexpected or repeated twins option --" + flag);
       }
     }
     for (const flag of parsed.booleans) {
-      if (!["json", "tasks", "help"].includes(flag)) throw new CliUsageError("Unexpected twins --tasks option --" + flag);
+      if (!["json", "tasks", "providers", "help"].includes(flag)) throw new CliUsageError("Unexpected twins option --" + flag);
     }
+    if (parsed.values.has("manifest") && parsed.values.has("url")) throw new CliUsageError("Use --manifest or --url");
   }
   if (parsed.positionals.length > 1) throw new CliUsageError("twins takes at most one site name");
-  const options = {
+  const result = await discoverWebsiteDirectory({
     baseUrl: twinBaseUrl(root, parsed, manifestPath),
     run: getFlag(parsed, "run"),
     site: parsed.positionals[0],
     fetchImpl,
-  };
-  if (tasks) {
-    const result = await discoverWebsiteTasks(options);
-    if (json) out(JSON.stringify({ ok: true, ...result }, null, 2));
-    else {
-      out(`Website tasks for run "${result.run}"`);
-      for (const task of result.tasks) {
-        const status = task.completed ? "[done]" : "[open]";
-        const policy = task.readOnly ? " [read-only]" : task.requiresConfirmation ? " [confirmation required]" : "";
-        out(`  ${task.id} ${status}${policy}  ${task.url}`);
-        out("    " + task.instruction);
-      }
+    tasks,
+    providers,
+  });
+  if (json) out(JSON.stringify({ ok: true, ...result }, null, 2));
+  else printWebsiteDirectory(result, out);
+}
+
+function printWebsiteDirectory(result: WebsiteDirectory, out: (line: string) => void): void {
+  if (result.tasks) {
+    out(`Website tasks for run "${result.run}"`);
+    for (const task of result.tasks) {
+      const status = task.completed ? "[done]" : "[open]";
+      const policy = task.readOnly ? " [read-only]" : task.requiresConfirmation ? " [confirmation required]" : "";
+      out(`  ${task.id} ${status}${policy}  ${task.url}`);
+      out("    " + task.instruction);
     }
-    return;
-  }
-  const result = await discoverWebsiteTwins(options);
-  if (json) {
-    out(JSON.stringify({ ok: true, ...result }, null, 2));
   } else {
     out(`Website twins for run "${result.run}"`);
     for (const site of result.sites) {
@@ -258,6 +260,14 @@ async function runTwinCommand(
       out(`    GET ${site.stateUrl}`);
       out(`    POST ${site.actionsUrl}  ${site.actions.join(", ")}`);
       out(`    POST ${site.resetUrl}`);
+    }
+  }
+  if (result.routes) {
+    out(`Native website APIs for run "${result.run}"`);
+    for (const route of result.routes) {
+      out(`  ${route.id}${route.readOnly ? " [read-only]" : ""}  ${result.origin}${route.base}`);
+      for (const method of route.methods) out("    " + method);
+      if (route.exampleUrl) out("    GET " + route.exampleUrl);
     }
   }
 }
@@ -568,7 +578,9 @@ export async function runEmulateCommand(
   let parsed: ParsedFlags;
   try {
     parsed = parseFlags(rest);
-    if (parsed.booleans.has("tasks") && subcommand !== "twins") throw new CliUsageError("--tasks is only available for twins");
+    for (const flag of ["tasks", "providers"]) {
+      if (parsed.booleans.has(flag) && subcommand !== "twins") throw new CliUsageError("--" + flag + " is only available for twins");
+    }
   } catch (error) {
     return fail(error, wantsJson, error instanceof CliUsageError ? 2 : 1);
   }

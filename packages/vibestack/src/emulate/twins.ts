@@ -76,14 +76,26 @@ export function parseWebsiteTaskStatus(value: unknown): WebsiteTaskStatus {
   return { instruction: value.instruction, requiresConfirmation: value.requiresConfirmation, completed: value.completed };
 }
 
-export async function discoverWebsiteTasks(options: WebsiteTwinOptions = {}): Promise<WebsiteTaskDiscovery> {
+async function detailCatalog(options: WebsiteTwinOptions) {
   const { site, ...shared } = options;
   if (site !== undefined && !isWebsiteTwinName(site)) throw new Error("Invalid twin site name");
-  const catalog = await discoverWebsiteTwins({ ...shared, run: shared.run ?? "default" });
+  return discoverWebsiteTwins({ ...shared, run: shared.run ?? "default" });
+}
+
+function selectedSites(catalog: WebsiteTwinDiscovery, site?: string) {
   const sites = catalog.sites.filter((s) => site === undefined || s.id === site);
   if (!sites.length) throw new Error("Unknown twin site " + site);
+  return sites;
+}
+
+export async function discoverWebsiteTasks(options: WebsiteTwinOptions = {}): Promise<WebsiteTaskDiscovery> {
+  return websiteTasks(await detailCatalog(options), options);
+}
+
+async function websiteTasks(catalog: WebsiteTwinDiscovery, { site, fetchImpl }: WebsiteTwinOptions): Promise<WebsiteTaskDiscovery> {
+  const sites = selectedSites(catalog, site);
   const { origin, run } = catalog;
-  const raw = await loadLocalCatalog(origin, "/api/tasks", shared.fetchImpl, run);
+  const raw = await loadLocalCatalog(origin, "/api/tasks", fetchImpl, run);
   if (
     !raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1
     || !("run" in raw) || raw.run !== run || !("tasks" in raw) || !Array.isArray(raw.tasks)
@@ -236,6 +248,7 @@ function providerRoute(item: unknown, catalog: WebsiteTwinDiscovery): WebsitePro
   const site = catalog.sites.find((entry) => entry.id === id);
   if (!site) throw new Error("Unknown provider site " + id);
   const readOnly = site.readOnly === true;
+  if ("readOnly" in item && item.readOnly !== readOnly) throw new Error("Conflicting provider policy for " + id);
   const base = localPath("base" in item && item.base, "provider base");
   if (base.endsWith("/") || base.includes("//") || /^\/(?:api|__control)(?:\/|$)/.test(base)) {
     throw new Error("Invalid provider base");
@@ -270,12 +283,18 @@ function providerRoute(item: unknown, catalog: WebsiteTwinDiscovery): WebsitePro
 }
 
 export async function discoverWebsiteProviders(options: WebsiteTwinOptions = {}): Promise<WebsiteProviderDiscovery> {
-  const { site, ...shared } = options;
-  if (site !== undefined && !isWebsiteTwinName(site)) throw new Error("Invalid twin site name");
-  const catalog = await discoverWebsiteTwins({ ...shared, run: shared.run ?? "default" });
+  return websiteProviders(await detailCatalog(options), options);
+}
+
+async function websiteProviders(
+  catalog: WebsiteTwinDiscovery, { site, fetchImpl }: WebsiteTwinOptions,
+): Promise<WebsiteProviderDiscovery> {
   const { origin, run } = catalog;
-  const raw = await loadLocalCatalog(origin, "/api/providers", shared.fetchImpl, run);
-  if (!raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1 || !("routes" in raw) || !Array.isArray(raw.routes)) {
+  const raw = await loadLocalCatalog(origin, "/api/providers", fetchImpl, run);
+  if (
+    !raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1
+    || ("run" in raw && raw.run !== run) || !("routes" in raw) || !Array.isArray(raw.routes)
+  ) {
     throw new Error("Expected a version 1 provider catalog");
   }
   const all = raw.routes.map((item: unknown) => providerRoute(item, catalog));
@@ -286,4 +305,22 @@ export async function discoverWebsiteProviders(options: WebsiteTwinOptions = {})
   const routes = all.filter((r) => site === undefined || r.id === site);
   if (site !== undefined && !routes.length) throw new Error("No native provider for " + site);
   return { version: 1, origin, run, routes };
+}
+
+export interface WebsiteDirectory extends WebsiteTwinDiscovery {
+  readonly tasks?: readonly WebsiteTask[];
+  readonly routes?: readonly WebsiteProviderRoute[];
+}
+
+export async function discoverWebsiteDirectory(
+  options: WebsiteTwinOptions & { readonly tasks?: boolean; readonly providers?: boolean } = {},
+): Promise<WebsiteDirectory> {
+  if (!options.tasks && !options.providers) return discoverWebsiteTwins(options);
+  const catalog = await detailCatalog(options);
+  const targets = options.tasks
+    ? await websiteTasks(catalog, options)
+    : { ...catalog, sites: selectedSites(catalog, options.site) };
+  if (!options.providers) return targets;
+  const { routes } = await websiteProviders(catalog, options);
+  return { ...targets, routes };
 }

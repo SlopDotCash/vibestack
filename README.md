@@ -353,6 +353,7 @@ choose a fresh run name for each parallel agent or test.
 pnpm exec vibestack emulate twins --json
 pnpm exec vibestack emulate twins --run journey-42 --json
 pnpm exec vibestack emulate twins gmail --run journey-42 --tasks --json
+pnpm exec vibestack emulate twins gmail --run journey-42 --providers --tasks --json
 ```
 
 Pass a site ID after `twins` to select just that site. Open its `url` in a
@@ -406,6 +407,30 @@ for (const site of sites) {
 }
 ```
 
+To get native API methods and example URLs in the same result, use
+`--providers`. Combine it with `--tasks` to get `sites`, `tasks` and
+`routes` from a single catalog read with the same run and site filter.
+The command reads only the local catalogs. It never opens an example
+or its documentation. If a requested catalog is unavailable or invalid,
+the command fails without a partial result. Older servers still support
+ordinary discovery without these flags.
+
+If an older generated project CLI does not recognize the new flags,
+use `pnpm exec vibestack emulate twins` directly with the updated SDK.
+This keeps the project's own CLI files intact.
+
+For an already running sibling, the website entry in its manifest is
+enough. The consumer needs no local manifest or custom script.
+
+```bash
+pnpm exec vibestack emulate twins --manifest ../vibestack-emulators/emulators/manifest.json --providers --tasks --run journey-42 --json
+```
+
+Use a trusted checkout or verify a shared archive against its supplied
+SHA-256 before extracting or starting it. Discovery never installs or
+starts code from another directory. Run `emulate status` from the archive
+root when checking the files listed in that archive's manifest.
+
 Servers with a native API catalog at `/api/providers` can also advertise
 sample GET requests that share the website's synthetic session. Use the same
 run as the browser. Discovery checks each route against `/api/catalog` and
@@ -414,7 +439,11 @@ the run's read-only policy. It only reads these two local catalogs. The
 example covers. Older catalogs supply just the base and methods.
 
 ```ts
-import { discoverWebsiteProviders } from "vibestack/emulate/twins";
+import { discoverWebsiteDirectory, discoverWebsiteProviders } from "vibestack/emulate/twins";
+
+const directory = await discoverWebsiteDirectory({
+  site: "gmail", run: "journey-42", tasks: true, providers: true,
+});
 
 const { routes } = await discoverWebsiteProviders({ site: "gmail", run: "journey-42" });
 const example = routes[0]?.exampleUrl;

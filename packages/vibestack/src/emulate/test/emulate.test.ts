@@ -22,6 +22,7 @@ import {
   createWebsiteTwinServer,
   diffShapes,
   discoverEmulatorBindings,
+  discoverWebsiteDirectory,
   discoverWebsiteProviders,
   discoverWebsiteTwins,
   discoverWebsiteTasks,
@@ -1077,6 +1078,76 @@ describe("emulate/twins", () => {
     ]);
     expect(await (await fetch(exampleUrl)).json()).toEqual({ run: "review", fields: "id,name", author: "urn:person:riley" });
     await expect(discoverWebsiteProviders({ baseUrl, site: "other" })).rejects.toThrow(/No native provider/);
+  });
+
+  it("reads one catalog for a combined practice and native API lookup without following any example", async () => {
+    const root = makeTempDir("vs-directory-");
+    const server = await createEmulatorServer({
+      createInitial: () => ({}),
+      onRequest: (req, res) => {
+        const run = req.headers["x-vibestack-namespace"];
+        const readOnly = run === "inspect";
+        if (req.pathname === "/api/catalog") return sendJson(res, 200, { version: 1, sites: [{ ...inbox, readOnly }, archive] });
+        if (req.pathname === "/api/tasks") return sendJson(res, 200, {
+          version: 1, run: req.query.run, tasks: [archive, inbox].map(({ id, title, path }) => ({
+            id, title, startPath: path + "?run=" + run, instruction: "Read " + title, completed: run === "done",
+            requiresConfirmation: !readOnly && id === inbox.id,
+          })),
+        });
+        if (req.pathname === "/api/providers" && run === "redirect") {
+          res.writeHead(302, { location: "/not-a-catalog" });
+          res.end();
+          return;
+        }
+        if (req.pathname === "/api/providers" && run !== "old") return sendJson(res, 200, {
+          version: 1, run: run === "wrong" ? "other" : run, routes: [{
+            ...provider, readOnly: run === "conflict" || readOnly, methods: readOnly ? provider.methods.slice(0, 1) : provider.methods,
+          }],
+        });
+        sendJson(res, 404, {});
+      },
+    });
+    runningServers.push(server);
+    const baseUrl = server.origin;
+    const args = ["twins", "inbox", "--providers", "--tasks", "--url", baseUrl, "--run", "inspect"];
+    const first = await runCliAt(root, [...args, "--json"]);
+    expect(first.code).toBe(0);
+    expect(server.requests.list().map((r) => [r.method, r.path, r.headers["x-vibestack-namespace"]])).toEqual([
+      ["GET", "/api/catalog", "inspect"], ["GET", "/api/tasks", "inspect"], ["GET", "/api/providers", "inspect"],
+    ]);
+    const scoped = { baseUrl, site: "inbox", run: "inspect" };
+    const directory = await discoverWebsiteDirectory({ ...scoped, tasks: true, providers: true });
+    expect(JSON.parse(first.stdout)).toEqual({ ok: true, ...directory });
+    expect(directory).toEqual({ ...await discoverWebsiteTasks(scoped), ...await discoverWebsiteProviders(scoped) });
+    expect(directory.tasks).toEqual([expect.objectContaining({ id: "inbox", completed: false, readOnly: true })]);
+    const example = baseUrl + provider.example + "&run=inspect";
+    expect(directory.routes).toEqual([{ ...provider, methods: [provider.methods[0]], readOnly: true, exampleUrl: example }]);
+    const text = await runCliAt(root, args);
+    expect(text.stdout).toContain("inbox [open] [read-only]");
+    expect(text.stdout).toContain("GET " + example);
+    expect(text.stdout).not.toContain("POST /send");
+    const done = await discoverWebsiteDirectory({ ...scoped, run: "done", providers: true, tasks: true });
+    expect(done.tasks?.[0]).toMatchObject({ completed: true, requiresConfirmation: true, readOnly: false });
+    expect(done.routes?.[0]?.exampleUrl).toBe(baseUrl + provider.example + "&run=done");
+    expect(server.requests.list({ path: "/v2/mail/42/list" })).toHaveLength(0);
+    const count = server.requests.list().length;
+    for (const more of [["--run", "elsewhere"], ["--url", baseUrl], ["--manifest", "other"], ["--service", "other"],
+      ["--header", "X-Other: run"], ["--strict-verified"]]) {
+      expect((await runCliAt(root, [...args, ...more])).code).toBe(2);
+    }
+    expect((await runCliAt(root, ["start", "--providers"])).code).toBe(2);
+    expect((await runCliAt(root, ["twins", "--providers", "--url", "https://outside.invalid"])).code).toBe(1);
+    expect(server.requests.list()).toHaveLength(count);
+    for (const run of ["wrong", "conflict", "old", "redirect"]) {
+      const invalid = await runCliAt(root, [...args.slice(0, -1), run, "--json"]);
+      expect(invalid.code).toBe(1);
+      expect(JSON.parse(invalid.stdout)).toEqual({ ok: false, error: expect.stringMatching(/provider|404/i) });
+    }
+    expect(server.requests.list({ path: "/not-a-catalog" })).toHaveLength(0);
+    await expect(discoverWebsiteDirectory({ baseUrl, site: "archive", providers: true })).rejects.toThrow(/No native provider/);
+    const native = await runCliAt(root, ["twins", "--providers", "--url", baseUrl, "--json"]);
+    expect(native.code).toBe(0);
+    expect(JSON.parse(native.stdout)).toEqual({ ok: true, ...await discoverWebsiteTwins({ baseUrl }), ...await discoverWebsiteProviders({ baseUrl }) });
   });
 
   it("refuses conflicting website and provider catalogs and unsafe or undeclared requests", async () => {
