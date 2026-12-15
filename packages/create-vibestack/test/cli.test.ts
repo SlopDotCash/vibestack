@@ -444,6 +444,7 @@ registerHooks({ load(url, context, next) {
     expect(fs.readFileSync(path.join(cwd, "rust-fallback/.github/workflows/check.yml"), "utf8")).toContain(`CLI_SOURCE: "${rustPin}"`);
     expect(rustCalls.some((line) => line.startsWith("cargo fetch --manifest-path ") && line.endsWith("/rust-fallback/Cargo.toml"))).toBe(true);
     expect(rustOut).toContain(`pnpm dlx --package=${rustPin} vibestack check`);
+    expect(rustOut).not.toContain("emulate twins");
     expect(rustOut).toContain(`pnpm dlx --package=${rustPin} vibestack studio --open`);
     expect(rustOut).toMatch(/next: .*vibestack check.*first failure/);
     const local = path.join(cwd, "tools with spaces.tgz");
