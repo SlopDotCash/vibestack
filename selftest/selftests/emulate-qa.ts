@@ -26,6 +26,15 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
   return createEmulatorServer({
     createInitial: () => ({ calls: 0 }),
     onRequest: (req, res, ctx) => {
+      if (req.method === "GET" && req.pathname === "/api/emulators") {
+        sendJson(res, 200, {
+          version: 1,
+          services: [{ service: "assistant", kind: "llm", port: 4371, baseUrlEnv: "ASSISTANT_ORIGIN", healthPath: "/health" }],
+          baseUrlAliases: { assistant: ["ASSISTANT_URL"] },
+          baseUrlPaths: { assistant: { CHAT_API_URL: "/v1" } },
+        });
+        return;
+      }
       if (req.method === "GET" && req.pathname === "/api/catalog") {
         const run = req.headers["x-vibestack-namespace"];
         const readOnly = run === "qa-1";
@@ -144,6 +153,20 @@ export async function verifyEmulateAndQaCli() {
     const badRun = await runCli(root, "emulate", "twins", "--url", localEmulator.origin, "--run", "a&run=b", "--json");
     assert.equal(badRun.status, 1, badRun.stdout + badRun.stderr);
     assert.match(badRun.stdout, /Twin run/);
+
+    const bind = ["emulate", "bindings", "assistant", "--url", localEmulator.origin, "--json"];
+    const bindings = await runCli(root, ...bind, "--emulator-url", liveStub.origin);
+    assert.equal(bindings.status, 0, bindings.stdout + bindings.stderr);
+    assert.deepEqual(JSON.parse(bindings.stdout), {
+      ok: true, service: "assistant", origin: liveStub.origin, healthUrl: liveStub.origin + "/health",
+      environment: { ASSISTANT_ORIGIN: liveStub.origin, ASSISTANT_URL: liveStub.origin, CHAT_API_URL: liveStub.origin + "/v1" },
+    });
+    const remote = await runCli(root, ...bind, "--emulator-url", "https://outside.invalid");
+    assert.equal(remote.status, 1, remote.stdout + remote.stderr);
+    assert.match(remote.stdout, /loopback/);
+    const ambiguous = await runCli(root, ...bind, "--url", liveStub.origin);
+    assert.equal(ambiguous.status, 2, ambiguous.stdout + ambiguous.stderr);
+    assert.match(ambiguous.stdout, /repeated bindings option/);
 
     const coveredAudit = await runCli(root, "emulate", "audit", "--json");
     assert.equal(coveredAudit.status, 0, coveredAudit.stdout + coveredAudit.stderr);

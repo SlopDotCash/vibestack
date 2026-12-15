@@ -77,7 +77,7 @@ const deviceCommand = defineLazyCommand({
 const emulateCommand = defineLazyCommand({
   name: "emulate",
   summary: "Audit and manage emulators, discover website twins, capture API shapes or verify parity",
-  usage: "pnpm cli emulate <audit|status|twins|capture|verify|start|stop|ps> [options] [--json]",
+  usage: "pnpm cli emulate <audit|status|twins|bindings|capture|verify|start|stop|ps> [options] [--json]",
   flags: {
     manifest: {
       kind: "string",
@@ -93,7 +93,7 @@ const emulateCommand = defineLazyCommand({
     },
     url: {
       kind: "string",
-      description: "Live URL for capture or loopback origin for twins",
+      description: "Live URL for capture or loopback catalog origin for twins and bindings",
     },
     run: {
       kind: "string",
@@ -122,7 +122,7 @@ const emulateCommand = defineLazyCommand({
     },
     "emulator-url": {
       kind: "string",
-      description: "Local emulator URL for verify",
+      description: "Local emulator URL for verify or provider origin for bindings",
     },
     path: {
       kind: "string",

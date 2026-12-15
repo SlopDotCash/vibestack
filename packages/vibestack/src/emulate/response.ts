@@ -40,3 +40,45 @@ export async function readBoundedBytes(res: Response, maxBodyBytes: number): Pro
   }
   return bytes;
 }
+
+export function loopbackOrigin(baseUrl: string): string {
+  const url = URL.parse(baseUrl);
+  if (
+    !url || !["http:", "https:"].includes(url.protocol)
+    || !["127.0.0.1", "[::1]", "localhost"].includes(url.hostname)
+    || url.username || url.password || url.href !== `${url.origin}/`
+  ) {
+    throw new Error("Expected a loopback HTTP(S) origin without credentials, path, query or fragment");
+  }
+  return url.origin;
+}
+
+export function catalogOrigin(baseUrl?: string): string {
+  const configured = typeof process === "undefined" ? undefined : process.env?.VIBESTACK_TWINS_URL;
+  return loopbackOrigin(baseUrl ?? configured ?? "http://127.0.0.1:4319");
+}
+
+export async function loadLocalCatalog(
+  origin: string, path: "/api/catalog" | "/api/emulators", fetchImpl: typeof fetch = fetch, run?: string,
+): Promise<unknown> {
+  const url = origin + path;
+  const response = await fetchImpl(url, {
+    signal: AbortSignal.timeout(5000),
+    ...(run === undefined ? {} : { headers: { "x-vibestack-namespace": run }, cache: "no-store" as const }),
+    redirect: "error",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  }).catch((cause: unknown) => {
+    throw new Error(`Cannot load ${url}. Start the local twin server or set VIBESTACK_TWINS_URL.`, { cause });
+  });
+  if (!response.ok || response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+    await response.body?.cancel();
+    throw new Error(`Expected JSON from ${url}, received HTTP ${response.status}`);
+  }
+  const content = await readBoundedBytes(response, 1024 * 1024);
+  try {
+    return JSON.parse(new TextDecoder().decode(content));
+  } catch {
+    throw new Error(`Invalid JSON from ${url}`);
+  }
+}

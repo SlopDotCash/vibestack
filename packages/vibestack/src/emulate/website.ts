@@ -3,6 +3,7 @@ import {
   asRecord, createEmulatorServer, escapeHtml, sendBytes, sendHtml, sendJson, sendRedirect,
   type EmulatorOptions, type RunningEmulator,
 } from "./server.ts";
+import { parseEmulatorLaunchCatalog, type EmulatorLaunchCatalog } from "./bindings.ts";
 import { isWebsiteTwinName, parseWebsiteTwinCatalog, type WebsiteTwin } from "./twins.ts";
 
 export interface WebsiteTwinPage {
@@ -14,6 +15,7 @@ export interface WebsiteTwinPage {
 export interface WebsiteTwinServerConfig<S extends object> {
   readonly sites: readonly Pick<WebsiteTwin, "id" | "title" | "actions" | "search">[];
   readonly options?: Pick<EmulatorOptions, "port" | "maxBodyBytes" | "maxNamespaces" | "maxRequestLog">;
+  readonly emulators?: EmulatorLaunchCatalog;
   readonly assets?: Readonly<Record<string, string | Uint8Array>>;
   readonly initial: (page: WebsiteTwinPage) => S;
   readonly render: (state: Readonly<S>, page: WebsiteTwinPage) => string;
@@ -58,6 +60,7 @@ export async function createWebsiteTwinServer<S extends object>(
     version: 1,
     sites: config.sites.map((site) => ({ ...site, path: `/sites/${site.id}/`, apiPath: `/api/${site.id}` })),
   });
+  const emulators = config.emulators === undefined ? undefined : parseEmulatorLaunchCatalog(config.emulators);
   const byId = new Map(catalog.sites.map((site) => [site.id, site]));
   const defaultNamespace = `${catalog.sites[0]!.id}:default`;
   const routes = new Map<string, WebsiteTwin>();
@@ -109,6 +112,7 @@ export async function createWebsiteTwinServer<S extends object>(
       if (req.method === "GET") {
         if (path === "/health") return json(200, { ok: true, version: 1 });
         if (path === "/api/catalog") return json(200, catalog);
+        if (path === "/api/emulators" && emulators) return json(200, emulators);
         if (path === "/") {
           const links = catalog.sites.map((site) =>
             `<li><a href="${site.path}?run=${req.query.run ?? "default"}">${escapeHtml(site.title)}</a></li>`,

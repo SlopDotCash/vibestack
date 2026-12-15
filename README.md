@@ -321,7 +321,7 @@ set `"signOff": true` there to keep signing off each review.
 | `pnpm exec vibestack mutate <spec> [--samples <n>] [--no-invariants] [--json]` | Mutates `can*` guard and `always*` invariant conjuncts one at a time to surface redundant or unguarded conditions |
 | `pnpm exec vibestack qa trace [--story <query>] [--branch <name>] [--json]` | Checks [story links](SPEC.md#story-links) from HTML and JSX through rules and Quint to implementation and active tests. Reports each story’s current QA status and separate counts for linked stories and linked stories with a matching automated pass |
 | `pnpm exec vibestack qa <plan\|run\|status\|record\|clean> [--changed] [--json]` | Runs change-scoped, cached story-driven QA across Vitest, `cargo test`/`nextest`, `pytest`, `forge test`, `swift test`, and Gradle |
-| `pnpm exec vibestack emulate <audit\|status\|twins\|capture\|verify\|start\|stop\|ps> [--json]` | Audits outbound HTTP/WS/gRPC/SDK calls across TS, VibeLang, Rust, Python, Solidity, Swift and Kotlin. Manages emulators, discovers [website twins](#local-website-and-api-twins) and verifies shapes with secret redaction |
+| `pnpm exec vibestack emulate <audit\|status\|twins\|bindings\|capture\|verify\|start\|stop\|ps> [--json]` | Audits outbound HTTP/WS/gRPC/SDK calls across TS, VibeLang, Rust, Python, Solidity, Swift and Kotlin. Manages emulators, discovers [website twins](#local-website-and-api-twins) and verifies shapes with secret redaction |
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes the merged and pruned ones (idle ones with `--idle`, orphans with `--orphans`, stale Vibestack cache entries with `--machine`, and never a worktree or orphan holding a nested repository's unpushed work) and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
@@ -414,6 +414,52 @@ Discovery reads the entry's base URL environment variable or its configured
 port. It neither starts a process nor stamps verification status. Track
 project-local contract files in `files` when using `emulate verify` for API
 shape comparisons. Exercise HTML interactions separately in a real browser.
+
+A website server can also advertise its local API emulators at
+`GET /api/emulators`. Start the provider separately and select it by name.
+For example, a client using the shared webhook sink can read its local
+Slack endpoint without changing the rest of its environment.
+
+```sh
+pnpm exec vibestack emulate bindings webhook-sink --json
+pnpm cli emulate bindings webhook-sink --emulator-url http://127.0.0.1:4396 --json
+```
+
+`--url` and `--service` select the website catalog as above. The positional
+name selects one provider. The provider defaults to HTTP on its advertised
+port at 127.0.0.1. Pass `--emulator-url` for a different running loopback
+origin. The result contains `origin`, `healthUrl` and `environment`. Check
+readiness separately. Discovery reads only the catalog and ignores any
+commands in it. The same variable can target different endpoints in two
+providers. Select one per client and keep their environments separate.
+
+```ts
+import { discoverEmulatorBindings } from "vibestack/emulate/bindings";
+
+const { environment } = await discoverEmulatorBindings({ service: "webhook-sink" });
+const localWebhook = environment.SLACK_WEBHOOK_URL;
+```
+
+To serve this catalog from `createWebsiteTwinServer`, supply the optional
+`emulators` property. Each service has a primary URL variable. Aliases
+point to its origin and path entries append a local path. Validate saved
+catalogs with `parseEmulatorLaunchCatalog` or resolve a provider directly
+with `resolveEmulatorBindings(catalog, "webhook-sink")`.
+
+```json
+{
+  "version": 1,
+  "services": [{
+    "service": "webhook-sink",
+    "kind": "http",
+    "port": 4396,
+    "baseUrlEnv": "WEBHOOK_SINK_URL",
+    "healthPath": "/__control/state"
+  }],
+  "baseUrlAliases": { "webhook-sink": ["ALERTS_ORIGIN"] },
+  "baseUrlPaths": { "webhook-sink": { "SLACK_WEBHOOK_URL": "/slack" } }
+}
+```
 
 To expose your own sites, serve this versioned JSON shape at
 `GET /api/catalog` alongside your pages and APIs. Validate it with

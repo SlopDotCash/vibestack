@@ -1,4 +1,4 @@
-import { readBoundedBytes } from "./response.ts";
+import { catalogOrigin, loadLocalCatalog } from "./response.ts";
 
 export interface WebsiteTwin {
   readonly id: string;
@@ -101,46 +101,13 @@ export function parseWebsiteTwinCatalog(raw: unknown): WebsiteTwinCatalog {
   return { version: 1, sites };
 }
 
-function loopbackOrigin(baseUrl: string): string {
-  const url = URL.parse(baseUrl);
-  if (
-    !url || !["http:", "https:"].includes(url.protocol)
-    || !["127.0.0.1", "[::1]", "localhost"].includes(url.hostname)
-    || url.username || url.password || url.href !== `${url.origin}/`
-  ) {
-    throw new Error("Expected a loopback HTTP(S) origin without credentials, path, query or fragment");
-  }
-  return url.origin;
-}
-
 export async function discoverWebsiteTwins(options: WebsiteTwinOptions = {}): Promise<WebsiteTwinDiscovery> {
-  const configured = typeof process === "undefined" ? undefined : process.env?.VIBESTACK_TWINS_URL;
-  const origin = loopbackOrigin(options.baseUrl ?? configured ?? "http://127.0.0.1:4319");
+  const origin = catalogOrigin(options.baseUrl);
   const run = options.run ?? "default";
   if (!isWebsiteTwinName(run)) throw new Error("Twin run must contain 1–64 letters, digits, underscores or hyphens");
   if (options.site !== undefined && !isWebsiteTwinName(options.site)) throw new Error("Invalid twin site name");
 
-  const url = `${origin}/api/catalog`;
-  const response = await (options.fetchImpl ?? fetch)(url, {
-    signal: AbortSignal.timeout(5000),
-    ...(options.run === undefined ? {} : { headers: { "x-vibestack-namespace": run }, cache: "no-store" as const }),
-    redirect: "error",
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-  }).catch((cause: unknown) => {
-    throw new Error(`Cannot load ${url}. Start the local twin server or set VIBESTACK_TWINS_URL.`, { cause });
-  });
-  if (!response.ok || response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
-    await response.body?.cancel();
-    throw new Error(`Expected JSON from ${url}, received HTTP ${response.status}`);
-  }
-  const content = await readBoundedBytes(response, 1024 * 1024);
-  let raw: unknown;
-  try {
-    raw = JSON.parse(new TextDecoder().decode(content));
-  } catch {
-    throw new Error(`Invalid JSON from ${url}`);
-  }
+  const raw = await loadLocalCatalog(origin, "/api/catalog", options.fetchImpl, options.run);
   const catalog = parseWebsiteTwinCatalog(raw);
   const sites = catalog.sites.filter((site) => options.site === undefined || site.id === options.site);
   if (sites.length === 0) throw new Error(`Unknown twin site "${options.site}"`);

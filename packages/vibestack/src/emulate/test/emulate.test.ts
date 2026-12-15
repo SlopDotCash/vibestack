@@ -21,6 +21,7 @@ import {
   createWavFixture,
   createWebsiteTwinServer,
   diffShapes,
+  discoverEmulatorBindings,
   discoverWebsiteTwins,
   extractShape,
   extractWavTranscriptTag,
@@ -29,6 +30,7 @@ import {
   loadManifest,
   matchesPathGlob,
   paginateSlice,
+  parseEmulatorLaunchCatalog,
   parseWebsiteTwinCatalog,
   pcm16Tone,
   REDACTED,
@@ -37,6 +39,7 @@ import {
   redactStringSecrets,
   redactUrl,
   RequestLog,
+  resolveEmulatorBindings,
   resolveManifestStatus,
   runEmulateCommand,
   saveManifest,
@@ -911,6 +914,119 @@ describe("emulate/registry", () => {
 // ---------------------------------------------------------------------------
 // 5. cli.ts: audit, status (--strict-verified), capture, verify (--json)
 // ---------------------------------------------------------------------------
+
+describe("emulate/bindings", () => {
+  const maps = { service: "maps", kind: "http", port: 4340, healthPath: "/health", baseUrlEnv: "MAPS_BASE_URL" };
+  const catalog = {
+    version: 1,
+    services: [
+      { ...maps, startCommand: "not executed", extra: "private" },
+      { ...maps, service: "4over", port: 4341, baseUrlEnv: "DISCOVERY_URL" },
+    ],
+    baseUrlAliases: { maps: ["PLACES_URL"] },
+    baseUrlPaths: {
+      maps: { MAP_TILES_URL: "/tiles/{z}/{x}/{y}.png", MAP_STYLE_URL: "/style/" },
+      "4over": { PLACES_URL: "/venues", ROOT_API_BASE: "" },
+    },
+  } as const;
+
+  it("projects a catalog onto one service, preserving template paths and shared names between services", async () => {
+    const server = await createWebsiteTwinServer({
+      sites: [{ id: "library", title: "Library", actions: ["read"] }],
+      emulators: catalog,
+      initial: () => ({ count: 0 }),
+      render: () => "<main>Library</main>",
+      apply: () => undefined,
+    });
+    runningServers.push(server);
+    const url = server.origin + "/api/emulators";
+    const response = await fetch(url, { redirect: "error" });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const payload = await response.json();
+    expect(payload).toEqual(parseEmulatorLaunchCatalog(catalog));
+    expect(JSON.stringify(payload)).not.toMatch(/not executed|private|startCommand/);
+    expect((await fetch(url, { headers: { origin: "https://outside.invalid" } })).status).toBe(403);
+
+    const direct = resolveEmulatorBindings(payload, "maps");
+    expect(direct).toEqual({
+      service: "maps", origin: "http://127.0.0.1:4340", healthUrl: "http://127.0.0.1:4340/health",
+      environment: {
+        MAPS_BASE_URL: "http://127.0.0.1:4340", PLACES_URL: "http://127.0.0.1:4340",
+        MAP_TILES_URL: "http://127.0.0.1:4340/tiles/{z}/{x}/{y}.png", MAP_STYLE_URL: "http://127.0.0.1:4340/style/",
+      },
+    });
+    expect(await discoverEmulatorBindings({ baseUrl: server.origin, service: "maps" })).toEqual(direct);
+    const four = await discoverEmulatorBindings({ baseUrl: server.origin, service: "4over", emulatorUrl: server.origin });
+    expect(four.environment).toEqual({ DISCOVERY_URL: server.origin, PLACES_URL: server.origin + "/venues", ROOT_API_BASE: server.origin });
+    expect((await fetch(four.healthUrl)).status).toBe(200);
+
+    const root = makeTempDir("vs-bindings-");
+    const entry = {
+      service: "web", kind: "website", provider: "vibestack-custom", baseUrlEnv: "WEB_CATALOG_ORIGIN",
+      status: "unverified", files: [], contractHash: "", port: server.port,
+    } as const;
+    saveManifest(root, { version: 1, entries: [entry, { ...entry, service: "second" }] });
+    expect((await runCliAt(root, ["bindings", "maps"])).stderr).toContain("Select one website");
+    const cli = await runCliAt(root, ["bindings", "maps", "--service", "web", "--json"]);
+    expect(cli.code, cli.stderr).toBe(0);
+    expect(JSON.parse(cli.stdout)).toEqual({ ok: true, ...direct });
+    const text = await runCliAt(root, ["bindings", "4over", "--url", server.origin, "--emulator-url", server.origin]);
+    expect(text.stdout.split("\n")).toContain("PLACES_URL=" + server.origin + "/venues");
+    expect(text.stdout).not.toContain("MAPS_BASE_URL");
+    for (const args of [
+      [], ["one", "two"], ["one", "--strict-verified"], ["one", "--header", "ignored"],
+      ["one", "--service", "web", "--url", server.origin], ["one", "--url", server.origin, "--url", server.origin],
+    ]) {
+      expect((await runCliAt(root, ["bindings", ...args])).code).toBe(2);
+    }
+    expect((await runCliAt(root, ["bindings", "missing", "--url", server.origin])).stderr).toContain("Unknown emulator");
+  });
+
+  it("rejects ambiguous variables, invalid URLs and incomplete declarations", () => {
+    const valid = { version: 1, services: [maps] };
+    expect(resolveEmulatorBindings(valid, "maps", "https://[::1]:4340/").origin).toBe("https://[::1]:4340");
+    expect(() => parseEmulatorLaunchCatalog({ ...valid, services: [maps, maps] })).toThrow(/Ambiguous/);
+    for (const bad of [
+      null, {}, { version: 2, services: [] }, { ...valid, services: {} }, { ...valid, services: [null] },
+      { ...valid, baseUrlAliases: { maps: "PLACES_URL" } }, { ...valid, baseUrlAliases: { other: [] } },
+      { ...valid, baseUrlPaths: { maps: [] } }, { ...valid, baseUrlPaths: { other: {} } },
+      { ...valid, baseUrlAliases: { maps: ["MAPS_BASE_URL"] } },
+      { ...valid, baseUrlAliases: { maps: ["PLACES_URL", "PLACES_URL"] } },
+      { ...catalog, baseUrlPaths: { maps: { PLACES_URL: "/changed" } } },
+      ...[0, -1, 3.5, "8080", 65536].map((port) => ({ ...valid, services: [{ ...maps, port }] })),
+      ...["PATH", "NODE_OPTIONS", "API_KEY", "API_URL\nINJECT_URL"].map((baseUrlEnv) => ({ ...valid, services: [{ ...maps, baseUrlEnv }] })),
+    ]) expect(() => parseEmulatorLaunchCatalog(bad)).toThrow();
+    for (const path of ["//outside.invalid", "/../path", "/a/./health", "/a/../../path", "/%2f%2f", "/\\evil", "/?query", "/#hash", "/x\n", "http://outside.invalid"]) {
+      expect(() => parseEmulatorLaunchCatalog({ ...valid, services: [{ ...maps, healthPath: path }] })).toThrow(/path/);
+      expect(() => parseEmulatorLaunchCatalog({ ...valid, baseUrlPaths: { maps: { MAP_URL: path } } })).toThrow(/path/);
+    }
+  });
+
+  it("rejects remote targets before discovery and refuses redirects and unbounded catalogs", async () => {
+    const server = await createEmulatorServer({
+      createInitial: () => ({}),
+      onRequest: (req, res) => {
+        if (req.pathname === "/api/emulators") return sendRedirect(res, "/elsewhere");
+        sendJson(res, 200, catalog);
+      },
+    });
+    runningServers.push(server);
+    const options = { service: "maps", baseUrl: server.origin };
+    for (const origin of ["https://outside.invalid", "file:///tmp/test", "http://user@127.0.0.1", "http://localhost/path", server.origin + "?q=1", server.origin + "#x"]) {
+      await expect(discoverEmulatorBindings({ ...options, baseUrl: origin })).rejects.toThrow(/loopback/);
+      await expect(discoverEmulatorBindings({ ...options, emulatorUrl: origin })).rejects.toThrow(/loopback/);
+    }
+    expect(server.requests.list()).toHaveLength(0);
+    await expect(discoverEmulatorBindings(options)).rejects.toThrow(/Cannot load/);
+    expect(server.requests.list().map((item) => item.path)).toEqual(["/api/emulators"]);
+    const invalid = await createEmulatorServer({
+      createInitial: () => ({}),
+      onRequest: (_req, res) => sendJson(res, 200, { ...catalog, extra: "x".repeat(1024 * 1024) }),
+    });
+    runningServers.push(invalid);
+    await expect(discoverEmulatorBindings({ ...options, baseUrl: invalid.origin })).rejects.toThrow(/maximum size/);
+  });
+});
 
 describe("emulate/twins", () => {
   const inbox = { id: "inbox", title: "Inbox", path: "/sites/inbox/", apiPath: "/api/inbox/", actions: ["read", "reply"] };

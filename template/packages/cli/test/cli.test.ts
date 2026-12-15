@@ -262,19 +262,19 @@ describe("project CLI", () => {
           {
             name: "emulate",
             summary: "Audit and manage emulators, discover website twins, capture API shapes or verify parity",
-            usage: "pnpm cli emulate <audit|status|twins|capture|verify|start|stop|ps> [options] [--json]",
+            usage: "pnpm cli emulate <audit|status|twins|bindings|capture|verify|start|stop|ps> [options] [--json]",
             flags: {
               manifest: { kind: "string", description: "Path to emulator manifest (defaults to emulators/manifest.json)" },
               "strict-verified": { kind: "boolean", description: "Fail status if any emulator is unverified or stale" },
               service: { kind: "string", description: "Registered emulator service name" },
-              url: { kind: "string", description: "Live URL for capture or loopback origin for twins" },
+              url: { kind: "string", description: "Live URL for capture or loopback catalog origin for twins and bindings" },
               run: { kind: "string", description: "Isolated run name for website twins" },
               method: { kind: "string", description: "HTTP method for capture or verify" },
               header: { kind: "string", multiple: true, description: "HTTP header in Key: Value format for capture or verify" },
               body: { kind: "string", description: "JSON or text request body for capture or verify" },
               out: { kind: "string", description: "Output file path for redacted capture" },
               capture: { kind: "string", description: "Path to redacted real-API capture file for verify" },
-              "emulator-url": { kind: "string", description: "Local emulator URL for verify" },
+              "emulator-url": { kind: "string", description: "Local emulator URL for verify or provider origin for bindings" },
               path: { kind: "string", description: "Request path override on the emulator for verify" },
               "allow-extra-keys": { kind: "boolean", description: "Allow extra keys in emulator responses during verify" },
               "ignore-key": { kind: "string", multiple: true, description: "Response key to ignore during shape diffing" },
@@ -950,11 +950,20 @@ describe("project CLI", () => {
         { id: "library", title: "Library", actions: ["read"] },
         { id: "mail", title: "Mail", actions: ["reply", "search"], search: { label: "Search mail", field: "query" } },
       ],
+      emulators: {
+        version: 1,
+        services: [{ service: "inbox", kind: "http", port: 4371, healthPath: "/health", baseUrlEnv: "INBOX_ORIGIN" }],
+        baseUrlPaths: { inbox: { INBOX_API_URL: "/api/inbox" } },
+      },
       assets: {
+        "/assets/bindings.js": fs.readFileSync(new URL(import.meta.resolve("vibestack/emulate/bindings"))),
         "/assets/twins.js": fs.readFileSync(client),
         "/assets/response.js": fs.readFileSync(new URL("./response.js", client)),
         "/assets/page.js": [
           'import { discoverWebsiteTwins } from "./twins.js";',
+          'import { discoverEmulatorBindings } from "./bindings.js";',
+          'const api = await discoverEmulatorBindings({ baseUrl: location.origin, service: "inbox", emulatorUrl: location.origin });',
+          'document.querySelector("output").dataset.endpoint = api.environment.INBOX_API_URL;',
           'const found = await discoverWebsiteTwins({ baseUrl: location.origin, site: "mail", run: "case-7" });',
           'document.querySelector("output").textContent = found.sites[0].stateUrl;',
         ].join("\n"),
@@ -990,12 +999,25 @@ describe("project CLI", () => {
           sites: [{ url: `${server.origin}/sites/mail/?run=case-7`, actionsUrl: `${server.origin}/api/mail/actions?run=case-7` }],
         },
       });
+      const bindings = createRecorder();
+      expect(await runCli({
+        argv: ["emulate", "bindings", "inbox", "--url", server.origin, "--emulator-url", server.origin, "--json"],
+        commands,
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: bindings.io,
+      })).toBe(0);
+      expect(parseJson(bindings.out())).toMatchObject({
+        ok: true, command: "emulate",
+        data: { service: "inbox", environment: { INBOX_ORIGIN: server.origin, INBOX_API_URL: server.origin + "/api/inbox" } },
+      });
       const site = result.data.sites[0];
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage();
         await page.goto(site.url);
         await page.getByText(site.stateUrl, { exact: true }).waitFor();
+        expect(await page.locator("output").getAttribute("data-endpoint")).toBe(server.origin + "/api/inbox");
         expect(await page.evaluate(() => document.forms[0]?.action)).toBe(site.url);
         await page.getByRole("button", { name: "Reply", exact: true }).click();
         await page.getByText("Replies 1", { exact: true }).waitFor();
