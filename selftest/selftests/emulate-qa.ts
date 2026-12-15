@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createEmulatorServer, sendJson } from "../../packages/vibestack/src/emulate/index.ts";
+import { createEmulatorServer, discoverWebsiteProviders, sendJson } from "../../packages/vibestack/src/emulate/index.ts";
 import { exec } from "../../packages/vibestack/src/run.ts";
 
 const project = path.resolve(import.meta.dirname, "../..");
@@ -46,6 +46,22 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
             search: { label: "Search replies", field: run === "invalid-field" ? "" : "query" },
           }],
         });
+        return;
+      }
+      if (req.method === "GET" && req.pathname === "/api/providers") {
+        const run = req.headers["x-vibestack-namespace"];
+        sendJson(res, 200, {
+          version: 1,
+          routes: [{
+            id: "assistant", base: "/v1/responses", methods: run === "qa-1" ? ["GET /{id}"] : ["GET /{id}", "POST"],
+            example: run === "invalid-example" ? "/v1/responses/42/extra" : "/v1/responses/42",
+            source: "https://example.invalid/responses", scope: "Synthetic replies",
+          }],
+        });
+        return;
+      }
+      if (req.method === "GET" && req.pathname === "/v1/responses/42") {
+        sendJson(res, 200, { ...response, run: req.query.run });
         return;
       }
       if (req.method === "POST" && req.pathname === "/v1/responses") {
@@ -153,6 +169,15 @@ export async function verifyEmulateAndQaCli() {
     const badRun = await runCli(root, "emulate", "twins", "--url", localEmulator.origin, "--run", "a&run=b", "--json");
     assert.equal(badRun.status, 1, badRun.stdout + badRun.stderr);
     assert.match(badRun.stdout, /Twin run/);
+
+    const options = { baseUrl: localEmulator.origin, site: "assistant" };
+    const { routes } = await discoverWebsiteProviders({ ...options, run: "qa-1" });
+    assert.deepEqual(routes[0]?.methods, ["GET /{id}"]);
+    assert.equal(routes[0]?.readOnly, true);
+    const example = routes[0]?.exampleUrl;
+    assert.equal(example, localEmulator.origin + "/v1/responses/42?run=qa-1");
+    assert.equal((await (await fetch(example)).json() as { run: string }).run, "qa-1");
+    await assert.rejects(discoverWebsiteProviders({ ...options, run: "invalid-example" }), /declared GET/);
 
     const bind = ["emulate", "bindings", "assistant", "--url", localEmulator.origin, "--json"];
     const bindings = await runCli(root, ...bind, "--emulator-url", liveStub.origin);

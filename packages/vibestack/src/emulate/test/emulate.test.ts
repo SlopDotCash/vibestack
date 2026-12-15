@@ -22,6 +22,7 @@ import {
   createWebsiteTwinServer,
   diffShapes,
   discoverEmulatorBindings,
+  discoverWebsiteProviders,
   discoverWebsiteTwins,
   extractShape,
   extractWavTranscriptTag,
@@ -1034,6 +1035,92 @@ describe("emulate/twins", () => {
     id: "archive", title: "Archive", path: "/archive", apiPath: "/v1/archive",
     actions: ["search"], search: { label: "Search the archive", field: "search_query" },
   };
+
+  const provider = {
+    id: "inbox", base: "/v2/mail", methods: ["GET /{id}/list?author=urn:person:riley&fields=id,name", "POST /send"],
+    example: "/v2/mail/42/list?fields=id,name&author=urn%3Aperson%3Ariley", scope: "Inbox search",
+    source: "https://docs.example.invalid/search",
+  };
+
+  it("resolves native examples in the selected website run without calling the example or its source", async () => {
+    const server = await createEmulatorServer({
+      createInitial: () => ({}),
+      onRequest: (req, res) => {
+        const readOnly = req.headers["x-vibestack-namespace"] === "review";
+        if (req.pathname === "/api/catalog") return sendJson(res, 200, { version: 1, sites: [{ ...inbox, readOnly }, archive] });
+        if (req.pathname === "/api/providers") return sendJson(res, 200, {
+          version: 1, routes: [
+            readOnly ? { ...provider, methods: provider.methods.slice(0, 1) } : provider,
+            { id: "archive", base: "/v1/archive", methods: ["GET", "GET /{id}"] },
+          ],
+        });
+        if (req.pathname === "/v2/mail/42/list") return sendJson(res, 200, req.query);
+        sendJson(res, 404, {});
+      },
+    });
+    runningServers.push(server);
+    const baseUrl = server.origin;
+    const all = await discoverWebsiteProviders({ baseUrl });
+    expect(all).toEqual({
+      version: 1, origin: baseUrl, run: "default",
+      routes: [
+        { ...provider, readOnly: false, exampleUrl: baseUrl + provider.example + "&run=default" },
+        { id: "archive", base: "/v1/archive", methods: ["GET", "GET /{id}"], readOnly: false },
+      ],
+    });
+    const filtered = await discoverWebsiteProviders({ baseUrl, run: "review", site: "inbox" });
+    const exampleUrl = baseUrl + provider.example + "&run=review";
+    expect(filtered.routes).toEqual([{ ...provider, readOnly: true, methods: [provider.methods[0]], exampleUrl }]);
+    expect(server.requests.list().map((r) => [r.path, r.headers["x-vibestack-namespace"]])).toEqual([
+      ["/api/catalog", "default"], ["/api/providers", "default"], ["/api/catalog", "review"], ["/api/providers", "review"],
+    ]);
+    expect(await (await fetch(exampleUrl)).json()).toEqual({ run: "review", fields: "id,name", author: "urn:person:riley" });
+    await expect(discoverWebsiteProviders({ baseUrl, site: "other" })).rejects.toThrow(/No native provider/);
+  });
+
+  it("refuses conflicting website and provider catalogs and unsafe or undeclared requests", async () => {
+    let catalog: unknown;
+    const server = await createEmulatorServer({
+      createInitial: () => ({}),
+      onRequest: (req, res) => {
+        if (req.pathname === "/api/catalog") return sendJson(res, 200, { version: 1, sites: [{ ...inbox, readOnly: true }, archive] });
+        sendJson(res, 200, catalog);
+      },
+    });
+    runningServers.push(server);
+    const options = { baseUrl: server.origin, site: "inbox" };
+    await expect(discoverWebsiteProviders({ ...options, site: "bad/site" })).rejects.toThrow(/Invalid twin site/);
+    await expect(discoverWebsiteProviders({ ...options, run: "bad&run=other" })).rejects.toThrow(/Twin run/);
+    await expect(discoverWebsiteProviders({ ...options, baseUrl: "https://outside.invalid" })).rejects.toThrow(/loopback/);
+    expect(server.requests.list()).toHaveLength(0);
+    const valid = { ...provider, methods: ["GET /?fields=id,name"], example: "/v2/mail/?fields=id,name" };
+    catalog = { version: 1, routes: [valid] };
+    expect((await discoverWebsiteProviders(options)).routes[0]?.exampleUrl).toBe(server.origin + valid.example + "&run=default");
+    for (const invalid of [null, { version: 2, routes: [] }, { version: 1, routes: {} }]) {
+      catalog = invalid;
+      await expect(discoverWebsiteProviders(options)).rejects.toThrow(/provider catalog/);
+    }
+    const nested = { id: "archive", base: "/v2/mail/archive", methods: ["GET"] };
+    for (const routes of [[valid, valid], [valid, { ...valid, id: "archive" }], [valid, { ...valid, id: "unknown" }], [nested, valid]]) {
+      catalog = { version: 1, routes };
+      await expect(discoverWebsiteProviders(options)).rejects.toThrow(/unique provider|Unknown provider site/);
+    }
+    for (const change of [
+      { methods: ["GET", "POST"] }, { methods: ["GET", "GET"] }, { methods: [] }, { methods: ["GET /../mail"] },
+      { methods: ["GET //outside.invalid"] }, { methods: ["GET /{bad"] }, { methods: ["GETTING"] }, { methods: [42] },
+      { base: "/api" }, { base: "/__control" }, { base: "//outside.invalid" }, { base: "/v2/../mail" },
+      { example: "https://outside.invalid" }, { example: "/v2/mailbox" }, { example: "/v2/mail?fields=id,name" },
+      { example: "/v2/mail/?fields=id" }, { example: valid.example + "#x" }, { example: valid.example + "&run=other" },
+      { example: valid.example + "&%72un=other" }, { example: valid.example + "&fields=x" }, { example: valid.example + "%00" },
+      { example: valid.example + "%zz" }, { example: valid.example + "%ff" },
+      { methods: ["GET /{key}"], example: "/v2/mail/a/b" }, { methods: ["GET /{key}"], example: "/v2/mail/" },
+      { methods: ["GET /{key}"], example: "/v2/mail/%2f" }, { methods: ["GET /{key}"], example: "/v2/mail/.." },
+      { source: undefined }, { scope: " " }, { example: undefined }, { source: "https://u:p@docs.invalid/" }, { source: "http://docs.invalid" },
+    ]) {
+      catalog = { version: 1, routes: [{ ...valid, ...change }] };
+      await expect(discoverWebsiteProviders(options), JSON.stringify(change)).rejects.toThrow(/provider/i);
+    }
+  });
 
   it("discovers a site's HTML and API in one run and leaves parity status untouched", async () => {
     const root = makeTempDir("vs-twins-");

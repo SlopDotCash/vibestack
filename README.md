@@ -380,6 +380,24 @@ for (const site of sites) {
 }
 ```
 
+Servers with a native API catalog at `/api/providers` can also advertise
+sample GET requests that share the website's synthetic session. Use the same
+run as the browser. Discovery checks each route against `/api/catalog` and
+the run's read-only policy. It only reads these two local catalogs. The
+`source` field links to documentation and the `scope` describes what the
+example covers. Older catalogs supply just the base and methods.
+
+```ts
+import { discoverWebsiteProviders } from "vibestack/emulate/twins";
+
+const { routes } = await discoverWebsiteProviders({ site: "gmail", run: "journey-42" });
+const example = routes[0]?.exampleUrl;
+if (example) {
+  const response = await fetch(example, { credentials: "omit", redirect: "error" });
+  if (!response.ok) throw new Error(`Local example returned HTTP ${response.status}`);
+}
+```
+
 To manage a server alongside existing API emulators, add an entry to
 `emulators/manifest.json`. For example, this manifest uses a sibling
 checkout that reads the provided `PORT`.

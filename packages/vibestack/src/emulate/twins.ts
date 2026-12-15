@@ -127,3 +127,101 @@ export async function discoverWebsiteTwins(options: WebsiteTwinOptions = {}): Pr
     }),
   };
 }
+
+export type WebsiteProviderRoute = {
+  readonly id: string;
+  readonly base: string;
+  readonly methods: readonly string[];
+  readonly readOnly: boolean;
+} & (
+  | { readonly example: string; readonly exampleUrl: string; readonly source: string; readonly scope: string }
+  | { readonly example?: never; readonly exampleUrl?: never; readonly source?: never; readonly scope?: never }
+);
+
+export interface WebsiteProviderDiscovery {
+  readonly version: 1;
+  readonly origin: string;
+  readonly run: string;
+  readonly routes: readonly WebsiteProviderRoute[];
+}
+
+const parameter = /^\{[A-Za-z][A-Za-z0-9_]*\}$/;
+
+function providerSuffix(value: string, template: boolean) {
+  const [path = "", query, ...extra] = value.split("?");
+  const parts = path.split("/").slice(1);
+  if (
+    (path && !path.startsWith("/")) || path.includes("//") || extra.length
+    || parts.some((part) => part === "." || part === ".." || (!/^[\w.~-]*$/.test(part) && !(template && parameter.test(part))))
+  ) throw new Error("Invalid provider path");
+  const params = new URLSearchParams(query);
+  if (
+    query !== undefined && (
+      !query.split("&").every((pair) => /^[\w.-]+=(?:[\w.:~+,/-]|%[\da-fA-F]{2})+$/.test(pair))
+      || params.has("run") || new Set(params.keys()).size !== params.size
+      || [...params.values()].some((v) => /[\p{Cc}\p{Cf}\uFFFD]/u.test(v))
+    )
+  ) throw new Error("Invalid provider query");
+  params.sort();
+  return { parts, search: params.toString() };
+}
+
+function providerRoute(item: unknown, catalog: WebsiteTwinDiscovery): WebsiteProviderRoute {
+  if (!item || typeof item !== "object" || !("id" in item) || !isWebsiteTwinName(item.id)) {
+    throw new Error("Expected a provider site name");
+  }
+  const id = item.id;
+  const site = catalog.sites.find((entry) => entry.id === id);
+  if (!site) throw new Error("Unknown provider site " + id);
+  const readOnly = site.readOnly === true;
+  const base = localPath("base" in item && item.base, "provider base");
+  if (base.endsWith("/") || base.includes("//") || /^\/(?:api|__control)(?:\/|$)/.test(base)) {
+    throw new Error("Invalid provider base");
+  }
+  if (!("methods" in item) || !Array.isArray(item.methods) || !item.methods.length || new Set(item.methods).size !== item.methods.length) {
+    throw new Error("Expected unique provider methods");
+  }
+  const requests = item.methods.map((raw: unknown) => {
+    const method = typeof raw === "string" ? raw : "";
+    const match = /^(GET|POST|PUT|PATCH|DELETE)(?: (\S+))?$/.exec(method);
+    if (!match) throw new Error("Invalid provider method");
+    const get = match[1] === "GET";
+    if (readOnly && !get) throw new Error("Write method advertised on read-only provider " + id);
+    return { method, get, ...providerSuffix(match[2] ?? "", true) };
+  });
+  const route = { id, base, readOnly, methods: requests.map((r) => r.method) };
+  if (!("example" in item) && !("source" in item) && !("scope" in item)) return route;
+  if (
+    !("example" in item) || typeof item.example !== "string" || !item.example.startsWith(base)
+    || !("scope" in item) || typeof item.scope !== "string" || !item.scope.trim() || /[\p{Cc}\p{Cf}]/u.test(item.scope)
+    || !("source" in item) || typeof item.source !== "string" || !item.source.startsWith("https://") || /[\\\s\p{Cc}]/u.test(item.source)
+  ) throw new Error("Expected a local provider example, scope and HTTPS source");
+  const source = URL.parse(item.source);
+  if (!source || source.username || source.password) throw new Error("Invalid provider source");
+  const { parts, search } = providerSuffix(item.example.slice(base.length), false);
+  if (!requests.some((r) => r.get && r.search === search && r.parts.length === parts.length
+    && r.parts.every((part, i) => parameter.test(part) ? !!parts[i] : parts[i] === part))) {
+    throw new Error("Provider example must match a declared GET for " + id);
+  }
+  const exampleUrl = catalog.origin + item.example + (search ? "&" : "?") + "run=" + catalog.run;
+  return { ...route, example: item.example, exampleUrl, source: item.source, scope: item.scope };
+}
+
+export async function discoverWebsiteProviders(options: WebsiteTwinOptions = {}): Promise<WebsiteProviderDiscovery> {
+  const { site, ...shared } = options;
+  if (site !== undefined && !isWebsiteTwinName(site)) throw new Error("Invalid twin site name");
+  const catalog = await discoverWebsiteTwins({ ...shared, run: shared.run ?? "default" });
+  const { origin, run } = catalog;
+  const raw = await loadLocalCatalog(origin, "/api/providers", shared.fetchImpl, run);
+  if (!raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1 || !("routes" in raw) || !Array.isArray(raw.routes)) {
+    throw new Error("Expected a version 1 provider catalog");
+  }
+  const all = raw.routes.map((item: unknown) => providerRoute(item, catalog));
+  const prefixes = all.map((r) => r.base + "/").sort();
+  if (new Set(all.map((r) => r.id)).size !== all.length || prefixes.some((prefix, i) => prefixes[i + 1]?.startsWith(prefix))) {
+    throw new Error("Expected unique provider site names and non-overlapping bases");
+  }
+  const routes = all.filter((r) => site === undefined || r.id === site);
+  if (site !== undefined && !routes.length) throw new Error("No native provider for " + site);
+  return { version: 1, origin, run, routes };
+}
