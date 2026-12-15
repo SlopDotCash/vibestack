@@ -99,6 +99,10 @@ const emulateCommand = defineLazyCommand({
       kind: "string",
       description: "Isolated run name for website twins",
     },
+    tasks: {
+      kind: "boolean",
+      description: "Read local website practice tasks and completion for this run",
+    },
     method: {
       kind: "string",
       description: "HTTP method for capture or verify",

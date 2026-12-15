@@ -269,6 +269,7 @@ describe("project CLI", () => {
               service: { kind: "string", description: "Registered emulator service name" },
               url: { kind: "string", description: "Live URL for capture or loopback origin for twins" },
               run: { kind: "string", description: "Isolated run name for website twins" },
+              tasks: { kind: "boolean", description: "Read local website practice tasks and completion for this run" },
               method: { kind: "string", description: "HTTP method for capture or verify" },
               header: { kind: "string", multiple: true, description: "HTTP header in Key: Value format for capture or verify" },
               body: { kind: "string", description: "JSON or text request body for capture or verify" },
@@ -957,9 +958,15 @@ describe("project CLI", () => {
           'import { discoverWebsiteTwins } from "./twins.js";',
           'const found = await discoverWebsiteTwins({ baseUrl: location.origin, site: "mail", run: "case-7" });',
           'document.querySelector("output").textContent = found.sites[0].stateUrl;',
+          'const { discoverWebsiteTasks } = await import("./twins.js");',
+          'const { tasks } = await discoverWebsiteTasks({ baseUrl: location.origin, site: "mail", run: "case-7" });',
+          'document.querySelector("output").dataset.task = tasks[0].completed ? "done" : "open";',
         ].join("\n"),
       },
       initial: () => ({ replies: 0, query: "" }),
+      task: (state, { site }) => site.id === "mail"
+        ? { instruction: "Reply to mail.", completed: state.replies > 0, requiresConfirmation: true }
+        : { instruction: "Read a book.", completed: false, requiresConfirmation: false },
       render: (state, page) => `<main>Replies ${state.replies}</main>
         <form method="post" action="${page.url}"><button name="operation" value="reply">Reply</button></form>
         <form role="search" method="post" action="${page.url}">
@@ -991,16 +998,32 @@ describe("project CLI", () => {
         },
       });
       const site = result.data.sites[0];
+      const readTask = async (run: string) => {
+        const task = createRecorder();
+        expect(await runCli({
+          argv: ["emulate", "twins", "mail", "--tasks", "--url", server.origin, "--run", run, "--json"],
+          commands, rootDir: templateRoot, cwd: templateRoot, io: task.io,
+        })).toBe(0);
+        return parseJson(task.out());
+      };
+      const expectedTask = { id: "mail", url: site.url, instruction: "Reply to mail.", requiresConfirmation: true };
+      expect(await readTask("case-7")).toMatchObject({
+        ok: true, data: { tasks: [{ ...expectedTask, completed: false }] },
+      });
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage();
         await page.goto(site.url);
         await page.getByText(site.stateUrl, { exact: true }).waitFor();
         expect(await page.evaluate(() => document.forms[0]?.action)).toBe(site.url);
+        await page.locator('output[data-task="open"]').waitFor();
         await page.getByRole("button", { name: "Reply", exact: true }).click();
         await page.getByText("Replies 1", { exact: true }).waitFor();
         await page.reload();
         expect(page.url()).toBe(site.url);
+        await page.locator('output[data-task="done"]').waitFor();
+        expect(await readTask("case-7")).toMatchObject({ data: { tasks: [{ ...expectedTask, completed: true }] } });
+        expect(await readTask("case-8")).toMatchObject({ data: { tasks: [{ id: "mail", completed: false }] } });
         expect(await page.getByRole("main").innerText()).toBe("Replies 1");
         const saved = { site: "mail", run: "case-7", replies: 1, query: "" };
         expect(await (await fetch(site.stateUrl)).json()).toEqual(saved);

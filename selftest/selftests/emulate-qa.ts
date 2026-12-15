@@ -47,6 +47,17 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
         });
         return;
       }
+      if (req.method === "GET" && req.pathname === "/api/tasks") {
+        const run = req.query.run;
+        sendJson(res, 200, {
+          version: 1, run: req.headers["x-vibestack-namespace"],
+          tasks: [{
+            id: "assistant", title: "Assistant", startPath: "/assistant/?run=" + run,
+            instruction: "Read the reply.", requiresConfirmation: false, completed: run === "invalid-task" ? "false" : false,
+          }],
+        });
+        return;
+      }
       sendJson(res, 404, { error: "not found" });
     },
   });
@@ -135,6 +146,16 @@ export async function verifyEmulateAndQaCli() {
     assert.deepEqual(discovery.sites[0]?.actions, ["read"]);
     assert.equal(discovery.sites[0]?.url, `${localEmulator.origin}/assistant/?run=qa-1`);
     assert.equal(discovery.sites[0]?.actionsUrl, `${localEmulator.origin}/api/assistant/actions?run=qa-1`);
+    const tasks = (run: string) => runCli(root, "emulate", "twins", "--tasks", "--url", localEmulator.origin, "--run", run, "--json");
+    const practice = await tasks("qa-1");
+    assert.equal(practice.status, 0, practice.stdout + practice.stderr);
+    assert.deepEqual(JSON.parse(practice.stdout).tasks, [{
+      id: "assistant", title: "Assistant", url: discovery.sites[0]?.url, readOnly: true,
+      instruction: "Read the reply.", requiresConfirmation: false, completed: false,
+    }]);
+    const rejected = await tasks("invalid-task");
+    assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stdout, /completion status/);
     const invalid = await runCli(root, "emulate", "twins", "--url", localEmulator.origin, "--run", "invalid-field", "--json");
     assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
     assert.match(invalid.stdout, /search requires a field name/);

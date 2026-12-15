@@ -1,4 +1,4 @@
-import { readBoundedBytes } from "./response.ts";
+import { catalogOrigin, loadLocalCatalog } from "./response.ts";
 
 export interface WebsiteTwin {
   readonly id: string;
@@ -35,6 +35,23 @@ export interface WebsiteTwinOptions {
   readonly fetchImpl?: typeof fetch;
 }
 
+export interface WebsiteTaskStatus {
+  readonly instruction: string;
+  readonly requiresConfirmation: boolean;
+  readonly completed: boolean;
+}
+
+export interface WebsiteTask extends WebsiteTaskStatus {
+  readonly id: string;
+  readonly title: string;
+  readonly url: string;
+  readonly readOnly: boolean;
+}
+
+export interface WebsiteTaskDiscovery extends WebsiteTwinDiscovery {
+  readonly tasks: readonly WebsiteTask[];
+}
+
 export const isWebsiteTwinName = (name: unknown): name is string =>
   typeof name === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(name);
 
@@ -47,6 +64,51 @@ function localPath(value: unknown, field: string): string {
     throw new Error(`Twin catalog ${field} must be an origin-relative path without a query or fragment`);
   }
   return value;
+}
+
+export function parseWebsiteTaskStatus(value: unknown): WebsiteTaskStatus {
+  if (
+    !value || typeof value !== "object" || !("instruction" in value) || typeof value.instruction !== "string"
+    || !value.instruction.trim() || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value.instruction)
+    || !("requiresConfirmation" in value) || typeof value.requiresConfirmation !== "boolean"
+    || !("completed" in value) || typeof value.completed !== "boolean"
+  ) throw new Error("Expected a website task instruction, confirmation requirement and completion status");
+  return { instruction: value.instruction, requiresConfirmation: value.requiresConfirmation, completed: value.completed };
+}
+
+export async function discoverWebsiteTasks(options: WebsiteTwinOptions = {}): Promise<WebsiteTaskDiscovery> {
+  const { site, ...shared } = options;
+  if (site !== undefined && !isWebsiteTwinName(site)) throw new Error("Invalid twin site name");
+  const catalog = await discoverWebsiteTwins({ ...shared, run: shared.run ?? "default" });
+  const sites = catalog.sites.filter((s) => site === undefined || s.id === site);
+  if (!sites.length) throw new Error("Unknown twin site " + site);
+  const { origin, run } = catalog;
+  const raw = await loadLocalCatalog(origin, "/api/tasks", shared.fetchImpl, run);
+  if (
+    !raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1
+    || !("run" in raw) || raw.run !== run || !("tasks" in raw) || !Array.isArray(raw.tasks)
+    || raw.tasks.length !== catalog.sites.length
+  ) throw new Error("Expected one version 1 task per website for the requested run");
+  const byId = new Map<string, unknown>();
+  const rows: readonly unknown[] = raw.tasks;
+  for (const item of rows) {
+    if (!item || typeof item !== "object" || !("id" in item) || !isWebsiteTwinName(item.id) || byId.has(item.id)) {
+      throw new Error("Expected unique website task names");
+    }
+    byId.set(item.id, item);
+  }
+  const tasks = catalog.sites.map(({ id, title, url, readOnly = false }): WebsiteTask => {
+    const item = byId.get(id);
+    if (
+      !item || typeof item !== "object" || !("title" in item) || item.title !== title
+      || !("startPath" in item) || typeof item.startPath !== "string" || origin + item.startPath !== url
+      || ("readOnly" in item && item.readOnly !== readOnly)
+    ) throw new Error("Website task does not match catalog for " + id);
+    const status = parseWebsiteTaskStatus(item);
+    if (readOnly && status.requiresConfirmation) throw new Error("Read-only website task cannot require confirmation");
+    return { id, title, url, readOnly, ...status };
+  });
+  return { ...catalog, sites, tasks: tasks.filter((t) => site === undefined || t.id === site) };
 }
 
 function searchControl(value: unknown, field: string): WebsiteTwin["search"] {
@@ -101,46 +163,13 @@ export function parseWebsiteTwinCatalog(raw: unknown): WebsiteTwinCatalog {
   return { version: 1, sites };
 }
 
-function loopbackOrigin(baseUrl: string): string {
-  const url = URL.parse(baseUrl);
-  if (
-    !url || !["http:", "https:"].includes(url.protocol)
-    || !["127.0.0.1", "[::1]", "localhost"].includes(url.hostname)
-    || url.username || url.password || url.href !== `${url.origin}/`
-  ) {
-    throw new Error("Expected a loopback HTTP(S) origin without credentials, path, query or fragment");
-  }
-  return url.origin;
-}
-
 export async function discoverWebsiteTwins(options: WebsiteTwinOptions = {}): Promise<WebsiteTwinDiscovery> {
-  const configured = typeof process === "undefined" ? undefined : process.env?.VIBESTACK_TWINS_URL;
-  const origin = loopbackOrigin(options.baseUrl ?? configured ?? "http://127.0.0.1:4319");
+  const origin = catalogOrigin(options.baseUrl);
   const run = options.run ?? "default";
   if (!isWebsiteTwinName(run)) throw new Error("Twin run must contain 1–64 letters, digits, underscores or hyphens");
   if (options.site !== undefined && !isWebsiteTwinName(options.site)) throw new Error("Invalid twin site name");
 
-  const url = `${origin}/api/catalog`;
-  const response = await (options.fetchImpl ?? fetch)(url, {
-    signal: AbortSignal.timeout(5000),
-    ...(options.run === undefined ? {} : { headers: { "x-vibestack-namespace": run }, cache: "no-store" as const }),
-    redirect: "error",
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-  }).catch((cause: unknown) => {
-    throw new Error(`Cannot load ${url}. Start the local twin server or set VIBESTACK_TWINS_URL.`, { cause });
-  });
-  if (!response.ok || response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
-    await response.body?.cancel();
-    throw new Error(`Expected JSON from ${url}, received HTTP ${response.status}`);
-  }
-  const content = await readBoundedBytes(response, 1024 * 1024);
-  let raw: unknown;
-  try {
-    raw = JSON.parse(new TextDecoder().decode(content));
-  } catch {
-    throw new Error(`Invalid JSON from ${url}`);
-  }
+  const raw = await loadLocalCatalog(origin, "/api/catalog", options.fetchImpl, options.run);
   const catalog = parseWebsiteTwinCatalog(raw);
   const sites = catalog.sites.filter((site) => options.site === undefined || site.id === options.site);
   if (sites.length === 0) throw new Error(`Unknown twin site "${options.site}"`);

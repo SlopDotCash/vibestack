@@ -22,6 +22,7 @@ import {
   createWebsiteTwinServer,
   diffShapes,
   discoverWebsiteTwins,
+  discoverWebsiteTasks,
   extractShape,
   extractWavTranscriptTag,
   FaultArmory,
@@ -997,6 +998,133 @@ describe("emulate/twins", () => {
     expect((await runCliAt(root, ["twins", "unknown", "--url", server.origin])).stderr).toContain("Unknown twin site");
     const search = await runCliAt(root, ["twins", "archive", "--url", server.origin]);
     expect(search.stdout).toContain("Search the archive (name=search_query)");
+  });
+
+  it("reads completion without creating sessions, issuing actions or modifying a saved run", async () => {
+    const root = makeTempDir("vs-tasks-");
+    const server = await createWebsiteTwinServer({
+      sites: [inbox, archive],
+      options: { maxNamespaces: 2 },
+      initial: () => ({ replies: [] as string[] }),
+      render: (state) => "<main>" + state.replies.length + "</main>",
+      apply: (state, action) => action === "reply" ? { replies: [...state.replies, "sent"] } : undefined,
+      task: (state, { site }) => {
+        const completed = state.replies.length > 0;
+        state.replies.push("attempted mutation");
+        return { instruction: "Use " + site.title, requiresConfirmation: site.id === "inbox", completed };
+      },
+    });
+    runningServers.push(server);
+    const baseUrl = server.origin;
+    const options = { baseUrl, run: "flow-1" };
+    const initial = server.listNamespaces();
+    const found = await discoverWebsiteTasks(options);
+    expect(found.tasks).toEqual([
+      { id: "inbox", title: "Inbox", instruction: "Use Inbox", url: baseUrl + "/sites/inbox/?run=flow-1",
+        readOnly: false, requiresConfirmation: true, completed: false },
+      { id: "archive", title: "Archive", instruction: "Use Archive", url: baseUrl + "/sites/archive/?run=flow-1",
+        readOnly: false, requiresConfirmation: false, completed: false },
+    ]);
+    expect(server.listNamespaces()).toEqual(initial);
+    expect(server.requests.list().map(({ method, path }) => [method, path])).toEqual([["GET", "/api/catalog"], ["GET", "/api/tasks"]]);
+    const post = async (url: string, body: object) => fetch(url, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const mail = found.sites[0]!;
+    expect((await post(mail.actionsUrl, { action: "reply" })).status).toBe(200);
+    const saved = server.listNamespaces();
+    const args = ["twins", "inbox", "--tasks", "--url", baseUrl, "--run", "flow-1"];
+    expect((await runCliAt(root, args)).stdout).toContain("inbox [done] [confirmation required]");
+    const result = await runCliAt(root, [...args, "--json"]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: true, ...found, sites: [mail], tasks: [{ ...found.tasks[0], completed: true }],
+    });
+    for (const run of ["flow-2", "flow-3", "default"]) {
+      expect((await discoverWebsiteTasks({ baseUrl, run })).tasks.every((task) => !task.completed)).toBe(true);
+    }
+    expect(server.listNamespaces()).toEqual(saved);
+    expect(await (await fetch(mail.stateUrl)).json()).toEqual({ site: "inbox", run: "flow-1", replies: ["sent"] });
+    expect((await post(mail.resetUrl, {})).status).toBe(200);
+    expect(await discoverWebsiteTasks(options)).toEqual(found);
+    const endpoint = baseUrl + "/api/tasks?run=flow-1";
+    expect((await fetch(endpoint + "&run=flow-2")).status).toBe(403);
+    expect((await fetch(endpoint, { headers: { "x-vibestack-namespace": "flow-2" } })).status).toBe(403);
+    expect((await post(endpoint, {})).ok).toBe(false);
+    for (const extra of [["--run", "other"], ["--method", "POST"], ["--allow-extra-keys"], ["--url", baseUrl]]) {
+      expect((await runCliAt(root, [...args, ...extra])).code).toBe(2);
+    }
+    expect((await runCliAt(root, ["start", "--tasks"])).code).toBe(2);
+  });
+
+  it("keeps ordinary sites independent from missing or malformed practice handlers", async () => {
+    const config = { sites: [inbox], initial: () => ({}), render: () => "<main>Inbox</main>", apply: () => undefined };
+    const none = await createWebsiteTwinServer(config);
+    const bad = await createWebsiteTwinServer({
+      ...config, task: () => ({ instruction: " ", requiresConfirmation: false, completed: false }),
+    });
+    runningServers.push(none, bad);
+    for (const server of [none, bad]) {
+      const baseUrl = server.origin;
+      expect((await discoverWebsiteTwins({ baseUrl })).sites).toHaveLength(1);
+      expect(server.requests.list({ path: "/api/tasks" })).toHaveLength(0);
+      await expect(discoverWebsiteTasks({ baseUrl })).rejects.toThrow(server === none ? "HTTP 404" : "HTTP 500");
+    }
+  });
+
+  it("validates the full task catalog before selection, including run, policy, start URL and completion", async () => {
+    const root = makeTempDir("vs-task-scope-");
+    const task = { id: "inbox", title: "Inbox", startPath: inbox.path + "?run=default",
+      instruction: "Read Inbox", completed: true, requiresConfirmation: false };
+    const other = { ...task, id: "archive", title: "Archive", startPath: archive.path + "?run=default" };
+    const valid = { version: 1, run: "default", tasks: [other, task] };
+    let response: unknown = valid;
+    const server = await createEmulatorServer({
+      createInitial: () => ({}),
+      onRequest(req, res) {
+        if (req.pathname === "/api/catalog") return sendJson(res, 200, {
+          version: 1, sites: [{ ...inbox, readOnly: true, actions: ["read"] }, archive],
+        });
+        if (req.pathname !== "/api/tasks") return sendJson(res, 404, {});
+        if (req.query.run !== "default" || req.headers["x-vibestack-namespace"] !== "default") return sendJson(res, 400, {});
+        if (response === "redirect") return sendRedirect(res, "/other");
+        if (response === "html") return sendHtml(res, 200, "<p>not a task</p>");
+        return sendJson(res, 200, response);
+      },
+    });
+    runningServers.push(server);
+    const baseUrl = server.origin;
+    const opts = { baseUrl, site: "inbox" };
+    await expect(discoverWebsiteTasks({ ...opts, site: "bad/site" })).rejects.toThrow(/Invalid twin site/);
+    await expect(discoverWebsiteTasks({ ...opts, run: "bad&run=other" })).rejects.toThrow(/Twin run/);
+    await expect(discoverWebsiteTasks({ baseUrl: "https://outside.invalid" })).rejects.toThrow(/loopback/);
+    expect(server.requests.list()).toHaveLength(0);
+    await expect(discoverWebsiteTasks({ ...opts, site: "missing" })).rejects.toThrow(/Unknown twin site/);
+    expect(server.requests.list({ path: "/api/tasks" })).toHaveLength(0);
+    expect((await discoverWebsiteTasks({ baseUrl })).tasks.map(({ id }) => id)).toEqual(["inbox", "archive"]);
+    expect((await runCliAt(root, ["twins", "inbox", "--tasks", "--url", baseUrl])).stdout).toContain("inbox [done] [read-only]");
+    for (response of [null, {}, { ...valid, run: "other" }, { ...valid, version: 2 }, { ...valid, tasks: [task] },
+      { ...valid, tasks: [task, task] }, { ...valid, tasks: [task, null] }]) {
+      await expect(discoverWebsiteTasks(opts)).rejects.toThrow(/task/i);
+    }
+    for (const change of [
+      { id: "unknown" }, { title: "other" }, { startPath: "//outside.invalid" }, { startPath: "/archive?run=other" },
+      { startPath: other.startPath + "&run=default" }, { instruction: " \n" }, { instruction: "unsafe\u202Etext" },
+      { instruction: "\x1B[31m" }, { instruction: false }, { requiresConfirmation: "false" }, { completed: "true" },
+      { completed: undefined }, { readOnly: true },
+    ]) {
+      response = { ...valid, tasks: [task, { ...other, ...change }] };
+      await expect(discoverWebsiteTasks(opts), JSON.stringify(change)).rejects.toThrow(/task/i);
+    }
+    response = { ...valid, tasks: [other, { ...task, requiresConfirmation: true }] };
+    await expect(discoverWebsiteTasks(opts)).rejects.toThrow(/Read-only/);
+    response = "redirect";
+    await expect(discoverWebsiteTasks(opts)).rejects.toThrow(/Cannot load/);
+    expect(server.requests.list({ path: "/other" })).toHaveLength(0);
+    response = "html";
+    await expect(discoverWebsiteTasks(opts)).rejects.toThrow(/Expected JSON/);
+    response = { ...valid, tasks: [other, { ...task, instruction: "x".repeat(1024 * 1024) }] };
+    await expect(discoverWebsiteTasks(opts)).rejects.toThrow(/exceeds maximum size/);
   });
 
   it("serves scoped native forms and JSON transitions under the managed emulator controls", async () => {

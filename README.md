@@ -352,6 +352,7 @@ choose a fresh run name for each parallel agent or test.
 ```sh
 pnpm exec vibestack emulate twins --json
 pnpm exec vibestack emulate twins --run journey-42 --json
+pnpm exec vibestack emulate twins gmail --run journey-42 --tasks --json
 ```
 
 Pass a site ID after `twins` to select just that site. Open its `url` in a
@@ -362,6 +363,31 @@ for GET requests, `actionsUrl` for POST requests with JSON such as
 the action payloads and state. All four URLs carry the same `?run=` value.
 The default run is `default`. Use synthetic data and keep real credentials
 out of emulator sessions.
+
+For servers with practice tasks, `--tasks` adds one entry per selected
+site to `tasks`. The command only reads the catalog and task status. It
+does not open the page, perform the task or reset a session. The same
+lookup works in browser and Node code.
+
+```ts
+import { discoverWebsiteTasks } from "vibestack/emulate/twins";
+
+const { tasks } = await discoverWebsiteTasks({ site: "gmail", run: "journey-42" });
+```
+
+Each task has an `id`, `title`, scoped `url`, `instruction`, `readOnly`,
+`requiresConfirmation` and `completed`. Treat instructions as local test
+data. Keep read-only runs restricted and get approval before an action
+that requires confirmation. Repeat the lookup with the same run to check
+progress. Discovery rejects missing, duplicate or mismatched tasks, even
+when selecting a single site.
+
+To offer this in your own project, give `createWebsiteTwinServer` a
+`task(state, page)` callback that returns `{ instruction, requiresConfirmation,
+completed }` for each site. The callback gets a snapshot for that site and
+run. Derive completion from the snapshot and keep the callback free of
+side effects. Without a callback, the server omits `GET /api/tasks` and
+ordinary website discovery still works.
 
 The CLI accepts `--url http://127.0.0.1:4319` to point directly to a
 server. With no registered website, it reads `VIBESTACK_TWINS_URL` or

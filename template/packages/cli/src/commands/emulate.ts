@@ -7,6 +7,7 @@ interface EmulateFlags {
   readonly service: string | undefined;
   readonly url: string | undefined;
   readonly run: string | undefined;
+  readonly tasks: boolean;
   readonly method: string | undefined;
   readonly header: readonly string[];
   readonly body: string | undefined;
@@ -42,6 +43,7 @@ export async function runEmulate(
       ["--ignore-key", flags["ignore-key"]],
     ],
     booleans: [
+      ["--tasks", flags.tasks],
       ["--strict-verified", flags["strict-verified"]],
       ["--allow-extra-keys", flags["allow-extra-keys"]],
     ],
