@@ -1492,6 +1492,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     const preRepaired = finish ? handedOffPreRepaired : (needsRepair ? repairWorkspaceRoot(root, preAssets, config.mode, dryRun, warn) : []);
 
     if (!finish && !dryRun && (bumped.length > 0 || preRepaired.length > 0)) {
+      if (preRepaired.length && config.mode === "vibelang") preRepaired.push(...alignToolchainPins(root, preAssets, false));
       const installed = await exec("pnpm", ["install"], root);
       if (installed.status !== 0 || installed.stopped) {
         throw new Error(`pnpm install failed: ${installed.stderr || installed.stdout || installed.stopped}`);
