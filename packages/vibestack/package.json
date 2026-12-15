@@ -113,6 +113,10 @@
       "types": "./dist/emulate/index.d.ts",
       "default": "./dist/emulate/index.js"
     },
+    "./emulate/bindings": {
+      "types": "./dist/emulate/bindings.d.ts",
+      "default": "./dist/emulate/bindings.js"
+    },
     "./emulate/twins": {
       "types": "./dist/emulate/twins.d.ts",
       "default": "./dist/emulate/twins.js"

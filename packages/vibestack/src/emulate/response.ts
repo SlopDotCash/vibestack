@@ -59,7 +59,7 @@ export function catalogOrigin(baseUrl?: string): string {
 }
 
 export async function loadLocalCatalog(
-  origin: string, path: "/api/catalog" | "/api/tasks", fetchImpl: typeof fetch = fetch, run?: string,
+  origin: string, path: "/api/catalog" | "/api/emulators" | "/api/providers" | "/api/tasks", fetchImpl: typeof fetch = fetch, run?: string,
 ): Promise<unknown> {
   const url = origin + path + (path === "/api/tasks" && run !== undefined ? "?run=" + run : "");
   const response = await fetchImpl(url, {
