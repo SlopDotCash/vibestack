@@ -107,7 +107,8 @@ function assertValidCachedWorkflow(targetDir: string, options: { readonly node: 
 
 describe.concurrent("create-vibestack multi-target skeletons and overlays", () => {
   test("--lang ts --runtime plain emits gen/counter.store.ts with zero effect, zero .vibe files, eslint.config.js, vibestack/testing/vitest, and JSONL v2 driver", () => withTempDir(async (cwd) => {
-    await runCli(["plain-store", "--lang", "ts", "--runtime", "plain", "--with", "design-system", "--no-install"], cwd);
+    const out = await runCli(["plain-store", "--lang", "ts", "--runtime", "plain", "--with", "design-system", "--no-install"], cwd);
+    expect(out).toContain("pnpm exec vibestack emulate twins --run journey-42 --json");
     const target = path.join(cwd, "plain-store");
     expect(fs.globSync("**/*.vibe*", { cwd: target })).toEqual([]);
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
@@ -236,6 +237,8 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
   test("--target rust scaffolds pure Cargo workspace with gen/ member, forbid(unsafe_code), strict workspace lints, zero duplicated state, and JSONL v2 driver", () => withTempDir(async (cwd) => {
     execFileSync("git", ["init", "--quiet"], { cwd });
     const out = await runCli(["rust-core", "--target", "rust", "--no-install"], cwd);
+    expect(out).toContain("vibestack emulate twins --run journey-42 --json");
+    expect(out).not.toContain("pnpm exec vibestack emulate");
     expect(out).toContain("have that repository's CI run vibestack doctor --install and vibestack check --frozen in rust-core.");
     const target = path.join(cwd, "rust-core");
     expect(fs.existsSync(path.join(target, "package.json"))).toBe(false);

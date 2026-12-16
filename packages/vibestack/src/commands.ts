@@ -61,7 +61,7 @@ const COMMANDS = [
   ["tests", "[<directory>]", "generate tests from a package's declared contracts"],
   ["stories", "gen [--watch] [--check]", "generate component stories"],
   ["tokens", "build|check|apply", "build, check or change design tokens"],
-  ["emulate", "audit|status|capture|verify [options]", "audit external services, inspect emulator verification status, capture real API shapes, or verify emulator parity"],
+  ["emulate", "audit|status|twins|bindings|capture|verify|start|stop|ps [options]", "discover website twins and API endpoints, manage local emulators, or audit and verify external services"],
   ["qa", "trace|plan|run|record|status|clean [options]", "plan and run cached, change-scoped story-driven QA over spec/**/*.md stories"],
   ["tasks", "[<task>…]", "run the workspace's tasks through Turborepo and its cache"],
   ["worktrees", "[--json] | add <name> --purpose <text> [--base <ref>] | note <path> <purpose> | hook uninstall", "list this repository's worktrees with their class, size and purpose, add one, record why it exists, or remove the hooks that register them and guard agents' tool calls"],

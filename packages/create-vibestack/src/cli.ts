@@ -12,6 +12,7 @@ import {
   parseArgs,
   releaseTarball,
   TARGETS_DIR_ENV,
+  VIBESTACK_LATEST_URL,
   vibestackPackageSpec,
   workspacePackagePrefix,
   type CreateCommand,
@@ -323,6 +324,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
   const runner = hasNodeManifest ? "pnpm exec vibestack"
     : resolveVibestackCommand(command.vibestackVersion)?.label ?? `pnpm dlx --package=${shellWord(vibestackPackageSpec(command.vibestackVersion))} vibestack`;
   const check = hasNodeManifest ? "pnpm check" : `${runner} check`;
+  const matchingRelease = command.vibestackVersion === releaseTarball("vibestack", PACKAGE_VERSION) || command.vibestackVersion === VIBESTACK_LATEST_URL;
   const noInstallSteps = hasNodeManifest
     ? [
         "  pnpm install",
@@ -349,6 +351,9 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
           "vibestack check verifies the spec, generated code, and tests without a Node workspace.",
         ]),
     ...enclosingRepositoryCi(command.targetDir, repository, hasNodeManifest),
+    ...(matchingRelease
+      ? [`With a local twin server running, \`${runner} emulate twins --run journey-42 --json\` lists browser and API URLs. Use a fresh run name for each agent.`]
+      : []),
     ...(fs.existsSync(path.join(command.targetDir, "packages/cli/src/commands/device.ts"))
       ? ["pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload."]
       : []),

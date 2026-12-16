@@ -601,6 +601,7 @@ it.effect("a till", effect () => {
     ]);
     assert.equal(help.status, 0, help.stderr);
     for (const command of ["check", "watch", "gen", "accept", "new", "init", "studio", "tests", "stories", "tokens"]) assert.match(help.stdout, new RegExp(`^  ${command} `, "m"));
+    assert.ok(help.stdout.includes("emulate audit|status|twins|bindings|capture|verify|start|stop|ps [options]"));
     assert.deepEqual([bare.status, bare.stdout, bare.stderr], [2, "", help.stdout]);
     const lines = checkedJson.stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
     assert.deepEqual(Object.keys(lines.at(-1)), ["ok", "results", "next", "wrote"]);

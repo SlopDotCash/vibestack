@@ -11,6 +11,7 @@ import {
   upsertManifestEntry,
 } from "./registry.ts";
 import { tryParseJsonHeuristic } from "./server.ts";
+import { discoverEmulatorBindings } from "./bindings.ts";
 import { discoverWebsiteTwins } from "./twins.ts";
 import {
   listEmulatorProcesses,
@@ -50,6 +51,10 @@ Commands:
   twins [site] [--run <name>] [--url <origin> | --service <name>] [--manifest <path>] [--json]
       Discover local website twins and their browser and API URLs for the same isolated run.
       Defaults to VIBESTACK_TWINS_URL or http://127.0.0.1:4319 when no website is registered.
+
+  bindings <provider> [--url <origin> | --service <website>] [--manifest <path>] [--emulator-url <origin>] [--json]
+      Resolve one provider's local endpoint variables from the website server's /api/emulators catalog.
+      Use --emulator-url for an already running provider on a different loopback port.
 
   capture --service <name> --url <url> [--method GET] [--header K:V]... [--body JSON] [--out <file>] [--json]
       Perform an opt-in live HTTP request, strictly redact all secrets, and write a contract capture.
@@ -158,11 +163,11 @@ function getFlag(parsed: ParsedFlags, name: string): string | undefined {
   return list && list.length > 0 ? list[list.length - 1] : undefined;
 }
 
-function twinBaseUrl(root: string, parsed: ParsedFlags, manifestPath: string): string | undefined {
+function twinBaseUrl(root: string, parsed: ParsedFlags, manifestPath: string, command = "twins"): string | undefined {
   const service = getFlag(parsed, "service");
   const url = getFlag(parsed, "url");
   if (url !== undefined) {
-    if (service !== undefined) throw new CliUsageError("twins takes either --url or --service");
+    if (service !== undefined) throw new CliUsageError(command + " takes either --url or --service");
     return url;
   }
   const entries = loadManifest(root, manifestPath).entries.filter((entry) =>
@@ -181,6 +186,23 @@ function twinBaseUrl(root: string, parsed: ParsedFlags, manifestPath: string): s
   if (configured !== undefined) return configured;
   if (!entry.port) throw new Error(`Set ${entry.baseUrlEnv} or configure a port for "${entry.service}"`);
   return `http://127.0.0.1:${entry.port}`;
+}
+
+function bindingOptions(root: string, parsed: ParsedFlags, manifestPath: string) {
+  if (parsed.positionals.length !== 1) throw new CliUsageError("bindings requires one provider name");
+  for (const flag of parsed.booleans) {
+    if (flag !== "json") throw new CliUsageError("Unexpected bindings option --" + flag);
+  }
+  for (const [flag, values] of parsed.values) {
+    if (!["url", "service", "manifest", "emulator-url"].includes(flag) || values.length !== 1) {
+      throw new CliUsageError("Unexpected or repeated bindings option --" + flag);
+    }
+  }
+  return {
+    service: parsed.positionals[0]!,
+    baseUrl: twinBaseUrl(root, parsed, manifestPath, "bindings"),
+    emulatorUrl: getFlag(parsed, "emulator-url"),
+  };
 }
 
 function getAllFlags(parsed: ParsedFlags, name: string): readonly string[] {
@@ -571,6 +593,15 @@ export async function runEmulateCommand(
         }
       }
       return ok ? 0 : 1;
+    }
+
+    if (subcommand === "bindings") {
+      const result = await discoverEmulatorBindings({
+        ...bindingOptions(resolvedRoot, parsed, manifestPath), fetchImpl: io?.fetchImpl,
+      });
+      if (json) out(JSON.stringify({ ok: true, ...result }, null, 2));
+      else for (const [name, url] of Object.entries(result.environment)) out(name + "=" + url);
+      return 0;
     }
 
     if (subcommand === "twins") {

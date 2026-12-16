@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createEmulatorServer, sendJson } from "../../packages/vibestack/src/emulate/index.ts";
+import { createEmulatorServer, discoverWebsiteProviders, sendJson } from "../../packages/vibestack/src/emulate/index.ts";
 import { exec } from "../../packages/vibestack/src/run.ts";
 
 const project = path.resolve(import.meta.dirname, "../..");
@@ -26,6 +26,15 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
   return createEmulatorServer({
     createInitial: () => ({ calls: 0 }),
     onRequest: (req, res, ctx) => {
+      if (req.method === "GET" && req.pathname === "/api/emulators") {
+        sendJson(res, 200, {
+          version: 1,
+          services: [{ service: "assistant", kind: "llm", port: 4371, baseUrlEnv: "ASSISTANT_ORIGIN", healthPath: "/health" }],
+          baseUrlAliases: { assistant: ["ASSISTANT_URL", "HF_ENDPOINT"] },
+          baseUrlPaths: { assistant: { CHAT_API_URL: "/v1", MODEL_DATA_URL: "/models/demo@latest/index.json" } },
+        });
+        return;
+      }
       if (req.method === "GET" && req.pathname === "/api/catalog") {
         const run = req.headers["x-vibestack-namespace"];
         const readOnly = run === "qa-1";
@@ -37,6 +46,22 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
             search: { label: "Search replies", field: run === "invalid-field" ? "" : "query" },
           }],
         });
+        return;
+      }
+      if (req.method === "GET" && req.pathname === "/api/providers") {
+        const run = req.headers["x-vibestack-namespace"];
+        sendJson(res, 200, {
+          version: 1,
+          routes: [{
+            id: "assistant", base: "/v1/responses", methods: run === "qa-1" ? ["GET /{id}"] : ["GET /{id}", "POST"],
+            example: run === "invalid-example" ? "/v1/responses/42/extra" : "/v1/responses/42",
+            source: "https://example.invalid/responses", scope: "Synthetic replies",
+          }],
+        });
+        return;
+      }
+      if (req.method === "GET" && req.pathname === "/v1/responses/42") {
+        sendJson(res, 200, { ...response, run: req.query.run });
         return;
       }
       if (req.method === "POST" && req.pathname === "/v1/responses") {
@@ -144,6 +169,32 @@ export async function verifyEmulateAndQaCli() {
     const badRun = await runCli(root, "emulate", "twins", "--url", localEmulator.origin, "--run", "a&run=b", "--json");
     assert.equal(badRun.status, 1, badRun.stdout + badRun.stderr);
     assert.match(badRun.stdout, /Twin run/);
+
+    const options = { baseUrl: localEmulator.origin, site: "assistant" };
+    const { routes } = await discoverWebsiteProviders({ ...options, run: "qa-1" });
+    assert.deepEqual(routes[0]?.methods, ["GET /{id}"]);
+    assert.equal(routes[0]?.readOnly, true);
+    const example = routes[0]?.exampleUrl;
+    assert.equal(example, localEmulator.origin + "/v1/responses/42?run=qa-1");
+    assert.equal((await (await fetch(example)).json() as { run: string }).run, "qa-1");
+    await assert.rejects(discoverWebsiteProviders({ ...options, run: "invalid-example" }), /declared GET/);
+
+    const bind = ["emulate", "bindings", "assistant", "--url", localEmulator.origin, "--json"];
+    const bindings = await runCli(root, ...bind, "--emulator-url", liveStub.origin);
+    assert.equal(bindings.status, 0, bindings.stdout + bindings.stderr);
+    assert.deepEqual(JSON.parse(bindings.stdout), {
+      ok: true, service: "assistant", origin: liveStub.origin, healthUrl: liveStub.origin + "/health",
+      environment: {
+        ASSISTANT_ORIGIN: liveStub.origin, ASSISTANT_URL: liveStub.origin, CHAT_API_URL: liveStub.origin + "/v1",
+        HF_ENDPOINT: liveStub.origin, MODEL_DATA_URL: liveStub.origin + "/models/demo@latest/index.json",
+      },
+    });
+    const remote = await runCli(root, ...bind, "--emulator-url", "https://outside.invalid");
+    assert.equal(remote.status, 1, remote.stdout + remote.stderr);
+    assert.match(remote.stdout, /loopback/);
+    const ambiguous = await runCli(root, ...bind, "--url", liveStub.origin);
+    assert.equal(ambiguous.status, 2, ambiguous.stdout + ambiguous.stderr);
+    assert.match(ambiguous.stdout, /repeated bindings option/);
 
     const coveredAudit = await runCli(root, "emulate", "audit", "--json");
     assert.equal(coveredAudit.status, 0, coveredAudit.stdout + coveredAudit.stderr);
