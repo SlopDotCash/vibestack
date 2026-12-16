@@ -577,7 +577,9 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(target, "alchemy.run.ts"))).toBe(false);
     expect(fs.existsSync(path.join(target, "packages/design-system"))).toBe(false);
     expect(fs.existsSync(path.join(target, "packages/ui"))).toBe(false);
+    expect(readJson(path.join(target, "package.json"))).not.toHaveProperty(["devDependencies", "@effect/platform-node"]);
     const strippedWorkspace = fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8");
+    expect(strippedWorkspace.split("\noverrides:")[0]).not.toContain('"@effect/platform-node":');
     for (const stalePin of ["alchemy:", "@alchemy.run/cloudflare", "@alchemy.run/test", "@radix-ui/", "@storybook/", "storybook:", "tailwind-merge:", "clsx:", "class-variance-authority:"]) {
       expect(strippedWorkspace, `stripped pnpm-workspace.yaml should not contain ${stalePin}`).not.toContain(stalePin);
     }

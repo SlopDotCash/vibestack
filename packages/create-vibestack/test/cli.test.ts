@@ -108,10 +108,11 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
       name: "my-cool-app",
       scripts: { cli: "node packages/cli/src/main.ts" },
-      devDependencies: { "@my-cool-app/design-system": "workspace:*", vibestack: "catalog:" },
+      devDependencies: { "@my-cool-app/design-system": "workspace:*", "@effect/platform-node": "catalog:", vibestack: "catalog:" },
     });
     expect(workspace).toContain("vibestack: ^0.2.0");
     expect(workspace).toContain("effect: 4.1.6");
+    expect(workspace.split("\noverrides:")[0]).toContain('"@effect/platform-node": 4.1.6');
     expect(workspace).toContain("vibelang: 0.0.16");
     expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({
       name: "@my-cool-app/app",

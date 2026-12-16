@@ -10920,6 +10920,24 @@ await win.close();
     assert.throws(() => withWorkspaceBarrels([], { root: tmp, allowImports: { "apps/a.ts": ["@sample/catalog"] } }), /subpath specifier/);
   });
 
+  test("upgrade supplies the Node platform for Alchemy worker tests only when the root lacks it", async () => {
+    const cli = path.join(project, "packages/vibestack/src/spec.ts");
+    const alchemy = { "@alchemy.run/cloudflare": "catalog:", "@alchemy.run/test": "catalog:" };
+    const node = { "@effect/platform-node": "4.1.6" };
+    for (const [dev, deps, missing] of [[alchemy, {}, true], [alchemy, node, false], [{ ...alchemy, ...node }, {}, false], [{}, {}, false]] as const) {
+      const pkg = JSON.stringify({ name: "worker-app", private: true, dependencies: deps, devDependencies: { vibestack: "catalog:", ...dev } });
+      const root = scratch({
+        "package.json": pkg,
+        "pnpm-workspace.yaml": read("template/pnpm-workspace.yaml"),
+        ".agents/.vibestack-manifest.json": JSON.stringify({ version: "0.5.0", files: {} }),
+      });
+      const result = await runCli(cli, root, "upgrade", "--dry-run", "--from", path.join(project, "packages/vibestack"));
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(result.stdout.includes("devDependencies.@effect/platform-node -> 4.1.6"), missing, result.stdout);
+      assert.equal(read("package.json", root), pkg);
+    }
+  });
+
   test("vibestack.json spec.exclude, link, upgrade, doctor, conformance and explore commands work end-to-end", async () => {
     const cli = path.join(project, "packages/vibestack/src/spec.ts");
     const brownfield = scratch({
