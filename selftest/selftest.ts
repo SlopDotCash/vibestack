@@ -11063,9 +11063,15 @@ await win.close();
     assert.equal(v032Upgrade.status, 0, v032Upgrade.stdout + v032Upgrade.stderr);
     assert.match(v032Upgrade.stdout, /aligned pins: pnpm-workspace\.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies, pnpm-workspace\.yaml overrides\.@effect\/platform-bun -> 4\.1\.6, pnpm-workspace\.yaml overrides\.@effect\/platform-node -> 4\.1\.6, pnpm-workspace\.yaml overrides\.@effect\/sql-d1 -> 4\.1\.6, pnpm-workspace\.yaml overrides\.rolldown -> \^1\.2\.19, pnpm-workspace\.yaml overrides\.typescript -> \^6\.0\.3, pnpm-workspace\.yaml overrides\.unenv -> 2\.0\.0-rc\.24, pnpm-workspace\.yaml overrides\.workerd -> 1\.20261113\.1, package\.json devDependencies\.vibelang-runtime -> catalog:, catalog\.effect -> 4\.1\.6, catalog\.@effect\/vitest -> 4\.1\.6, catalog\.vibelang -> 0\.0\.16, catalog\.vibelang-runtime -> 0\.0\.16, catalog\.vibelang-vite -> 0\.0\.16, overrides\.@effect\/platform-node-shared -> 4\.1\.6$/m, v032Upgrade.stdout);
     const fakePnpm = scratch({});
-    fs.writeFileSync(path.join(fakePnpm, "pnpm"), `#!/bin/sh\necho "$*" >> '${path.join(fakePnpm, "calls")}'\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(fakePnpm, "pnpm"), `#!/bin/sh
+echo "$*" >> '${path.join(fakePnpm, "calls")}'
+if [ "$*" = install ]; then
+  node -e 'require("node:fs").copyFileSync("pnpm-workspace.yaml", process.argv[1])' '${path.join(fakePnpm, "pins")}'
+fi
+`, { mode: 0o755 });
     const repaired = await exec(process.execPath, ["--import", latestIs("0.3.3"), cli, "upgrade"], v032, { ...process.env, PATH: [fakePnpm, path.dirname(process.execPath)].join(path.delimiter) });
     const installs = (calls: string) => read("calls", calls).split("\n").filter((call) => call === "install").length;
+    assert.equal(read("pins", fakePnpm), read("pnpm-workspace.yaml", v032), "the repair installs the final toolchain pins");
     assert.deepEqual([read("pnpm-workspace.yaml", v032), JSON.parse(read("package.json", v032)).devDependencies, installs(fakePnpm)], [
       v032Upgraded.replace("  vibestack: ^0.2.0\n", ""),
       { effect: "catalog:", vibelang: "catalog:", "vibelang-vite": "catalog:", vibestack: `${releases}/download/v0.3.3/vibestack-0.3.3.tgz`, "vibelang-runtime": "catalog:" },
