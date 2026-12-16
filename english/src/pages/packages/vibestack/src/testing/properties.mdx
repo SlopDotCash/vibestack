@@ -1,6 +1,7 @@
 ---
 title: "properties.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/properties.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -74,7 +75,14 @@ Decoding what was encoded gives the value back.
 
 Takes `schema` (`Schema.Codec<A, I>`); returns function returning yes/no flag.
 
-Calls `Schema.toEquivalence(schema)`, calls `Schema.encodeSync(schema)`, calls `Schema.decodeUnknownSync(schema)`, and returns `(value: A) => same(decode(encode(value)), value)`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `Schema.toEquivalence(schema)`.
+- Calls `Schema.encodeSync(schema)`.
+- Calls `Schema.decodeUnknownSync(schema)`.
+- Returns `(value: A) => same(decode(encode(value)), value)`.
+
+:::
 
 <TestSpecs compact title="Tests covering roundTrips" tests={[{"kind":"it.effect","suite":"properties","title":"${name}, a branded, tagged, recursive or transforming schema, round-trips to a stable encoding","file":"packages/vibestack/src/testing/test/testing.test.ts","line":194}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -96,7 +104,14 @@ sequenceDiagram
     encodesStably->>Equal: equals
 ```
 
-Calls `Schema.encodeSync(schema)`, calls `Schema.decodeUnknownSync(schema)`, calls `encode(value)`, and delegates to `Equal.equals(encode(decode(once)), once)`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `Schema.encodeSync(schema)`.
+- Calls `Schema.decodeUnknownSync(schema)`.
+- Calls `encode(value)`.
+- Delegates to `Equal.equals(encode(decode(once)), once)`.
+
+:::
 
 <TestSpecs compact title="Tests covering encodesStably" tests={[{"kind":"it.effect","suite":"properties","title":"${name}, a branded, tagged, recursive or transforming schema, round-trips to a stable encoding","file":"packages/vibestack/src/testing/test/testing.test.ts","line":194}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -180,7 +195,13 @@ Calls `it.effect(`$\{name\} is $\{property\}`, () => holds(c.input, declared(c)[
 
 Takes `name` (text) and `schema` (`Schema.Codec<A, I>`).
 
-Calls `Arbitrary.schema(schema)`, calls `it.effect(`$\{name\}: decoding what was encoded gives the value back`, () => holds(arbitr…`, and calls `it.effect(`$\{name\}: encoding is stable`, () => holds(arbitrary, encodesStably(schema)))`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `Arbitrary.schema(schema)`.
+- Calls `it.effect(`$\{name\}: decoding what was encoded gives the value back`, () => holds(arbitr…`.
+- Calls `it.effect(`$\{name\}: encoding is stable`, () => holds(arbitrary, encodesStably(schema)))`.
+
+:::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "Button.tsx"
 description: "Plain-English specification for template/packages/ui/src/components/Button.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
@@ -22,7 +23,14 @@ An action a person can take. Give one without text, such as an icon, an `aria-la
 
 Takes `variant`, `size`, optional `loading`, optional `asChild`, optional `type`, `disabled`, `className`, `children`, `onClickCapture`, `onKeyDownCapture`, and `props`.
 
-Sets `Comp` to [`Slot`](/packages/vibestack/src/remote/job#slot) when the as child exists, otherwise "button", sets the off to whether the disabled exists or the loading exists, sets the state to `asChild ? off ? { "aria-disabled": true, tabIndex: -1, onClickCapture: (event: Mous…`, and renders a `Comp` component, composed of [`Spinner`](/template/packages/ui/src/components/Spinner#spinner), `Slottable`.
+:::details[Component logic (4 steps)]
+
+- Sets `Comp` to [`Slot`](/packages/vibestack/src/remote/job#slot) when the as child exists, otherwise "button".
+- Sets the off to whether the disabled exists or the loading exists.
+- Sets the state to `asChild ? off ? { "aria-disabled": true, tabIndex: -1, onClickCapture: (event: Mous…`.
+- Renders a `Comp` component, composed of [`Spinner`](/template/packages/ui/src/components/Spinner#spinner), `Slottable`.
+
+:::
 
 ## Data Shapes & Contracts
 

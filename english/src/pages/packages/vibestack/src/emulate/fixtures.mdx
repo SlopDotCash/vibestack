@@ -1,6 +1,7 @@
 ---
 title: "fixtures.ts"
 description: "Plain-English specification for packages/vibestack/src/emulate/fixtures.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -231,6 +232,8 @@ Create a deterministic rule-table matcher for LLM/tool/API QA fixtures.
 
 Takes `options` (`CannedMatcherOptions<TReq, TRes>`); returns `CannedMatcher<TReq, TRes>`.
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -309,6 +312,8 @@ Helper **`evalResponder(responder, req, ctx)`** — Returns `typeof responder ==
 
 ::::
 
+:::::
+
 ### formatCannedSseStream
 
 *Exported Function* · [fixtures.ts:316–325](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/fixtures.ts#L316-L325)
@@ -316,6 +321,8 @@ Helper **`evalResponder(responder, req, ctx)`** — Returns `typeof responder ==
 Serialize an ordered sequence of SSE chunks into an `text/event-stream` wire payload (optionally terminated with `[DONE]`).
 
 Takes `chunks` (list of [`CannedSseChunk`](#cannedssechunk)) and optional `options` (`{ readonly doneSentinel?: boolean }`); returns text.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -338,6 +345,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 ### crc32
 
 *Exported Function* · [fixtures.ts:346–354](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/fixtures.ts#L346-L354)
@@ -345,6 +354,8 @@ Returns the out.
 Compute standard IEEE 802.3 CRC-32 checksum over one or more buffers.
 
 Takes `buffers` (list of `Uint8Array`); returns number.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -363,6 +374,8 @@ Walks through each buf in the buffers:
 Returns whether `(crc ^ 0xffffffff) >>> 0`.
 
 ::::
+
+:::::
 
 ### createPngFixture
 
@@ -425,6 +438,8 @@ flowchart TD
     s24 --> s25
 ```
 
+:::details[Step-by-step logic (23 steps)]
+
 - Sets the width to `options?.width` (falling back to 16).
 - Sets the height to `options?.height` (falling back to 16).
 - Throws an error (`PNG width must be an integer between 1 and 4096, got ${width}`) if the width is not an integer or the width is below 1 or the width exceeds 4096.
@@ -457,6 +472,8 @@ flowchart TD
     - Updates `raw[px + 3] = a`.
 - Calls `deflateSync(raw)`.
 - Delegates to `Buffer.concat([ PNG_SIGNATURE, makePngChunk("IHDR", ihdr), makePngChunk("IDAT", compres…`.
+
+:::
 
 ### pcm16Tone
 
@@ -497,6 +514,8 @@ flowchart TD
     s13 --> s14
 ```
 
+:::details[Step-by-step logic (11 steps)]
+
 - Sets the duration milliseconds to `options?.durationMs` (falling back to 250).
 - Sets the sample rate to `options?.sampleRate` (falling back to `16_000`).
 - Sets the frequency hz to `options?.frequencyHz` (falling back to 440).
@@ -511,6 +530,8 @@ flowchart TD
   - Calls `pcm.writeInt16LE(Math.max(-32_768, Math.min(32_767, sample)), i * 2)`.
 - Returns the pcm.
 
+:::
+
 ### createWavFixture
 
 *Exported Function* · [fixtures.ts:531–537](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/fixtures.ts#L531-L537)
@@ -519,7 +540,13 @@ Generate a valid RIFF/WAVE PCM16 audio buffer with optional RIFF `INFO/ICMT` tra
 
 Takes optional `options` ([`WavFixtureOptions`](#wavfixtureoptions)); returns `Buffer`.
 
-Sets the channels to `options?.channels` (falling back to 1), throws an error (`channels must be 1 or 2, got ${channels}`) if the channels is not an integer or the channels is below 1 or the channels exceeds 2, and delegates to `buildWavFromMonoPcm(pcm16Tone(options), options)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the channels to `options?.channels` (falling back to 1).
+- Throws an error (`channels must be 1 or 2, got ${channels}`) if the channels is not an integer or the channels is below 1 or the channels exceeds 2.
+- Delegates to `buildWavFromMonoPcm(pcm16Tone(options), options)`.
+
+:::
 
 ### extractWavTranscriptTag
 
@@ -549,6 +576,8 @@ flowchart TD
     s9(["Return undefined"])
     s8 --> s9
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -592,6 +621,8 @@ Returns nothing (`undefined`).
 
 ::::
 
+:::::
+
 ### createVoiceTranscriptMap
 
 *Exported Function* · [fixtures.ts:598–650](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/fixtures.ts#L598-L650)
@@ -599,6 +630,8 @@ Returns nothing (`undefined`).
 Create a deterministic STT/TTS voice transcript map backed by WAV/PCM16 hashes and RIFF `ICMT` tags.
 
 Takes optional `initialTranscripts` (list of text); returns [`VoiceTranscriptMap`](#voicetranscriptmap).
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -644,6 +677,8 @@ When the initial transcripts exists:
 - **`clear()`** — Calls `byTranscript.clear()`, then calls `byHash.clear()`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

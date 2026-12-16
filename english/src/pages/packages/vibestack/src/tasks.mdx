@@ -1,6 +1,7 @@
 ---
 title: "tasks.ts"
 description: "Plain-English specification for packages/vibestack/src/tasks.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -101,6 +102,10 @@ flowchart TD
     s17 --> s18
 ```
 
+Validates conditions across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
+
 - Calls `invokedTasks(args)`.
 - Sets the environment to `{ ...process.env, TURBO_TELEMETRY_DISABLED: "1" }`.
 - Sets the turbo JSON cache to `new Map<string, Record<string, unknown> | undefined>()`.
@@ -141,6 +146,8 @@ flowchart TD
   - Calls `startAttached(turboBin.exe, [...turboBin.prefixArgs, "run", ...options], root, "inherit…`.
   - Returns `new Promise((resolve, reject) => { child.once("error", reject); child.once("exit", resolv…`.
   Always afterwards: if the legacy exists, calls `fs.rmSync(legacy.directory, { recursive: true, force: true })`.
+
+:::
 
 :::details[Internal types & shapes (4)]
 

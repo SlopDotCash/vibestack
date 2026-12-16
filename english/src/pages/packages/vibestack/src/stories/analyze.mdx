@@ -1,6 +1,7 @@
 ---
 title: "analyze.ts"
 description: "Plain-English specification for packages/vibestack/src/stories/analyze.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -162,13 +163,23 @@ The package a directory belongs to: the nearest `package.json` above it.
 
 Takes `dir` (text) and optional `observe` (function returning nothing); returns `{ name: string; dir: string; }`.
 
-Builds a temporary path alongside the destination, calls `observe?.(file)`, and returns an object containing `name` and `dir` when `existsSync(file)`, otherwise returns whether `dirname(dir)` is `dir ? { name: basename(dir), dir } : packageOf(dirname(dir), observe)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Builds a temporary path alongside the destination.
+- Calls `observe?.(file)`.
+- Returns an object containing `name` and `dir` when `existsSync(file)`, otherwise returns whether `dirname(dir)` is `dir ? { name: basename(dir), dir } : packageOf(dirname(dir), observe)`.
+
+:::
 
 ### componentSpec
 
 *Exported Function* · [analyze.ts:75–86](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L75-L86)
 
 Takes `own` (text) and optional `observe` (function returning nothing); returns `{ root?: string; specDir: string; }`.
+
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Walks through each directory in `ancestors(own)`:
   - Builds a temporary path alongside the destination.
@@ -179,6 +190,8 @@ Takes `own` (text) and optional `observe` (function returning nothing); returns 
     - Sets the spec directory to `loadConfig(dir).spec.dir`.
     - Returns `{ root: dir, specDir }` if `existsSync(join(dir, specDir))` or `existsSync(config)`.
 - Returns `{ specDir: "spec" }`.
+
+:::
 
 ### modelFile
 
@@ -217,6 +230,8 @@ flowchart TD
     s12 --> s13
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the own to the own directory (falling back to `packageOf(dirname(abs)).dir`).
 - Calls `componentSpec(own, observe)`.
 - Updates the spec to `spec.replace(/^\.\//, "")`.
@@ -230,6 +245,8 @@ flowchart TD
 - Sets the directory to whether the root exists and `owner(root, spec, observe)`.
 - Sets the candidates to `[join(own, "gen", name), ...(root && dir ? [join(root, dir, "gen", name)] : []), ..…`.
 - Finds the entry in the candidates where `{ observe?.(file); return existsSync(file); }`.
+
+:::
 
 ### modelTags
 
@@ -275,13 +292,23 @@ The files beside a component that change its stories, present or not: metadata, 
 
 Takes `abs` (text), `names` (list of text), and optional `sourceText` (text); returns list of text.
 
-Sets the content to the source text (falling back to `(existsSync(abs) ? readFileSync(abs, "utf8") : undefined)`), sets the models to `content ? [...new Set(modelTags(content).flatMap((spec) => { const file = modelFile…`, and returns `[...names.flatMap((name) => [...sibling(abs, name, "meta"), ...sibling(abs, name, "storie…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the content to the source text (falling back to `(existsSync(abs) ? readFileSync(abs, "utf8") : undefined)`).
+- Sets the models to `content ? [...new Set(modelTags(content).flatMap((spec) => { const file = modelFile…`.
+- Returns `[...names.flatMap((name) => [...sibling(abs, name, "meta"), ...sibling(abs, name, "storie…`.
+
+:::
 
 ### programs
 
 *Exported Function* · [analyze.ts:147–298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L147-L298)
 
 Takes `root` (text), `configs` (map from text to optional text), and `configLookups` (list of [`Lookup`](#lookup)); returns function returning `string | undefined, valid?: (lookup: Lookup) => boolean) => { program: any; imports: Map<string, Imports>; }`.
+
+Validates conditions across 26 steps.
+
+:::details[Step-by-step logic (26 steps)]
 
 - Calls `tsApi()`.
 - Helper **`rel(file)`** — Delegates to `relative(root, file).replaceAll("\\", "/")`.
@@ -313,6 +340,8 @@ Takes `root` (text), `configs` (map from text to optional text), and `configLook
 - Updates the last to `ts.createProgram({ rootNames: [...new Set([...files, ...met…`.
 - Returns `{ program: last, imports }`.
 
+:::
+
 ### STATE
 
 *Exported Function* · [analyze.ts:498](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L498)
@@ -326,6 +355,10 @@ Sets the state (`STATE`) to `/^(disabled|loading|error|invalid)$/`.
 *Exported Function* · [analyze.ts:500–589](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L500-L589)
 
 Takes `built` (`TS.Program`) and `abs` (text); returns list of [`Found`](#found).
+
+Validates conditions across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
 
 - Calls `tsApi()`.
 - Calls `built.getTypeChecker()`.
@@ -346,6 +379,8 @@ Takes `built` (`TS.Program`) and `abs` (text); returns list of [`Found`](#found)
 - Calls `checker.getExportsOfModule(module).flatMap((exportOf): Found[] => { const symbol = expo…`.
 - Calls `basename(abs).replace(/\.tsx?$/, "")`.
 - Returns `found.some((c) => c.name === whole) ? found.map((c) => (c.name === whole ? c : { ...c, pa…`.
+
+:::
 
 :::details[Internal types & shapes (5)]
 

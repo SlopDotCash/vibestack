@@ -1,6 +1,7 @@
 ---
 title: "redact.ts"
 description: "Plain-English specification for packages/vibestack/src/redact.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -92,6 +93,8 @@ flowchart TD
     s6 --> s8
 ```
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Check condition
@@ -134,6 +137,8 @@ Branches on the kind:
 
 ::::
 
+:::::
+
 ### isResponseShapeLike
 
 *Exported Function* · [redact.ts:202–211](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L202-L211)
@@ -142,7 +147,13 @@ Structural runtime check for [`ResponseShape`](/packages/vibestack/src/emulate/v
 
 Takes `value`; returns yes/no flag.
 
-Returns false if the value is not an object or the value is not set or the value is an array, sets the rec to the value, and returns whether `hasOnlyKeys(rec, ["status", "contentType", "body"])` and the rec's status is a number and `…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns false if the value is not an object or the value is not set or the value is an array.
+- Sets the rec to the value.
+- Returns whether `hasOnlyKeys(rec, ["status", "contentType", "body"])` and the rec's status is a number and `…`.
+
+:::
 
 ### isSecretKeyName
 
@@ -189,6 +200,8 @@ flowchart TD
     s15 --> s17
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Calls `key.toLowerCase()`.
 - Returns false if the safe telemetry keys (`SAFE_TELEMETRY_KEYS`) already contains the lower.
 - Calls `splitIdentifierWords(key)`.
@@ -200,6 +213,8 @@ flowchart TD
 - Calls `words.at(-1)`.
 - Returns true if the last is "key" or the last is "keys" or the last is "token" or the last is "tokens" or the last is "auth" or the last is "signature" or the last is `"signatur…`.
 - Returns true when the first item in the words is "auth" or the first item in the words is "oauth", otherwise returns false.
+
+:::
 
 ### isSecretHeaderName
 
@@ -219,7 +234,13 @@ Redact userinfo, secret query parameters, secret `#fragment` parameters, and inl
 
 Takes `rawUrl` (text); returns text.
 
-Calls `redactParsedUrl(rawUrl)`, returns the parsed if the parsed is present, and delegates to `redactStringSecrets(rawUrl)` (Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params, and known token/key patterns in an arbitrary string.).
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `redactParsedUrl(rawUrl)`.
+- Returns the parsed if the parsed is present.
+- Delegates to `redactStringSecrets(rawUrl)` (Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params, and known token/key patterns in an arbitrary string.).
+
+:::
 
 <TestSpecs compact title="Tests covering redactUrl" tests={[{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"scans contentType on response-shape-like objects","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":91},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"matches secrets ending in hyphen and redacts database/broker URIs and AWS/OAuth query params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":101}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -250,6 +271,8 @@ flowchart TD
     s7 --> s8
 ```
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Check condition
@@ -276,6 +299,8 @@ Delegates to `redactInlineParamsAndPatterns(out)`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering redactStringSecrets" tests={[{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"scans contentType on response-shape-like objects","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":91},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"matches secrets ending in hyphen and redacts database/broker URIs and AWS/OAuth query params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":101}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### redactHeaders
@@ -296,6 +321,8 @@ flowchart TD
     s4(["Return out"])
     s3 --> s4
 ```
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -324,6 +351,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 ### redactPayload
 
 *Exported Function* · [redact.ts:532–534](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L532-L534)
@@ -344,7 +373,13 @@ Find all unredacted secrets in a string, header map, URL, or nested JSON structu
 
 Takes `value` and optional `rootPath` (text); returns list of [`SecretMatch`](#secretmatch).
 
-Sets the matches to an empty list, calls `scanSecretsInner(value, rootPath, matches, new WeakSet<object>())`, and returns the matches.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the matches to an empty list.
+- Calls `scanSecretsInner(value, rootPath, matches, new WeakSet<object>())`.
+- Returns the matches.
+
+:::
 
 <TestSpecs compact title="Tests covering findSecrets" tests={[{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"redacts relative URL_LIKE_KEY values without leading slash and mixed benign URLs with inline secret params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":64},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":76},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"scans contentType on response-shape-like objects","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":91}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

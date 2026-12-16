@@ -1,6 +1,7 @@
 ---
 title: "Site.tsx"
 description: "Plain-English specification for apps/site/src/Site.tsx"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -34,6 +35,10 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Takes `pathname` (text); asynchronously returns [`LoadedSiteRoute`](#loadedsiteroute).
 
+Validates conditions and runs work concurrently across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -57,6 +62,8 @@ Runs `import("./docs/DocsPage.tsx")` and `loadDocPages(pathname)` concurrently.
 Returns a `"docs"` record with `element`, `pathname` and `pages`.
 
 ::::
+
+:::::
 
 :::details[Internal helpers & plumbing (1)]
 

@@ -1,6 +1,7 @@
 ---
 title: "app.js"
 description: "Plain-English specification for examples/python-llm/src/mini_llm/web/app.js"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
@@ -16,6 +17,8 @@ import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
 *Module Entrypoint* · [app.js:6–220](https://github.com/lalalune/vibestack/blob/main/examples/python-llm/src/mini_llm/web/app.js#L6-L220)
 
 spec/model.md, "Story: Train the micro-transformer" spec/model.md, "Story: Save and load verified checkpoints" spec/chat.md, "Story: Cancel generation or reset the chat session" spec/model.md, "Story: Expose HTTP endpoints with role enforcement" spec/chat.md, "Story: Stream a bounded chat generation"
+
+:::details[Step-by-step logic (29 steps)]
 
 - Calls `document.getElementById("model-phase")`.
 - Calls `document.getElementById("step-count")`.
@@ -169,3 +172,5 @@ spec/model.md, "Story: Train the micro-transformer" spec/model.md, "Story: Save 
       - Updates the busy to false.
       - Calls `syncButtons()`.
 - Reads `void refreshAll()`.
+
+:::

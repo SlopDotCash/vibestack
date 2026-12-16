@@ -1,6 +1,7 @@
 ---
 title: "tree.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/tree.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -207,8 +208,12 @@ Pure. The `git ls-files` flags that keep the walk for `include` out of node_modu
 
 Takes `include` (list of text); returns list of text.
 
+:::details[Step-by-step logic (2 steps)]
+
 - Helper **`named(dir)`** — Checks whether any item in the include satisfies `glob.split("/").some((part) => part !== "*" && pa…`.
 - Returns `["-x", "node_modules", ...PRUNED.filter((dir) => !named(dir)).flatMap((dir) => ["-x", `$\{…\`.
+
+:::
 
 <TestSpecs compact title="Tests covering pruneFlags" tests={[{"kind":"it","suite":"expandInclude","title":"finds ignored secrets and outputs at any depth, never inside node_modules, nested repositories, worktrees or submodules","file":"packages/vibestack/src/remote/test/tree.test.ts","line":44},{"kind":"it","suite":"expandInclude","title":"walks caches and build output (.turbo, .spec-cache, dist, gen) only for a glob that names them, and still finds what is tracked there","file":"packages/vibestack/src/remote/test/tree.test.ts","line":50}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -217,6 +222,10 @@ Takes `include` (list of text); returns list of text.
 *Exported Function* · [tree.ts:91–100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L91-L100)
 
 Takes `worktree` (text), `include` (list of text), and optional `submodules`; returns list of text.
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -242,6 +251,8 @@ Delegates to `filterExpanded(worktree, include, listed)` (Expands include globs 
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering expandInclude" tests={[{"kind":"it","suite":"expandInclude","title":"finds ignored secrets and outputs at any depth, never inside node_modules, nested repositories, worktrees or submodules","file":"packages/vibestack/src/remote/test/tree.test.ts","line":44},{"kind":"it","suite":"expandInclude","title":"walks caches and build output (.turbo, .spec-cache, dist, gen) only for a glob that names them, and still finds what is tracked there","file":"packages/vibestack/src/remote/test/tree.test.ts","line":50},{"kind":"it","suite":"expandInclude","title":"matches tracked and untracked inputs too, for the box's setup digest, and reads tracked files inside submodules only when asked","file":"packages/vibestack/src/remote/test/tree.test.ts","line":69}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### expandIncludeAsync
@@ -250,6 +261,10 @@ Delegates to `filterExpanded(worktree, include, listed)` (Expands include globs 
 
 Takes `worktree` (text), `include` (list of text), and optional `submodules`; asynchronously returns list of text.
 
+Validates conditions and runs work concurrently across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Returns an empty list if the include is empty.
 - Transforms each item of the include.
 - Calls `git(worktree, ["ls-files", "-z", "-c", "-o", ...pruneFlags(include), "--", ...patterns])` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
@@ -257,6 +272,8 @@ Takes `worktree` (text), `include` (list of text), and optional `submodules`; as
 - Runs `mainList` and `subList` concurrently.
 - Sets the listed to ``${mainBuf.toString()}${NUL}${subBuf.toString()}`` when `subBuf.byteLength`, otherwise `mainBuf.toS…`.
 - Delegates to `filterExpanded(worktree, include, listed)` (Expands include globs over the files git sees: tracked, untracked and ignored. Git does the walk, so it prunes by pattern prefix, never enters node_modules, a PRUNED directory no glob names, nested repositories, worktrees or submodules (which `git add` would refuse; `submodules` adds their tracked files, for reading), and stays fast in a big worktree; `matchesGlob` then keeps the glob semantics exact (git's `**` also matches dot directories). Brace patterns are not expanded.).
+
+:::
 
 ### snapshot
 
@@ -280,6 +297,8 @@ flowchart TD
     s6["Guaranteed cleanup block"]
     s5 --> s6
 ```
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -331,6 +350,8 @@ Runs with guaranteed cleanup:
 
 ::::
 
+:::::
+
 ### overlay
 
 *Exported Function* · [tree.ts:188–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L188-L204)
@@ -362,6 +383,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Awaits `text(repo, ["rev-parse", `$\{base\}^\{tree\}`])`.
 - Awaits `diffTrees(repo, base, from)` (The changed paths between two trees or commits; submodules (gitlinks) are left to git.).
 - Sets the taken to an empty list.
@@ -376,6 +399,8 @@ flowchart TD
   - Awaits `git(repo, ["update-index", "-z", "--index-info"], { env, input: entries.join(NUL) + NUL…` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
   - Returns an object containing `tree` and `taken`.
   Always afterwards: calls `fs.rmSync(env.GIT_INDEX_FILE, { force: true })`.
+
+:::
 
 ### withAdded
 
@@ -419,6 +444,8 @@ The changed paths between two trees or commits; submodules (gitlinks) are left t
 
 Takes `worktree` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), and `target` ([`Sha`](/packages/vibestack/src/remote/wire#sha)); asynchronously returns list of [`PathDelta`](#pathdelta).
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -448,6 +475,8 @@ For let i = 0; i + 1 &lt; parts.length; i += 2:
 Returns the out.
 
 ::::
+
+:::::
 
 ### applyDelta
 
@@ -494,6 +523,8 @@ flowchart TD
     s16 --> s17
 ```
 
+:::details[Step-by-step logic (15 steps)]
+
 - Filters `(await diffTrees(worktree, base, target))` to items where `!(d.target === null && spare?.(d.path))`.
 - Finds the entry in the delta where `!safePath(d.path)`.
 - Throws an error (`refusing to write ${JSON.stringify(unsafe.path)}`) if the unsafe exists.
@@ -524,6 +555,8 @@ flowchart TD
 - Sets the kept content to `new Map<string, Buffer>()`.
 - Awaits `streamBlobs(worktree, root, realRoot, targetsByBlob, keptContent)` (Streams blobs out of the object store in one `cat-file --batch` process directly to scratch files.).
 - Returns `steps` and `keptContent`.
+
+:::
 
 <TestSpecs compact title="Tests covering applyDelta" tests={[{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97},{"kind":"it","suite":"applyDelta","title":"moves a worktree between states, keeps mtimes of unchanged files, and is idempotent","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":109},{"kind":"it","suite":"applyDelta","title":"keeps local edits when outputs come back and hands back the box's version","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":133},{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148},{"kind":"it","suite":"remote security and race fixes","title":"refuses to write or delete through a symlink ancestor directory in applyDelta","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":34},{"kind":"it","suite":"remote security and race fixes","title":"refuses symlink targets escaping the worktree and allows safe relative symlinks","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":67}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

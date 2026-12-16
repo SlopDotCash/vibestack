@@ -1,6 +1,7 @@
 ---
 title: "registry.ts"
 description: "Plain-English specification for packages/vibestack/src/emulate/registry.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -231,6 +232,8 @@ flowchart TD
     s14 --> s15
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Resolves path from `root` / [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath).
 - Returns `{ version: 1, entries: [] }` if `!fs.existsSync(fullPath)`.
 - Parses `fs.readFileSync(fullPath, "utf8")` as JSON.
@@ -242,6 +245,8 @@ flowchart TD
 - Calls `normalizeOptionalStringList(rec.ignoreDirs, "ignoreDirs", manifestPath, normalizeRelPos…`.
 - Returns an object containing `version`, `entries`, and `idx`.
 
+:::
+
 ### saveManifest
 
 *Exported Function* · [registry.ts:198–214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L198-L214)
@@ -250,12 +255,16 @@ Atomically write `emulators/manifest.json` with deterministically sorted entries
 
 Takes `root` (text), `manifest` ([`EmulatorManifest`](#emulatormanifest)), and optional [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath) (text); returns text.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Resolves path from `root` / [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath).
 - Sets the ignore hosts to `manifest.ignoreHosts ? [...new Set(manifest.ignoreHosts.map((h) => h.trim().toLower…`.
 - Sets the ignore dirs to `manifest.ignoreDirs ? [...new Set(manifest.ignoreDirs.map((d) => normalizeRelPosix(…`.
 - Sets the sorted to an object containing `version` and `entries`.
 - Calls `saveJsonAtomic(fullPath, sorted)`.
 - Returns the full path.
+
+:::
 
 ### upsertManifestEntry
 
@@ -265,7 +274,14 @@ Return a new manifest with `entry` inserted or replacing the existing entry for 
 
 Takes `manifest` ([`EmulatorManifest`](#emulatormanifest)) and `entry` ([`EmulatorEntry`](#emulatorentry)); returns [`EmulatorManifest`](#emulatormanifest).
 
-Filters the manifest's entries to items where its service is not the entry's service, appends the entry to the filtered, sorts `filtered`, and returns an object containing `version`, `entries`, and `ignoreHosts`.
+:::details[Step-by-step logic (4 steps)]
+
+- Filters the manifest's entries to items where its service is not the entry's service.
+- Appends the entry to the filtered.
+- Sorts `filtered`.
+- Returns an object containing `version`, `entries`, and `ignoreHosts`.
+
+:::
 
 ### computeContractHash
 
@@ -285,6 +301,8 @@ Resolve every manifest entry against current files on disk. Any `"verified"` ent
 
 Takes `root` (text), `manifest` ([`EmulatorManifest`](#emulatormanifest)), and optional [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath) (text); returns [`ResolvedManifestStatus`](#resolvedmanifeststatus).
 
+:::details[Step-by-step logic (7 steps)]
+
 - Resolves path from `root` / [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath).
 - Checks whether `fullPath` exists.
 - Sets the verified to 0.
@@ -292,6 +310,8 @@ Takes `root` (text), `manifest` ([`EmulatorManifest`](#emulatormanifest)), and o
 - Sets the stale to 0.
 - Transforms each item of the manifest's entries.
 - Returns an object containing [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath), `exists`, `summary`, and `total`.
+
+:::
 
 ### readPnpmWorkspaceDirs
 
@@ -322,6 +342,10 @@ flowchart TD
     s9 --> s10
 ```
 
+Validates conditions and iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `parsePnpmWorkspaceGlobs(root)`.
 - Returns nothing (`undefined`) if the ws is missing.
 - Sets the excluded to `new Set<string>()`.
@@ -339,6 +363,8 @@ flowchart TD
     - If the package directory is not excluded, adds the package directory to the dirs.
 - Sorts `[...dirs]`.
 
+:::
+
 ### stripCommentsPreservingLines
 
 *Exported Function* · [registry.ts:1192–1395](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1192-L1395)
@@ -346,6 +372,8 @@ flowchart TD
 Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers.
 
 Takes `content` (text) and optional `ext` (text); returns list of text.
+
+:::details[Step-by-step logic (11 steps)]
 
 - Calls `ext.toLowerCase()`.
 - If the lower ext is ".py", delegates to `stripPythonCommentsPreservingLines(content)`.
@@ -509,6 +537,8 @@ Takes `content` (text) and optional `ext` (text); returns list of text.
     - Updates the can start regex to true.
 - Splits `out` on "\n".
 
+:::
+
 ### auditExternalServices
 
 *Exported Function* · [registry.ts:1414–1646](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1414-L1646)
@@ -529,6 +559,8 @@ sequenceDiagram
     auditExternalServices->>SWIFT_IMPORT_RE: exec
     auditExternalServices->>KOTLIN_IMPORT_RE: exec
 ```
+
+:::details[Step-by-step logic (26 steps)]
 
 - Resolves path from `root`.
 - Sets the manifest path to `options?.manifestPath` (falling back to the default manifest path ([`DEFAULT_MANIFEST_PATH`](#default-manifest-path))).
@@ -684,6 +716,8 @@ sequenceDiagram
     - If `!(hasCoveredService)`, appends \`\`$\{relFile\}: imports generic HTTP client ($\{[...clients].so…\` to the warnings.
 - Returns an object containing `ok`, `root`, `scannedFiles`, and `manifest`.
 
+:::
+
 <TestSpecs compact title="Tests covering auditExternalServices" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### wrapEmulateService
@@ -694,12 +728,16 @@ Wrap a `vercel-labs/emulate` (`@emulators/core`) or standard Web Fetch emulator 
 
 Takes `config` ([`WrapEmulateServiceOptions`](#wrapemulateserviceoptions)); asynchronously returns [`WrappedEmulateService`](#wrappedemulateservice).
 
+:::details[Step-by-step logic (6 steps)]
+
 - Calls `toFetchHandler(config.target)`.
 - Sets the service name to config.service || handler.name || "emulate-service.
 - Sets the bound origin to ``http://${config.options?.host ?? "127.0.0.1"}:${config.options?.port ?? 0}``.
 - Awaits `createEmulatorServer<{ readonly service: string; readonly requests: number }>({ options…`.
 - Updates the bound origin to the running's origin.
 - Returns `{ ...running, service: serviceName, }`.
+
+:::
 
 ## Verified By Tests
 

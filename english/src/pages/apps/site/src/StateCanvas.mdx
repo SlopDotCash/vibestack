@@ -1,6 +1,7 @@
 ---
 title: "StateCanvas.tsx"
 description: "Plain-English specification for apps/site/src/StateCanvas.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
@@ -33,7 +34,15 @@ flowchart LR
 
 Takes `box` ([`NodeBox`](#nodebox)), `stateSpec` ([`StateSpec`](/apps/site/src/studioData#statespec)), `isActive` (yes/no flag), `isHighlighted` (yes/no flag), and `onSelect` (function returning nothing).
 
-Calls `Boolean(stateSpec.goal)`, sets the frame class to "fill-card stroke-primary" when the is active exists or the is highlighted exists, otherwise `isGoal ? "fill-card stroke…`, and renders a layout, iterating over `stateSpec.invariantLines`.
+Renders a layout, iterating over `stateSpec.invariantLines`.
+
+:::details[Component logic (3 steps)]
+
+- Calls `Boolean(stateSpec.goal)`.
+- Sets the frame class to "fill-card stroke-primary" when the is active exists or the is highlighted exists, otherwise `isGoal ? "fill-card stroke…`.
+- Renders a layout, iterating over `stateSpec.invariantLines`.
+
+:::
 
 ### GraphEdgePill
 
@@ -43,7 +52,16 @@ Calls `Boolean(stateSpec.goal)`, sets the frame class to "fill-card stroke-prima
 
 Takes `route` ([`EdgeRoute`](#edgeroute)), `edge` ([`TransitionSpec`](/apps/site/src/studioData#transitionspec)), `highlighted` (yes/no flag), `enabled` (yes/no flag), and `onTrigger` (function returning nothing).
 
-Calls `Boolean(edge.liveness)`, sets the pill bg to "fill-accent stroke-primary" when the highlighted exists, otherwise `enabled ? isGoalEdge ? "fill-card stro…`, sets the pill text to "fill-primary font-semibold" when the highlighted exists, otherwise `enabled ? isGoalEdge ? "fill-ok font-s…`, and renders a layout.
+Renders a layout.
+
+:::details[Component logic (4 steps)]
+
+- Calls `Boolean(edge.liveness)`.
+- Sets the pill bg to "fill-accent stroke-primary" when the highlighted exists, otherwise `enabled ? isGoalEdge ? "fill-card stro…`.
+- Sets the pill text to "fill-primary font-semibold" when the highlighted exists, otherwise `enabled ? isGoalEdge ? "fill-ok font-s…`.
+- Renders a layout.
+
+:::
 
 ### StateCanvas
 
@@ -53,7 +71,15 @@ Calls `Boolean(edge.liveness)`, sets the pill bg to "fill-accent stroke-primary"
 
 Takes `spec`, `view`, `onSelectState`, and `onTriggerTransition`.
 
-Calls `useId().replace(/:/g, "")`, memoizes `enabledSet` when [view.transitions] changes, and renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode), [`GraphEdgePill`](#graphedgepill), iterating over [`EDGE_ROUTES`](#edge-routes) and `spec.stateOrder`.
+Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode), [`GraphEdgePill`](#graphedgepill), iterating over [`EDGE_ROUTES`](#edge-routes) and `spec.stateOrder`.
+
+:::details[Component logic (3 steps)]
+
+- Calls `useId().replace(/:/g, "")`.
+- Memoizes `enabledSet` when [view.transitions] changes.
+- Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode), [`GraphEdgePill`](#graphedgepill), iterating over [`EDGE_ROUTES`](#edge-routes) and `spec.stateOrder`.
+
+:::
 
 ## Data Shapes & Contracts
 

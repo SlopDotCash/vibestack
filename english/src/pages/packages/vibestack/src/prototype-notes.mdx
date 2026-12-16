@@ -1,6 +1,7 @@
 ---
 title: "prototype-notes.ts"
 description: "Plain-English specification for packages/vibestack/src/prototype-notes.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -78,6 +79,8 @@ flowchart TD
     s14 --> s16
 ```
 
+:::details[Step-by-step logic (11 steps)]
+
 - Builds a temporary path alongside the destination.
 - Sets the stat to nothing (`undefined`).
 - Tries the following:
@@ -94,6 +97,8 @@ flowchart TD
 - Returns `{ unreadable: "it does not hold v: 1 and a notes array" }` if the notes is not an array.
 - Returns nothing (`undefined`) when the notes is empty, otherwise returns an object containing `notes`, `file`, and `note`.
 
+:::
+
 ### notesLine
 
 *Exported Function* · [prototype-notes.ts:44–50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prototype-notes.ts#L44-L50)
@@ -102,11 +107,15 @@ What an agent is told about notes still waiting in Studio, naming the file as `s
 
 Takes `root` (text) and optional `shown` (text); returns optional text.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `pendingNotes(root)` (The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file, or no prototype directory for one, or it holds no notes.).
 - Returns nothing (`undefined`) if the pending is missing.
 - Returns \`\`Studio cannot read $\{shown\}: $\{pending.unreadable\}. Write it as \{"v":1,"notes":[…]\}, or …` if `"unreadable" in pending\`.
 - Sets the waiting to "1 note a person left in Studio waits" when the pending's notes length is 1, otherwise \`\`$\{pending.no…\`.
 - Returns \`\`$\{waiting\} in $\{shown\}: apply each to the prototype and the spec, then remove it from th…\`.
+
+:::
 
 ### notesLineAbove
 

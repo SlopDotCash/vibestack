@@ -1,6 +1,7 @@
 ---
 title: "componentsModel.ts"
 description: "Plain-English specification for packages/studio/src/page/componentsModel.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -105,11 +106,17 @@ flowchart TD
     s10 --> s12
 ```
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Returns `compact ? "" : String(value)` if the value is not set or the value is missing.
 - If the value is a boolean or the value is a number, delegates to `String(value)`.
 - Returns `compact ? value : clip(value, 25)` if the value is a string.
 - Returns whether `compact ? `[$\{value.length\}]` : `$\{value.length\} item$\{value.length` is `1 ? "" : "s"\}\`\` if the value is an array.
 - Returns compact ? `{${Object.keys(value).length}}` : "\{…\} when the value is an object, otherwise returns "".
+
+:::
 
 ### splitComponents
 
@@ -154,6 +161,10 @@ flowchart TD
     s16 --> s17
 ```
 
+Iterates over entries across 16 steps.
+
+:::details[Step-by-step logic (16 steps)]
+
 - Sets the by name to `new Map<string, Component>()`.
 - Walks through each `c` in its components:
   - If the by name does not contain its name, saves its name in the by name.
@@ -183,6 +194,8 @@ flowchart TD
   - If `c.part`, saves its part in the part counts.
 - Transforms each item of `index.components .filter((c) => !c.part && !placed.has(c.id))`.
 - Returns `layouts` and `primitives`.
+
+:::
 
 ### getCatalog
 
@@ -216,6 +229,10 @@ flowchart TD
     s8(["Return { byId, byName, parentOf, partsOf }"])
     s7 --> s8
 ```
+
+Iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -258,11 +275,17 @@ Returns `byId`, `byName`, `parentOf`, and [`partsOf`](/apps/site/src/docs/DocsPa
 
 ::::
 
+:::::
+
 ### breadcrumbOf
 
 *Exported Function* · [componentsModel.ts:129–139](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L129-L139)
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)) and `hierarchy` ([`Hierarchy`](#hierarchy)); returns list of [`Component`](/packages/vibestack/src/stories/emit#component).
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -291,6 +314,8 @@ Returns the chain.
 
 ::::
 
+:::::
+
 ### descendantsOf
 
 *Exported Function* · [componentsModel.ts:141–157](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L141-L157)
@@ -311,6 +336,8 @@ flowchart TD
     s6(["Return out"])
     s5 --> s6
 ```
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -343,6 +370,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 ### isLayoutComponent
 
 *Exported Function* · [componentsModel.ts:159–161](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L159-L161)
@@ -356,6 +385,10 @@ Returns whether `isLayoutContainer(component, hierarchy.byName)` or the hierarch
 *Exported Function* · [componentsModel.ts:177–193](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L177-L193)
 
 Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `simState`, and optional `edits` (map from text to [`Arg`](#arg)); returns map from text to any value.
+
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -388,11 +421,17 @@ Returns `{ ...base, ...edits }`.
 
 ::::
 
+:::::
+
 ### usePreviewHost
 
 *Exported Function* · [componentsModel.ts:195–206](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L195-L206)
 
 Returns [`PreviewHostInfo`](/packages/studio/src/page/studio#previewhostinfo).
+
+Manages scoped resources across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -412,6 +451,8 @@ Within a managed resource scope (on mount/change of []):
 Returns the info.
 
 ::::
+
+:::::
 
 ### useModelSim
 
@@ -452,6 +493,10 @@ flowchart TD
     s14 --> s15
 ```
 
+Manages scoped resources across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
+
 - Tracks UI state `result` (initially `undefined`).
 - Tracks UI state `busyState` (initially `undefined`).
 - Keeps a mutable reference `reqRef` across renders (starting at `0`).
@@ -484,6 +529,8 @@ flowchart TD
 - Helper **`step(event, by)`** — Returns if the module name is missing or the active is missing or `!sim?.available` or `busyRef.current`, then awaits `runSimRequest({ module: moduleName, state: sim.state, event, by }, stepCount + 1)`.
 - Helper **`reset()`** — Returns if the module name is missing or the active is missing, then awaits `runSimRequest({ module: moduleName }, 0)`.
 - Returns `sim`, `loading`, `busy`, `stepCount`, `step`, and `reset`.
+
+:::
 
 ### dispatchPreviewAction
 
@@ -520,6 +567,10 @@ flowchart TD
     s11 --> s13
 ```
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Sets the summary to ``${prop}(${actionArgs.map((a) => JSON.stringify(a)).join(", ")})``.
 - Returns the summary if the busy exists or `!sim?.available` or `!sim.enabledEvents?.length`.
 - Calls `/^on([A-Z]\w*)$/.exec(prop)`.
@@ -529,6 +580,8 @@ flowchart TD
 - Finds the entry in the sim's enabled events where `e.allowed` and `candidates.includes(e.name)`.
 - If the ev exists, reads `void step(ev.sampleEvent, ev.sender)`.
 - Returns the summary.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

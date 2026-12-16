@@ -1,6 +1,7 @@
 ---
 title: "deploy.ts"
 description: "Plain-English specification for template/packages/cli/src/commands/deploy.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
@@ -70,6 +71,10 @@ flowchart TD
     s24 -- "Yes" --> s25
 ```
 
+Validates conditions across 26 steps.
+
+:::details[Step-by-step logic (26 steps)]
+
 - Returns an object containing `ok`, `message`, and `exitCode` if `flags["dry-run"]` and `flags.destroy`.
 - Returns an object containing `ok`, `message`, and `exitCode` if `flags.verify` and `flags["dry-run"]` or `flags.destroy`.
 - Returns an object containing `ok`, `message`, and `exitCode` if the flags' stage is present and `flags.stage.trim().length` is 0.
@@ -103,6 +108,8 @@ flowchart TD
   - Updates the receipt to `await verifyDeploymentEndpoints( detectedUrl, [{ path: "/",…`.
 - Sets the data to an object containing `action`, `stageKind`, and `config`.
 - Returns an object containing `ok`, `message`, `detectedUrl`, and `exitCode` when the receipt exists and the receipt's ok is missing, otherwise returns an object containing `ok`, `data`, and `action`.
+
+:::
 
 :::details[Internal types & shapes (2)]
 

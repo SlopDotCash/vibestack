@@ -1,6 +1,7 @@
 ---
 title: "review.ts"
 description: "Plain-English specification for packages/vibestack/src/review.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -118,6 +119,8 @@ One versioned ledger owns review and proof acceptance for the entire spec tree. 
 
 Takes `root` (text); returns [`ReviewLock`](#reviewlock).
 
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the spec directory to `loadConfig(root).spec.dir`.
 - Builds a temporary path alongside the destination.
 - If `!fs.existsSync(file)`, delegates to `emptyLock()`.
@@ -128,6 +131,8 @@ Takes `root` (text); returns [`ReviewLock`](#reviewlock).
 - Helper **`validSpecKey(key)`** — Returns whether the key starts with specPrefix and the key ends with ".md" and the key's length exceeds `specPrefix.length + 3`.
 - Throws an error if `!object(data)` or the data's version is not 1 or `!object(data.specs)` or `!object(data.contracts)` or `!object(data.unproved)` or `Object.entries(data.spec…`.
 - Returns the data.
+
+:::
 
 ### changesLedger
 
@@ -184,6 +189,8 @@ flowchart TD
     s11 --> s12
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Looks up the rule in the defines cache.
 - Returns the cached if the cached exists.
 - Sets the variants to an empty list.
@@ -207,6 +214,8 @@ flowchart TD
 - Updates the cached to `[...rule.defs, ...variants]`.
 - Saves the rule in the defines cache.
 - Returns the cached.
+
+:::
 
 ### dependencies
 
@@ -245,6 +254,8 @@ flowchart TD
     s12 --> s13
 ```
 
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `ruleCacheFor(dependenciesCache, specs, spec)`.
 - Looks up the rule in the by rule.
 - Returns the cached if the cached exists.
@@ -272,6 +283,8 @@ flowchart TD
 - Sets the result to `[...found.values()]`.
 - Saves the rule in the by rule.
 - Returns the result.
+
+:::
 
 ### showPending
 
@@ -322,6 +335,10 @@ flowchart TD
     s3 --> s5
 ```
 
+Validates conditions across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -349,6 +366,8 @@ When the by rule is missing:
 Returns `byRule.get(`$\{file\}\0$\{title\}`)?.slice()` (falling back to an empty list).
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering citationLookup" tests={[{"kind":"it","suite":"qa audit hardening regressions","title":"keeps literal paths distinct from escaped headings when matching adjacent citations and selecting tests","file":"packages/vibestack/src/qa/test/qa.test.ts","line":1827}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -392,6 +411,8 @@ flowchart TD
     s15(["Return out"])
     s14 --> s15
 ```
+
+:::details[Step-by-step logic (13 steps)]
 
 - Calls `readLock(root, spec.file, locks)` (A spec's ledger. `locks` remembers the ones read, for a caller that reads many in a row while none of them changes.).
 - Sets the out to an empty list.
@@ -439,6 +460,8 @@ flowchart TD
   - If the key is not "@document" and the rule keys does not contain the key and the story keys does not contain the key, appends an object containing `where`, `key`, and `status` to the out.
 - Returns the out.
 
+:::
+
 ### acceptReviews
 
 *Exported Function* · [review.ts:419–423](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L419-L423)
@@ -447,7 +470,13 @@ Record one spec while preserving the rest of the central ledger.
 
 Takes `root` (text), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), and optional `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)).
 
-Calls `readReviewLock(root)` (One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on.), updates `lock.specs[spec.file] = reviewed(spec, specs)`, and calls `writeReviewLock(root, lock)` (Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.).
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `readReviewLock(root)` (One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on.).
+- Updates `lock.specs[spec.file] = reviewed(spec, specs)`.
+- Calls `writeReviewLock(root, lock)` (Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.).
+
+:::
 
 <TestSpecs compact title="Tests covering acceptReviews" tests={[{"kind":"test","suite":null,"title":"a story's text, a definition a rule relies on, here or in an imported spec, and a src contract are each reviewed","file":"selftest/selftest.ts","line":3596},{"kind":"test","suite":null,"title":"source edited by a test cannot be accepted with a proof of its earlier contents","file":"selftest/selftest.ts","line":6596},{"kind":"test","suite":null,"title":"tokenize and test rules inspect .tsx files containing JSX text apostrophes and parentheses","file":"selftest/selftest.ts","line":7246},{"kind":"test","suite":null,"title":"one lock holds reviews, contracts and proof acceptance and records deleted specs","file":"selftest/selftest.ts","line":7265}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -504,6 +533,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `sha(file, code)`.
 - Looks up the key in the source file cache.
 - Returns the cached if the cached exists.
@@ -514,6 +547,8 @@ flowchart TD
   - If the oldest is present, removes the oldest from the source file cache.
 - Saves the key in the source file cache.
 - Returns the sf.
+
+:::
 
 ### contracts
 
@@ -550,6 +585,8 @@ flowchart TD
     s6 --> s7
 ```
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -581,6 +618,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering pendingContracts" tests={[{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### acceptContracts
@@ -591,7 +630,13 @@ Record the `//@` contract of every proved src file as reconciled.
 
 Takes `root` (text) and optional `src` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)).
 
-Calls `readReviewLock(root)` (One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on.), updates `lock.contracts = contractLedger(contracts(root, src))`, and calls `writeReviewLock(root, lock)` (Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.).
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `readReviewLock(root)` (One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on.).
+- Updates `lock.contracts = contractLedger(contracts(root, src))`.
+- Calls `writeReviewLock(root, lock)` (Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.).
+
+:::
 
 <TestSpecs compact title="Tests covering acceptContracts" tests={[{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797},{"kind":"test","suite":null,"title":"source edited by a test cannot be accepted with a proof of its earlier contents","file":"selftest/selftest.ts","line":6596}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

@@ -1,6 +1,7 @@
 ---
 title: "scan.ts"
 description: "What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose."
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -40,6 +41,8 @@ Sets the fence to nothing (`undefined`), then transforms each item of `text.spli
 
 Takes `file` (text) and `text` (text); returns text.
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -71,6 +74,8 @@ Throws an error if the odd is at least 0.
 Returns the plain.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

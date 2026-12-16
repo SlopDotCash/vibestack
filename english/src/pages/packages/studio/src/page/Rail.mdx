@@ -1,6 +1,7 @@
 ---
 title: "Rail.tsx"
 description: "Plain-English specification for packages/studio/src/page/Rail.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -36,6 +37,10 @@ flowchart LR
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
+Renders a layout, iterating over `spec.outline.stories`.
+
+:::details[Component logic (3 steps)]
+
 - Returns nothing (`null`) if its outline stories length is missing.
 - Helper **`jump(storyId)`:**
   - Calls `ui(spec.file, storyId)`.
@@ -43,6 +48,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
   - Calls `redraw()`.
   - Calls `requestAnimationFrame(() => document.querySelector(`[data-uid="$\{cssEscape(id)\}"]`)?.sc…`.
 - Renders a layout, iterating over `spec.outline.stories`.
+
+:::
 
 ### StateToc
 
@@ -52,6 +59,10 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
+Renders a layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`Dot`](/packages/studio/src/page/text#dot).
+
+:::details[Component logic (7 steps)]
+
 - Tracks UI state `statesOpen` (initially `true`).
 - Tracks UI state `edgesOpen` (initially `true`).
 - Calls `graphOf(spec.file)`.
@@ -59,6 +70,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 - Sets the seen to `new Set<string>()`.
 - Filters the graph's edges to items where `{ if (seen.has(e.name)) return false; seen.add(e.nam…`.
 - Renders a layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`Dot`](/packages/studio/src/page/text#dot).
+
+:::
 
 ### TreeHeader
 
@@ -78,6 +91,10 @@ Renders a layout, composed of [`Icon`](/packages/studio/src/page/text#icon).
 
 Takes `index` ([`ComponentIndex`](/packages/vibestack/src/stories/emit#componentindex)).
 
+Renders a "Filter components" layout, composed of [`TreeHeader`](#treeheader), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Input`](/packages/vibestack/src/action#input).
+
+:::details[Component logic (11 steps)]
+
 - Tracks UI state `open` (initially `true`).
 - Tracks UI state `searching` (initially `false`).
 - Tracks UI state `filter` (initially `""`).
@@ -90,19 +107,34 @@ Takes `index` ([`ComponentIndex`](/packages/vibestack/src/stories/emit#component
 - Helper **`renderSection(title, children)`** — Renders a layout.
 - Renders a "Filter components" layout, composed of [`TreeHeader`](#treeheader), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Input`](/packages/vibestack/src/action#input).
 
+:::
+
 ### PrototypeTree
 
 *UI Component* · [Rail.tsx:178–224](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Rail.tsx#L178-L224)
 
 <ComponentPreview spec={{"name":"PrototypeTree","props":[],"variants":[],"tree":{"role":"component","tag":"TreeHeader","href":"#treeheader"}}} />
 
-Tracks UI state `open` (initially `true`), sets the files to `S.prototypes?.files` (falling back to an empty list), sets the total notes to `S.prototypes?.notes.length` (falling back to 0), and renders a layout, composed of [`TreeHeader`](#treeheader), iterating over `files`.
+Renders a layout, composed of [`TreeHeader`](#treeheader), iterating over `files`.
+
+:::details[Component logic (4 steps)]
+
+- Tracks UI state `open` (initially `true`).
+- Sets the files to `S.prototypes?.files` (falling back to an empty list).
+- Sets the total notes to `S.prototypes?.notes.length` (falling back to 0).
+- Renders a layout, composed of [`TreeHeader`](#treeheader), iterating over `files`.
+
+:::
 
 ### Rail
 
 *UI Component* · [Rail.tsx:226–322](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Rail.tsx#L226-L322)
 
 <ComponentPreview spec={{"name":"Rail","props":[],"variants":[],"tree":{"role":"box","tag":"aside","label":"Specs","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"button","tag":"button","inputType":"button"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]},{"role":"conditional","condition":"((S.prototypes?.files.length ?? 0) >","whenTrue":{"role":"component","tag":"PrototypeTree","href":"#prototypetree"},"whenFalse":null},{"role":"conditional","condition":"S.components","whenTrue":{"role":"component","tag":"ComponentTree","href":"#componenttree"},"whenFalse":null}]},{"role":"box","tag":"div","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","text":"Jump to…","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}]},{"role":"text","tag":"span","text":"⌘K"}]},{"role":"link","tag":"a","text":"Docs","href":"DOCS","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}]}]}]}}} />
+
+Renders a "Specs" layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Skeleton`](/template/packages/ui/src/components/Skeleton#skeleton), [`Dot`](/packages/studio/src/page/text#dot), [`StoryToc`](#storytoc), [`StateToc`](#statetoc), iterating over `S.specs`.
+
+:::details[Component logic (9 steps)]
 
 - Sets the fails to `failures().bySpec`.
 - Tracks UI state `specsOpen` (initially `true`).
@@ -117,3 +149,5 @@ Tracks UI state `open` (initially `true`), sets the files to `S.prototypes?.file
 - Sets the show new spec to whether the adding exists or `!!S.snap` and the s' specs is empty.
 - Sets the verdict to `S.snap?.session.verdict`.
 - Renders a "Specs" layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Skeleton`](/template/packages/ui/src/components/Skeleton#skeleton), [`Dot`](/packages/studio/src/page/text#dot), [`StoryToc`](#storytoc), [`StateToc`](#statetoc), iterating over `S.specs`.
+
+:::

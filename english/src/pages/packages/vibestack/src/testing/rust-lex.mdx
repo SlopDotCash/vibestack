@@ -1,6 +1,7 @@
 ---
 title: "rust-lex.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/rust-lex.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -50,6 +51,10 @@ flowchart TD
     s8 --> s9
 ```
 
+Iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the comments to an empty list.
 - Sets the code to an empty list.
 - Sets the special to `/\/\/|\/\*|(?:\b[bc]?r(#+)?)?"|'(?:\\(?:u\{[\da-fA-F_]+\}|x[\da-fA-F]{2}|.)|[^'\\\n…`.
@@ -93,6 +98,8 @@ flowchart TD
 - Appends `text.slice(last)` to the code.
 - Returns `{ comments, code: code.join("").split("\n") }`.
 
+:::
+
 ### rustCodeLines
 
 *Exported Function* · [rust-lex.ts:46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/rust-lex.ts#L46)
@@ -130,6 +137,10 @@ flowchart TD
     s8 --> s10
 ```
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - Calls `/^\s*(?:r(#*))?"([^"\r\n]+)"\1\s*,?\s*[)\]}]/.exec(text)`.
 - Returns nothing (`undefined`) if the literal is missing.
 - Sets the value to `literal[2]`.
@@ -137,11 +148,17 @@ flowchart TD
 - Returns nothing (`undefined`) if `value.replaceAll("\\\\", "").includes("\\")`.
 - Delegates to `value.replaceAll("\\\\", "\\")`.
 
+:::
+
 ### rustModules
 
 *Exported Function* · [rust-lex.ts:57–72](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/rust-lex.ts#L57-L72)
 
 Takes `file` (text), `raw` (text), and optional `code` (text); returns `Generator<{ name: string; candidates: any[]; explicit: boolean; }, void, unknown>`.
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -173,6 +190,8 @@ Walks through each match in `code.matchAll(/^[ \t]*(?:#\s*\[[^\]]*\]\s*)*(?:pub(
     - Reads `yield { name, candidates: bases.flatMap((base) => [path.join(base, name + ".rs"), p…`.
 
 ::::
+
+:::::
 
 ### rustTestModule
 
@@ -221,6 +240,10 @@ flowchart TD
     s17 --> s19
 ```
 
+Iterates over entries and validates conditions across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
+
 - Gets the parent directory of `file`.
 - While `!fs.existsSync(path.join(crate, "Cargo.toml"))`:
   - Returns nothing (`undefined`) if the crate is `path.dirname(crate)` or `fs.existsSync(path.join(crate, ".git"))`.
@@ -263,6 +286,8 @@ flowchart TD
 - Sets the first to the first item in the matches.
 - Returns an object containing `entries` and `ambiguous` when the first exists, otherwise returns whether `entries.length` and `!integration ? { entry: entries[0]!, entries, ambiguous: false, prefix:…`.
 
+:::
+
 ### rustIncludes
 
 *Exported Function* · [rust-lex.ts:134–160](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/rust-lex.ts#L134-L160)
@@ -289,6 +314,10 @@ flowchart TD
     s9(["Return files"])
     s8 --> s9
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -335,6 +364,8 @@ Returns the files.
 
 ::::
 
+:::::
+
 ### resolveRustInclude
 
 *Exported Function* · [rust-lex.ts:162–181](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/rust-lex.ts#L162-L181)
@@ -365,6 +396,10 @@ flowchart TD
     s11["Protected scope + error handlers"]
     s9 --> s11
 ```
+
+Validates conditions and handles failures across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -406,6 +441,8 @@ Tries the following:
 
 ::::
 
+:::::
+
 ### rustPaths
 
 *Exported Function* · [rust-lex.ts:189–223](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/rust-lex.ts#L189-L223)
@@ -440,6 +477,10 @@ flowchart TD
     s13(["Return uses"])
     s12 --> s13
 ```
+
+Iterates over entries and validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
 
 - Calls `code.replace(/\br#(?=[A-Za-z_])/g, "")`.
 - Sets the uses to an empty list.
@@ -477,6 +518,8 @@ flowchart TD
   - Splits `match[0]` on /\s*::\s*/.
   - Appends `{ path: parts, name: parts.at(-1)!, line }` to the uses.
 - Returns the uses.
+
+:::
 
 ## Verified By Tests
 

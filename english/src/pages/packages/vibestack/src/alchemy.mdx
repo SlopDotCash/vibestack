@@ -1,6 +1,7 @@
 ---
 title: "alchemy.ts"
 description: "Plain-English specification for packages/vibestack/src/alchemy.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -267,6 +268,10 @@ flowchart TD
     s11 --> s13
 ```
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Sets the environment to its environment (falling back to the process' environment).
 - Sets the working directory to its working directory (falling back to `process.cwd()`).
 - Calls `resolveUserSlug(env)`.
@@ -279,6 +284,8 @@ flowchart TD
   - Sets the pr to `Number(prRaw)` when the pr raw exists, otherwise `NaN`.
   - Returns a `"preview"` record with `stage`, `pr` and `pr` if the pr is safe integer and the pr exceeds 0.
 - Returns a `"dev"` record with `stage`, `user`, `worktree` and `user`.
+
+:::
 
 <TestSpecs compact title="Tests covering resolveStage" tests={[{"kind":"test","suite":null,"title":"moving a line break so that a comment swallows half a guard is a change to the model","file":"selftest/selftest.ts","line":6866},{"kind":"test","suite":null,"title":"alchemy helpers, R2 state client, gitignore entries, and doctor preflight","file":"selftest/selftest.ts","line":6871}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -302,6 +309,10 @@ flowchart TD
     s6["Fail: StageGuardError (target.stage, violat…"]
     s5 -- "Yes" --> s6
 ```
+
+Validates conditions across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -327,6 +338,8 @@ When the target is a production:
 Throws [`StageGuardError`](#stageguarderror) (`target.stage, violations`) if the violations is non-empty.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering assertStageGuard" tests={[{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects flag-like --base values in worktreesCommand","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":350},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"normalizes trailing dots and ports, supports wildcard domains, and enforces requireProductionOptIn","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":363},{"kind":"test","suite":null,"title":"moving a line break so that a comment swallows half a guard is a change to the model","file":"selftest/selftest.ts","line":6866},{"kind":"test","suite":null,"title":"alchemy helpers, R2 state client, gitignore entries, and doctor preflight","file":"selftest/selftest.ts","line":6871}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -365,6 +378,10 @@ flowchart TD
     s12 --> s13
 ```
 
+Validates conditions and iterates over entries across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Resolves path from `dir`.
 - Throws an error (`Asset directory does not exist: ${absDir}`) if `!fs.existsSync(absDir)` or `!fs.statSync(absDir).isDirectory()`.
 - Calls `collectAssetFiles(absDir)`.
@@ -387,11 +404,17 @@ flowchart TD
 - Calls `hasher.digest("hex")`.
 - Returns an object containing `directory`, `path`, `hash`, and `totalBytes`.
 
+:::
+
 ### verifyDeploymentEndpoints
 
 *Exported Function* · [alchemy.ts:527–587](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/alchemy.ts#L527-L587)
 
 Takes `baseUrl` (text), `endpoints` (list of [`EndpointCheck`](#endpointcheck)), and optional `options` ([`VerifyDeploymentOptions`](#verifydeploymentoptions)); asynchronously returns [`DeploymentReceipt`](#deploymentreceipt).
+
+Runs work concurrently and validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Sets the fetch function to the options' fetch (falling back to the global this' fetch).
 - Sets the sleep function to the options' sleep (falling back to the default sleep).
@@ -403,6 +426,8 @@ Takes `baseUrl` (text), `endpoints` (list of [`EndpointCheck`](#endpointcheck)),
 - Sets the receipt to an object containing `ok` and `baseUrl`.
 - Throws [`DeploymentVerificationError`](#deploymentverificationerror) (`receipt`) if the receipt's ok is missing and the options' throw on failure is not false.
 - Returns the receipt.
+
+:::
 
 <TestSpecs compact title="Tests covering verifyDeploymentEndpoints" tests={[{"kind":"test","suite":null,"title":"serves the landing page, SKILL.md, the docs routes, and a 404 for a path it has no page for, in local workerd","file":"apps/site/deploy/worker.test.ts","line":45},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"matches bidirectional SHA prefixes in verifyDeploymentEndpoints and preserves S3 endpoint pathname","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":393},{"kind":"test","suite":null,"title":"serves built SPA and falls back to index.html inside local workerd","file":"template/apps/app/deploy/worker.test.ts","line":46}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -429,6 +454,8 @@ Takes `config` ([`R2BucketConfig`](#r2bucketconfig)); returns [`R2BucketClient`]
 
 Takes `config` ([`R2BucketConfig`](#r2bucketconfig)) and `adapter` (`BucketEffectAdapter<E>`); returns `AlchemyBucketObjects<E>`.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -452,6 +479,8 @@ Helper **`toError(operation, cause)`:**
 - **`deleteMany(keys)`** — Delegates to `adapter.tryPromise({ try: () => client.deleteMany(keys), catch: (cause) => toError("del…`.
 
 ::::
+
+:::::
 
 ### HYPERDRIVE_LOOKUP_TYPE_ID
 
@@ -492,6 +521,10 @@ flowchart TD
     s9 --> s11
 ```
 
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Trims whitespace from `options.id`.
 - Throws an error ("Hyperdrive reference requires a non-empty id") if the ID is missing.
 - Trims whitespace from `options.hyperdriveId`.
@@ -499,6 +532,8 @@ flowchart TD
 - Sets the reference to an object containing `Type` and `LogicalId`.
 - Throws an error (`Invalid Hyperdrive lookup reference for "${id}"`) if the reference is not a connection lookup.
 - Returns the reference.
+
+:::
 
 ### workerOnlyProviders
 
@@ -524,6 +559,10 @@ sequenceDiagram
     workerOnlyProviders->>layer: pipe
 ```
 
+Validates conditions and runs work concurrently across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `loadFromOrigin(options.from)`.
 - When `options.localOnly`:
   - Runs `load("effect/Layer")` and `load("alchemy/Provider")` and `load("alchemy/Local/ProviderLayer")` and `load("@alchemy.run/cloudflare/Workers/Worker")` and `load("@alchemy.run/cloudflare/Workers/LocalWorkerProvider")` and `load("@alchemy.run/cloudflare/LocalRuntime")` and `load("@alchemy.run/cloudflare/CloudflareEnvironment")` and `load("@alchemy.run/cloudflare/Auth/AuthProvider")` and `load("alchemy/Auth/Credentials")` and `load("alchemy/Auth/Profile")` and `load("alchemy/Random")` and `options.includeCommands ? load("alchemy/Command") : Promise…` concurrently.
@@ -540,6 +579,8 @@ sequenceDiagram
 - Runs `LayerMod.effect(CloudflareProviders, ProviderMod.…` through `LayerMod.provide(WorkerProviderMod.WorkerProvider()) → LayerMod.provideMerge(RandomMod.RandomProvider())`.
 - If `CommandMod` exists, updates the layer to `layer.pipe(LayerMod.provideMerge(CommandMod.providers()))`.
 - Runs `layer` through `LayerMod.provideMerge(apiLive) → LayerMod.orDie`.
+
+:::
 
 ### resolveAlchemyStateLayer
 
@@ -558,6 +599,10 @@ sequenceDiagram
     resolveAlchemyStateLayer->>LocalStateMod: localState
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the environment to its environment (falling back to the process' environment).
 - Calls `loadFromOrigin(options.from)`.
 - When the environment's alchemy state store is "cloudflare":
@@ -573,6 +618,8 @@ sequenceDiagram
   - Delegates to `LayerMod.effect( StateMod.State, EffectMod.gen(function* () { const context = yield* Ef…`.
 - Awaits `load("alchemy/State/LocalState")`.
 - Delegates to `LocalStateMod.localState()`.
+
+:::
 
 ### boundedJsonBody
 
@@ -609,6 +656,8 @@ flowchart TD
     s11 --> s12
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Takes the larger of `1` and `maxBytes`.
 - Calls `request.headers.get("content-length")`.
 - When the declared is set:
@@ -636,6 +685,8 @@ flowchart TD
     - Awaits `reader.cancel().catch(() => undefined)`.
     - Returns an object containing `ok`, `status`, and `error`.
   Always afterwards: calls `reader.releaseLock()`.
+
+:::
 
 <TestSpecs compact title="Tests covering boundedJsonBody" tests={[{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"provides boundedJsonBody, securityHeaders, and constantTimeTokenEqual","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":439}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -684,6 +735,8 @@ flowchart TD
     s10 --> s11
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Returns false if the provided is missing or the expected is missing.
 - Runs `globalThis.crypto.subtle.digest("SHA-256", WORKER_TEXT_ENCO…` and `globalThis.crypto.subtle.digest("SHA-256", WORKER_TEXT_ENCO…` concurrently.
 - Sets `a` to `new Uint8Array(left)`.
@@ -693,6 +746,8 @@ flowchart TD
 - For let i = 0; i &lt; a.length; i++:
   - Updates `diff |= a[i]! ^ b[i]!`.
 - Returns whether the diff is 0.
+
+:::
 
 <TestSpecs compact title="Tests covering constantTimeTokenEqual" tests={[{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"provides boundedJsonBody, securityHeaders, and constantTimeTokenEqual","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":439}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

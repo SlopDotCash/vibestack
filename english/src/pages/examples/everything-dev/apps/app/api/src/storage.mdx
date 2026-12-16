@@ -1,6 +1,7 @@
 ---
 title: "storage.ts"
 description: "Plain-English specification for examples/everything-dev/apps/app/api/src/storage.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
@@ -40,6 +41,8 @@ import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
 
 Takes optional `dataDir` (text); returns [`PgliteStateStore`](#pglitestatestore).
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -58,6 +61,8 @@ Calls `db.exec(CREATE_TABLE_SQL).then(() => undefined)`.
 - **`close()`** — Closes the database.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

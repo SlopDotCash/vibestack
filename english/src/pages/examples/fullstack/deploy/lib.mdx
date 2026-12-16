@@ -1,6 +1,7 @@
 ---
 title: "lib.ts"
 description: "Plain-English specification for examples/fullstack/deploy/lib.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -109,6 +110,10 @@ flowchart TD
     s7 --> s9
 ```
 
+Validates conditions and handles failures across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Check condition
@@ -139,10 +144,21 @@ Returns the parsed.
 
 ::::
 
+:::::
+
 ### parseLegacyTodoStrict
 
 *Exported Function* · [lib.ts:63–70](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L63-L70)
 
 Takes `rawLegacy`.
 
-Returns nothing (`undefined`) if the raw legacy is missing, calls `parseState(rawLegacy)`, throws an error ("persisted legacy todo KV state failed validation") if the parsed is missing, and returns the parsed.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Returns nothing (`undefined`) if the raw legacy is missing.
+- Calls `parseState(rawLegacy)`.
+- Throws an error ("persisted legacy todo KV state failed validation") if the parsed is missing.
+- Returns the parsed.
+
+:::

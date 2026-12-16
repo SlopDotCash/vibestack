@@ -1,6 +1,7 @@
 ---
 title: "swift.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/swift.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -283,12 +284,18 @@ Filters `name.split(/[^A-Za-z0-9]+/)` to items `Boolean`, then returns the first
 
 Takes `name` (text); returns text.
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - Sets the stripped to `name.slice(5)` when the name starts with "step_", otherwise the name.
 - Filters `stripped.split(/[^A-Za-z0-9]+/)` to items `Boolean`.
 - Returns "action" if the parts' length is missing.
 - Sets the head to `parts[0]!.charAt(0).toLowerCase() + parts[0]!.slice(1)`.
 - Joins `parts.slice(1).map((p) => p.charAt(0).toUpperCase() + p.slice(1))` with "".
 - Returns `head + tail`.
+
+:::
 
 ### selectEmittableNativeModels
 
@@ -328,7 +335,14 @@ Transforms each item of the rules.
 
 Takes `opts` (`{ readonly exe: string; readonly args: string[]; readonly c…`); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
-Awaits `exec(opts.exe, opts.args, opts.cwd, opts.env ?? process.env, undefined, opts.signal)`, sets the ok to whether the r's status is 0 and the r's stopped is missing, trims whitespace from ``${r.stdout}\n${r.stderr}``, and returns an object containing `ok` and `detail`.
+:::details[Step-by-step logic (4 steps)]
+
+- Awaits `exec(opts.exe, opts.args, opts.cwd, opts.env ?? process.env, undefined, opts.signal)`.
+- Sets the ok to whether the r's status is 0 and the r's stopped is missing.
+- Trims whitespace from ``${r.stdout}\n${r.stderr}``.
+- Returns an object containing `ok` and `detail`.
+
+:::
 
 ### serializeExactJson
 
@@ -362,6 +376,10 @@ flowchart TD
     s12(["Return null"])
     s10 --> s12
 ```
+
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -398,6 +416,8 @@ When the value is an object:
 Returns "null".
 
 ::::
+
+:::::
 
 ### prepareNativeReplayContext
 
@@ -446,6 +466,10 @@ flowchart TD
     s18 --> s19
 ```
 
+Validates conditions and handles failures across 16 steps.
+
+:::details[Step-by-step logic (16 steps)]
+
 - Sets `{ req, langLabel, cacheTag, bridgeExt, …` to the opts.
 - Calls `extractNativeModuleSpec(req.model.ir)`.
 - Builds a temporary path alongside the destination.
@@ -467,19 +491,31 @@ flowchart TD
 - Calls `writeWhole(tracePath, traceContent)`.
 - Returns `spec`, `bridgeFile`, `traceContent`, `workDir`, `tracePath`, `kept`, and `okSummary`.
 
+:::
+
 ### executeNativeReplayBinary
 
 *Exported Function* · [swift.ts:413–438](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L413-L438)
 
 Takes `opts` (`{ readonly req: ReplayRequest; readonly exe: string; readon…`); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
-Awaits `runNativeExecOutcome({ exe: opts.exe, args: opts.args, cwd: opts.cwd, okSummary: opts.o…`, if `run.ok`, calls `store(opts.req.memory, opts.kept, true)`, and returns the run.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Awaits `runNativeExecOutcome({ exe: opts.exe, args: opts.args, cwd: opts.cwd, okSummary: opts.o…`.
+- If `run.ok`, calls `store(opts.req.memory, opts.kept, true)`.
+- Returns the run.
+
+:::
 
 ### runOwnerCustomTestCommand
 
 *Exported Function* · [swift.ts:440–456](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L440-L456)
 
 Takes `req` ([`TestRequest`](/packages/vibestack/src/targets/types#testrequest)) and `label` (text); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
+
+:::details[Step-by-step logic (7 steps)]
 
 - Sets the cmd to the request's owner test command.
 - Sets the shell to "cmd" when the process' platform is "win32", otherwise "/bin/sh".
@@ -489,11 +525,17 @@ Takes `req` ([`TestRequest`](/packages/vibestack/src/targets/types#testrequest))
 - Trims whitespace from ``${r.stdout}\n${r.stderr}``.
 - Returns an object containing `ok`, `label`, `cmd`, and `label`.
 
+:::
+
 ### extractNativeModuleSpec
 
 *Exported Function* · [swift.ts:512–704](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L512-L704)
 
 Takes `ir` ([`ModuleIR`](/packages/vibestack/src/targets/types#moduleir)); returns [`NativeModuleSpec`](#nativemodulespec).
+
+Iterates over entries and validates conditions across 32 steps.
+
+:::details[Step-by-step logic (32 steps)]
 
 - Calls `toNativePascal(ir.name)`.
 - Sets the target kinds to `new Map<string, "enum" | "tagged" | "record">()`.
@@ -586,11 +628,17 @@ Takes `ir` ([`ModuleIR`](/packages/vibestack/src/targets/types#moduleir)); retur
 - Sets the sender type to `resolveNativeType(ir, ir.roles.sender, targetKinds)` when `ir.roles.sender`, otherwise nothing (`undefined`).
 - Returns an object containing `moduleName`, `pascalName`, `enums`, and `records`.
 
+:::
+
 ### translateNativeExpr
 
 *Exported Function* · [swift.ts:718–850](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L718-L850)
 
 Takes `expr` (`Json`), `spec` ([`NativeModuleSpec`](#nativemodulespec)), `dialect` ([`NativeExprDialect`](#nativeexprdialect)), and `locals` (`ReadonlyMap<string, string>`); returns text.
+
+Validates conditions across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -686,6 +734,8 @@ Branches on the expr's kind:
 
 ::::
 
+:::::
+
 ### emitSwiftModule
 
 *Exported Function* · [swift.ts:1109–1291](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L1109-L1291)
@@ -744,6 +794,10 @@ flowchart TD
     s25["Appends public static func step(_ state: ${st…"]
     s24 --> s25
 ```
+
+Iterates over entries and validates conditions across 30 steps.
+
+:::details[Step-by-step logic (30 steps)]
 
 - Calls `extractNativeModuleSpec(ir)`.
 - Calls `swiftExprDialect()`.
@@ -804,11 +858,17 @@ flowchart TD
 - Calls `emitSwiftTestContent(spec, specTy, errorTy, bridgeTy)`.
 - Returns an object containing `bridgePath`, `testPath`, `files`, `path`, and `content`.
 
+:::
+
 ### emitSwiftOwner
 
 *Exported Function* · [swift.ts:1293–1299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L1293-L1299)
 
 Takes `ctx` ([`EmitContext`](/packages/vibestack/src/targets/types#emitcontext)); returns [`EmitResult`](/packages/vibestack/src/targets/types#emitresult).
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -827,6 +887,8 @@ Returns `{ files }`.
 
 ::::
 
+:::::
+
 ### collectUserNativeFiles
 
 *Exported Function* · [swift.ts:1419–1430](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L1419-L1430)
@@ -841,11 +903,17 @@ Filters the all files to items where `{ if (!abs.endsWith(ext)) return false; co
 
 Takes `testFiles` (list of text), `runOne` (function returning `Promise<StageOutcome` or `undefined>`), `passSummary` (text), `kept` (optional `Awaited<ReturnType<typeof entry>>`), and `memory` (`TestRequest["memory"]`); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
+Runs work concurrently and validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Runs `testFiles.map(runOne)` concurrently.
 - Finds the entry in the outcomes where `o` exists and its ok is missing.
 - Returns the failed if the failed exists.
 - If the kept exists, calls `store(memory, kept, true)`.
 - Returns an object containing `ok`, `summary`, `detail`, and `cacheable`.
+
+:::
 
 ### swiftTarget
 
@@ -1331,7 +1399,7 @@ flowchart TD
     s4 --> s6
     s7["swiftBoundsExpr(t.value, $0.value, spec)"]
     s6 -- "Yes" --> s7
-    s8{"t is a named and the t's target is record?"}
+    s8{"t is a record named?"}
     s6 --> s8
     s9["Finds the matching item in spec.records ((r…"]
     s8 -- "Yes" --> s9
@@ -1351,7 +1419,7 @@ flowchart TD
 - When `t` is a map:
   - Calls `swiftBoundsExpr(t.value, "$0.value", spec)`.
   - Returns `inner ? `($\{expr\}).allSatisfy \{ $\{inner\} \}` : undefined`.
-- When `t` is a named and the t's target is "record":
+- When `t` is a record named:
   - Finds the entry in the spec's records whose name matches the t's name.
   - Returns nothing (`undefined`) if the rec is missing.
   - Filters `rec.fields .map((f) => swiftBoundsExpr(f.type, `($\{expr\}).$\{swiftIdent(f.name)\}`, spec))` ((c): c is string =&gt; Boolean(c)).

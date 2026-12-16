@@ -1,6 +1,7 @@
 ---
 title: "conform.ts"
 description: "Plain-English specification for packages/vibestack/src/conform.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -108,6 +109,10 @@ flowchart LR
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `traces` (list of list of [`Step`](/apps/site/src/docs/Steps#step)), and `witnesses` (list of `{ w: string; trace: Step[] }`); returns [`Simulated`](#simulated).
 
+Iterates over entries across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Sets the events to `new Map<string, any>()`.
 - Sets the sample by type to `new Map<string, any>()`.
 - Walks through each trace in the traces:
@@ -141,6 +146,8 @@ Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `spec` ([`Spec`](/
   - Saves `canonical(trace, "scalar")` in the kept traces.
 - Returns an object containing `spec`, `source`, `sender`, and `shape`.
 
+:::
+
 <TestSpecs compact title="Tests covering conformanceFound" tests={[{"kind":"test","suite":null,"title":"model-based conformance paths cover non-sometimes transitions, refusals, and receive probes even with walks: 0","file":"selftest/selftest.ts","line":1336},{"kind":"test","suite":null,"title":"one machine uses another under a name, keeps its rules, and adds rules about the pair","file":"selftest/selftest.ts","line":2608},{"kind":"test","suite":null,"title":"traces compare each receipt the application files with the event the spec accepted, and the receipts a driver says each accepted step files","file":"selftest/selftest.ts","line":2614},{"kind":"test","suite":null,"title":"conformance observes scalar states, real program traces, and only demands behavior present in the oracle","file":"selftest/selftest.ts","line":5150},{"kind":"test","suite":null,"title":"transitions return effects and step rules inspect their order","file":"selftest/selftest.ts","line":6566},{"kind":"test","suite":null,"title":"once any transition takes a sender, every simulated event has one, the same seed gives the same senders, and the journeys and walks pass conformance","file":"selftest/selftest.ts","line":6666}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### writeConformance
@@ -151,7 +158,13 @@ gen/&lt;name&gt;.conformance.ts: the types a test/drivers/&lt;name&gt;.ts is wri
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)) and `write` (function returning nothing).
 
-Returns if the model's state type is missing or the model's transitions length is missing, calls `write("_conformance.ts", fs.readFileSync(path.join(import.meta.dirname, "conformance.ts…`, and calls `write(`$\{model.name\}.conformance.ts`, [ `// Generated from $\{model.source\}; do not edit…\`.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if the model's state type is missing or the model's transitions length is missing.
+- Calls `write("_conformance.ts", fs.readFileSync(path.join(import.meta.dirname, "conformance.ts…`.
+- Calls `write(`$\{model.name\}.conformance.ts`, [ `// Generated from $\{model.source\}; do not edit…\`.
+
+:::
 
 ### resolveExternalDrivers
 
@@ -175,6 +188,10 @@ flowchart TD
     s7(["Return [...merged.values()]"])
     s5 --> s7
 ```
+
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -201,6 +218,8 @@ When the owner drivers exists:
 Returns `[...merged.values()]`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering resolveExternalDrivers" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -239,6 +258,8 @@ flowchart TD
     s11 --> s12
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the names to `new Set<string>()`.
 - Calls `filesUnder(root, "src")`.
 - Walks through each file in `srcFiles.filter((f) => /\.(?:[mc]?tsx?|vibex?)$/.test(f))`:
@@ -272,6 +293,8 @@ flowchart TD
   - Walks through each name in the found:
     - Adds the name to the names.
 - Returns the names.
+
+:::
 
 ### conformance
 
@@ -334,6 +357,8 @@ flowchart TD
     s24 --> s25
 ```
 
+:::details[Step-by-step logic (25 steps)]
+
 - Sets the results to an empty list.
 - Helper **`add(where, machine, problem, subject)`** — Appends `[!problem, "traces", `$\{where\}: $\{problem ? /^(?:conformanc…\` to the results.
 - Sets the owner language to `options?.owner?.lang`.
@@ -393,6 +418,8 @@ flowchart TD
 - Walks through each item in the ext outcomes:
   - Calls `add(label, machine, problem, "simulated states and refused events")`.
 - Returns the results.
+
+:::
 
 ## Verified By Tests
 

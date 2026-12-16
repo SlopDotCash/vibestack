@@ -1,6 +1,7 @@
 ---
 title: "lib.ts"
 description: "Plain-English specification for examples/order/deploy/lib.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -106,6 +107,10 @@ flowchart TD
     s13 --> s15
 ```
 
+Validates conditions and iterates over entries across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Returns an object containing `ok`, `status`, and `error` if the raw tokens is not a string.
 - Sets the table to the cached tokens when the cached tokens' raw is the raw tokens, otherwise nothing (`undefined`).
 - When the table is missing:
@@ -127,6 +132,8 @@ flowchart TD
   - If `equalDigest(entry.digest, candidate)`, updates the matched to its role.
 - Returns an object containing `ok`, `status`, and `error` when the matched is missing, otherwise returns `{ ok: true, role: matched }`.
 
+:::
+
 ### parseStoredOrderLogStrict
 
 *Exported Function* · [lib.ts:95–112](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L95-L112)
@@ -147,6 +154,10 @@ flowchart TD
     s6(["Return valid"])
     s5 --> s6
 ```
+
+Validates conditions and iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -173,6 +184,8 @@ Returns the valid.
 
 ::::
 
+:::::
+
 ### parseOrderEventRowsStrict
 
 *Exported Function* · [lib.ts:114–133](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L114-L133)
@@ -189,6 +202,10 @@ flowchart TD
     s4(["Return log"])
     s3 --> s4
 ```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -212,6 +229,8 @@ Returns the log.
 
 ::::
 
+:::::
+
 ### parseOrderPath
 
 *Exported Function* · [lib.ts:143–164](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L143-L164)
@@ -228,6 +247,10 @@ flowchart TD
     s4(["Return allowed.length 0 ? { kind: other me…"])
     s3 --> s4
 ```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -256,6 +279,8 @@ Walks through each endpoint in the instances' endpoint:
 Returns whether the allowed's length exceeds `0 ? { kind: "other method", allowed } : { kind: "none" }`.
 
 ::::
+
+:::::
 
 :::details[Internal types & shapes (1)]
 

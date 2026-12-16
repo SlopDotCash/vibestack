@@ -1,6 +1,7 @@
 ---
 title: "witness-source.ts"
 description: "Plain-English specification for packages/vibestack/src/witness-source.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -81,6 +82,10 @@ flowchart TD
     s24 --> s25
 ```
 
+Validates conditions and iterates over entries across 30 steps.
+
+:::details[Step-by-step logic (30 steps)]
+
 - Sets the wanted to `new Set(guides)`.
 - Returns if the wanted's size is missing or the wanted's size is not the guides' length or `guides.some((name) => !/^\w+$/.test(name))`.
 - Calls `parserRuntime()`.
@@ -127,6 +132,8 @@ flowchart TD
   - Updates `projected += source.slice(cursor, begin) + source.slice(begin, end).repl…`.
   - Updates the cursor to the end.
 - Returns `projected + source.slice(cursor)`.
+
+:::
 
 :::details[Internal types & shapes (3)]
 

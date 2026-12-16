@@ -1,6 +1,7 @@
 ---
 title: "cache.ts"
 description: "Plain-English specification for packages/vibestack/src/qa/cache.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -239,6 +240,8 @@ Create a fresh per-call memoization context for fingerprinting many stories agai
 
 Takes optional `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)) and optional `root` (text); returns [`QaFingerprintMemo`](#qafingerprintmemo).
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -256,6 +259,8 @@ When the specs exists:
 Returns an object containing `root` and `specs`.
 
 ::::
+
+:::::
 
 ### getCurrentBranch
 
@@ -289,6 +294,8 @@ flowchart TD
     s11(["Return out"])
     s9 --> s11
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -329,6 +336,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 ### getDefaultBranch
 
 *Exported Function* · [cache.ts:461–492](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L461-L492)
@@ -357,6 +366,8 @@ flowchart TD
     s9(["Return current === default ? main : current"])
     s8 --> s9
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -403,6 +414,8 @@ Returns whether the current is `"default" ? "main" : current`.
 
 ::::
 
+:::::
+
 ### getChangedFiles
 
 *Exported Function* · [cache.ts:559–561](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L559-L561)
@@ -441,6 +454,8 @@ flowchart TD
     s9(["Return { files: [...found].sort(), hasUnre…"])
     s7 --> s9
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -510,6 +525,8 @@ Returns an object containing `files` and `hasUnresolvedImport`.
 
 ::::
 
+:::::
+
 ### computeStoryFingerprint
 
 *Exported Function* · [cache.ts:2054–2180](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L2054-L2180)
@@ -517,6 +534,8 @@ Returns an object containing `files` and `hasUnresolvedImport`.
 Compute a content-addressed SHA-256 fingerprint for a single story over: - QA schema version, - Story prose, rules under the story, rule dependencies in shared domain/imported specs, and imported spec files, - Citing `src/`, `test/`, and `qa/` files plus their local & workspace imports, - Owning `package.json`, `tsconfig.json`, `vitest.config.*`, and lockfile slice digest, - `emulators/manifest.json` and its referenced emulator files (if present).
 
 Takes `root` (text), `story` ([`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and optional `options` ([`StoryFingerprintOptions`](#storyfingerprintoptions)); returns [`StoryFingerprintResult`](#storyfingerprintresult).
+
+:::details[Step-by-step logic (38 steps)]
 
 - Sets the resolved root to `options.memo?.root` (falling back to `fs.realpathSync(path.resolve(root))`).
 - Sets the maximum depth to the options' maximum import depth (falling back to the number's maximum safe integer).
@@ -615,6 +634,8 @@ Takes `root` (text), `story` ([`QaStory`](/packages/vibestack/src/qa/stories#qas
 - Sets the unresolved input to `memo.unresolvedInput!.get(unresolved)` when the unresolved exists, otherwise the config issue (falling back to the pytest issue).
 - Returns an object containing `fingerprint` and `emulatorFiles`.
 
+:::
+
 ### readQaReceipts
 
 *Exported Function* · [cache.ts:2387–2399](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L2387-L2399)
@@ -635,6 +656,8 @@ flowchart TD
     s5(["Return store"])
     s4 --> s5
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -661,6 +684,8 @@ Returns the store.
 
 ::::
 
+:::::
+
 ### qaEvidence
 
 *Exported Function* · [cache.ts:2433–2459](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L2433-L2459)
@@ -679,6 +704,8 @@ flowchart TD
     s5(["Return { assess, defaultBranch }"])
     s4 --> s5
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -711,6 +738,8 @@ Returns `assess` and `defaultBranch`.
 
 ::::
 
+:::::
+
 ### recordQaReceipts
 
 *Exported Function* · [cache.ts:2462–2500](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L2462-L2500)
@@ -719,7 +748,14 @@ Batch-record one or more story QA pass/fail receipts with a single read + single
 
 Takes `root` (text) and `inputs` (list of [`RecordQaReceiptInput`](#recordqareceiptinput)); returns list of [`QaReceipt`](#qareceipt).
 
-Returns an empty list if the inputs is empty, resolves path from `root`, sets the default current branch to `getCurrentBranch(resolvedRoot)` when `inputs.some((item) => !item.branch?.trim())`, otherwise "", and delegates to `withReceiptsLock(resolvedRoot, () => { const store = receiptData(resolvedRoot); const r…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Returns an empty list if the inputs is empty.
+- Resolves path from `root`.
+- Sets the default current branch to `getCurrentBranch(resolvedRoot)` when `inputs.some((item) => !item.branch?.trim())`, otherwise "".
+- Delegates to `withReceiptsLock(resolvedRoot, () => { const store = receiptData(resolvedRoot); const r…`.
+
+:::
 
 ### recordQaReceipt
 
@@ -739,12 +775,16 @@ Remove `.cache/qa/` (receipts, disk index, and evidence bundles).
 
 Takes `root` (text); returns `{ removed: boolean; path: string; }`.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Builds a temporary path alongside the destination.
 - Returns `{ removed: false, path: cacheDir }` if `!fs.existsSync(cacheDir)`.
 - Sets the retired to ``${cacheDir}.${randomUUID()}``.
 - Calls `withReceiptsLock(root, () => fs.renameSync(cacheDir, retired))`.
 - Calls `fs.rmSync(retired, { recursive: true, force: true })`.
 - Returns `{ removed: true, path: cacheDir }`.
+
+:::
 
 ### planQa
 
@@ -807,6 +847,8 @@ flowchart TD
     s24 -- "Yes" --> s25
 ```
 
+:::details[Step-by-step logic (28 steps)]
+
 - Calls `fs.realpathSync(path.resolve(root))`.
 - Sets the branch to whether `options.branch?.trim()` or `getCurrentBranch(resolvedRoot)`.
 - Calls `qaEvidence(resolvedRoot, branch)`.
@@ -845,6 +887,8 @@ flowchart TD
 - Sorts `[...new Set(selectedStories.flatMap((entry) => entry.story.testFiles))]`.
 - Sets the summary to an object containing `total` and `cached`.
 - Returns an object containing `root`, `branch`, and `changedFiles`.
+
+:::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "served.vibe"
 description: "Plain-English specification for examples/fullstack/test/served.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -45,6 +46,8 @@ flowchart LR
 
 Takes `eventsPath` (text); returns `ControlHandle`.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -67,6 +70,8 @@ Sets the stall event to false.
 - **`dropConnections()`** — Calls `instance?.closeAllConnections()`.
 
 ::::
+
+:::::
 
 ### stallNextEvent
 
@@ -121,7 +126,16 @@ Runs `send( (try Effect.try(() => JSON.stringify(body))))))`, then returns an ob
 
 Takes `file` (text); returns `Server`.
 
-Obtains the `FileSystem.FileSystem` service, returns `{ todos: [], version: 0, log: [] }` if `!( try fs.exists(file))`, runs `fs.readFileString(file)`, and runs `Effect.try(() => JSON.parse(text))`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Obtains the `FileSystem.FileSystem` service.
+- Returns `{ todos: [], version: 0, log: [] }` if `!( try fs.exists(file))`.
+- Runs `fs.readFileString(file)`.
+- Runs `Effect.try(() => JSON.parse(text))`.
+
+:::
 
 ### outcome
 
@@ -162,6 +176,10 @@ flowchart TD
     s13 --> s15
 ```
 
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Runs `Effect.try(() => JSON.stringify(raw))`.
 - Sets the before to `( try savedIn(file)).log.length`.
 - Runs `send(body)`.
@@ -173,6 +191,8 @@ flowchart TD
 - Calls `acceptedAs(saved, client, seq, op)`.
 - If the ok is not the logged, runs `die(new Error(`POST $\{eventsRoute.instance.path\} answered ok: $\{ok\}, but the log says $…\`.
 - Returns whether the saved's log length exceeds `before ? "accepted" as const : "refused" as const`.
+
+:::
 
 ## Verified By Tests
 

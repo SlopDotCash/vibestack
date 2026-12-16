@@ -1,6 +1,7 @@
 ---
 title: "project.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/project.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -231,6 +232,8 @@ flowchart TD
     s5 --> s6
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -294,6 +297,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering parseRemoteProject" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"oomAdvice","title":"asks nothing of a run the slice killed, fewer tasks of one that used the whole box, and a larger reservation of one squeezed to what it asked","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":208},{"kind":"it","suite":"spareLimit","title":"gives a run what the box can spare beside the other runs' reservations, never less than it asked for or more than the ceiling","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":220},{"kind":"it","suite":"project","title":"rejects unknown keys strictly and ignores them leniently","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":227}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### requirementsFor
@@ -303,6 +308,8 @@ Returns the out.
 Later layers win. `script` is the pnpm script or subcommand, or null.
 
 Takes `layers` (list of [`RemoteProject`](#remoteproject)) and `script` (text or none); returns [`Requirements`](#requirements).
+
+:::details[Step-by-step logic (10 steps)]
 
 - Calls `Object.assign({}, ...layers)`.
 - Transforms each item of the layers.
@@ -314,6 +321,8 @@ Takes `layers` (list of [`RemoteProject`](#remoteproject)) and `script` (text or
 - Transforms each item of `[...commandNames]`.
 - Takes the larger of `merged.memoryGb ?? DEFAULTS.memoryGb` and `...mergedCommands.flatMap((command) => (command…`.
 - Returns `{ memoryBytes, setupMemoryBytes: Math.max(memoryBytes, Math.round(largestGb * GB)), // Mo…`.
+
+:::
 
 <TestSpecs compact title="Tests covering requirementsFor" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"command names","title":"looks overrides up by the tool pnpm exec, pnpm dlx and vsr run","file":"packages/vibestack/src/remote/test/client.test.ts","line":98},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -349,7 +358,14 @@ The box this project needs: room for its largest remote command, so the box is s
 
 Takes `layers` (list of [`RemoteProject`](#remoteproject)); returns `{ memoryBytes: number; cpus: number; }`.
 
-Calls `Object.assign({}, ...layers)`, sets the names to `new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})))`, filters `[...names].map((name) => requirementsFor(layers, name))` to items where its local is missing, and returns `{ memoryBytes: Math.max(Math.round((merged.memoryGb ?? DEFAULTS.memoryGb) * GB), ...needs…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `Object.assign({}, ...layers)`.
+- Sets the names to `new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})))`.
+- Filters `[...names].map((name) => requirementsFor(layers, name))` to items where its local is missing.
+- Returns `{ memoryBytes: Math.max(Math.round((merged.memoryGb ?? DEFAULTS.memoryGb) * GB), ...needs…`.
+
+:::
 
 <TestSpecs compact title="Tests covering boxRequirements" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -383,8 +399,12 @@ Pure. What a cgroup holds that the kernel cannot take back: memory.current less 
 
 Takes `current` (number) and `stat` (text); returns number.
 
+:::details[Step-by-step logic (2 steps)]
+
 - Helper **`field(name)`** — Parses `new RegExp(`^$\{name\} (\\d+)$`, "m").exec(stat)?.[1] ?? 0` as a number.
 - Takes the larger of `0` and `current - field("file") + field("shmem")`.
+
+:::
 
 <TestSpecs compact title="Tests covering workingSet" tests={[{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797},{"kind":"test","suite":null,"title":"doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command","file":"selftest/selftest.ts","line":2806},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -396,8 +416,12 @@ Pure. What to say when the kernel killed a process of `command` for memory. A ki
 
 Takes `o` (`{ command: string; cause?: "limit" | "slice"; limitBytes: n…`); returns text.
 
+:::details[Step-by-step logic (2 steps)]
+
 - Helper **`gb(bytes)`** — Delegates to `(bytes / 1024 ** 3).toFixed(1)`.
 - Returns \`\`out of memory: the runs on this box together filled the memory they share ($\{gb(o.boxByt…` when the o's cause is "slice", otherwise returns whether the o's limit bytes is at least `0.85 * o.boxBytes ? `out of memory: ${o.command} used all ${gb(o.limitByt…`.
+
+:::
 
 <TestSpecs compact title="Tests covering oomAdvice" tests={[{"kind":"it","suite":"admitsRun","title":"starts a run alone, and one that fits beside what runs","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":182},{"kind":"it","suite":"admitsRun","title":"keeps room for the run that has waited longest, so small runs do not pass a large one forever","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":187},{"kind":"it","suite":"admitsRun","title":"starts an overdue run only when none waits ahead of it","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":192},{"kind":"it","suite":"heldByRuns","title":"takes each run as its reservation or what it holds, whichever is more, and never less than the slice holds","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":199},{"kind":"it","suite":"oomAdvice","title":"asks nothing of a run the slice killed, fewer tasks of one that used the whole box, and a larger reservation of one squeezed to what it asked","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":208}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -441,6 +465,8 @@ The first positional argument of a pnpm command line.
 
 Takes `args` (list of text); returns `{ name: string | null; index: number; }`.
 
+:::details[Step-by-step logic (2 steps)]
+
 - For let i = 0; i &lt; args.length; i++:
   - Sets the argument to the entry for `i` in args.
   - When the pnpm value flags (`PNPM_VALUE_FLAGS`) already contains the argument:
@@ -449,6 +475,8 @@ Takes `args` (list of text); returns `{ name: string | null; index: number; }`.
   - Returns `{ name: arg, index: i }` if the argument is "-v" or the argument is "--version" or the argument is "-h" or the argument is "--help".
   - Returns `{ name: arg, index: i }` if `!(arg.startsWith("-"))`.
 - Returns `{ name: null, index: -1 }`.
+
+:::
 
 ### scriptOf
 
@@ -479,6 +507,8 @@ flowchart TD
     s7 --> s9
 ```
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Check condition
@@ -505,6 +535,8 @@ When the name is "exec" or the name is "dlx":
 Returns `pnpmScript(args).name`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering scriptOf" tests={[{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"looks overrides up by the tool pnpm exec, pnpm dlx and vsr run","file":"packages/vibestack/src/remote/test/client.test.ts","line":98},{"kind":"it","suite":"project","title":"ends a check by its ceiling and stall window, a command's own before the project's, and a dev server by its client's silence","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":260},{"kind":"it","suite":"project","title":"routes pnpm bookkeeping locally and everything else to the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":272}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -547,6 +579,8 @@ flowchart TD
     s13 --> s14
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - When the tool is "pnpm":
   - Calls `pnpmSubcommand(args)` (The first positional argument of a pnpm command line.).
   - Returns `{ where: "local" }` if the name is not set or the pnpm local (`PNPM_LOCAL`) already contains the name.
@@ -559,6 +593,8 @@ flowchart TD
 - Returns `{ where: "local" }` if `needsFor(script).local`.
 - Sets the argv to `["pnpm", "dlx", ...args]` when the tool is "pnpx", otherwise whether the tool is `"vsr" ? [...args] : [tool, ..…`.
 - Returns `{ where: "remote", argv, script }`.
+
+:::
 
 ## Verified By Tests
 

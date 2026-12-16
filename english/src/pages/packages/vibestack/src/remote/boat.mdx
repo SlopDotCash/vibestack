@@ -1,6 +1,7 @@
 ---
 title: "boat.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/boat.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -106,7 +107,13 @@ The types `boat new` tries, largest first: `preferred` capped at the largest typ
 
 Takes `preferred` ([`BoatType`](/packages/vibestack/src/remote/machine#boattype)) and `available` (list of [`BoatType`](/packages/vibestack/src/remote/machine#boattype)); returns list of [`BoatType`](/packages/vibestack/src/remote/machine#boattype).
 
-Filters `BOAT_TYPES.map((t) => t.type)` to items where the available's length is missing or `available.includes(type)`, sets the top to `types.findLast((type) => rank(type) <= rank(preferred))` (falling back to `types[0]!`), and delegates to `types.filter((type) => type === top || (rank(type) < rank(top) && rank(type) >= rank("d…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Filters `BOAT_TYPES.map((t) => t.type)` to items where the available's length is missing or `available.includes(type)`.
+- Sets the top to `types.findLast((type) => rank(type) <= rank(preferred))` (falling back to `types[0]!`).
+- Delegates to `types.filter((type) => type === top || (rank(type) < rank(top) && rank(type) >= rank("d…`.
+
+:::
 
 <TestSpecs compact title="Tests covering boatTypesToTry" tests={[{"kind":"it","suite":"boat plan","title":"reads the plan, its machine types and its limits from boat limits --json","file":"packages/vibestack/src/remote/test/boat.test.ts","line":20},{"kind":"it","suite":"boat plan","title":"assumes every type when boat cannot say","file":"packages/vibestack/src/remote/test/boat.test.ts","line":25},{"kind":"it","suite":"boat plan","title":"steps down from the preferred type, capped by the plan, to default","file":"packages/vibestack/src/remote/test/boat.test.ts","line":29}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -117,6 +124,8 @@ Filters `BOAT_TYPES.map((t) => t.type)` to items where the available's length is
 The account's plan in `boat limits --json` output; every type counts as available when it lists none.
 
 Takes `value`; returns [`BoatPlan`](#boatplan).
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -137,6 +146,8 @@ Sets the machine types to `(top.machineTypes as unknown[])` when the top's machi
 Returns `{ plan: [top.sandboxPlanKey, top.planName, top.plan].find((v): v is string => typeof v ==…`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering parseBoatLimits" tests={[{"kind":"it","suite":"boat plan","title":"reads the plan, its machine types and its limits from boat limits --json","file":"packages/vibestack/src/remote/test/boat.test.ts","line":20},{"kind":"it","suite":"boat plan","title":"assumes every type when boat cannot say","file":"packages/vibestack/src/remote/test/boat.test.ts","line":25}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -173,6 +184,8 @@ flowchart TD
     s10 --> s11
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Returns the plan memo's plan if the plan memo exists and the current time minus the plan memo's at is below the plan ttl milliseconds (`PLAN_TTL_MS`).
 - Builds a temporary path alongside the destination.
 - Sets the entry to `{ at: Date.now() }`.
@@ -195,6 +208,8 @@ flowchart TD
 - Calls `pending.catch(() => { if (planMemo === entry) planMemo = undefined; })`.
 - Returns the pending.
 
+:::
+
 ### whileUnreachable
 
 *Exported Function* · [boat.ts:144–155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/boat.ts#L144-L155)
@@ -202,6 +217,8 @@ flowchart TD
 `work`, tried again for up to UNREACHABLE_MS while it fails for want of a network; any other failure is thrown at once.
 
 Takes `work` (function returning async `T`) and optional `limitMs` (number); asynchronously returns `T`.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Calls `Date.now()`.
 - For let pollMs = 1000, told = fal…; ; pollMs = Math.min(UNREACHABLE…:
@@ -214,6 +231,8 @@ Takes `work` (function returning async `T`) and optional `limitMs` (number); asy
       - Updates the told to true.
       - Reads `new Promise((resolve) => setTimeout(resolve, pollMs))`.
 
+:::
+
 ### jsonValues
 
 *Exported Function* · [boat.ts:158–163](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/boat.ts#L158-L163)
@@ -221,6 +240,8 @@ Takes `work` (function returning async `T`) and optional `limitMs` (number); asy
 Every JSON value in `--json` output, whether one object or JSON lines.
 
 Takes `stdout` (text); returns list of any value.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -241,6 +262,8 @@ Tries to returns `[JSON.parse(trimmed)]`; if that fails, handles it with \`\`.
 Delegates to `trimmed.split("\n").flatMap((line) => { try { return [JSON.parse(line)]; } catch { retu…`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering jsonValues" tests={[{"kind":"it","suite":"providers","title":"reads boat's JSON and JSON-lines output","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":371}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -269,6 +292,8 @@ flowchart TD
     s6 --> s7
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -291,6 +316,8 @@ Returns nothing (`undefined`).
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering findKey" tests={[{"kind":"it","suite":"providers","title":"reads boat's JSON and JSON-lines output","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":371}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### addressOf
@@ -300,6 +327,8 @@ Returns nothing (`undefined`).
 The SSH address in `boat info` output: `sshEndpoint` (host:port) when set, else `ip`.
 
 Takes `info`; returns `{ host: string; port: number | null; }` or none.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -323,6 +352,8 @@ Returns whether the ip is a string and `ip ? { host: ip, port: null } : null`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering addressOf" tests={[{"kind":"it","suite":"providers","title":"reads boat's JSON and JSON-lines output","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":371}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### boatProvider
@@ -330,6 +361,8 @@ Returns whether the ip is a string and `ip ? { host: ip, port: null } : null`.
 *Exported Function* · [boat.ts:188–425](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/boat.ts#L188-L425)
 
 Takes `name` (text) and `config` (`Extract<ProviderConfig, { kind: "boat" }>`); returns [`Provider`](/packages/vibestack/src/remote/ssh#provider).
+
+:::details[Step-by-step logic (21 steps)]
 
 - Calls `Math.round((config.idleMinutes ?? 30) * 60)`.
 - Builds a temporary path alongside the destination.
@@ -459,6 +492,8 @@ Takes `name` (text) and `config` (`Extract<ProviderConfig, { kind: "boat" }>`); 
   - Returns false if `!/^stopped$/i.test(stateOf(await info(id)))`.
   - Awaits `boat(["delete", id, "--yes"])`.
   - Returns true.
+
+:::
 
 <TestSpecs compact title="Tests covering boatProvider" tests={[{"kind":"it","suite":"providers","title":"sizes boat sandboxes with headroom over the run limit","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":274},{"kind":"it","suite":"providers","title":"has a boat box keep itself on for its idle time, renewed at a third of it and every four minutes at least, and leaves an ssh box alone","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":282},{"kind":"it","suite":"providers","title":"believes an answer over ssh from a sandbox it renewed within its lifetime, asks boat about an older one, and resumes one boat has stopped though it still answers","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":300},{"kind":"it","suite":"providers","title":"asks boat again for a minute while this machine has no network, adopts a sandbox a `boat new` that never answered made instead of making a smaller one beside it, and names what boat said","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":333}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

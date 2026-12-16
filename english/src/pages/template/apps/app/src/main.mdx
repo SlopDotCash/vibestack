@@ -1,6 +1,7 @@
 ---
 title: "main.tsx"
 description: "Plain-English specification for template/apps/app/src/main.tsx"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -82,6 +83,10 @@ Calls `nameIn(location.search)`.
 
 Takes `runtime` ([`Greeter`](#greeter)).
 
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Sets the greeted to the opened.
 - Awaits `ready(runtime)`.
 - If the runtime is not the latest, delegates to `runtime.dispose()`.
@@ -89,6 +94,8 @@ Takes `runtime` ([`Greeter`](#greeter)).
 - Sets the previous to the showing.
 - Updates the showing to the runtime.
 - Delegates to `previous?.dispose()`.
+
+:::
 
 ### Module Initialization
 

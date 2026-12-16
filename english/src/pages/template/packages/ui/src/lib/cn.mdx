@@ -1,6 +1,7 @@
 ---
 title: "cn.ts"
 description: "Plain-English specification for template/packages/ui/src/lib/cn.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
@@ -18,6 +19,10 @@ import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
 
 Takes `groups` (map from text to any value); returns function returning any value.
 
+Validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Helper **`names(group)`** — Lists the keys of `groups[group] ?? {}`.
 - Calls `names("text")`.
 - Calls `names("rounded")`.
@@ -31,6 +36,8 @@ Takes `groups` (map from text to any value); returns function returning any valu
 - Returns `(...inputs: ClassValue[]) => twMerge(clsx(inputs))` if `text.length + radius.length + shadow.length + blur.length + animate.length + fontWeight.length + leading.length + tracking.length + z.lengt…`.
 - Calls `extendTailwindMerge({ extend: { theme: { text, radius, shadow, blur, animate, "font-wei…`.
 - Returns `(...inputs: ClassValue[]) => merge(clsx(inputs))`.
+
+:::
 
 <TestSpecs compact title="Tests covering cnFor" tests={[{"kind":"test","suite":null,"title":"a token of a scale replaces Tailwind's own class of that scale, and a size never replaces a color","file":"template/packages/ui/test/cn.test.ts","line":21},{"kind":"test","suite":null,"title":"default shadow names keep the fast twMerge path and resolve conflicts","file":"template/packages/ui/test/cn.test.ts","line":25}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

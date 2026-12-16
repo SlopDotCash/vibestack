@@ -1,6 +1,7 @@
 ---
 title: "examples.ts"
 description: "Plain-English specification for selftest/selftests/examples.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -39,6 +40,10 @@ flowchart TD
     s8 --> s9
 ```
 
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -74,6 +79,8 @@ Walks through each item in the stories:
 Sorts `stories.map((story) => story.id)`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering verifyReferenceLinks" tests={[{"kind":"test","suite":"the documents name what exists","title":"every template story has a source and journey and its modeled interface actions appear in the prototype","file":"selftest/selftests/docs.ts","line":50}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -124,6 +131,10 @@ flowchart TD
     s13 --> s14
 ```
 
+Validates conditions and iterates over entries across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Sets the names to `[...selected]` when the selected exists, otherwise `exampleNames(root)`.
 - Returns `new Map()` if the names' length is missing.
 - Transforms each item of the names.
@@ -144,6 +155,8 @@ flowchart TD
       - Sorts `Object.entries(inputs)`.
       - Saves the name in the result.
 - Returns the result.
+
+:::
 
 ### verifySimulatorParity
 
@@ -180,6 +193,10 @@ flowchart TD
     s12 --> s13
 ```
 
+Iterates over entries and runs work concurrently across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Helper **`apart(files)`:**
   - Calls `fs.realpathSync(fs.mkdtempSync(path.join(root, "apart-")))`.
   - Walks through each entry (`file` and `{ text }`) in `Object.entries(files)`:
@@ -200,6 +217,8 @@ flowchart TD
   - Appends `spec` and `model` to the prepared.
 - Runs `prepared.map(async ({ spec, model }) => { if (!model.harnes…` concurrently.
 - Returns an object containing `typechecked` and `simulated`.
+
+:::
 
 <TestSpecs compact title="Tests covering verifySimulatorParity" tests={[{"kind":"test","suite":null,"title":"the simulator's workers write the IR `quint typecheck` writes, and the traces and verdict `quint run` writes, byte for byte, for order and representative fixtures","file":"selftest/selftest.ts","line":881}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

@@ -1,6 +1,7 @@
 ---
 title: "Progress.tsx"
 description: "Plain-English specification for template/packages/ui/src/components/Progress.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
@@ -22,11 +23,15 @@ A bar for work whose length is known. Name it with `aria-label`.
 
 Takes `value`, optional `max`, `className`, and `props`.
 
+:::details[Component logic (5 steps)]
+
 - Sets the valid maximum to whether the maximum is finite and the maximum exceeds 0.
 - Sets the safe maximum to the maximum when the valid maximum exists, otherwise 100.
 - Sets the done to nothing (`null`) when the value is not set or the value is not finite, otherwise `validMax ? Math.min(Math.max(valu…`.
 - Sets the ratio to 0 when the done is not set or the valid maximum is missing, otherwise `done / max`.
 - Renders a `ProgressPrimitive.Root` component, composed of `ProgressPrimitive.Indicator`.
+
+:::
 
 ## Data Shapes & Contracts
 

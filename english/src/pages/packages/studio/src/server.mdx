@@ -1,6 +1,7 @@
 ---
 title: "server.vibe"
 description: "Plain-English specification for packages/studio/src/server.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -63,6 +64,8 @@ sequenceDiagram
     startStudio->>server: serve
 ```
 
+:::details[Step-by-step logic (17 steps)]
+
 - Calls `makeProtoToken()`.
 - Within a managed resource scope (acquires sync(() =&gt; new Simulator()) and releases via (simulator) =&gt; promise(() =&gt; simulator.close())):
 - Sets the lives to `new Map<string, Effect.Success<ReturnType<typeof studio>>>()`.
@@ -118,6 +121,8 @@ sequenceDiagram
 - Runs `server.serve(app)`.
 - Returns `{ url: `http\://localhost:$\{at\}` }`.
 
+:::
+
 ### servingAt
 
 *Effect Function* · [server.vibe:767–780](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L767-L780)
@@ -159,6 +164,8 @@ flowchart TD
     s12 --> s13
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Obtains the `FileSystem.FileSystem` service.
 - Obtains the `HttpClient.HttpClient` service.
 - Runs `files.readFileString(servingFile(root))`.
@@ -169,6 +176,8 @@ flowchart TD
 - Sets the API to `Object.assign(new URL("/api/project?project=.", parsed), { hostname: "127.0.0.1" })…`.
 - Runs `( try http.get(api)).json` with a 2 seconds timeout.
 - Returns whether the shown's project root is `root ? parsed.href : undefined`.
+
+:::
 
 <TestSpecs compact title="Tests covering servingAt" tests={[{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -194,6 +203,8 @@ sequenceDiagram
     serve->>Scope: addFinalizer
 ```
 
+:::details[Step-by-step logic (17 steps)]
+
 - Sets the opens to whether `argv.includes("--open")` or `interactive()`.
 - Filters the argv to items where `a` is not "--open".
 - Calls `args.indexOf("--port")`.
@@ -216,6 +227,8 @@ sequenceDiagram
 - If the running exists, logs `"studio: already serving this project; …`.
 - If the opens exists, calls `openBrowser(url)`.
 - If the running is missing, obtains the `Effect.never` service.
+
+:::
 
 ## Verified By Tests
 
@@ -469,7 +482,7 @@ sequenceDiagram
 
 - Fails with HTTP 405 ("method not allowed") via [`Refused`](#refused) if the request's method is neither "GET" nor "HEAD".
 - Sets the origin to the `origin` header.
-- Fails with HTTP 403 ("cross-origin requests are not allowed") via [`Refused`](#refused) if the request comes from a different origin.
+- Fails with HTTP 403 ("cross-origin requests are not allowed") via [`Refused`](#refused) if the origin is set and differs from ``http://${host}``.
 - Sets the referer to the `referer` header.
 - When the referer exists:
   - Tries to call `Effect.try(() => new URL(referer).origin)`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.

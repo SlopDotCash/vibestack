@@ -1,6 +1,7 @@
 ---
 title: "tokens.ts"
 description: "Plain-English specification for packages/vibestack/src/design/tokens.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -147,6 +148,8 @@ Returns `isRecord(value) ? Object.entries(value).flatMap(([key, each]) => leaves
 
 Takes `input`; returns [`Tokens`](#tokens).
 
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `leaves(input)`.
 - Helper **`holes(value, path)`** — Returns `!isRecord(value) ? [] : Object.keys(value).length ? Object.entries(value).flatMap(([key, …`.
 - Helper **`group(path)`** — Calls `path.split(".").reduce<unknown>((at, key) => isRecord(at) ? at[key] : undefined, input)`, then returns `isRecord(value) ? value : {}`.
@@ -155,6 +158,8 @@ Takes `input`; returns [`Tokens`](#tokens).
 - Throws an error if `problems.length`.
 - Calls `structuredClone(input)`.
 - Returns an object containing `shadow`, `dropShadow`, and `motion`.
+
+:::
 
 <TestSpecs compact title="Tests covering parseTokens" tests={[{"kind":"test","suite":null,"title":"generated CSS is deterministic and a token change touches only that token's lines","file":"packages/vibestack/src/design/test/design.test.ts","line":35},{"kind":"test","suite":null,"title":"apply accepts a valid change and rejects an unknown path, an invalid color and broken contrast","file":"packages/vibestack/src/design/test/design.test.ts","line":45},{"kind":"test","suite":null,"title":"a palette color, radius, size, blur, drop shadow and gradient each become a utility; a palette color without a dark value keeps its light one","file":"packages/vibestack/src/design/test/design.test.ts","line":67},{"kind":"test","suite":null,"title":"a token name Tailwind's utilities already give another meaning is refused, as is one name in two groups that share a utility","file":"packages/vibestack/src/design/test/design.test.ts","line":144}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -186,6 +191,8 @@ Validates changes (shape, existing path, value, AA contrast); returns the new to
 
 Takes `tokens` ([`Tokens`](#tokens)) and `input`; returns `{ tokens: Tokens; diff: string; }`.
 
+:::details[Step-by-step logic (8 steps)]
+
 - Throws an error ("changes: expected an array of \{ path, value, reason \}") if the input is not an array.
 - Calls `structuredClone(tokens)`.
 - Sets the current to `new Map(leaves(tokens))`.
@@ -194,6 +201,8 @@ Takes `tokens` ([`Tokens`](#tokens)) and `input`; returns `{ tokens: Tokens; dif
 - Calls `contrastIssues(result)` (Every pair below WCAG AA, in both themes: 4.5:1 for text, 3:1 for a boundary.).
 - Throws an error if `issues.length`.
 - Returns `{ tokens: result, diff: diff.join("\n") }`.
+
+:::
 
 <TestSpecs compact title="Tests covering applyChanges" tests={[{"kind":"test","suite":null,"title":"generated CSS is deterministic and a token change touches only that token's lines","file":"packages/vibestack/src/design/test/design.test.ts","line":35},{"kind":"test","suite":null,"title":"apply accepts a valid change and rejects an unknown path, an invalid color and broken contrast","file":"packages/vibestack/src/design/test/design.test.ts","line":45},{"kind":"test","suite":null,"title":"check passes on the project's tokens and design.md, and detects a stale design.md","file":"packages/vibestack/src/design/test/design.test.ts","line":183},{"kind":"test","suite":null,"title":"a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes","file":"packages/vibestack/src/design/test/design.test.ts","line":191}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

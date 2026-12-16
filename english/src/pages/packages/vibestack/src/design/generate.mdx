@@ -1,6 +1,7 @@
 ---
 title: "generate.ts"
 description: "Plain-English specification for packages/vibestack/src/design/generate.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -44,12 +45,16 @@ Returns \`\`@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.cs
 
 Takes `doc` (text) and `tokens` ([`Tokens`](/packages/vibestack/src/design/tokens#tokens)); returns text.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Sets `[from, to]` to `[doc.indexOf(start), doc.indexOf(end)]`.
 - Throws an error (`design.md needs ${start} and ${end}`) if the from is below 0 or the to is below the from.
 - Sets `{ color, motion, ...rest }` to the tokens.
 - Transforms each item of `leaves({ ...rest, ...motion })`.
 - Sets the tables to `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`$\{na…\`.
 - Returns ``${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}``.
+
+:::
 
 <TestSpecs compact title="Tests covering syncDoc" tests={[{"kind":"test","suite":null,"title":"Tailwind compiles each scale into its utility, and design.md lists each part","file":"packages/vibestack/src/design/test/design.test.ts","line":114},{"kind":"test","suite":null,"title":"check passes on the project's tokens and design.md, and detects a stale design.md","file":"packages/vibestack/src/design/test/design.test.ts","line":183}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

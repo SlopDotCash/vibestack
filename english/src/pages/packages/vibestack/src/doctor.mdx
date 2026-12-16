@@ -1,6 +1,7 @@
 ---
 title: "doctor.ts"
 description: "Plain-English specification for packages/vibestack/src/doctor.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -158,6 +159,8 @@ flowchart TD
     s13 --> s14
 ```
 
+:::details[Step-by-step logic (13 steps)]
+
 - Calls `dafnyReleaseAsset()`.
 - Sets the URL to ``https://github.com/dafny-lang/dafny/releases/download/v${DAFNY_VERSION}/${asset}``.
 - Calls `cachedDafnyDir()`.
@@ -203,6 +206,8 @@ flowchart TD
     - If the backup directory exists, calls `fs.rmSync(backupDir, { recursive: true, force: true })`.
     - Calls `fs.rmSync(staging, { recursive: true, force: true })`.
 
+:::
+
 ### installQuintEvaluator
 
 *Exported Function* · [doctor.ts:180–243](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L180-L243)
@@ -210,6 +215,8 @@ flowchart TD
 Downloads the evaluator a Quint pins from its release, where Quint's own first-run downloader asks GitHub's API, which limits the addresses cloud containers, boxes and CI runners share.
 
 Takes `version`, `file`, `expectedSha256`, and optional `download` (same type as `fetch`).
+
+:::details[Step-by-step logic (9 steps)]
 
 - Sets the asset to `QUINT_EVALUATOR_ASSETS[`$\{process.platform\}:$\{process.arch\}`]`.
 - Throws an error if the asset is missing.
@@ -256,6 +263,8 @@ Takes `version`, `file`, `expectedSha256`, and optional `download` (same type as
     - If the backup directory exists, calls `fs.rmSync(backupDir, { recursive: true, force: true })`.
     - Calls `fs.rmSync(staging, { recursive: true, force: true })`.
 
+:::
+
 <TestSpecs compact title="Tests covering installQuintEvaluator" tests={[{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"enforces SHA-256 verification, rejects tar-slip, and restores previous binary on failure in installQuintEvaluator","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":290}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### otherPackageManager
@@ -286,6 +295,8 @@ flowchart TD
     s9(["Return problems.length ? problems.join(; )…"])
     s7 --> s9
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -330,6 +341,8 @@ Returns `problems.length ? problems.join("; ") : undefined`.
 
 ::::
 
+:::::
+
 ### highestMajor
 
 *Exported Function* · [doctor.ts:331–346](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L331-L346)
@@ -338,11 +351,15 @@ The highest major version a dependency range allows; undefined when it is not a 
 
 Takes `range` (text); returns optional number.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `range.replace(/^npm:(?:@[^/]+\/)?[^@]+@/, "")`.
 - Returns nothing (`undefined`) if `/[:/]/.test(spec)` or `/^\s*(?:\*|x|latest|next)?\s*$/i.test(spec)`.
 - Transforms each item of `spec.split("||")`.
 - Calls `Math.max(...majors)`.
 - Returns `Number.isFinite(highest) ? highest : undefined`.
+
+:::
 
 ### stackProblems
 
@@ -351,6 +368,8 @@ Takes `range` (text); returns optional number.
 What in the project's package.json files replaces a part of the stack, or depends on an older major version of one: a dependency, an optional one or one under an `npm:` alias; a peer, which the project must bring at that version; and an override at the root that forces every copy of the package to a version, in package.json or pnpm-workspace.yaml.
 
 Takes `root` (text); returns list of text.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Sets the workspace to readOptional(path.join(root, "pnpm-workspace.yaml")) ?? ".
 - Calls `catalogs(workspace)` (The versions pnpm-workspace.yaml's catalogs give each dependency: "" for the default (`catalog:` or `catalogs.default`), a name for each other of `catalogs:`.).
@@ -362,6 +381,8 @@ Takes `root` (text); returns list of text.
 - Helper **`forced(where, entries)`** — Delegates to `entries.flatMap(([key, value]) => { const name = overrideName(key); const version = nam…`.
 - Sets the manifests to `["package.json", ...workspaceMemberDirs(root).map((dir) => path.join(dir, "package.…`.
 - Returns `[...new Set(manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((fil…`.
+
+:::
 
 <TestSpecs compact title="Tests covering stackProblems" tests={[{"kind":"test","suite":null,"title":"a change to any rule of a kind reopens the review of every instance of it","file":"selftest/selftest.ts","line":7301},{"kind":"test","suite":null,"title":"the repository and the template keep the stack, and keep .env files out of git","file":"selftest/selftest.ts","line":7314}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -404,12 +425,18 @@ flowchart TD
     s9 --> s11
 ```
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - Calls `otherPackageManager(root)` (What says the project has a package manager other than pnpm: another's lock file at the root or in a workspace package, a [`packageManager`](/packages/vibestack/src/util#packagemanager) or `devEngines.packageManager` that names another or pnpm without its version, or workspaces listed in package.json, which pnpm does not read.).
 - Returns an object containing `name`, `status`, and `detail` if the other exists.
 - Calls `onPath("pnpm")`.
 - Returns an object containing `name`, `status`, and `detail` if the pnpm is missing.
 - Awaits `exec(pnpm, ["--version"], root).catch(() => undefined)`.
 - Returns an object containing `name`, `status`, `detail`, and `pnpm` when the response is missing or the response's status is not 0, otherwise returns an object containing `name`, `status`, `detail`, and `pnpm`.
+
+:::
 
 ### checkSkillLinks
 
@@ -462,6 +489,10 @@ flowchart TD
     s19 --> s21
 ```
 
+Validates conditions and iterates over entries across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Builds a temporary path alongside the destination.
 - Returns an object containing `name`, `status`, and `detail` if `!fs.existsSync(canonical)`.
 - Sets the missing to an empty list.
@@ -482,6 +513,8 @@ flowchart TD
 - Returns an object containing `name`, `status`, and `detail` if `claudeMdImportsOldBlock(root)`.
 - Returns an object containing `name`, `status`, and `detail` if the claude is "own".
 - Returns an object containing `name`, `status`, and `detail` when the claude is "elsewhere", otherwise returns an object containing `name`, `status`, and `detail`.
+
+:::
 
 <TestSpecs compact title="Tests covering checkSkillLinks" tests={[{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -522,6 +555,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Returns nothing (`undefined`) if the root does not have alchemy project.
 - Sets the alchemy bin to `findBin("alchemy", root)` (falling back to `onPath("alchemy")`).
 - Returns an object containing `name`, `status`, and `detail` if the alchemy bin is missing.
@@ -530,6 +567,8 @@ flowchart TD
 - Calls `hasCloudflareAlchemyProfile(profilePath)`.
 - Returns an object containing `name`, `status`, `detail`, and `alchemyBin` if the has environment authentication exists.
 - Returns an object containing `name`, `status`, `detail`, and `alchemyBin` when the has profile exists, otherwise returns an object containing `name`, `status`, `detail`, and `alchemyBin`.
+
+:::
 
 <TestSpecs compact title="Tests covering checkAlchemy" tests={[{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"reports version freshness and detects apps/*/alchemy.run.ts in doctor","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":245}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -594,6 +633,8 @@ flowchart TD
     s24 --> s25
 ```
 
+:::details[Step-by-step logic (22 steps)]
+
 - Returns nothing (`undefined`) if `!projectUsesEslint(root)`.
 - Sets the entry to nothing (`undefined`).
 - Tries to updates the entry to `createRequire(path.join(root, "package.json")).resolve("esl…`; if that fails, returns nothing (`undefined`).
@@ -651,6 +692,8 @@ flowchart TD
 - Sets the remedy to the advice when the outside's size is 0, otherwise `[...groups.keys()].every((key) => key.startsWith("own…`.
 - Returns `problems.length ? { name: "lint", status: "fail", detail: `$\{problems.join("; ")\}: $\{reme…\`.
 
+:::
+
 <TestSpecs compact title="Tests covering checkLint" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"skips checkLint on polyglot repos without ESLint config or dependency even under a parent with node_modules/eslint","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":976}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### projectNeedsChromium
@@ -669,7 +712,16 @@ Returns `resolveActiveTargetContext(root).hasWebOwner`.
 
 Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); asynchronously returns list of [`DoctorCheck`](#doctorcheck).
 
-Calls `resolveToolchainEnv(root, options)`, sets the ci to the options' ci (falling back to `Boolean(process.env.CI)`), calls `buildTargetProbes(resolvedRoot, ctx, findBinary, ci)`, and runs `probes.map(async (probe): Promise<DoctorCheck> => { const f…` concurrently.
+Runs work concurrently across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `resolveToolchainEnv(root, options)`.
+- Sets the ci to the options' ci (falling back to `Boolean(process.env.CI)`).
+- Calls `buildTargetProbes(resolvedRoot, ctx, findBinary, ci)`.
+- Runs `probes.map(async (probe): Promise<DoctorCheck> => { const f…` concurrently.
+
+:::
 
 <TestSpecs compact title="Tests covering checkTargetToolchains" tests={[{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"checks Rust, Python, Solidity, Solana, Swift, and Kotlin toolchains accurately","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":244},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"reports optional rustfmt and configured ty checks in checkPolyglotToolchainExtras","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":631},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"uses non-Node command hints in doctor(), probes advisory tools, and installs Rust/Python toolchains on --install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":780},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -678,6 +730,10 @@ Calls `resolveToolchainEnv(root, options)`, sets the ci to the options' ci (fall
 *Exported Function* · [doctor.ts:1338–1453](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1338-L1453)
 
 Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); asynchronously returns list of text.
+
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Calls `resolveToolchainEnv(root, options)`.
 - Sets the run install to the options' run install (falling back to the default run install).
@@ -747,6 +803,8 @@ Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#tar
     - If `res.ok`, appends "uv tool install slither-analyzer" to the actions.
 - Returns the actions.
 
+:::
+
 <TestSpecs compact title="Tests covering installPolyglotToolchains" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"aligns cargo-deny doctor severity/install with deny.toml and checks globbed workspace member lint downgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":1032}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### checkPolyglotToolchainExtras
@@ -754,6 +812,10 @@ Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#tar
 *Exported Function* · [doctor.ts:1455–1615](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1455-L1615)
 
 Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); asynchronously returns list of [`DoctorCheck`](#doctorcheck).
+
+Validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
 
 - Calls `resolveToolchainEnv(root, options)`.
 - Calls `polyglotBinDirs(resolvedRoot, ctx)`.
@@ -818,6 +880,8 @@ Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#tar
   - If the bombadil bin is missing, appends an object containing `name`, `status`, and `detail` to the checks.
 - Returns the checks.
 
+:::
+
 <TestSpecs compact title="Tests covering checkPolyglotToolchainExtras" tests={[{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"reports optional rustfmt and configured ty checks in checkPolyglotToolchainExtras","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":631},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"audits weakened Python and Rust lint/typecheck configs and probes Solidity audit + Solana Trident/Codama","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":997},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"aligns cargo-deny doctor severity/install with deny.toml and checks globbed workspace member lint downgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":1032},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### checkPolyglotLintConfigs
@@ -825,6 +889,10 @@ Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#tar
 *Exported Function* · [doctor.ts:1617–1677](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1617-L1677)
 
 Takes `root` (text); returns optional [`DoctorCheck`](#doctorcheck).
+
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -884,6 +952,8 @@ Returns nothing (`undefined`) when the problems is empty, otherwise returns an o
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering checkPolyglotLintConfigs" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"audits weakened Python and Rust lint/typecheck configs and probes Solidity audit + Solana Trident/Codama","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":997}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### checkVibestackVersion
@@ -931,6 +1001,10 @@ flowchart TD
     s16 --> s18
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the environment to the options' environment (falling back to the process' environment).
 - Calls `detectProjectVibestack(root)`.
 - Returns nothing (`undefined`) if the info's mode is "authoring" or the info's mode is "none" or the info's version is missing.
@@ -942,6 +1016,8 @@ flowchart TD
 - Returns an object containing `name`, `status`, and `detail` if the drift is "ok".
 - Returns an object containing `name`, `status`, `detail`, and `info` when the drift is "major", otherwise returns an object containing `name`, `status`, `detail`, and `info`.
 
+:::
+
 <TestSpecs compact title="Tests covering checkVibestackVersion" tests={[{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"reports version freshness and detects apps/*/alchemy.run.ts in doctor","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":245}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### doctor
@@ -949,6 +1025,10 @@ flowchart TD
 *Exported Function* · [doctor.ts:1706–1781](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1706-L1781)
 
 Takes `root` (text) and optional `options` ([`DoctorOptions`](#doctoroptions)); asynchronously returns [`DoctorReport`](#doctorreport).
+
+Handles failures, validates conditions, and runs work concurrently across 21 steps.
+
+:::details[Step-by-step logic (21 steps)]
 
 - Parses `process.versions.node.split(".")[0]` as a number.
 - Sets the node check to whether the node major is at least `MIN_NODE ? { name: "node", status: "ok", detail: `v$\{process.versions.…\`.
@@ -977,13 +1057,24 @@ Takes `root` (text) and optional `options` ([`DoctorOptions`](#doctoroptions)); 
 - Sets the next to whether the failed's name is "node" or the failed's name is `"pnpm" ? `repair $\{failed.name\} as show…\`.
 - Returns `{ ok: !failed, checks, next }`.
 
+:::
+
 ### formatDoctorReport
 
 *Exported Function* · [doctor.ts:1783–1788](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1783-L1788)
 
 Takes `report` ([`DoctorReport`](#doctorreport)); returns text.
 
-Sets the icon to `{ ok: "✓", warn: "!", fail: "✗" }`, transforms each item of its checks, if `report.next`, appends "" to the lines, and joins `lines` with "\n".
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the icon to `{ ok: "✓", warn: "!", fail: "✗" }`.
+- Transforms each item of its checks.
+- If `report.next`, appends "" to the lines.
+- Joins `lines` with "\n".
+
+:::
 
 ## Verified By Tests
 

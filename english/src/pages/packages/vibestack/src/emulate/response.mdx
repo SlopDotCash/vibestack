@@ -1,6 +1,7 @@
 ---
 title: "response.ts"
 description: "Plain-English specification for packages/vibestack/src/emulate/response.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -48,6 +49,10 @@ flowchart TD
     s13 --> s14
 ```
 
+Validates conditions and iterates over entries across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `res.headers.get("content-length")`.
 - When the declared header is set and `declaredHeader.trim()` is not "":
   - Parses the declared header as a number.
@@ -78,3 +83,5 @@ flowchart TD
   - Saves the chunk in the bytes.
   - Updates `offset += chunk.byteLength`.
 - Returns the bytes.
+
+:::

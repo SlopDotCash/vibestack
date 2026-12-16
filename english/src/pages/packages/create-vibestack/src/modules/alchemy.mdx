@@ -1,6 +1,7 @@
 ---
 title: "alchemy.ts"
 description: "Plain-English specification for packages/create-vibestack/src/modules/alchemy.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -48,6 +49,10 @@ flowchart TD
     s13 -- "Yes" --> s14
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - When `plan.withoutModules.includes("alchemy")`:
   - Calls `fs.rmSync(path.join(targetDir, "alchemy.run.ts"), { force: true })`.
   - Calls `fs.rmSync(path.join(targetDir, "apps", "app", "deploy"), { recursive: true, force: true…`.
@@ -73,6 +78,8 @@ flowchart TD
   - Writes file `rootPkgPath`.
 - Builds a temporary path alongside the destination.
 - If `!fs.existsSync(alchemyPath)`, writes file `alchemyPath`.
+
+:::
 
 :::details[Internal helpers & plumbing (1)]
 

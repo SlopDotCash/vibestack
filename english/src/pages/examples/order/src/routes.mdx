@@ -1,6 +1,7 @@
 ---
 title: "routes.vibe"
 description: "Plain-English specification for examples/order/src/routes.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -42,10 +43,14 @@ Takes `pathname` (text), `body`, and `by` (`Sender<Role>`); can fail with [`NoRo
 Can fail with [`NoRoute`](#noroute).
 :::
 
+:::details[Step-by-step logic (2 steps)]
+
 - Walks through each item in `(yield* $each(routes))`:
   - Calls `idOn(endpoint, pathname)`.
   - If the ID is present, runs `answer(id, body, by)`.
 - Fails with [`NoRoute`](#noroute) (`{ path: pathname }`).
+
+:::
 
 ## Verified By Tests
 

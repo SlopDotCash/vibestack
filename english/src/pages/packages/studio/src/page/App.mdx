@@ -1,6 +1,7 @@
 ---
 title: "App.tsx"
 description: "Plain-English specification for packages/studio/src/page/App.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -68,6 +69,10 @@ flowchart TD
     s9 --> s10
 ```
 
+Renders a UI section, composed of [`TopBar`](/packages/studio/src/page/TopBar#topbar), [`Rail`](/packages/studio/src/page/Rail#rail), [`Alert`](/template/packages/ui/src/components/Alert#alert), [`ChunkErrorBoundary`](#chunkerrorboundary), `Suspense`, [`Prototypes`](#prototypes).
+
+:::details[Component logic (9 steps)]
+
 - Calls `useStudio()`.
 - Tracks UI state `publishing` (initially `false`).
 - Tracks UI state `discarding` (initially `false`).
@@ -114,6 +119,8 @@ flowchart TD
 - Calls `current()`.
 - Sets the graph to `graphOf(spec.file)` when the spec exists, otherwise nothing (`undefined`).
 - Renders a UI section, composed of [`TopBar`](/packages/studio/src/page/TopBar#topbar), [`Rail`](/packages/studio/src/page/Rail#rail), [`Alert`](/template/packages/ui/src/components/Alert#alert), [`ChunkErrorBoundary`](#chunkerrorboundary), `Suspense`, [`Prototypes`](#prototypes).
+
+:::
 
 :::details[Internal types & shapes (1)]
 

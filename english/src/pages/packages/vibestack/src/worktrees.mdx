@@ -1,6 +1,7 @@
 ---
 title: "worktrees.ts"
 description: "Plain-English specification for packages/vibestack/src/worktrees.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -20,13 +21,23 @@ The stale worktrees `vibestack doctor` mentions: what `vibestack clean` removes 
 
 Takes `cwd` (text); asynchronously returns optional `{ count: number; bytes: number; }`.
 
-Returns nothing (`undefined`) if `!(await git(cwd, ["rev-parse", "--git-dir"])).ok`, filters `(await inventory(cwd, { network: false, idleDays: IDLE_DAYS, sized: (w) => fate(w, false) === "remove" })).worktrees` to items where `fate(w, false)` is "remove", and returns an object containing `count` and `bytes`.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns nothing (`undefined`) if `!(await git(cwd, ["rev-parse", "--git-dir"])).ok`.
+- Filters `(await inventory(cwd, { network: false, idleDays: IDLE_DAYS, sized: (w) => fate(w, false) === "remove" })).worktrees` to items where `fate(w, false)` is "remove".
+- Returns an object containing `count` and `bytes`.
+
+:::
 
 ### formatBytes
 
 *Exported Function* · [worktrees.ts:694–700](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L694-L700)
 
 Takes `bytes` (number); returns text.
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -54,6 +65,8 @@ Returns ``${i ? n.toFixed(1) : n} ${units[i]}``.
 
 ::::
 
+:::::
+
 ### hookCommand
 
 *Exported Function* · [worktrees.ts:842–859](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L842-L859)
@@ -80,6 +93,8 @@ flowchart TD
     s8["Fail: an error (usage: vibestack worktrees hook…"]
     s6 --> s8
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -109,6 +124,8 @@ When the sub is "uninstall" and the rest's length is missing:
 Throws an error ("usage: vibestack worktrees hook uninstall").
 
 ::::
+
+:::::
 
 ### worktreesCommand
 
@@ -151,6 +168,8 @@ flowchart TD
     s13 --> s15
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Sets `[sub, ...rest]` to the arguments.
 - If the sub is "hook", delegates to `hookCommand(cwd, rest)` (`vibestack worktrees hook <post-checkout|session-start|uninstall>`: what git's and the agents' hooks run, through the launcher `vibestack link` writes. A hook never fails its command.).
 - When the sub is "add":
@@ -176,6 +195,8 @@ flowchart TD
   - Calls `console.log(worktreeTable(repo.worktrees, Date.now()))`.
 - Returns 0.
 
+:::
+
 <TestSpecs compact title="Tests covering worktreesCommand" tests={[{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"ignores path traversal entries in upgradeProject manifests","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":328},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects flag-like --base values in worktreesCommand","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":350}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### cleanCommand
@@ -185,6 +206,8 @@ flowchart TD
 `vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days N]`: what stale worktrees and agent leftovers take, and with `--apply` their removal.
 
 Takes `cwd` (text) and `args` (list of text); asynchronously returns number.
+
+:::details[Step-by-step logic (27 steps)]
 
 - Calls `readFlags(args, { "--json": "flag", "--apply": "flag", "--idle": "flag", "--orphans": "…`.
 - Throws an error if `rest.length`.
@@ -250,6 +273,8 @@ Takes `cwd` (text) and `args` (list of text); asynchronously returns number.
     - Calls `console.log(`✗ $\{tilde(where)\}: $\{error\}`)`.
   - Calls `console.log(`free space $\{formatBytes(freeBefore)\} → $\{formatBytes(freeAfter)\} (estimat…\`.
 - Returns `failed.length ? 1 : 0`.
+
+:::
 
 ## Verified By Tests
 

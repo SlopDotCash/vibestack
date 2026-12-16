@@ -1,6 +1,7 @@
 ---
 title: "served.vibe"
 description: "Plain-English specification for packages/studio/test/served.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -29,6 +30,8 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`.
 
 Takes `files` (map from text to text).
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -59,6 +62,8 @@ Walks through each entry (`file` and `text`) in `(yield* $each(Object.entries(co
 Returns the root.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

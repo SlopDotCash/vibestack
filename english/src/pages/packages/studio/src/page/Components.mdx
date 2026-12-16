@@ -1,6 +1,7 @@
 ---
 title: "Components.tsx"
 description: "Plain-English specification for packages/studio/src/page/Components.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -59,7 +60,15 @@ flowchart LR
 
 Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), `inspected` ([`Component`](/packages/vibestack/src/stories/emit#component)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `args` (map from text to any value), optional `onSelectComponent` (function returning nothing), and optional `onTryStorybook` (function returning nothing).
 
-Calls `descendantsOf(target, hierarchy)`, filters `Object.entries(args)` to items `([, v]) => v !== undefined`, and renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), iterating over `descendants` and `argEntries`.
+Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), iterating over `descendants` and `argEntries`.
+
+:::details[Component logic (3 steps)]
+
+- Calls `descendantsOf(target, hierarchy)`.
+- Filters `Object.entries(args)` to items `([, v]) => v !== undefined`.
+- Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), iterating over `descendants` and `argEntries`.
+
+:::
 
 ### CompositionStrip
 
@@ -69,7 +78,15 @@ Calls `descendantsOf(target, hierarchy)`, filters `Object.entries(args)` to item
 
 Takes `root` ([`Component`](/packages/vibestack/src/stories/emit#component)), `inspected` ([`Component`](/packages/vibestack/src/stories/emit#component)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), and `onSelectComponent` (function returning nothing).
 
-Calls `descendantsOf(root, hierarchy)`, returns nothing (`null`) if the descendants' length is missing, and renders a "Layout elements" layout, iterating over `descendants`.
+Renders a "Layout elements" layout, iterating over `descendants`.
+
+:::details[Component logic (3 steps)]
+
+- Calls `descendantsOf(root, hierarchy)`.
+- Returns nothing (`null`) if the descendants' length is missing.
+- Renders a "Layout elements" layout, iterating over `descendants`.
+
+:::
 
 ### LivePreviewStage
 
@@ -78,6 +95,10 @@ Calls `descendantsOf(root, hierarchy)`, returns nothing (`null`) if the descenda
 <ComponentPreview spec={{"name":"LivePreviewStage","props":[{"name":"target","type":"Component","optional":false,"humanType":"`Component`"},{"name":"inspected","type":"Component","optional":false,"humanType":"`Component`"},{"name":"hierarchy","type":"Hierarchy","optional":false,"humanType":"`Hierarchy`"},{"name":"preview","type":"PreviewInfo","optional":false,"humanType":"`PreviewInfo`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"args","type":"Record<string, unknown>","optional":false,"humanType":"map from text to any value"},{"name":"scalarEdits","type":"Record<string, Arg>","optional":true,"humanType":"map from text to `Arg`"},{"name":"inspect","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"viewport","type":"\"desktop\" | \"mobile\"","optional":false,"humanType":"\"desktop\" or \"mobile\""},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"onSelectComponent","type":"(name: string) => void","optional":true,"humanType":"function returning nothing"},{"name":"onAction","type":"(prop: string, actionArgs: unknown[]) => void","optional":true,"humanType":"function returning nothing"}],"variants":[{"label":"inspect=true","props":{"inspect":true}},{"label":"inspect=false","props":{"inspect":false}},{"label":"viewport=\"desktop\"","props":{"viewport":"desktop"}},{"label":"viewport=\"mobile\"","props":{"viewport":"mobile"}}],"tree":{"role":"component","tag":"StructuredFallback","href":"#structuredfallback"}}} />
 
 Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), `inspected` ([`Component`](/packages/vibestack/src/stories/emit#component)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), `preview` ([`PreviewInfo`](/packages/studio/src/preview#previewinfo)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `args` (map from text to any value), optional `scalarEdits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)), `inspect` (yes/no flag), `viewport` ("desktop" or "mobile"), optional `compact` (yes/no flag), optional `onSelectComponent` (function returning nothing), and optional `onAction` (function returning nothing).
+
+Renders a layout, composed of [`StructuredFallback`](#structuredfallback).
+
+:::details[Component logic (17 steps)]
 
 - Keeps a mutable reference `iframeRef` across renders (starting at `null`).
 - Keeps a mutable reference `readyRef` across renders (starting at `false`).
@@ -127,6 +148,8 @@ Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), 
   - Renders a layout.
 - Renders a layout, composed of [`StructuredFallback`](#structuredfallback).
 
+:::
+
 ### SimStateBar
 
 *UI Component* · [Components.tsx:355–420](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L355-L420)
@@ -135,11 +158,17 @@ Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), 
 
 Takes `label` (text), `sim` (optional [`SimResult`](/packages/studio/src/graph#simresult)), `busy` (yes/no flag), optional `highlightSymbols` (list of text), optional `lastAction` (text), `onStep` (function returning nothing), and `onReset` (function returning nothing).
 
+Renders a layout, composed of [`Dot`](/packages/studio/src/page/text#dot), [`Button`](/template/packages/ui/src/components/Button#button), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `entries` and `sortedEvents.slice(0, 4)`.
+
+:::details[Component logic (5 steps)]
+
 - Calls `stateEntries(sim?.state).slice(0, 5)`.
 - Filters `(sim?.enabledEvents ?? [])` to items where `e.allowed`.
 - Sets the highlighted to `new Set((highlightSymbols ?? []).map(transitionNameFromGuard))`.
 - Sorts `[...allowedEvents]`.
 - Renders a layout, composed of [`Dot`](/packages/studio/src/page/text#dot), [`Button`](/template/packages/ui/src/components/Button#button), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `entries` and `sortedEvents.slice(0, 4)`.
+
+:::
 
 ### PropControl
 
@@ -168,7 +197,16 @@ flowchart TD
     s6 --> s8
 ```
 
-If the property is a boolean, renders a layout, composed of [`Checkbox`](/template/packages/ui/src/components/Checkbox#checkbox), if `prop.options?.every(isArg)`, renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), iterating over `prop.options`, if the property is a number or the property is a string, renders a [`Input`](/packages/vibestack/src/action#input) component, and renders a layout.
+Renders a layout.
+
+:::details[Component logic (4 steps)]
+
+- If the property is a boolean, renders a layout, composed of [`Checkbox`](/template/packages/ui/src/components/Checkbox#checkbox).
+- If `prop.options?.every(isArg)`, renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), iterating over `prop.options`.
+- If the property is a number or the property is a string, renders a [`Input`](/packages/vibestack/src/action#input) component.
+- Renders a layout.
+
+:::
 
 ### PropsTable
 
@@ -178,7 +216,15 @@ If the property is a boolean, renders a layout, composed of [`Checkbox`](/templa
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `edits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)), `onEdit` (function returning nothing), and optional `compact` (yes/no flag).
 
-If the component's props length is missing, renders a layout, if the compact exists, renders a layout, composed of [`PropControl`](#propcontrol), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), iterating over `component.props`, and renders a "Props and live controls" layout, composed of [`PropControl`](#propcontrol), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), iterating over `component.props`.
+Renders a "Props and live controls" layout, composed of [`PropControl`](#propcontrol), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), iterating over `component.props`.
+
+:::details[Component logic (3 steps)]
+
+- If the component's props length is missing, renders a layout.
+- If the compact exists, renders a layout, composed of [`PropControl`](#propcontrol), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), iterating over `component.props`.
+- Renders a "Props and live controls" layout, composed of [`PropControl`](#propcontrol), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), iterating over `component.props`.
+
+:::
 
 ### ElementInspector
 
@@ -188,12 +234,18 @@ If the component's props length is missing, renders a layout, if the compact exi
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `sim` (optional [`SimResult`](/packages/studio/src/graph#simresult)), `edits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)), `onEdit` (function returning nothing), and `onSelectComponent` (function returning nothing).
 
+Renders a "Element inspector" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`FileLink`](#filelink), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), [`CollapsibleSection`](/packages/studio/src/page/text#collapsiblesection), [`PropsTable`](#propstable), iterating over `crumb`, `fileLinks`, `component.diagnostics`, and `fields`.
+
+:::details[Component logic (6 steps)]
+
 - Calls `breadcrumbOf(component, hierarchy)`.
 - Calls `linkedRulesFor(component, graph)`.
 - Calls `stateEntries(sim?.state)`.
 - Sets the uses to the component's uses (falling back to an empty list).
 - Sets the file links to `[ ...(component.model ? [component.model.spec] : []), ...(component.design ?? []), …`.
 - Renders a "Element inspector" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`FileLink`](#filelink), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), [`CollapsibleSection`](/packages/studio/src/page/text#collapsiblesection), [`PropsTable`](#propstable), iterating over `crumb`, `fileLinks`, `component.diagnostics`, and `fields`.
+
+:::
 
 ### StoryButtons
 
@@ -213,6 +265,10 @@ Renders a "Stories" layout, iterating over `stories`.
 
 Takes `component`, `story`, `hierarchy`, `preview`, `canChooseStory`, `edits`, `onChooseStory`, `onEdit`, and `onSelectComponent`.
 
+Renders a layout, composed of [`StoryButtons`](#storybuttons), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`ViewportToggle`](/packages/studio/src/page/text#viewporttoggle), [`InspectorToggle`](/packages/studio/src/page/text#inspectortoggle), [`CompositionStrip`](#compositionstrip), [`LivePreviewStage`](#livepreviewstage).
+
+:::details[Component logic (15 steps)]
+
 - Tracks UI state `inspect` (initially `true`).
 - Tracks UI state `viewport` (initially `"desktop"`).
 - Tracks UI state `isolate` (initially `false`).
@@ -229,6 +285,8 @@ Takes `component`, `story`, `hierarchy`, `preview`, `canChooseStory`, `edits`, `
 - Helper **`handleAction(prop, actionArgs)`** — Calls `setLastAction(dispatchPreviewAction(prop, actionArgs, sim, step, busy))`.
 - Renders a layout, composed of [`StoryButtons`](#storybuttons), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`ViewportToggle`](/packages/studio/src/page/text#viewporttoggle), [`InspectorToggle`](/packages/studio/src/page/text#inspectortoggle), [`CompositionStrip`](#compositionstrip), [`LivePreviewStage`](#livepreviewstage).
 
+:::
+
 ### PrimitiveViewer
 
 *UI Component* · [Components.tsx:852–936](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L852-L936)
@@ -237,11 +295,17 @@ Takes `component`, `story`, `hierarchy`, `preview`, `canChooseStory`, `edits`, `
 
 Takes `component`, `story`, `hierarchy`, `preview`, `canChooseStory`, `edits`, `onChooseStory`, `onEdit`, and `onSelectComponent`.
 
+Renders a layout, composed of [`FileLink`](#filelink), [`ViewportToggle`](/packages/studio/src/page/text#viewporttoggle), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), [`LivePreviewStage`](#livepreviewstage), [`StoryButtons`](#storybuttons), [`PropsTable`](#propstable), iterating over `fileLinks`, `parts`, and `component.diagnostics`.
+
+:::details[Component logic (5 steps)]
+
 - Tracks UI state `viewport` (initially `"desktop"`).
 - Memoizes `stageArgs` when [component, story, edits] changes.
 - Sets the parts to `hierarchy.partsOf.get(component.name)` (falling back to an empty list).
 - Sets the file links to `[...(component.design ?? []), `$\{component.source.file\}:$\{component.source.line\}`]`.
 - Renders a layout, composed of [`FileLink`](#filelink), [`ViewportToggle`](/packages/studio/src/page/text#viewporttoggle), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), [`LivePreviewStage`](#livepreviewstage), [`StoryButtons`](#storybuttons), [`PropsTable`](#propstable), iterating over `fileLinks`, `parts`, and `component.diagnostics`.
+
+:::
 
 ## Public API
 
@@ -306,6 +370,8 @@ flowchart TD
     s24 --> s25
 ```
 
+:::details[Step-by-step logic (24 steps)]
+
 - Calls `useStudioSelector(() => S.railCollapsed)`.
 - Calls `useStudioSelector(() => S.selectedComponentId)`.
 - Calls `useStudioSelector(() => S.theme)`.
@@ -342,6 +408,8 @@ flowchart TD
 - Helper **`handleEdit(name, value)`** — Delegates to `setEdited({ shown, args: { ...edits, [name]: value } })`.
 - Sets the viewer props to `component ? { component, story, hierarchy, preview, canChooseStory: (at: number) =>…`.
 - Renders a "Component switcher" layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`Input`](/packages/vibestack/src/action#input), [`LayoutViewer`](#layoutviewer), [`PrimitiveViewer`](#primitiveviewer), [`EmptyState`](/template/packages/ui/src/components/EmptyState#emptystate), iterating over `topComponents`.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

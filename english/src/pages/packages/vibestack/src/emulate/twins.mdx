@@ -1,6 +1,7 @@
 ---
 title: "twins.ts"
 description: "Plain-English specification for packages/vibestack/src/emulate/twins.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -132,7 +133,16 @@ Returns whether the name is a string and `/^[a-zA-Z0-9_-]{1,64}$/.test(name)`.
 
 Takes `raw`; returns [`WebsiteTwinCatalog`](#websitetwincatalog).
 
-Throws an error ("Expected a version 1 twin catalog with a non-empty sites array") if the raw is missing or the raw is not an object or `!("version" in raw)` or its version is not 1 or `!("sites" in raw)` or its sites is not an array or `raw.sites.…`, sets the IDs to `new Set<string>()`, transforms each item of its sites, and returns `{ version: 1, sites }`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Throws an error ("Expected a version 1 twin catalog with a non-empty sites array") if the raw is missing or the raw is not an object or `!("version" in raw)` or its version is not 1 or `!("sites" in raw)` or its sites is not an array or `raw.sites.…`.
+- Sets the IDs to `new Set<string>()`.
+- Transforms each item of its sites.
+- Returns `{ version: 1, sites }`.
+
+:::
 
 ### discoverWebsiteTwins
 
@@ -183,6 +193,10 @@ flowchart TD
     s18 --> s20
 ```
 
+Validates conditions and handles failures across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Sets the configured to nothing (`undefined`) when the process is a undefined, otherwise `process.env?.VIBESTACK_TWINS_URL`.
 - Calls `loopbackOrigin(options.baseUrl ?? configured ?? "http://127.0.0.1:4319")`.
 - Sets the run to options.run ?? "default.
@@ -200,6 +214,8 @@ flowchart TD
 - Filters the catalog's sites to items where the options' site is missing or its ID is `options…`.
 - Throws an error (`Unknown twin site "${options.site}"`) if the sites is empty.
 - Returns an object containing `version`, `origin`, and `sites`.
+
+:::
 
 :::details[Internal helpers & plumbing (3)]
 

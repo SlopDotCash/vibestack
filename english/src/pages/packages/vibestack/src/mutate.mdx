@@ -1,6 +1,7 @@
 ---
 title: "mutate.ts"
 description: "Plain-English specification for packages/vibestack/src/mutate.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -151,6 +152,10 @@ flowchart TD
     s11 --> s12
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the working directory to the opts' working directory (falling back to `process.cwd()`).
 - Sets the samples to the opts' samples (falling back to 2000).
 - Sets the steps to the opts' steps (falling back to 20).
@@ -200,6 +205,8 @@ flowchart TD
   - Returns an object containing `spec`, `total`, `killed`, and `mutants`.
   Always afterwards: calls `fs.rmSync(scratch, { recursive: true, force: true })`.
 
+:::
+
 <TestSpecs compact title="Tests covering mutateSpec" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"handles nested local imports and index.md resolution in copyLocalImports and mutateSpec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1030}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### runMutateCommand
@@ -239,6 +246,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Iterates over entries and validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `args.includes("--json")`.
 - Calls `args.includes("--no-invariants")`.
 - Sets the samples to nothing (`undefined`).
@@ -277,6 +288,8 @@ flowchart TD
   - Walks through each `m` in the response's mutants:
     - If its status is "survived", calls `console.log(` survived: $\{m.def\}[$\{m.conjunctIndex\}] \`$\{m.expr\}\` — $\{m.hint ?? ""\}`)`.
 - Returns whether the response's survived is `0 ? 0 : 1`.
+
+:::
 
 ## Verified By Tests
 

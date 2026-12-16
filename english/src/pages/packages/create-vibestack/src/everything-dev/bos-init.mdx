@@ -1,6 +1,7 @@
 ---
 title: "bos-init.ts"
 description: "Plain-English specification for packages/create-vibestack/src/everything-dev/bos-init.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -136,6 +137,10 @@ Sets the shell files (`SHELL_FILES`) to `[ "bos.app.ts", "package.json", "pnpm-w
 
 Takes optional `env` (`NodeJS.ProcessEnv`) and optional `cwd`; returns optional [`BosInvocation`](#bosinvocation).
 
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -162,6 +167,8 @@ Returns an object containing `bin`, `prefixArgs`, and `shell`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering resolveBosInvocation" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### bosInitArgs
@@ -184,6 +191,8 @@ The default runner: spawns `bos init` with stdin closed and its output kept, sho
 
 Takes `args` (list of text) and `cwd` (text).
 
+:::details[Step-by-step logic (7 steps)]
+
 - Sets the environment to the process' environment.
 - Calls `resolveBosInvocation(env)`.
 - If the invocation is missing, delegates to `Promise.reject(new EverythingDevError( `--target everything-dev scaffolds its app shell…\`.
@@ -191,6 +200,8 @@ Takes `args` (list of text) and `cwd` (text).
 - Sets the what to \`\`bos init ($\{env[BOS_ENV]?.trim() ? invocation.label : `everything-dev@${EVERYTHING…`.
 - Calls `process.stdout.write(`Scaffolding the everything.dev shell: $\{what\} (needs the network)…\`.
 - Returns `new Promise((resolve, reject) => { const argv = [...invocation.prefixArgs, ...args]; cons…`.
+
+:::
 
 ### shellRelease
 
@@ -223,6 +234,8 @@ flowchart TD
     s3 --> s4
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -249,6 +262,8 @@ Tries the following:
     - Throws `error`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

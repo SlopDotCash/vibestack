@@ -1,6 +1,7 @@
 ---
 title: "studioData.ts"
 description: "Plain-English specification for apps/site/src/studioData.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -325,6 +326,10 @@ Returns ``${cents}¢``.
 
 Takes `spec` ([`SpecRegistry`](#specregistry)), `controlId` ([`ControlId`](#controlid)), and `snapshot` ([`ModelSnapshot`](#modelsnapshot)); returns [`TransitionSpec`](#transitionspec).
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -342,6 +347,8 @@ Walks through each tid in the control's transitions:
 Returns `spec.transitions[control.transitions[0]]`.
 
 ::::
+
+:::::
 
 ### projectStudio
 
@@ -377,6 +384,8 @@ flowchart TD
     s13(["Return { activeState: snapshot.status, pai…"])
     s12 --> s13
 ```
+
+:::details[Step-by-step logic (12 steps)]
 
 - Sets `{ snapshot, focus }` to the cursor.
 - Sets the highlighted states to `new Set<StateId>()`.
@@ -440,6 +449,8 @@ flowchart TD
 - Sets the paid ratio to `Math.round((snapshot.paid / snapshot.due) * 100)` when the snapshot's due exceeds 0, otherwise 0.
 - Sets the is initial to whether the snapshot's status is the spec's initial status and the snapshot's units is the spec's initial units and `…`.
 - Returns an object containing `activeState`, `paidRatio`, and `highlightedTransitions`.
+
+:::
 
 :::details[Internal helpers & plumbing (4)]
 

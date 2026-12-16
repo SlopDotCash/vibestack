@@ -1,6 +1,7 @@
 ---
 title: "rust-journey.ts"
 description: "Plain-English specification for selftest/selftests/rust-journey.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -38,6 +39,10 @@ flowchart LR
 
 Takes `page` (`Page`).
 
+Iterates over entries across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Awaits `observe(page)`.
 - Calls `page.locator("#hud")`.
 - Sets the initial to "Turn 0 · 10/10 HP · 0 pts".
@@ -53,6 +58,8 @@ Takes `page` (`Page`).
 - Awaits `(await control(page, "resetGame")).click()`.
 - Calls `assert.equal(await hud.textContent(), initial)`.
 - Calls `assert.equal(await role.inputValue(), "Player")`.
+
+:::
 
 ### rustJourney
 
@@ -73,6 +80,10 @@ sequenceDiagram
     rustJourney->>role: selectOption
     rustJourney->>role: selectOption
 ```
+
+Runs work concurrently and iterates over entries across 28 steps.
+
+:::details[Step-by-step logic (28 steps)]
 
 - Sets the game to `new URL("/api/game", page.url()).href`.
 - Runs `page.waitForRequest(game)` and `page.reload()` concurrently.
@@ -135,6 +146,8 @@ sequenceDiagram
 - Calls `assert.deepEqual([state.turn, state.hp, state.phase], [14, 0, "Lost"])`.
 - Calls `assert.match(await page.getByRole("list", { name: "Combat log" }).innerText(), /Trigger…`.
 - Calls `assert.equal(await page.locator("button[data-quint]:enabled").count(), 0)`.
+
+:::
 
 :::details[Internal types & shapes (4)]
 

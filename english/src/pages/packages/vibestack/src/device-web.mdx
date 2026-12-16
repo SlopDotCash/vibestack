@@ -1,6 +1,7 @@
 ---
 title: "device-web.ts"
 description: "Plain-English specification for packages/vibestack/src/device-web.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -142,6 +143,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Validates conditions and iterates over entries across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `encodeQrMatrix(text)`.
 - Returns the text if the matrix is missing.
 - Sets `n` to the matrix's length.
@@ -160,6 +165,8 @@ flowchart TD
     - Updates `line += top && bottom ? "█" : top ? "▀" : bottom ? "▄" : " "`.
   - Appends the line to the rows.
 - Joins `rows` with "\n".
+
+:::
 
 <TestSpecs compact title="Tests covering renderTerminalQr" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"plans and runs device-web LAN/QR preview, parses JSON/plain app-dir responses, and preserves UNSUPPORTED_MODE on empty dirs","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":865}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -220,6 +227,10 @@ flowchart TD
     s23 --> s24
 ```
 
+Validates conditions across 19 steps.
+
+:::details[Step-by-step logic (19 steps)]
+
 - Resolves path from `opts.appDir`.
 - Sets the platform to opts.platform ?? "web.
 - Sets the runtime platform to its runtime platform (falling back to the process' platform).
@@ -247,6 +258,8 @@ flowchart TD
 - Calls `buildLauncherSteps(appDir, platform, port, opts.target, opts.adbBin)`.
 - Sets the qr to `renderTerminalQr(networkUrls[0]!)` when the network urls is non-empty, otherwise nothing (`undefined`).
 - Returns an object containing `mode`, `platform`, `host`, `localUrl`, and `reused`.
+
+:::
 
 <TestSpecs compact title="Tests covering planWebDevice" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"plans and runs device-web LAN/QR preview, parses JSON/plain app-dir responses, and preserves UNSUPPORTED_MODE on empty dirs","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":865}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -295,6 +308,10 @@ flowchart TD
     s17 --> s18
 ```
 
+Validates conditions and iterates over entries across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Resolves path from `opts.appDir`.
 - Sets the probe info to its probe app directory (falling back to the app info at).
 - Sets the probe open to its probe accepts (falling back to the accepts).
@@ -321,6 +338,8 @@ flowchart TD
     - Calls `child?.kill("SIGTERM")`.
     - Throws [`NativeDeviceError`](/packages/vibestack/src/device-native#nativedeviceerror).
 - Returns an object containing `mode`, `platform`, [`appDir`](/template/alchemy.run#appdir), and `localUrl`.
+
+:::
 
 ## Verified By Tests
 

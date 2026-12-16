@@ -1,6 +1,7 @@
 ---
 title: "worker.ts"
 description: "Plain-English specification for examples/fullstack/deploy/worker.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -48,6 +49,10 @@ flowchart LR
 
 Returns yes/no flag.
 
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -70,11 +75,22 @@ Returns false.
 
 ::::
 
+:::::
+
 ### TodoRoom.ensureTables
 
 *Exported Function* · [worker.ts:122–131](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L122-L131)
 
-Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS todo_meta (id INTEGER PRIMARY KE…`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS todo_log (idx INTEGER PRIMARY KE…`, and updates `this.tablesReady = true`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Returns if `this.tablesReady`.
+- Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS todo_meta (id INTEGER PRIMARY KE…`.
+- Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS todo_log (idx INTEGER PRIMARY KE…`.
+- Updates `this.tablesReady = true`.
+
+:::
 
 ### TodoRoom.ensureLoaded
 
@@ -117,6 +133,10 @@ flowchart TD
     s15 --> s16
 ```
 
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Returns its cache if `this.cache`.
 - Calls `this.hasTables()`.
 - Calls `this.ctx.storage.kv.get<unknown>("server")`.
@@ -138,11 +158,17 @@ flowchart TD
 - Updates `this.cache = loaded ?? initial`.
 - Returns its cache.
 
+:::
+
 ### TodoRoom.broadcast
 
 *Exported Function* · [worker.ts:187–199](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L187-L199)
 
 Takes `snapshot` ([`Snapshot`](#snapshot)).
+
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Calls `sseFrame(snapshot)`.
 - Walks through each writer in `[...this.subscribers]`:
@@ -152,9 +178,15 @@ Takes `snapshot` ([`Snapshot`](#snapshot)).
     - Skips to the next iteration.
   - Reads `void writer.write(frame).catch(() => { this.subscribers.delete(writer); })`.
 
+:::
+
 ### TodoRoom.alarm
 
 *Exported Function* · [worker.ts:201–209](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L201-L209)
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -177,6 +209,8 @@ Walks through each writer in `[...this.subscribers]`:
 Awaits `this.ctx.storage.deleteAll()`.
 
 ::::
+
+:::::
 
 ### TodoRoom.handleEvent
 
@@ -204,6 +238,10 @@ flowchart TD
     s9(["Return { ok: acceptedAs(next, event.client…"])
     s7 --> s9
 ```
+
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -241,6 +279,8 @@ If the next's version is not the current's version, calls `this.broadcast(snap)`
 Returns an object containing `ok`, `seq`, and `version`.
 
 ::::
+
+:::::
 
 ### TodoRoom.fetch
 

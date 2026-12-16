@@ -1,6 +1,7 @@
 ---
 title: "vite.ts"
 description: "Plain-English specification for packages/vibestack/src/vite.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -127,6 +128,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Sets the enabled to its enabled (falling back to true).
 - Calls `createVibeDepTracker()`.
 - Sets the environment states to `new Map<string, EnvVibeState>()`.
@@ -229,6 +232,8 @@ flowchart TD
   - If the orig hot update exists, calls `replaceHook(mutable, "hotUpdate", async function wrappedHotUpdate( this: { environment?…`.
   - If the orig handle hot update exists, calls `replaceHook(mutable, "handleHotUpdate", async function wrappedHandleHotUpdate(this: unk…`.
 
+:::
+
 <TestSpecs compact title="Tests covering vibelangHmrGuard" tests={[{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"keeps side-effect imports intact in vibelangHmrGuard dependency scanning","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":470}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### designTokens
@@ -238,6 +243,8 @@ flowchart TD
 Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme}.css` via two-tier HMR: value-only edits swap `<style data-vibestack-tokens>` in milliseconds without rebuilding Tailwind, while structural edits trigger a targeted `js-update`/`css-update`.
 
 Takes optional `options` ([`DesignTokensOptions`](#designtokensoptions)); returns `Plugin`.
+
+:::details[Step-by-step logic (27 steps)]
 
 - Calls `process.cwd()`.
 - Sets the base to "".
@@ -384,6 +391,8 @@ Takes optional `options` ([`DesignTokensOptions`](#designtokensoptions)); return
   - Removes the file from the generated writes.
   - Returns nothing (`undefined`).
 
+:::
+
 <TestSpecs compact title="Tests covering designTokens" tests={[{"kind":"test","suite":null,"title":"vite plugins deliver fast value-only tokens.json HMR and suppress generated .vibe declaration churn","file":"selftest/selftest.ts","line":4643}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### mobileHmr
@@ -393,6 +402,8 @@ Takes optional `options` ([`DesignTokensOptions`](#designtokensoptions)); return
 Adds mobile WebView and attached-device HMR resilience: - Merges `.local` into `server.allowedHosts` and local/LAN/Capacitor origins into `server.cors` - Patches `<vite-error-overlay>` Shadow DOM styles with safe-area insets - Serves `/@vibestack-hmr-epoch` and checks liveness on phone wake/online without spurious reloads - Pre-includes resolvable core deps in `optimizeDeps.include` and configures `server.warmup`
 
 Takes optional `options` ([`MobileHmrOptions`](#mobilehmroptions)); returns `Plugin`.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -450,6 +461,8 @@ Sets the base to "".
 
 ::::
 
+:::::
+
 ### vibestackVite
 
 *Exported Function* · [vite.ts:1445–1451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1445-L1451)
@@ -479,11 +492,15 @@ flowchart TD
     s7 --> s9
 ```
 
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the plugins to `[answerAppDir(), previewBuild()]`.
 - If its vibelang hmr is not false, appends `vibelangHmrGuard(options.vibelangHmr)` to the plugins.
 - If its tokens is not false, appends `designTokens(options.tokens)` to the plugins.
 - If its mobile is not false, appends `mobileHmr(options.mobile)` to the plugins.
 - Returns the plugins.
+
+:::
 
 ## Verified By Tests
 

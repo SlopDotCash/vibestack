@@ -1,6 +1,7 @@
 ---
 title: "audit.egress.ts"
 description: "Plain-English specification for examples/everything-dev/apps/app/api/src/audit.egress.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
@@ -56,12 +57,18 @@ Sets the candidate to `override ?? process.env.AUDIT_WEBHOOK_BASE_URL ?? process
 
 Takes `eventType` ("increment", "decrement", or "reset"), `state` ([`State`](/packages/studio/src/project#state)), and optional `config` ([`AuditWebhookConfig`](#auditwebhookconfig)); returns [`AuditWebhookDelivery`](#auditwebhookdelivery).
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - Calls `resolveWebhookBaseUrl(config?.baseUrl)`.
 - If the base URL is missing, delegates to `Effect.succeed({ delivered: false })`.
 - Sets the raw token to process.env.AUDIT_WEBHOOK_TOKEN ?? "local-dev-webhook-token.
 - Sets the token to `config?.token` (falling back to `decodeWebhookToken(rawToken)`).
 - Sets the endpoint to ``${baseUrl}/webhooks/counter-audit``.
 - Runs `Effect.tryPromise(async () => { const response = …` through `Effect.catch(() => Effect.succeed({ delivered: false }))`.
+
+:::
 
 ## Verified By Tests
 

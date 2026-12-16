@@ -1,6 +1,7 @@
 ---
 title: "project.ts"
 description: "Plain-English specification for packages/vibestack/src/design/project.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -36,7 +37,13 @@ Writes `text` unless the file already holds it, and says whether it wrote.
 
 Takes `file` (text) and `text` (text); returns yes/no flag.
 
-Returns false if `existsSync(file)` and `read(file)` is the text, calls `writeWhole(file, text)`, and returns true.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns false if `existsSync(file)` and `read(file)` is the text.
+- Calls `writeWhole(file, text)`.
+- Returns true.
+
+:::
 
 ### loadTokens
 
@@ -54,12 +61,16 @@ Brings the generated CSS and design.md up to date with the tokens, and returns t
 
 Takes `directory` (text) and optional `tokens` ([`Tokens`](/packages/vibestack/src/design/tokens#tokens)); returns list of text.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Builds a temporary path alongside the destination.
 - Creates directory `generated`.
 - Builds a temporary path alongside the destination.
 - Sets the outputs to `[ [join(generated, "tokens.css"), tokensCss(tokens)], [join(generated, "theme.css")…`.
 - If `existsSync(design)`, appends `[design, syncDoc(read(design), tokens)]` to the outputs.
 - Transforms each item of `outputs.filter(([file, text]) => writeTextIfChanged(file, text))`.
+
+:::
 
 <TestSpecs compact title="Tests covering buildTokenProject" tests={[{"kind":"test","suite":null,"title":"check passes on the project's tokens and design.md, and detects a stale design.md","file":"packages/vibestack/src/design/test/design.test.ts","line":183},{"kind":"test","suite":null,"title":"a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes","file":"packages/vibestack/src/design/test/design.test.ts","line":191},{"kind":"test","suite":null,"title":"an obligation whose proof calls a lemma that is not proved is not proved either, the tools' own step body included","file":"selftest/selftest.ts","line":4632},{"kind":"test","suite":null,"title":"vite plugins deliver fast value-only tokens.json HMR and suppress generated .vibe declaration churn","file":"selftest/selftest.ts","line":4643}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

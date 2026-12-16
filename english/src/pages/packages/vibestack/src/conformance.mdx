@@ -1,6 +1,7 @@
 ---
 title: "conformance.ts"
 description: "What the application did with an event. Anything else (a crash, a 500, a timeout) must throw."
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -196,6 +197,10 @@ A recorded line either starts from a state or applies an event; state observatio
 
 Takes `oracle` (`Oracle<S, E>`), `events` (list of `Sent<E>`), optional `shape` ([`ComparisonShape`](#comparisonshape)), and optional `options` (`PlanOptions<S, E>`); returns `ModelPlan<S, E>`.
 
+Iterates over entries and validates conditions across 33 steps.
+
+:::details[Step-by-step logic (33 steps)]
+
 - Sets the strategy to options.strategy ?? "transitions.
 - Sets the include refusals to options.includeRefusals ?? strategy === "transitions.
 - Sets the maximum states to the options' maximum states (falling back to 256).
@@ -309,6 +314,8 @@ Takes `oracle` (`Oracle<S, E>`), `events` (list of `Sent<E>`), optional `shape` 
 - Filters the all transitions to items where `!accepted.includes(t)`.
 - Returns an object containing `strategy`, `prefixForTransition`, `states`, and `paths`.
 
+:::
+
 <TestSpecs compact title="Tests covering planModel" tests={[{"kind":"it","suite":"model-based testing","title":"plans shortest, transition-covering, and simple paths with bounded abstraction and prefix deduplication","file":"packages/vibestack/src/testing/test/testing.test.ts","line":65},{"kind":"test","suite":null,"title":"a story whose title starts another story's title still needs rules of its own","file":"selftest/selftest.ts","line":4106},{"kind":"test","suite":null,"title":"a verifier install during the exploration retries the check, whose second exploration agrees with the pass already shown","file":"selftest/selftest.ts","line":4113},{"kind":"test","suite":null,"title":"a test that reaches only generated code, which the spec proves, is caught: a file that imports nothing else, and a test that reaches nothing else through the helpers it calls; two test files of one runner and language are a note","file":"selftest/selftest.ts","line":4123}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### check
@@ -367,6 +374,8 @@ flowchart TD
     s23(["Return { plans: executedPlans, journeys: f…"])
     s22 --> s23
 ```
+
+:::details[Step-by-step logic (22 steps)]
 
 - Calls `runner(oracle, found, driver, options)` (What `check` and [`replay`](#replay) share: running a trace through the driver beside the oracle, and shrinking one that disagrees.).
 - Sets the first key to the first item in the keys.
@@ -435,6 +444,8 @@ flowchart TD
 - Sets the coverage to an object containing `total`, `accepted`, and `uncovered`.
 - Returns an object containing `plans`, `journeys`, `probes`, and `observed`.
 
+:::
+
 ### replay
 
 *Exported Function* · [conformance.ts:808–813](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts#L808-L813)
@@ -443,7 +454,14 @@ Run exactly `trace`, saved as `from`, through the application; throw a Conforman
 
 Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `driver` (`Driver<E, V>`), `trace` (`Trace<E>`), optional `options` (`Options<S, V, E>`), and optional `from` (text).
 
-Finds the entry in the trace `([, { by, ...event }]) => oracle.parseEvent(event) === unde…`, throws an error if the gone exists, awaits `runner(oracle, found, driver, options).differ(trace)`, and throws [`ConformanceError`](#conformanceerror) if the why exists.
+:::details[Step-by-step logic (4 steps)]
+
+- Finds the entry in the trace `([, { by, ...event }]) => oracle.parseEvent(event) === unde…`.
+- Throws an error if the gone exists.
+- Awaits `runner(oracle, found, driver, options).differ(trace)`.
+- Throws [`ConformanceError`](#conformanceerror) if the why exists.
+
+:::
 
 ### canonical
 
@@ -451,7 +469,15 @@ Finds the entry in the trace `([, { by, ...event }]) => oracle.parseEvent(event)
 
 Takes `value` and `shape` ([`ComparisonShape`](#comparisonshape)); returns text.
 
-Calls `serializeCanonical(value, shape)`, throws an error ("an observation must be a JSON value") if the result is missing, and returns the result.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `serializeCanonical(value, shape)`.
+- Throws an error ("an observation must be a JSON value") if the result is missing.
+- Returns the result.
+
+:::
 
 ### transition
 
@@ -461,12 +487,16 @@ Validate an input once for both driver and recorded-trace conformance.
 
 Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `before` (`S`), `raw`, and `by`; returns `string | { event: E; allowed: boolean; after: S; out?: unknown; }`.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Calls `oracle.parseEvent(raw)`.
 - Returns ``${show(raw)} is not an event of the spec`` if the event is missing.
 - Returns found.sender ? "the event needs a valid sender" : "the spec's events have no sender if `found.sender ? by` is undefined or the oracle's parse sender is missing or `oracle.parseSender(by) === undefined : by !== undefined`.
 - Calls `oracle.step(before, event, by)`.
 - Sets `{ state: after, out }` to `result as { state: S; out: unknown }` when `found.outputShape`, otherwise `{ state: result as S, ou…`.
 - Returns an object containing `event`, `event`, and `after`.
+
+:::
 
 ### receiptProblem
 
@@ -492,6 +522,8 @@ flowchart TD
     s7["Return the application filed receipts of ${…"]
     s6 -- "Yes" --> s7
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -519,6 +551,8 @@ Sorts `(receipts as Filed[]).filter((r) => r.step !== null).map((r) => r.effect)
 Returns \`\`the application filed receipts of $\{show(got)\}, where each $\{eventTypeOf(event)\} the spe…` if the allowed exists and the files exists and `show(got)` is not `show([...files].sort(compareText))\`.
 
 ::::
+
+:::::
 
 ### compareObservation
 
@@ -552,6 +586,8 @@ flowchart TD
     s6["Return { line: Math.max(1, lines.length), w…"]
     s5 -- "Yes" --> s6
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -597,6 +633,8 @@ Walks through each entry (`i` and `raw`) in `lines.entries()`:
 Returns an object containing `line` and `why` if the observed is missing.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

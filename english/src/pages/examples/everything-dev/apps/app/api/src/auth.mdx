@@ -1,6 +1,7 @@
 ---
 title: "auth.ts"
 description: "Plain-English specification for examples/everything-dev/apps/app/api/src/auth.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
@@ -73,11 +74,17 @@ classDiagram
 
 Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<Role>`.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the session to its session.
 - If the session is missing, delegates to `authenticated("Anonymous")`.
 - Sets the role to the session's active organization role (falling back to the session's user role).
 - If the role is "admin" or the role is "owner", delegates to `authenticated("Admin")`.
 - Delegates to `authenticated("Member")`.
+
+:::
 
 ### requireMember
 
@@ -85,7 +92,16 @@ Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<Rol
 
 Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<"Member"` or `"Admin">`.
 
-Sets the session to its session, throws [`AuthorizationError`](#authorizationerror) if the session is missing, sets the role to the session's active organization role (falling back to the session's user role), and returns whether the role is "admin" or the role is `"owner" ? authenticated("Admin") : authenticated("Member")`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the session to its session.
+- Throws [`AuthorizationError`](#authorizationerror) if the session is missing.
+- Sets the role to the session's active organization role (falling back to the session's user role).
+- Returns whether the role is "admin" or the role is `"owner" ? authenticated("Admin") : authenticated("Member")`.
+
+:::
 
 ### requireAdmin
 
@@ -93,11 +109,17 @@ Sets the session to its session, throws [`AuthorizationError`](#authorizationerr
 
 Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<"Admin">`.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the session to its session.
 - Throws [`AuthorizationError`](#authorizationerror) if the session is missing.
 - Sets the role to the session's active organization role (falling back to the session's user role).
 - Throws [`AuthorizationError`](#authorizationerror) if the role is neither "admin" nor "owner".
 - Delegates to `authenticated("Admin")`.
+
+:::
 
 ## Verified By Tests
 

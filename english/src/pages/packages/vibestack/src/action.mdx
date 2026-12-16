@@ -1,6 +1,7 @@
 ---
 title: "action.ts"
 description: "Plain-English specification for packages/vibestack/src/action.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -123,6 +124,8 @@ Run a tool with `args` in `dir`, a directory of the project or an absolute one, 
 
 Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `tool` (`keyof typeof TOOLS`), `args` (list of text), `dir` (`string | { tempPrefix: string }`), `files` (map from text to [`Input`](#input)), and optional `options` ([`ActOptions`](#actoptions)); asynchronously returns [`Ran`](#ran).
 
+:::details[Step-by-step logic (19 steps)]
+
 - If the tool is "dafny" and `!inSteadyCheck()`, delegates to `steady(() => act(memory, tool, args, dir, files, options))`.
 - Sets `{ launcher, script, answered }` to the entry for the tool in TOOLS.
 - Sets the installed to whether the launcher exists and `installedProgram(memory.root, launcher)`.
@@ -189,6 +192,8 @@ Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `tool` (`keyo
       - Calls `store(memory, at, ran, "dafny")`.
   - Returns the ran.
   Always afterwards: if the temporary exists, calls `fs.rmSync(where, { recursive: true, force: true })`.
+
+:::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "everything-dev.ts"
 description: "Plain-English specification for packages/create-vibestack/src/skeletons/everything-dev.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -57,6 +58,8 @@ api/src/contract.ts with the counter's routes spread into the app's router. Alre
 
 Takes `source` (text) and optional `release` (text); returns text.
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -77,6 +80,8 @@ Delegates to `afterImports(routed, 'import { counterContract } from "./counter/c
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering patchApiContract" tests={[{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/contract.ts gains the counter's routes and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":105},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/index.ts gains the counter's secret, layer and handlers and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":113},{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### patchApiIndex
@@ -86,6 +91,8 @@ Delegates to `afterImports(routed, 'import { counterContract } from "./counter/c
 api/src/index.ts with the counter's secret, layer and handlers. Already patched: unchanged.
 
 Takes `source` (text) and optional `release` (text); returns text.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -119,6 +126,8 @@ Delegates to `atAnchor(out, INDEX_CONTRACT_IMPORT, { insert: 'import { CounterLi
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering patchApiIndex" tests={[{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/contract.ts gains the counter's routes and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":105},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/index.ts gains the counter's secret, layer and handlers and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":113},{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### patchBosApp
@@ -147,6 +156,8 @@ flowchart TD
     s8(["Return out"])
     s6 --> s8
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -184,6 +195,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering patchBosApp" tests={[{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### patchVitestConfig
@@ -216,7 +229,13 @@ api/tsconfig.json with test/ and gen/ type-checked, and the .ts-suffixed imports
 
 Takes `config` ([`JsonObject`](#jsonobject)); returns [`JsonObject`](#jsonobject).
 
-Sets the include to `Array.isArray(config.include) ? config.include.filter((entry): entry is string => t…`, sets the compiler options to its compiler options when its compiler options is an object, otherwise an empty object, and returns an object containing `compilerOptions` and `allowImportingTsExtensions`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the include to `Array.isArray(config.include) ? config.include.filter((entry): entry is string => t…`.
+- Sets the compiler options to its compiler options when its compiler options is an object, otherwise an empty object.
+- Returns an object containing `compilerOptions` and `allowImportingTsExtensions`.
+
+:::
 
 <TestSpecs compact title="Tests covering patchApiTsconfig" tests={[{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/vitest.config.ts and api/tsconfig.json take in test/ and gen/","file":"packages/create-vibestack/test/everything-dev.test.ts","line":134}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -246,6 +265,8 @@ flowchart TD
     s8(["Return scripts"])
     s7 --> s8
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -283,6 +304,8 @@ Walks through each entry (`key` and `command`) in `Object.entries(own)`:
 Returns the scripts.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering composeRootScripts" tests={[{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/vitest.config.ts and api/tsconfig.json take in test/ and gen/","file":"packages/create-vibestack/test/everything-dev.test.ts","line":134},{"kind":"test","suite":"the overlay's edits to the shell","title":"root scripts run spec gen before dev, build and deploy, and keep the shell's lint and typecheck","file":"packages/create-vibestack/test/everything-dev.test.ts","line":144}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -339,6 +362,8 @@ flowchart TD
     s20 -- "Yes" --> s21
 ```
 
+:::details[Step-by-step logic (18 steps)]
+
 - Calls `overlayFiles(plan)` (The files the overlay adds; a shell that already has one of them is refused rather than overwritten.).
 - Finds the entry in `Object.keys(files)` where `fs.existsSync(path.join(shellDir, rel))`.
 - Throws [`EverythingDevError`](/packages/create-vibestack/src/everything-dev/bos-init#everythingdeverror) if the shipped is present.
@@ -361,6 +386,8 @@ flowchart TD
 - Builds a temporary path alongside the destination.
 - If `!fs.existsSync(nvmrc)`, writes file `nvmrc`.
 
+:::
+
 ### scaffoldEverythingDev
 
 *Exported Function* · [everything-dev.ts:696–713](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L696-L713)
@@ -381,6 +408,8 @@ flowchart TD
     s5["Guaranteed cleanup block"]
     s4 --> s5
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -407,6 +436,8 @@ Runs with guaranteed cleanup:
   Always afterwards: calls `staged.dispose()`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

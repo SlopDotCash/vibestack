@@ -1,6 +1,7 @@
 ---
 title: "conformance.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/conformance.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -36,6 +37,8 @@ A driver from Effect code. Each `reset` releases the runtime and builds `layer` 
 
 Takes `layer` (`Layer.Layer<R, LE>`) and `app` (`EffectDriver<E, V, R>`); returns `Driver<E, V> & AsyncDisposable`.
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -62,6 +65,8 @@ Calls `app.receive?.bind(app)`.
 - **`[Symbol.asyncDispose]()`** — Delegates to `runtime.dispose()`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering effectDriver" tests={[{"kind":"it","suite":"Effect drivers","title":"an Effect driver builds its layer again on every reset and releases the last","file":"packages/vibestack/src/testing/test/testing.test.ts","line":23}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

@@ -1,6 +1,7 @@
 ---
 title: "device.ts"
 description: "Plain-English specification for packages/studio/src/device.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -99,6 +100,8 @@ Ports relevant to `project` for device preview probing, scoped by configured com
 
 Takes `project` (text) and optional `started` (text); returns list of number.
 
+:::details[Step-by-step logic (20 steps)]
+
 - Sets the root to `realDir(project)` (falling back to the project).
 - Sets the studio dev to nothing (`undefined`).
 - Sets the explore command to nothing (`undefined`).
@@ -144,6 +147,8 @@ Takes `project` (text) and optional `started` (text); returns list of number.
 - If the has python exists, appends `...PYTHON_DEFAULT_PORTS` to the ports.
 - If the has rust exists, appends `...API_DEFAULT_PORTS` to the ports.
 - Returns `[...new Set(ports)]`.
+
+:::
 
 <TestSpecs compact title="Tests covering candidatePortsFor" tests={[{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scopes candidatePortsFor by ecosystem, skips /api/components on non-React repos, and formats non-Node app commands without pnpm","file":"packages/studio/test/polyglot.test.ts","line":301}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -196,6 +201,8 @@ flowchart TD
     s18 --> s19
 ```
 
+:::details[Step-by-step logic (17 steps)]
+
 - Sets the root to `realDir(project)` (falling back to the project).
 - Sets the platform to `options?.platform` (falling back to the process' platform).
 - Sets the studio dev to nothing (`undefined`).
@@ -244,6 +251,8 @@ flowchart TD
     - Updates the commands to whether `named === undefined ? [] : [ ...(shared === undefined ? [{ …`.
 - Sets `[first, ...more]` to `shared?.network` (falling back to an empty list).
 - Returns `{ ...(app?.local === undefined ? {} : { local: app.local }), ...(first === undefined ? {}…`.
+
+:::
 
 <TestSpecs compact title="Tests covering deviceView" tests={[{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Capacitor --capacitor commands on macOS and Linux","file":"packages/studio/test/polyglot.test.ts","line":185},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Tauri device commands without requiring package.json cli script","file":"packages/studio/test/polyglot.test.ts","line":207},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces UniFFI device commands for Rust Core + UniFFI repositories","file":"packages/studio/test/polyglot.test.ts","line":220}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

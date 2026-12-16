@@ -1,6 +1,7 @@
 ---
 title: "eslint.ts"
 description: "Plain-English specification for packages/vibestack/src/eslint.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -130,6 +131,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `parseOptions(options)`.
 - Calls `discoverWorkspace(root)`.
 - Calls `createManifestParser()`.
@@ -149,6 +154,8 @@ flowchart TD
   - Sets the exports entry to an object containing `name`, `files`, and `ignores`.
   - Appends `exportsEntry as unknown as T` to the transformed.
 - Returns the transformed.
+
+:::
 
 <TestSpecs compact title="Tests covering withWorkspaceBarrels" tests={[{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -180,6 +187,8 @@ Returns an object containing `files`, `machine`, and `rules`.
 Reusable ESLint flat-config preset for Vibestack repositories. Consumers pass the ESLint plugins installed in their own project, keeping `eslint.config.js` concise while enforcing stack rules, workspace boundaries, design-system tokens, code discipline, and barrel-only exports.
 
 Takes `options` ([`VibestackConfigOptions`](#vibestackconfigoptions)); returns list of [`FlatConfig`](#flatconfig).
+
+:::details[Step-by-step logic (36 steps)]
 
 - Sets `{ root, plugins, design, extra = [] }` to the options.
 - Calls `refuseWeakened(extra)` (Refuses an `extra` entry that sets one of those rules to anything but an error.).
@@ -241,6 +250,8 @@ Takes `options` ([`VibestackConfigOptions`](#vibestackconfigoptions)); returns l
   - If the UI package exists, appends an object containing `files`, `uiPackage`, and `ignores` to the entries.
 - Appends `...createVersionEntries(root, options.versionCheck, tsPlugi…` to the entries.
 - Delegates to `withWorkspaceBarrels(entries, { root, allowExports: options.allowExports, allowImports:…`.
+
+:::
 
 <TestSpecs compact title="Tests covering vibestackConfig" tests={[{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"errors on minor/point drift and moving /latest/ URLs, refuses disable comments, and emits non-breaking major notice by default","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":138},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"invalidates ESLint content cache on eslint.config.js when latest version changes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":210}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -1086,7 +1097,7 @@ flowchart TD
     s4 --> s5
     s6["Handle branch"]
     s5 -- "Yes" --> s6
-    s7{"the ast is a BinaryExpression and the ast's…?"}
+    s7{"the ast is a + BinaryExpression?"}
     s5 --> s7
     s8["Return extractStaticString(ast.left) ?? ext…"]
     s7 -- "Yes" --> s8
@@ -1099,7 +1110,7 @@ flowchart TD
 - When the ast is a TemplateLiteral:
   - Sets the quasis to the ast's quasis.
   - Returns `quasis[0].value?.cooked` (falling back to `quasis[0].value?.raw`) if the quasis exists and the quasis is non-empty.
-- Returns `extractStaticString(ast.left)` (falling back to `extractDynamicPrefix(ast.left)`) when the ast is a BinaryExpression and the ast's operator is "+", otherwise returns nothing (`undefined`).
+- Returns `extractStaticString(ast.left)` (falling back to `extractDynamicPrefix(ast.left)`) when the ast is a + BinaryExpression, otherwise returns nothing (`undefined`).
 
 #### memberPropName
 
@@ -1131,7 +1142,7 @@ flowchart TD
     s4 --> s5
     s6["Return false"]
     s5 -- "Yes" --> s6
-    s7{"the callee is an Identifier and the callee'…?"}
+    s7{"the callee is a require Identifier?"}
     s5 --> s7
     s8["Return true"]
     s7 -- "Yes" --> s8
@@ -1149,7 +1160,7 @@ flowchart TD
     s13 --> s14
     s15["Return false"]
     s14 -- "Yes" --> s15
-    s16{"the object is an Identifier and the object'…?"}
+    s16{"the object is a require Identifier?"}
     s14 --> s16
     s17["Return true"]
     s16 -- "Yes" --> s17
@@ -1164,12 +1175,12 @@ flowchart TD
 - Returns false if `node.optional`.
 - Sets the callee to its callee.
 - Returns false if the callee is missing.
-- Returns true if the callee is an Identifier and the callee's name is "require".
+- Returns true if the callee is a require Identifier.
 - Returns false if the callee is not a MemberExpression or `callee.optional`.
 - Returns false if `memberPropName(callee)` is not "resolve".
 - Sets the object to the callee's object.
 - Returns false if the object is missing.
-- Returns true if the object is an Identifier and the object's name is "require".
+- Returns true if the object is a require Identifier.
 - When the object is a MetaProperty:
   - Sets the metadata to the object's metadata.
   - Sets the property to the object's property.
@@ -2402,7 +2413,7 @@ Takes `context`; returns `{ dropped: (e: any, one?: boolean) => boolean; reaches
   - If `callsOn(up, e, /^(?:catch|finally)$/)`, delegates to `dropped(up.parent, one)`.
   - Returns false if `!callsOn(up, e, /^then$/)`.
   - Sets `[kept]` to the up's parent arguments.
-  - If the kept is missing or the kept is an Identifier and the kept's name is "undefined" or the kept is a Literal and the kept's value is not set, delegates to `dropped(up.parent, one)`.
+  - If the kept is missing or the kept is an undefined Identifier or the kept is a Literal and the kept's value is not set, delegates to `dropped(up.parent, one)`.
   - Returns whether `FUNCTION.test(kept.type)` and the kept's parameters is empty.
 - Helper **`returns(fn, end)`:**
   - Sets the caller to the function's parent.
@@ -2420,7 +2431,7 @@ Takes `context`; returns `{ dropped: (e: any, one?: boolean) => boolean; reaches
   - If `callsOn(up, e, /^(?:catch|finally)$/)`, delegates to `reaches(up.parent, end)`.
   - When `callsOn(up, e, /^then$/)`:
     - Sets `[next]` to the up's parent arguments.
-    - If the next is missing or the next is an Identifier and the next's name is "undefined" or the next is a Literal and the next's value is not set, delegates to `reaches(up.parent, end)`.
+    - If the next is missing or the next is an undefined Identifier or the next is a Literal and the next's value is not set, delegates to `reaches(up.parent, end)`.
     - Sets the parameter to `next.params[0]` when `FUNCTION.test(next.type)`, otherwise nothing (`undefined`).
     - Returns `param?.type === "Identifier" && readsOf(sourceCode, next, param).some((id) => reaches(id,…`.
   - If the up's type is "ArrowFunctionExpression" and the up's body is `e`, delegates to `returns(up, end)`.
@@ -3670,7 +3681,7 @@ flowchart TD
   - Returns whether the bound is set and the test's right value is `bound ? above : undefined`.
 - Helper **`says(test, outcome)`:**
   - If the test is a TSNonNullExpression or the test is a TSAsExpression or the test is a ChainExpression, delegates to `says(test.expression, outcome)`.
-  - If the test is an UnaryExpression and `test.operator === "!"`, delegates to `says(test.argument, !outcome)`.
+  - If the test is a ! UnaryExpression, delegates to `says(test.argument, !outcome)`.
   - When the test is a LogicalExpression and the test's operator is "&&" or the test's operator is "||":
     - Sets `[left, right]` to `[says(test.left, outcome), says(test.right, outcome)]`.
     - Returns whether `outcome === (test.operator === "&&") ? left` (falling back to whether `right : left` is `right ? left : undefined`).

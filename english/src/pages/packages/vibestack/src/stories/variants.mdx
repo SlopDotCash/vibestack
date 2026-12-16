@@ -1,6 +1,7 @@
 ---
 title: "variants.ts"
 description: "Plain-English specification for packages/vibestack/src/stories/variants.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -90,6 +91,10 @@ classDiagram
 *Exported Function* · [variants.ts:49–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L49-L148)
 
 Takes `c` ([`Found`](/packages/vibestack/src/conformance#found)) and `cap` (number); returns [`Plan`](#plan).
+
+Iterates over entries and validates conditions across 36 steps.
+
+:::details[Step-by-step logic (36 steps)]
 
 - Calls `c.package.replace(/^@[^/]+\//, "")`.
 - Sets the ID to ``${sanitize(bare)}-${c.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}``.
@@ -183,6 +188,8 @@ Takes `c` ([`Found`](/packages/vibestack/src/conformance#found)) and `cap` (numb
 - Sets the theirs to `manual?.id` (falling back to `manual?.title`).
 - If the manual exists and the theirs is missing, appends \`\`$\{c.name\}: $\{basename(manual.file)\} needs \`title: "$\{titl…\` to the diagnostics.
 - Returns an object containing `usesFn` and `diagnostics`.
+
+:::
 
 :::details[Internal types & shapes (2)]
 

@@ -1,6 +1,7 @@
 ---
 title: "worker.ts"
 description: "Plain-English specification for examples/dashboard/deploy/worker.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -45,6 +46,10 @@ classDiagram
 
 Returns yes/no flag.
 
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -67,15 +72,23 @@ Returns false.
 
 ::::
 
+:::::
+
 ### TrackerDO.ensureTables
 
 *Exported Function* · [worker.ts:154–166](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L154-L166)
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
 
 - Returns if `this.tablesReady`.
 - Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS tracker_meta (id INTEGER PRIMARY…`.
 - Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS tracker_sent (idx INTEGER PRIMAR…`.
 - Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS projects_meta (id INTEGER PRIMAR…`.
 - Updates `this.tablesReady = true`.
+
+:::
 
 ### TrackerDO.writeTrackerMeta
 
@@ -144,6 +157,10 @@ flowchart TD
     s19 --> s20
 ```
 
+Validates conditions across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Returns its cache if `this.cache`.
 - Calls `this.hasTables()`.
 - Calls `this.ctx.storage.kv.get<unknown>("tracker")`.
@@ -165,6 +182,8 @@ flowchart TD
   - Calls `this.ctx.storage.transactionSync(() => { if (tracker === undefined && legacy.tracker !=…`.
 - Updates `this.cache = { tracker: tracker ?? TrackerModel.initial, projects: proje…`.
 - Returns its cache.
+
+:::
 
 ### TrackerDO.getState
 
@@ -188,13 +207,25 @@ Delegates to `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
 
 *Exported Function* · [worker.ts:258–262](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L258-L262)
 
-Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits `this.ctx.storage.deleteAll()`.
+:::details[Step-by-step logic (3 steps)]
+
+- Updates `this.cache = undefined`.
+- Updates `this.tablesReady = false`.
+- Awaits `this.ctx.storage.deleteAll()`.
+
+:::
 
 ### TrackerDO.alarm
 
 *Exported Function* · [worker.ts:264–268](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L264-L268)
 
-Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits `this.ctx.storage.deleteAll()`.
+:::details[Step-by-step logic (3 steps)]
+
+- Updates `this.cache = undefined`.
+- Updates `this.tablesReady = false`.
+- Awaits `this.ctx.storage.deleteAll()`.
+
+:::
 
 ### TrackerDO.applyEvent
 
@@ -212,6 +243,10 @@ sequenceDiagram
     TrackerDO_applyEvent->>TrackerModel: parseEvent
     TrackerDO_applyEvent->>TrackerModel: step
 ```
+
+Validates conditions and handles failures across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
 
 - Returns an object containing `ok`, `status`, and `error` if the payload is not a record.
 - Sets the target to "tracker" when the payload's target is missing, otherwise the payload's target.
@@ -246,6 +281,8 @@ sequenceDiagram
     - Throws `error`.
 - Updates `this.cache = { tracker: notified.state, projects: current.projects }`.
 - Returns an object containing `ok`, `target`, `tracker`, and `out`.
+
+:::
 
 :::details[Internal types & shapes (2)]
 

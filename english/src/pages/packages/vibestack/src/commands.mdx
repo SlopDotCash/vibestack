@@ -1,6 +1,7 @@
 ---
 title: "commands.ts"
 description: "Plain-English specification for packages/vibestack/src/commands.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -81,6 +82,10 @@ Sets the usage (`USAGE`) to \`\`usage: spec &lt;command&gt;\n\n$\{COMMANDS.map((
 
 Takes `args` (list of text); returns `{ dir?: string; options: InitOptions; }`.
 
+Iterates over entries and validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -140,6 +145,8 @@ Returns `dir` and `options`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering parseInitArgs" tests={[{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"uses --locked/--frozen in remote detectTargetPresets only when Cargo.lock/uv.lock exist","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":687},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"parses init --lang and writes ecosystem-specific .gitignore entries without JS boilerplate on non-Node repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":709}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### parseUpgradeArgs
@@ -168,6 +175,10 @@ flowchart TD
     s9(["Return { version, dryRun, from, force, fin…"])
     s8 --> s9
 ```
+
+Iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Sets the version to nothing (`undefined`).
 - Sets the dry run to false.
@@ -200,11 +211,15 @@ flowchart TD
               - Throws an error (`upgrade: unexpected argument ${arg}`).
 - Returns an object containing `version`, `from`, `finish`, and `fromVersion`.
 
+:::
+
 ### showMisses
 
 *Exported Function* · [commands.ts:148–154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L148-L154)
 
 Takes `entries`, `misses`, and `parts`; returns text.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -225,6 +240,8 @@ Transforms each item of `Object.entries(parts).sort(([a, x], [b, y]) => y - x ||
 Joins `[`$\{misses.length\} of $\{entries\} entries were produced again for a changed key`, ...rows]` with "\n".
 
 ::::
+
+:::::
 
 ### createNewSpec
 
@@ -263,6 +280,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Iterates over entries and validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Sets the parts to an empty list when the name is "index" or the name is missing, otherwise `name.split("/")`.
 - Walks through each part in the parts:
   - Calls `helpers.badSpecName(part)`.
@@ -283,6 +304,8 @@ flowchart TD
 - Otherwise:
   - Writes file `target`.
 - Returns the file.
+
+:::
 
 ### startPhaseTimings
 
@@ -313,6 +336,10 @@ flowchart TD
     s9 --> s10
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the starts to `new Map<string, number>()`.
 - Sets the durations to `new Map<string, { startMs: number; durationMs: number }>()`.
 - Helper **`handler(message)`:**
@@ -330,11 +357,17 @@ flowchart TD
 - Transforms each item of `[...durations.entries()] .sort(([, a], [, b]) => a.startMs - b.startMs)`.
 - Returns ``\ntimings:\n${rows.join("\n")}``.
 
+:::
+
 ### runConformanceCommand
 
 *Exported Function* · [commands.ts:289–388](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L289-L388)
 
 Takes `root` (text), optional `moduleName` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and optional [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (function returning function returning nothing); asynchronously returns yes/no flag.
+
+Runs work concurrently and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -365,11 +398,17 @@ Checks whether every item in the results satisfies `r.ok`.
 
 ::::
 
+:::::
+
 ### runExploreCommand
 
 *Exported Function* · [commands.ts:390–418](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L390-L418)
 
 Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and optional [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (function returning function returning nothing); asynchronously returns yes/no flag.
+
+Runs work concurrently, validates conditions, and iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -398,11 +437,17 @@ Checks whether every item in the results satisfies `r.ok`.
 
 ::::
 
+:::::
+
 ### syncSpecCacheRemote
 
 *Exported Function* · [commands.ts:616–657](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L616-L657)
 
 Takes `options` ([`CiCacheSyncOptions`](#cicachesyncoptions)); asynchronously returns [`CiCacheSyncResult`](#cicachesyncresult).
+
+Runs work concurrently and validates conditions across 16 steps.
+
+:::details[Step-by-step logic (16 steps)]
 
 - Runs `import("./remote/depot.ts")` and `import("./remote/warm.ts")` concurrently.
 - Sets `{ root, action, apiUrl, token, slug, re…` to the options.
@@ -420,6 +465,8 @@ Takes `options` ([`CiCacheSyncOptions`](#cicachesyncoptions)); asynchronously re
 - Awaits `pullPool( { depot, repoKey, node: nodeVersion, packs: remote }, new Promise<never>(() =…`.
 - If the action is "pull", updates the seeded to `seedPool(paths.pool, root, depot.store)`.
 - Returns an object containing `action`, `seeded`, `pulled`, and `pulledBytes`.
+
+:::
 
 ### assignProofShard
 
@@ -466,6 +513,10 @@ flowchart TD
     s11 --> s13
 ```
 
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -508,6 +559,8 @@ Throws an error.
 
 ::::
 
+:::::
+
 ### launchStudio
 
 *Exported Function* · [commands.ts:823–854](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L823-L854)
@@ -545,6 +598,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Sets the environment path to the process's environment vibestack studio path.
 - When the environment path exists:
   - Resolves path from `envPath`.
@@ -566,6 +623,8 @@ flowchart TD
   - Calls `attachAndPropagateExit(globalBin, args, root, "studio")`.
   - Returns.
 - Reads `void runOwnRelease("vibestack-studio", root, args, "studio")`.
+
+:::
 
 ### launchCreate
 
@@ -604,6 +663,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Resolves path from `import.meta.dirname` / `"../../create-vibestack/dist/cli.js"`.
 - Resolves path from `import.meta.dirname` / `"../../create-vibestack/src/cli.ts"`.
 - When `fs.existsSync(siblingDist)`:
@@ -621,6 +684,8 @@ flowchart TD
   - Calls `attachAndPropagateExit(globalBin, args, root, "create-vibestack")`.
   - Returns.
 - Reads `void runOwnRelease("create-vibestack", root, args, "create-vibestack")`.
+
+:::
 
 ## Verified By Tests
 

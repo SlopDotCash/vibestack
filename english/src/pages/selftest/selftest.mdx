@@ -1,6 +1,7 @@
 ---
 title: "selftest.ts"
 description: "Plain-English specification for selftest/selftest.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../components/reverse/ModuleBanner'
@@ -105,7 +106,13 @@ Returns `fs.existsSync(dir) ? fs.readdirSync(dir).filter(isActionEntry) : []`.
 
 Takes `root` (text) and `inputs` (function returning list of any value); returns function returning list of yes/no flag.
 
-Calls `inputs()`, calls `fs.appendFileSync(path.join(root, file), " ")`, and transforms each item of `inputs()`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `inputs()`.
+- Calls `fs.appendFileSync(path.join(root, file), " ")`.
+- Transforms each item of `inputs()`.
+
+:::
 
 ### unused
 
@@ -140,6 +147,10 @@ flowchart TD
     s6 --> s8
 ```
 
+Validates conditions and iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -164,6 +175,8 @@ Walks through each name in the entries:
   - Calls `attempt(() => { const [kept, copy] = [path.join(from, name), path.join(to, name)]; cons…`.
 
 ::::
+
+:::::
 
 ### cleanupRoots
 
@@ -193,6 +206,8 @@ Takes `name` (text), `options` (`TestOptions`), and `fn` ([`TestBody`](#testbody
 
 Takes `name` (text), `optionsOrFn` (`TestOptions` or [`TestBody`](#testbody)), and optional `maybeFn` ([`TestBody`](#testbody)).
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -212,6 +227,8 @@ Helper **`wrapped(context)`** — Sets the owned to an empty list, then delegate
 Reads `void (options ? nodeTest(name, options, wrapped) : nodeTest(name, wrapped))`.
 
 ::::
+
+:::::
 
 ### Module Initialization
 
@@ -248,6 +265,8 @@ flowchart TD
     s7 --> s9
 ```
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -280,6 +299,8 @@ Returns the root.
 
 ::::
 
+:::::
+
 ### shared
 
 *Internal Helper* · [selftest.ts:150–154](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L150-L154)
@@ -288,7 +309,13 @@ A scratch project with copies of the store's tool runs. Projects using the suite
 
 Takes `root` (text) and optional `store`; returns text.
 
-If the store is the store ([`STORE`](#store)), adds the root to the sharing, calls `keepRuns(store, path.join(root, ".spec-cache"), SHARED_BACKDATE_MS)`, and returns the root.
+:::details[Step-by-step logic (3 steps)]
+
+- If the store is the store ([`STORE`](#store)), adds the root to the sharing.
+- Calls `keepRuns(store, path.join(root, ".spec-cache"), SHARED_BACKDATE_MS)`.
+- Returns the root.
+
+:::
 
 ### fixtures
 
@@ -298,7 +325,13 @@ A scratch project whose specs are the named fixtures, with their proof files, ea
 
 Takes `names` (list of text) and optional `edit` (function returning nothing); returns text.
 
-Calls `Object.fromEntries(names.flatMap((n) => [`$\{n\}.md`, `$\{n\}.proof.dfy`] .filter((f) => f.…`, calls `edit(files)`, and delegates to `scratch(files)` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `Object.fromEntries(names.flatMap((n) => [`$\{n\}.md`, `$\{n\}.proof.dfy`] .filter((f) => f.…`.
+- Calls `edit(files)`.
+- Delegates to `scratch(files)` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
+
+:::
 
 ### copySources
 
@@ -316,11 +349,17 @@ Calls `fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, mode: fs.c
 
 Takes `modules` (text).
 
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Lists the keys of `JSON.parse(read("packages/vibestack/package.json")).depende…`.
 - Walks through each entry in `new Set([...fs.readdirSync(nodeModules), ...dependencies.ma…`:
   - When the entry is not ".bin":
     - Builds a temporary path alongside the destination.
     - Calls `fs.symlinkSync(source, path.join(modules, entry), fs.statSync(source).isDirectory() ? "…`.
+
+:::
 
 ### toolchain
 
@@ -329,6 +368,8 @@ Takes `modules` (text).
 `root` with its own copy of the toolchain, and of node_modules only the packages and the executables `tools`.
 
 Takes `root` (text) and `tools` (list of text); returns text.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Builds a temporary path alongside the destination.
 - Calls `copySources(path.join(project, "packages/vibestack/src"), toolsDir)` (Copy sources without outputs or live locks; units.ts:genDir marks generated gen/ with package.json.).
@@ -340,6 +381,8 @@ Takes `root` (text) and `tools` (list of text); returns text.
   - Calls `fs.symlinkSync(path.join(nodeModules, ".bin", tool), path.join(modules, ".bin", tool), …`.
 - Returns the root.
 
+:::
+
 ### stockQuint
 
 *Internal Helper* · [selftest.ts:196–213](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L196-L213)
@@ -347,6 +390,8 @@ Takes `root` (text) and `tools` (list of text); returns text.
 `root` with a copy of Quint of its own, whose `load`, where a typecheck, a compile and a run begin in Quint's CLI and in the simulator's workers alike, first runs `onLoad`, which reads the command's `args`: `out` for a typecheck, `input`.
 
 Takes `root` (text) and `onLoad` (text); returns `{ directory: any; manifest: any; cli: any; }`.
+
+:::details[Step-by-step logic (16 steps)]
 
 - Builds a temporary path alongside the destination.
 - Calls `fs.realpathSync(originalStore)`.
@@ -364,6 +409,8 @@ Takes `root` (text) and `onLoad` (text); returns `{ directory: any; manifest: an
 - Writes file `launcher`.
 - Calls `fs.appendFileSync(path.join(directory, "dist/src/cliCommands.js"), `\n\{ const load = ex…\`.
 - Returns `directory`, `manifest`, and `cli`.
+
+:::
 
 ### citing
 
@@ -423,10 +470,14 @@ Wait until `ready`, failing with `why` after two minutes.
 
 Takes `ready` (function returning yes/no flag or async yes/no flag) and optional `why` (function returning text).
 
+:::details[Step-by-step logic (2 steps)]
+
 - Sets the end to `Date.now() + 120_000`.
 - While `!(await ready())`:
   - Calls `assert.ok(Date.now() < end, why())`.
   - Reads `new Promise((resolve) => setTimeout(resolve, 50))`.
+
+:::
 
 ### getPristine
 
@@ -450,6 +501,8 @@ A copy of the pristine project with `edit` applied to one file.
 
 Takes optional `file` (text) and optional `edit` (function returning text); asynchronously returns text.
 
+:::details[Step-by-step logic (11 steps)]
+
 - Awaits `ensurePristine()`.
 - Calls `scratch({})` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
 - Calls `fs.cpSync(getPristine(), root, { recursive: true, mode: fs.constants.COPYFILE_FICLONE })`.
@@ -462,6 +515,8 @@ Takes optional `file` (text) and optional `edit` (function returning text); asyn
 - Writes file `target`.
 - Returns the root.
 
+:::
+
 ### runIsolated
 
 *Internal Helper* · [selftest.ts:278–288](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L278-L288)
@@ -469,6 +524,8 @@ Takes optional `file` (text) and optional `edit` (function returning text); asyn
 Check a project without sharing the selftest formal action store (for tests observing raw tool runs or cache files).
 
 Takes `root` (text), optional `accept` (`false | "frozen" | "reviews" | "unproved"`), and optional `log` (function returning nothing); asynchronously returns `Promise<{ text: string; next: string; results: Result[]; failed: ("model" | "always" | "sometimes" | "replay" | "types" | "proof" | "tests" | "traces" | "explore" | "prototype" | …`.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -485,6 +542,8 @@ Joins `results.map(show)` with "\n".
 **`said(stage, pattern)`** — Finds the entry in the results whose stage matches `stage && pattern.test(`$\{r.summary\}\n$\{r…\`.
 
 ::::
+
+:::::
 
 ### run
 
@@ -530,6 +589,8 @@ gen/ for every spec of a project, in dependency order: the files it holds.
 
 Takes `root` (text); asynchronously returns list of text.
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -554,6 +615,8 @@ Walks through each spec in the specs:
 Sorts `fs.readdirSync(path.join(root, "gen"))`.
 
 ::::
+
+:::::
 
 ### runCli
 
@@ -582,6 +645,10 @@ flowchart TD
     s3 --> s4
 ```
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -600,6 +667,8 @@ Walks through each directory in `[path.join(project, "packages/studio/node_modul
 
 ::::
 
+:::::
+
 ### watching
 
 *Internal Helper* · [selftest.ts:321–349](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L321-L349)
@@ -607,6 +676,8 @@ Walks through each directory in `[path.join(project, "packages/studio/node_modul
 `spec watch` of a project: what it has printed; how many checks it finished, and how many runs it began, each of which prints its header at once; a wait for what it prints next while it runs, which fails once it has printed nothing for five minutes, however long a busy machine makes its checks; and a stop, which kills it if it has not ended half a minute after it was asked to. With `deaf`, no file system watcher it starts ever reports a change, as when a busy machine drops every report.
 
 Takes `root` (text), optional `cwd` (text), and optional `deaf` (yes/no flag); returns `{ said: { output: string; }; checks: () => number; runs: () => number; waitFor: (ready: () => boolean) => Promise<void>; stop: () => Promise<void>; }`.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -652,6 +723,8 @@ Walks through each stream in `[watcher.stdout, watcher.stderr]`:
 
 ::::
 
+:::::
+
 ### answer
 
 *Internal Helper* · [selftest.ts:351](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L351)
@@ -696,6 +769,8 @@ sequenceDiagram
     eachCheckA->>assert: rejects
     eachCheckA->>assert: rejects
 ```
+
+:::details[Step-by-step logic (29 steps)]
 
 - Helper **`test("batched dafny audit verifies multiple units in one stdin run, attributes findings to exact file and line, and falls back safely on parse errors")`:**
   - Calls `scratch({ "package.json": '{"name":"batch-audit","private":true}\n' })` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
@@ -1119,6 +1194,8 @@ sequenceDiagram
   - Calls `assert.ok(fs.statSync(item.file).mtimeMs > beforeStale + 1000, "stale hit past USE_TOUC…`.
 - Helper **`test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it")`** — Calls `assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "015f90a1e4e6a…`.
 
+:::
+
 ### eachCheckD
 
 *Internal Helper* · [selftest.ts:1475–2872](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L1475-L2872)
@@ -1136,6 +1213,8 @@ sequenceDiagram
     eachCheckD->>assert: rejects
     Note right of eachCheckD: Fail(Error)
 ```
+
+:::details[Step-by-step logic (37 steps)]
 
 - Helper **`test("changing an imported definition invalidates model and simulation results")`:**
   - Helper **`wrap(quint)`** — Delegates to `ruleSpec(quint, "Price", "Library", "Values")` (A spec made of a single rule.).
@@ -1664,6 +1743,8 @@ sequenceDiagram
   - Calls `assert.equal(bigNumberInteger({ s: n(1), e: n(0), c: [n(15)] }), undefined, "1.5 is not…`.
   - Calls `assert.equal(bigNumberInteger({ s: n(1), e: n(15), c: [n(10)], d: n(0) }), undefined, "…`.
 
+:::
+
 ### eachCheckB
 
 *Internal Helper* · [selftest.ts:2874–3657](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L2874-L3657)
@@ -1720,6 +1801,8 @@ flowchart TD
     s25["Set test(a story's text, a definition a rule …"]
     s24 --> s25
 ```
+
+:::details[Step-by-step logic (25 steps)]
 
 - Helper **`test("lists, nested helpers, an imported library, laws and step rules work together")`:**
   - Helper **`shop(edit)`** — Delegates to `fixtures(["lib", "shop"], edit)` (A scratch project whose specs are the named fixtures, with their proof files, each changed by `edit` if it is given.).
@@ -2167,6 +2250,8 @@ flowchart TD
   - Calls `assert.ok(!splice(gen.replaceAll("Std.Collections.Seq.All(xs, (x: int) => x > 0)", "tru…`.
   - Calls `assert.equal(splice(gen, { axioms: [] }).dfy.split("\n").filter((l) => l === "module St…`.
 
+:::
+
 ### eachCheckE
 
 *Internal Helper* · [selftest.ts:3659–4774](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L3659-L4774)
@@ -2223,6 +2308,8 @@ flowchart TD
     s25["Set test(a secret the shell holds is a brand …"]
     s24 --> s25
 ```
+
+:::details[Step-by-step logic (34 steps)]
 
 - Sets the bump header to lemma bump_ensures(c: C, k: int)\n ensures (inv(c) ==&gt; canBump(c, k) ==&gt; alwaysNon….
 - Helper **`magic(proof)`** — Delegates to `fixtures(["magic"], (f) => { if (proof !== undefined) f["spec/magic.proof.dfy"] = proof…` (A scratch project whose specs are the named fixtures, with their proof files, each changed by `edit` if it is given.).
@@ -2755,6 +2842,8 @@ flowchart TD
   - Calls `checkVerifiedSource("src/x.ts", '//@ backend dafny\n// What the //@ lines promise.\nimp…`.
   - Calls `checkVerifiedSource("src/x.ts", "//@ backend dafny\nexport function f(x: number): numbe…`.
 
+:::
+
 ### eachCheckC
 
 *Internal Helper* · [selftest.ts:4776–5954](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L4776-L5954)
@@ -2769,6 +2858,8 @@ sequenceDiagram
     eachCheckC->>assert: rejects
     eachCheckC->>assert: rejects
 ```
+
+:::details[Step-by-step logic (27 steps)]
 
 - Helper **`test("an obligation not proved names its rules and leaves a lemma to start from; its acceptance outlives a change of prose and not one of Quint")`:**
   - Calls `fixtures(["highest"], (f) => { delete f["spec/highest.proof.dfy"]; })` (A scratch project whose specs are the named fixtures, with their proof files, each changed by `edit` if it is given.).
@@ -3356,6 +3447,8 @@ sequenceDiagram
   - Calls `isolatedCopies({ dfy: shaped, regions: shaped.split("\n").map(() => region) }, new Map(…`.
   - Calls `assert.deepEqual(copied.copies.map(({ lines, origin }) => ({ lines, origin })), [{ line…`.
 
+:::
+
 ### eachCheckF
 
 *Internal Helper* · [selftest.ts:5956–7309](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L5956-L7309)
@@ -3371,6 +3464,8 @@ sequenceDiagram
     eachCheckF->>s3Client: write
     eachCheckF->>assert: rejects
 ```
+
+:::details[Step-by-step logic (26 steps)]
 
 - Helper **`test("a `leadsTo` rule is broken by a fair run that stops or loops, until the events it waits on are fair; std/net is imported, simulated and proved beside the spec")`:**
   - Helper **`ping(edit)`** — Delegates to `fixtures(["ping"], (f) => { f["spec/ping.md"] = edit(f["spec/ping.md"]); })` (A scratch project whose specs are the named fixtures, with their proof files, each changed by `edit` if it is given.).
@@ -3926,9 +4021,15 @@ sequenceDiagram
   - Walks through each instance in `["An order can be read by anyone who has its address", "Hol…`:
     - Calls `assert.ok(reopened.some((item) => item.startsWith(`Story: Reach the shop over HTTP / $\{…\`.
 
+:::
+
 ### eachCheck
 
 *Internal Helper* · [selftest.ts:7311–8115](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L7311-L8115)
+
+Iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Walks through each entry (`shard` and `tests`) in `Object.entries(SHARDS)`:
   - Calls `describe(shard, { concurrency: LANES }, tests)`.
@@ -4553,6 +4654,8 @@ sequenceDiagram
       Always afterwards: awaits `stop()`.
   - Runs `runCommands()` and `runWatch()` concurrently.
 
+:::
+
 ### theCommandLine
 
 *Internal Helper* · [selftest.ts:8117–11128](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L8117-L11128)
@@ -4578,6 +4681,8 @@ sequenceDiagram
     theCommandLine->>eslint: lintText
     theCommandLine->>eslint: lintText
 ```
+
+:::details[Step-by-step logic (20 steps)]
 
 - Calls `test("proof and task cache identity follows verifier and compiler bytes rather than ins…`.
 - Helper **`test("init gives a directory without a manifest one")`:**
@@ -5383,6 +5488,8 @@ sequenceDiagram
   - Awaits `runCli(cli, brownfield, "explore")` (Run a fresh CLI process so toolchain fingerprints cannot carry over from another invocation.).
   - Calls `assert.equal(exploreRes.status, 0, exploreRes.stdout + exploreRes.stderr)`.
 - Calls `test("vibestack emulate and qa CLI commands audit, capture, verify, plan, record, and i…`.
+
+:::
 
 ### SHARDS
 

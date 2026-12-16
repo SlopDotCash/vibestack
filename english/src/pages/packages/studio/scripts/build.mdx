@@ -1,6 +1,7 @@
 ---
 title: "build.mjs"
 description: "Plain-English specification for packages/studio/scripts/build.mjs"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -121,11 +122,17 @@ Calls `createRequire(path.join(studioDir, "package.json"))`.
 
 *Internal Helper* · [build.mjs:24–30](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L24-L30)
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `requireFromStudio.resolve("vibelang/package.json")`.
 - Parses `fs.readFileSync(pkgPath, "utf8")` as JSON.
 - Sets the direction to the package's bin when the package's bin is a string, otherwise `pkg.bin?.vibelang`.
 - Throws an error (`vibelang package at ${pkgPath} declares no bin entry`) if the direction is missing.
 - Resolves path from `path.dirname(pkgPath)` / `rel`.
+
+:::
 
 ### Module Initialization
 
@@ -156,6 +163,10 @@ flowchart TD
     s2 --> s4
 ```
 
+Validates conditions and iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Returns if `!fs.existsSync(dir)`.
 - Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
   - Builds a temporary path alongside the destination.
@@ -166,6 +177,8 @@ flowchart TD
   - When `/\.(?:js|d\.ts|js\.map|d\.ts\.map)$/.test(entry.name)`:
     - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts(?:\.map)?|\.js(?:\.map)?)$/, "")`.
     - If `!sourceExts.some((ext) => fs.existsSync(path.join(packagesDir, rel + ext)))`, calls `fs.rmSync(abs, { force: true })`.
+
+:::
 
 ### copyStdSpecs
 

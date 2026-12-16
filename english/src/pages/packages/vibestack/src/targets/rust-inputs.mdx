@@ -1,6 +1,7 @@
 ---
 title: "rust-inputs.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/rust-inputs.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -60,6 +61,10 @@ flowchart TD
     s7 --> s8
 ```
 
+Handles failures across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -109,6 +114,8 @@ Tries the following:
 Returns nothing (`undefined`).
 
 ::::
+
+:::::
 
 :::details[Internal helpers & plumbing (3)]
 

@@ -1,6 +1,7 @@
 ---
 title: "compare.ts"
 description: "Plain-English specification for packages/vibestack/src/compare.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -98,6 +99,10 @@ flowchart TD
     s4 --> s5
 ```
 
+Validates conditions and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Check condition
@@ -129,6 +134,8 @@ Walks through each `m` in `specText.matchAll(/\bimport\s+[\w.*]+(?:\s+as\s+\w+)?
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering copyLocalImports" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"handles nested local imports and index.md resolution in copyLocalImports and mutateSpec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1030}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### compileScratchSpecs
@@ -136,6 +143,10 @@ Walks through each `m` in `specText.matchAll(/\bimport\s+[\w.*]+(?:\s+as\s+\w+)?
 *Exported Function* · [compare.ts:246–257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L246-L257)
 
 Takes `scratch` (text); asynchronously returns `{ specs: ReturnType<typeof readSpecs>; models: Map<string, Model>; memory: Memory; }`.
+
+Iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -171,6 +182,8 @@ Returns `specs`, `models`, and `memory`.
 
 ::::
 
+:::::
+
 ### compareSpecs
 
 *Exported Function* · [compare.ts:414–538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L414-L538)
@@ -203,6 +216,8 @@ flowchart TD
     s12["Guaranteed cleanup block"]
     s11 --> s12
 ```
+
+:::details[Step-by-step logic (11 steps)]
 
 - Sets the working directory to the opts' working directory (falling back to `process.cwd()`).
 - Sets the run sim to the opts' simulate (falling back to true).
@@ -266,11 +281,17 @@ flowchart TD
   - Returns an object containing `ok`, `equivalent`, and `onlyInA`.
   Always afterwards: calls `fs.rmSync(scratch, { recursive: true, force: true })`.
 
+:::
+
 ### runCompareCommand
 
 *Exported Function* · [compare.ts:540–586](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L540-L586)
 
 Takes `args` (list of text) and optional `cwd`; asynchronously returns number.
+
+Iterates over entries and validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
 
 - Calls `args.includes("--json")`.
 - Calls `args.includes("--no-prove")`.
@@ -322,6 +343,8 @@ Takes `args` (list of text) and optional `cwd`; asynchronously returns number.
     - Walks through each `u` in the response's proof unproved:
       - Calls `console.log(` unproved: $\{u\}`)`.
 - Returns `res.equivalent ? 0 : 1`.
+
+:::
 
 ## Verified By Tests
 

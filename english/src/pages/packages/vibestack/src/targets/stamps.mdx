@@ -1,6 +1,7 @@
 ---
 title: "stamps.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/stamps.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -54,6 +55,10 @@ flowchart TD
     s4 --> s5
 ```
 
+Validates conditions and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Check condition
@@ -70,6 +75,8 @@ For let i = 0; i &lt; a.length; i++:
 Returns true.
 
 ::::
+
+:::::
 
 ### POLYGLOT_TARGET_MANIFESTS
 
@@ -111,6 +118,10 @@ flowchart TD
     s4 --> s5
 ```
 
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -135,6 +146,8 @@ Returns the inherited.
 
 ::::
 
+:::::
+
 ### pageEnvironment
 
 *Exported Function* · [stamps.ts:104–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L104-L107)
@@ -149,7 +162,15 @@ Sets the keys to `["VIBESTACK_EXPLORE_DEV", ...Object.keys(process.env).filter((
 
 Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)) and optional `tests` (yes/no flag); returns text.
 
-Sets the keys to whether the language is "rust" or the language is `"solana" ? [...RUST_ENV, ...Object.keys(process.env).fi…`, if the tests exists, appends "VIBESTACK_NIGHTLY" to the keys, and delegates to `createHash("sha256").update(JSON.stringify(keys.map((key) => [key, process.env[key]])))…`.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the keys to whether the language is "rust" or the language is `"solana" ? [...RUST_ENV, ...Object.keys(process.env).fi…`.
+- If the tests exists, appends "VIBESTACK_NIGHTLY" to the keys.
+- Delegates to `createHash("sha256").update(JSON.stringify(keys.map((key) => [key, process.env[key]])))…`.
+
+:::
 
 <TestSpecs compact title="Tests covering targetEnvironment" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -200,6 +221,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Validates conditions and iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the rustup to whether `process.env.RUSTUP_HOME` or `path.join(os.homedir(), ".rustup")`.
 - Sets the cargo to whether `process.env.CARGO_HOME` or `path.join(os.homedir(), ".cargo")`.
 - Builds a temporary path alongside the destination.
@@ -216,11 +241,17 @@ flowchart TD
   - If `path.dirname(dir)` is the directory, exits the loop.
 - Filters the files to items where `fs.existsSync(f)`.
 
+:::
+
 ### collectTargetFastStamps
 
 *Exported Function* · [stamps.ts:266–338](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L266-L338)
 
 Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), `ownerDir` (text), `root` (text), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
+
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -275,6 +306,8 @@ Branches on the language:
     - Returns an empty list.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering collectTargetFastStamps" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

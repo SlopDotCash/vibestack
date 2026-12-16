@@ -1,6 +1,7 @@
 ---
 title: "plain-properties.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/plain-properties.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -110,11 +111,15 @@ Zero-Effect property-based test suite for generated plain TypeScript stores (`ge
 
 Takes `name` (text), `store` ([`PlainStoreModule`](#plainstoremodule)), and optional `options` ([`StorePropertyOptions`](#storepropertyoptions)).
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `profile(mode)`.
 - Sets the runs to the options' runs (falling back to `Math.min(fuzz.runs, 200)`).
 - Sets the seed to the options' seed (falling back to the fuzz's seed).
 - Sets the maximum trace length to the options' maximum trace length (falling back to 25).
 - Calls `describe(name, () => { it("parseState / decodeState / StandardSchemas.State roundtrip i…`.
+
+:::
 
 <TestSpecs compact title="Tests covering describeStoreProperties" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

@@ -1,6 +1,7 @@
 ---
 title: "box.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/box.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -75,6 +76,8 @@ The line a stopped run prints, for each reason the box stops one.
 
 Takes `reason` ([`StopReason`](/packages/vibestack/src/remote/job#stopreason) or `Exclude<StopWhy, "moved">`) and `run` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest) or none); returns text.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -98,6 +101,8 @@ When the reason is `"orphaned"`, returns whether the lifetime's kind is `"servic
 
 ::::
 
+:::::
+
 ### githubCredConfig
 
 *Exported Function* · [box.ts:777–784](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L777-L784)
@@ -106,12 +111,16 @@ Scopes the client's GitHub token strictly to https\://github.com via an atomical
 
 Takes `token` (text or none) and optional [`rootDir`](/template/packages/cli/src/main#rootdir); returns `{ readonly args: readonly string[]; readonly env: Readonly<Record<string, string>>; }`.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Returns `{ args: [], env: {} }` if the token is missing.
 - Builds a temporary path alongside the destination.
 - Calls `(() => { try { return fs.readFileSync(helper, "utf8"); } catch { return ""; } })()`.
 - If the existing is not the github cred script (`GITHUB_CRED_SCRIPT`), calls `writeAtomically(helper, GITHUB_CRED_SCRIPT, { mode: 0o700 })`.
 - Sets the quoted to ``'${helper.replaceAll("'", `'\\''`)}'``.
 - Returns an object containing `args`, `quoted`, `env`, and `VS_GIT_TOKEN`.
+
+:::
 
 <TestSpecs compact title="Tests covering githubCredConfig" tests={[{"kind":"it","suite":"remote security and race fixes","title":"restricts bootstrap.sh laptop_home regex to canonical /Users/<name> or /home/<name>","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":96},{"kind":"it","suite":"remote security and race fixes","title":"scopes GitHub credentials strictly to https://github.com via an atomic helper script","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":113}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

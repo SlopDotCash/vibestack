@@ -1,6 +1,7 @@
 ---
 title: "delegate.ts"
 description: "Plain-English specification for template/packages/cli/src/commands/delegate.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
@@ -59,6 +60,10 @@ flowchart TD
     s6 --> s8
 ```
 
+Iterates over entries and validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -91,11 +96,17 @@ Returns the arguments.
 
 ::::
 
+:::::
+
 ### runDelegatedTool
 
 *Exported Function* · [delegate.ts:41–76](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/delegate.ts#L41-L76)
 
 Takes `toolName` (text), `positionals` (list of text), `args` (list of text), `ctx` ([`CliContext`](/template/packages/cli/src/runner#clicontext)), and `invoke` (`(argv: readonly string[], rootDir: string, io: DelegatedIo)…`); asynchronously returns [`CommandResult`](/packages/vibestack/src/commands#commandresult).
+
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
 
 - Sets the out chunks to an empty list.
 - Sets the error chunks to an empty list.
@@ -110,6 +121,8 @@ Takes `toolName` (text), `positionals` (list of text), `args` (list of text), `c
   - Sets the message to the parsed error (falling back to whether `(errText || `$\{toolName\} $\{positionals[0] ?? ""\} exited with code $\{…\`).
   - Returns an object containing `ok`, `message`, and `data`.
 - Returns an object containing `ok`, `data`, `exitCode`, and `lines`.
+
+:::
 
 :::details[Internal helpers & plumbing (1)]
 

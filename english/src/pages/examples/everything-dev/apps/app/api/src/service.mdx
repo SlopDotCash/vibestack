@@ -1,6 +1,7 @@
 ---
 title: "service.ts"
 description: "Plain-English specification for examples/everything-dev/apps/app/api/src/service.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
@@ -72,6 +73,8 @@ sequenceDiagram
     makeSerializedMachineLayer->>Layer: effect
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -88,11 +91,15 @@ Delegates to `Layer.effect(Machine, machineOver(load, keep))`.
 
 ::::
 
+:::::
+
 ### createCounterService
 
 *Exported Function* · [service.ts:80–168](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L80-L168)
 
 Takes `options` ([`CounterServiceOptions`](#counterserviceoptions)); returns `{ name: string; contract: { readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }; openApiSchemas: any; layer: Layer.L…`.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Sets the key to options.key ?? "counter:default.
 - Calls `makeSerializedMachineLayer(key, options.store)`.
@@ -104,6 +111,8 @@ Takes `options` ([`CounterServiceOptions`](#counterserviceoptions)); returns `{ 
 - Calls `os.router({ counter: { get: os.counter.get.handler(() => runOrThrow(handlers.get())), i…`.
 - Sets the rpc to an object containing `get` and `session`.
 - Returns an object containing `name`, `contract`, [`openApiSchemas`](/examples/everything-dev/apps/app/api/src/contract#openapischemas), and `handlers`.
+
+:::
 
 <TestSpecs compact title="Tests covering createCounterService" tests={[{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"runs increment, decrement, and admin reset end-to-end through oRPC and PGlite","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":46},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"enforces Better Auth RBAC and rejects anonymous increments, member resets, and negative decrements","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":63},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"propagates NotAState as StorageCorruptionError without wiping corrupted PGlite rows","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":150},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"delivers redacted audit webhooks to the loopback emulator using the secret token","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":231}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

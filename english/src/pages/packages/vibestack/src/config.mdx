@@ -1,6 +1,7 @@
 ---
 title: "config.ts"
 description: "Plain-English specification for packages/vibestack/src/config.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -260,12 +261,18 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - Returns "solana" if `fs.existsSync(path.join(dir, "Anchor.toml"))`.
 - Returns "solidity" if `fs.existsSync(path.join(dir, "foundry.toml"))`.
 - Returns "rust" if `fs.existsSync(path.join(dir, "Cargo.toml"))`.
 - Returns "python" if `fs.existsSync(path.join(dir, "pyproject.toml"))`.
 - Returns "swift" if `fs.existsSync(path.join(dir, "Package.swift"))`.
 - Returns "kotlin" when `fs.existsSync(path.join(dir, "build.gradle.kts"))` or `fs.existsSync(path.join(dir, "build.gradle"))`, otherwise returns nothing (`undefined`).
+
+:::
 
 ### defineConfig
 
@@ -312,6 +319,10 @@ flowchart TD
     s8 --> s10
 ```
 
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Check condition
@@ -341,6 +352,8 @@ Throws an error (`${source}: ${field} cannot point to reserved directory ${dir}`
 Returns the directory.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering validateOwnerDir" tests={[{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"accepts generalized non-apps/packages owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":317},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects path traversal, absolute paths, NUL bytes, and reserved roots","file":"packages/vibestack/src/targets/test/config.test.ts","line":334},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -378,11 +391,15 @@ Returns `loadConfigEntry(root).config`.
 
 Takes `root` (text) and `dirs` (list of text); returns map from text to [`ResolvedOwnerConfig`](#resolvedownerconfig).
 
+:::details[Step-by-step logic (5 steps)]
+
 - Resolves path from `root`.
 - Calls `loadConfig(resolvedRoot)`.
 - Sets the declared to `new Map(Object.values(config.spec.ownerConfigs).map((cfg) => [cfg.dir, cfg]))`.
 - Saves "" in the declared.
 - Returns `new Map(dirs.map((dir) => { const normalized = normalizeOwnerPrefix(dir); return [dir, de…`.
+
+:::
 
 <TestSpecs compact title="Tests covering ownerConfigsFor" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -410,6 +427,10 @@ flowchart TD
     s8["conventionalOwner(resolvedRoot, config, norma…"]
     s7 --> s8
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -440,6 +461,8 @@ Delegates to `conventionalOwner(resolvedRoot, config, normalized)`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering ownerConfigFor" tests={[{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"supports stages.audit, slither/aderyn/audit verify modes, swift/kotlin defaults, and gen-fast swift/kotlin stamps","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":879},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"checkPolyglotTestFiles on Cargo workspaces","title":"catches multiline Python driver oracle imports including `from gen import <mod>`","file":"packages/vibestack/src/testing/test/polyglot-check.test.ts","line":171}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### isExcludedSpecPath
@@ -466,6 +489,10 @@ flowchart TD
     s8(["Return false"])
     s7 --> s8
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -499,13 +526,22 @@ Returns false.
 
 ::::
 
+:::::
+
 ### cacheDirectory
 
 *Exported Function* · [config.ts:929–934](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L929-L934)
 
 Takes `root` (text); returns text.
 
-Resolves path from `root`, looks up the resolved in the config cache, sets the config to the cached's config when the cached exists and the cached's stamp is `projectStamp(resolved)`, otherwise `loadConfig(reso…`, and builds a temporary path alongside the destination.
+:::details[Step-by-step logic (4 steps)]
+
+- Resolves path from `root`.
+- Looks up the resolved in the config cache.
+- Sets the config to the cached's config when the cached exists and the cached's stamp is `projectStamp(resolved)`, otherwise `loadConfig(reso…`.
+- Builds a temporary path alongside the destination.
+
+:::
 
 <TestSpecs compact title="Tests covering cacheDirectory" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -533,6 +569,10 @@ flowchart TD
     s8(["Return inPackages ? patterns : undefined"])
     s7 --> s8
 ```
+
+Iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -596,6 +636,8 @@ Returns `inPackages ? patterns : undefined`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering parsePnpmWorkspacePackages" tests={[{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### normalizeWorkspacePatterns
@@ -620,6 +662,10 @@ flowchart TD
     s7(["Return { include, exclude }"])
     s6 --> s7
 ```
+
+Iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -664,6 +710,8 @@ Returns `include` and `exclude`.
 
 ::::
 
+:::::
+
 ### workspaceGlobs
 
 *Exported Function* · [config.ts:1085–1106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L1085-L1106)
@@ -688,6 +736,10 @@ flowchart TD
     s8(["Return { include: [], exclude: [] }"])
     s6 --> s8
 ```
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -721,11 +773,17 @@ Returns `{ include: [], exclude: [] }`.
 
 ::::
 
+:::::
+
 ### workspaceMemberDirs
 
 *Exported Function* · [config.ts:1120–1144](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L1120-L1144)
 
 Takes `root` (text); returns list of text.
+
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
 
 - Calls `workspaceGlobs(root)`.
 - If the globs' include is empty, delegates to `["apps", "packages"].flatMap((container) => { const containerDir = path.join(root, cont…`.
@@ -733,6 +791,8 @@ Takes `root` (text); returns list of text.
 - Sets the exclude patterns to `[ ...WORKSPACE_SCAN_EXCLUDES, "package.json", ...globs.exclude.flatMap((pat) => [`$…\`.
 - Filters `fs.globSync(manifestPatterns, { cwd: root, exclude: excludePatterns }) .map((rel) => rel.split(path.sep).join("/")) .filter((rel) => rel.endsWith("/package.json")) .map((rel) => rel.slice(0, -"/package.json".length))` to items where `!globs.exclude.some((pat) => path.matchesGlob(d…`.
 - Sorts `[...new Set(found)]`.
+
+:::
 
 ### expandWorkspacePattern
 
@@ -775,6 +835,10 @@ flowchart TD
     s15 --> s16
 ```
 
+Validates conditions and iterates over entries across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `pattern.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "")`.
 - Returns an empty list if the norm is missing.
 - Returns `["."]` if the norm is ".".
@@ -806,6 +870,8 @@ flowchart TD
   - Updates the frontier to the next.
   - If the frontier's length is missing, exits the loop.
 - Returns the frontier.
+
+:::
 
 ### cargoWorkspaceMemberDirs
 
@@ -846,6 +912,10 @@ flowchart TD
     s14 --> s15
 ```
 
+Validates conditions, handles failures, and iterates over entries across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Builds a temporary path alongside the destination.
 - Returns `new Set()` if `!fs.existsSync(manifestPath)`.
 - Sets the text to nothing (`undefined`).
@@ -862,6 +932,8 @@ flowchart TD
   - Walks through each hit in `expandWorkspacePattern(dir, pat)`:
     - If the excluded does not contain the hit, adds the hit to the members.
 - Returns the members.
+
+:::
 
 ## Verified By Tests
 

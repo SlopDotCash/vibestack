@@ -1,6 +1,7 @@
 ---
 title: "remote-cache.ts"
 description: "Plain-English specification for packages/vibestack/src/remote-cache.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -140,11 +141,17 @@ classDiagram
 
 Takes optional `configured` (text); returns text.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Trims whitespace from `configured`.
 - Returns the default prefix (`DEFAULT_PREFIX`) if the trimmed is missing.
 - Calls `trimmed.replace(/^\/+/, "")`.
 - Throws [`RequestError`](#requesterror) if the normalized is missing or `/[?#\s\\]/.test(normalized)` or `normalized.split("/").includes("..")`.
 - Returns `normalized.endsWith("/") ? normalized : `$\{normalized\}/\`\`.
+
+:::
 
 <TestSpecs compact title="Tests covering resolvePrefix" tests={[{"kind":"it","suite":"U6: runtime toolchain split and narrowed formal tool detection","title":"does not treat ordinary child_process usage as formal tools and skips evaluator lookup","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":448},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"resolves CACHE_PREFIX with default fallback and slash normalization","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":471}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -155,6 +162,8 @@ Takes optional `configured` (text); returns text.
 One repository's authenticated artifact service; R2 and credentials are Cloudflare bindings.
 
 Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)), `env` ([`CacheEnvironment`](#cacheenvironment)), and optional `ctx` ([`ExecutionContextLike`](#executioncontextlike)); asynchronously returns `Response`.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -177,6 +186,8 @@ When the request's method is "HEAD":
 Returns the response.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

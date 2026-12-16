@@ -1,6 +1,7 @@
 ---
 title: "agent.vibe"
 description: "Plain-English specification for examples/assistant/src/agent.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -78,6 +79,8 @@ flowchart TD
     s3 --> s4
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -104,6 +107,8 @@ While true exists:
 
 ::::
 
+:::::
+
 ### remember
 
 *Effect Function* · [agent.vibe:73–75](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L73-L75)
@@ -126,6 +131,8 @@ What the person said, then the agent's actions until the turn ends or asks the p
 
 Takes `said` ([`Said`](#said)); returns [`Turn`](#turn).
 
+:::details[Step-by-step logic (10 steps)]
+
 - Obtains the [`Machine`](/packages/vibestack/src/conform#machine) service.
 - Obtains the [`Model`](#model) service.
 - Sets the refused to an empty list.
@@ -139,6 +146,8 @@ Takes `said` ([`Said`](#said)); returns [`Turn`](#turn).
   - Runs `deliver()`.
   - Updates the state to `try observe()`.
 - Returns `state` and `refused`.
+
+:::
 
 ## Verified By Tests
 

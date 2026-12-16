@@ -1,6 +1,7 @@
 ---
 title: "evidence.ts"
 description: "Plain-English specification for packages/vibestack/src/qa/evidence.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -221,6 +222,8 @@ sequenceDiagram
     attachQaProbes->>response: json
 ```
 
+:::details[Step-by-step logic (14 steps)]
+
 - Sets the minimum status to the options' minimum error status (falling back to 400).
 - Sets the fetch impl to the options' fetch impl (falling back to the global this' fetch).
 - Sets the console errors to an empty list.
@@ -301,6 +304,8 @@ sequenceDiagram
   - Updates `pageErrors.length = 0`.
   - Updates `failedRequests.length = 0`.
 
+:::
+
 ### writeEvidenceBundle
 
 *Exported Function* · [evidence.ts:413–426](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/evidence.ts#L413-L426)
@@ -308,6 +313,8 @@ sequenceDiagram
 Redact any sensitive tokens/headers/query params from `bundle` and write `.cache/qa/evidence/<storySlug>/summary.json`.
 
 Takes `root` (text), `storySlug` (text), and `bundle` ([`QaEvidenceBundle`](#qaevidencebundle)); returns [`WrittenEvidenceBundle`](#writtenevidencebundle).
+
+:::details[Step-by-step logic (10 steps)]
 
 - Calls `sanitizeSlug(storySlug)`.
 - Builds a temporary path alongside the destination.
@@ -319,6 +326,8 @@ Takes `root` (text), `storySlug` (text), and `bundle` ([`QaEvidenceBundle`](#qae
 - Calls `assertNoSecrets(redacted, `evidence bundle for $\{storySlug\}`)`.
 - Calls `writeWhole(summaryPath, `$\{JSON.stringify(redacted, null, 2)\}\n`)`.
 - Returns `{ evidenceDir, summaryPath, bundle: redacted }`.
+
+:::
 
 ### defineStoryFlow
 
@@ -351,11 +360,15 @@ flowchart TD
     s8 --> s10
 ```
 
+:::details[Step-by-step logic (5 steps)]
+
 - Throws an error ("defineStoryFlow: flow.id must be non-empty") if `!flow.id.trim()`.
 - Throws an error ("defineStoryFlow: flow.title must be non-empty") if `!flow.title.trim()`.
 - Throws an error if its stories is not an array or its stories is empty or `flow.stories.some((s) => typeof s !== "string" || !s.trim())`.
 - Throws an error ("defineStoryFlow: flow.run must be a function") if its run is not a function.
 - Returns the flow.
+
+:::
 
 :::details[Internal helpers & plumbing (2)]
 

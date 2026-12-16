@@ -1,6 +1,7 @@
 ---
 title: "adopt.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/adopt.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -118,7 +119,13 @@ Reads directory listings and two small records: cheap after every run, and safe 
 
 Takes `want` (`{ readonly stateDir: string; readonly depot: Depot; readonl…`); returns [`BoxFacts`](#boxfacts).
 
-Calls `depotPaths(want.depot, want.repoKey)`, calls `readText(path.join(want.stateDir, "setup.json"))`, and returns an object containing `setup` and `provision`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `depotPaths(want.depot, want.repoKey)`.
+- Calls `readText(path.join(want.stateDir, "setup.json"))`.
+- Returns an object containing `setup` and `provision`.
+
+:::
 
 ### isSealed
 
@@ -136,7 +143,13 @@ Returns whether the value is a record and its busy is a number and `(value.busy`
 
 Takes `args` (list of text); returns [`SealRequest`](#sealrequest) or none.
 
-Sets `[box, repoKey, key, node, home]` to the arguments, checks whether every item in `[box, repoKey, key]` satisfies the name is set and `NAME.test(name)`, and returns whether its length is 5 and the named exists and `NODE_VERSION.test(node!)` and `path.isAbsolute(home!) ? { box:…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets `[box, repoKey, key, node, home]` to the arguments.
+- Checks whether every item in `[box, repoKey, key]` satisfies the name is set and `NAME.test(name)`.
+- Returns whether its length is 5 and the named exists and `NODE_VERSION.test(node!)` and `path.isAbsolute(home!) ? { box:…`.
+
+:::
 
 ### seal
 
@@ -145,6 +158,8 @@ Sets `[box, repoKey, key, node, home]` to the arguments, checks whether every it
 Settles the box for a snapshot and says what the snapshot will hold. With a job that is still writing, it does nothing and counts those jobs. Otherwise it forgets the jobs nobody can collect any more, trims the depot when that is due, records the box's name, so a copy can tell it is one, and flushes what is written to disk. Jobs a client may still collect stay: this box goes on serving them, and a copy drops them when it adopts the image.
 
 Takes `request` ([`SealRequest`](#sealrequest)) and optional `now` (number); asynchronously returns [`Sealed`](#sealed).
+
+:::details[Step-by-step logic (11 steps)]
 
 - Builds a temporary path alongside the destination.
 - Calls `readText(path.join(stateDir, "owned"))`.
@@ -157,6 +172,8 @@ Takes `request` ([`SealRequest`](#sealrequest)) and optional `now` (number); asy
 - Calls `writeWhole(path.join(ROOT, "box"), request.box)`.
 - Calls `spawnSync("sync", { stdio: "ignore", timeout: SYNC_MS })`.
 - Returns an object containing `facts`, `stateDir`, `repoKey`, and `node`.
+
+:::
 
 ### isAdopted
 

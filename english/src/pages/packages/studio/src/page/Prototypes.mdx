@@ -1,6 +1,7 @@
 ---
 title: "Prototypes.tsx"
 description: "Plain-English specification for packages/studio/src/page/Prototypes.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -50,6 +51,10 @@ Returns nothing (`null`) if the sel is missing and the txt is missing, then rend
 
 Takes `pick` ([`ProtoPickDraft`](/packages/studio/src/page/studio#protopickdraft)).
 
+Renders a "Mobile viewport" layout, composed of [`Tooltip`](/packages/studio/src/page/text#tooltip), [`Icon`](/packages/studio/src/page/text#icon), [`AnchorPreview`](#anchorpreview), [`Textarea`](/template/packages/ui/src/components/Textarea#textarea), [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::details[Component logic (4 steps)]
+
 - Tracks UI state `text` (initially `""`).
 - Tracks UI state `saving` (initially `false`).
 - Helper **`submit()`:**
@@ -62,6 +67,8 @@ Takes `pick` ([`ProtoPickDraft`](/packages/studio/src/page/studio#protopickdraft
     - Calls `setText("")`.
     - Calls `clearProtoPick()`.
 - Renders a "Mobile viewport" layout, composed of [`Tooltip`](/packages/studio/src/page/text#tooltip), [`Icon`](/packages/studio/src/page/text#icon), [`AnchorPreview`](#anchorpreview), [`Textarea`](/template/packages/ui/src/components/Textarea#textarea), [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::
 
 ### NoteCard
 
@@ -90,6 +97,10 @@ flowchart TD
     s7 --> s8
 ```
 
+Renders a "Mobile viewport" layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`AnchorPreview`](#anchorpreview), [`Textarea`](/template/packages/ui/src/components/Textarea#textarea), [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::details[Component logic (7 steps)]
+
 - Tracks UI state `editing` (initially `false`).
 - Tracks UI state `draft` (initially `note.note`).
 - Tracks UI state `busy` (initially `false`).
@@ -111,6 +122,8 @@ flowchart TD
   - Calls `setBusy(false)`.
 - Renders a "Mobile viewport" layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`AnchorPreview`](#anchorpreview), [`Textarea`](/template/packages/ui/src/components/Textarea#textarea), [`Button`](/template/packages/ui/src/components/Button#button).
 
+:::
+
 ### NotesPanel
 
 *UI Component* · [Prototypes.tsx:236–327](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L236-L327)
@@ -118,6 +131,10 @@ flowchart TD
 <ComponentPreview spec={{"name":"NotesPanel","props":[{"name":"files","type":"readonly PrototypeFile[]","optional":false,"humanType":"list of `PrototypeFile`"},{"name":"activeFile","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"},{"name":"notes","type":"readonly PrototypeNote[]","optional":false,"humanType":"list of `PrototypeNote`"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Prototype notes","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Notes"},{"role":"component","tag":"Button","text":"Page note","inputType":"button","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
 
 Takes `files` (list of [`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)), `activeFile` ([`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)), and `notes` (list of [`PrototypeNote`](/packages/studio/src/prototype-types#prototypenote)).
+
+Renders a "Prototype notes" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon), [`NoteComposer`](#notecomposer), [`NoteCard`](#notecard), iterating over `(["page", "all"] as const)`.
+
+:::details[Component logic (5 steps)]
 
 - Tracks UI state `scope` (initially `"page"`).
 - Sets the effective scope to the scope when the files' length exceeds 1, otherwise "page".
@@ -132,6 +149,8 @@ Takes `files` (list of [`PrototypeFile`](/packages/studio/src/prototype-types#pr
 - Memoizes `visibleNotes` when [effectiveScope, notes, activeFile.file] changes.
 - Renders a "Prototype notes" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon), [`NoteComposer`](#notecomposer), [`NoteCard`](#notecard), iterating over `(["page", "all"] as const)`.
 
+:::
+
 ### StoryLinks
 
 *UI Component* · [Prototypes.tsx:329–350](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L329-L350)
@@ -140,6 +159,10 @@ Takes `files` (list of [`PrototypeFile`](/packages/studio/src/prototype-types#pr
 
 Takes `file` ([`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)).
 
+Renders a "Open linked story" layout, iterating over `found`.
+
+:::details[Component logic (5 steps)]
+
 - Returns nothing (`null`) if `!file.stories?.length`.
 - Sets the links to `new Set(file.stories)`.
 - Calls `S.specs.filter((spec) => !spec.deleted).flatMap((spec) => spec.outline.stories .map((st…`.
@@ -147,6 +170,8 @@ Takes `file` ([`PrototypeFile`](/packages/studio/src/prototype-types#prototypefi
   - Sets the story to the first item in the found.
   - Renders a layout.
 - Renders a "Open linked story" layout, iterating over `found`.
+
+:::
 
 ### PrototypeToolbar
 
@@ -164,6 +189,10 @@ Sets the mode items to `[ { id: "interact", label: "Interact" }, { id: "comment"
 
 <ComponentPreview spec={{"name":"Prototypes","props":[],"variants":[],"tree":{"role":"component","tag":"PrototypeToolbar","href":"#prototypetoolbar"}}} />
 
+Renders a layout, composed of [`Alert`](/template/packages/ui/src/components/Alert#alert), [`PrototypeToolbar`](#prototypetoolbar), [`NotesPanel`](#notespanel).
+
+:::details[Component logic (10 steps)]
+
 - Calls `useStudio()`.
 - Sets the snap to the s' prototypes.
 - If the snap is missing, renders a layout, composed of [`Skeleton`](/template/packages/ui/src/components/Skeleton#skeleton).
@@ -174,6 +203,8 @@ Sets the mode items to `[ { id: "interact", label: "Interact" }, { id: "comment"
 - Calls `prototypeUrl(snap.slot, snap.token, activeFile.file, snap.filesStamp)`.
 - Sets the frame key to ``${snap.slot}:${frameFile}:${snap.filesStamp}:${S.protoReloadNonce}``.
 - Renders a layout, composed of [`Alert`](/template/packages/ui/src/components/Alert#alert), [`PrototypeToolbar`](#prototypetoolbar), [`NotesPanel`](#notespanel).
+
+:::
 
 :::details[Internal types & shapes (1)]
 

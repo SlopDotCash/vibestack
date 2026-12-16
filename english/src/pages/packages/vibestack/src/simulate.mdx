@@ -1,6 +1,7 @@
 ---
 title: "simulate.ts"
 description: "Plain-English specification for packages/vibestack/src/simulate.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -191,6 +192,8 @@ flowchart TD
     s5 --> s6
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -218,6 +221,8 @@ Returns the domain.
 
 ::::
 
+:::::
+
 ### harnessFiles
 
 *Exported Function* · [simulate.ts:159–164](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L159-L164)
@@ -226,7 +231,14 @@ What a spec's harness reads: its modules, the harness itself, and the spec as th
 
 Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `model` ([`Model`](/packages/vibestack/src/gen#model)), and optional `witness` (`{ harness: string }`); returns map from text to [`Input`](/packages/vibestack/src/action#input).
 
-Sets the sim to `simulated(spec.qnt, model.opaques)` when `model.opaques.length`, otherwise nothing (`undefined`), sets the file to `witnessFile(model.name)` when the witness exists, otherwise ``${model.name}.run.qnt``, sets the text to `witness?.harness` (falling back to the model's harness), and returns `{ ...modules(spec, specs), [file]: { text, key: text }, ...(sim ? { [`$\{model.name\}.sim.q…\`.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the sim to `simulated(spec.qnt, model.opaques)` when `model.opaques.length`, otherwise nothing (`undefined`).
+- Sets the file to `witnessFile(model.name)` when the witness exists, otherwise ``${model.name}.run.qnt``.
+- Sets the text to `witness?.harness` (falling back to the model's harness).
+- Returns `{ ...modules(spec, specs), [file]: { text, key: text }, ...(sim ? { [`$\{model.name\}.sim.q…\`.
+
+:::
 
 <TestSpecs compact title="Tests covering harnessFiles" tests={[{"kind":"test","suite":null,"title":"simulation and probes preserve guarded transitions and outputs when only the state enables an event","file":"selftest/selftest.ts","line":1247},{"kind":"test","suite":null,"title":"an imported constant keeps the types declared under its own nested aliases in proofs","file":"selftest/selftest.ts","line":3195},{"kind":"test","suite":null,"title":"a simulation gives Quint's evaluator the compiled harness and reads the traces `quint run` writes for the same arguments, whether the rule holds or breaks","file":"selftest/selftest.ts","line":3214},{"kind":"test","suite":null,"title":"a Quint string ends at its next quote, as Quint reads it, and a change inside one is simulated again","file":"selftest/selftest.ts","line":3338},{"kind":"test","suite":null,"title":"a deep witness is found in the short sweep before the full search","file":"selftest/selftest.ts","line":3348},{"kind":"test","suite":null,"title":"duplicate harness table.json inputs are hardlinked from gen/traces/.shared on cache miss and absent on warm hit","file":"selftest/selftest.ts","line":4370},{"kind":"test","suite":null,"title":"once any transition takes a sender, every simulated event has one, the same seed gives the same senders, and the journeys and walks pass conformance","file":"selftest/selftest.ts","line":6666}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -237,6 +249,8 @@ Sets the sim to `simulated(spec.qnt, model.opaques)` when `model.opaques.length`
 Simulate the harness until `invariant` breaks; returns the traces Quint wrote, and the command that runs the same simulation again. Each run gives Quint's evaluator the compiled harness and writes the traces `quint run` writes for the same arguments; a run that ends with no answer that way is run by `quint run` itself, which says why. One run uses one core, so with `split` a large budget is split among up to four runs of a single thread, each with a seed of its own; how it is split depends only on the budget, so the same harness always gives the same traces. When a run breaks the invariant, the command is the one for that run. A run that ran is in gen/traces until the next check; one remembered (action.ts) is not.
 
 Takes `harness` ([`Harness`](#harness)), `invariant` (text), `traces` (number), `samples` (number), optional `step` (text), optional `split` (yes/no flag), optional `steps` (number), optional `seed` (number), and optional `sampleLimit` (number); asynchronously returns `{ broken: boolean; traces: Step[][]; again: string; }`.
+
+:::details[Step-by-step logic (14 steps)]
 
 - Sets `{ memory, model, files, main = `$\{model…\` to the harness.
 - Sets the directory to ``${SIMULATIONS}/${model.name}.${invariant}.${step}``.
@@ -252,6 +266,8 @@ Takes `harness` ([`Harness`](#harness)), `invariant` (text), `traces` (number), 
 - Calls `Array.from({ length: shards }, async (_, k) => { const derivedSeed = seedFor(seed, file…`.
 - Awaits `allDone(runs)`.
 - Returns an object containing `broken`, `traces`, and `again`.
+
+:::
 
 ### search
 
@@ -279,6 +295,8 @@ flowchart TD
     s8(["Return run"])
     s7 --> s8
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -313,6 +331,8 @@ Returns the run.
 
 ::::
 
+:::::
+
 ### replay
 
 *Exported Function* · [simulate.ts:292–318](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L292-L318)
@@ -342,6 +362,8 @@ flowchart TD
     s8 --> s9
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Helper **`differ(what)`** — Returns `new Error(`TypeScript and Quint disagree $\{what\}`)`.
 - Helper **`canon(type, value)`** — Returns `model ? model.canon(type, value) : value`.
 - Sets the evals by name to `lookupFor(model).evalsByName` when the model exists, otherwise nothing (`undefined`).
@@ -365,6 +387,8 @@ flowchart TD
     - Otherwise:
       - Throws `differ(`on $\{law.name\}$\{stringify(law.args)\}: Quint says $\{lawsHold\}`)` if the law exists and `domain[law.name](...Object.values(law.args))` is not the laws hold.
   - Throws `differ(`after $\{stringify(event ?? "init")\}: TypeScript reached $\{stringify(s)\}…` if the state is set and `!isDeepStrictEqual(canon(model?.stateType, s), state)\`.
+
+:::
 
 ### simulation
 
@@ -411,6 +435,10 @@ flowchart TD
     s17 --> s18
 ```
 
+Iterates over entries across 17 steps.
+
+:::details[Step-by-step logic (17 steps)]
+
 - Helper **`citation(rule)`** — Returns ``"${rule.key}" (${spec.file}:\0${rule.key}\0)``.
 - Sets the rule by def to `new Map<string, Rule>()`.
 - Walks through each `r` in the spec's rules:
@@ -430,6 +458,8 @@ flowchart TD
 - Sets the key to `{ ...Object.fromEntries(Object.keys(files).sort().map((f) => [`input $\{f\}`, files[f…`.
 - Sets the original traces to nothing (`undefined`).
 - Delegates to `remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (m…`.
+
+:::
 
 ## Verified By Tests
 

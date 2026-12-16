@@ -1,6 +1,7 @@
 ---
 title: "Spec.tsx"
 description: "Plain-English specification for packages/studio/src/page/Spec.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -65,7 +66,14 @@ Sets `g` to `ROLE_GLYPH_META[role ?? "domain"]`, then renders a [`Tooltip`](/pac
 
 Takes `id` (text) and `kind` ("story" or "rule").
 
-Calls `useStudioSelector(structureVersion)`, sets the home to `find(id)?.spec.file`, filters the s' specs to items where its deleted is missing, and renders a "Move to" layout, iterating over `spec.outline.stories`.
+:::details[Component logic (4 steps)]
+
+- Calls `useStudioSelector(structureVersion)`.
+- Sets the home to `find(id)?.spec.file`.
+- Filters the s' specs to items where its deleted is missing.
+- Renders a "Move to" layout, iterating over `spec.outline.stories`.
+
+:::
 
 ### TextBox
 
@@ -101,6 +109,8 @@ Quiet inline Model & UI Summary Strip beneath the spec title and intro.
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), and `failingCount` (number).
 
+:::details[Component logic (7 steps)]
+
 - Returns nothing (`null`) if the graph is missing.
 - Sets the has content to whether the graph's nodes is non-empty or the graph's roles is non-empty or the graph's components is non-empty or `…`.
 - Returns nothing (`null`) if the has content is missing.
@@ -108,6 +118,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` (o
 - Calls `spec.outline.stories.reduce((n, s) => n + s.rules.length, 0)`.
 - Sets the verdict to `S.snap?.session.verdict`.
 - Renders a layout, iterating over `graph.nodes` and `graph.components`.
+
+:::
 
 ### StoryTraceStrip
 
@@ -154,6 +166,8 @@ flowchart TD
     s14 --> s16
 ```
 
+:::details[Component logic (9 steps)]
+
 - Returns nothing (`null`) if the metadata is missing.
 - Sets the parts to an empty list.
 - If `meta.counts.invariants`, appends \`\`$\{meta.counts.invariants\} invariant$\{meta.counts.invariant…\` to the parts.
@@ -163,6 +177,8 @@ flowchart TD
 - Sets the has data to whether the metadata's states is non-empty or the metadata's transitions is non-empty or the parts is non-empty or `meta.t…`.
 - Returns nothing (`null`) if the has data is missing.
 - Renders a layout, iterating over `meta.transitions`.
+
+:::
 
 ### DoneButton
 
@@ -184,7 +200,13 @@ True in-place story editor (replaces the story heading and narrative without dup
 
 Takes `id` (text), `story` ([`Story`](/packages/vibestack/src/parse#story)), and `review` (optional text).
 
-Tracks UI state `draftBody` (initially `() => stripQuote(story.body)`), sets the use quote to whether the story's title starts with "Story:" or `story.body.trim().startsWith("` exceeds `")`, and renders a "Story: As a … I want …" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox), [`Status`](#status).
+:::details[Component logic (3 steps)]
+
+- Tracks UI state `draftBody` (initially `() => stripQuote(story.body)`).
+- Sets the use quote to whether the story's title starts with "Story:" or `story.body.trim().startsWith("` exceeds `")`.
+- Renders a "Story: As a … I want …" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox), [`Status`](#status).
+
+:::
 
 ### RuleEditor
 
@@ -196,6 +218,8 @@ True in-place rule editor inside a single primary-accented card, with integrated
 
 Takes `id` (text), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `role` (optional [`RuleRole`](/packages/studio/src/graph#rulerole)).
 
+:::details[Component logic (4 steps)]
+
 - Helper **`fallback (memoized on [rule.body])`** — Calls `itemsOf(rule.body)`, then returns `parsed.length ? parsed.map((item) => makeEditableItem(item.quint, item.text)) : [makeEdit…`.
 - Sets the items to `S.items.get(id)` (falling back to the fallback).
 - Helper **`set(next)`:**
@@ -203,6 +227,8 @@ Takes `id` (text), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `r
   - Calls `editRule(id, rule.title, next)`.
   - Calls `redraw()`.
 - Renders a "One checkable sentence" layout, composed of [`RuleGlyph`](#ruleglyph), [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`TextBox`](#textbox), [`Button`](/template/packages/ui/src/components/Button#button), iterating over `items`.
+
+:::
 
 ### ComponentPeek
 
@@ -226,12 +252,16 @@ A spec changed on disk while this page edits it: what changed there, so that kee
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
+:::details[Component logic (6 steps)]
+
 - Finds the entry in `S.snap!.specs` whose file matches its file.
 - Helper **`titles(o)`** — Returns `new Map(nodesOfOutline(spec.file, o).map((n) => [n.key, (n.rule ?? n.story).body]))`.
 - Calls `titles(spec.was)`.
 - Sets the now to `titles(fresh.outline)` when the fresh exists, otherwise `new Map<string, string>()`.
 - Calls `[...now].filter(([k, v]) => was.get(k) !== v).map(([k]) => k).concat([...was.keys()].fi…`.
 - Renders a [`Alert`](/template/packages/ui/src/components/Alert#alert) component, composed of [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::
 
 ### HeadEditor
 
@@ -241,7 +271,15 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
 Takes `headId` (text) and `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
-Sets `o` to the spec's outline, tracks UI state `draftBody` (initially `() => o.body.trim()`), and renders a "Title" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox).
+Renders a "Title" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox).
+
+:::details[Component logic (3 steps)]
+
+- Sets `o` to the spec's outline.
+- Tracks UI state `draftBody` (initially `() => o.body.trim()`).
+- Renders a "Title" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox).
+
+:::
 
 ### Spec
 
@@ -250,6 +288,10 @@ Sets `o` to the spec's outline, tracks UI state `draftBody` (initially `() => o.
 <ComponentPreview spec={{"name":"Spec","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"conditional","condition":"S.conflicts.includes(spec.file)","whenTrue":{"role":"component","tag":"Conflict","href":"#conflict"},"whenFalse":null},{"role":"conditional","condition":"spec.deleted","whenTrue":{"role":"component","tag":"Alert","href":"/template/packages/ui/src/components/Alert#alert"},"whenFalse":null},{"role":"component","tag":"ModelSummaryStrip","href":"#modelsummarystrip"},{"role":"repeat","collection":"o.stories","sample":{"role":"component","tag":"StoryCard","href":"#storycard"}},{"role":"component","tag":"Button","text":"Story","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"conditional","condition":"peeked","whenTrue":{"role":"component","tag":"ComponentPeek","href":"#componentpeek"},"whenFalse":null}]}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
+
+Renders a layout, composed of [`Conflict`](#conflict), [`Failure`](#failure), [`Alert`](/template/packages/ui/src/components/Alert#alert), [`Button`](/template/packages/ui/src/components/Button#button), [`HeadEditor`](#headeditor), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `specFails` and `o.stories`.
+
+:::details[Component logic (10 steps)]
 
 - Calls `failures()`.
 - Sets `o` to its outline.
@@ -261,6 +303,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 - Sets the all open to `o.stories.length > 0 && o.stories.every((s) => S.open.has(ui(spec.file, s.id)))`.
 - Checks whether any item in the o's stories satisfies `S.open.has(ui(spec.file, s.id))`.
 - Renders a layout, composed of [`Conflict`](#conflict), [`Failure`](#failure), [`Alert`](/template/packages/ui/src/components/Alert#alert), [`Button`](/template/packages/ui/src/components/Button#button), [`HeadEditor`](#headeditor), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `specFails` and `o.stories`.
+
+:::
 
 <TestSpecs compact title="Tests covering Spec" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"handles nested local imports and index.md resolution in copyLocalImports and mutateSpec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1030},{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70},{"kind":"it","suite":"parseIrJson and numericBounds","title":"defines exact inclusive bounds for every NumericKind","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":100},{"kind":"it","suite":"std/num.md parsing, codegen, and execution","title":"parses, typechecks, generates valid TS with bigint bounds, and evaluates predicates & laws","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":120},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"emits valid TS for U256 (10^18, 2^256 - 1), enforces strict wire codecs, and replays ITF #bigint traces","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":200},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"refuses >2^53 literals in narrow int slots while allowing them in proof mode","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":307},{"kind":"it","suite":"Prototype-safe $-free maps","title":"handles __proto__, constructor, toString, and $prefixed keys with zero $ prefix and zero Object.prototype pollution","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":439}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

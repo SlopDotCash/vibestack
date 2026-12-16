@@ -1,6 +1,7 @@
 ---
 title: "native-uniffi.ts"
 description: "Plain-English specification for packages/create-vibestack/src/skeletons/native-uniffi.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -17,6 +18,8 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
 
+:::details[Step-by-step logic (7 steps)]
+
 - Calls `toIdent(plan.projectName)`.
 - Sets the core name to ``${ident}_core``.
 - Calls `toPascal(plan.projectName)`.
@@ -24,6 +27,8 @@ Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)
 - Calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}target/\nios/.build/\ni…\`.
 - Calls `fs.chmodSync(path.join(plan.targetDir, "scripts/package-native.sh"), 0o755)`.
 - Calls `fs.chmodSync(path.join(plan.targetDir, "android/gradlew"), 0o755)`.
+
+:::
 
 :::details[Internal helpers & plumbing (2)]
 

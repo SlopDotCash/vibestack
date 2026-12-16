@@ -1,6 +1,7 @@
 ---
 title: "packs.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/packs.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -228,6 +229,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)`.
 - Throws an error ("not a pack") if `!buffer.subarray(0, MAGIC.length).equals(MAGIC)`.
 - Sets the decoder to `new TextDecoder("utf-8", { fatal: true })`.
@@ -241,6 +244,8 @@ flowchart TD
   - Calls `decoder.decode(field(field(4).readUInt32BE()))`.
   - Appends `{ name, bytes: field(field(4).readUInt32BE()) }` to the entries.
 - Returns the entries.
+
+:::
 
 ### entryFormat
 
@@ -263,6 +268,8 @@ flowchart TD
     s3 --> s5
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -284,6 +291,8 @@ Tries the following:
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering entryFormat" tests={[{"kind":"it","suite":"remote security and race fixes","title":"prevents shell injection in withShellBlock when bin contains metacharacters","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":168},{"kind":"it","suite":"remote security and race fixes","title":"streams bounded HTTP responses in packs.ts and accepts >16 MiB JSON with trailing newline","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":181}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### admit
@@ -304,6 +313,8 @@ Boxes share spec results only within one class: OS release, CPU architecture and
 
 Takes `node` (text); returns text.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -319,6 +330,8 @@ Helper **`field(key)`** — Returns release.match(new RegExp(`^${key}=["']?([^"'
 Delegates to `sha256(["vs-platform-v1", field("ID"), field("VERSION_ID"), process.arch, node.replace(…`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering platformClass" tests={[{"kind":"it","suite":"packs","title":"places an entry only under a spec cache directory's slug, which seeding can turn back into a directory inside the worktree","file":"packages/vibestack/src/remote/test/packs.test.ts","line":200},{"kind":"it","suite":"packs","title":"shares results only between boxes that run the same Node, whatever Node the box agent runs","file":"packages/vibestack/src/remote/test/packs.test.ts","line":214},{"kind":"it","suite":"packs","title":"the cache worker serves the read and write tokens whatever the box secret holds, and a box whose token it refuses stops asking","file":"packages/vibestack/src/remote/test/packs.test.ts","line":521}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -376,7 +389,14 @@ Where "&lt;slug&gt;/&lt;name&gt;" belongs in a pool, or null. A slug is a worktr
 
 Takes `item` (text); returns `{ slug: string; name: string; }` or none.
 
-Splits `item` on "/", returns nothing (`null`) if the slug is missing or the name is missing or the extra is present or the slug's length exceeds the slug bytes (`SLUG_BYTES`) or the name's length exceeds the name bytes (`NAME_BYTES`) or `!ENTRY_FILE.test…`, splits `slug` on "~", and returns `parts.length <= SLUG_PARTS && parts.includes(SPEC_CACHE) && parts.every((part) => SLUG_PA…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Splits `item` on "/".
+- Returns nothing (`null`) if the slug is missing or the name is missing or the extra is present or the slug's length exceeds the slug bytes (`SLUG_BYTES`) or the name's length exceeds the name bytes (`NAME_BYTES`) or `!ENTRY_FILE.test…`.
+- Splits `slug` on "~".
+- Returns `parts.length <= SLUG_PARTS && parts.includes(SPEC_CACHE) && parts.every((part) => SLUG_PA…`.
+
+:::
 
 <TestSpecs compact title="Tests covering poolPath" tests={[{"kind":"it","suite":"packs","title":"places an entry only under a spec cache directory's slug, which seeding can turn back into a directory inside the worktree","file":"packages/vibestack/src/remote/test/packs.test.ts","line":200}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -407,6 +427,8 @@ flowchart TD
     s6 --> s8
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -426,6 +448,8 @@ Returns nothing (`null`) if the cache is not a record or the cache's API URL is 
 Returns an object containing `apiUrl`, `token`, and `role` when the cache's box token is a string, otherwise returns whether `typeof cache.writeToken` is `"string" ? { apiUrl: cache.apiUrl, token: cache.writeToken, r…`.
 
 ::::
+
+:::::
 
 ### refused
 
@@ -459,6 +483,8 @@ Filters `[ did.pulled > 0 ? `pulled $\{did.pulled\} pack(s) ($\{mb(did.pulledByt
 One round with the shared store for one repository. Both modes: import the packs this box lacks, of the formats its worktrees read (every format while none is known), into `pool`; an entry for a slug that reads another format is left out. Mode "rw", after that: republish the entries still in use of this box's packs that aged out, publish `fresh` as packs per format without the entries the imported packs already hold, merge this box's small packs once there are eight of a size, and list the result in this box's slot of each format. Mode "r" publishes nothing and returns no `fresh`. A ledger of another box hands over what it settled and nothing it published. Never throws and prints nothing: a refused entry or pack counts as rejected, a failed request leaves its work for the next round, and what went wrong is `trouble`. Past `deadline` (epoch ms) no request starts and those in flight are cut off, so a caller waiting on an exit is held no longer.
 
 Takes `remote` ([`PackRemote`](#packremote)), `repo` (`{ readonly key: string; readonly platformClass: string; rea…`), `ledger` ([`Ledger`](#ledger)), and optional `deadline` (number); asynchronously returns [`Exchanged`](#exchanged).
+
+:::details[Step-by-step logic (24 steps)]
 
 - Calls `boxId()` (What names this box among the boxes of its machine: boat's id for the sandbox, else the host's name.).
 - Calls `slotOf(box)` (The writer slot a box with this id publishes to.).
@@ -536,6 +562,8 @@ Takes `remote` ([`PackRemote`](#packremote)), `repo` (`{ readonly key: string; r
     - Appends `(error as Error).message` to the round's failures.
   Always afterwards: if the scratch exists, calls `fs.rmSync(scratch, { recursive: true, force: true })`.
 - Delegates to `result()`.
+
+:::
 
 ## Verified By Tests
 

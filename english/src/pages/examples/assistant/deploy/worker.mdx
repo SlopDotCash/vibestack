@@ -1,6 +1,7 @@
 ---
 title: "worker.ts"
 description: "Plain-English specification for examples/assistant/deploy/worker.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -28,6 +29,10 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Returns yes/no flag.
 
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -50,11 +55,22 @@ Returns false.
 
 ::::
 
+:::::
+
 ### AssistantDO.ensureTables
 
 *Exported Function* · [worker.ts:144–153](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L144-L153)
 
-Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_done (seq INTEGER PRIM…`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_receipts (delivery INT…`, and updates `this.tablesReady = true`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Returns if `this.tablesReady`.
+- Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_done (seq INTEGER PRIM…`.
+- Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_receipts (delivery INT…`.
+- Updates `this.tablesReady = true`.
+
+:::
 
 ### AssistantDO.ensureLoaded
 
@@ -103,6 +119,10 @@ flowchart TD
     s18 --> s19
 ```
 
+Validates conditions across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
+
 - Returns its cache if `this.cache`.
 - Calls `this.hasTables()`.
 - Calls `this.ctx.storage.kv.get<unknown>("state")`.
@@ -127,11 +147,17 @@ flowchart TD
 - Updates `this.cache = { state: loaded.state, done: loaded.done, receipts: loaded.…`.
 - Returns its cache.
 
+:::
+
 ### AssistantDO.commit
 
 *Exported Function* · [worker.ts:205–229](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L205-L229)
 
 Takes `nextState` (`Model.Assistant`), `addedDone` (list of [`RedactedEffect`](/examples/assistant/deploy/lib#redactedeffect)), and `addedReceipts` (list of number).
+
+Handles failures and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -166,6 +192,8 @@ Updates `this.cache = { state: nextState, done: nextDone, receipts: nextReceipts
 
 ::::
 
+:::::
+
 ### AssistantDO.getState
 
 *Exported Function* · [worker.ts:231–234](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L231-L234)
@@ -178,13 +206,25 @@ Calls `this.ensureLoaded(false)`, then delegates to `toPublicState(current.state
 
 *Exported Function* · [worker.ts:236–240](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L236-L240)
 
-Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits `this.ctx.storage.deleteAll()`.
+:::details[Step-by-step logic (3 steps)]
+
+- Updates `this.cache = undefined`.
+- Updates `this.tablesReady = false`.
+- Awaits `this.ctx.storage.deleteAll()`.
+
+:::
 
 ### AssistantDO.alarm
 
 *Exported Function* · [worker.ts:242–246](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L242-L246)
 
-Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits `this.ctx.storage.deleteAll()`.
+:::details[Step-by-step logic (3 steps)]
+
+- Updates `this.cache = undefined`.
+- Updates `this.tablesReady = false`.
+- Awaits `this.ctx.storage.deleteAll()`.
+
+:::
 
 ### AssistantDO.hear
 
@@ -237,6 +277,10 @@ flowchart TD
     s20 --> s21
 ```
 
+Validates conditions across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Calls `validateHearPayload(payload)`.
 - Returns an object containing `ok`, `status`, and `error` if the validated's ok is missing.
 - Sets `{ event, saveCard, said }` to the validated's input.
@@ -271,6 +315,8 @@ flowchart TD
 - If the session starts with "smoke-", awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
 - Calls `this.ensureLoaded(true)`.
 - Returns an object containing `ok`, `state`, and `refused`.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

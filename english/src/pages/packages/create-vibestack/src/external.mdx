@@ -1,6 +1,7 @@
 ---
 title: "external.ts"
 description: "Plain-English specification for packages/create-vibestack/src/external.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -139,7 +140,14 @@ Throws an error (`Invalid external target specifier "${specifier}".`) if the spe
 
 Takes `kitDir` (text), `targetDir` (text), `specifier` (text), [`projectName`](/packages/studio/src/project#projectname) (text), and optional `validateStaged` (function returning nothing); returns [`ExternalKitResult`](#externalkitresult).
 
-Calls `prepareExternalKitDirectory(kitDir, specifier, projectName)`, calls `validateStaged?.(prepared.staged)`, calls `commitStagedExternalKit(prepared.staged, targetDir)`, and returns the prepared's result.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `prepareExternalKitDirectory(kitDir, specifier, projectName)`.
+- Calls `validateStaged?.(prepared.staged)`.
+- Calls `commitStagedExternalKit(prepared.staged, targetDir)`.
+- Returns the prepared's result.
+
+:::
 
 <TestSpecs compact title="Tests covering applyExternalKitDirectory" tests={[{"kind":"test","suite":"external.ts security guardrails","title":"rejects invalid npm specifiers and gates non-@vibestack/ packages behind --allow-external","file":"packages/create-vibestack/test/external.test.ts","line":25},{"kind":"test","suite":"external.ts security guardrails","title":"rejects non-declarative executable keys in vibestack-target.json","file":"packages/create-vibestack/test/external.test.ts","line":35},{"kind":"test","suite":"external.ts security guardrails","title":"rejects ../ path traversal in files and inlineFiles","file":"packages/create-vibestack/test/external.test.ts","line":47}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -148,6 +156,8 @@ Calls `prepareExternalKitDirectory(kitDir, specifier, projectName)`, calls `vali
 *Exported Function* · [external.ts:284–300](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L284-L300)
 
 Takes `specifier` (text), `targetDir` (text), and `options` ([`LoadExternalTargetOptions`](#loadexternaltargetoptions)); returns [`ExternalKitResult`](#externalkitresult).
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -170,6 +180,8 @@ Runs with guaranteed cleanup:
   Always afterwards: calls `fs.rmSync(stageDir, { recursive: true, force: true })`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering loadExternalTarget" tests={[{"kind":"test","suite":"external.ts security guardrails","title":"applies valid declarative kit with deterministic SHA-256 and projectName rendering","file":"packages/create-vibestack/test/external.test.ts","line":91}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

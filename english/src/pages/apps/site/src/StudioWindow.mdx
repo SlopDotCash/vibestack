@@ -1,6 +1,7 @@
 ---
 title: "StudioWindow.tsx"
 description: "Plain-English specification for apps/site/src/StudioWindow.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
@@ -90,6 +91,10 @@ Sets the active transition to `spec.transitions[cursor.focus.transitionId]` when
 
 Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)).
 
+Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`StoriesPane`](#storiespane), [`CompositionBar`](#compositionbar), [`OrderPreviewCard`](#orderpreviewcard), [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`StatesInspector`](#statesinspector), iterating over [`PIPELINE_STEPS`](/apps/site/src/studioData#pipeline-steps), `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
+
+:::details[Component logic (7 steps)]
+
 - Tracks UI state `cursor` (initially `() => initialCursor(spec)`).
 - Memoizes `view` when [spec, cursor] changes.
 - Sets the held count to `view.invariants.filter((item) => item.holds).length`.
@@ -97,6 +102,8 @@ Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)).
 - Helper **`setFocus(focus)`** — Calls `setCursor((prev) => ({ ...prev, focus }))`.
 - Helper **`triggerTransition(id)`** — Calls `setCursor((prev) => stepCursor(spec, prev, id))`.
 - Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`StoriesPane`](#storiespane), [`CompositionBar`](#compositionbar), [`OrderPreviewCard`](#orderpreviewcard), [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`StatesInspector`](#statesinspector), iterating over [`PIPELINE_STEPS`](/apps/site/src/studioData#pipeline-steps), `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
+
+:::
 
 :::details[Internal helpers & plumbing (1)]
 

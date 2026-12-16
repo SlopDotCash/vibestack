@@ -1,6 +1,7 @@
 ---
 title: "eslint.ts"
 description: "Plain-English specification for packages/vibestack/src/design/eslint.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -42,6 +43,8 @@ Flat-config entries that hold `.ts`/`.tsx` to the tokens. The caller passes the 
 
 Takes `tailwind` (`Plugin`), `tokens` ([`Tokens`](/packages/vibestack/src/design/tokens#tokens)), and `entryPoint` (text); returns `({ files: string[]; ignores: string[]; plugins: { "better-tailwindcss": Plugin; "design-system"?: undefined; }; settings: { "better-tailwindcss": { entryPoint: string; }; }; rules…`.
 
+:::details[Step-by-step logic (11 steps)]
+
 - Helper **`names(group, prefix)`** — Joins `Object.keys(group).map((name) => prefix + name)` with ", ".
 - Helper **`besides(tokens)`** — Joins `sizes.filter((size) => !tokens.includes(size))` with "|".
 - Sets the colors to ``Use a color token: ${names(tokens.color.light)}.``.
@@ -53,6 +56,8 @@ Takes `tailwind` (`Plugin`), `tokens` ([`Tokens`](/packages/vibestack/src/design
 - Calls `besides(Object.keys(tokens.shadow))`.
 - Sets the restrict to `[ { pattern: `$\{variants\}[a-z-]+-(?:(?:$\{palette\})-\\d\{2,3\}|white|black)$\{opacity\}`…`.
 - Returns `[{ files: ["**/*.tsx", "**/cn.ts"], ignores: ["**/test/**", "**/deploy/**", "**/*.config.…`.
+
+:::
 
 ## Verified By Tests
 

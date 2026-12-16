@@ -1,6 +1,7 @@
 ---
 title: "check.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/check.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -83,6 +84,10 @@ flowchart TD
     s13 --> s14
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Calls `packageScripts(root)`.
 - Sets the name to `/^pnpm --filter (@[\w.-]+\/[\w.-]+) test$/.exec(scripts.test ?? "")?.[1]`.
 - Returns nothing (`undefined`) if the name is missing or `scripts.pretest` or `scripts.posttest` or `packageManager(root).name` is not "pnpm" or `!fs.existsSync(path.join(root, "pnpm-workspace.yaml…`.
@@ -93,6 +98,8 @@ flowchart TD
 - Returns nothing (`undefined`) if the manager's name is not "pnpm" or the manager's lock is missing or the manager's lock is not `packageManager(root).lock`.
 - Calls `packageScripts(child)`.
 - Returns whether the app's test is "vitest run" and the app's pretest is missing and `!app.posttest ? matches[0] : undefined`.
+
+:::
 
 <TestSpecs compact title="Tests covering forwardedVitest" tests={[{"kind":"it","suite":"TypeScript test evidence","title":"shares only an exact pnpm forward with an active Vitest owner and keeps root diagnostics","file":"packages/vibestack/src/testing/test/typescript-check.test.ts","line":34}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -116,6 +123,8 @@ flowchart TD
     s5(["Return said"])
     s4 --> s5
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -197,6 +206,8 @@ Returns the said.
 
 ::::
 
+:::::
+
 ### typeScriptTestCitations
 
 *Exported Function* · [check.ts:479–481](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L479-L481)
@@ -225,6 +236,10 @@ flowchart TD
     s5(["Return files"])
     s4 --> s5
 ```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -268,6 +283,8 @@ Returns the files.
 
 ::::
 
+:::::
+
 ### polyglotTestNames
 
 *Exported Function* · [check.ts:1055–1057](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1055-L1057)
@@ -303,6 +320,8 @@ Returns `polyglotBindings(absFile, relFile, specDir).all`.
 Enforce all Vibestack static test rules across polyglot owners (`.rs`, `.py`, `.sol`, `.swift`, `.kt`): dangling citations, test-function citations, reach-past-`gen/`, driver oracle isolation, and unchecked-story notes.
 
 Takes `root` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), and `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns [`PolyglotTestCheckResult`](#polyglottestcheckresult).
+
+:::details[Step-by-step logic (44 steps)]
 
 - Sets the directory prefix to "" when the directory is missing or the directory is ".", otherwise `dir.endsWith("/") ? dir : `$\{dir\}/\`\`.
 - Sets the owner root to `path.join(root, dirPrefix)` when the directory prefix exists, otherwise the root.
@@ -382,6 +401,8 @@ Takes `root` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack
 - If the polyglot test check cache's size is at least 512, removes `polyglotTestCheckCache.keys().next().value!` from the polyglot test check cache.
 - Saves the cache key in the polyglot test check cache.
 - Returns the result.
+
+:::
 
 <TestSpecs compact title="Tests covering checkPolyglotTestFiles" tests={[{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"checkPolyglotTestFiles on Cargo workspaces","title":"catches multiline Python driver oracle imports including `from gen import <mod>`","file":"packages/vibestack/src/testing/test/polyglot-check.test.ts","line":171}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

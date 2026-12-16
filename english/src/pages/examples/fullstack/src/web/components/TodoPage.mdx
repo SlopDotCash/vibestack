@@ -1,6 +1,7 @@
 ---
 title: "TodoPage.tsx"
 description: "Plain-English specification for examples/fullstack/src/web/components/TodoPage.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
@@ -22,7 +23,13 @@ The page: one tab's view of the shared list.
 
 Takes `client`, `id`, `onEdit`, and `onOnline`.
 
-Memoizes `todos` when [client] changes, memoizes `pendingIds` when [client.pending] changes, and renders a "To-do" view, composed of [`SyncStatus`](/examples/fullstack/src/web/components/SyncStatus#syncstatus), [`AddTodo`](/examples/fullstack/src/web/components/AddTodo#addtodo), [`TodoList`](/examples/fullstack/src/web/components/TodoList#todolist).
+:::details[Component logic (3 steps)]
+
+- Memoizes `todos` when [client] changes.
+- Memoizes `pendingIds` when [client.pending] changes.
+- Renders a "To-do" view, composed of [`SyncStatus`](/examples/fullstack/src/web/components/SyncStatus#syncstatus), [`AddTodo`](/examples/fullstack/src/web/components/AddTodo#addtodo), [`TodoList`](/examples/fullstack/src/web/components/TodoList#todolist).
+
+:::
 
 ## Data Shapes & Contracts
 

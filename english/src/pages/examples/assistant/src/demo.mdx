@@ -1,6 +1,7 @@
 ---
 title: "demo.vibe"
 description: "Plain-English specification for examples/assistant/src/demo.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -85,7 +86,15 @@ flowchart TD
     s7 -- "Yes" --> s8
 ```
 
-Returns ``said "${carried.text}"`` if its tag is "Said", returns ``typed the card into the ${carried.page} page`` if its tag is "Filled", and returns ``paid ${carried.amount} on the ${carried.page} page`` if its tag is "Submitted".
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns ``said "${carried.text}"`` if its tag is "Said".
+- Returns ``typed the card into the ${carried.page} page`` if its tag is "Filled".
+- Returns ``paid ${carried.amount} on the ${carried.page} page`` if its tag is "Submitted".
+
+:::
 
 ### say
 
@@ -93,17 +102,29 @@ Returns ``said "${carried.text}"`` if its tag is "Said", returns ``typed the car
 
 Takes `said` ([`Said`](/examples/assistant/src/agent#said)).
 
+Handles failures across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Tries the following:
   - Runs `hear(said)`.
   - Returns `[`✓ $\{said.padEnd(8)\} $\{state.phase\}, bill $\{toJson(state.bill)\}`, ...refused.map((refusa…`.
   On failure: returns `[`✗ $\{said.padEnd(8)\} $\{why(error)\}`]`.
 - Logs `lines.join("\n")`.
 
+:::
+
 ### main
 
 *Effect Function* · [demo.vibe:34–43](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L34-L43)
 
-Sets the scene to an object containing `page`, `bills`, `done`, and `receipts`, runs `Effect.provide([machine(), scriptedWorld(scene), scriptedModel(["Lookup", "Review", "Fi…`, and logs \`\`the program $\{scene.done.map(shown).jo…\`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the scene to an object containing `page`, `bills`, `done`, and `receipts`.
+- Runs `Effect.provide([machine(), scriptedWorld(scene), scriptedModel(["Lookup", "Review", "Fi…`.
+- Logs \`\`the program $\{scene.done.map(shown).jo…\`.
+
+:::
 
 ### Module Initialization
 

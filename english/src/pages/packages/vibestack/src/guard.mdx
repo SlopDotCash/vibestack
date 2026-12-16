@@ -1,6 +1,7 @@
 ---
 title: "guard.ts"
 description: "Plain-English specification for packages/vibestack/src/guard.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -97,6 +98,8 @@ flowchart TD
     s10 --> s11
 ```
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Check condition
@@ -129,6 +132,8 @@ Returns `OWNED.find(({ test }) => test(parts, at))?.what`.
 
 ::::
 
+:::::
+
 ### isNewDocument
 
 *Exported Function* · [guard.ts:103–109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L103-L109)
@@ -137,11 +142,15 @@ Whether writing this file would add a Markdown document that is not spec, skill,
 
 Takes `file` (text); returns yes/no flag.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Returns false if `!/\.mdx?$/i.test(file)` or `fs.existsSync(file)`.
 - Calls `projectOf(file)` (The project a path belongs to: the nearest git checkout or pnpm workspace above it, or the outermost polyglot repo root.).
 - Returns false if the root is missing.
 - Splits `path.relative(root, file)` on path.sep.
 - Returns `parts[0] !== ".." && !parts.slice(0, -1).some((part) => MARKDOWN_HOMES.has(part) || part.…`.
+
+:::
 
 ### simple
 
@@ -160,6 +169,8 @@ Returns `strip(words).rest`.
 The simple commands of a shell line, split only on operators outside quotes, with comments left out, `$(…)`, backticks and `<(…)` kept inside their word and their bodies read as commands of their own, wherever the shell expands them, `bash -c` and `eval` scripts and a script piped or fed to a shell read too, and each command's directory after the `cd`s before it: a subshell's, a pipeline's, a background list's and a function body's `cd` kept inside them.
 
 Takes [`command`](#command) (text), `cwd` (text), and optional `depth` (number); returns list of [`Segment`](#segment).
+
+:::details[Step-by-step logic (30 steps)]
 
 - Sets the out to an empty list.
 - Sets the place to an object containing `dir`, `lost`, [`listDir`](/packages/vibestack/src/memory#listdir), `listLost`, and `stack`.
@@ -462,6 +473,8 @@ Takes [`command`](#command) (text), `cwd` (text), and optional `depth` (number);
 - Calls `endSegment("")`.
 - Returns the out.
 
+:::
+
 ### shellWrites
 
 *Exported Function* · [guard.ts:1432–1434](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L1432-L1434)
@@ -501,6 +514,8 @@ flowchart TD
     s2 --> s4
 ```
 
+:::details[Step-by-step logic (2 steps)]
+
 - When `call.filePath`:
   - Resolves path from `call.cwd` / `call.filePath`.
   - Calls `ownedReason(file)` (Why the tools own this file, if they do.).
@@ -512,6 +527,8 @@ flowchart TD
   - Returns a `"ask"` record with `reason` if `EVIDENCE.test(file)` and `fs.existsSync(file)`.
 - Returns `call.command ? decideCommand(call.command, call.cwd) : ALLOW`.
 
+:::
+
 ### readCall
 
 *Exported Function* · [guard.ts:3132–3150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L3132-L3150)
@@ -519,6 +536,8 @@ flowchart TD
 The tool call in a Claude Code or Factory Droid PreToolUse payload.
 
 Takes `input` (map from text to any value) and `fallbackCwd` (text); returns [`ToolCall`](#toolcall).
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -548,6 +567,8 @@ Sets the edits to `toolInput.edits.flatMap(pair)` when the tool input's edits is
 Returns an object containing `tool` and `filePath`.
 
 ::::
+
+:::::
 
 ### reply
 
@@ -588,6 +609,8 @@ flowchart TD
     s8 --> s9
 ```
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -619,6 +642,8 @@ Calls `process.stdout.write(reply(verdict))`.
 Returns 0.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "capacitor.ts"
 description: "Plain-English specification for packages/create-vibestack/src/modules/capacitor.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -70,6 +71,10 @@ flowchart TD
     s24 -- "Yes" --> s25
 ```
 
+Validates conditions across 19 steps.
+
+:::details[Step-by-step logic (19 steps)]
+
 - Returns if `!plan.modules.includes("capacitor")`.
 - Calls `findWebAppDir(targetDir)`.
 - Builds a temporary path alongside the destination.
@@ -118,6 +123,8 @@ flowchart TD
 - When `!fs.existsSync(bridgeSpecPath)`:
   - Creates directory `path.dirname(bridgeSpecPath)`.
   - Writes file `bridgeSpecPath`.
+
+:::
 
 :::details[Internal helpers & plumbing (2)]
 

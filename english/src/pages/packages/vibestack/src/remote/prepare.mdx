@@ -1,6 +1,7 @@
 ---
 title: "prepare.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/prepare.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -158,6 +159,8 @@ Pure. Keeps the longest prefix of `recorded` that equals `wanted` step for step,
 
 Takes `recorded` ([`SetupRecord`](#setuprecord) or none), `wanted` ([`SetupRecord`](#setuprecord)), and `installed` (yes/no flag); returns `{ readonly keep: number; readonly run: readonly SetupStep[]; }`.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -177,6 +180,8 @@ Returns `{ keep, run: wanted.steps.slice(keep) }`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering planSetup" tests={[{"kind":"it","suite":"depot","title":"keeps the longest matching prefix of the setup steps","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":277}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### provisionDue
@@ -187,7 +192,13 @@ Pure. Provision runs when its commands changed, when it never ran against these 
 
 Takes `record` ([`ProvisionRecord`](#provisionrecord) or none), `commands` (text), `locks` (text), and `tools` (list of text); returns yes/no flag.
 
-Returns true if the record is missing or the record's commands is not the commands or `!record.locks.includes(locks)`, sets the now to `new Set(tools)`, and checks whether any item in the record's tools satisfies the tool is a tool directory and the now does not contain the tool.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns true if the record is missing or the record's commands is not the commands or `!record.locks.includes(locks)`.
+- Sets the now to `new Set(tools)`.
+- Checks whether any item in the record's tools satisfies the tool is a tool directory and the now does not contain the tool.
+
+:::
 
 <TestSpecs compact title="Tests covering provisionDue" tests={[{"kind":"it","suite":"depot","title":"runs provision when its commands, the lockfiles it saw or its tools changed, never because a tool home grew, a tool pruned its own cache or apt upgraded a package","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":294}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -198,6 +209,8 @@ Returns true if the record is missing or the record's commands is not the comman
 The directories, two levels deep, of ms-playwright and vibestack in the commands' `cache` home and of ~/.quint, hidden ones apart. Directories only: the files beside them are caches their tools prune. Directory metadata only, so a disk that is still hydrating is never asked for file contents.
 
 Takes `cache` (text) and optional `home`; returns list of text.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -215,6 +228,8 @@ Sets the homes to `[path.join(cache, "ms-playwright"), path.join(cache, "vibesta
 Sorts `homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)]))`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering toolFingerprint" tests={[{"kind":"it","suite":"depot","title":"runs provision when its commands, the lockfiles it saw or its tools changed, never because a tool home grew, a tool pruned its own cache or apt upgraded a package","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":294}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -253,6 +268,8 @@ flowchart TD
     s11 --> s12
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Throws an error (`invalid node version ${version}`) if `!NODE_VERSION.test(version)`.
 - Builds a temporary path alongside the destination.
 - Builds a temporary path alongside the destination.
@@ -261,6 +278,8 @@ flowchart TD
 - If the process's versions node is the version, gets the parent directory of `process.execPath`.
 - Awaits `withLock(path.join(ROOT, `node-$\{version\}.lock`), async () => { if (installed()) return…`.
 - Returns the bin.
+
+:::
 
 ### restored
 
@@ -286,6 +305,8 @@ flowchart TD
     s7["For let saidAt = -Infinity; !stopped; await P…"]
     s6 --> s7
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -328,6 +349,8 @@ For let saidAt = -Infinity; !stopped; await Promise.race([sleep(una…:
 
 ::::
 
+:::::
+
 ### prepare
 
 *Exported Function* · [prepare.ts:276–303](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L276-L303)
@@ -336,11 +359,15 @@ The setup steps not yet done, then provision, then the start commands, under the
 
 Takes `want` ([`PrepareWant`](#preparewant)); asynchronously returns [`PrepareFailure`](#preparefailure) or none.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Sets `{ run: request, worktree, stateDir, dep…` to the want.
 - Sets `{ needs }` to the request.
 - Builds a temporary path alongside the destination.
 - Calls `depotPaths(depot, request.repoKey)`.
 - Delegates to `withLock(path.join(stateDir, "lock"), async () => { await withLock(paths.storeLock, () …`.
+
+:::
 
 ## Verified By Tests
 

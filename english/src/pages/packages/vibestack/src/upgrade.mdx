@@ -1,6 +1,7 @@
 ---
 title: "upgrade.ts"
 description: "Plain-English specification for packages/vibestack/src/upgrade.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -124,6 +125,10 @@ Sets the gitignore entries (`GITIGNORE_ENTRIES`) to `[ "node_modules/", ...TOOL_
 
 Takes `root` (text), optional `explicitLang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), and optional `explicitMode` ([`VibestackMode`](/packages/vibestack/src/config#vibestackmode)); returns list of text.
 
+Validates conditions and iterates over entries across 22 steps.
+
+:::details[Step-by-step logic (22 steps)]
+
 - Sets the langs to `new Set<TargetLang>()`.
 - If the explicit language exists, adds the explicit language to the langs.
 - When `fs.existsSync(path.join(root, "vibestack.json"))`:
@@ -169,11 +174,17 @@ Takes `root` (text), optional `explicitLang` ([`TargetLang`](/packages/vibestack
 - Calls `add(UNIVERSAL_GITIGNORE_ENTRIES)`.
 - Returns the entries.
 
+:::
+
 ### initProject
 
 *Exported Function* · [upgrade.ts:661–884](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L661-L884)
 
 Takes `root` (text) and optional `options` ([`InitOptions`](#initoptions)); returns list of text.
+
+Validates conditions and iterates over entries across 45 steps.
+
+:::details[Step-by-step logic (45 steps)]
 
 - Sets the warn to the options' warn (falling back to `((message: string) => console.warn(`note: $\{message\}`))`).
 - Calls `resolvePackageAssets()`.
@@ -299,6 +310,8 @@ Takes `root` (text) and optional `options` ([`InitOptions`](#initoptions)); retu
 - If the manifest changed exists, calls `writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n")`.
 - Returns the done.
 
+:::
+
 <TestSpecs compact title="Tests covering initProject" tests={[{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"initializes pure Rust, Python, Solidity, and Solana repos without creating package.json or forcing VibeLang","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":330},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### upgradeProject
@@ -306,6 +319,10 @@ Takes `root` (text) and optional `options` ([`InitOptions`](#initoptions)); retu
 *Exported Function* · [upgrade.ts:1448–1668](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L1448-L1668)
 
 Takes `root` (text) and optional `options` ([`UpgradeOptions`](#upgradeoptions)); asynchronously returns [`UpgradeResult`](#upgraderesult).
+
+Validates conditions across 18 steps.
+
+:::details[Step-by-step logic (18 steps)]
 
 - Calls `Boolean(options.dryRun)`.
 - Calls `Boolean(options.force)`.
@@ -447,6 +464,8 @@ Takes `root` (text) and optional `options` ([`UpgradeOptions`](#upgradeoptions))
   - Returns an object containing `fromVersion`, [`dryRun`](/packages/vibestack/src/guard#dryrun), `added`, and `removed`.
   Always afterwards: if the temp extract directory exists, calls `fs.rmSync(tempExtractDir, { recursive: true, force: true })`.
 
+:::
+
 <TestSpecs compact title="Tests covering upgradeProject" tests={[{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":560},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### linkAgents
@@ -456,6 +475,8 @@ Takes `root` (text) and optional `options` ([`UpgradeOptions`](#upgradeoptions))
 `vibestack link`: the agents' links, after repairing a workspace root that a release before 0.3.3 made or last upgraded, which is where such a release's upgrade leaves it when it installs this one and pnpm runs the root's postinstall link. The install that follows a repair brings node_modules in step; the link it runs finds nothing left to repair.
 
 Takes `root` (text) and `warn` (function returning nothing); returns list of text.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -483,6 +504,8 @@ When the repaired is non-empty:
 Delegates to `linkProjectAgents(root, warn)`.
 
 ::::
+
+:::::
 
 ### formatUpgradeResult
 
@@ -539,6 +562,10 @@ flowchart TD
     s21 --> s23
 ```
 
+Validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Sets the lines to an empty list.
 - Sets the prefix to "[dry-run] " when `result.dryRun`, otherwise "".
 - Appends \`\`$\{prefix\}vibestack upgrade $\{result.fromVersion ? `${resul…` to the lines.
@@ -554,6 +581,8 @@ flowchart TD
   - Appends "" to the lines.
   - Appends `formatDoctorReport(result.doctor)` to the lines.
 - Joins `lines` with "\n".
+
+:::
 
 ## Verified By Tests
 

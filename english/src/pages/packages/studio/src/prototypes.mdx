@@ -1,6 +1,7 @@
 ---
 title: "prototypes.ts"
 description: "Plain-English specification for packages/studio/src/prototypes.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -74,6 +75,10 @@ flowchart TD
     s7 --> s8
 ```
 
+Validates conditions and iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Check condition
@@ -99,6 +104,8 @@ Joins `segments` with "/".
 
 ::::
 
+:::::
+
 ### makeProtoToken
 
 *Exported Function* · [prototypes.ts:212–214](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototypes.ts#L212-L214)
@@ -113,13 +120,23 @@ Delegates to `randomBytes(16).toString("hex")`.
 
 Takes `candidate` (text) and `expected` (text); returns yes/no flag.
 
-Calls `Buffer.from(candidate, "utf8")`, calls `Buffer.from(expected, "utf8")`, and returns whether the a's byte length is the b's byte length and `timingSafeEqual(a, b)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `Buffer.from(candidate, "utf8")`.
+- Calls `Buffer.from(expected, "utf8")`.
+- Returns whether the a's byte length is the b's byte length and `timingSafeEqual(a, b)`.
+
+:::
 
 ### prototypeStamps
 
 *Exported Function* · [prototypes.ts:258–269](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototypes.ts#L258-L269)
 
 Takes `root` (text); returns [`PrototypeStamps`](#prototypestamps).
+
+Handles failures and validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -141,11 +158,17 @@ Delegates to `stampsFromScan(resolved.realRoot, walkProtoFiles(resolved.realRoot
 
 ::::
 
+:::::
+
 ### watchPrototypeTree
 
 *Exported Function* · [prototypes.ts:300–395](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototypes.ts#L300-L395)
 
 Takes `root` (text) and `onChange` (function returning nothing); returns `{ close(): void; }`.
+
+Handles failures across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
 
 - Sets the watchers to `new Map<string, fs.FSWatcher>()`.
 - Sets the parent watch to nothing (`undefined`).
@@ -207,6 +230,8 @@ Takes `root` (text) and `onChange` (function returning nothing); returns `{ clos
   - Updates the parent watch to nothing (`undefined`).
   - Calls `closeDirWatchers()`.
 
+:::
+
 ### listPrototypes
 
 *Exported Function* · [prototypes.ts:548–611](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototypes.ts#L548-L611)
@@ -246,6 +271,10 @@ flowchart TD
     s14 --> s15
 ```
 
+Handles failures, validates conditions, and iterates over entries across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Sets the resolved to nothing (`undefined`).
 - Tries the following:
   - Updates the resolved to `resolveProtoDir(root)`.
@@ -264,6 +293,8 @@ flowchart TD
   - Saves its file in the counts.
 - Transforms each item of the html files.
 - Returns an object containing `slot`, `exists`, `filesStamp`, and `notesStamp`.
+
+:::
 
 ### mutateProtoNotes
 
@@ -307,6 +338,10 @@ flowchart TD
     s17["Fail: PrototypeError"]
     s15 --> s17
 ```
+
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
 
 - Throws [`PrototypeError`](#prototypeerror) if the raw body is not set or the raw body is not an object or the raw body is an array.
 - Calls `resolveProtoDir(root)`.
@@ -352,11 +387,17 @@ flowchart TD
   - Returns an object containing `id` and `slot`.
 - Throws [`PrototypeError`](#prototypeerror).
 
+:::
+
 ### resolvePrototypeAsset
 
 *Exported Function* · [prototypes.ts:999–1014](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototypes.ts#L999-L1014)
 
 Takes `root` (text), `rawRelPath` (text), and `studioOrigin` (text); returns [`PrototypeAsset`](#prototypeasset).
+
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Calls `parseProtoFile(rawRelPath)`.
 - Calls `resolveProtoDir(root)`.
@@ -368,6 +409,8 @@ Takes `root` (text), `rawRelPath` (text), and `studioOrigin` (text); returns [`P
 - Returns an object containing `body` and `contentType` if the is html is missing.
 - Reads file `realFile`.
 - Returns an object containing `body`, `relPath`, and `contentType`.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

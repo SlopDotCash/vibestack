@@ -1,6 +1,7 @@
 ---
 title: "project.ts"
 description: "Plain-English specification for packages/studio/src/project.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -300,6 +301,8 @@ flowchart TD
     s12 --> s14
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Walks through each bin name in `[SPEC_BIN, VIBESTACK_BIN]`:
   - Builds a temporary path alongside the destination.
   - Returns `[localBin, args]` if `fs.existsSync(localBin)`.
@@ -311,6 +314,8 @@ flowchart TD
 - Returns `[NODE, [sibling, ...args]]` if the sibling exists.
 - Calls `(options?.resolveOnPath ?? onPath)("vibestack")`.
 - Returns `[globalBin, args]` when the global bin exists, otherwise returns `["pnpm", ["dlx", `--package=$\{VIBESTACK_RELEASE_TARBALL\}`, "vibestack", ...args]]`.
+
+:::
 
 ### createServer
 
@@ -377,6 +382,8 @@ Returns process.platform === "win32" ? "where" : "which.
 Watch `spec/` without full-tree polling or Linux Node `recursive_watch`: combines per-directory non-recursive `fs.watch` handles with per-file `fs.watch` handles (`kqueue` on macOS for instant in-place writes) and a tiny directory-mtime check on macOS when FSEvents is unavailable.
 
 Takes `root` (text) and `onChange` (function returning nothing); returns [`SpecTreeWatcher`](#spectreewatcher).
+
+:::details[Step-by-step logic (12 steps)]
 
 - Calls `specDirOf(root)`.
 - Builds a temporary path alongside the destination.
@@ -456,6 +463,8 @@ Takes `root` (text) and `onChange` (function returning nothing); returns [`SpecT
   - Walks through each entry in `fileWatchers.values()`:
     - Closes its watcher.
   - Calls `fileWatchers.clear()`.
+
+:::
 
 ### projectName
 
@@ -612,7 +621,14 @@ What a check found, as spec/index.md's verdict. `Reviewable` is what `accept` ca
 
 Takes `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)) and `signOff` (yes/no flag); returns [`Verdict`](/packages/vibestack/src/guard#verdict).
 
-Filters the results to items where its ok is missing, returns "Green" if the failed's length is missing, sets the can accept to `signOff && failed.every((r) => r.stage === "review" && !/story has no rules|not for…`, and returns canAccept ? "Reviewable" : "Failing.
+:::details[Step-by-step logic (4 steps)]
+
+- Filters the results to items where its ok is missing.
+- Returns "Green" if the failed's length is missing.
+- Sets the can accept to `signOff && failed.every((r) => r.stage === "review" && !/story has no rules|not for…`.
+- Returns canAccept ? "Reviewable" : "Failing.
+
+:::
 
 ### closeTreeMeta
 
@@ -639,6 +655,8 @@ flowchart TD
     s6 --> s7
 ```
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -663,6 +681,8 @@ Walks through each `w` in the watchers:
 Updates `tree.meta!.watchers = undefined`.
 
 ::::
+
+:::::
 
 ### markTreeCitationsDirty
 
@@ -715,6 +735,8 @@ flowchart TD
     s10 --> s11
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `appMetaStamp(root)`.
 - Looks up the root in the app metadata cache.
 - Returns `{ script: hit.script, buildable: hit.buildable }` if the hit exists and the hit's stamp is the stamp.
@@ -724,6 +746,8 @@ flowchart TD
 - Tries to updates the can build to `buildable(root)`; if that fails, updates the can build to false.
 - Saves the root in the app metadata cache.
 - Returns `{ script, buildable: canBuild }`.
+
+:::
 
 ### readTree
 
@@ -749,6 +773,8 @@ Start or reuse the embedded Vite preview server for `root`, or return `{ url: nu
 
 Takes `root` (text) and optional `allowedOrigins` (list of text); asynchronously returns [`PreviewInfo`](/packages/studio/src/preview#previewinfo).
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -764,6 +790,8 @@ Tries to updates the components to `componentsOf(root)`; if that fails, updates 
 Delegates to `ensurePreview(root, components, allowedOrigins)`.
 
 ::::
+
+:::::
 
 ### buildPage
 
@@ -791,6 +819,8 @@ flowchart TD
     s9["Guaranteed cleanup block"]
     s8 --> s9
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -822,6 +852,8 @@ Runs with guaranteed cleanup:
   Always afterwards: updates the page build to nothing (`undefined`).
 
 ::::
+
+:::::
 
 ### componentsOf
 

@@ -1,6 +1,7 @@
 ---
 title: "client.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/client.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -148,7 +149,14 @@ Returns whether the bytes exceeds the history bytes (`HISTORY_BYTES`) and `!/^(?
 
 *Exported Function* · [client.ts:527–532](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L527-L532)
 
-Sets the slept to whether `Date.now() - this.clocks.wall - (awake() - this.clocks.awake)` exceeds `60_000`, updates `this.clocks = { wall: Date.now(), awake: awake() }`, updates `this.tries = slept ? 1 : this.tries + 1`, and updates `this.began ??= awake()`.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the slept to whether `Date.now() - this.clocks.wall - (awake() - this.clocks.awake)` exceeds `60_000`.
+- Updates `this.clocks = { wall: Date.now(), awake: awake() }`.
+- Updates `this.tries = slept ? 1 : this.tries + 1`.
+- Updates `this.began ??= awake()`.
+
+:::
 
 ### Outage.over
 
@@ -223,6 +231,8 @@ flowchart TD
     s9 --> s11
 ```
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -251,6 +261,8 @@ Returns `["vibestack doctor --install"]` when the has package is missing and `ex
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering defaultProvision" tests={[{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### runRemote
@@ -258,6 +270,10 @@ Returns `["vibestack doctor --install"]` when the has package is missing and `ex
 *Exported Function* · [client.ts:1008–1106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1008-L1106)
 
 Takes `inv` ([`Invocation`](#invocation)); asynchronously returns number.
+
+Runs work concurrently, validates conditions, and handles failures across 22 steps.
+
+:::details[Step-by-step logic (22 steps)]
 
 - Calls `readProjectLayers(inv.worktree, defaultProvision)`.
 - Calls `requirementsFor(layers, inv.script)`.
@@ -329,6 +345,8 @@ Takes `inv` ([`Invocation`](#invocation)); asynchronously returns number.
       - Calls `process.stdin.removeAllListeners("data")`.
       - Calls `process.stdin.pause()`.
 
+:::
+
 ### jobKey
 
 *Exported Function* · [client.ts:1134–1138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1134-L1138)
@@ -337,7 +355,13 @@ Pure. The job a run is: the same worktree, directory, command, script, files and
 
 Takes `inv` ([`Invocation`](#invocation)), `snap` (`Pick<Snapshot, "tree">`), and `env` (`Readonly<Record<string, string>>`); returns [`JobKey`](/packages/vibestack/src/remote/wire#jobkey).
 
-Calls `digest(JSON.stringify([inv.worktree.key, cwdOf(inv), inv.argv, inv.script, snap.tree, O…`, throws an error (`not a job key: ${key}`) if the key is not a job key, and returns the key.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `digest(JSON.stringify([inv.worktree.key, cwdOf(inv), inv.argv, inv.script, snap.tree, O…`.
+- Throws an error (`not a job key: ${key}`) if the key is not a job key.
+- Returns the key.
+
+:::
 
 <TestSpecs compact title="Tests covering jobKey" tests={[{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"snapshot","title":"is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":34},{"kind":"it","suite":"wire","title":"round-trips numbered frames and link lines, and rejects malformed ones","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":311},{"kind":"it","suite":"depot","title":"retries a failed provision or start step on a young box using VS_PREPARE_RETRY_MS","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":565},{"kind":"it","suite":"run links: lifecycle","title":"keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":97},{"kind":"it","suite":"run links: lifecycle","title":"runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":170},{"kind":"it","suite":"run links: lifecycle","title":"replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":219}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -349,7 +373,13 @@ This worktree's jobs on its box: the live ones and the finished ones no client c
 
 Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)) and optional `resume` (yes/no flag); asynchronously returns list of [`JobListing`](/packages/vibestack/src/remote/job#joblisting).
 
-Parses `(await onBox(worktree, ["jobs", worktree.key], { resume }))…` as JSON, throws an error ("the box listed its jobs in a form this client does not read") if the listed is not an array or `!listed.every(isJobListing)`, and returns the listed.
+:::details[Step-by-step logic (3 steps)]
+
+- Parses `(await onBox(worktree, ["jobs", worktree.key], { resume }))…` as JSON.
+- Throws an error ("the box listed its jobs in a form this client does not read") if the listed is not an array or `!listed.every(isJobListing)`.
+- Returns the listed.
+
+:::
 
 ### cancelJob
 
@@ -369,11 +399,15 @@ Settles this worktree's box for a snapshot (`box.ts seal`): what the snapshot wi
 
 Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)); asynchronously returns `{ box: Box; sealed: Sealed; }`.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `requirementsFor(readProjectLayers(worktree), null)`.
 - Awaits `onBox(worktree, (target) => ["seal", target.name, worktree.repoKey, worktree.key, node,…` (Runs `box.ts <args>` on the box this worktree already has, installing the agent first when the box lacks this version. `args` may be made from the box, which a command that names it needs.).
 - Parses `stdout` as JSON.
 - Throws an error ("the box sealed itself in a form this client does not read") if the sealed is not sealed.
 - Returns `box` and `sealed`.
+
+:::
 
 ### attachJob
 
@@ -418,6 +452,8 @@ flowchart TD
     s15 --> s16
 ```
 
+:::details[Step-by-step logic (13 steps)]
+
 - Calls `requirementsFor(readProjectLayers(worktree), job.script)`.
 - Runs `snapshot({ worktree: worktree.path, indexFile: indexFileOf(…` and `existingBox(worktree, true)` concurrently.
 - Sets `{ box }` to the acquired.
@@ -436,6 +472,8 @@ flowchart TD
 - Calls `note(result.kind === "no-agent" ? "the box agent did not start" : `could not reach the …\`.
 - Returns the exit unavailable ([`EXIT_UNAVAILABLE`](/packages/vibestack/src/remote/machine#exit-unavailable)).
 
+:::
+
 ### pullOutputs
 
 *Exported Function* · [client.ts:1246–1257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1246-L1257)
@@ -443,6 +481,8 @@ flowchart TD
 `vsr pull [glob...]`: brings back the lazy outputs this worktree's box holds now, all of them or the ones the globs match, resuming a stopped sandbox for it. A file edited here keeps this machine's version.
 
 Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)) and `globs` (list of text); asynchronously returns number.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -477,6 +517,8 @@ Awaits `fetchAndApply(() => box, worktree, offer, `pull-$\{Date.now().toString(3
 Returns 0.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

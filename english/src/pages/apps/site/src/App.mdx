@@ -1,6 +1,7 @@
 ---
 title: "App.tsx"
 description: "Plain-English specification for apps/site/src/App.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
@@ -56,6 +57,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`CopyMark`](#copymark), [`AgentMark`](#agentmark), iterating over [`AGENT_PROMPTS`](/apps/site/src/studioData#agent-prompts) and [`AGENT_LAUNCHERS`](/apps/site/src/studioData#agent-launchers).
+
+:::details[Component logic (10 steps)]
+
 - Tracks UI state `modeId` (initially `"new"`).
 - Tracks UI state `copiedMode` (initially `null`).
 - Keeps a mutable reference `tabRef` across renders (starting at `{}`).
@@ -91,6 +96,8 @@ flowchart TD
     On failure:
       - Returns.
 - Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`CopyMark`](#copymark), [`AgentMark`](#agentmark), iterating over [`AGENT_PROMPTS`](/apps/site/src/studioData#agent-prompts) and [`AGENT_LAUNCHERS`](/apps/site/src/studioData#agent-launchers).
+
+:::
 
 ### App
 

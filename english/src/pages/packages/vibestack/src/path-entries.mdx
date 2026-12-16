@@ -1,6 +1,7 @@
 ---
 title: "path-entries.ts"
 description: "Plain-English specification for packages/vibestack/src/path-entries.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -20,7 +21,14 @@ A PATH value with only its absolute entries, or `value` itself when it has no re
 
 Takes `value` (optional text), optional `delimiter`, and optional [`isAbsolute`](/apps/site/src/docs/plugin#isabsolute); returns optional text.
 
-Returns nothing (`undefined`) if the value is missing, splits `value` on delimiter, filters the entries to items where the entry is absolute, and returns whether the absolute's length is the entries' length or the absolute's length is `0 ? value : absolute.join(delim…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Returns nothing (`undefined`) if the value is missing.
+- Splits `value` on delimiter.
+- Filters the entries to items where the entry is absolute.
+- Returns whether the absolute's length is the entries' length or the absolute's length is `0 ? value : absolute.join(delim…`.
+
+:::
 
 <TestSpecs compact title="Tests covering absoluteEntries" tests={[{"kind":"it","suite":"the PATH a check runs on","title":"drops the relative entries pnpm exec and an empty entry put on PATH, and keeps the rest in order","file":"packages/vibestack/src/testing/test/path-entries.test.ts","line":6},{"kind":"it","suite":"the PATH a check runs on","title":"leaves a PATH as it is where it has no relative entry, or no absolute one to keep","file":"packages/vibestack/src/testing/test/path-entries.test.ts","line":12}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

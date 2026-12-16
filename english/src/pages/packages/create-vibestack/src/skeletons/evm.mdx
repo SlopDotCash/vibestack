@@ -1,6 +1,7 @@
 ---
 title: "evm.ts"
 description: "Plain-English specification for packages/create-vibestack/src/skeletons/evm.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -17,7 +18,14 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
 
-Calls `toPascal(plan.projectName)`, calls `plan.modules.includes("halmos")`, calls `plan.modules.includes("revm")`, and calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}contracts/out/\ncontrac…\`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `toPascal(plan.projectName)`.
+- Calls `plan.modules.includes("halmos")`.
+- Calls `plan.modules.includes("revm")`.
+- Calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}contracts/out/\ncontrac…\`.
+
+:::
 
 :::details[Internal helpers & plumbing (2)]
 

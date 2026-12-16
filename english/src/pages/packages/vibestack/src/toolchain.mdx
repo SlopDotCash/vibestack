@@ -1,6 +1,7 @@
 ---
 title: "toolchain.ts"
 description: "Plain-English specification for packages/vibestack/src/toolchain.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -102,6 +103,10 @@ flowchart LR
 
 Takes `entries` ([`Stamps`](#stamps)); returns [`GroupedStamps`](#groupedstamps).
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -125,6 +130,8 @@ Returns `[...byDir.entries()]`.
 
 ::::
 
+:::::
+
 ### decodeStamps
 
 *Exported Function* · [toolchain.ts:28–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L28-L40)
@@ -145,6 +152,10 @@ flowchart TD
     s6(["Return out"])
     s5 --> s6
 ```
+
+Validates conditions and iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -170,6 +181,8 @@ Walks through each group in the value:
 Returns the out.
 
 ::::
+
+:::::
 
 ### fileStamp
 
@@ -200,6 +213,10 @@ flowchart TD
     s3 --> s4
 ```
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -224,6 +241,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering parseStamps" tests={[{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350},{"kind":"it","suite":"codegen fixes (vibe, print, kinds)","title":"sorts #set values with a reflexive comparator","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":431},{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"matches space-joined multi-file stamps on restored CI caches","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":438},{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"handles malformed BigInt fields in parseStamps without throwing","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":453}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### sameParsed
@@ -244,6 +263,10 @@ flowchart TD
     s5(["Return true"])
     s4 --> s5
 ```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -284,6 +307,8 @@ Returns true.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering sameParsed" tests={[{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### sameFiles
@@ -319,6 +344,8 @@ flowchart TD
     s6 --> s7
 ```
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -351,6 +378,8 @@ Returns `{ ...env, ...token !== undefined && env.TURBO_TOKEN === undefined && !s
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering cacheCredentials" tests={[{"kind":"test","suite":null,"title":"proof and task cache identity follows verifier and compiler bytes rather than installation directories, read again only once they change","file":"selftest/selftest.ts","line":8118}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### packageVersion
@@ -373,6 +402,10 @@ flowchart TD
     s6(["Return dep"])
     s5 --> s6
 ```
+
+Validates conditions and iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -399,6 +432,8 @@ For let dir = import.meta.dirname; dir !== path.dirname(dir); dir = path.dirname
 Returns the dep.
 
 ::::
+
+:::::
 
 ### parsedFromStat
 
@@ -501,6 +536,8 @@ The solvers a proof may run, in a fixed order: those bundled with the Dafny in u
 
 Takes optional `knownDafny` (text or none); returns list of text.
 
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the dafny to `findDafny()` when the known dafny is missing, otherwise the known dafny (falling back to nothing (`undefined`)).
 - Calls `onPath("z3")`.
 - Returns `fromPath ? [fromPath] : []` if the dafny is missing.
@@ -511,6 +548,8 @@ Takes optional `knownDafny` (text or none); returns list of text.
 - Builds a temporary path alongside the destination.
 - Calls `(() => { if (!fs.statSync(beside, { throwIfNoEntry: false })?.isFile()) return false; i…`.
 - Returns `[...bundled, ...(besideOk ? [beside] : []), ...fromPath ? [fromPath] : []]`.
+
+:::
 
 ### solverStamp
 
@@ -563,6 +602,8 @@ flowchart TD
     s14 --> s16
 ```
 
+:::details[Step-by-step logic (12 steps)]
+
 - Calls `solverCandidates(knownDafny)` (The solvers a proof may run, in a fixed order: those bundled with the Dafny in use, which is the managed one of `vibestack doctor --install-dafny` once installed (run.ts, [`findDafny`](/packages/vibestack/src/run#finddafny)), the one Dafny 4.11 is tested with first; then the one installed beside Dafny's launcher, as a package manager installs Dafny's solver with it; and last the one the PATH finds. The first is taken, and its version and bytes are part of every proof's key (cache.ts, [`verifierIdentity`](/packages/vibestack/src/cache#verifieridentity)).).
 - Calls `onCandidates?.(solverStamp(candidates))`.
 - Sets `[chosen]` to the candidates.
@@ -575,6 +616,8 @@ flowchart TD
 - Sets the version to whether the result's status is 0 and the result's stopped is missing and `result.stdout.match(/Z3 version (\d+\.\d+…`.
 - Throws [`SolverUnavailable`](#solverunavailable) if the version is missing.
 - Returns `{ path: real, version: keep(version) }`.
+
+:::
 
 ### findVibelangBinary
 
@@ -653,6 +696,10 @@ flowchart TD
     s21 --> s23
 ```
 
+Runs work concurrently and validates conditions across 18 steps.
+
+:::details[Step-by-step logic (18 steps)]
+
 - Sets the include formal to whether its formal is not false.
 - Awaits `inferActiveTargets(options?.root, options?.targets)`.
 - Calls `activeTargets.includes("vibelang")`.
@@ -673,6 +720,8 @@ flowchart TD
   - Runs `extraTargets.map(async (lang) => { const backend = await op…` concurrently.
   - Updates the target toolchains to `Object.fromEntries(entries.flat())`.
 - Returns an object containing `platform`, `arch`, `node`, and `version`.
+
+:::
 
 <TestSpecs compact title="Tests covering toolchainFingerprint" tests={[{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

@@ -1,6 +1,7 @@
 ---
 title: "server.ts"
 description: "Plain-English specification for packages/vibestack/src/emulate/server.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -332,6 +333,8 @@ Evict the oldest keys from a mutable record once its size exceeds `max`.
 
 Takes `record` (map from text to any value) and `max` (number).
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -348,6 +351,8 @@ Walks through each key in `keys.slice(0, keys.length - max)`:
   - Reads `delete record[key]`.
 
 ::::
+
+:::::
 
 ### asRecord
 
@@ -392,6 +397,8 @@ flowchart TD
     s4 --> s6
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Check condition
@@ -409,6 +416,8 @@ When the value is a string and `value.trim()` is not "":
 Returns nothing (`undefined`).
 
 ::::
+
+:::::
 
 ### asBoolean
 
@@ -437,7 +446,13 @@ flowchart TD
     s6 --> s8
 ```
 
-Returns the value if the value is a boolean, returns true if the value is "true" or the value is "1", and returns false when the value is "false" or the value is "0", otherwise returns nothing (`undefined`).
+:::details[Step-by-step logic (3 steps)]
+
+- Returns the value if the value is a boolean.
+- Returns true if the value is "true" or the value is "1".
+- Returns false when the value is "false" or the value is "0", otherwise returns nothing (`undefined`).
+
+:::
 
 ### asStringArray
 
@@ -462,6 +477,8 @@ flowchart TD
     s5 --> s6
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -482,6 +499,8 @@ Walks through each item in the value:
 Returns the out.
 
 ::::
+
+:::::
 
 ### asNumberArray
 
@@ -511,6 +530,8 @@ flowchart TD
     s9(["Return out"])
     s8 --> s9
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -542,6 +563,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 ### randomToken
 
 *Exported Function* · [server.ts:260–262](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L260-L262)
@@ -560,7 +583,14 @@ Extract a Bearer token from normalized request headers.
 
 Takes `headers` (`Readonly<Record<string, string>>`); returns optional text.
 
-Calls `ownGet(headers, "authorization")` (Safe own-property lookup on plain object dictionaries, preventing prototype chain reads.), returns nothing (`undefined`) if the authentication is missing, calls `/^Bearer\s+(\S+)$/i.exec(auth.trim())`, and returns `match?.[1]`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `ownGet(headers, "authorization")` (Safe own-property lookup on plain object dictionaries, preventing prototype chain reads.).
+- Returns nothing (`undefined`) if the authentication is missing.
+- Calls `/^Bearer\s+(\S+)$/i.exec(auth.trim())`.
+- Returns `match?.[1]`.
+
+:::
 
 ### verifyPkceS256
 
@@ -570,7 +600,14 @@ Verify an OAuth2 PKCE S256 verifier against its base64url challenge using timing
 
 Takes `verifier` (text) and `challenge` (text); returns yes/no flag.
 
-Calls `Buffer.from(createHash("sha256").update(verifier, "ascii").digest("base64url"), "utf8")`, calls `Buffer.from(challenge, "utf8")`, returns false if the digest's byte length is not the expected's byte length, and delegates to `timingSafeEqual(digest, expected)`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `Buffer.from(createHash("sha256").update(verifier, "ascii").digest("base64url"), "utf8")`.
+- Calls `Buffer.from(challenge, "utf8")`.
+- Returns false if the digest's byte length is not the expected's byte length.
+- Delegates to `timingSafeEqual(digest, expected)`.
+
+:::
 
 ### escapeHtml
 
@@ -590,6 +627,8 @@ Paginate an array using an opaque base64url offset cursor.
 
 Takes `items` (list of `T`), `cursor` (optional text), and `limit` (number); returns `{ readonly items: readonly T[]; readonly nextCursor: string; readonly hasMore: boolean; }`.
 
+:::details[Step-by-step logic (8 steps)]
+
 - Takes the larger of `1` and `Math.min(limit, 200)`.
 - Sets the offset to 0.
 - When the cursor exists and the cursor is non-empty:
@@ -600,6 +639,8 @@ Takes `items` (list of `T`), `cursor` (optional text), and `limit` (number); ret
 - Sets the has more to whether the next offset is below the items' length.
 - Sets the next cursor to `Buffer.from(String(nextOffset), "utf8").toString("base64url")` when the has more exists, otherwise "".
 - Returns `{ items: page, nextCursor, hasMore }`.
+
+:::
 
 ### parseCookies
 
@@ -623,6 +664,8 @@ flowchart TD
     s6(["Return cookies"])
     s5 --> s6
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -650,6 +693,8 @@ Returns the cookies.
 
 ::::
 
+:::::
+
 ### resolveNamespace
 
 *Exported Function* · [server.ts:329–340](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L329-L340)
@@ -658,11 +703,15 @@ Resolve request namespace from `x-vibestack-namespace` header, then `vibestack-n
 
 Takes `headers` (`Readonly<Record<string, string>>`), `cookies` (`Readonly<Record<string, string>>`), and optional `defaultNamespace` (text); returns `{ readonly namespace: string; readonly explicit?: string; }`.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the safe default to `sanitizeNamespace(defaultNamespace)` (falling back to the default namespace ([`DEFAULT_NAMESPACE`](#default-namespace))).
 - Calls `sanitizeNamespace(ownGet(headers, NAMESPACE_HEADER))`.
 - Returns `{ namespace: fromHeader, explicit: fromHeader }` if the from header exists.
 - Calls `sanitizeNamespace(ownGet(cookies, NAMESPACE_COOKIE))`.
 - Returns `{ namespace: fromCookie, explicit: fromCookie }` when the from cookie exists, otherwise returns `{ namespace: safeDefault }`.
+
+:::
 
 ### sendJson
 
@@ -672,7 +721,13 @@ Write a JSON response with CORS headers.
 
 Takes `res` (`ServerResponse`), `status` (number), `data`, and optional `extraHeaders` (`Readonly<Record<string, string>>`).
 
-Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": "application/json; charset=utf…`, and calls `res.end(JSON.stringify(data))`.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if `res.writableEnded` or `res.destroyed`.
+- Calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": "application/json; charset=utf…`.
+- Calls `res.end(JSON.stringify(data))`.
+
+:::
 
 ### sendHtml
 
@@ -682,7 +737,13 @@ Write an HTML response with CORS headers.
 
 Takes `res` (`ServerResponse`), `status` (number), `html` (text), and optional `extraHeaders` (`Readonly<Record<string, string>>`).
 
-Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": "text/html; charset=utf-8", ..…`, and calls `res.end(html)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if `res.writableEnded` or `res.destroyed`.
+- Calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": "text/html; charset=utf-8", ..…`.
+- Calls `res.end(html)`.
+
+:::
 
 ### sendRedirect
 
@@ -692,7 +753,13 @@ Write an HTTP redirect response (302 by default) with CORS headers.
 
 Takes `res` (`ServerResponse`), `location` (text), optional `extraHeaders` (`Readonly<Record<string, string>>`), and optional `status` (number).
 
-Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, { ...CORS_HEADERS, location, ...extraHeaders })`, and calls `res.end()`.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if `res.writableEnded` or `res.destroyed`.
+- Calls `res.writeHead(status, { ...CORS_HEADERS, location, ...extraHeaders })`.
+- Calls `res.end()`.
+
+:::
 
 ### sendBytes
 
@@ -702,7 +769,14 @@ Write raw binary bytes (e.g. PNG, WAV, protobuf) with CORS headers and exact `co
 
 Takes `res` (`ServerResponse`), `status` (number), `data` (`Uint8Array` or `Buffer`), `contentType` (text), and optional `extraHeaders` (`Readonly<Record<string, string>>`).
 
-Returns if `res.writableEnded` or `res.destroyed`, sets the buf to the data when the data is a buffer, otherwise `Buffer.from(data.buffer, data.byteOffset, data.byteL…`, calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": contentType, "content-length":…`, and calls `res.end(buf)`.
+:::details[Step-by-step logic (4 steps)]
+
+- Returns if `res.writableEnded` or `res.destroyed`.
+- Sets the buf to the data when the data is a buffer, otherwise `Buffer.from(data.buffer, data.byteOffset, data.byteL…`.
+- Calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": contentType, "content-length":…`.
+- Calls `res.end(buf)`.
+
+:::
 
 ### formatSseFrame
 
@@ -734,6 +808,8 @@ flowchart TD
     s10(["Return frame"])
     s9 --> s10
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -767,6 +843,8 @@ Updates `frame += "\n"`.
 Returns the frame.
 
 ::::
+
+:::::
 
 ### sendSseStream
 
@@ -807,6 +885,8 @@ flowchart TD
     s13 -- "Yes" --> s14
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Returns if `res.writableEnded` or `res.destroyed`.
 - Calls `res.writeHead(200, { ...CORS_HEADERS, "content-type": "text/event-stream; charset=utf-8…`.
 - Calls `res.flushHeaders()`.
@@ -822,6 +902,8 @@ flowchart TD
 - If the sentinel is present, calls `res.write(formatSseFrame({ data: sentinel }))`.
 - If the response's writable ended is missing and the response's destroyed is missing, calls `res.end()`.
 
+:::
+
 ### acceptWebSocket
 
 *Exported Function* · [server.ts:547–809](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L547-L809)
@@ -829,6 +911,8 @@ flowchart TD
 Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame codec (FIN, continuation, ping/pong, close, caps).
 
 Takes `req` (`IncomingMessage`), `socket` (`Duplex`), and optional `options` ([`AcceptWebSocketOptions`](#acceptwebsocketoptions)); returns [`EmulatorWebSocket`](#emulatorwebsocket).
+
+:::details[Step-by-step logic (28 steps)]
 
 - Sets the raw key to `req.headers["sec-websocket-key"]`.
 - Sets the key to the first item in the raw key when the raw key is an array, otherwise the raw key.
@@ -991,6 +1075,8 @@ Takes `req` (`IncomingMessage`), `socket` (`Duplex`), and optional `options` ([`
   - Calls `queueMicrotask(() => processData(initialHead))`.
 - Returns the handle.
 
+:::
+
 ### SseHub.connect
 
 *Exported Function* · [server.ts:819–865](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L819-L865)
@@ -1022,6 +1108,10 @@ flowchart TD
     s9 --> s11
 ```
 
+Validates conditions and handles failures across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Returns if `res.writableEnded` or `res.destroyed`.
 - Sets the client to an object containing `res` and `meta`.
 - Helper **`cleanup()`** — Removes the client from `this.#clients`.
@@ -1042,11 +1132,17 @@ flowchart TD
 - Returns if `res.writableEnded` or `res.destroyed`.
 - Calls `this.#clients.add(client)`.
 
+:::
+
 ### SseHub.broadcast
 
 *Exported Function* · [server.ts:867–883](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L867-L883)
 
 Takes `envelope` ([`SseEnvelope`](#sseenvelope)).
+
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Calls `formatSseFrame(envelope)` (Format a single SSE envelope into wire frames.).
 - Walks through each client in `[...this.#clients]`:
@@ -1059,6 +1155,8 @@ Takes `envelope` ([`SseEnvelope`](#sseenvelope)).
       On failure:
         - Removes the client from `this.#clients`.
         - Calls `client.res.destroy()`.
+
+:::
 
 ### SseHub.closeWhere
 
@@ -1076,16 +1174,26 @@ Takes `predicate` (function returning `boo…`).
 
 *Exported Function* · [server.ts:899–910](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L899-L910)
 
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Walks through each client in `[...this.#clients]`:
   - When its response writable ended is missing and its response destroyed is missing:
     - Tries to call `client.res.end()`; if that fails, calls `client.res.destroy()`.
 - Calls `this.#clients.clear()`.
+
+:::
 
 ### RequestLog.record
 
 *Exported Function* · [server.ts:934–952](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L934-L952)
 
 Takes `req` ([`ParsedRequest`](#parsedrequest)); returns [`RecordedRequest`](#recordedrequest).
+
+Validates conditions across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -1107,13 +1215,24 @@ Returns the entry.
 
 ::::
 
+:::::
+
 ### RequestLog.list
 
 *Exported Function* · [server.ts:954–964](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L954-L964)
 
 Takes optional `filter` (text or [`RequestLogFilter`](#requestlogfilter)); returns list of [`RecordedRequest`](#recordedrequest).
 
-If the filter is missing, delegates to `this.#chronological()`, sets the normalized to `{ path: filter }` when the filter is a string, otherwise the filter, calls `normalized.method?.toUpperCase()`, and delegates to `this.#chronological((item) => { if (normalized.namespace && item.namespace !== normaliz…`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- If the filter is missing, delegates to `this.#chronological()`.
+- Sets the normalized to `{ path: filter }` when the filter is a string, otherwise the filter.
+- Calls `normalized.method?.toUpperCase()`.
+- Delegates to `this.#chronological((item) => { if (normalized.namespace && item.namespace !== normaliz…`.
+
+:::
 
 ### RequestLog.clear
 
@@ -1146,6 +1265,10 @@ flowchart TD
     s6 --> s7
 ```
 
+Validates conditions and iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Check condition
@@ -1173,6 +1296,8 @@ Returns the chronological.
 
 ::::
 
+:::::
+
 ### matchesPathGlob
 
 *Exported Function* · [server.ts:1020–1022](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1020-L1022)
@@ -1189,12 +1314,18 @@ Delegates to `compilePathGlob(pattern)(pathname)`.
 
 Takes `rule` ([`FaultRuleInput`](#faultruleinput)); returns [`FaultRule`](#faultrule).
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - Sets the remaining to its remaining (falling back to 1).
 - Calls `validateFaultStatus(rule.status)`.
 - Calls `sanitizeHeadersRecord(rule.headers)`.
 - Sets the normalized to an object containing `method`, `path`, and `namespace`.
 - If the normalized's remaining exceeds 0, appends an object containing `rule` and `matchPath` to `this.#entries`.
 - Returns the normalized.
+
+:::
 
 ### FaultArmory.consume
 
@@ -1212,6 +1343,10 @@ flowchart TD
     s4(["Return undefined"])
     s3 --> s4
 ```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -1241,6 +1376,8 @@ Returns nothing (`undefined`).
 
 ::::
 
+:::::
+
 ### FaultArmory.list
 
 *Exported Function* · [server.ts:1108–1113](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1108-L1113)
@@ -1268,6 +1405,10 @@ flowchart TD
     s4 --> s5
 ```
 
+Validates conditions and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Check condition
@@ -1288,6 +1429,8 @@ For let i = this.#entries.length …; i &gt;= 0; i -= 1:
 
 ::::
 
+:::::
+
 ### tryParseJsonHeuristic
 
 *Exported Function* · [server.ts:1153–1170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1153-L1170)
@@ -1295,6 +1438,8 @@ For let i = this.#entries.length …; i &gt;= 0; i -= 1:
 Parse a JSON-like string payload heuristically, returning the original string on parse failure.
 
 Takes `raw` (text) and optional `options` (`{ readonly forceJson?: boolean; readonly primitives?: boole…`).
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -1319,6 +1464,8 @@ Tries the following:
     - Returns the raw.
 
 ::::
+
+:::::
 
 ### parseRequest
 
@@ -1377,6 +1524,8 @@ flowchart TD
     s21 --> s23
 ```
 
+:::details[Step-by-step logic (20 steps)]
+
 - Sets the maximum body bytes to `options?.maxBodyBytes` (falling back to the default maximum body bytes (`DEFAULT_MAX_BODY_BYTES`)).
 - Sets the default namespace to `options?.defaultNamespace` (falling back to the default namespace ([`DEFAULT_NAMESPACE`](#default-namespace))).
 - Sets the URL to `new URL(req.url ?? "/", "http://127.0.0.1")`.
@@ -1407,6 +1556,8 @@ flowchart TD
     - If `!(FORBIDDEN_KEYS.has(key))`, updates `params[key] = value`.
 - Returns an object containing `method`, `url`, and `namespace`.
 
+:::
+
 ### saveJsonAtomic
 
 *Exported Function* · [server.ts:1248–1259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1248-L1259)
@@ -1414,6 +1565,8 @@ flowchart TD
 Atomically write JSON to disk using a `0o600` temp file + rename.
 
 Takes `filePath` (text) and `data`.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -1436,6 +1589,8 @@ Tries the following:
     - Throws `cause`.
 
 ::::
+
+:::::
 
 ### createEmulatorServer
 
@@ -1497,6 +1652,8 @@ flowchart TD
     s25["http.createServer((incoming, outgoing) = { vo…"]
     s24 --> s25
 ```
+
+:::details[Step-by-step logic (31 steps)]
 
 - Calls `safeNamespaceOrDefault(config.options?.defaultNamespace, DEFAULT_NAMESPACE)`.
 - Sets the state file to `config.options?.stateFile`.
@@ -1588,6 +1745,8 @@ flowchart TD
   - Calls `upgradeSockets.clear()`.
   - Reads `new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConn…`.
 
+:::
+
 <TestSpecs compact title="Tests covering createEmulatorServer" tests={[{"kind":"it","suite":"upstreamed Grace fixes (emulate CORS/discovery, Dafny Event disambiguation, TS NoInfer)","title":"reflects Origin with Access-Control-Allow-Credentials on preflight and faults, and strips VITE_/NEXT_PUBLIC_ prefixes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":324}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### createEmulatorControlClient
@@ -1608,6 +1767,8 @@ flowchart TD
     s4["service_impl"]
     s3 --> s4
 ```
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -1679,6 +1840,8 @@ Helper **`callControl(method, pathname, options)`:**
   - Returns `Array.isArray(data.armed) ? (data.armed as readonly FaultRule[]) : []`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

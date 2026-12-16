@@ -1,6 +1,7 @@
 ---
 title: "DocsPage.tsx"
 description: "Plain-English specification for apps/site/src/docs/DocsPage.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -59,11 +60,17 @@ Renders a link to `page.path`, with conditional content.
 
 Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`).
 
+Renders an article view, composed of [`Inlines`](/apps/site/src/docs/Markdown#inlines), [`MarkdownBlock`](/apps/site/src/docs/Markdown#markdownblock), [`PageLink`](#pagelink), iterating over `parts`.
+
+:::details[Component logic (5 steps)]
+
 - Finds the position in the doc navigation order (`DOC_NAV_ORDER`) whose path matches the page's path.
 - Sets the previous to the previous entry in the doc navigation order when there is a preceding entry, otherwise nothing (`undefined`).
 - Sets the next to the next entry in the doc navigation order when a matching entry was found, otherwise nothing (`undefined`).
 - Calls `partsOf(page, statesFigure)`.
 - Renders an article view, composed of [`Inlines`](/apps/site/src/docs/Markdown#inlines), [`MarkdownBlock`](/apps/site/src/docs/Markdown#markdownblock), [`PageLink`](#pagelink), iterating over `parts`.
+
+:::
 
 ### NotFound
 
@@ -81,11 +88,17 @@ Renders a "Page not found" view, with a link to `/docs`.
 
 Takes `pathname` (text), `pages` (list of `DocPage`), and optional `statesFigure` (`ComponentType`).
 
+Renders a layout, composed of [`SiteHeader`](/apps/site/src/SiteHeader#siteheader), [`DocsNav`](#docsnav), [`Article`](#article), [`NotFound`](#notfound), [`StackFooter`](/apps/site/src/StackFooter#stackfooter).
+
+:::details[Component logic (5 steps)]
+
 - Tracks UI state `navOpen` (initially `false`).
 - Strips trailing slashes from the pathname.
 - Finds the entry in the pages whose URL-encoded path matches the normalized.
 - Sets the in docs to whether the pathname is inside `/docs`.
 - Renders a layout, composed of [`SiteHeader`](/apps/site/src/SiteHeader#siteheader), [`DocsNav`](#docsnav), [`Article`](#article), [`NotFound`](#notfound), [`StackFooter`](/apps/site/src/StackFooter#stackfooter).
+
+:::
 
 :::details[Internal types & shapes (1)]
 

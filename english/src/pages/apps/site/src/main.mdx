@@ -1,6 +1,7 @@
 ---
 title: "main.tsx"
 description: "Plain-English specification for apps/site/src/main.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
@@ -35,6 +36,10 @@ flowchart TD
     s6 -- "Yes" --> s7
 ```
 
+Renders a `StrictMode` component.
+
+:::details[Component logic (4 steps)]
+
 - Returns if the container is missing.
 - Awaits `loadSiteRoute(pathname)`.
 - Renders a `StrictMode` component.
@@ -46,6 +51,8 @@ flowchart TD
   - Otherwise:
     - Updates the root to `createRoot(container)`.
     - Calls `root.render(page)`.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

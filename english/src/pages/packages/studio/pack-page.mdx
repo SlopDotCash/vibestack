@@ -1,6 +1,7 @@
 ---
 title: "pack-page.ts"
 description: "Plain-English specification for packages/studio/pack-page.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -28,7 +29,13 @@ flowchart LR
 
 Takes `page` (text), `bundle` (list of text), and `publicDir` (text).
 
-Sets the copied to `publicFiles(publicDir)` when the public directory exists and `fs.existsSync(publicDir)`, otherwise an empty list, sorts `[...new Set([...bundle, ...copied])]`, and calls `writeWhole(manifest(page), JSON.stringify(files))`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the copied to `publicFiles(publicDir)` when the public directory exists and `fs.existsSync(publicDir)`, otherwise an empty list.
+- Sorts `[...new Set([...bundle, ...copied])]`.
+- Calls `writeWhole(manifest(page), JSON.stringify(files))`.
+
+:::
 
 ### verifyPageFiles
 
@@ -54,6 +61,10 @@ flowchart TD
     s8(["Return files"])
     s7 --> s8
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -84,6 +95,8 @@ Walks through each file in the files:
 Returns the files.
 
 ::::
+
+:::::
 
 :::details[Internal helpers & plumbing (3)]
 

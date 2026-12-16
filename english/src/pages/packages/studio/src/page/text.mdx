@@ -1,6 +1,7 @@
 ---
 title: "text.tsx"
 description: "Plain-English specification for packages/studio/src/page/text.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -42,7 +43,13 @@ Instant token-styled tooltip mounted on hover or keyboard focus.
 
 Takes `label` (text), optional `shortcut` (text), optional `side` ("top" or "bottom"), optional `align` ("left", "center", or "right"), and `children` (`ReactNode`).
 
-Tracks UI state `shown` (initially `false`), calls `useId()`, and renders a layout, with conditional content.
+:::details[Component logic (3 steps)]
+
+- Tracks UI state `shown` (initially `false`).
+- Calls `useId()`.
+- Renders a layout, with conditional content.
+
+:::
 
 ### IconButton
 
@@ -108,7 +115,15 @@ Renders a "Viewport" layout, composed of [`Tooltip`](#tooltip), [`Icon`](#icon),
 
 Takes `open` (yes/no flag), `onToggle` (function returning nothing), optional `label` (text), and optional `count` (number).
 
-Sets the tip to the label (falling back to `(open ? "Hide inspector" : "Show inspector")`), if the count is set and the count exceeds 0, renders a [`Tooltip`](#tooltip) component, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](#icon), and renders a [`IconButton`](#iconbutton) component.
+Renders a [`IconButton`](#iconbutton) component.
+
+:::details[Component logic (3 steps)]
+
+- Sets the tip to the label (falling back to `(open ? "Hide inspector" : "Show inspector")`).
+- If the count is set and the count exceeds 0, renders a [`Tooltip`](#tooltip) component, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](#icon).
+- Renders a [`IconButton`](#iconbutton) component.
+
+:::
 
 ## Data Shapes & Contracts
 

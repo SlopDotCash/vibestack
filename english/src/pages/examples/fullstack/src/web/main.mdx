@@ -1,6 +1,7 @@
 ---
 title: "main.tsx"
 description: "Plain-English specification for examples/fullstack/src/web/main.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -34,6 +35,10 @@ flowchart LR
 
 <ComponentPreview spec={{"name":"App","props":[],"variants":[],"tree":{"role":"group","tag":"fragment","children":[{"role":"component","tag":"TodoPage","href":"/examples/fullstack/src/web/components/TodoPage#todopage"}]}}} />
 
+Renders a UI section, composed of [`TodoPage`](/examples/fullstack/src/web/components/TodoPage#todopage).
+
+:::details[Component logic (4 steps)]
+
 - Calls `useMachine(runtime)`.
 - Helper **`onEdit (memoized on [])`** — Calls `run((tab) => tab.enqueue(op))`.
 - Helper **`onOnline (memoized on [send])`:**
@@ -42,6 +47,8 @@ flowchart LR
   - Otherwise:
     - Calls `send({ type: "goOffline" })`.
 - Renders a UI section, composed of [`TodoPage`](/examples/fullstack/src/web/components/TodoPage#todopage).
+
+:::
 
 :::details[Internal types & shapes (2)]
 

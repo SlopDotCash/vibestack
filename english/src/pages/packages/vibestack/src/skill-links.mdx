@@ -1,6 +1,7 @@
 ---
 title: "skill-links.ts"
 description: "Plain-English specification for packages/vibestack/src/skill-links.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -158,6 +159,8 @@ flowchart TD
     s12 --> s14
 ```
 
+:::details[Step-by-step logic (12 steps)]
+
 - Sets the package root to the base package directory when `fs.existsSync(path.join(basePkgDir, "package.json"))`, otherwise `path.resolve(im…`.
 - Builds a temporary path alongside the destination.
 - Checks whether [`assetsDir`](/packages/vibestack/scripts/build#assetsdir) exists.
@@ -179,13 +182,24 @@ flowchart TD
   - If `fs.existsSync(pkgSkills)`, appends the package skills to the skills dirs.
 - Returns `{ pkgRoot, version: typeof pkgJson.version === "string" ? pkgJson.version : "0.0.0", agen…`.
 
+:::
+
 ### pointsTo
 
 *Exported Function* · [skill-links.ts:88–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L88-L93)
 
 Takes `destination` (text) and `source` (text); returns yes/no flag.
 
-Calls `fs.lstatSync(destination, { bigint: true, throwIfNoEntry: false })`, returns whether `path.resolve(path.dirname(destination), fs.readlinkSync(destination))` is the source if `entry?.isSymbolicLink()`, sets the target to whether `entry?.isFile()` and the entry's nlink exceeds `1n ? fs.statSync(source, { bigint: true, throwIfNo…`, and returns whether the target is present and `target.ino === entry!.ino` and `target.dev === entry!.dev`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `fs.lstatSync(destination, { bigint: true, throwIfNoEntry: false })`.
+- Returns whether `path.resolve(path.dirname(destination), fs.readlinkSync(destination))` is the source if `entry?.isSymbolicLink()`.
+- Sets the target to whether `entry?.isFile()` and the entry's nlink exceeds `1n ? fs.statSync(source, { bigint: true, throwIfNo…`.
+- Returns whether the target is present and `target.ino === entry!.ino` and `target.dev === entry!.dev`.
+
+:::
 
 ### withoutMarkers
 
@@ -244,6 +258,8 @@ flowchart TD
     s11 --> s13
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Builds a temporary path alongside the destination.
 - Builds a temporary path alongside the destination.
 - Calls `fs.lstatSync(claude, { throwIfNoEntry: false })`.
@@ -256,6 +272,8 @@ flowchart TD
   - Returns whether the text is present and the target is present and `importsAgentsMd(text, [path.dirname(target)…`.
 - Returns text !== undefined && importsAgentsMd(text, [project], agents) ? "reads" : "own.
 
+:::
+
 ### claudeMdImportsOldBlock
 
 *Exported Function* · [skill-links.ts:142–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L142-L148)
@@ -264,7 +282,14 @@ Whether the project's CLAUDE.md is a file of its own that imports AGENTS.md but 
 
 Takes `project` (text); returns yes/no flag.
 
-Builds a temporary path alongside the destination, sets the text to `readText(claude)` when `fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile()`, otherwise `unde…`, calls `readText(path.join(project, "AGENTS.md"))`, and returns whether `holdsMarkedBlock(text)` and the agents text is present and `realPath(claude)` is not `realPath(path.…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Builds a temporary path alongside the destination.
+- Sets the text to `readText(claude)` when `fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile()`, otherwise `unde…`.
+- Calls `readText(path.join(project, "AGENTS.md"))`.
+- Returns whether `holdsMarkedBlock(text)` and the agents text is present and `realPath(claude)` is not `realPath(path.…`.
+
+:::
 
 ### agentsImportFor
 
@@ -274,7 +299,13 @@ The import line that brings AGENTS.md into the file the project's CLAUDE.md link
 
 Takes `project` (text); returns text.
 
-Calls `realPath(path.join(project, "CLAUDE.md"))`, builds a temporary path alongside the destination, and returns whether \`\`@$\{target` is `undefined ? "AGENTS.md" : path.relative(path.dirname(target), realPath(age…\`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `realPath(path.join(project, "CLAUDE.md"))`.
+- Builds a temporary path alongside the destination.
+- Returns whether \`\`@$\{target` is `undefined ? "AGENTS.md" : path.relative(path.dirname(target), realPath(age…\`.
+
+:::
 
 ### linkProjectAgents
 
@@ -283,6 +314,8 @@ Calls `realPath(path.join(project, "CLAUDE.md"))`, builds a temporary path along
 Fast, postinstall-safe symlink refresher (`vibestack link`). Creates/updates only gitignored local links for AI coding agents and CLAUDE.md. Never mutates package.json, .gitignore, or any tracked project file.
 
 Takes `project` (text) and optional `warn` (function returning nothing); returns list of text.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Builds a temporary path alongside the destination.
 - Sets the linked to an empty list.
@@ -341,6 +374,8 @@ Takes `project` (text) and optional `warn` (function returning nothing); returns
 - Appends `...linkWorktreeHook(project)` to the linked.
 - Returns the linked.
 
+:::
+
 ### projectClaudeSettings
 
 *Exported Function* · [skill-links.ts:246–250](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L246-L250)
@@ -349,7 +384,13 @@ The Claude Code settings a project gets: the bundled permissions, less the rules
 
 Takes `assets` ([`PackageAssets`](#packageassets)); returns text.
 
-Parses `fs.readFileSync(assets.claudeSettings, "utf8")` as JSON, filters the permissions' deny to items where `!/\/(?:vibestack|packages\/studio|template|exampl…`, and returns `JSON.stringify({ permissions: { ...permissions, deny }, ...(hooks ? { hooks } : {}) }, nu…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Parses `fs.readFileSync(assets.claudeSettings, "utf8")` as JSON.
+- Filters the permissions' deny to items where `!/\/(?:vibestack|packages\/studio|template|exampl…`.
+- Returns `JSON.stringify({ permissions: { ...permissions, deny }, ...(hooks ? { hooks } : {}) }, nu…`.
+
+:::
 
 ### AGENT_HOSTS
 
@@ -377,7 +418,13 @@ The directory an agent's directory is a link to, or a file at its place: what [`
 
 Takes `project` (text) and `agent` (text); returns optional text.
 
-Builds a temporary path alongside the destination, calls `fs.lstatSync(directory, { throwIfNoEntry: false })`, and returns nothing (`undefined`) when the entry is missing or `entry.isDirectory()`, otherwise returns `entry.isSymbolicLink() ? realPath(directory)` (falling back to `path.resolve(project, fs.readlinkSync(dir…`).
+:::details[Step-by-step logic (3 steps)]
+
+- Builds a temporary path alongside the destination.
+- Calls `fs.lstatSync(directory, { throwIfNoEntry: false })`.
+- Returns nothing (`undefined`) when the entry is missing or `entry.isDirectory()`, otherwise returns `entry.isSymbolicLink() ? realPath(directory)` (falling back to `path.resolve(project, fs.readlinkSync(dir…`).
+
+:::
 
 ### claudeNotDirectory
 
@@ -470,6 +517,8 @@ flowchart TD
     s23 --> s25
 ```
 
+:::details[Step-by-step logic (15 steps)]
+
 - Calls `hookPlace(project)` (Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory.).
 - Returns nothing (`undefined`) if the place is missing.
 - Returns an object containing `ok`, `detail`, `OPT_OUT`, and `OPT_OUT` if `optedOut(project)`.
@@ -486,6 +535,8 @@ flowchart TD
 - Calls `theirScript(place)` (The `post-checkout` a person edits where the script is not Vibestack's to write: husky keeps its own beside the `_` directory git runs.).
 - Returns the registered when `readText(theirs)?.includes(LAUNCHER)`, otherwise returns an object containing `ok`, `detail`, and `theirs`.
 
+:::
+
 ### toolGuardStatus
 
 *Exported Function* · [skill-links.ts:649–661](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L649-L661)
@@ -493,6 +544,8 @@ flowchart TD
 Whether Claude Code passes each tool call through the guard in this project, and if not, what puts it there; nothing outside a git repository, before init, or in a clone that opted out.
 
 Takes `project` (text); returns optional `{ ok: boolean; detail: string; }`.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Returns nothing (`undefined`) if `!hookPlace(project)` or `optedOut(project)` or `!fs.lstatSync(path.join(project, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()`.
 - Transforms each item of `[".claude/settings.json", CLAUDE_LOCAL_SETTINGS]`.
@@ -504,6 +557,8 @@ Takes `project` (text); returns optional `{ ok: boolean; detail: string; }`.
 - Sets the fix to ``run \`${command}\``` when the linked to is missing, otherwise ``.claude is a link to $\{linkedTo\}, …\`.
 - Sets the where to ``.claude/settings.json or ${CLAUDE_LOCAL_SETTINGS}`` when the local exists, otherwise .claude/settings.jso….
 - Returns an object containing `ok`, `detail`, and `where`.
+
+:::
 
 ### unlinkWorktreeHook
 
@@ -527,6 +582,8 @@ flowchart TD
     s6(["Return [...removed, ...editAgentHooks(proj…"])
     s4 --> s6
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -558,11 +615,17 @@ Returns `[...removed, ...editAgentHooks(project, warn, true)]`.
 
 ::::
 
+:::::
+
 ### setupProjectAgents
 
 *Exported Function* · [skill-links.ts:685–785](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L685-L785)
 
 Takes `project` (text) and `warn` (function returning nothing); returns list of text.
+
+Validates conditions across 18 steps.
+
+:::details[Step-by-step logic (18 steps)]
 
 - Calls `resolvePackageAssets()` (Locate bundled Vibestack assets, checking `assets/` in the package first and falling back to the monorepo root in dev.).
 - Builds a temporary path alongside the destination.
@@ -654,6 +717,8 @@ Takes `project` (text) and `warn` (function returning nothing); returns list of 
         - Appends `holdsMarkedBlock(own) ? "CLAUDE.md (imports AGENTS.md in pl…` to the added.
 - Appends `...linkProjectAgents(project, warn)` to the added.
 - Returns the added.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

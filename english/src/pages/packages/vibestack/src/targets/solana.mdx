@@ -1,6 +1,7 @@
 ---
 title: "solana.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/solana.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -81,6 +82,10 @@ flowchart TD
     s21 --> s22
 ```
 
+Validates conditions, handles failures, and iterates over entries across 16 steps.
+
+:::details[Step-by-step logic (16 steps)]
+
 - Calls `findAnchorRoot(ownerDir)`.
 - Returns nothing (`undefined`) if the anchor root is missing or `!cargoUsesAnchorLang(ownerDir)`.
 - Calls `findBinary("anchor")`.
@@ -105,6 +110,8 @@ flowchart TD
       - Skips to the next iteration.
 - Returns an object containing `ok` and `summary`.
 
+:::
+
 ### parseCargoAuditJson
 
 *Exported Function* · [solana.ts:805–833](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solana.ts#L805-L833)
@@ -123,6 +130,10 @@ flowchart TD
     s5["Protected scope + error handlers"]
     s3 --> s5
 ```
+
+Validates conditions and handles failures across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -146,6 +157,8 @@ Tries the following:
     - Returns an object containing `ok` and `advisories`.
 
 ::::
+
+:::::
 
 ### runCargoSecurityAudit
 
@@ -186,6 +199,10 @@ flowchart TD
     s13 --> s15
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Calls `findCargoLockfile(req.ownerDir)`.
 - If the lockfile is missing, returns nothing (`undefined`) when the explicit is missing, otherwise returns an object containing `ok`, `summary`, and `detail`.
 - Sets the has deny config to whether `fs.existsSync(path.join(req.ownerDir, "deny.toml"))` or `fs.existsSync(path.join(reso…`.
@@ -213,6 +230,8 @@ flowchart TD
   - Returns an object containing `ok` and `summary` if the parsed's ok is missing.
   - Appends "cargo-audit passed (0 advisories)" to the summaries.
 - Returns an object containing `ok`, `summary`, `detail`, and `cacheable`.
+
+:::
 
 ### solanaTarget
 

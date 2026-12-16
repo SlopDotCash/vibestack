@@ -1,6 +1,7 @@
 ---
 title: "compose.ts"
 description: "Plain-English specification for packages/create-vibestack/src/compose.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -77,6 +78,10 @@ flowchart TD
     s3 --> s4
 ```
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -101,13 +106,23 @@ Returns nothing (`undefined`).
 
 ::::
 
+:::::
+
 ### resolveTargetVibestackVersion
 
 *Exported Function* · [compose.ts:212–224](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L212-L224)
 
 Takes `targetLabel` (text), `explicitVibestackVersion` (optional text), `defaultVersion` (text), `pkgJson` (optional map from text to any value), and `workspaceYaml` (optional text); returns text.
 
-Returns the explicit vibestack version if the explicit vibestack version is present, calls `extractTargetVibestackPin(targetLabel, pkgJson, workspaceYaml)`, and returns the target pin (falling back to `releaseTarball("vibestack", defaultVersion)`).
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns the explicit vibestack version if the explicit vibestack version is present.
+- Calls `extractTargetVibestackPin(targetLabel, pkgJson, workspaceYaml)`.
+- Returns the target pin (falling back to `releaseTarball("vibestack", defaultVersion)`).
+
+:::
 
 ### copyDirectory
 
@@ -140,6 +155,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Iterates over entries and runs work concurrently across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the files to an empty list.
 - Helper **`collect(fromDir, toDir)`:**
   - Walks through each entry in `fs.readdirSync(fromDir, { withFileTypes: true })`:
@@ -170,6 +189,8 @@ flowchart TD
     - Awaits `fs.promises.stat(item.srcPath)`.
     - If `(mode & 0o111)` is not 0, enforces `item.destPath` permissions on the filesystem's promises.
 - Runs `Array.from({ length: Math.min(concurrency, files.length) },…` concurrently.
+
+:::
 
 ### discoverWorkspacePackageDirs
 
@@ -202,6 +223,10 @@ flowchart TD
     s9 --> s11
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `fs.realpathSync(targetDir)`.
 - Sets the dirs to `new Set<string>()`.
 - Helper **`addManifest(relative)`:**
@@ -224,6 +249,8 @@ flowchart TD
   - Walks through each directory in `configuredOwnerPackageDirs(parseJsonObjectFile(configPath))`:
     - Calls `addManifest(path.join(dir, "package.json"))`.
 - Sorts `[...dirs]`.
+
+:::
 
 ### applyProjectCustomizations
 
@@ -262,6 +289,10 @@ flowchart TD
     s13 -- "Yes" --> s14
 ```
 
+Validates conditions and iterates over entries across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `isCatalogAllowedVersion(vibestackVersion)`.
 - Builds a temporary path alongside the destination.
 - If `fs.existsSync(rootPkgPath)`, calls `rewriteManifest(rootPkgPath, vibestackVersion, !useCatalog, projectName)`.
@@ -284,6 +315,8 @@ flowchart TD
     - Writes file `configPath`.
   - Otherwise:
     - Writes file `configPath`.
+
+:::
 
 ### composeProject
 
@@ -331,6 +364,10 @@ flowchart TD
     s19(["Return { resolvedVibestackVersion: plan.vi…"])
     s18 --> s19
 ```
+
+Validates conditions across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
 
 - When the plan's source kind is "example":
   - Creates directory `plan.targetDir`.
@@ -396,6 +433,8 @@ flowchart TD
 - If the target name is "standard" and the package prefix is not the template package prefix ([`TEMPLATE_PACKAGE_PREFIX`](/packages/create-vibestack/src/plan#template-package-prefix)), calls `renderWorkspaceScope(plan.targetDir, packagePrefix)`.
 - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, pla…`.
 - Returns `{ resolvedVibestackVersion: plan.vibestackVersion }`.
+
+:::
 
 <TestSpecs compact title="Tests covering composeProject" tests={[{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188},{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

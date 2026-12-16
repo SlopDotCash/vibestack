@@ -1,6 +1,7 @@
 ---
 title: "emulator.ts"
 description: "Plain-English specification for examples/dashboard/test/emulator.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -84,7 +85,14 @@ Delegates to `createEmulatorServer<ChatEmulatorState>({ createInitial: () => ({ 
 
 Takes `origin` (text), `handle` (text), `text` (text), and optional `namespace` (text); asynchronously returns [`ChatHttpResponse`](#chathttpresponse).
 
-Awaits `fetch(`$\{origin\}/v1/chat/messages`, { method: "POST", headers: { "content-type": "appli…`, calls `res.headers.get("retry-after")`, sets the retry after to `Number(retryAfterHeader)` when the retry after header exists, otherwise nothing (`undefined`), and returns `{ status: res.status, ...(retryAfter !== undefined && Number.isFinite(retryAfter) ? { ret…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Awaits `fetch(`$\{origin\}/v1/chat/messages`, { method: "POST", headers: { "content-type": "appli…`.
+- Calls `res.headers.get("retry-after")`.
+- Sets the retry after to `Number(retryAfterHeader)` when the retry after header exists, otherwise nothing (`undefined`).
+- Returns `{ status: res.status, ...(retryAfter !== undefined && Number.isFinite(retryAfter) ? { ret…`.
+
+:::
 
 <TestSpecs compact title="Tests covering postChatWebhook" tests={[{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -102,11 +110,15 @@ Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
 
 Takes `origin` (text) and optional `query` (text); asynchronously returns list of [`RecordedRequest`](/packages/vibestack/src/emulate/server#recordedrequest).
 
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the search to `new URLSearchParams(query)`.
 - Sets the namespace to `search.get("namespace")` (falling back to nothing (`undefined`)).
 - Sets the path filter to `search.get("path")` (falling back to nothing (`undefined`)).
 - Sets the method filter to `search.get("method")` (falling back to nothing (`undefined`)).
 - Delegates to `createEmulatorControlClient(origin).requests({ ...(pathFilter ? { path: pathFilter } : …`.
+
+:::
 
 ### listPostedChatMessages
 
@@ -114,11 +126,17 @@ Takes `origin` (text) and optional `query` (text); asynchronously returns list o
 
 Takes `origin` (text) and optional `namespace` (text); asynchronously returns list of [`PostedChatMessage`](#postedchatmessage).
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Awaits `fetch(`$\{origin\}/v1/chat/messages`, { headers: namespace ? { "x-vibestack-namespace": n…`.
 - Awaits `res.json()`.
 - Sets the messages to `asRecord(payload)?.messages`.
 - Throws an error (`failed to read posted chat messages (${res.status})`) if the response's status is not 200 or the messages is not an array.
 - Returns the messages.
+
+:::
 
 ## Verified By Tests
 

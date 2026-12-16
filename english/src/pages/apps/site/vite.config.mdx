@@ -1,6 +1,7 @@
 ---
 title: "vite.config.ts"
 description: "Plain-English specification for apps/site/vite.config.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -73,6 +74,10 @@ Parses `readFileSync(file, "utf8")` as JSON.
 
 Returns list of text.
 
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Calls `readJson(path.join(REPOSITORY, "turbo.json"))`.
 - Sets the tasks to the turbo's tasks when the turbo is a record, otherwise nothing (`undefined`).
 - Sets the task to the entry for the repository task (`REPOSITORY_TASK`) in tasks when the tasks is a record, otherwise nothing (`undefined`).
@@ -81,13 +86,21 @@ Returns list of text.
 - Throws an error if the rooted is empty or the rooted's length is not the inputs' length.
 - Transforms each item of the rooted.
 
+:::
+
 ### workspaceDirectories
 
 *Internal Helper* · [vite.config.ts:31–37](https://github.com/lalalune/vibestack/blob/main/apps/site/vite.config.ts#L31-L37)
 
 Returns list of text.
 
-Calls `readJson(path.join(SITE, "package.json"))`, sets the dependencies to the manifest's dependencies when the manifest is a record and the manifest's dependencies is a record, otherwise an empty object, and delegates to `Object.entries(dependencies).flatMap(([name, version]) => typeof version === "string" &…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `readJson(path.join(SITE, "package.json"))`.
+- Sets the dependencies to the manifest's dependencies when the manifest is a record and the manifest's dependencies is a record, otherwise an empty object.
+- Delegates to `Object.entries(dependencies).flatMap(([name, version]) => typeof version === "string" &…`.
+
+:::
 
 ### isBundledChunk
 
@@ -117,6 +130,10 @@ flowchart TD
     s6(["Return { home: collect((id) = id.endsWith(…"])
     s5 --> s6
 ```
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -155,6 +172,8 @@ Helper **`collect(predicate)`:**
 Returns an object containing `home` and `docs`.
 
 ::::
+
+:::::
 
 ### isPrerender
 

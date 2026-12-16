@@ -1,6 +1,7 @@
 ---
 title: "TopBar.tsx"
 description: "Plain-English specification for packages/studio/src/page/TopBar.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -22,6 +23,8 @@ The 48px Top Bar: sidebar toggle, project switcher, active lens switcher, compac
 
 Takes `onPublish` (function returning nothing) and `onDiscard` (function returning nothing).
 
+:::details[Component logic (14 steps)]
+
 - Sets the snap to the s' snap.
 - Calls `dirtySpecs()`.
 - Calls `pipelineSteps()`.
@@ -36,6 +39,8 @@ Takes `onPublish` (function returning nothing) and `onDiscard` (function returni
 - Sets the headline to `pipelineHeadline(steps)` when `steps.length`, otherwise nothing (`undefined`).
 - Sets the status mark to "bad" when the blocking exists, otherwise `snap?.session.waiting ? "review" : snap?.session.previewing ? "o…`.
 - Renders a "Project" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Icon`](/packages/studio/src/page/text#icon), [`Tooltip`](/packages/studio/src/page/text#tooltip), [`Spinner`](/template/packages/ui/src/components/Spinner#spinner), [`Button`](/template/packages/ui/src/components/Button#button), iterating over `S.projects`, `visibleModes`, and `steps`.
+
+:::
 
 :::details[Internal helpers & plumbing (4)]
 

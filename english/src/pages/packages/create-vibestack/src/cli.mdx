@@ -1,6 +1,7 @@
 ---
 title: "cli.ts"
 description: "Plain-English specification for packages/create-vibestack/src/cli.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -124,6 +125,10 @@ flowchart TD
     s7 --> s9
 ```
 
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Check condition
@@ -151,6 +156,8 @@ Returns false.
 
 ::::
 
+:::::
+
 ### generatesBosTypes
 
 *Internal Helper* · [cli.ts:67–71](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L67-L71)
@@ -159,7 +166,13 @@ Whether `targetDir` is an everything.dev app whose UI's API types `bos types gen
 
 Takes `targetDir` (text); returns yes/no flag.
 
-Returns false if `!fs.existsSync(path.join(targetDir, "bos.app.ts"))`, parses `fs.readFileSync(path.join(targetDir, "package.json"), "utf8…` as JSON, and returns whether the parsed is a record and the parsed's scripts is a record and `typeof parsed.scripts["types:gen"]` is `"s…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Returns false if `!fs.existsSync(path.join(targetDir, "bos.app.ts"))`.
+- Parses `fs.readFileSync(path.join(targetDir, "package.json"), "utf8…` as JSON.
+- Returns whether the parsed is a record and the parsed's scripts is a record and `typeof parsed.scripts["types:gen"]` is `"s…`.
+
+:::
 
 ### runCommandAsync
 
@@ -183,13 +196,25 @@ Delegates to `runCommandAsync("pnpm", args, cwd)`.
 
 Takes `targetDir` (text); returns [`Repository`](#repository).
 
-Calls `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, encoding: "utf8", …`, returns a `"none"` record if `enclosing.error`, and returns a `"enclosing"` record with `root` when the enclosing's status is 0, otherwise returns whether `spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status` is `0 ?…`.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, encoding: "utf8", …`.
+- Returns a `"none"` record if `enclosing.error`.
+- Returns a `"enclosing"` record with `root` when the enclosing's status is 0, otherwise returns whether `spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status` is `0 ?…`.
+
+:::
 
 ### enclosingRepositoryCi
 
 *Internal Helper* · [cli.ts:97–106](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L97-L106)
 
 Takes `targetDir` (text), `repository` ([`Repository`](#repository)), and [`hasNodeManifest`](/packages/vibestack/src/upgrade#hasnodemanifest) (yes/no flag); returns list of text.
+
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
 
 - Returns an empty list if the repository is not an enclosing.
 - Computes relative path from `repository.root` to `fs.realpathSync(targetDir)`.
@@ -198,11 +223,17 @@ Takes `targetDir` (text), `repository` ([`Repository`](#repository)), and [`hasN
 - Sets the enclosing to ``This project is inside the git repository at ${repository.root}``.
 - Returns `fs.existsSync(path.join(targetDir, ".github/workflows/check.yml")) ? [`$\{enclosing\}, and …\`.
 
+:::
+
 ### commitProject
 
 *Internal Helper* · [cli.ts:108–116](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L108-L116)
 
 Takes `targetDir` (text) and [`projectName`](/packages/studio/src/project#projectname) (text).
+
+Validates conditions across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -219,6 +250,8 @@ Finds the matching item in `[["add", "--all"], ["commit", "--quiet", "--message"
 If the failed exists, calls `process.stderr.write(`\nWarning: git could not make the project's first commit: $\{faile…\`.
 
 ::::
+
+:::::
 
 ### resolveVibestackCommand
 
@@ -247,7 +280,16 @@ flowchart TD
     s7 --> s9
 ```
 
-Calls `vibestackPackageSpec(version)`, returns an object containing `bin`, `prefixArgs`, and `label` if `commandExists("vibestack")`, returns an object containing `bin`, `prefixArgs`, `vibestackVersion`, and `label` if `commandExists("pnpm")`, and returns an object containing `bin`, `prefixArgs`, `vibestackVersion`, and `label` when `commandExists("npx")`, otherwise returns nothing (`undefined`).
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `vibestackPackageSpec(version)`.
+- Returns an object containing `bin`, `prefixArgs`, and `label` if `commandExists("vibestack")`.
+- Returns an object containing `bin`, `prefixArgs`, `vibestackVersion`, and `label` if `commandExists("pnpm")`.
+- Returns an object containing `bin`, `prefixArgs`, `vibestackVersion`, and `label` when `commandExists("npx")`, otherwise returns nothing (`undefined`).
+
+:::
 
 ### parseWorkspaceMembers
 
@@ -255,11 +297,17 @@ Calls `vibestackPackageSpec(version)`, returns an object containing `bin`, `pref
 
 Takes `cargoToml` (text); returns list of text.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the workspace section to `/(?:^|\n)\[workspace\]([\s\S]*?)(?=\n\[|$)/.exec(cargoToml)?.[1]`.
 - Returns an empty list if the workspace section is missing.
 - Calls `/\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(workspaceSection)`.
 - Returns an empty list if the members match is missing.
 - Filters `[...membersMatch[1]!.matchAll(/"([^"]+)"|'([^']+)'/g)] .map((m) => (m[1] ?? m[2] ?? "").replace(/^\.\//, "").replace(/\/+$/, ""))` to items where the entry is non-empty.
+
+:::
 
 ### matchesWorkspaceMember
 
@@ -277,6 +325,10 @@ flowchart TD
     s4(["Return false"])
     s3 --> s4
 ```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -297,6 +349,8 @@ Walks through each pattern in the member patterns:
 Returns false.
 
 ::::
+
+:::::
 
 ### discoverCargoManifests
 
@@ -329,6 +383,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Iterates over entries across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Builds a temporary path alongside the destination.
 - Checks whether `rootCargoPath` exists.
 - Sets the workspace members to `parseWorkspaceMembers(fs.readFileSync(rootCargoPath, "utf8"))` when the has root cargo exists, otherwise an empty list.
@@ -344,6 +402,8 @@ flowchart TD
     - Walks through each entry in the entries:
       - If `entry.isDirectory()`, calls `addIfExists(`$\{parent\}/$\{entry.name\}/Cargo.toml`)`.
 - Filters the candidates to items where `{ if (rel` is `"Cargo.toml" || workspaceMembers.len…`.
+
+:::
 
 ### runEcosystemSetup
 
@@ -374,6 +434,10 @@ flowchart TD
     s3 --> s4
 ```
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Process each item
@@ -398,6 +462,8 @@ Walks through each direction in `[".", "contracts"]`:
 
 ::::
 
+:::::
+
 ### installAndSetup
 
 *Internal Helper* · [cli.ts:234–288](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L234-L288)
@@ -418,6 +484,10 @@ flowchart TD
     s6["installNonNodeEcosystems(targetDir)"]
     s4 --> s6
 ```
+
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -463,6 +533,8 @@ Awaits `installNonNodeEcosystems(targetDir)`.
 
 ::::
 
+:::::
+
 ### devServes
 
 *Internal Helper* · [cli.ts:292–301](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L292-L301)
@@ -496,6 +568,10 @@ flowchart TD
     s10 --> s12
 ```
 
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Builds a temporary path alongside the destination.
 - Returns "none" if `!fs.existsSync(pkgPath)`.
 - Parses `fs.readFileSync(pkgPath, "utf8")` as JSON.
@@ -503,6 +579,8 @@ flowchart TD
 - Returns "none" if the dev is not a string.
 - Calls `/\/\/#studio\b|\b(?:spec|vibestack) studio\b|\bvibestack-studio\b/.test(dev)`.
 - Returns "app" when the studio is missing, otherwise returns /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio.
+
+:::
 
 ### PACKAGE_ROOT
 
@@ -543,6 +621,8 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"$\{word.replace(/[\\"$\`]/g, "\\$
 
 Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan#createcommand)), `serves` ([`DevServes`](#devserves)), and `repository` ([`Repository`](#repository)).
 
+:::details[Step-by-step logic (7 steps)]
+
 - Checks whether `path.join(command.targetDir, "package.json")` exists.
 - Sets `{ run, says }` to the entry for the serves in SERVES.
 - Sets the runner to "pnpm exec vibestack" when the has node manifest exists, otherwise `resolveVibestackCommand(command.vibestack…`.
@@ -551,11 +631,17 @@ Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan#createcom
 - Sets the lines to `[ "", `Created $\{command.projectName\} in $\{command.targetDir\}`, "", "Next steps:", …`.
 - Calls `process.stdout.write(lines.join("\n"))`.
 
+:::
+
 ### confirmDev
 
 *Internal Helper* · [cli.ts:365–375](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L365-L375)
 
 Takes `serves` ([`DevServes`](#devserves)); asynchronously returns yes/no flag.
+
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
 
 - Returns false if the process's stdin is tty is missing or the process's stdout is tty is missing or `process.env.CI`.
 - Calls `readline.createInterface({ input: process.stdin, output: process.stdout })`.
@@ -566,6 +652,8 @@ Takes `serves` ([`DevServes`](#devserves)); asynchronously returns yes/no flag.
 - Awaits `prompt.question(question, { signal: stop.signal }).catch(() => "n")`.
 - Closes the prompt.
 - Delegates to `/^(y|yes)?$/i.test(answer.trim())`.
+
+:::
 
 ### wantsDev
 
@@ -584,6 +672,10 @@ flowchart TD
     s2 --> s4
 ```
 
+Validates conditions across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - When the serves is "none":
   - When the command's dev is "start":
     - Calls `process.stderr.write("--dev: the project has no dev script to start.\n")`.
@@ -600,11 +692,15 @@ flowchart TD
     - Sets the exhaustive to the command's dev.
     - Throws an error (`Unhandled dev choice: ${String(_exhaustive)}`).
 
+:::
+
 ### runDev
 
 *Internal Helper* · [cli.ts:399–410](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L399-L410)
 
 Takes `targetDir` (text); asynchronously returns number.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -630,6 +726,8 @@ Returns `new Promise((resolve, reject) => { child.once("error", reject); child.o
 
 ::::
 
+:::::
+
 ### main
 
 *Internal Helper* · [cli.ts:412–462](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L412-L462)
@@ -650,6 +748,8 @@ flowchart TD
     s7["match"]
     s6 --> s7
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -703,6 +803,8 @@ Branches on the command's kind:
     - Throws an error (`Unhandled command: ${String(_exhaustive)}`).
 
 ::::
+
+:::::
 
 ### Module Initialization
 

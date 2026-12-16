@@ -1,6 +1,7 @@
 ---
 title: "spec.ts"
 description: "Plain-English specification for packages/vibestack/src/spec.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -80,6 +81,10 @@ flowchart TD
     s8 --> s9
 ```
 
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Check condition
@@ -119,6 +124,8 @@ Returns true.
 
 ::::
 
+:::::
+
 ### fastDir
 
 *Internal Helper* · [spec.ts:30–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L30-L44)
@@ -152,6 +159,10 @@ flowchart TD
     s10 --> s12
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `args.slice()`.
 - Calls `cleaned.indexOf("--")`.
 - If the sep is at least 0, calls `cleaned.splice(sep, 1)`.
@@ -165,11 +176,17 @@ flowchart TD
   - Calls `cleaned.splice(cleaned.indexOf(dirs[0]), 1)`.
 - Returns `{ root, flags: cleaned }`.
 
+:::
+
 ### parseDeviceArgs
 
 *Internal Helper* · [spec.ts:67–158](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L67-L158)
 
 Takes `argv` (list of text); returns [`ParsedDeviceArgs`](#parseddeviceargs).
+
+Validates conditions and iterates over entries across 23 steps.
+
+:::details[Step-by-step logic (23 steps)]
 
 - Sets the help to whether `argv.includes("-h")` or `argv.includes("--help")`.
 - Calls `argv.includes("--json")`.
@@ -254,6 +271,8 @@ Takes `argv` (list of text); returns [`ParsedDeviceArgs`](#parseddeviceargs).
 - If the target exists and the simulator exists and the target is not the simulator, delegates to `fail("pass either --target or --simulator, not conflicting values")`.
 - Returns an object containing `help`, `mode`, `target`, `scheme`, and `activity`.
 
+:::
+
 ### findLocalCapBin
 
 *Internal Helper* · [spec.ts:160–170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L160-L170)
@@ -270,6 +289,10 @@ flowchart TD
     s4["For ; ;"]
     s3 --> s4
 ```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -292,6 +315,8 @@ For ; ; :
 
 ::::
 
+:::::
+
 ### runDeviceCommand
 
 *Internal Helper* · [spec.ts:172–287](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L172-L287)
@@ -306,6 +331,10 @@ sequenceDiagram
     runDeviceCommand->>web: runWebDevice
     runDeviceCommand->>native: runNativeDevice
 ```
+
+Validates conditions and handles failures across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
 
 - Calls `parseDeviceArgs(argv)`.
 - When `parsed.help`:
@@ -358,19 +387,34 @@ sequenceDiagram
     - If `error instanceof native.NativeDeviceError`, delegates to `emitError(error.code, error.message, error.code === "COMMAND_FAILED" ? 1 : 2)`.
     - Delegates to `emitError("COMMAND_FAILED", error instanceof Error ? error.message : String(error), 1)`.
 
+:::
+
 ### stripDoubleDash
 
 *Internal Helper* · [spec.ts:289–294](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L289-L294)
 
 Takes `args` (list of text); returns list of text.
 
-Calls `args.slice()`, calls `out.indexOf("--")`, if the sep is at least 0, calls `out.splice(sep, 1)`, and returns the out.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `args.slice()`.
+- Calls `out.indexOf("--")`.
+- If the sep is at least 0, calls `out.splice(sep, 1)`.
+- Returns the out.
+
+:::
 
 ### extractSingleDir
 
 *Internal Helper* · [spec.ts:295–303](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L295-L303)
 
 Takes `args` (list of text) and `allowedFlags` (list of text); returns optional text.
+
+Validates conditions across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -390,6 +434,8 @@ When the dirs' length is 1 and `!dirs[0].startsWith("-")`:
 Returns nothing (`undefined`).
 
 ::::
+
+:::::
 
 ### fitsPattern
 

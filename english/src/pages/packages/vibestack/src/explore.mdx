@@ -1,6 +1,7 @@
 ---
 title: "explore.ts"
 description: "Plain-English specification for packages/vibestack/src/explore.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -132,6 +133,8 @@ flowchart TD
     s17 --> s19
 ```
 
+:::details[Step-by-step logic (11 steps)]
+
 - Splits \`\`$\{stdout\}\n$\{stderr\}`.replace(COLOUR, "")` on "\n".
 - Filters the lines to items where `/^\d\d:\d\d\.\d{3} /.test(l)`.
 - Joins `lines.filter((l) => l.trim()).slice(-40)` with "\n".
@@ -149,6 +152,8 @@ flowchart TD
   - Returns a `"broke"` record with `properties`.
 - Returns a `"failed"` record with `why` if `/failed to locate chromium/.test(tail)`.
 - Returns a `"diverged"` record with `output` when the replay exists and `/reproduction and original test diverged!/.test(tail)`, otherwise returns a `"failed"` record with `why`.
+
+:::
 
 ### MISSING_BOMBADIL_MESSAGE
 
@@ -215,6 +220,10 @@ flowchart TD
     s17 --> s19
 ```
 
+Validates conditions and handles failures across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Resolves path from `directory`.
 - Resolves path from `checking`.
 - Sets the owner to nothing (`undefined`).
@@ -244,6 +253,8 @@ flowchart TD
       - If the script exists, updates the command to ``${packageManager(ownerDir).name} run ${script}``.
 - Returns an object containing `owner`, `page`, `specFile`, and `command`.
 
+:::
+
 ### isExploreExcludedPath
 
 *Exported Function* · [explore.ts:537–546](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L537-L546)
@@ -259,6 +270,10 @@ Calls `relPosix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "")`, then returns w
 *Exported Function* · [explore.ts:548–623](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L548-L623)
 
 Takes `ownerDir` (text), `plan` ([`ExplorePlan`](#exploreplan)), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); returns optional text.
+
+Validates conditions and iterates over entries across 18 steps.
+
+:::details[Step-by-step logic (18 steps)]
 
 - Calls `getTarget(plan.owner.lang)`.
 - Calls `backend?.exploreFingerprint?.(ownerDir, mode)`.
@@ -298,6 +313,8 @@ Takes `ownerDir` (text), `plan` ([`ExplorePlan`](#exploreplan)), and `mode` ([`T
   - Calls `hash.update(`$\{path.relative(ownerDir, file).split(path.sep).join("/")\}\0$\{fileDigest(f…\`.
 - Delegates to `hash.digest("hex")`.
 
+:::
+
 <TestSpecs compact title="Tests covering nonTsExploreInputs" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":685}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### recordPreviewBuild
@@ -313,6 +330,10 @@ If `isFile(path.join(root, "dist", "index.html"))` and the before is `pageInputs
 *Exported Function* · [explore.ts:682–717](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L682-L717)
 
 Takes `root` (text); returns yes/no flag.
+
+Validates conditions, iterates over entries, and handles failures across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
 
 - Returns false if the process's environment vibestack explore dev is "1".
 - Returns false if `viteConfigHasDevHooks(root)`.
@@ -342,6 +363,8 @@ Takes `root` (text); returns yes/no flag.
   - Returns whether the inputs is present and `fs.readFileSync(previewReceipt(root), "utf8")` is `previewKey(root…`.
   On failure:
     - Returns false.
+
+:::
 
 <TestSpecs compact title="Tests covering isFreshDist" tests={[{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"resolves CACHE_PREFIX with default fallback and slash normalization","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":471},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"uses vite preview when dist/index.html is fresh and falls back to vite when stale or absent","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":478},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"anchors explored() violation parsing and disables isFreshDist when vite.config uses proxy","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":609}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -402,6 +425,10 @@ flowchart TD
     s22 --> s24
 ```
 
+Validates conditions across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Sets the scripts to `manifest(root).scripts`.
 - Returns nothing (`undefined`) if the scripts is missing or `scripts[`pre$\{script\}`]` is not undefined or `scripts[`post$\{script\}`]` is not undefined.
 - Sets the raw to the entry for the script in scripts.
@@ -417,6 +444,8 @@ flowchart TD
 - Sets the rest to match[1]?.trim() ?? ".
 - Sets the is plain dev to whether the rest is missing or `(/^--(?:host|port|strictPort|open|clearScreen)\b/.test(rest) && !/(?:^|\s)…`.
 - Returns ``${quotedBin} preview --host 127.0.0.1 --port 0 --strictPort=false`` when the is plain dev exists and the root is fresh dist, otherwise returns `rest ? `$\{quotedBin\} $\{rest\}` : quotedBin`.
+
+:::
 
 <TestSpecs compact title="Tests covering resolveViteServeCommand" tests={[{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"resolves CACHE_PREFIX with default fallback and slash normalization","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":471},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"uses vite preview when dist/index.html is fresh and falls back to vite when stale or absent","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":478}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -463,6 +492,8 @@ flowchart TD
     s15 --> s16
 ```
 
+:::details[Step-by-step logic (14 steps)]
+
 - If `signal?.aborted`, delegates to `onFailed({ kind: "failed", why: "aborted", output: "" })`.
 - Sets the command to the launch's command.
 - Sets the direct vite to `resolveViteServeCommand(root, launch.script)` when `launch.script`, otherwise nothing (`undefined`).
@@ -494,6 +525,8 @@ flowchart TD
       - Closes the reader.
     - Awaits `app.stop()`.
 
+:::
+
 ### explore
 
 *Exported Function* · [explore.ts:861–960](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L861-L960)
@@ -501,6 +534,8 @@ flowchart TD
 The explore stage of the package `directory`, checked from `checking`: nothing if it has no page. A trace saved by an earlier failure is replayed first; then the page is explored for the profile's time. A pass is remembered until what the page reads ([`pageInputs`](#pageinputs)), the installed Bombadil and the packages it loads, or the script change.
 
 Takes `directory` (text), `remember` ([`Remember`](/packages/vibestack/src/util#remember)), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), optional `checking` (text), and optional `options` (`{ findBombadil?: (root: string) => string | undefined; owne…`); asynchronously returns `Reported<"explore"` or list of `"skipped">`.
+
+:::details[Step-by-step logic (26 steps)]
 
 - Sets the signal to `options?.signal`.
 - Returns an empty list if `signal?.aborted`.
@@ -569,6 +604,8 @@ Takes `directory` (text), `remember` ([`Remember`](/packages/vibestack/src/util#
     - Delegates to `served<Reported<"explore">[]>( root, launch!, resolved, replayOnOrigin, (f) => [failed(…` (Run the package's app script or configured explore command until it serves, explore it, and stop it.).
   - Returns `[await runRemembered()]`.
   Always afterwards: if the scratch exists, calls `fs.rmSync(scratch, { recursive: true, force: true })`.
+
+:::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "lock.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/lock.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -53,6 +54,10 @@ flowchart LR
 
 Takes `file` (text), `content` (text or `Buffer`), and optional `options` (`{ mode?: number; dirMode?: number }`).
 
+Handles failures across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -75,6 +80,8 @@ Tries the following:
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering writeAtomically" tests={[{"kind":"it","suite":"remote security and race fixes","title":"computes setupMemoryBytes from merged command layers and applies atomic mode via writeAtomically","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":254}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### appendJsonlRotated
@@ -82,6 +89,10 @@ Tries the following:
 *Exported Function* · [lock.ts:34–46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L34-L46)
 
 Takes `file` (text), `entry`, `lockPath` (text), optional `maxBytes` (number), and optional `keepLines` (number).
+
+Handles failures across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -101,6 +112,8 @@ Tries the following:
   On failure: handles it with \`\`.
 
 ::::
+
+:::::
 
 ### withLock
 

@@ -1,6 +1,7 @@
 ---
 title: "lint-polyglot.ts"
 description: "Plain-English specification for packages/vibestack/src/lint-polyglot.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -79,11 +80,15 @@ classDiagram
 
 Takes `ownerDir` (text); returns list of [`PolyglotLintIssue`](#polyglotlintissue).
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `collectRustWorkspaceCrates(ownerDir)`.
 - Sets the issues to an empty list.
 - Calls `checkCargoTomlLints(ownerDir, manifests, issues)`.
 - Calls `sortIssues(issues)`.
 - Returns the issues.
+
+:::
 
 ### lintPolyglotOwner
 
@@ -92,6 +97,8 @@ Takes `ownerDir` (text); returns list of [`PolyglotLintIssue`](#polyglotlintissu
 Fast, zero-external-dependency static policy linter for Rust, Solana, Python, Solidity, Swift, and Kotlin owners.
 
 Takes `ownerDir` (text) and `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); asynchronously returns [`PolyglotLintResult`](#polyglotlintresult).
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -123,6 +130,8 @@ Branches on the language:
     - Returns an object containing `ok`, `issues`, `summary`, and `lang`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering lintPolyglotOwner" tests={[{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

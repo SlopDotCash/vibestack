@@ -1,6 +1,7 @@
 ---
 title: "ledger.ts"
 description: "Plain-English specification for examples/order/src/ledger.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -32,6 +33,8 @@ Rebuild an order from its log. Events the rules reject are skipped.
 
 Takes `log` (list of [`Sent`](#sent)); returns `Order`.
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -53,6 +56,8 @@ While `i` is below its length:
 Returns the order.
 
 ::::
+
+:::::
 
 ### balance
 

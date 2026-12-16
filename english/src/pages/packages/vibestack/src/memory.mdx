@@ -1,6 +1,7 @@
 ---
 title: "memory.ts"
 description: "Plain-English specification for packages/vibestack/src/memory.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -154,6 +155,8 @@ flowchart TD
     s3 --> s4
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -175,6 +178,8 @@ Runs with guaranteed cleanup:
 
 ::::
 
+:::::
+
 ### isPidAlive
 
 *Exported Function* · [memory.ts:46–54](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L46-L54)
@@ -183,12 +188,16 @@ Whether a process with id `pid` is still running (`EPERM` counts as alive: anoth
 
 Takes `pid` (number); returns yes/no flag.
 
+:::details[Step-by-step logic (2 steps)]
+
 - Returns false if the pid is not safe integer or the pid is at most 0.
 - Tries the following:
   - Calls `process.kill(pid, 0)`.
   - Returns true.
   If `error (e)` occurs:
     - Returns (e as NodeJS.ErrnoException).code === "EPERM.
+
+:::
 
 ### tryLock
 
@@ -197,6 +206,8 @@ Takes `pid` (number); returns yes/no flag.
 Take `file` as a lock held by this process, taking over one whose holder has ended; returns what releases it, or the holder's process id when a running process holds it.
 
 Takes `file` (text); returns number or function returning `void)`.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -265,6 +276,8 @@ Returns `isPidAlive(finalHolder) ? finalHolder : -1`.
 
 ::::
 
+:::::
+
 ### limitedLevels
 
 *Exported Function* · [memory.ts:129–141](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L129-L141)
@@ -293,6 +306,8 @@ flowchart TD
     s9(["Return levels"])
     s8 --> s9
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -328,6 +343,8 @@ For let dir = start; dir === normRoot || dir.start…; dir = path.dirname(dir):
 Returns the levels.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering limitedLevels" tests={[{"kind":"test","suite":null,"title":"a worker leaves each job's directory when the job ends, as Windows removes no directory a process works in","file":"selftest/selftest.ts","line":1071},{"kind":"test","suite":null,"title":"a program in the only command slot can start its child while the next worker waits","file":"selftest/selftest.ts","line":1085},{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797},{"kind":"test","suite":null,"title":"doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command","file":"selftest/selftest.ts","line":2806},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -373,11 +390,15 @@ Pure. Parse the parent PID, resident bytes and swapped bytes from `/proc/<pid>/s
 
 Takes `status` (text); returns optional [`ProcStatus`](#procstatus).
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `/^PPid:\s+(\d+)/m.exec(status)`.
 - Returns nothing (`undefined`) if the ppid match is missing.
 - Sets the rss to `Number(/^VmRSS:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024`.
 - Sets the swap to `Number(/^VmSwap:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024`.
 - Returns `{ ppid: Number(ppidMatch[1]), rss, swap }`.
+
+:::
 
 ### treeMemory
 
@@ -386,6 +407,8 @@ Takes `status` (text); returns optional [`ProcStatus`](#procstatus).
 Pure. The memory of `pid` and everything under it.
 
 Takes `pid` (number), `table` (`ReadonlyMap<number, ProcStatus>`), and `leased` (set of number); returns `{ resident: number; own: number; }`.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -407,6 +430,8 @@ Walks through each entry (`child` and `info`) in the table:
 Delegates to `sumTree(pid, leased, (next) => { const status = table.get(next); return { rss: status?.…` (Pure. Resident bytes for admission, and the task's resident and swapped bytes for peak learning, from one sample.).
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering treeMemory" tests={[{"kind":"test","suite":null,"title":"doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command","file":"selftest/selftest.ts","line":2806},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -460,6 +485,8 @@ Pure. Whether `me` may start now, beside `leases` (mine among them or not), give
 
 Takes `me` ([`Asking`](#asking)), `leases` (list of `(LeaseRecord & { file: string })`), `levels` (list of `(Level & { room: number })`), and `now` (number); returns yes/no flag.
 
+:::details[Step-by-step logic (9 steps)]
+
 - Filters the leases to items where its file is not the me's file and `!(lease.pid !== undefi…`.
 - Helper **`within(outer)`** — Returns `outer.pid !== undefined && leases.some((inner) => inner.file !== outer.file && inner.file…`.
 - Filters the others to items where its waiting is missing and `!within(lease)`.
@@ -469,6 +496,8 @@ Takes `me` ([`Asking`](#asking)), `leases` (list of `(LeaseRecord & { file: stri
 - Sorts `others .filter((lease) => lease.waiting && now - (lease.seen ?? lease.since) < STALE_WAITER_MS && turn(lease, me) < 0)`.
 - Helper **`under(lease, level)`** — Returns whether the lease's cgroup is the level's directory or the lease's cgroup starts with `${level.dir}/`.
 - Checks whether every item in the levels satisfies `{ const there = running.filter((lease) => under(…`.
+
+:::
 
 <TestSpecs compact title="Tests covering admitsNow" tests={[{"kind":"test","suite":null,"title":"doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command","file":"selftest/selftest.ts","line":2806},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -532,6 +561,8 @@ Pure. `NODE_OPTIONS` without the import of the module at `url`, so the processes
 
 Takes `options` (optional text) and `url` (text); returns optional text.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -548,6 +579,8 @@ Trims whitespace from `(options ?? "").replace(/(^|\s+)--import=(\S+)(?=\s|$)/g,
 Returns whether the kept exists or undefined exists.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering withoutPreload" tests={[{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -577,7 +610,13 @@ Pure. The name a turbo task's memory is learned under: its place and its script,
 
 Takes `place` (`{ repo: string; within: string }`) and `argv` (list of text); returns text.
 
-Calls `argv.indexOf("run")`, sets the script to argv.slice(run &lt; 0 ? 2 : run + 1).find((arg) =&gt; !arg.startsWith("-")) ?? ", and returns ``${place.repo}:${place.within}#${keyWord(script)}``.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `argv.indexOf("run")`.
+- Sets the script to argv.slice(run &lt; 0 ? 2 : run + 1).find((arg) =&gt; !arg.startsWith("-")) ?? ".
+- Returns ``${place.repo}:${place.within}#${keyWord(script)}``.
+
+:::
 
 <TestSpecs compact title="Tests covering taskKey" tests={[{"kind":"test","suite":null,"title":"doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command","file":"selftest/selftest.ts","line":2806},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -609,6 +648,8 @@ Waits until a program known as `key` may start where memory is limited, then hol
 
 Takes `key` (text) and optional `signal` (`AbortSignal`); asynchronously returns [`Lease`](#lease).
 
+:::details[Step-by-step logic (2 steps)]
+
 - Calls `requestMemory(key)` (One place in memory admission order, advertised only while the program can start.).
 - Runs with guaranteed cleanup:
   - While `!signal?.aborted`:
@@ -618,6 +659,8 @@ Takes `key` (text) and optional `signal` (`AbortSignal`); asynchronously returns
   - Returns the granted (`GRANTED`).
   Always afterwards: calls `request.park()`.
 
+:::
+
 ### requestMemory
 
 *Exported Function* · [memory.ts:523–569](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L523-L569)
@@ -625,6 +668,8 @@ Takes `key` (text) and optional `signal` (`AbortSignal`); asynchronously returns
 One place in memory admission order, advertised only while the program can start.
 
 Takes `key` (text); returns [`MemoryRequest`](#memoryrequest).
+
+:::details[Step-by-step logic (10 steps)]
 
 - Calls `domain()`.
 - Returns the unlimited (`UNLIMITED`) if the where is missing.
@@ -659,6 +704,8 @@ Takes `key` (text); returns [`MemoryRequest`](#memoryrequest).
     Always afterwards: calls `unlock()`.
 - **`park()`** — If the advertised exists, calls `fs.rmSync(file, { force: true })`, then updates the advertised to false.
 - **`retry(signal)`** — Delegates to `sleepAbortable(retryMs, signal)`.
+
+:::
 
 ## Verified By Tests
 

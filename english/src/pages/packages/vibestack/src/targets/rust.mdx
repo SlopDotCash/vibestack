@@ -1,6 +1,7 @@
 ---
 title: "rust.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/rust.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -64,6 +65,10 @@ flowchart TD
     s14 --> s16
 ```
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Returns `["fmt", "--manifest-path", ownerManifest, "--", "--check"]` if the owner manifest is not a workspace manifest.
 - Resolves path from `ownerDir` / `"gen"`.
 - Calls `parseWorkspaceMemberDirs(ownerDir, ownerManifest)`.
@@ -73,6 +78,8 @@ flowchart TD
 - Returns nothing (`undefined`) if the user members' size is 0.
 - Filters `[...userMembers] .map((d) => readRawCargoPackageName(path.join(d, "Cargo.toml")))` to items `(name): name is string => Boolean(name)`.
 - Returns `["fmt", "--all", "--", "--check"]` when the pkgs is empty, otherwise returns `["fmt", "--check", ...pkgs.flatMap((pkg) => ["-p", pkg])]`.
+
+:::
 
 ### ensureClippyConfDir
 
@@ -111,6 +118,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Iterates over entries and validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Sets the user content to "".
 - Walks through each name in `["clippy.toml", ".clippy.toml"]`:
   - Builds a temporary path alongside the destination.
@@ -128,6 +139,8 @@ flowchart TD
 - If the existing is not the merged, calls `writeWhole(confFile, merged)`.
 - Returns the conf directory.
 
+:::
+
 ### workspaceHasDoctests
 
 *Exported Function* · [rust.ts:164–179](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/rust.ts#L164-L179)
@@ -144,6 +157,10 @@ flowchart TD
     s4(["Return false"])
     s3 --> s4
 ```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -166,6 +183,8 @@ Walks through each file in the files:
 Returns false.
 
 ::::
+
+:::::
 
 ### replayRustBatch
 
@@ -198,6 +217,10 @@ flowchart TD
     s5 --> s7
 ```
 
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -226,6 +249,8 @@ When `opts.denyLibPrint`:
 Returns nothing (`undefined`).
 
 ::::
+
+:::::
 
 ### resolveKaniTargetInvocations
 
@@ -257,6 +282,10 @@ flowchart TD
     s11(["Return invocations"])
     s9 --> s11
 ```
+
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -307,6 +336,8 @@ Returns the invocations.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering resolveKaniTargetInvocations" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"targets Kani verification to crates with harnesses and reports clearly when none exist","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":1090},{"kind":"it","suite":"Mode-1 Rust native emitter & TargetBackend","title":"can reach every variant of a large symbolic enum and isolates proof counts per crate","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":257}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### runKaniOrVerusVerify
@@ -314,6 +345,10 @@ Returns the invocations.
 *Exported Function* · [rust.ts:647–807](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/rust.ts#L647-L807)
 
 Takes `opts` (`{ readonly mode: "kani" | "verus"; readonly req: VerifyRequ…`); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
+
+Validates conditions and iterates over entries across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
 
 - Sets `{ mode, req, kept, allowMissingLocally,…` to the opts.
 - When the mode is "kani":
@@ -380,6 +415,8 @@ Takes `opts` (`{ readonly mode: "kani" | "verus"; readonly req: VerifyRequ…`);
   - Updates `verified += Number(count)`.
 - If the kept exists, calls `store(req.memory, kept, verified)`.
 - Returns an object containing `ok`, `summary`, `verified`, `detail`, and `cacheable`.
+
+:::
 
 ### rustTarget
 

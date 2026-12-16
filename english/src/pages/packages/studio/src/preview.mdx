@@ -1,6 +1,7 @@
 ---
 title: "preview.ts"
 description: "Plain-English specification for packages/studio/src/preview.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -164,6 +165,8 @@ flowchart TD
     s5 --> s6
 ```
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -204,6 +207,8 @@ Returns an empty object.
 
 ::::
 
+:::::
+
 ### hasReactOwner
 
 *Exported Function* · [preview.ts:270–294](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/preview.ts#L270-L294)
@@ -228,6 +233,8 @@ flowchart TD
     s7["Protected scope + error handlers"]
     s5 --> s7
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -257,6 +264,8 @@ Tries the following:
     - Returns whether `fs.existsSync(path.join(root, "package.json"))` or `detectOwnerLang(root)` is undefined.
 
 ::::
+
+:::::
 
 ### ensurePreview
 
@@ -288,6 +297,8 @@ flowchart TD
     s10(["Return entry.ready"])
     s9 --> s10
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -331,6 +342,8 @@ Returns the entry's ready.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering ensurePreview" tests={[{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"hides Components and returns mode 'none' preview when no React owner exists or studio.components is false","file":"packages/studio/test/polyglot.test.ts","line":150}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### closePreview
@@ -341,12 +354,16 @@ Shut down the embedded preview Vite server for `root`, if one was started.
 
 Takes `root` (text).
 
+:::details[Step-by-step logic (6 steps)]
+
 - Removes the root from the tokens cache.
 - Looks up the root in the servers.
 - Returns if the entry is missing.
 - Removes the root from the servers.
 - Awaits `entry.ready.catch(() => undefined)`.
 - If `entry.server`, awaits `entry.server.close().catch(() => undefined)`.
+
+:::
 
 ## Verified By Tests
 

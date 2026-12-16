@@ -1,6 +1,7 @@
 ---
 title: "workspace.ts"
 description: "Plain-English specification for template/packages/cli/src/workspace.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -44,6 +45,10 @@ flowchart LR
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text) and `name` (text); returns optional text.
 
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Sets the file to ``${name}.cmd`` when the process' platform is "win32", otherwise the name.
 - For let dir = path.resolve(rootDi…; ; :
   - Builds a temporary path alongside the destination.
@@ -51,6 +56,8 @@ Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text) and `name` (te
   - Gets the parent directory of `dir`.
   - Returns nothing (`undefined`) if the parent is the directory.
   - Updates the directory to the parent.
+
+:::
 
 ### resolveBinCommand
 
@@ -78,6 +85,10 @@ flowchart TD
     s9(["Return undefined"])
     s7 --> s9
 ```
+
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -107,6 +118,8 @@ Returns `{ command: bin, prefixArgs: [], shell: true }` when the bin is present,
 
 ::::
 
+:::::
+
 ### readJsonRecord
 
 *Exported Function* · [workspace.ts:78–87](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L78-L87)
@@ -124,12 +137,18 @@ flowchart TD
     s2 --> s4
 ```
 
+Validates conditions and handles failures across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Returns nothing (`undefined`) if `!fs.existsSync(filePath)`.
 - Tries the following:
   - Parses `fs.readFileSync(filePath, "utf8")` as JSON.
   - Returns nothing (`undefined`) when the parsed is not an object or the parsed is not set or the parsed is an array, otherwise returns the parsed.
   On failure:
     - Returns nothing (`undefined`).
+
+:::
 
 :::details[Internal helpers & plumbing (2)]
 

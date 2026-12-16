@@ -1,6 +1,7 @@
 ---
 title: "prototype-journey.ts"
 description: "Plain-English specification for selftest/selftests/prototype-journey.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -61,6 +62,10 @@ sequenceDiagram
     verifyJourneys->>browser: newPage
 ```
 
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -100,6 +105,8 @@ Runs with guaranteed cleanup:
   Always afterwards: closes the browser.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "doc.ts"
 description: "Plain-English specification for packages/studio/src/doc.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -125,6 +126,8 @@ What changed between the specs as the agent last synced them and as they are now
 
 Takes `root` (text), `baseline` (map from text to text), `current` (map from text to text), and `ids` ([`Ids`](#ids)); returns [`Manifest`](#manifest).
 
+:::details[Step-by-step logic (33 steps)]
+
 - Calls `specDirOf(root)`.
 - Calls `Object.entries(baseline).flatMap(([f, t]) => nodesOf(f, t))`.
 - Calls `Object.entries(current).flatMap(([f, t]) => nodesOf(f, t))`.
@@ -221,6 +224,8 @@ Takes `root` (text), `baseline` (map from text to text), `current` (map from tex
 - Tries to updates the citations to `codeDirs(root).flatMap((dir) => danglingCitations(root, spe…`; if that fails, handles it with \`\`.
 - Returns an object containing `published`, `changes`, and `code`.
 
+:::
+
 ### promptFor
 
 *Exported Function* · [doc.ts:178–199](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/doc.ts#L178-L199)
@@ -254,6 +259,8 @@ flowchart TD
     s10 --> s11
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Joins `[ "Sync the specs, as AGENTS.md says: story to rules, rule to Quint, changed Quint to prose, counterexample to rule.", m ? "I published these changes from Vibestack Studio; the full manifest, with what each asks of you, is in .studio/manifest.json." : "", `Run \`$\{check\}\` until the only failures left are obligations you could not prove and the review items that wait on them or on a sign-off, then stop, read out each new or changed story, rule, contract, or unproved obligation with an explanation, and prompt the user to accept to finish. Do not run accept, and do not edit .studio/.`, ].filter(Boolean)` with "\n".
 - Returns the head if `m` is missing.
 - Sets the lines to `[ ...m.changes.map((c) => `$\{SIGN[c.action]\} $\{c.kind\} $\{c.kind === "spec" ? c.key …\`.
@@ -264,6 +271,8 @@ flowchart TD
   - Updates the text to \`\`$\{head\}\n\n$\{lines.slice(0, n).join("\n")\}$\{more(lines.len…\`.
   - Returns the text if the text's length is at most the limit.
 - Delegates to `head.slice(0, limit)`.
+
+:::
 
 ## Verified By Tests
 

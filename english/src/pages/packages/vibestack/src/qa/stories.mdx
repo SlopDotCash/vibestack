@@ -1,6 +1,7 @@
 ---
 title: "stories.ts"
 description: "Plain-English specification for packages/vibestack/src/qa/stories.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -107,6 +108,8 @@ Turn a spec path and story title into a filesystem-safe slug.
 
 Takes `specFile` (text) and `title` (text); returns text.
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -135,6 +138,8 @@ Returns [left, right].filter(Boolean).join("--") || "story.
 
 ::::
 
+:::::
+
 ### longestCodeDirPrefix
 
 *Exported Function* · [stories.ts:92–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L92-L94)
@@ -151,7 +156,13 @@ Delegates to `codeDirOf(file, dirs && dirs.length > 0 ? dirs : undefined)`.
 
 Takes `file` (text) and optional `dirs` (list of text); returns text.
 
-Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")`, calls `longestCodeDirPrefix(normalized, dirs)` (Find the longest matching non-empty prefix from `dirs` for `file` (or `""` if root-level).), and returns `prefix ? normalized.slice(prefix.length) : normalized`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")`.
+- Calls `longestCodeDirPrefix(normalized, dirs)` (Find the longest matching non-empty prefix from `dirs` for `file` (or `""` if root-level).).
+- Returns `prefix ? normalized.slice(prefix.length) : normalized`.
+
+:::
 
 ### isRunnableTestPath
 
@@ -210,6 +221,10 @@ flowchart TD
     s22 --> s24
 ```
 
+Validates conditions across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")`.
 - Returns false if `/(?:^|\/)(?:tests?\/drivers|generated\/stories|src\/bin\/driver[^/]*)\//.test(normalized)`.
 - Returns false if `DRIVER_FILE_PATTERN.test(normalized)`.
@@ -222,6 +237,8 @@ flowchart TD
 - Returns true if `SOLIDITY_TEST_FILE_PATTERN.test(local)`.
 - Returns true if `SWIFT_TEST_FILE_PATTERN.test(local)`.
 - Returns true when the local ends with ".rs" and the root exists and `rustFileHasInlineTests(path.join(root, normalized))`, otherwise returns false.
+
+:::
 
 <TestSpecs compact title="Tests covering isRunnableTestPath" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -258,6 +275,10 @@ flowchart TD
     s10 --> s12
 ```
 
+Validates conditions and iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `/^(?:(.*)\/)?src\/test\/(?:java|kotlin)\/.*Tests?\.(?:java|kt)$/.exec(file)`.
 - Returns if the match is missing.
 - Resolves path from `root` / `match[1] ?? ""`.
@@ -288,6 +309,8 @@ flowchart TD
     - Returns an object containing `dir`, `task`, and `unresolvedAlias`.
   - Returns if the directory is the root or the directory is `path.dirname(dir)`.
 
+:::
+
 ### discoverCodeDirs
 
 *Exported Function* · [stories.ts:222–298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L222-L298)
@@ -295,6 +318,8 @@ flowchart TD
 Collect root + spec-owner directories + workspace & polyglot project dirs inside `root` without their own spec tree.
 
 Takes `root` (text); returns list of text.
+
+:::details[Step-by-step logic (15 steps)]
 
 - Calls `fs.realpathSync(path.resolve(root))`.
 - Calls `loadConfig(resolvedRoot)`.
@@ -346,6 +371,8 @@ Takes `root` (text); returns list of text.
     - Calls `tryAdd(path.join(project, mod))`.
 - Sorts `[...dirs]`.
 
+:::
+
 ### extractStoriesFromSpecs
 
 *Exported Function* · [stories.ts:344–389](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L344-L389)
@@ -379,6 +406,8 @@ flowchart TD
     s10 --> s11
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `fs.realpathSync(path.resolve(root))`.
 - Returns an empty list if the specs' length is missing.
 - Sorts `[...specs]`.
@@ -403,6 +432,8 @@ flowchart TD
         - Adds the slug to the emitted slugs.
         - Appends an object containing `id` and `slug` to the stories.
 - Sorts `stories`.
+
+:::
 
 ### classifyCitations
 
@@ -436,6 +467,10 @@ flowchart TD
     s12(["Return { source, cases, active, flows, sup…"])
     s11 --> s12
 ```
+
+Iterates over entries across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
 
 - Sets the spec directory to `loadConfig(root).spec.dir` when the root exists, otherwise "spec".
 - Sets the matches to `new Map<string, (row: Citation, line: number) => boolean>()`.
@@ -487,6 +522,8 @@ flowchart TD
   - If `matchesTest(row, line)`, appends the row to the active.
 - Returns `source`, `cases`, `active`, `flows`, and `support`.
 
+:::
+
 ### attachCitationsToStories
 
 *Exported Function* · [stories.ts:472–521](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L472-L521)
@@ -518,6 +555,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `conformanceFiles(root, baseStories)`.
 - Calls `classifyCitations(rows, dirs, root, drivers)`.
 - Transforms each item of `[source, cases, active, flows, support]`.
@@ -537,11 +576,17 @@ flowchart TD
   - Saves its ID in the links.
 - Transforms each item of the base stories.
 
+:::
+
 ### storyLinkProblems
 
 *Exported Function* · [stories.ts:527–573](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L527-L573)
 
 Takes `root` (text), `stories` (list of [`QaStory`](#qastory)), `markup` ([`StoryMarkup`](/packages/vibestack/src/qa/markup#storymarkup)), optional `auditAll` (yes/no flag), and optional `invalid` (set of text); returns list of text.
+
+Iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -598,6 +643,8 @@ Returns the problems.
 
 ::::
 
+:::::
+
 ### discoverStories
 
 *Exported Function* · [stories.ts:579–587](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L579-L587)
@@ -606,6 +653,8 @@ Discover every `## Story:` heading across `spec/**\/*.md` and join it with all c
 
 Takes `root` (text) and optional `options` ([`DiscoverStoriesOptions`](#discoverstoriesoptions)); returns list of [`QaStory`](#qastory).
 
+:::details[Step-by-step logic (7 steps)]
+
 - Calls `fs.realpathSync(path.resolve(root))`.
 - Sets the specs to the options' specs (falling back to `(specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : [])`).
 - Returns an empty list if the specs' length is missing.
@@ -613,6 +662,8 @@ Takes `root` (text) and optional `options` ([`DiscoverStoriesOptions`](#discover
 - Calls `discoverCodeDirs(resolvedRoot)` (Collect root + spec-owner directories + workspace & polyglot project dirs inside `root` without their own spec tree.).
 - Sets the rows to the options' citations (falling back to `citations(resolvedRoot, dirs)`).
 - Delegates to `attachCitationsToStories(baseStories, rows, dirs, resolvedRoot, options.markup)` (Join spec-only story metadata with scanned citations into full [`QaStory`](#qastory) records.).
+
+:::
 
 ### findStories
 
@@ -655,6 +706,8 @@ flowchart TD
     s14 --> s15
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Trims whitespace from `query`.
 - Returns `[...stories]` if the needle is missing.
 - Filters the stories to items whose ID matches the needle.
@@ -665,6 +718,8 @@ flowchart TD
 - Returns the exact title if `exactTitle.length`.
 - Calls `needle.toLowerCase()`.
 - Filters the stories to items where `story.id.toLowerCase().includes(lower)` or `story.…`.
+
+:::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "pipeline.ts"
 description: "Plain-English specification for packages/vibestack/src/pipeline.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -190,6 +191,8 @@ flowchart TD
     s15 --> s17
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Finds the entry in the results where its ok is missing and its stage is not "review".
 - Sets the about to `` (${first.where})`` when `first?.where`, otherwise "".
 - Sets the retry to ``${checkCmd}${frozen ? " --frozen" : ""}${nightly ? " --nightly" : ""}``.
@@ -205,6 +208,8 @@ flowchart TD
 - Returns \`\`a file the check read changed while it ran. Wait for the edit to finish and rerun \`$\{re…` if `results.some((r) =&gt; !r.ok && r.stage === "review" && r.summary.startsWith(SOURCES_CHANGED))\`.
 - Returns \`\`review is pending. Run \`$\{retry\}\` with all stages, owners and tests before reconciling…\` if the partial exists.
 - Returns \`\`read each review item and compare prose, Quint and contracts. Run \`$\{acceptCmd\}\` only …` when the sign off exists, otherwise returns `frozen ? `inspect the review and run \`$\{checkCmd\}\` without --frozen to record it. Commi…\`.
+
+:::
 
 <TestSpecs compact title="Tests covering nextStep" tests={[{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parameterizes nextStep messages for non-Node repos","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":517},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -228,7 +233,14 @@ Prepare the selected simulations and capture certified receipts for a trusted ru
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `targets` (list of text), and `seedParent` (text); asynchronously returns [`SimulationPreparation`](#simulationpreparation).
 
-Awaits `precomputedSimulations(root, specs, targets, true)`, returns `{ results }` if `!captured?.receipts.size`, calls `writeSimulationSeed(seedParent, captured.receipts)`, and returns `captured.complete ? { results, seedDirectory: directory } : { results, partialDirectory: …`.
+:::details[Step-by-step logic (4 steps)]
+
+- Awaits `precomputedSimulations(root, specs, targets, true)`.
+- Returns `{ results }` if `!captured?.receipts.size`.
+- Calls `writeSimulationSeed(seedParent, captured.receipts)`.
+- Returns `captured.complete ? { results, seedDirectory: directory } : { results, partialDirectory: …`.
+
+:::
 
 <TestSpecs compact title="Tests covering prepareSimulationReceipts" tests={[{"kind":"test","suite":null,"title":"rules too strict to ever reach a goal are caught by a `sometimes` rule","file":"selftest/selftest.ts","line":395},{"kind":"test","suite":null,"title":"selected simulations warm the ordinary check in another project and reject failed inputs","file":"selftest/selftest.ts","line":401},{"kind":"test","suite":null,"title":"selected simulations reject broken rules and emit partial receipts that warm the ordinary check","file":"selftest/selftest.ts","line":902}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -297,6 +309,10 @@ flowchart TD
     s21 --> s22
 ```
 
+Validates conditions and handles failures across 18 steps.
+
+:::details[Step-by-step logic (18 steps)]
+
 - Sets the from tests to `process.env.SPEC_TESTS ? path.relative(process.env.SPEC_TESTS, fs.realpathSync(root…`.
 - Throws an error if the from tests is present and `fromTests.split(path.sep)[0]` is not ".." and the from tests is not absolute.
 - Sets the skip tests to whether the options' skip tests is true.
@@ -364,6 +380,8 @@ flowchart TD
     - Calls `leavePeer()`.
     - Calls `release()`.
 
+:::
+
 ### buildReplaySteps
 
 *Exported Function* · [pipeline.ts:1053–1077](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1053-L1077)
@@ -384,6 +402,10 @@ flowchart TD
     s6["Maps each item of tested.traces ((traceEvents…"]
     s4 --> s6
 ```
+
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -415,6 +437,8 @@ Transforms each item of the tested's traces.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering buildReplaySteps" tests={[{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### runOwnerVerifyStages
@@ -435,6 +459,10 @@ flowchart TD
     s5(["Return cacheSafe"])
     s4 --> s5
 ```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -460,6 +488,8 @@ Walks through each item in the per directory:
 Returns the cache safe.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering runOwnerVerifyStages" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -494,6 +524,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Sets `{ root, config, dirs, ownerConfigs, spe…` to the ctx.
 - When `!dirs.some((dir) => ownerConfigs.get(dir)!.stages.tests !== "skip")`:
   - Calls `skip("tests", "disabled by vibestack config")`.
@@ -511,6 +545,8 @@ flowchart TD
       - Calls `report(within(dirs[i], toResult(r)))`.
   - Returns the cache safe.
   Always afterwards: calls `tested?.()`.
+
+:::
 
 <TestSpecs compact title="Tests covering runOwnerTestsStages" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"keeps static analysis separate from tests with linked, changing or stable inputs","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":757}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -542,6 +578,8 @@ gen/ written from the spec under the project's lock, the root's and each owner's
 
 Takes `root` (text); asynchronously returns list of text.
 
+:::details[Step-by-step logic (2 steps)]
+
 - Calls `lockProject(root)` (Take the project's lock for one check, accept or gen at a time; returns what releases it. A lock left by a process that has ended is taken over.).
 - Runs with guaranteed cleanup:
   - Calls `Date.now()`.
@@ -559,6 +597,8 @@ Takes `root` (text); asynchronously returns list of text.
   - If the before exists and the quint ID exists and `!isUnsure()`, calls `writeGenManifest(root, before.key, startedAtMs)`.
   - Returns the changed.
   Always afterwards: calls `release()`.
+
+:::
 
 ### parseCheckArgs
 
@@ -588,6 +628,10 @@ flowchart TD
     s10(["Return { dir, json, nightly, frozen, timin…"])
     s9 --> s10
 ```
+
+Iterates over entries across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
 
 - Sets the directory to nothing (`undefined`).
 - Sets the JSON to false.
@@ -626,6 +670,8 @@ flowchart TD
                 - Throws an error (`check: unexpected argument ${arg}`).
 - Returns `dir`, `json`, `nightly`, `frozen`, `timings`, `skipTests`, and `only`.
 
+:::
+
 <TestSpecs compact title="Tests covering parseCheckArgs" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"parses check --only, filters stages/owners without mutating spec/lock.json, and threads frozen into backends","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":922}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### main
@@ -635,6 +681,8 @@ flowchart TD
 The `spec` command, on `process.argv`.
 
 Takes optional `argv`.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Calls `process.cwd()`.
 - Sets `[command, ...args]` to the argv.
@@ -812,6 +860,8 @@ Takes optional `argv`.
     - Otherwise:
       - Calls `console.error(summary)`.
     - Updates `process.exitCode = e instanceof CliUsageError ? 2 : 1`.
+
+:::
 
 ## Verified By Tests
 

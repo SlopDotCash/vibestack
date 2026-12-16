@@ -1,6 +1,7 @@
 ---
 title: "AddTodo.tsx"
 description: "Plain-English specification for examples/fullstack/src/web/components/AddTodo.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
@@ -22,12 +23,16 @@ Adds a to-do with the title typed.
 
 Takes `client`, `providedTodos`, `id`, and `onEdit`.
 
+:::details[Component logic (6 steps)]
+
 - Tracks UI state `draft` (initially `""`).
 - Memoizes `todos` when [providedTodos, client] changes.
 - Trims whitespace from `draft`.
 - Sets the create to `{ tag: "Create", id, title }`.
 - Calls `opAllowed(todos, create)`.
 - Renders a "New to-do" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::
 
 ## Data Shapes & Contracts
 

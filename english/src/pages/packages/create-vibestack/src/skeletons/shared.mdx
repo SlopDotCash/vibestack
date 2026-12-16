@@ -1,6 +1,7 @@
 ---
 title: "shared.ts"
 description: "Plain-English specification for packages/create-vibestack/src/skeletons/shared.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -141,7 +142,16 @@ Returns whether the value is an object and the value is set and the value is not
 
 Takes `filePath` (text) and `transform` (function returning text).
 
-Returns if `!fs.existsSync(filePath)`, reads file `filePath`, calls `transform(current)`, and if the updated is not the current, writes file `filePath`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Returns if `!fs.existsSync(filePath)`.
+- Reads file `filePath`.
+- Calls `transform(current)`.
+- If the updated is not the current, writes file `filePath`.
+
+:::
 
 ### stripWorkspaceCatalogKeys
 
@@ -182,6 +192,10 @@ flowchart TD
     s9 --> s11
 ```
 
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Check condition
@@ -220,6 +234,8 @@ Writes file `turboPath`.
 
 ::::
 
+:::::
+
 ### stripPackageJsonEntries
 
 *Exported Function* · [shared.ts:77–94](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L77-L94)
@@ -248,6 +264,10 @@ flowchart TD
     s10["Writes file pkgPath"]
     s8 --> s10
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -282,6 +302,8 @@ When the script keys is non-empty and the parsed's scripts is a plain record:
 Writes file `pkgPath`.
 
 ::::
+
+:::::
 
 ### webOwnerEntry
 
@@ -358,7 +380,16 @@ Calls `projectName.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowe
 
 Takes `name` (text); returns text.
 
-Filters `name.split(/[^a-zA-Z0-9]+/)` to items where the part is non-empty, returns "App" if the parts is empty, joins `parts.map((p) => p[0]!.toUpperCase() + p.slice(1))` with "", and returns `/^[A-Za-z]/.test(joined) ? joined : `App$\{joined\}\`\`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Filters `name.split(/[^a-zA-Z0-9]+/)` to items where the part is non-empty.
+- Returns "App" if the parts is empty.
+- Joins `parts.map((p) => p[0]!.toUpperCase() + p.slice(1))` with "".
+- Returns `/^[A-Za-z]/.test(joined) ? joined : `App$\{joined\}\`\`.
+
+:::
 
 ### COUNTER_SPEC_MD
 
@@ -422,6 +453,10 @@ Calls `buildBaseTsconfig({ jsx: true })`.
 
 Takes optional `optionsOrCommand` (text or [`CheckWorkflowOptions`](#checkworkflowoptions)); returns text.
 
+Validates conditions across 28 steps.
+
+:::details[Step-by-step logic (28 steps)]
+
 - Sets the options to whether `typeof optionsOrCommand` is `"string" ? { node: true, ignoreScripts: true, runComman…`.
 - Sets the CLI info to nothing (`undefined`) when `options.node`, otherwise `resolveCiVibestackSpec(options.vibestackVersion)`.
 - Sets the environment lines to an empty list.
@@ -478,6 +513,8 @@ Takes optional `optionsOrCommand` (text or [`CheckWorkflowOptions`](#checkworkfl
 - Appends whether \`\` - if:` exceeds `- success() && steps.spec-cache.outputs.cache-prim…\` to the steps.
 - Sets the environment block to `` env:\n${envLines.join("\n")}\n`` when the environment lines is non-empty, otherwise "".
 - Returns \`\`name: check on: push: branches: [main] pull_request: concurrency: group: check-\$\{\{ gith…\`.
+
+:::
 
 ## Verified By Tests
 

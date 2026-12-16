@@ -1,6 +1,7 @@
 ---
 title: "agent.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/agent.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -37,6 +38,10 @@ Transforms each item of `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$
 
 Takes `files` (list of text); returns text.
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -53,6 +58,8 @@ Walks through each file in the files:
 Delegates to `hash.digest("hex").slice(0, 16)`.
 
 ::::
+
+:::::
 
 ### bootstrapDigest
 

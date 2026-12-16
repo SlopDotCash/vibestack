@@ -1,6 +1,7 @@
 ---
 title: "provider.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/provider.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -18,7 +19,16 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 Takes `machine` ([`MachineConfig`](/packages/vibestack/src/remote/machine#machineconfig)) and `marker` ([`RepoMarker`](/packages/vibestack/src/remote/machine#repomarker) or none); returns [`Provider`](/packages/vibestack/src/remote/ssh#provider).
 
-Sets the name to whether `marker?.provider` or `machine.defaultProvider` or `Object.keys(machine.providers)[0]`, sets the config to `machine.providers[name]` when the name exists, otherwise nothing (`undefined`), throws an error if the name is missing or the config is missing, and returns whether the config's kind is `"boat" ? boatProvider(name, config) : poolProvider(name, config)`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the name to whether `marker?.provider` or `machine.defaultProvider` or `Object.keys(machine.providers)[0]`.
+- Sets the config to `machine.providers[name]` when the name exists, otherwise nothing (`undefined`).
+- Throws an error if the name is missing or the config is missing.
+- Returns whether the config's kind is `"boat" ? boatProvider(name, config) : poolProvider(name, config)`.
+
+:::
 
 <TestSpecs compact title="Tests covering providerFor" tests={[{"kind":"it","suite":"providers","title":"sizes boat sandboxes with headroom over the run limit","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":274},{"kind":"it","suite":"providers","title":"has a boat box keep itself on for its idle time, renewed at a third of it and every four minutes at least, and leaves an ssh box alone","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":282}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

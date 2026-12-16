@@ -1,6 +1,7 @@
 ---
 title: "python-journey.ts"
 description: "Plain-English specification for selftest/selftests/python-journey.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -41,6 +42,8 @@ sequenceDiagram
     pythonPrototype->>reset: click
 ```
 
+:::details[Step-by-step logic (18 steps)]
+
 - Awaits `controls(page)`.
 - Calls `assert.equal(await page.locator("#phase").innerText(), "Untrained")`.
 - Awaits `train.click()`.
@@ -60,11 +63,17 @@ sequenceDiagram
 - Calls `assert.match(await page.locator("output").innerText(), /0\/32/)`.
 - Calls `assert.ok(await send.isEnabled())`.
 
+:::
+
 ### pythonJourney
 
 *Exported Function* · [python-journey.ts:54–111](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/python-journey.ts#L54-L111)
 
 Takes `page` (`Page`).
+
+Runs work concurrently across 51 steps.
+
+:::details[Step-by-step logic (51 steps)]
 
 - Awaits `controls(page)`.
 - Helper **`post(path, data)`** — Delegates to `page.request.post(new URL(path, page.url()).href, { data })`.
@@ -117,6 +126,8 @@ Takes `page` (`Page`).
 - Calls `assert.equal(await chat.locator(".msg").count(), 0)`.
 - Calls `assert.equal(await kv.innerText(), "KV: 0/32")`.
 - Calls `assert.equal(await status.innerText(), "Chat session reset.")`.
+
+:::
 
 :::details[Internal helpers & plumbing (2)]
 

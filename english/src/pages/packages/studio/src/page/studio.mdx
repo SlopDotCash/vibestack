@@ -1,6 +1,7 @@
 ---
 title: "studio.ts"
 description: "Plain-English specification for packages/studio/src/page/studio.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -174,7 +175,14 @@ Updates the dragging to the next.
 
 Redraw every component that reads the page's state.
 
-Increments the version, calls `syncDirtyState()`, calls `syncProtoBridge()`, and calls `listeners.forEach((l) => l())`.
+:::details[Step-by-step logic (4 steps)]
+
+- Increments the version.
+- Calls `syncDirtyState()`.
+- Calls `syncProtoBridge()`.
+- Calls `listeners.forEach((l) => l())`.
+
+:::
 
 ### useStudio
 
@@ -202,7 +210,14 @@ Keeps a mutable reference `ref` across renders (starting at `{ has: false, value
 
 Takes `text` (text) and optional `action` (`{ label: string; run: () => void }`).
 
-Updates `S.toast = { text, action }`, calls `clearTimeout(toastTimer)`, updates the toast timer to `setTimeout(() => { S.toast = undefined; redraw(); }, action…`, and calls `redraw()` (Redraw every component that reads the page's state.).
+:::details[Step-by-step logic (4 steps)]
+
+- Updates `S.toast = { text, action }`.
+- Calls `clearTimeout(toastTimer)`.
+- Updates the toast timer to `setTimeout(() => { S.toast = undefined; redraw(); }, action…`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### setView
 
@@ -233,11 +248,15 @@ flowchart TD
     s7 --> s9
 ```
 
+:::details[Step-by-step logic (5 steps)]
+
 - Returns if `v` is "components" or `v` is "split" and the s' components is missing.
 - Updates `S.view = v`.
 - If `v` is "prototypes" and `S.selectedProto`, updates `S.protoFrameFile = S.selectedProto`.
 - If `v` is not "specs", updates `S.peekComponent = undefined`.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### setDensity
 
@@ -245,7 +264,13 @@ flowchart TD
 
 Takes `density` ("prose" or "quint").
 
-Updates `S.density = density`, calls `S.collapsedRules.clear()`, and calls `redraw()` (Redraw every component that reads the page's state.).
+:::details[Step-by-step logic (3 steps)]
+
+- Updates `S.density = density`.
+- Calls `S.collapsedRules.clear()`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### toggleRail
 
@@ -278,17 +303,27 @@ flowchart TD
     s2 --> s4
 ```
 
+Validates conditions across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - When the s' density is "quint":
   - If `!S.collapsedRules.delete(id)`, calls `S.collapsedRules.add(id)`.
 - Otherwise:
   - If `!S.open.delete(id)`, calls `S.open.add(id)`.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
 
+:::
+
 ### setAllStoriesOpen
 
 *Exported Function* · [studio.ts:196–203](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L196-L203)
 
 Takes `spec` ([`Working`](#working)) and `open` (yes/no flag).
+
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Walks through each story in the spec's outline stories:
   - Calls `ui(spec.file, story.id)` (A story or rule on the page: `<file>#<number>`, or `<file>#head` for the title.).
@@ -298,11 +333,17 @@ Takes `spec` ([`Working`](#working)) and `open` (yes/no flag).
     - Removes the ID from the s' open.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
 
+:::
+
 ### setDrawer
 
 *Exported Function* · [studio.ts:205–210](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L205-L210)
 
 Takes `open` (yes/no flag).
+
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -326,13 +367,22 @@ Calls `redraw()` (Redraw every component that reads the page's state.).
 
 ::::
 
+:::::
+
 ### findDevice
 
 *Exported Function* · [studio.ts:215–227](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L215-L227)
 
 Ask the server where a device opens the app now, showing nothing of an earlier answer and keeping only the latest one.
 
-Sets the asked to `++deviceAsked`, updates `S.device = undefined`, calls `redraw()` (Redraw every component that reads the page's state.), and calls `(api("device") as Promise<DeviceView>).then((device) => { if (asked !== deviceAsked) re…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the asked to `++deviceAsked`.
+- Updates `S.device = undefined`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+- Calls `(api("device") as Promise<DeviceView>).then((device) => { if (asked !== deviceAsked) re…`.
+
+:::
 
 ### setCmdOpen
 
@@ -356,6 +406,8 @@ Updates `S.reviewOpen = open`, then calls `redraw()` (Redraw every component tha
 
 Takes `file` (text) and optional `opts` (`{ node?: string; edge?: string }`).
 
+:::details[Step-by-step logic (6 steps)]
+
 - Updates `S.sel = file`.
 - Updates `S.view = "states"`.
 - Updates `S.focusNode = opts?.node`.
@@ -363,11 +415,17 @@ Takes `file` (text) and optional `opts` (`{ node?: string; edge?: string }`).
 - Updates `S.peekComponent = undefined`.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
 
+:::
+
 ### openComponent
 
 *Exported Function* · [studio.ts:248–257](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L248-L257)
 
 Takes optional `idOrName` (text).
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -394,6 +452,8 @@ Updates `S.peekComponent = undefined`.
 Calls `redraw()` (Redraw every component that reads the page's state.).
 
 ::::
+
+:::::
 
 ### prototypeUrl
 
@@ -435,6 +495,10 @@ flowchart TD
     s12["protoFrame = null"]
     s11 -- "Yes" --> s12
 ```
+
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
 
 - Returns if the element is missing.
 - Updates the prototype frame to the element.
@@ -481,6 +545,8 @@ flowchart TD
   - Updates the last prototype sync key to "".
   - If `S.selectedProto`, updates `S.protoFrameFile = S.selectedProto`.
 
+:::
+
 ### openPrototype
 
 *Exported Function* · [studio.ts:417–446](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L417-L446)
@@ -518,6 +584,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the was prototypes to S.view === "prototypes.
 - Sets the target to `file ?? S.selectedProto ?? S.prototypes?.files[0]?.file`.
 - Calls `Boolean(target && target !== S.selectedProto)`.
@@ -542,6 +612,8 @@ flowchart TD
   - Updates the pending prototype focus to the note.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
 
+:::
+
 ### focusProtoNote
 
 *Exported Function* · [studio.ts:448–450](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L448-L450)
@@ -556,7 +628,15 @@ Calls `openPrototype(note.file, note.id)`.
 
 Takes `mode` ([`ProtoMode`](/packages/studio/src/prototype-types#protomode)).
 
-Returns if the s' prototype mode is the mode, updates `S.protoMode = mode`, and calls `redraw()` (Redraw every component that reads the page's state.).
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if the s' prototype mode is the mode.
+- Updates `S.protoMode = mode`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### toggleProtoMode
 
@@ -570,7 +650,15 @@ Updates `S.protoMode = S.protoMode === "comment" ? "interact" : "comment"`, then
 
 Takes `viewport` ("desktop" or "mobile").
 
-Returns if the s' prototype viewport is the viewport, updates `S.protoViewport = viewport`, and calls `redraw()` (Redraw every component that reads the page's state.).
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if the s' prototype viewport is the viewport.
+- Updates `S.protoViewport = viewport`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### setProtoNotesOpen
 
@@ -578,7 +666,15 @@ Returns if the s' prototype viewport is the viewport, updates `S.protoViewport =
 
 Takes `open` (yes/no flag).
 
-Returns if the s' prototype notes open is the open, updates `S.protoNotesOpen = open`, and calls `redraw()` (Redraw every component that reads the page's state.).
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if the s' prototype notes open is the open.
+- Updates `S.protoNotesOpen = open`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### startProtoPageNote
 
@@ -586,17 +682,35 @@ Returns if the s' prototype notes open is the open, updates `S.protoNotesOpen = 
 
 Takes `file` (text).
 
-Updates `S.protoPick = { file, xy: [50, 8], ...(S.protoViewport === "mobile" ? { v…`, updates `S.protoNotesOpen = true`, and calls `redraw()` (Redraw every component that reads the page's state.).
+:::details[Step-by-step logic (3 steps)]
+
+- Updates `S.protoPick = { file, xy: [50, 8], ...(S.protoViewport === "mobile" ? { v…`.
+- Updates `S.protoNotesOpen = true`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### clearProtoPick
 
 *Exported Function* · [studio.ts:485–489](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L485-L489)
 
-Returns if the s' prototype pick is missing, updates `S.protoPick = undefined`, and calls `redraw()` (Redraw every component that reads the page's state.).
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns if the s' prototype pick is missing.
+- Updates `S.protoPick = undefined`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### reloadPrototype
 
 *Exported Function* · [studio.ts:491–497](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L491-L497)
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
 
 - Sets the active to the s' selected prototype (falling back to `S.prototypes?.files[0]?.file`).
 - Returns if the active is missing.
@@ -604,11 +718,17 @@ Returns if the s' prototype pick is missing, updates `S.protoPick = undefined`, 
 - Increments the s' prototype reload nonce.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
 
+:::
+
 ### refreshPrototypes
 
 *Exported Function* · [studio.ts:516–522](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L516-L522)
 
 Asynchronously returns optional [`PrototypesSnapshot`](/packages/studio/src/prototype-types#prototypessnapshot).
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
 
 - Sets the seq to `++protoReqSeq`.
 - Awaits `api("prototypes")`.
@@ -616,11 +736,17 @@ Asynchronously returns optional [`PrototypesSnapshot`](/packages/studio/src/prot
 - Calls `applyPrototypesSnapshot(snap)`.
 - Returns the snap.
 
+:::
+
 ### mutatePrototypeNote
 
 *Exported Function* · [studio.ts:524–562](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L524-L562)
 
 Takes `op` ([`ProtoNoteOp`](/packages/studio/src/prototype-types#protonoteop)); asynchronously returns optional [`ProtoNoteMutationResult`](/packages/studio/src/prototype-types#protonotemutationresult).
+
+Handles failures across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Sets the deleted note to `S.prototypes?.notes.find((n) => n.id === op.id)` when its op is "delete", otherwise nothing (`undefined`).
 - Tries the following:
@@ -637,6 +763,8 @@ Takes `op` ([`ProtoNoteOp`](/packages/studio/src/prototype-types#protonoteop)); 
   If `error (e)` occurs:
     - Calls `toast(e instanceof Error ? e.message : String(e))`.
     - Returns nothing (`undefined`).
+
+:::
 
 ### peekComponent
 
@@ -658,7 +786,14 @@ Returns whether the s' theme is "dark" or `(S.theme === "system" && typeof windo
 
 *Exported Function* · [studio.ts:573–578](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L573-L578)
 
-Updates `S.theme = isDarkTheme() ? "light" : "dark"`, calls `document.documentElement.classList.remove("light", "dark")`, calls `document.documentElement.classList.add(S.theme)`, and calls `redraw()` (Redraw every component that reads the page's state.).
+:::details[Step-by-step logic (4 steps)]
+
+- Updates `S.theme = isDarkTheme() ? "light" : "dark"`.
+- Calls `document.documentElement.classList.remove("light", "dark")`.
+- Calls `document.documentElement.classList.add(S.theme)`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### stripQuote
 
@@ -668,11 +803,15 @@ Strip leading Markdown blockquote `> ` markers from a story narrative for clean 
 
 Takes `body` (text); returns text.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Trims whitespace from `body`.
 - Returns "" if the trimmed is missing.
 - Splits `trimmed` on "\n".
 - If `lines.every((l) => !l.trim() || /^\s*>/.test(l))`, trims whitespace from `lines.map((l) => l.replace(/^\s*>\s?/, "")).join("\n")`.
 - Returns the trimmed.
+
+:::
 
 ### quoteBody
 
@@ -682,7 +821,14 @@ Format a story narrative as a Markdown blockquote; empty text becomes a blank li
 
 Takes `text` (text); returns text.
 
-Trims whitespace from `text`, returns "\n" if the trimmed is missing, joins `trimmed.split("\n").map((l) => (l.trim() ? (l.trimStart().startsWith(">") ? l.trimStart() : `&gt; $\{l\}`) : ">"))` with "\n", and returns ``\n${quoted}\n\n``.
+:::details[Step-by-step logic (4 steps)]
+
+- Trims whitespace from `text`.
+- Returns "\n" if the trimmed is missing.
+- Joins `trimmed.split("\n").map((l) => (l.trim() ? (l.trimStart().startsWith(">") ? l.trimStart() : `&gt; $\{l\}`) : ">"))` with "\n".
+- Returns ``\n${quoted}\n\n``.
+
+:::
 
 ### publishedText
 
@@ -692,7 +838,14 @@ The text a spec would be published as: as it was if nothing changed, tidied if s
 
 Takes `spec` ([`Working`](#working)); returns text or none.
 
-Returns nothing (`null`) if `spec.deleted`, sets the text to `written.get(spec.outline)` (falling back to `{ raw: textOf(spec.outline) }`), saves its outline in the written, and returns whether `text.raw === spec.orig ? text.raw : (text.tidy ??= textOf(spec.outline, true))`.
+:::details[Step-by-step logic (4 steps)]
+
+- Returns nothing (`null`) if `spec.deleted`.
+- Sets the text to `written.get(spec.outline)` (falling back to `{ raw: textOf(spec.outline) }`).
+- Saves its outline in the written.
+- Returns whether `text.raw === spec.orig ? text.raw : (text.tidy ??= textOf(spec.outline, true))`.
+
+:::
 
 ### isDirty
 
@@ -742,7 +895,13 @@ A spec's name in the rail: its path below specDir/, and its directory for an ind
 
 Takes `file` (text); returns text.
 
-Sets the prefix to ``${specDir()}/``, sets the direction to `file.slice(prefix.length)` when the file starts with prefix, otherwise the file, and returns rel.replace(/\.md$/, "").replace(/(^|\/)index$/, "") || "index.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the prefix to ``${specDir()}/``.
+- Sets the direction to `file.slice(prefix.length)` when the file starts with prefix, otherwise the file.
+- Returns rel.replace(/\.md$/, "").replace(/(^|\/)index$/, "") || "index.
+
+:::
 
 ### clip
 
@@ -780,7 +939,13 @@ Finds the position in the spec's was stories whose ID matches the s' ID, then re
 
 Takes `spec` ([`Working`](#working)), `s` ([`Story`](/packages/vibestack/src/parse#story)), `r` ([`Rule`](/packages/vibestack/src/parse#rule)), and `j` (number); returns yes/no flag.
 
-Finds the entry in the spec's was stories where `x.rules.some((y) => y.id === r.id)`, sets the was to `home?.rules.findIndex((y) => y.id === r.id)` (falling back to -1), and returns whether the home is missing or the home's ID is not the s' ID or the was is not `j` or `home.rules[was].title` is not the r's title or `home.rules…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Finds the entry in the spec's was stories where `x.rules.some((y) => y.id === r.id)`.
+- Sets the was to `home?.rules.findIndex((y) => y.id === r.id)` (falling back to -1).
+- Returns whether the home is missing or the home's ID is not the s' ID or the was is not `j` or `home.rules[was].title` is not the r's title or `home.rules…`.
+
+:::
 
 ### soleHeading
 
@@ -820,11 +985,17 @@ Returns whether the preview cache exists and the preview cache's project is `S.p
 
 Asynchronously returns [`PreviewHostInfo`](#previewhostinfo).
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the project to the s' project.
 - Returns the preview cache's promise if the preview cache exists and the preview cache's project is the project.
 - Sets the entry to `{ project, promise: (api("preview") as Promise<PreviewHostInfo>).then( (res) => { i…`.
 - Updates the preview cache to the entry.
 - Returns the entry's promise.
+
+:::
 
 ### postGraph
 
@@ -887,6 +1058,10 @@ flowchart TD
     s20 --> s22
 ```
 
+Validates conditions across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Returns if `S.publishing` and the published is missing.
 - Awaits `api("project")`.
 - Sets the components to `shouldFetchComponents(snap) ? await api("components").catch((err: { status?: number…`.
@@ -904,6 +1079,8 @@ flowchart TD
 - Updates `S.specs = merge(snap, S.specs)`.
 - If `!S.specs.some((s) => s.file === S.sel)`, updates `S.sel = S.specs[0]?.file ?? ""`.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### start
 
@@ -944,6 +1121,8 @@ flowchart TD
     s8 --> s9
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the events to `new EventSource(`/api/events$\{query()\}`)`.
 - Helper **`load()`:**
   - Awaits `api("projects")`.
@@ -966,6 +1145,8 @@ flowchart TD
   - Otherwise:
     - Calls `redraw()` (Redraw every component that reads the page's state.).
 - Returns `() => events.close()`.
+
+:::
 
 ### locate
 
@@ -1005,6 +1186,8 @@ Show the spec a result is about and open the rule it names.
 
 Takes `file` (text) and optional `key` (text).
 
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `select(file)`.
 - Finds the entry in the s' specs whose file matches the file.
 - Sets the node to `nodesOfOutline(file, spec.outline).find((n) => n.key === key)` when the spec exists and the key exists, otherwise `undef…`.
@@ -1017,6 +1200,8 @@ Takes `file` (text) and optional `key` (text).
 - If the pending reveal raf exists, calls `cancelAnimationFrame(pendingRevealRaf)`.
 - Updates the pending reveal raf to `requestAnimationFrame(() => { pendingRevealRaf = 0; documen…`.
 
+:::
+
 ### stagesOf
 
 *Exported Function* · [studio.ts:859–870](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L859-L870)
@@ -1024,6 +1209,8 @@ Takes `file` (text) and optional `key` (text).
 Where each stage stands in a check, running or done: failed, passed, skipped (a skipped result names its stages before its reason), or, while it runs, the first stage that has not reported yet. `simulated` counts the proof obligations accepted as simulated only.
 
 Takes `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)) and `running` (yes/no flag); returns `{ stage: "always" | "sometimes" | "review" | "model" | "replay" | "types" | "proof" | "tests" | "traces" | "verify" | "explore" | "prototype"; mark: StageMark; simulated: number; …`.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -1040,6 +1227,8 @@ Sets the waiting to the running.
 Transforms each item of the stages (`STAGES`).
 
 ::::
+
+:::::
 
 ### reviewOf
 
@@ -1102,6 +1291,8 @@ flowchart TD
     s7 --> s8
 ```
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -1132,11 +1323,17 @@ Returns true.
 
 ::::
 
+:::::
+
 ### change
 
 *Exported Function* · [studio.ts:903–909](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L903-L909)
 
 Takes `fn` (function returning yes/no flag or nothing) and optional `message` (text).
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -1164,9 +1361,15 @@ If the message exists, calls `toast(message, { label: "Undo", run: undo })`.
 
 ::::
 
+:::::
+
 ### undo
 
 *Exported Function* · [studio.ts:910–919](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L910-L919)
+
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Calls `S.history.pop()`.
 - Returns if the was is missing.
@@ -1176,6 +1379,8 @@ If the message exists, calls `toast(message, { label: "Undo", run: undo })`.
 - Calls `S.draftGraphs.clear()`.
 - Increments the structure ver.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### focusLater
 
@@ -1204,6 +1409,8 @@ Delegates to `focusLater(`[data-uid="$\{cssEscape(id)\}"] [data-row]`)` (Focus a
 Open a story or rule for editing, as one undoable change.
 
 Takes `id` (text) and optional `undoable` (yes/no flag).
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -1239,6 +1446,8 @@ Calls `focusLater(`[data-uid="$\{cssEscape(id)\}"] input[data-heading]`)` (Focus
 
 ::::
 
+:::::
+
 ### doneEditing
 
 *Exported Function* · [studio.ts:950–954](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L950-L954)
@@ -1247,7 +1456,13 @@ Stop editing a story or rule; its edits stay in the working copy.
 
 Takes `id` (text).
 
-Removes the ID from the s' editing, removes the ID from the s' items, and calls `redraw()` (Redraw every component that reads the page's state.).
+:::details[Step-by-step logic (3 steps)]
+
+- Removes the ID from the s' editing.
+- Removes the ID from the s' items.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### toggle
 
@@ -1263,7 +1478,16 @@ If `!S.open.delete(id)`, calls `S.open.add(id)`, then calls `redraw()` (Redraw e
 
 Takes `file` (text) and optional `keepView` (yes/no flag).
 
-Updates `S.sel = file`, if the keep view is missing or the s' view is "components" or the s' view is "prototypes", updates `S.view = "specs"`, updates `S.peekComponent = undefined`, and calls `redraw()` (Redraw every component that reads the page's state.).
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Updates `S.sel = file`.
+- If the keep view is missing or the s' view is "components" or the s' view is "prototypes", updates `S.view = "specs"`.
+- Updates `S.peekComponent = undefined`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### addStory
 
@@ -1281,7 +1505,13 @@ Sets the ID to its outline counter, then calls `change(() => apply(spec, { type:
 
 Takes `spec` ([`Working`](#working)) and `s` (number).
 
-Sets the ID to the spec's outline counter, calls `S.open.add(ui(spec.file, spec.outline.stories[s].id))`, and calls `change(() => apply(spec, { type: "addRule", s, at: spec.outline.stories[s].rules.length…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the ID to the spec's outline counter.
+- Calls `S.open.add(ui(spec.file, spec.outline.stories[s].id))`.
+- Calls `change(() => apply(spec, { type: "addRule", s, at: spec.outline.stories[s].rules.length…`.
+
+:::
 
 ### addRuleFromGraph
 
@@ -1318,6 +1548,8 @@ flowchart TD
     s10 --> s12
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Sets the title to storyTitle.trim() || "Story: Transitions.
 - Trims whitespace from `heading`.
 - Returns false if the rule title is missing.
@@ -1330,13 +1562,23 @@ flowchart TD
   - If the text is set, reads `void postGraph(spec.file, text).then((g) => { S.draftGraphs.set(spec.file, g); redr…`.
 - Returns the ok.
 
+:::
+
 ### removeNode
 
 *Exported Function* · [studio.ts:1007–1011](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1007-L1011)
 
 Takes `id` (text).
 
-Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), returns if `f` is missing, and calls `change(() => apply(f.spec, f.rule ? { type: "removeRule", s: f.s, r: f.r! } : { type: "…`.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").).
+- Returns if `f` is missing.
+- Calls `change(() => apply(f.spec, f.rule ? { type: "removeRule", s: f.s, r: f.r! } : { type: "…`.
+
+:::
 
 ### editStory
 
@@ -1372,7 +1614,13 @@ Move a story or rule before or after another, into a story, or to the end of ano
 
 Takes `dragged` (text) and `target` (`{ uid?: string; where?: "before" | "after"; spec?: string }`).
 
-Calls `find(dragged)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), returns if the from is missing or the dragged is the target's uid, and calls `change(() => { if (target.spec) { const into = S.specs.find((s) => s.file === target.sp…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `find(dragged)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").).
+- Returns if the from is missing or the dragged is the target's uid.
+- Calls `change(() => { if (target.spec) { const into = S.specs.find((s) => s.file === target.sp…`.
+
+:::
 
 ### nudge
 
@@ -1380,7 +1628,16 @@ Calls `find(dragged)` (Where a story or rule is now: its spec, and its position 
 
 Takes `id` (text) and `by` (number).
 
-Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), returns if `f` is missing, calls `change(() => apply(f.spec, f.rule ? { type: "moveRule", s: f.s, r: f.r!, dest: f.s, at:…`, and calls `focusRow(id)` (Focus the line of a story or rule (./Spec.tsx, [`Row`](/packages/vibestack/src/stories/test/fixtures/src/Table#row)).).
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").).
+- Returns if `f` is missing.
+- Calls `change(() => apply(f.spec, f.rule ? { type: "moveRule", s: f.s, r: f.r!, dest: f.s, at:…`.
+- Calls `focusRow(id)` (Focus the line of a story or rule (./Spec.tsx, [`Row`](/packages/vibestack/src/stories/test/fixtures/src/Table#row)).).
+
+:::
 
 ### newSpec
 
@@ -1390,6 +1647,8 @@ A new spec at `spec/<path>/index.md`, empty and unpublished, linked from the nea
 
 Takes `path` (text).
 
+:::details[Step-by-step logic (7 steps)]
+
 - Calls `specDir()`.
 - Sets the file to ``${dir}/${path}/index.md``.
 - If `!/^([a-z][A-Za-z0-9]*\/)*[a-z][A-Za-z0-9]*$/.test(path)`, delegates to `toast("A spec's path is names like billing or billing/payments")`.
@@ -1397,6 +1656,8 @@ Takes `path` (text).
 - Calls `path.split("/").pop()`.
 - Sets the empty to an object containing `title`, `body`, `stories`, and `counter`.
 - Calls `change(() => { S.specs.push({ file, base: null, orig: null, was: empty, outline: empty,…`.
+
+:::
 
 ### deleteSpec
 
@@ -1414,12 +1675,16 @@ A spec changed on disk while this page edits it: keep these edits over it, or ta
 
 Takes `file` (text).
 
+:::details[Step-by-step logic (6 steps)]
+
 - Finds the entry in `S.snap!.specs` whose file matches the file.
 - Finds the entry in the s' specs whose file matches the file.
 - Updates `mine.base = fresh?.hash ?? null`.
 - Updates `mine.orig = fresh?.text ?? null`.
 - Updates `S.conflicts = S.conflicts.filter((f) => f !== file)`.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### takeTheirs
 
@@ -1448,6 +1713,8 @@ flowchart TD
     s8 --> s9
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Finds the entry in `S.snap!.specs` whose file matches the file.
 - Updates `S.specs = S.specs.flatMap((s) => (s.file !== file ? [s] : fresh ? [wo…`.
 - Updates `S.conflicts = S.conflicts.filter((f) => f !== file)`.
@@ -1456,6 +1723,8 @@ flowchart TD
 - Evicts any entries from the s' items where the ID starts with prefix.
 - Removes the file from the s' draft graphs.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
+
+:::
 
 ### discard
 
@@ -1471,6 +1740,10 @@ Delegates to `change(() => { S.specs = S.snap!.specs.map(working); S.conflicts =
 
 Returns list of [`PipelineStep`](#pipelinestep).
 
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Sets the snap to the s' snap.
 - Sets the dirty to `dirtySpecs().length`.
 - Returns an empty list if the snap is missing.
@@ -1478,6 +1751,8 @@ Returns list of [`PipelineStep`](#pipelinestep).
 - Sets the blocking to `failing(snap.check?.results).length`.
 - Sets the review to the snap's review length.
 - Returns `[ { name: "Edit", state: dirty ? "active" : "idle", count: dirty, label: dirty ? `$\{dirty…\`.
+
+:::
 
 ### publish
 
@@ -1516,6 +1791,8 @@ flowchart TD
     s12 --> s13
 ```
 
+:::details[Step-by-step logic (11 steps)]
+
 - Returns if `S.publishing`.
 - Calls `dirtySpecs()`.
 - Sets the submitted to `new Map(dirty.map((spec) => [spec.file, { text: publishedText(spec), outline: spec.…`.
@@ -1538,6 +1815,8 @@ flowchart TD
 - Updates `S.publishing = false`.
 - Calls `redraw()` (Redraw every component that reads the page's state.).
 - Calls `toast("Published")`.
+
+:::
 
 ## Verified By Tests
 

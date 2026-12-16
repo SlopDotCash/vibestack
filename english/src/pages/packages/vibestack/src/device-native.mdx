@@ -1,6 +1,7 @@
 ---
 title: "device-native.ts"
 description: "Plain-English specification for packages/vibestack/src/device-native.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -269,7 +270,16 @@ Sets the exposure (`EXPOSURE`) to Anyone on this network can open this server an
 
 Takes `dir` (text); returns yes/no flag.
 
-Calls `readCargoTomlText(dir)`, returns false if the text is missing, sets the features block to `/\[features\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`, and delegates to `Boolean(featuresBlock && /^\s*uniffi\s*=/m.test(featuresBlock))`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `readCargoTomlText(dir)`.
+- Returns false if the text is missing.
+- Sets the features block to `/\[features\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`.
+- Delegates to `Boolean(featuresBlock && /^\s*uniffi\s*=/m.test(featuresBlock))`.
+
+:::
 
 ### findUniffiCrateDir
 
@@ -299,6 +309,10 @@ flowchart TD
     s10(["Return undefined"])
     s8 --> s10
 ```
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -337,6 +351,8 @@ Returns the app directory when the has root toml exists, otherwise returns nothi
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering findUniffiCrateDir" tests={[{"kind":"it","suite":"planTauriDev and planUniffiDev","title":"resolves workspace-root uniffi.toml to crates/core with --features uniffi and honors CARGO_TARGET_DIR, Anchor workspace root, Swift/Kotlin, and pnpm exec cap sync in package.ts","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":503}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### isLoopbackHost
@@ -374,7 +390,16 @@ flowchart TD
     s7 --> s9
 ```
 
-Resolves path from [`appDir`](/template/alchemy.run#appdir), returns "capacitor" if `findCapacitorConfig(resolved)` is not undefined, returns "tauri" if `findTauriConfig(resolved)` is not undefined, and returns "uniffi" when `findUniffiCrateDir(resolved)` is not undefined, otherwise returns "web".
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Resolves path from [`appDir`](/template/alchemy.run#appdir).
+- Returns "capacitor" if `findCapacitorConfig(resolved)` is not undefined.
+- Returns "tauri" if `findTauriConfig(resolved)` is not undefined.
+- Returns "uniffi" when `findUniffiCrateDir(resolved)` is not undefined, otherwise returns "web".
+
+:::
 
 ### capacitorDepsHash
 
@@ -396,6 +421,10 @@ flowchart TD
     s6["crypto.createHash(sha256).update(JSON.stringi…"]
     s5 --> s6
 ```
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -424,6 +453,8 @@ Sorts `[...entries.entries()]`.
 Delegates to `crypto.createHash("sha256").update(JSON.stringify(canonical)).digest("hex")`.
 
 ::::
+
+:::::
 
 ### planCapacitorDev
 
@@ -484,6 +515,10 @@ flowchart TD
     s24 --> s25
 ```
 
+Validates conditions and handles failures across 26 steps.
+
+:::details[Step-by-step logic (26 steps)]
+
 - Resolves path from `opts.appDir`.
 - Calls `findCapacitorConfig(appDir)`.
 - Throws [`NativeDeviceError`](#nativedeviceerror) if the config file is missing.
@@ -511,6 +546,8 @@ flowchart TD
 - Sets the run step to an object containing `label`, `command`, `args`, and `cwd`.
 - Returns an object containing `mode`, `platform`, [`appDir`](/template/alchemy.run#appdir), and `steps`.
 
+:::
+
 ### planTauriDev
 
 *Exported Function* · [device-native.ts:493–551](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L493-L551)
@@ -535,6 +572,10 @@ flowchart TD
     s8(["Return { mode: tauri, platform, appDir, st…"])
     s6 --> s8
 ```
+
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -572,11 +613,17 @@ Returns `{ mode: "tauri", platform, appDir, steps, }`.
 
 ::::
 
+:::::
+
 ### planUniffiDev
 
 *Exported Function* · [device-native.ts:553–671](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L553-L671)
 
 Takes `opts` ([`UniffiDevOptions`](#uniffidevoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Calls `requireUniffiContext( opts.appDir, opts.crateDir, opts.platform, opts.runtimePlatform, …`.
 - Sets the cargo bin to opts.cargoBin ?? "cargo.
@@ -597,11 +644,17 @@ Takes `opts` ([`UniffiDevOptions`](#uniffidevoptions)); returns [`NativeDevicePl
   - Appends an object containing `label` and `command` to the steps.
 - Returns an object containing `mode`, `platform`, and [`appDir`](/template/alchemy.run#appdir).
 
+:::
+
 ### planCapacitorRelease
 
 *Exported Function* · [device-native.ts:680–709](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L680-L709)
 
 Takes `opts` ([`CapacitorReleaseOptions`](#capacitorreleaseoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
 
 - Resolves path from `opts.appDir`.
 - Throws [`NativeDeviceError`](#nativedeviceerror) if `findCapacitorConfig(appDir)` is undefined.
@@ -611,19 +664,32 @@ Takes `opts` ([`CapacitorReleaseOptions`](#capacitorreleaseoptions)); returns [`
 - Sets the sync arguments to `["sync", opts.platform]` when `opts.platform`, otherwise `["sync"]`.
 - Returns an object containing `mode`, `platform`, [`appDir`](/template/alchemy.run#appdir), and `label`.
 
+:::
+
 ### planTauriRelease
 
 *Exported Function* · [device-native.ts:718–743](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L718-L743)
 
 Takes `opts` ([`TauriReleaseOptions`](#taurireleaseoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
 
-Calls `requireTauriContext( opts.appDir, opts.platform, opts.runtimePlatform, "Tauri --ios rel…`, sets the cargo bin to opts.cargoBin ?? "cargo, sets the arguments to `["tauri", "build"]` when the platform is "desktop", otherwise whether the platform is `"ios" ? ["tauri", "ios",…`, and returns an object containing `mode`, `platform`, `steps`, and `label`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `requireTauriContext( opts.appDir, opts.platform, opts.runtimePlatform, "Tauri --ios rel…`.
+- Sets the cargo bin to opts.cargoBin ?? "cargo.
+- Sets the arguments to `["tauri", "build"]` when the platform is "desktop", otherwise whether the platform is `"ios" ? ["tauri", "ios",…`.
+- Returns an object containing `mode`, `platform`, `steps`, and `label`.
+
+:::
 
 ### planUniffiRelease
 
 *Exported Function* · [device-native.ts:754–825](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L754-L825)
 
 Takes `opts` ([`UniffiReleaseOptions`](#uniffireleaseoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -659,6 +725,8 @@ When its platform is "ios":
 Returns an object containing `mode`, `platform`, and [`appDir`](/template/alchemy.run#appdir).
 
 ::::
+
+:::::
 
 ### execNativeStep
 
@@ -711,6 +779,10 @@ flowchart TD
     s16 --> s17
 ```
 
+Validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Sets the mode to its mode (falling back to `detectNativeMode(opts.appDir)`).
 - Throws [`NativeDeviceError`](#nativedeviceerror) if the mode is "web".
 - Sets the plan to nothing (`undefined`).
@@ -749,6 +821,8 @@ flowchart TD
       - Calls `process.off(signal, onSignal)`.
     - Calls `cleanupEphemeral()`.
 - Returns an object containing `mode`, `platform`, `plan`, and `cleanedEphemeralConfig`.
+
+:::
 
 ## Verified By Tests
 

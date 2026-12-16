@@ -1,6 +1,7 @@
 ---
 title: "App.tsx"
 description: "Plain-English specification for template/apps/app/src/App.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -23,6 +24,8 @@ spec/app/echo.md, "Story: Hear back"
 
 Takes `name` (text).
 
+:::details[Component logic (5 steps)]
+
 - Tracks UI state `echo` (initially `undefined`).
 - Tracks UI state `sending` (initially `false`).
 - Helper **`ask()`:**
@@ -32,6 +35,8 @@ Takes `name` (text).
     Always afterwards: calls `setSending(false)`.
 - If the echo exists and the echo cannot resend, renders a "Reply" layout.
 - Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::
 
 ### App
 
@@ -74,6 +79,8 @@ flowchart TD
     s13 --> s14
 ```
 
+:::details[Component logic (11 steps)]
+
 - Calls `useMachine(runtime)`.
 - Tracks UI state `name` (initially `""`).
 - Tracks UI state `last` (initially `greeted`).
@@ -98,6 +105,8 @@ flowchart TD
       - Updates `submittingRef.current = false`.
       - Calls `setSubmitting(false)`.
 - Renders a "Greetings" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`Button`](/template/packages/ui/src/components/Button#button), [`Reply`](#reply), [`Alert`](/template/packages/ui/src/components/Alert#alert).
+
+:::
 
 ## Data Shapes & Contracts
 

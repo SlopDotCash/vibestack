@@ -1,6 +1,7 @@
 ---
 title: "units.ts"
 description: "Plain-English specification for packages/vibestack/src/units.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -75,6 +76,10 @@ flowchart LR
 
 Takes `root` (text), `staged` (`ReadonlyMap<string, string>`), optional `clearTraces` (yes/no flag), and optional `oracleRoot` (text); returns list of text.
 
+Handles failures and validates conditions across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Sets the changed to `new Map<string, string | undefined>()`.
 - Builds a temporary path alongside the destination.
 - Checks whether `dir` exists.
@@ -118,6 +123,8 @@ Takes `root` (text), `staged` (`ReadonlyMap<string, string>`), optional `clearTr
 - Saves the root in the generations.
 - Saves the root in the staged copies.
 - Returns `[...changed.keys()]`.
+
+:::
 
 <TestSpecs compact title="Tests covering publishGen" tests={[{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"imports targets/index without loading any target backend or emitter","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1115},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"keeps package.json first in OWNER_MANIFEST_FILES and skips .spec-cache/oracle/ on pure TS projects","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1126}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -182,6 +189,8 @@ flowchart TD
     s23 --> s25
 ```
 
+:::details[Step-by-step logic (19 steps)]
+
 - Calls `genDir(root, staged)` (gen/ holds TypeScript that Node loads as ES modules, whatever the project's package.json says: a project whose package.json says `"type": "commonjs"` would otherwise fail to load every generated module. Beside its modules is its own copy of machine.ts (`MACHINE`), which its adapters import, and its code too, from its own gen/ alone: what a package publishes then carries the runtime its proofs and senders belong to, and imports no package for it.).
 - Sets the top to `new Set<string>((ir.modules?.find((m: any) => m.name === spec.name)?.declarations ?…`.
 - Sets the assigned to `new Set(spec.rules.flatMap(defines))`.
@@ -213,6 +222,8 @@ flowchart TD
 - Saves the spec's name in the models.
 - Returns the model.
 
+:::
+
 ### instantiated
 
 *Exported Function* · [units.ts:231–257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L231-L257)
@@ -220,6 +231,8 @@ flowchart TD
 The module of a spec whose instances were checked (kinds.ts): gen/&lt;name&gt;.ts with each instance as a constant after the spec's own definitions, its faces, and gen/&lt;name&gt;.reflect.qnt, the Quint that was checked.
 
 Takes `root` (text), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `model` ([`Model`](/packages/vibestack/src/gen#model)), `held` ([`Held`](/packages/vibestack/src/kinds#held)), optional `staged` (map from text to text), and optional `rootOwner` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns [`Model`](/packages/vibestack/src/gen#model).
+
+:::details[Step-by-step logic (12 steps)]
 
 - Calls `genDir(root, staged)` (gen/ holds TypeScript that Node loads as ES modules, whatever the project's package.json says: a project whose package.json says `"type": "commonjs"` would otherwise fail to load every generated module. Beside its modules is its own copy of machine.ts (`MACHINE`), which its adapters import, and its code too, from its own gen/ alone: what a package publishes then carries the runtime its proofs and senders belong to, and imports no package for it.).
 - Updates `model.ts = [model.ts.trimEnd(), ...held.ts, ""].join("\n")`.
@@ -236,6 +249,8 @@ Takes `root` (text), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `mod
 - Calls `writeFaces(root, root, dir, spec, nextModel.ts, rootOwner, staged)` (Into `to`, the gen/ of the package in `dir`, what gen/&lt;name&gt;.ts (`text`) is for its shell: honors `ownerCfg` (Option B: `specs-only` -&gt; no faces; `vibelang` -&gt; `.effect.vibe` + optional `.react.ts`; `ts`+`effect` -&gt; `.effect.ts` + optional `.react.ts`; `ts`+`plain` -&gt; `.store.ts` + optional `.react.ts`).).
 - Returns the next model.
 
+:::
+
 ### unstaged
 
 *Exported Function* · [units.ts:260–263](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L260-L263)
@@ -251,6 +266,10 @@ Builds a temporary path alongside the destination, then evicts any entries from 
 *Exported Function* · [units.ts:383–463](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L383-L463)
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), optional `scope` (`{ scratch: string; ownerDir: string }`), optional `inMemory` (`ReadonlyMap<string, string>`), and optional `_models` (`ReadonlyMap<string, Model>`); returns list of text.
+
+Validates conditions and iterates over entries across 23 steps.
+
+:::details[Step-by-step logic (23 steps)]
 
 - Sets the output to `scope?.scratch` (falling back to the root).
 - Sets the cached text to the in memory (falling back to `stagedCopies.get(output)`).
@@ -321,6 +340,8 @@ Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spe
 - Removes the output from the staged copies.
 - Returns the wrote.
 
+:::
+
 <TestSpecs compact title="Tests covering mirrorGen" tests={[{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547},{"kind":"test","suite":null,"title":"a package's generated tests cover the adapters of its own areas: an owner's in its gen/, and the root's those of no owner, never its copies of an owner's","file":"selftest/selftest.ts","line":8377}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### targetModules
@@ -352,6 +373,10 @@ flowchart TD
     s9 --> s10
 ```
 
+Iterates over entries and validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the result to `new Map<string, Set<string>>()`.
 - Walks through each entry (`dir` and `cfg`) in the owners:
   - If the config is not a pure ts family owner, saves the directory in the result.
@@ -369,6 +394,8 @@ flowchart TD
   - If the names exists, calls `need(names, spec.name)`.
 - Returns the result.
 
+:::
+
 ### emitTargetOwners
 
 *Exported Function* · [units.ts:485–566](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L485-L566)
@@ -376,6 +403,8 @@ flowchart TD
 Emit any non-TS or multi-target owner (including root when `defaults.lang` is non-TS, or async TargetBackend.emitOwner implementations).
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `models` (`ReadonlyMap<string, Model>`), optional `scope` (`{ ownerDir: string }`), and optional `held` (`ReadonlyMap<string, Held>`); asynchronously returns list of text.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -445,6 +474,8 @@ Returns the wrote.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering emitTargetOwners" tests={[{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### keepLast
@@ -468,6 +499,8 @@ flowchart TD
     s4 -- "Yes" --> s5
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -485,6 +518,8 @@ When the written exists and `fs.existsSync(dir)`:
     - If `f` starts with `${name}.`, calls `written.add(path.join(dir, f))`.
 
 ::::
+
+:::::
 
 ### typecheckAll
 
@@ -512,6 +547,8 @@ flowchart TD
     s8(["Return new Map([...checked].map(([name, ty…"])
     s7 --> s8
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -550,6 +587,8 @@ Returns `new Map([...checked].map(([name, typed]) => { const ir = typed.then((t)
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering typecheckAll" tests={[{"kind":"test","suite":null,"title":"an edit inside a body that leaves a module's signature alone typechecks that module alone, generates what imports it as a fresh generation would and simulates it again; a change to an exported type or effect typechecks it again","file":"selftest/selftest.ts","line":484},{"kind":"test","suite":null,"title":"every operator the translator supports is used by the ops fixture, which is simulated, replayed and proved; what the proof takes as given, Node's code checks","file":"selftest/selftest.ts","line":2363},{"kind":"test","suite":null,"title":"projected Quint typecheck entries store projectedIr as a native JSON object without inner ir.json double-encoding","file":"selftest/selftest.ts","line":7228}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### proofUnits
@@ -559,6 +598,8 @@ Returns `new Map([...checked].map(([name, typed]) => { const ir = typed.then((t)
 LemmaScript verifies one file at a time and does not carry definitions across imports, so every unit is proved as a bundle: what it imports, then itself. An imported module comes with its names prefixed by the module's name and without its own obligations, which are proved once, in its own unit; that keeps the cost of a proof proportional to the module, not to everything beneath it. What an imported module's own unit proved (each clause of its `_ensures` lemmas) is offered to the unit's proof file as a lemma; nothing else of it is. A unit may have a proof file: spec/&lt;name&gt;.proof.dfy for a spec, src/&lt;path&gt;.proof.dfy for src/&lt;path&gt;.ts. A spec that defines no type or value of its own, prose only or imports only, has no unit: it gives LemmaScript and Dafny nothing to check.
 
 Takes `root` (text), `models` (list of [`Model`](/packages/vibestack/src/gen#model)), and optional `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)); returns list of [`Unit`](/packages/vibestack/src/prove#unit).
+
+:::details[Step-by-step logic (29 steps)]
 
 - Sets the by name to `new Map(models.map((m) => [m.name, m]))`.
 - Helper **`withoutImports(text, file)`:**
@@ -652,6 +693,8 @@ Takes `root` (text), `models` (list of [`Model`](/packages/vibestack/src/gen#mod
   - Adds its unit to the seen units.
 - Returns the units.
 
+:::
+
 ### checkVerifiedSource
 
 *Exported Function* · [units.ts:960–1028](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L960-L1028)
@@ -659,6 +702,8 @@ Takes `root` (text), `models` (list of [`Model`](/packages/vibestack/src/gen#mod
 Refuse in hand-written verified code what the proof would read one way and Node another: a renamed, default or namespace import, an export other than of a function, constant, type or interface declared in the file, any other top-level statement (LemmaScript does not model one, though Node runs it), and a `//@` that is not in a `//` comment (one in a block comment or a string is not an annotation, though it looks like one), and the names `Std` and `ProofLib`, which the proof gives to Dafny's libraries. And NUL, which no source needs.
 
 Takes `file` (text) and `code` (text); returns `TS.SourceFile`.
+
+:::details[Step-by-step logic (16 steps)]
 
 - Calls `tsApi()`.
 - Calls `parsedSourceFile(file, code)`.
@@ -714,6 +759,8 @@ Takes `file` (text) and `code` (text); returns `TS.SourceFile`.
     - If `!inside()`, calls `refuse(m.index, "`//@` here is not in a `//` comment (it is in a block comment or a str…`.
 - Returns the sf.
 
+:::
+
 <TestSpecs compact title="Tests covering checkVerifiedSource" tests={[{"kind":"it","suite":"parse, prove, review, and units fixes","title":"does not misclassify plain type aliases as sum variants in review.defines","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":554},{"kind":"it","suite":"parse, prove, review, and units fixes","title":"allows import()/require() in comments and strings in checkVerifiedSource while rejecting calls","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":570},{"kind":"test","suite":null,"title":"verified code is refused where the proof and Node would read it differently","file":"selftest/selftest.ts","line":4746}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### proofFiles
@@ -733,6 +780,8 @@ Calls `loadConfig(root)`, then filters `[specConfig.dir, ...codeDirs(root).map((
 Proof files that belong to no unit: a typo, a source file that is no longer proved, or the proof file of a spec that defines nothing, which is `emptySpec`.
 
 Takes `root` (text), `units` (list of [`Unit`](/packages/vibestack/src/prove#unit)), `models` (list of [`Model`](/packages/vibestack/src/gen#model)), and optional `scope` ("project" or "shard"); returns `{ file: string; emptySpec: string | undefined; }[]`.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -755,6 +804,8 @@ Walks through each `m` in the models:
 Transforms each item of `proofFiles(root) .filter((f) => !unitProofFiles.has(f) && (scope === "project" || modelSourceByProof.has(f)))`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

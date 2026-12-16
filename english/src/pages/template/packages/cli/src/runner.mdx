@@ -1,6 +1,7 @@
 ---
 title: "runner.ts"
 description: "Plain-English specification for template/packages/cli/src/runner.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -265,6 +266,10 @@ flowchart TD
     s18 --> s20
 ```
 
+Validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Calls `indexCommands(options.commands)`.
 - Calls `extractLeadingGlobalFlags(options.argv)`.
 - Sets `[first, ...tail]` to the leading's rest.
@@ -319,6 +324,8 @@ flowchart TD
 - Otherwise:
   - If `result.lines`, calls `options.io.writeOut(`$\{result.lines.join("\n")\}\n`)`.
 - Returns 0.
+
+:::
 
 <TestSpecs compact title="Tests covering runCli" tests={[{"kind":"test","suite":"project CLI","title":"lists registered commands in human and JSON help output","file":"template/packages/cli/test/cli.test.ts","line":194},{"kind":"test","suite":"project CLI","title":"status inspects workspace packages and specs and supports filtering","file":"template/packages/cli/test/cli.test.ts","line":324},{"kind":"test","suite":"project CLI","title":"returns exit code 2 on unknown commands and unknown flags","file":"template/packages/cli/test/cli.test.ts","line":364},{"kind":"test","suite":"project CLI","title":"defineCommand parses typed flags and positionals for custom levers","file":"template/packages/cli/test/cli.test.ts","line":397}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

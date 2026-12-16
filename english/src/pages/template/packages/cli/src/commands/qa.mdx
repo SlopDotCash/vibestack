@@ -1,6 +1,7 @@
 ---
 title: "qa.ts"
 description: "Plain-English specification for template/packages/cli/src/commands/qa.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
@@ -17,7 +18,13 @@ import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
 
 Takes `flags` ([`QaFlags`](#qaflags)), `positionals` (list of text), and `ctx` ([`CliContext`](/template/packages/cli/src/runner#clicontext)); asynchronously returns [`CommandResult`](/packages/vibestack/src/commands#commandresult).
 
-Awaits `import("vibestack/qa")`, calls `buildDelegatedArgs({ positionals, strings: [ ["--base", flags.base], ["--story", flags.…`, and delegates to `runDelegatedTool("qa", positionals, args, ctx, runQaCommand)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Awaits `import("vibestack/qa")`.
+- Calls `buildDelegatedArgs({ positionals, strings: [ ["--base", flags.base], ["--story", flags.…`.
+- Delegates to `runDelegatedTool("qa", positionals, args, ctx, runQaCommand)`.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

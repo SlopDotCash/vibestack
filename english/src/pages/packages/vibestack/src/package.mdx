@@ -1,6 +1,7 @@
 ---
 title: "package.ts"
 description: "Plain-English specification for packages/vibestack/src/package.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -158,6 +159,10 @@ classDiagram
 
 Takes `root` (text) and optional `opts` ([`PlanPackageOptions`](#planpackageoptions)); returns list of [`PackageStep`](#packagestep).
 
+Handles failures and iterates over entries across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Resolves path from `root`.
 - Sets the has bin to the opts' has bin (falling back to `((name: string) => Boolean(onPath(name)))`).
 - Sets the config to nothing (`undefined`).
@@ -234,6 +239,8 @@ Takes `root` (text) and optional `opts` ([`PlanPackageOptions`](#planpackageopti
         - Appends the step to the deduped.
 - Returns the deduped.
 
+:::
+
 <TestSpecs compact title="Tests covering planPackage" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"plans and executes vibestack package --dry-run --json across polyglot targets and Dockerfiles","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":914}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### runPackage
@@ -262,6 +269,10 @@ flowchart TD
     s9(["Return { ok: results.every((r) = r.ok), ro…"])
     s8 --> s9
 ```
+
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -323,11 +334,17 @@ Returns an object containing `ok`, `root`, [`dryRun`](/packages/vibestack/src/gu
 
 ::::
 
+:::::
+
 ### runPackageCommand
 
 *Exported Function* · [package.ts:588–654](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L588-L654)
 
 Takes `argv` (list of text) and optional `cwd`; asynchronously returns number.
+
+Validates conditions and iterates over entries across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
 
 - When `argv.includes("-h")` or `argv.includes("--help")`:
   - Calls `console.log(PACKAGE_USAGE)`.
@@ -387,6 +404,8 @@ Takes `argv` (list of text) and optional `cwd`; asynchronously returns number.
       - Calls `console.log(`$\{icon\} $\{item.step.target.padEnd(14)\} $\{item.step.label\} ($\{time\})$\{artif…\`.
       - If its ok is missing and `item.output`, calls `console.error(item.output)`.
 - Returns `report.ok ? 0 : 1`.
+
+:::
 
 ## Verified By Tests
 

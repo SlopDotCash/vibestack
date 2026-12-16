@@ -1,6 +1,7 @@
 ---
 title: "cache.ts"
 description: "Plain-English specification for packages/vibestack/src/cache.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -172,6 +173,10 @@ flowchart TD
     s9 --> s10
 ```
 
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -204,6 +209,8 @@ Calls `resetPending(check)`.
 Updates `check.certified = true`.
 
 ::::
+
+:::::
 
 ### steady
 
@@ -265,6 +272,10 @@ flowchart TD
     s15 --> s16
 ```
 
+Validates conditions across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Calls `checking.getStore()`.
 - Sets the cache key to ``${name}\0${exe}``.
 - Calls `scope?.installedPackages.get(cacheKey)`.
@@ -284,11 +295,17 @@ flowchart TD
 - Saves the cache key in the scope's installed packages.
 - Returns the versions.
 
+:::
+
 ### installedProgram
 
 *Exported Function* · [cache.ts:1138–1259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1138-L1259)
 
 Takes `root` (text) and `tool` (`keyof typeof TOOL_PACKAGES`); returns optional [`Program`](#program).
+
+Validates conditions across 16 steps.
+
+:::details[Step-by-step logic (16 steps)]
 
 - Calls `checking.getStore()`.
 - Sets the key to ``${tool}\0${path.resolve(root)}``.
@@ -391,6 +408,8 @@ Takes `root` (text) and `tool` (`keyof typeof TOOL_PACKAGES`); returns optional 
 - Saves the key in the scope's programs.
 - Returns the program.
 
+:::
+
 ### verifyIsolatedProgram
 
 *Exported Function* · [cache.ts:1261–1278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1261-L1278)
@@ -434,6 +453,10 @@ flowchart TD
     s16 --> s17
 ```
 
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Returns true if its verify isolated is missing.
 - Calls `checking.getStore()`.
 - Sets the script to `program.isolated?.script`.
@@ -449,6 +472,8 @@ flowchart TD
 - Returns false if `!program.verifyIsolated()`.
 - Saves the program in the check's isolated verified.
 - Returns true.
+
+:::
 
 ### recoverIsolatedProgram
 
@@ -489,6 +514,10 @@ flowchart TD
     s14 --> s15
 ```
 
+Validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Looks up the current in the program metadata.
 - When the metadata is missing or `findBin(tool, root)` is not the current's exe or `!meta.unchangedSource()`:
   - Calls `stableInstallation(false)`.
@@ -519,6 +548,8 @@ flowchart TD
 - Removes the key from the scope's programs.
 - Delegates to `installedProgram(root, tool)`.
 
+:::
+
 ### evaluatorForCheck
 
 *Exported Function* · [cache.ts:1316–1318](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1316-L1318)
@@ -533,7 +564,15 @@ Delegates to `checkEvaluator(root)`.
 
 Takes `same` (yes/no flag); returns yes/no flag.
 
-Calls `checking.getStore()`, if the same is missing and the scope exists, updates `scope.changed = true`, and returns the same.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `checking.getStore()`.
+- If the same is missing and the scope exists, updates `scope.changed = true`.
+- Returns the same.
+
+:::
 
 ### dafnyVersion
 
@@ -587,6 +626,8 @@ Calls `perCheck(() => resolveSolver((at) => { const check = checking.getStore();
 
 The code that decides what a kept run of a tool holds, as [`ANSWERS`](/packages/vibestack/src/action#answers) versions it (action.ts): all of action.ts and run.ts but `SCHEDULING`.
 
+:::details[Step-by-step logic (7 steps)]
+
 - Builds a temporary path alongside the destination.
 - Builds a temporary path alongside the destination.
 - Sets the current stamp to ``${fileStamp(actionFile)}\0${fileStamp(runFile)}``.
@@ -594,6 +635,8 @@ The code that decides what a kept run of a tool holds, as [`ANSWERS`](/packages/
 - Calls `sha(...([[actionFile, new Set<string>()], [runFile, SCHEDULING]] as const) .map(([f, le…`.
 - Updates the answering code memo to `{ stamp: currentStamp, value }`.
 - Returns the value.
+
+:::
 
 <TestSpecs compact title="Tests covering answeringCode" tests={[{"kind":"test","suite":null,"title":"cache hits skip mtime rewrites within the 24h USE_TOUCH_MS window and refresh stale entries past it","file":"selftest/selftest.ts","line":1452},{"kind":"test","suite":null,"title":"a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it","file":"selftest/selftest.ts","line":1469}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -662,6 +705,8 @@ flowchart TD
     s17 --> s18
 ```
 
+:::details[Step-by-step logic (14 steps)]
+
 - Gets the parent directory of `import.meta.dirname`.
 - Gets the file name of `import.meta.dirname`.
 - Returns nothing (`undefined`) if the layer is not "src" and the layer is not "dist" and the layer is not "vibestack".
@@ -684,6 +729,8 @@ flowchart TD
     - If `!(/^(?:remote|qa|emulate)\//.test(rel))`, calls `hash.update(`$\{rel\}\0$\{fileDigest(file)\}\0`)`.
   - Delegates to `hash.digest("hex")`.
 - Returns `scripts` and `digest`.
+
+:::
 
 ### toolsCode
 
@@ -723,7 +770,14 @@ Delegates to `tracesRunsTools.run(runsTools, run)`.
 
 Takes `directory` (text) and `run` (function returning async `T`); asynchronously returns `T`.
 
-Sets the scope to an object containing `directory` and `used`, awaits `formalCache.run(scope, run)`, calls `pruneCache(scope.directory, scope.used, isActionEntry)`, and returns the result.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the scope to an object containing `directory` and `used`.
+- Awaits `formalCache.run(scope, run)`.
+- Calls `pruneCache(scope.directory, scope.used, isActionEntry)`.
+- Returns the result.
+
+:::
 
 <TestSpecs compact title="Tests covering withFormalCache" tests={[{"kind":"test","suite":null,"title":"rules too strict to ever reach a goal are caught by a `sometimes` rule","file":"selftest/selftest.ts","line":395},{"kind":"test","suite":null,"title":"selected simulations warm the ordinary check in another project and reject failed inputs","file":"selftest/selftest.ts","line":401},{"kind":"test","suite":null,"title":"selected simulations reject broken rules and emit partial receipts that warm the ordinary check","file":"selftest/selftest.ts","line":902},{"kind":"test","suite":null,"title":"proof stage precompiles ProofLib into a cached .doo library and reuses it across proofs","file":"selftest/selftest.ts","line":1525},{"kind":"test","suite":null,"title":"verified code in a subdirectory of src is proved too","file":"selftest/selftest.ts","line":2543},{"kind":"test","suite":null,"title":"a formal cache survives a disposable project and keeps changed models fresh","file":"selftest/selftest.ts","line":2552},{"kind":"test","suite":null,"title":"a concrete witness uses the original guards and rules and supplies its steps to replay","file":"selftest/selftest.ts","line":3022},{"kind":"test","suite":null,"title":"guarded transitions pick only guard parameters before checking the guard for heavy non-guard params and still record every nondet pick for replay","file":"selftest/selftest.ts","line":6746}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -734,6 +788,8 @@ Sets the scope to an object containing `directory` and `used`, awaits `formalCac
 The entry that remembers a result of `stage` for `subject`, under the tools that produce it and `key`. The subject names what the result is for across changes, a unit or a package, so that `cache why` can tell what changed between its entries; it is part of the key, which must still hold everything that decides the result.
 
 Takes `root` (text), `stage` ([`Stage`](#stage)), `subject` (text), `key` ([`Key`](#key)), and optional `evaluates`; asynchronously returns [`Entry`](#entry).
+
+:::details[Step-by-step logic (11 steps)]
 
 - Sets the static tests to whether the stage is "tests" and the key's inputs is a string and `/^static-v\d+:/.test(key.inp…`.
 - Sets the effective subject to ``${subject}#static`` when the static tests exists, otherwise the subject.
@@ -746,6 +802,8 @@ Takes `root` (text), `stage` ([`Stage`](#stage)), `subject` (text), `key` ([`Key
 - Checks whether every item in the named `([, part]) => part !== undefined`.
 - Sets the name to \`\`$\{stage\}-$\{sha(stage, effectiveSubject, ...named.flatMap(([n, part]) =&gt; [n, part ?…\`.
 - Returns an object containing `name`, `reusable`, `why`, and `stage`.
+
+:::
 
 ### recall
 
@@ -764,6 +822,8 @@ Returns `recallWithMeta<T>(memory, raw)?.value`.
 Remember `value` under an entry, unless this process cannot say which tools computed it: then the next check computes it again.
 
 Takes `memory` ([`Memory`](#memory)), `raw` ([`Entry`](#entry)), `value`, and optional `source` (`{ program: Program; began: number } | "dafny"`).
+
+:::details[Step-by-step logic (18 steps)]
 
 - Sets `{ evaluator, reusable }` to the raw.
 - Calls `projectedEntry(memory, raw)`.
@@ -814,6 +874,8 @@ Takes `memory` ([`Memory`](#memory)), `raw` ([`Entry`](#entry)), `value`, and op
   - If the action is missing or `pendingLimit(check)` or the now minus the check's last published is at least the publish interval milliseconds (`PUBLISH_INTERVAL_MS`) or `(now - action.began` is at least `PUBLISH_INTERVAL_MS && now - c…`, calls `publishChecked(check)`.
 - Calls `memory.captureReceipt?.({ name, bytes })`.
 
+:::
+
 ### remembered
 
 *Exported Function* · [cache.ts:1959–1983](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1959-L1983)
@@ -838,6 +900,8 @@ flowchart TD
     s7(["Return schedule ? schedule((waited) = wait…"])
     s6 --> s7
 ```
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -878,6 +942,8 @@ Returns `schedule ? schedule((waited) => waited ? remembered(memory, e, produce,
 
 ::::
 
+:::::
+
 ### isActionEntry
 
 *Exported Function* · [cache.ts:1986](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1986)
@@ -905,6 +971,8 @@ Creates directory `cache`, then returns the cache.
 Why the cache missed: for each entry written for a subject that already had one, the parts of its key that differ from the nearest earlier entry for that subject, and how often each part differed. A subject whose spec changed shows its input; one whose tools or verifier changed shows that part, down to the value inside it.
 
 Takes `root` (text); returns `{ entries: number; misses: Miss[]; parts: Record<string, number>; }`.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Calls `keyedEntries(root)` (How each entry in the project's cache was keyed: its first line, or nothing for an entry that cannot be read.).
 - Sets the subjects to `new Map<string, typeof keyed>()`.
@@ -955,6 +1023,8 @@ Takes `root` (text); returns `{ entries: number; misses: Miss[]; parts: Record<s
     - Updates `parts[part] = (parts[part] ?? 0) + 1`.
 - Returns an object containing `entries`, `misses`, and `parts`.
 
+:::
+
 ### collectGarbage
 
 *Exported Function* · [cache.ts:2136–2140](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2136-L2140)
@@ -963,7 +1033,13 @@ Keep recent branches and profiles for a month, within the larger of 256 MiB and 
 
 Takes `memory` ([`Memory`](#memory)) and optional `conservative` (yes/no flag).
 
-Calls `pruneCache(localCache(memory.root), memory.used, undefined, undefined, conservative)`, calls `pruneSharedCas(memory.root, memory.used)`, and calls `pruneProofShared(memory.root)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `pruneCache(localCache(memory.root), memory.used, undefined, undefined, conservative)`.
+- Calls `pruneSharedCas(memory.root, memory.used)`.
+- Calls `pruneProofShared(memory.root)`.
+
+:::
 
 <TestSpecs compact title="Tests covering collectGarbage" tests={[{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"matches space-joined multi-file stamps on restored CI caches","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":438},{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"handles malformed BigInt fields in parseStamps without throwing","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":453},{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"preserves fresh transient .tmp/.seed files in collectGarbage and prunes stale ones","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":458}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

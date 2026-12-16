@@ -1,6 +1,7 @@
 ---
 title: "cli.ts"
 description: "Plain-English specification for packages/vibestack/src/emulate/cli.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -78,6 +79,10 @@ Sets the emulate usage (`EMULATE_USAGE`) to \`\`usage: vibestack emulate &lt;com
 *Exported Function* · [cli.ts:468–722](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L468-L722)
 
 Takes `args` (list of text), `root` (text), and optional `io` ([`EmulateCliIo`](#emulatecliio)); asynchronously returns number.
+
+Validates conditions and handles failures across 17 steps.
+
+:::details[Step-by-step logic (17 steps)]
 
 - Sets the write out to `io?.stdout` (falling back to `((text: string) => { process.stdout.write(text); })`).
 - Sets the write error to `io?.stderr` (falling back to `((text: string) => { process.stderr.write(text); })`).
@@ -226,6 +231,8 @@ Takes `args` (list of text), `root` (text), and optional `io` ([`EmulateCliIo`](
 - Otherwise:
   - Calls `err(`unknown emulate command: $\{subcommand\}\n\n$\{EMULATE_USAGE\}`)`.
 - Returns 1.
+
+:::
 
 ## Verified By Tests
 

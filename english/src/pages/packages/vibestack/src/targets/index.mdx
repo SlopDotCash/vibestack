@@ -1,6 +1,7 @@
 ---
 title: "index.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/index.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -103,7 +104,16 @@ Looks up the ID in the registry.
 
 Takes `id` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
 
-Looks up the ID in the registry, returns the found if the found exists, throws an error if the ID is a builtin target language, and throws an error (`unsupported Vibestack target language "${id}"`).
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Looks up the ID in the registry.
+- Returns the found if the found exists.
+- Throws an error if the ID is a builtin target language.
+- Throws an error (`unsupported Vibestack target language "${id}"`).
+
+:::
 
 <TestSpecs compact title="Tests covering requireTarget" tests={[{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -136,6 +146,10 @@ flowchart TD
     s8 --> s10
 ```
 
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -166,6 +180,8 @@ Returns the inflight.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering loadTarget" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":685},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### ensureTargetsLoaded
@@ -189,6 +205,10 @@ flowchart TD
     s4 --> s6
 ```
 
+Iterates over entries, validates conditions, and runs work concurrently across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -209,6 +229,8 @@ Returns if the needed's size is missing.
 Runs `[...needed].map((lang) => loadTarget(lang))` concurrently.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering ensureTargetsLoaded" tests={[{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -236,6 +258,10 @@ Delegates to `listTargets()`.
 
 Returns set of text.
 
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -254,6 +280,8 @@ Returns the exts.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering allCodeExtensions" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### allIgnoreDirs
@@ -261,6 +289,10 @@ Returns the exts.
 *Exported Function* · [index.ts:130–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L130-L136)
 
 Returns set of text.
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -279,6 +311,8 @@ Walks through each backend in `registry.values()`:
 Returns the dirs.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering allIgnoreDirs" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

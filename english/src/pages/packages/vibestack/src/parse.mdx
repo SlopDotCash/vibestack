@@ -1,6 +1,7 @@
 ---
 title: "parse.ts"
 description: "Plain-English specification for packages/vibestack/src/parse.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -227,6 +228,8 @@ The Quint a spec's module reads, its own and that of each module it imports, by 
 
 Takes `spec` ([`Spec`](#spec)), `specs` (list of [`Spec`](#spec)), and optional `into` (map from text to [`Input`](/packages/vibestack/src/action#input)); returns map from text to [`Input`](/packages/vibestack/src/action#input).
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -251,6 +254,8 @@ Calls `add(spec)`.
 Returns the into.
 
 ::::
+
+:::::
 
 ### isStd
 
@@ -309,6 +314,8 @@ flowchart TD
     s6 --> s8
 ```
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -339,6 +346,8 @@ Joins `parts` with "__".
 
 ::::
 
+:::::
+
 ### parseSpec
 
 *Exported Function* · [parse.ts:98–100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L98-L100)
@@ -358,6 +367,8 @@ Delegates to `parseSpecInternal(root, file, text, specDir, false)`.
 Quint as Quint reads it: every comment it skips, prose included, and every run of space outside a string, as one space, so that prose, comments and layout leave it the same; strings whole, and a `///` doc comment, which Quint reads.
 
 Takes `text` (text); returns text.
+
+:::details[Step-by-step logic (9 steps)]
 
 - Sets the parts to an empty list.
 - Sets the run start to -1.
@@ -420,6 +431,8 @@ Takes `text` (text); returns text.
 - If the run start is at least 0, appends `text.slice(runStart)` to the parts.
 - Joins `parts` with "".
 
+:::
+
 <TestSpecs compact title="Tests covering codeOf" tests={[{"kind":"it","suite":"parse, prove, review, and units fixes","title":"preserves /// doc comment immediately after block comment in codeOf","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":516}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### expandListHelpers
@@ -448,6 +461,8 @@ flowchart TD
     s8["expand(0, text.length)"]
     s7 --> s8
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -504,6 +519,8 @@ Delegates to `expand(0, text.length)`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering expandListHelpers" tests={[{"kind":"it","suite":"parse, prove, review, and units fixes","title":"preserves /// doc comment immediately after block comment in codeOf","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":516},{"kind":"it","suite":"parse, prove, review, and units fixes","title":"requires balanced parens in expandListHelpers lambdas","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":520},{"kind":"test","suite":null,"title":"list helpers are expanded into built-in folds, innermost first, without moving a line or touching strings and comments","file":"selftest/selftest.ts","line":3583}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### originalColumn
@@ -541,6 +558,8 @@ flowchart TD
     s11 --> s12
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Sets the was to tangled.split("\n")[line] ?? ".
 - Sets the is to qnt.split("\n")[line] ?? ".
 - Returns the col if the was is the is.
@@ -552,6 +571,8 @@ flowchart TD
 - While the tail is below the was' length minus the head and the tail is below the is' length minus the head and `was[…`:
   - Increments the tail.
 - Returns whether the col is at least `is.length - tail ? col - (is.length - was.length) : undefined`.
+
+:::
 
 ### bareQuint
 
@@ -581,6 +602,8 @@ flowchart TD
     s9["Joins out with"]
     s7 --> s9
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -619,6 +642,8 @@ Joins `out` with "".
 
 ::::
 
+:::::
+
 ### expandBuiltins
 
 *Exported Function* · [parse.ts:452–458](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L452-L458)
@@ -627,11 +652,15 @@ Expand total collection operations without moving the source lines.
 
 Takes `text` (text) and `module` (text); returns `{ text: string; names: string[]; }`.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Returns `{ text, names: [] }` if `!HAS_BUILTIN.test(text)`.
 - Calls `scan(text)` (Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes.).
 - Sets the used to `new Set<string>()`.
 - Calls `text.replace(/\.(\w+)\s*\(/g, (call, name: string, at: number) => ((mask[at] & SCAN_COD…`.
 - Returns an object containing `text`, `n`, and `module`.
+
+:::
 
 ### specFiles
 
@@ -659,6 +688,8 @@ flowchart TD
     s8(["Return files"])
     s6 --> s8
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -699,6 +730,8 @@ Returns the files.
 
 ::::
 
+:::::
+
 ### readSpecs
 
 *Exported Function* · [parse.ts:483–602](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L483-L602)
@@ -706,6 +739,8 @@ Returns the files.
 Every spec after its imports; text snapshots also support Studio's unpublished changes.
 
 Takes `root` (text), optional `texts` (map from text to text), and optional `ownerName` (text); returns list of [`Spec`](#spec).
+
+:::details[Step-by-step logic (23 steps)]
 
 - Calls `loadConfig(root)`.
 - Sets the spec directory to the spec config's directory.
@@ -801,6 +836,8 @@ Takes `root` (text), optional `texts` (map from text to text), and optional `own
 - Sets the owners and imports to the ordered's length.
 - Calls `all.slice(roots.length).forEach(visit)`.
 - Returns whether the owner name is `undefined ? ordered : ordered.slice(0, ownersAndImports)`.
+
+:::
 
 <TestSpecs compact title="Tests covering readSpecs" tests={[{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it","suite":"qa CLI commands","title":"requires a qualified citation for repeated rule headings and maps it to only the owning story","file":"packages/vibestack/src/qa/test/qa.test.ts","line":920},{"kind":"it","suite":"qa audit hardening regressions","title":"keeps literal paths distinct from escaped headings when matching adjacent citations and selecting tests","file":"packages/vibestack/src/qa/test/qa.test.ts","line":1827},{"kind":"it","suite":"std/kinds/nativeBridge.md","title":"parses via readSpecs, typechecks, registers all wf rules, and catches violations in Quint","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":34},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

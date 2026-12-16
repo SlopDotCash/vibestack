@@ -1,6 +1,7 @@
 ---
 title: "installed.ts"
 description: "Plain-English specification for packages/vibestack/src/installed.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -192,6 +193,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Check condition
@@ -238,6 +243,8 @@ Returns true.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering stampsMatchRestored" tests={[{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350},{"kind":"it","suite":"codegen fixes (vibe, print, kinds)","title":"sorts #set values with a reflexive comparator","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":431},{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"matches space-joined multi-file stamps on restored CI caches","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":438}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### lasting
@@ -268,6 +275,10 @@ flowchart TD
     s10["service_impl"]
     s8 --> s10
 ```
+
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -317,6 +328,8 @@ When the hit exists:
   - Returns the value.
 
 ::::
+
+:::::
 
 ### executableDigest
 
@@ -378,6 +391,8 @@ flowchart TD
     s8 --> s9
 ```
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -415,6 +430,8 @@ Walks through each location in `new Set(packageRoots(exe, "@informalsystems/quin
 Returns `exe`, `home`, and `pinned`.
 
 ::::
+
+:::::
 
 ### withCheckMemo
 
@@ -469,6 +486,10 @@ flowchart TD
     s13 --> s14
 ```
 
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `checkMemoStore.getStore()`.
 - Returns if the memo is missing.
 - When the root is missing:
@@ -487,11 +508,17 @@ flowchart TD
 - Calls `memo.pageInputs.clear()`.
 - Evicts any entries from the memo's package managers where the key is related path.
 
+:::
+
 ### checkEvaluator
 
 *Exported Function* · [installed.ts:321–328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L321-L328)
 
 Takes `root` (text); returns optional [`Evaluator`](#evaluator).
+
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
 
 - Calls `checkMemoStore.getStore()`.
 - Calls `memo?.evaluators.get(root)`.
@@ -500,13 +527,23 @@ Takes `root` (text); returns optional [`Evaluator`](#evaluator).
 - If the evaluator exists, saves the root in the memo's evaluators.
 - Returns the evaluator.
 
+:::
+
 ### evaluatorIdentity
 
 *Exported Function* · [installed.ts:330–334](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L330-L334)
 
 Takes `root` (text); returns optional text.
 
-Calls `checkMemoStore.getStore()`, returns `checkEvaluator(root)?.id` if the memo exists, and delegates to `readEvaluator(root)`.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `checkMemoStore.getStore()`.
+- Returns `checkEvaluator(root)?.id` if the memo exists.
+- Delegates to `readEvaluator(root)`.
+
+:::
 
 ### installedEvaluator
 
@@ -514,7 +551,14 @@ Calls `checkMemoStore.getStore()`, returns `checkEvaluator(root)?.id` if the mem
 
 Takes `root` (text); returns optional [`Evaluator`](#evaluator).
 
-Sets the observed to an empty list, sets the managers to an empty list, calls `readEvaluator(root, observed, managers)`, and returns `id ? { id, unchanged: () => { const current: string[] = []; if (readEvaluator(root, curre…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the observed to an empty list.
+- Sets the managers to an empty list.
+- Calls `readEvaluator(root, observed, managers)`.
+- Returns `id ? { id, unchanged: () => { const current: string[] = []; if (readEvaluator(root, curre…`.
+
+:::
 
 ## Verified By Tests
 

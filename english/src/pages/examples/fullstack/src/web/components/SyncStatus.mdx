@@ -1,6 +1,7 @@
 ---
 title: "SyncStatus.tsx"
 description: "Plain-English specification for examples/fullstack/src/web/components/SyncStatus.tsx"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
@@ -30,4 +31,10 @@ The tab's connection, a dot that is filled while online and switches it, beside 
 
 Takes `client` and `onOnline`.
 
-Sets `{ online, refusals }` to the client, sets the toggle to a `"button"` record with `title`, and renders a layout, with conditional content.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets `{ online, refusals }` to the client.
+- Sets the toggle to a `"button"` record with `title`.
+- Renders a layout, with conditional content.
+
+:::

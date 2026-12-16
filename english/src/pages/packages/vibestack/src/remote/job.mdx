@@ -1,6 +1,7 @@
 ---
 title: "job.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/job.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -224,6 +225,8 @@ flowchart TD
     s4 --> s6
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Check condition
@@ -249,6 +252,8 @@ Branches on the lifetime's kind:
     - Returns whether the now minus the clock's last client at exceeds `lifetime.orphanMs ? stop("orphaned") : GO`.
 
 ::::
+
+:::::
 
 ### openJournal
 
@@ -288,6 +293,8 @@ flowchart TD
     s14["service_impl"]
     s13 --> s14
 ```
+
+:::details[Step-by-step logic (13 steps)]
 
 - Builds a temporary path alongside the destination.
 - Creates directory `dir`.
@@ -374,6 +381,8 @@ flowchart TD
     - If the skip does not contain the slot, reads `yield { n: slot.n, line: lineOf(slot) }`.
 - **`trims(seen, tail)`** — Returns whether `select(seen, tail).skip.size` exceeds 0.
 - **`close()`** — Calls `fs.closeSync(fd)`.
+
+:::
 
 <TestSpecs compact title="Tests covering openJournal" tests={[{"kind":"it","suite":"jobs","title":"keeps every frame but output in its journal, and the first and newest output past its limit, across a reopen","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":70},{"kind":"it","suite":"remote security and race fixes","title":"streams Journal.trim without losing non-output frames and preserves terminal stop precedence","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":221}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -471,6 +480,8 @@ The job a start with `job` joins: one that is live, or finished within JOIN_FINI
 
 Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey)); returns `{ readonly runId: string; readonly state: JobState; }` or none.
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -499,6 +510,8 @@ Returns nothing (`null`).
 
 ::::
 
+:::::
+
 ### claimJob
 
 *Exported Function* · [job.ts:355–369](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L355-L369)
@@ -506,6 +519,8 @@ Returns nothing (`null`).
 Names `runId` as the job for `job`; false when another start named one first.
 
 Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey)) and `runId` (text); returns yes/no flag.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -537,6 +552,8 @@ Tries the following:
 
 ::::
 
+:::::
+
 ### collected
 
 *Exported Function* · [job.ts:376–384](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L376-L384)
@@ -555,7 +572,13 @@ Removes a job and its key: a client took its result, or nobody can want it.
 
 Takes `runId` (text).
 
-Sets the job to `readJob(runId)?.info?.job`, if the job exists, calls `forgetKey(job, runId)`, and calls `fs.rmSync(jobDir(runId), { recursive: true, force: true })`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the job to `readJob(runId)?.info?.job`.
+- If the job exists, calls `forgetKey(job, runId)`.
+- Calls `fs.rmSync(jobDir(runId), { recursive: true, force: true })`.
+
+:::
 
 ### buryJob
 
@@ -646,6 +669,8 @@ flowchart TD
     s13 --> s14
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `readJob(runId)`.
 - When the state's s is "finished":
   - Calls `forgetJob(runId)` (Removes a job and its key: a client took its result, or nobody can want it.).
@@ -672,6 +697,8 @@ flowchart TD
   - Returns true.
   On failure:
     - Returns false.
+
+:::
 
 <TestSpecs compact title="Tests covering stopJob" tests={[{"kind":"it","suite":"remote security and race fixes","title":"streams Journal.trim without losing non-output frames and preserves terminal stop precedence","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":221}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -708,6 +735,8 @@ flowchart TD
     s4 --> s5
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Process each item
@@ -731,6 +760,8 @@ Walks through each name in the left:
   - Tries to if the now minus `fs.statSync(file).mtimeMs` exceeds the keep milliseconds (`KEEP_MS`), calls `fs.rmSync(file, { force: true })`; if that fails, handles it with \`\`.
 
 ::::
+
+:::::
 
 ### worktreeAt
 
@@ -767,6 +798,8 @@ flowchart TD
     s5 --> s6
 ```
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -796,6 +829,8 @@ Sets the riding to `same ? before.runs.filter((other) => other !== runId && fs.e
 Calls `writeAtomically(atFile(key), JSON.stringify({ ...to, runs: [...riding, runId] } satisfi…`.
 
 ::::
+
+:::::
 
 ### BOAT_ON
 

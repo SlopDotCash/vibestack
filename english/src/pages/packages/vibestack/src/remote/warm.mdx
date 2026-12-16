@@ -1,6 +1,7 @@
 ---
 title: "warm.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/warm.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -142,6 +143,8 @@ flowchart TD
     s3 --> s4
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -168,6 +171,8 @@ Returns the seeded.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering seedPool" tests={[{"kind":"it","suite":"depot","title":"copies spec results where the depot is on another device, whole and with their times, and takes none back that it forgot","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":360}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### specDirs
@@ -189,6 +194,8 @@ flowchart TD
     s3 --> s4
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -207,6 +214,8 @@ Walks through each directory in `dirsUnder(worktree, SPEC_DEPTH, specPathPart)`:
 Returns `[...found]`.
 
 ::::
+
+:::::
 
 ### harvest
 
@@ -232,6 +241,8 @@ flowchart TD
     s7(["Return fresh.length"])
     s5 --> s7
 ```
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -276,6 +287,8 @@ Returns the fresh's length.
 
 ::::
 
+:::::
+
 ### ledgerAfter
 
 *Exported Function* · [warm.ts:207–210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L207-L210)
@@ -296,7 +309,14 @@ One exchange before seeding, so a fresh box starts with other boxes' spec result
 
 Takes `want` (`Pick<WarmWant, "depot" | "repoKey" | "node" | "packs">`), `cancelled` (async any value), and optional `ms` (number); asynchronously returns [`ShareTotals`](#sharetotals).
 
-Sets `{ packs }` to the want, returns the nothing shared ([`NOTHING_SHARED`](#nothing-shared)) if the packs is missing, calls `swapPacks(depotPaths(want.depot, want.repoKey), want.repoKey, want.node, packs, Date.no…`, and races `[swapped, cancelled.then(() => NOTHING_SHARED)]` and takes whichever finishes first.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets `{ packs }` to the want.
+- Returns the nothing shared ([`NOTHING_SHARED`](#nothing-shared)) if the packs is missing.
+- Calls `swapPacks(depotPaths(want.depot, want.repoKey), want.repoKey, want.node, packs, Date.no…`.
+- Races `[swapped, cancelled.then(() => NOTHING_SHARED)]` and takes whichever finishes first.
+
+:::
 
 ### around
 
@@ -305,6 +325,8 @@ Sets `{ packs }` to the want, returns the nothing shared ([`NOTHING_SHARED`](#no
 Runs for as long as `child` does: every `everyMs`, and once after it exits whatever its exit code, harvests the worktree into the pool and, with a PackRemote, exchanges packs. Harvests never wait for an exchange; exchanges of one repository take turns across the box's runs, each over within `everyMs`, the last within LAST_SHARE_MS. The run gets one line for all of it once the command is over, with the first thing that went wrong, and none when nothing was seeded, harvested or exchanged.
 
 Takes `want` ([`WarmWant`](#warmwant)), `child` (`{ readonly exited: Promise<unknown> }`), and optional `everyMs` (number); returns [`Warming`](#warming).
+
+:::details[Step-by-step logic (15 steps)]
 
 - Calls `depotPaths(want.depot, want.repoKey)`.
 - Sets the sharing to `want.packs?.mode` (falling back to nothing (`null`)).
@@ -321,6 +343,8 @@ Takes `want` ([`WarmWant`](#warmwant)), `child` (`{ readonly exited: Promise<unk
 - Calls `child.exited.catch(() => undefined).then(() => { over = true; clearInterval(timer); ret…`.
 - Calls `gathered.then((): WarmReport => { const { pulled, pulledBytes, pushed, pushedBytes, rej…`.
 - Returns `{ report, shared: gathered.then(() => share(LAST_SHARE_MS)) }`.
+
+:::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "ts.ts"
 description: "Plain-English specification for packages/create-vibestack/src/skeletons/ts.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -64,6 +65,10 @@ flowchart TD
     s17 --> s18
 ```
 
+Validates conditions across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Sets the app package to ``${workspacePackagePrefix(plan)}app``.
 - Sets the is API to plan.target.kind === "builtin" && plan.target.name === "ts-api.
 - Sets the is plain to plan.runtime === "plain.
@@ -83,6 +88,8 @@ flowchart TD
   - Updates `appDevDeps.vite = "8.3.5"`.
 - Sets the root dev deps to an object containing `eslint` and `typescript`.
 - Calls `writeFiles(plan.targetDir, { ".gitignore": DEFAULT_GITIGNORE, ".nvmrc": "26.13.0\n", ".…`.
+
+:::
 
 :::details[Internal helpers & plumbing (2)]
 

@@ -1,6 +1,7 @@
 ---
 title: "emit.ts"
 description: "Plain-English specification for packages/vibestack/src/stories/emit.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -180,17 +181,25 @@ flowchart TD
     s8 --> s10
 ```
 
+:::details[Step-by-step logic (5 steps)]
+
 - Resolves the absolute path from the root.
 - Joins `relative(root, absolute).split(sep)` with "/".
 - Returns false if `!inside(root, absolute)` or `inside(resolve(root, out), absolute)` or `/(^|\/)(node_modules|\.[^/]+)\//.test(name)`.
 - Returns true if the name is "tsconfig.json" or `basename(absolute)` is "package.json".
 - Returns true when the name is a component source and `COMPONENTS.some((glob) => matchesGlob(name, glob))`, otherwise returns whether `/^(?:src(?:\/|$)|packages(?:$|\/[^/]+(?:$|\/src(?:\/|$))))/.test(name)` and `statSync(absolu…`.
 
+:::
+
 ### stampObserved
 
 *Exported Function* · [emit.ts:72–76](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/emit.ts#L72-L76)
 
 Takes `paths` (`Iterable<string>`); returns map from text to text.
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -209,11 +218,15 @@ Returns the stamps.
 
 ::::
 
+:::::
+
 ### listener
 
 *Exported Function* · [emit.ts:78–298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/emit.ts#L78-L298)
 
 Takes `root` (text), `out` (optional text), `run` (function returning `void) => void`), and optional `initial` ([`InitialObservation`](#initialobservation)); returns `{ change(file?: string): void; close(): void; }`.
+
+:::details[Step-by-step logic (21 steps)]
 
 - Resolves the absolute path from the root.
 - Calls `watched(root, output)` (An undiscovered component or workspace directory that can add sources to the catalog.).
@@ -383,6 +396,8 @@ Takes `root` (text), `out` (optional text), `run` (function returning `void) => 
   - Calls `fileSubscriptions.clear()`.
   - Calls `absent.clear()`.
 
+:::
+
 ### generator
 
 *Exported Function* · [emit.ts:421–604](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/emit.ts#L421-L604)
@@ -390,6 +405,8 @@ Takes `root` (text), `out` (optional text), `run` (function returning `void) => 
 A generator for one project. Each call brings the output up to date and says what it changed.
 
 Takes `root`, optional `out`, and optional `cap`; returns function returning `void) => Result`.
+
+:::details[Step-by-step logic (47 steps)]
 
 - Updates the root to `resolve(root)`.
 - Updates the out to `resolve(root, out)`.
@@ -513,6 +530,8 @@ Takes `root`, optional `out`, and optional `cap`; returns function returning `vo
 - Walks through each name in the removed:
   - Calls `rmSync(join(out, name))`.
 - Returns an object containing `index`, `removed`, and `diagnostics`.
+
+:::
 
 ## Verified By Tests
 

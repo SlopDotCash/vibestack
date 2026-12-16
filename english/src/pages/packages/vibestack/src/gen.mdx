@@ -1,6 +1,7 @@
 ---
 title: "gen.ts"
 description: "Plain-English specification for packages/vibestack/src/gen.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -74,6 +75,8 @@ The model of a kind: what it declares, and nothing to generate, simulate or prov
 
 Takes `name` (text), `source` (text), `imports` (list of text), and `kind` ([`Kind`](/packages/studio/src/server#kind)); returns [`Model`](#model).
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -98,6 +101,8 @@ Sets the ir to an object containing `name`, `imports`, `links`, `localTypedefs`,
 
 ::::
 
+:::::
+
 ### taken
 
 *Exported Function* · [gen.ts:119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L119)
@@ -113,6 +118,10 @@ Returns whether the taken (`TAKEN`) already contains `n` or `GENERATED.test(n)` 
 *Exported Function* · [gen.ts:180–451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L180-L451)
 
 Takes `ir` (`Json`), `name` (text), `source` (text), `origin` (optional function returning [`Origin`](#origin)), and `deps` (map from text to [`Model`](#model)); returns [`Model`](#model).
+
+Validates conditions and iterates over entries across 86 steps.
+
+:::details[Step-by-step logic (86 steps)]
 
 - Sets the module to `ir.modules.find((m: Json) => m.name === name)` (falling back to `fail(`module $\{name\} not found`)`).
 - Calls `module.declarations.toSorted((a: Json, b: Json) => a.id - b.id)`.
@@ -248,6 +257,8 @@ Takes `ir` (`Json`), `name` (text), `source` (text), `origin` (optional function
 - Sets the refusal to `run.refusalHarness ? { harness: run.refusalHarness, guards: new Set(refusals.keys()…`.
 - Sets the module ir to an object containing `name`, `imports`, `links`, `typedefs`, and `funs`.
 - Returns an object containing `name`, `imports`, `fair`, and `evals`.
+
+:::
 
 ## Verified By Tests
 

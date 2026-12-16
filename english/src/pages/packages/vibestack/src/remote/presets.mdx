@@ -1,6 +1,7 @@
 ---
 title: "presets.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/presets.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -105,6 +106,8 @@ flowchart TD
     s15 --> s17
 ```
 
+:::details[Step-by-step logic (12 steps)]
+
 - Returns an empty object if the layers is empty.
 - Sets the merged to an empty object.
 - Calls `maxPositive(layers.map((layer) => layer.memoryGb))`.
@@ -122,6 +125,8 @@ flowchart TD
 - If `Object.keys(commands).length` exceeds 0, updates `merged.commands = commands`.
 - Returns the merged.
 
+:::
+
 <TestSpecs compact title="Tests covering mergePresetLayers" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### detectTargetPresets
@@ -129,6 +134,10 @@ flowchart TD
 *Exported Function* · [presets.ts:163–254](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L163-L254)
 
 Takes `root` (text); returns [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject).
+
+Validates conditions and iterates over entries across 17 steps.
+
+:::details[Step-by-step logic (17 steps)]
 
 - Resolves path from `root`.
 - Sets the detected to `new Set<TargetPresetId>()`.
@@ -173,6 +182,8 @@ Takes `root` (text); returns [`RemoteProject`](/packages/vibestack/src/remote/pr
 - Transforms each item of `order.filter((id) => detected.has(id))`.
 - Delegates to `mergePresetLayers(selected)` (Union-merge target preset layers: deduplicates string arrays and takes `Math.max` for memory/cpus.).
 
+:::
+
 <TestSpecs compact title="Tests covering detectTargetPresets" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"uses --locked/--frozen in remote detectTargetPresets only when Cargo.lock/uv.lock exist","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":687}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### resolveProjectLayers
@@ -183,7 +194,13 @@ Build the detected defaults, saved fallback and checked-out project's overrides 
 
 Takes `root` (text), optional `fallback` ([`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject) or none), optional `committed` ([`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject) or none), and optional [`defaultProvision`](/packages/vibestack/src/remote/client#defaultprovision) (function returning list of text); returns list of [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject).
 
-Calls `detectTargetPresets(root)`, if the default provision exists and the fallback's provision is undefined and the committed's provision is undefined, updates `preset.provision = dedupConcat([preset.provision, defaultProvision(root)])`, and returns `[ ...(Object.keys(preset).length > 0 ? [preset] : []), ...(fallback ? [fallback] : []), .…`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `detectTargetPresets(root)`.
+- If the default provision exists and the fallback's provision is undefined and the committed's provision is undefined, updates `preset.provision = dedupConcat([preset.provision, defaultProvision(root)])`.
+- Returns `[ ...(Object.keys(preset).length > 0 ? [preset] : []), ...(fallback ? [fallback] : []), .…`.
+
+:::
 
 ## Verified By Tests
 

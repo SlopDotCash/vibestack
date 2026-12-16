@@ -1,6 +1,7 @@
 ---
 title: "lsc-worker.ts"
 description: "Plain-English specification for packages/vibestack/src/lsc-worker.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -192,11 +193,17 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
 
 Takes `key` (text); returns optional text.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Looks up the key in the gen cache.
 - Returns nothing (`undefined`) if the hit is missing.
 - Removes the key from the gen cache.
 - Saves the key in the gen cache.
 - Returns the hit.
+
+:::
 
 ### putGenCached
 
@@ -224,6 +231,10 @@ flowchart TD
     s9["genCacheBytes += value.length"]
     s8 --> s9
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -259,6 +270,8 @@ Updates `genCacheBytes += value.length`.
 
 ::::
 
+:::::
+
 ### getSharedProject
 
 *Internal Helper* · [lsc-worker.ts:143–160](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L143-L160)
@@ -292,6 +305,10 @@ flowchart TD
     s11 --> s12
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Looks up the key in the shared projects.
 - When the entry exists and the entry's uses is below the project reset uses (`PROJECT_RESET_USES`):
   - Increments the entry's uses.
@@ -306,6 +323,8 @@ flowchart TD
 - Updates the entry to `{ project, uses: 1 }`.
 - Saves the key in the shared projects.
 - Returns the project.
+
+:::
 
 ### loadConfigFresh
 
@@ -335,6 +354,10 @@ flowchart TD
     s10(["Return { explicit: lsc.validateOptions(par…"])
     s9 --> s10
 ```
+
+Validates conditions and handles failures across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -368,13 +391,22 @@ Returns an object containing `explicit` and `configFile`.
 
 ::::
 
+:::::
+
 ### effectiveOptionsFresh
 
 *Internal Helper* · [lsc-worker.ts:176–181](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L176-L181)
 
 Takes `lsc` ([`LscModules`](#lscmodules)), `sourcePath` (text), `sourceText` (text), and optional `configPath` (text); returns `{ options: LscOptions; configFile: string | null; configRaw: string; }`.
 
-Calls `loadConfigFresh(lsc, sourcePath, configPath)`, calls `lsc.parseFileOptions(sourceText, sourcePath)`, calls `lsc.resolveOptions({ ...loaded.explicit, ...fileOptions }, sourcePath)`, and returns an object containing `options` and `configRaw`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `loadConfigFresh(lsc, sourcePath, configPath)`.
+- Calls `lsc.parseFileOptions(sourceText, sourcePath)`.
+- Calls `lsc.resolveOptions({ ...loaded.explicit, ...fileOptions }, sourcePath)`.
+- Returns an object containing `options` and `configRaw`.
+
+:::
 
 ### stringModelValidator
 
@@ -392,6 +424,10 @@ flowchart TD
     s4["For pending.length 0"]
     s3 --> s4
 ```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -416,13 +452,24 @@ While the pending is non-empty:
 
 ::::
 
+:::::
+
 ### guardRelocatedDafnyProof
 
 *Internal Helper* · [lsc-worker.ts:203–214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L203-L214)
 
 Takes `sourceDir` (text), `artifactDir` (text), `base` (text), and `targetDfyPath` (text).
 
-Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.existsSync(targetDfyPath)`, filters `[ path.join(sourceDir, `$\{base\}.dfy`), path.join(sourceDir, `$\{base\}.dfy.base`), path.join(sourceDir, `$\{base\}.dfy.merged`), ]` ((p) =&gt; fs.existsSync(p)), returns if the legacy paths is empty, and throws an error.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.existsSync(targetDfyPath)`.
+- Filters `[ path.join(sourceDir, `$\{base\}.dfy`), path.join(sourceDir, `$\{base\}.dfy.base`), path.join(sourceDir, `$\{base\}.dfy.merged`), ]` ((p) =&gt; fs.existsSync(p)).
+- Returns if the legacy paths is empty.
+- Throws an error.
+
+:::
 
 ### readStringSemantics
 
@@ -448,6 +495,10 @@ flowchart TD
     s8(["Return model"])
     s7 --> s8
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -483,11 +534,17 @@ Returns the model.
 
 ::::
 
+:::::
+
 ### splitLinesWithEol
 
 *Internal Helper* · [lsc-worker.ts:234–246](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L234-L246)
 
 Takes `text` (text); returns list of text.
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -510,6 +567,8 @@ For let i = 0; i &lt; text.length; :
 Returns the lines.
 
 ::::
+
+:::::
 
 ### additionsOnlyFast
 
@@ -558,6 +617,10 @@ flowchart TD
     s18 --> s19
 ```
 
+Iterates over entries, handles failures, and validates conditions across 16 steps.
+
+:::details[Step-by-step logic (16 steps)]
+
 - Walks through each file path in `[genPath, dfyPath]`:
   - When `!fs.existsSync(filePath)`:
     - Calls `console.error(`ERROR: cannot verify additions-only diff; file does not exist: $\{filePat…\`.
@@ -586,6 +649,8 @@ flowchart TD
 - Walks through each line in the missing:
   - Calls `console.error(` -$\{line.endsWith("\n") ? line.slice(0, -1) : line\}`)`.
 - Returns false.
+
+:::
 
 ### parseIsolatedSingleFileTsConfig
 
@@ -642,6 +707,10 @@ flowchart TD
     s21 --> s23
 ```
 
+Validates conditions, handles failures, and iterates over entries across 15 steps.
+
+:::details[Step-by-step logic (15 steps)]
+
 - Returns nothing (`undefined`) if the ts config path is missing or `path.dirname(tsConfigPath)` is not `path.dirname(absPath)`.
 - Sets the raw to nothing (`undefined`).
 - Sets the parsed to nothing (`undefined`).
@@ -667,11 +736,17 @@ flowchart TD
   - Returns nothing (`undefined`) if the path bearing ts options (`PATH_BEARING_TS_OPTIONS`) already contains the key.
 - Returns nothing (`undefined`) when the raw options' types is present and the raw options' types is not an array or the raw options' types is non-empty, otherwise returns an object containing `raw` and `rawOptions`.
 
+:::
+
 ### emitFromSourceFile
 
 *Internal Helper* · [lsc-worker.ts:325–336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L325-L336)
 
 Takes `lsc` ([`LscModules`](#lscmodules)), `sourceFile` ([`SourceFileLike`](#sourcefilelike)), `basename` (text), `options` ([`LscOptions`](#lscoptions)), and optional `configPath` (text); returns text.
+
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Calls `stringModelValidator(lsc, sourceFile, options, configPath)`.
 - Calls `validateDependency(sourceFile)`.
@@ -684,11 +759,17 @@ Takes `lsc` ([`LscModules`](#lscmodules)), `sourceFile` ([`SourceFileLike`](#sou
 - Sets the all decls to `[...(typesFile?.decls ?? []), ...defFile.decls]`.
 - Delegates to `lsc.emitDafnyFile({ ...defFile, decls: allDecls }, basename, options)`.
 
+:::
+
 ### answer
 
 *Internal Helper* · [lsc-worker.ts:338–440](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L338-L440)
 
 Takes `rawArgs` (list of text); asynchronously returns number.
+
+Validates conditions across 34 steps.
+
+:::details[Step-by-step logic (34 steps)]
 
 - Sets the arguments to `[...rawArgs]`.
 - Sets the backend to "dafny".
@@ -764,6 +845,8 @@ Takes `rawArgs` (list of text); asynchronously returns number.
 - Creates directory `artifactDir`.
 - Calls `lsc.dafnyGen(genPath, dfyPath, text)`.
 - Returns 1 when the cmd is "gen-check" and `!additionsOnlyFast(lsc, genPath, dfyPath, text)`, otherwise returns 0.
+
+:::
 
 ### forwardIpcStream
 

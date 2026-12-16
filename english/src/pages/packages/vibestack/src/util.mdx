@@ -1,6 +1,7 @@
 ---
 title: "util.ts"
 description: "Plain-English specification for packages/vibestack/src/util.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -164,6 +165,8 @@ flowchart TD
     s6 --> s7
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -184,6 +187,8 @@ Calls `createRequire(import.meta.url)`.
 Returns `tsModule = fromHere("typescript") as typeof TS`.
 
 ::::
+
+:::::
 
 ### digest
 
@@ -243,6 +248,8 @@ What `work` gives for each item, with at most `concurrency` of them running at o
 
 Takes `items` (list of `T`), `work` (function returning async `R`), and optional `concurrency` (number); asynchronously returns list of `R`.
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -270,6 +277,8 @@ Returns the results.
 
 ::::
 
+:::::
+
 ### filesUnder
 
 *Exported Function* · [util.ts:79–96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L79-L96)
@@ -296,6 +305,8 @@ flowchart TD
     s8["Sorts out"]
     s7 --> s8
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -332,6 +343,8 @@ Sorts `out`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering filesUnder" tests={[{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"fixes filesUnder dir-symlinks, pruneSidecars multi-root safety, servedAt punctuation, and tokenize edge cases","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":512},{"kind":"test","suite":null,"title":"init exposes every skill, preserves local instructions and refreshes its marked procedure","file":"selftest/selftest.ts","line":7457},{"kind":"test","suite":"the documents name what exists","title":"the remote skill's tables match the remote code: a row for each key vibestack.json takes and each command it names, a message behind each failure row, and a row for each way the box stops or fails a run","file":"selftest/selftests/docs.ts","line":198}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### readFileWithDigest
@@ -365,6 +378,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `heldStamp(fs.statSync(file, { bigint: true }))` (A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time.).
 - Looks up the file in the file digest cache.
 - Reads file `file`.
@@ -377,6 +392,8 @@ flowchart TD
 - Calls `createHash("sha256").update(bytes).digest("hex")`.
 - Calls `putDigestCache(file, { stamp: at, sha, externalGen: generatedImports(file, bytes, text)…` (Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it.).
 - Returns [`sha`](#sha) and `text`.
+
+:::
 
 ### fileStampText
 
@@ -425,6 +442,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })`.
 - Returns false if the stat is missing.
 - Calls `heldStamp(stat)` (A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time.).
@@ -441,6 +462,8 @@ flowchart TD
 - Otherwise:
   - Calls `putDigestCache(file, { stamp: at, sha: createHash("sha256").update(bytes).digest("hex")…` (Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it.).
 - Returns the may run.
+
+:::
 
 ### packageRunsFormalTools
 
@@ -464,6 +487,10 @@ flowchart TD
     s7(["Return false"])
     s6 --> s7
 ```
+
+Validates conditions and iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -496,6 +523,8 @@ Walks through each item in `workspacePackages(root)`:
 Returns false.
 
 ::::
+
+:::::
 
 ### cachedFileData
 
@@ -536,6 +565,10 @@ flowchart TD
     s14 --> s15
 ```
 
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
 - Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })`.
 - Throws an error (`ENOENT: no such file or directory, open '${file}'`) if the stat is missing.
 - Calls `heldStamp(stat)` (A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time.).
@@ -552,6 +585,8 @@ flowchart TD
 - Calls `putDigestCache(file, entry)` (Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it.).
 - Returns the computed.
 
+:::
+
 ### fileDigest
 
 *Exported Function* · [util.ts:282–286](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L282-L286)
@@ -560,7 +595,13 @@ SHA-256 hex digest of a file, remembered while its [`heldStamp`](#heldstamp) hol
 
 Takes `file` (text); returns text.
 
-Calls `statEntry(file)`, throws an error (`ENOENT: no such file or directory, open '${file}'`) if the entry is missing, and returns the entry's sha.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `statEntry(file)`.
+- Throws an error (`ENOENT: no such file or directory, open '${file}'`) if the entry is missing.
+- Returns the entry's sha.
+
+:::
 
 ### fileDigestIfExists
 
@@ -627,6 +668,10 @@ flowchart TD
     s21 --> s23
 ```
 
+Handles failures, validates conditions, and iterates over entries across 17 steps.
+
+:::details[Step-by-step logic (17 steps)]
+
 - Builds a temporary path alongside the destination.
 - Sets the config to nothing (`undefined`).
 - Sets the parsed JSON to false.
@@ -661,6 +706,8 @@ flowchart TD
   - Sets the stem to `sidecarSource.exec(file)?.[1]`.
   - If the stem exists and `!bases.some((base) => [".vibe", ".vibex"].some((ext) => fs.existsSync(path.join(base, stem + ext))))`, calls `fs.rmSync(path.join(sidecars, file), { force: true })`.
 
+:::
+
 <TestSpecs compact title="Tests covering pruneSidecars" tests={[{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"fixes filesUnder dir-symlinks, pruneSidecars multi-root safety, servedAt punctuation, and tokenize edge cases","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":512}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### watchStamp
@@ -691,6 +738,10 @@ flowchart TD
     s10(["Return d:${digest(entries.join(\0))}"])
     s9 --> s10
 ```
+
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -733,6 +784,8 @@ Returns ``d:${digest(entries.join("\0"))}``.
 
 ::::
 
+:::::
+
 ### configuredSnapshot
 
 *Exported Function* · [util.ts:367–492](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L367-L492)
@@ -740,6 +793,8 @@ Returns ``d:${digest(entries.join("\0"))}``.
 What a package's tsconfig.json names: itself, the configurations it extends and the files it includes, VibeLang's among them, plus the paths whose stat stamps guard skipping `tsconfig` parsing on warm checks.
 
 Takes `dir` (text); returns [`ConfiguredSnapshot`](#configuredsnapshot).
+
+:::details[Step-by-step logic (18 steps)]
 
 - Calls `tsApi()` (Load TypeScript lazily so commands that never touch it skip its startup cost.).
 - Calls `fs.realpathSync(path.resolve(dir))`.
@@ -834,6 +889,8 @@ Takes `dir` (text); returns [`ConfiguredSnapshot`](#configuredsnapshot).
 - Sets the watched list to `safeSkip ? [...watched.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([watc…`.
 - Returns `{ files, safeSkip, watched: watchedList }`.
 
+:::
+
 ### projectRoot
 
 *Exported Function* · [util.ts:495–500](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L495-L500)
@@ -842,7 +899,13 @@ Resolve a project folder before a command reads or writes its files.
 
 Takes `directory` (text) and optional `base`; returns text.
 
-Resolves path from `base` / `directory`, throws an error (`${directory}: not an existing project directory`) if `!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()`, and delegates to `fs.realpathSync(root)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Resolves path from `base` / `directory`.
+- Throws an error (`${directory}: not an existing project directory`) if `!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()`.
+- Delegates to `fs.realpathSync(root)`.
+
+:::
 
 ### specOwnerPaths
 
@@ -895,6 +958,10 @@ flowchart TD
     s15 --> s16
 ```
 
+Validates conditions across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Sets the prefix to ``${specConfig.dir}/``.
 - Returns nothing (`undefined`) if the spec does not start with prefix.
 - Calls `spec.slice(prefix.length)`.
@@ -907,6 +974,8 @@ flowchart TD
 - Sets the exists to `(file: string) => { observe(file); return fs.existsSync(file); }` when the observe exists, otherwise `fs.exi…`.
 - Calls `Object.hasOwn(specConfig.owners, name)`.
 - Finds the entry in `specOwnerPathsFrom(specConfig.owners, name)` where `isOwnerDir(root, dir, specConfig.dir, isDeclared, …`.
+
+:::
 
 ### owner
 
@@ -926,11 +995,15 @@ The directories whose code a check reads, each as the prefix of a path from the 
 
 Takes `root` (text); returns list of text.
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `loadConfig(root)`.
 - Builds a temporary path alongside the destination.
 - Sets the discovered to an empty list when `!fs.existsSync(specRoot)`, otherwise `fs.readdirSync(specRoot) .filter((name) => !isExclu…`.
 - Filters `Object.values(specConfig.ownerConfigs) .map((cfg) => cfg.dir)` to items where the directory is not "" and `isOwnerDir(root, dir, specConfig.dir…`.
 - Returns `["", ...[...new Set([...discovered, ...declared])].sort().map((dir) => `$\{dir\}/`)]`.
+
+:::
 
 <TestSpecs compact title="Tests covering codeDirs" tests={[{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -960,6 +1033,8 @@ flowchart TD
     s8(["Return results"])
     s7 --> s8
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -1014,6 +1089,8 @@ Returns the results.
 
 ::::
 
+:::::
+
 ### codeDirOf
 
 *Exported Function* · [util.ts:611–624](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L611-L624)
@@ -1034,6 +1111,8 @@ flowchart TD
     s5(["Return normalized.match(/^(?:(?:apps/packa…"])
     s3 --> s5
 ```
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -1058,6 +1137,8 @@ Returns `normalized.match(/^(?:(?:apps|packages)\/[^/]+\/)?/)![0]`.
 
 ::::
 
+:::::
+
 ### readSrc
 
 *Exported Function* · [util.ts:629–659](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L629-L659)
@@ -1080,6 +1161,8 @@ flowchart TD
     s6(["Return out"])
     s5 --> s6
 ```
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -1125,6 +1208,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering readSrc" tests={[{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"locates Python contract mistakes at their source before handing them to the solver","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":169}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### manifest
@@ -1157,6 +1242,8 @@ flowchart TD
     s10["Protected scope + error handlers"]
     s8 --> s10
 ```
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -1199,6 +1286,8 @@ Tries the following:
     - Throws an error.
 
 ::::
+
+:::::
 
 ### packageScripts
 
@@ -1249,6 +1338,8 @@ Delegates to `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|127\.0\.0\
 Digest of the slice of `pnpm-lock.yaml` reachable from `workspaceDirs` (plus the workspace root `.`), falling back to full `fileDigest(lockFile)` for other lockfile formats or unrecognized layouts.
 
 Takes `lockFile` (text) and `workspaceDirs` (list of text); returns text.
+
+:::details[Step-by-step logic (31 steps)]
 
 - Calls `fileDigest(lockFile)` (SHA-256 hex digest of a file, remembered while its [`heldStamp`](#heldstamp) holds.).
 - Returns the full sha if `path.basename(lockFile)` is not "pnpm-lock.yaml".
@@ -1319,6 +1410,8 @@ Takes `lockFile` (text) and `workspaceDirs` (list of text); returns text.
 - Saves the slice key in the parsed's slice digests.
 - Delegates to `persistSlice(result)`.
 
+:::
+
 ### testEnvDigest
 
 *Exported Function* · [util.ts:979–1010](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L979-L1010)
@@ -1357,6 +1450,10 @@ Takes [`owner`](#owner) (text) and optional `workspace` (text); returns optional
 *Exported Function* · [util.ts:1012–1060](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L1012-L1060)
 
 Takes [`owner`](#owner) (text) and optional `workspace` (text); returns optional list of text.
+
+Validates conditions and handles failures across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Returns an empty list if the workspace exists and `path.resolve(owner)` is `path.resolve(workspace)`.
 - Tries the following:
@@ -1402,6 +1499,8 @@ Takes [`owner`](#owner) (text) and optional `workspace` (text); returns optional
   On failure:
     - Returns nothing (`undefined`).
 
+:::
+
 ### workspacePackages
 
 *Exported Function* · [util.ts:1074–1089](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L1074-L1089)
@@ -1422,6 +1521,8 @@ flowchart TD
     s5["Maps each item of [...found] (([directory, na…"]
     s4 --> s5
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -1450,6 +1551,8 @@ Walks through each item in the pending:
 Transforms each item of `[...found]`.
 
 ::::
+
+:::::
 
 ### nodeTestEnvironment
 
@@ -1524,6 +1627,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Tries the following:
   - Parses `fs.readFileSync(testReceipt(root, mode), "utf8")` as JSON.
   - Returns true if the data's fingerprint is the fingerprint and the data's shard is missing.
@@ -1552,6 +1657,8 @@ flowchart TD
         On failure: handles it with \`\`.
 - Returns false.
 
+:::
+
 ### typecheckReceipt
 
 *Exported Function* · [util.ts:1261–1262](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L1261-L1262)
@@ -1568,6 +1675,10 @@ Builds a temporary path alongside the destination.
 
 Takes `root` (text), optional `compiler` ("vibelang" or "tsc"), and optional `readFiles` (list of text); returns yes/no flag.
 
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Calls `testInputs(root, "normal", "types")` (A fingerprint of what a package's tests or its typecheck read: its files but `PROSE` and the simulations' traces, and the top of its gen/ (an owner's is mirrored from the root's), the fixtures nested under its test/, the workspace packages it depends on, the lock file and the fuzzing budget. Of a workspace package depended on, only what a dependent can load: not its spec/, Markdown outside fixtures/, tests, drivers, traces or counterexamples, nor the packages nested in it, nor its gen/ unless its scripts or its manifest reach into it, nor what git ignores unless it names it ([`dependencyFiles`](#dependencyfiles)).).
 - Returns false if the inputs is missing.
 - Calls `configuredSnapshot(root)` (What a package's tsconfig.json names: itself, the configurations it extends and the files it includes, VibeLang's among them, plus the paths whose stat stamps guard skipping `tsconfig` parsing on warm checks.).
@@ -1575,6 +1686,8 @@ Takes `root` (text), optional `compiler` ("vibelang" or "tsc"), and optional `re
 - Transforms each item of the read files.
 - Calls `writeWhole(typecheckReceipt(root, compiler), JSON.stringify({ format: "typecheck-receip…`.
 - Returns true.
+
+:::
 
 ### readValidTypecheckReceipt
 
@@ -1643,7 +1756,13 @@ Returns `row.spec + "\0" + citationHeading(row)`.
 
 Takes `text` (text); returns `{ comments: CitationRange[]; code: string; }`.
 
-Sets the comments to an empty list, calls `text.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s…`, and returns `comments` and `code`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the comments to an empty list.
+- Calls `text.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s…`.
+- Returns `comments` and `code`.
+
+:::
 
 ### fileCitationSpans
 
@@ -1702,6 +1821,10 @@ flowchart TD
     s12 --> s14
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Calls `fs.statSync(absFile, { bigint: true, throwIfNoEntry: false })`.
 - Returns an empty list if the stat is missing.
 - Calls `heldStamp(stat)` (A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time.).
@@ -1714,6 +1837,8 @@ flowchart TD
 - Calls `fileCitations(displayFile, text, specDir)`.
 - If the at is present, calls `putBounded(citationsCache, CITATIONS_CACHE_LIMIT, cacheKey, { stamp: at, items })`.
 - Returns the items.
+
+:::
 
 ### citations
 
@@ -1744,6 +1869,10 @@ flowchart TD
     s4 --> s5
 ```
 
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -1773,6 +1902,8 @@ Returns the valid.
 
 ::::
 
+:::::
+
 ### missingCitations
 
 *Exported Function* · [util.ts:1490–1501](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L1490-L1501)
@@ -1791,6 +1922,10 @@ flowchart TD
     s5(["Return issues"])
     s4 --> s5
 ```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -1818,6 +1953,8 @@ Walks through each `c` in the found:
 Returns the issues.
 
 ::::
+
+:::::
 
 ### danglingCitations
 
@@ -1872,6 +2009,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the out to an empty list.
 - Sets the declared owners to nothing (`undefined`).
 - Sets the spec directory to "spec".
@@ -1900,6 +2039,8 @@ flowchart TD
           - If the skip is missing and `enters(rel)`, calls `walk(rel)`.
 - Calls `walk(dir)`.
 - Sorts `out`.
+
+:::
 
 ### CODE_EXT
 
@@ -1936,6 +2077,10 @@ flowchart TD
     s3 --> s4
 ```
 
+Handles failures and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -1955,6 +2100,8 @@ For ; ; :
   - Updates the directory to the parent.
 
 ::::
+
+:::::
 
 ### NAMES_PATHS
 
@@ -2005,6 +2152,8 @@ flowchart TD
     s13 --> s14
 ```
 
+:::details[Step-by-step logic (12 steps)]
+
 - Calls `gitIgnored(root)` (What git ignores and does not track in a package, as paths from it, a directory's ending in "/": nothing outside a repository.).
 - Sets the unnamed to `new Map<string, () => string[]>()`.
 - Helper **`enters(dir)`:**
@@ -2039,6 +2188,8 @@ flowchart TD
         - Adds the file to the reached.
         - If `NAMES_PATHS.test(file)`, calls `scan(file)`.
 - Sorts `[...reached]`.
+
+:::
 
 ### isTestFile
 
@@ -2119,6 +2270,8 @@ flowchart TD
     s8 --> s9
 ```
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Check condition
@@ -2160,6 +2313,8 @@ Returns `open.length ? undefined : out`.
 
 ::::
 
+:::::
+
 ### packageManager
 
 *Exported Function* · [util.ts:1774–1791](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L1774-L1791)
@@ -2195,6 +2350,8 @@ flowchart TD
     s11 --> s12
 ```
 
+:::details[Step-by-step logic (10 steps)]
+
 - Calls `currentCheckMemo()`.
 - Resolves path from `root`.
 - Calls `memo?.packageManagers.get(resolved)`.
@@ -2214,6 +2371,8 @@ flowchart TD
     - Exits the loop.
 - Saves the resolved in the memo's package managers.
 - Returns the result.
+
+:::
 
 ### readRawCargoPackageName
 
@@ -2235,6 +2394,8 @@ flowchart TD
     s5(["Return undefined"])
     s4 --> s5
 ```
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -2263,6 +2424,8 @@ Tries the following:
 Returns nothing (`undefined`).
 
 ::::
+
+:::::
 
 ### readCargoPackageName
 
@@ -2329,6 +2492,8 @@ flowchart TD
     s21 --> s22
 ```
 
+:::details[Step-by-step logic (19 steps)]
+
 - Sets the cargo path to `options?.manifestPath` (falling back to `path.join(ownerRoot, "Cargo.toml")`).
 - Returns an empty list if `!fs.existsSync(cargoPath)`.
 - Sets the cargo text to nothing (`undefined`).
@@ -2366,6 +2531,8 @@ flowchart TD
     - Calls `addCandidate(hit, fromGlob)`.
 - Sorts `[...new Set(out)]`.
 
+:::
+
 ### findCodeBraceBlockEnd
 
 *Exported Function* · [util.ts:1881–1989](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L1881-L1989)
@@ -2373,6 +2540,8 @@ flowchart TD
 Find the 1-based closing line of a `{ ... }` block starting at 0-based `startIdx`, ignoring strings and comments.
 
 Takes `lines` (list of text), `startIdx` (number), and optional `ext` (text); returns number.
+
+:::details[Step-by-step logic (9 steps)]
 
 - Sets the depth to 0.
 - Sets the opened to false.
@@ -2481,6 +2650,8 @@ Takes `lines` (list of text), `startIdx` (number), and optional `ext` (text); re
     - Updates `k += 1`.
 - Returns the lines' length.
 
+:::
+
 ### scanRustTestFns
 
 *Exported Function* · [util.ts:1999–2037](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/util.ts#L1999-L2037)
@@ -2513,6 +2684,10 @@ flowchart TD
     s12(["Return fns"])
     s11 --> s12
 ```
+
+Iterates over entries and validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Sets the fns to an empty list.
 - Sets the disabled to `/#\s*\[\s*(?:ignore\b|cfg_attr\s*\(\s*test\s*,\s*ignore\b|cfg\s*\(\s*(?:any\s*\(\s*…`.
@@ -2548,6 +2723,8 @@ flowchart TD
     - Otherwise:
       - If the members' length is 1, updates `members[0]!.attrLine = i + 1`.
 - Returns the fns.
+
+:::
 
 ## Verified By Tests
 

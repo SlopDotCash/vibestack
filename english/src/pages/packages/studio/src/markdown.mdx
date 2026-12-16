@@ -1,6 +1,7 @@
 ---
 title: "markdown.ts"
 description: "Plain-English specification for packages/studio/src/markdown.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -127,6 +128,8 @@ flowchart TD
     s7 --> s8
 ```
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -171,6 +174,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 ### specOrder
 
 *Exported Function* · [markdown.ts:48](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L48)
@@ -187,12 +192,16 @@ The outline of a spec's text. Numbers run from 1 in the order of the text, and e
 
 Takes `file` (text) and `text` (text); returns `Outline`.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Sets `o` to `{ title: "", body: "", stories: [], counter: 1 }`.
 - Sets the story to nothing (`undefined`).
 - Sets the rule to nothing (`undefined`).
 - Calls `scanSpec(text)`.
 - Calls `lines.forEach(({ text: line, kind }, i) => { const end = i < lines.length - 1 ? "\n" : …`.
 - Returns `o`.
+
+:::
 
 ### textOf
 
@@ -216,6 +225,8 @@ flowchart TD
     s6(["Return tidy ? text.replace(/\n\n+$/, \n) :…"])
     s5 --> s6
 ```
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -246,6 +257,8 @@ Returns `tidy ? text.replace(/\n\n+$/, "\n") : text`.
 
 ::::
 
+:::::
+
 ### itemsOf
 
 *Exported Function* · [markdown.ts:100–112](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L100-L112)
@@ -266,6 +279,8 @@ flowchart TD
     s5["Filters items.map((i) = ({ quint: i.quint, te…"]
     s4 --> s5
 ```
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -295,6 +310,8 @@ Walks through each item in `scanSpec(body)`:
 Filters `items.map((i) => ({ quint: i.quint, text: i.quint ? i.text.replace(/\s+$/, "") : i.text.trim() }))` to items where `i.text`.
 
 ::::
+
+:::::
 
 ### bodyOf
 

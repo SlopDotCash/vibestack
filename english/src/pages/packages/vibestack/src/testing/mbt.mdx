@@ -1,6 +1,7 @@
 ---
 title: "mbt.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/mbt.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -161,6 +162,10 @@ flowchart TD
     s12 --> s13
 ```
 
+Validates conditions and iterates over entries across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Throws an error ("Model test requires at least one event") if the options's events length is missing.
 - Sorts `Object.keys(adapter.events)`.
 - Calls `planModel<S, E>(oracle as Oracle<S, E>, options.events as readonly Sent<E>[], options.s…`.
@@ -187,6 +192,8 @@ flowchart TD
 - Walks through each model path in the plan's paths:
   - Awaits `runWithContext(async (ctx) => { try { await adapter.assertState(oracle.initial, ctx, { …`.
 - Returns an object containing `strategy`, `paths`, `steps`, and `coverage`.
+
+:::
 
 <TestSpecs compact title="Tests covering runModel" tests={[{"kind":"it","suite":"model-based testing","title":"handles emitting oracles, verifies state at every step, reports path on failure, and always tears down","file":"packages/vibestack/src/testing/test/testing.test.ts","line":86},{"kind":"it","suite":"model-based testing","title":"preserves a payload field named `by` when the oracle has no parseSender","file":"packages/vibestack/src/testing/test/testing.test.ts","line":162},{"kind":"it","suite":null,"title":"Model-based traversal covers typed, linked, and refused greetings","file":"template/apps/app/test/app.browser.test.tsx","line":179}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

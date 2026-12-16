@@ -1,6 +1,7 @@
 ---
 title: "eslint.config.js"
 description: "Plain-English specification for eslint.config.js"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../components/reverse/ModuleBanner'
@@ -44,6 +45,10 @@ flowchart TD
     s10 --> s12
 ```
 
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -84,6 +89,8 @@ Returns nothing (`null`) when `targets.some((target) => path.resolve(cwd, target
 
 ::::
 
+:::::
+
 ### detectNeededPlugins
 
 *Internal Helper* · [eslint.config.js:34–55](https://github.com/lalalune/vibestack/blob/main/eslint.config.js#L34-L55)
@@ -108,6 +115,10 @@ flowchart TD
     s8(["Return { needsUi, needsVibe }"])
     s7 --> s8
 ```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -147,6 +158,8 @@ Walks through each target in the targets:
 Returns `needsUi` and `needsVibe`.
 
 ::::
+
+:::::
 
 ### commented
 

@@ -1,6 +1,7 @@
 ---
 title: "hybrid.ts"
 description: "Plain-English specification for packages/create-vibestack/src/skeletons/hybrid.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -16,6 +17,10 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 *Exported Function* · [hybrid.ts:34–171](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/hybrid.ts#L34-L171)
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)) and `backend` ("rust" or "python").
+
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -61,3 +66,5 @@ When the backend is "rust":
 Calls `writeFiles(plan.targetDir, files)`.
 
 ::::
+
+:::::

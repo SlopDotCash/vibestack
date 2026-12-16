@@ -1,6 +1,7 @@
 ---
 title: "projectView.ts"
 description: "Plain-English specification for packages/studio/src/page/projectView.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -53,6 +54,8 @@ flowchart TD
     s8 --> s10
 ```
 
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -78,6 +81,8 @@ Trims whitespace from `snap.app.script`.
 Returns false when the script exists and `NON_REACT_APP_COMMAND.test(script)`, otherwise returns true.
 
 ::::
+
+:::::
 
 ### markComponentsUnavailable
 

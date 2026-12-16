@@ -1,6 +1,7 @@
 ---
 title: "ssh.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/ssh.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -189,6 +190,10 @@ flowchart TD
     s10 --> s12
 ```
 
+Validates conditions across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
 - Calls `ensureDir(controlDir())`.
 - Sets the options to `[ "-o", "ControlMaster=auto", "-o", `ControlPath=$\{path.join(controlDir(), "%C")\}`,…`.
 - If `target.port`, appends "-p" to the options.
@@ -196,6 +201,8 @@ flowchart TD
 - If `target.hostKeyAlias`, appends "-o" to the options.
 - If `target.knownHostsFile`, appends "-o" to the options.
 - Returns the options.
+
+:::
 
 ### destination
 

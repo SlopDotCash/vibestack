@@ -1,6 +1,7 @@
 ---
 title: "chromium.ts"
 description: "Plain-English specification for packages/vibestack/src/chromium.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -28,11 +29,17 @@ Sets `{ GITHUB_ACTIONS, GITHUB_REPOSITORY, GI…` to the process' environment, t
 
 Returns optional `{ workspace: string; directory: any; lock: any; }`.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `hostedCiWorkspace()`.
 - Sets `{ GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, PL…` to the process' environment.
 - Returns if the process' platform is not "linux" or the workspace is missing or the browser path exists and the browser path is not absolute or `!/^[1-9]\d*$/.test(GITHUB_RUN_ID ?? "")` or `…`.
 - Builds a temporary path alongside the destination.
 - Returns an object containing `workspace` and `lock`.
+
+:::
 
 <TestSpecs compact title="Tests covering hostedVerify" tests={[{"kind":"it","suite":"U3: generalized lazy Chromium workspace detection","title":"recognizes any repository workflow and job name on GitHub Actions","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":385}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -81,6 +88,8 @@ flowchart TD
     s5 --> s6
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -101,6 +110,8 @@ Walks through each base in the bases:
 Returns nothing (`undefined`).
 
 ::::
+
+:::::
 
 ### chromiumVerificationFiles
 
@@ -128,6 +139,10 @@ flowchart TD
     s9(["Return shellFiles ? [fullExecutable, ...sh…"])
     s8 --> s9
 ```
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -166,6 +181,8 @@ Calls `chromiumVerificationFiles("shell", fullExecutable, cwd)`.
 Returns `shellFiles ? [fullExecutable, ...shellFiles] : undefined`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering chromiumVerificationFiles" tests={[{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"resolves macOS Chromium.app verification paths outside the app bundle","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":265}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -210,6 +227,8 @@ flowchart TD
     s9 --> s11
 ```
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -246,6 +265,8 @@ Tries the following:
     - Returns false.
 
 ::::
+
+:::::
 
 ### installChromium
 
@@ -284,6 +305,8 @@ flowchart TD
     s12 --> s13
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `(options?.resolvePlaywright ?? resolvePlaywrightDir)(cwd)`.
 - Throws an error if the playwright is missing.
 - Builds a temporary path alongside the destination.
@@ -303,6 +326,8 @@ flowchart TD
     - Awaits `probeChromium(mode, cwd, playwright)`.
 - Calls `recordChromiumVerified(mode, chromiumVerificationFiles(mode, fullExecutable, cwd))`.
 
+:::
+
 <TestSpecs compact title="Tests covering installChromium" tests={[{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"test","suite":null,"title":"the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed, while another process holds the page's port on [::1]","file":"selftest/selftest.ts","line":779}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### prepareChromiumShell
@@ -311,11 +336,17 @@ flowchart TD
 
 Asynchronously returns yes/no flag.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `hostedVerify()`.
 - Returns false if the hosted is missing or the hosted's workspace is not `process.cwd()`.
 - Awaits `installChromium("shell", hosted.workspace)` (Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` look for, and the system libraries it fails to launch without.).
 - Creates directory `hosted.directory`.
 - Returns true.
+
+:::
 
 ### resolveChromiumPath
 
@@ -352,6 +383,10 @@ flowchart TD
     s7 --> s8
 ```
 
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Check condition
@@ -379,6 +414,8 @@ Awaits `chromiumPath().catch(() => undefined)`.
 Returns whether the executable exists and `fs.existsSync(executable) ? { CHROME: executable } : {}`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

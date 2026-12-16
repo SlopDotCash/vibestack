@@ -1,6 +1,7 @@
 ---
 title: "Steps.tsx"
 description: "Plain-English specification for apps/site/src/docs/Steps.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -20,11 +21,17 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Takes `label` (text) and `steps` (list of [`Step`](#step)).
 
+Renders a "Previous step" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Arrow`](#arrow), iterating over `steps`.
+
+:::details[Component logic (5 steps)]
+
 - Tracks UI state `at` (initially `0`).
 - Sets the current to the entry for the at in steps.
 - Sets the last to `steps.length - 1`.
 - Returns nothing (`null`) if the current is missing.
 - Renders a "Previous step" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Arrow`](#arrow), iterating over `steps`.
+
+:::
 
 ## Data Shapes & Contracts
 

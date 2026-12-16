@@ -1,6 +1,7 @@
 ---
 title: "conform-worker.ts"
 description: "Plain-English specification for packages/vibestack/src/conform-worker.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -48,6 +49,10 @@ flowchart TD
     s4 --> s6
 ```
 
+Validates conditions and handles failures across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Check condition
@@ -68,6 +73,8 @@ Tries the following:
 
 ::::
 
+:::::
+
 ### errorText
 
 *Internal Helper* · [conform-worker.ts:28–42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L28-L42)
@@ -85,6 +92,10 @@ flowchart TD
     s2 --> s4
 ```
 
+Validates conditions across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - When `error instanceof Error`:
   - Returns its message if `error.message.trim()`.
   - Sets the tag to _tag" in error && typeof error._tag === "string" && error._tag.trim() ? error._tag….
@@ -93,6 +104,8 @@ flowchart TD
   - Joins `Object.entries(error) .filter(([key, value]) => key !== "_tag" && key !== "message" && !(key === "name" && (!tag || value === tag || value === "Error")) && value !== undefined) .slice(0, 4) .map(([key, value]) => `$\{key\}=$\{errorDetail(value)\}`)` with ", ".
   - Returns `details ? `$\{label\}: $\{details\}` : label`.
 - Delegates to `String(error)`.
+
+:::
 
 ### main
 
@@ -125,6 +138,10 @@ flowchart TD
     s10 --> s11
 ```
 
+Validates conditions and handles failures across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `process.cwd()`.
 - Sets the saved to ``${COUNTEREXAMPLES}/${name}``.
 - Sets the found to `deserialize(fs.readFileSync(0))` when the found input is "-", otherwise `JSON.parse(fs.readFileSync(f…`.
@@ -153,6 +170,8 @@ flowchart TD
       - Awaits `driver[Symbol.asyncDispose]()`.
     - Otherwise:
       - If `typeof driver[Symbol.dispose]` is "function", calls `driver[Symbol.dispose]()`.
+
+:::
 
 ### Module Initialization
 

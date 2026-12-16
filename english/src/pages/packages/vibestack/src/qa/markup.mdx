@@ -1,6 +1,7 @@
 ---
 title: "markup.ts"
 description: "Plain-English specification for packages/vibestack/src/qa/markup.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -91,6 +92,8 @@ flowchart TD
     s3 --> s4
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -117,6 +120,8 @@ Calls `visit(doc)`.
 
 ::::
 
+:::::
+
 ### readStoryMarkup
 
 *Exported Function* · [markup.ts:152–174](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L152-L174)
@@ -135,6 +140,10 @@ flowchart TD
     s5(["Return result"])
     s4 --> s5
 ```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -171,6 +180,8 @@ Walks through each directory in `new Set(["", ...dirs])`:
 Returns the result.
 
 ::::
+
+:::::
 
 :::details[Internal helpers & plumbing (3)]
 

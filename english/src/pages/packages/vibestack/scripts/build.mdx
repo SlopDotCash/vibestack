@@ -1,6 +1,7 @@
 ---
 title: "build.mjs"
 description: "Plain-English specification for packages/vibestack/scripts/build.mjs"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -109,7 +110,15 @@ Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")`.
 
 Takes `a` and `b`.
 
-Calls `fs.statSync(b, { throwIfNoEntry: false })`, returns false if `!statB?.isFile()` or `fs.statSync(a).size` is not the stat b's size, and delegates to `fs.readFileSync(a).equals(fs.readFileSync(b))`.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `fs.statSync(b, { throwIfNoEntry: false })`.
+- Returns false if `!statB?.isFile()` or `fs.statSync(a).size` is not the stat b's size.
+- Delegates to `fs.readFileSync(a).equals(fs.readFileSync(b))`.
+
+:::
 
 ### syncFile
 
@@ -138,6 +147,10 @@ flowchart TD
     s4 --> s5
 ```
 
+Validates conditions and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Check condition
@@ -161,6 +174,8 @@ Returns the out.
 
 ::::
 
+:::::
+
 ### pruneExtras
 
 *Internal Helper* · [build.mjs:46–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L46-L58)
@@ -178,6 +193,10 @@ flowchart TD
     s2 --> s4
 ```
 
+Validates conditions and iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Returns if `!fs.existsSync(targetDir)`.
 - Walks through each entry in `fs.readdirSync(targetDir, { withFileTypes: true })`:
   - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
@@ -188,11 +207,17 @@ flowchart TD
   - Otherwise:
     - If the expected does not contain the next direction, calls `fs.rmSync(full, { force: true })`.
 
+:::
+
 ### syncTree
 
 *Internal Helper* · [build.mjs:60–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L60-L66)
 
 Takes `filesMap` and `destDir`.
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -211,6 +236,8 @@ Calls `pruneExtras(destDir, filesMap)`.
 
 ::::
 
+:::::
+
 ### pruneStaleStageOutputs
 
 *Internal Helper* · [build.mjs:68–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L68-L83)
@@ -228,6 +255,10 @@ flowchart TD
     s2 --> s4
 ```
 
+Validates conditions and iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Returns if `!fs.existsSync(dir)`.
 - Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
   - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
@@ -239,6 +270,8 @@ flowchart TD
     - When its name ends with ".js" or its name ends with ".d.ts":
       - Calls `nextRel.replace(/(?:\.d\.ts|\.js)$/, ".ts")`.
       - If `!fs.existsSync(path.join(srcDir, stem))`, calls `fs.rmSync(full, { force: true })`.
+
+:::
 
 ### Module Initialization
 
@@ -334,6 +367,10 @@ flowchart TD
     s7 --> s8
 ```
 
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -362,6 +399,8 @@ Walks through each entry (`from` and `to`) in `[ [path.join(repoRoot, ".agents/c
   - If `fs.existsSync(from)`, calls `syncFile(from, to)`.
 
 ::::
+
+:::::
 
 ### Module Initialization
 

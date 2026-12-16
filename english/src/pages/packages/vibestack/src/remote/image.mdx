@@ -1,6 +1,7 @@
 ---
 title: "image.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/image.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -127,6 +128,8 @@ flowchart TD
     s14 --> s16
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Helper **`stale(why)`** — Returns a `"stale"` record with `why`.
 - If the image is missing, delegates to `stale("none")`.
 - Calls `Date.parse(image.savedAt)`.
@@ -137,6 +140,8 @@ flowchart TD
 - If the box's spec results minus the image's spec results is at least the spec behind (`SPEC_BEHIND`) or the box's spec results exceeds `image.specResults * (1 + SPEC_BEHIND_SHARE)`, delegates to `stale("spec")`.
 - Returns whether the now minus the saved at exceeds `MAX_AGE_MS ? stale("age") : { kind: "fresh" }`.
 
+:::
+
 ### saveDue
 
 *Exported Function* · [image.ts:87–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L87-L93)
@@ -144,6 +149,8 @@ flowchart TD
 Pure. Why a save of `box` should start now, or null: the image is stale, none was saved in the last six hours, and the box's depot can stand in for the image's. Boxes keep their depot under the laptop's home path when they can mirror it; a box that could not never replaces the image of one that could, which is the one most new boxes can use.
 
 Takes `image` ([`ImageFacts`](#imagefacts) or none), `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)), `now` (number), and `home` (text); returns [`Stale`](#stale) or none.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -164,6 +171,8 @@ Helper **`shared(depot)`** — Delegates to `depot.startsWith(`$\{home\}$\{path.
 Returns nothing (`null`) when the image exists and `now - (Date.parse(image.savedAt) || 0)` is below the save every milliseconds (`SAVE_EVERY_MS`), otherwise returns whether the image exists and `shared(image.depot)` and `!shared(box.depot) ? null : due.why`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering saveDue" tests={[{"kind":"it","suite":"images","title":"saves a stale image at most every six hours, and never replaces an image whose depot new boxes can use by one from a box that keeps its depot elsewhere","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":49}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -204,6 +213,8 @@ flowchart TD
     s11 --> s13
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the entry to `machine.providers[provider]`.
 - Returns nothing (`null`) if the entry's kind is not "boat".
 - Sets the template to `entry.templates?.[repoKey]`.
@@ -212,6 +223,8 @@ flowchart TD
 - Helper **`text(value)`** — Returns typeof value === "string" ? value : ".
 - Returns an object containing `name`, `savedAt`, `setup`, `provision`, and `node` if the saved is a string and the saved exists.
 - Returns nothing (`null`) when the saved is not a record or the saved's name is not a string or the saved's name is missing, otherwise returns an object containing `name`, `savedAt`, `setup`, and `provision`.
+
+:::
 
 ### recordImage
 
@@ -283,6 +296,8 @@ flowchart TD
     s14 --> s15
 ```
 
+:::details[Step-by-step logic (11 steps)]
+
 - Returns if the provider's images is missing.
 - Calls `writeState("facts", worktree.key, facts)`.
 - Calls `stateKey(provider.name, worktree.repoKey)`.
@@ -298,6 +313,8 @@ flowchart TD
 - Calls `start(worktree)`.
 - Calls `say(`saving this box as the repository's image in the background ($\{reason(why, image, …\`.
 
+:::
+
 ### saveImage
 
 *Exported Function* · [image.ts:214–251](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L214-L251)
@@ -306,7 +323,14 @@ Seals the box, saves it under a new name, records the image, keeps the one it re
 
 Takes `provider`, `worktree`, `seal`, `force`, and optional `now`; asynchronously returns [`Saved`](#saved).
 
-Sets `{ images }` to the provider, if the images is missing, delegates to `Promise.reject(new Error(`$\{provider.name\} boxes are always on and keep their own state…`, calls `stateKey(provider.name, worktree.repoKey)`, and delegates to `withLocalLock(`image-${worktree.repoKey}`, async () =&gt; \{ const started = now(); const b…\`.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets `{ images }` to the provider.
+- If the images is missing, delegates to `Promise.reject(new Error(`$\{provider.name\} boxes are always on and keep their own state…\`.
+- Calls `stateKey(provider.name, worktree.repoKey)`.
+- Delegates to `withLocalLock(`image-$\{worktree.repoKey\}`, async () => { const started = now(); const b…`.
+
+:::
 
 ### describeImage
 
@@ -316,6 +340,8 @@ For `status` and `doctor`: the repository's image, its age and whether this work
 
 Takes `provider` (text), `worktree` (`Pick<Worktree, "key"` or `"repoKey">`), and optional `now` (number); returns `{ readonly line: string; readonly failure: string | null; }`.
 
+:::details[Step-by-step logic (7 steps)]
+
 - Calls `imageOf(loadMachine(), provider, worktree.repoKey)` (The repository's image as remote.json records it; null when it has none.).
 - Calls `readSave(stateKey(provider, worktree.repoKey))`.
 - Calls `readState("facts", worktree.key)`.
@@ -323,6 +349,8 @@ Takes `provider` (text), `worktree` (`Pick<Worktree, "key"` or `"repoKey">`), an
 - Sets the due to whether the image exists and `debt(image, box ?? image, now)`.
 - Sets the line to "none yet; saved after this repository's next green run" when the image is missing, otherwise \`\`$\{image.name\}$…\`.
 - Returns `{ line, failure: failure ? `the last save failed $\{ago(now - failure.at)\} ago: $\{failure.…\`.
+
+:::
 
 ## Verified By Tests
 

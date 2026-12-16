@@ -1,6 +1,7 @@
 ---
 title: "runners.ts"
 description: "Plain-English specification for packages/vibestack/src/qa/runners.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -105,6 +106,10 @@ flowchart TD
     s9 --> s11
 ```
 
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Check condition
@@ -140,6 +145,8 @@ When `fs.existsSync(abs)`:
 Returns the abs.
 
 ::::
+
+:::::
 
 ### resolveSafeGradlewPath
 
@@ -188,6 +195,10 @@ flowchart TD
     s17 --> s19
 ```
 
+Validates conditions and handles failures across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
+
 - Calls `fs.realpathSync(path.resolve(root))`.
 - Calls `fs.realpathSync(path.resolve(ownerDir))`.
 - Computes relative path from `canonicalRoot` to `canonicalOwner`.
@@ -203,17 +214,25 @@ flowchart TD
 - Throws an error (`Gradle wrapper is not executable: ${gradlew}`) if the real gradlew is not executable file.
 - Returns the real gradlew.
 
+:::
+
 ### detectMissingPrebuildRemediation
 
 *Exported Function* · [runners.ts:143–156](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L143-L156)
 
 Takes `messages` (list of text); returns optional text.
 
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Walks through each message in the messages:
   - When `MISSING_PREBUILD_ERROR_RE.test(msg)`:
     - Returns Remediation: generated Python modules in gen/ appear missing. Run `vibestack gen` (or `p… if `/ModuleNotFoundError:\s*No module named ['"]gen/i.test(msg)\`.
     - Returns Remediation: generated Rust crate in gen/ appears missing or unbuilt. Run `vibestack gen… when `/can't find crate for `[A-Za-z0-9_]*gen`|unresolved import `[A-Za-z0-9_]*gen/i.test(msg)`, otherwise returns Remediation: generated or built artifacts appear missing (e.g. gen/, generated/, dist/).….
 - Returns nothing (`undefined`).
+
+:::
 
 ### DEFAULT_QA_TIMEOUT_MS
 
@@ -229,11 +248,17 @@ Sets the default qa timeout milliseconds (`DEFAULT_QA_TIMEOUT_MS`) to `300_000`.
 
 Takes `ownerDir` (text) and optional `existing`; returns text.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the parts to `[ownerDir]`.
 - Builds a temporary path alongside the destination.
 - If `fs.existsSync(srcDir)`, appends the source directory to the parts.
 - If the existing exists, appends the existing to the parts.
 - Joins `parts` with path.delimiter.
+
+:::
 
 <TestSpecs compact title="Tests covering buildPytestPythonPath" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -288,6 +313,10 @@ flowchart TD
     s15 --> s16
 ```
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Returns whether `assertion.fullName.split(/[([]/, 1)[0]` is the test name if the file exists and `/\.(?:kt|java)$/.test(file)`.
 - Returns whether the assertion's pytest name is the test name if the assertion's pytest name is present.
 - Returns whether the assertion's full name is the test name or `(assertion.fullName.startsWith(testName + "::") && /^(…` if `file?.endsWith(".rs")`.
@@ -298,6 +327,8 @@ flowchart TD
 - Sets the base full to `assertion.fullName.replace(/\(.*\)$/, "").split("[", 1)[0]`.
 - Returns whether the base full is the test name or the base full ends with `::${testName}` or `baseFull.endsWith(`.$\{test…\`.
 
+:::
+
 <TestSpecs compact title="Tests covering matchAssertionToTestName" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### resolvePolyglotStoryTests
@@ -307,6 +338,8 @@ flowchart TD
 Map each selected story in a shared polyglot test file (`.rs`, `.py`, `.t.sol`, `.swift`, `.kt`) to the specific test functions citing that story or its rules for per-story pass/fail attribution.
 
 Takes `absFile` (text), `runnerId` ([`QaRunnerId`](#qarunnerid)), `selectedStories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and optional [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional map from text to list of text.
+
+:::details[Step-by-step logic (13 steps)]
 
 - Returns nothing (`undefined`) if the runner ID is "vitest" or the selected stories is empty.
 - Calls `readExistingLines(absFile)`.
@@ -340,6 +373,8 @@ Takes `absFile` (text), `runnerId` ([`QaRunnerId`](#qarunnerid)), `selectedStori
     - If the matched exists, adds the matched's name to the names.
   - If the names' size exceeds 0, saves the story ID in the result.
 - Returns whether the result's size exceeds `0 ? result : undefined`.
+
+:::
 
 ### assertionFailure
 
@@ -424,6 +459,10 @@ flowchart TD
     s18 --> s19
 ```
 
+Iterates over entries and validates conditions across 16 steps.
+
+:::details[Step-by-step logic (16 steps)]
+
 - Calls `ownerRelativePath(relFile, ownerRelPrefix)`.
 - Builds a temporary path alongside the destination.
 - Resolves path from `ownerDir`.
@@ -456,6 +495,8 @@ flowchart TD
 - Calls `resolveRustSurgicalFunctions(absFile, stories, specDir, !module && targetKind !== "all")`.
 - Returns an object containing `relFile`, `absFile`, [`packageName`](/packages/vibestack/src/cache#packagename), and `testTargetName`.
 
+:::
+
 ### parseCargoArtifactExecutables
 
 *Exported Function* · [runners.ts:945–961](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L945-L961)
@@ -474,6 +515,8 @@ flowchart TD
     s4(["Return artifacts"])
     s3 --> s4
 ```
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -499,6 +542,8 @@ Walks through each evt in `parseJsonLines(stdout)`:
 Returns the artifacts.
 
 ::::
+
+:::::
 
 ### parseCargoTestOutput
 
@@ -531,6 +576,8 @@ flowchart TD
     s9 --> s10
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Sets the failure details to `new Map<string, string>()`.
 - Sets the combined to ``${stdout}\n${stderr}``.
 - Sets the detail re to `/^---- (\S+) stdout ----\r?\n([\s\S]*?)(?=^---- \S+ stdout ----|^failures:|^test re…`.
@@ -549,6 +596,8 @@ flowchart TD
   - Looks up the full name in the failure details.
   - Appends an object containing `fullName`, `status`, and `failureMessages` to the assertions.
 - Returns the assertions.
+
+:::
 
 <TestSpecs compact title="Tests covering parseCargoTestOutput" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -615,6 +664,8 @@ flowchart TD
     s13 --> s14
 ```
 
+:::details[Step-by-step logic (11 steps)]
+
 - Trims whitespace from `stdout`.
 - Sets the JSON text to nothing (`undefined`).
 - When the trimmed starts with "\{":
@@ -652,6 +703,8 @@ flowchart TD
 - Walks through each entry (`file` and `bucket`) in the by file:
   - Saves the file in the out.
 - Returns the out.
+
+:::
 
 ### foundryRunner
 
@@ -698,6 +751,10 @@ flowchart TD
     s9 --> s10
 ```
 
+Validates conditions and iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the first to `req.testFiles[0]`.
 - Sets the target to whether the first exists and `gradleTarget(req.root, first)`.
 - Throws an error ("No matching Gradle project for this test batch") if the target is missing or the target's directory is not its owner directory.
@@ -716,6 +773,8 @@ flowchart TD
       - Calls `filters.add(SAFE_GRADLE_FILTER_RE.test(name) ? name : cls)`.
 - Sets the arguments to `[target.task, "--rerun", ...[...filters].flatMap((filter) => ["--tests", filter])]`.
 - Returns `{ args, classes, reportDir: target.reportDir }`.
+
+:::
 
 ### gradleRunner
 
@@ -756,6 +815,10 @@ flowchart TD
     s4 --> s6
 ```
 
+Iterates over entries and validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -778,6 +841,8 @@ When the owner language exists:
 Returns the vitest runner.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

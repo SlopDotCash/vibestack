@@ -1,6 +1,7 @@
 ---
 title: "durable.vibe"
 description: "Plain-English specification for examples/assistant/src/durable.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -38,6 +39,8 @@ sequenceDiagram
     opened->>Effect: addFinalizer
     opened->>temp: writeAll
 ```
+
+:::details[Step-by-step logic (9 steps)]
 
 - Obtains the `FileSystem.FileSystem` service.
 - Obtains the `Path.Path` service.
@@ -82,6 +85,8 @@ sequenceDiagram
   - Returns the state.
 - Runs `save(( (try apply( try load(), { type: "restart" }, sentBy("World")))))).state)`.
 - Runs `machineOver(load, (next) => orDie(save(next)))`.
+
+:::
 
 ### durable
 

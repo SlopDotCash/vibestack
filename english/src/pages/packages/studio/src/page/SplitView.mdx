@@ -1,6 +1,7 @@
 ---
 title: "SplitView.tsx"
 description: "Plain-English specification for packages/studio/src/page/SplitView.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -73,6 +74,10 @@ flowchart TD
     s24 --> s25
 ```
 
+Renders a "Layout preview pane" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`CompositionStrip`](/packages/studio/src/page/Components#compositionstrip), [`LivePreviewStage`](/packages/studio/src/page/Components#livepreviewstage), [`StateGraphCanvas`](/packages/studio/src/page/StateGraph#stategraphcanvas), [`EmptyState`](/template/packages/ui/src/components/EmptyState#emptystate), [`SimStateBar`](/packages/studio/src/page/Components#simstatebar), iterating over `layoutRoot.stories`.
+
+:::details[Component logic (25 steps)]
+
 - Calls `usePreviewHost()`.
 - Memoizes `hierarchy` when [index] changes.
 - Memoizes `layoutRoot` when [spec, index, hierarchy] changes.
@@ -101,6 +106,8 @@ flowchart TD
 - Helper **`handleAction(prop, actionArgs)`** — Calls `setLastAction(dispatchPreviewAction(prop, actionArgs, sim, step, busy))`.
 - Sets the bridge label to ``gen/${activeModule}.ts · ${inspected.name}`` when the active module exists, otherwise the inspected's name.
 - Renders a "Layout preview pane" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`CompositionStrip`](/packages/studio/src/page/Components#compositionstrip), [`LivePreviewStage`](/packages/studio/src/page/Components#livepreviewstage), [`StateGraphCanvas`](/packages/studio/src/page/StateGraph#stategraphcanvas), [`EmptyState`](/template/packages/ui/src/components/EmptyState#emptystate), [`SimStateBar`](/packages/studio/src/page/Components#simstatebar), iterating over `layoutRoot.stories`.
+
+:::
 
 :::details[Internal helpers & plumbing (1)]
 

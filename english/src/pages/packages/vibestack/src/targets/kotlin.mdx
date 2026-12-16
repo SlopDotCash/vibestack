@@ -1,6 +1,7 @@
 ---
 title: "kotlin.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/kotlin.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -71,6 +72,10 @@ flowchart LR
 *Exported Function* · [kotlin.ts:355–597](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L355-L597)
 
 Takes `ir` ([`ModuleIR`](/packages/vibestack/src/targets/types#moduleir)); returns `{ readonly bridgePath: string; readonly bridgeContent: string; readonly testPath: string; readonly testContent: string; readonly files: readonly EmittedFile[]; }`.
+
+Iterates over entries and validates conditions across 38 steps.
+
+:::details[Step-by-step logic (38 steps)]
 
 - Calls `extractNativeModuleSpec(ir)`.
 - Calls `kotlinExprDialect()`.
@@ -168,6 +173,8 @@ Takes `ir` ([`ModuleIR`](/packages/vibestack/src/targets/types#moduleir)); retur
 - Joins `testLines` with "\n".
 - Returns an object containing `bridgePath`, `testPath`, `files`, `path`, and `content`.
 
+:::
+
 <TestSpecs compact title="Tests covering emitKotlinModule" tests={[{"kind":"it","suite":"Swift and Kotlin TargetBackends","title":"emits idiomatic Kotlin, handles missing toolchain gracefully, and supports ./gradlew, kotlinc, and testCommand","file":"packages/vibestack/src/targets/test/swift-kotlin.test.ts","line":358}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### emitKotlinOwner
@@ -184,7 +191,14 @@ Returns an object containing `files` and `model`.
 
 Takes `spec` ([`NativeModuleSpec`](/packages/vibestack/src/targets/swift#nativemodulespec)); returns text.
 
-Sets the spec ty to ``${spec.pascalName}Spec``, sets the by call to ", by" when `spec.senderType`, otherwise "", sets the next state to "nextRes.state" when `spec.hasOutput`, otherwise "nextRes", and joins `[ "package vibestack.gen", "", "import java.io.File", "", "fun main() {", '    val tracePath = System.getenv("VIBESTACK_REPLAY_TRACES") ?: error("missing VIBESTACK_REPLAY_TRACES")', '    val wireRoundtrip = System.getenv("VIBESTACK_WIRE_ROUNDTRIP") == "1"', "    val lines = File(tracePath).readLines().filter { it.isNotBlank() }", "    for ((lineNo, line) in lines.withIndex()) {", `        val obj = $\{specTy\}._parseJson(line) as? Map&lt;*, *&gt; ?: error("line \$\{lineNo + 1\}: invalid trace JSON")`, '        val trace = obj["trace"] as? List<*> ?: error("line ${lineNo + 1}: missing trace array")', `        var current = $\{specTy\}.initial()`, `        check($\{specTy\}.inv(current)) \{ "line \$\{lineNo + 1\}: initial state violates inv" \}`, "        for ((idx, rawStep) in trace.withIndex()) {", '            val stepObj = rawStep as? Map<*, *> ?: error("step $idx: invalid step object")', '            val evObj = stepObj["event"] as? Map<*, *>', "            if (evObj != null) {", `                val ev = $\{specTy\}._decodeEventRaw(evObj) ?: error("step $idx: parseEvent failed")`, "                if (wireRoundtrip) {", `                    val enc = $\{specTy\}.encodeEvent(ev)`, `                    check($\{specTy\}.parseEvent(enc) == ev) \{ "step $idx: event wire roundtrip mismatch" \}`, "                }", ...(spec.senderType ? [`                val by = $\{specTy\}._decodeSenderRaw(evObj["by"]) ?: error("step $idx: invalid sender")`] : []), `                check($\{specTy\}.enabled(current, ev$\{byCall\})) \{ "step $idx: Kotlin enabled() returned false" \}`, "                val before = current", `                val nextRes = $\{specTy\}.step(current, ev$\{byCall\})`, `                current = $\{nextState\}`, `                check($\{specTy\}.inv(current)) \{ "step $idx: inv violated" \}`, `                check($\{specTy\}.stepInv(before, current)) \{ "step $idx: stepInv violated" \}`, "            }", '            val stRaw = stepObj["state"]', "            if (stRaw != null) {", `                val expected = $\{specTy\}._decodeStateRaw(stRaw) ?: error("step $idx: parseState failed")`, '                check(current == expected) { "step $idx: state mismatch Kotlin=$current vs Quint=$expected" }', "                if (wireRoundtrip) {", `                    val enc = $\{specTy\}.encodeState(current)`, `                    check($\{specTy\}.parseState(enc) == current) \{ "step $idx: state wire roundtrip mismatch" \}`, "                }", "            }", "        }", "    }", "}", "", ]` with "\n".
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the spec ty to ``${spec.pascalName}Spec``.
+- Sets the by call to ", by" when `spec.senderType`, otherwise "".
+- Sets the next state to "nextRes.state" when `spec.hasOutput`, otherwise "nextRes".
+- Joins `[ "package vibestack.gen", "", "import java.io.File", "", "fun main() {", '    val tracePath = System.getenv("VIBESTACK_REPLAY_TRACES") ?: error("missing VIBESTACK_REPLAY_TRACES")', '    val wireRoundtrip = System.getenv("VIBESTACK_WIRE_ROUNDTRIP") == "1"', "    val lines = File(tracePath).readLines().filter { it.isNotBlank() }", "    for ((lineNo, line) in lines.withIndex()) {", `        val obj = $\{specTy\}._parseJson(line) as? Map&lt;*, *&gt; ?: error("line \$\{lineNo + 1\}: invalid trace JSON")`, '        val trace = obj["trace"] as? List<*> ?: error("line ${lineNo + 1}: missing trace array")', `        var current = $\{specTy\}.initial()`, `        check($\{specTy\}.inv(current)) \{ "line \$\{lineNo + 1\}: initial state violates inv" \}`, "        for ((idx, rawStep) in trace.withIndex()) {", '            val stepObj = rawStep as? Map<*, *> ?: error("step $idx: invalid step object")', '            val evObj = stepObj["event"] as? Map<*, *>', "            if (evObj != null) {", `                val ev = $\{specTy\}._decodeEventRaw(evObj) ?: error("step $idx: parseEvent failed")`, "                if (wireRoundtrip) {", `                    val enc = $\{specTy\}.encodeEvent(ev)`, `                    check($\{specTy\}.parseEvent(enc) == ev) \{ "step $idx: event wire roundtrip mismatch" \}`, "                }", ...(spec.senderType ? [`                val by = $\{specTy\}._decodeSenderRaw(evObj["by"]) ?: error("step $idx: invalid sender")`] : []), `                check($\{specTy\}.enabled(current, ev$\{byCall\})) \{ "step $idx: Kotlin enabled() returned false" \}`, "                val before = current", `                val nextRes = $\{specTy\}.step(current, ev$\{byCall\})`, `                current = $\{nextState\}`, `                check($\{specTy\}.inv(current)) \{ "step $idx: inv violated" \}`, `                check($\{specTy\}.stepInv(before, current)) \{ "step $idx: stepInv violated" \}`, "            }", '            val stRaw = stepObj["state"]', "            if (stRaw != null) {", `                val expected = $\{specTy\}._decodeStateRaw(stRaw) ?: error("step $idx: parseState failed")`, '                check(current == expected) { "step $idx: state mismatch Kotlin=$current vs Quint=$expected" }', "                if (wireRoundtrip) {", `                    val enc = $\{specTy\}.encodeState(current)`, `                    check($\{specTy\}.parseState(enc) == current) \{ "step $idx: state wire roundtrip mismatch" \}`, "                }", "            }", "        }", "    }", "}", "", ]` with "\n".
+
+:::
 
 ### kotlinTarget
 

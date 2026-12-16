@@ -1,6 +1,7 @@
 ---
 title: "machine.ts"
 description: "Plain-English specification for packages/vibestack/src/machine.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -102,7 +103,14 @@ For generated code alone: records that `event` led `spec` to `state`, and return
 
 Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `state` (`S`), and `event` (`E`); returns `Proven<S, Spec, E>`.
 
-Returns the state if the state is not an object or the state is not set, sets the proven to the state when the proofs does not contain the state, otherwise `cloneProven(state)`, saves the proven in the proofs, and returns the proven.
+:::details[Step-by-step logic (4 steps)]
+
+- Returns the state if the state is not an object or the state is not set.
+- Sets the proven to the state when the proofs does not contain the state, otherwise `cloneProven(state)`.
+- Saves the proven in the proofs.
+- Returns the proven.
+
+:::
 
 ### fileReceipt
 
@@ -112,7 +120,13 @@ The receipt of `effect` for the event `proof` was accepted with. Its type names 
 
 Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `effect` (`Effect`), and `proof` (`Accepted<NoInfer<Spec>, E>`); returns `Receipt<Spec, Effect, E["type"]>`.
 
-Looks up the proof in the proofs, throws an error if the found's spec is not the spec, and returns an object containing `spec`, `step`, and `event`.
+:::details[Step-by-step logic (3 steps)]
+
+- Looks up the proof in the proofs.
+- Throws an error if the found's spec is not the spec.
+- Returns an object containing `spec`, `step`, and `event`.
+
+:::
 
 ### fileDebt
 

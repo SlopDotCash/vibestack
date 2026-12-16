@@ -1,6 +1,7 @@
 ---
 title: "docs.ts"
 description: "Plain-English specification for selftest/selftests/docs.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -44,6 +45,10 @@ Reads file `path.join(from, file)`.
 
 Takes `limit` (number) and `jobs` (function returning list of `Promise<T>)`); asynchronously returns list of `T`.
 
+Runs work concurrently across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
 ::::steps
 
 #### Step 1
@@ -71,6 +76,8 @@ Returns the results.
 
 ::::
 
+:::::
+
 ### Module Initialization
 
 *Module Entrypoint* · [docs.ts:35–815](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L35-L815)
@@ -82,6 +89,8 @@ Calls `describe("the documents name what exists", { concurrency: 4 }, () => { co
 *Internal Helper* · [docs.ts:817–963](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L817-L963)
 
 Takes `root` (text).
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -148,3 +157,5 @@ Runs with guaranteed cleanup:
       - Calls `fs.rmSync(dir, { recursive: true, force: true })`.
 
 ::::
+
+:::::

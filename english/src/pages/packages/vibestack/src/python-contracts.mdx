@@ -1,6 +1,7 @@
 ---
 title: "python-contracts.ts"
 description: "Plain-English specification for packages/vibestack/src/python-contracts.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -72,6 +73,10 @@ flowchart TD
     s13 --> s15
 ```
 
+Validates conditions across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
 - Sets the win to process.platform === "win32.
 - Calls `[owner, root].flatMap((dir) => ["python3", "python"].map((name) => path.join(dir, ".ven…`.
 - Sets the python to `local.find((exe) => fs.existsSync(exe)) ?? onPath("python3") ?? onPath("python")`.
@@ -82,3 +87,5 @@ flowchart TD
 - Returns nothing (`undefined`) if the data is not set.
 - Throws an error (`${file}: invalid Python contract translation`) if the data is missing or the data's dfy is not a string or the data's dfy is missing or the data's lines is not an array or `!data.lines.every((line) => typeof line === "string") |…`.
 - Returns an object containing `dfy`, `lines`, `requires`, and `crosshair`.
+
+:::

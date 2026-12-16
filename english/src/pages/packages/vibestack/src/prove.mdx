@@ -1,6 +1,7 @@
 ---
 title: "prove.ts"
 description: "The proof stage for one unit: LemmaScript turns the unit's TypeScript into Dafny, the tools add what they generate and what the unit's proof file supplies, Lemm"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -92,6 +93,8 @@ A proof file holds only `lemma` declarations, each with a body, and `//` comment
 
 Takes `source` (text) and `file` (text); returns list of [`Lemma`](#lemma).
 
+:::::details[Step-by-step logic (6 steps)]
+
 ::::steps
 
 #### Step 1
@@ -148,6 +151,8 @@ Returns the lemmas.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering parseProofFile" tests={[{"kind":"test","suite":null,"title":"an obligation not proved names its rules and leaves a lemma to start from; its acceptance outlives a change of prose and not one of Quint","file":"selftest/selftest.ts","line":4777}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### referencedImports
@@ -173,6 +178,8 @@ flowchart TD
     s5 --> s6
 ```
 
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Check condition
@@ -193,6 +200,8 @@ Walks through each tok in `tokenize(proofText)`:
 Filters the lemmas to items `({ fn }) => words.has(`$\{fn\}_ensures`)`.
 
 ::::
+
+:::::
 
 ### libraryFor
 
@@ -229,6 +238,8 @@ flowchart TD
     s11 --> s12
 ```
 
+:::details[Step-by-step logic (9 steps)]
+
 - Maps each item of `dottedNames(tokenize(proof)).filter((name) => name.name.startsWith(`$\{LIB_MODULE\}.`))` ((name) =&gt; name.name.split(".")[1]).
 - Returns nothing (`undefined`) if the wanted's length is missing.
 - Calls `parseLibrary(lib)`.
@@ -245,6 +256,8 @@ flowchart TD
 - Sets the header lines to the parsed's header lines when the needs seq exists, otherwise `parsed.headerLines.filter((line) => !/^\s*import\s+…`.
 - Joins `[...headerLines, ...parsed.starts.filter(({ name }) => keep.has(name)).map(({ name }) => parsed.chunks.get(name)!), "}", ""]` with "\n".
 
+:::
+
 ### splice
 
 *Exported Function* · [prove.ts:427–483](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L427-L483)
@@ -252,6 +265,8 @@ flowchart TD
 The final Dafny for a unit: what LemmaScript generated, with the bodies the proof file supplies inside the empty generated lemmas, and after it the tools' lemmas, the proof file's helpers and the library. Only lines are added; nothing generated changes. Each line is recorded with the definition it belongs to, so that a failure is charged to where it really is.
 
 Takes `gen` (text), `proof`, [`stepBody`](#stepbody), `python`, `axioms`, `lib`, optional `where` (text), and optional `prelude` (set of text); returns [`Spliced`](#spliced).
+
+:::details[Step-by-step logic (21 steps)]
 
 - Sets the lemmas to `parseProofFile(proof.text, proof.file)` when the proof exists, otherwise an empty list.
 - Calls `emptyLemmas(gen)` (The generated `<fn>_ensures` lemmas with an empty body: where each one's header ends, its lines and its tokens.).
@@ -303,6 +318,8 @@ Takes `gen` (text), `proof`, [`stepBody`](#stepbody), `python`, `axioms`, `lib`,
     - Calls `add(`\n$\{text\}`, r)`.
   - Calls `add("", genRegions.at(-1)!)`.
 - Returns `{ dfy: lines.join("\n"), regions }`.
+
+:::
 
 ### ensuresOf
 
@@ -365,6 +382,8 @@ flowchart TD
     s18 --> s20
 ```
 
+:::details[Step-by-step logic (18 steps)]
+
 - Calls `out.replace(/\r\n/g, "\n")`.
 - Calls `dfy.replace(/\r\n/g, "\n")`.
 - Splits `normalizedOut` on "\n".
@@ -403,6 +422,8 @@ flowchart TD
 - If the verified exists and the reported is not the read, calls `v.errors.add(`Dafny reported $\{reported\} failures, but $\{read\} were read from its outpu…\`.
 - Returns `v`.
 
+:::
+
 <TestSpecs compact title="Tests covering readVerdict" tests={[{"kind":"it","suite":"parse, prove, review, and units fixes","title":"preserves /// doc comment immediately after block comment in codeOf","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":516},{"kind":"it","suite":"parse, prove, review, and units fixes","title":"requires balanced parens in expandListHelpers lambdas","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":520},{"kind":"it","suite":"parse, prove, review, and units fixes","title":"parses Windows CRLF Dafny verdicts and isolates prime/question-mark identifiers","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":526},{"kind":"test","suite":null,"title":"a state whose stages carry different data, with match and sets, is simulated, replayed, fully proved and parsed","file":"selftest/selftest.ts","line":1418},{"kind":"test","suite":null,"title":"only Dafny's own messages are read: from the start of a line, from the error's block and definition, and as many as it counted","file":"selftest/selftest.ts","line":1430},{"kind":"test","suite":null,"title":"a proof file reaches Std only by the tools' own Std.Collections.Seq, added where the unit uses it, and the tools' library only by its own","file":"selftest/selftest.ts","line":3640},{"kind":"test","suite":null,"title":"a failure is charged to the definition it is in, by where the tools put each line, not by reading the text back","file":"selftest/selftest.ts","line":5924}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### isolatedCopies
@@ -429,6 +450,8 @@ flowchart TD
     s7(["Return { copies, closed, errors }"])
     s6 --> s7
 ```
+
+:::::details[Step-by-step logic (6 steps)]
 
 ::::steps
 
@@ -479,6 +502,8 @@ Returns `copies`, `closed`, and `errors`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering isolatedCopies" tests={[{"kind":"it","suite":"parse, prove, review, and units fixes","title":"requires balanced parens in expandListHelpers lambdas","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":520},{"kind":"it","suite":"parse, prove, review, and units fixes","title":"parses Windows CRLF Dafny verdicts and isolates prime/question-mark identifiers","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":526},{"kind":"test","suite":null,"title":"a failure is charged to the definition it is in, by where the tools put each line, not by reading the text back","file":"selftest/selftest.ts","line":5924},{"kind":"test","suite":null,"title":"a sibling postcondition cannot pass when its generated definition cannot be copied","file":"selftest/selftest.ts","line":5940}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### createBatchAuditor
@@ -497,6 +522,8 @@ flowchart TD
     s4["service_impl"]
     s3 --> s4
 ```
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -555,6 +582,8 @@ Helper **`flush(key)`:**
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering createBatchAuditor" tests={[{"kind":"test","suite":null,"title":"batched dafny audit verifies multiple units in one stdin run, attributes findings to exact file and line, and falls back safely on parse errors","file":"selftest/selftest.ts","line":357}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### proofPaths
@@ -582,6 +611,8 @@ Calls `Symbol("abandoned proof")`.
 Prove one unit in a directory of its own, so that nothing left over from another run or project can vouch for it.
 
 Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `u` ([`Unit`](#unit)), `offered` (`{ proof?: { file: string; text: string }; lib?: string; axi…`), optional `discarded` (function returning yes/no flag), optional `maxCores` (number or function returning `number)`), and optional `batchAuditor` ([`BatchAuditor`](#batchauditor)); asynchronously returns same type as [`abandonedProof`](#abandonedproof) or [`Proof`](#proof).
+
+:::details[Step-by-step logic (49 steps)]
 
 - Sets `{ root }` to the memory.
 - Calls `proofPaths(u.unit)` (Where a unit's proof is written: its directory, Dafny's full output, the final Dafny, and the lemmas left to prove.).
@@ -673,6 +704,8 @@ Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `u` ([`Unit`]
 - Walks through each `f` in the findings:
   - Calls `v.errors.add(f)`.
 - Returns an object containing `total` and `exhausted`.
+
+:::
 
 ## Verified By Tests
 

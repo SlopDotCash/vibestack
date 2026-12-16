@@ -1,6 +1,7 @@
 ---
 title: "TodoList.tsx"
 description: "Plain-English specification for examples/fullstack/src/web/components/TodoList.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
@@ -22,7 +23,14 @@ The to-dos the user sees.
 
 Takes `client`, `providedTodos`, `providedPending`, and `onEdit`.
 
-Memoizes `todos` when [providedTodos, client] changes, memoizes `pendingIds` when [providedPending, client.pending] changes, memoizes `liveTodos` when [todos] changes, and renders a layout, composed of [`TodoRow`](/examples/fullstack/src/web/components/TodoRow#todorow), iterating over `liveTodos`.
+:::details[Component logic (4 steps)]
+
+- Memoizes `todos` when [providedTodos, client] changes.
+- Memoizes `pendingIds` when [providedPending, client.pending] changes.
+- Memoizes `liveTodos` when [todos] changes.
+- Renders a layout, composed of [`TodoRow`](/examples/fullstack/src/web/components/TodoRow#todorow), iterating over `liveTodos`.
+
+:::
 
 ## Data Shapes & Contracts
 

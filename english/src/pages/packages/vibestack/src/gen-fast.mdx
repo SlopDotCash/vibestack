@@ -1,6 +1,7 @@
 ---
 title: "gen-fast.ts"
 description: "Plain-English specification for packages/vibestack/src/gen-fast.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -115,11 +116,17 @@ Sets the check manifest version (`CHECK_MANIFEST_VERSION`) to 3.
 
 Takes `dir` (text), `skipRootExtras` (yes/no flag), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]` or none.
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `statInfo(dir, false)`.
 - Returns nothing (`null`) if `!info?.isDir`.
 - If the clock exists and the info's ctime milliseconds exceeds the clock's maximum ctime milliseconds, updates `clock.maxCtimeMs = info.ctimeMs`.
 - Sorts `fs.readdirSync(dir).filter((name) => !skipRootExtras || (name !== "traces" && name !== "proof"))`.
 - Transforms each item of the names.
+
+:::
 
 ### sameManifestOutputs
 
@@ -139,6 +146,10 @@ flowchart TD
     s5(["Return true"])
     s4 --> s5
 ```
+
+Validates conditions and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -162,6 +173,8 @@ For let i = 0; i &lt; a.length; i++:
 Returns true.
 
 ::::
+
+:::::
 
 ### quintFastStamps
 
@@ -210,6 +223,10 @@ flowchart TD
     s18 --> s19
 ```
 
+Validates conditions, handles failures, and iterates over entries across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
+
 - Calls `findBin("quint", root)`.
 - Returns nothing (`undefined`) if the exe is missing.
 - Calls `stampOf(exe, false, clock)`.
@@ -244,6 +261,8 @@ flowchart TD
     - Exits the loop.
 - Returns the stamps.
 
+:::
+
 ### dafnyFastStamps
 
 *Exported Function* · [gen-fast.ts:429–464](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L429-L464)
@@ -266,6 +285,10 @@ flowchart TD
     s7(["Return entries"])
     s6 --> s7
 ```
+
+Validates conditions and handles failures across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -309,6 +332,8 @@ Tries the following:
 Returns the entries.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering dafnyFastStamps" tests={[{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"discovers versioned bundled Z3 in dafnyFastStamps","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":489}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -361,6 +386,10 @@ flowchart TD
     s19 --> s20
 ```
 
+Validates conditions and iterates over entries across 17 steps.
+
+:::details[Step-by-step logic (17 steps)]
+
 - Sets the clock to `{ maxCtimeMs: 0 }`.
 - Calls `quintFastStamps(root, clock)`.
 - Returns nothing (`undefined`) if the quint stamps is missing.
@@ -386,6 +415,8 @@ flowchart TD
 - Sets the config stamps to `[ ["vibestack.json", stampOf(path.join(root, "vibestack.json"), true, clock)], ...r…`.
 - Calls `sha( "gen-manifest-v3", import.meta.dirname, JSON.stringify(tools), JSON.stringify(quin…`.
 - Returns `{ key, dirs, maxCtimeMs: clock.maxCtimeMs }`.
+
+:::
 
 <TestSpecs compact title="Tests covering genManifestInputs" tests={[{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -438,6 +469,10 @@ flowchart TD
     s9 --> s11
 ```
 
+Handles failures and validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the cache directory to nothing (`undefined`).
 - Tries to updates the cache directory to `cacheDirectory(root)`; if that fails, returns false.
 - Builds a temporary path alongside the destination.
@@ -458,6 +493,8 @@ flowchart TD
     - Returns false.
   Always afterwards: calls `release()`.
 
+:::
+
 ### writeCheckManifest
 
 *Exported Function* · [gen-fast.ts:902–952](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L902-L952)
@@ -474,6 +511,10 @@ flowchart TD
     s4["Protected scope + error handlers"]
     s2 --> s4
 ```
+
+Validates conditions and handles failures across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Returns if `process.env.VIBESTACK_NO_CHECK_MANIFEST`.
 - Tries the following:
@@ -502,6 +543,8 @@ flowchart TD
   - Calls `writeWhole(path.join(cacheDirectory(root), "check-manifest.json"), JSON.stringify(manif…`.
   On failure: handles it with \`\`.
 
+:::
+
 <TestSpecs compact title="Tests covering writeCheckManifest" tests={[{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"scopes pure-TS check manifests away from polyglot tools and Chromium/Bombadil on backend-only projects","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1144}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### tryFastCheck
@@ -509,6 +552,10 @@ flowchart TD
 *Exported Function* · [gen-fast.ts:954–1009](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L954-L1009)
 
 Takes `root` (text) and optional `frozen` (yes/no flag); returns optional `{ ok: true; results: Result[]; next: string; }`.
+
+Validates conditions and handles failures across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
 
 - Returns nothing (`undefined`) if `process.env.VIBESTACK_NO_CHECK_MANIFEST` or `process.env.SPEC_TESTS`.
 - Returns nothing (`undefined`) if `pendingNotes(root)`.
@@ -546,6 +593,8 @@ Takes `root` (text) and optional `frozen` (yes/no flag); returns optional `{ ok:
   On failure:
     - Returns nothing (`undefined`).
   Always afterwards: calls `release()`.
+
+:::
 
 ### showFast
 

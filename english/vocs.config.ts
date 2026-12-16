@@ -5,6 +5,7 @@ export default defineConfig({
   description: "Auto-generated plain-English architecture, UI previews, and test-linked specifications.",
   accentColor: 'light-dark(#4f46e5, #818cf8)',
   colorScheme: 'light dark',
+  renderStrategy: 'full-static',
   checkDeadlinks: false,
   codeHighlight: {
     langs: ['bash', 'json', 'jsx', 'markdown', 'md', 'mdx', 'sh', 'ts', 'tsx'],

@@ -1,6 +1,7 @@
 ---
 title: "emulator.ts"
 description: "Plain-English specification for examples/assistant/test/emulator.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -135,6 +136,8 @@ classDiagram
 
 Takes `rules` (list of `CannedRule<ModelChooseRequest, unknown>`) and optional `init` ([`AssistantEmulatorInit`](#assistantemulatorinit)); asynchronously returns `RunningEmulator<AssistantEmulatorState>`.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -156,6 +159,8 @@ Delegates to `createEmulatorServer<AssistantEmulatorState>({ createInitial: () =
 
 ::::
 
+:::::
+
 ### postModelChoice
 
 *Exported Function* · [emulator.ts:253–266](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L253-L266)
@@ -170,7 +175,16 @@ Delegates to `requestJson( origin, "POST", "/v1/model/choose", { model, seen }, 
 
 Takes `origin` (text) and optional `namespace` (text); asynchronously returns [`AssistantPage`](#assistantpage).
 
-Awaits `requestJson( origin, "GET", "/v1/world/page", undefined, namespace ? { "x-vibestack-nam…`, sets the page to `asRecord(res.body)?.page`, throws an error (`unexpected world page response (${res.status})`) if the response's status is not 200 or the page is not an assistant page, and returns the page.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Awaits `requestJson( origin, "GET", "/v1/world/page", undefined, namespace ? { "x-vibestack-nam…`.
+- Sets the page to `asRecord(res.body)?.page`.
+- Throws an error (`unexpected world page response (${res.status})`) if the response's status is not 200 or the page is not an assistant page.
+- Returns the page.
+
+:::
 
 ### setWorldPage
 
@@ -210,7 +224,13 @@ Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
 
 Takes `origin` (text) and optional `query` (text); asynchronously returns list of [`RecordedRequest`](/packages/vibestack/src/emulate/server#recordedrequest).
 
-Sets the parameters to `new URLSearchParams(query)`, sets the filter to `{ ...(params.get("path") ? { path: params.get("path")! } : {}), ...(params.get("met…`, and delegates to `createEmulatorControlClient(origin).requests(filter)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the parameters to `new URLSearchParams(query)`.
+- Sets the filter to `{ ...(params.get("path") ? { path: params.get("path")! } : {}), ...(params.get("met…`.
+- Delegates to `createEmulatorControlClient(origin).requests(filter)`.
+
+:::
 
 :::details[Internal helpers & plumbing (4)]
 

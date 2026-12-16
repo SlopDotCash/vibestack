@@ -1,6 +1,7 @@
 ---
 title: "storybook.ts"
 description: "Plain-English specification for packages/vibestack/src/stories/storybook.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -58,6 +59,8 @@ Storybook's main config for the project whose `.storybook` directory is `dir`: t
 
 Takes `dir` (text) and optional `options` (`Omit<Options, "root">`); returns `{ framework: string; stories: string[]; addons: string[]; core: { disableTelemetry: boolean; }; viteFinal: <Config extends { plugins?: unknown[]; }>(config: Config) => Config & { …`.
 
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -94,3 +97,5 @@ Sets the initial observed to an object containing `paths` and `stamps`.
   - Returns an object containing `plugins` and `name`.
 
 ::::
+
+:::::

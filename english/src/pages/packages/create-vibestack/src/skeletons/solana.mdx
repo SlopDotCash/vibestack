@@ -1,6 +1,7 @@
 ---
 title: "solana.ts"
 description: "Plain-English specification for packages/create-vibestack/src/skeletons/solana.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -17,11 +18,15 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
 
+:::details[Step-by-step logic (5 steps)]
+
 - Calls `toIdent(plan.projectName)`.
 - Sets the program directory to ``programs/${programName}``.
 - Calls `plan.modules.includes("trident")`.
 - Sets the gen crate name to ``programs_${programName}_gen``.
 - Calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}target/\n.anchor/\ntest…\`.
+
+:::
 
 :::details[Internal helpers & plumbing (3)]
 

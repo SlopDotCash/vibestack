@@ -1,6 +1,7 @@
 ---
 title: "notify.vibe"
 description: "Plain-English specification for examples/dashboard/src/notify.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -72,6 +73,8 @@ flowchart TD
     s3 --> s4
 ```
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -93,6 +96,8 @@ Walks through each `n` in the notes:
 Transforms each item of `[...byPerson]`.
 
 ::::
+
+:::::
 
 ### pass
 
@@ -125,6 +130,10 @@ flowchart TD
     s8 --> s9
 ```
 
+Iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Obtains the [`Machine`](/packages/vibestack/src/conform#machine) service.
 - Obtains the [`Chat`](#chat) service.
 - Runs `tracker.send({ type: "notify" }, signedIn("notifier"))`.
@@ -135,6 +144,8 @@ flowchart TD
 - For let i = 0; i &lt; outgoing.length; i += 1:
   - If `!results[i]`, appends `outgoing[i]!` to the undelivered.
 - Returns the undelivered.
+
+:::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "typescript-evidence.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/typescript-evidence.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -40,6 +41,10 @@ Sets the vitest config names (`VITEST_CONFIG_NAMES`) to `[ ...SUBDIR_VITEST_CONF
 *Exported Function* · [typescript-evidence.ts:26–226](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/typescript-evidence.ts#L26-L226)
 
 Takes `tokens` ([`Tokens`](#tokens)); returns `{ blocks: Block[]; close: (i: number) => number; statements: { from: number; to: number; }[]; }`.
+
+Iterates over entries across 28 steps.
+
+:::details[Step-by-step logic (28 steps)]
 
 - Helper **`word(i)`** — Delegates to `/^[A-Za-z_$][\w$]*$/.test(tokens[i]?.text ?? "")`.
 - Calls `new Int32Array(tokens.length).fill(-1)`.
@@ -158,6 +163,8 @@ Takes `tokens` ([`Tokens`](#tokens)); returns `{ blocks: Block[]; close: (i: num
 - Sets the inactive until to -1.
 - Calls `tokens.forEach((t, i) => { let j = i + 1; if (inactive.has(i)) inactiveUntil = Math.max…`.
 - Returns `blocks`, `close`, and `statements`.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

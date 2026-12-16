@@ -1,6 +1,7 @@
 ---
 title: "_helpers.ts"
 description: "Plain-English specification for packages/vibestack/src/targets/test/_helpers.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
@@ -50,6 +51,8 @@ Takes `root` (text) and `files` (map from text to text).
 
 Returns `{ makeTempDir(prefix: string): string; cleanup(): void; }`.
 
+:::details[Step-by-step logic (2 steps)]
+
 - Sets the dirs to an empty list.
 - **`makeTempDir(prefix)`:**
   - Calls `fs.mkdtempSync(path.join(os.tmpdir(), prefix))`.
@@ -58,6 +61,8 @@ Returns `{ makeTempDir(prefix: string): string; cleanup(): void; }`.
 - **`cleanup()`:**
   - While the dirs is non-empty:
     - Calls `fs.rmSync(dirs.pop()!, { recursive: true, force: true })`.
+
+:::
 
 ### makeTestMemory
 
@@ -104,12 +109,18 @@ flowchart TD
     s9 --> s10
 ```
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - If the value is a bigint, serializes `value.toString()` to JSON.
 - If the value is not an object, serializes `Object.is(value, -0) ? 0 : value` to JSON.
 - Returns ``[${value.map((x) => canonicalWireJson(x)).join(",")}]`` if the value is an array.
 - Sets the rec to the value.
 - Sorts `Object.keys(rec)`.
 - Returns ``{${keys.map((k) => `${JSON.stringify(k)}:${canonicalWireJson(rec[k])}`).join(",")}}``.
+
+:::
 
 ### typecheckSpecsWithQuint
 
@@ -128,6 +139,10 @@ sequenceDiagram
     typecheckSpecsWithQuint->>parsed: asyncChain
     Note right of typecheckSpecsWithQuint: Fail(Error)
 ```
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -162,6 +177,8 @@ Returns `irs` and `mainTyped`.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering typecheckSpecsWithQuint" tests={[{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"refuses >2^53 literals in narrow int slots while allowing them in proof mode","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":307}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### compileSpecsWithQuint
@@ -182,6 +199,10 @@ flowchart TD
     s5(["Return { models, mainTyped }"])
     s4 --> s5
 ```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -208,11 +229,17 @@ Returns `models` and `mainTyped`.
 
 ::::
 
+:::::
+
 ### compileSpecMarkdown
 
 *Exported Function* · [_helpers.ts:114–129](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L114-L129)
 
 Takes `makeTempDir` (function returning text), [`specName`](/packages/vibestack/src/parse#specname) (text), `specMd` (text), `prefix` (text), and optional `relFile` (text); asynchronously returns `{ specs: Spec[]; models: Map<string, Model>; model: Model; }`.
+
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
 
 - Calls `makeTempDir(`$\{prefix\}-root-`)`.
 - Calls `readSpecs(root, { [relFile]: specMd })`.
@@ -222,6 +249,8 @@ Takes `makeTempDir` (function returning text), [`specName`](/packages/vibestack/
 - Sets the model to `models.get(target.name)` when the target exists, otherwise `models.get(specName)`.
 - Throws an error (`missing compiled model ${specName}`) if the model is missing.
 - Returns `specs`, `models`, and `model`.
+
+:::
 
 <TestSpecs compact title="Tests covering compileSpecMarkdown" tests={[{"kind":"it","suite":"Swift and Kotlin TargetBackends","title":"emits idiomatic Kotlin, handles missing toolchain gracefully, and supports ./gradlew, kotlinc, and testCommand","file":"packages/vibestack/src/targets/test/swift-kotlin.test.ts","line":358}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -244,6 +273,10 @@ Takes [`genDir`](/packages/vibestack/src/units#gendir) (text) and `files` (list 
 
 Takes `dir` (text), `models` (map from text to [`Model`](/packages/vibestack/src/gen#model)), and `mainModule` (text); asynchronously returns map from text to any value.
 
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -265,11 +298,17 @@ Delegates to `import(`$\{pathToFileURL(path.join(dir, `${mainModule}.ts`)).href\
 
 ::::
 
+:::::
+
 ### runCargoTestWithFallback
 
 *Exported Function* · [_helpers.ts:156–175](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L156-L175)
 
 Takes `root` (text), `manifest` (text), `testName` (text), `targetDir` (text), and `errorLabel` (text).
+
+Handles failures across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -293,6 +332,8 @@ Tries the following:
       - Throws an error.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

@@ -1,6 +1,7 @@
 ---
 title: "echo.vibe"
 description: "Plain-English specification for template/apps/app/src/echo.vibe"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -26,7 +27,13 @@ sequenceDiagram
     hearBack->>Effect: provide
 ```
 
-Calls `Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", referrerPolicy: "no-r…`, runs `Effect.provide([machine(previous), FetchHttpClient.layer, options])($gen(function* () {…`, and delegates to `$unboxed($c)`.
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", referrerPolicy: "no-r…`.
+- Runs `Effect.provide([machine(previous), FetchHttpClient.layer, options])($gen(function* () {…`.
+- Delegates to `$unboxed($c)`.
+
+:::
 
 :::details[Internal types & shapes (1)]
 

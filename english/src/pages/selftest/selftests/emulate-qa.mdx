@@ -1,6 +1,7 @@
 ---
 title: "emulate-qa.ts"
 description: "Plain-English specification for selftest/selftests/emulate-qa.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
@@ -34,6 +35,8 @@ flowchart LR
 ### verifyEmulateAndQaCli
 
 *Exported Function* · [emulate-qa.ts:55–248](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/emulate-qa.ts#L55-L248)
+
+:::::details[Step-by-step logic (4 steps)]
 
 ::::steps
 
@@ -132,6 +135,8 @@ Runs with guaranteed cleanup:
     - Calls `fs.rmSync(root, { recursive: true, force: true })`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering verifyEmulateAndQaCli" tests={[{"kind":"test","suite":null,"title":"vibestack emulate and qa CLI commands audit, capture, verify, plan, record, and invalidate cache","file":"selftest/selftest.ts","line":11127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

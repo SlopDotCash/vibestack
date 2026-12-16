@@ -1,6 +1,7 @@
 ---
 title: "run.ts"
 description: "Plain-English specification for packages/vibestack/src/run.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -98,6 +99,8 @@ flowchart TD
     s10 --> s11
 ```
 
+:::details[Step-by-step logic (8 steps)]
+
 - Sets the bin name to "dafny.exe" when the windows (`WINDOWS`) exists, otherwise "dafny".
 - Helper **`executable(candidate)`:**
   - Tries the following:
@@ -111,6 +114,8 @@ flowchart TD
 - Returns the from path if the from path exists.
 - Builds a temporary path alongside the destination.
 - Returns whether the fallback is not the managed and `executable(fallback) ? fallback : undefined`.
+
+:::
 
 ### escapeRegex
 
@@ -127,6 +132,8 @@ Delegates to `text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")`.
 What a tool printed, with each absolute path into `root`, as given or as resolved, written relative to it: the same text in every checkout, so that a result remembered in one is the result another computes (cache.ts, [`openCache`](/packages/vibestack/src/cache#opencache)).
 
 Takes `root` (text) and `text` (text); returns text.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -145,6 +152,8 @@ When the pattern is missing:
 Delegates to `text.replace(pattern, (at) => /[\\/]$/.test(at) ? "" : ".")`.
 
 ::::
+
+:::::
 
 ### formatStamp
 
@@ -182,11 +191,17 @@ Returns `localBin(cmd, path.join(import.meta.dirname, ".."))` (falling back to `
 
 Takes `cmd` (text) and `root` (text); returns optional text.
 
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
 - Sets the name to ``${cmd}.cmd`` when the windows (`WINDOWS`) exists, otherwise the cmd.
 - For let dir = root; ; dir = path.dirname(dir):
   - Builds a temporary path alongside the destination.
   - Returns the candidate if `fs.existsSync(candidate)`.
   - Returns nothing (`undefined`) if the directory is `path.dirname(dir)`.
+
+:::
 
 ### bin
 
@@ -194,13 +209,23 @@ Takes `cmd` (text) and `root` (text); returns optional text.
 
 Takes `cmd` (text) and `root` (text); returns text.
 
-Calls `findBin(cmd, root)` (An executable from the toolchain's dependencies, wherever npm put it: beside the tools, or in the project.), returns the exe if the exe exists, and throws an error (`${cmd} is not installed; run pnpm install`).
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `findBin(cmd, root)` (An executable from the toolchain's dependencies, wherever npm put it: beside the tools, or in the project.).
+- Returns the exe if the exe exists.
+- Throws an error (`${cmd} is not installed; run pnpm install`).
+
+:::
 
 ### toolCpuSeconds
 
 *Exported Function* · [run.ts:217–242](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L217-L242)
 
 Takes `children` (list of `ChildProcess`) and optional [`signal`](#signal) (`AbortSignal`); asynchronously returns `(CpuReading | undefined)[]`.
+
+:::details[Step-by-step logic (6 steps)]
 
 - Calls `AbortSignal.timeout(WATCH)`.
 - Sets the observation to `AbortSignal.any([signal, deadline])` when the signal exists, otherwise the deadline.
@@ -209,19 +234,32 @@ Takes `children` (list of `ChildProcess`) and optional [`signal`](#signal) (`Abo
 - Awaits `cpuCounters([...new Set(trees.flatMap(tree => tree.pids))], table, observation)`.
 - Transforms each item of the trees.
 
+:::
+
 ### startAttached
 
 *Exported Function* · [run.ts:303–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L303-L308)
 
 Takes `exe` (text), `args` (list of text), `cwd` (text), optional `stdio` (`StdioOptions`), optional `env` (`NodeJS.ProcessEnv`), and optional `endSignal` ("SIGTERM" or "SIGKILL").
 
-Calls `spawnable(exe, args)` (On Windows anything but an .exe (an npm .cmd shim, or a name on the PATH) needs a shell, which reads each argument quoted for cmd.exe.), calls `spawn(command, argv, { cwd, env, stdio, shell, detached: !WINDOWS })`, calls `endsWithTheCheck(child, endSignal)`, and returns the child.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `spawnable(exe, args)` (On Windows anything but an .exe (an npm .cmd shim, or a name on the PATH) needs a shell, which reads each argument quoted for cmd.exe.).
+- Calls `spawn(command, argv, { cwd, env, stdio, shell, detached: !WINDOWS })`.
+- Calls `endsWithTheCheck(child, endSignal)`.
+- Returns the child.
+
+:::
 
 ### stopAttached
 
 *Exported Function* · [run.ts:310–325](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L310-L325)
 
 Takes `child` (`ChildProcess`).
+
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -260,6 +298,8 @@ Calls `signal(child, "SIGTERM", table)` (Signal the process group of `child`, an
 
 ::::
 
+:::::
+
 ### registerActivePeer
 
 *Exported Function* · [run.ts:602](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L602)
@@ -288,6 +328,8 @@ On Windows anything but an .exe (an npm .cmd shim, or a name on the PATH) needs 
 
 Takes `exe` (text), `args` (list of text), and optional `windows` (yes/no flag); returns `{ command: string; argv: string[]; shell: boolean; }`.
 
+:::::details[Step-by-step logic (3 steps)]
+
 ::::steps
 
 #### Step 1
@@ -303,6 +345,8 @@ Helper **`quote(a)`** — Returns `shell ? quoteCmdArg(a) : a`.
 Returns an object containing `command`, `argv`, and `shell`.
 
 ::::
+
+:::::
 
 ### quoteCmdArg
 
@@ -331,11 +375,17 @@ flowchart TD
     s8 --> s9
 ```
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Throws an error if `/[\r\n\0]/.test(a)`.
 - Returns '""' if `a` is "".
 - Returns `a` if `!/[\s"&|<>^%()!,;=]/.test(a)`.
 - Calls `a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")`.
 - Returns ``"${escaped.replace(/%/g, '"^%"')}"``.
+
+:::
 
 <TestSpecs compact title="Tests covering quoteCmdArg" tests={[{"kind":"it","suite":"command quoting and portability","title":"quotes cmd.exe arguments safely and rejects newlines or NUL bytes","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":297}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -347,7 +397,14 @@ Run a program to the end, once fewer than SLOTS are running, and return what it 
 
 Takes `exe` (text), `args` (list of text or function returning `string[])`), `cwd` (text), optional `env` (`NodeJS.ProcessEnv`), optional `input` (text or `Uint8Array`), optional `cancellation` (`AbortSignal`), optional `priority` ([`Priority`](#priority)), and optional `slotOptions` ([`SlotOptions`](#slotoptions)); asynchronously returns [`Outcome`](#outcome).
 
-Calls `LEAF_TOOLS.has(path.basename(exe).replace(/\.(?:cmd|exe)$/i, "").toLowerCase())`, sets the options to an object containing `global` and `slots`, sets the mem key to `slotOptions?.memoryKey` (falling back to `memoryKey(exe, args)`), and delegates to `withProgramCapacity(memKey, cancellation, priority, options, undefined, (held, granted)…`.
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `LEAF_TOOLS.has(path.basename(exe).replace(/\.(?:cmd|exe)$/i, "").toLowerCase())`.
+- Sets the options to an object containing `global` and `slots`.
+- Sets the mem key to `slotOptions?.memoryKey` (falling back to `memoryKey(exe, args)`).
+- Delegates to `withProgramCapacity(memKey, cancellation, priority, options, undefined, (held, granted)…`.
+
+:::
 
 ### serve
 
@@ -357,7 +414,14 @@ Run `job` on a worker started from `script` for `owner`, once fewer than SLOTS p
 
 Takes `owner` (`object`), `script` (text), `flags` (list of text), `env` (optional `NodeJS.ProcessEnv`), `job` ([`Job`](/packages/vibestack/src/simulator#job)), optional `cancellation` (`AbortSignal`), optional `priority` ([`Priority`](#priority)), optional `scriptStamp` (text), and optional `memKey` (text); asynchronously returns [`Outcome`](#outcome).
 
-Sets the key to \`\`$\{JSON.stringify([process.execPath, script, scriptStamp ?? stamp([script]), flags]…`, sets the wants heavy to job.args[0] !== "run, sets the worker mem key to the mem key (falling back to `programKey(path.basename(script, path.extname(script)), job.args[0] ?? "")`), and delegates to `withProgramCapacity(workerMemKey, cancellation, priority, \{ global: true, slots: 1 \}, w…\`.
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the key to \`\`$\{JSON.stringify([process.execPath, script, scriptStamp ?? stamp([script]), flags]…\`.
+- Sets the wants heavy to job.args[0] !== "run.
+- Sets the worker mem key to the mem key (falling back to `programKey(path.basename(script, path.extname(script)), job.args[0] ?? "")`).
+- Delegates to `withProgramCapacity(workerMemKey, cancellation, priority, { global: true, slots: 1 }, w…`.
+
+:::
 
 ### startGroup
 
@@ -366,6 +430,8 @@ Sets the key to \`\`$\{JSON.stringify([process.execPath, script, scriptStamp ?? 
 A shell command in a process group of its own, so that stopping it stops what it started too; `stop` waits until it has closed.
 
 Takes `command` (text), `cwd` (text), and optional `env` (`NodeJS.ProcessEnv`); returns `{ child: any; closed: Promise<void>; stop: () => Promise<void>; }`.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -395,6 +461,8 @@ Returns `child`, `closed`, and `stop`.
 
 ::::
 
+:::::
+
 ### runDriver
 
 *Exported Function* · [run.ts:1128–1141](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L1128-L1141)
@@ -421,7 +489,13 @@ Run a tool from the toolchain, or Dafny, and return whether it succeeded and all
 
 Takes `cmd` (text), `args` (list of text), `cwd` (text), and optional `input` (text); asynchronously returns `{ ok: boolean; out: string; status: number; stderr: string; }`.
 
-Sets the exe to `(findDafny() ?? cmd)` when the cmd is "dafny", otherwise `bin(cmd, cwd)`, awaits `exec(exe, args, cwd, undefined, input, undefined, 1, { global: LEAF_TOOLS.has(cmd) }).c…`, and returns an object containing `ok` and `out`.
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the exe to `(findDafny() ?? cmd)` when the cmd is "dafny", otherwise `bin(cmd, cwd)`.
+- Awaits `exec(exe, args, cwd, undefined, input, undefined, 1, { global: LEAF_TOOLS.has(cmd) }).c…`.
+- Returns an object containing `ok` and `out`.
+
+:::
 
 ### parseCommandString
 
@@ -430,6 +504,8 @@ Sets the exe to `(findDafny() ?? cmd)` when the cmd is "dafny", otherwise `bin(c
 Split a configured command string into `{ command, args, env }`, extracting leading `KEY=VALUE` assignments without invoking a shell.
 
 Takes `command` (text); returns optional [`ParsedCommand`](#parsedcommand).
+
+:::details[Step-by-step logic (13 steps)]
 
 - Sets the tokens to an empty list.
 - Sets the current to "".
@@ -476,6 +552,8 @@ Takes `command` (text); returns optional [`ParsedCommand`](#parsedcommand).
   - Updates `env[match[1]!] = match[2]!`.
   - Updates `idx += 1`.
 - Returns nothing (`undefined`) when the index is at least the tokens' length, otherwise returns an object containing `command`, `args`, and `env`.
+
+:::
 
 ## Verified By Tests
 

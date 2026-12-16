@@ -1,6 +1,7 @@
 ---
 title: "plan.ts"
 description: "Plain-English specification for packages/create-vibestack/src/plan.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -236,6 +237,10 @@ flowchart TD
     s4 --> s5
 ```
 
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
 ::::steps
 
 #### Step 1
@@ -263,6 +268,8 @@ Returns the discovered.
 
 ::::
 
+:::::
+
 <TestSpecs compact title="Tests covering discoverDirectoryTargets" tests={[{"kind":"test","suite":"plan.ts flag resolution","title":"discovers open-set directory targets dynamically, enforces precedence, and ignores invalid entries","file":"packages/create-vibestack/test/plan.test.ts","line":133}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### availableTargetNames
@@ -270,6 +277,10 @@ Returns the discovered.
 *Exported Function* · [plan.ts:126–132](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L126-L132)
 
 Takes `discovered` (`ReadonlyMap<string, string>`); returns list of text.
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -287,6 +298,8 @@ Walks through each name in `[...discovered.keys()].sort()`:
 Returns `[...names]`.
 
 ::::
+
+:::::
 
 ### formatUsage
 
@@ -330,7 +343,15 @@ Delegates to `NPM_SPECIFIER_RE.test(specifier)`.
 
 Takes `raw` (text); returns text.
 
-Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9._-]+/g, "-") .replace(/-+/g, "-") .replac…`, returns "my-vibestack-app" if the cleaned is missing, and returns ``${cleaned}-app`` when the cleaned is "node_modules" or the cleaned is "favicon.ico" or the cleaned is a builtin, otherwise returns the cleaned.
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9._-]+/g, "-") .replace(/-+/g, "-") .replac…`.
+- Returns "my-vibestack-app" if the cleaned is missing.
+- Returns ``${cleaned}-app`` when the cleaned is "node_modules" or the cleaned is "favicon.ico" or the cleaned is a builtin, otherwise returns the cleaned.
+
+:::
 
 ### normalizeVersionSpec
 
@@ -362,6 +383,10 @@ flowchart TD
     s11(["Return version ? releaseTarball(vibestack,…"])
     s10 --> s11
 ```
+
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -397,11 +422,17 @@ Returns `version ? releaseTarball("vibestack", version) : raw`.
 
 ::::
 
+:::::
+
 ### parseArgs
 
 *Exported Function* · [plan.ts:475–615](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L475-L615)
 
 Takes `argv` (list of text), `cwd` (text), `defaultVersion` (text), and optional `options` ([`ParseArgsOptions`](#parseargsoptions)); returns [`CliCommand`](#clicommand).
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
 
 ::::steps
 
@@ -512,6 +543,8 @@ For let i = 0; i &lt; argv.length; i += 1:
 Delegates to `resolvePlan(raw, cwd)`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering parseArgs" tests={[{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275},{"kind":"test","suite":"plan.ts flag resolution","title":"default zero-flag invocation resolves to omakase standard vibelang","file":"packages/create-vibestack/test/plan.test.ts","line":20},{"kind":"test","suite":"plan.ts flag resolution","title":"maps legacy --mode typescript and --mode specs-only cleanly","file":"packages/create-vibestack/test/plan.test.ts","line":43},{"kind":"test","suite":"plan.ts flag resolution","title":"resolves --lang ts --runtime plain and multi-target flags","file":"packages/create-vibestack/test/plan.test.ts","line":62},{"kind":"test","suite":"plan.ts flag resolution","title":"rejects illegal flag combinations","file":"packages/create-vibestack/test/plan.test.ts","line":94},{"kind":"test","suite":"plan.ts flag resolution","title":"tracks explicitVibestackVersion separately and accepts --example everything-dev, python-llm, and rust-game","file":"packages/create-vibestack/test/plan.test.ts","line":206},{"kind":"test","suite":"plan.ts flag resolution","title":"keeps explicit registry specs, URLs, latest and existing local paths distinct from release tags","file":"packages/create-vibestack/test/plan.test.ts","line":225}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -712,7 +745,7 @@ flowchart TD
     s2 --> s3
     s4["For each mod in withSet"]
     s3 --> s4
-    s5{"the target is a builtin and the target's na…?"}
+    s5{"the target is an everything dev builtin?"}
     s4 --> s5
     s6["Finds the matching item in [...withSet, ...…"]
     s5 -- "Yes" --> s6
@@ -736,7 +769,7 @@ flowchart TD
 - Sets the without set to `new Set(withoutModules)`.
 - Walks through each mod in the with set:
   - Returns an object containing `ok`, `message`, and `mod` if the without set already contains the mod.
-- When the target is a builtin and the target's name is "everything-dev":
+- When the target is an everything dev builtin:
   - Finds the entry in `[...withSet, ...withoutSet]` where the mod is "alchemy" or the mod is "design-system".
   - Returns an object containing `ok`, `message`, and `framework` if the framework is present.
 - When the target is a builtin:

@@ -1,6 +1,7 @@
 ---
 title: "generate.ts"
 description: "Plain-English specification for packages/vibestack/src/testing/generate.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -114,6 +115,10 @@ Sets the version (`VERSION`) to 1.
 
 Takes `packageDir` (text) and optional `preGlobbedSources` (list of text); asynchronously returns [`Generated`](#generated).
 
+Validates conditions and iterates over entries across 30 steps.
+
+:::details[Step-by-step logic (30 steps)]
+
 - Resolves path from `packageDir`.
 - Builds a temporary path alongside the destination.
 - Builds a temporary path alongside the destination.
@@ -216,6 +221,8 @@ Takes `packageDir` (text) and optional `preGlobbedSources` (list of text); async
 - If `!fs.existsSync(manifestFile)` or `fs.readFileSync(manifestFile, "utf8")` is not the manifest, calls `writeWhole(manifestFile, manifest)`.
 - Returns the result.
 
+:::
+
 <TestSpecs compact title="Tests covering generateTests" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"properties","title":"are the same bytes on every run, follow their sources, and pass for a package that keeps its contracts","file":"packages/vibestack/src/testing/test/testing.test.ts","line":252},{"kind":"it","suite":"properties","title":"runs the fixed normal and nightly sample counts despite obsolete environment overrides","file":"packages/vibestack/src/testing/test/testing.test.ts","line":378},{"kind":"it.effect","suite":"properties","title":"uses the selected profile","file":"packages/vibestack/src/testing/test/testing.test.ts","line":387},{"kind":"it","suite":"properties","title":"fail the package's run before any test when a module gets none, and say why","file":"packages/vibestack/src/testing/test/testing.test.ts","line":400},{"kind":"it","suite":"properties","title":"handles shorthand adapter Schemas, reloads changed transitive ESM imports, and rejects empty exports in built()","file":"packages/vibestack/src/testing/test/testing.test.ts","line":507},{"kind":"test","suite":null,"title":"a package's generated tests cover the adapters of its own areas: an owner's in its gen/, and the root's those of no owner, never its copies of an owner's","file":"selftest/selftest.ts","line":8377}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### main
@@ -223,6 +230,10 @@ Takes `packageDir` (text) and optional `preGlobbedSources` (list of text); async
 *Exported Function* · [generate.ts:344–351](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/generate.ts#L344-L351)
 
 Takes optional `packageDir` (text) and optional `preGlobbedSources` (list of text).
+
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
 
 ::::steps
 
@@ -256,6 +267,8 @@ Walks through each `s` in the exports:
   - Calls `console.log(said(s))`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

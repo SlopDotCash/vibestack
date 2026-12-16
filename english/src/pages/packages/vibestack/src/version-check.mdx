@@ -1,6 +1,7 @@
 ---
 title: "version-check.ts"
 description: "Plain-English specification for packages/vibestack/src/version-check.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
@@ -127,6 +128,10 @@ Sets the github releases base (`GITHUB_RELEASES_BASE`) to "https\://github.com/l
 
 Takes `version` (text); returns optional [`ParsedSemver`](#parsedsemver).
 
+Validates conditions across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
 - Calls `SEMVER_RE.exec(version.trim())`.
 - Returns nothing (`undefined`) if the match is missing.
 - Parses `match[1]` as a number.
@@ -136,6 +141,8 @@ Takes `version` (text); returns optional [`ParsedSemver`](#parsedsemver).
 - Sets the prerelease to `match[4]`.
 - Sets the bare to ``${major}.${minor}.${patch}${prerelease ? `-${prerelease}` : ""}``.
 - Returns an object containing `major`, `patch`, `prerelease`, and `raw`.
+
+:::
 
 ### compareSemver
 
@@ -162,7 +169,16 @@ flowchart TD
     s6 --> s8
 ```
 
-Returns whether the a's major is below `b.major ? -1 : 1` if the a's major is not the b's major, returns whether the a's minor is below `b.minor ? -1 : 1` if the a's minor is not the b's minor, returns whether the a's patch is below `b.patch ? -1 : 1` if the a's patch is not the b's patch, and delegates to `comparePrerelease(a.prerelease, b.prerelease)`.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Returns whether the a's major is below `b.major ? -1 : 1` if the a's major is not the b's major.
+- Returns whether the a's minor is below `b.minor ? -1 : 1` if the a's minor is not the b's minor.
+- Returns whether the a's patch is below `b.patch ? -1 : 1` if the a's patch is not the b's patch.
+- Delegates to `comparePrerelease(a.prerelease, b.prerelease)`.
+
+:::
 
 ### isMovingLatestTarballUrl
 
@@ -207,6 +223,10 @@ flowchart TD
     s11 --> s13
 ```
 
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
 - Calls `parseSemver(current)`.
 - Calls `parseSemver(latest)`.
 - Returns "ok" if the cur is missing or the lat is missing.
@@ -215,6 +235,8 @@ flowchart TD
 - Sets the is major behind to whether `options.zeroVerMajor ? (cur.major === 0 ? lat.major > 0 || lat.minor > cur.minor : …`.
 - If the is major behind exists, returns "ok" when the options' allow major is present and the cur's major is the options' allow major, otherwise returns "major".
 - Returns "minor-or-patch".
+
+:::
 
 ### detectProjectVibestack
 
@@ -261,6 +283,10 @@ flowchart TD
     s16 --> s18
 ```
 
+Validates conditions across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
 - Resolves path from `root`.
 - Calls `readJsonRecord(path.join(resolvedRoot, "packages", "vibestack", "package.json"))`.
 - Returns an object containing `mode`, `isLocalLink`, and `movingLatestUrl` if the authoring package's name is "vibestack".
@@ -281,6 +307,8 @@ flowchart TD
 - Calls `readManifestVersion(resolvedRoot)`.
 - Returns an object containing `mode`, `version`, and `specifier` when the manifest version exists, otherwise returns an object containing `mode`, `specifier`, and `isLocalLink`.
 
+:::
+
 ### defaultVersionCachePath
 
 *Exported Function* · [version-check.ts:236–239](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L236-L239)
@@ -295,12 +323,18 @@ Sets the base to whether `env.XDG_CACHE_HOME` or `path.join(os.homedir(), ".cach
 
 Takes optional [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text); returns optional [`VersionCacheEntry`](#versioncacheentry).
 
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
 - Calls `readJsonRecord(cacheFile)`.
 - Returns nothing (`undefined`) if the parsed is missing.
 - Sets the latest to `parseSemver(parsed.latest)?.raw` when the parsed's latest is a string, otherwise nothing (`undefined`).
 - Sets the checked at to whether the parsed's checked at is a number and `Number.isFinite(parsed.checkedAt) ? parsed.…`.
 - Sets the failed at to whether the parsed's failed at is a number and `Number.isFinite(parsed.failedAt) ? parsed.fa…`.
 - Returns nothing (`undefined`) when the latest is missing and the checked at is missing and the failed at is missing, otherwise returns an object containing `latest` and `checkedAt`.
+
+:::
 
 ### writeVersionCache
 
@@ -344,6 +378,10 @@ flowchart TD
     s8 --> s10
 ```
 
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
 ::::steps
 
 #### Step 1
@@ -378,11 +416,17 @@ Throws an error.
 
 ::::
 
+:::::
+
 ### refreshVersionCache
 
 *Exported Function* · [version-check.ts:292–309](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L292-L309)
 
 Takes optional [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text) and optional [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number); asynchronously returns optional text.
+
+Handles failures across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
 
 - Calls `readVersionCache(cacheFile)`.
 - Tries the following:
@@ -392,6 +436,8 @@ Takes optional [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text) and
   On failure:
     - Calls `writeVersionCache(cacheFile, { ...(existing?.latest ? { latest: existing.latest } : {})…`.
     - Returns `existing?.latest`.
+
+:::
 
 ### shouldSkipVersionCheck
 
@@ -420,7 +466,16 @@ flowchart TD
     s7 --> s9
 ```
 
-Returns true if its vibestack skip version check is "1" or its vibestack offline is "1", returns false if `env.VIBESTACK_LATEST_VERSION`, sets the in ci to env.CI === "true" || env.CI === "1" || env.GITHUB_ACTIONS === "true, and returns true when the in ci exists and the environment's vibestack check version is not "1", otherwise returns false.
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Returns true if its vibestack skip version check is "1" or its vibestack offline is "1".
+- Returns false if `env.VIBESTACK_LATEST_VERSION`.
+- Sets the in ci to env.CI === "true" || env.CI === "1" || env.GITHUB_ACTIONS === "true.
+- Returns true when the in ci exists and the environment's vibestack check version is not "1", otherwise returns false.
+
+:::
 
 ### resolveLatestVersionSync
 
@@ -471,6 +526,10 @@ flowchart TD
     s19 --> s20
 ```
 
+Validates conditions and handles failures across 13 steps.
+
+:::details[Step-by-step logic (13 steps)]
+
 - Sets the environment to its environment (falling back to the process' environment).
 - Returns nothing (`undefined`) if should skip version check for the environment.
 - Sets the override to the environment's vibestack latest version.
@@ -493,6 +552,8 @@ flowchart TD
     - Calls `writeVersionCache(cacheFile, { failedAt: now })`.
     - Returns nothing (`undefined`).
 - Returns `readVersionCache(cacheFile)?.latest`.
+
+:::
 
 ### formatVersionDiagnostic
 
@@ -519,11 +580,17 @@ flowchart TD
     s7 --> s8
 ```
 
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
 - Sets the current to info.version ?? "unknown.
 - Returns \`\`Vibestack $\{current\} is pinned via the moving \`releases/latest/download/vibestack.tgz\`…\` if the drift is "moving-latest-url".
 - If the drift is "minor-or-patch", returns ``Vendored Vibestack ${current} is behind the latest release ${latest} (minor/point update…` when the info's mode is "vendored", otherwise returns ``Vibestack $\{current\} is behind the latest release $\{latest\} (minor/point update required…\`.
 - Sets the cur major to `parseSemver(current)?.major` (falling back to 0).
 - Returns \`\`Vibestack $\{current\} is behind major release $\{latest\}. Review breaking changes at $\{GIT…\`.
+
+:::
 
 ## Verified By Tests
 

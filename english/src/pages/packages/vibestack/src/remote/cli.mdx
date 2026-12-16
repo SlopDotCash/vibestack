@@ -1,6 +1,7 @@
 ---
 title: "cli.ts"
 description: "Plain-English specification for packages/vibestack/src/remote/cli.ts"
+showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
@@ -72,12 +73,16 @@ Pure. The memoryGb to suggest from a command's runs: its p95 peak including swap
 
 Takes [`runs`](#runs) (`Pick<RunRecord, "outcome"` or `"peakBytes"` or `"swapPea…`) and `largestBoxBytes` (number or none); returns `{ gb: number; capped: boolean; }` or none.
 
+:::details[Step-by-step logic (6 steps)]
+
 - Calls `completedPeaks(runs)`.
 - Takes the larger of `0` and `...runs.filter((r) => r.outcome === "oom" && r.…`.
 - Returns nothing (`null`) if the completed's length is missing and the oom limit is missing.
 - Takes the larger of `1` and `Math.ceil((Math.max(quantile(completed, 0.95), …`.
 - Sets the cap to `Math.max(1, Math.floor((largestBoxBytes * FIT) / GB))` when the largest box bytes exists, otherwise `Infinity`.
 - Returns an object containing `gb` and `capped`.
+
+:::
 
 <TestSpecs compact title="Tests covering suggestLimit" tests={[{"kind":"it","suite":"suggestLimit","title":"includes compressed overflow in the memory suggested for a completed run","file":"packages/vibestack/src/remote/test/cli.test.ts","line":13},{"kind":"it","suite":"suggestLimit","title":"is the p95 RSS peak plus 30%, in whole GB, ignoring cancelled runs","file":"packages/vibestack/src/remote/test/cli.test.ts","line":16},{"kind":"it","suite":"suggestLimit","title":"counts an oom as a peak at its limit, whatever RSS it reached","file":"packages/vibestack/src/remote/test/cli.test.ts","line":21},{"kind":"it","suite":"suggestLimit","title":"learns nothing of a command's need from a run killed because the runs together filled the box","file":"packages/vibestack/src/remote/test/cli.test.ts","line":25},{"kind":"it","suite":"suggestLimit","title":"never suggests more than 90% of the largest box, and says so","file":"packages/vibestack/src/remote/test/cli.test.ts","line":32}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -88,6 +93,8 @@ Takes [`runs`](#runs) (`Pick<RunRecord, "outcome"` or `"peakBytes"` or `"swapPea
 Whether the worktree's turbo.json lets CHROME, the browser the box runs page explores in, reach the tasks it starts; true with none or a loose one.
 
 Takes `worktree` (text); returns yes/no flag.
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -104,6 +111,8 @@ Tries to updates the config to `JSON.parse(fs.readFileSync(path.join(worktree, "
 Returns whether the config's environment mode is "loose" or `(Array.isArray(config.globalPassThroughEnv) && config.globa…`.
 
 ::::
+
+:::::
 
 <TestSpecs compact title="Tests covering turboPassesChrome" tests={[{"kind":"it","suite":"the shim","title":"keeps a command that turned remote runs off here, and the pnpm it starts through a task runner that drops VIBESTACK_REMOTE","file":"packages/vibestack/src/remote/test/cli.test.ts","line":47},{"kind":"it","suite":"turboPassesChrome","title":"says when a strict turbo.json would keep the box's browser from the page explores it starts","file":"packages/vibestack/src/remote/test/cli.test.ts","line":70}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -137,6 +146,8 @@ flowchart TD
     s4["Protected scope + error handlers"]
     s3 --> s4
 ```
+
+:::::details[Step-by-step logic (3 steps)]
 
 ::::steps
 
@@ -202,6 +213,8 @@ Tries the following:
     - Returns whether the command is "exec" or the command is `"run" ? EXIT_UNAVAILABLE : 1`.
 
 ::::
+
+:::::
 
 ## Verified By Tests
 

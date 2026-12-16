@@ -1,6 +1,7 @@
 ---
 title: "StateGraph.tsx"
 description: "Plain-English specification for packages/studio/src/page/StateGraph.tsx"
+showAskAi: false
 ---
 
 import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
@@ -139,6 +140,8 @@ Deterministic interactive SVG state machine diagram reusable in StateGraph and S
 
 Takes `graph`, `activeNode`, `selectedNode`, `selectedEdge`, `highlightTransitions`, `showOverlays`, `draftEdge`, `onSelectNode`, `onSelectEdge`, and optional `compact`.
 
+:::details[Component logic (13 steps)]
+
 - Calls `useId().replace(/:/g, "")`.
 - Sets the show guards to `showOverlays?.guards` (falling back to true).
 - Sets the show invariants to `showOverlays?.invariants` (falling back to true).
@@ -155,6 +158,8 @@ Takes `graph`, `activeNode`, `selectedNode`, `selectedEdge`, `highlightTransitio
 - Helper **`pillRectClass(tone)`** — Returns whether the tone is "selected" or `tone === "draft" ? "fill-accent stroke-primary" : tone === "livene…`.
 - Helper **`pillTextClass(tone)`** — Returns whether the tone is "selected" or `tone === "draft" ? "fill-primary font-medium" : tone === "liveness…`.
 - Renders a "Initial state marker" layout, iterating over `layout.nodes`, `layout.edges`, and `subLines`.
+
+:::
 
 ### InspectorSection
 
@@ -216,6 +221,10 @@ Renders a layout, composed of [`IconButton`](/packages/studio/src/page/text#icon
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `edge` ([`GraphEdge`](/packages/studio/src/graph#graphedge)), and `sim` ([`SimState`](#simstate)).
 
+Renders a "→" view, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Markdown`](/packages/studio/src/page/text#markdown), [`InspectorSection`](#inspectorsection), [`Quint`](/packages/studio/src/page/text#quint), [`RuleLinkList`](#rulelinklist), iterating over `clauses`.
+
+:::details[Component logic (7 steps)]
+
 - Sets the from label to `graph.nodes.find((n) => n.id === edge.from)?.label` (falling back to the edge's from).
 - Sets the to label to `graph.nodes.find((n) => n.id === edge.to)?.label` (falling back to the edge's to).
 - Calls `ruleProseFor(spec, edge.ruleKey)`.
@@ -224,6 +233,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([
 - Sets the preserved count to `graph.globalInvariants.length + graph.stepRules.length`.
 - Renders a "→" view, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Markdown`](/packages/studio/src/page/text#markdown), [`InspectorSection`](#inspectorsection), [`Quint`](/packages/studio/src/page/text#quint), [`RuleLinkList`](#rulelinklist), iterating over `clauses`.
 
+:::
+
 ### NodeInspector
 
 *UI Component* · [StateGraph.tsx:1097–1200](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1097-L1200)
@@ -231,6 +242,10 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([
 <ComponentPreview spec={{"name":"NodeInspector","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"node","type":"GraphNode","optional":false,"humanType":"`GraphNode`"},{"name":"activeNode","type":"string","optional":true,"humanType":"text"},{"name":"onSelectEdge","type":"(edgeId: string) => void","optional":false,"humanType":"function returning nothing"},{"name":"onStartTransition","type":"(from: string) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Invariant","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Goal","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Transition","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"component","tag":"InspectorSection","children":[{"role":"component","tag":"EdgeLinkList","href":"#edgelinklist"}],"href":"#inspectorsection"},{"role":"component","tag":"InspectorSection","children":[{"role":"component","tag":"EdgeLinkList","href":"#edgelinklist"}],"href":"#inspectorsection"},{"role":"component","tag":"InspectorSection","href":"#inspectorsection"}]}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `node` ([`GraphNode`](/packages/studio/src/graph#graphnode)), optional `activeNode` (text), `onSelectEdge` (function returning nothing), and `onStartTransition` (function returning nothing).
+
+Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon), [`InspectorSection`](#inspectorsection), [`EdgeLinkList`](#edgelinklist), iterating over `node.invariants`.
+
+:::details[Component logic (9 steps)]
 
 - Filters the graph's edges to items whose from matches the node's ID.
 - Filters the graph's edges to items whose to matches `node.id && e.from !== node.id`.
@@ -252,6 +267,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([
   - Calls `addRuleFromGraph(spec, defaultStory, heading, quint)`.
 - Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon), [`InspectorSection`](#inspectorsection), [`EdgeLinkList`](#edgelinklist), iterating over `node.invariants`.
 
+:::
+
 ### TransitionComposer
 
 *UI Component* · [StateGraph.tsx:1202–1365](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1202-L1365)
@@ -259,6 +276,10 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([
 <ComponentPreview spec={{"name":"TransitionComposer","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"initialFrom","type":"string","optional":false,"humanType":"text"},{"name":"initialTo","type":"string","optional":false,"humanType":"text"},{"name":"onDraftChange","type":"(draft: DraftEdge) => void","optional":false,"humanType":"function returning nothing"},{"name":"onClose","type":"() => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"component","tag":"ComposerShell","children":[{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"}],"href":"#composershell"}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `initialFrom` (text), `initialTo` (text), `onDraftChange` (function returning nothing), and `onClose` (function returning nothing).
+
+Renders a [`ComposerShell`](#composershell) component, composed of [`ComposerField`](#composerfield), [`Button`](/template/packages/ui/src/components/Button#button), iterating over `graph.roles`, `nodeIds.slice(0, 5)`, and `storyTitles.slice(0, 4)`.
+
+:::details[Component logic (28 steps)]
 
 - Sets the default story to `spec.outline.stories.find((s) => s.title.startsWith("Story:"))?.title` (falling back to `spec.outli…`).
 - Tracks UI state `name` (initially `"transition"`).
@@ -292,6 +313,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([
   - If the ok exists, calls `onClose()`.
 - Renders a [`ComposerShell`](#composershell) component, composed of [`ComposerField`](#composerfield), [`Button`](/template/packages/ui/src/components/Button#button), iterating over `graph.roles`, `nodeIds.slice(0, 5)`, and `storyTitles.slice(0, 4)`.
 
+:::
+
 ### StateComposer
 
 *UI Component* · [StateGraph.tsx:1367–1405](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1367-L1405)
@@ -299,6 +322,10 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([
 <ComponentPreview spec={{"name":"StateComposer","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"onClose","type":"() => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"component","tag":"ComposerShell","children":[{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"}],"href":"#composershell"}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), and `onClose` (function returning nothing).
+
+Renders a [`ComposerShell`](#composershell) component, composed of [`ComposerField`](#composerfield).
+
+:::details[Component logic (15 steps)]
 
 - Sets the default story to `spec.outline.stories.find((s) => s.title.startsWith("Story:"))?.title` (falling back to `spec.outli…`).
 - Tracks UI state `stateName` (initially `"NewState"`).
@@ -320,6 +347,8 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([
   - If the ok exists, calls `onClose()`.
 - Renders a [`ComposerShell`](#composershell) component, composed of [`ComposerField`](#composerfield).
 
+:::
+
 ### OverviewInspector
 
 *UI Component* · [StateGraph.tsx:1407–1473](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1407-L1473)
@@ -340,12 +369,16 @@ Renders a layout, composed of [`InspectorSection`](#inspectorsection), [`Button`
 
 Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `sim` ([`SimState`](#simstate)), `stepping` (yes/no flag), `paramDrafts` (map from text to text), `onParamChange` (function returning nothing), `onStep` (function returning `vo…`), and `onReset` (function returning nothing).
 
+:::details[Component logic (6 steps)]
+
 - Memoizes `edgeByName` when [graph.edges] changes.
 - If the sim is a loading, renders a layout.
 - If the sim is an unavailable, renders a layout, with conditional content.
 - Sets `{ data, stepCount }` to the sim.
 - Filters `(data.enabledEvents ?? [])` to items where `e.allowed`.
 - Renders a layout, composed of [`Input`](/packages/vibestack/src/action#input), [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `scalarParams`.
+
+:::
 
 ### StateGraph
 
@@ -410,6 +443,8 @@ flowchart TD
     s24 --> s25
 ```
 
+:::details[Component logic (23 steps)]
+
 - Tracks UI state `overlays` (initially `{ guards: true, invariants: true, liveness: true }`).
 - Tracks UI state `inspectorOpen` (initially `true`).
 - Sets the focus key to ``${spec.file}|${S.focusNode ?? ""}|${S.focusEdge ?? ""}``.
@@ -453,6 +488,8 @@ flowchart TD
 - Sets the selected edge object to `graph.edges.find((e) => e.id === selectedEdgeId)` when the selected edge ID exists, otherwise nothing (`undefined`).
 - Sets the selected node object to `graph.nodes.find((n) => n.id === selectedNodeId)` when the selected node ID exists, otherwise nothing (`undefined`).
 - Renders a "Graph overlays" layout, composed of [`Tooltip`](/packages/studio/src/page/text#tooltip), [`Icon`](/packages/studio/src/page/text#icon), [`Button`](/template/packages/ui/src/components/Button#button), [`InspectorToggle`](/packages/studio/src/page/text#inspectortoggle), [`StateGraphCanvas`](#stategraphcanvas), [`SimulatorDock`](#simulatordock).
+
+:::
 
 :::details[Internal types & shapes (10)]
 
