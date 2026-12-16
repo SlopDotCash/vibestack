@@ -40,7 +40,7 @@ function identifier(value: unknown, field: string): string {
 }
 
 function variable(value: unknown, names: Set<string>): string {
-  if (typeof value !== "string" || !/^[A-Z][A-Z0-9_]{0,119}_(?:URL|ORIGIN|BASE)(?:_[A-Z0-9]+)?$/.test(value)) {
+  if (typeof value !== "string" || !/^[A-Z][A-Z0-9_]{0,119}_(?:ENDPOINT|(?:URL|ORIGIN|BASE)(?:_[A-Z0-9]+)?)$/.test(value)) {
     throw new Error("Expected an endpoint environment variable");
   }
   if (names.has(value)) throw new Error("Ambiguous endpoint variable " + value + " within one service");
@@ -50,7 +50,9 @@ function variable(value: unknown, names: Set<string>): string {
 
 function suffix(value: unknown, template = false): string {
   if (template && value === "") return "";
-  const path = typeof value !== "string" ? "" : template ? value.replace(/\{[A-Za-z][A-Za-z0-9_]*\}/g, "field") : value;
+  const path = typeof value !== "string" ? "" : template
+    ? value.replace(/\{[A-Za-z][A-Za-z0-9_]*\}|(?<=[\w-])@(?=[\w-])/g, "field")
+    : value;
   if (typeof value !== "string" || !/^\/(?!\/)[A-Za-z0-9._~/-]*$/.test(path) || path.split("/").some((p) => p === "." || p === "..")) {
     throw new Error("Expected an origin-relative endpoint path");
   }

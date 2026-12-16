@@ -450,6 +450,9 @@ origin. The result contains `origin`, `healthUrl` and `environment`. Check
 readiness separately. Discovery reads only the catalog and ignores any
 commands in it. The same variable can target different endpoints in two
 providers. Select one per client and keep their environments separate.
+The catalog accepts endpoint aliases such as `HF_ENDPOINT` and preserves
+versioned paths such as `/models/demo@latest/index.json` under the same
+loopback origin. A lookup never fetches those paths.
 
 ```ts
 import { discoverEmulatorBindings } from "vibestack/emulate/bindings";
