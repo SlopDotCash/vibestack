@@ -7797,6 +7797,17 @@ function eachCheck() {
     assert.equal(dependencies.status, 0, dependencies.stdout + dependencies.stderr);
     const built = await exec(pnpm, ["run", "build"], copy, { ...process.env, TURBO_CACHE: "local:rw" });
     assert.equal(built.status, 0, built.stdout + built.stderr);
+    const studioOutput = path.join(copy, "packages/studio/.vibe/server-build/out");
+    const staleHelper = path.join(studioOutput, "studio/removed.vibe.pure.js");
+    fs.writeFileSync(staleHelper, "");
+    const rebuildStudio = async () => {
+      const rebuilt = await exec(pnpm, ["--filter", "vibestack-studio", "build"], copy, installEnv);
+      assert.equal(rebuilt.status, 0, rebuilt.stdout + rebuilt.stderr);
+    };
+    await rebuildStudio();
+    assert.ok(!fs.existsSync(staleHelper), "Studio removes pure helpers whose VibeLang source no longer exists");
+    fs.renameSync(studioOutput, studioOutput + ".previous");
+    await rebuildStudio();
 
     const script = path.join(copy, "packages/vibestack/dist/spec.js");
     fs.chmodSync(script, 0o755);
